@@ -1,0 +1,430 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>即梦自动生成工作台 · 便携版</title><style>
+
+:root{--bg:#f5f6f8;--ink:#17212b;--muted:#74808b;--line:#e3e7eb;--green:#247b63;--soft:#edf6f2}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.65 "Microsoft YaHei",sans-serif}button,input,textarea,select{font:inherit}button{border:1px solid var(--line);background:white;padding:9px 16px;border-radius:8px;cursor:pointer;color:var(--ink)}button:hover{border-color:var(--green);color:var(--green)}button.primary{background:var(--green);color:white;border-color:var(--green)}button:disabled{opacity:.5;cursor:wait}.layout{display:grid;grid-template-columns:248px 1fr;min-height:100vh}aside{background:#172b27;color:#d2dfdb;padding:30px 20px;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;width:248px}.brand{font-size:21px;font-weight:700;color:white;letter-spacing:1px}.brand small{font-size:11px;letter-spacing:2px;display:block;color:#8bb0a3;margin-top:5px}.new{background:#2e5147;border-color:#45675e;color:white;margin:28px 0 22px;width:100%;text-align:left}.tasklist{overflow:auto;flex:1}.taskitem{padding:12px;border-radius:8px;cursor:pointer;margin:4px 0}.taskitem:hover,.taskitem.active{background:#2e4941}.taskitem strong{font-weight:500;display:block}.taskitem small{color:#8eb0a2}.sidefoot{font-size:12px;color:#90a89f;padding-top:20px}main{grid-column:2;padding:30px 42px;max-width:1560px;width:100%}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}.eyebrow{color:var(--green);font-size:12px;letter-spacing:2px}h1{font-size:27px;margin:4px 0;font-weight:600}h2{font-size:17px;margin:0 0 18px}h3{font-size:14px;margin:0 0 12px}.muted{color:var(--muted)}.pill{font-size:12px;padding:5px 10px;border-radius:20px;background:var(--soft);color:var(--green)}.toolbar{display:flex;gap:9px;align-items:center}.grid{display:grid;grid-template-columns:minmax(430px,1fr) 310px;gap:22px}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:24px;margin-bottom:20px}.step{font-size:12px;color:var(--green);margin-right:8px}label{display:block;margin:14px 0 6px;color:#52616b;font-size:13px}input[type=text],input[type=number],input[type=url],textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fbfcfd;color:var(--ink);outline:none}input:focus,textarea:focus{border-color:var(--green)}textarea{resize:vertical;min-height:92px}.script{min-height:230px;line-height:1.9}.row{display:flex;gap:14px}.row>*{flex:1}.asset{border:1px dashed #c6d7cf;border-radius:9px;padding:13px;margin:10px 0;background:#fbfdfc}.asset input{width:100%;font-size:12px;margin-top:7px}.asset small{display:block;color:var(--muted);overflow-wrap:anywhere}.tabs{display:flex;gap:8px;margin-bottom:15px}.tabs button.selected{background:var(--soft);color:var(--green);border-color:#a4c8ba}.note{font-size:12px;line-height:1.8;color:var(--muted);margin-top:12px}.budgetnum{font-size:34px;font-weight:600;letter-spacing:-1px}.progress{background:#edf0ef;height:6px;border-radius:4px;overflow:hidden;margin:12px 0}.progress div{background:var(--green);height:100%}.checks label{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.8}.checks input{margin-top:5px;accent-color:var(--green)}.full{width:100%;margin-top:12px}.seg{border-top:1px solid var(--line);padding:18px 0}.seg:first-child{border-top:0}.seghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.seghead input{width:78px;padding:4px 8px}.seg textarea{min-height:90px}.seg video{width:160px;max-height:250px;margin-top:10px;background:#111;border-radius:8px}.seg details{font-size:12px;color:var(--muted);margin:10px 0}.seg pre{white-space:pre-wrap;line-height:1.8}.log{font-size:12px;line-height:1.8;max-height:300px;overflow:auto}.log p{margin:8px 0}.log time{color:var(--green);margin-right:8px}.empty{padding:70px 20px;text-align:center}.empty h2{font-size:23px}.modal{position:fixed;inset:0;background:#0005;display:grid;place-items:center;z-index:30}.modal>div{background:white;border-radius:14px;padding:30px;width:min(600px,90vw)}.hidden{display:none!important}#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#19382f;color:white;padding:12px 24px;border-radius:10px;z-index:100;max-width:80vw}.result video{width:100%;max-height:520px;background:#101a17;border-radius:10px}.danger{color:#b04f35}.mini{padding:4px 10px;font-size:12px}a{color:var(--green)}@media(max-width:1100px){main{padding:24px}.grid{grid-template-columns:1fr}.right{display:grid;grid-template-columns:1fr 1fr;gap:18px}}@media(max-width:750px){.layout{display:block}aside{position:relative;width:100%;padding:16px}.tasklist,.sidefoot{display:none}.new{margin:12px 0 0}main{padding:18px}.grid,.right{display:block}.toolbar{flex-wrap:wrap}header{align-items:flex-start;gap:15px}.row{display:block}}.library-nav{background:#244138;border-color:#45675e;color:#e0ece6;width:100%;margin:0 0 18px;text-align:left;display:flex;justify-content:space-between}.library-nav span{background:#3c5b50;border-radius:12px;padding:0 8px}.style-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.style-choice{padding:0;text-align:left;overflow:hidden;border:2px solid transparent;background:#f8f8f5;border-radius:10px;position:relative;color:#27362f}.style-choice img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.style-choice strong{display:block;font-size:12px;padding:8px 9px 0}.style-choice small{display:block;font-size:10px;color:#7a847c;padding:2px 9px 10px}.style-choice[aria-pressed=true]{border-color:#247b63;background:#edf6f2}.style-choice[aria-pressed=true]:after{content:'✓ 已选择';position:absolute;top:7px;right:7px;background:#247b63;color:white;padding:2px 7px;font-size:10px;border-radius:12px}.media-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.media-pair video{width:100%;height:190px;background:#f0f2ef;object-fit:contain;border-radius:9px}.media-pair audio{width:100%;margin-top:20px}.media-pair img{width:100%;max-height:230px;object-fit:contain;border-radius:8px;background:#f3f4f1}.custom-style{margin-top:18px;border:1px solid #e0e6df;padding:12px;border-radius:9px}.custom-style summary{cursor:pointer;font-size:12px}.custom-style input{width:100%;margin-top:8px}.library-modal>div{width:min(1080px,94vw);max-height:92vh;overflow:auto;padding:28px}.library-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.library-top h2{margin:0}.library-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}.identity-card{border:1px solid #dce5df;border-radius:13px;padding:15px;background:#fbfcfa;min-width:0}.identity-card video{width:100%;height:220px;object-fit:contain;border-radius:8px;background:#e9ede8}.identity-card audio{width:100%;height:36px}.identity-card h3{font-size:15px;margin:12px 0 7px;overflow-wrap:anywhere}.identity-card .identity-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.identity-card button{font-size:12px;padding:7px 10px}.identity-card p{margin:8px 0}.library-add{background:#f2f7f2;padding:18px;border-radius:10px;margin-top:18px}.library-add .row{align-items:flex-start}.library-add input[type=file]{max-width:100%;font-size:12px}.library-add label{margin-top:8px}.identity-preview-tag{font-size:11px;display:block;color:#78887e;margin:6px 0}.library-grid:empty:after{content:'还没有人物素材，请在上方保存一组人物视频与音色音频。';color:#718177;padding:30px}.library-path{font-size:11px;color:#89958e;overflow-wrap:anywhere}.identity-save{border-top:1px solid #dfe7df;padding-top:16px;margin-top:16px}@media(max-width:850px){.style-grid,.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.library-grid,.media-pair{grid-template-columns:1fr}}
+
+.identity-delete{margin-top:12px;padding:12px;background:#fff2ec;border:1px solid #e8b7a6;border-radius:8px}.identity-delete p{font-size:12px;margin:0 0 10px}.identity-delete strong{overflow-wrap:anywhere}.library-trash{margin-top:22px;border-top:1px solid #dfe7df;padding-top:16px}.library-trash summary{cursor:pointer}.trash-row{display:flex;justify-content:space-between;align-items:center;gap:15px;border-top:1px solid #edf0ec;padding:12px 0}.trash-row strong{overflow-wrap:anywhere}.trash-row small{display:block;color:#74808b}.trash-row button{flex-shrink:0}
+
+header{flex-wrap:wrap;gap:16px}header>.toolbar{flex-shrink:0;flex-wrap:wrap;max-width:100%}header>.toolbar button{white-space:nowrap}
+
+.task-controls{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:12px;color:#a8c1b6}.task-controls button,.task-trash button{font-size:11px;padding:3px 7px;background:#244138;border-color:#45675e;color:#d2dfdb}.task-group{margin-bottom:8px}.task-group>summary{cursor:pointer;padding:8px 2px;color:#b3cdbf;font-size:12px;user-select:none}.task-group>summary small{float:right;color:#829e90}.taskitem{display:flex;align-items:center;gap:4px;padding:5px;margin:4px 0;cursor:default}.task-open{flex:1;min-width:0;background:transparent;border:0;color:inherit;text-align:left;padding:7px}.task-open:hover{color:white}.task-open strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.task-open small{display:block;font-size:11px}.task-delete{flex:none;font-size:11px;padding:4px 6px;background:transparent;border-color:#496357;color:#dfaaa0}.task-trash{border-top:1px solid #3b5449;margin-top:16px;padding-top:12px;font-size:12px}.task-trash summary{cursor:pointer;color:#adc5b8}.task-trash p{font-size:11px;color:#99b4a6}.task-trash-row{border-top:1px solid #365044;padding:9px 0;display:flex;gap:6px;align-items:center}.task-trash-row span{flex:1;min-width:0;overflow-wrap:anywhere}.task-trash-row small{display:block;color:#93ac9e;font-size:10px}#taskDeleteModal p{overflow-wrap:anywhere}
+
+.transcription-progress{background:#edf6f2;border:1px solid #c9dfd5;border-radius:10px;padding:16px;margin:14px 0;color:#284a3d}.transcription-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.transcription-head b{font-size:20px;color:#247b63}.transcription-steps{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;font-size:12px}.transcription-steps span{background:#e6ece9;color:#7b8982;padding:3px 7px;border-radius:5px}.transcription-steps .done{color:#247b63;background:#d9ebdf}.transcription-steps .current{color:white;background:#247b63}.transcription-track{height:9px;border-radius:6px;background:#dbe8e1;overflow:hidden;margin-bottom:12px}.transcription-track>div{height:100%;background:#247b63;transition:width .35s}.transcription-track .indeterminate{animation:transcribe-slide 1.6s infinite ease-in-out}.transcription-metrics,.transcription-health{font-size:12px;margin-top:8px;color:#577064}.transcription-dot{display:inline-block;width:8px;height:8px;margin-right:8px;background:#247b63;border-radius:50%;animation:transcribe-pulse 1.3s infinite}.transcription-failed{background:#fff3ec;border-color:#e3b9a5}.transcription-progress .note{margin:8px 0 0;font-size:12px}@keyframes transcribe-slide{from{transform:translateX(-100%)}to{transform:translateX(390%)}}@keyframes transcribe-pulse{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){.transcription-dot,.transcription-track .indeterminate{animation:none}}
+
+.camera-preview{display:flex;gap:18px;align-items:center;padding:16px;background:#f1f6f2;border-radius:12px;margin:14px 0 24px;overflow:hidden}.camera-preview img{width:155px;max-width:40%;border-radius:12px}#wardrobeCards,#sceneCards{max-height:620px;overflow:auto;padding:2px 4px 4px 2px}.tour-options-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tour-options-grid>.tour-product-field{grid-column:1/-1}.tour-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px}.tour-plan-item{padding:18px;border:1px solid #d9e4de;border-radius:10px;background:#f9fcfa;min-width:0}.tour-plan-item textarea{min-height:70px}.tour-plan-head{display:flex;justify-content:space-between;gap:10px}.tour-plan-item details p{font-size:12px;padding:8px 0;border-bottom:1px solid #e3e7eb}.tour-reference-preview img,.tour-reference-preview video{display:block;width:100%;max-height:220px;object-fit:contain;margin:10px 0}.tour-reference-preview{overflow-wrap:anywhere;margin-top:10px}#productionPanel{border-top:3px solid #247b63}#productionPanel label{margin-top:12px}@media(max-width:700px){.tour-options-grid{grid-template-columns:1fr}}
+
+.tour-look-panel{border:1px solid #dbe5df;background:#fbfdfb;padding:18px;border-radius:12px;margin:20px 0}
+
+.tour-outfit-summary{display:flex;gap:16px;align-items:center;background:#f0f5ee;border-radius:10px;padding:12px;margin:12px 0}.tour-outfit-summary img{width:116px;height:87px;object-fit:cover;border-radius:8px}.tour-outfit-summary p{margin:4px 0}.tour-outfit-summary .custom-outfit{width:100px;padding:18px;background:#e2e9df;border-radius:8px;text-align:center}
+
+.tour-wardrobe-library{padding:12px;border:1px solid #dce5dd;border-radius:9px}.tour-wardrobe-library summary{cursor:pointer;color:#247b63}.tour-wardrobe-library #wardrobePicker{margin-top:16px}
+
+.tour-style-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tour-style-choice{padding:8px;text-align:left;background:white;border:2px solid #e0e6df;min-width:0}.tour-style-choice[aria-pressed=true]{border-color:#247b63;background:#edf6f2}.tour-style-choice strong{display:block;margin:6px 0}.tour-style-choice small{color:#74808b}.tour-style-mosaic{display:grid;grid-template-columns:1fr 1fr;gap:3px}.tour-style-mosaic img{width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:4px}
+
+.tour-region-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tour-region{background:white;border:1px solid #dce5df;border-radius:9px;overflow:hidden}.tour-region img{display:block;width:100%;aspect-ratio:8/5}.tour-region strong,.tour-region p{display:block;margin:8px 10px}.tour-region p{font-size:11px;color:#74808b;line-height:1.6}
+
+.tour-sequence{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px}.tour-sequence article{flex:0 0 190px;border:1px solid #cfddd3;border-radius:8px;overflow:hidden;background:white}.tour-sequence img{display:block;width:100%;aspect-ratio:8/5}.tour-sequence p{margin:7px 10px;font-size:12px}.tour-area-picture{width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:8px;margin-bottom:10px}
+
+@media(max-width:850px){.tour-region-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.tour-style-choices{grid-template-columns:1fr}.tour-outfit-summary{align-items:flex-start}}
+
+
+
+/* Keep the single save control reachable while editing any section. */
+
+#editor{padding-bottom:160px}
+
+#saveAllBar{position:fixed;bottom:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:272px;right:24px;max-width:1512px;z-index:12;background:#edf6f2;border:1px solid #c6d7cf;border-radius:10px;padding:12px 16px;display:flex;gap:16px;align-items:center;box-shadow:0 -3px 18px #172b2712}
+
+#saveAllBar button{flex-shrink:0}
+
+#saveAllStatus{min-width:0;overflow-wrap:anywhere}
+
+@media(max-width:750px){#saveAllBar{left:12px;right:12px;gap:10px;padding:12px}}
+
+@media(max-width:520px){#saveAllBar{flex-direction:column;align-items:stretch;gap:6px}#saveAllStatus{line-height:1.5}}
+
+
+
+.tour-sequence-edit{display:block;margin:10px;width:calc(100% - 20px);font-size:12px;padding:8px}
+
+.tour-shot-preview .tour-shot-edit{display:block;margin-top:6px;font-size:12px;padding:4px 8px}
+
+.tour-plan-item{scroll-margin-top:18px}
+
+.tour-plan-item.tour-edit-target{border:2px solid var(--green);box-shadow:0 0 0 3px #247b6318}
+
+.tour-plan-edit-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+
+.tour-plan-edit-tools .note{margin:0}
+
+.tour-plan-grid:has(>.tour-edit-target){grid-template-columns:1fr}
+
+.tour-plan-grid:has(>.tour-edit-target)>.tour-plan-item:not(.tour-edit-target){display:none}
+
+
+
+/* Compact preview and form, with the same controls and unified save. */
+
+.tour-plan-item>.tour-area-picture{width:180px;max-width:100%;height:112px;aspect-ratio:auto;object-fit:contain;background:#edf3ef;margin:0 0 10px}
+
+.tour-plan-grid:has(>.tour-edit-target){display:block}
+
+.tour-plan-item.tour-edit-target{max-width:1020px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;padding:18px;align-items:start}
+
+.tour-edit-target>*{grid-column:1/-1;min-width:0}
+
+.tour-edit-target>.tour-area-picture{grid-column:2;grid-row:1/3;justify-self:end;margin:0}
+
+.tour-edit-target>.tour-plan-head{grid-column:1;grid-row:1;flex-wrap:wrap;align-items:center}
+
+.tour-edit-target>.tour-plan-edit-tools{grid-column:1;grid-row:2;margin:0;align-self:start}
+
+.tour-edit-target>label:has(>select){grid-column:auto}
+
+.tour-edit-target>label{margin:0;font-size:12px}
+
+.tour-edit-target input,.tour-edit-target select,.tour-edit-target textarea{margin-top:4px;padding:7px 10px;font-size:13px}
+
+.tour-edit-target textarea{min-height:64px}
+
+.tour-edit-target>.note{margin:0;font-size:11px;line-height:1.6}
+
+.tour-edit-target>details{padding:8px 10px;background:#f0f5f2;border-radius:6px;font-size:12px}
+
+.tour-edit-target>details>summary{cursor:pointer}
+
+@media(max-width:1000px){.tour-plan-item.tour-edit-target{grid-template-columns:minmax(0,1fr)}.tour-edit-target>.tour-area-picture{grid-column:1;grid-row:2;justify-self:start;width:140px;height:88px}.tour-edit-target>.tour-plan-head{grid-column:1;grid-row:1}.tour-edit-target>.tour-plan-edit-tools{grid-column:1;grid-row:3}.tour-edit-target>label:has(>select){grid-column:1}}
+
+</style></head><body>
+
+<div class="layout"><aside><div class="brand">即梦自动生成工作台<small>LOCAL VIDEO STUDIO</small></div><button class="new" onclick="create()">＋ 新建口播任务</button><button class="library-nav" onclick="showLibrary()">人物与音色素材库 <span id="libraryCount">0</span></button><div class="task-controls"><span>口播任务</span><span><button onclick="foldTasks(true)">全部折叠</button> <button onclick="foldTasks(false)">展开</button></span></div><div class="tasklist" id="tasks"></div><div class="sidefoot">本地素材 · 本地记录 · E盘存储<br><span id="storage"></span><br><button class="mini" style="margin-top:12px" onclick="showSettings()">应用设置</button></div></aside><main><header><div><div class="eyebrow">YOUR VOICE, YOUR STORY</div><h1 id="heading">把文案，变成你的口播视频</h1><span class="muted">固定人物与音色，自由搭配服装和场景。</span></div><div class="toolbar"><span class="pill" id="browserState">本地运行</span><button onclick="openBrowser()">第一步：普通窗口登录</button><button onclick="connectBrowser()">第二步：关闭登录窗口后连接</button><button onclick="checkBrowserPage()">检查生成页面（不扣积分）</button></div></header><div id="browserInfo" role="status" class="note" style="margin:-16px 0 24px;padding:12px 16px;background:#edf6f2;border-radius:8px">即梦将在独立Edge窗口打开，当前工作台页面保持不变。</div><div id="welcome" class="card empty"><h2>从一段文案开始</h2><p class="muted">也可以上传对标视频提取文案。人物和音色素材保存一次，下次直接复用。</p><button class="primary" onclick="create()">创建第一个任务</button></div><div id="editor" class="hidden"><div id="saveAllBar" aria-label="保存全部修改"><button id="saveAll" class="primary" type="button" onclick="saveAll()">保存全部修改</button><span id="saveAllStatus" class="note" role="status" style="margin:0">文案、分段、服装场景、分镜与提示词，只需保存一次。</span></div><div class="card" id="productionPanel"><h2>视频生成方式</h2><select id="production_mode" aria-label="视频生成方式" onchange="tourChange()"><option value="continuous">连续口播 · 保持同一画面</option><option value="tour">场景带看 · 工作与生活行程</option></select><p id="tourModeDescription" class="note"></p><div id="tourOptions" class="hidden"><div class="tour-options-grid"><label>行程安排<select id="tour_route" onchange="tourChange()"><option value="auto">跨主题行程 · 文案明确换地点时推荐</option><option value="theme">只在所选主题内 · 区域间切换</option></select></label><label>主要场景主题<select id="tour_theme" onchange="changeTourTheme()"><option value="villa">别墅生活</option><option value="yacht">豪华游艇</option><option value="cruise">豪华游船</option><option value="factory">产品工厂</option><option value="coast">海边出行</option><option value="city">城市日常</option></select></label><label>换装策略<select id="tour_outfit_policy" onchange="tourChange()"><option value="base">默认原服装 · 可逐段指定</option><option value="occasional">偶尔场景换装 · 生成前确认</option></select></label><label>拍摄方式<select id="tour_camera" onchange="tourChange()"><option value="follow">他人拍摄 · 及膝跟拍</option><option value="selfie">手持自拍 · 脚步起伏</option></select></label><label>镜头密度<select id="tour_shot_pacing" onchange="tourChange()"><option value="adaptive">自动规划 · 每分钟 3 个镜头</option><option value="continuous">连续长镜头 · 每个生成片段一个镜头</option></select></label><label>段内活动节奏<select id="tour_rhythm" onchange="tourChange()"><option value="auto">自然活动 · 均匀发展画面</option><option value="long">舒缓连贯 · 平缓发展画面</option><option value="short">活跃连贯 · 较早开始走动</option></select></label><label class="tour-product-field">产品类别<select id="tour_product" onchange="tourChange()"><option value="auto">按文案判断</option><option value="pet_bed">猫窝／宠物床</option><option value="leash">牵引绳／项圈</option><option value="toy">宠物玩具</option><option value="food">猫粮／狗粮</option><option value="bowl">宠物碗／喂食器</option><option value="litter">猫砂／猫砂盆</option><option value="general">综合展示／其他产品</option></select></label></div><p class="note" id="tourCameraHint"></p><p class="note" id="tourShotSummary" role="status"></p><p class="note"><span id="tourAreaSummary"></span> 系统按文案关键词推荐，可在下方逐段调整。</p><label>产品说明（选填）<textarea id="tour_product_details" rows="2" maxlength="1000" placeholder="例如：浅灰色布艺猫窝、可拆洗垫；展示缝制、填充、质检、打包。其他行业也可填写具体产品。"></textarea></label><label>整体拍摄要求（选填）<textarea id="tour_notes" rows="2" maxlength="1000" placeholder="例如：同一厂区，上午自然光；讲解时指向样品，走动一两步后停稳。"></textarea></label><p class="note">偶尔换装只在开启后推荐：有适合场景时约每四条中的一条安排一次临时造型，其他段恢复基础服装；可逐段改成原服装。泳池内站立自拍需要适用泳装，浴巾留在岸上。用餐／持盘取餐、池边走路／池内站立自拍／浅水坐拍／池外平视他拍均有独立区域可选。无字幕、无小字、无BGM，只保留人物说话与轻微现场声。</p><div class="row"><label><input type="checkbox" id="tour_extras" checked onchange="tourChange()"> 允许少量背景工作人员／访客</label></div><section id="tourLookPanel" class="tour-look-panel">
+
+<h3>整条视频的服装与场景</h3><p class="note">先选主要场景风格与基础服装；保存文案后查看完整行程，每段可修改地点、拍摄方式与服装。下图为款式与布局示意，实际画面由即梦生成。</p>
+
+<div class="tour-outfit-summary" id="tourOutfitSummary"></div>
+
+<details class="tour-wardrobe-library"><summary id="tourWardrobeSummary">打开服装款式库</summary><div id="tourWardrobeMount"></div></details>
+
+<h3 style="margin-top:20px">场景风格方案</h3><div id="tourStyleChoices" class="tour-style-choices"></div>
+
+<p id="tourStyleDescription" class="note"></p><p id="tourLookStatus" class="note" role="status"></p>
+
+<h3>当前主题可选区域</h3><div id="tourRegionGallery" class="tour-region-gallery"></div>
+
+<div id="tourSequenceSection"><h3 style="margin-top:20px">这条视频的拍摄顺序</h3><div id="tourSequence" class="tour-sequence"></div><p id="tourSequenceNote" class="note"></p></div>
+
+</section><div id="tourReferences" class="tour-options-grid"><div class="asset"><strong>产品参考（选填）</strong><p class="note">上传产品照片或视频，会在生成时引用。</p><input aria-label="上传带看产品参考" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onchange="upload(this,'product_reference')"><div id="tourPreview_product_reference" class="tour-reference-preview"></div></div><div class="asset"><strong>场地参考（选填）</strong><p class="note">上传本主题的场地照片或视频，会在生成时引用。</p><input aria-label="上传带看场地参考" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onchange="upload(this,'location_reference')"><div id="tourPreview_location_reference" class="tour-reference-preview"></div></div></div></div><p id="tourLockInfo" class="note"></p><div id="tourPlanSection" class="hidden"><h3>场景带看分镜</h3><p class="note">以下为拍摄规划，实际画面以即梦生成结果为准。先确认台词与区域，再检查素材和报价。单次生成最多30秒；按时长安排镜头时，一个生成片段可含两个镜头，在完整句子后硬切。每个镜头内部动作连贯，约5—8秒自然发展姿态、走动和构图；切前切后主要背景、观察方向明显变化。</p><div id="tourPlan" class="tour-plan-grid"></div><button type="button" class="primary hidden" id="saveTourPlan" onclick="saveTourPlan()">保存分镜与提示词</button><button id="optimizeTourPending" type="button" onclick="optimizeTourPending()">优化未生成镜头</button></div></div><div class="grid"><section><div class="card"><h2><span class="step">01</span>口播内容</h2><button id="reuseTop" class="full" onclick="askRestart()">在当前任务重新制作</button><p class="note">制作下一条无需新建任务：填写新文案和设置后点击上方按钮，旧视频收进历史。需要独立任务时再点左侧“新建口播任务”。</p><label for="name">任务名称</label><input id="name" type="text" placeholder="给这条视频起个名字"><div class="tabs" style="margin-top:20px"><button id="textTab" class="selected" onclick="setMode('text')">直接输入文案</button><button id="videoTab" onclick="setMode('video')">从对标视频提取</button></div><div id="benchmarkBox" class="hidden"><div class="asset"><strong>对标视频（选填）</strong><small id="benchmarkName">导入口播视频，识别其中的人声内容</small><small id="benchmarkType" class="hidden"></small><input aria-label="上传对标视频" type="file" accept="video/*" onchange="upload(this,'benchmark')"></div><label for="transcribeModel">文案识别模式</label><select id="transcribeModel"><option value="medium">精准识别 · 推荐，速度较慢</option><option value="small">快速识别 · 适合清晰普通话</option></select><label for="transcribeKeywords">关键词提示（选填）</label><textarea id="transcribeKeywords" rows="2" maxlength="600" placeholder="填写正确的人名、品牌、地名、专业词，用逗号分隔"></textarea><p class="note">关键词帮助识别同音词，不会强行替换原话。精准模型首次需下载约1.5GB到E盘，下载及识别不消耗即梦积分。</p><button id="transcribeButton" onclick="transcribeVideo()">提取文案到下方</button><p id="transcribeStatus" role="status" class="note"></p><div id="transcribeProgress"></div><p class="note">自动输出简体中文，并列出建议回听的句子；人名、同音词和数字请校对。对标视频不作为音色来源。</p><div id="transcribeReview"></div></div><label for="script">人物实际说出的台词</label><textarea class="script" id="script" placeholder="输入完整文案，无需手动分段……"></textarea><div class="row"><button type="button" onclick="restoreScriptPunctuation()">补全标点（不改文字）</button><span class="note">识别漏标点时可补充；请核对完整句子后保存分段。</span></div><div class="row"><div><label for="duration_source">总时长依据</label><select id="duration_source"><option value="auto">自动：有对标用视频时长，无对标用文案语速</option><option value="text">按文案与语速估算</option><option value="benchmark">按对标视频实际时长</option></select></div><div><label for="speed">口播语速（字/秒）</label><input id="speed" type="number" min="2" max="9" step="0.1" value="6.3"></div></div><button onclick="calibratePace()">按参考音频测量自然语速</button><p id="paceSummary" class="note">默认按每秒6.3字规划；上传音色会测量参考语速，点击测量按钮可采用测量值。</p><label for="expected_seconds">指定总时长（秒，选填）</label><input id="expected_seconds" type="number" min="5" max="6000" step="1" placeholder="留空自动估算，例如60或80"><input id="segment_seconds" type="hidden" value="30"><p class="note">默认口播语速为每秒6.3字，可按自己的说话速度调整。总时长会按自然语速校准，避免赶读或拖长停顿。</p><p id="timingSummary" role="status" class="note">完整句子优先，每段尽量接近30秒。下一句放不下就留到下一段，例如25秒＋8秒不强凑成30秒。时长按实际台词与自然语速计算。单句超过30秒时会提示补句号或缩短句子。</p></div><div class="card"><h2><span class="step">02</span>人物与声音</h2><div class="row"><div class="asset"><strong>人物参考视频</strong><small id="personName">固定人物形象、神态、动作习惯</small><input aria-label="上传人物参考视频" type="file" accept="video/*" onchange="upload(this,'person')"></div><div class="asset"><strong>音色参考音频</strong><small id="voiceName">只参考音色，不作为台词</small><input aria-label="上传音色参考音频" type="file" accept="audio/*,video/*" onchange="upload(this,'voice')"></div></div><p class="note" id="activeIdentity">选择素材库里保存的人物，下次无需重复上传。</p><div id="currentMedia" class="media-pair"></div><div class="row"><select id="template"><option value="">选择已保存的人物模板</option></select><button onclick="useTemplate()">使用模板</button><button onclick="saveTemplate()">保存到素材库</button></div><button class="full" onclick="showLibrary()">打开人物与音色素材库</button><div></div></div><div class="card"><h2><span class="step">03</span>服装与场景</h2><p class="note" id="appearanceIntro">服装与场景可自由搭配，可搭配固定机位或手持自拍。预览为款式与布局示意，实际人物画面由即梦生成。</p><div id="continuousCamera"><h3>拍摄方式</h3><select id="shooting_mode" aria-label="拍摄方式" onchange="changeShooting()"><option value="tripod">固定机位 · 自然口播</option><option value="selfie">手机自拍 · 自然手持</option></select><div id="cameraPreview" class="camera-preview"><img id="cameraExample" src="/assets/styles/camera-tripod.svg" alt="拍摄构图示意"><div><strong>拍摄构图示意</strong><p id="cameraDescription" class="note"></p></div></div></div><div id="continuousWardrobeMount"><div id="wardrobePicker"><h3>服装款式</h3><select id="wardrobeFilter" aria-label="筛选服装" onchange="filterStyles()"><option value="all">全部服装</option><option value="日常上衣">日常上衣</option><option value="轻便外套">轻便外套</option><option value="针织层搭">针织层搭</option><option value="运动休闲">运动休闲</option><option value="连衣裙">连衣裙</option><option value="老钱休闲">老钱休闲</option><option value="高雅女装">高雅女装</option></select><p class="note">老钱休闲参考拉夫劳伦经典美式学院与度假搭配；高雅女装提供真丝、针织、粗花呢及裤裙搭配。图片为款式与配色示意，选中后点击“保存全部修改”保存。</p><p class="note" id="wardrobeCount"></p><div id="wardrobeCards" class="style-grid"></div></div></div><div id="continuousScenePicker"><h3 style="margin-top:22px">场景布局</h3><select id="sceneFilter" aria-label="筛选场景" onchange="filterStyles()"><option value="奢享场景">奢享场景 · 游艇／别墅／会所／超跑／敞篷</option><option value="户外外景">户外外景 · 16种</option><option value="室内生活">室内生活 · 16种</option><option value="all">全部场景 · 52种</option></select><p class="note" id="sceneCount"></p><div id="sceneCards" class="style-grid"></div></div><details class="custom-style"><summary>使用自己的服装或场景参考照片</summary><p class="note">照片用于选款预览；请在下方描述需要的款式、颜色、场景及灯光。生成时使用文字描述，照片不会自动上传即梦。</p><div class="row"><label>服装参考照片<input aria-label="上传服装选款照片" type="file" accept="image/png,image/jpeg,image/webp" onchange="upload(this,'wardrobe_image')"></label><label>场景参考照片<input aria-label="上传场景选款照片" type="file" accept="image/png,image/jpeg,image/webp" onchange="upload(this,'scene_image')"></label></div><div id="customStyleImages" class="media-pair"></div></details><label for="wardrobe">本条视频服装</label><textarea id="wardrobe"></textarea><div id="continuousSceneText"><label for="scene">本条视频场景</label><textarea id="scene"></textarea></div><button class="full" onclick="randomize()">自动搭配一套</button><div class="row" style="margin-top:10px"><button class="primary hidden" id="applyAppearance" onclick="applyAppearance()">保存全部修改</button><button id="copyAppearance" onclick="copyAppearance()">在当前任务重新制作</button></div><p id="appearanceStatus" class="note" role="status" style="padding:12px;background:#edf6f2;border-radius:8px"></p><div id="continuousPolicy"><p class="note">同一条视频固定服装、场景与光线。首段按720P生成。第二段起同时引用人物视频＋第一段720P尾帧＋音色音频。人物视频参考外貌、神态与动作；尾帧参考服装、场景、光线和起始构图；音频只参考音色。口播可自然挪身、略微前倾、调整肩背，短暂看向周围后回视镜头，并有小幅手势与表情；开放外景可有微风吹动发梢、衣料和已有叶片。只固定场景布局，不把人物姿态锁死整段；自拍只用空闲手做手势。所有后续段共用首段尾帧：开头先对齐脸部位置、肩线、双手、背景与光线，再自然接话；每段收尾收稳动作，第二段起非结尾段自然回到共同姿态。全能参考仍需生成后检查，提示词无法保证完全无缝。</p></div><p id="tourOutputPolicy" class="note hidden">从所选区域直接开场。按眼高平拍，人物在安全通道自然走路口播，背景随步行自然变化；车内和浅水等固定位置原位口播。</p></div><div class="card"><h2><span class="step">04</span>分段与提示词 <span class="pill" id="segCount">0段</span></h2><p class="note">已有视频的片段可在播放器下方点击「重做第 N 段」。尚未生成的片段会在取得视频后显示该按钮。</p><div id="segments"></div></div><div id="result" class="card result hidden"><h2>完整视频</h2><video id="fullVideo" controls preload="metadata"></video><p><a id="download" download>下载完整视频</a> · <button class="mini" onclick="openFinishedFolder()">打开成片文件夹</button> · <button class="mini" onclick="openFolder()">打开任务文件夹</button></p><p id="finishedPath" class="note"></p></div></section><section class="right"><div class="card"><h2>生成控制</h2><div class="muted">积分预留 / 总上限</div><div class="budgetnum"><span id="spent">0</span><small class="muted" style="font-size:17px"> / <span id="budgetDisplay">600</span></small></div><div class="progress"><div id="budgetBar" style="width:0%"></div></div><div id="creditEstimate" class="note" role="status" style="padding:14px;background:#edf6f2;border-radius:10px;margin:16px 0"></div><details style="margin-bottom:14px"><summary>查看每段预计积分与计算依据</summary><div id="creditRows" class="note"></div><p id="creditBasis" class="note"></p></details><label for="budget">本任务积分上限</label><input type="number" min="1" id="budget" value="600" oninput="renderEstimate()"><button id="saveBudgetButton" class="full" onclick="saveBudget()">保存积分预算</button><p class="note">每次提交前读取当前有效报价，划线原价不计入预算。历史预留不等于账号实扣；报价不明确或超过预算时暂停。</p><div id="profileSummary" class="pill">Seedance 2.5 · 9:16<br>第一段：普通版 720P<br>第二段起：样片 480P，人物视频＋第一段720P尾帧＋音色</div><div class="checks"><label><input type="checkbox" id="watermark">我已在当前即梦账号保存“导出内容去除AI生成水印”设置。下载后工作台会另存原片，并处理、抽检右下角「即梦AI」标志。</label><label><input type="checkbox" id="authorize">允许将本任务素材上传到即梦并在上述积分上限内生成。</label></div><button class="full" onclick="preflightRun()">检查素材和报价（不扣积分）</button><p class="note" id="preflightHelp">每段上传人物视频与音色；第二段起另加第一段720P尾帧，逐一引用并核价，停在生成按钮前。</p><button class="primary full" id="start" onclick="startRun()">开始自动生成</button><button class="primary full hidden" id="resume" onclick="resumeRun()">继续剩余片段</button><p id="resumeInfo" class="note" role="status"></p><button class="full" id="restartTask" onclick="askRestart()" style="margin:10px 0 0;border-color:#c99580;color:#9c4e34">在当前任务重新制作</button><p id="restartInfo" class="note" role="status"></p><button id="legacyRestart" class="full hidden" onclick="openRestartTask()">打开之前复制的任务</button><details id="roundHistory" class="hidden" style="margin:16px 0"><summary id="roundHistoryTitle">历史视频与记录</summary><div id="roundHistoryList"></div></details><button id="recover" class="primary full hidden" onclick="recoverRun()">继续等待并下载（不重复生成）</button><div class="row" style="margin-top:10px"><button onclick="stopRun()">停止后续操作</button><button onclick="merge()">合成已有片段</button></div><p class="note" id="generationHelp">首次请在打开的即梦窗口登录。工作台自动设置全能参考、9:16，第一段720P、后续480P样片。旧480P首段不会自动升级或重做；需导入720P首段或使用“在当前任务重新制作”。登录信息保存在E盘，验证码需手动处理。</p><p class="note danger">关闭应用不会撤销已提交的生成。状态不明时不会重复提交；可在各段导入已下载的视频继续合成。</p></div><div class="card"><h2>任务记录 <span id="status" class="pill">草稿</span></h2><div id="events" class="log"><p class="muted">任务进展会保存在这里。</p></div><button class="full" onclick="openFolder()">打开素材与视频目录</button></div><div class="card" id="outputSummary"><h3>纯口播输出</h3><div class="note">✓ 人物同期说话，嘴型同步<br>✓ 无字幕、小字、角标、插画、画中画<br>✓ 无BGM、配乐、后期音效或旁白<br>✓ 人物口播＋轻微真实环境声<br>✓ 人物、服装与环境写实，避免塑料感<br>✓ 自然挪身、前倾与侧看，外景轻微风动<br>✓ 车辆停在路外车位，保留通行车道<br>✓ 原音频仅参考音色<br>✓ 后续各段：人物视频＋首段尾帧＋音色</div><p class="note">画面与音色一致性取决于即梦生成结果，完成后请预览检查。官方设置不会去除“即梦AI”品牌水印。</p></div></section></div></div></main></div><div id="settingsModal" class="modal hidden"><div><h2>应用设置</h2><label>即梦创作页面地址</label><input type="url" id="jimengUrl"><p class="note">支持官方首页或你的团队创作页面链接。</p><label>语速测量与生成后检查模型</label><select id="voiceModel"><option value="tiny">tiny · 最快，精度较低</option><option value="base">base · 较快</option><option value="small">small · 推荐</option><option value="medium">medium · 较慢，精度更好</option></select><p class="note">对标文案的精准／快速模式在“从对标视频提取”中选择。模型保存在E盘，语音不发送给其他转写服务。</p><div class="row" style="margin-top:20px"><button onclick="hideSettings()">取消</button><button class="primary" onclick="saveSettings()">保存</button></div></div></div><div id="libraryModal" class="modal library-modal hidden"><div><div class="library-top"><div><div class="eyebrow">YOUR IDENTITY LIBRARY</div><h2>人物与音色素材库</h2><p class="note">保存一组人物视频＋音色音频，以后点“使用这组素材”即可。可设为默认，新建任务自动带入。</p><div class="library-path">存储位置：E:\即梦自动生成工作台\data\library</div></div><button onclick="hideLibrary()">关闭素材库</button></div><details id="libraryAdd" class="library-add"><summary>＋ 添加新的人物与音色</summary><label for="libraryNewName">素材名称</label><input id="libraryNewName" type="text" placeholder="例如：红娟 · 开心办公室音色"><div class="row"><label>人物参考视频<input id="libraryPerson" aria-label="素材库人物视频" type="file" accept="video/*"></label><label>音色参考音频<input id="libraryVoice" aria-label="素材库音色音频" type="file" accept="audio/*,video/*"></label></div><button class="primary" id="libraryAddButton" onclick="addIdentity()">保存这组素材到E盘</button><p id="libraryUploadStatus" class="note" role="status"></p></details><div id="libraryCards" class="library-grid"></div>
+
+<details class="library-trash"><summary>素材回收站（<span id="libraryTrashCount">0</span>）</summary><p class="note">删除的人物视频和音色保留在 D 盘，可随时恢复。恢复后可重新设为默认人物。</p><div id="libraryTrashItems"></div></details><div id="librarySaveCurrent" class="identity-save"><label for="saveIdentityName">保存当前任务中的人物与音色</label><div class="row"><input id="saveIdentityName" type="text" placeholder="给这组人物与音色起个名字"><button class="primary" onclick="saveCurrentIdentity()">保存当前素材</button></div><p class="note">仅保存人物视频、音色音频与已测量语速，文案、场景与积分授权不会带入素材库。</p></div></div></div>
+
+<div id="taskDeleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="taskDeleteTitle"><div><h2 id="taskDeleteTitle">删除口播任务</h2><p id="taskDeleteName"></p><p class="note">任务、素材、分段视频和记录将移入E盘任务回收站，可恢复。E:\即梦自动生成工作台\成片 中导出的完整视频会保留。</p><div class="row"><button onclick="cancelTaskDelete()">取消</button><button id="confirmTaskDelete" class="danger" onclick="deleteTask()">删除并移入回收站</button></div></div></div><div id="restartModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="restartTitle"><div><h2 id="restartTitle">在当前任务重新制作</h2><p id="restartTaskName"></p><p id="restartDraftNote" class="note"></p><p class="note">原任务会停止后续操作，已生成的视频、提交记录和积分记录保留。已提交到即梦的片段无法通过本按钮取消，也不会自动退款。</p><p class="note">在同一个任务清空本轮生成进度，从第一段开始，不使用旧视频或旧尾帧。上一轮文案、素材、视频和积分记录保存在本任务历史（E盘），不新增任务。准备本身不扣积分；确认预算和生成授权后才开始新一轮生成。</p><div class="row"><button onclick="cancelRestart()">取消</button><button id="confirmRestart" class="primary" onclick="confirmRestart()">保存历史并在当前任务重新制作</button></div></div></div><div id="toast" class="hidden"></div>
+
+<script src="/task-sidebar.js"></script><script src="/transcription-ui.js"></script><script src="/appearance-ui.js"></script><script src="/restart-ui.js"></script><script src="/tour-ui.js"></script><script src="/tour-look-ui.js"></script>
+
+<script>
+
+const TOKEN='__TOKEN__';let state={},current=null,mode='text',polling=false,dirty=false,identitySwitching=false,identityVersion=0,uploading=false;const $=id=>document.getElementById(id);const labels={draft:'草稿',running:'生成中',reviewing:'检查口播中',attention:'需要检查',complete:'已完成',stopped:'已停止',transcribing:'提取文案中',assembling:'合成中',submitting:'提交中',submitted:'已提交',uncertain:'状态待核对',review:'需要试听',calibrating:'测量参考语速中',abandoned:'已放弃'};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path,data){let r=await fetch(path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json','X-Studio-Token':TOKEN},body:data===undefined?undefined:JSON.stringify(data)});let x=await r.json();if(!r.ok)throw Error(x.error||'操作失败');if(x?.id&&Array.isArray(x.segments)&&typeof noteTranscriptionContact==='function')noteTranscriptionContact(x.id);return x}
+
+function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),7000)}async function act(fn){try{return await fn()}catch(e){toast(e.message)}}
+
+function form(){return {...tourForm(),name:$('name').value,script:$('script').value,wardrobe:$('wardrobe').value,scene:$('scene').value,shooting_mode:shootingValue(),speed:Number($('speed').value),segment_seconds:30,duration_source:$('duration_source').value,expected_seconds:$('expected_seconds').value?Number($('expected_seconds').value):null,budget:Number($('budget').value),transcribe_model:$('transcribeModel').value,transcribe_keywords:$('transcribeKeywords').value}}
+
+async function refresh(){state=await api('/api/state');$('storage').textContent=state.data_dir;$('browserState').textContent=state.busy?'任务执行中':(state.browser==='尚未打开'?'本地运行':'即梦窗口状态');$('browserState').title=state.browser;let info=$('browserInfo');if(info)info.textContent=state.browser;renderTasks();let old=$('template').value,optionsKey=JSON.stringify(state.library.map(t=>[t.id,t.name]));if($('template').dataset.optionsKey!==optionsKey){$('template').dataset.optionsKey=optionsKey;$('template').innerHTML='<option value="">选择已保存的人物模板</option>'+state.library.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');$('template').value=old;}$('libraryCount').textContent=state.library.length;renderLibrary();renderStyles()}
+
+async function create(){await act(async()=>{if(uploading)throw Error("文件正在上传，请完成后再新建任务");if(dirty&&!confirm('当前表单尚未保存，仍要新建任务吗？'))return;current=await api('/api/create',{name:'口播视频 '+new Date().toLocaleDateString(),...state.settings,script:''});dirty=false;render();await refresh()})}
+
+async function selectTask(id){await act(async()=>{if(uploading)throw Error("文件正在上传，请完成后再切换任务");if(dirty&&!confirm('当前修改尚未保存，仍要切换吗？'))return;current=await api('/api/task?id='+id);dirty=false;render();await refresh()})}
+
+function setMode(m){mode=m;$('textTab').classList.toggle('selected',m==='text');$('videoTab').classList.toggle('selected',m==='video');$('benchmarkBox').classList.toggle('hidden',m!=='video')}
+
+function media(name){return '/media/'+current.id+'/'+encodeURIComponent(name)+'?v='+encodeURIComponent(current.asset_revision||current.library_id||'initial')}
+
+function renderBenchmarkDetails(){let file=current?.assets?.benchmark,meta=current?.asset_metadata?.benchmark||{};$('benchmarkType').classList.toggle('hidden',!file);if(!file){$('benchmarkName').textContent='尚未导入对标视频';$('benchmarkType').textContent='';return}let name=meta.original_name||file,format=meta.format||file.split('.').pop().toUpperCase();$('benchmarkName').textContent='视频名称：'+name;$('benchmarkName').title=name;let details=['文件类型：'+format+' 视频'];if(meta.size_bytes)details.push('大小：'+(meta.size_bytes/1024/1024).toFixed(1)+' MB');if(current.benchmark_duration)details.push('时长：'+Math.round(current.benchmark_duration)+' 秒');$('benchmarkType').textContent=details.join(' · ')}
+
+function segmentFormat(s){if(current?.production_mode==='tour'&&!s.generation&&!s.file&&!['submitted','submitting','uncertain'].includes(s.status))return 'Seedance 2.5 样片 · 9:16 · 480P · 按已确认行程换景';let g=s.generation;if(!g&&(s.file||['submitted','submitting','uncertain'].includes(s.status)))return '历史片段：画质以原文件为准';g=g||(s.index===1?{model:'Seedance 2.5 普通版',resolution:'720P',aspect:'9:16'}:{model:'Seedance 2.5 样片',resolution:'480P',aspect:'9:16'});return g.model+' · '+g.aspect+' · '+g.resolution+(s.index>1&&current?.production_mode!=='tour'?' · 引用第一段原尺寸尾帧':'')}
+
+function segmentPromptEditor(s){
+ const historical=!!(s.file||s.submitted_at||s.record_key||s.cost||['submitted','submitting','uncertain'].includes(s.status));
+ const waiting=['submitted','submitting','uncertain'].includes(s.status);
+ const value=s.editable_prompt??s.prompt??'';
+ return '<details class="segment-prompt"><summary>修改第 '+s.index+' 段提示词'+(s.prompt_override?' · 已自定义':'')+'</summary>'+
+  '<p class="note">'+(waiting?'本段已提交，结果取回后可以编辑。':historical?'修改后点底部「保存全部修改」，用于重做本段。':'编辑后点底部「保存全部修改」，生成时使用这里的文字。')+'</p>'+
+  '<textarea class="segprompt" aria-label="第'+s.index+'段提示词" rows="9" maxlength="14500" placeholder="保存空白内容可恢复自动提示词"'+(waiting?' readonly':'')+'>'+esc(value)+'</textarea>'+
+  '<button type="button" class="mini reset-segprompt" onclick="resetSegmentPrompt(this)"'+(waiting?' disabled':'')+'>恢复自动提示词</button>'+
+  (historical&&s.prompt?'<details><summary>查看原生成提示词</summary><pre>'+esc(s.prompt)+'</pre></details>':'')+'</details>';
+}
+
+function resetSegmentPrompt(button){
+ const input=button.closest('.segment-prompt').querySelector('.segprompt');
+ input.value='';
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+
+function render(full=true){if(!current)return;renderTour(full);$('welcome').classList.add('hidden');$('editor').classList.remove('hidden');$('heading').textContent=current.name;if(full){$('shooting_mode').value=current.shooting_mode||'tripod';$('duration_source').value=current.duration_source||'auto';$('expected_seconds').value=current.expected_seconds||'';for(let k of ['name','script','wardrobe','scene','speed','segment_seconds','budget'])$(k).value=k==='segment_seconds'?30:current[k];renderIdentity();renderStyles();$('watermark').checked=current.watermark_confirmed;$('authorize').checked=current.generation_authorized;for(let role of ['person','voice'])$(role+'Name').textContent=current.assets[role]||'尚未导入';renderBenchmarkDetails();renderTranscription();if(current.status==='transcribing')setMode('video');$('segments').innerHTML=current.segments.map((s,i)=>'<div class="seg" data-index="'+i+'"><div class="seghead"><strong>第 '+s.index+' 段 <span class="pill">'+esc(labels[s.status]||s.status)+'</span></strong><span><input aria-label="第'+s.index+'段时长" class="segduration" type="number" min="5" max="30" value="'+s.duration+'"> 秒</span></div><p class="note">'+esc(segmentFormat(s))+'</p><textarea aria-label="第'+s.index+'段台词" class="segtext">'+esc(s.text)+'</textarea>'+segmentPromptEditor(s)+(s.file?'<video controls preload="metadata" src="'+media(s.file)+'"></video><br>'+(s.speech_check?.voice_notice?'<p class="note">'+esc(s.speech_check.voice_notice)+'</p>':'')+((s.speech_check?.status==='passed'||s.speech_check?.status==='confirmed')?'<p class="note">'+(s.speech_check.status==='confirmed'?'已手动试听确认':'已通过本地口播初筛，建议试听检查')+'</p>':'<p class="note danger">'+esc((s.speech_check?.reasons||['本段尚未完成口播检查']).join('；'))+'</p><button onclick="confirmSpeech('+i+')">已试听，确认本段完整</button>'):'')+(s.file?'<button type="button" onclick="remakeSegment('+i+')">重做第 '+(i+1)+' 段</button>':'')+'<label>导入已生成的本段视频（无需再次扣费）</label><input type="file" accept="video/*" aria-label="导入第'+s.index+'段视频" onchange="upload(this,\'segment\','+i+')"></div>').join('');$('segCount').textContent=current.segments.length+'段 · 约'+current.segments.reduce((n,s)=>n+s.duration,0)+'秒'}$('paceSummary').textContent=current.status==='calibrating'?'正在本地测量参考音频语速，请稍候……':current.pace_profile?'当前口播按'+current.speed+'字/秒规划；参考音频测得约'+current.pace_profile.speed+'字/秒。音频内容不作为台词。':'当前口播按'+current.speed+'字/秒规划。可点击测量按钮，采用参考音频语速。';let timing=current.timing;$('timingSummary').textContent=current.planning_error?'分段待调整：'+current.planning_error:timing?timing.source+'：总计'+timing.total_seconds+'秒，共'+timing.segments+'段（'+current.segments.map(s=>s.duration+'秒').join('＋')+'），平均约'+timing.speech_rate+'字/秒。每段最多30秒，以完整句子结尾，不为凑时长截断台词；生成后本地初筛漏词、结尾和长停顿。':'完整句子优先，每段尽量接近30秒。已有文案请点“保存全部修改”更新规划。';let ts=$('transcribeStatus');if(ts){let failed=current.events.filter(e=>e.text.startsWith('提取未完成：')).slice(-1)[0];ts.textContent=current.transcribe_stage||(current.status==='transcribing'?'正在识别，请稍候':current.status==='attention'&&failed?failed.text:'');ts.classList.toggle('danger',current.status==='attention');}let tb=$('transcribeButton');if(tb){tb.disabled=current.status==='transcribing';tb.textContent=tb.disabled?'正在提取文案……':'提取文案到下方';}renderTranscribeProgress();renderAppearance();renderEstimate();$('spent').textContent=current.spent;$('budgetDisplay').textContent=current.budget;$('budgetBar').style.width=Math.min(100,current.spent/current.budget*100)+'%';$('status').textContent=labels[current.status]||current.status;$('events').innerHTML=current.events.length?current.events.map(e=>'<p><time>'+esc(e.time)+'</time>'+esc(e.text)+'</p>').join(''):'<p class="muted">任务进展会保存在这里。</p>';renderRunControls();if(current.output){$('result').classList.remove('hidden');let src=media(current.output);if($('fullVideo').getAttribute('src')!==src)$('fullVideo').src=src;$('download').href=src;$('finishedPath').textContent=current.finished_file?'成片位置：'+current.finished_file:''}else $('result').classList.add('hidden')}
+
+async function saveDraft(){return saveAll()}
+
+async function calibratePace(){await act(async()=>{if(dirty)throw Error('请先保存文案');current=await api('/api/calibrate',{id:current.id});render();toast('正在本地测量参考语速，不消耗积分')})}
+
+async function remakeSegment(index){
+
+ await act(async()=>{
+
+  if(uploading||dirty)throw Error('请等待上传完成并保存修改');
+
+  if(state.busy)throw Error('请等待当前操作完成');
+
+  const seg=current.segments[index],budget=Number($('budget').value);
+
+  if(!Number.isInteger(budget)||budget<=current.spent)throw Error('可用预算不足，请调整任务积分上限');
+
+  const estimate=seg.cost?'本段上次用 '+seg.cost+' 积分，本次按即梦实时报价。':'本次按即梦实时报价。';
+
+  const left=budget-current.spent;
+
+  if(!confirm('重做第 '+(index+1)+' 段？'+estimate+'当前总预算 '+budget+'，已用或预留 '+current.spent+'，剩余 '+left+'。确认后上传本段参考素材并生成，超过预算会暂停。其他分段沿用已有视频，齐全后自动合成新版。'))return;
+
+  current=await api('/api/segment/remake',{id:current.id,index,file:seg.file,budget,authorized:true,watermark:$('watermark').checked||current.watermark_confirmed});
+
+  render(false);await refresh();toast('已安排重做第 '+(index+1)+' 段');
+
+ });
+
+}
+
+async function confirmSpeech(index){await act(async()=>{if(!confirm('请确认已试听本段：台词全部说完，没有明显长停顿，结尾没有截断。确认后才会允许继续生成或合成；此操作不会扣积分。'))return;current=await api('/api/review-confirm',{id:current.id,index,confirmed:true});render();toast('已记录试听确认')})}
+
+async function saveSegments(){return saveAll()}
+
+function fileSize(bytes){return (bytes/1024/1024).toFixed(1)+' MB'}
+
+function uploadPanel(input){
+
+ let panel=input.nextElementSibling;
+
+ if(!panel||!panel.classList.contains('upload-status')){
+
+  panel=document.createElement('div');panel.className='upload-status';panel.setAttribute('role','status');
+
+  panel.style.cssText='padding:12px;margin-top:10px;background:#edf6f2;border-radius:8px;overflow-wrap:anywhere';input.after(panel);
+
+ }
+
+ return panel;
+
+}
+
+function uploadView(panel,file,message,percent=null,failed=false){
+
+ panel.innerHTML='<strong>'+esc(file.name)+'</strong> · '+fileSize(file.size)+'<br><span class="'+(failed?'danger':'')+'">'+esc(message)+'</span>'+(percent===null?'':'<br><progress aria-label="文件上传进度" max="100" value="'+percent+'" style="width:100%;height:14px"></progress>');
+
+}
+
+function transferFile(url,file,progress){return new Promise((resolve,reject)=>{
+
+ const xhr=new XMLHttpRequest();xhr.open('POST',url);xhr.setRequestHeader('X-Studio-Token',TOKEN);xhr.timeout=30*60*1000;
+
+ xhr.upload.onprogress=event=>{if(event.lengthComputable)progress(Math.min(100,Math.floor(event.loaded/event.total*100)),event.loaded)};
+
+ xhr.upload.onload=()=>progress(100,file.size);
+
+ xhr.onload=()=>{let data;try{data=JSON.parse(xhr.responseText)}catch{reject(Error('服务返回异常，未确认保存成功，请刷新工作台后检查文件名'));return}
+
+  if(xhr.status>=200&&xhr.status<300)resolve(data);else reject(Error(data.error||'上传失败（'+xhr.status+'）'));};
+
+ xhr.onerror=()=>reject(Error('本地服务连接中断，未确认保存成功。请确认工作台仍在运行，刷新后重试。'));
+
+ xhr.ontimeout=()=>reject(Error('上传或保存等待超时，未确认保存成功。请刷新后检查文件名，再重试。'));
+
+ xhr.onabort=()=>reject(Error('上传已取消，未确认保存成功'));
+
+ xhr.send(file);
+
+})}
+
+async function upload(input,role,index=0,selectedFile=null){
+
+ const file=selectedFile||input.files[0];if(!file)return;
+
+ const panel=uploadPanel(input);if(uploading){uploadView(panel,file,'已有文件正在上传，请稍候',null,true);return}
+
+ let targetId=null,completed=false;
+
+ try{
+
+  if(!current)throw Error('请先新建任务');
+
+  if(role!=='segment'&&appearanceLocked()){
+
+   uploadView(panel,file,'本轮已有生成记录。先在当前任务重新制作，旧视频保存到历史，再选择此文件上传。',null,true);
+
+   const button=document.createElement('button');button.type='button';button.textContent='在当前任务重新制作';button.onclick=()=>askRestart();panel.append(document.createElement('br'),button);return;
+
+  }
+
+  if(file.size<=0||file.size>2*1024**3)throw Error('请选择大于0且不超过2GB的文件');
+
+  uploading=true;identityVersion++;input.disabled=true;
+
+  uploadView(panel,file,'正在检查上传条件……',0);
+
+  targetId=current.id;
+
+  if(dirty&&!current.spent){await saveAllContent({allowUploading:true});}
+
+  const query='?id='+targetId+'&role='+role+'&name='+encodeURIComponent(file.name)+'&index='+index;
+
+  await api('/api/upload-check'+query,{});
+
+  uploadView(panel,file,'正在上传到本地：0% · 0.0 MB / '+fileSize(file.size),0);
+
+  const saved=await transferFile('/api/upload'+query,file,(percent,loaded)=>uploadView(panel,file,
+
+   percent===100?'文件已传送100%，正在保存到E盘'+(role==='segment'?'并校验视频':'')+'，请稍候……':'正在上传到本地：'+percent+'% · '+fileSize(loaded)+' / '+fileSize(file.size),percent));
+
+  if(current?.id===targetId){current=saved;render();}
+
+  completed=true;uploadView(panel,file,'上传成功，已保存到E盘。'+(role==='benchmark'?'可点击下方“提取文案到下方”。':''),100);
+
+  toast('上传成功：'+file.name+'，已保存到E盘');input.value='';
+
+ }catch(error){
+
+  const message=error.message==='Failed to fetch'?'无法连接本地服务。请刷新工作台后重试；若仍失败，请重新打开工作台。':error.message;
+
+  uploadView(panel,file,'上传未完成：'+message,null,true);toast(message);
+
+  const retry=document.createElement('button');retry.type='button';retry.textContent='重新上传此文件';retry.onclick=()=>upload(input,role,index,file);panel.append(document.createElement('br'),retry);
+
+ }finally{input.disabled=false;uploading=false;if(completed)await refresh();}
+
+}
+
+async function transcribeVideo(){await act(async()=>{if(appearanceLocked()){askRestart();return}if(uploading)throw Error('请等待文件上传并保存完成');if(!current?.assets?.benchmark)throw Error('请先上传对标视频');if($('script').value.trim()&&!confirm('重新识别会替换下方文案；现有文案会单独备份到任务文件夹。确定继续吗？'))return;const opts={transcribe_model:$('transcribeModel').value,transcribe_keywords:$('transcribeKeywords').value};if(dirty&&!current.spent){await saveAllContent();}current=await api('/api/transcribe',{id:current.id,...opts});render();toast('已开始本地识别，进度显示在按钮下方；不消耗即梦积分')})}
+
+async function connectBrowser(){await act(async()=>{await api('/api/connect',{});toast('正在连接你已登录的专用即梦窗口……');await refresh()})}
+
+async function checkBrowserPage(){await act(async()=>{await api('/api/check-browser',{});toast('正在检查即梦视频创作页面，不提交生成、不扣积分');await refresh()})}
+
+async function openBrowser(){await act(async()=>{$('browserInfo').textContent='正在打开并切换到即梦窗口……';await api('/api/browser',{});toast('请手动登录。成功后关闭这个专用Edge窗口，再点第二步；登录资料会保留。');for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,500));await refresh();if(!state.busy&&state.browser!=='尚未打开'){toast(state.browser);break}}})}
+
+function renderEstimate(){let e=current?.credit_estimate;if(!e){$('creditEstimate').textContent='保存文案分段后显示预计实际消耗积分';return}let budget=Number($('budget').value)||0;let gap=Math.max(0,e.suggested_budget-budget);$('creditEstimate').innerHTML='<strong>预计实际消耗：'+e.high+' 积分</strong><br>已预留：'+e.reserved+'；后续预计实际消耗：'+e.remaining_high+' 积分<br>预计所需总预算 '+e.suggested_budget+' 积分'+(gap?'<br><span class="danger">当前预算 '+budget+'，预计还差 '+gap+' 积分</span>':'<br>当前预算可覆盖本次估算')+(e.uncertain?'<br><span class="danger">有已提交片段待核对，预留不等于实际扣款</span>':'')+'<br><small>按页面有效报价和同素材报价记录估算，包含已知参考素材费用；未经核价的部分可能有偏差。提交前重新核价，重生成另计。</small>';$('creditRows').innerHTML=e.rows.map(r=>'<p>第'+r.index+'段 · '+r.duration+'秒 · '+(current.segments[r.index-1]?.file?'报价记录 ':'预计实际消耗 ')+r.high+' 积分<br>'+esc(segmentFormat({...r,status:current.segments[r.index-1]?.status,file:current.segments[r.index-1]?.file,generation:r.recorded_generation}))+'<br>'+esc(r.basis)+'</p>').join('');$('creditBasis').textContent=e.note;}
+
+async function saveBudget(){await act(async()=>{let saved=await api('/api/budget',{id:current.id,budget:Number($('budget').value)});current.budget=saved.budget;current.credit_estimate=saved.credit_estimate;render(false);await refresh();toast('积分预算已保存，文案分段保持不变')})}
+
+async function preflightRun(){await act(async()=>{ensureAppearanceApplied();if(uploading)throw Error('请等待文件上传并保存完成');if(dirty)throw Error('请先点击“保存全部修改”');await api('/api/preflight',{id:current.id,authorized:$('authorize').checked});toast('正在检查素材上传、引用与报价，不点击生成、不扣积分');await refresh()})}
+
+async function startRun(){await act(async()=>{ensureAppearanceApplied();if(uploading)throw Error('请等待文件上传并保存完成');if(dirty)throw Error('请先点击“保存全部修改”');if(Number($('budget').value)!==current.budget)current=await api('/api/budget',{id:current.id,budget:Number($('budget').value)});current=await api('/api/run',{id:current.id,authorized:$('authorize').checked,watermark:$('watermark').checked});render(false);toast('任务已启动，进展将自动更新')})}
+
+function renderRunControls(){
+
+ const segments=current.segments||[],done=segments.filter(s=>s.file),next=current.remake_index!=null&&!segments[current.remake_index]?.file?segments[current.remake_index]:segments.find(s=>!s.file);
+
+ const active=['running','reviewing','assembling','transcribing','calibrating'].includes(current.status)||state.busy;
+
+ const unknown=segments.some(s=>['submitted','submitting','uncertain'].includes(s.status));
+
+ const review=done.some(s=>s.status==='review'||s.speech_check?.status==='review');
+
+ const resume=done.length>0||current.spent>0||['stopped','attention','review'].includes(current.status);
+
+ $('start').classList.toggle('hidden',resume);$('start').disabled=active||unknown;
+
+ $('recover').classList.toggle('hidden',!unknown);$('recover').disabled=active;$('resume').classList.toggle('hidden',!resume||unknown);$('resume').disabled=active||unknown||review||!next;
+
+ $('resume').textContent=next?'继续剩余片段（从第'+next.index+'段开始）':'全部片段已有视频';
+
+ $('resumeInfo').textContent=!segments.length?'请先保存文案并拆分片段。':unknown?'本段已提交，请点击“继续等待并下载”取回结果，不重新生成、不新增积分预留。':review?'已有片段需要试听，请在对应片段中确认完整后继续。':!next&&segments.length?'全部片段已有视频，可点击“合成已有片段”。':resume?'已保存 '+done.length+'/'+segments.length+' 段；继续时保留已有视频及积分记录，从第'+next.index+'段接着生成。':'暂停后可在此继续，已下载片段会保留。';
+
+ if(current.remake_index!=null&&next&&!unknown){$('resume').textContent='继续重做第 '+(current.remake_index+1)+' 段';$('resumeInfo').textContent='本轮仅重做选中的一段，已消耗积分计入原任务预算。'}
+
+ if(typeof renderRestart==='function')renderRestart();
+
+}
+
+async function recoverRun(){await act(async()=>{if(dirty)throw Error('请先保存修改');await api('/api/recover',{id:current.id});await refresh();render(false);toast('正在等待并下载已提交结果，不重新生成、不扣积分')})}
+
+async function resumeRun(){await act(async()=>{ensureAppearanceApplied();if(uploading)throw Error('请等待文件上传并保存完成');
+
+ if(dirty)throw Error('请先点击“保存全部修改”');
+
+ if(Number($('budget').value)!==current.budget)current=await api('/api/budget',{id:current.id,budget:Number($('budget').value)});
+
+ current=await api('/api/resume',{id:current.id,authorized:$('authorize').checked,watermark:$('watermark').checked});
+
+ await refresh();render(false);toast('已请求继续剩余片段，已有视频和积分记录会保留');
+
+})}
+
+async function stopRun(){await act(async()=>{await api('/api/stop',{id:current.id});toast('已请求停止后续操作，已提交任务不会撤销')})}
+
+async function merge(){await act(async()=>{current=await api('/api/assemble',{id:current.id});render(false);toast('正在合成')})}
+
+async function openFinishedFolder(){await act(()=>api('/api/open-finished-folder',{id:current.id}))}
+
+async function openFolder(){await act(()=>api('/api/open-folder',{id:current.id}))}
+
+let libraryRenderKey='',styleRenderKey='';
+
+function libraryMedia(item,role){return '/library-media/'+item.id+'/'+encodeURIComponent(item.assets[role])+'?v='+encodeURIComponent(item.asset_revision||item.created||'initial')}
+
+function renderIdentity(){if(!current)return;let person=current.assets.person,voice=current.assets.voice;$('activeIdentity').textContent=current.library_name?'当前人物素材：'+current.library_name:'人物视频与音色音频可保存为一组，之后直接复用。';$('currentMedia').innerHTML=(person?'<div><span class="identity-preview-tag">人物视频预览</span><video controls preload="metadata" src="'+media(person)+'"></video></div>':'')+(voice?'<div><span class="identity-preview-tag">参考音频试听 · 不作为台词</span><audio controls preload="metadata" src="'+media(voice)+'"></audio></div>':'');}
+
+function renderLibrary(){let key=JSON.stringify([state.library,state.settings?.default_library_id,state.library_trash]);if(key===libraryRenderKey)return;libraryRenderKey=key;$('libraryCards').innerHTML=[...state.library].sort((a,b)=>Number(b.id===state.settings.default_library_id)-Number(a.id===state.settings.default_library_id)).map(item=>{let isDefault=state.settings.default_library_id===item.id;return '<article class="identity-card">'+(item.assets.person?'<video aria-label="'+esc(item.name)+'人物视频" controls preload="metadata" src="'+libraryMedia(item,'person')+'"></video>':'<p class="note">尚未保存人物视频</p>')+'<h3>'+esc(item.name)+'</h3>'+(isDefault?'<span class="pill">默认人物 · 新建自动使用</span>':'')+'<span class="identity-preview-tag">音色试听 · 仅作参考</span>'+(item.assets.voice?'<audio aria-label="'+esc(item.name)+'音色试听" controls preload="metadata" src="'+libraryMedia(item,'voice')+'"></audio>':'<p class="note">尚未保存音色音频</p>')+(item.pace_profile?'<p class="note">已测量语速约 '+item.pace_profile.speed+' 字/秒</p>':'')+'<div class="identity-actions"><button class="primary" '+(!item.ready?'disabled':'')+' onclick="applyIdentity(\''+item.id+'\')">使用这组素材</button><button '+(!item.ready?'disabled':'')+' onclick="defaultIdentity(\''+item.id+'\')">'+(isDefault?'取消默认':'设为默认')+'</button><button class="danger" aria-label="删除'+esc(item.name)+'" onclick="askDeleteIdentity(\''+item.id+'\')">删除</button></div><div id="delete-'+item.id+'" class="identity-delete hidden" role="group" aria-label="确认删除素材"><p>确认删除 <strong>'+esc(item.name)+'</strong> 的人物视频与音色？素材会移入回收站，已创建任务中的副本会保留。'+(isDefault?'这组默认人物也会取消默认。':'')+'</p><button class="danger" onclick="deleteIdentity(\''+item.id+'\',this)">确认删除</button> <button onclick="cancelDeleteIdentity(\''+item.id+'\')">取消</button></div><details class="identity-rename"><summary>修改名称</summary><input aria-label="修改素材名称" id="rename-'+item.id+'" type="text" value="'+esc(item.name)+'"><button onclick="renameIdentity(\''+item.id+'\')">保存名称</button></details></article>'}).join('');renderLibraryTrash();}
+
+function showLibrary(){renderLibrary();$('librarySaveCurrent').classList.toggle('hidden',!current);$('saveIdentityName').value=current?.library_name||'我的人物与音色';$('libraryModal').classList.remove('hidden')}
+
+function hideLibrary(){$('libraryModal').classList.add('hidden');for(let media of $('libraryModal').querySelectorAll('video,audio'))media.pause()}
+
+async function saveTemplate(){showLibrary();$('saveIdentityName').focus()}
+
+async function saveCurrentIdentity(){await act(async()=>{if(!current)throw Error('请先准备任务中的人物与音色');let name=$('saveIdentityName').value.trim();if(!name)throw Error('请填写素材名称');await api('/api/template/save',{id:current.id,name});current=await api('/api/task?id='+current.id);await refresh();renderIdentity();toast('人物与音色已保存到E盘素材库')})}
+
+async function useTemplate(){await act(async()=>{if(!$('template').value)throw Error('请先选择人物素材');await applyIdentity($('template').value)})}
+
+async function applyIdentity(id){if(!current){toast('请先点击新建口播任务');return}if(appearanceLocked()){hideLibrary();askRestart();toast('先准备当前任务的新一轮，再选择要使用的人物与音色');return}if(uploading){toast('请等待文件上传完成后再切换人物');return}if(identitySwitching)return;identitySwitching=true;identityVersion++;try{await act(async()=>{if(dirty){let edited=[...document.querySelectorAll('.seg')].some((el,i)=>el.querySelector('.segtext').value!==current.segments[i]?.text||Number(el.querySelector('.segduration').value)!==current.segments[i]?.duration);if(edited)await saveAllContent()}if(dirty){await saveAllContent()}for(let player of $('currentMedia').querySelectorAll('video,audio'))player.pause();current=await api('/api/template/use',{id:current.id,template:id});dirty=false;render();await refresh();$('template').value=id;hideLibrary();toast('已切换为：'+current.library_name+'（人物与音色）')})}finally{identitySwitching=false}}
+
+async function defaultIdentity(id){await act(async()=>{await api('/api/library/default',{library:state.settings.default_library_id===id?null:id});await refresh();toast('默认人物设置已保存到E盘')})}
+
+async function renameIdentity(id){await act(async()=>{let item=state.library.find(t=>t.id===id);let name=$('rename-'+id).value;if(!name?.trim())throw Error('请输入素材名称');await api('/api/library/rename',{library:id,name:name.trim()});await refresh();toast('素材已重命名')})}
+
+function askDeleteIdentity(id){for(let panel of $('libraryCards').querySelectorAll('.identity-delete'))panel.classList.add('hidden');$('delete-'+id).classList.remove('hidden')}
+
+function cancelDeleteIdentity(id){$('delete-'+id).classList.add('hidden')}
+
+async function deleteIdentity(id,button){button.disabled=true;await act(async()=>{await api('/api/library/delete',{library:id,confirmed:true});await refresh();toast('人物与音色已移入E盘回收站，可在下方恢复')});button.disabled=false}
+
+async function restoreIdentity(id,button){button.disabled=true;await act(async()=>{await api('/api/library/restore',{library:id});await refresh();toast('人物与音色已恢复到素材库')});button.disabled=false}
+
+function renderLibraryTrash(){let items=state.library_trash||[];$('libraryTrashCount').textContent=items.length;$('libraryTrashItems').innerHTML=items.length?items.map(item=>'<div class="trash-row"><div><strong>'+esc(item.name)+'</strong><small>删除时间：'+esc(item.deleted_at||'未记录')+'</small></div><button aria-label="恢复'+esc(item.name)+'" onclick="restoreIdentity(\''+item.id+'\',this)">恢复素材</button></div>').join(''):'<p class="note">回收站为空</p>'}
+
+async function addIdentity(){let button=$('libraryAddButton');await act(async()=>{let name=$('libraryNewName').value.trim(),person=$('libraryPerson').files[0],voice=$('libraryVoice').files[0];if(!name||!person||!voice)throw Error('请填写名称，并选择人物视频与音色音频');button.disabled=true;try{let item=await api('/api/library/create',{name});for(let [role,file] of [['person',person],['voice',voice]]){$('libraryUploadStatus').textContent='正在保存'+(role==='person'?'人物视频':'音色音频')+'到E盘……';await transferFile('/api/library/upload?library='+item.id+'&role='+role+'&name='+encodeURIComponent(file.name),file,(percent,loaded)=>uploadView($('libraryUploadStatus'),file,percent===100?'文件已传送100%，正在保存到E盘……':'正在上传：'+percent+'% · '+fileSize(loaded)+' / '+fileSize(file.size),percent))}$('libraryUploadStatus').textContent='已保存，下面可以预览和使用。';$('libraryNewName').value='';$('libraryPerson').value='';$('libraryVoice').value='';await refresh();toast('人物与音色已保存，下次打开仍可使用')}finally{button.disabled=false}})}
+
+function filterStyles(){styleRenderKey='';renderStyles()}
+
+function filteredStyles(kind){let filter=$(kind+'Filter')?.value||'all';return state.styles[kind].filter(item=>filter==='all'||item.category===filter)}
+
+function renderStyles(){if(!state.styles||!current)return;syncWardrobeCatalogLabels();if(typeof renderAppearance==='function')renderAppearance();let key=JSON.stringify([state.styles,$('wardrobeFilter').value,$('sceneFilter').value,$('wardrobe').value,$('scene').value,current.assets.wardrobe_image,current.assets.scene_image]);if(typeof renderTourLook==='function')renderTourLook();if(key===styleRenderKey)return;styleRenderKey=key;for(let kind of ['wardrobe','scene']){let value=$(kind).value;$(kind+'Count').textContent='显示 '+filteredStyles(kind).length+' 款；筛选只改变展示，选好后点应用保存。';$(kind+'Cards').innerHTML=filteredStyles(kind).map(item=>'<button class="style-choice" type="button" aria-label="选择'+esc(item.title)+'" aria-pressed="'+(value===item.description)+'" onclick="selectStyle(\''+kind+'\',\''+item.id+'\')"><img src="'+item.image+'" alt="'+esc(item.title)+'款式示意图" loading="lazy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.tags)+'</small></button>').join('')}$('customStyleImages').innerHTML=['wardrobe_image','scene_image'].filter(role=>current.assets[role]).map(role=>'<div><span class="identity-preview-tag">'+(role==='scene_image'?'场景':'服装')+'选款照片 · 请完善下方文字</span><img alt="'+(role==='scene_image'?'场景':'服装')+'选款照片" src="'+media(current.assets[role])+'"></div>').join('');}
+
+function selectStyle(kind,id){let item=state.styles[kind].find(s=>s.id===id);if(!item)return;preset(kind,item.description);renderStyles();}
+
+
+
+function preset(id,value){if(value){$(id).value=value;dirty=true;if(typeof renderAppearance==='function')renderAppearance()}}
+
+function randomize(){if(tourSelected()){randomizeTourLook();return}for(let kind of ['wardrobe','scene']){let all=filteredStyles(kind);if(!all.length)all=state.styles[kind];let list=all.filter(item=>item.description!==$(kind).value);if(!list.length)list=all;let item=list[Math.floor(Math.random()*list.length)];selectStyle(kind,item.id)}toast('已选新搭配，请点击“保存全部修改”；已有视频请在当前任务重新制作')}
+
+function showSettings(){$('jimengUrl').value=state.settings.url;$('voiceModel').value=state.settings.voice_model;$('settingsModal').classList.remove('hidden')}function hideSettings(){$('settingsModal').classList.add('hidden')}
+
+async function saveSettings(){await act(async()=>{await api('/api/settings',{url:$('jimengUrl').value,voice_model:$('voiceModel').value});await refresh();hideSettings();toast('设置已保存；新的即梦地址在重新打开浏览器后使用')})}
+
+document.addEventListener('input',e=>{if(e.target.closest('#editor')&&!e.target.matches('[type=file],[type=checkbox],#budget,#template,#wardrobeFilter,#sceneFilter')){dirty=true;if(typeof renderAppearance==='function')renderAppearance()}});
+
+async function poll(){if(polling||identitySwitching||uploading||savingAll)return;polling=true;let version=identityVersion;try{await refresh();if(identitySwitching||uploading||version!==identityVersion)return;if(current){let t=await api('/api/task?id='+current.id);if(identitySwitching||uploading||version!==identityVersion)return;let changed=t.round_key!==current.round_key||t.updated!==current.updated||t.script!==current.script||t.status!==current.status||t.events.length!==current.events.length;let wasActive=['running','reviewing','assembling','transcribing','calibrating'].includes(current.status);current=t;if(changed&&!dirty)render(true);else if(!dirty)render(false)}}catch(e){console.warn(e)}finally{polling=false}}
+
+</script><script src="/unified-save.js"></script><script src="/editor-draft.js"></script><script>
+
+act(initializeEditor);setInterval(poll,3000);
+
+</script></body></html>

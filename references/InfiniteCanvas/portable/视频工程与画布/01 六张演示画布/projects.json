@@ -1,0 +1,1517 @@
+{
+  "app": "infinite-canvas",
+  "version": 3,
+  "exportedAt": "2026-12-19T05:46:31.661Z",
+  "projects": [
+    {
+      "project": {
+        "id": "capture-2",
+        "title": "深度捕捉 · 宠物三组合集",
+        "createdAt": "2026-12-19T07:12:04.652Z",
+        "updatedAt": "2026-12-19T07:12:04.652Z",
+        "viewport": {
+          "k": 1,
+          "x": 0,
+          "y": 0
+        },
+        "backgroundMode": "lines",
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "nodes": [
+          {
+            "id": "node-12971c5820f31293f458821b",
+            "type": "video",
+            "title": "原片 · 宠物三组合集",
+            "position": {
+              "x": 397,
+              "y": 225
+            },
+            "width": 236.25,
+            "height": 420,
+            "metadata": {
+              "storageKey": "video:depth-pair-12971c5820f31293f458821b",
+              "status": "success",
+              "content": "",
+              "mimeType": "video/mp4",
+              "bytes": 36281965,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 41667
+            }
+          },
+          {
+            "id": "node-762120ca0f2fbb6e0c0af054",
+            "type": "video",
+            "title": "深度捕捉 · 宠物三组合集",
+            "position": {
+              "x": 806,
+              "y": 225
+            },
+            "width": 236.25,
+            "height": 420,
+            "metadata": {
+              "storageKey": "video:depth-pair-762120ca0f2fbb6e0c0af054",
+              "status": "success",
+              "content": "",
+              "mimeType": "video/mp4",
+              "bytes": 5897075,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 41667
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "link-capture-2",
+            "fromNodeId": "node-12971c5820f31293f458821b",
+            "toNodeId": "node-762120ca0f2fbb6e0c0af054",
+            "referenceOrder": 0
+          }
+        ],
+        "agentConfig": null,
+        "chatSessions": []
+      },
+      "files": [
+        {
+          "storageKey": "video:depth-pair-12971c5820f31293f458821b",
+          "path": "projects/capture-2/files/12971c5820f31293f458821b.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 36281965
+        },
+        {
+          "storageKey": "video:depth-pair-762120ca0f2fbb6e0c0af054",
+          "path": "projects/capture-2/files/762120ca0f2fbb6e0c0af054.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 5897075
+        }
+      ]
+    },
+    {
+      "project": {
+        "id": "capture-1",
+        "title": "深度捕捉 · 运营方法论",
+        "createdAt": "2026-12-19T07:12:04.652Z",
+        "updatedAt": "2026-12-19T07:12:04.652Z",
+        "viewport": {
+          "k": 1,
+          "x": 0,
+          "y": 0
+        },
+        "backgroundMode": "lines",
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "nodes": [
+          {
+            "id": "node-276fef1584d7ce8f41af5ebf",
+            "type": "video",
+            "title": "原片 · 运营方法论",
+            "position": {
+              "x": 397,
+              "y": 225
+            },
+            "width": 236.25,
+            "height": 420,
+            "metadata": {
+              "storageKey": "video:depth-pair-276fef1584d7ce8f41af5ebf",
+              "status": "success",
+              "content": "",
+              "mimeType": "video/mp4",
+              "bytes": 23848139,
+              "naturalWidth": 576,
+              "naturalHeight": 1024,
+              "durationMs": 138433
+            }
+          },
+          {
+            "id": "node-0032f7b6cc2ab120fe03cfb4",
+            "type": "video",
+            "title": "深度捕捉 · 运营方法论",
+            "position": {
+              "x": 806,
+              "y": 225
+            },
+            "width": 236.25,
+            "height": 420,
+            "metadata": {
+              "storageKey": "video:depth-pair-0032f7b6cc2ab120fe03cfb4",
+              "status": "success",
+              "content": "",
+              "mimeType": "video/mp4",
+              "bytes": 21598430,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 138433
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "link-capture-1",
+            "fromNodeId": "node-276fef1584d7ce8f41af5ebf",
+            "toNodeId": "node-0032f7b6cc2ab120fe03cfb4",
+            "referenceOrder": 0
+          }
+        ],
+        "agentConfig": null,
+        "chatSessions": []
+      },
+      "files": [
+        {
+          "storageKey": "video:depth-pair-276fef1584d7ce8f41af5ebf",
+          "path": "projects/capture-1/files/276fef1584d7ce8f41af5ebf.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 23848139
+        },
+        {
+          "storageKey": "video:depth-pair-0032f7b6cc2ab120fe03cfb4",
+          "path": "projects/capture-1/files/0032f7b6cc2ab120fe03cfb4.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 21598430
+        }
+      ]
+    },
+    {
+      "project": {
+        "id": "ijHJIi8G440GPuDgnBT2J",
+        "title": "深度复刻 · 02_feeder · 复刻",
+        "createdAt": "2026-12-19T04:46:18.012Z",
+        "updatedAt": "2026-12-19T04:46:18.644Z",
+        "nodes": [
+          {
+            "id": "Zr2G_x7Jr88EH5BrbsL1h",
+            "type": "video",
+            "title": "原片 · 02_feeder.mp4",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "width": 169,
+            "height": 300,
+            "metadata": {
+              "status": "success",
+              "mimeType": "video/mp4",
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12733,
+              "content": "",
+              "storageKey": "video:feeder-91fa973e7ca9b81d3415",
+              "bytes": 6863028
+            }
+          },
+          {
+            "id": "iULPSD00kPHtY9JkzRYuG",
+            "type": "image",
+            "title": "外观图 1 · rag_side.jpg",
+            "position": {
+              "x": 0,
+              "y": 365
+            },
+            "width": 145,
+            "height": 180,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:feeder-90b936df74f81b511b6f",
+              "mimeType": "image/jpeg",
+              "naturalWidth": 446,
+              "naturalHeight": 555,
+              "bytes": 65515
+            }
+          },
+          {
+            "id": "nu-TJ45-Nx-TbeiYB4vGM",
+            "type": "video",
+            "title": "深度参考 · 12.73 秒",
+            "position": {
+              "x": 410,
+              "y": 0
+            },
+            "width": 169,
+            "height": 300,
+            "metadata": {
+              "status": "success",
+              "mimeType": "video/mp4",
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12733,
+              "bytes": 2326769,
+              "content": "",
+              "storageKey": "video:feeder-27cde83e4a20c809e5f7"
+            }
+          },
+          {
+            "id": "xm3DXt2JeQJ4hhyU_UbLU",
+            "type": "text",
+            "title": "复刻提示词",
+            "position": {
+              "x": 410,
+              "y": 486
+            },
+            "width": 440,
+            "height": 268,
+            "metadata": {
+              "content": "视频1是近白远黑的深度参考。跟随主体动作、物体接触、遮挡、构图和镜头节奏，输出自然彩色画面，避免灰度、轮廓线和深度图叠层。\n主体与商品外观以图片1为准，保持跨镜一致。\n主角换成图 1 的布偶猫，跟随原片的猫爪动作和机位，保留黄色小鸭漏食玩具。\n0.00–0.53 秒，跟随参考运动\n0.53–3.00 秒，跟随参考运动\n3.00–4.13 秒，跟随参考运动\n4.13–11.73 秒，旋转\n11.73–12.73 秒，跟随参考运动",
+              "status": "success",
+              "fontSize": 16
+            }
+          },
+          {
+            "id": "g_F9C76kNscStm90XrIYn",
+            "type": "video",
+            "title": "深度复刻 · 待生成",
+            "position": {
+              "x": 960,
+              "y": 172
+            },
+            "width": 231,
+            "height": 410,
+            "metadata": {
+              "status": "idle",
+              "content": "",
+              "scriptTemplate": true,
+              "size": "720x1280",
+              "seconds": "13",
+              "vquality": "720",
+              "generateAudio": "true",
+              "multiShot": "false",
+              "prompt": "按连接的深度参考和拍摄要求生成视频。"
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "7VaLZhbRK_DE5DTzG7lUd",
+            "fromNodeId": "Zr2G_x7Jr88EH5BrbsL1h",
+            "toNodeId": "nu-TJ45-Nx-TbeiYB4vGM",
+            "referenceOrder": 0
+          },
+          {
+            "id": "VU0QGE7fNrclCRvj7TQ8U",
+            "fromNodeId": "nu-TJ45-Nx-TbeiYB4vGM",
+            "toNodeId": "g_F9C76kNscStm90XrIYn",
+            "referenceOrder": 0
+          },
+          {
+            "id": "Kyulu6PC_IcpHTseEXE5j",
+            "fromNodeId": "xm3DXt2JeQJ4hhyU_UbLU",
+            "toNodeId": "g_F9C76kNscStm90XrIYn",
+            "referenceOrder": 1
+          },
+          {
+            "id": "l75cEjL31t44rUbmR4dod",
+            "fromNodeId": "iULPSD00kPHtY9JkzRYuG",
+            "toNodeId": "g_F9C76kNscStm90XrIYn",
+            "referenceOrder": 2
+          }
+        ],
+        "chatSessions": [],
+        "activeChatId": null,
+        "agentConfig": null,
+        "autoTitlePending": false,
+        "backgroundMode": "dots",
+        "showImageInfo": false,
+        "viewport": {
+          "x": 154.51193633952255,
+          "y": 92,
+          "k": 0.9496021220159151
+        },
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "agentPanel": {
+          "open": false,
+          "width": 390
+        }
+      },
+      "files": [
+        {
+          "storageKey": "video:feeder-91fa973e7ca9b81d3415",
+          "path": "projects/ijHJIi8G440GPuDgnBT2J/files/source.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 6863028
+        },
+        {
+          "storageKey": "image:feeder-90b936df74f81b511b6f",
+          "path": "projects/ijHJIi8G440GPuDgnBT2J/files/rag_side.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 65515
+        },
+        {
+          "storageKey": "video:feeder-27cde83e4a20c809e5f7",
+          "path": "projects/ijHJIi8G440GPuDgnBT2J/files/depth.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 2326769
+        }
+      ]
+    },
+    {
+      "project": {
+        "id": "882d997b7384aa3431663",
+        "title": "03 · 布偶猫与蓝白大象抓球",
+        "createdAt": "2026-12-19T05:46:31.661Z",
+        "updatedAt": "2026-12-19T05:46:31.661Z",
+        "nodes": [
+          {
+            "id": "d6231cb5977571828bc9a",
+            "type": "video",
+            "title": "原片 · 12.80 秒",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-a80aae05b30c323b2195fea6",
+              "mimeType": "video/mp4",
+              "bytes": 2106284,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12800
+            }
+          },
+          {
+            "id": "163f4cada2e8511db2f04",
+            "type": "video",
+            "title": "深度动捕 · LibTV",
+            "position": {
+              "x": 292,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-db1379ec403aa4b94a45333c",
+              "mimeType": "video/mp4",
+              "bytes": 1393655,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 12800
+            }
+          },
+          {
+            "id": "bc27b9cc0525afae03731",
+            "type": "text",
+            "title": "复刻提示词 · 按条seedance2.5-720",
+            "position": {
+              "x": 0,
+              "y": 420
+            },
+            "width": 490,
+            "height": 374,
+            "metadata": {
+              "status": "success",
+              "content": "严格按照@视频1这条深度动作捕捉片逐帧生成全彩实拍。只使用它的镜头、物距、运动轨迹和时间。角色必须是@图片3和@图片4同一只白色长毛海豹双色布偶猫，深棕双耳与眼罩，白色倒V脸，蓝眼睛，白胸白前爪。全片唯一玩具为@图片1和@图片2的实物，两片浅木色大象轮廓侧板，带弧形象鼻、象耳刻线和拱门状腿，架在地板上，蓝白麻绳球套在横向木轴中央。近侧清楚露出大象形木板，不要三角侧板。场景纹理参照@图片5的原木猫跑轮、@图片6的白墙黑色踢脚线、@图片7的灰色石纹砖。所有图片只指定材质外观。构图距离只用@视频1，每一帧的空地面积、角色和球的相对大小、镜头视角、时间节奏不变，保持猫和木架全身入画、大量留白，不靠近、不追加特写。三镜均是猫坐在原地，身体后脚不动，两只前爪快速轮流从球顶往下扒，爪子接触球，球在固定横轴上高速转动、蓝白纹理运动模糊。第一镜0到4.77秒略俯正面中景，猫在右侧，球在下方中间，猫耳尖处于画面高度的三分之一，球直径仅占画宽25%，3.75秒低头往左看。4.77秒硬切到侧面机位，猫在右球在左，双爪连续扒球，7.4秒身体前倾。9.47秒硬切贴地正面远景，猫和球架合计只占画面高度四成，露出大量地面，12.3秒前爪停下迅速向左转头，球惯性继续转。自然室内光，真实的影子和接地关系，毛发边缘自然柔和。不要灰度图、贴纸、特效、字幕、文字、标识、水印和片尾。",
+              "fontSize": 17
+            }
+          },
+          {
+            "id": "aa41ee81fab62379b5821",
+            "type": "image",
+            "title": "1 象架",
+            "position": {
+              "x": 541,
+              "y": 34
+            },
+            "width": 126,
+            "height": 126,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-c54a416ee55eac1828b0eeed",
+              "mimeType": "image/jpeg",
+              "bytes": 123085,
+              "naturalWidth": 584,
+              "naturalHeight": 584
+            }
+          },
+          {
+            "id": "57308e8729df5d8a1179c",
+            "type": "image",
+            "title": "2 抓球",
+            "position": {
+              "x": 758,
+              "y": 0
+            },
+            "width": 109,
+            "height": 110,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-a85275cd8afd83b4b97d1b78",
+              "mimeType": "image/jpeg",
+              "bytes": 297240,
+              "naturalWidth": 874,
+              "naturalHeight": 880
+            }
+          },
+          {
+            "id": "8cc00ab697edc07a30b24",
+            "type": "image",
+            "title": "3 布偶",
+            "position": {
+              "x": 570,
+              "y": 229
+            },
+            "width": 69,
+            "height": 122,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-a6b27551981788160cc5b2f7",
+              "mimeType": "image/jpeg",
+              "bytes": 281196,
+              "naturalWidth": 720,
+              "naturalHeight": 1280
+            }
+          },
+          {
+            "id": "8722bef25fe167a015d90",
+            "type": "image",
+            "title": "4 侧脸",
+            "position": {
+              "x": 728,
+              "y": 358
+            },
+            "width": 77,
+            "height": 96,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-90b936df74f81b511b6f5d3e",
+              "mimeType": "image/jpeg",
+              "bytes": 65515,
+              "naturalWidth": 446,
+              "naturalHeight": 555
+            }
+          },
+          {
+            "id": "014aa4d6301e29aa26782",
+            "type": "image",
+            "title": "5 跑轮",
+            "position": {
+              "x": 538,
+              "y": 462
+            },
+            "width": 132,
+            "height": 70,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-f25948d14bead10ee6e8c6cd",
+              "mimeType": "image/jpeg",
+              "bytes": 64308,
+              "naturalWidth": 720,
+              "naturalHeight": 380
+            }
+          },
+          {
+            "id": "045cb3a7a5237963994e7",
+            "type": "image",
+            "title": "6 墙角",
+            "position": {
+              "x": 593,
+              "y": 638
+            },
+            "width": 22,
+            "height": 117,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-8e394092153503b8a7099067",
+              "mimeType": "image/jpeg",
+              "bytes": 76632,
+              "naturalWidth": 238,
+              "naturalHeight": 1280
+            }
+          },
+          {
+            "id": "37eeec9633cf5272e2d85",
+            "type": "image",
+            "title": "7 地砖",
+            "position": {
+              "x": 740,
+              "y": 729
+            },
+            "width": 127,
+            "height": 46,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-a841c1bc17836a57f1d264f5",
+              "mimeType": "image/jpeg",
+              "bytes": 89624,
+              "naturalWidth": 720,
+              "naturalHeight": 260
+            }
+          },
+          {
+            "id": "29ab699e69783e5c2f4ea",
+            "type": "video",
+            "title": "复刻成片 · 蓝白大象抓球",
+            "position": {
+              "x": 1020,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-9a5d3da7eb4faf1b402370b2",
+              "mimeType": "video/mp4",
+              "bytes": 5962029,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12800,
+              "seconds": "13",
+              "size": "720x1280",
+              "vquality": "720",
+              "model": "按条seedance2.5-720"
+            }
+          },
+          {
+            "id": "aed07bd0f55066ca9b0c3",
+            "type": "video",
+            "title": "左右对比 · 原片与成片",
+            "position": {
+              "x": 1400,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-8dc6f146673a43f2fc1170f2",
+              "mimeType": "video/mp4",
+              "bytes": 8332329,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 12800
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "252d76c2772d3c7148d22",
+            "fromNodeId": "d6231cb5977571828bc9a",
+            "toNodeId": "163f4cada2e8511db2f04",
+            "referenceOrder": 0
+          },
+          {
+            "id": "5c9aeca8ef3f820781781",
+            "fromNodeId": "163f4cada2e8511db2f04",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 0
+          },
+          {
+            "id": "ca7ec341afa9eb07986eb",
+            "fromNodeId": "bc27b9cc0525afae03731",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 1
+          },
+          {
+            "id": "4c2404f803fda9b914b92",
+            "fromNodeId": "aa41ee81fab62379b5821",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 2
+          },
+          {
+            "id": "309e7108705190b35dbd5",
+            "fromNodeId": "57308e8729df5d8a1179c",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 3
+          },
+          {
+            "id": "b958f4a85fd4838025287",
+            "fromNodeId": "8cc00ab697edc07a30b24",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 4
+          },
+          {
+            "id": "c2152296e7c380f57f414",
+            "fromNodeId": "8722bef25fe167a015d90",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 5
+          },
+          {
+            "id": "1ef4548da77838ad7bdc4",
+            "fromNodeId": "014aa4d6301e29aa26782",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 6
+          },
+          {
+            "id": "bd0077a5878df6b5f5f36",
+            "fromNodeId": "045cb3a7a5237963994e7",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 7
+          },
+          {
+            "id": "c2032e51bfc85660b06da",
+            "fromNodeId": "37eeec9633cf5272e2d85",
+            "toNodeId": "29ab699e69783e5c2f4ea",
+            "referenceOrder": 8
+          },
+          {
+            "id": "667d2793f135e12260716",
+            "fromNodeId": "29ab699e69783e5c2f4ea",
+            "toNodeId": "aed07bd0f55066ca9b0c3",
+            "referenceOrder": 0
+          }
+        ],
+        "chatSessions": [],
+        "activeChatId": null,
+        "agentConfig": null,
+        "autoTitlePending": false,
+        "backgroundMode": "dots",
+        "showImageInfo": false,
+        "viewport": {
+          "x": 51,
+          "y": 98,
+          "k": 0.785
+        },
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "agentPanel": {
+          "open": false,
+          "width": 390
+        }
+      },
+      "files": [
+        {
+          "storageKey": "video:pet-remake-a80aae05b30c323b2195fea6",
+          "path": "projects/882d997b7384aa3431663/files/source.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 2106284
+        },
+        {
+          "storageKey": "video:pet-remake-db1379ec403aa4b94a45333c",
+          "path": "projects/882d997b7384aa3431663/files/motion.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 1393655
+        },
+        {
+          "storageKey": "image:pet-remake-c54a416ee55eac1828b0eeed",
+          "path": "projects/882d997b7384aa3431663/files/ref-1.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 123085
+        },
+        {
+          "storageKey": "image:pet-remake-a85275cd8afd83b4b97d1b78",
+          "path": "projects/882d997b7384aa3431663/files/ref-2.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 297240
+        },
+        {
+          "storageKey": "image:pet-remake-a6b27551981788160cc5b2f7",
+          "path": "projects/882d997b7384aa3431663/files/ref-3.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 281196
+        },
+        {
+          "storageKey": "image:pet-remake-90b936df74f81b511b6f5d3e",
+          "path": "projects/882d997b7384aa3431663/files/ref-4.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 65515
+        },
+        {
+          "storageKey": "image:pet-remake-f25948d14bead10ee6e8c6cd",
+          "path": "projects/882d997b7384aa3431663/files/ref-5.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 64308
+        },
+        {
+          "storageKey": "image:pet-remake-8e394092153503b8a7099067",
+          "path": "projects/882d997b7384aa3431663/files/ref-6.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 76632
+        },
+        {
+          "storageKey": "image:pet-remake-a841c1bc17836a57f1d264f5",
+          "path": "projects/882d997b7384aa3431663/files/ref-7.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 89624
+        },
+        {
+          "storageKey": "video:pet-remake-9a5d3da7eb4faf1b402370b2",
+          "path": "projects/882d997b7384aa3431663/files/final.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 5962029
+        },
+        {
+          "storageKey": "video:pet-remake-8dc6f146673a43f2fc1170f2",
+          "path": "projects/882d997b7384aa3431663/files/comparison.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 8332329
+        }
+      ]
+    },
+    {
+      "project": {
+        "id": "9b7c4c01b56a07bf579a4",
+        "title": "02 · 橘白猫与红色漏食玩具",
+        "createdAt": "2026-12-19T05:46:31.661Z",
+        "updatedAt": "2026-12-19T05:46:31.661Z",
+        "nodes": [
+          {
+            "id": "1fe2e15fb3dd757f894d0",
+            "type": "video",
+            "title": "原片 · 12.73 秒",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-8218f13d58313bfa43a7f7ae",
+              "mimeType": "video/mp4",
+              "bytes": 2528415,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12733
+            }
+          },
+          {
+            "id": "438dee57dad51a1015586",
+            "type": "video",
+            "title": "深度动捕 · LibTV",
+            "position": {
+              "x": 292,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-4a47debfcf932755dc442b37",
+              "mimeType": "video/mp4",
+              "bytes": 2324207,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 12733
+            }
+          },
+          {
+            "id": "53d2fc46f6a74d8716fd7",
+            "type": "text",
+            "title": "复刻提示词 · 按条seedance2.5-720",
+            "position": {
+              "x": 0,
+              "y": 420
+            },
+            "width": 490,
+            "height": 374,
+            "metadata": {
+              "status": "success",
+              "content": "将@视频1逐帧深度图还原成一条全彩自然手机实拍视频，严格跟随它的镜头距离、视角、构图、主体轮廓、脚步、爪子、尾巴和头部运动速度、停顿、焦距和切镜点。逐帧对应，完整保留深度图里上下的环境留白、前景大片木地板及玩具占画比，不拉近、无特写、无额外运镜。猫的品种、花色、体型和白色长脖鹅毛绒帽如@图片2到@图片5，只有一只橘白矮脚猫，白毛为主、两块橘斑和橘尾，帽子随低头摆动。地上的鸭形机械漏食玩具全程严格按@图片1，圆润鲜红塑料机身、白眼黑瞳、红色尾部按压踏板、装小粒干粮的透明半球罩。猫用前爪下压踏板时释放一颗小猫粮，掉在玩具前面。0到4.13秒为正面低机位全景，猫从后面靠近，0.7秒按下踏板，1.7秒粮粒弹出，猫跟着低头到前方地板吃。4.13秒硬切侧面中远景，猫在右侧，红玩具在左前方。再按、停顿观察，10.9秒和11.27秒再次出粮，11.5秒猫从后面绕至玩具左前方俯身吃，微微跟拍结束。统一换到有人居住的真实客厅，橡木地板，背景有浅米色织物沙发、自然褶皱的靠垫。窗侧柔光同时照在毛发、地面、沙发和塑料外壳，爪下接地阴影和地面微弱反光随动作同步。保留手机曝光和景深，边缘柔和细毛与真实运动模糊。无抠图感、无灰度图、没有黄色玩具，不要字幕、文字、标志、贴纸、水印、片尾和慢动作。",
+              "fontSize": 17
+            }
+          },
+          {
+            "id": "cbd78f47f00e12b2134d1",
+            "type": "image",
+            "title": "1 漏食玩具",
+            "position": {
+              "x": 535,
+              "y": 28
+            },
+            "width": 148,
+            "height": 132,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-76ee50ac443973ccfea04813",
+              "mimeType": "image/jpeg",
+              "bytes": 110894,
+              "naturalWidth": 543,
+              "naturalHeight": 484
+            }
+          },
+          {
+            "id": "f501899653278f41eef0a",
+            "type": "image",
+            "title": "2 鹅帽",
+            "position": {
+              "x": 776,
+              "y": 0
+            },
+            "width": 124,
+            "height": 124,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-82b51a904eb76340d2b5d633",
+              "mimeType": "image/jpeg",
+              "bytes": 143312,
+              "naturalWidth": 596,
+              "naturalHeight": 597
+            }
+          },
+          {
+            "id": "f3697e694e5a4f869745b",
+            "type": "image",
+            "title": "3 按压",
+            "position": {
+              "x": 558,
+              "y": 289
+            },
+            "width": 155,
+            "height": 210,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-8580bcdd2bb2b742be9c280e",
+              "mimeType": "image/jpeg",
+              "bytes": 180033,
+              "naturalWidth": 502,
+              "naturalHeight": 679
+            }
+          },
+          {
+            "id": "629335b184393d5911316",
+            "type": "image",
+            "title": "4 侧面",
+            "position": {
+              "x": 544,
+              "y": 633
+            },
+            "width": 129,
+            "height": 128,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-468b05be931f2ea37c7645a8",
+              "mimeType": "image/jpeg",
+              "bytes": 139295,
+              "naturalWidth": 559,
+              "naturalHeight": 554
+            }
+          },
+          {
+            "id": "01ff512827de8afe5a526",
+            "type": "image",
+            "title": "5 进食",
+            "position": {
+              "x": 796,
+              "y": 687
+            },
+            "width": 96,
+            "height": 112,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-45f80fb4ade9d7870206a951",
+              "mimeType": "image/jpeg",
+              "bytes": 162742,
+              "naturalWidth": 604,
+              "naturalHeight": 708
+            }
+          },
+          {
+            "id": "ed816416874d4eba9e88a",
+            "type": "video",
+            "title": "复刻成片 · 红色漏食玩具",
+            "position": {
+              "x": 1020,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-dbc0d23eb3731ba3a7ddfdf6",
+              "mimeType": "video/mp4",
+              "bytes": 15827109,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 12733,
+              "seconds": "13",
+              "size": "720x1280",
+              "vquality": "720",
+              "model": "按条seedance2.5-720"
+            }
+          },
+          {
+            "id": "7b2a1f503f8c6141275b4",
+            "type": "video",
+            "title": "左右对比 · 原片与成片",
+            "position": {
+              "x": 1400,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-53555a9846fcce46e5b6c039",
+              "mimeType": "video/mp4",
+              "bytes": 13461432,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 12733
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "fcd499abc6fb5f8dd64c7",
+            "fromNodeId": "1fe2e15fb3dd757f894d0",
+            "toNodeId": "438dee57dad51a1015586",
+            "referenceOrder": 0
+          },
+          {
+            "id": "699fb99a5ba31b2b3aea0",
+            "fromNodeId": "438dee57dad51a1015586",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 0
+          },
+          {
+            "id": "08e2ab99b232adfa557f5",
+            "fromNodeId": "53d2fc46f6a74d8716fd7",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 1
+          },
+          {
+            "id": "0b3fdd1f2ca13bfa94d29",
+            "fromNodeId": "cbd78f47f00e12b2134d1",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 2
+          },
+          {
+            "id": "2113f07ffa245f13e5bab",
+            "fromNodeId": "f501899653278f41eef0a",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 3
+          },
+          {
+            "id": "a502a4e018d742627f17b",
+            "fromNodeId": "f3697e694e5a4f869745b",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 4
+          },
+          {
+            "id": "63c63f10e9308dd2aa953",
+            "fromNodeId": "629335b184393d5911316",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 5
+          },
+          {
+            "id": "cd71a15a63a16e65398cb",
+            "fromNodeId": "01ff512827de8afe5a526",
+            "toNodeId": "ed816416874d4eba9e88a",
+            "referenceOrder": 6
+          },
+          {
+            "id": "8fdad2a200273b2aeab49",
+            "fromNodeId": "ed816416874d4eba9e88a",
+            "toNodeId": "7b2a1f503f8c6141275b4",
+            "referenceOrder": 0
+          }
+        ],
+        "chatSessions": [],
+        "activeChatId": null,
+        "agentConfig": null,
+        "autoTitlePending": false,
+        "backgroundMode": "dots",
+        "showImageInfo": false,
+        "viewport": {
+          "x": 51,
+          "y": 98,
+          "k": 0.785
+        },
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "agentPanel": {
+          "open": false,
+          "width": 390
+        }
+      },
+      "files": [
+        {
+          "storageKey": "video:pet-remake-8218f13d58313bfa43a7f7ae",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/source.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 2528415
+        },
+        {
+          "storageKey": "video:pet-remake-4a47debfcf932755dc442b37",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/motion.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 2324207
+        },
+        {
+          "storageKey": "image:pet-remake-76ee50ac443973ccfea04813",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/ref-1.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 110894
+        },
+        {
+          "storageKey": "image:pet-remake-82b51a904eb76340d2b5d633",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/ref-2.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 143312
+        },
+        {
+          "storageKey": "image:pet-remake-8580bcdd2bb2b742be9c280e",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/ref-3.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 180033
+        },
+        {
+          "storageKey": "image:pet-remake-468b05be931f2ea37c7645a8",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/ref-4.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 139295
+        },
+        {
+          "storageKey": "image:pet-remake-45f80fb4ade9d7870206a951",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/ref-5.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 162742
+        },
+        {
+          "storageKey": "video:pet-remake-dbc0d23eb3731ba3a7ddfdf6",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/final.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 15827109
+        },
+        {
+          "storageKey": "video:pet-remake-53555a9846fcce46e5b6c039",
+          "path": "projects/9b7c4c01b56a07bf579a4/files/comparison.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 13461432
+        }
+      ]
+    },
+    {
+      "project": {
+        "id": "4573eab47dc7414807ad0",
+        "title": "01 · 圣诞帽围脖（商品修正版）",
+        "createdAt": "2026-12-19T05:46:31.661Z",
+        "updatedAt": "2026-12-19T05:46:31.661Z",
+        "nodes": [
+          {
+            "id": "5ff17d0e5022c59544290",
+            "type": "video",
+            "title": "原片 · 16.13 秒",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-f545d4abe78c537241a1c970",
+              "mimeType": "video/mp4",
+              "bytes": 11432915,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 16133
+            }
+          },
+          {
+            "id": "ae9b2cbbb284c9f0d56c2",
+            "type": "video",
+            "title": "深度动捕 · 去字幕",
+            "position": {
+              "x": 292,
+              "y": 0
+            },
+            "width": 198,
+            "height": 352,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-449fdd6e76ca8f508a340282",
+              "mimeType": "video/mp4",
+              "bytes": 5948673,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 16133
+            }
+          },
+          {
+            "id": "36b5598a306eea73cf33c",
+            "type": "text",
+            "title": "复刻提示词 · 按条seedance2.5-720",
+            "position": {
+              "x": 0,
+              "y": 420
+            },
+            "width": 490,
+            "height": 374,
+            "metadata": {
+              "status": "success",
+              "content": "将@视频1的逐帧深度动作捕捉严格还原为全彩真实手机拍摄，保留每帧的视角、焦距、机位距离、猫的位置大小、手和爪的动作方向、每段时长和所有切镜。只按@图片3至@图片7还原这只金渐层圆脸短毛猫、圆形棕色猫抓板、后方红果枝和玩偶。同一只猫，手自然出入画。全片唯一两个配饰款式：@图片1绿色针织圣诞树帽，黄色五角星顶，红色帽边和小绒球；@图片2红底三角围兜，双层白绿钩花波浪花边、深绿色缎带蝴蝶结和中央黄色小挂件。手拿、套头、戴好、近距离展示及摆放的每一条围兜均为@图片2同款，绝无红色长条交叉围巾、红色素围脖、金色字牌。动作逐镜按视频1。0至1.73秒双手拿起花边围兜轻轻套过猫头、整理颈边，露出脸，顺好树帽。1.73至2.70秒戴好抬头。2.70至4.93秒人手牵猫爪拜年。4.93至6.60秒手拿另一件同款围兜靠近镜头展示织纹。6.60至7.40秒换角度转动展示蝴蝶结。7.40至9.30秒切回戴好帽子和围兜的坐姿。9.30至10.50秒举起围兜，10.50至12.07秒双手各持一件同款与佩戴的猫同框。12.07至12.73秒双手从颈侧绕后系好，12.73至13.60秒整理胸前蝴蝶结。13.60至14.90秒下面平铺围兜，14.90秒切回猫正面戴帽围兜抬头收尾。真实毛发、织物形变、均匀室内光影和手部遮挡。禁止灰度输出，完全干净的实拍画面，无任何字幕、文字、字符、贴纸、装饰特效、黑边、水印或片尾。",
+              "fontSize": 17
+            }
+          },
+          {
+            "id": "831e6dccc26cc290ae725",
+            "type": "image",
+            "title": "1 树帽",
+            "position": {
+              "x": 541,
+              "y": 34
+            },
+            "width": 126,
+            "height": 126,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-0e19e3802fa4b8c063b2b059",
+              "mimeType": "image/jpeg",
+              "bytes": 76837,
+              "naturalWidth": 720,
+              "naturalHeight": 720
+            }
+          },
+          {
+            "id": "1f5b65431547560fb276a",
+            "type": "image",
+            "title": "2 围脖",
+            "position": {
+              "x": 758,
+              "y": 0
+            },
+            "width": 110,
+            "height": 110,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-0584b1fd3e063fae92d318b5",
+              "mimeType": "image/jpeg",
+              "bytes": 84036,
+              "naturalWidth": 720,
+              "naturalHeight": 720
+            }
+          },
+          {
+            "id": "b88bdf10389830a2ddad0",
+            "type": "image",
+            "title": "3 金渐层",
+            "position": {
+              "x": 570,
+              "y": 229
+            },
+            "width": 69,
+            "height": 122,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-621f83ef71ab890f12bfd2d3",
+              "mimeType": "image/jpeg",
+              "bytes": 136968,
+              "naturalWidth": 540,
+              "naturalHeight": 960
+            }
+          },
+          {
+            "id": "8c32cbe97eb3777860299",
+            "type": "image",
+            "title": "4 佩戴",
+            "position": {
+              "x": 739,
+              "y": 358
+            },
+            "width": 54,
+            "height": 96,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-fed612d38c442af5bde05821",
+              "mimeType": "image/jpeg",
+              "bytes": 155905,
+              "naturalWidth": 540,
+              "naturalHeight": 960
+            }
+          },
+          {
+            "id": "f67739095bdb3578376ba",
+            "type": "image",
+            "title": "5 正面",
+            "position": {
+              "x": 566,
+              "y": 430
+            },
+            "width": 75,
+            "height": 133,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-e1129568a4a17978c1b61404",
+              "mimeType": "image/jpeg",
+              "bytes": 151825,
+              "naturalWidth": 540,
+              "naturalHeight": 960
+            }
+          },
+          {
+            "id": "ad5acd4584e980144a6a8",
+            "type": "image",
+            "title": "6 猫爪",
+            "position": {
+              "x": 571,
+              "y": 638
+            },
+            "width": 66,
+            "height": 117,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-71f862cf63f8520d3b410314",
+              "mimeType": "image/jpeg",
+              "bytes": 186769,
+              "naturalWidth": 540,
+              "naturalHeight": 960
+            }
+          },
+          {
+            "id": "ef5644e10d8ba4af74da8",
+            "type": "image",
+            "title": "7 展示",
+            "position": {
+              "x": 777,
+              "y": 706
+            },
+            "width": 52,
+            "height": 92,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "image:pet-remake-e4d5dc777506a667696d1e01",
+              "mimeType": "image/jpeg",
+              "bytes": 148974,
+              "naturalWidth": 540,
+              "naturalHeight": 960
+            }
+          },
+          {
+            "id": "b8cb63c2aa897dd933e22",
+            "type": "video",
+            "title": "复刻成片 · 商品修正版",
+            "position": {
+              "x": 1020,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-50ec2a410d1331f9bfe481a2",
+              "mimeType": "video/mp4",
+              "bytes": 11638885,
+              "naturalWidth": 720,
+              "naturalHeight": 1280,
+              "durationMs": 16133,
+              "seconds": "16",
+              "size": "720x1280",
+              "vquality": "720",
+              "model": "按条seedance2.5-720"
+            }
+          },
+          {
+            "id": "744a01841a70f37ae1f72",
+            "type": "video",
+            "title": "左右对比 · 原片与成片",
+            "position": {
+              "x": 1400,
+              "y": 144
+            },
+            "width": 285,
+            "height": 507,
+            "metadata": {
+              "status": "success",
+              "content": "",
+              "storageKey": "video:pet-remake-5439ccef12cf14052ae50be3",
+              "mimeType": "video/mp4",
+              "bytes": 14479107,
+              "naturalWidth": 1080,
+              "naturalHeight": 1920,
+              "durationMs": 16133
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "83550255b73694ab8a127",
+            "fromNodeId": "5ff17d0e5022c59544290",
+            "toNodeId": "ae9b2cbbb284c9f0d56c2",
+            "referenceOrder": 0
+          },
+          {
+            "id": "bcb5fc9b2470307c98959",
+            "fromNodeId": "ae9b2cbbb284c9f0d56c2",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 0
+          },
+          {
+            "id": "f3055875eef01b96e0d50",
+            "fromNodeId": "36b5598a306eea73cf33c",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 1
+          },
+          {
+            "id": "a41a96a8d0dee0715a4cb",
+            "fromNodeId": "831e6dccc26cc290ae725",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 2
+          },
+          {
+            "id": "f1aaa77e7c91b4506534e",
+            "fromNodeId": "1f5b65431547560fb276a",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 3
+          },
+          {
+            "id": "e862ea1fe4753cfe9de01",
+            "fromNodeId": "b88bdf10389830a2ddad0",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 4
+          },
+          {
+            "id": "3fd592bfb45cfd70c55e0",
+            "fromNodeId": "8c32cbe97eb3777860299",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 5
+          },
+          {
+            "id": "a5b8175f31f5084d5aa6d",
+            "fromNodeId": "f67739095bdb3578376ba",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 6
+          },
+          {
+            "id": "d3278c7bf08ecf2c10dc4",
+            "fromNodeId": "ad5acd4584e980144a6a8",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 7
+          },
+          {
+            "id": "ebe2c99bff59b222c50d8",
+            "fromNodeId": "ef5644e10d8ba4af74da8",
+            "toNodeId": "b8cb63c2aa897dd933e22",
+            "referenceOrder": 8
+          },
+          {
+            "id": "f9992f3becf83594dbbd6",
+            "fromNodeId": "b8cb63c2aa897dd933e22",
+            "toNodeId": "744a01841a70f37ae1f72",
+            "referenceOrder": 0
+          }
+        ],
+        "chatSessions": [],
+        "activeChatId": null,
+        "agentConfig": null,
+        "autoTitlePending": false,
+        "backgroundMode": "dots",
+        "showImageInfo": false,
+        "viewport": {
+          "x": 51,
+          "y": 98,
+          "k": 0.785
+        },
+        "sidePanel": {
+          "open": false,
+          "width": 280
+        },
+        "agentPanel": {
+          "open": false,
+          "width": 390
+        }
+      },
+      "files": [
+        {
+          "storageKey": "video:pet-remake-f545d4abe78c537241a1c970",
+          "path": "projects/4573eab47dc7414807ad0/files/source.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 11432915
+        },
+        {
+          "storageKey": "video:pet-remake-449fdd6e76ca8f508a340282",
+          "path": "projects/4573eab47dc7414807ad0/files/motion.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 5948673
+        },
+        {
+          "storageKey": "image:pet-remake-0e19e3802fa4b8c063b2b059",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-1.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 76837
+        },
+        {
+          "storageKey": "image:pet-remake-0584b1fd3e063fae92d318b5",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-2.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 84036
+        },
+        {
+          "storageKey": "image:pet-remake-621f83ef71ab890f12bfd2d3",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-3.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 136968
+        },
+        {
+          "storageKey": "image:pet-remake-fed612d38c442af5bde05821",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-4.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 155905
+        },
+        {
+          "storageKey": "image:pet-remake-e1129568a4a17978c1b61404",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-5.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 151825
+        },
+        {
+          "storageKey": "image:pet-remake-71f862cf63f8520d3b410314",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-6.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 186769
+        },
+        {
+          "storageKey": "image:pet-remake-e4d5dc777506a667696d1e01",
+          "path": "projects/4573eab47dc7414807ad0/files/ref-7.jpg",
+          "mimeType": "image/jpeg",
+          "bytes": 148974
+        },
+        {
+          "storageKey": "video:pet-remake-50ec2a410d1331f9bfe481a2",
+          "path": "projects/4573eab47dc7414807ad0/files/final.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 11638885
+        },
+        {
+          "storageKey": "video:pet-remake-5439ccef12cf14052ae50be3",
+          "path": "projects/4573eab47dc7414807ad0/files/comparison.mp4",
+          "mimeType": "video/mp4",
+          "bytes": 14479107
+        }
+      ]
+    }
+  ]
+}

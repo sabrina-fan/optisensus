@@ -1,0 +1,17 @@
+{
+  "workspaces": {
+    ".": {
+      "entry": [
+        "devices/media/{preview,preview.test}.mts",
+        "tools/migration/{run,preview,imports,contracts.test,browser.spec,playwright.config}.?([mc])ts",
+        "tools/migration/boundary.cjs",
+        "tools/dev/*.mts",
+        "type-tests/*.ts"
+      ],
+      "project": ["**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}", "!references/**", "!**/node_modules/**", "!.cache/**"],
+      "ignoreBinaries": ["ffmpeg", "ffprobe"],
+      "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint"]
+    },
+    "tools/contract-gen": {}
+  }
+}

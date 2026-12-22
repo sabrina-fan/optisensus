@@ -1,0 +1,7 @@
+1:"$Sreact.fragment"
+2:I[589,[],"ClientSegmentRoot"]
+3:I[87586,["8288","static/chunks/8288-649108ba9d508756.js","4384","static/chunks/4384-0ec4c51b7440e057.js","2170","static/chunks/2170-e5217d67f99d8d6e.js","5122","static/chunks/5122-04847f058fbfbc37.js","3618","static/chunks/3618-bff320e66d607315.js","3978","static/chunks/3978-7b56adc9d024983a.js","4505","static/chunks/4505-65cabf3daf728eba.js","8151","static/chunks/8151-1b0c74a0640b8eab.js","7307","static/chunks/7307-904217c2dea229e4.js","2083","static/chunks/2083-1bfdf10eaa1b66b2.js","6119","static/chunks/6119-046fa346331c357e.js","2422","static/chunks/2422-e4d26905e1b6f9f9.js","280","static/chunks/280-492e4bb76053bbe0.js","5057","static/chunks/5057-82a5f1925afbc817.js","3619","static/chunks/3619-350aed63bc5cbcb3.js","5587","static/chunks/5587-fc5af8c76df14222.js","2634","static/chunks/2634-e91ee09d82a7e509.js","5164","static/chunks/5164-90e833187f16802d.js","5932","static/chunks/5932-056e42254619d111.js","2388","static/chunks/app/(admin)/admin/layout-6638415fd7fd5069.js"],"default"]
+4:I[99630,[],""]
+5:I[1380,[],""]
+0:{"rsc":["$","$1","c",{"children":[null,["$","$L2",null,{"Component":"$3","slots":{"children":["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]},"serverProvidedParams":{"params":{},"promises":["$@6"]}}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"zaeQ313ZqVY6rOQrXi4mg"}
+6:"$0:rsc:props:children:1:props:serverProvidedParams:params"

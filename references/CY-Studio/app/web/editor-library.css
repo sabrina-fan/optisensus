@@ -1,0 +1,45 @@
+/* Book editor: compact browser and the same live selection in an expanded view. */
+.cy-lib{display:flex;flex-direction:column;min-width:0;background:var(--paper);height:100%;min-height:285px;max-height:540px;container-type:inline-size}
+.cy-lib-controls{flex:none;padding:10px 11px 8px;border-bottom:1px solid var(--line);display:grid;gap:8px;min-width:0}
+.cy-lib-title,.cy-lib-folder,.cy-lib-search,.cy-lib-summary,.cy-lib-tags,.cy-lib-actions,.cy-lib-bottom,.cy-lib-fields{display:flex;align-items:center;gap:6px;min-width:0}
+.cy-lib-title>strong,.cy-lib-title>h2{margin-right:auto}.cy-lib-title>strong{font-size:13px;white-space:nowrap}
+.cy-lib .button{font-size:12px;gap:4px;min-height:29px;padding:4px 7px;font-weight:600;white-space:nowrap}
+.cy-lib :is(.button,.cy-lib-search) svg{width:15px;height:15px}
+.cy-lib .icon-only,.cy-lib-detail .icon-only,.cy-lib-link .icon-only{min-height:28px;min-width:28px;flex:none;padding:4px;border-color:transparent;color:var(--muted)}
+.cy-lib .icon-only:hover,.cy-lib-detail .icon-only:hover,.cy-lib-link .icon-only:hover{color:var(--green);background:var(--pale)}
+.cy-lib select,.cy-lib .cy-lib-search input[type=search]{min-width:0;font:inherit;font-size:12px;min-height:31px;border-radius:5px;border:1px solid #ccd9d1;padding:5px 6px;color:var(--ink);background:#fff}
+.cy-lib select:focus-visible{outline:2px solid #278564;outline-offset:1px}
+.cy-lib-folder select,.cy-lib-search input{flex:1;width:0;text-overflow:ellipsis}.cy-lib-search{position:relative}
+.cy-lib-search>svg{position:absolute;left:7px;color:#758c80;pointer-events:none}.cy-lib .cy-lib-search input[type=search]{padding-left:27px;background:var(--bg)}
+.cy-lib-summary{justify-content:space-between;color:var(--muted);font-size:11px;min-height:24px;font-variant-numeric:tabular-nums}
+.cy-lib-tags{gap:4px}.cy-lib-tags button{display:block;border:1px solid #d9e5dc;background:#fff;color:var(--muted);padding:2px 8px;border-radius:12px;font:inherit;white-space:nowrap;min-height:23px}
+.cy-lib-tags button:hover,.cy-lib-tags button[aria-pressed=true]{color:var(--green);border-color:#95bba7;background:#e8f4ec}
+.cy-lib-msg{font-size:12px;color:var(--green);line-height:1.6;overflow-wrap:anywhere}.cy-lib-msg.is-error{color:var(--red)}
+.cy-lib-items{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 11px;scrollbar-width:thin;scrollbar-color:#c2d1c9 transparent}
+.cy-lib-grid{display:grid;gap:10px 8px;grid-template-columns:repeat(auto-fill,minmax(min(94px,100%),1fr));align-items:start}
+.cy-lib-item{min-width:0;display:grid;position:relative;border:1px solid var(--line);border-radius:7px;background:white}
+.cy-lib-item:hover,.cy-lib-item:focus-within{border-color:#83ad98;box-shadow:0 2px 7px #1a492215}
+.cy-lib-view{display:grid;min-width:0;padding:0;margin:0;border:0;border-radius:6px;background:none;text-align:left;color:var(--ink);font:inherit}
+.cy-lib-thumb{aspect-ratio:5/4;position:relative;overflow:hidden;background:#ecf1ee;border-radius:6px 6px 0 0;display:grid;place-items:center;font-size:11px;color:var(--muted)}
+.cy-lib-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .2s ease}
+.cy-lib-view:hover img{transform:scale(1.04)}
+.cy-lib-type{display:grid;place-items:center;position:absolute;bottom:5px;left:5px;width:20px;height:20px;border-radius:4px;background:#15231ecc;color:white}
+.cy-lib-type svg{width:12px;height:12px}.cy-lib-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 5px;font-size:11px}
+.cy-lib-use{border:0;color:#175a42;background:#edf6ef;padding:4px;font-size:11px;font-weight:600;border-radius:0 0 6px 6px;min-height:25px}
+.cy-lib-use:hover,.cy-lib-use:focus-visible{background:var(--green);color:#fff}.cy-lib-more{display:flex;margin:12px auto 0}
+.cy-lib-empty{min-height:122px;grid-column:1/-1;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted)}
+.cy-lib-empty svg{width:26px;height:26px;color:#7e9c8c}
+.cy-lib-wide{width:min(1130px,95vw);height:min(850px,92dvh);padding:0;overflow:hidden}.cy-lib-wide>.cy-lib{max-height:none;min-height:0}
+.cy-lib-wide .cy-lib-controls{padding:16px 20px 11px}.cy-lib-wide .cy-lib-title>strong{font-size:18px}.cy-lib-wide .cy-lib-items{padding:14px 20px 18px}
+.cy-lib-wide .cy-lib-grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr));gap:14px}
+.cy-lib-wide .cy-lib-thumb{aspect-ratio:1}.cy-lib-wide .cy-lib-name{font-weight:600;padding:8px;font-size:13px}.cy-lib-wide .cy-lib-use{min-height:30px;font-size:12px}
+.cy-lib-wide .cy-lib-tags button{min-height:27px;padding:4px 12px}.cy-lib-wide .cy-lib-summary{font-size:12px}
+.cy-lib-detail{padding:16px;width:min(760px,94vw);overflow:auto}.cy-lib-detail .cy-lib-title h2{font-size:16px;overflow-wrap:anywhere}
+.cy-lib-player{display:block;width:100%;height:min(65dvh,660px);object-fit:contain;background:#111a17;border-radius:6px;margin:12px 0}
+.cy-lib-bottom{justify-content:space-between;gap:12px}.cy-lib-caption{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.6}.cy-lib-bottom .button{flex:none}
+.cy-lib-link .meta{margin:9px 0 12px}.cy-lib-fields input{flex:1;min-width:0;width:0}.cy-lib-fields .button{flex:none;white-space:nowrap}.cy-lib-actions{margin-top:16px;justify-content:flex-end}
+.cy-lib-link .cy-lib-msg:not(:empty){margin-top:9px}
+@container (min-width:570px){.cy-lib-controls{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:14px}.cy-lib-title,.cy-lib-summary,.cy-lib-msg{grid-column:1/-1}.cy-lib select,.cy-lib .cy-lib-search input[type=search]{font-size:13px;min-height:36px}.cy-lib .button{font-size:13px;min-height:32px}.cy-lib-tags{gap:7px}}
+@container (max-width:232px){.cy-lib-controls,.cy-lib-items{padding:8px}.cy-lib-title{flex-wrap:wrap}.cy-lib-title>strong{font-size:12px}.cy-lib .button{padding:4px}.cy-lib .cy-lib-title>.button:not(.icon-only) svg{display:none}.cy-lib .cy-lib-search input[type=search]{padding-left:6px}.cy-lib-search>svg{display:none}.cy-lib-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.cy-lib-tags button{padding-inline:5px}}
+@media(max-width:460px){.cy-lib-wide .cy-lib-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.cy-lib-wide .cy-lib-items,.cy-lib-wide .cy-lib-controls{padding:10px}.cy-lib-link .cy-lib-fields{flex-wrap:wrap}.cy-lib-fields input{width:100%;flex:auto}.cy-lib-link{padding:13px}.cy-lib-bottom{flex-wrap:wrap}.cy-lib-player{height:54dvh}}
+@media(prefers-reduced-motion:reduce){.cy-lib-view:hover img{transform:none}}

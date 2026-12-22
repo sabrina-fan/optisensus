@@ -1,0 +1,45 @@
+{
+  "name": "optisensus",
+  "private": true,
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": "26.14.0"
+  },
+  "scripts": {
+    "doctor": "node tools/dev/doctor.mts",
+    "doctor:local": "node tools/dev/doctor.mts --full --report",
+    "hooks:install": "node tools/dev/hooks.mts",
+    "check": "node tools/dev/quality.mts check",
+    "fix": "node tools/dev/quality.mts fix",
+    "knip": "knip",
+    "test": "pnpm test:contract && pnpm test:media",
+    "verify": "pnpm run doctor && pnpm check && pnpm knip && pnpm test && pnpm migration:verify",
+    "e2e": "pnpm migration:verify",
+    "contract:types": "turbo run generate --filter=@optisensus/contract-gen && tsc --ignoreConfig --noEmit --strict --types node .cache/contracts/mp-003.d.ts",
+    "contract:compare": "node tools/dev/compare.mts",
+    "test:contract": "pnpm contract:types && vitest run",
+    "test:containers": "node tools/dev/containers.mts",
+    "typecheck": "tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
+    "preview": "node devices/media/preview.mts",
+    "test:media": "node --test --test-timeout=60000 devices/media/preview.test.mts",
+    "migration:plan": "node tools/migration/run.mts plan",
+    "migration:verify": "node tools/migration/run.mts verify",
+    "migration:gate": "node tools/migration/run.mts gate",
+    "migration:preview": "node tools/migration/preview.mts"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "codemod": "2.2.1",
+    "dependency-cruiser": "18.9.1",
+    "knip": "6.57.0",
+    "oxfmt": "0.59.0",
+    "oxlint": "1.88.0",
+    "turbo": "2.11.17",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12"
+  }
+}

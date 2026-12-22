@@ -1,0 +1,32 @@
+/* 仅在动画面板内为机位预览留出 16:9 区域，避免时间轴和属性栏遮住成片。 */
+@media (min-width: 921px) {
+    [data-codex-panel] .director-shell {
+        --preview-left: var(--left-sidebar-width);
+        --preview-right: 320px;
+        --preview-center: calc((100% + var(--preview-left) - var(--preview-right)) / 2);
+        --preview-bottom: 92px;
+    }
+    [data-codex-panel] .director-shell.is-sidebars-collapsed { --preview-left: 0px; }
+    [data-codex-panel] .director-shell.is-timeline-open {
+        --preview-bottom: calc(var(--director-timeline-height) + 76px);
+    }
+    [data-codex-panel] .viewport-toolbar {
+        left: var(--preview-center);
+        max-width: calc(100% - var(--preview-left) - var(--preview-right) - 12px);
+    }
+    [data-codex-panel][data-camera-view] .director-canvas {
+        position: absolute;
+        top: calc((100% - var(--preview-bottom)) / 2);
+        left: var(--preview-center);
+        transform: translate(-50%, -50%);
+        width: min(calc(100% - var(--preview-left) - var(--preview-right)),
+            calc((100vh - 70px - var(--preview-bottom)) * 16 / 9));
+        height: auto;
+        aspect-ratio: 16 / 9;
+    }
+    [data-codex-panel][data-camera-view] .viewport-aspect-overlay { display: none; }
+}
+@media (min-width: 921px) and (max-width: 1120px) {
+    [data-codex-panel] .viewport-toolbar { gap: 0; }
+    [data-codex-panel] .viewport-toolbar-button { width: clamp(24px, calc((100vw - 570px) / 14), 36px); }
+}

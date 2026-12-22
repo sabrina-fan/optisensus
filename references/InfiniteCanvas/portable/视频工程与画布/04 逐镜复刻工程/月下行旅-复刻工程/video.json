@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "materials": [
+    {
+      "id": "visual-0",
+      "file": "assets/motion-0.mp4",
+      "kind": "video"
+    },
+    {
+      "id": "visual-1",
+      "file": "assets/motion-1.mp4",
+      "kind": "video"
+    },
+    {
+      "id": "visual-2",
+      "file": "assets/motion-2.mp4",
+      "kind": "video"
+    },
+    {
+      "id": "reference-audio",
+      "file": "assets/soundtrack.wav",
+      "kind": "audio"
+    }
+  ],
+  "segments": [
+    {
+      "id": "p1",
+      "frames": 72,
+      "base": {
+        "material": "visual-0",
+        "fit": "cover",
+        "overlay": {
+          "scene": "scenes/p1.html"
+        },
+        "audio": false
+      }
+    },
+    {
+      "id": "p2",
+      "frames": 72,
+      "base": {
+        "material": "visual-1",
+        "fit": "cover",
+        "overlay": {
+          "scene": "scenes/p2.html"
+        },
+        "audio": false
+      },
+      "in": {
+        "transition": "wipe",
+        "frames": 11,
+        "direction": "left"
+      }
+    },
+    {
+      "id": "p3",
+      "frames": 72,
+      "base": {
+        "material": "visual-2",
+        "fit": "cover",
+        "overlay": {
+          "scene": "scenes/p3.html"
+        },
+        "audio": false
+      },
+      "in": {
+        "transition": "dissolve",
+        "frames": 9
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "full-mix",
+      "type": "audio",
+      "material": "reference-audio",
+      "during": {
+        "segment": "p1",
+        "through": "p3"
+      }
+    }
+  ]
+}

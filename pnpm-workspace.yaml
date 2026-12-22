@@ -1,0 +1,9 @@
+packages:
+  - '.'
+  - 'tools/contract-gen'
+
+# depcruise 18.9 不支持 TS 7.0 的编译器 API。仅解析依赖图时使用 TS 6。
+packageExtensions:
+  dependency-cruiser@18.9.1:
+    dependencies:
+      typescript: 6.0.3

@@ -1,0 +1,9 @@
+{
+  "name": "canvas-popost-local",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fflate": "0.8.4",
+    "popost": "4.6.28"
+  }
+}

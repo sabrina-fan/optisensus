@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30
+  },
+  "materials": [
+    {
+      "id": "reference-audio",
+      "file": "assets/soundtrack.wav",
+      "kind": "audio"
+    }
+  ],
+  "segments": [
+    {
+      "id": "p1",
+      "frames": 90,
+      "base": {
+        "scene": "scenes/p1.html"
+      }
+    },
+    {
+      "id": "p2",
+      "frames": 90,
+      "base": {
+        "scene": "scenes/p2.html"
+      },
+      "in": {
+        "transition": "dissolve",
+        "frames": 8
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "full-mix",
+      "type": "audio",
+      "material": "reference-audio",
+      "during": {
+        "segment": "p1",
+        "through": "p2"
+      }
+    }
+  ]
+}

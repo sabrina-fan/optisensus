@@ -1,0 +1,14 @@
+{
+  "swiss-grid": {"id":"SHOWREEL-swiss-editorial","name":"瑞士编辑","desc":"印刷网格、左对齐大标题、红色导读线","family":"editorial","color":"#c92d24","bg":"#f2efe7","ink":"#141610","card":"#fffcf6","tone":"light","pace":1,"tags":["观点","品牌","教程","分析","方法"]},
+  "blueprint": {"id":"SHOWREEL-blueprint","name":"工程蓝图","desc":"工程图框、投影辅助线、扫描定位","family":"technical","color":"#8eeeff","bg":"#102d53","ink":"#e3f4fc","card":"#1c4770","tone":"dark","pace":1,"tags":["架构","软件","系统","过程","操作","流程","步骤","代码"]},
+  "kinetic-type": {"id":"SHOWREEL-kinetic-brutalist","name":"巨字动态排版","desc":"分行超大字、全屏人物、重拍推字","family":"type","color":"#e2fa44","bg":"#171715","ink":"#ffffff","card":"#1b1d18","tone":"dark","pace":2,"tags":["重点","注意","必须","不要","观点","技巧","秘密"]},
+  "comic-panels": {"id":"SHOWREEL-comic-pop","name":"漫画分格","desc":"粗线分镜、网点纸、弹入对白框","family":"comic","color":"#ffd75a","bg":"#fff6de","ink":"#272046","card":"#ffffff","tone":"light","pace":2,"tags":["故事","日常","宠物","有趣","案例","新手","问题"]},
+  "minimal-ui": {"id":"SHOWREEL-minimal-ui","name":"极简界面","desc":"留白侧栏、悬浮卡片、轻弹性过渡","family":"product","color":"#096249","bg":"#edf3ef","ink":"#16332a","card":"#ffffff","tone":"light","pace":0,"tags":["工具","软件","使用","功能","教程","工作台","操作"]},
+  "paper-layers": {"id":"SHOWREEL-paper-cut","name":"分层剪纸","desc":"纸层遮罩、错位错层、慢速揭开","family":"craft","color":"#cf5540","bg":"#f5e8d3","ink":"#3d3125","card":"#fff6e4","tone":"light","pace":0,"tags":["创作","材料","故事","过程","生活","案例"]},
+  "whiteboard": {"id":"SHOWREEL-whiteboard-explainer","name":"白板讲解","desc":"讲解小窗、路径描线、逐条板书","family":"diagram","color":"#335cca","bg":"#f5f8f4","ink":"#193328","card":"#ffffff","tone":"light","pace":1,"tags":["为什么","讲解","教学","流程","入门","方法","新手","步骤"]},
+  "spotlight": {"id":"SHOWREEL-dark-keynote","name":"聚光发布会","desc":"中心舞台、青色聚光、重点推近","family":"stage","color":"#76efd2","bg":"#101a23","ink":"#edf9fa","card":"#1d2d35","tone":"dark","pace":0,"tags":["升级","发布","亮点","功能","成绩","产品","能力"]},
+  "cut-timeline": {"id":"LOCAL-TIMELINE","name":"剪辑时间轴","desc":"宽屏监视窗、轨道块、游标跟讲解推进","family":"timeline","color":"#ffb875","bg":"#292126","ink":"#fff1e5","card":"#45313c","tone":"dark","pace":1,"tags":["视频","剪辑","过程","阶段","复盘","成果","步骤"]},
+  "outcome-collage": {"id":"LOCAL-COLLAGE","name":"成果拼贴","desc":"叠放人像、偏置标题、索引纸片交叠","family":"collage","color":"#eb9063","bg":"#202c2a","ink":"#fff5df","card":"#394943","tone":"dark","pace":2,"tags":["成果","汇报","回顾","案例","作品","成片","团队"]},
+  "cover-story": {"id":"LOCAL-DARK","name":"杂志封面","desc":"人物大幅封面、酒红边栏、章节错位进场","family":"cover","color":"#862d48","bg":"#f4e8d5","ink":"#3a2330","card":"#ffeeda","tone":"light","pace":0,"tags":["人物","经验","采访","宠物","品牌","分享","日常"]},
+  "terminal-notes": {"id":"SHOWREEL-terminal-ascii","name":"终端笔记","desc":"等宽字、光标、行式逐段输出","family":"terminal","color":"#adf07a","bg":"#182315","ink":"#f4ffe8","card":"#263c20","tone":"dark","pace":2,"tags":["脚本","AI","模型","代码","指令","参数","调试","软件"]}
+}

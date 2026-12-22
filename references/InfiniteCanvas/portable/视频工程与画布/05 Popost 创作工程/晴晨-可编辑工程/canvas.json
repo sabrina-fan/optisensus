@@ -1,0 +1,29 @@
+{
+  "format": "video",
+  "ratio": "9:16",
+  "style": "paper",
+  "voice": "system",
+  "scenes": [
+    {
+      "heading": "日出",
+      "body": "朝阳越过山脊。",
+      "art": "hills",
+      "seconds": 3,
+      "narration": "朝阳越过山脊。"
+    },
+    {
+      "heading": "晨光照叶",
+      "body": "叶尖先亮了。",
+      "art": "leaves",
+      "seconds": 3,
+      "narration": "叶尖先亮了。"
+    }
+  ],
+  "title": "晴晨",
+  "script": "先看参考片，保留原片两镜的切点和总时长，换成《晴晨》。第一镜用山间日出，写「日出｜朝阳越过山脊。」第二镜用风吹枝叶，写「晨光照叶｜叶尖先亮了。」每镜只读正文，用中文配音。不要截取原片。",
+  "version": 1,
+  "files": [
+    {},
+    {}
+  ]
+}

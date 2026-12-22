@@ -1,0 +1,12 @@
+{
+  "name": "@optisensus/contract-gen",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript ../../contracts/mp-003/openapi.json -o ../../.cache/contracts/mp-003.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

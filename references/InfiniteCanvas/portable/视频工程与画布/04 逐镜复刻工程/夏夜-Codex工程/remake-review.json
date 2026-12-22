@@ -1,0 +1,34 @@
+{
+  "referenceFrames": 180,
+  "outputFrames": 180,
+  "audioSeconds": 6,
+  "fileHash": "fa609511448fec31daa9d5dfb9dd72bb4b283e800b6d83eeae16d258f4ecaa82",
+  "dimensions": {
+    "structure": 1,
+    "motion": 0,
+    "rhythm": 0.897,
+    "colour": 0.286,
+    "picture": 0.39
+  },
+  "flagged": [
+    2
+  ],
+  "notes": [],
+  "checked": true,
+  "score": 0.515,
+  "audioMatch": 1,
+  "timing": [
+    {
+      "shot": 1,
+      "activity": 0.917,
+      "quiet": false,
+      "peakOffset": -1
+    },
+    {
+      "shot": 2,
+      "activity": 0.654,
+      "quiet": false,
+      "peakOffset": 5
+    }
+  ]
+}

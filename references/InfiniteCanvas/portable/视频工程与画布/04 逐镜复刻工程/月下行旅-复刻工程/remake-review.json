@@ -1,0 +1,36 @@
+{
+  "referenceFrames": 216,
+  "outputFrames": 216,
+  "audioSeconds": 7.2,
+  "fileHash": "73997448d9ae78277448f04f2f384c07471367f9f2bc02352680ade4392895d2",
+  "dimensions": {
+    "structure": 1,
+    "transitions": 0.879,
+    "camera": 0.964,
+    "rhythm": 0.928,
+    "colour": 0.168,
+    "picture": 0.741
+  },
+  "flagged": [],
+  "notes": [],
+  "checked": true,
+  "score": 0.78,
+  "audioMatch": 1,
+  "timing": [
+    {
+      "shot": 1,
+      "activity": 0.935,
+      "quiet": false
+    },
+    {
+      "shot": 2,
+      "activity": 0.991,
+      "quiet": false
+    },
+    {
+      "shot": 3,
+      "activity": 0.984,
+      "quiet": false
+    }
+  ]
+}

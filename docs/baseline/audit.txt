@@ -1,0 +1,17 @@
+即梦 ZIP 解压目录分类 Counter({'runtime': 9272, 'app': 337, 'data': 11, '使用说明.txt': 1, '启动即梦自动生成工作台.cmd': 1})
+Python 44 本地未被导入 ['launcher', 'server']
+第三方模块 ['cv2', 'faster_whisper', 'imageio_ffmpeg', 'numpy', 'onnxruntime', 'playwright'] 未找到 []
+JS 8 缺少 set()
+app 资源 Counter({'.svg': 282, '.py': 44, '.js': 8, '.npy': 1, '.html': 1, '.json': 1})
+data 模型 ['models--Systran--faster-whisper-medium', 'models--Systran--faster-whisper-small', 'punctuation']
+jimeng 静态编译通过 44
+cy 静态编译通过 46
+新增路由 ['/api/local-codex/[action]', '/api/local-popost/[...path]', '/api/script-example/[file]', '/hypit', '/popost', '/popost-remake', '/script-video']
+未保留路由 []
+web/package.json 0 行差异记录
+canvas-agent/package.json 0 行差异记录
+canvas-agent/index.mjs 133 行差异记录
+canvas-agent/codex.mjs 0 行差异记录
+LICENSE 0 行差异记录
+canvas public 文件 14
+../InfiniteCanvas public 文件 46

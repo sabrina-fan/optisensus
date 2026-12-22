@@ -1,0 +1,4 @@
+interface:
+  display_name: "口播动效制作"
+  short_description: "按参考片或原创风格制作口播视频，先确认截图和十秒预览，再交付成片"
+  default_prompt: "用 $talking-head-shotcraft 剪这条口播。有参考片就按参考片出排版截图，没有就先给我几个风格选项。截图确认后出约 10 秒预览，预览确认后再出成片。"

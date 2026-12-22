@@ -1,0 +1,296 @@
+{
+  "IC-006": [
+    {
+      "name": "API 节点去掉备注",
+      "input": {
+        "1": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "sample.png"
+          }
+        },
+        "2": {
+          "class_type": "Note",
+          "inputs": {}
+        }
+      },
+      "expected": {
+        "value": {
+          "workflowJson": {
+            "1": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "sample.png"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "画布连线和参数",
+      "input": {
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadImage",
+            "widgets_values": [
+              "sample.png"
+            ],
+            "inputs": [
+              {
+                "name": "image",
+                "widget": {
+                  "name": "image"
+                }
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "type": "PreviewImage",
+            "inputs": [
+              {
+                "name": "image",
+                "link": 7
+              }
+            ]
+          }
+        ],
+        "links": [
+          [
+            7,
+            1,
+            0,
+            2,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "value": {
+          "workflowJson": {
+            "1": {
+              "class_type": "LoadImage",
+              "inputs": {
+                "image": "sample.png"
+              },
+              "_meta": {
+                "title": "LoadImage"
+              }
+            },
+            "2": {
+              "class_type": "PreviewImage",
+              "inputs": {
+                "image": [
+                  "1",
+                  0
+                ]
+              },
+              "_meta": {
+                "title": "PreviewImage"
+              }
+            }
+          },
+          "workflowGraph": {
+            "nodes": [
+              {
+                "id": "1",
+                "title": "LoadImage",
+                "classType": "LoadImage"
+              },
+              {
+                "id": "2",
+                "title": "PreviewImage",
+                "classType": "PreviewImage"
+              }
+            ],
+            "edges": [
+              {
+                "from": "1",
+                "to": "2"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "空画布",
+      "input": {
+        "nodes": []
+      },
+      "expected": {
+        "error": "ComfyUI 画布 JSON 没有可执行节点"
+      }
+    },
+    {
+      "name": "无效结构",
+      "input": null,
+      "expected": {
+        "error": "ComfyUI JSON 必须是对象"
+      }
+    },
+    {
+      "name": "无执行节点",
+      "input": {},
+      "expected": {
+        "error": "未找到可执行的 ComfyUI API 节点"
+      }
+    }
+  ],
+  "CY-011": [
+    {
+      "name": "默认来源",
+      "input": {
+        "book": {}
+      },
+      "expected": {
+        "value": "wechat"
+      }
+    },
+    {
+      "name": "指定来源 wechat",
+      "input": {
+        "book": {
+          "researchSource": "wechat"
+        }
+      },
+      "expected": {
+        "value": "wechat"
+      }
+    },
+    {
+      "name": "指定来源 douyin",
+      "input": {
+        "book": {
+          "researchSource": "douyin"
+        }
+      },
+      "expected": {
+        "value": "douyin"
+      }
+    },
+    {
+      "name": "指定来源 admuse",
+      "input": {
+        "book": {
+          "researchSource": "admuse"
+        }
+      },
+      "expected": {
+        "value": "admuse"
+      }
+    },
+    {
+      "name": "指定来源 unknown",
+      "input": {
+        "book": {
+          "researchSource": "unknown"
+        }
+      },
+      "expected": {
+        "error": "请选择有效的对标来源。"
+      }
+    }
+  ],
+  "JM-005": [
+    {
+      "name": "空文案",
+      "input": {
+        "text": ""
+      },
+      "expected": {
+        "error": "请先输入或提取口播文案"
+      }
+    },
+    {
+      "name": "极短文案",
+      "input": {
+        "text": "你好！"
+      },
+      "expected": {
+        "value": [
+          {
+            "index": 1,
+            "text": "你好！",
+            "duration": 5,
+            "speech_rate": 0.4,
+            "status": "draft",
+            "cost": 0,
+            "file": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "语速超界",
+      "input": {
+        "text": "你好！",
+        "speed": 10
+      },
+      "expected": {
+        "error": "每段最多5—30秒，语速2—9字/秒"
+      }
+    },
+    {
+      "name": "整句分段",
+      "input": {
+        "text": "一二三四五六七八九十。甲乙丙丁戊己庚辛壬癸！",
+        "seconds": 5,
+        "speed": 2
+      },
+      "expected": {
+        "value": [
+          {
+            "index": 1,
+            "text": "一二三四五六七八九十。",
+            "duration": 5,
+            "speech_rate": 2,
+            "status": "draft",
+            "cost": 0,
+            "file": null
+          },
+          {
+            "index": 2,
+            "text": "甲乙丙丁戊己庚辛壬癸！",
+            "duration": 5,
+            "speech_rate": 2,
+            "status": "draft",
+            "cost": 0,
+            "file": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "中英混合与小数",
+      "input": {
+        "text": "  今天是 Level 3.5。\n下一句是中文。  "
+      },
+      "expected": {
+        "value": [
+          {
+            "index": 1,
+            "text": "今天是 Level 3.5。\n下一句是中文。",
+            "duration": 5,
+            "speech_rate": 2.4,
+            "status": "draft",
+            "cost": 0,
+            "file": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "总时长越界",
+      "input": {
+        "text": "第一段。",
+        "total_seconds": 6001
+      },
+      "expected": {
+        "error": "预计总时长须大于0且不超过6000秒"
+      }
+    }
+  ]
+}

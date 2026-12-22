@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+
+export const base = 'tools/migration'
+export const output = '.cache/migration'
+const referenceTree = '7b5ab9ad6d74786dd95773b16f4903a44bed2569'
+
+// 直接运行 node 时也使用本仓安装的 CLI，不回退到 PATH 中的同名工具。
+const localTools = new Map([
+  ['tsc', 'typescript'],
+  ['depcruise', 'dependency-cruiser'],
+  ['playwright', '@playwright/test'],
+  ['codemod', 'codemod'],
+])
+
+export function run(command: string, args: string[], input = '', timeout = 30000) {
+  const pkg = localTools.get(command)
+  if (pkg) {
+    const dir = resolve('node_modules', pkg)
+    const entry = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')).bin?.[command]
+    assert(typeof entry === 'string', `缺少本地工具 ${command}，请核对 pnpm 安装结果`)
+    args = [resolve(dir, entry), ...args]
+    command = process.execPath
+  }
+  return execFileSync(command, args, {
+    encoding: 'utf8',
+    input,
+    timeout,
+    killSignal: 'SIGKILL',
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+}
+
+export function checkCompiler() {
+  const version: string = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies.typescript
+  const actual = run('tsc', ['--version']).trim()
+  assert.match(version, /^7\.\d+\.\d+$/, '项目需锁定 TS 7 的具体版本')
+  assert.equal(actual, `Version ${version}`, `本地 TypeScript 版本不符，期望 ${version}，实际 ${actual}`)
+  return version
+}
+
+export function inventory() {
+  const tree = run('git', ['rev-parse', 'HEAD:references']).trim()
+  assert.equal(tree, referenceTree, '参考快照版本改变，请先核对来源和行为样例')
+  const changes = run('git', ['status', '--porcelain', '-uall', '--', 'references'])
+  assert.equal(changes, '', '参考快照有本地改动，保留现场并停止回放')
+  const counts: Record<string, number> = {}
+  for (const path of run('git', ['ls-files', '-z', 'references']).split('\0')) {
+    const project = path.split('/')[1]
+    if (project) counts[project] = (counts[project] ?? 0) + 1
+  }
+  return { tree, counts }
+}
+
+export function catalog() {
+  const spec = readFileSync('docs/Optisensus.md', 'utf8')
+  const todos = readFileSync('docs/to-do-list.md', 'utf8').split(/\r?\n/)
+  const rows = spec.split(/\r?\n/).filter((line) => /^\| (IC|CY|JM|SH|PL|MP)-\d{3} \|/.test(line))
+  const tasks = rows.map((line) => {
+    const [id, name, ...details] = line
+      .slice(1, -1)
+      .split('|')
+      .map((s) => s.trim())
+    assert(id && name)
+    const backend = id.startsWith('MP-')
+    const pattern = backend ? `】${id} ` : `** · ${id}　`
+    const index = todos.findIndex((s) => /^- \[[ xX]\] /.test(s) && s.includes(pattern))
+    const todo = todos[index]
+    assert(todo, `缺少待办 ${id}`)
+    return {
+      id,
+      name: name.replace(/^【.+?】/, ''),
+      backend,
+      pending: /^CY-0(1[789]|20)$/.test(id),
+      details,
+      acceptance: todo.split(pattern).at(-1),
+      line: index + 1,
+    }
+  })
+  assert.equal(new Set(tasks.map((t) => t.id)).size, 78)
+  assert.equal(tasks.length, 78)
+  return tasks
+}
+
+export type Task = ReturnType<typeof catalog>[number]
+export type Sample = { name: string; input: unknown; expected: unknown }
+export type Suites = Record<string, Sample[]>
+
+export const probes: Record<string, { path: string; digest: string; fn: string }> = {
+  'IC-006': {
+    path: 'references/InfiniteCanvas/upstream/web/src/lib/comfy-workflow-json.ts',
+    digest: 'bc610bff9d607c570549cd8b76cdf67e4fd314d1f12d2589bfedb4983ec1ecb7',
+    fn: 'parseComfyWorkflowJSON',
+  },
+  'CY-011': {
+    path: 'references/CY-Studio/app/book_browser.py',
+    digest: '355c4b5d9143d5cc53615b8a98bc5943e834b336722c82fb307fef13401e0342',
+    fn: 'source_for',
+  },
+  'JM-005': {
+    path: 'references/即梦自动生成工作台/app/balanced_segments.py',
+    digest: 'bf1481e5c8b54b8dabcc0257b3567f715c9287da62c080bd4a83cc1db3cb6185',
+    fn: 'split_script',
+  },
+}
+
+export function validate(tasks: Task[], suites: Suites, targets = `${base}/targets`) {
+  for (const id of Object.keys(probes)) assert(suites[id], `缺少原版样例 ${id}`)
+  for (const [id, samples] of Object.entries(suites)) {
+    const task = tasks.find((t) => t.id === id)
+    assert(task && !task.pending, `未知或待定编号 ${id}`)
+    assert(Array.isArray(samples) && samples.length, `空样例集 ${id}`)
+    const seen = new Set<string>()
+    for (const s of samples) {
+      assert(typeof s.name === 'string' && s.name.trim() && !seen.has(s.name), `样例名为空或重复 ${id}`)
+      seen.add(s.name)
+      assert(Object.hasOwn(s, 'input') && Object.hasOwn(s, 'expected'), `样例不完整 ${id} ${s.name}`)
+    }
+  }
+  const dir = lstatSync(targets, { throwIfNoEntry: false })
+  if (!dir) return
+  assert(dir.isDirectory(), `适配器目录无效 ${targets}`)
+  const allowed = new Set(Object.keys(suites).map((id) => `${id}.mts`))
+  for (const file of readdirSync(targets, { withFileTypes: true })) {
+    if (file.name === '.DS_Store') continue
+    assert(
+      file.isFile() && allowed.has(file.name),
+      `适配器 ${file.name} 必须对应已确认且有样例的编号，格式为 <编号>.mts`,
+    )
+  }
+}
+
+// Only the three reviewed pure functions run in a separate process. No snapshot
+// imports in the tools or product. Feed the exact bytes checked above via stdin.
+export function replay(id: string, inputs: unknown[]) {
+  const probe = probes[id]
+  assert(probe)
+  const bytes = readFileSync(probe.path)
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), probe.digest, `原版文件变化 ${id}`)
+  const source = bytes.toString('utf8')
+  if (probe.path.endsWith('.ts')) {
+    const script = `${source}
+      const results = JSON.parse(process.argv[2]).map(input => {
+        try { return {value: ${probe.fn}(input)} }
+        catch (e) { return {error: e instanceof Error ? e.message : String(e)} }
+      })
+      console.log(JSON.stringify(results, (key, value) => {
+        if ((typeof value === 'number' && !Number.isFinite(value)) ||
+            ['undefined', 'function', 'symbol'].includes(typeof value)) {
+          throw new TypeError('原版回放值无法无损序列化，字段 ' + key)
+        }
+        return value
+      }))`
+    return JSON.parse(
+      run(
+        process.execPath,
+        ['--permission', '--input-type=module-typescript', '-', JSON.stringify(inputs)],
+        script,
+        5000,
+      ),
+    ) as unknown
+  }
+  const script = `${source}
+import json, sys
+results = []
+for case in json.loads(sys.argv[1]):
+    try:
+        results.append({"value": ${probe.fn}(**case)})
+    except ValueError as err:
+        results.append({"error": str(err)})
+print(json.dumps(results, ensure_ascii=True, allow_nan=False))`
+  return JSON.parse(
+    run('python3', ['-I', '-B', '-S', '-X', 'utf8', '-', JSON.stringify(inputs)], script, 5000),
+  ) as unknown
+}
+
+export function compare(samples: Sample[], actual: unknown) {
+  assert(Array.isArray(actual) && actual.length === samples.length, '输出必须为等长 JSON 数组')
+  return samples.flatMap((s, index) =>
+    isDeepStrictEqual(s.expected, actual[index])
+      ? []
+      : [{ name: s.name, expected: s.expected, actual: actual[index] }],
+  )
+}
+
+export function targetPath(id: string) {
+  return `${base}/targets/${id}.mts`
+}
+
+export function checkTask(task: Task, samples: Sample[] = [], target = targetPath(task.id)) {
+  const { id, pending } = task
+  const inputs = samples.map((s) => s.input)
+  if (!samples.length) {
+    assert(!existsSync(target), `${id} 有适配器但没有样例`)
+    return { ...task, count: 0, source: undefined, state: pending ? 'pending' : 'empty' }
+  }
+  const source = probes[id]?.path
+  const row = { ...task, count: samples.length, source }
+  if (source) {
+    const differences = compare(samples, replay(id, inputs))
+    if (differences.length) return { ...row, state: 'drift', differences }
+  }
+  if (!existsSync(target)) return { ...row, state: 'waiting' }
+  const actual: unknown = JSON.parse(run(process.execPath, [target], JSON.stringify(inputs), 10000))
+  const differences = compare(samples, actual)
+  return { ...row, state: differences.length ? 'failed' : 'matched', differences }
+}
+
+export type Row = ReturnType<typeof checkTask>
+export function gate(rows: Row[], id?: string) {
+  const selection = id ? rows.filter((row) => row.id === id) : rows
+  assert(selection.length, `未找到编号 ${id}`)
+  const blocked = selection.filter((row) => row.state !== 'matched')
+  assert(
+    !blocked.length,
+    `样例对照未通过 ${blocked.length}/${selection.length}，${blocked.map((row) => row.id).join(' ')}`,
+  )
+}

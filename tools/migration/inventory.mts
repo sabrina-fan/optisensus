@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { base, probes, run } from './contracts.mts'
+
+type Module = { source: string; dependencies: { resolved: string }[] }
+type Graph = Record<string, string[]>
+
+export function checkImports(files: string[], report: string) {
+  // JSON 模式即使有违规也可能退出 0。让 CLI 直接写报告，随后独立校验。
+  run('depcruise', ['-c', `${base}/boundary.cjs`, '-T', 'json', '-f', report, ...files])
+  const graph = JSON.parse(readFileSync(report, 'utf8')) as {
+    modules: Module[]
+    summary: { violations: { rule: { name: string } }[] }
+  }
+  const scanned = new Set(graph.modules.map((m) => m.source))
+  const missing = files.filter((p) => !scanned.has(p))
+  assert(files.length && !missing.length, `依赖扫描不完整 ${missing.join(', ')}`)
+  const rules = new Set(graph.summary.violations.map((v) => v.rule.name))
+  const issue = rules.has('no-snapshot-import') ? '检测到参考源码导入' : '依赖边界违规'
+  assert.equal(rules.size, 0, `${issue} ${[...rules].join(', ')}，详见 ${report}`)
+}
+
+// Keep build products, runtimes, vendors and embedded example projects out of
+// the reference map. Only retain local import edges, never source contents.
+export function referenceGraph() {
+  const canvas = 'references/InfiniteCanvas/upstream/web'
+  const roots = [`${canvas}/src`, 'references/CY-Studio/app', 'references/即梦自动生成工作台/app']
+  const files = run('git', ['ls-files', '-z', '--', ...roots]).split('\0')
+  const python = files.filter((path) => path.endsWith('.py'))
+  const graph: Graph = JSON.parse(
+    run('python3', ['-IBS', '-X', 'utf8', `${base}/python-imports.py`], JSON.stringify(python)),
+  )
+  for (const root of roots) {
+    const scripts = files.filter((p) => p.startsWith(root + '/') && /\.[mc]?[jt]sx?$/.test(p))
+    if (!scripts.length) continue
+    const options = root.startsWith(canvas) ? ['--ts-config', `${canvas}/tsconfig.json`] : []
+    const { modules } = JSON.parse(
+      run('depcruise', [
+        '--no-config',
+        '--ts-pre-compilation-deps',
+        ...options,
+        '-T',
+        'json',
+        '-I',
+        `^${root}/`,
+        '-X',
+        'node_modules',
+        ...scripts,
+      ]),
+    ) as { modules: Module[] }
+    const local = new Set(scripts)
+    for (const module of modules) {
+      if (local.has(module.source)) {
+        graph[module.source] = [
+          ...new Set(module.dependencies.map((d) => d.resolved).filter((d) => local.has(d))),
+        ].sort()
+      }
+    }
+    assert(
+      scripts.every((p) => graph[p]),
+      `依赖图未覆盖 ${scripts.filter((p) => !graph[p]).join(', ')}`,
+    )
+  }
+  const entries = Object.entries(graph)
+  const importers = Object.fromEntries(
+    Object.entries(probes).map(([id, probe]) => {
+      assert(graph[probe.path], `缺少参考模块 ${id}`)
+      const callers = entries.filter(([, deps]) => deps.includes(probe.path)).map(([file]) => file)
+      return [id, callers.sort()]
+    }),
+  )
+  console.log(
+    `原版应用区静态依赖图，${entries.length} 个模块，${entries.reduce((n, [, deps]) => n + deps.length, 0)} 条本地引用。`,
+  )
+  return { graph, importers }
+}

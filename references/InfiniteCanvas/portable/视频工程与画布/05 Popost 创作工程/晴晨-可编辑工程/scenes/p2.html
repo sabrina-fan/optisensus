@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body,html,.post{width:720px;height:1280px;overflow:hidden}
+    .post{--duration:3s;position:relative;font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:#f4efdf;color:#163733}
+    img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .shade{background:linear-gradient(180deg,rgba(5,10,18,.38),transparent 22%,rgba(5,10,18,.2) 35%,rgba(5,10,18,.86) 90%)}
+    .art{position:absolute;width:637px;right:41.5px;top:94px}
+    header,footer{position:absolute;left:56px;right:56px;display:flex;align-items:center;justify-content:space-between;gap:12.32px;
+        font:600 19px Arial,"Microsoft YaHei";letter-spacing:.055em}
+    header{top:45.36px}footer{bottom:44.800000000000004px}
+    .number{font:700 29px Arial;color:#da522e}
+    .rule{background:currentColor;opacity:.25;height:2px;flex:1}
+    .progress{height:4px;flex:1;background:#16373328;margin-right:19.599999999999998px}
+    .bar{height:100%;background:#da522e;width:100%}
+    .words{position:absolute;left:56px;width:605px;top:794px;transform:translateY(-50%);overflow-wrap:anywhere;line-break:loose}
+    h1{font:700 105px/1.22 "STZhongsong","Songti SC","SimSun",serif;letter-spacing:-.025em;text-wrap:balance}
+    p{font-size:32px;line-height:1.52;font-weight:400;text-wrap:pretty}
+    h1+p{margin-top:26px}
+    
+        @keyframes rise { from {opacity:.75;transform:translateY(21.84px)} to {opacity:1;transform:translateY(0)} }
+        @keyframes orbit {from {transform:rotate(-12deg)} to {transform:rotate(24deg)}}
+        @keyframes sun {from {transform:scale(.79) translateY(24px)} to {transform:scale(1.04)}}
+        @keyframes tide {from {transform:translateX(56px)} to {transform:translateX(-76px)}}
+        @keyframes draw {from {transform:scaleX(.04)} to {transform:scaleX(1)}}
+        h1{animation:rise .4s cubic-bezier(.2,.75,.3,1) both}
+        p{animation:rise .42s .11s cubic-bezier(.2,.75,.3,1) both}
+        .art{animation:rise .48s ease-out both}
+        .sun,.orbit,.tide{transform-origin:500px 450px}
+        .sun,.orbit,.tide,.dawn,.branch,.shower,.drop,.ripples,.windows{animation:var(--motion) var(--duration) ease-in-out both}
+        @keyframes dawn {from {transform:translateY(170px)} to {transform:translateY(-65px)}}
+        @keyframes branch {0% {transform:rotate(-8deg)} 64% {transform:rotate(3deg)} 100% {transform:rotate(-1deg)}}
+        @keyframes shower {from {transform:translate(36px,-126px)} to {transform:translate(-28px,142px)}}
+        @keyframes drop {0% {transform:translateY(-150px)} 68% {transform:translateY(28px)} 100% {transform:translateY(-8px)}}
+        @keyframes ripples {from {transform:scale(.52)} to {transform:scale(1.04)}}
+        @keyframes windows {0%,100% {opacity:.58} 65% {opacity:1}}
+        .dawn{--motion:dawn}.branch{--motion:branch;transform-origin:192px 840px}.shower{--motion:shower}
+        .drop{--motion:drop}.ripples{--motion:ripples;transform-origin:500px 659px}.windows{--motion:windows}
+        .sun{--motion:sun}.orbit{--motion:orbit}.tide{--motion:tide}
+        .bar{transform-origin:left;animation:draw var(--duration) linear both}</style></head><body><div class="post" data-canvas-width="720" data-canvas-height="1280">
+    <svg viewBox="0 0 1000 900" class="art" data-layer-id="p2.art" aria-hidden="true"><defs>
+        <clipPath id="disc"><circle cx="500" cy="450" r="400"/></clipPath>
+        <linearGradient id="planet" x2=".6" y2="1"><stop stop-color="#ffe4a7"/><stop offset="1" stop-color="#fc774b"/></linearGradient>
+        </defs>
+        <circle class="sun" fill="#da522e" cx="422" cy="355" r="286"/>
+        <g transform="translate(94 95) scale(.81)"><g class="branch">
+            <path d="M193 846Q274 563 763 166" stroke="#163733" stroke-width="10" fill="none"/>
+            <g transform="translate(242 718) rotate(-31) scale(-1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g><g transform="translate(319 603) rotate(34) scale(1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g><g transform="translate(433 484) rotate(-18) scale(-1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g><g transform="translate(549 366) rotate(39) scale(1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g><g transform="translate(650 264) rotate(-23) scale(-1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g><g transform="translate(722 204) rotate(12) scale(1 1)">
+                    <path d="M0 0Q12-204 225-212Q226-19 0 0Z" fill="#163733"/>
+                    <path d="M0 0Q86-118 205-195M75-85L81-156M117-124L186-127" stroke="#f4efdf" stroke-width="4" fill="none"/>
+                </g>
+        </g></g></svg><header><span class="number">02</span><span class="rule"></span><span data-layer-id="p2.series"><span data-slot>晴晨</span></span></header>
+    <div class="words"><h1 data-layer-id="p2.title"><span data-slot>晨光照叶</span></h1>
+    <p data-layer-id="p2.body"><span data-slot>叶尖先亮了。</span></p></div>
+    <footer><div class="progress"><div class="bar"></div></div><span>02 / 02</span></footer>
+    </div></body></html>

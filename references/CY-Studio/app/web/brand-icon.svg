@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="CY·Studio">
+  <title>CY·Studio application icon</title>
+  <path d="M24 0 H66 L100 34 V76 A24 24 0 0 1 76 100 H24 A24 24 0 0 1 0 76 V24 A24 24 0 0 1 24 0 Z" fill="#18251f"/>
+  <path d="M66 0 L100 34 L95.05 38.95 L61.05 4.95 Z" fill="#4eaa83"/>
+  <text x="50" y="65" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="700" font-size="40" fill="#f6f8f7">CY</text>
+</svg>

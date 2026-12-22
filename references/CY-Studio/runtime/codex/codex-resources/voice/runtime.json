@@ -1,0 +1,472 @@
+{
+  "schemaVersion": 1,
+  "developmentOnly": false,
+  "target": "x86_64-pc-windows-msvc",
+  "sourceCommit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+  "sourceManifestSha256": "e2f6b124f6277e7c3c4f5c7cc8830c66190f671ad65e972bb2cc9507dbfcb937",
+  "inventorySha256": "2ec74e6e10aa08c73149da81822451be635b02bb329500ae9531ef34fd61562b",
+  "libraries": [
+    {
+      "path": "bin/gio-2.0-0.dll",
+      "sourcePath": "bin/gio-2.0-0.dll",
+      "sourceSha256": "869c97c11b63c4e6c3c6a1f3c040072948b02e9183932676bcc5a6d23f2953f9",
+      "sha256": "d9af08fee6324e07dfbf6451dfe918401f3c151a8c2c79802d83ab90027db160",
+      "imports": [
+        "glib-2.0-0.dll",
+        "gobject-2.0-0.dll",
+        "gmodule-2.0-0.dll",
+        "z.dll",
+        "intl-8.dll",
+        "shlwapi.dll",
+        "dnsapi.dll",
+        "iphlpapi.dll",
+        "ws2_32.dll",
+        "kernel32.dll",
+        "user32.dll",
+        "shell32.dll",
+        "ole32.dll",
+        "advapi32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-conio-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/glib-2.0-0.dll",
+      "sourcePath": "bin/glib-2.0-0.dll",
+      "sourceSha256": "73425d3f995be82b05325d364bc6d3e16e8474c1327ecb1b0763fb2c2912a168",
+      "sha256": "9ed64991e24be3b3d748419317ad3dd78b52564d80f65d5231d013f6fede0893",
+      "imports": [
+        "intl-8.dll",
+        "pcre2-8.dll",
+        "ws2_32.dll",
+        "kernel32.dll",
+        "user32.dll",
+        "shell32.dll",
+        "ole32.dll",
+        "advapi32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "api-ms-win-crt-process-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gmodule-2.0-0.dll",
+      "sourcePath": "bin/gmodule-2.0-0.dll",
+      "sourceSha256": "28d7ede2d080dc7dbd7a171820019a0febd5edf225e64159b405e71b7a9bd910",
+      "sha256": "fff1be2624c155a26ed6bff17760755cdc7c4e4094909e7b9f20ae7aa101dbd8",
+      "imports": [
+        "glib-2.0-0.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gobject-2.0-0.dll",
+      "sourcePath": "bin/gobject-2.0-0.dll",
+      "sourceSha256": "a5b665851d79c0ab046101937674a4b7afdb63e902cf41ef50a198c17b6553b9",
+      "sha256": "6532e767f62a030284ea27e2c7140cdded46fe15dac8a54cd244bf007653cbcc",
+      "imports": [
+        "glib-2.0-0.dll",
+        "libffi-8.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstapp-1.0-0.dll",
+      "sourcePath": "bin/gstapp-1.0-0.dll",
+      "sourceSha256": "d18d261674540613ea8825bc60b3ebf1aab501bb55d8f3adf2563e6c13f21a41",
+      "sha256": "a4cdfc311ac5acbb59e1f1e618b73962c1ac83ec60004eebdb6b7ca37c9d23d6",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstaudio-1.0-0.dll",
+      "sourcePath": "bin/gstaudio-1.0-0.dll",
+      "sourceSha256": "a40927457478648de3e7f81076d067d9a866f80fc4951acc901d80a51033da9d",
+      "sha256": "48a9d9fc8a791119ec53a0cc9e931754355f1b7010325410fb9c8ac76c88d3d7",
+      "imports": [
+        "gsttag-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gstbase-1.0-0.dll",
+      "sourcePath": "bin/gstbase-1.0-0.dll",
+      "sourceSha256": "23f7d0aa05010e73a06810b1871f57d667729df8727d6443ace0906f7ae96533",
+      "sha256": "b438cfbcd5f4bc98e37481ffc2def2cf074942e90ccd211d6cf5c44621942339",
+      "imports": [
+        "gstreamer-1.0-0.dll",
+        "glib-2.0-0.dll",
+        "gobject-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstnet-1.0-0.dll",
+      "sourcePath": "bin/gstnet-1.0-0.dll",
+      "sourceSha256": "cbb40927691d298c032d75316f1c13dee7b6831d063b0d3d05a7a56cab027002",
+      "sha256": "741926748c722edbe3b90d065cb7a69518956e4115019e0fa061d13ae0b8942f",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gio-2.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gstpbutils-1.0-0.dll",
+      "sourcePath": "bin/gstpbutils-1.0-0.dll",
+      "sourceSha256": "dcfb99b15ed3c0ba4db76f9b62eab9213710d3aae0af93da8449d729dafd358e",
+      "sha256": "c0c14eb754913727964d5d7b90e028b29ce7ac55742bb30ecd835a35b40f1851",
+      "imports": [
+        "gstvideo-1.0-0.dll",
+        "gstaudio-1.0-0.dll",
+        "gsttag-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gstreamer-1.0-0.dll",
+      "sourcePath": "bin/gstreamer-1.0-0.dll",
+      "sourceSha256": "1c83f390c01d0f0634144e41c54d2610af3139ce6fc71ee15a19f91e2808e825",
+      "sha256": "783c9ddde5f33af15a6b7a26804e4dec2c3c79a3ff9033787bb364c1451c4761",
+      "imports": [
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gmodule-2.0-0.dll",
+        "ws2_32.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gstrtp-1.0-0.dll",
+      "sourcePath": "bin/gstrtp-1.0-0.dll",
+      "sourceSha256": "7684c6b7bf5d78ece0428d0463e8b43ae43dbdf62764497e395fda58da763506",
+      "sha256": "9a7028d3fd38d3bee9f205fc43b22a47e193defc57cbf72cdc2c5b3cb4842392",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gsttag-1.0-0.dll",
+      "sourcePath": "bin/gsttag-1.0-0.dll",
+      "sourceSha256": "f7f7df7612bfb7ab18442c18498990bcc77ac1d5353cd6a974b56dba326d77e7",
+      "sha256": "62d2e1d19382c6b92206afddc19c2141e25ec5655d139f712ed98ccd385cb1a9",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "z.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstvideo-1.0-0.dll",
+      "sourcePath": "bin/gstvideo-1.0-0.dll",
+      "sourceSha256": "302a05a90d48c72b4dfbcf21613feeb5d13b02446b40dd17d678a16a365624af",
+      "sha256": "198e2ba6353f41129d411b82c44255946bfd43cc52b030930e0a6c985d2015ec",
+      "imports": [
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/intl-8.dll",
+      "sourcePath": "bin/intl-8.dll",
+      "sourceSha256": "dcc5d62394ea0e5f6f02c5a63ae2e77f7efed44cc4d97fecd2bbdb4fd29a3c3c",
+      "sha256": "041fecb1945389b01d406f05bfcc807304e7a5989acc95212e959b14428f1c76",
+      "imports": [
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/opus.dll",
+      "sourcePath": "bin/opus.dll",
+      "sourceSha256": "cc2d1f7c44b0cbb471c71fb48b6bcacdbd7ba337f339ad1fe22f6d6a3a42f0c5",
+      "sha256": "02fe48770b20147667ccc5850797a8dd16a9f1e21800091f807780321faf3966",
+      "imports": [
+        "vcruntime140.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/pcre2-8.dll",
+      "sourcePath": "bin/pcre2-8.dll",
+      "sourceSha256": "a3eca790df6bd592146dc17767aba1107a7711847af26d775498b14ed804400a",
+      "sha256": "5c2956bd3f0b0a74ffe55f4e4af08df51d3aaa1031d32b8e3519c7dbe9097025",
+      "imports": [
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/z.dll",
+      "sourcePath": "bin/z.dll",
+      "sourceSha256": "1685d89af2331831e3c7638f2818a2bca707191eb47804739e292f6cfd37a494",
+      "sha256": "f4956d397b9ac23262736781d603f0be5d650a5427aef2c50065de3cc94e39ae",
+      "imports": [
+        "vcruntime140.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstapp.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstapp.dll",
+      "sourceSha256": "9bd5da44baa9dc287d956e3b346380e9caf490c833a7689e768f91a21c41fd19",
+      "sha256": "1b9c6ab1d8697e3a6ef032f3d1100a984200da29bc7e7ad681657ecfa2273ba7",
+      "imports": [
+        "gstapp-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstaudioconvert.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstaudioconvert.dll",
+      "sourceSha256": "98a41ed37a5b1587d462d1598ed532a0a2891c94292983af7e470dfa2bfdaaa8",
+      "sha256": "7729f0ada4951b5f136d81a9c6faaba7813b8d8c0bbf632e5820f03a0094e5dd",
+      "imports": [
+        "gstaudio-1.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstaudioresample.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstaudioresample.dll",
+      "sourceSha256": "ad92dd34907970019520cd8fb1f676197186c68b7f1d2b6b674fc5f2a57d861a",
+      "sha256": "9d590b6bcab16c4d74597c3826549e1b9be042963f62822a70249ca4bce54161",
+      "imports": [
+        "gstaudio-1.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstcoreelements.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstcoreelements.dll",
+      "sourceSha256": "4837a74345efc82d0778fa18294fa705061f31435531f93270127368a3477cfc",
+      "sha256": "595f233f7301ae31c21082c2f8e61b605efe8c551e4f10802cc5cbdd7980c1ee",
+      "imports": [
+        "gstreamer-1.0-0.dll",
+        "gstbase-1.0-0.dll",
+        "glib-2.0-0.dll",
+        "gobject-2.0-0.dll",
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/gstopus.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstopus.dll",
+      "sourceSha256": "2cc0ebb71bccfc22a2bba6c8c89cd5e4cd7fe7a7f62b84c9f74faa6174b24bf8",
+      "sha256": "4850af98ea6c3de77832abdacff6ae88fa349af6bce9a2946eeeb5d6bd205c82",
+      "imports": [
+        "gstpbutils-1.0-0.dll",
+        "gstaudio-1.0-0.dll",
+        "gsttag-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "opus.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstrtp.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstrtp.dll",
+      "sourceSha256": "35283b8de1eb44b19a9251318d8ccfd2d164af8474f1f841550f32a825f0da83",
+      "sha256": "f96f9d45aa08dd91018c2efc2efef38a7c742818005ad81fd95eb89caa5c7211",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gstaudio-1.0-0.dll",
+        "gstvideo-1.0-0.dll",
+        "gsttag-1.0-0.dll",
+        "gstrtp-1.0-0.dll",
+        "gstpbutils-1.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/gstrtpmanager.dll",
+      "sourcePath": "lib/gstreamer-1.0/gstrtpmanager.dll",
+      "sourceSha256": "cb84e03e8bdaa00b7752f403efdfad77c310013b5fa44adab84915cc50cf6121",
+      "sha256": "cd98dd1bafa5f26a784635fdf707756393e4b129c0ecaa78d91ea4a1681ecf94",
+      "imports": [
+        "gstbase-1.0-0.dll",
+        "gstreamer-1.0-0.dll",
+        "gobject-2.0-0.dll",
+        "glib-2.0-0.dll",
+        "gstnet-1.0-0.dll",
+        "gstrtp-1.0-0.dll",
+        "gstaudio-1.0-0.dll",
+        "gio-2.0-0.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "kernel32.dll"
+      ]
+    },
+    {
+      "path": "bin/libffi-8.dll",
+      "sourcePath": "lib/libffi-8.dll",
+      "sourceSha256": "53394160559e8c82193b3402239277793fa3dd7766894632da688d84b9f4f236",
+      "sha256": "5d49364ef5b8724367016eceb186360e35074381e510a687f9369fd04e78dfc9",
+      "imports": [
+        "kernel32.dll",
+        "vcruntime140.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll"
+      ]
+    },
+    {
+      "path": "bin/vcruntime140.dll",
+      "sha256": "184146852727a9db4eea06178716bec3cdbb1015c911f6b0f915b184ad7775b2"
+    }
+  ],
+  "plugins": [
+    "bin/gstapp.dll",
+    "bin/gstaudioconvert.dll",
+    "bin/gstaudioresample.dll",
+    "bin/gstcoreelements.dll",
+    "bin/gstopus.dll",
+    "bin/gstrtp.dll",
+    "bin/gstrtpmanager.dll"
+  ],
+  "distribution": "publicRelease"
+}

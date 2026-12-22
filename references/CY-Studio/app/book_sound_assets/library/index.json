@@ -1,0 +1,2278 @@
+{
+  "version": 1,
+  "rate": 48000,
+  "clips": [
+    {
+      "id": "type-c99c6ee1f74392f",
+      "file": "type-c99c6ee1f74392f.wav",
+      "kind": "type",
+      "otherKinds": [],
+      "tags": [
+        "输入",
+        "键盘",
+        "打字",
+        "文案",
+        "输入框",
+        "typing",
+        "human",
+        "keyboard",
+        "soft",
+        "键盘连打"
+      ],
+      "seconds": 0.627,
+      "anchor": 0.029,
+      "metrics": {
+        "sec": 0.627,
+        "start": 0.0,
+        "end": 0.612,
+        "on": 0.0285,
+        "peak": 0.0285,
+        "brightness": 0.0534,
+        "centroid": 2589,
+        "peakDb": -2.4
+      },
+      "sha256": "c99c6ee1f74392f78358cb7d8b8f97c0cb23018aad8a6c672da4fef0ec5a00a3",
+      "sourceSha256": "18b2236b9da8e2688c1e1299bb10eaf00962505afb865c6650ab8a2c0c0b7b6d",
+      "sourceClip": [
+        0,
+        0.627
+      ],
+      "sourceFile": "oga-type-gentle.wav",
+      "title": "Keyboard Soundpack #1 [Typing and Single Keystrokes]",
+      "author": "unicaegames",
+      "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Human Typing/human_vel-002.wav",
+      "originalSha256": "935eae2fa5c3742eacdd38c4ea0e9047f3887faa0701996498492c256db1b351",
+      "sourceTrim": [
+        0.183,
+        0.81
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/unicae_games_keyboard_soundpack_1_0.zip",
+      "name": "键盘轻打"
+    },
+    {
+      "id": "type-0fb1cdc3fce570f",
+      "file": "type-0fb1cdc3fce570f.wav",
+      "kind": "type",
+      "otherKinds": [],
+      "tags": [
+        "快速输入",
+        "键盘",
+        "打字",
+        "文案",
+        "typing",
+        "keyboard",
+        "short",
+        "键盘连打"
+      ],
+      "seconds": 0.469,
+      "anchor": 0.021,
+      "metrics": {
+        "sec": 0.469,
+        "start": 0.0,
+        "end": 0.456,
+        "on": 0.0255,
+        "peak": 0.1545,
+        "brightness": 0.0533,
+        "centroid": 2717,
+        "peakDb": -2.4
+      },
+      "sha256": "0fb1cdc3fce570f39475b608a68c551fb6eb003e90f7a65fa695d8238618cde6",
+      "sourceSha256": "55e341ee91b3c009e869f40fcfc42210fe14a30c3920beffb3c3da77b74fbcd9",
+      "sourceClip": [
+        0,
+        0.469
+      ],
+      "sourceFile": "oga-type-short.wav",
+      "title": "Keyboard Soundpack #1 [Typing and Single Keystrokes]",
+      "author": "unicaegames",
+      "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Human Typing/human_vel-003.wav",
+      "originalSha256": "935eae2fa5c3742eacdd38c4ea0e9047f3887faa0701996498492c256db1b351",
+      "sourceTrim": [
+        0.174,
+        0.643
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/unicae_games_keyboard_soundpack_1_0.zip",
+      "name": "短句敲键"
+    },
+    {
+      "id": "type-07536f95391dfbd",
+      "file": "type-07536f95391dfbd.wav",
+      "kind": "type",
+      "otherKinds": [],
+      "tags": [
+        "提示词",
+        "文案",
+        "键盘",
+        "打字",
+        "连续",
+        "typing",
+        "keyboard",
+        "fast",
+        "键盘连打"
+      ],
+      "seconds": 0.577,
+      "anchor": 0.027,
+      "metrics": {
+        "sec": 0.577,
+        "start": 0.0,
+        "end": 0.549,
+        "on": 0.0255,
+        "peak": 0.2955,
+        "brightness": 0.0403,
+        "centroid": 2690,
+        "peakDb": -2.4
+      },
+      "sha256": "07536f95391dfbdec4246302d0136219ff654124735550eeca82cedbde3d039d",
+      "sourceSha256": "90262b8414642486f0ab4b238221c328f9e84319e720808eae45df082886636c",
+      "sourceClip": [
+        0,
+        0.577
+      ],
+      "sourceFile": "oga-type-fast.wav",
+      "title": "Keyboard Soundpack #1 [Typing and Single Keystrokes]",
+      "author": "unicaegames",
+      "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Human Typing/human_vel-007.wav",
+      "originalSha256": "935eae2fa5c3742eacdd38c4ea0e9047f3887faa0701996498492c256db1b351",
+      "sourceTrim": [
+        1.206,
+        1.783
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/unicae_games_keyboard_soundpack_1_0.zip",
+      "name": "连贯敲键"
+    },
+    {
+      "id": "key-fe580ceb971428b",
+      "file": "key-fe580ceb971428b.wav",
+      "kind": "key",
+      "otherKinds": [
+        "send",
+        "tap"
+      ],
+      "tags": [
+        "键盘",
+        "敲键",
+        "输入",
+        "单键",
+        "key",
+        "keyboard",
+        "press",
+        "轻按键帽"
+      ],
+      "seconds": 0.142,
+      "anchor": 0.013,
+      "metrics": {
+        "sec": 0.142,
+        "start": 0.012,
+        "end": 0.129,
+        "on": 0.0135,
+        "peak": 0.0255,
+        "brightness": 0.0432,
+        "centroid": 2778,
+        "peakDb": -2.4
+      },
+      "sha256": "fe580ceb971428bcf298b996aa690bf4adec54d645aedafc6283a32d492e11fd",
+      "sourceSha256": "17b99e188851a616aad28aeb0a82868b18681f9b19c39abbe3314e9828a5367b",
+      "sourceClip": [
+        0,
+        0.142
+      ],
+      "sourceFile": "oga-key-soft.wav",
+      "title": "Keyboard Soundpack #1 [Typing and Single Keystrokes]",
+      "author": "unicaegames",
+      "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Single Keys/keypress-010.wav",
+      "originalSha256": "935eae2fa5c3742eacdd38c4ea0e9047f3887faa0701996498492c256db1b351",
+      "sourceTrim": [
+        0.043,
+        0.185
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/unicae_games_keyboard_soundpack_1_0.zip",
+      "name": "键帽轻按"
+    },
+    {
+      "id": "send-a4c17e5b437e7ff",
+      "file": "send-a4c17e5b437e7ff.wav",
+      "kind": "send",
+      "otherKinds": [
+        "key"
+      ],
+      "tags": [
+        "发送",
+        "键盘",
+        "单击",
+        "确认",
+        "send",
+        "keyboard",
+        "key",
+        "回车确认"
+      ],
+      "seconds": 0.173,
+      "anchor": 0.016,
+      "metrics": {
+        "sec": 0.173,
+        "start": 0.015,
+        "end": 0.12,
+        "on": 0.0255,
+        "peak": 0.0255,
+        "brightness": 0.0495,
+        "centroid": 3538,
+        "peakDb": -2.4
+      },
+      "sha256": "a4c17e5b437e7ff8e8a712ffd303b058f1c155bf416b6bc105768e74626e90e3",
+      "sourceSha256": "71428a6d976e5037e9f90191fb423b91e3aa5a146b704f2115544f8d176c0219",
+      "sourceClip": [
+        0,
+        0.173
+      ],
+      "sourceFile": "oga-key-firm.wav",
+      "title": "Keyboard Soundpack #1 [Typing and Single Keystrokes]",
+      "author": "unicaegames",
+      "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Single Keys/keypress-019.wav",
+      "originalSha256": "935eae2fa5c3742eacdd38c4ea0e9047f3887faa0701996498492c256db1b351",
+      "sourceTrim": [
+        0.01,
+        0.183
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/unicae_games_keyboard_soundpack_1_0.zip",
+      "name": "回车键"
+    },
+    {
+      "id": "tap-6791840aff41333",
+      "file": "tap-6791840aff41333.wav",
+      "kind": "tap",
+      "otherKinds": [
+        "select",
+        "publish"
+      ],
+      "tags": [
+        "鼠标",
+        "选择",
+        "点按",
+        "勾选",
+        "点击",
+        "mouse",
+        "click",
+        "button",
+        "按下按钮"
+      ],
+      "seconds": 0.07475,
+      "anchor": 0.002,
+      "metrics": {
+        "sec": 0.07475,
+        "start": 0.0,
+        "end": 0.057,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0033,
+        "centroid": 1181,
+        "peakDb": -2.4
+      },
+      "sha256": "6791840aff413338782646b50fdf6c6dfa5012da30ff1011f179920f50fa2525",
+      "sourceSha256": "881bc4d4c882cec178ceaee348c2985dbb2e4fedebd63a180e2b04d90a8fad5c",
+      "sourceClip": [
+        0,
+        0.07475
+      ],
+      "sourceFile": "oga-mouse-down.wav",
+      "title": "Middle Mouse Click",
+      "author": "1j01",
+      "source": "https://opengameart.org/content/middle-mouse-click",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "middle-click-press.wav",
+      "originalSha256": "8a0ec2e7341f70b33f0802aadeb6a0689aed893048a600bfd46b1a6716fbe8fe",
+      "sourceTrim": [
+        0,
+        0.07475
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/middle-click-press.wav",
+      "name": "鼠标按下"
+    },
+    {
+      "id": "snap-ef146425a7c9967",
+      "file": "snap-ef146425a7c9967.wav",
+      "kind": "snap",
+      "otherKinds": [],
+      "tags": [
+        "拍照",
+        "定格",
+        "快门",
+        "咔嚓",
+        "shutter",
+        "photo",
+        "camera",
+        "snapshot",
+        "相机快门"
+      ],
+      "seconds": 0.236,
+      "anchor": 0.021,
+      "metrics": {
+        "sec": 0.236,
+        "start": 0.021,
+        "end": 0.222,
+        "on": 0.0435,
+        "peak": 0.0465,
+        "brightness": 0.2751,
+        "centroid": 4431,
+        "peakDb": -2.4
+      },
+      "sha256": "ef146425a7c9967e6923caeacca481501096eb3bf8ff111ff92a5c7b5aee16dd",
+      "sourceSha256": "1bcdc06a2594f8e431c375f364c014733efbb7fee53a25f94ecafe28526dee34",
+      "sourceClip": [
+        0,
+        0.236
+      ],
+      "sourceFile": "oga-shutter.wav",
+      "title": "Camera",
+      "author": "themightyglider",
+      "source": "https://opengameart.org/content/camera",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "photo.ogg",
+      "originalSha256": "029dfcb981fdf375fb0ae4657962b3d470e1a073932c3d3aefb15d3d9ba38670",
+      "sourceTrim": [
+        0.09,
+        0.326
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/photo.ogg",
+      "name": "相机快门"
+    },
+    {
+      "id": "swipe-ec39be0c3dd4393",
+      "file": "swipe-ec39be0c3dd4393.wav",
+      "kind": "swipe",
+      "otherKinds": [],
+      "tags": [
+        "滑动",
+        "短促",
+        "快速",
+        "划入",
+        "屏幕",
+        "空气",
+        "轻扫",
+        "swipe",
+        "swish",
+        "short",
+        "fast",
+        "空气轻扫"
+      ],
+      "seconds": 0.09,
+      "anchor": 0.0325,
+      "metrics": {
+        "sec": 0.09,
+        "start": 0.012,
+        "end": 0.075,
+        "on": 0.0165,
+        "peak": 0.0345,
+        "brightness": 0.0005,
+        "centroid": 587,
+        "peakDb": -2.4
+      },
+      "sha256": "ec39be0c3dd43933ea8541f373bb71c82370e64ee707f99eefdc18981c034f2e",
+      "sourceSha256": "5072e0e2f4094c13b762b7fe225ed341c1fce8619b6fe92278fcea3da28dfdfb",
+      "sourceClip": [
+        0,
+        0.09
+      ],
+      "sourceFile": "oga-air-fast.wav",
+      "title": "Swishes Sound Pack / swishes/swish-11.wav",
+      "author": "artisticdude",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "9e81d548d8215fbb36f7a41b5771d4b52c2fd02fbb9b5ff9a4c65118fd88ee4d",
+      "sourceTrim": [
+        0.001,
+        0.091
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/swishes.zip",
+      "name": "短促划过"
+    },
+    {
+      "id": "swipe-c0e7358cdc9bfe2",
+      "file": "swipe-c0e7358cdc9bfe2.wav",
+      "kind": "swipe",
+      "otherKinds": [],
+      "tags": [
+        "推近",
+        "书封",
+        "滑入",
+        "移动",
+        "空气",
+        "转场",
+        "swipe",
+        "whoosh",
+        "low",
+        "空气轻扫"
+      ],
+      "seconds": 0.157,
+      "anchor": 0.0675,
+      "metrics": {
+        "sec": 0.157,
+        "start": 0.021,
+        "end": 0.117,
+        "on": 0.0465,
+        "peak": 0.0675,
+        "brightness": 0.0011,
+        "centroid": 304,
+        "peakDb": -2.4
+      },
+      "sha256": "c0e7358cdc9bfe295b3d0a204edb9abc15becc7636a998d4492f21e6229926c7",
+      "sourceSha256": "6b2360f1e757d4bad995440d1bddeb082bf9112a1fe2232297bc2db1493d09f3",
+      "sourceClip": [
+        0,
+        0.157
+      ],
+      "sourceFile": "oga-air-low.wav",
+      "title": "Swishes Sound Pack / swishes/swish-9.wav",
+      "author": "artisticdude",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "123883f006ce55feecbff11eea5f87c4493df4399989983037144570a23723c1",
+      "sourceTrim": [
+        0.013,
+        0.17
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/swishes.zip",
+      "name": "低声轻扫"
+    },
+    {
+      "id": "swipe-0c1e2bd4fdefd6e",
+      "file": "swipe-0c1e2bd4fdefd6e.wav",
+      "kind": "swipe",
+      "otherKinds": [],
+      "tags": [
+        "掠过",
+        "横移",
+        "转场",
+        "平移",
+        "风声",
+        "柔和",
+        "空气",
+        "swipe",
+        "transition",
+        "whoosh",
+        "空气轻扫"
+      ],
+      "seconds": 0.381,
+      "anchor": 0.1425,
+      "metrics": {
+        "sec": 0.381,
+        "start": 0.009,
+        "end": 0.366,
+        "on": 0.1125,
+        "peak": 0.1425,
+        "brightness": 0.0082,
+        "centroid": 570,
+        "peakDb": -2.4
+      },
+      "sha256": "0c1e2bd4fdefd6e610109a38e42616f2073f3e8728920709c79e725c37317a5b",
+      "sourceSha256": "dfbd1ed98914776acf66826773f796ad6d50d7c61ac0e79ae6f33125d11085ad",
+      "sourceClip": [
+        0,
+        0.381
+      ],
+      "sourceFile": "fs-air-smooth.wav",
+      "title": "whoosh_short_low.wav",
+      "author": "DJT4NN3R",
+      "source": "https://freesound.org/people/DJT4NN3R/sounds/449992/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "74d22d520cc1d0c5e6ded552bfb21773ce95453d60425b804d61dd66b9a9a6d2",
+      "sourceTrim": [
+        0.072,
+        0.453
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/449/449992_3217484-hq.mp3",
+      "name": "柔和掠过"
+    },
+    {
+      "id": "cloth-c1c2341fd9958a1",
+      "file": "cloth-c1c2341fd9958a1.wav",
+      "kind": "cloth",
+      "otherKinds": [],
+      "tags": [
+        "布料",
+        "衣袖",
+        "轻拂",
+        "沙发",
+        "衣服",
+        "摩擦",
+        "布面",
+        "cloth",
+        "brush",
+        "rustle",
+        "布料摩擦"
+      ],
+      "seconds": 0.515,
+      "anchor": 0.1485,
+      "metrics": {
+        "sec": 0.515,
+        "start": 0.042,
+        "end": 0.447,
+        "on": 0.1485,
+        "peak": 0.1845,
+        "brightness": 0.0179,
+        "centroid": 473,
+        "peakDb": -2.4
+      },
+      "sha256": "c1c2341fd9958a16a34f3ee182a2da4f7fc5e28b1d039ed2696335051499c0aa",
+      "sourceSha256": "17c3829f36fb6b117fcce17296a155d2163a001668c431d35d9b469b2c156f22",
+      "sourceClip": [
+        0,
+        0.515
+      ],
+      "sourceFile": "oga-cloth-brush.wav",
+      "title": "202 More Sound Effects / Cloth/Cloth_06.wav",
+      "author": "OwlishMedia",
+      "source": "https://opengameart.org/content/202-more-sound-effects",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "143fb58d76d94f8e29a8521c5a46cb51c23f3c6c2ffe8317de1e87a917b4ed00",
+      "sourceTrim": [
+        0.135,
+        0.65
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/MoreSounds.zip",
+      "name": "布料摩擦 01"
+    },
+    {
+      "id": "cloth-194765da948507c",
+      "file": "cloth-194765da948507c.wav",
+      "kind": "cloth",
+      "otherKinds": [],
+      "tags": [
+        "布料",
+        "衣袖",
+        "衣服",
+        "布面",
+        "摩擦",
+        "拂动",
+        "擦拭",
+        "cloth",
+        "fabric",
+        "rub",
+        "布料摩擦"
+      ],
+      "seconds": 0.465,
+      "anchor": 0.2205,
+      "metrics": {
+        "sec": 0.465,
+        "start": 0.039,
+        "end": 0.444,
+        "on": 0.2205,
+        "peak": 0.3045,
+        "brightness": 0.0171,
+        "centroid": 424,
+        "peakDb": -2.4
+      },
+      "sha256": "194765da948507cdf9f3ae56bd049203d1f5d3c9563782bbec6ebe65b4d98748",
+      "sourceSha256": "48e391bf26f88e7654d5732830b85bcfe19b1f305caf3b361a2de053a6af973f",
+      "sourceClip": [
+        0,
+        0.465
+      ],
+      "sourceFile": "oga-cloth-move.wav",
+      "title": "202 More Sound Effects / Cloth/Cloth_01.wav",
+      "author": "OwlishMedia",
+      "source": "https://opengameart.org/content/202-more-sound-effects",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "7a2ca69337c8c0524dde4f34aeefbcdc63a8c7528f62fd3e3a6ed98f4c1ff75e",
+      "sourceTrim": [
+        0.255,
+        0.72
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/MoreSounds.zip",
+      "name": "布料摩擦 02"
+    },
+    {
+      "id": "flip-a62a9b575b15bee",
+      "file": "flip-a62a9b575b15bee.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻页",
+        "单页",
+        "纸张",
+        "书页",
+        "书本",
+        "纸声",
+        "flip",
+        "page",
+        "turn",
+        "book",
+        "翻过单页"
+      ],
+      "seconds": 0.433,
+      "anchor": 0.1625,
+      "metrics": {
+        "sec": 0.433,
+        "start": 0.021,
+        "end": 0.378,
+        "on": 0.0285,
+        "peak": 0.1605,
+        "brightness": 0.0668,
+        "centroid": 2368,
+        "peakDb": -2.4
+      },
+      "sha256": "a62a9b575b15bee4d20de1e069b601b73d46915113e703eaa4151a635c4a2525",
+      "sourceSha256": "90018bcd466a5765ed0011ca8b6591f85a8b1435d5f025c9ba9f48384de302b3",
+      "sourceClip": [
+        0,
+        0.433
+      ],
+      "sourceFile": "oga-page-crisp.wav",
+      "title": "Sound Effects Pack / Paper/pageturn1.wav",
+      "author": "OwlishMedia",
+      "source": "https://opengameart.org/content/sound-effects-pack",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "047b4e27c77e5f7afba041365b9cba4f2306c6dd913b488fcd8b896f8adc3271",
+      "sourceTrim": [
+        0.015,
+        0.448
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/Owlish%20Media%20Sound%20Effects.zip",
+      "name": "清脆翻页"
+    },
+    {
+      "id": "paper-bb57640571e1f67",
+      "file": "paper-bb57640571e1f67.wav",
+      "kind": "paper",
+      "otherKinds": [
+        "flip"
+      ],
+      "tags": [
+        "拂纸",
+        "纸张",
+        "移动",
+        "书页",
+        "页面",
+        "纸页",
+        "页角",
+        "翻动",
+        "paper",
+        "slide",
+        "turn",
+        "纸张轻移"
+      ],
+      "seconds": 0.453,
+      "anchor": 0.2675,
+      "metrics": {
+        "sec": 0.453,
+        "start": 0.003,
+        "end": 0.396,
+        "on": 0.1755,
+        "peak": 0.2685,
+        "brightness": 0.1182,
+        "centroid": 2276,
+        "peakDb": -2.4
+      },
+      "sha256": "bb57640571e1f67da511f378130f355e4cc2fde8ea18f30a0168075ca1e2d2be",
+      "sourceSha256": "85a2ec7be304fc528abfec7541675fccd72d7fb45a2db8b438de43562bebac0c",
+      "sourceClip": [
+        0,
+        0.453
+      ],
+      "sourceFile": "oga-page-edge.wav",
+      "title": "Sound Effects Pack / Paper/pageturn2.wav",
+      "author": "OwlishMedia",
+      "source": "https://opengameart.org/content/sound-effects-pack",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "0a1d9047a54158b43df61a20effa262f44b1639be62a419081f31f14cfca7a1f",
+      "sourceTrim": [
+        0.514,
+        0.967
+      ],
+      "audioUrl": "https://opengameart.org/sites/default/files/Owlish%20Media%20Sound%20Effects.zip",
+      "name": "纸边轻擦"
+    },
+    {
+      "id": "underline-8eb6dfe385507c3",
+      "file": "underline-8eb6dfe385507c3.wav",
+      "kind": "underline",
+      "otherKinds": [
+        "stroke",
+        "cross",
+        "circle"
+      ],
+      "tags": [
+        "铅笔划线"
+      ],
+      "seconds": 0.413,
+      "anchor": 0.028,
+      "metrics": {
+        "sec": 0.413,
+        "start": 0.0,
+        "end": 0.411,
+        "on": 0.0615,
+        "peak": 0.1635,
+        "brightness": 0.3231,
+        "centroid": 3609,
+        "peakDb": -2.4
+      },
+      "sha256": "8eb6dfe385507c3f1424b6f458dbaa42aa54ba7e186c11426670fb82ccfea9a1",
+      "sourceSha256": "225199861fda3b6404fc7f5c943f48badb796e5834ff7a6492e1e2b641b27896",
+      "sourceClip": [
+        0.213,
+        0.626
+      ],
+      "sourceFile": "fs-428338.mp3",
+      "title": "Underlining Stroke on Paper",
+      "author": "zembacraftworks",
+      "source": "https://freesound.org/people/zembacraftworks/sounds/428338/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/428/428338_8617763-hq.mp3",
+      "name": "铅笔划线 01"
+    },
+    {
+      "id": "underline-c3b5912132d1fc4",
+      "file": "underline-c3b5912132d1fc4.wav",
+      "kind": "underline",
+      "otherKinds": [
+        "stroke",
+        "cross",
+        "circle"
+      ],
+      "tags": [
+        "铅笔划线"
+      ],
+      "seconds": 0.468,
+      "anchor": 0.039,
+      "metrics": {
+        "sec": 0.468,
+        "start": 0.0,
+        "end": 0.468,
+        "on": 0.1245,
+        "peak": 0.2115,
+        "brightness": 0.0797,
+        "centroid": 866,
+        "peakDb": -2.4
+      },
+      "sha256": "c3b5912132d1fc4ab56136ceaf7c4c4a8919979010a2f2a5bde3c505e886c2c4",
+      "sourceSha256": "225199861fda3b6404fc7f5c943f48badb796e5834ff7a6492e1e2b641b27896",
+      "sourceClip": [
+        1.36,
+        1.828
+      ],
+      "sourceFile": "fs-428338.mp3",
+      "title": "Underlining Stroke on Paper",
+      "author": "zembacraftworks",
+      "source": "https://freesound.org/people/zembacraftworks/sounds/428338/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/428/428338_8617763-hq.mp3",
+      "name": "铅笔划线 02"
+    },
+    {
+      "id": "flip-e6e2a1724391a5f",
+      "file": "flip-e6e2a1724391a5f.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻过单页"
+      ],
+      "seconds": 0.404,
+      "anchor": 0.188,
+      "metrics": {
+        "sec": 0.404,
+        "start": 0.015,
+        "end": 0.378,
+        "on": 0.3135,
+        "peak": 0.3165,
+        "brightness": 0.4521,
+        "centroid": 4407,
+        "peakDb": -2.4
+      },
+      "sha256": "e6e2a1724391a5f8dcae66a9261b684c23d6b2c5d410fb85ddc438617fcfc3ce",
+      "sourceSha256": "49b3c93f19f29db639d07a5b750e06a966a50df6767a66305c01186d1bbe5453",
+      "sourceClip": [
+        0.072,
+        0.476
+      ],
+      "sourceFile": "fs-484968.mp3",
+      "title": "Quiet Page Turn - 8",
+      "author": "SpaceJoe",
+      "source": "https://freesound.org/people/SpaceJoe/sounds/484968/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/484/484968_6150892-hq.mp3",
+      "name": "翻过单页 01"
+    },
+    {
+      "id": "land-e3e9aa02dfcb47d",
+      "file": "land-e3e9aa02dfcb47d.wav",
+      "kind": "land",
+      "otherKinds": [],
+      "tags": [
+        "书本轻落"
+      ],
+      "seconds": 0.378,
+      "anchor": 0.082,
+      "metrics": {
+        "sec": 0.378,
+        "start": 0.078,
+        "end": 0.18,
+        "on": 0.0795,
+        "peak": 0.0945,
+        "brightness": 0.0014,
+        "centroid": 189,
+        "peakDb": -2.4
+      },
+      "sha256": "e3e9aa02dfcb47d961de0508ec69adbfb25e1cfc5049810b647e96c1526ef74c",
+      "sourceSha256": "5169160c1b7ef71bc7dbb4981a98ee5dfd0612a944bd609e9e8a046a16b4888e",
+      "sourceClip": [
+        6.035,
+        6.413
+      ],
+      "sourceFile": "fs-480891.mp3",
+      "title": "Putting Down Book",
+      "author": "Sheyvan",
+      "source": "https://freesound.org/people/Sheyvan/sounds/480891/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/480/480891_3248005-hq.mp3",
+      "name": "书本轻落 01"
+    },
+    {
+      "id": "land-a33354c8756c4a4",
+      "file": "land-a33354c8756c4a4.wav",
+      "kind": "land",
+      "otherKinds": [],
+      "tags": [
+        "书本轻落"
+      ],
+      "seconds": 0.379,
+      "anchor": 0.089,
+      "metrics": {
+        "sec": 0.379,
+        "start": 0.087,
+        "end": 0.204,
+        "on": 0.0915,
+        "peak": 0.1065,
+        "brightness": 0.0016,
+        "centroid": 191,
+        "peakDb": -2.4
+      },
+      "sha256": "a33354c8756c4a4d8ef602e654cbbc125ccdeefddc0652ff71c07a8e0099e851",
+      "sourceSha256": "5169160c1b7ef71bc7dbb4981a98ee5dfd0612a944bd609e9e8a046a16b4888e",
+      "sourceClip": [
+        7.015,
+        7.394
+      ],
+      "sourceFile": "fs-480891.mp3",
+      "title": "Putting Down Book",
+      "author": "Sheyvan",
+      "source": "https://freesound.org/people/Sheyvan/sounds/480891/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/480/480891_3248005-hq.mp3",
+      "name": "书本轻落 02"
+    },
+    {
+      "id": "land-7f65c10c65bf79a",
+      "file": "land-7f65c10c65bf79a.wav",
+      "kind": "land",
+      "otherKinds": [],
+      "tags": [
+        "书本轻落"
+      ],
+      "seconds": 0.4,
+      "anchor": 0.075,
+      "metrics": {
+        "sec": 0.4,
+        "start": 0.072,
+        "end": 0.159,
+        "on": 0.0765,
+        "peak": 0.0915,
+        "brightness": 0.0002,
+        "centroid": 181,
+        "peakDb": -2.4
+      },
+      "sha256": "7f65c10c65bf79afd694130b881e6f6634030a6acb45fafd7cbcf779205b341d",
+      "sourceSha256": "5169160c1b7ef71bc7dbb4981a98ee5dfd0612a944bd609e9e8a046a16b4888e",
+      "sourceClip": [
+        11.018,
+        11.418
+      ],
+      "sourceFile": "fs-480891.mp3",
+      "title": "Putting Down Book",
+      "author": "Sheyvan",
+      "source": "https://freesound.org/people/Sheyvan/sounds/480891/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/480/480891_3248005-hq.mp3",
+      "name": "书本轻落 03"
+    },
+    {
+      "id": "close-771c8bc1428206d",
+      "file": "close-771c8bc1428206d.wav",
+      "kind": "close",
+      "otherKinds": [],
+      "tags": [
+        "轻合书本"
+      ],
+      "seconds": 0.241,
+      "anchor": 0.068,
+      "metrics": {
+        "sec": 0.241,
+        "start": 0.048,
+        "end": 0.117,
+        "on": 0.0645,
+        "peak": 0.0705,
+        "brightness": 0.0484,
+        "centroid": 922,
+        "peakDb": -2.4
+      },
+      "sha256": "771c8bc1428206d100b3c66e2ea06e070e107e92947deaa254937edaf05dc6f9",
+      "sourceSha256": "d40719b851d019fa539969b3862febf1f377589d0136aace3be739dc1598261c",
+      "sourceClip": [
+        0.105,
+        0.346
+      ],
+      "sourceFile": "fs-699324.mp3",
+      "title": "Book_Page_Close_09",
+      "author": "Valenspire",
+      "source": "https://freesound.org/people/Valenspire/sounds/699324/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/699/699324_5872390-hq.mp3",
+      "name": "轻合书本 01"
+    },
+    {
+      "id": "paper-2bcb495387dc823",
+      "file": "paper-2bcb495387dc823.wav",
+      "kind": "paper",
+      "otherKinds": [
+        "flip"
+      ],
+      "tags": [
+        "纸张轻移"
+      ],
+      "seconds": 0.602,
+      "anchor": 0.209,
+      "metrics": {
+        "sec": 0.602,
+        "start": 0.0,
+        "end": 0.579,
+        "on": 0.1485,
+        "peak": 0.2115,
+        "brightness": 0.2385,
+        "centroid": 3857,
+        "peakDb": -2.4
+      },
+      "sha256": "2bcb495387dc82319f13bf291420ac25ba6e70541e88439c22ad7737b497e2a1",
+      "sourceSha256": "4b66e2f2222ad5365f417cdb66a14c81254f4ccac59598e2b9cf334cbca136c4",
+      "sourceClip": [
+        0.026,
+        0.628
+      ],
+      "sourceFile": "oga-starninjas-1.ogg",
+      "title": "10 Book Page Flips / book_flip.4.ogg",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/10-book-page-flips",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+      "name": "单页展开"
+    },
+    {
+      "id": "pourfood-7005768bb967a45",
+      "file": "pourfood-7005768bb967a45.wav",
+      "kind": "pourfood",
+      "otherKinds": [],
+      "tags": [
+        "狗粮",
+        "狗粮入碗",
+        "塑料碗",
+        "干粮",
+        "倒粮",
+        "倒入",
+        "颗粒",
+        "倒入干粮"
+      ],
+      "seconds": 0.55702,
+      "anchor": 0.0375,
+      "metrics": {
+        "sec": 0.55702,
+        "start": 0.033,
+        "end": 0.54,
+        "on": 0.0375,
+        "peak": 0.2205,
+        "brightness": 0.023,
+        "centroid": 2431,
+        "peakDb": -2.4
+      },
+      "sha256": "7005768bb967a45080db365f61cd2e6ac92b7e4d801be0f70a8cd7e4cc55d564",
+      "sourceSha256": "c99c0b9e035a4f952cc2738515388c86255e904055b84072aef5b9d89328107b",
+      "sourceClip": [
+        0,
+        0.55702
+      ],
+      "sourceFile": "fs-533047-1.wav",
+      "title": "Dog food being served.wav",
+      "author": "santiagogra",
+      "source": "https://freesound.org/people/santiagogra/sounds/533047/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "32fa46bc2b0de035ea246705636a277ba46df9993a100ad1188045689c2608bd",
+      "sourceTrim": [
+        2.068,
+        2.625
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/533/533047_11781670-hq.mp3",
+      "name": "倒入干粮 01"
+    },
+    {
+      "id": "pourfood-f605c6676fbee5a",
+      "file": "pourfood-f605c6676fbee5a.wav",
+      "kind": "pourfood",
+      "otherKinds": [],
+      "tags": [
+        "狗粮",
+        "狗粮入碗",
+        "塑料碗",
+        "干粮",
+        "倒粮",
+        "倒入",
+        "颗粒",
+        "倒入干粮"
+      ],
+      "seconds": 0.88,
+      "anchor": 0.0705,
+      "metrics": {
+        "sec": 0.88,
+        "start": 0.027,
+        "end": 0.795,
+        "on": 0.0705,
+        "peak": 0.0765,
+        "brightness": 0.0118,
+        "centroid": 1480,
+        "peakDb": -2.4
+      },
+      "sha256": "f605c6676fbee5a01ab668dc788ce37499ccb506a1a48149f7482939e9c5f50b",
+      "sourceSha256": "e65c0eb187984a92236ae81e3349025bdab748ca2fcee1fdbf6b0e1a0c7730e0",
+      "sourceClip": [
+        0,
+        0.88
+      ],
+      "sourceFile": "fs-533047-2.wav",
+      "title": "Dog food being served.wav",
+      "author": "santiagogra",
+      "source": "https://freesound.org/people/santiagogra/sounds/533047/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "32fa46bc2b0de035ea246705636a277ba46df9993a100ad1188045689c2608bd",
+      "sourceTrim": [
+        4.765,
+        5.645
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/533/533047_11781670-hq.mp3",
+      "name": "倒入干粮 02"
+    },
+    {
+      "id": "pourfood-ecff6871a21fdc5",
+      "file": "pourfood-ecff6871a21fdc5.wav",
+      "kind": "pourfood",
+      "otherKinds": [],
+      "tags": [
+        "猫粮",
+        "猫粮入碗",
+        "陶瓷碗",
+        "干粮",
+        "倒粮",
+        "倒入",
+        "颗粒",
+        "倒入干粮"
+      ],
+      "seconds": 1.344,
+      "anchor": 0.0285,
+      "metrics": {
+        "sec": 1.344,
+        "start": 0.003,
+        "end": 1.281,
+        "on": 0.0285,
+        "peak": 0.2415,
+        "brightness": 0.0817,
+        "centroid": 3261,
+        "peakDb": -2.4
+      },
+      "sha256": "ecff6871a21fdc5b0ca4d1a60b0118df6c5ea2234c3562e096c84a154b7f3b7f",
+      "sourceSha256": "2b6f78ebb9ee5b43802ff7c9f6824c2961586d482b94bf7bd328a64c8c561d1d",
+      "sourceClip": [
+        0,
+        1.344
+      ],
+      "sourceFile": "fs-559277-1.wav",
+      "title": "feed a cat.wav",
+      "author": "jaeger2801",
+      "source": "https://freesound.org/people/jaeger2801/sounds/559277/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "5b28b335860414aee95486c54091e518ad84a017a278e2d3c0b7e5d58c4ea833",
+      "sourceTrim": [
+        0.005,
+        1.349
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/559/559277_12494189-hq.mp3",
+      "name": "倒入干粮 03"
+    },
+    {
+      "id": "drink-273d97e0c4a6c9d",
+      "file": "drink-273d97e0c4a6c9d.wav",
+      "kind": "drink",
+      "otherKinds": [],
+      "tags": [
+        "猫咪",
+        "猫",
+        "喝水",
+        "饮水",
+        "低头饮水",
+        "舔水",
+        "宠物饮水"
+      ],
+      "seconds": 0.67802,
+      "anchor": 0.1035,
+      "metrics": {
+        "sec": 0.67802,
+        "start": 0.009,
+        "end": 0.645,
+        "on": 0.1035,
+        "peak": 0.1035,
+        "brightness": 0.0024,
+        "centroid": 2120,
+        "peakDb": -2.4
+      },
+      "sha256": "273d97e0c4a6c9d14a7db46d1e969bf1a0a1f8d31b045139349145f647716c3d",
+      "sourceSha256": "79319c2e0808a06fccc27c67474e29d264d995c44077469221a0a8e18674c520",
+      "sourceClip": [
+        0,
+        0.67802
+      ],
+      "sourceFile": "fs-865411-1.wav",
+      "title": "26.07.27- Cat drinking water",
+      "author": "Valerie-Vivegnis",
+      "source": "https://freesound.org/people/Valerie-Vivegnis/sounds/865411/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "60de7555211820ef922914f61e7448d435bde7d44fd3d2081d15682ce2054de5",
+      "sourceTrim": [
+        8.439,
+        9.117
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/865/865411_15375955-hq.mp3",
+      "name": "宠物饮水 01"
+    },
+    {
+      "id": "drink-05311bb2e1ff230",
+      "file": "drink-05311bb2e1ff230.wav",
+      "kind": "drink",
+      "otherKinds": [],
+      "tags": [
+        "猫咪",
+        "猫",
+        "喝水",
+        "饮水",
+        "低头饮水",
+        "舔水",
+        "宠物饮水"
+      ],
+      "seconds": 0.841,
+      "anchor": 0.0795,
+      "metrics": {
+        "sec": 0.841,
+        "start": 0.0,
+        "end": 0.828,
+        "on": 0.0795,
+        "peak": 0.5145,
+        "brightness": 0.0023,
+        "centroid": 2056,
+        "peakDb": -2.4
+      },
+      "sha256": "05311bb2e1ff2309aebb2b92a963333d1b39b1bec3320b607b97e508356c4ed7",
+      "sourceSha256": "8e16db15d5320ec9b6aea46aabf1803a7001c8021e4647075682c3769ca5224c",
+      "sourceClip": [
+        0,
+        0.841
+      ],
+      "sourceFile": "fs-865411-2.wav",
+      "title": "26.07.27- Cat drinking water",
+      "author": "Valerie-Vivegnis",
+      "source": "https://freesound.org/people/Valerie-Vivegnis/sounds/865411/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "60de7555211820ef922914f61e7448d435bde7d44fd3d2081d15682ce2054de5",
+      "sourceTrim": [
+        10.327,
+        11.168
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/865/865411_15375955-hq.mp3",
+      "name": "宠物饮水 02"
+    },
+    {
+      "id": "drink-92f1d1321217d6e",
+      "file": "drink-92f1d1321217d6e.wav",
+      "kind": "drink",
+      "otherKinds": [],
+      "tags": [
+        "狗狗",
+        "狗",
+        "喝水",
+        "饮水",
+        "低头饮水",
+        "舔水",
+        "宠物饮水"
+      ],
+      "seconds": 0.61,
+      "anchor": 0.0075,
+      "metrics": {
+        "sec": 0.61,
+        "start": 0.0,
+        "end": 0.603,
+        "on": 0.0075,
+        "peak": 0.4125,
+        "brightness": 0.0042,
+        "centroid": 1281,
+        "peakDb": -2.4
+      },
+      "sha256": "92f1d1321217d6ef30efa9026b3cbc0f58c2694fe26370ade5e2da623b0c86be",
+      "sourceSha256": "00954d07055dac481860b15f9794a974ec02d19e74107e2783e46b146b1625ce",
+      "sourceClip": [
+        0,
+        0.61
+      ],
+      "sourceFile": "fs-868577-1.wav",
+      "title": "Dog drinking water",
+      "author": "clarivi",
+      "source": "https://freesound.org/people/clarivi/sounds/868577/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "dc2d04c24da64a9dee840016c1f504414fd99429e5c47d894921d7bcd927fb7f",
+      "sourceTrim": [
+        0.283,
+        0.893
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/868/868577_19204816-hq.mp3",
+      "name": "宠物饮水 03"
+    },
+    {
+      "id": "drink-f0f6143fe4a48c7",
+      "file": "drink-f0f6143fe4a48c7.wav",
+      "kind": "drink",
+      "otherKinds": [],
+      "tags": [
+        "狗狗",
+        "狗",
+        "喝水",
+        "饮水",
+        "低头饮水",
+        "舔水",
+        "宠物饮水"
+      ],
+      "seconds": 0.701,
+      "anchor": 0.0465,
+      "metrics": {
+        "sec": 0.701,
+        "start": 0.003,
+        "end": 0.69,
+        "on": 0.0465,
+        "peak": 0.1485,
+        "brightness": 0.0044,
+        "centroid": 1495,
+        "peakDb": -2.4
+      },
+      "sha256": "f0f6143fe4a48c7e2da4144ef1d999c608f85711dc6a2db5993a2b90d51e2f52",
+      "sourceSha256": "2ea0c0c256b2ac073faa858c77e0a6df6499f2e637517eb2275b75f93657e2d7",
+      "sourceClip": [
+        0,
+        0.701
+      ],
+      "sourceFile": "fs-868577-2.wav",
+      "title": "Dog drinking water",
+      "author": "clarivi",
+      "source": "https://freesound.org/people/clarivi/sounds/868577/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalSha256": "dc2d04c24da64a9dee840016c1f504414fd99429e5c47d894921d7bcd927fb7f",
+      "sourceTrim": [
+        1.536,
+        2.237
+      ],
+      "audioUrl": "https://cdn.freesound.org/previews/868/868577_19204816-hq.mp3",
+      "name": "宠物饮水 04"
+    },
+    {
+      "id": "stroke-bd08196d1a62cea",
+      "file": "stroke-bd08196d1a62cea.wav",
+      "kind": "stroke",
+      "otherKinds": [
+        "underline",
+        "cross",
+        "circle"
+      ],
+      "tags": [
+        "铅笔",
+        "手绘",
+        "画叉",
+        "纸面",
+        "画笔",
+        "标注",
+        "铅笔写划"
+      ],
+      "seconds": 0.392,
+      "anchor": 0.04,
+      "metrics": {
+        "sec": 0.392,
+        "start": 0.0,
+        "end": 0.39,
+        "on": 0.0495,
+        "peak": 0.2355,
+        "brightness": 0.1838,
+        "centroid": 2736,
+        "peakDb": -2.4
+      },
+      "sha256": "bd08196d1a62cea1ad2bd9484cb784351b5d7b8f964e9ce048b40e30f421d78e",
+      "sourceSha256": "aa835e94c7bafed9e096684a709f20de806083da5511e284d802bd16e244c025",
+      "sourceClip": [
+        0.812,
+        1.204
+      ],
+      "sourceFile": "pencil_write.flac",
+      "title": "Pencil Sounds / pencil_write",
+      "author": "NachtmahrTV / AntumDeluge",
+      "source": "https://opengameart.org/content/pencil-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "flac/pencil_write.flac",
+      "audioUrl": "https://opengameart.org/sites/default/files/pencil.zip",
+      "name": "铅笔短划"
+    },
+    {
+      "id": "flip-2269aa9699cacd2",
+      "file": "flip-2269aa9699cacd2.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻页",
+        "书籍",
+        "内页",
+        "翻动",
+        "一页",
+        "翻过单页"
+      ],
+      "seconds": 0.595,
+      "anchor": 0.2175,
+      "metrics": {
+        "sec": 0.595,
+        "start": 0.009,
+        "end": 0.57,
+        "on": 0.1725,
+        "peak": 0.2175,
+        "brightness": 0.1709,
+        "centroid": 3117,
+        "peakDb": -2.4
+      },
+      "sha256": "2269aa9699cacd2f98e4fcc2230fcec32301f57fedf92f39f9167d044f316c67",
+      "sourceSha256": "3fd510b29e52ea6f47a87472707d1e159b09dfeada5ae9e25a3525071ecc2a6a",
+      "sourceClip": [
+        0.105,
+        0.7
+      ],
+      "sourceFile": "book_flip.5.ogg",
+      "title": "10 Book Page Flips / book_flip.5.ogg",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/10-book-page-flips",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "book_flip.5.ogg",
+      "name": "翻过单页 02"
+    },
+    {
+      "id": "flip-6c9433901129fef",
+      "file": "flip-6c9433901129fef.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻页",
+        "书籍",
+        "内页",
+        "翻动",
+        "一页",
+        "翻过单页"
+      ],
+      "seconds": 0.553,
+      "anchor": 0.1545,
+      "metrics": {
+        "sec": 0.553,
+        "start": 0.027,
+        "end": 0.525,
+        "on": 0.1245,
+        "peak": 0.1545,
+        "brightness": 0.2593,
+        "centroid": 3995,
+        "peakDb": -2.4
+      },
+      "sha256": "6c9433901129fefa1845f3ad605acd3e0ed38fbd08ce369801a82f3cd95f6ead",
+      "sourceSha256": "f8ce9310329ca2134ce95226feb6aada0b577c55d0fc0a05155d6f9da628d41b",
+      "sourceClip": [
+        0.072,
+        0.625
+      ],
+      "sourceFile": "book_flip.6.ogg",
+      "title": "10 Book Page Flips / book_flip.6.ogg",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/10-book-page-flips",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "book_flip.6.ogg",
+      "name": "翻过单页 03"
+    },
+    {
+      "id": "flip-09e653ac8907886",
+      "file": "flip-09e653ac8907886.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻页",
+        "书籍",
+        "内页",
+        "翻动",
+        "一页",
+        "翻过单页"
+      ],
+      "seconds": 0.59,
+      "anchor": 0.2445,
+      "metrics": {
+        "sec": 0.59,
+        "start": 0.0,
+        "end": 0.555,
+        "on": 0.2175,
+        "peak": 0.2445,
+        "brightness": 0.2544,
+        "centroid": 4327,
+        "peakDb": -2.4
+      },
+      "sha256": "09e653ac89078865893d45aa0085cf4bf1bc2cb4c3e6db0bcc939b65f990e49b",
+      "sourceSha256": "0a39301fbbd9cf422148bebab3c1c8b5bd9eaf08dd780d98832d0ebacbefb35e",
+      "sourceClip": [
+        0,
+        0.59
+      ],
+      "sourceFile": "book_flip.8.ogg",
+      "title": "10 Book Page Flips / book_flip.8.ogg",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/10-book-page-flips",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "book_flip.8.ogg",
+      "name": "翻过单页 04"
+    },
+    {
+      "id": "flip-fbe7b42649730c9",
+      "file": "flip-fbe7b42649730c9.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻页",
+        "书籍",
+        "内页",
+        "翻动",
+        "一页",
+        "翻过单页"
+      ],
+      "seconds": 0.646,
+      "anchor": 0.2325,
+      "metrics": {
+        "sec": 0.646,
+        "start": 0.033,
+        "end": 0.561,
+        "on": 0.2235,
+        "peak": 0.2325,
+        "brightness": 0.2989,
+        "centroid": 4402,
+        "peakDb": -2.4
+      },
+      "sha256": "fbe7b42649730c989c86732c1152bc82ecf104c61458dbf8fa4db3551b0f1282",
+      "sourceSha256": "f9244aafcdc55cdb094927acc12839d33b47798e91c4d208a5ac1eab457daecd",
+      "sourceClip": [
+        0.084,
+        0.73
+      ],
+      "sourceFile": "book_flip.10.ogg",
+      "title": "10 Book Page Flips / book_flip.10.ogg",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/10-book-page-flips",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "book_flip.10.ogg",
+      "name": "翻过单页 05"
+    },
+    {
+      "id": "tap-d577962098d487a",
+      "file": "tap-d577962098d487a.wav",
+      "kind": "tap",
+      "otherKinds": [
+        "select",
+        "publish"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "按下按钮"
+      ],
+      "seconds": 0.09713,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.09713,
+        "start": 0.0,
+        "end": 0.015,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0744,
+        "centroid": 1591,
+        "peakDb": -2.4
+      },
+      "sha256": "d577962098d487aec683db29a070edf78b06819498ed2d8b77e22ccd3a0c1b36",
+      "sourceSha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+      "sourceClip": [
+        0,
+        0.09713
+      ],
+      "sourceFile": "click_001.ogg",
+      "title": "Interface Sounds / click_001.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/click_001.ogg",
+      "name": "按下按钮"
+    },
+    {
+      "id": "focus-b7e63705255a2d5",
+      "file": "focus-b7e63705255a2d5.wav",
+      "kind": "focus",
+      "otherKinds": [
+        "select"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "对焦提示"
+      ],
+      "seconds": 0.0404,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.0404,
+        "start": 0.0,
+        "end": 0.024,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0193,
+        "centroid": 2440,
+        "peakDb": -2.4
+      },
+      "sha256": "b7e63705255a2d531f614af47f786a0bad0a587ec4ef275e1ebf57f6b5815993",
+      "sourceSha256": "aec0c31ea934a35936ae0d2ab8fac8123c93aa5647f935853a58dbaf90278b7a",
+      "sourceClip": [
+        0,
+        0.0404
+      ],
+      "sourceFile": "select_001.ogg",
+      "title": "Interface Sounds / select_001.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/select_001.ogg",
+      "name": "对焦提示 01"
+    },
+    {
+      "id": "focus-ba825f08d82df67",
+      "file": "focus-ba825f08d82df67.wav",
+      "kind": "focus",
+      "otherKinds": [
+        "select"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "对焦提示"
+      ],
+      "seconds": 0.0404,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.0404,
+        "start": 0.0,
+        "end": 0.033,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.008,
+        "centroid": 1230,
+        "peakDb": -2.4
+      },
+      "sha256": "ba825f08d82df67a800569b97cddaae46650591a441b68ed24e444a3b4915d52",
+      "sourceSha256": "4cc6ac5341b9b2c86fef80c347de028e9ab9f2e037586ac7d9fa59a403a1c012",
+      "sourceClip": [
+        0,
+        0.0404
+      ],
+      "sourceFile": "select_002.ogg",
+      "title": "Interface Sounds / select_002.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/select_002.ogg",
+      "name": "对焦提示 02"
+    },
+    {
+      "id": "toggle-ef8b2f9b036baee",
+      "file": "toggle-ef8b2f9b036baee.wav",
+      "kind": "toggle",
+      "otherKinds": [
+        "publish"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "切换开关"
+      ],
+      "seconds": 0.13644,
+      "anchor": 0.0045,
+      "metrics": {
+        "sec": 0.13644,
+        "start": 0.0,
+        "end": 0.093,
+        "on": 0.0015,
+        "peak": 0.0045,
+        "brightness": 0.029,
+        "centroid": 2002,
+        "peakDb": -2.4
+      },
+      "sha256": "ef8b2f9b036baee7b6f004e00281024decc70f86ec0c06abf200fdc1ead0acb7",
+      "sourceSha256": "ca1d2dde5f0b286abac4f070e23edab8f30927c8a533665cdf2ac6492a415e49",
+      "sourceClip": [
+        0,
+        0.13644
+      ],
+      "sourceFile": "toggle_001.ogg",
+      "title": "Interface Sounds / toggle_001.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/toggle_001.ogg",
+      "name": "切换开关 01"
+    },
+    {
+      "id": "toggle-97cd4ec89c4692b",
+      "file": "toggle-97cd4ec89c4692b.wav",
+      "kind": "toggle",
+      "otherKinds": [
+        "publish"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "切换开关"
+      ],
+      "seconds": 0.13644,
+      "anchor": 0.0105,
+      "metrics": {
+        "sec": 0.13644,
+        "start": 0.0,
+        "end": 0.09,
+        "on": 0.0015,
+        "peak": 0.0105,
+        "brightness": 0.0328,
+        "centroid": 2533,
+        "peakDb": -2.4
+      },
+      "sha256": "97cd4ec89c4692b364de66283e8697e6f4655b25332dce18b42e60f478989985",
+      "sourceSha256": "1f564f5520cfa0764028ce245ad97599d3ece8f0ab504554c403af92ac72b900",
+      "sourceClip": [
+        0,
+        0.13644
+      ],
+      "sourceFile": "toggle_002.ogg",
+      "title": "Interface Sounds / toggle_002.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/toggle_002.ogg",
+      "name": "切换开关 02"
+    },
+    {
+      "id": "toggle-76af91cf723a760",
+      "file": "toggle-76af91cf723a760.wav",
+      "kind": "toggle",
+      "otherKinds": [
+        "publish"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "切换开关"
+      ],
+      "seconds": 0.06327,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.06327,
+        "start": 0.0,
+        "end": 0.06,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0704,
+        "centroid": 2884,
+        "peakDb": -2.4
+      },
+      "sha256": "76af91cf723a760669962a41285132a1c16b346a3a4b3cce55dac3723d1fa2cd",
+      "sourceSha256": "d7bf2236fc95a0fe1e3b278259392bcb062644e2d4ec5f9c96f7c09a9928262f",
+      "sourceClip": [
+        0,
+        0.06327
+      ],
+      "sourceFile": "toggle_004.ogg",
+      "title": "Interface Sounds / toggle_004.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/toggle_004.ogg",
+      "name": "切换开关 03"
+    },
+    {
+      "id": "select-857473204ff772c",
+      "file": "select-857473204ff772c.wav",
+      "kind": "select",
+      "otherKinds": [
+        "tap"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "轻选"
+      ],
+      "seconds": 0.18819,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.18819,
+        "start": 0.0,
+        "end": 0.06,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0,
+        "centroid": 713,
+        "peakDb": -2.4
+      },
+      "sha256": "857473204ff772c5338ba22779447a73090c5a54a5f3b61fc9b3543c8734e206",
+      "sourceSha256": "4ac4d1cef7e936965cbf795852ca2020300b9e2ba7daa59f2bf4f1f7bf416218",
+      "sourceClip": [
+        0,
+        0.18819
+      ],
+      "sourceFile": "drop_002.ogg",
+      "title": "Interface Sounds / drop_002.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/drop_002.ogg",
+      "name": "轻选 01"
+    },
+    {
+      "id": "select-bcfbf7ce2b323de",
+      "file": "select-bcfbf7ce2b323de.wav",
+      "kind": "select",
+      "otherKinds": [
+        "tap"
+      ],
+      "tags": [
+        "轻触",
+        "按钮",
+        "屏幕",
+        "手机",
+        "界面",
+        "轻选"
+      ],
+      "seconds": 0.18819,
+      "anchor": 0.0015,
+      "metrics": {
+        "sec": 0.18819,
+        "start": 0.0,
+        "end": 0.063,
+        "on": 0.0015,
+        "peak": 0.0015,
+        "brightness": 0.0,
+        "centroid": 690,
+        "peakDb": -2.4
+      },
+      "sha256": "bcfbf7ce2b323de697ea5e8ec35a7101531507c2f276dbddd540c03ff0ebfb7f",
+      "sourceSha256": "43d086d50f90493a98cd2e09aa6dbf150d164f1578e1ec768d21cb185571ad87",
+      "sourceClip": [
+        0,
+        0.18819
+      ],
+      "sourceFile": "drop_003.ogg",
+      "title": "Interface Sounds / drop_003.ogg",
+      "author": "Kenney",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "originalMember": "Audio/drop_003.ogg",
+      "name": "轻选 02"
+    },
+    {
+      "id": "flip-ce4f072e41c5c05",
+      "file": "flip-ce4f072e41c5c05.wav",
+      "kind": "flip",
+      "otherKinds": [
+        "paper"
+      ],
+      "tags": [
+        "翻过单页"
+      ],
+      "seconds": 0.487,
+      "anchor": 0.202,
+      "metrics": {
+        "sec": 0.487,
+        "start": 0.0,
+        "end": 0.441,
+        "on": 0.0645,
+        "peak": 0.2055,
+        "brightness": 0.369,
+        "centroid": 3753,
+        "peakDb": -2.4
+      },
+      "sha256": "ce4f072e41c5c05b477715f218f6105cd9bcdee840b8fe4bd4436764e0b761e0",
+      "sourceSha256": "92fe5b5921a8b9784e99c4aec3c701c44aace229b28681efd07a7b64e536fc37",
+      "sourceClip": [
+        0.035,
+        0.522
+      ],
+      "sourceFile": "fs-537872.mp3",
+      "title": "Page Turning",
+      "author": "XanTheRock",
+      "source": "https://freesound.org/people/XanTheRock/sounds/537872/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/537/537872_11978831-hq.mp3",
+      "name": "翻过单页 06"
+    },
+    {
+      "id": "stroke-0d9807738f633df",
+      "file": "stroke-0d9807738f633df.wav",
+      "kind": "stroke",
+      "otherKinds": [
+        "underline",
+        "cross",
+        "circle"
+      ],
+      "tags": [
+        "铅笔写划"
+      ],
+      "seconds": 0.39,
+      "anchor": 0.012,
+      "metrics": {
+        "sec": 0.39,
+        "start": 0.0,
+        "end": 0.39,
+        "on": 0.0015,
+        "peak": 0.0075,
+        "brightness": 0.2048,
+        "centroid": 2971,
+        "peakDb": -2.4
+      },
+      "sha256": "0d9807738f633dfc5351f4ae74ba01e5168c27119c39b44c22aea2286ce0605a",
+      "sourceSha256": "5987f8122d8b9c2bc4afa476ac9f275367ba1272ebcdb1dbbb7f5ca9c640de57",
+      "sourceClip": [
+        0.12,
+        0.51
+      ],
+      "sourceFile": "fs-277312.mp3",
+      "title": "Pencil Writing on Paper",
+      "author": "elliotlp",
+      "source": "https://freesound.org/people/elliotlp/sounds/277312/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/277/277312_2017016-hq.mp3",
+      "name": "铅笔写划 01"
+    },
+    {
+      "id": "stroke-01fd69ffe8fb3a6",
+      "file": "stroke-01fd69ffe8fb3a6.wav",
+      "kind": "stroke",
+      "otherKinds": [
+        "underline",
+        "cross",
+        "circle"
+      ],
+      "tags": [
+        "铅笔写划"
+      ],
+      "seconds": 0.32,
+      "anchor": 0.014,
+      "metrics": {
+        "sec": 0.32,
+        "start": 0.0,
+        "end": 0.318,
+        "on": 0.0015,
+        "peak": 0.0165,
+        "brightness": 0.068,
+        "centroid": 1127,
+        "peakDb": -2.4
+      },
+      "sha256": "01fd69ffe8fb3a66def507cef4abe8e1985149704ed7060ecb5b85b2554a6ddd",
+      "sourceSha256": "5987f8122d8b9c2bc4afa476ac9f275367ba1272ebcdb1dbbb7f5ca9c640de57",
+      "sourceClip": [
+        0.56,
+        0.88
+      ],
+      "sourceFile": "fs-277312.mp3",
+      "title": "Pencil Writing on Paper",
+      "author": "elliotlp",
+      "source": "https://freesound.org/people/elliotlp/sounds/277312/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/277/277312_2017016-hq.mp3",
+      "name": "铅笔写划 02"
+    },
+    {
+      "id": "tap-98264cbcdf6f91c",
+      "file": "tap-98264cbcdf6f91c.wav",
+      "kind": "tap",
+      "otherKinds": [
+        "select",
+        "publish"
+      ],
+      "tags": [
+        "按下按钮"
+      ],
+      "seconds": 0.148,
+      "anchor": 0.0245,
+      "metrics": {
+        "sec": 0.148,
+        "start": 0.0,
+        "end": 0.126,
+        "on": 0.0225,
+        "peak": 0.0255,
+        "brightness": 0.0018,
+        "centroid": 238,
+        "peakDb": -2.4
+      },
+      "sha256": "98264cbcdf6f91ce341459f409a11dc10ec2353fa11c057297177b2cf73fa869",
+      "sourceSha256": "aa5f0efd70cfbc37c96564e73199fbe01e3b83d4d0fb69f89819489fd3c72838",
+      "sourceClip": [
+        0.145,
+        0.293
+      ],
+      "sourceFile": "fs-747199.mp3",
+      "title": "rubber button on electric device",
+      "author": "ShJafari",
+      "source": "https://freesound.org/people/ShJafari/sounds/747199/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/747/747199_12163293-hq.mp3",
+      "name": "软胶按钮"
+    },
+    {
+      "id": "close-79b3bd298af23c9",
+      "file": "close-79b3bd298af23c9.wav",
+      "kind": "close",
+      "otherKinds": [],
+      "tags": [
+        "轻合书本"
+      ],
+      "seconds": 0.268,
+      "anchor": 0.1065,
+      "metrics": {
+        "sec": 0.268,
+        "start": 0.0,
+        "end": 0.261,
+        "on": 0.1035,
+        "peak": 0.1065,
+        "brightness": 0.0205,
+        "centroid": 618,
+        "peakDb": -2.4
+      },
+      "sha256": "79b3bd298af23c99de2383737ee608681d4074fe2e7d02036765816b717e6768",
+      "sourceSha256": "5f9632fe35c8dbecfd86566c090d2bf812c737625596e16d62b0d13bec6fcc82",
+      "sourceClip": [
+        0.45,
+        0.718
+      ],
+      "sourceFile": "fs-156927.mp3",
+      "title": "bkClose.wav",
+      "author": "tia666",
+      "source": "https://freesound.org/people/tia666/sounds/156927/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/156/156927_2830492-hq.mp3",
+      "name": "轻合书本 02"
+    },
+    {
+      "id": "water-1a37c9e485739c7",
+      "file": "water-1a37c9e485739c7.wav",
+      "kind": "water",
+      "otherKinds": [],
+      "tags": [
+        "水滴"
+      ],
+      "seconds": 0.113,
+      "anchor": 0.005,
+      "metrics": {
+        "sec": 0.113,
+        "start": 0.0,
+        "end": 0.093,
+        "on": 0.0015,
+        "peak": 0.0045,
+        "brightness": 0.0002,
+        "centroid": 2192,
+        "peakDb": -2.4
+      },
+      "sha256": "1a37c9e485739c70771199be7f20e0fc8fd01e9969b320b7482ec7e757a2ea13",
+      "sourceSha256": "2ac890e5f2144a34a3783812824741b92668558fec2f0df12ad1d601eb101a94",
+      "sourceClip": [
+        0,
+        0.113
+      ],
+      "sourceFile": "fs-349873.mp3",
+      "title": "Water Drop 02",
+      "author": "LilMati",
+      "source": "https://freesound.org/people/LilMati/sounds/349873/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/349/349873_6142149-hq.mp3",
+      "name": "水滴"
+    },
+    {
+      "id": "pour-3571250cfad4799",
+      "file": "pour-3571250cfad4799.wav",
+      "kind": "pour",
+      "otherKinds": [],
+      "tags": [
+        "倒水"
+      ],
+      "seconds": 1.252,
+      "anchor": 0.125,
+      "metrics": {
+        "sec": 1.252,
+        "start": 0.0,
+        "end": 1.242,
+        "on": 0.2055,
+        "peak": 0.8355,
+        "brightness": 0.0253,
+        "centroid": 1280,
+        "peakDb": -2.4
+      },
+      "sha256": "3571250cfad47998ccb7d704320fc0c9a90349fb4b173a2bd4581e35980c69ba",
+      "sourceSha256": "3e5a83793566ac6665ea3c1af5d0e369bb5cd3ac1aa8ef995b052fcf72de62ca",
+      "sourceClip": [
+        1.66,
+        2.912
+      ],
+      "sourceFile": "fs-845133.mp3",
+      "title": "Pouring From Bottle 1",
+      "author": "AardsReal",
+      "source": "https://freesound.org/people/AardsReal/sounds/845133/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/845/845133_13307919-hq.mp3",
+      "name": "倒水 01"
+    },
+    {
+      "id": "type-73a805b057dc16f",
+      "file": "type-73a805b057dc16f.wav",
+      "kind": "type",
+      "otherKinds": [],
+      "tags": [
+        "键盘连打"
+      ],
+      "seconds": 0.66,
+      "anchor": 0.03,
+      "metrics": {
+        "sec": 0.66,
+        "start": 0.0,
+        "end": 0.66,
+        "on": 0.0705,
+        "peak": 0.5745,
+        "brightness": 0.2394,
+        "centroid": 2468,
+        "peakDb": -2.4
+      },
+      "sha256": "73a805b057dc16ff3bf65ad5f8736ee5dd31d81ec50ff9e7bdcc39e1bf3ff540",
+      "sourceSha256": "e052fe6949b6e3deda0e7db2831a88adc496d779d54ecae8be3e46e7597a8f67",
+      "sourceClip": [
+        0.059,
+        0.719
+      ],
+      "sourceFile": "fs-786019.mp3",
+      "title": "keyboard typing",
+      "author": "miyuki.y",
+      "source": "https://freesound.org/people/miyuki.y/sounds/786019/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/786/786019_16811179-hq.mp3",
+      "name": "笔记本键盘 01"
+    },
+    {
+      "id": "type-4f178d949e652dc",
+      "file": "type-4f178d949e652dc.wav",
+      "kind": "type",
+      "otherKinds": [],
+      "tags": [
+        "键盘连打"
+      ],
+      "seconds": 0.642,
+      "anchor": 0.038,
+      "metrics": {
+        "sec": 0.642,
+        "start": 0.0,
+        "end": 0.642,
+        "on": 0.0495,
+        "peak": 0.1845,
+        "brightness": 0.2415,
+        "centroid": 2686,
+        "peakDb": -2.4
+      },
+      "sha256": "4f178d949e652dc561af31fdafd216e5d660c8959e0cfdb3a45113d842fd722e",
+      "sourceSha256": "e052fe6949b6e3deda0e7db2831a88adc496d779d54ecae8be3e46e7597a8f67",
+      "sourceClip": [
+        1.207,
+        1.849
+      ],
+      "sourceFile": "fs-786019.mp3",
+      "title": "keyboard typing",
+      "author": "miyuki.y",
+      "source": "https://freesound.org/people/miyuki.y/sounds/786019/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/786/786019_16811179-hq.mp3",
+      "name": "笔记本键盘 02"
+    },
+    {
+      "id": "paper-4fda87e0bb0047d",
+      "file": "paper-4fda87e0bb0047d.wav",
+      "kind": "paper",
+      "otherKinds": [
+        "flip"
+      ],
+      "tags": [
+        "纸张轻移"
+      ],
+      "seconds": 0.501,
+      "anchor": 0.206,
+      "metrics": {
+        "sec": 0.501,
+        "start": 0.0,
+        "end": 0.501,
+        "on": 0.0015,
+        "peak": 0.2355,
+        "brightness": 0.4394,
+        "centroid": 5471,
+        "peakDb": -2.4
+      },
+      "sha256": "4fda87e0bb0047d80c11f3e2620b3c57d4fc4b1d4a49788f4efad6ca42603c2b",
+      "sourceSha256": "f491a75c347f9c00c6b0890ef182dd14aea4afc893ad3ab28e2a35c4c7c345c5",
+      "sourceClip": [
+        0.062,
+        0.563
+      ],
+      "sourceFile": "fs-147285.mp3",
+      "title": "fh_Paper_Swipe_Surface2_Short_01.wav",
+      "author": "Frank1100",
+      "source": "https://freesound.org/people/Frank1100/sounds/147285/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/147/147285_2627742-hq.mp3",
+      "name": "纸张轻移"
+    },
+    {
+      "id": "pour-cf10c30095d34bb",
+      "file": "pour-cf10c30095d34bb.wav",
+      "kind": "pour",
+      "otherKinds": [],
+      "tags": [
+        "倒水"
+      ],
+      "seconds": 1.578,
+      "anchor": 0.197,
+      "metrics": {
+        "sec": 1.578,
+        "start": 0.0,
+        "end": 1.578,
+        "on": 0.3165,
+        "peak": 1.1895,
+        "brightness": 0.0952,
+        "centroid": 1496,
+        "peakDb": -2.4
+      },
+      "sha256": "cf10c30095d34bbd9f9f1e8b2b405e77ecc4962307723f6780251f48eefe3781",
+      "sourceSha256": "10aec1c973b0665661877ca24edffdcaf91839bdfed48807e6c5e588be2fbb73",
+      "sourceClip": [
+        0.05,
+        1.628
+      ],
+      "sourceFile": "fs-700153.mp3",
+      "title": "pour 2",
+      "author": "piotrkier",
+      "source": "https://freesound.org/people/piotrkier/sounds/700153/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "audioUrl": "https://cdn.freesound.org/previews/700/700153_8457339-hq.mp3",
+      "name": "倒水 02"
+    }
+  ]
+}

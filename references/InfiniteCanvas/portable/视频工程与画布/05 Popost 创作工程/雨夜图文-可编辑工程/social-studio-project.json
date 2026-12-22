@@ -1,0 +1,42 @@
+{
+  "schema": "social-studio-project.v2",
+  "version": 1,
+  "mode": "original",
+  "brief": "雨落｜屋檐下的一滴水。\n灯亮｜照亮了一条小巷。",
+  "designMd": "design.md",
+  "pages": [
+    {
+      "id": "p1",
+      "name": "雨落",
+      "htmlPath": "pages/p1.html",
+      "width": 1080,
+      "height": 1350
+    },
+    {
+      "id": "p2",
+      "name": "灯亮",
+      "htmlPath": "pages/p2.html",
+      "width": 1080,
+      "height": 1350
+    }
+  ],
+  "assets": [],
+  "fonts": [],
+  "sources": [],
+  "concept": {
+    "status": "pending",
+    "prompt": null,
+    "fixture": null
+  },
+  "updatedAt": "2026-12-16T18:37:52+08:00",
+  "projectId": "4f013e43-18cf-4fe6-af0b-092c4ba705ca",
+  "workflowVersion": 3,
+  "platform": null,
+  "language": null,
+  "provider": {
+    "channel": "official",
+    "model": null
+  },
+  "reviews": {},
+  "revision": 0
+}

@@ -1,0 +1,53 @@
+{
+  "format": "video",
+  "ratio": "9:16",
+  "style": "paper",
+  "voice": "silent",
+  "scenes": [
+    {
+      "motion": {
+        "transition": "cut",
+        "frames": 0,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": false
+      },
+      "heading": "一滴雨",
+      "body": "雨从屋檐落下。",
+      "art": "rain",
+      "seconds": 3
+    },
+    {
+      "motion": {
+        "transition": "dissolve",
+        "frames": 8,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": false
+      },
+      "heading": "一盏灯",
+      "body": "灯亮了。",
+      "art": "city",
+      "seconds": 3
+    }
+  ],
+  "remake": {
+    "sourceId": "836e02a6-9f90-44ed-91ae-029b7fd05cad",
+    "sound": "original",
+    "volume": 100,
+    "palette": false,
+    "nativeSize": true
+  },
+  "title": "夏夜",
+  "script": "一滴雨\n雨从屋檐落下。\n\n一盏灯\n灯亮了。",
+  "version": 1,
+  "referenceHash": "cbbc88defef466548506764d5e8b9e21b3d1663c131dfb22623c62b1ab1f9481",
+  "files": [
+    {},
+    {}
+  ]
+}

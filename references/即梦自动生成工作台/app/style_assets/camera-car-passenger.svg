@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+<g transform="translate(480 0) scale(-1 1)"><rect width="480" height="360" rx="18" fill="#263335"/>
+<path d="M235 88L459 70V218H239Z" fill="#d2ded6"/>
+<path d="M255 164V111H339V169M339 147V101H431V178" fill="#e1d6ba" stroke="#ad9e7b" stroke-width="4"/>
+<path d="M243 188H462V215H243Z" fill="#8eac81"/>
+<path d="M249 82L459 66V219H249Z" fill="none" stroke="#63736e" stroke-width="9"/>
+<path d="M66 111Q65 89 93 89H139Q159 93 159 117V319H66Z" fill="#b9ac92"/>
+<path d="M94 358L98 225 137 188 175 208 234 278 329 327V360Z" fill="#293a3c"/>
+<path d="M76 338L82 235Q94 192 131 194Q171 197 194 226L207 308 173 344Z" fill="#d1c7af"/>
+<ellipse cx="134" cy="151" rx="34" ry="43" fill="#c8a78b"/>
+<path d="M100 148Q95 108 128 105Q164 101 171 133L143 119 111 131Z" fill="#42524d"/>
+<path d="M104 242L81 282 106 304 151 251" fill="none" stroke="#d1c7af" stroke-width="28" stroke-linecap="round"/>
+<path d="M151 251L160 229" stroke="#c8a78b" stroke-width="18" stroke-linecap="round"/>
+<path d="M187 247L208 281 241 285" fill="none" stroke="#c8a78b" stroke-width="17" stroke-linecap="round"/>
+<ellipse cx="410" cy="250" rx="32" ry="60" transform="rotate(25 410 250)" fill="none" stroke="#0d1d20" stroke-width="13"/>
+<path d="M389 250L431 250M409 251L402 293" stroke="#75887e" stroke-width="8"/>
+<path d="M72 328L322 304 425 329 387 359H48Z" fill="#475451"/>
+<path d="M264 327L335 320 363 340 279 348Z" fill="#9aa69c"/>
+</g><rect x="16" y="16" width="263" height="35" rx="12" fill="#f4efdf"/>
+<text x="30" y="39" font-family="Microsoft YaHei" font-size="17" fill="#344c44">驾驶侧拍 · 副驾人物 · 手势入镜</text>
+<path d="M350 103L217 176" stroke="#f4efdf" stroke-width="3" stroke-dasharray="7 5"/>
+<path d="M225 161L217 176 235 176" fill="none" stroke="#f4efdf" stroke-width="3"/>
+</svg>

@@ -1,0 +1,31 @@
+verify:
+  stage: test
+  image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+  timeout: 20m
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    TURBO_TELEMETRY_DISABLED: "1"
+    # 常规解析模式避免在小型 Linux Runner 上预分配 6 GiB 缓冲区。
+    KNIP_DISABLE_RAW_TRANSFER: "1"
+  before_script:
+    - sh tools/dev/ci-setup.sh
+    - pnpm install --frozen-lockfile --ignore-scripts
+    - pnpm exec playwright install --with-deps --only-shell chromium
+  script:
+    - pnpm verify
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - .cache/migration/index.html
+      - .cache/migration/report.png
+      - .cache/migration/player.png
+      - .cache/migration/results.json
+      - .cache/migration/dependencies.json
+      - .cache/contracts/mp-003.d.ts

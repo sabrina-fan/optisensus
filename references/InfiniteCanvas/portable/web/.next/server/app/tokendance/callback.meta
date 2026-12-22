@@ -1,0 +1,17 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/(user)/layout,_N_T_/(user)/tokendance/layout,_N_T_/(user)/tokendance/callback/layout,_N_T_/(user)/tokendance/callback/page,_N_T_/tokendance/callback"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/!KHVzZXIp/tokendance/callback/__PAGE__",
+    "/!KHVzZXIp/tokendance/callback",
+    "/!KHVzZXIp/tokendance",
+    "/!KHVzZXIp",
+    "/_index",
+    "/_head"
+  ]
+}

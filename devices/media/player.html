@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file: blob:; img-src blob: data:"
+  />
+  <title>Optisensus · 本地视频预览</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c171c;
+      color: #e6efed;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(1160px, 92%);
+      margin: 4vh auto;
+    }
+    header,
+    footer,
+    .tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid #324248;
+      padding-bottom: 18px;
+    }
+    strong {
+      font-size: 19px;
+      letter-spacing: 0.4px;
+    }
+    b {
+      color: #77dfc7;
+    }
+    small,
+    footer,
+    p {
+      color: #a1babc;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 26px 0 4px;
+    }
+    p {
+      margin: 0 0 20px;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 3fr 1fr;
+      gap: 20px;
+    }
+    article,
+    aside {
+      border: 1px solid #2c4148;
+      background: #14262d;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    aside,
+    .tools {
+      padding: 18px;
+    }
+    aside {
+      max-height: 64vh;
+      overflow: auto;
+    }
+    video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #05090a;
+      max-height: 54vh;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      color: #092723;
+      background: #79e2ca;
+      font: inherit;
+      font-weight: 600;
+      padding: 9px 17px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    button:hover {
+      filter: brightness(1.12);
+    }
+    #choose {
+      background: #233a43;
+      color: #cfe4e5;
+    }
+    output {
+      font-variant-numeric: tabular-nums;
+      color: #b8d6d9;
+    }
+    footer {
+      font-size: 13px;
+      margin-top: 18px;
+    }
+    a {
+      color: #85e0cc;
+      display: block;
+      margin-top: 16px;
+      text-decoration: none;
+    }
+    img {
+      width: 100%;
+      display: block;
+      max-height: 180px;
+      object-fit: contain;
+      background: #0b191f;
+      border-radius: 6px;
+      margin-bottom: 5px;
+    }
+    #hint {
+      margin-top: 20px;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        max-height: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong><b>◈</b> Optisensus</strong><small>●　仅本机处理　 /　 不上传</small>
+    </header>
+    <h1>视频预览</h1>
+    <p id="name">选择本地视频，拖动播放进度即可取帧。</p>
+    <section>
+      <article>
+        <video controls playsinline preload="auto"></video>
+        <div class="tools">
+          <button id="choose">选择视频</button><input hidden type="file" accept="video/*" />
+          <output>等待载入</output><button id="capture" disabled>截取当前帧</button>
+        </div>
+      </article>
+      <aside>
+        <strong>截图</strong>
+        <div id="hint">在此查看最近 6 张截图，点击缩略图保存 PNG。</div>
+        <div id="shots"></div>
+      </aside>
+    </section>
+    <footer>
+      <span>截图使用当前播放文件的分辨率。正式导出请使用原片。</span
+      ><span>关闭页面后清空未保存的截图</span>
+    </footer>
+  </main>
+  <script>
+    const $ = (selector) => document.querySelector(selector)
+    const video = $('video'),
+      picker = $('input'),
+      capture = $('#capture'),
+      hint = $('#hint')
+    let localURL
+    function refresh() {
+      capture.disabled = video.readyState < 2 || video.seeking
+      if (video.videoWidth)
+        $('output').textContent =
+          video.videoWidth +
+          ' × ' +
+          video.videoHeight +
+          '　' +
+          video.currentTime.toFixed(2) +
+          ' / ' +
+          video.duration.toFixed(2) +
+          ' 秒'
+    }
+    for (const event of ['loadeddata', 'seeked', 'seeking', 'timeupdate', 'canplay'])
+      video.addEventListener(event, refresh)
+    video.onerror = () => {
+      capture.disabled = true
+      $('output').textContent = '无法播放，请选择兼容的视频'
+    }
+    $('#choose').onclick = () => picker.click()
+    picker.onchange = () => {
+      const file = picker.files[0]
+      if (!file) return
+      if (localURL) URL.revokeObjectURL(localURL)
+      localURL = URL.createObjectURL(file)
+      capture.disabled = true
+      video.src = localURL
+      $('#name').textContent = file.name
+      picker.value = ''
+    }
+    if (location.pathname.endsWith('/index.html')) {
+      $('#name').textContent = '代理预览　·　如需原始画质，请选择原片。'
+      video.src = './preview.mp4'
+    }
+    capture.onclick = () => {
+      video.pause()
+      const canvas = document.createElement('canvas')
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      const time = video.currentTime.toFixed(2)
+      try {
+        canvas.getContext('2d').drawImage(video, 0, 0)
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            hint.textContent = '截图失败，请尝试较低分辨率的视频。'
+            return
+          }
+          const link = document.createElement('a'),
+            img = new Image()
+          link.href = img.src = URL.createObjectURL(blob)
+          link.download = 'frame-' + time + '.png'
+          img.alt = time + ' 秒截图'
+          link.append(img, time + ' 秒　↓ PNG')
+          const shots = $('#shots')
+          shots.prepend(link)
+          if (shots.children.length > 6) {
+            URL.revokeObjectURL(shots.lastChild.href)
+            shots.lastChild.remove()
+          }
+          hint.textContent = '点击缩略图保存 PNG，仅保留最近 6 张。'
+        })
+      } catch {
+        hint.textContent =
+          '浏览器限制直接读取文件。请点「选择视频」重新选取 preview.mp4 或原片，再截取。'
+      }
+    }
+  </script>
+</html>

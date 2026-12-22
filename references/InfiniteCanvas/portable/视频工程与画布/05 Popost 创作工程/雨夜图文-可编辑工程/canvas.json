@@ -1,0 +1,29 @@
+{
+  "format": "carousel",
+  "ratio": "4:5",
+  "style": "night",
+  "voice": "silent",
+  "scenes": [
+    {
+      "heading": "雨落",
+      "body": "屋檐下的一滴水。",
+      "art": "rain",
+      "seconds": 4,
+      "narration": "屋檐下的一滴水。"
+    },
+    {
+      "heading": "灯亮",
+      "body": "照亮了一条小巷。",
+      "art": "city",
+      "seconds": 4,
+      "narration": "照亮了一条小巷。"
+    }
+  ],
+  "title": "雨夜",
+  "script": "雨落｜屋檐下的一滴水。\n灯亮｜照亮了一条小巷。",
+  "version": 1,
+  "files": [
+    {},
+    {}
+  ]
+}

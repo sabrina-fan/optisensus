@@ -1,0 +1,38 @@
+{
+  "referenceFrames": 216,
+  "outputFrames": 216,
+  "audioSeconds": 7.2,
+  "fileHash": "e29fac001f00cbfcadbae896477563ed0ece0104872f8518286574ee0d8e0e96",
+  "dimensions": {
+    "structure": 1,
+    "transitions": 0.892,
+    "camera": 0.971,
+    "rhythm": 0.931,
+    "colour": 0.168,
+    "picture": 0.742
+  },
+  "flagged": [],
+  "notes": [
+    "深度辅助已用于 3 / 3 镜。手动运镜或近景跟踪不足时沿用分镜设置。"
+  ],
+  "checked": true,
+  "score": 0.784,
+  "audioMatch": 1,
+  "timing": [
+    {
+      "shot": 1,
+      "activity": 0.935,
+      "quiet": false
+    },
+    {
+      "shot": 2,
+      "activity": 0.99,
+      "quiet": false
+    },
+    {
+      "shot": 3,
+      "activity": 0.985,
+      "quiet": false
+    }
+  ]
+}

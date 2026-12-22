@@ -1,0 +1,78 @@
+{
+  "format": "video",
+  "ratio": "16:9",
+  "style": "paper",
+  "voice": "silent",
+  "scenes": [
+    {
+      "motion": {
+        "transition": "cut",
+        "frames": 0,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": true
+      },
+      "heading": "一轮新月",
+      "body": "",
+      "art": "auto",
+      "seconds": 2.4,
+      "narration": "一轮新月"
+    },
+    {
+      "motion": {
+        "transition": "wipe",
+        "frames": 11,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": true
+      },
+      "heading": "掠过花海",
+      "body": "",
+      "art": "auto",
+      "seconds": 2.4,
+      "narration": "掠过花海"
+    },
+    {
+      "motion": {
+        "transition": "dissolve",
+        "frames": 9,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": true
+      },
+      "heading": "月下泊岸",
+      "body": "",
+      "art": "auto",
+      "seconds": 2.4,
+      "narration": "月下泊岸"
+    }
+  ],
+  "remake": {
+    "sourceId": "6b471796-7b47-42a1-a1f0-32120ec8e9d7",
+    "sound": "original",
+    "volume": 100,
+    "palette": false,
+    "nativeSize": true
+  },
+  "title": "月下行旅",
+  "script": "一轮新月\n掠过花海\n月下泊岸",
+  "version": 1,
+  "referenceHash": "d1a44c7f67b337ef6690deb73d73f5075c9619515bc869c885e2ecf7a3d41eed",
+  "files": [
+    {
+      "visual": "visual-0.jpg"
+    },
+    {
+      "visual": "visual-1.jpg"
+    },
+    {
+      "visual": "visual-2.jpg"
+    }
+  ]
+}

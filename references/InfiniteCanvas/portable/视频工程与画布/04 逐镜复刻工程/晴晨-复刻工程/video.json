@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30
+  },
+  "materials": [
+    {
+      "id": "voice-0",
+      "file": "assets/voice-0.wav",
+      "kind": "audio"
+    },
+    {
+      "id": "voice-1",
+      "file": "assets/voice-1.wav",
+      "kind": "audio"
+    },
+    {
+      "id": "reference-audio",
+      "file": "assets/soundtrack.wav",
+      "kind": "audio"
+    }
+  ],
+  "segments": [
+    {
+      "id": "p1",
+      "frames": 90,
+      "base": {
+        "scene": "scenes/p1.html"
+      }
+    },
+    {
+      "id": "p2",
+      "frames": 90,
+      "base": {
+        "scene": "scenes/p2.html"
+      },
+      "in": {
+        "transition": "dissolve",
+        "frames": 8
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "sound-0",
+      "type": "audio",
+      "material": "voice-0",
+      "during": {
+        "segment": "p1"
+      }
+    },
+    {
+      "id": "sound-1",
+      "type": "audio",
+      "material": "voice-1",
+      "during": {
+        "segment": "p2"
+      }
+    },
+    {
+      "id": "full-mix",
+      "type": "audio",
+      "material": "reference-audio",
+      "during": {
+        "segment": "p1",
+        "through": "p2"
+      }
+    }
+  ]
+}

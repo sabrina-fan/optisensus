@@ -1,0 +1,1 @@
+globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/api/script-example/[file]/route"]={"moduleLoading":{"prefix":"/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"canvas\\out\\portable-gU4jRI\\src\\app\\api\\script-example\\[file]\\route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};

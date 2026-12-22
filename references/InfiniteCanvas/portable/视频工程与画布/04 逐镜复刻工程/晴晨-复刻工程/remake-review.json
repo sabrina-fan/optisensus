@@ -1,0 +1,35 @@
+{
+  "referenceFrames": 180,
+  "outputFrames": 180,
+  "audioSeconds": 6,
+  "fileHash": "06f876aa16c9db9ce186ea441fdcabd331177ec4fccc325bcfc4e984f4a64083",
+  "dimensions": {
+    "structure": 1,
+    "motion": 0,
+    "rhythm": 0.904,
+    "colour": 0.271,
+    "picture": 0.174
+  },
+  "flagged": [
+    2
+  ],
+  "notes": [
+    "原声在检测到语音的区间内已衰减，混合音轨可能留有少量原话。"
+  ],
+  "checked": true,
+  "score": 0.47,
+  "timing": [
+    {
+      "shot": 1,
+      "activity": 0.644,
+      "quiet": false,
+      "peakOffset": -1
+    },
+    {
+      "shot": 2,
+      "activity": 0.55,
+      "quiet": false,
+      "peakOffset": 53
+    }
+  ]
+}

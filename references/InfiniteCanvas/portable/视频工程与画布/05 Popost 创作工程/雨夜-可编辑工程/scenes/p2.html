@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body,html,.post{width:720px;height:1280px;overflow:hidden}
+    .post{--duration:3s;position:relative;font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:#101c34;color:#fffaf1}
+    img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .shade{background:linear-gradient(180deg,rgba(5,10,18,.38),transparent 22%,rgba(5,10,18,.2) 35%,rgba(5,10,18,.86) 90%)}
+    .art{position:absolute;width:637px;right:41.5px;top:94px}
+    header,footer{position:absolute;left:56px;right:56px;display:flex;align-items:center;justify-content:space-between;gap:12.32px;
+        font:600 19px Arial,"Microsoft YaHei";letter-spacing:.055em}
+    header{top:45.36px}footer{bottom:44.800000000000004px}
+    .number{font:700 29px Arial;color:#ffce81}
+    .rule{background:currentColor;opacity:.25;height:2px;flex:1}
+    .progress{height:4px;flex:1;background:#fffaf128;margin-right:19.599999999999998px}
+    .bar{height:100%;background:#ffce81;width:100%}
+    .words{position:absolute;left:56px;width:605px;top:794px;transform:translateY(-50%);overflow-wrap:anywhere;line-break:loose}
+    h1{font:900 105px/1.22 "Microsoft YaHei",sans-serif;letter-spacing:-.025em;text-wrap:balance}
+    p{font-size:32px;line-height:1.52;font-weight:400;text-wrap:pretty}
+    h1+p{margin-top:26px}
+    
+        @keyframes rise { from {opacity:.75;transform:translateY(21.84px)} to {opacity:1;transform:translateY(0)} }
+        @keyframes orbit {from {transform:rotate(-12deg)} to {transform:rotate(24deg)}}
+        @keyframes sun {from {transform:scale(.79) translateY(24px)} to {transform:scale(1.04)}}
+        @keyframes tide {from {transform:translateX(56px)} to {transform:translateX(-76px)}}
+        @keyframes draw {from {transform:scaleX(.04)} to {transform:scaleX(1)}}
+        h1{animation:rise .4s cubic-bezier(.2,.75,.3,1) both}
+        p{animation:rise .42s .11s cubic-bezier(.2,.75,.3,1) both}
+        .art{animation:rise .48s ease-out both}
+        .sun,.orbit,.tide{transform-origin:500px 450px}
+        .sun,.orbit,.tide,.dawn,.branch,.shower,.drop,.ripples,.windows{animation:var(--motion) var(--duration) ease-in-out both}
+        @keyframes dawn {from {transform:translateY(170px)} to {transform:translateY(-65px)}}
+        @keyframes branch {0% {transform:rotate(-8deg)} 64% {transform:rotate(3deg)} 100% {transform:rotate(-1deg)}}
+        @keyframes shower {from {transform:translate(36px,-126px)} to {transform:translate(-28px,142px)}}
+        @keyframes drop {0% {transform:translateY(-150px)} 68% {transform:translateY(28px)} 100% {transform:translateY(-8px)}}
+        @keyframes ripples {from {transform:scale(.52)} to {transform:scale(1.04)}}
+        @keyframes windows {0%,100% {opacity:.58} 65% {opacity:1}}
+        .dawn{--motion:dawn}.branch{--motion:branch;transform-origin:192px 840px}.shower{--motion:shower}
+        .drop{--motion:drop}.ripples{--motion:ripples;transform-origin:500px 659px}.windows{--motion:windows}
+        .sun{--motion:sun}.orbit{--motion:orbit}.tide{--motion:tide}
+        .bar{transform-origin:left;animation:draw var(--duration) linear both}</style></head><body><div class="post" data-canvas-width="720" data-canvas-height="1280">
+    <svg viewBox="0 0 1000 900" class="art" data-layer-id="p2.art" aria-hidden="true"><defs>
+        <clipPath id="disc"><circle cx="500" cy="450" r="400"/></clipPath>
+        <linearGradient id="planet" x2=".6" y2="1"><stop stop-color="#ffe4a7"/><stop offset="1" stop-color="#fc774b"/></linearGradient>
+        </defs><circle cx="500" cy="450" r="400" fill="#fffaf1" opacity=".062"/>
+        <g clip-path="url(#disc)">
+            <circle class="sun" cx="648" cy="274" r="137" fill="#ffce81"/>
+            <g fill="#fffaf1" class="tide" opacity=".25"><rect x="-74" y="248" width="93" height="670"/><rect x="15" y="309" width="93" height="670"/><rect x="104" y="370" width="93" height="670"/><rect x="193" y="431" width="93" height="670"/><rect x="282" y="253" width="93" height="670"/><rect x="371" y="314" width="93" height="670"/><rect x="460" y="375" width="93" height="670"/><rect x="549" y="436" width="93" height="670"/><rect x="638" y="258" width="93" height="670"/><rect x="727" y="319" width="93" height="670"/><rect x="816" y="380" width="93" height="670"/><rect x="905" y="441" width="93" height="670"/><rect x="994" y="263" width="93" height="670"/></g>
+            <g transform="translate(94 457)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="1"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="0.37"/><rect x="22" y="71" width="16" height="28" opacity="0.37"/><rect x="53" y="71" width="16" height="28" opacity="1"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="0.37"/><rect x="53" y="118" width="16" height="28" opacity="0.37"/><rect x="84" y="118" width="16" height="28" opacity="1"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="0.37"/><rect x="84" y="165" width="16" height="28" opacity="0.37"/></g>
+            </g><g transform="translate(215 273)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="0.37"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="0.37"/><rect x="22" y="71" width="16" height="28" opacity="1"/><rect x="53" y="71" width="16" height="28" opacity="0.37"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="0.37"/><rect x="53" y="118" width="16" height="28" opacity="1"/><rect x="84" y="118" width="16" height="28" opacity="0.37"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="0.37"/><rect x="84" y="165" width="16" height="28" opacity="1"/></g>
+            </g><g transform="translate(336 380)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="0.37"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="1"/><rect x="22" y="71" width="16" height="28" opacity="0.37"/><rect x="53" y="71" width="16" height="28" opacity="0.37"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="1"/><rect x="53" y="118" width="16" height="28" opacity="0.37"/><rect x="84" y="118" width="16" height="28" opacity="0.37"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="1"/><rect x="84" y="165" width="16" height="28" opacity="0.37"/></g>
+            </g><g transform="translate(457 580)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="0.37"/><rect x="53" y="24" width="16" height="28" opacity="1"/><rect x="84" y="24" width="16" height="28" opacity="0.37"/><rect x="22" y="71" width="16" height="28" opacity="0.37"/><rect x="53" y="71" width="16" height="28" opacity="0.37"/><rect x="84" y="71" width="16" height="28" opacity="1"/><rect x="22" y="118" width="16" height="28" opacity="0.37"/><rect x="53" y="118" width="16" height="28" opacity="0.37"/><rect x="84" y="118" width="16" height="28" opacity="0.37"/><rect x="22" y="165" width="16" height="28" opacity="1"/><rect x="53" y="165" width="16" height="28" opacity="0.37"/><rect x="84" y="165" width="16" height="28" opacity="0.37"/></g>
+            </g><g transform="translate(578 469)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="1"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="0.37"/><rect x="22" y="71" width="16" height="28" opacity="0.37"/><rect x="53" y="71" width="16" height="28" opacity="1"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="0.37"/><rect x="53" y="118" width="16" height="28" opacity="0.37"/><rect x="84" y="118" width="16" height="28" opacity="1"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="0.37"/><rect x="84" y="165" width="16" height="28" opacity="0.37"/></g>
+            </g><g transform="translate(699 306)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="0.37"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="0.37"/><rect x="22" y="71" width="16" height="28" opacity="1"/><rect x="53" y="71" width="16" height="28" opacity="0.37"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="0.37"/><rect x="53" y="118" width="16" height="28" opacity="1"/><rect x="84" y="118" width="16" height="28" opacity="0.37"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="0.37"/><rect x="84" y="165" width="16" height="28" opacity="1"/></g>
+            </g><g transform="translate(820 510)">
+                <rect width="124" height="660" fill="#fffaf1"/>
+                <g fill="#101c34" class="windows"><rect x="22" y="24" width="16" height="28" opacity="0.37"/><rect x="53" y="24" width="16" height="28" opacity="0.37"/><rect x="84" y="24" width="16" height="28" opacity="1"/><rect x="22" y="71" width="16" height="28" opacity="0.37"/><rect x="53" y="71" width="16" height="28" opacity="0.37"/><rect x="84" y="71" width="16" height="28" opacity="0.37"/><rect x="22" y="118" width="16" height="28" opacity="1"/><rect x="53" y="118" width="16" height="28" opacity="0.37"/><rect x="84" y="118" width="16" height="28" opacity="0.37"/><rect x="22" y="165" width="16" height="28" opacity="0.37"/><rect x="53" y="165" width="16" height="28" opacity="1"/><rect x="84" y="165" width="16" height="28" opacity="0.37"/></g>
+            </g>
+            <path d="M129 636H900M153 671H900" stroke="#101c34" stroke-width="4"/>
+            <path class="tide" d="M250 653H430M580 653H652" stroke="#ffce81" stroke-width="11"/>
+        </g></svg><header><span class="number">02</span><span class="rule"></span><span data-layer-id="p2.series"><span data-slot>雨夜</span></span></header>
+    <div class="words"><h1 data-layer-id="p2.title"><span data-slot>灯亮</span></h1>
+    <p data-layer-id="p2.body"><span data-slot>照亮了一条小巷。</span></p></div>
+    <footer><div class="progress"><div class="bar"></div></div><span>02 / 02</span></footer>
+    </div></body></html>

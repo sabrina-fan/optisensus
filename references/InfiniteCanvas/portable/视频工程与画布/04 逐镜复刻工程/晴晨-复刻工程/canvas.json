@@ -1,0 +1,55 @@
+{
+  "format": "video",
+  "ratio": "9:16",
+  "style": "paper",
+  "voice": "system",
+  "scenes": [
+    {
+      "motion": {
+        "transition": "cut",
+        "frames": 0,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": false
+      },
+      "heading": "日出",
+      "body": "太阳越过了山脊。",
+      "art": "hills",
+      "seconds": 3,
+      "narration": "天亮了。"
+    },
+    {
+      "motion": {
+        "transition": "dissolve",
+        "frames": 8,
+        "direction": "left",
+        "camera": "follow",
+        "effect": "follow",
+        "amount": 100,
+        "hideText": false
+      },
+      "heading": "新芽",
+      "body": "叶尖先亮了。",
+      "art": "leaves",
+      "seconds": 3,
+      "narration": "叶子亮了。"
+    }
+  ],
+  "remake": {
+    "sourceId": "b0dd4494-aafb-4516-860d-48a55431ccb0",
+    "sound": "dub",
+    "volume": 100,
+    "palette": false,
+    "nativeSize": true
+  },
+  "title": "春天",
+  "script": "日出。太阳越过了山脊。\n新芽。叶尖先亮了。",
+  "version": 1,
+  "referenceHash": "cbbc88defef466548506764d5e8b9e21b3d1663c131dfb22623c62b1ab1f9481",
+  "files": [
+    {},
+    {}
+  ]
+}

@@ -1,0 +1,133 @@
+--- a/canvas-agent/index.mjs
++++ b/canvas-agent/index.mjs
+@@ -16,10 +16,12 @@
+ 
+ const entry = fileURLToPath(import.meta.url);
+ const configPath = resolve(homedir(), ".infinite-canvas", "codex-agent.json");
+-const readConfig = () => existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : null;
++const portable = process.env.CANVAS_DESKTOP_PORTABLE === "1";
++const readConfig = () => !portable && existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : null;
+ const savedConfig = readConfig();
+ const serviceId = savedConfig?.serviceId || randomUUID();
+ const mode = process.argv[2];
++const desktop = mode === "desktop" && typeof process.send === "function";
+ if (!savedConfig && ["config", "open"].includes(mode)) throw new Error("请先启动本地 Canvas Agent 服务");
+ const token = process.env.CANVAS_AGENT_TOKEN || savedConfig?.token || (mode === "mcp" ? "" : randomBytes(32).toString("hex"));
+ if (mode !== "mcp" && (typeof token !== "string" || token.length < 32)) throw new Error("本地连接 Token 至少需要 32 位字符");
+@@ -63,13 +65,14 @@
+ }
+ 
+ function saveConfig() {
++    if (portable) return;
+     mkdirSync(dirname(configPath), { recursive: true });
+     writeFileSync(configPath, JSON.stringify({ url: endpoint, port, token, serviceId, origins: [...origins] }, null, 2) + "\n", { mode: 0o600 });
+ }
+ 
+ function findSession(clientId) {
+     if (!clientId) {
+-        const connected = [...sessions.values()].filter((session) => session.events && session.canvasId);
++        const connected = [...sessions.values()].filter((session) => session.events && session.canvasId && !session.director);
+         if (connected.length !== 1) throw new Error("请只连接一个画布，或为 MCP 设置 CANVAS_AGENT_CLIENT_ID");
+         return connected[0];
+     }
+@@ -102,7 +105,7 @@
+     if (source === "codex" && (generation !== session.codexGeneration || !session.codex || session.codex.stopped)) throw new Error("Codex 请求已停止");
+     if (res.destroyed) throw new Error("画布工具请求已取消");
+     let video;
+-    let timeout = 90_000;
++    let timeout = ["popost_render","popost_analyze_reference","popost_remake","popost_capture_depth"].includes(name) ? 40 * 60_000 : 90_000;
+     if (name === videoTool.name) {
+         const input = args ?? {};
+         const analysisId = typeof input.analysisId === "string" ? input.analysisId : "";
+@@ -162,6 +165,25 @@
+     });
+     const codex = session.codex;
+     await codex.ready;
++    // 导演台只需要结构化的分镜数据。单独的临时对话不挂载画布工具。
++    if (session.director) {
++        if (method === "thread/start") {
++            return codex.request(method, {
++                cwd: workspace, ephemeral: true, model: params.model,
++                developerInstructions: params.developerInstructions,
++                approvalPolicy: "never", sandbox: "read-only", environments: [],
++                config: { mcp_servers: {}, web_search: "disabled" },
++            });
++        }
++        if (method === "turn/start") {
++            return codex.request(method, {
++                threadId: params.threadId, input: params.input, outputSchema: params.outputSchema,
++                effort: params.effort, approvalPolicy: "never", environments: [],
++                sandboxPolicy: { type: "readOnly", networkAccess: false },
++            });
++        }
++        if (method !== "turn/interrupt" && method !== "model/list") throw new Error("导演台不支持此操作");
++    }
+     if (method === "thread/start" || method === "thread/resume") {
+         params = {
+             ...params,
+@@ -174,7 +196,7 @@
+                 default_tools_approval_mode: "approve",
+                 env: { CANVAS_AGENT_TOKEN: token, CANVAS_AGENT_PORT: String(port), CANVAS_AGENT_CLIENT_ID: session.clientId, CANVAS_AGENT_SOURCE: "codex", CANVAS_AGENT_CODEX_GENERATION: String(generation) },
+                 startup_timeout_sec: 20,
+-                tool_timeout_sec: 300,
++                tool_timeout_sec: 2410,
+             } } },
+         };
+     }
+@@ -195,6 +217,7 @@
+ const maxFrameBytes = 512 * 1024;
+ 
+ async function prepareFFmpeg(signal) {
++    if (portable && process.env.CANVAS_VIDEO_FFMPEG_PATH) return process.env.CANVAS_VIDEO_FFMPEG_PATH;
+     const asset = assets[process.platform + "/" + process.arch];
+     if (!asset) throw new Error("精简 FFmpeg 暂不支持当前系统和架构");
+     const [suffix, size, digest] = asset;
+@@ -317,7 +340,7 @@
+         const requestToken = process.env.CANVAS_AGENT_TOKEN || config?.token;
+         if (!requestToken) throw new Error("请先启动本地 Canvas Agent 服务");
+         const url = "http://127.0.0.1:" + (process.env.CANVAS_AGENT_PORT || config?.port || 3210);
+-        const timeout = body?.name === videoTool.name ? videoAnalysisTimeoutMs + 5_000 : 95_000;
++        const timeout = ["popost_render","popost_analyze_reference","popost_remake","popost_capture_depth"].includes(body?.name) ? 40 * 60_000 + 5_000 : body?.name === videoTool.name ? videoAnalysisTimeoutMs + 5_000 : 95_000;
+         const response = await fetch(url + path, {
+             method: body ? "POST" : "GET",
+             headers: { "Content-Type": "application/json", "x-canvas-agent-token": requestToken },
+@@ -376,7 +399,7 @@
+         }
+         if (req.method === "OPTIONS") return res.sendStatus(204);
+         if (req.method === "GET" && req.path === "/config") return res.json({ url: endpoint, hasToken: Boolean(token) });
+-        const credential = req.path === "/events" ? req.query.token : req.headers["x-canvas-agent-token"];
++        const credential = req.headers["x-canvas-agent-token"] || (req.path === "/events" ? req.query.token : undefined);
+         if (credential !== token) return res.status(401).json({ error: "Token 不正确" });
+         if (origin && !origins.has(origin)) {
+             origins.add(origin);
+@@ -395,6 +418,11 @@
+             return res.status(409).json({ error: "连接标识已被其他画布使用" });
+         }
+         session.canvasId = canvasId;
++        if (req.body.purpose === "director") {
++            session.director = true;
++            session.tools = [];
++            return res.json({ serviceId, director: true });
++        }
+         session.tools = tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+         if (videoMedia === true) session.tools.push(videoTool);
+         res.json({ serviceId });
+@@ -502,6 +530,10 @@
+     });
+     const server = app.listen(port, "127.0.0.1", () => {
+         saveConfig();
++        if (desktop) {
++            process.send({ url: endpoint, token });
++            return;
++        }
+         console.log("Local URL: " + endpoint);
+         console.log("Connect token: " + token);
+     });
+@@ -513,6 +545,7 @@
+         for (const session of sessions.values()) closeSession(session);
+         server.close();
+     }
++    if (desktop) process.once("disconnect", shutdown);
+     process.on("SIGINT", shutdown);
+     process.on("SIGTERM", shutdown);
+ }

@@ -1,0 +1,10 @@
+{
+  "python": "../../runtime/python/python.exe",
+  "node": "../../runtime/node/node.exe",
+  "ffmpeg": "../../runtime/ffmpeg/ffmpeg.exe",
+  "ffprobe": "../../runtime/ffmpeg/ffprobe.exe",
+  "asrDeps": "../../runtime/local-asr",
+  "whisperModel": "../../runtime/whisper-base",
+  "projectRuntime": "../../runtime/render-runtime",
+  "videoUse": "../video-use"
+}

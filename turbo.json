@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "generate": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/contracts/mp-003/openapi.json"],
+      "outputs": ["$TURBO_ROOT$/.cache/contracts/mp-003.d.ts"]
+    }
+  }
+}

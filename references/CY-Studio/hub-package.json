@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "gallery": {
+    "entries": 1390,
+    "poster": 1390,
+    "preview": 575,
+    "source": 1366,
+    "guide": 1389
+  },
+  "exports": {},
+  "port": 8819,
+  "workspace": "jobs",
+  "release": "1.3.0",
+  "bookStyleVersion": 3
+}

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CY·Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/brand-icon.svg">
+  <link rel="stylesheet" href="/app.css?v=studio-home">
+  <script defer src="/lucide.js"></script>
+  <script defer src="/app.js?v=book-free-2"></script>
+  <script defer src="/gallery.js"></script>
+  <script defer src="/history.js"></script>
+  <script defer src="/task-codex.js?v=book-free-2"></script>
+  <link rel="stylesheet" href="/project-editor.css?v=book-foley3">
+  <script defer src="/project-editor.js?v=book-foley3"></script>
+  <link rel="stylesheet" href="/book-studio.css?v=book-free-2">
+  <script defer src="/book-studio.js?v=book-mix-5"></script>
+</head>
+<body>
+  <header class="bar" id="studio-bar" data-page="home"><a class="brand" href="#home" aria-label="CY·Studio 首页" aria-current="page"><img class="brand-wordmark" src="/brand-wordmark.svg" width="140" height="40" alt="CY·Studio"></a>
+  <nav id="studio-nav" class="studio-nav" aria-label="功能页面" hidden>
+    <a href="#projects" data-studio-page="projects"><i data-lucide="folder-kanban" aria-hidden="true"></i>工程剪辑</a>
+    <a href="#code-animation" data-studio-page="code-animation"><i data-lucide="code-xml" aria-hidden="true"></i>代码动画</a>
+    <a href="#book-edit" data-studio-page="book-edit"><i data-lucide="book-open" aria-hidden="true"></i>图书剪辑</a>
+    <a href="#auto-edit" data-studio-page="auto-edit"><i data-lucide="scissors" aria-hidden="true"></i>自动剪辑</a>
+    <a href="#jimeng-avatar" data-studio-page="jimeng-avatar"><i data-lucide="scan-face" aria-hidden="true"></i>即梦数字人生成</a>
+    <a href="#drama" data-studio-page="drama"><i data-lucide="clapperboard" aria-hidden="true"></i>短剧工作室</a>
+    <a href="#references" data-studio-page="references"><i data-lucide="search" aria-hidden="true"></i>对标查找</a>
+  </nav>
+  <nav class="bar-actions" aria-label="工作台"><button id="final-history" class="button" aria-label="历史成片" title="历史成片" disabled><span class="top-action-label">历史成片</span></button><button id="task-history" class="button" aria-label="历史任务" title="历史任务" disabled><span class="top-action-label">历史任务</span></button><button id="settings" class="button" aria-label="供应商设置" title="供应商设置"><span class="top-action-label">供应商设置</span></button></nav></header>
+  <main id="studio-home" class="studio-home" aria-labelledby="studio-home-title">
+    <div class="studio-home-inner">
+      <h1 id="studio-home-title" tabindex="-1">创作工作台</h1>
+      <nav id="studio-home-grid" class="studio-home-grid" aria-label="创作模块"></nav>
+    </div>
+  </main>
+  <main id="book-studio-page" hidden aria-labelledby="book-heading">
+    <div class="heading">
+      <div><div class="eyebrow">BOOK STUDIO</div><h1 id="book-heading" tabindex="-1">图书剪辑</h1></div>
+      <button type="button" class="button" id="book-provider" title="供应商设置"></button>
+    </div>
+    <p id="book-warning" class="message" hidden role="alert"></p>
+    <div id="book-shelf">
+      <div class="section-heading"><h2>选择要制作的书</h2>
+        <button type="button" class="button primary" id="book-import"><i data-lucide="plus"></i>导入 PDF</button>
+        <input type="file" id="book-pdf" accept=".pdf" hidden>
+      </div>
+      <p class="message" id="book-import-status" hidden role="status"></p>
+      <div id="book-grid"></div>
+    </div>
+    <div id="book-desk" hidden>
+      <div class="book-identity">
+        <button type="button" class="button" id="book-back"><i data-lucide="arrow-left"></i>换一本书</button>
+        <h2 id="book-title"></h2><span class="meta" id="book-pages"></span>
+      </div>
+      <fieldset id="book-form">
+        <div class="book-mode-row" id="book-modes" hidden>
+          <div class="book-modes" role="group" aria-label="制作模式">
+            <button type="button" id="book-direct" aria-pressed="true"><i data-lucide="zap"></i>一键出片</button>
+            <button type="button" id="book-batch-mode" aria-pressed="false" hidden><i data-lucide="layers"></i>批量出片</button>
+            <button type="button" id="book-steps" aria-pressed="false"><i data-lucide="panels-top-left"></i>分步确认</button>
+          </div>
+          <span id="book-mode-info" class="meta"></span>
+        </div>
+        <div id="book-batch" hidden>
+          <div class="book-batch-bar">
+            <label>同时制作 <select id="book-batch-parallel" aria-describedby="book-batch-reason"></select></label>
+            <span id="book-batch-stats" class="status"></span>
+            <span class="meta" id="book-batch-reason"></span>
+          </div>
+          <input type="file" hidden multiple id="book-batch-files" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.docx,.txt,.md,.png,.jpg,.jpeg,.webp">
+          <button type="button" class="drop" id="book-batch-drop">
+            <i data-lucide="files"></i><strong id="book-batch-hint">点击或拖入多条配音</strong>
+            <span>文案和截图可一起放入。按同名或唯一编号配对，例如：配音01.wav、文案01.docx、截图01.png</span>
+          </button>
+          <div class="book-batch-bar" id="book-batch-summary" hidden>
+            <strong id="book-batch-count"></strong><span class="meta" id="book-batch-pairs"></span>
+            <button class="book-link" type="button" id="book-batch-clear">清空列表</button>
+          </div>
+          <p id="book-batch-unmatched" class="meta" hidden></p>
+          <div id="book-batch-list" aria-label="本批视频"></div>
+          <label id="book-batch-archive" class="check"><input type="checkbox" id="book-batch-enroll">完成后自动加入工程剪辑<span class="meta">另存成片和工程副本</span></label>
+        </div>
+        <div class="book-columns" id="book-single">
+          <div class="book-input">
+            <h3>文案配音 <span class="meta">必选</span></h3>
+            <input hidden type="file" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.opus" id="book-audio">
+            <button type="button" class="drop" id="book-drop">
+              <i data-lucide="mic"></i><strong id="book-audio-label">点击或拖入配音文件</strong>
+              <span id="book-audio-tip">MP3 / WAV / M4A / AAC / FLAC / OGG / OPUS</span>
+            </button>
+            <div class="book-player" hidden id="book-player"><audio controls preload="metadata" id="book-listen"></audio>
+              <button class="button icon-only" id="book-no-audio" type="button" aria-label="移除配音" title="移除配音"><i data-lucide="x"></i></button>
+            </div>
+            <p class="meta">成片保留你的旁白，字幕和动画跟随讲解。无需真人出镜。</p>
+          </div>
+          <div class="book-input">
+            <div class="book-copy-line"><h3><label for="book-copy">配音原稿</label> <span class="meta">可选</span></h3>
+              <button type="button" class="button" id="book-copy-pick"><i data-lucide="file-text"></i>导入文案</button>
+              <input hidden type="file" accept=".docx,.txt,.md" id="book-copy-file">
+            </div>
+            <textarea id="book-copy" maxlength="40000" placeholder="粘贴这段配音对应的原稿，或导入 Word、TXT、MD，用于校对字幕。"></textarea>
+            <div class="book-copy-line"><span class="meta" id="book-copy-info"></span><button type="button" class="book-link" id="book-clear" hidden>清空文案</button></div>
+          </div>
+        </div>
+        <div class="book-tools" id="book-direction" hidden>
+          <strong id="book-direction-label">画面风格</strong>
+          <div class="book-modes" role="group" aria-labelledby="book-direction-label">
+            <button type="button" id="book-free" value="free" aria-pressed="false" hidden><i data-lucide="sparkles" aria-hidden="true"></i>Codex 自由创作</button>
+            <button type="button" value="smart" aria-pressed="true">智能匹配</button>
+            <button type="button" value="random" aria-pressed="false">全库随机</button>
+            <button type="button" value="pick" aria-pressed="false">指定风格</button>
+            <button type="button" value="follow" aria-pressed="false">爆款延续</button>
+          </div>
+          <button type="button" id="book-look-choose" class="button" hidden>选风格</button>
+          <span class="meta" role="status" id="book-look-help"></span>
+          <button type="button" id="book-free-settings" class="book-link" hidden>设置供应商</button>
+          <div id="book-free-notes" hidden>
+            <label for="book-free-brief">创作要求 <span class="meta">可选</span></label>
+            <textarea id="book-free-brief" maxlength="500" rows="2" placeholder="留空自动搭配。也可以写：漫画分镜开场，讲到代发时分项弹出，快递镜头只留字幕。"></textarea>
+          </div>
+          <div id="book-look-chips" hidden></div>
+        </div>
+        <div class="book-tools" id="book-sound" hidden>
+          <strong id="book-sound-label">动作音效</strong>
+          <div class="book-modes" role="group" aria-labelledby="book-sound-label" aria-describedby="book-sound-info">
+            <button type="button" value="natural" aria-pressed="true">自然</button>
+            <button type="button" value="soft" aria-pressed="false">轻柔</button>
+            <button type="button" value="off" aria-pressed="false">关闭音效</button>
+          </div>
+          <label id="book-sound-search" hidden><input id="book-sound-online" type="checkbox" checked aria-describedby="book-sound-info">联网查找开放音效</label>
+          <span class="meta" id="book-sound-info" role="status"></span>
+        </div>
+        <div class="book-tools" id="book-extra" hidden>
+          <strong>补充画面 <span class="meta">可选</span></strong>
+          <input id="book-insert-file" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
+          <button type="button" class="button" id="book-insert"><i data-lucide="image-plus"></i>添加截图</button>
+          <span id="book-insert-info" class="meta">没有截图也能出片，系统会按配音选实拍和书页。</span>
+          <div id="book-insert-edit" hidden>
+            <img id="book-insert-thumb" alt="本条视频的补充画面">
+            <label>出现时间（秒）<input type="number" min="0" max="1800" step="0.01" id="book-insert-at" placeholder="自动匹配"></label>
+            <label>图片说明<input type="text" maxlength="32" id="book-insert-label" placeholder="例如：自然月汇总 · 非单条明细"></label>
+            <button type="button" class="book-link" id="book-insert-clear">移除图片</button>
+          </div>
+        </div>
+        <div class="book-tools" id="book-guided-tools">
+          <strong>风格与参考 <span class="meta">可选</span></strong>
+          <button type="button" class="button" id="book-gallery"><i data-lucide="layout-grid"></i>风格图鉴</button>
+          <button type="button" class="button" id="book-ref"><i data-lucide="film"></i>上传参考片</button>
+          <input type="file" hidden id="book-ref-file" accept=".mp4,.mov,.mkv,.m4v,.webm">
+          <button type="button" class="button" id="book-history"><i data-lucide="history"></i>历史成片</button>
+          <div id="book-refs"></div>
+        </div>
+        <div class="book-submit-line">
+          <div><strong>9:16 竖屏</strong><span id="book-route"></span></div>
+          <div class="book-submit-actions">
+            <label id="book-brain" hidden><input id="book-use-model" type="checkbox">模型辅助分镜</label>
+            <select id="book-effort" aria-label="Codex 推理强度"></select>
+            <button type="button" class="button primary" id="book-create" disabled><i data-lucide="sparkles"></i><span>生成排版</span></button>
+          </div>
+        </div>
+      </fieldset>
+      <div id="book-batch-progress" hidden>
+        <progress id="book-batch-meter" aria-label="提交进度"></progress>
+        <span id="book-batch-current" role="status"></span>
+        <button class="button" type="button" id="book-batch-stop">停止后续提交</button>
+      </div>
+      <p class="message" id="book-notice" role="status" hidden></p>
+      <div class="section-heading book-list-head"><h2>本书任务 <span id="book-count" class="count">0</span></h2><span class="meta">可在任务中直接向满血 Codex 提修改要求</span></div>
+      <div id="book-batch-filter" class="book-batch-bar" hidden>
+        <label>查看批次 <select id="book-batch-select" aria-label="查看批次"></select></label>
+        <span id="book-batch-result" class="meta" role="status"></span>
+        <button type="button" class="book-link" id="book-batch-cancel" hidden>取消本批排队</button>
+      </div>
+      <div id="book-jobs"></div>
+    </div>
+  </main>
+  <main id="queue-page" hidden>
+    <div class="heading"><div><div class="eyebrow">TALKING HEAD SHOTCRAFT</div><h1 tabindex="-1">代码动画</h1></div><span id="provider" class="status">本地模式</span></div>
+    <div id="workspace-notice" class="actions" hidden><p id="workspace-message" class="message" role="status"></p><button id="retry-workspace" class="button icon-only" type="button" title="重新连接并刷新任务" aria-label="重新连接并刷新任务"></button></div>
+    <div class="section-heading skill-source"><span id="skill-source" class="meta">本机 Skill</span><button id="skill-gallery" class="button" disabled>本机风格图鉴</button></div>
+    <p id="skill-message" class="message" role="status" hidden></p>
+    <section aria-labelledby="import-title">
+      <div class="section-heading"><h2 id="import-title">导入素材</h2><div class="toolbar"><button id="pick" class="button">选择文件</button></div></div>
+      <input id="files" hidden type="file" multiple accept=".mp4,.mov,.mkv,.m4v,.webm,.txt,.md">
+      <button id="drop" class="drop"><span id="drop-icon"></span><strong>拖入口播视频和文案</strong><span>MP4 / MOV / MKV / M4V / WebM · TXT / MD</span></button>
+      <div id="import-preset" class="shared" hidden></div>
+      <div id="draft-config" hidden>
+        <div class="draft-toolbar">
+          <div class="draft-select">
+            <label class="check"><input id="draft-select-all" type="checkbox">全选素材</label>
+            <span id="draft-selected" class="meta" aria-live="polite"></span>
+          </div>
+          <button class="button" type="button" id="batch-gallery" hidden>从图鉴选</button>
+          <button class="button" type="button" id="batch-history" hidden>历史成片选参考</button>
+          <div class="draft-batch">
+            <select id="batch-reference" aria-label="批量参考片"></select>
+            <button id="batch-ref-file" class="button icon-only" type="button" title="添加参考片文件" aria-label="添加参考片文件"></button>
+            <button id="apply-reference" class="button" type="button">应用参考片</button>
+            <div id="batch-ref-times"></div>
+          </div>
+        </div>
+        <div id="drafts"></div>
+      </div>
+      <div class="controls"><div class="toggles"><label><input type="checkbox" id="trim">标记长气口</label></div><div class="toolbar"><button id="submit-codex" class="button primary" disabled>提交剪辑</button></div></div>
+      <p id="import-message" class="message" role="status" hidden></p>
+    </section>
+    <section aria-labelledby="jobs-title">
+      <div class="section-heading"><h2 id="jobs-title">当前任务 <span id="count" class="count">0</span></h2></div>
+      <p id="queue-summary" class="meta" role="status" hidden></p>
+      <p id="queue-message" class="message" role="status" hidden></p>
+      <div id="jobs"></div>
+    </section>
+  </main>
+  <main id="studio-module-page" aria-labelledby="studio-module-title" hidden>
+    <div class="heading"><h1 id="studio-module-title" tabindex="-1"></h1><span class="status module-pending">待接入</span></div>
+    <div class="module-empty"><i id="studio-module-icon" data-lucide="folder-kanban" aria-hidden="true"></i><h2>该模块尚未开放</h2></div>
+  </main>
+  <dialog id="task-history-dialog" aria-labelledby="task-history-title">
+    <div class="history-header">
+      <div class="section-heading"><div><h2 id="task-history-title">历史任务</h2><p id="task-history-count" class="meta" role="status"></p></div><button type="button" id="close-task-history" class="button icon-only" aria-label="关闭历史任务" title="关闭历史任务"></button></div>
+      <button type="button" id="back-task-history" class="button" hidden>返回列表</button>
+    </div>
+    <div class="history-scroll">
+      <p id="task-history-message" class="message" role="status" hidden></p>
+      <ul id="task-history-list" aria-label="最近关闭或完成的任务"></ul>
+      <p id="task-history-empty" class="empty" hidden>暂无已关闭或已完成的任务。</p>
+      <div id="task-history-detail" hidden></div>
+    </div>
+  </dialog>
+  <dialog id="task-confirm-dialog" aria-labelledby="task-confirm-title" aria-describedby="task-confirm-description">
+    <form id="task-confirm-form">
+      <h2 id="task-confirm-title">删除任务</h2>
+      <p id="task-confirm-description" class="hint"></p>
+      <div class="dialog-actions">
+        <button type="button" id="task-confirm-cancel" class="button" autofocus>取消</button>
+        <button type="submit" id="task-confirm-submit" class="button task-danger">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <div class="history-header">
+      <div class="section-heading"><h2 id="history-title">历史成片</h2><button type="button" id="close-history" class="button icon-only" aria-label="关闭历史成片" title="关闭历史成片"></button></div>
+      <div class="history-filters">
+        <input id="history-search" type="search" maxlength="150" placeholder="搜索片名、风格或文案关键词" aria-label="搜索历史成片">
+        <select id="history-target" aria-label="参考片应用到"></select>
+        <button id="history-deleted" type="button" class="button" aria-pressed="false" hidden>已删除</button>
+      </div>
+    </div>
+    <div id="history-scroll" class="history-scroll" aria-busy="false">
+      <table class="history-table" aria-label="成片档案" hidden>
+        <colgroup><col class="history-video-col"><col class="history-style-col"><col><col class="history-action-col"></colgroup>
+        <thead><tr><th scope="col">视频</th><th scope="col">风格类型</th><th scope="col">文案</th><th scope="col">操作</th></tr></thead>
+      </table>
+      <p id="history-empty" class="empty" hidden></p>
+    </div>
+    <div class="history-footer">
+      <div><p id="history-status" class="meta" role="status"></p><p id="history-message" class="meta" role="status"></p></div>
+      <div class="history-pages"><button type="button" id="history-prev" class="button icon-only" title="上一页" aria-label="上一页"></button><button type="button" id="history-next" class="button icon-only" title="下一页" aria-label="下一页"></button></div>
+    </div>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="gallery-title">
+    <div class="gallery-header">
+      <div class="section-heading"><div><h2 id="gallery-title">本机风格图鉴</h2><p id="gallery-scope" class="meta" hidden></p></div><button type="button" class="button icon-only" id="close-gallery" aria-label="关闭图鉴" title="关闭图鉴"></button></div>
+      <div class="gallery-filters" id="gallery-filters">
+        <input type="search" id="gallery-search" aria-label="搜索风格" placeholder="搜索名称、编号或关键词">
+        <select id="gallery-library" aria-label="来源"></select>
+        <select id="gallery-mode" aria-label="图鉴筛选"><option value="reference">原库与参考样片</option><option value="case">案例口播样片</option><option value="codex">可绑定 Codex 的原库资料</option><option value="all">全部条目</option><option value="template">旧版模板资料</option><option value="effect">旧版动效资料</option><option value="adapted">本地与旧版演示</option><option value="poster">仅封面</option><option value="guide">仅资料</option></select>
+      </div>
+      <p id="gallery-count" class="meta" role="status"></p>
+    </div>
+    <div class="gallery-scroll" id="gallery-scroll">
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <button class="button" type="button" id="gallery-more" hidden>显示更多</button>
+    </div>
+  </dialog>
+  <dialog id="gallery-detail" aria-labelledby="gallery-name">
+    <div class="gallery-detail-header">
+      <div class="section-heading"><h2 id="gallery-name"></h2><button type="button" class="button icon-only" id="close-gallery-detail" aria-label="关闭条目" title="关闭条目"></button></div>
+      <p id="gallery-id" class="meta"></p>
+    </div>
+    <div class="gallery-detail-body">
+      <div id="gallery-media" class="gallery-media"></div>
+      <p id="gallery-note" class="hint"></p>
+    </div>
+    <div id="gallery-actions" class="actions"></div>
+  </dialog>
+  <dialog id="config"><form id="provider-form">
+    <div class="section-heading"><h2>供应商设置</h2><button type="button" class="button icon-only" id="close-config" aria-label="关闭" title="关闭"></button></div>
+    <label>API Base URL<input id="base" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" required></label>
+    <label>API Key <span id="key-state" class="meta" aria-live="polite"></span><input id="key" type="password" autocomplete="off" aria-describedby="key-state" required></label>
+    <div class="model-fields">
+      <label>模型 ID<input id="model" placeholder="选择或手动输入" autocomplete="off" maxlength="180" required></label>
+      <button class="button" type="button" id="load-models">获取模型列表</button>
+    </div>
+    <label id="model-options" hidden>API 返回的模型<select id="model-list"></select></label>
+    <div class="provider-options">
+      <label>接口类型<select id="protocol"><option value="auto">自动</option><option value="responses">Responses</option><option value="chat">Chat Completions</option></select></label>
+      <label>推理强度<select id="reasoning-effort" title="受模型和供应商支持范围限制；更高档通常更慢，可能消耗更多令牌。">
+        <option value="">供应商默认</option><option value="none">无 · None</option><option value="minimal">极低 · Minimal</option>
+        <option value="low">低 · Low</option><option value="medium">中 · Medium</option><option value="high">高 · High</option>
+        <option value="xhigh">很高 · XHigh</option><option value="max">最高 · Max</option>
+      </select></label>
+    </div>
+    <p id="reasoning-update" class="message" role="status" hidden>当前工作台仍在运行旧版。重启后可选推理强度。</p>
+    <label class="check"><input id="vision" type="checkbox">允许 Codex 使用截图和视频抽帧（需视觉模型）</label>
+    <p class="hint">启用后会向所填供应商发送文案和转写文本；视频原片不发送。保存设置时，密钥由 Windows 当前账户加密保存在本机，重启自动恢复。清除连接会删除保存的密钥。</p>
+    <div class="dialog-actions"><button type="button" class="button" id="clear-api">清除连接</button><button class="button" type="submit" value="test">测试连接</button><button class="button" id="test-codex" type="submit" value="codex">测试 Codex</button><button class="button primary" type="submit" value="save">保存设置</button></div>
+    <p id="config-message" class="message" role="status" hidden></p>
+  </form></dialog>
+  <dialog id="book-look-dialog" aria-labelledby="book-look-title">
+    <div class="bl-head"><div><h2 id="book-look-title">指定风格</h2><div id="book-look-tip" class="meta"></div></div><button class="button" type="button" id="book-look-close" aria-label="关闭并取消更改">取消</button></div>
+    <div class="bl-filters"><input type="search" id="book-look-query" aria-label="搜索风格或成片" placeholder="搜索名称或版式"><select aria-label="筛选风格库" id="book-look-group"></select><select id="book-look-layout" aria-label="筛选竖屏版式"></select><span id="book-look-count" class="meta"></span></div>
+    <div id="book-look-grid"></div>
+    <div class="bl-foot"><span id="book-look-selected" role="status"></span><button id="book-look-clear" class="book-link" type="button">清空选择</button><button type="button" class="button primary" id="book-look-apply">确认选择</button></div>
+  </dialog>
+  <dialog id="book-look-view" aria-labelledby="book-look-viewtitle"><div class="bl-head"><strong id="book-look-viewtitle"></strong><button id="book-look-viewclose" class="button" type="button">关闭</button></div><video controls playsinline preload="none"></video></dialog>
+  <dialog id="lightbox"><button class="button icon-only" id="close-lightbox" title="关闭" aria-label="关闭"></button><img id="zoom" alt="排版大图"></dialog>
+</body>
+</html>
