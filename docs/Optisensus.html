@@ -567,6 +567,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 </tbody>
 </table>
 </section><section id="s08"><h2><small>08</small>技术栈与选型依据</h2><p>统一业务开发语言为 TypeScript，模型推理调用经授权的云 API，Python 仅作为传统算法的可选实现。新平台采用<strong>全自研洁净室实现</strong>，<code>references/</code> 仅作为功能与回归对照，不引入旧 Go 后端或 SQLite 双轨兼容层。</p>
+<p><strong>语言与检查边界</strong>　业务代码和中台代码统一使用 TypeScript。TypeScript 7 是必须使用的编译器和类型检查器，不代表需要使用一种名为“TS7”的新语言。两个仓库的 <code>tsc --noEmit --strict</code>、声明生成后的类型回归和 CI 检查均以锁定的 TypeScript 7 版本执行。生成工具若调用较旧的 TypeScript API，只限制生成工具自身，生成的声明仍必须通过 TypeScript 7 检查。Node.js、pnpm、框架和 ORM 先按锁文件中的兼容版本使用，以实际构建、启动、契约和迁移结果作为版本是否合适的依据，不为了追求最新版本提前升级。</p>
 <table>
 <thead>
 <tr>
@@ -663,6 +664,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 </tr>
 </tbody>
 </table>
+<p><strong>登录与身份</strong>　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。面向公司内部员工时，待确认公司是否已有可接入的 OIDC/SSO。若有，浏览器使用 Authorization Code + PKCE，业务 API 校验签名、发行方、受众、过期时间和工作台授权，再建立短时业务会话。中台调用使用独立的短时服务凭据或工作负载身份，不复用用户浏览器令牌。若公司没有可用 OIDC/SSO，再评估成熟身份组件，不在业务仓自建密码表。</p>
 <p><strong>框架边界。</strong> Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 <code>scrm/runtime</code> 是现有 SCRM 问答与 Agent 应用，<code>src/platform-server.ts</code> 使用 <code>node:http</code>。仓内 <code>server-adapters/nestjs/src/mastra.service.ts</code> 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。</p>
 <p><strong>中台开发与交付</strong>　公共能力服务沿用 <code>tc-agent-runtime</code> 的 pnpm 工作区、Node.js 与 TypeScript 工具链，独立构建和发布。中台从 OpenAPI 生成服务端 SDK，随契约样例发布到公司私有包仓库，业务仓锁定兼容版本。若包仓库尚不可用，联调可固定同一版本的构建产物和校验值。两仓不互引源码。</p>
 <p>Mastra 仅供需要 Agent 的流程使用。<code>PullTransport</code> 负责订阅事件，跨机媒体通过 COS 短时授权传输。<code>RunFence</code> 只能约束接入该检查的存储写入。渲染产物按执行尝试隔离，业务端核对当前尝试后才接受结果，扣费按业务请求去重。</p>
@@ -1351,6 +1353,11 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </li>
 </ul>
 <h3>运行与故障处理</h3>
+<h4>测试身份、数据库与对象存储</h4>
+<p>开发和验收统一使用合成测试环境，不要求用户提供真实账号、生产数据库或生产 COS 凭据。首批测试身份固定为三类单工作台账号，以及一个拥有多工作台权限的账号。建议标识为 <code>test-ic-owner</code>、<code>test-cy-owner</code>、<code>test-jm-owner</code> 和 <code>test-multi-owner</code>。身份只用于测试鉴权和命名空间隔离，密码与令牌由本地测试配置临时生成，不写入仓库、日志或截图。</p>
+<p>本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。当前阶段只使用测试适配器将对象写入本机临时目录，按 <code>runId/tenantId/ownerNamespace</code> 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。需要验证对象存储协议时，再切换到独立的 S3/COS 兼容测试容器。真实腾讯云 COS 放到中台联调阶段，用独立测试桶和前缀验收，业务代码始终只依赖 COS 适配器。</p>
+<p>中台服务器联调使用独立的测试数据库 schema、测试 Redis 前缀和 COS 测试前缀。测试数据统一带 <code>testRunId</code>，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 <code>testRunId</code> 删除业务记录、队列键、临时文件和 COS 对象。删除失败的对象必须列入清单并人工核对，不能把清理失败标记为通过。</p>
+<p>两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和模拟 COS 的短时链接。切换到中台服务器时只替换中台地址和测试凭据，数据库、队列、COS 前缀和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。</p>
 <p>真实联调与线上环境均使用<strong>云托管 PostgreSQL</strong> 与 <strong>腾讯云 COS</strong>（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，Redis 与内部算法/渲染接口放在 Docker 内部网络；<code>render-sandbox</code> 完全断网运行。</p>
 <p>按 <code>traceId → runId → jobId → attemptId</code> 串联日志。看板关注队列等待时长、渲染耗时、供应商并发与配额、CAS 缓存命中率、临时盘水位、外部调用成功率、待核对订单、每分钟成片成本和用户取消率。限流与告警阈值由基准测试和真实负载确定。</p>
 <p>依赖云托管 PostgreSQL 自动备份/PITR 与腾讯云 COS 版本管理及生命周期规则，定期演练干净环境恢复。Redis 故障后从 PostgreSQL <code>outbox</code> 和未终结任务重建投递。计算节点或单机宿主机故障后，重拉 Compose 连回云托管 PostgreSQL 与 COS 即可恢复全部资产与在途作业；Python/渲染执行器崩溃先确认租约失效与进程组清理，再从检查点重新派发。</p>

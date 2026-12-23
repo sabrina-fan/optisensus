@@ -241,7 +241,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 | 测试 | Vitest、Testing Library、Playwright、pytest、Ruff、ty、Pyright Strict、deptry、Import Linter | 覆盖业务逻辑、组件、流程、视觉算法和静态检查 |
 | 交付与基础监控 | Docker Compose、Nginx、CI、结构化日志（推荐 Pino） | 统一跨仓 `traceId`，提供基础指标接口。后续工具选型见第 16 章 |
 
-**登录与身份**　面向公司内部员工时，优先接入公司现有 OIDC/SSO。浏览器使用 Authorization Code + PKCE，业务 API 校验签名、发行方、受众、过期时间和工作台授权，再建立短时业务会话。中台调用使用独立的短时服务凭据或工作负载身份，不复用用户浏览器令牌。只有公司没有可用 OIDC/SSO 时，才评估自建账号密码，并且仍需使用成熟身份组件、短时会话、强制 MFA、轮换和审计。当前不自建密码表。
+**登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。面向公司内部员工时，待确认公司是否已有可接入的 OIDC/SSO。若有，浏览器使用 Authorization Code + PKCE，业务 API 校验签名、发行方、受众、过期时间和工作台授权，再建立短时业务会话。中台调用使用独立的短时服务凭据或工作负载身份，不复用用户浏览器令牌。若公司没有可用 OIDC/SSO，再评估成熟身份组件，不在业务仓自建密码表。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
 
