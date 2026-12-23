@@ -219,6 +219,8 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 
 统一业务开发语言为 TypeScript，模型推理调用经授权的云 API，Python 仅作为传统算法的可选实现。新平台采用**全自研洁净室实现**，`references/` 仅作为功能与回归对照，不引入旧 Go 后端或 SQLite 双轨兼容层。
 
+**语言与检查边界**　业务代码和中台代码统一使用 TypeScript。TypeScript 7 是必须使用的编译器和类型检查器，不代表需要使用一种名为“TS7”的新语言。两个仓库的 `tsc --noEmit --strict`、声明生成后的类型回归和 CI 检查均以锁定的 TypeScript 7 版本执行。生成工具若调用较旧的 TypeScript API，只限制生成工具自身，生成的声明仍必须通过 TypeScript 7 检查。Node.js、pnpm、框架和 ORM 先按锁文件中的兼容版本使用，以实际构建、启动、契约和迁移结果作为版本是否合适的依据，不为了追求最新版本提前升级。
+
 | 层级 | 推荐技术 | 选用理由与边界 |
 |---|---|---|
 | 应用与语言 | Next.js 16、React 19、TypeScript、Node.js LTS | 前后端业务代码继续使用 TypeScript。生产环境固定验证过的 Node.js 和包管理器版本 |
@@ -238,6 +240,8 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 | 工程质量 | pnpm、Turborepo、Oxlint、Oxfmt、dependency-cruiser、Knip | 统一依赖、按变更构建、强检模块边界和无用依赖 |
 | 测试 | Vitest、Testing Library、Playwright、pytest、Ruff、ty、Pyright Strict、deptry、Import Linter | 覆盖业务逻辑、组件、流程、视觉算法和静态检查 |
 | 交付与基础监控 | Docker Compose、Nginx、CI、结构化日志（推荐 Pino） | 统一跨仓 `traceId`，提供基础指标接口。后续工具选型见第 16 章 |
+
+**登录与身份**　面向公司内部员工时，优先接入公司现有 OIDC/SSO。浏览器使用 Authorization Code + PKCE，业务 API 校验签名、发行方、受众、过期时间和工作台授权，再建立短时业务会话。中台调用使用独立的短时服务凭据或工作负载身份，不复用用户浏览器令牌。只有公司没有可用 OIDC/SSO 时，才评估自建账号密码，并且仍需使用成熟身份组件、短时会话、强制 MFA、轮换和审计。当前不自建密码表。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
 
@@ -556,7 +560,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 开发和验收统一使用合成测试环境，不要求用户提供真实账号、生产数据库或生产 COS 凭据。首批测试身份固定为三类单工作台账号，以及一个拥有多工作台权限的账号。建议标识为 `test-ic-owner`、`test-cy-owner`、`test-jm-owner` 和 `test-multi-owner`。身份只用于测试鉴权和命名空间隔离，密码与令牌由本地测试配置临时生成，不写入仓库、日志或截图。
 
-本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。COS 模拟器优先使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验。需要验证对象存储协议时，再切换到独立的 S3/COS 兼容测试容器，业务代码仍只依赖 COS 适配器。
+本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。当前阶段只使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。需要验证对象存储协议时，再切换到独立的 S3/COS 兼容测试容器。真实腾讯云 COS 放到中台联调阶段，用独立测试桶和前缀验收，业务代码始终只依赖 COS 适配器。
 
 中台服务器联调使用独立的测试数据库 schema、测试 Redis 前缀和 COS 测试前缀。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、队列键、临时文件和 COS 对象。删除失败的对象必须列入清单并人工核对，不能把清理失败标记为通过。
 
