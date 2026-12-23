@@ -34,7 +34,30 @@ GitLab 是日常开发仓库（`origin`），GitHub 是按需更新的公开副�
 - 需要更新公开副本时，运行 `git fetch github`，用 `git log --oneline github/main..main` 和 `git log -p github/main..main` 核对所有待公开提交。确认后运行 `git push github main`，一次同步积累的提交，保留原提交号。
 - GitLab 执行 CI，GitHub 仓库没有 Actions 工作流。推送成功后，在 GitLab 的流水线页面按提交号查看检查结果。
 
-GitLab 的 `.gitlab-ci.yml` 面向 Linux Docker Runner，分支推送和合并请求共用一项检查。Runner 需要能拉取固定的 Ubuntu 镜像并访问系统包、Node.js、npm 和 Playwright 下载源。`ci-setup.sh` 仅限一次性容器内使用。任务保留验收报告、截图与类型声明 7 天。私网中台、Docker 套接字和云凭据均无需传给检查任务。
+### GitLab Runner
+
+分支推送和合并请求共用 `verify` 任务。GitLab 按 `optisensus-docker` 标签派给本项目专用的 Docker Runner。Runner 常驻 Mac 的 `colima-optisensus` 虚拟机，登录后由 `com.optisensus.colima` 启动。机器休眠、离线或虚拟机停止时，任务会排队等待。
+
+每次任务使用独立容器。镜像预装 Node.js、pnpm、Python、FFmpeg、中文字体及 Playwright 对应的 Chromium。Runner 给 `/pnpm` 分配持久卷，安装时优先用本地包缓存，按锁文件重建依赖，再完整执行 `pnpm verify`。报告、截图和契约类型声明保留 7 天。
+
+在宿主机查看状态，可以用下面两条命令。管理容器使用独立的 `optisensus-gitlab-runner-config` 卷保存注册信息，只有管理容器接入 Docker 套接字。
+
+```sh
+colima status optisensus
+docker --context colima-optisensus ps --filter name=optisensus-gitlab-runner
+```
+
+### 更新 CI 镜像
+
+升级 Node.js、pnpm、Playwright 或系统依赖时，先在 Runner 所在的 Docker 环境构建新标签，再让 `.gitlab-ci.yml` 引用它。更换 Node.js 时同步更新 `ci-setup.sh` 中的两套架构校验值。普通依赖变化由 pnpm 按需下载。构建从本地提交读取下列文件，需能访问 Ubuntu、Node.js、npm 和 Playwright 下载源。
+
+```sh
+git archive --format=tar.gz HEAD .node-version package.json pnpm-workspace.yaml pnpm-lock.yaml \
+  tools/contract-gen/package.json tools/dev/ci-setup.sh tools/dev/ci.Dockerfile |
+  colima ssh -p optisensus -- docker build -f tools/dev/ci.Dockerfile -t optisensus-ci:node26.14.0-pw1.66.1-v1 -
+```
+
+Runner 只使用本机已有的 `optisensus-ci:*` 任务镜像。先在开发分支验证新镜像，仍有分支依赖的旧标签需保留。
 
 Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB 缓冲区而失败。可运行 `KNIP_DISABLE_RAW_TRANSFER=1 pnpm verify` 使用常规解析模式。CI 已启用此设置，检查规则保持一致。
 
@@ -54,4 +77,4 @@ docker --context colima-optisensus version
 pnpm test:containers
 ```
 
-macOS 使用 `colima-optisensus`，Linux 使用本机 `default`。每次测试创建唯一 Compose 项目，禁用外部网络和端口映射，数据写入临时文件系统。结束时清理当次容器和卷。无需继续使用时可运行 `colima stop optisensus`。
+macOS 使用 `colima-optisensus`，Linux 使用本机 `default`。每次测试创建唯一 Compose 项目，禁用外部网络和端口映射，数据写入临时文件系统。结束时清理当次容器和卷。维护时确认 Runner 空闲再运行 `colima stop optisensus`。

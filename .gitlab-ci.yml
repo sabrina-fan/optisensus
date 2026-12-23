@@ -1,6 +1,8 @@
 verify:
   stage: test
-  image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+  image: optisensus-ci:node26.14.0-pw1.66.1-v1
+  tags:
+    - optisensus-docker
   timeout: 20m
   interruptible: true
   rules:
@@ -9,14 +11,12 @@ verify:
       when: never
     - if: '$CI_COMMIT_BRANCH'
   variables:
-    DEBIAN_FRONTEND: noninteractive
     TURBO_TELEMETRY_DISABLED: "1"
     # 常规解析模式避免在小型 Linux Runner 上预分配 6 GiB 缓冲区。
     KNIP_DISABLE_RAW_TRANSFER: "1"
   before_script:
-    - sh tools/dev/ci-setup.sh
-    - pnpm install --frozen-lockfile --ignore-scripts
-    - pnpm exec playwright install --with-deps --only-shell chromium
+    # Docker Runner 为 /pnpm 分配持久卷，每次按锁文件重新链接工作区依赖。
+    - pnpm install --frozen-lockfile --ignore-scripts --prefer-offline --store-dir /pnpm/store
   script:
     - pnpm verify
   artifacts:
