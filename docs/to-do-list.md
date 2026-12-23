@@ -14,7 +14,7 @@
 
 **测试环境决定**　测试不依赖用户提供真实账号或生产凭据。先使用四个合成身份（无限画布、CY·Studio、即梦、多工作台）验证权限边界，本机使用唯一运行标识的 PostgreSQL、Redis 和 COS 文件系统模拟器。中台部署到测试服务器后，使用独立 schema、队列前缀和 COS 测试前缀承载同一批合成数据。验收证据保存后按 `testRunId` 清理数据库记录、队列、临时文件和 COS 对象，并复核清理结果。实际业务服务建立后再把这些约定落实为种子和清理命令。
 
-**版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理邀请制用户和会话。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端以短时服务令牌或非对称签名 JWT 调用中台。
+**版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理邀请制用户和会话。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
 **COS 阶段决定**　开发和自动化测试阶段只使用本机 COS 文件系统模拟器，不配置真实 COS 凭据。模拟器通过与 COS 相同的适配器接口验证上传确认、Range 读取、短时授权、版本摘要和清理。中台服务器联调时再配置独立测试桶和测试前缀，验收完成后按 `testRunId` 清理。
 
@@ -183,7 +183,7 @@
 - [ ] 【平台新增】评估即梦正式授权、定制功能替代、可交付范围及成本。登记每个授权缺口的责任人、等价方案和复测结果，缺口未解决时阻塞整体发布。
 - [ ] 【平台新增】用一个最小工程分别验证 Next.js 页面、NestJS + Fastify API、Prisma 客户端和 SDK 消费端。独立运行 TS7 检查、生产构建和启动测试。通过 HTTP 调用中台，业务 API 不加载要求 Express 的 `@mastra/nestjs` 适配器。
 - [ ] 【平台新增】在中台仓登记新增工作区，核对锁文件改动范围及既有 SCRM 启动方式。公共 API 和媒体 Worker 独立构建，按提交编号验证发布及回退。检查 Linux 媒体镜像的 FFmpeg、FFprobe、临时盘和网络权限。
-- [ ] 【平台新增】实现独立认证边界。Optisensus 通过 Better Auth + PostgreSQL 管理邀请制用户和会话，工作台权限由业务仓校验。tc-agent-runtime 只验证业务后端的短时服务令牌或非对称签名 JWT，不读取业务用户表、不接收浏览器 Cookie，并核对 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。
+- [ ] 【平台新增】实现独立认证边界。Optisensus 通过 Better Auth + PostgreSQL 管理邀请制用户和会话，工作台权限由业务仓校验。tc-agent-runtime 只验证业务后端的短时 EdDSA 非对称 JWT，不读取业务用户表、不接收浏览器 Cookie，并核对 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。
 - [ ] 【CY·Studio＋无限画布】选用 Remotion 前核对 Player、自动化渲染和商用许可。用公开接口在 Linux 无网沙箱完成一个受控模板，验证中文字体、预览与成片、超时回收。禁止依赖原版对渲染器内部模块的改写。
 - [ ] 【平台新增】`tc-agent-runtime` 独立构建能力服务和执行进程，发布抽帧 OpenAPI、错误样例、模拟响应和版本化 SDK。Optisensus 锁定私有包版本，联调可用已校验的同版本构建产物。分别验证两仓框架、ORM 与 TypeScript 的兼容性。约定两仓负责人、兼容版本和回退方案。
 - [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。在该主机上独立配置联调实例的端口、凭据、数据、队列、资源和费用上限，确认既有应用不受影响。无需新增第二台中台测试机。

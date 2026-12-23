@@ -241,7 +241,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 | 测试 | Vitest、Testing Library、Playwright、pytest、Ruff、ty、Pyright Strict、deptry、Import Linter | 覆盖业务逻辑、组件、流程、视觉算法和静态检查 |
 | 交付与基础监控 | Docker Compose、Nginx、CI、结构化日志（推荐 Pino） | 统一跨仓 `traceId`，提供基础指标接口。后续工具选型见第 16 章 |
 
-**登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。本项目独立使用 `tc-agent-runtime` 的 Better Auth 集成作为参考，在 Optisensus 业务仓使用 Better Auth + PostgreSQL 管理用户、会话、工作空间和基础组织关系。登录采用邀请制账号和安全会话 Cookie，后续按需要增加 Passkey 与 MFA。Optisensus 负责工作台授权、`ownerNamespace` 和业务角色，中台不读取业务用户表，也不接收浏览器 Cookie。Optisensus 后端调用中台时使用独立的短时服务令牌或非对称签名 JWT，中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。两个仓库不共享用户登录状态。
+**登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。本项目独立使用 `tc-agent-runtime` 的 Better Auth 集成作为参考，在 Optisensus 业务仓使用 Better Auth + PostgreSQL 管理用户、会话、工作空间和基础组织关系。登录采用邀请制账号和安全会话 Cookie，后续按需要增加 Passkey 与 MFA。Optisensus 负责工作台授权、`ownerNamespace` 和业务角色，中台不读取业务用户表，也不接收浏览器 Cookie。Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。Optisensus 保存私钥，中台只保存公钥并校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。两个仓库不共享用户登录状态。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
 
