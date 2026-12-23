@@ -14,7 +14,7 @@
 
 **测试环境决定**　测试不依赖用户提供真实账号或生产凭据。先使用四个合成身份（无限画布、CY·Studio、即梦、多工作台）验证权限边界，本机使用唯一运行标识的 PostgreSQL、Redis 和 COS 文件系统模拟器。中台部署到测试服务器后，使用独立 schema、队列前缀和 COS 测试前缀承载同一批合成数据。验收证据保存后按 `testRunId` 清理数据库记录、队列、临时文件和 COS 对象，并复核清理结果。实际业务服务建立后再把这些约定落实为种子和清理命令。
 
-**版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
+**版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。首版不启用 MFA 和 Passkey。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
 **COS 阶段决定**　开发和自动化测试阶段只使用本机 COS 文件系统模拟器，不配置真实 COS 凭据。模拟器通过与 COS 相同的适配器接口验证上传确认、Range 读取、短时授权、版本摘要和清理。中台服务器联调时再配置独立测试桶和测试前缀，验收完成后按 `testRunId` 清理。
 
