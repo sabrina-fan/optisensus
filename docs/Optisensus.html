@@ -1506,7 +1506,8 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <li>先将媒体上传至腾讯云 COS 并登记 <code>asset_version</code> 与 <code>asset_ref_holds</code>，再恢复画布、分段和时间线的引用。对照项目数量、缺失引用、成片时长、字幕时间和模板版本。失败项生成可下载清单。</li>
 <li>切换与导入期间一个资源只有一个写入方，失败不改动原包文件。</li>
 </ol>
-</section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><h3>按结果选择测试方法</h3>
+</section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><p><strong>代码同步与 CI</strong>　日常推送至 GitLab，由 GitLab CI 执行 <code>pnpm verify</code>。GitHub 按需同步同一条提交历史，可一次更新多次提交。仓库只维护 GitLab 流水线。操作见<a href="../tools/dev/README.md#%E6%8E%A8%E9%80%81%E4%B8%8E-ci">工程说明</a>。</p>
+<h3>按结果选择测试方法</h3>
 <table>
 <thead>
 <tr>
@@ -2004,8 +2005,8 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <li>抽取前固定输入样例与预期结果。先验证参数、返回值、故障语义、权限与费用，再决定复用级别。若需要大量按来源分支处理，缩小接口范围。</li>
 </ol>
 <p><strong>实例 · 即梦单段重做 JM-012</strong>　Optisensus 在一个业务事务中登记新尝试、额度预留、素材引用与 Outbox。业务 Worker 经 MP-005 按幂等键提交，核对项目授权、参考版本和当段预算。记录可核验的供应商任务号或生成记录及用量，无法定位时转待核对。业务 Worker 主动核对结果，校验 COS 产物后登记新版本并结算。是否替换原段、人工复核和继续拼接由即梦工作台决定。结果不明只查原单。</p>
-</section><section id="s17"><h2><small>17</small>两仓联调与单台中台部署</h2><p><strong>已确认 <code>tc-agent-runtime</code> 现有中台服务器的公网 IP 为 <code>192.0.2.1</code>。</strong> 联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。</p>
-<p>公网 IP 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。<code>TC_PLATFORM_BASE_URL</code> 应填写验证通过的私网 HTTPS 地址，不能直接填上述公网 IP。</p>
+</section><section id="s17"><h2><small>17</small>两仓联调与单台中台部署</h2><p><strong>已确认使用 <code>tc-agent-runtime</code> 现有中台服务器。</strong> 在本机 <code>.env</code> 的 <code>TC_PLATFORM_SERVER_IP</code> 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。</p>
+<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。<code>TC_PLATFORM_BASE_URL</code> 应填写验证通过的私网 HTTPS 地址。</p>
 <table>
 <thead>
 <tr>

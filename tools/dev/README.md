@@ -26,6 +26,14 @@ pnpm verify
 
 本仓 `core.hooksPath` 使用 `.githooks`。提交前复制暂存区到临时目录，运行代码检查，拒绝改变参考快照，不自动暂存或格式化。首次启用若发现已有钩子会停止并保留原配置。在当前仓库撤销本次安装可用 `git config --local --unset core.hooksPath`。
 
+## 推送与 CI
+
+GitLab 是日常开发仓库（`origin`），GitHub 是按需更新的公开副本（`github`）。两端使用同一条提交历史。真实地址和凭据放在本地 `.env` 或部署环境变量中。提交检查会拒绝纳入 `.env` 和 `.env.*` 文件。
+
+- 日常在跟踪 `origin/main` 的 `main` 上运行 `git push`，只推送到 GitLab。
+- 需要更新公开副本时，运行 `git fetch github`，用 `git log --oneline github/main..main` 和 `git log -p github/main..main` 核对所有待公开提交。确认后运行 `git push github main`，一次同步积累的提交，保留原提交号。
+- GitLab 执行 CI，GitHub 仓库没有 Actions 工作流。推送成功后，在 GitLab 的流水线页面按提交号查看检查结果。
+
 GitLab 的 `.gitlab-ci.yml` 面向 Linux Docker Runner，分支推送和合并请求共用一项检查。Runner 需要能拉取固定的 Ubuntu 镜像并访问系统包、Node.js、npm 和 Playwright 下载源。`ci-setup.sh` 仅限一次性容器内使用。任务保留验收报告、截图与类型声明 7 天。私网中台、Docker 套接字和云凭据均无需传给检查任务。
 
 Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB 缓冲区而失败。可运行 `KNIP_DISABLE_RAW_TRANSFER=1 pnpm verify` 使用常规解析模式。CI 已启用此设置，检查规则保持一致。

@@ -77,6 +77,7 @@ function stagedCheck() {
 
 try {
   assert(mode === 'check' || mode === 'fix' || staged)
+  assert(!gitFiles.some((p) => /(^|\/)\.env(\.|$)/i.test(p)), '请将 .env 文件保留在本机，移出 Git 跟踪范围')
   if (staged) stagedCheck()
   else check()
 } catch (error) {

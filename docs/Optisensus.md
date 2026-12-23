@@ -624,6 +624,8 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 ## 14　快速检查与回归测试
 
+**代码同步与 CI**　日常推送至 GitLab，由 GitLab CI 执行 `pnpm verify`。GitHub 按需同步同一条提交历史，可一次更新多次提交。仓库只维护 GitLab 流水线。操作见[工程说明](../tools/dev/README.md#推送与-ci)。
+
 ### 按结果选择测试方法
 
 | 测试对象 | 观察入口和判定方法 |
@@ -849,9 +851,9 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 ## 17　两仓联调与单台中台部署
 
-**已确认 `tc-agent-runtime` 现有中台服务器的公网 IP 为 `192.0.2.1`。** 联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
+**已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-公网 IP 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。`TC_PLATFORM_BASE_URL` 应填写验证通过的私网 HTTPS 地址，不能直接填上述公网 IP。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。`TC_PLATFORM_BASE_URL` 应填写验证通过的私网 HTTPS 地址。
 
 | 工作方式 | Optisensus | 公共能力服务 | 用途 |
 |---|---|---|---|

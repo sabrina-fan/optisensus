@@ -1,5 +1,6 @@
 """Compare the source snapshots to the three original ZIPs outside the repository."""
 import argparse
+import json
 from collections import Counter
 from hashlib import sha1, sha256
 from io import BytesIO
@@ -21,12 +22,15 @@ for entry in subprocess.check_output(['git','ls-files','--stage','-z'],cwd=ROOT)
         meta, key = entry.split('\t',1)
         tracked[key] = meta.split()[1]
 upstream = 'references/InfiniteCanvas/upstream'
-expected_tree = 'b7246279efb8aef2d108a8e72d68bcdddee014eb'
+original_tree = 'b7246279efb8aef2d108a8e72d68bcdddee014eb'
+# The shared snapshot omits only upstream/.env.example from this tree.
+shared_tree = 'a9ebbd5460109d1aa89f9b74a80d9c5894274ffb'
 tree = subprocess.check_output(['git','write-tree','--prefix='+upstream+'/'],cwd=ROOT,text=True).strip()
-if tree != expected_tree:
+if tree not in (original_tree, shared_tree):
     raise SystemExit('Public source snapshot differs from 7db8241')
 subprocess.run(['git','diff','--exit-code','--quiet','--',upstream],cwd=ROOT,check=True)
-print('InfiniteCanvas upstream 7db8241: Git tree matches')
+variant = 'shared, without .env.example' if tree == shared_tree else 'original'
+print(f'InfiniteCanvas upstream 7db8241: Git tree matches ({variant})')
 missing = []
 counts = Counter()
 skipped = Counter()
@@ -48,11 +52,27 @@ def destination(path):
         return None
     return path
 
+def snapshot_bytes(name, path, data):
+    # Derive expected bytes from the verified ZIP, including during --restore.
+    if tree != shared_tree or name != 'InfiniteCanvas':
+        return data
+    if path == 'web/.next/prerender-manifest.json':
+        manifest = json.loads(data)
+        for key in ('previewModeId', 'previewModeSigningKey', 'previewModeEncryptionKey'):
+            manifest['preview'][key] = 'REDACTED'
+        return json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+    if path == 'web/.next/server/server-reference-manifest.json':
+        manifest = json.loads(data)
+        manifest['encryptionKey'] = 'REDACTED'
+        return json.dumps(manifest, ensure_ascii=False, separators=(',', ':')).encode()
+    return data
+
 def verify(name, path, data):
     if PurePosixPath(path).is_absolute() or '..' in PurePosixPath(path).parts or '\\' in path:
         raise ValueError(path)
     target = ROOT / 'references' / PROJECTS[name] / path
     target.resolve().relative_to((ROOT/'references'/PROJECTS[name]).resolve())
+    data = snapshot_bytes(name, path, data)
     if args.restore and not target.exists():
         target.parent.mkdir(exist_ok=True,parents=True)
         with target.open('xb') as handle:

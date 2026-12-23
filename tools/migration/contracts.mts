@@ -7,7 +7,8 @@ import { isDeepStrictEqual } from 'node:util'
 
 export const base = 'tools/migration'
 export const output = '.cache/migration'
-const referenceTree = '7b5ab9ad6d74786dd95773b16f4903a44bed2569'
+// 共享快照的脱敏范围与原包核对方法见根目录 README。
+const referenceTree = '13cb4e562e47ce09a02cb095b57251642fe2fd78'
 
 // 直接运行 node 时也使用本仓安装的 CLI，不回退到 PATH 中的同名工具。
 const localTools = new Map([
