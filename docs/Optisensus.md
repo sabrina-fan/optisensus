@@ -668,28 +668,28 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **日常先用 `pnpm check`，改了业务逻辑再用 `pnpm test`，合并前用 `pnpm verify`。** 页面改动另跑相关的浏览器场景。只有 `pnpm fix` 主动修改源码。
 
-当前 `pnpm test` 运行契约与媒体测试，`pnpm e2e` 运行离线迁移验证，`pnpm verify` 串联环境、静态检查、Knip、测试与迁移验证。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。
+当前 `pnpm test` 运行契约、媒体、React 测试环境和 Python 静态扫描回归测试，`pnpm e2e` 运行离线迁移验证，`pnpm verify` 先同步 Python 环境，再并行执行环境自检、日常检查、Python 严格检查和 Knip。全部通过后并行执行测试与迁移验证。组内任何任务失败都使整体验证失败。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。
 
 | 命令 | 适用时机 | 检查范围 | 目标耗时 |
 |---|---|---|---|
-| `pnpm check` | 日常修改后 | Oxlint、Oxfmt 格式检查、TS7 增量类型检查和模块边界（含禁导 `references/`）。Python 改动按受影响包运行 Ruff、ty 和 Import Linter | 3～10 秒 |
+| `pnpm check` | 日常修改后 | Oxlint、Oxfmt 格式检查、TS7 增量类型检查和模块边界（含禁导 `references/`）。自有 Python 脚本运行 Ruff、ty 和 Import Linter。只读检查并行，修复按顺序执行 | 3～10 秒 |
 | `pnpm fix` | 需要自动修复时 | 仅对明确选中的改动文件执行安全修复与格式化。保留人工改动，完成后重跑 check | 1～5 秒 |
 | `pnpm test` | 行为变化后 | Vitest、Testing Library、pytest。覆盖受影响模块及调用方的单元、组件和契约测试 | 5～30 秒 |
-| `pnpm verify` | 合并前 | 全量静态检查（含 Pyright Strict）、依赖检查、单元和集成测试、生产构建及关键页面冒烟测试 | 1～3 分钟 |
+| `pnpm verify` | 合并前 | 已接入 Pyright Strict、Knip、deptry、锁文件与环境检查、现有测试和离线回放。业务生产构建及关键页面冒烟随应用接入 | 1～3 分钟 |
 | `pnpm e2e` | 页面改动或发布前 | Playwright 按工作台和功能编号选场景，保存截图。发布前执行全部关键流程 | 按场景 |
-| `pnpm audit:all` | CI 与发布前 | 分别运行 `pnpm audit` 和 `uv audit`，报告受影响的包与版本。联网失败单独报告，不能标为通过 | 取决于网络 |
+| `pnpm audit:all` | CI 与发布前 | 并行运行 `pnpm audit` 和独立锁定环境中的 `pip-audit --local --strict`，包含开发依赖，报告受影响的包与版本。联网失败单独报告，不能标为通过 | 取决于网络 |
 
 ### Python 检查与依赖管理
 
-若引入 Python 算法包，用 uv 锁定工具和依赖，根命令通过 Turborepo 调度各包。仅有 TS 变更且未影响 Python 时跳过相关增量任务。以上六条命令均为规划，当前尚未接入。速度用本项目冷启动和重复运行数据评估。
+自有 Python 脚本已接入 Ruff 规则检查和格式化。`pnpm check`、提交钩子和 CI 的 `pnpm verify` 均检查 Python。JS/TS 同时运行 Oxlint 类型感知规则和独立的 TS 7 严格检查。`pnpm fix` 支持指定两种语言的文件。安装和规则见[工程说明](../tools/dev/README.md#社区规则与格式化)。本仓用 uv.lock 管理现有脚本和检查工具。新增 Python 根包时同步扩展检查范围和分层规则。
 
 | 阶段 | 包内命令 | 检查内容 |
 |---|---|---|
 | 日常 | `ruff check .`、`ruff format --check .` | 启用导入排序 I 和类型注解 ANN 等规则。格式检查只读，fix 仅对选中文件运行安全修复和格式化 |
-| 日常 | `ty check`、`lint-imports` | 快速检查类型。Import Linter 按包定义分层、禁止导入、模块独立与同级无环约束 |
-| 合并前 | `pyright`、`deptry .` | 配置 `typeCheckingMode = "strict"` 复核类型。检查缺失、未使用的生产依赖、直接引用传递依赖及生产代码误用开发依赖 |
+| 日常 | `ty check`、`lint-imports` | 快速检查类型。Import Linter 禁止 docs 和 tools 相互导入，禁止包内同级循环依赖 |
+| 合并前 | `pyright`、`deptry docs tools` | 配置 `typeCheckingMode = "strict"` 复核类型。检查缺失、未使用的生产依赖、直接引用传递依赖及生产代码误用开发依赖 |
 | 合并前 | `uv lock --check`、`uv sync --locked`、`uv pip check` | 先检查锁文件，再在独立检查环境同步依赖并验证已安装包兼容性 |
-| 行为变化 | `pytest` | 按影响范围执行。仅为可隔离的用例评估 pytest-xdist，限制共享 GPU 和大模型的并发 |
+| 行为变化 | `pytest` | 按影响范围执行。默认串行执行小样本，`pnpm test:python:parallel` 使用 pytest-xdist 双进程跑隔离用例，限制共享 GPU 和大模型的并发 |
 
 [ty 与 Pyright 的规则差异](https://docs.astral.sh/ty/coming-from-mypy-or-pyright/)需要用同一组错误样例对照。缺失注解、跨层导入、循环依赖和未声明依赖分别验证。保留严格复核，记录误报及必要的局部豁免。依赖清单检查见 [deptry](https://deptry.com/rules-violations/)，模块关系见 [Import Linter](https://import-linter.readthedocs.io/en/stable/contract_types/)。
 
@@ -698,8 +698,8 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 - **改独立模块**　例如仅调整 JM-012 的复核提示，检查即梦工作台受影响的包和关联用例。其他工作台没有依赖该改动时跳过。
 - **改共用包**　例如修改播放器，Turborepo 根据依赖图选中播放器及所有直接和间接调用方。分别验证 IC-003 节点交互、CY-007 取帧批注、JM-012 与 JM-013 重做和复核。
 - **计算变更**　本地覆盖暂存、未暂存和新增文件。CI 与目标分支的共同祖先比较。共享配置、锁文件、跨语言契约发生变化，或找不到可靠基线时，扩大到全量检查。
-- **保证缓存可信**　将源码、依赖、编译配置、工具版本和影响结果的环境变量纳入缓存输入。Python 包显式声明依赖。自动修复、依赖外部状态的测试和验收截图不复用旧结果。
-- **控制反馈时间**　编辑器实时提示，提交前只检查相关文件及受影响模块，合并前运行 verify，发布前运行完整 e2e。所有批量任务设超时，结束时一次汇报失败模块、文件位置和重跑命令。
+- **保证缓存可信**　将源码、依赖、编译配置、工具版本和影响结果的环境变量纳入缓存输入。当前 Turborepo 只缓存契约生成及其声明的严格类型检查，GitLab 按分支及保护状态隔离缓存。Python 包显式声明依赖。自动修复、依赖外部状态的测试和验收截图不复用旧结果。
+- **控制反馈时间**　编辑器实时提示，提交前已知纯文档改动跳过源码检查，其他改动检查完整暂存快照，合并前运行 verify，发布前运行完整 e2e。所有批量任务设超时，结束时一次汇报失败模块、文件位置和重跑命令。
 
 ### TypeScript 源码与 TS7 类型检查
 

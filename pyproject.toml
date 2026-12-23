@@ -1,0 +1,49 @@
+[project]
+name = "optisensus-tools"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["markdown-it-py==4.4.0"]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.7",
+    "ty",
+    "deptry",
+    "import-linter",
+    "pip-audit",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["docs", "tools"]
+venvPath = "."
+venv = ".venv"
+
+[tool.deptry]
+# 测试允许使用开发依赖，生产脚本仍执行 DEP004。
+extend_exclude = ["^tools/migration/tests/"]
+known_first_party = ["docs", "tools"]
+
+[tool.importlinter]
+root_packages = ["docs", "tools"]
+
+[[tool.importlinter.contracts]]
+name = "文档与工程工具相互独立"
+type = "independence"
+modules = ["docs", "tools"]
+
+[[tool.importlinter.contracts]]
+name = "同级模块不得循环导入"
+type = "acyclic_siblings"
+ancestors = ["docs", "tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools", "docs"]
+norecursedirs = ["node_modules", "references", ".cache", ".venv"]
+cache_dir = ".cache/pytest"
+addopts = "--strict-config --strict-markers"

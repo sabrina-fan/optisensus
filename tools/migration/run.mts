@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -40,7 +42,7 @@ function checkDependencies() {
   console.log(`依赖边界检查通过，扫描 ${files.length} 个自有 JS / TS 文件。`)
 }
 
-function main() {
+async function main() {
   const [, , command, id, ...other] = process.argv
   assert(command === 'plan' || command === 'verify' || command === 'gate')
   assert(!other.length && !(id && command === 'verify'), '仅 plan 和 gate 支持指定一个编号')
@@ -60,8 +62,25 @@ function main() {
       tasks.some((t) => t.id === id),
       `无此编号 ${id}`,
     )
-  checkDependencies()
-  const { graph, importers } = referenceGraph()
+  // 自测写独立临时目录，依赖图检查只读源码。两项都通过后才能开始回放。
+  const [tests, { graph, importers }] = await Promise.all([
+    verify
+      ? promisify(execFile)(
+          process.execPath,
+          ['--test', '--test-timeout=20000', `${base}/contracts.test.mts`],
+          {
+            timeout: 60000,
+            killSignal: 'SIGKILL',
+            maxBuffer: 16 * 1024 * 1024,
+          },
+        )
+      : undefined,
+    Promise.resolve().then(() => {
+      checkDependencies()
+      return referenceGraph()
+    }),
+  ])
+  if (tests) console.log(tests.stdout.trim())
   save('references', graph)
   const plan = tasks.map((task) => ({
     ...task,
@@ -107,9 +126,6 @@ function main() {
       60000,
     ).trim() || '类型检查通过。',
   )
-  console.log(
-    run(process.execPath, ['--test', '--test-timeout=20000', `${base}/contracts.test.mts`], '', 60000).trim(),
-  )
   const rows = tasks.map((t) => checkTask(t, suites[t.id]))
   const time = new Date().toISOString()
   save('results', { time, snapshot, rows })
@@ -127,7 +143,7 @@ function main() {
 }
 
 try {
-  main()
+  await main()
 } catch (error) {
   if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
   console.error(error instanceof Error ? error.message : error)

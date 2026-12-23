@@ -1,14 +1,14 @@
 """只解析参考应用内同目录的静态 Python 导入，不加载原版模块。"""
+
 import ast
 import json
 import sys
 from pathlib import Path
 
-
 paths = {Path(s) for s in json.load(sys.stdin)}
-graph = {}
+graph: dict[str, list[str]] = {}
 for path in sorted(paths):
-    names = set()
+    names: set[str] = set()
     for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
         if isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)

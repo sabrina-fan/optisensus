@@ -36,9 +36,13 @@ check('开发依赖', () => {
     const actual = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version
     if (typeof version === 'string' && /^\d/.test(version)) assert.equal(actual, version, name)
   }
-  return 'Oxlint · Oxfmt · Knip · Vitest · Turbo'
+  return 'Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo'
 })
-check('Python', () => {
+check('Python 工具环境', () => {
+  const python = resolve('.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+  return cli('uv', '--version') + ' · ' + cli(python, '--version')
+})
+check('Python 系统脚本', () => {
   const version = cli('python3', '--version')
   assert.match(version, /^Python 3\./)
   return version

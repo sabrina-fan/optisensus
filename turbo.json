@@ -4,6 +4,18 @@
     "generate": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/contracts/mp-003/openapi.json"],
       "outputs": ["$TURBO_ROOT$/.cache/contracts/mp-003.d.ts"]
+    },
+    "//#contract:check": {
+      "dependsOn": ["@optisensus/contract-gen#generate"],
+      "inputs": [
+        "package.json",
+        "contracts/mp-003/openapi.json",
+        "tools/contract-gen/package.json",
+        "turbo.json"
+      ],
+      "env": ["NODE_OPTIONS"],
+      "outputs": []
     }
-  }
+  },
+  "globalDependencies": [".node-version", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
 }

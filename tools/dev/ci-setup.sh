@@ -15,4 +15,3 @@ trap 'rm -f "$archive"' EXIT
 curl -fsSL --retry 2 --max-time 120 "https://nodejs.org/dist/v$version/node-v$version-linux-$arch.tar.xz" -o "$archive"
 echo "$sha  $archive" | sha256sum --check -
 tar -xJf "$archive" -C /usr/local --strip-components=1
-npm install --global --no-fund --no-audit --ignore-scripts "$(node -p 'require("./package.json").packageManager')"

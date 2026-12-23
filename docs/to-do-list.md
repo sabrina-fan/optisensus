@@ -380,13 +380,17 @@
 
 - [x] 【平台新增】Optisensus 根目录和中台 `platform/` 已启用 TS7 的 `strict` 及 8 个额外选项，使用独立类型样例验证 8 类错误均被拦截。
 - [ ] 【平台新增】建立 pnpm 工作区和 Turborepo 依赖图。把 Python 服务和跨语言契约纳入变更范围，排除原始发行包、第三方依赖和只读对照目录 `references/`。
-- [ ] 【平台新增】接入 `pnpm check`。新增业务与公共能力源码使用 TypeScript。核实实际执行的 `tsc --version` 为 7.x，用 `tsc --noEmit` 执行第 14 章的严格配置，按包隔离增量缓存。另运行 Oxlint、Oxfmt 只读检查和 dependency-cruiser（拦截中台反向依赖与导入 `references/`）。Python 改动加跑 Ruff（含 ANN、I 与格式检查）、ty 和 Import Linter。
+- [x] 【平台新增】本仓 `pnpm check` 和提交钩子接入 Oxlint 类型感知规则、Oxfmt、TS 7、dependency-cruiser 和 Ruff（含 ANN、I 与格式检查）。验证未处理的 Promise、Python 未用导入和格式差异能被拦截。
+- [ ] 【平台新增】新增业务包和中台公共能力包分别核对第 14 章的 TS 7 严格配置、依赖边界和增量缓存隔离。引入 Python 算法包时扩展现有 Python 检查范围及分层规则。
 - [ ] 【平台新增】每个新增子包继承严格配置并核对实际编译文件范围，类型错误必须让检查失败。构建、声明生成与运行测试独立报告。已有 `scrm/runtime` 保持原配置，本次不迁移其依赖或批量修改存量代码。
-- [ ] 【平台新增】验证 Python 分层、禁止导入、同级循环、类型错误与缺失注解样例。对照 ty 与 Pyright Strict 的诊断和耗时，记录差异。
-- [ ] 【平台新增】接入 `pnpm audit:all`。CI 和发布前分别执行 pnpm audit 和 uv audit，区分审计失败与发现漏洞。
-- [ ] 【平台新增】接入 `pnpm fix`。仅修复选定的变更文件，禁用不安全修复。检查差异后重新执行 check，确认未修改无关文件。
-- [ ] 【平台新增】接入 `pnpm test`。按影响范围运行 Vitest、Testing Library 和 pytest，按需评估 pytest-xdist，涵盖公共包契约及调用方回归。
-- [ ] 【平台新增】接入 `pnpm verify`。合并前运行全量检查、Knip、Pyright Strict、deptry、`uv lock --check`、独立环境同步与 `uv pip check`、单元与集成测试、生产构建及关键页面冒烟测试。任一必需检查失败或超时即报告失败。
+- [x] 【平台新增】验证 Python 工具与文档相互隔离、同级循环、类型错误与缺失注解。错误赋值由 ty 和 Pyright Strict 拦截（本机单次约 18 ms 和 213 ms），缺失注解由 Ruff ANN 拦截。原有空容器缺少元素类型时 ty 通过，Pyright Strict 额外报告 56 条诊断，已补全类型。
+- [x] 【平台新增】接入 `pnpm audit:all`。GitLab CI 并行运行完整验证和安全审计。审计并行使用 pnpm audit 和独立环境中的 pip-audit，覆盖开发依赖，区分审计失败与发现漏洞。
+- [x] 【平台新增】已知纯文档提交跳过源码检查，混合提交检查完整暂存快照。Turborepo 复用契约生成和声明检查，修改协议或锁文件会使缓存失效。
+- [x] 【平台新增】本仓 `pnpm fix` 支持指定 JS、TS 和 Python 文件，执行安全修复和格式化后重新检查工作区，拒绝修复原始快照。
+- [x] 【平台新增】`pnpm test` 接入 Vitest、React Testing Library、jsdom 和 pytest。已验证键盘交互测试夹具及 Python 静态扫描，pytest-xdist 双进程命令单独提供。
+- [ ] 【平台新增】按影响范围补充真实业务组件、公共包契约及调用方回归。
+- [x] 【平台新增】`pnpm verify` 已接入 Knip、Pyright Strict、deptry、`uv lock --check`、独立环境同步与 `uv pip check`。pnpm 开启严格 peer 依赖检查。自检和静态检查并行，通过后并行运行测试与迁移验证。
+- [ ] 【平台新增】业务应用接入后扩展单元与集成测试、生产构建及关键页面冒烟测试。任一必需检查失败或超时即报告失败。
 - [ ] 【平台新增】接入 `pnpm e2e`。页面修改后按功能编号执行 Playwright，保存实际截图和失败追踪。发布前跑完整关键流程，使用模拟供应商。
 - [ ] 【即梦自动生成工作台】只修改 JM-012 的界面提示，确认无依赖关系的其他工作台不会被重复检查。
 - [ ] 【无限画布＋CY·Studio＋即梦自动生成工作台】修改公共播放器，确认 IC-003、CY-007、JM-012 和 JM-013 都参与回归，未误用旧截图。

@@ -7,3 +7,7 @@ packageExtensions:
   dependency-cruiser@18.9.1:
     dependencies:
       typescript: 6.0.3
+strictPeerDependencies: true
+# Oxfmt 0.59.0 锁定的 2.1.0 命中 GHSA-85c8-ppgw-ccpr 和 GHSA-5gmw-xhrv-c9v3。
+overrides:
+  'oxfmt@0.59.0>tinypool': 2.1.2

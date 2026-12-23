@@ -87,3 +87,54 @@ esac
     }
   },
 )
+
+test('Python 工具与文档独立，包内允许单向导入，拒绝同级循环', () => {
+  const dir = scratch()
+  cpSync('pyproject.toml', join(dir, 'pyproject.toml'))
+  for (const name of ['docs', 'tools']) {
+    mkdirSync(join(dir, name))
+    writeFileSync(join(dir, name, '__init__.py'), '')
+  }
+  const lint = () =>
+    spawnSync(
+      resolve('.venv', process.platform === 'win32' ? 'Scripts/lint-imports.exe' : 'bin/lint-imports'),
+      ['--no-cache'],
+      {
+        cwd: dir,
+        timeout: 5000,
+        encoding: 'utf8',
+      },
+    )
+  writeFileSync(join(dir, 'tools/a.py'), 'import tools.b\n')
+  writeFileSync(join(dir, 'tools/b.py'), '')
+  expect(lint().status).toBe(0)
+  writeFileSync(join(dir, 'tools/b.py'), 'import tools.a\n')
+  expect(lint().status).toBe(1)
+  writeFileSync(join(dir, 'tools/b.py'), 'import docs\n')
+  expect(lint().status).toBe(1)
+})
+
+// 使用离线替身验证两个扫描都必须完成。CLI 报告漏洞时会带着 JSON 返回非零。
+test.skipIf(process.platform === 'win32')('并发审计同时报告已知漏洞与未完成的扫描', () => {
+  const dir = scratch()
+  const cli = join(dir, 'audit.cjs')
+  writeFileSync(
+    cli,
+    `console.log(JSON.stringify({
+    metadata: { vulnerabilities: { high: 1 } },
+    advisories: { id: { module_name: 'fixture', severity: 'high', findings: [{ version: '1.0.0' }] } }
+  }))
+  process.exitCode = 1`,
+  )
+  writeFileSync(join(dir, 'uv'), '#!/bin/sh\nexit 2\n', { mode: 0o700 })
+  const result = spawnSync(process.execPath, [resolve('tools/dev/audit.mts')], {
+    cwd: dir,
+    env: { PATH: dir, npm_execpath: cli },
+    encoding: 'utf8',
+    timeout: 5000,
+  })
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('fixture@1.0.0')
+  expect(result.stderr).toContain('pip-audit 审计未完成')
+  expect(result.stdout).not.toContain('未发现已知漏洞')
+})

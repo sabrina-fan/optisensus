@@ -1,4 +1,5 @@
 """Check the project documentation and its TypeScript configuration."""
+
 import csv
 import json
 import re
@@ -12,10 +13,10 @@ page = (root / "Optisensus.html").read_text(encoding="utf-8")
 with (root / "features.csv").open(encoding="utf-8-sig", newline="") as f:
     features = list(csv.reader(f))[1:]
 
-errors = []
+errors: list[str] = []
 # 对照架构文档中的共同选项，避免工程配置与文档发生偏差。
 options = json.loads((root.parent / "tsconfig.json").read_text(encoding="utf-8"))["compilerOptions"]
-block = re.search(r"### 工具职责与严格模式.*?```json\s*(.*?)```", spec, re.S)
+block = re.search(r"### 工具职责与严格模式.*?```json\s*(.*?)```", spec, re.DOTALL)
 if not block:
     errors.append("第 14 章缺少类型检查配置")
 else:
@@ -39,7 +40,7 @@ for code, name, source, status, text in features:
         errors.append(f"{code} 待办项缺失、重复或名称不符")
     if page.count(f'id="{code}"') != 1:
         errors.append(f"{code} 阅读版锚点缺失或重复")
-if sorted(re.findall(r"^\| ((?:IC|CY|JM|SH|PL)-\d{3}) \|", spec, re.M)) != sorted(ids):
+if sorted(re.findall(r"^\| ((?:IC|CY|JM|SH|PL)-\d{3}) \|", spec, re.MULTILINE)) != sorted(ids):
     errors.append("架构文档与 CSV 的编号集合不一致")
 commands = ("check", "fix", "test", "verify", "e2e", "audit:all")
 for cmd in commands:
@@ -47,19 +48,21 @@ for cmd in commands:
         if not re.search(r"pnpm " + cmd + r"(?=`|<)", content):
             errors.append(f"{filename} 缺少 pnpm {cmd}")
 mp = [f"MP-{i:03}" for i in range(1, 13)]
-if sorted(re.findall(r"^\| (MP-\d+) \|", spec, re.M)) != mp:
+if sorted(re.findall(r"^\| (MP-\d+) \|", spec, re.MULTILINE)) != mp:
     errors.append("后端能力编号缺失或重复")
 specialized = {"MP-007": "CY·Studio＋无限画布", "MP-008": "无限画布", "MP-011": "即梦自动生成工作台"}
 for code in mp:
-    owners = re.findall(rf"^- \[[ xX]\] 【([^】]+)】{code} ", todo, re.M)
+    owners = re.findall(rf"^- \[[ xX]\] 【([^】]+)】{code} ", todo, re.MULTILINE)
     if owners != [specialized.get(code, "平台新增")] or page.count(f"<td>{code}</td>") != 1:
         errors.append(f"{code} 归属错误、缺失或重复")
 for n in ("07", "12", "13", "16", "17", "18"):
-    if f'id="s{n}"' not in page or f'Optisensus.html#s{n}' not in todo:
+    if f'id="s{n}"' not in page or f"Optisensus.html#s{n}" not in todo:
         errors.append(f"架构章节 {n} 链接缺失")
 if errors:
     sys.exit("\n".join(errors))
-print(f"文档检查通过，{len(ids)} 个功能编号，12 项后端能力，{todo.count('- [ ] ')} 个待办，{len(commands)} 条目标命令。")
+print(
+    f"文档检查通过，{len(ids)} 个功能编号，12 项后端能力，{todo.count('- [ ] ')} 个待办，{len(commands)} 条目标命令。"
+)
 done = sum(f"- [x] **{name}** · {code}　" in todo for code, name, *_ in features)
-backend_done = len(re.findall(r"^- \[x\] 【[^】]+】MP-\d{3} ", todo, re.M))
+backend_done = len(re.findall(r"^- \[x\] 【[^】]+】MP-\d{3} ", todo, re.MULTILINE))
 print(f"清单勾选进度（不代表发布验收通过）　功能 {done}/{len(ids)}，后端 {backend_done}/{len(mp)}。")

@@ -1,42 +1,70 @@
-"""Run with uv run --no-project --with markdown-it-py==4.4.0 docs/build.py"""
-import csv, re, os, html
+"""Run with uv run --locked docs/build.py"""
+
+import csv
+import html
+import os
+import re
 from pathlib import Path
+
 from markdown_it import MarkdownIt
 
 os.chdir(Path(__file__).resolve().parent)
-md=Path('Optisensus.md').read_text()
-render=MarkdownIt('commonmark',{'html':False}).enable('table').render
-origins=dict(IC='无限画布',CY='CY·Studio',JM='即梦自动生成工作台',SH='无限画布＋CY·Studio＋即梦自动生成工作台',PL='平台新增')
-labels=dict(IC='无限画布',CY='CY·Studio',JM='即梦工作台',SH='三方共用',PL='平台新增')
-rows=[]
+md = Path("Optisensus.md").read_text()
+render = MarkdownIt("commonmark", {"html": False}).enable("table").render
+origins = {
+    "IC": "无限画布",
+    "CY": "CY·Studio",
+    "JM": "即梦自动生成工作台",
+    "SH": "无限画布＋CY·Studio＋即梦自动生成工作台",
+    "PL": "平台新增",
+}
+labels = {"IC": "无限画布", "CY": "CY·Studio", "JM": "即梦工作台", "SH": "三方共用", "PL": "平台新增"}
+rows: list[list[str]] = []
 for line in md.splitlines():
-    if re.match(r'^\| (?:IC|CY|JM|SH|PL)-\d{3} ',line):
-        cells=[s.strip().replace(chr(96),'') for s in line.strip('|').split('|')]
-        key=cells[0].split('-')[0]
-        assert len(cells)==4 and cells[1].startswith('【'+origins[key]+'】'),cells
+    if re.match(r"^\| (?:IC|CY|JM|SH|PL)-\d{3} ", line):
+        cells = [s.strip().replace(chr(96), "") for s in line.strip("|").split("|")]
+        key = cells[0].split("-")[0]
+        assert len(cells) == 4 and cells[1].startswith("【" + origins[key] + "】"), cells
         rows.append(cells)
-assert len({r[0] for r in rows})==len(rows)
+assert len({r[0] for r in rows}) == len(rows)
 for k in labels:
-    assert [r[0] for r in rows if r[0].startswith(k+'-')]==[f'{k}-{i+1:03}' for i in range(sum(r[0].startswith(k+'-') for r in rows))]
-with open('features.csv','w',encoding='utf-8-sig',newline='') as f:
-    writer=csv.writer(f,lineterminator="\n")
-    writer.writerow(['编号','带来源的功能名','来源项目','原版证据或阶段','Web 迁移方案与验收重点'])
-    for i,n,s,t in rows:
-        writer.writerow([i,n,origins[i[:2]],s,t])
-def cell(s):
-    return re.sub(r'【(.*?)】',r'<span class="tag">【\1】</span>',html.escape(s))
-grid=''.join(f'<tr data-k="{i[:2]}"><td><a href="#{i}" onclick="readDoc()">{i}</a></td><td>{cell(n)}</td><td>{s}</td><td>{cell(t)}</td></tr>' for i,n,s,t in rows)
-md=re.sub(r'(?m)^<a id="s[0-9]+"></a>\n','',md)
-parts=re.split(r'(?m)^## (\d+)　([^\n]+)\n',md)
-intro=render(parts[0])
-nav=''; article=''
-for number,title,body in zip(parts[1::3],parts[2::3],parts[3::3]):
-    nav+=f'<a href="#s{number}" onclick="readDoc()"><small>{number}</small>{title}</a>'
-    article+=f'<section id="s{number}"><h2><small>{number}</small>{title}</h2>{render(body)}</section>'
-article=re.sub(r'<tr>\n<td>((?:IC|CY|JM|SH|PL)-\d{3})</td>\n<td>【([^】]+)】',lambda m:f'<tr id="{m[1]}" data-k="{m[1][:2]}"><td>{m[1]}</td><td><span class="tag">【{m[2]}】</span>',article)
-assert article.count('data-k=')==len(rows)
-filters=''.join(f'<button data-filter="{k}">{label} <b>{sum(r[0][:2]==k for r in rows)}</b></button>' for k,label in labels.items())
-page="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    assert [r[0] for r in rows if r[0].startswith(k + "-")] == [
+        f"{k}-{i + 1:03}" for i in range(sum(r[0].startswith(k + "-") for r in rows))
+    ]
+with open("features.csv", "w", encoding="utf-8-sig", newline="") as f:
+    writer = csv.writer(f, lineterminator="\n")
+    writer.writerow(["编号", "带来源的功能名", "来源项目", "原版证据或阶段", "Web 迁移方案与验收重点"])
+    for i, n, s, t in rows:
+        writer.writerow([i, n, origins[i[:2]], s, t])
+
+
+def cell(s: str) -> str:
+    return re.sub(r"【(.*?)】", r'<span class="tag">【\1】</span>', html.escape(s))
+
+
+grid = "".join(
+    f'<tr data-k="{i[:2]}"><td><a href="#{i}" onclick="readDoc()">{i}</a></td><td>{cell(n)}</td><td>{s}</td><td>{cell(t)}</td></tr>'
+    for i, n, s, t in rows
+)
+md = re.sub(r'(?m)^<a id="s[0-9]+"></a>\n', "", md)
+parts = re.split(r"(?m)^## (\d+)　([^\n]+)\n", md)
+intro = render(parts[0])
+nav = ""
+article = ""
+for number, title, body in zip(parts[1::3], parts[2::3], parts[3::3]):
+    nav += f'<a href="#s{number}" onclick="readDoc()"><small>{number}</small>{title}</a>'
+    article += f'<section id="s{number}"><h2><small>{number}</small>{title}</h2>{render(body)}</section>'
+article = re.sub(
+    r"<tr>\n<td>((?:IC|CY|JM|SH|PL)-\d{3})</td>\n<td>【([^】]+)】",
+    lambda m: f'<tr id="{m[1]}" data-k="{m[1][:2]}"><td>{m[1]}</td><td><span class="tag">【{m[2]}】</span>',
+    article,
+)
+assert article.count("data-k=") == len(rows)
+filters = "".join(
+    f'<button data-filter="{k}">{label} <b>{sum(r[0][:2] == k for r in rows)}</b></button>'
+    for k, label in labels.items()
+)
+page = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Optisensus · Web 创作平台架构与功能地图</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#203647;background:#fbfcfd;font:15px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}a{color:#00696b;text-decoration:none}a:hover{text-decoration:underline}
@@ -77,7 +105,14 @@ function route(){
  if(location.hash==='#features')showList();else{readDoc();document.getElementById(location.hash.slice(1))?.scrollIntoView()}}
 window.onhashchange=route;filter();route()
 </script></html>"""
-for k,v in dict(NAV=nav,ARTICLE=article,INTRO=intro,GRID=grid,FILTERS=filters,COUNT=str(len(rows))).items():
-    page=page.replace('__'+k+'__',v)
-Path('Optisensus.html').write_text(page)
-print(len(rows),'features',nav.count('<a '),'sections')
+for k, v in {
+    "NAV": nav,
+    "ARTICLE": article,
+    "INTRO": intro,
+    "GRID": grid,
+    "FILTERS": filters,
+    "COUNT": str(len(rows)),
+}.items():
+    page = page.replace("__" + k + "__", v)
+Path("Optisensus.html").write_text(page)
+print(len(rows), "features", nav.count("<a "), "sections")

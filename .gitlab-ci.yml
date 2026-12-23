@@ -1,6 +1,6 @@
 verify:
   stage: test
-  image: optisensus-ci:node26.14.0-pw1.66.1-v1
+  image: optisensus-ci:node26.14.0-pw1.66.1-v4
   tags:
     - optisensus-docker
   timeout: 20m
@@ -14,11 +14,20 @@ verify:
     TURBO_TELEMETRY_DISABLED: "1"
     # 常规解析模式避免在小型 Linux Runner 上预分配 6 GiB 缓冲区。
     KNIP_DISABLE_RAW_TRANSFER: "1"
+  cache:
+    key:
+      prefix: "contracts-$CI_COMMIT_REF_PROTECTED-$CI_COMMIT_REF_SLUG"
+      files:
+        - pnpm-lock.yaml
+        - turbo.json
+    paths:
+      - .turbo/cache/
   before_script:
     # Docker Runner 为 /pnpm 分配持久卷，每次按锁文件重新链接工作区依赖。
     - pnpm install --frozen-lockfile --ignore-scripts --prefer-offline --store-dir /pnpm/store
   script:
-    - pnpm verify
+    # pip-audit 使用独立环境，避免和 verify 同时同步项目 .venv。
+    - pnpm run --no-bail "/^(verify|audit:all)$/"
   artifacts:
     when: always
     expire_in: 7 days
