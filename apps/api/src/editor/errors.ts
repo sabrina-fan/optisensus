@@ -1,0 +1,28 @@
+export type EditorErrorCode =
+  | 'EDITOR_INVALID_INPUT'
+  | 'EDITOR_WORKBENCH_FORBIDDEN'
+  | 'EDITOR_ASSET_UNAVAILABLE'
+  | 'EDITOR_ASSET_VERSION_UNAVAILABLE'
+  | 'EDITOR_SOURCE_UNSUPPORTED'
+  | 'EDITOR_ASSET_UNSUPPORTED'
+  | 'EDITOR_REPLACEMENT_INVALID'
+  | 'EDITOR_REPLACEMENT_OVERLAP'
+  | 'EDITOR_REPLACEMENT_ASSET_INVALID'
+  | 'EDITOR_SUBTITLE_INVALID'
+  | 'EDITOR_SUBTITLE_DUPLICATE'
+  | 'EDITOR_ALREADY_INITIALIZED'
+  | 'EDITOR_NOT_INITIALIZED'
+  | 'EDITOR_REVISION_STALE'
+  | 'EDITOR_REVISION_CONFLICT'
+  | 'EDITOR_REVISION_NOT_FOUND'
+  | 'EDITOR_DATABASE_NOT_CONFIGURED'
+
+export class EditorError extends Error {
+  override readonly name = 'EditorError'
+  readonly code: EditorErrorCode
+
+  constructor(code: EditorErrorCode, message: string) {
+    super(message)
+    this.code = code
+  }
+}

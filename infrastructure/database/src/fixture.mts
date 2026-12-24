@@ -23,6 +23,7 @@ import {
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
+import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 
 type Row = Record<string, unknown>
@@ -41,6 +42,7 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof jmFixtureRows> &
   ReturnType<typeof draftFixtureRows> &
   ReturnType<typeof workflowFixtureRows> &
+  ReturnType<typeof editingFixtureRows> &
   ReturnType<typeof remakeFixtureRows>
 
 export type SyntheticBatch = {
@@ -276,6 +278,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...draftFixtureRows(seed),
     ...jmFixtureRows(seed),
     ...workflowFixtureRows(seed),
+    ...editingFixtureRows(seed),
     ...remakeFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
@@ -338,6 +341,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workflow_versions': batch.business.workflowVersions,
     'business.workflow_runs': batch.business.workflowRuns,
     'business.workflow_step_runs': batch.business.workflowStepRuns,
+    'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.executor_jobs': batch.business.executorJobs,
     ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,

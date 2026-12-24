@@ -28,6 +28,9 @@ import { DeliveryService } from './delivery.service.js'
 import { ExecutorController } from './executor.controller.js'
 import { ExecutorDatabaseService } from './executor-database.service.js'
 import { ExecutorService } from './executor.service.js'
+import { EditorController } from './editor-http.controller.js'
+import { EditorDatabaseService } from './editor-database.service.js'
+import { EditorService } from './editor-http.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
 import { FrameJobController } from './frame-job.controller.js'
 import { FrameJobService } from './frame-job.service.js'
@@ -94,6 +97,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ImportsController,
     DeliveryController,
     DraftController,
+    EditorController,
     LibraryController,
     TaskController,
     RemakeController,
@@ -133,6 +137,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     DeliveryDatabaseService,
     DeliveryService,
     DraftService,
+    EditorDatabaseService,
+    EditorService,
     LibraryDatabaseService,
     LibraryAssetGateway,
     LibraryService,
