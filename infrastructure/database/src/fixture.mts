@@ -1,0 +1,215 @@
+import { clientForRole, type RuntimeDatabase } from './prisma.mts'
+import { OWNERSHIP } from './roles.mts'
+
+type Row = Record<string, unknown>
+
+export type SyntheticBatch = {
+  label: string
+  names: {
+    user: string
+    organization: string
+    project: string
+    asset: string
+  }
+  auth: {
+    user: Row
+    session: Row
+    account: Row
+    verification: Row
+    organization: Row
+    member: Row
+    invitation: Row
+  }
+  business: {
+    entitlements: Row[]
+    projects: Row[]
+    assets: Row[]
+  }
+}
+
+const CREATED_AT = '2026-01-01T00:00:00.000Z'
+const UPDATED_AT = '2026-01-01T00:00:00.000Z'
+const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
+const OWNER_NAMESPACE = 'synthetic-owner'
+const USER_EMAIL = 'test-ic-owner@example.test'
+const INVITEE_EMAIL = 'invitee@example.test'
+const WORKSPACE_SLUG = 'synthetic-workspace'
+
+function assertLabel(label: string): void {
+  if (!/^[a-z0-9]+$/.test(label)) throw new Error(`合成批次标签无效: ${label}`)
+}
+
+function personalRows(label: string, names: SyntheticBatch['names']) {
+  const userId = `user-${label}`
+  const user: Row = {
+    id: userId,
+    name: names.user,
+    email: USER_EMAIL,
+    emailVerified: true,
+    image: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const session: Row = {
+    id: `session-${label}`,
+    userId,
+    token: `token-${label}`,
+    expiresAt: EXPIRES_AT,
+    ipAddress: null,
+    userAgent: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const account: Row = {
+    id: `account-${label}`,
+    userId,
+    accountId: `account-${label}`,
+    providerId: 'credential',
+    accessToken: null,
+    refreshToken: null,
+    idToken: null,
+    accessTokenExpiresAt: null,
+    refreshTokenExpiresAt: null,
+    scope: null,
+    password: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const verification: Row = {
+    id: `verification-${label}`,
+    identifier: `verify-${label}`,
+    value: `value-${label}`,
+    expiresAt: EXPIRES_AT,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  return { user, session, account, verification }
+}
+
+function organizationRows(label: string, names: SyntheticBatch['names']) {
+  const userId = `user-${label}`
+  const organizationId = `org-${label}`
+  const organization: Row = {
+    id: organizationId,
+    name: names.organization,
+    slug: WORKSPACE_SLUG,
+    logo: null,
+    metadata: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const member: Row = {
+    id: `member-${label}`,
+    organizationId,
+    userId,
+    role: 'owner',
+    createdAt: CREATED_AT,
+  }
+  const invitation: Row = {
+    id: `invitation-${label}`,
+    organizationId,
+    email: INVITEE_EMAIL,
+    role: 'member',
+    status: 'pending',
+    expiresAt: EXPIRES_AT,
+    inviterId: userId,
+    createdAt: CREATED_AT,
+  }
+  return { organization, member, invitation }
+}
+
+function authRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['auth'] {
+  return {
+    ...personalRows(label, names),
+    ...organizationRows(label, names),
+  }
+}
+
+function businessRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['business'] {
+  const entitlement = (workbench: string): Row => ({
+    id: `entitlement-${label}-${workbench}`,
+    workspaceId: `workspace-${label}`,
+    ownerNamespace: OWNER_NAMESPACE,
+    workbench,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  })
+  const project = (workbench: string): Row => ({
+    id: `project-${label}-${workbench}`,
+    workspaceId: `workspace-${label}`,
+    ownerNamespace: OWNER_NAMESPACE,
+    name: names.project,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  })
+  const asset = (workbench: string): Row => ({
+    id: `asset-${label}-${workbench}`,
+    workspaceId: `workspace-${label}`,
+    ownerNamespace: OWNER_NAMESPACE,
+    name: names.asset,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  })
+  return {
+    entitlements: ['ic', 'cy', 'jm'].map(entitlement),
+    projects: ['ic', 'cy'].map(project),
+    assets: ['ic', 'cy'].map(asset),
+  }
+}
+
+export function syntheticBatch(label: string): SyntheticBatch {
+  assertLabel(label)
+  const names = {
+    user: '测试用户',
+    organization: '合成工作空间',
+    project: '同名合成项目',
+    asset: '同名合成素材',
+  }
+  return {
+    label,
+    names,
+    auth: authRows(label, names),
+    business: businessRows(label, names),
+  }
+}
+
+export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
+  return {
+    'auth.user': [batch.auth.user],
+    'auth.session': [batch.auth.session],
+    'auth.account': [batch.auth.account],
+    'auth.verification': [batch.auth.verification],
+    'auth.organization': [batch.auth.organization],
+    'auth.member': [batch.auth.member],
+    'auth.invitation': [batch.auth.invitation],
+    'business.workbench_entitlements': batch.business.entitlements,
+    'business.projects': batch.business.projects,
+    'business.assets': batch.business.assets,
+  }
+}
+
+type Seeder = {
+  create(args: { data: Row }): Promise<unknown>
+}
+
+function seederOf(client: object, name: string): Seeder {
+  const candidate = (client as Record<string, unknown>)[name]
+  if (
+    typeof candidate !== 'object' ||
+    candidate === null ||
+    typeof (candidate as { create?: unknown }).create !== 'function'
+  ) {
+    throw new Error(`Prisma 客户端缺少模型委托 ${name}`)
+  }
+  return candidate as Seeder
+}
+
+export async function seedSyntheticBatch(db: RuntimeDatabase, batch: SyntheticBatch): Promise<void> {
+  const rows = batchRows(batch)
+  for (const entry of OWNERSHIP) {
+    const seeder = seederOf(clientForRole(db, entry.role), entry.delegate)
+    for (const data of rows[`${entry.schema}.${entry.table}`] ?? []) {
+      await seeder.create({ data })
+    }
+  }
+}

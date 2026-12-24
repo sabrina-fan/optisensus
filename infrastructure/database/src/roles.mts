@@ -1,0 +1,155 @@
+export type Domain = 'auth' | 'business'
+export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets'
+export type RuntimeRole = 'auth_app' | 'identity_app' | 'project_app' | 'assets_app'
+export type MigratorRole = 'auth_migrator' | 'business_migrator'
+export type RoleName = RuntimeRole | MigratorRole
+export type RolePasswords = Readonly<Record<RoleName, string>>
+export type SchemaName = 'auth' | 'business'
+
+export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
+  auth: 'OPTISENSUS_AUTH_DATABASE_URL',
+  identity: 'OPTISENSUS_IDENTITY_DATABASE_URL',
+  project: 'OPTISENSUS_PROJECT_DATABASE_URL',
+  assets: 'OPTISENSUS_ASSETS_DATABASE_URL',
+}
+
+export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
+  auth: 'OPTISENSUS_AUTH_MIGRATION_URL',
+  business: 'OPTISENSUS_BUSINESS_MIGRATION_URL',
+}
+
+export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
+  auth: 'auth_app',
+  identity: 'identity_app',
+  project: 'project_app',
+  assets: 'assets_app',
+}
+
+export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
+  auth: 'auth_migrator',
+  business: 'business_migrator',
+}
+
+export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
+  auth: 'auth',
+  identity: 'business',
+  project: 'business',
+  assets: 'business',
+}
+
+export const ROLE_NAMES: readonly RoleName[] = [
+  'auth_migrator',
+  'business_migrator',
+  'auth_app',
+  'identity_app',
+  'project_app',
+  'assets_app',
+]
+
+export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
+export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
+  'auth_app',
+  'identity_app',
+  'project_app',
+  'assets_app',
+]
+
+export type OwnedTable = {
+  owner: string
+  schema: SchemaName
+  table: string
+  model: string
+  delegate: string
+  role: RuntimeRole
+}
+
+export const OWNERSHIP: readonly OwnedTable[] = [
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'user',
+    model: 'User',
+    delegate: 'user',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'session',
+    model: 'Session',
+    delegate: 'session',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'account',
+    model: 'Account',
+    delegate: 'account',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'verification',
+    model: 'Verification',
+    delegate: 'verification',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'organization',
+    model: 'Organization',
+    delegate: 'organization',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'member',
+    model: 'Member',
+    delegate: 'member',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'invitation',
+    model: 'Invitation',
+    delegate: 'invitation',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/identity',
+    schema: 'business',
+    table: 'workbench_entitlements',
+    model: 'WorkbenchEntitlement',
+    delegate: 'workbenchEntitlement',
+    role: 'identity_app',
+  },
+  {
+    owner: 'platform/project',
+    schema: 'business',
+    table: 'projects',
+    model: 'Project',
+    delegate: 'project',
+    role: 'project_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'assets',
+    model: 'Asset',
+    delegate: 'asset',
+    role: 'assets_app',
+  },
+]
+
+export function tablesForRole(role: RuntimeRole): readonly OwnedTable[] {
+  return OWNERSHIP.filter((entry) => entry.role === role)
+}
+
+export function runtimeRoleForModule(module: RuntimeModule): RuntimeRole {
+  return RUNTIME_ROLES[module]
+}

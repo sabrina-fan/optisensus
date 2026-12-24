@@ -38,6 +38,8 @@ module.exports = {
       conditionNames: ['import', 'node', 'default', 'require'],
     },
     tsConfig: { fileName: 'tsconfig.json' },
-    doNotFollow: { path: `(^|${separator})(node_modules|${snapshot})${separator}|${otherRepo}` },
+    doNotFollow: {
+      path: `(^|${separator})(node_modules|${snapshot}|generated)${separator}|${otherRepo}`,
+    },
   },
 }

@@ -14,6 +14,11 @@
       "ignoreBinaries": ["ffmpeg", "ffprobe", "uv"],
       "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint", "oxlint-tsgolint"]
     },
+    "infrastructure/database": {
+      "prisma": {
+        "config": ["prisma.auth.config.ts", "prisma.business.config.ts"]
+      }
+    },
     "tools/contract-gen": {}
   }
 }

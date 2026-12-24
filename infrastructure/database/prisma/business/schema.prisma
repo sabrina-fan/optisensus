@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../../generated/business"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["business"]
+}
+
+model WorkbenchEntitlement {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench])
+  @@index([workspaceId, ownerNamespace])
+  @@map("workbench_entitlements")
+  @@schema("business")
+}
+
+model Project {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace])
+  @@map("projects")
+  @@schema("business")
+}
+
+model Asset {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace])
+  @@map("assets")
+  @@schema("business")
+}
