@@ -44,10 +44,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
       testId="reset-password-page"
     >
       {success ? (
-        <div className="form-success" data-testid="reset-password-success">
+        <FormMessage kind="success" testId="reset-password-success">
           <p>密码已重置，请使用新密码重新登录。</p>
           <a href="/login">前往登录</a>
-        </div>
+        </FormMessage>
       ) : (
         <ResetPasswordFields
           newPassword={newPassword}

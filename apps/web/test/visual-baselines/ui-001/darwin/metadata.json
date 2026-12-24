@@ -1,0 +1,1102 @@
+{
+  "ticket": "UI-001",
+  "platform": "darwin",
+  "scenarios": {
+    "change-password-first-login-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "change-password-first-login-dark-narrow",
+      "page": "change-password",
+      "pageLabel": "首次改密页",
+      "state": "first-login",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@16,16",
+        "button#theme-toggle:主题：跟随系统@237,12",
+        "input#change-current-password:当前密码@33,427",
+        "input#change-new-password:新密码@33,516",
+        "button#change-password-submit:更新密码@33,578"
+      ]
+    },
+    "change-password-first-login-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "change-password-first-login-light-desktop",
+      "page": "change-password",
+      "pageLabel": "首次改密页",
+      "state": "first-login",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- alert: 设置新密码\n- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"设置新密码\":\n    - paragraph: IDENTITY · 首次改密\n    - heading \"设置新密码\" [level=1]\n    - text: 当前账号：\n    - strong: ui-visual-first-login@example.test\n    - text: 。首次登录必须修改初始密码后才能进入工作台。 当前密码\n    - textbox \"当前密码\" [required]\n    - text: 新密码\n    - textbox \"新密码\" [required]\n    - button \"更新密码\"",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@204,20",
+        "button#theme-toggle:主题：跟随系统@1095,16",
+        "input#change-current-password:当前密码@475,458",
+        "input#change-new-password:新密码@475,547",
+        "button#change-password-submit:更新密码@475,609"
+      ]
+    },
+    "detail-multi-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-dark-desktop",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "a:CY 工作台 可读写@14,182",
+        "a:IC 工作台 可读写@14,226",
+        "a:JM 工作台 可读写@14,270",
+        "a#back-to-overview:返回总览@1210,129"
+      ]
+    },
+    "detail-multi-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-dark-narrow",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "a#back-to-overview:返回总览@37,291"
+      ]
+    },
+    "detail-multi-dark-tablet": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-dark-tablet",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "tablet",
+        "width": 768,
+        "height": 1024
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@24,11",
+        "a:Optisensus 首页@120,15",
+        "button#theme-toggle:主题：跟随系统@504,11",
+        "button#sign-out-button:退出登录@655,11",
+        "a#back-to-overview:返回总览@626,119"
+      ]
+    },
+    "detail-multi-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-light-desktop",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "a:CY 工作台 可读写@14,182",
+        "a:IC 工作台 可读写@14,226",
+        "a:JM 工作台 可读写@14,270",
+        "a#back-to-overview:返回总览@1210,129"
+      ]
+    },
+    "detail-multi-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-light-narrow",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "a#back-to-overview:返回总览@37,291"
+      ]
+    },
+    "detail-multi-light-tablet": {
+      "ticket": "UI-001",
+      "scenarioId": "detail-multi-light-tablet",
+      "page": "detail",
+      "pageLabel": "工作台详情",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "tablet",
+        "width": 768,
+        "height": 1024
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 已开通工作台\n  - heading \"CY 工作台\" [level=1]\n  - paragraph: 仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。\n  - link \"返回总览\":\n    - /url: /workbench\n  - term: 工作空间\n  - definition: 多工作台空间\n  - term: 成员角色\n  - definition: 所有者\n  - term: 操作权限\n  - definition: 可读写\n  - term: 工作台标识\n  - definition:\n    - code: cy\n  - heading \"所属项目\" [level=2]\n  - paragraph: 按工作空间与不透明工作台命名空间归属校验。\n  - text: 1 个项目\n  - list:\n    - listitem: 多工作台 CY 项目 可读写\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@24,11",
+        "a:Optisensus 首页@120,15",
+        "button#theme-toggle:主题：跟随系统@504,11",
+        "button#sign-out-button:退出登录@655,11",
+        "a#back-to-overview:返回总览@626,119"
+      ]
+    },
+    "login-default-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "login-default-dark-desktop",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "default",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@204,20",
+        "button#theme-toggle:主题：跟随系统@1095,16",
+        "input#login-email:邮箱@475,439",
+        "input#login-password:密码@475,528",
+        "button#login-submit:登录@475,591",
+        "a#forgot-password-link:忘记密码？申请重置@475,653"
+      ]
+    },
+    "login-default-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "login-default-dark-narrow",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "default",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@16,16",
+        "button#theme-toggle:主题：跟随系统@237,12",
+        "input#login-email:邮箱@33,408",
+        "input#login-password:密码@33,497",
+        "button#login-submit:登录@33,559",
+        "a#forgot-password-link:忘记密码？申请重置@33,621"
+      ]
+    },
+    "login-default-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "login-default-light-desktop",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "default",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@204,20",
+        "button#theme-toggle:主题：跟随系统@1095,16",
+        "input#login-email:邮箱@475,439",
+        "input#login-password:密码@475,528",
+        "button#login-submit:登录@475,591",
+        "a#forgot-password-link:忘记密码？申请重置@475,653"
+      ]
+    },
+    "login-default-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "login-default-light-narrow",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "default",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@16,16",
+        "button#theme-toggle:主题：跟随系统@237,12",
+        "input#login-email:邮箱@33,408",
+        "input#login-password:密码@33,497",
+        "button#login-submit:登录@33,559",
+        "a#forgot-password-link:忘记密码？申请重置@33,621"
+      ]
+    },
+    "login-session-expired-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "login-session-expired-dark-narrow",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "session-expired",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@16,16",
+        "button#theme-toggle:主题：跟随系统@237,12",
+        "input#login-email:邮箱@33,459",
+        "input#login-password:密码@33,548",
+        "button#login-submit:登录@33,611",
+        "a#forgot-password-link:忘记密码？申请重置@33,673"
+      ]
+    },
+    "login-session-expired-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "login-session-expired-light-desktop",
+      "page": "login",
+      "pageLabel": "登录页",
+      "state": "session-expired",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-auth-main\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /login\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"登录工作台\":\n    - paragraph: IDENTITY · 登录\n    - heading \"登录工作台\" [level=1]\n    - text: 公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。\n    - paragraph: IDENTITY · 会话\n    - heading \"会话已过期\" [level=2]\n    - text: 请重新登录后再继续操作。 邮箱\n    - textbox \"邮箱\" [required]\n    - text: 密码\n    - textbox \"密码\" [required]\n    - button \"登录\"\n    - paragraph:\n      - link \"忘记密码？申请重置\":\n        - /url: /forgot-password\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@204,20",
+        "button#theme-toggle:主题：跟随系统@1095,16",
+        "input#login-email:邮箱@475,493",
+        "input#login-password:密码@475,582",
+        "button#login-submit:登录@475,644",
+        "a#forgot-password-link:忘记密码？申请重置@475,706"
+      ]
+    },
+    "overview-empty-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-empty-dark-desktop",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "empty",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成受邀网页用户\n  - text: web-perm-invitee@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - paragraph: 暂无可访问的工作空间\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成受邀网页用户（web-perm-invitee@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 0 个空间\n  - heading \"尚未加入任何工作空间\" [level=2]\n  - text: 请联系空间所有者邀请你加入。\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "button#probe-button:运行服务身份探针@1155,579"
+      ]
+    },
+    "overview-empty-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-empty-dark-narrow",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "empty",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成受邀网页用户（web-perm-invitee@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 0 个空间\n  - heading \"尚未加入任何工作空间\" [level=2]\n  - text: 请联系空间所有者邀请你加入。\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "button#probe-button:运行服务身份探针@37,860"
+      ]
+    },
+    "overview-empty-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-empty-light-desktop",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "empty",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- alert: 工作台\n- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成受邀网页用户\n  - text: web-perm-invitee@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - paragraph: 暂无可访问的工作空间\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成受邀网页用户（web-perm-invitee@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 0 个空间\n  - heading \"尚未加入任何工作空间\" [level=2]\n  - text: 请联系空间所有者邀请你加入。\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "button#probe-button:运行服务身份探针@1155,579"
+      ]
+    },
+    "overview-empty-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-empty-light-narrow",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "empty",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成受邀网页用户（web-perm-invitee@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 0 个空间\n  - heading \"尚未加入任何工作空间\" [level=2]\n  - text: 请联系空间所有者邀请你加入。\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "button#probe-button:运行服务身份探针@37,860"
+      ]
+    },
+    "overview-multi-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-dark-desktop",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "a:CY 工作台 可读写@14,182",
+        "a:IC 工作台 可读写@14,226",
+        "a:JM 工作台 可读写@14,270",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@410,530",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@703,530",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@995,530",
+        "button#probe-button:运行服务身份探针@1155,726"
+      ]
+    },
+    "overview-multi-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-dark-narrow",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@58,761",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@58,897",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@58,1033",
+        "button#probe-button:运行服务身份探针@37,1327"
+      ]
+    },
+    "overview-multi-dark-tablet": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-dark-tablet",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "dark",
+      "viewport": {
+        "name": "tablet",
+        "width": 768,
+        "height": 1024
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@24,11",
+        "a:Optisensus 首页@120,15",
+        "button#theme-toggle:主题：跟随系统@504,11",
+        "button#sign-out-button:退出登录@655,11",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@74,520",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@389,520",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@74,656",
+        "button#probe-button:运行服务身份探针@571,852"
+      ]
+    },
+    "overview-multi-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-light-desktop",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- alert: 工作台\n- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,84",
+        "a:CY 工作台 可读写@14,182",
+        "a:IC 工作台 可读写@14,226",
+        "a:JM 工作台 可读写@14,270",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@410,530",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@703,529",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@995,530",
+        "button#probe-button:运行服务身份探针@1155,726"
+      ]
+    },
+    "overview-multi-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-light-narrow",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@58,761",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@58,897",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@58,1033",
+        "button#probe-button:运行服务身份探针@37,1327"
+      ]
+    },
+    "overview-multi-light-tablet": {
+      "ticket": "UI-001",
+      "scenarioId": "overview-multi-light-tablet",
+      "page": "overview",
+      "pageLabel": "工作区总览",
+      "state": "multi",
+      "theme": "light",
+      "viewport": {
+        "name": "tablet",
+        "width": 768,
+        "height": 1024
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@24,11",
+        "a:Optisensus 首页@120,15",
+        "button#theme-toggle:主题：跟随系统@504,11",
+        "button#sign-out-button:退出登录@655,11",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@74,520",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@389,520",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@74,656",
+        "button#probe-button:运行服务身份探针@571,852"
+      ]
+    },
+    "service-check-loading-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-loading-dark-narrow",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "loading",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 检查中… 当前状态\n    - strong: 检查中…\n    - paragraph: 正在经业务 API 检查中台与执行进程状态。\n    - button \"检查中…\" [disabled]\n    - term: traceId\n    - definition:\n      - code: —\n    - term: 响应代码\n    - definition: —\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52"
+      ]
+    },
+    "service-check-loading-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-loading-light-desktop",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "loading",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 检查中… 当前状态\n    - strong: 检查中…\n    - paragraph: 正在经业务 API 检查中台与执行进程状态。\n    - button \"检查中…\" [disabled]\n    - term: traceId\n    - definition:\n      - code: —\n    - term: 响应代码\n    - definition: —\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11"
+      ]
+    },
+    "service-check-ready-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-ready-dark-narrow",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "ready",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 服务正常 当前状态\n    - strong: 服务正常\n    - paragraph: 中台就绪，执行进程可用。\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition: 就绪\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "button#retry-button:重试检查@54,513"
+      ]
+    },
+    "service-check-ready-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-ready-light-desktop",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "ready",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 服务正常 当前状态\n    - strong: 服务正常\n    - paragraph: 中台就绪，执行进程可用。\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition: 就绪\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "button#retry-button:重试检查@973,451"
+      ]
+    },
+    "service-check-recovered-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-recovered-dark-narrow",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "recovered",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 服务正常 当前状态\n    - strong: 服务正常\n    - paragraph: 中台就绪，执行进程可用。\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition: 就绪\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": []
+    },
+    "service-check-recovered-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-recovered-light-desktop",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "recovered",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 服务正常 当前状态\n    - strong: 服务正常\n    - paragraph: 中台就绪，执行进程可用。\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition: 就绪\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": []
+    },
+    "service-check-unavailable-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-unavailable-dark-desktop",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "unavailable",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 中台服务不可用 当前状态\n    - strong: 中台服务不可用\n    - paragraph: 中台服务不可用，请稍后重试\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition:\n      - code: PLATFORM_UNAVAILABLE\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "button#retry-button:重试检查@973,451"
+      ]
+    },
+    "service-check-unavailable-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-unavailable-dark-narrow",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "unavailable",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 中台服务不可用 当前状态\n    - strong: 中台服务不可用\n    - paragraph: 中台服务不可用，请稍后重试\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition:\n      - code: PLATFORM_UNAVAILABLE\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "button#retry-button:重试检查@54,512"
+      ]
+    },
+    "service-check-unavailable-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-unavailable-light-desktop",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "unavailable",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 中台服务不可用 当前状态\n    - strong: 中台服务不可用\n    - paragraph: 中台服务不可用，请稍后重试\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition:\n      - code: PLATFORM_UNAVAILABLE\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "button#retry-button:重试检查@973,451"
+      ]
+    },
+    "service-check-unavailable-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "service-check-unavailable-light-narrow",
+      "page": "service-check",
+      "pageLabel": "服务检查页",
+      "state": "unavailable",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"两仓服务就绪检查\":\n    - paragraph: OPTISENSUS / SERVICE CHECK\n    - heading \"两仓服务就绪检查\" [level=1]\n    - paragraph: 从 Next.js 页面经 NestJS + Fastify 业务 API，检查独立中台与执行进程状态。浏览器只访问业务入口。\n    - text: 中台服务不可用 当前状态\n    - strong: 中台服务不可用\n    - paragraph: 中台服务不可用，请稍后重试\n    - button \"重试检查\"\n    - term: traceId\n    - definition:\n      - code: <uuid>\n    - term: 响应代码\n    - definition:\n      - code: PLATFORM_UNAVAILABLE\n    - term: 调用链\n    - definition: Next.js → NestJS + Fastify → 中台 HTTP\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "button#retry-button:重试检查@54,512"
+      ]
+    },
+    "ui-states-in-progress-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-in-progress-dark-narrow",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "in-progress",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · IN PROGRESS\n      - heading \"任务进行中\" [level=2]\n      - text: 后台任务正在处理，请保持页面开启；完成后会展示最新结果。\n      - progressbar \"任务进度\"\n      - text: 2 / 5\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52"
+      ]
+    },
+    "ui-states-in-progress-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-in-progress-light-desktop",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "in-progress",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · IN PROGRESS\n      - heading \"任务进行中\" [level=2]\n      - text: 后台任务正在处理，请保持页面开启；完成后会展示最新结果。\n      - progressbar \"任务进度\"\n      - text: 2 / 5\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11"
+      ]
+    },
+    "ui-states-loading-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-loading-dark-narrow",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "loading",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · LOADING\n      - heading \"正在加载\" [level=2]\n      - text: 内容加载中，请稍候。业务含义与文案由所属工作台提供。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52"
+      ]
+    },
+    "ui-states-loading-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-loading-light-desktop",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "loading",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · LOADING\n      - heading \"正在加载\" [level=2]\n      - text: 内容加载中，请稍候。业务含义与文案由所属工作台提供。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11"
+      ]
+    },
+    "ui-states-offline-recovery-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-offline-recovery-dark-narrow",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "offline-recovery",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · OFFLINE RECOVERY\n      - heading \"连接已恢复\" [level=2]\n      - text: 网络曾短暂中断，连接恢复后可重新加载数据并继续操作。\n      - link \"重新加载\":\n        - /url: /ui-states?state=loading\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "a:重新加载@54,596"
+      ]
+    },
+    "ui-states-offline-recovery-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "ui-states-offline-recovery-light-desktop",
+      "page": "ui-states",
+      "pageLabel": "公共状态预览",
+      "state": "offline-recovery",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - region \"公共 UI 状态预览\":\n    - paragraph: UI-001 · 公共状态\n    - heading \"公共 UI 状态预览\" [level=1]\n    - paragraph: 用于公共壳层与状态组件的视觉、无障碍回归基线，不代表任何具体工作台业务页面。\n    - status:\n      - paragraph: UI STATE · OFFLINE RECOVERY\n      - heading \"连接已恢复\" [level=2]\n      - text: 网络曾短暂中断，连接恢复后可重新加载数据并继续操作。\n      - link \"重新加载\":\n        - /url: /ui-states?state=loading\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "a:重新加载@378,566"
+      ]
+    },
+    "workbench-detail-forbidden-dark-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-detail-forbidden-dark-desktop",
+      "page": "workbench-detail",
+      "pageLabel": "工作台详情无权限页",
+      "state": "forbidden",
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - paragraph: WORKBENCH · 访问受限\n  - heading \"无权访问该工作台\" [level=1]\n  - text: 工作台不存在，或当前账号未被授予访问权限。\n  - link \"返回工作空间总览\":\n    - /url: /workbench\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "a#back-to-overview:返回工作空间总览@425,507"
+      ]
+    },
+    "workbench-detail-forbidden-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-detail-forbidden-dark-narrow",
+      "page": "workbench-detail",
+      "pageLabel": "工作台详情无权限页",
+      "state": "forbidden",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - paragraph: WORKBENCH · 访问受限\n  - heading \"无权访问该工作台\" [level=1]\n  - text: 工作台不存在，或当前账号未被授予访问权限。\n  - link \"返回工作空间总览\":\n    - /url: /workbench\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "a#back-to-overview:返回工作空间总览@35,517"
+      ]
+    },
+    "workbench-detail-forbidden-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-detail-forbidden-light-desktop",
+      "page": "workbench-detail",
+      "pageLabel": "工作台详情无权限页",
+      "state": "forbidden",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - paragraph: WORKBENCH · 访问受限\n  - heading \"无权访问该工作台\" [level=1]\n  - text: 工作台不存在，或当前账号未被授予访问权限。\n  - link \"返回工作空间总览\":\n    - /url: /workbench\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "a#back-to-overview:返回工作空间总览@425,507"
+      ]
+    },
+    "workbench-detail-forbidden-light-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-detail-forbidden-light-narrow",
+      "page": "workbench-detail",
+      "pageLabel": "工作台详情无权限页",
+      "state": "forbidden",
+      "theme": "light",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - paragraph: WORKBENCH · 访问受限\n  - heading \"无权访问该工作台\" [level=1]\n  - text: 工作台不存在，或当前账号未被授予访问权限。\n  - link \"返回工作空间总览\":\n    - /url: /workbench\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "a#back-to-overview:返回工作空间总览@35,517"
+      ]
+    },
+    "workbench-error-unavailable-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-error-unavailable-dark-narrow",
+      "page": "workbench-error",
+      "pageLabel": "工作台不可用错误页",
+      "state": "unavailable",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n- main:\n  - alert:\n    - paragraph: IDENTITY · 工作台\n    - heading \"工作台暂不可用\" [level=1]\n    - text: 业务服务暂不可用，请稍后重试\n    - link \"返回登录\":\n      - /url: /login\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@14,10",
+        "button#theme-toggle:主题：跟随系统@14,52",
+        "a#back-to-login:返回登录@35,517"
+      ]
+    },
+    "workbench-error-unavailable-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-error-unavailable-light-desktop",
+      "page": "workbench-error",
+      "pageLabel": "工作台不可用错误页",
+      "state": "unavailable",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /\n    - strong: Optisensus\n    - text: 创作平台\n  - button \"主题：跟随系统\"\n- main:\n  - alert:\n    - paragraph: IDENTITY · 工作台\n    - heading \"工作台暂不可用\" [level=1]\n    - text: 业务服务暂不可用，请稍后重试\n    - link \"返回登录\":\n      - /url: /login\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1275,11",
+        "a#back-to-login:返回登录@425,507"
+      ]
+    },
+    "workbench-offline-offline-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-offline-offline-dark-narrow",
+      "page": "workbench-offline",
+      "pageLabel": "工作区总览",
+      "state": "offline",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- status:\n  - strong: 网络已断开\n  - text: 当前界面使用本地保留内容；恢复连接后可继续操作。\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@58,825",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@58,961",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@58,1097",
+        "button#probe-button:运行服务身份探针@37,1391"
+      ]
+    },
+    "workbench-offline-offline-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-offline-offline-light-desktop",
+      "page": "workbench-offline",
+      "pageLabel": "工作区总览",
+      "state": "offline",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- alert: 工作台\n- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- status:\n  - strong: 网络已断开\n  - text: 当前界面使用本地保留内容；恢复连接后可继续操作。\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "a:▦ 工作空间总览@14,125",
+        "a:CY 工作台 可读写@14,222",
+        "a:IC 工作台 可读写@14,267",
+        "a:JM 工作台 可读写@14,311",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@410,570",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@703,569",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@995,570",
+        "button#probe-button:运行服务身份探针@1155,766"
+      ]
+    },
+    "workbench-restored-restored-dark-narrow": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-restored-restored-dark-narrow",
+      "page": "workbench-restored",
+      "pageLabel": "工作区总览",
+      "state": "restored",
+      "theme": "dark",
+      "viewport": {
+        "name": "narrow",
+        "width": 390,
+        "height": 844
+      },
+      "aria": "- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - button \"菜单\"\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- status:\n  - strong: 网络已恢复\n  - text: 连接已恢复，可以继续操作。\n  - button \"知道了\"\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。\n- alert",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "button#nav-toggle:菜单@14,10",
+        "a:Optisensus 首页@110,14",
+        "button#theme-toggle:主题：跟随系统@14,60",
+        "button#sign-out-button:退出登录@287,60",
+        "button#offline-banner-dismiss:知道了@312,123",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@58,816",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@58,952",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@58,1088",
+        "button#probe-button:运行服务身份探针@37,1382"
+      ]
+    },
+    "workbench-restored-restored-light-desktop": {
+      "ticket": "UI-001",
+      "scenarioId": "workbench-restored-restored-light-desktop",
+      "page": "workbench-restored",
+      "pageLabel": "工作区总览",
+      "state": "restored",
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "aria": "- alert: 工作台\n- link \"跳到主要内容\":\n  - /url: \"#os-main-content\"\n- banner:\n  - link \"Optisensus 首页\":\n    - /url: /workbench\n    - strong: Optisensus\n    - text: 创作平台\n  - strong: 合成多工作台网页用户\n  - text: web-perm-multi-owner@example.test\n  - button \"主题：跟随系统\"\n  - button \"退出登录\"\n- status:\n  - strong: 网络已恢复\n  - text: 连接已恢复，可以继续操作。\n  - button \"知道了\"\n- complementary:\n  - navigation \"工作台切换与导航\":\n    - link \"工作空间总览\":\n      - /url: /workbench\n    - region \"多工作台空间\":\n      - heading \"多工作台空间\" [level=2]\n      - text: 所有者\n      - list:\n        - listitem:\n          - link \"CY 工作台 可读写\":\n            - /url: /workbench/cy?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"IC 工作台 可读写\":\n            - /url: /workbench/ic?workspaceId=ws_<uuid>\n        - listitem:\n          - link \"JM 工作台 可读写\":\n            - /url: /workbench/jm?workspaceId=ws_<uuid>\n- main:\n  - paragraph: WORKBENCH · 受保护入口\n  - heading \"工作台\" [level=1]\n  - paragraph: 仅完成首次改密且持有有效会话的合成账号可进入。\n  - term: 当前用户\n  - definition: 合成多工作台网页用户（web-perm-multi-owner@example.test）\n  - term: 受保护入口\n  - definition: identity-test-entry · protected=true\n  - heading \"我的工作空间\" [level=2]\n  - paragraph: 仅展示当前账号已加入的空间、已开通的工作台及所属项目。\n  - text: 1 个空间\n  - article:\n    - paragraph: WORKSPACE\n    - heading \"多工作台空间\" [level=3]\n    - text: 所有者\n    - link \"CY 工作台 可读写 cy 多工作台 CY 项目\":\n      - /url: /workbench/cy?workspaceId=ws_<uuid>\n      - strong: CY 工作台\n      - text: 可读写 cy\n      - list:\n        - listitem: 多工作台 CY 项目\n    - link \"IC 工作台 可读写 ic 多工作台 IC 项目\":\n      - /url: /workbench/ic?workspaceId=ws_<uuid>\n      - strong: IC 工作台\n      - text: 可读写 ic\n      - list:\n        - listitem: 多工作台 IC 项目\n    - link \"JM 工作台 可读写 jm 多工作台 JM 项目\":\n      - /url: /workbench/jm?workspaceId=ws_<uuid>\n      - strong: JM 工作台\n      - text: 可读写 jm\n      - list:\n        - listitem: 多工作台 JM 项目\n  - heading \"测试服务身份探针\" [level=2]\n  - paragraph: 业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。\n  - button \"运行服务身份探针\"\n  - paragraph: 尚未运行探针。",
+      "focusOrder": [
+        "a:跳到主要内容@16,12",
+        "a:Optisensus 首页@24,15",
+        "button#theme-toggle:主题：跟随系统@1176,11",
+        "button#sign-out-button:退出登录@1327,11",
+        "button#offline-banner-dismiss:知道了@1352,74",
+        "a:▦ 工作空间总览@14,139",
+        "a:CY 工作台 可读写@14,237",
+        "a:IC 工作台 可读写@14,281",
+        "a:JM 工作台 可读写@14,325",
+        "a#workbench-link:CY 工作台 可读写 cy 多工作台 CY 项目@410,585",
+        "a#workbench-link:IC 工作台 可读写 ic 多工作台 IC 项目@703,584",
+        "a#workbench-link:JM 工作台 可读写 jm 多工作台 JM 项目@995,585",
+        "button#probe-button:运行服务身份探针@1155,781"
+      ]
+    }
+  }
+}

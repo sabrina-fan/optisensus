@@ -1,9 +1,13 @@
+import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
-import { loadWorkbenchAccess } from '../../../lib/workbench-access.ts'
+import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
+import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
+import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
 export const metadata: Metadata = {
   title: '工作台详情 · Optisensus',
@@ -39,51 +43,65 @@ export default async function WorkbenchDetailPage({ params, searchParams }: Page
   }
   if (result.kind === 'unavailable') return <DetailUnavailable message={result.message} />
   if (result.kind === 'denied') return <WorkbenchDenied />
-  return <WorkbenchDetailView detail={result.data} />
+  const listed = await loadWorkspaceList(baseUrl, cookie)
+  if (listed.kind === 'redirect') {
+    redirect(listed.to)
+    return null
+  }
+  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
+  return <WorkbenchDetailView detail={result.data} navigation={navigation} />
 }
 
 function WorkbenchDenied() {
   return (
-    <main className="shell">
-      <section className="card auth-card denied-card" data-testid="workbench-denied">
-        <p className="eyebrow">WORKBENCH · 访问受限</p>
-        <h1>无权访问该工作台</h1>
-        <p className="lede" role="alert">
-          工作台不存在，或当前账号未被授予访问权限。
-        </p>
-        <p className="auth-links">
-          <a href="/workbench" data-testid="back-to-overview">
-            返回工作空间总览
-          </a>
-        </p>
-      </section>
-    </main>
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="workbench-denied-shell">
+      <div className="state-page">
+        <StateView
+          kind="forbidden"
+          testId="workbench-denied"
+          eyebrow="WORKBENCH · 访问受限"
+          title="无权访问该工作台"
+          description="工作台不存在，或当前账号未被授予访问权限。"
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
   )
 }
 
 function DetailUnavailable({ message }: { message: string }) {
   return (
-    <main className="shell">
-      <section className="card auth-card" data-testid="workbench-detail-unavailable">
-        <p className="eyebrow">WORKBENCH · 工作台详情</p>
-        <h1>工作台暂不可用</h1>
-        <p className="lede" role="alert">
-          {message}
-        </p>
-        <p className="auth-links">
-          <a href="/workbench">返回工作空间总览</a>
-        </p>
-      </section>
-    </main>
+    <AppShell
+      brand={PUBLIC_BRAND}
+      offlineCopy={SHELL_OFFLINE_COPY}
+      testId="workbench-detail-unavailable-shell"
+    >
+      <div className="state-page">
+        <StateView
+          kind="error"
+          testId="workbench-detail-unavailable"
+          eyebrow="WORKBENCH · 工作台详情"
+          title="工作台暂不可用"
+          description={message}
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
   )
 }
 
 function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
   if (detail.projects.length === 0) {
     return (
-      <p className="workspace-empty" data-testid="detail-project-empty">
-        该工作台暂无项目。
-      </p>
+      <StateView
+        kind="empty"
+        compact
+        headingLevel={3}
+        testId="detail-project-empty"
+        title="该工作台暂无项目"
+        description="当前工作台命名空间内还没有项目。"
+        className="detail-project-empty"
+      />
     )
   }
   return (
@@ -138,11 +156,20 @@ function DetailMeta({ detail }: { detail: WorkbenchDetail }) {
   )
 }
 
-function WorkbenchDetailView({ detail }: { detail: WorkbenchDetail }) {
+function WorkbenchDetailView({
+  detail,
+  navigation,
+}: {
+  detail: WorkbenchDetail
+  navigation: ReturnType<typeof buildShellNavigation>
+}) {
   return (
-    <main className="shell">
+    <WorkbenchShell
+      navigation={navigation}
+      activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
+    >
       <section
-        className="card workbench-card detail-card"
+        className="os-card workbench-card detail-card"
         data-testid="workbench-detail"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
@@ -154,7 +181,11 @@ function WorkbenchDetailView({ detail }: { detail: WorkbenchDetail }) {
             <h1 data-testid="detail-workbench-label">{detail.label}</h1>
             <p className="lede">仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。</p>
           </div>
-          <a className="ghost back-link" href="/workbench" data-testid="back-to-overview">
+          <a
+            className="os-button os-button--ghost back-link"
+            href="/workbench"
+            data-testid="back-to-overview"
+          >
             返回总览
           </a>
         </div>
@@ -172,6 +203,6 @@ function WorkbenchDetailView({ detail }: { detail: WorkbenchDetail }) {
           <ProjectRows detail={detail} />
         </div>
       </section>
-    </main>
+    </WorkbenchShell>
   )
 }

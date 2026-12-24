@@ -8,6 +8,12 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-export default function LoginPage() {
-  return <LoginForm />
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string | string[] }>
+}) {
+  const params = await searchParams
+  const reason = typeof params.reason === 'string' ? params.reason : undefined
+  return <LoginForm sessionExpired={reason === 'session-expired'} />
 }

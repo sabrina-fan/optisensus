@@ -8,9 +8,10 @@
     "build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "node scripts/start.mts",
-    "test": "node --test test/status-route.test.mts test/identity-route.test.mts test/supervise.test.mts && playwright test -c playwright.config.mts"
+    "test": "node --test test/status-route.test.mts test/identity-route.test.mts test/supervise.test.mts test/ui-theme.test.mts test/ui-navigation.test.mts && playwright test -c playwright.config.mts"
   },
   "dependencies": {
+    "@optisensus/ui": "workspace:*",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

@@ -1,6 +1,8 @@
 'use client'
 
+import { ActionButton, AuthScreen, FormMessage as SharedFormMessage, TextField } from '@optisensus/ui'
 import type { ReactNode } from 'react'
+import { AUTH_BRAND } from './shell-config.ts'
 
 export function AuthShell({
   eyebrow,
@@ -16,14 +18,9 @@ export function AuthShell({
   children: ReactNode
 }) {
   return (
-    <main className="shell">
-      <section className="card auth-card" data-testid={testId}>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p className="lede">{lede}</p>
-        {children}
-      </section>
-    </main>
+    <AuthScreen brand={AUTH_BRAND} eyebrow={eyebrow} title={title} lede={lede} testId={testId}>
+      {children}
+    </AuthScreen>
   )
 }
 
@@ -43,17 +40,14 @@ export function AuthField({
   autoComplete: string
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input
-        data-testid={testId}
-        type={type}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required
-      />
-    </label>
+    <TextField
+      label={label}
+      testId={testId}
+      type={type}
+      value={value}
+      onChange={onChange}
+      autoComplete={autoComplete}
+    />
   )
 }
 
@@ -67,13 +61,9 @@ export function FormMessage({
   children: ReactNode
 }) {
   return (
-    <p
-      className={kind === 'error' ? 'form-error' : 'form-success'}
-      role={kind === 'error' ? 'alert' : 'status'}
-      data-testid={testId}
-    >
+    <SharedFormMessage kind={kind} testId={testId}>
       {children}
-    </p>
+    </SharedFormMessage>
   )
 }
 
@@ -89,8 +79,15 @@ export function AuthSubmit({
   testId: string
 }) {
   return (
-    <button className="retry auth-submit" type="submit" disabled={busy} data-testid={testId}>
-      {busy ? busyLabel : label}
-    </button>
+    <ActionButton
+      type="submit"
+      variant="primary"
+      fullWidth
+      className="auth-submit"
+      busy={busy}
+      label={label}
+      busyLabel={busyLabel}
+      testId={testId}
+    />
   )
 }

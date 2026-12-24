@@ -85,10 +85,10 @@ function ChangePasswordLede({ email, mustChangePassword }: { email: string; must
 
 function PasswordUpdated() {
   return (
-    <div className="form-success" data-testid="change-password-success">
+    <FormMessage kind="success" testId="change-password-success">
       <p>密码已更新，旧会话已失效，请使用新密码重新登录。</p>
       <a href="/login">重新登录</a>
-    </div>
+    </FormMessage>
   )
 }
 

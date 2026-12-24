@@ -1,8 +1,10 @@
+import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../lib/api-base.ts'
 import { asRecord } from '../../lib/identity-client.ts'
+import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../lib/shell-config.ts'
 import { loadWorkspaceList } from '../../lib/workbench-access.ts'
 import { WorkbenchView } from './WorkbenchView.tsx'
 
@@ -104,17 +106,17 @@ export default async function WorkbenchPage() {
 
 function WorkbenchUnavailable({ message }: { message: string }) {
   return (
-    <main className="shell">
-      <section className="card auth-card" data-testid="workbench-unavailable">
-        <p className="eyebrow">IDENTITY · 工作台</p>
-        <h1>工作台暂不可用</h1>
-        <p className="lede" role="alert">
-          {message}
-        </p>
-        <p className="auth-links">
-          <a href="/login">返回登录</a>
-        </p>
-      </section>
-    </main>
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="workbench-unavailable-shell">
+      <div className="state-page">
+        <StateView
+          kind="error"
+          testId="workbench-unavailable"
+          eyebrow="IDENTITY · 工作台"
+          title="工作台暂不可用"
+          description={message}
+          actions={[{ label: '返回登录', href: '/login', testId: 'back-to-login' }]}
+        />
+      </div>
+    </AppShell>
   )
 }

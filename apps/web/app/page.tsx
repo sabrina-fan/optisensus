@@ -1,6 +1,8 @@
 'use client'
 
+import { ActionButton, AppShell } from '@optisensus/ui'
 import { useCallback, useEffect, useState } from 'react'
+import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../lib/shell-config.ts'
 
 type StatusPayload = {
   status?: string
@@ -204,23 +206,26 @@ function StatusHeader({ view }: { view: View }) {
 
 function StatusPanel({ view, checking, onRetry }: { view: View; checking: boolean; onRetry: () => void }) {
   return (
-    <div className={`status status-${view.state}`}>
-      <div>
-        <span className="label">当前状态</span>
-        <strong data-testid="service-status" data-state={view.state}>
-          {view.title}
-        </strong>
-        <p data-testid="service-message">{view.message}</p>
+    <div className={`status status-${view.state}`} data-state={view.state}>
+      <div className="status-main">
+        {view.state === 'loading' ? <span className="os-spinner status-spinner" aria-hidden="true" /> : null}
+        <div className="status-copy" aria-live="polite">
+          <span className="label">当前状态</span>
+          <strong data-testid="service-status" data-state={view.state}>
+            {view.title}
+          </strong>
+          <p data-testid="service-message">{view.message}</p>
+        </div>
       </div>
-      <button
+      <ActionButton
         type="button"
-        className="retry"
-        data-testid="retry-button"
+        variant="primary"
+        label="重试检查"
+        busyLabel="检查中…"
+        busy={checking}
+        testId="retry-button"
         onClick={onRetry}
-        disabled={checking}
-      >
-        {checking ? '检查中…' : '重试检查'}
-      </button>
+      />
     </div>
   )
 }
@@ -277,8 +282,8 @@ export default function Home() {
   }, [check])
 
   return (
-    <main className="shell">
-      <section className="card" aria-labelledby="page-title">
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="service-check-shell">
+      <section className="os-card service-card" aria-labelledby="page-title">
         <StatusHeader view={view} />
         <StatusPanel
           view={view}
@@ -289,6 +294,6 @@ export default function Home() {
         />
         <StatusMeta body={body} ready={view.state === 'ready'} />
       </section>
-    </main>
+    </AppShell>
   )
 }

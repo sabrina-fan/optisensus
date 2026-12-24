@@ -1,0 +1,98 @@
+/* Optisensus 公共设计令牌：浅色为默认，深色由 data-theme 显式切换。 */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --os-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    sans-serif;
+  --os-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --os-radius-xs: 6px;
+  --os-radius-sm: 10px;
+  --os-radius-md: 14px;
+  --os-radius-lg: 18px;
+  --os-radius-xl: 24px;
+  --os-control-height: 42px;
+  --os-topbar-height: 64px;
+  --os-sidebar-width: 272px;
+  --os-content-max: 1060px;
+
+  --os-color-bg: #eef3fb;
+  --os-color-surface: #ffffff;
+  --os-color-surface-raised: #f9fbff;
+  --os-color-surface-muted: #f4f8fe;
+  --os-color-topbar: #f8fbff;
+  --os-color-sidebar: #f4f8fe;
+  --os-color-text: #17233b;
+  --os-color-text-muted: #445671;
+  --os-color-text-subtle: #556782;
+  --os-color-border: #d5e1f1;
+  --os-color-border-strong: #748cb2;
+  --os-color-accent: #1e56c9;
+  --os-color-accent-hover: #1848ad;
+  --os-color-on-accent: #ffffff;
+  --os-color-accent-soft: #eaf1ff;
+  --os-color-accent-soft-text: #173a7a;
+  --os-color-focus: #1e56c9;
+  --os-color-success: #066346;
+  --os-color-success-bg: #e3f7ee;
+  --os-color-success-border: #b9ebd5;
+  --os-color-warning: #6f4400;
+  --os-color-warning-bg: #fff4dd;
+  --os-color-warning-border: #f6dca6;
+  --os-color-danger: #9e2a1c;
+  --os-color-danger-bg: #ffe9e4;
+  --os-color-danger-border: #f6c2b8;
+  --os-color-info: #2f4f82;
+  --os-color-info-bg: #eaf1ff;
+  --os-color-info-border: #c9dafc;
+  --os-color-scrim: rgba(15, 28, 52, 0.42);
+
+  --os-glow-a: rgba(79, 125, 243, 0.2);
+  --os-glow-b: rgba(58, 190, 160, 0.16);
+  --os-shadow-card: 0 24px 60px rgba(31, 54, 96, 0.14);
+  --os-shadow-soft: 0 10px 24px rgba(31, 54, 96, 0.1);
+  --os-shadow-button: 0 8px 18px rgba(30, 86, 201, 0.26);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --os-color-bg: #0a1120;
+  --os-color-surface: #121b2e;
+  --os-color-surface-raised: #17233a;
+  --os-color-surface-muted: #1a2842;
+  --os-color-topbar: #0e1729;
+  --os-color-sidebar: #0c1424;
+  --os-color-text: #eef3fc;
+  --os-color-text-muted: #b8c6dc;
+  --os-color-text-subtle: #a5b6d0;
+  --os-color-border: #2b3c59;
+  --os-color-border-strong: #6b84ab;
+  --os-color-accent: #8bb2ff;
+  --os-color-accent-hover: #a8c6ff;
+  --os-color-on-accent: #07142e;
+  --os-color-accent-soft: #1a2c50;
+  --os-color-accent-soft-text: #d4e2ff;
+  --os-color-focus: #a8c6ff;
+  --os-color-success: #7ee2bd;
+  --os-color-success-bg: #0f332a;
+  --os-color-success-border: #1f604c;
+  --os-color-warning: #ffd58a;
+  --os-color-warning-bg: #38290c;
+  --os-color-warning-border: #6e511a;
+  --os-color-danger: #ffb4a9;
+  --os-color-danger-bg: #3a1714;
+  --os-color-danger-border: #6f2c25;
+  --os-color-info: #bcd2ff;
+  --os-color-info-bg: #172949;
+  --os-color-info-border: #2d4a7d;
+  --os-color-scrim: rgba(2, 6, 16, 0.66);
+
+  --os-glow-a: rgba(88, 133, 255, 0.18);
+  --os-glow-b: rgba(40, 170, 145, 0.12);
+  --os-shadow-card: 0 28px 70px rgba(0, 0, 0, 0.45);
+  --os-shadow-soft: 0 12px 28px rgba(0, 0, 0, 0.35);
+  --os-shadow-button: 0 8px 18px rgba(0, 0, 0, 0.3);
+}

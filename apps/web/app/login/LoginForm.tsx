@@ -1,11 +1,26 @@
 'use client'
 
+import { StateView } from '@optisensus/ui'
 import { useRouter } from 'next/navigation.js'
 import { useState, type FormEvent } from 'react'
 import { AuthField, AuthShell, AuthSubmit, FormMessage } from '../../lib/auth-ui.tsx'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
-export function LoginForm() {
+function SessionExpiredNotice() {
+  return (
+    <StateView
+      kind="session-expired"
+      compact
+      headingLevel={2}
+      eyebrow="IDENTITY · 会话"
+      title="会话已过期"
+      description="请重新登录后再继续操作。"
+      testId="session-expired-notice"
+    />
+  )
+}
+
+export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -45,6 +60,7 @@ export function LoginForm() {
       lede="公开注册已关闭，仅管理员分配的合成账号可登录；首次登录须先修改初始密码。"
       testId="login-page"
     >
+      {sessionExpired ? <SessionExpiredNotice /> : null}
       <LoginFields
         email={email}
         password={password}

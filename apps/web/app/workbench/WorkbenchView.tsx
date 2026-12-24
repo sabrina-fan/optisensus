@@ -1,14 +1,16 @@
 'use client'
 
-import { useRouter } from 'next/navigation.js'
+import { ActionButton, StateView } from '@optisensus/ui'
 import { useState } from 'react'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
+import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
 import {
   permissionLabel,
   ROLE_LABELS,
   type WorkbenchEntry,
   type WorkspaceEntry,
 } from '../../lib/workbench-model.ts'
+import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 type ProbeSubject = {
   issuer?: string
@@ -82,11 +84,9 @@ export function WorkbenchView({
   entry: { id: string; protected: boolean }
   workspaces: WorkspaceEntry[]
 }) {
-  const router = useRouter()
   const [probeState, setProbeState] = useState<ProbeState>('idle')
   const [probe, setProbe] = useState<ProbeResult | undefined>()
   const [probeError, setProbeError] = useState('')
-  const [busy, setBusy] = useState(false)
 
   async function runProbe() {
     setProbeState('loading')
@@ -102,52 +102,27 @@ export function WorkbenchView({
     setProbeState('error')
   }
 
-  async function signOut() {
-    setBusy(true)
-    try {
-      await fetch('/api/auth/sign-out', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-      })
-    } finally {
-      setBusy(false)
-      router.replace('/login')
-    }
-  }
+  const navigation = buildShellNavigation(workspaces)
 
   return (
-    <main className="shell">
-      <section className="card workbench-card" data-testid="workbench-page">
-        <WorkbenchHeader busy={busy} onSignOut={signOut} />
+    <WorkbenchShell
+      navigation={navigation}
+      activeKey={overviewNavigationKey()}
+      user={{ name: user.name, email: user.email }}
+    >
+      <section className="os-card workbench-card" data-testid="workbench-page">
+        <div className="head">
+          <div>
+            <p className="eyebrow">WORKBENCH · 受保护入口</p>
+            <h1>工作台</h1>
+            <p className="lede">仅完成首次改密且持有有效会话的合成账号可进入。</p>
+          </div>
+        </div>
         <WorkbenchMeta user={user} entry={entry} />
         <WorkspaceDirectory workspaces={workspaces} />
         <ProbePanel state={probeState} probe={probe} error={probeError} onRun={runProbe} />
       </section>
-    </main>
-  )
-}
-
-function WorkbenchHeader({ busy, onSignOut }: { busy: boolean; onSignOut: () => Promise<void> }) {
-  return (
-    <div className="head">
-      <div>
-        <p className="eyebrow">WORKBENCH · 受保护入口</p>
-        <h1>工作台</h1>
-        <p className="lede">仅完成首次改密且持有有效会话的合成账号可进入。</p>
-      </div>
-      <button
-        className="ghost"
-        type="button"
-        onClick={() => {
-          void onSignOut()
-        }}
-        disabled={busy}
-        data-testid="sign-out-button"
-      >
-        退出登录
-      </button>
-    </div>
+    </WorkbenchShell>
   )
 }
 
@@ -217,23 +192,26 @@ function ProbePanel({
           <h2>测试服务身份探针</h2>
           <p className="lede">业务后端使用仅存于后端的 EdDSA 私钥签发短时令牌，中台只验公钥。</p>
         </div>
-        <button
-          className="retry"
-          type="button"
+        <ActionButton
+          variant="primary"
+          label="运行服务身份探针"
+          busyLabel="正在探测…"
+          busy={state === 'loading'}
+          testId="probe-button"
           onClick={() => {
             void onRun()
           }}
-          disabled={state === 'loading'}
-          data-testid="probe-button"
-        >
-          {state === 'loading' ? '正在探测…' : '运行服务身份探针'}
-        </button>
+        />
       </div>
       <div className="probe-result" data-testid="probe-status" data-state={state}>
         {state === 'idle' ? <p>尚未运行探针。</p> : null}
         {state === 'loading' ? <p>正在请求中台受保护探针…</p> : null}
         {state === 'error' ? (
-          <p className="form-error" role="alert" data-testid="probe-error">
+          <p
+            className="os-form-message os-form-message--error form-error"
+            role="alert"
+            data-testid="probe-error"
+          >
             {error}
           </p>
         ) : null}
@@ -256,9 +234,15 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
         </span>
       </div>
       {workspaces.length === 0 ? (
-        <p className="workspace-empty" data-testid="workspace-empty">
-          尚未加入任何工作空间，请联系空间所有者邀请。
-        </p>
+        <StateView
+          kind="empty"
+          compact
+          headingLevel={2}
+          testId="workspace-empty"
+          title="尚未加入任何工作空间"
+          description="请联系空间所有者邀请你加入。"
+          className="workspace-empty-state"
+        />
       ) : (
         <div className="workspace-grid">
           {workspaces.map((workspace) => (
@@ -288,9 +272,15 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
         </span>
       </header>
       {workspace.workbenches.length === 0 ? (
-        <p className="workspace-empty compact" data-testid="workbench-empty">
-          尚未开通任何工作台。
-        </p>
+        <StateView
+          kind="empty"
+          compact
+          headingLevel={3}
+          testId="workbench-empty"
+          title="尚未开通任何工作台"
+          description="空间所有者开通后，入口会出现在这里。"
+          className="workspace-empty-state"
+        />
       ) : (
         <div className="workbench-links">
           {workspace.workbenches.map((entry) => (
