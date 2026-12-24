@@ -4,6 +4,7 @@ export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer'
 export type ProjectSummary = {
   id: string
   name: string
+  version: number
   updatedAt: string
   canWrite: boolean
 }

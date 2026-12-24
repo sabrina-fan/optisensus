@@ -47,7 +47,12 @@ export class TaskController {
   @Get(`${base}/:taskId/events`)
   listEvents(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'tasks.request_failed', () =>
-      this.tasks.listEvents(routeOf(request), routeParam(request, 'taskId'), queryOf(request)),
+      this.tasks.listEvents(
+        routeOf(request),
+        routeParam(request, 'taskId'),
+        queryOf(request),
+        requestHeader(request, 'last-event-id'),
+      ),
     )
   }
 

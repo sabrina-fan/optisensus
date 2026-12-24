@@ -4,7 +4,9 @@
 
 **Blocked by:** BASE-007
 
-**Status:** ready-for-agent
+**Status:** done
+
+**验收证据**　evidence/FRAME-04.md
 
 **原任务归属**　CY-007/05、CY-007/07
 
@@ -12,5 +14,5 @@
 
 ## 验收标准
 
-- [ ] [CY-007/05](../../cy-007-frame/issues/05-submit-and-resume.md)　CY 用户附上当前帧后能按业务号恢复进度。Optisensus 的 SH-002/003 管引用和任务，tc-agent-runtime 的 MP-001～004 管受理与执行。逐条核对链接内原验收标准。
-- [ ] [CY-007/07](../../cy-007-frame/issues/07-recover-original.md)　CY 用户连点、断网或重启后找回原单，无法确认时看到待核对。Optisensus 的 SH-003 和账本与 tc-agent-runtime 的 MP-003/004 核对次数。逐条核对链接内原验收标准。
+- [x] [CY-007/05](../../cy-007-frame/issues/05-submit-and-resume.md)　CY 用户附上当前帧后能按业务号恢复进度。Optisensus 的 SH-002/003 管引用和任务，tc-agent-runtime 的 MP-001～004 管受理与执行。逐条核对链接内原验收标准。
+- [x] [CY-007/07](../../cy-007-frame/issues/07-recover-original.md)　CY 用户连点、断网或重启后找回原单，无法确认时看到待核对。Optisensus 的 SH-003 和账本与 tc-agent-runtime 的 MP-003/004 核对次数。逐条核对链接内原验收标准。

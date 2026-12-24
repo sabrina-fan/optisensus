@@ -51,6 +51,8 @@ export type SimulatorFaults = {
   rateLimitRemaining: number
   lookupFaults: ('404' | '503' | 'timeout')[]
   lookupAlways?: '404' | '503' | 'timeout'
+  getFaults: ('404' | '503' | 'timeout')[]
+  getAlways?: '404' | '503' | 'timeout'
 }
 
 export type Mp003Simulator = {
@@ -70,6 +72,8 @@ export type Mp003Simulator = {
   rateLimitNextSubmits(count: number): void
   failNextLookup(kind: '404' | '503' | 'timeout'): void
   failAllLookups(kind: '404' | '503' | 'timeout' | undefined): void
+  failNextGet(kind: '404' | '503' | 'timeout'): void
+  failAllGets(kind: '404' | '503' | 'timeout' | undefined): void
   failNextSubmit(status: number, code: string, retryable?: boolean): void
   progress(executionId: string, value: number): void
   appendRawEvent(executionId: string, type: string, payload: Row): void

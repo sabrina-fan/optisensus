@@ -1,6 +1,7 @@
-import { retryDelayMs, taskRequestOf } from './task-policy.js'
+import { isAuthorizationInvalid, markAuthorizationBlocked } from './task-authorization.js'
 import type { TaskRecord } from './task-records.js'
 import { cancelIfRequested, syncExecution } from './task-execution.js'
+import { recordLookupFailure } from './task-lookup-retry.js'
 import {
   cancelStateSettled,
   markOutboxDone,
@@ -17,8 +18,9 @@ async function adoptFoundExecution(
   now: Date,
 ): Promise<TaskRecord> {
   return runtime.store.transaction(async (tx) => {
-    const updated = await tx.updateTask(
+    const updated = await tx.claimTask(
       task.id,
+      task.version,
       {
         executionId: execution.executionId,
         executionStatus: execution.status,
@@ -30,6 +32,7 @@ async function adoptFoundExecution(
       },
       now,
     )
+    if (updated === null) return (await tx.findTask(runtime.scope, task.id)) ?? task
     await markOutboxDone(tx, task.id, 'submit', null, now)
     await tx.insertEvent(
       runtime.scope,
@@ -61,8 +64,9 @@ async function resumeFoundExecution(
 
 async function cancelAfterNotAccepted(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         cancelRequested: true,
         cancelState: 'completed',
@@ -73,6 +77,7 @@ async function cancelAfterNotAccepted(runtime: TaskRuntime, task: TaskRecord, no
       },
       now,
     )
+    if (claimed === null) return
     await markOutboxDone(tx, task.id, 'submit', 'CANCELLED_AUTHORITATIVE_NOT_ACCEPTED', now)
     await markOutboxDone(tx, task.id, 'cancel', null, now)
     await tx.insertEvent(
@@ -87,8 +92,28 @@ async function cancelAfterNotAccepted(runtime: TaskRuntime, task: TaskRecord, no
   })
 }
 
-async function prepareNotAcceptedResubmit(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+async function prepareNotAcceptedResubmit(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  now: Date,
+): Promise<boolean> {
+  let claimed = false
   await runtime.store.transaction(async (tx) => {
+    const updated = await tx.claimTask(
+      task.id,
+      task.version,
+      { status: 'ready', submissionUnknown: false, errorJson: null },
+      now,
+    )
+    if (updated === null) return
+    claimed = true
+    await updateOutbox(
+      tx,
+      task.id,
+      'submit',
+      { status: 'pending', nextAttemptAt: null, lastErrorCode: null },
+      now,
+    )
     await tx.insertEvent(
       runtime.scope,
       task.id,
@@ -96,72 +121,8 @@ async function prepareNotAcceptedResubmit(runtime: TaskRuntime, task: TaskRecord
       { autoResubmit: true, idempotencyKey: task.intentKey },
       now,
     )
-    await tx.updateTask(task.id, { status: 'ready', submissionUnknown: false }, now)
   })
-}
-
-async function markLookupNotFound(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
-  await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
-      task.id,
-      {
-        status: 'awaiting_verification',
-        submissionUnknown: true,
-        errorJson: { code: 'LOOKUP_NOT_FOUND', retryable: false },
-      },
-      now,
-    )
-    await updateOutbox(
-      tx,
-      task.id,
-      'submit',
-      { status: 'blocked', nextAttemptAt: null, lastErrorCode: 'LOOKUP_NOT_FOUND' },
-      now,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.review_required',
-      { reason: 'lookup_404', idempotencyKey: task.intentKey, autoResubmit: false },
-      now,
-    )
-  })
-}
-
-async function scheduleLookupRetry(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
-  const request = taskRequestOf(task.requestJson)
-  const delay = retryDelayMs(request.retryPolicy, Math.max(1, task.localAttempts))
-  const nextAt = new Date(now.getTime() + delay)
-  await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
-      task.id,
-      {
-        status: 'awaiting_verification',
-        submissionUnknown: true,
-        errorJson: { code: 'LOOKUP_UNAVAILABLE', retryable: true },
-      },
-      now,
-    )
-    await updateOutbox(
-      tx,
-      task.id,
-      'submit',
-      { status: 'pending', nextAttemptAt: nextAt, lastErrorCode: 'LOOKUP_UNAVAILABLE' },
-      now,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.review_required',
-      {
-        reason: 'timeout-or-unavailable',
-        idempotencyKey: task.intentKey,
-        autoResubmit: false,
-        nextAttemptAt: nextAt.toISOString(),
-      },
-      now,
-    )
-  })
+  return claimed
 }
 
 export type LookupResumeResult = 'done' | 'resubmit'
@@ -181,13 +142,21 @@ export async function lookupAndResume(
       await cancelAfterNotAccepted(runtime, task, now)
       return 'done'
     }
-    await prepareNotAcceptedResubmit(runtime, task, now)
-    return 'resubmit'
+    if (isAuthorizationInvalid(task, now)) {
+      await markAuthorizationBlocked(runtime, task, now)
+      return 'done'
+    }
+    const claimed = await prepareNotAcceptedResubmit(runtime, task, now)
+    return claimed ? 'resubmit' : 'done'
   }
-  if (lookup.kind === 'not-found') {
-    await markLookupNotFound(runtime, task, now)
-    return 'done'
-  }
-  await scheduleLookupRetry(runtime, task, now)
+  const notFound = lookup.kind === 'not-found'
+  await recordLookupFailure({
+    runtime,
+    task,
+    now,
+    code: notFound ? 'LOOKUP_NOT_FOUND' : 'LOOKUP_UNAVAILABLE',
+    reason: notFound ? 'lookup_404' : 'timeout-or-unavailable',
+    via: 'key',
+  })
   return 'done'
 }

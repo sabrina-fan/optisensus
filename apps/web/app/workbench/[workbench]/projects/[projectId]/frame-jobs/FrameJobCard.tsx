@@ -1,0 +1,242 @@
+'use client'
+
+import {
+  formatIso,
+  statusDescription,
+  statusLabel,
+  type FrameJobErrorInfo,
+  type FrameJobView,
+} from '../../../../../../lib/frame-jobs-types.ts'
+import {
+  OutputSection,
+  ReconciliationSection,
+  SourceAndTimingSection,
+  UsageSection,
+} from './FrameJobDetails.tsx'
+import type { FrameStreamStatus } from './useFrameJobsController.ts'
+import styles from './frame-jobs.module.css'
+
+const STREAM_LABELS: Readonly<Record<FrameStreamStatus, string>> = {
+  idle: '未连接',
+  connecting: '连接中',
+  open: '实时连接中',
+  reconnecting: '断线重连 · 按 Last-Event-ID 补齐',
+  ended: '事件流已结束',
+  error: '事件流异常',
+}
+
+function streamLabel(status: FrameStreamStatus): string {
+  return STREAM_LABELS[status]
+}
+
+function errorCodeText(error: FrameJobErrorInfo): string {
+  return error?.code ? `代码 ${error.code}` : ''
+}
+
+function errorRetryText(error: FrameJobErrorInfo): string {
+  if (!error || error.retryable === undefined) return ''
+  return error.retryable ? '可有限退避重试' : '不再自动重试'
+}
+
+function errorAttemptsText(error: FrameJobErrorInfo): string {
+  if (!error || error.lookupAttempts === undefined) return ''
+  return `查单尝试 ${error.lookupAttempts}/${error.maxLookupAttempts ?? '?'}`
+}
+
+function errorViaText(error: FrameJobErrorInfo): string {
+  if (!error?.lookupVia) return ''
+  return `查单方式 ${error.lookupVia === 'execution' ? '按 executionId' : '按业务号'}`
+}
+
+function errorNextText(error: FrameJobErrorInfo): string {
+  return error?.nextLookupAt ? `下次尝试 ${formatIso(error.nextLookupAt)}` : ''
+}
+
+function ErrorDetails({ error }: { error: FrameJobErrorInfo }) {
+  if (!error) return null
+  const parts = [
+    errorCodeText(error),
+    errorRetryText(error),
+    errorAttemptsText(error),
+    errorViaText(error),
+    errorNextText(error),
+  ].filter((part) => part.length > 0)
+  return (
+    <p className={styles.errorBox} data-testid="frame-job-error" data-code={error.code ?? ''}>
+      {parts.join(' · ') || '任务存在未归类错误'}
+    </p>
+  )
+}
+
+function StatusHeader({ job, replayed }: { job: FrameJobView; replayed: boolean }) {
+  return (
+    <div className={styles.jobHead}>
+      <div>
+        <p className={styles.eyebrow}>当前取帧任务</p>
+        <h2>
+          <span data-testid="frame-job-status" data-status={job.status}>
+            {statusLabel(job.status)}
+          </span>
+          {replayed ? (
+            <span className={styles.badge} data-testid="frame-replayed-notice">
+              原单重放 · 未新建
+            </span>
+          ) : null}
+        </h2>
+        <p className={styles.note}>{statusDescription(job.status)}</p>
+      </div>
+      <span className={styles.progressBadge} data-testid="frame-progress" data-progress={job.progress}>
+        {job.progress}%
+      </span>
+    </div>
+  )
+}
+
+function JobIdentity({ job }: { job: FrameJobView }) {
+  return (
+    <dl className={styles.meta} data-testid="frame-job-identity">
+      <div>
+        <dt>jobId</dt>
+        <dd>
+          <code data-testid="frame-job-id">{job.jobId}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>业务号（intentKey）</dt>
+        <dd>
+          <code data-testid="frame-intent-key">{job.intentKey}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>executionId</dt>
+        <dd>
+          <code data-testid="frame-execution-id">{job.executionId ?? '未关联（未受理或未知）'}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>任务状态</dt>
+        <dd>
+          {job.status}
+          {job.executionStatus ? ` · 平台 ${job.executionStatus}` : ''} · 尝试 {job.attempts} 次
+        </dd>
+      </div>
+      <div>
+        <dt>创建 / 更新 / 终态</dt>
+        <dd>
+          {formatIso(job.createdAt)} / {formatIso(job.updatedAt)} / {formatIso(job.terminalAt)}
+        </dd>
+      </div>
+      <div>
+        <dt>usageId</dt>
+        <dd>
+          <code data-testid="frame-job-usage-id">{job.usageId ?? '无'}</code>
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function PendingVerification({ job }: { job: FrameJobView }) {
+  if (job.status !== 'awaiting_verification' && job.status !== 'dispatching') return null
+  return (
+    <div className={styles.reviewBox} data-testid="frame-awaiting-verification">
+      <strong>待核对</strong>
+      <p>
+        未确认平台是否已受理或执行。系统不会因 404、超时或进程重启另发新单；请稍后点击“查单 /
+        刷新进度”，或按同一业务号恢复原单。
+      </p>
+    </div>
+  )
+}
+
+function StreamState({ status, error }: { status: FrameStreamStatus; error: string }) {
+  return (
+    <div className={styles.streamRow}>
+      <span className={styles.badge} data-testid="frame-sse-status" data-status={status}>
+        {streamLabel(status)}
+      </span>
+      {error ? (
+        <span className={styles.warning} data-testid="frame-sse-error">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function JobActions({
+  busy,
+  canWrite,
+  onReconcile,
+}: {
+  busy: string | null
+  canWrite: boolean
+  onReconcile: () => void
+}) {
+  return (
+    <div className={styles.actionsRow}>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="frame-reconcile"
+        disabled={busy !== null || !canWrite}
+        onClick={onReconcile}
+      >
+        {busy === 'reconcile' ? '查单中…' : '查单 / 刷新进度'}
+      </button>
+      {!canWrite ? <span className={styles.note}>只读成员可查看原单，不能新建或执行查单。</span> : null}
+    </div>
+  )
+}
+
+export function FrameJobCard({
+  job,
+  replayed,
+  streamStatus,
+  streamError,
+  busy,
+  canWrite,
+  onReconcile,
+}: {
+  job: FrameJobView | null
+  replayed: boolean
+  streamStatus: FrameStreamStatus
+  streamError: string
+  busy: string | null
+  canWrite: boolean
+  onReconcile: () => void
+}) {
+  if (!job) {
+    return (
+      <section className={styles.panel} data-testid="frame-job-empty">
+        <h2>当前任务</h2>
+        <p className={styles.note}>
+          尚未找回取帧任务。可提交当前帧、在右侧按业务号或 jobId 查单，或从最近任务中选择。
+        </p>
+        <StreamState status={streamStatus} error={streamError} />
+      </section>
+    )
+  }
+  return (
+    <article
+      className={styles.panel}
+      data-testid="frame-job-card"
+      data-job-id={job.jobId}
+      data-intent-key={job.intentKey}
+      data-status={job.status}
+      data-progress={job.progress}
+      data-replayed={String(replayed)}
+    >
+      <StatusHeader job={job} replayed={replayed} />
+      <JobActions busy={busy} canWrite={canWrite} onReconcile={onReconcile} />
+      <StreamState status={streamStatus} error={streamError} />
+      <PendingVerification job={job} />
+      <ErrorDetails error={job.error} />
+      <JobIdentity job={job} />
+      <SourceAndTimingSection job={job} />
+      <OutputSection job={job} />
+      <UsageSection job={job} />
+      <ReconciliationSection job={job} />
+    </article>
+  )
+}

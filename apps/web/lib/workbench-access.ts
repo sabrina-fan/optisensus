@@ -72,9 +72,11 @@ function parseProject(value: unknown): ProjectSummary | undefined {
   if (!project) return undefined
   if (typeof project.id !== 'string' || typeof project.name !== 'string') return undefined
   if (typeof project.updatedAt !== 'string' || typeof project.canWrite !== 'boolean') return undefined
+  if (!Number.isSafeInteger(project.version) || (project.version as number) < 1) return undefined
   return {
     id: project.id,
     name: project.name,
+    version: project.version as number,
     updatedAt: project.updatedAt,
     canWrite: project.canWrite,
   }

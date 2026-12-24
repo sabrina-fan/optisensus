@@ -557,6 +557,13 @@ code {
   overflow-wrap: anywhere;
 }
 
+.detail-cy-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .detail-library-link {
   flex-shrink: 0;
   color: var(--os-color-accent);

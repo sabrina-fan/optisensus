@@ -8,6 +8,7 @@ export type Observation = {
   contentType?: string
   origin?: string
   userAgent?: string
+  lastEventId?: string
   body: string
 }
 
@@ -34,6 +35,9 @@ export async function withUpstream(
         ...(typeof request.headers.origin === 'string' ? { origin: request.headers.origin } : {}),
         ...(typeof request.headers['user-agent'] === 'string'
           ? { userAgent: request.headers['user-agent'] }
+          : {}),
+        ...(typeof request.headers['last-event-id'] === 'string'
+          ? { lastEventId: request.headers['last-event-id'] }
           : {}),
         body: Buffer.concat(chunks).toString('utf8'),
       }

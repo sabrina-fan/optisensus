@@ -98,6 +98,11 @@ export function createSimulatorApi(
       if (kind === undefined) delete state.faults.lookupAlways
       else state.faults.lookupAlways = kind
     },
+    failNextGet: (kind) => state.faults.getFaults.push(kind),
+    failAllGets: (kind) => {
+      if (kind === undefined) delete state.faults.getAlways
+      else state.faults.getAlways = kind
+    },
     failNextSubmit: (status, code, retryable = false) => {
       state.faults.submitStatuses.push({ status, code, retryable })
     },

@@ -17,6 +17,8 @@ import { DeliveryController } from './delivery.controller.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
+import { FrameJobController } from './frame-job.controller.js'
+import { FrameJobService } from './frame-job.service.js'
 import { GalleryController } from './gallery.controller.js'
 import { GalleryDatabaseService } from './gallery-database.service.js'
 import { GalleryService } from './gallery.service.js'
@@ -56,6 +58,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     DeliveryController,
     LibraryController,
     TaskController,
+    FrameJobController,
     GalleryController,
     UsageController,
   ],
@@ -84,6 +87,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     LibraryService,
     TaskDatabaseService,
     TaskService,
+    FrameJobService,
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,

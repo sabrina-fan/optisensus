@@ -7,6 +7,44 @@ type AuthorizationInput = {
   readonly state: 'active' | 'expired'
 }
 
+export function isAuthorizationInvalid(task: TaskRecord, now: Date): boolean {
+  return task.authorizationState !== 'active' || task.authorizationExpiresAt.getTime() <= now.getTime()
+}
+
+export async function markAuthorizationBlocked(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  now: Date,
+): Promise<void> {
+  const code = task.authorizationState === 'revoked' ? 'AUTHORIZATION_REVOKED' : 'AUTHORIZATION_EXPIRED'
+  await runtime.store.transaction(async (tx) => {
+    await tx.updateTask(
+      task.id,
+      {
+        status: 'authorization_blocked',
+        authorizationState: 'expired',
+        submissionUnknown: false,
+        errorJson: { code, retryable: false },
+      },
+      now,
+    )
+    await updateOutbox(
+      tx,
+      task.id,
+      'submit',
+      { status: 'blocked', lastErrorCode: code, nextAttemptAt: null },
+      now,
+    )
+    await tx.insertEvent(
+      runtime.scope,
+      task.id,
+      'task.dispatch_blocked',
+      { reason: 'authorization_invalid', code },
+      now,
+    )
+  })
+}
+
 function shouldRestore(task: TaskRecord, state: 'active' | 'expired'): boolean {
   if (state !== 'active' || task.approvalStatus === 'rejected' || task.cancelRequested) return false
   return task.status === 'authorization_blocked' || task.status === 'ready' || task.status === 'rate_limited'
@@ -27,6 +65,7 @@ async function updateLocalAuthorization(
     if (restore) {
       data.status = 'ready'
       data.errorJson = null
+      data.submissionUnknown = false
     } else if (input.state !== 'active') {
       data.status = 'authorization_blocked'
     }
