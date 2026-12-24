@@ -20,7 +20,7 @@
 
 ## 行为依据与范围
 
-**原版保留**　Optisensus `main@b819fd7` 的只读快照 `references/CY-Studio/app/`。见 `web/task-codex.js:103-119,164-188,247-285,298-324,339-351`。当前播放器对应版本生成 JPEG 定位附件，和添加、粘贴图片共用名额。移除同步清标记。见 `server.py:1000-1001`、`note_images.py:5-36`、`task_codex.py:813-826` 的附图校验与图片序号、秒数、版本绑定。
+**原版保留**　先核对[各票共用依据](../ticket-plan.md#各票共用依据)中的源码位置、JPEG 附件及版本绑定规则。
 
 **其他工作台对照**　同版 `references/InfiniteCanvas/upstream/web/src/app/(user)/canvas/` 的 `[id]/canvas-client-page.tsx:2674-2704` 调用 `utils/canvas-video-frame.ts:6-49`，首帧、尾帧或当前帧转 PNG 上传，生成图片节点并连线。`references/即梦自动生成工作台/app/browser_worker.py:590-594` 调用 `core.py:176-207`，连续口播后续段引用第一段同尺寸 PNG 尾帧，按源和图片摘要复用。两者均不改变 CY 附件规则。
 
@@ -30,7 +30,7 @@
 
 ## 验收记录（待填）
 
-拆票采用待办 B、Matt `to-tickets` 和 pstack `principle-sequence-verifiable-units`，按可独立核验的结果列前置。后续按[工单验收模板](../../../docs/to-do-list.md#工单验收模板)记录日期、仓库分支、实际提示词与技能、合成样例来源、版本、摘要、环境、独立预期及容差。保留项先留原版证据，逐项记录首次失败、通过、复跑命令及证据路径。分报回放、离线、浏览器和真实联调，列明未覆盖项及回退方案。
+按[各票验收记录](../ticket-plan.md#各票验收记录)填写原版证据和失败、通过、复跑记录。
 
 ## 可复制提示词
 

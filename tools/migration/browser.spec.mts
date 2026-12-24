@@ -2,8 +2,25 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { test, expect } from '@playwright/test'
+import { test, expect, type BrowserContext } from '@playwright/test'
 import { output } from './contracts.mts'
+
+const denied = new WeakMap<BrowserContext, string[]>()
+test.beforeEach(async ({ context }) => {
+  const events: string[] = []
+  denied.set(context, events)
+  await context.route(/^https?:/i, (route) => {
+    events.push(new URL(route.request().url()).hostname)
+    return route.abort('blockedbyclient')
+  })
+  await context.routeWebSocket(/^wss?:/i, async (socket) => {
+    events.push(new URL(socket.url()).hostname)
+    await socket.close()
+  })
+})
+test.afterEach(({ context }, info) => {
+  expect(denied.get(context)).toEqual(info.title.startsWith('@network ') ? ['fixture.invalid'] : [])
+})
 
 const url = (file: string) => pathToFileURL(resolve(file)).href
 
@@ -27,23 +44,46 @@ test('离线验收报告按编号和待定状态筛选，展示行为样例', as
 })
 
 // 样片顶部每帧只有一个白色标记。直接解码下载文件，检查它所在的位置。
-function expectFrame(content: Buffer, index: number) {
-  expect(content.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
-  expect([content.readUInt32BE(16), content.readUInt32BE(20)]).toEqual([480, 270])
+function expectFrames(frames: Buffer[]) {
+  for (const content of frames) {
+    expect(content.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect([content.readUInt32BE(16), content.readUInt32BE(20)]).toEqual([480, 270])
+  }
   const pixels = execFileSync(
     'ffmpeg',
-    ['-v', 'error', '-i', 'pipe:0', '-frames:v', '1', '-pix_fmt', 'gray', '-f', 'rawvideo', 'pipe:1'],
-    { input: content, timeout: 3000 },
+    [
+      '-v',
+      'error',
+      '-f',
+      'image2pipe',
+      '-c:v',
+      'png',
+      '-i',
+      'pipe:0',
+      '-fps_mode',
+      'passthrough',
+      '-pix_fmt',
+      'gray',
+      '-f',
+      'rawvideo',
+      'pipe:1',
+    ],
+    { input: Buffer.concat(frames), timeout: 3000, maxBuffer: 2 * 1024 * 1024 },
   )
-  for (let slot = 0; slot < 8; slot++) {
-    const intensity = pixels[12 * 480 + slot * 60 + 30]
-    const check = expect(intensity, `第 ${index} 帧，标记位置 ${slot}`)
-    if (slot === index) check.toBeGreaterThan(220)
-    else check.toBeLessThan(35)
+  const size = 480 * 270
+  expect(pixels.length).toBe(size * frames.length)
+  for (const offset of frames.keys()) {
+    const index = offset + 1
+    for (let slot = 0; slot < 8; slot++) {
+      const intensity = pixels[offset * size + 12 * 480 + slot * 60 + 30]
+      const check = expect(intensity, `第 ${index} 帧，标记位置 ${slot}`)
+      if (slot === index) check.toBeGreaterThan(220)
+      else check.toBeLessThan(35)
+    }
   }
 }
 
-test('本地播放器按时间定位，逐张核验 7 帧 PNG 画面并仅保留最近六张', async ({ page }, info) => {
+test('@player 本地播放器按时间定位，逐张核验 7 帧 PNG 画面并仅保留最近六张', async ({ page }, info) => {
   const clip = info.outputPath('sample.webm')
   const markers = Array.from(
     { length: 8 },
@@ -75,6 +115,7 @@ test('本地播放器按时间定位，逐张核验 7 帧 PNG 画面并仅保留
   await page.locator('input[type=file]').setInputFiles(clip)
   await expect(capture).toBeEnabled()
   const shots = page.locator('#shots img')
+  const frames: Buffer[] = []
   for (let i = 1; i <= 7; i++) {
     const time = i / 4
     await page.locator('video').evaluate((video: HTMLVideoElement, time) => {
@@ -90,10 +131,23 @@ test('本地播放器按时间定位，逐张核验 7 帧 PNG 画面并仅保留
     await shots.first().click()
     const png = await download
     expect(png.suggestedFilename()).toBe(`frame-${time.toFixed(2)}.png`)
-    expectFrame(readFileSync(await png.path()), i)
+    frames.push(readFileSync(await png.path()))
   }
+  expectFrames(frames)
   await expect(shots).toHaveCount(6)
   await expect(shots.last()).toHaveAttribute('alt', '0.50 秒截图')
   await page.mouse.move(0, 0)
   await page.screenshot({ path: `${output}/player.png` })
+})
+
+test('@network 运行时拦截未授权网页请求，保留本地页面访问', async ({ page }) => {
+  await page.setContent('<p>offline fixture</p>')
+  const response = await page.evaluate(async () =>
+    fetch('https://fixture.invalid/model').then(
+      () => true,
+      () => false,
+    ),
+  )
+  expect(response).toBe(false)
+  expect(denied.get(page.context())).toEqual(['fixture.invalid'])
 })

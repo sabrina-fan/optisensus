@@ -14,10 +14,10 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 <a id="all" href="#features" onclick="showList()">功能地图　66 项</a><a href="#overview" onclick="readDoc()">架构文档</a><p>章节目录</p><nav><a href="#s01" onclick="readDoc()"><small>01</small>功能怎么命名</a><a href="#s02" onclick="readDoc()"><small>02</small>无限画布功能清单</a><a href="#s03" onclick="readDoc()"><small>03</small>CY·Studio 功能清单</a><a href="#s04" onclick="readDoc()"><small>04</small>即梦自动生成工作台功能清单</a><a href="#s05" onclick="readDoc()"><small>05</small>共用能力与新增能力</a><a href="#s06" onclick="readDoc()"><small>06</small>跨工作台协作（待确认）</a><a href="#s07" onclick="readDoc()"><small>07</small>总体架构与部署边界</a><a href="#s08" onclick="readDoc()"><small>08</small>技术栈与选型依据</a><a href="#s09" onclick="readDoc()"><small>09</small>仓库组织与模块职责</a><a href="#s10" onclick="readDoc()"><small>10</small>数据模型、接口与文件流</a><a href="#s11" onclick="readDoc()"><small>11</small>工作流、队列与扩展</a><a href="#s12" onclick="readDoc()"><small>12</small>Web 化、安全与运维</a><a href="#s13" onclick="readDoc()"><small>13</small>迁移计划与验收</a><a href="#s14" onclick="readDoc()"><small>14</small>快速检查与回归测试</a><a href="#s15" onclick="readDoc()"><small>15</small>来源索引与未决事项</a><a href="#s16" onclick="readDoc()"><small>16</small>中台能力与业务边界</a><a href="#s17" onclick="readDoc()"><small>17</small>两仓联调与单台中台部署</a><a href="#s18" onclick="readDoc()"><small>18</small>跨仓调用、验收与回退</a></nav></aside>
 <main><div id="reader"><div id="overview"><h1>Optisensus · Web 创作平台架构与功能地图</h1>
 <p>2026-12-22　｜　设计稿 v2.15　｜　产品、设计、开发与测试共用</p>
-<p>三个工作台统一采用纯 Web。员工打开浏览器即可使用，无需安装客户端、浏览器扩展或本地模型。用户明确选择并上传素材，服务端保存任务、历史和产物。已受理且输入齐备的任务在关闭页面后继续运行。</p>
+<p>三个工作台均为纯 Web，免装客户端、扩展和本地模型。员工在浏览器选择并上传素材。服务端保存任务、历史与产物，已受理且输入齐备的任务关页后继续运行。</p>
 <p><strong>三个工作台按确认范围一次完整交付。清单保留 66 个功能编号和 12 项后端能力。</strong> 业务先在本机运行，调用现有单台中台服务器上的隔离实例。两仓独立构建和回退，统一验收后对外开放。抽帧和单模板出片仅用于联调。其他项目只作代码参考，本期不改造、不接入。</p>
 <p>架构速读　<a href="#s07">07 纯 Web 架构</a>　·　<a href="#s12">12 原版依赖</a>　·　<a href="#s13">13 重写与验收</a>　·　<a href="#s14">14 测试与回归</a>　·　<a href="#s16">16 责任边界</a>　·　<a href="#s17">17 本地与服务器联调</a>　·　<a href="#s18">18 跨仓调用与验收</a>　·　<a href="to-do-list.md">实施待办</a></p>
-<p>本文把<strong>来源、现状、目标方案</strong>分开记录。功能清单描述原项目能提供什么，架构和验收条件描述目标系统要做到什么。新平台尚未按本文实施。</p>
+<p>功能清单记录原项目能力。架构与验收条件描述尚未实施的新平台。</p>
 </div><button class="primary" onclick="location.hash='features';showList()">按来源查找功能　→</button><section id="s01"><h2><small>01</small>功能怎么命名</h2><p>每个功能名都以来源项目开头。显示名供人阅读，编号供需求、代码、测试和任务记录长期引用。以后改菜单名或迁移技术框架，保留原编号和来源。</p>
 <table>
 <thead>
@@ -1517,7 +1517,8 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <li>先将媒体上传至腾讯云 COS 并登记 <code>asset_version</code> 与 <code>asset_ref_holds</code>，再恢复画布、分段和时间线的引用。对照项目数量、缺失引用、成片时长、字幕时间和模板版本。失败项生成可下载清单。</li>
 <li>切换与导入期间一个资源只有一个写入方，失败不改动原包文件。</li>
 </ol>
-</section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><p><strong>代码同步与 CI</strong>　日常推送至 GitLab，由 GitLab CI 执行 <code>pnpm verify</code>。GitHub 按需同步同一条提交历史，可一次更新多次提交。仓库只维护 GitLab 流水线。操作见<a href="../tools/dev/README.md#%E6%8E%A8%E9%80%81%E4%B8%8E-ci">工程说明</a>。</p>
+</section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><p>按 <a href="pstack.md">Pstack 验收路线</a> 选择检查。输入性质测试用 <code>pnpm test:properties</code>。MP-003 幂等、撤权、结算或模型变更另跑 <code>pnpm formal</code>。业务接入后仍须验证网页、后台与实际用量。</p>
+<p><strong>代码同步与 CI</strong>　日常推送 GitLab，仅维护 GitLab CI，执行 <code>pnpm verify</code>。GitHub 按需批量同步同一提交历史。见<a href="../tools/dev/README.md#%E6%8E%A8%E9%80%81%E4%B8%8E-ci">工程说明</a>。</p>
 <h3>按结果选择测试方法</h3>
 <table>
 <thead>
@@ -1554,7 +1555,13 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <p><strong>现有检查与发布判定</strong>　<code>pnpm migration:plan JM-005</code> 查看范围，<code>pnpm migration:verify</code> 回放已有样例，<code>pnpm migration:gate JM-005</code> 严格检查指定编号。前两者及 <code>pnpm verify</code> 通过均不能证明新版功能完成。严格检查只证明已登记的样例一致，仍需验证未覆盖的用户流程。缺少证据或有未批准差异时，保留未完成状态。详见<a href="../tools/migration/README.md">迁移工具说明</a>。</p>
 <p>当前工具按编号严格比较全部登记样例，尚未按行为分开历史回放与交付验收。未指定编号的严格检查也包含待定项。开发中按编号报告阻断原因，不能以工具限制为由跳过失败或重建已暂缓功能。分离历史样例、自动回归受影响调用方和按确认范围汇总放行仍是待办。</p>
 <p><strong>日常先用 <code>pnpm check</code>，改了业务逻辑再用 <code>pnpm test</code>，合并前用 <code>pnpm verify</code>。</strong> 页面改动另跑相关的浏览器场景。只有 <code>pnpm fix</code> 主动修改源码。</p>
-<p>当前 <code>pnpm test</code> 运行契约、媒体、React 测试环境和 Python 静态扫描回归测试，<code>pnpm e2e</code> 运行离线迁移验证，<code>pnpm verify</code> 先同步 Python 环境，再并行执行环境自检、日常检查、Python 严格检查和 Knip。全部通过后并行执行测试与迁移验证。组内任何任务失败都使整体验证失败。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。</p>
+<p><strong>架构强制检查</strong>　<code>pnpm check</code> 和 <code>pnpm verify</code> 拒绝可解析的 JS/TS 循环、快照及中台源码导入、跨工作台引用、越过功能公开入口、公共层反向引用业务，以及已登记的领域层、应用层、浏览器和模型 SDK 违规依赖。Python 通过 Import Linter 约束现有 docs、tools 根包。未说明的类型豁免、已识别的未登记表访问和跨模块表访问会阻断提交。新包建立时同步登记规则并验证反例。</p>
+<p><strong>依赖与接口回归</strong>　按功能目录聚合 JS/TS 引用，阻断模块循环、未知工作台、底层反向导入 apps 和无法解析的导入。ast-grep 检查公开入口直接再导出内部实现，以及已登记供应商的直连地址字面量。变更已有 OpenAPI 契约时，<code>pnpm verify</code> 使用 oasdiff 检查破坏性变更。跨仓另跑 <code>pnpm contract:compare</code>。修改模块循环规则后可单独运行 <code>pnpm test:mutation</code> 核对测试能否发现规则退化。相同输入可复用本地结果，独立复验用 <code>pnpm test:mutation --force</code>。每次完整验证重新分析当前依赖，同一进程内核对输入后共享结果。</p>
+<p><strong>数据所有权检查</strong>　业务表在 <code>tools/dev/ownership.json</code> 登记所属模块、表名、Prisma 访问名和角色。每张表只允许一个所属模块，模块间不得共享运行角色。静态检查覆盖常见 Prisma 与 SQL 写法。用 <code>pnpm test:containers</code> 在隔离 PostgreSQL 中验证双向越权拒绝。当前使用合成角色和表，真实模块落地时还须核对实际迁移脚本、连接身份和应用接口。</p>
+<p><strong>架构决策与定向回归</strong>　按 <a href="adr/0001-architecture-checks.md">ADR 0001</a> 管理模块变更。同工作台跨功能调用须登记方向。当前 TS 7 项目引用和声明比对覆盖循环检测与依赖策略，前端 gzip 预算覆盖本地播放器。离线 Chromium 拦截网页外联，合成角色验证数据库权限。真实工作台和服务端调用链须在接入后独立验收。日常运行 <code>pnpm affected --plan</code> 核对影响，再用 <code>pnpm affected</code> 回归，范围不明时全量验证。交付前始终执行 <code>pnpm verify</code>。</p>
+<p><strong>质量基线</strong>　维护性存量按文件、规则和消息计数，新增问题阻断完整验证。报告展示本地最近 30 次扫描、目录内部连通情况和间接影响。运行 <code>pnpm perf</code> 后重建架构报告可查看耗时回退。</p>
+<p><strong>维护性与趋势</strong>　<code>pnpm architecture</code> 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见<a href="../tools/dev/README.md">工程说明</a>。</p>
+<p>当前 <code>pnpm test</code> 运行契约、媒体、React 测试环境和 Python 静态扫描回归测试，<code>pnpm e2e</code> 运行离线迁移验证，<code>pnpm verify</code> 先同步 Python 环境，再并行执行环境自检、日常检查、Python 严格检查、迁移机制自测、声明与体积检查和 Knip。全部通过后并行执行测试、迁移验证、接口兼容性检查和架构报告。组内任何任务失败都使整体验证失败。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。</p>
 <table>
 <thead>
 <tr>

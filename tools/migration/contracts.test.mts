@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { test, type TestContext } from 'node:test'
-import { pathToFileURL } from 'node:url'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
 import {
   base,
   catalog,
@@ -20,13 +19,7 @@ import {
 } from './contracts.mts'
 import { checkImports } from './inventory.mts'
 
-function scratch(t: TestContext) {
-  mkdirSync(output, { recursive: true })
-  const dir = mkdtempSync(join(output, 'test-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  return join(dir, 'example.mts')
-}
-
+import { scratch } from './scratch.mts'
 const tasks = catalog()
 const suites: Suites = JSON.parse(readFileSync(`${base}/cases.json`, 'utf8'))
 const sample = { name: 'control', input: [1, 2], expected: { value: [1, 2] } }
@@ -143,67 +136,7 @@ test('本地编译器必须与仓库锁定的 TS 7 一致', () => {
   assert.match(checkCompiler(), /^7\./)
 })
 
-// 每条语句使用独立入口，一次扫描后逐文件核对，防止某条违规掩盖漏检。
-function assertBlocked(dir: string, statements: string[], rule: string, error: RegExp) {
-  const paths = statements.map((statement, index) => {
-    const path = join(dir, `case-${index}.mts`)
-    writeFileSync(path, statement)
-    return path
-  })
-  const report = join(dir, 'blocked.json')
-  assert.throws(() => checkImports(paths, report), error)
-  const { summary } = JSON.parse(readFileSync(report, 'utf8')) as {
-    summary: { violations: { from: string; rule: { name: string } }[] }
-  }
-  assert.equal(summary.violations.length, paths.length)
-  for (const path of paths) {
-    assert.equal(summary.violations.find((v) => v.from === path)?.rule.name, rule, path)
-  }
-}
-
-test('阻断大小写变体、静态导入、类型导入、再导出和动态字面量导入旧源码并保留报告', (t) => {
-  const path = scratch(t)
-  const report = join(dirname(path), 'dependencies.json')
-  const source = `../../../${probes['IC-006']!.path}`
-  assertBlocked(
-    dirname(path),
-    [
-      `import '${source}'`,
-      `import type { X } from '${source}'`,
-      `await import('${source}')`,
-      `export * from '${source.replace('references', 'References')}'`,
-      `require('${source.replace('references', 'REFERENCES')}')`,
-    ],
-    'no-snapshot-import',
-    /参考源码导入/,
-  )
-  writeFileSync(path, "import 'node:fs'")
-  checkImports([path], report)
-  assert.deepEqual(JSON.parse(readFileSync(report, 'utf8')).summary.violations, [])
-})
-
-test('中台源码路径即使无法解析也必须拦截，允许近似名称', (t) => {
-  const path = scratch(t)
-  const report = join(dirname(path), 'dependencies.json')
-  const missing = resolve(dirname(path), 'tc-agent-runtime/platform/missing.ts')
-  const targets = [
-    '../../../../tc-agent-runtime/platform/missing.ts',
-    '../../../../TC-Agent-Runtime',
-    String.raw`..\..\tc-agent-runtime\platform\missing.ts`,
-    missing,
-    pathToFileURL(missing).href,
-  ]
-  assertBlocked(
-    dirname(path),
-    targets.map((target) => `import ${JSON.stringify(target)}`),
-    'no-runtime-source',
-    /no-runtime-source/,
-  )
-  writeFileSync(path, "import './tc-agent-runtime-sdk/index.ts'")
-  checkImports([path], report)
-})
-
-test('平台不能反向依赖业务，工作台之间禁止直接引用，且不能形成环', (t) => {
+test('平台不能反向依赖业务，工作台之间禁止直接引用，且不能形成环', async (t) => {
   const dir = dirname(scratch(t))
   const report = join(dir, 'graph.json')
   const files = ['platform', 'modules/infinite-canvas', 'modules/cy-studio', 'modules/jimeng'].map(
@@ -216,8 +149,10 @@ test('平台不能反向依赖业务，工作台之间禁止直接引用，且�
   writeFileSync(files[1]!, "import '../cy-studio/index.mts'")
   writeFileSync(files[2]!, "import '../jimeng/index.mts'")
   writeFileSync(files[3]!, "import '../infinite-canvas/index.mts'")
-  assert.throws(() => checkImports(files, report), /依赖边界违规/)
-  const data = readFileSync(report, 'utf8')
+  await assert.rejects(checkImports(files, report), /依赖边界违规/)
+  const violations = JSON.parse(readFileSync(report, 'utf8')).summary.violations as {
+    rule: { name: string }
+  }[]
   for (const rule of [
     'no-cycles',
     'platform-independent',
@@ -225,11 +160,14 @@ test('平台不能反向依赖业务，工作台之间禁止直接引用，且�
     'isolate-cy-studio',
     'isolate-jimeng',
   ]) {
-    assert(data.includes(rule), rule)
+    assert(
+      violations.some((v) => v.rule.name === rule),
+      rule,
+    )
   }
   writeFileSync(files[0]!, "import 'node:fs'")
   for (const file of files.slice(1)) writeFileSync(file, "import '../../platform/index.mts'")
-  checkImports(files, report)
+  await checkImports(files, report)
 })
 
 test('批量改写只输出差异，拒绝范围外文件', () => {

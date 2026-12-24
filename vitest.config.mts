@@ -6,6 +6,8 @@ export default defineConfig({
     exclude: ['references/**', '**/node_modules/**', '.cache/**'],
     testTimeout: 10000,
     hookTimeout: 15000,
-    maxWorkers: 2,
+    environment: 'node',
+    maxConcurrency: 6,
+    maxWorkers: 4,
   },
 })

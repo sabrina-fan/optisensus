@@ -10,12 +10,12 @@ module.exports = {
   forbidden: [
     { name: 'no-cycles', severity: 'error', from: {}, to: { circular: true } },
     { name: 'no-runtime-source', severity: 'error', from: {}, to: { path: otherRepo } },
-    {
-      name: 'platform-independent',
+    ...['platform', 'engines', 'packages'].map((name) => ({
+      name: name + '-independent',
       severity: 'error',
-      from: { path: directory('platform') },
+      from: { path: directory(name) },
       to: { path: directory('modules') },
-    },
+    })),
     ...workbenches.map((name) => ({
       name: `isolate-${name}`,
       severity: 'error',
@@ -33,6 +33,10 @@ module.exports = {
   ],
   options: {
     tsPreCompilationDeps: true,
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'node', 'default', 'require'],
+    },
     tsConfig: { fileName: 'tsconfig.json' },
     doNotFollow: { path: `(^|${separator})(node_modules|${snapshot})${separator}|${otherRepo}` },
   },

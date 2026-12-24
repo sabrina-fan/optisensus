@@ -1,0 +1,4 @@
+export declare function cycleEdges<T extends {
+    from: string;
+    to: string;
+}>(edges: T[]): T[];

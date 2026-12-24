@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { promisify } from 'node:util'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
-import { checkCompiler, run } from '../migration/contracts.mts'
+import { verifyCompilerVersion, run } from '../migration/contracts.mts'
+import { compareBaseline } from './baseline.mts'
+import { checkOwnership } from './ownership.mts'
 import { checkImports } from '../migration/inventory.mts'
 
-const [mode, ...selected] = process.argv.slice(2)
+const [mode, ...selected] = import.meta.main ? process.argv.slice(2) : ['check']
 const staged = mode === 'staged'
 const root = process.cwd()
 const code = /\.[mc]?[jt]sx?$/
@@ -15,7 +18,7 @@ const gitFiles = list([
   'ls-files',
   '-z',
   '--cached',
-  ...(staged ? [] : ['--others', '--exclude-standard']),
+  ...(staged ? [] : ['--others', '--exclude-standard', '--exclude=/references/']),
   '--',
   '.',
   ':!references',
@@ -50,40 +53,70 @@ function tool(name: 'oxfmt' | 'oxlint', args: string[]) {
   return execute(process.execPath, [resolve(root, 'node_modules', name, 'bin', name), ...args])
 }
 
+async function inspectDependencies() {
+  const graph = await checkImports(files, '.cache/imports.json')
+  if (!staged) return graph
+  let base: string
+  try {
+    base = run('git', ['rev-parse', '--verify', 'HEAD']).trim()
+  } catch {
+    console.log('无 HEAD 基准，已全量检查依赖边界')
+    return graph
+  }
+  const diff = compareBaseline(base, files, graph, root)
+  console.log('暂存区文件依赖新增', diff.added.length, '移除', diff.removed.length)
+  for (const g of diff.directories?.growth ?? []) console.warn('出向依赖增长', g.name, g.before, '→', g.after)
+  return graph
+}
+
+async function fixSelected() {
+  assert(
+    selected.length > 0 && selected.every((f) => sources.includes(f)),
+    '请明确指定仓库内的 JS / TS / Python 源文件，例如 pnpm fix tools/dev/quality.mts',
+  )
+  const chosen = selected.filter((f) => code.test(f)).map((f) => './' + f)
+  if (chosen.length) {
+    await tool('oxlint', ['--type-aware', '--fix', ...chosen])
+    await tool('oxfmt', ['--write', ...chosen])
+  }
+  const chosenPython = selected.filter((f) => !code.test(f)).map((f) => './' + f)
+  await ruff(['check', '--fix-only', '--no-unsafe-fixes'], chosenPython)
+  await ruff(['format'], chosenPython)
+}
+
 async function check() {
   assert(files.length > 0, '没有可检查的源码')
   const paths = files.map((f) => './' + f)
   const pyPaths = python.map((f) => './' + f)
   for (const path of sources) assert.equal(realpathSync(path), resolve(path), `源码路径不能包含链接 ${path}`)
-  if (mode === 'fix') {
-    assert(
-      selected.length > 0 && selected.every((f) => sources.includes(f)),
-      '请明确指定仓库内的 JS / TS / Python 源文件，例如 pnpm fix tools/dev/quality.mts',
-    )
-    const chosen = selected.filter((f) => code.test(f)).map((f) => './' + f)
-    if (chosen.length) {
-      await tool('oxlint', ['--type-aware', '--fix', ...chosen])
-      await tool('oxfmt', ['--write', ...chosen])
-    }
-    const chosenPython = selected.filter((f) => !code.test(f)).map((f) => './' + f)
-    await ruff(['check', '--fix-only', '--no-unsafe-fixes'], chosenPython)
-    await ruff(['format'], chosenPython)
-  }
+  if (mode === 'fix') await fixSelected()
   mkdirSync('.cache', { recursive: true })
-  const version = checkCompiler()
+  checkOwnership(
+    gitFiles.filter((f) => /\.(?:[mc]?[jt]sx?|pyi?|sql|prisma)$/.test(f) && (staged || existsSync(f))),
+  )
+  const tsc = resolve(root, 'node_modules/typescript/bin/tsc')
   console.log('Python · Ruff + ty + Import Linter | JS/TS · Oxlint --type-aware + Oxfmt + TS 7')
   // 等待全部只读检查结束后再清理暂存区快照，避免失败时其他进程仍在读文件。
-  const results = await Promise.allSettled([
+  const [compiler, graph, ...results] = await Promise.allSettled([
+    promisify(execFile)(process.execPath, [tsc, '--version'], { timeout: 30000 }).then(({ stdout }) =>
+      verifyCompilerVersion(stdout),
+    ),
+    inspectDependencies(),
     ruff(['check', '--no-fix'], pyPaths),
     ruff(['format', '--check'], pyPaths),
     pythonTool('ty', ['check', '--python', envDir, ...pyPaths]),
     pythonTool('lint-imports', ['--no-cache']),
+    execute(resolve(envDir, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'), [
+      '-I',
+      'tools/dev/python_quality.py',
+      ...pyPaths,
+    ]),
     tool('oxlint', ['--type-aware', '--deny-warnings', ...paths]),
     tool('oxfmt', ['--check', ...paths]),
     execute(
       process.execPath,
       [
-        resolve(root, 'node_modules/typescript/bin/tsc'),
+        tsc,
         '--noEmit',
         '-p',
         'tsconfig.json',
@@ -93,12 +126,14 @@ async function check() {
       ],
       60000,
     ),
-    Promise.resolve().then(() => checkImports(files, '.cache/imports.json')),
   ])
+  if (compiler.status === 'rejected') throw compiler.reason
+  if (graph.status === 'rejected') throw graph.reason
   for (const result of results) if (result.status === 'rejected') throw result.reason
   console.log(
-    `${staged ? '暂存区' : '工作区'}检查通过，JS/TS ${files.length} 个，Python ${python.length} 个，TS ${version}。`,
+    `${staged ? '暂存区' : '工作区'}检查通过，JS/TS ${files.length} 个，Python ${python.length} 个，TS ${compiler.value}。`,
   )
+  return graph.value
 }
 
 async function stagedCheck() {
@@ -129,13 +164,25 @@ async function stagedCheck() {
   }
 }
 
-try {
-  assert(mode === 'check' || mode === 'fix' || staged)
+function protectEnvironment() {
   assert(!gitFiles.some((p) => /(^|\/)\.env(\.|$)/i.test(p)), '请将 .env 文件保留在本机，移出 Git 跟踪范围')
-  if (staged) await stagedCheck()
-  else await check()
-} catch (error) {
-  if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
-  console.error(error instanceof Error ? error.message : error)
-  process.exitCode = 1
 }
+export async function workspace() {
+  protectEnvironment()
+  const { fingerprint, certify } = await import('../migration/validated.mts')
+  const inputs = fingerprint()
+  const graph = await check()
+  certify(inputs)
+  return graph
+}
+if (import.meta.main)
+  try {
+    assert(mode === 'check' || mode === 'fix' || staged)
+    protectEnvironment()
+    if (staged) await stagedCheck()
+    else await check()
+  } catch (error) {
+    if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+  }

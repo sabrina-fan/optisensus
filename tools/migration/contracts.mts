@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
 
 export const base = 'tools/migration'
 export const output = '.cache/migration'
@@ -11,6 +11,8 @@ export const output = '.cache/migration'
 const referenceTree = '13cb4e562e47ce09a02cb095b57251642fe2fd78'
 
 // 直接运行 node 时也使用本仓安装的 CLI，不回退到 PATH 中的同名工具。
+// 仅复用 Node 编译产物。每次检查照常读取源码和执行规则。
+const compileCache = process.env.NODE_COMPILE_CACHE ?? resolve('.cache/node-compile')
 const localTools = new Map([
   ['tsc', 'typescript'],
   ['depcruise', 'dependency-cruiser'],
@@ -18,7 +20,7 @@ const localTools = new Map([
   ['codemod', 'codemod'],
 ])
 
-export function run(command: string, args: string[], input = '', timeout = 30000) {
+function localCommand(command: string, args: string[]) {
   const pkg = localTools.get(command)
   if (pkg) {
     const dir = resolve('node_modules', pkg)
@@ -27,7 +29,23 @@ export function run(command: string, args: string[], input = '', timeout = 30000
     args = [resolve(dir, entry), ...args]
     command = process.execPath
   }
+  return { command, args, env: pkg ? { ...process.env, NODE_COMPILE_CACHE: compileCache } : process.env }
+}
+export async function runAsync(name: string, params: string[], timeout = 30000) {
+  const { command, args, env } = localCommand(name, params)
+  const { stdout } = await promisify(execFile)(command, args, {
+    env,
+    timeout,
+    encoding: 'utf8',
+    killSignal: 'SIGKILL',
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  return stdout
+}
+export function run(name: string, params: string[], input = '', timeout = 30000) {
+  const { command, args, env } = localCommand(name, params)
   return execFileSync(command, args, {
+    env,
     encoding: 'utf8',
     input,
     timeout,
@@ -38,8 +56,12 @@ export function run(command: string, args: string[], input = '', timeout = 30000
 }
 
 export function checkCompiler() {
+  return verifyCompilerVersion(run('tsc', ['--version']))
+}
+
+export function verifyCompilerVersion(stdout: string) {
   const version: string = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies.typescript
-  const actual = run('tsc', ['--version']).trim()
+  const actual = stdout.trim()
   assert.match(version, /^7\.\d+\.\d+$/, '项目需锁定 TS 7 的具体版本')
   assert.equal(actual, `Version ${version}`, `本地 TypeScript 版本不符，期望 ${version}，实际 ${actual}`)
   return version
@@ -123,6 +145,10 @@ export function validate(tasks: Task[], suites: Suites, targets = `${base}/targe
       assert(Object.hasOwn(s, 'input') && Object.hasOwn(s, 'expected'), `样例不完整 ${id} ${s.name}`)
     }
   }
+  validateTargets(targets, suites)
+}
+
+function validateTargets(targets: string, suites: Suites) {
   const dir = lstatSync(targets, { throwIfNoEntry: false })
   if (!dir) return
   assert(dir.isDirectory(), `适配器目录无效 ${targets}`)

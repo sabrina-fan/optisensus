@@ -11,22 +11,24 @@ pnpm run doctor
 pnpm verify
 ```
 
-使用完整的 `pnpm run doctor`，避免触发 pnpm 自带的同名命令。`pnpm doctor:local` 还检查 Git 钩子、两仓抽帧协议、Docker、Compose 和 Tailscale，将本机报告与截图保存到 `.cache/doctor/`。自检通过只说明本地依赖可用。
+用 `pnpm run doctor` 避开 pnpm 同名内置命令。`pnpm doctor:local` 另查 Git 钩子、两仓抽帧协议、Docker、Compose 和 Tailscale，报告与截图存于 `.cache/doctor/`。自检只确认本机依赖。
 
 ## 日常命令
 
+根目录 `node --run check` 与 `pnpm check` 同脚本，前者启动更快。架构报告和提交钩子只缓存历史依赖图，工作区和暂存区各自重查。基准提交、Node 版本、平台、依赖锁、包清单、TS 配置、边界配置或基准脚本变化，以及缓存校验失败时重建。
+
 | 命令 | 作用 |
 |---|---|
-| `pnpm check` | 自有 JS/TS 的 Oxlint 类型感知规则、Oxfmt、依赖边界、TS 7 检查，Python 的 Ruff、ty 和 Import Linter。只读检查并行执行，提交钩子等所有进程结束后再清理快照。 |
+| `node --run check` 或 `pnpm check` | 自有 JS/TS 的 Oxlint 类型感知规则、Oxfmt、依赖边界、TS 7 检查，Python 的 Ruff、ty 和 Import Linter。只读检查并行执行，提交钩子等所有进程结束后再清理快照。 |
 | `pnpm fix tools/dev/doctor.mts` | 仅修复明确列出的自有代码文件，然后重跑工作区检查。 |
 | `pnpm knip` | 查未使用的导出与依赖。新入口要在对应工作区声明。 |
-| `pnpm test` | 生成并编译协议类型，运行 Vitest 契约、React 测试环境、媒体及 Python 测试。 |
+| `pnpm test` | 并行运行契约与 React 测试、媒体验证及 Python 测试。契约组先生成并编译类型。 |
 | `pnpm test:python` | pytest 串行运行，适合当前小规模用例。 |
 | `pnpm test:python:parallel` | pytest-xdist 使用两个进程。新增测试应隔离临时目录和外部资源。 |
-| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、python:strict、Knip。通过后并行执行测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。 |
+| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。 |
 | `pnpm audit:all` | 并行联网审计 Node 与 Python 的生产及开发依赖。pip-audit 使用 uv 按锁文件创建的独立环境。发现漏洞或任一审计未完成都会失败。 |
 | `pnpm e2e` | 重新生成迁移报告并执行离线浏览器场景，包含回放和机制自测。 |
-| `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务和 Redis 队列检查，不使用业务数据库。 |
+| `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务、表访问隔离和 Redis 队列检查，不使用业务数据库。 |
 
 ### 社区规则与格式化
 
@@ -50,7 +52,7 @@ GitLab 是日常开发仓库（`origin`），GitHub 是按需更新的公开副�
 
 分支推送和合并请求共用 `verify` 任务。GitLab 按 `optisensus-docker` 标签派给本项目专用的 Docker Runner。Runner 常驻 Mac 的 `colima-optisensus` 虚拟机，登录后由 `com.optisensus.colima` 启动。机器休眠、离线或虚拟机停止时，任务会排队等待。
 
-每次任务使用独立容器。镜像预装 Node.js、pnpm、Python、uv、Python 依赖缓存、FFmpeg、中文字体及 Playwright 对应的 Chromium。Runner 给 `/pnpm` 分配持久卷，安装时优先用本地包缓存，按锁文件重建依赖，再并行执行 `pnpm verify` 和联网的 `pnpm audit:all`，两项均须通过。GitLab 按分支和保护状态缓存 `.turbo/cache/`，锁文件或 turbo.json 变化后更换缓存键。缺少缓存时重新执行。报告、截图和契约类型声明保留 7 天。
+每次任务使用独立容器。镜像预装 Node.js、pnpm、Python、uv、Python 依赖缓存、FFmpeg、中文字体及 Playwright 对应的 Chromium。Runner 给 `/pnpm` 分配持久卷，安装时将 pnpm 校验元数据缓存到 `/pnpm/cache`，优先用本地包缓存，按锁文件重建依赖，再并行执行 `pnpm verify` 和联网的 `pnpm audit:all`，两项均须通过。GitLab 按分支和保护状态缓存 `.turbo/cache/`，锁文件或 turbo.json 变化后更换缓存键。缺少缓存时重新执行。报告、截图和契约类型声明保留 7 天。
 
 在宿主机查看状态，可以用下面两条命令。管理容器使用独立的 `optisensus-gitlab-runner-config` 卷保存注册信息，只有管理容器接入 Docker 套接字。
 
@@ -90,3 +92,85 @@ pnpm test:containers
 ```
 
 macOS 使用 `colima-optisensus`，Linux 使用本机 `default`。每次测试创建唯一 Compose 项目，禁用外部网络和端口映射，数据写入临时文件系统。结束时清理当次容器和卷。维护时确认 Runner 空闲再运行 `colima stop optisensus`。
+
+## 架构检查与维护性报告
+
+运行 `pnpm architecture`，用浏览器打开 `.cache/architecture/index.html`。同目录的 `report.json` 可供工具读取。GitLab 的 verify 任务保留这两个文件 7 天。报告包含自有文件路径和行号，不保存重复片段原文。不要公开上传内部报告。
+
+- **阻断**　`pnpm check` 运行 dependency-cruiser、项目规则和 Import Linter。`pnpm verify` 包含上述检查和报告生成，检查失败、扫描进程报错或超时均失败。架构违规先查看 `.cache/imports.json` 的 summary.violations。单独运行报告时查看 `.cache/architecture/dependencies.json`。能否阻止合并还取决于 GitLab 的合并设置。
+- **JS/TS**　规则见 tools/migration/boundary.cjs 和 policy.mts。禁止循环、导入 references 或中台源码、跨工作台依赖以及 platform、engines、packages 反向依赖 modules。同工作台跨功能仅经 web、api、contracts 根入口。检查本地转发链，限制 domain 和 application 依赖框架或外层实现、网页使用服务端资源、业务直接导入已登记的模型 SDK。新供应商须同步补规则和正反例。类型导入也参与检查。
+- **Python**　pyproject.toml 中 docs 和 tools 相互独立，同级禁环，禁止依赖快照、中台源码与已登记的供应商库。新增 Python 根包时同步扩展检查。静态导入分析无法覆盖拼接 URL、动态加载、直接 SQL 或实际权限。
+- **预警**　JS/TS 使用独立的 Oxlint 配置，圈复杂度 10、嵌套 4 层、参数 5 个、函数 60 行、文件 400 行，行数排除空行和注释。Python 用 AST 和词元检查同样的嵌套和有效行数，另用 Ruff 的 C901、PLR0912、PLR0913、PLR0915 检查复杂度、分支、参数和语句数。已有问题提醒评审，新超出的维护性问题阻断完整验证。
+- **重复**　[jscpd](https://github.com/kucherenko/jscpd) 随锁文件安装，扫描自有 JS/TS、Python，含测试。最低 5 行、50 个词元，小文件可能不计入。全量采用工具口径。新增重复率按重复片段覆盖的新增或修改行去重后除以全部新增或修改行，含未跟踪源码，超过 3% 提醒评审。工作台之间须确认语义、权限与结果一致才考虑复用。
+- **比较**　优先使用 ARCH_BASE 指定的提交 SHA，其次使用 GitLab 合并请求基准、推送前提交。本机默认 HEAD。无新增、基准全零或浅克隆缺失基准时不显示增量比例。依赖图按 JS/TS 目录去重，出向占比等于出向数除以出入向总数。热点取当前可见的最近 100 次涉及现存源码的非合并提交，共同修改忽略涉及超过 15 个现存源码文件的提交。样本少时仅作定位参考。
+- **部署选择**　当前不引入 [SonarQube 服务和数据库](https://docs.sonarsource.com/sonarqube-community-build/server-installation/from-zip-file/overview) 或需要授权的 [CodeScene CLI](https://helpcenter.codescene.com/articles/0611544-how-to-install-the-cli-tool)。跨仓统一质量管理或历史分析需求明确后再评估。
+
+### 提交前与基准对比
+
+安装本仓钩子后，代码提交从 Git 暂存区构造检查副本。先检查当前全部依赖边界，再与 HEAD 对比 JS/TS 本地文件引用。引用目录数量增加时提示原值和现值。首次提交没有基准时仍检查全部边界。用 `ARCH_BASE=$(git rev-parse HEAD~1) pnpm architecture` 可在有父提交时比较上一版。报告使用当前解析规则扫描基准源码，不运行旧版本脚本，统计仓库内可解析的文件依赖。外部包升级、运行时动态引用不在图中。
+
+Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyright 降级指令需追加第二个 `#` 和原因，至少三个文字字符。例如 `# type: ignore[attr-defined]  # 上游 SDK 缺少声明`。说明通过后仍需通过类型和无用豁免检查。
+
+### 表访问隔离
+
+`tools/dev/ownership.json` 当前为空。创建业务表时在同一提交登记，下面仅示范格式。
+
+```json
+[
+  { "owner": "modules/cy-studio/book", "table": "book_jobs", "model": "bookJob", "role": "book_app" }
+]
+```
+
+- owner 使用工作台功能目录或 platform 下的一级模块。table 为 public 下的表名，model 为 Prisma 客户端的访问名。一个模块可拥有多张表，角色不能跨模块共享。中央 Prisma schema 和中央 SQL 迁移可以声明已登记对象。
+- `pnpm check`、提交钩子和架构报告检查 apps、modules、platform、engines、packages、devices、prisma、migrations 下的常见 SQL 和 Prisma 访问。静态匹配支持 prisma、client、db、tx 等常用名称，可能误判注释和复杂 SQL，也可能遗漏别名、拼接语句和其他访问器。发现差异时先增加回归样例。
+- `pnpm test:containers` 单独启动本地隔离容器。三个合成运行角色各自读写自己的表，对另外两张表分别执行 SELECT、INSERT、UPDATE、DELETE 和 TRUNCATE，必须得到 PostgreSQL 权限不足错误。最后回滚并清理容器。该命令独立于 `pnpm verify`，无需在提交时启动 Docker。
+- 真实表上线前必须按登记分配最小权限的运行角色，隔离迁移账号。再以真实迁移和业务入口运行集成测试。登记文件本身不会改变实际数据库授权。
+
+### 依赖与接口回归
+
+- `pnpm check` 和本机代码提交钩子按工作台与功能名检查模块环。即使两个功能分别从不同文件调用对方的公开入口，也会阻断。modules 仅允许 infinite-canvas、cy-studio、jimeng。modules、platform、engines、packages 不得反向引用 apps。无法解析的导入会失败。快照、中台路径由专用禁用规则报告。仅 tools/migration/imports.ts 中codemod/ast-grep/langs/tsx 类型入口交给 TS 7 校验。
+- [ast-grep](https://ast-grep.github.io/guide/project/lint-rule.html) 使用锁定的 Node 绑定，检查业务 JS/TS 中已登记模型服务的 URL 字面量及公开入口直接再导出内部路径。规则见 tools/migration/patterns.mts。无法覆盖动态拼接、运行时配置或先导入再改名导出的全部情况。
+- `pnpm contract:install` 使用 curl 和 tar 缓存 [oasdiff 1.46.0](https://github.com/oasdiff/oasdiff/releases/tag/v1.46.0)，解包前验证 SHA-256。已登记二进制摘要的 macOS 平台复用前直接校验可执行文件，其他平台仍校验归档并解包。运行 `pnpm contract:breaking` 或 `pnpm verify` 时只在已有 contracts/*/openapi.json 变化时调用。检查删除整份契约及错误级破坏性变更。首次使用需要联网下载工具，比较在本机进行，只允许文档内引用。新契约没有旧版可比，仍需契约测试。
+- 比较基准依次为 ARCH_BASE、合并请求基准、推送前提交、本机 HEAD。全零基准使用 HEAD。可用 `pnpm contract:breaking compare 旧文件.json 新文件.json` 单独检查。两仓锁定版本和摘要一致性仍用 `pnpm contract:compare`。
+- `pnpm test:mutation` 使用 [StrykerJS 和 Vitest](https://stryker-mutator.io/docs/stryker-js/vitest-runner/) 对 tools/migration/cycles.mts 执行变异测试。无参数时由 Turbo 复用本机相同输入的结果，未命中时强制重测全部变异。显式参数直接传给 Stryker。需要独立核验或改动未登记的环境时用 `pnpm test:mutation --force` 全量重跑。打开 `.cache/mutation/index.html` 查看幸存改动，优先补行为测试或删除冗余逻辑。该命令独立于日常检查和提交钩子，得分只反映指定文件。扩展范围时同步调整 stryker.config.json 、tools/dev/mutation.config.mts 和 turbo.json 中的输入列表（含间接依赖），并保留快照、私有文件和环境文件排除项。
+
+## 增量回归与架构治理
+
+- `pnpm affected --plan` 读取 HEAD 或 ARCH_BASE、暂存和未暂存差异以及未跟踪文件。用 `pnpm affected` 跑工作区检查、公开接口预算和选中的测试。变更共享配置、删除文件、快照状态异常、基准缺失、没有变化或存在未登记的末端调用方时回退到 `pnpm verify`。暂存区由钩子单独检查。动态路由、字符串拼接与网络调用需显式登记。
+- 在 `tools/dev/regression.json` 中将任务映射到调用方路径。media 运行本地代理测试，player 选择带 @player 的浏览器场景。新增任务可用 `unit:测试路径` 或与 Playwright 标签对应的编号。当前 Vitest 覆盖 tools/dev、contracts，浏览器用例在 tools/migration/browser.spec.mts。业务套件落地时同步扩展发现范围。离线环境拦截 HTTP 和 WebSocket 请求，关闭 Service Worker，失败保留追踪文件。
+- 同工作台跨功能授权登记在 `tools/migration/allowed.json`，每项为 `工作台/调用方 -> 工作台/提供方`，默认空。登记不会解除跨工作台、私有入口和分层禁令。
+- `pnpm public:check` 运行 TS 7 项目引用构建，当前 cycles 和 policy 各自输出声明至 .cache/public。按文件与 tools/dev/api 核对，任何声明变化均需评审，包括兼容性增加。可用 `git diff --no-index tools/dev/api/policy.txt .cache/public/policy/policy.d.mts` 查看。新增单元时同时更新 tsconfig.modules.json、子项目引用和 public.mts 的比对清单。
+- `tools/dev/assets.json` 按文件分别 gzip 后求和。当前只覆盖本地播放器，预算暂定 4096 字节。应用构建产物落地后按路由登记首屏 JS、CSS 和共享块，重新核定预算并验证生产构建。
+- 架构报告保留最近 30 次本机扫描，按目录展示直接和间接调用方。目录内文件按无向引用分组，独立组多可能意味着职责分散。公共目录超过 20 个文件或 5 组时提醒。维护性问题按文件、规则、消息和出现次数与 tools/dev/debt.json 比较，超出存量即阻断架构检查和完整验证。消除旧问题后同步评审缩减基线。
+- `pnpm perf` 逐项预热，再串行各测 5 次 Node 原生脚本入口。有暂存源码时额外测实际提交检查。目标为日常 300、架构及提交各 500、常规测试 1000、完整验证 4000 毫秒以内。相对上次中位数增加超过 20% 且增加超过 50 毫秒时提示回退。再运行 `pnpm architecture` 刷新报告。耗时受负载与缓存影响，超时或执行失败不会被计作成功。
+- `pnpm knip` 使用本地 Turbo 缓存，`pnpm unused:check` 直接重跑。完整验证仅在同一进程内复用通过的当前依赖图、Import Linter 与 TS 检查，核对输入指纹。原始快照在版本与工作区检查通过后复用静态索引，分析器、锁文件或快照变化时重建或阻断。原版样例每次重放。工具与业务验收范围见 [ADR 0001](../../docs/adr/0001-architecture-checks.md)。
+
+## 性能核对
+
+- `pnpm run doctor` 和 `pnpm doctor:local` 并行查询独立工具与 Chromium，按登记顺序汇总。任何探测失败都保留失败状态。容器验证在同一次 PostgreSQL 会话中执行两组事务，在同一个 Redis 容器命令内核对入队、出队。每次仍使用独立容器和临时数据。
+- 架构报告并行执行依赖扫描、静态诊断与 Git 历史统计。定向回归复用当次工作区检查返回的图。只查看计划时按需单独解析。离线 Chromium 使用最多两个工作进程，各用例的页面、样片和输出互相隔离。
+- `pnpm perf` 评估 Node 入口。比较用户实际等待时间时另测 `pnpm run 脚本名`，记录样本数、范围、缓存和退出状态。变异测试区分缓存、未命中和强制重跑。审计耗时包含网络请求，不缓存安全结论。预览只用合成素材，修复和钩子安装在隔离仓库测量。严格迁移门槛单列未接入项。
+
+## 性质测试与形式化验证
+
+`pnpm test:properties` 测随机输入与状态机。`pnpm formal` 再加 TLC、Lean 审计、Z3 和故障对照。日常检查无需全局 Pstack。见[安装与维护](../../docs/pstack.md)。
+
+## 统一验证
+
+`pnpm verify` 仍运行原工程检查。用 `pnpm verify --help` 查所有命令与副作用。原有脚本可单独运行。示例均在仓库根目录执行。
+
+```sh
+pnpm verify quick
+pnpm verify affected
+pnpm verify workspace CY --dry-run
+pnpm --silent verify feature CY-007 --json
+pnpm verify coverage
+pnpm verify drift
+pnpm verify evidence
+```
+
+- `full` 允许缺新版。`feature` 和 `workspace` 各执行一轮完整迁移验证，再按编号或前缀严格检查登记样例，待定也阻断。跨仓对照、形式化、数据库、性能与联网审计按需单跑。预演只展示命令、范围和潜在副作用，实际增量范围另看 `pnpm affected --plan`。
+- 机器调用用 `pnpm --silent verify 命令 --json`，避免 pnpm 在失败时追加文本。退出码为 0 成功、1 检查失败、2 参数错误、3 环境异常、4 依赖缺失、5 验收阻断、6 超时、7 证据过期或缺失、8 占用。环境和依赖按工具诊断归类，排错须复核日志。
+- 运行记录在 `.cache/verify/<ID>/`，包含 summary.json、run.log 及本轮相关报告。日志仅做基础脱敏，禁止生产凭据、私人素材与直接外传。同组检查互斥，异常中断遗留锁须先核对锁内 PID 和子任务。普通检查限时 300 秒，性能套件限时 600 秒。
+- `coverage` 读取 78 项登记信息，fresh 只表明结果与输入一致。`drift [ID]` 对比指定或最近一次迁移检查的源码、样例、配置、项目技能和文档摘要。review 提醒人工检查未同步文件，无法判定语义等价。过期状态按 unknown 展示。只读查询和预演不留记录。
+- 用 `evidence ID` 查结果，`replay ID` 在当前工作树重跑同一命令并写新记录。按[项目技能](../../.agents/skills/verify-optisensus/SKILL.md)处理失败。CLI 给出复现命令和停止信号，修复由获得授权的 Agent 执行。

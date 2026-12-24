@@ -14,6 +14,7 @@ const owned = new Set(
     '-z',
     '--cached',
     '--others',
+    '--exclude=/references/',
     '--exclude-standard',
     '--',
     '.',

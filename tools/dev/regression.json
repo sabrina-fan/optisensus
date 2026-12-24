@@ -1,0 +1,4 @@
+{
+  "media": ["devices/media/preview.mts", "devices/media/preview.test.mts"],
+  "player": ["devices/media/player.html"]
+}

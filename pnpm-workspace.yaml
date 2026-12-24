@@ -11,3 +11,6 @@ strictPeerDependencies: true
 # Oxfmt 0.59.0 锁定的 2.1.0 命中 GHSA-85c8-ppgw-ccpr 和 GHSA-5gmw-xhrv-c9v3。
 overrides:
   'oxfmt@0.59.0>tinypool': 2.1.2
+  # Stryker 10.2 的间接依赖修复版本，只约束对应的父包。
+  '@stryker-mutator/core@10.2.0>minimatch': 11.0.10
+  'typed-rest-client@2.3.1>qs': 6.16.1

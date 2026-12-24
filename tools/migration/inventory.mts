@@ -1,23 +1,38 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { base, probes, run } from './contracts.mts'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { base, probes, run, runAsync } from './contracts.mts'
 
-type Module = { source: string; dependencies: { resolved: string }[] }
+import { patternViolations } from './patterns.mts'
+import { policyViolations, type SourceModule as Module } from './policy.mts'
 type Graph = Record<string, string[]>
 
-export function checkImports(files: string[], report: string) {
-  // JSON 模式即使有违规也可能退出 0。让 CLI 直接写报告，随后独立校验。
-  run('depcruise', ['-c', `${base}/boundary.cjs`, '-T', 'json', '-f', report, ...files])
+export async function checkImports(
+  files: string[],
+  report: string,
+  allowed: string[] = JSON.parse(readFileSync(base + '/allowed.json', 'utf8')),
+) {
+  // JSON 模式即使有违规也可能退出 0。由独立进程直接写报告，随后独立校验。
+  await runAsync('depcruise', ['-c', `${base}/boundary.cjs`, '-T', 'json', '-f', report, ...files])
   const graph = JSON.parse(readFileSync(report, 'utf8')) as {
     modules: Module[]
-    summary: { violations: { rule: { name: string } }[] }
+    summary: { error: number; violations: { rule: { name: string } }[] }
   }
   const scanned = new Set(graph.modules.map((m) => m.source))
   const missing = files.filter((p) => !scanned.has(p))
   assert(files.length && !missing.length, `依赖扫描不完整 ${missing.join(', ')}`)
+  const extra = [
+    ...policyViolations(graph.modules, allowed),
+    ...files.flatMap((file) => patternViolations(file, readFileSync(file, 'utf8'))),
+  ]
+  if (extra.length) {
+    graph.summary.violations.push(...extra)
+    graph.summary.error += extra.length
+    writeFileSync(report, JSON.stringify(graph, null, 2))
+  }
   const rules = new Set(graph.summary.violations.map((v) => v.rule.name))
   const issue = rules.has('no-snapshot-import') ? '检测到参考源码导入' : '依赖边界违规'
   assert.equal(rules.size, 0, `${issue} ${[...rules].join(', ')}，详见 ${report}`)
+  return graph.modules
 }
 
 // Keep build products, runtimes, vendors and embedded example projects out of

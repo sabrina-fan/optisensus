@@ -13,6 +13,8 @@ dev = [
     "pip-audit",
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
+    "hypothesis>=6.177.3",
+    "z3-solver>=5.5.0.0",
 ]
 
 [tool.uv]
@@ -31,6 +33,13 @@ known_first_party = ["docs", "tools"]
 
 [tool.importlinter]
 root_packages = ["docs", "tools"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "工具与文档不得导入原始快照、中台源码和模型供应商"
+type = "forbidden"
+source_modules = ["docs", "tools"]
+forbidden_modules = ["references", "tc_agent_runtime", "openai", "dashscope", "volcenginesdkarkruntime", "anthropic"]
 
 [[tool.importlinter.contracts]]
 name = "文档与工程工具相互独立"
@@ -44,6 +53,6 @@ ancestors = ["docs", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tools", "docs"]
-norecursedirs = ["node_modules", "references", ".cache", ".venv"]
+norecursedirs = [".hypothesis", "node_modules", "references", ".cache", ".venv"]
 cache_dir = ".cache/pytest"
 addopts = "--strict-config --strict-markers"

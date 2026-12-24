@@ -3,21 +3,24 @@ import { accessSync, constants, mkdirSync, readFileSync, writeFileSync } from 'n
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { checkCompiler, run } from '../migration/contracts.mts'
+import { verifyCompilerVersion, runAsync } from '../migration/contracts.mts'
 
 const full = process.argv.includes('--full')
 const report = process.argv.includes('--report')
-const results: { name: string; detail: string; ok: boolean }[] = []
-function check(name: string, probe: () => string) {
-  try {
-    results.push({ name, detail: probe(), ok: true })
-  } catch (error) {
-    console.error(name, error instanceof Error ? error.message : error)
-    results.push({ name, detail: '未通过，详见终端', ok: false })
-    process.exitCode = 1
-  }
+const jobs: Promise<{ name: string; detail: string; ok: boolean }>[] = []
+function check(name: string, probe: () => string | Promise<string>) {
+  jobs.push(
+    Promise.resolve()
+      .then(probe)
+      .then((detail) => ({ name, detail, ok: true }))
+      .catch((error: unknown) => {
+        console.error(name, error instanceof Error ? error.message : error)
+        process.exitCode = 1
+        return { name, detail: '未通过，详见终端', ok: false }
+      }),
+  )
 }
-const cli = (name: string, ...args: string[]) => run(name, args, '', 10000).trim()
+const cli = async (name: string, ...args: string[]) => (await runAsync(name, args, 10000)).trim()
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
 check('Node.js', () => {
   const expected = readFileSync('.node-version', 'utf8').trim()
@@ -25,12 +28,12 @@ check('Node.js', () => {
   assert.equal(process.versions.node, expected)
   return process.versions.node
 })
-check('pnpm', () => {
-  const version = cli('pnpm', '--version')
+check('pnpm', async () => {
+  const version = await cli('pnpm', '--version')
   assert.equal('pnpm@' + version, manifest.packageManager)
   return version
 })
-check('TypeScript', checkCompiler)
+check('TypeScript', async () => verifyCompilerVersion(await cli('tsc', '--version')))
 check('开发依赖', () => {
   for (const [name, version] of Object.entries(manifest.devDependencies)) {
     const actual = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version
@@ -38,47 +41,60 @@ check('开发依赖', () => {
   }
   return 'Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo'
 })
-check('Python 工具环境', () => {
+check('Python 工具环境', async () => {
   const python = resolve('.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-  return cli('uv', '--version') + ' · ' + cli(python, '--version')
+  return (await Promise.all([cli('uv', '--version'), cli(python, '--version')])).join(' · ')
 })
-check('Python 系统脚本', () => {
-  const version = cli('python3', '--version')
+check('Python 系统脚本', async () => {
+  const version = await cli('python3', '--version')
   assert.match(version, /^Python 3\./)
   return version
 })
-check('FFmpeg / FFprobe', () => {
-  const encoders = cli('ffmpeg', '-hide_banner', '-encoders')
+check('FFmpeg / FFprobe', async () => {
+  const [encoders, scale, ffmpeg, ffprobe] = await Promise.all([
+    cli('ffmpeg', '-hide_banner', '-encoders'),
+    cli('ffmpeg', '-hide_banner', '-h', 'filter=scale'),
+    cli('ffmpeg', '-version'),
+    cli('ffprobe', '-version'),
+  ])
   for (const encoder of ['libx264', 'libvpx', 'aac']) assert(encoders.includes(' ' + encoder + ' '), encoder)
-  assert(cli('ffmpeg', '-hide_banner', '-h', 'filter=scale').includes('reset_sar'), '缺少 scale reset_sar')
-  return cli('ffmpeg', '-version').split(' ')[2] + ' / ' + cli('ffprobe', '-version').split(' ')[2]
+  assert(scale.includes('reset_sar'), '缺少 scale reset_sar')
+  return ffmpeg.split(' ')[2] + ' / ' + ffprobe.split(' ')[2]
 })
 if (full) {
-  check('Git 提交钩子', () => {
-    const path = cli('git', 'config', '--get', 'core.hooksPath')
+  check('Git 提交钩子', async () => {
+    const path = await cli('git', 'config', '--get', 'core.hooksPath')
     assert.equal(path, '.githooks')
     accessSync(path + '/pre-commit', constants.X_OK)
     return path + '/pre-commit'
   })
-  check('两仓抽帧契约', () => cli(process.execPath, 'tools/dev/compare.mts').split('，SHA-256')[0]!)
-  check('Docker / Compose', () => {
+  check(
+    '两仓抽帧契约',
+    async () => (await cli(process.execPath, 'tools/dev/compare.mts')).split('，SHA-256')[0]!,
+  )
+  check('Docker / Compose', async () => {
     const context = process.platform === 'darwin' ? 'colima-optisensus' : 'default'
-    return (
-      cli('docker', '--context', context, 'version', '--format', '{{.Server.Version}}') +
-      ' / ' +
-      cli('docker', 'compose', 'version', '--short') +
-      ' · ' +
-      context
-    )
+    const versions = await Promise.all([
+      cli('docker', '--context', context, 'version', '--format', '{{.Server.Version}}'),
+      cli('docker', 'compose', 'version', '--short'),
+    ])
+    return versions.join(' / ') + ' · ' + context
   })
-  check('Tailscale', () => {
-    assert.equal(JSON.parse(cli('tailscale', 'status', '--json')).BackendState, 'Running')
-    return cli('tailscale', 'version').split('\n')[0]! + ' · 服务运行中'
+  check('Tailscale', async () => {
+    const [status, version] = await Promise.all([
+      cli('tailscale', 'status', '--json'),
+      cli('tailscale', 'version'),
+    ])
+    assert.equal(JSON.parse(status).BackendState, 'Running')
+    return version.split('\n')[0]! + ' · 服务运行中'
   })
 }
 
+const launch = chromium.launch({ timeout: 15000 }).catch((error: unknown) => ({ error }))
+const results = await Promise.all(jobs)
 try {
-  const browser = await chromium.launch({ timeout: 15000 })
+  const browser = await launch
+  if ('error' in browser) throw browser.error
   try {
     results.push({ name: 'Chromium', detail: browser.version(), ok: true })
     if (report) {

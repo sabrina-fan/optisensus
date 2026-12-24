@@ -24,11 +24,11 @@ pnpm --silent migration:preview ./contracts.mts ./example.mts tools/migration/pr
 
 ## 结果与范围
 
-验收核对仓库锁定的 TS 7 版本，并逐张校验 7 个时间点的 PNG 画面。
+核对锁定的 TS 7 版本及 7 个时间点的 PNG 画面。输出位于 `.cache/migration/`。
 
-在 `.cache/migration/` 查看本地生成物。`plan.json` 含 66 项功能和 12 项后端能力。`dependencies.json` 记录自有 JS/TS 导入。`references.json` 记录无限画布公开版 `web/src`、CY·Studio 和即梦各自 `app` 的应用内 JS/TS 引用和 Python 同目录静态导入。动态拼接、其他语言、构建产物及系统依赖仍需单独核对。
+- `plan.json` 含 66 项功能和 12 项后端能力。`dependencies.json` 列自有 JS/TS 导入。`references.json` 列无限画布公开版 `web/src`、CY·Studio 和即梦 `app` 内的 JS/TS 引用及 Python 同目录静态导入。动态路径、其他语言、构建产物和系统依赖另查。
 
-`verify` 和 `gate` 刷新 `index.html` 和 `results.json`。前者可以按编号和状态筛选，后者记录差异。浏览器测试检查报告和已有播放器，生成 `report.png`、`player.png`。命令退出码才反映本轮执行是否成功。`plan` 不刷新上次验收结果。
+- `verify` 和 `gate` 刷新可按编号和状态筛选的 `index.html` 及差异记录 `results.json`。浏览器测试生成报告和播放器截图 `report.png`、`player.png`。以退出码判定本轮成败，`plan` 不刷新验收结果。
 
 | 编号 | 原版回放范围 |
 |---|---|
@@ -42,7 +42,10 @@ pnpm --silent migration:preview ./contracts.mts ./example.mts tools/migration/pr
 
 ## 黄金样本与交付判断
 
-按[架构手册第 13 章](../../docs/Optisensus.html#s13)先给每条行为分类，在[工单](../../docs/to-do-list.md#工单验收模板)记录版本、输入、独立预期、证据和适用边界。样例文件仍使用下文的现有格式。规范化字段、误差单位和容差须在看新版结果之前约定。当前适配器做精确比较，视觉、音频及模型质量另行测试，不能用恒定返回值代替真实执行。
+1. 按编号追溯对应工作台原版入口、处理、输出和副作用，记录版本、源码路径、符号或行号。共用能力逐台核对调用和差异。仅见适配器、说明或占位时标证据缺口。
+2. 按[第 13 章](../../docs/Optisensus.html#s13)区分保留、调整、暂缓、取消与新增。待定项不变。单列已确认的 Web 适配与范围变更，保留各台流程、参数与结果格式。只改已确认缺陷，按[工单模板](../../docs/to-do-list.md#工单验收模板)记录触发条件、原结果、预期依据和回归用例。证据不足保留原行为并询问。
+3. 先定公开入口和可观察结果。保留项先录原版特征与黄金样本，按下文格式注明来源、版本、输入、独立预期、证据和适用边界。预先约定规范化字段、误差单位与容差。禁止用新版重录预期。新增和调整按确认规格验收，变更保留旧证据、差异和确认依据。
+4. 逐条测试和实现，勿一次写完所有模块的测试。适配器精确比较，视觉、音频和模型质量另测。非确定性结果按预定质量指标和人工复核判定，禁止以恒定返回值代替真实执行。
 
 以 JM-005 为例，先用 `pnpm migration:plan JM-005` 查看样例，再运行 `pnpm migration:verify` 确认旧结果可复现。用新版公开入口逐条完成失败测试和实现，再运行 `pnpm migration:gate JM-005`。缺适配器、环境异常和实际行为错误分别报告。工具级阻断不能替代行为测试的首次预期失败。
 

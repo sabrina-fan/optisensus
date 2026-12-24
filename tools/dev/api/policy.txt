@@ -1,0 +1,17 @@
+export type SourceModule = {
+    source: string;
+    dependencies: {
+        module: string;
+        resolved: string;
+        couldNotResolve?: boolean;
+    }[];
+};
+export declare function policyViolations(modules: SourceModule[], allowed?: readonly string[]): {
+    from: string;
+    to: string;
+    via?: string;
+    rule: {
+        name: string;
+        severity: string;
+    };
+}[];

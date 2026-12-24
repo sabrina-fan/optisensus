@@ -15,6 +15,26 @@
       ],
       "env": ["NODE_OPTIONS"],
       "outputs": []
+    },
+    "//#mutation:run": {
+      "inputs": [
+        "package.json",
+        "tsconfig.json",
+        "turbo.json",
+        "stryker.config.json",
+        "vitest.config.mts",
+        "tools/dev/mutation.config.mts",
+        "tools/dev/mutation.mts",
+        "tools/dev/cycles.test.mts",
+        "tools/migration/cycles.mts"
+      ],
+      "env": ["NODE_OPTIONS", "CI", "NODE_ENV"],
+      "outputs": [".cache/mutation/index.html", ".cache/mutation/incremental.json"]
+    },
+    "//#unused:check": {
+      "inputs": ["$TURBO_DEFAULT$", "tools/contract-gen/**", "!references/**", "!docs/**/*.xlsx"],
+      "env": ["NODE_OPTIONS", "NODE_ENV", "CI"],
+      "outputs": []
     }
   },
   "globalDependencies": [".node-version", "pnpm-workspace.yaml", "pnpm-lock.yaml"]

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Optisensus · 架构检查</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6f9;
+      color: #152842;
+      font: 14px/1.6 system-ui;
+    }
+    main {
+      max-width: 1120px;
+      margin: auto;
+      padding: 32px 20px;
+    }
+    header,
+    section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    small,
+    p {
+      color: #536581;
+    }
+    small {
+      letter-spacing: 1px;
+    }
+    article {
+      background: white;
+      border: 1px solid #dde5ec;
+      border-radius: 14px;
+      padding: 19px;
+      margin-top: 16px;
+      min-width: 0;
+      flex: 1;
+    }
+    b {
+      display: block;
+      font-size: 26px;
+    }
+    em {
+      font-style: normal;
+      color: #007261;
+      background: #dcf5ec;
+      padding: 7px 16px;
+      border-radius: 30px;
+    }
+    .grid,
+    .map {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .map {
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      text-align: center;
+      padding: 22px 0;
+      color: #197e78;
+    }
+    .map div {
+      background: #f0f5f9;
+      color: #263e59;
+      padding: 12px;
+      border-radius: 8px;
+      white-space: pre-line;
+    }
+    .map #focus {
+      background: #16375b;
+      color: white;
+    }
+    select {
+      font: inherit;
+      padding: 6px;
+      color: inherit;
+      border: 1px solid #ccd7df;
+      border-radius: 6px;
+    }
+    .row {
+      padding: 8px 0;
+      border-top: 1px solid #e8eff4;
+      overflow-wrap: anywhere;
+      font:
+        13px/1.6 ui-monospace,
+        monospace;
+    }
+    h2 + p,
+    .rows {
+      margin-top: 6px;
+    }
+    .warn {
+      color: #a14b0a;
+    }
+    .two {
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 750px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .two,
+      .map {
+        grid-template-columns: 1fr;
+      }
+      .map span {
+        transform: rotate(90deg);
+      }
+    }
+    #trend {display:flex;align-items:flex-end;height:98px;gap:4px;margin:14px 0}
+    #trend button {flex:1;min-width:0;padding:0;border:none;min-height:6px;border-radius:4px 4px 0 0;background:#9db4ce;cursor:pointer}
+    #trend button:hover, #trend button[aria-pressed=true]{background:#08776a}
+    #sample,#impact,#stats {overflow-wrap:anywhere}
+    #impact {color:#0e655b;margin-top:6px}
+    #trend button:focus-visible{outline:3px solid #c16409}
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>OPTISENSUS　/　工程质量</small>
+        <h1>架构检查</h1>
+        <p id="scope"></p>
+      </div>
+      <em>✓　静态边界通过</em>
+    </header>
+    <div class="grid" id="cards"></div>
+    <div class="grid two">
+      <article>
+        <section><h2>本机趋势</h2><select id="metric" aria-label="趋势指标"><option value="issues">可维护性问题</option><option value="edges">目录依赖数</option><option value="percent">重复率</option></select></section>
+        <div id="trend"></div><p id="sample"></p>
+      </article>
+      <article><section><h2>检查耗时</h2><small>Node 入口 · 5 次中位数 / 目标 · 毫秒</small></section><div class="rows" id="speed"></div></article>
+    </div>
+    <article>
+      <section>
+        <h2>目录依赖图　·　JS / TS</h2>
+        <select aria-label="切换目录"></select>
+      </section>
+      <div class="map">
+        <div id="left"></div>
+        <span>⟶</span>
+        <div id="focus"></div>
+        <span>⟶</span>
+        <div id="right"></div>
+      </div>
+      <p id="stats"></p><p id="impact"></p><div id="shared" class="warn"></div>
+    </article>
+    <article>
+      <h2>架构变化 · JS / TS</h2>
+      <p id="delta"></p>
+      <div class="rows warn" id="growth"></div>
+      <details>
+        <summary>查看目录依赖变化</summary>
+        <div id="directoryEdges"></div>
+      </details>
+      <details>
+        <summary>查看文件依赖变化</summary>
+        <div id="edges"></div>
+      </details>
+    </article>
+    <div class="grid two">
+      <article>
+        <h2>修改频繁的文件</h2>
+        <p id="history"></p>
+        <div class="rows" id="hot"></div>
+      </article>
+      <article>
+        <h2>经常一起修改</h2>
+        <p>至少共同修改两次，排除超过 15 个自有源码文件的大批修改。</p>
+        <div class="rows" id="pairs"></div>
+      </article>
+    </div>
+    <article>
+      <h2>重复片段</h2>
+      <p>达到 5 行且 50 个词元，仅提示人工核对。</p>
+      <div class="rows" id="clones"></div>
+    </article>
+    <article>
+      <h2>可维护性提醒</h2>
+      <p>标记本次改动涉及的文件，同一文件可能有多条提醒。</p>
+      <div class="rows" id="issues"></div>
+    </article>
+  </main>
+  <script>
+    const d=/*REPORT*/;
+    const el=id=>document.getElementById(id)
+    const add=(parent,tag,value)=>{const node=document.createElement(tag);node.textContent=value;parent.append(node);return node}
+    const pct=n=>n===null?'—':n.toFixed(2)+'%'
+    el('scope').textContent='自有源码 '+d.files+' 个文件 · jscpd 计入 '+d.eligible+' 个 · '+(d.base?'比较基准 '+d.base.slice(0,8):'缺少比较基准')
+    function card(title,value,info,warn){
+     const panel=add(el('cards'),'article','')
+     add(panel,'p',title)
+     if(add(panel,'b',value)&&warn)panel.querySelector('b').className='warn'
+     add(panel,'p',info)
+    }
+    card('依赖目录',d.graph.length,'仅计算仓库内的引用')
+    card('全量重复率',pct(d.percent),d.clones.length+' 对重复片段')
+    card('新增行重复率',pct(d.delta.percent),d.delta.added?d.delta.repeated+' / '+d.delta.added+' 行 · 建议 ≤ '+d.threshold+'%':'没有可比较的新增行',d.delta.percent>d.threshold)
+    card('可维护性提醒',d.issues.length,'涉及 '+new Set(d.issues.map(x=>x.file)).size+' 个文件',d.issues.length)
+    if(d.debt.length){const status=document.querySelector('em');status.className='warn';status.textContent='新增问题 '+d.debt.length+' 项 · 未通过'}
+    const metric=el('metric')
+    metric.onchange=()=>{
+      const chart=el('trend')
+      chart.replaceChildren()
+      const key=metric.value
+      const max=Math.max(.01,...d.trend.map(t=>t[key]))
+      for(const t of d.trend){
+        const bar=add(chart,'button','')
+        bar.style.height=Math.max(5,t[key]/max*100)+'%'
+        bar.title=new Date(t.at).toLocaleString('zh-CN')+'　'+(key==='percent'?pct(t[key]):t[key])
+        bar.setAttribute('aria-label',bar.title)
+        bar.onclick=()=>{
+          for(const other of chart.children)other.setAttribute('aria-pressed',String(other===bar))
+          el('sample').textContent=bar.title+'　·　最近 '+d.trend.length+' 次本机扫描'
+        }
+      }
+      chart.lastElementChild.click()
+    }
+    metric.onchange()
+    for(const [name,t] of Object.entries(d.performance)){
+      const row=add(el('speed'),'div',name+'　'+t.median+' / '+t.limit+'　'+(t.over?'超出目标':'达标')+(t.regressed?' · 较上次回退':''))
+      row.className=t.over||t.regressed?'row warn':'row'
+    }
+    if(!el('speed').children.length)el('speed').textContent='运行 pnpm perf 后重建报告'
+    const select=document.querySelector('[aria-label="切换目录"]')
+    for(const group of d.graph)add(select,'option',group.name)
+    select.onchange=()=>{
+     const g=d.graph[select.selectedIndex]
+     el('left').textContent='引用该目录 · '+g.incoming.length+'\n'+(g.incoming.join('\n')||'—')
+     el('focus').textContent=g.name
+     el('right').textContent='该目录引用 · '+g.outgoing.length+'\n'+(g.outgoing.join('\n')||'—')
+     const m=d.modules.find(x=>x.name===g.name)
+     el('stats').textContent='出向依赖占比 '+pct(g.instability)+'　·　'+m.files+' 个文件，目录内分为 '+m.components+' 个连通分量，仅作内聚度参考。'
+     const callers=new Set([g.name])
+     for(const item of callers)for(const caller of d.graph.find(x=>x.name===item).incoming)callers.add(caller)
+     callers.delete(g.name)
+     el('impact').textContent='直接和间接影响　'+([...callers].join('、')||'暂无其他目录')
+     el('shared').textContent=d.modules.filter(m=>m.warning).map(m=>'请检查公共目录职责 '+m.name).join('、')
+    }
+    select.onchange()
+    el('history').textContent='当前可见的 '+d.commits+' 次相关非合并提交，最多 100 次。'
+    function rows(id,items){for(const item of items.length?items:['暂无记录'])add(el(id),'div',item).className='row'}
+    const changes=d.changeset
+    if(changes) {
+      const dirs=changes.directories
+      el('delta').textContent='目录依赖新增 '+dirs.added.length+'、移除 '+dirs.removed.length+'　·　文件依赖新增 '+changes.added.length+'、移除 '+changes.removed.length
+      if(dirs.growth.length) rows('growth',dirs.growth.map(g=>g.name+' 的出向依赖从 '+g.before+' 增至 '+g.after))
+      else { el('growth').classList.remove('warn'); el('growth').textContent='没有目录增加对外依赖数量' }
+      rows('directoryEdges',[...dirs.added.map(e=>'＋ '+e),...dirs.removed.map(e=>'－ '+e)])
+      el('directoryEdges').parentElement.hidden=!(dirs.added.length+dirs.removed.length)
+      rows('edges',[...changes.added.map(e=>'＋ '+e),...changes.removed.map(e=>'－ '+e)])
+    }else{
+      el('delta').textContent='无可用基准，仅展示当前依赖'
+      el('edges').parentElement.hidden=true
+    }
+    for(const [id,list] of [['hot',d.hotspots],['pairs',d.pairs]])rows(id,list.map(([file,n])=>n+' 次　'+file))
+    rows('clones',d.clones.map(pair=>pair.map(x=>x.name+':'+x.start+'–'+x.end).join(' ↔ ')))
+    rows('issues',d.issues.map(x=>(x.changed?'[改动文件] ':'')+x.file+':'+x.line+'　'+x.code+'　'+x.message))
+  </script>
+</html>

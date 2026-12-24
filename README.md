@@ -1,12 +1,12 @@
 # Optisensus
 
-三个独立 Web 工作台一次完整交付。Optisensus 和 `tc-agent-runtime` 并行开发，完整保留 66 个功能编号和 12 项后端能力。候选项由项目负责人确认是否纳入，已确认范围全部验收通过后统一发布。共用操作由中台执行，工作台专属能力留在业务仓。抽帧、隔离和单模板出片仅用于联调。完整放行条件见[第 13 章](docs/Optisensus.html#s13)。Langfuse 仅用于 Agent 评测，普通日志、运行监控与用量记录独立保存。当前仓库保存设计、任务与开发参考源码，Web 平台仍在规划阶段。
+三个独立 Web 工作台仍在规划，仓库保存设计、任务与参考源码。Optisensus 与 `tc-agent-runtime` 并行开发，中台执行共用操作，专属能力留在业务仓。保留 66 个功能编号和 12 项后端能力，负责人确认候选项，全部确认范围通过后[一次发布](docs/Optisensus.html#s13)。抽帧、隔离和单模板出片仅用于联调。Langfuse 仅评测 Agent，普通日志、监控与用量独立保存。
 
-业务源码继续使用 TypeScript。根目录 [tsconfig.json](tsconfig.json) 已启用 `strict` 和全部 8 个额外选项。安装依赖后运行 `pnpm typecheck`，使用 TS 7.0.2 增量检查，不生成 JS。当前覆盖 `type-tests/` 和 `devices/media/` 下的 TypeScript，排除 `references/` 原始快照。中台新增代码和现有 SCRM 的范围见[第 14 章](docs/Optisensus.html#s14)。
+业务用 TypeScript。[配置](tsconfig.json)启用 `strict` 及 8 个额外选项。安装后 `pnpm typecheck` 以 TS 7.0.2 增量检查 `type-tests/`、`devices/media/` 的 TS，排除 `references/`，不生成 JS。中台与 SCRM 范围见[第 14 章](docs/Optisensus.html#s14)。
 
 ## 纯 Web 工作台与服务端执行
 
-员工使用 Windows 或 macOS 浏览器，无需安装客户端、浏览器扩展或本地模型。网页负责编辑、授权选材、上传、预览和下载。素材进入 COS 后由 Linux 服务端处理，关闭网页不影响已受理且输入齐备的任务。代码仓库中的本地开发工具不随产品分发。
+员工用 Windows 或 macOS 浏览器编辑、授权选材、上传、预览和下载，免装客户端、扩展和本地模型。素材入 COS 后由 Linux 处理。任务已受理且输入齐备时可关页。开发工具不随产品分发。
 
 [第 7 章](docs/Optisensus.html#s07)明确固定工作流直接调用 API。即梦工作台由业务后端编排 Seedance 视频生成，无需个人即梦账号、网页自动化或专用 Agent。动态工具选择和多轮创作才使用 Agent。[第 12 章](docs/Optisensus.html#s12)列出 14 项原版能力的去向，标记真人参考、后台目录扫描与自动落盘的差异。CY·Studio 暂不开发微信视频号、抖音、腾讯妙思的图书对标查找，保留图书剪辑、一键出片和用户提供的参考片分析。待确认项见[开发待办](docs/to-do-list.md)。
 
@@ -16,7 +16,7 @@
 
 ## 本地视频预览工具
 
-以下仅供开发和离线对照。直接打开 [本地预览页](devices/media/player.html)，点「选择视频」即可在浏览器内播放本机支持的文件、拖动取帧和保存 PNG。仅保留最近六张截图。无需启动服务，页面不上传视频。
+开发和离线对照用[本地预览页](devices/media/player.html)，无需服务，不上传。点「选择视频」播放浏览器支持的本机文件，拖动取帧并保存 PNG，列表保留最近六张。
 
 大文件可用下面的命令生成低分辨率代理。需 Node.js 26 和带 libx264、AAC、scale reset_sar 的 FFmpeg，集成测试还需 FFprobe。已在 macOS、Node 26.14、FFmpeg 9.1 验证。
 
@@ -30,7 +30,7 @@ node devices/media/preview.mts "/path/to/video.mp4"
 
 ## 重写前的行为测试
 
-每次迁移一个可验收的行为。先记录原版特征与黄金样本，再按确认的规格逐条测试和实现。见[迁移验收](docs/Optisensus.html#s13)、[测试方法](docs/Optisensus.html#s14)、[工单模板](docs/to-do-list.md#工单验收模板)和[命令说明](tools/migration/README.md)。日常检查通过不能代替新版功能验收。
+逐条记录原版特征和黄金样本，再按确认规格测试、实现。[日常检查](tools/dev/README.md)通过仍须[迁移验收](docs/Optisensus.html#s13)。见[测试方法](docs/Optisensus.html#s14)、[工单模板](docs/to-do-list.md#工单验收模板)和[迁移命令](tools/migration/README.md)。
 
 ## 项目入口
 

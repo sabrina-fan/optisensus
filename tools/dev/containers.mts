@@ -1,3 +1,4 @@
+import { ownershipProbe } from './ownership-probe.mts'
 import assert from 'node:assert/strict'
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -65,24 +66,34 @@ try {
   await compose('up', '--wait', '--wait-timeout', '60')
   const sql =
     'BEGIN; CREATE TEMP TABLE probe (v int); INSERT INTO probe VALUES (42); SELECT v FROM probe; ROLLBACK;'
-  assert.equal(
-    await compose(
-      'exec',
-      '-T',
-      'postgres',
-      'psql',
-      '-U',
-      'postgres',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-Atq',
-      '-c',
-      sql,
-    ),
-    '42',
+  const rows = await compose(
+    'exec',
+    '-T',
+    'postgres',
+    'psql',
+    '-U',
+    'postgres',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-Atq',
+    '-c',
+    sql,
+    '-c',
+    ownershipProbe(),
   )
-  assert.equal(await compose('exec', '-T', 'redis', 'redis-cli', 'RPUSH', 'probe', project), '1')
-  assert.equal(await compose('exec', '-T', 'redis', 'redis-cli', 'LPOP', 'probe'), project)
+  assert.deepEqual(rows.split(/\r?\n/), ['42', ...Array.from({ length: 6 }, () => '2')])
+  console.log('PostgreSQL 三模块各自读写通过，30 次越权操作均被拒绝。')
+  const queue = await compose(
+    'exec',
+    '-T',
+    'redis',
+    'sh',
+    '-ec',
+    'redis-cli -e RPUSH probe "$1" && redis-cli -e LPOP probe',
+    'probe',
+    project,
+  )
+  assert.deepEqual(queue.split(/\r?\n/), ['1', project])
 } catch (error) {
   if (!interrupted) failures.push(error)
 } finally {

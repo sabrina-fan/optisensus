@@ -1,0 +1,71 @@
+import { plan, help } from './verify-plan.mts'
+import { test, expect } from 'vitest'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { resolve, join } from 'node:path'
+
+async function execute(cwd: string, args: string[]) {
+  const child = spawn(process.execPath, [resolve('tools/dev/verify.mts'), ...args, '--json'], {
+    cwd,
+    timeout: 5000,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const chunks: Buffer[] = []
+  child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
+  const [exit] = await once(child, 'close')
+  return { ...JSON.parse(Buffer.concat(chunks).toString()), exit }
+}
+const cli = (...args: string[]) => execute(process.cwd(), args)
+test.concurrent('预演不启动检查，未知参数和未登记编号明确失败', async () => {
+  expect(await cli('feature', 'JM-005', '--dry-run')).toMatchObject({
+    exit: 0,
+    status: 'planned',
+    selection: ['JM-005'],
+  })
+  expect(plan(['workspace', 'CY', '--dry-run']).selection).toHaveLength(20)
+  expect(() => plan(['feature', 'CY-999', '--dry-run'])).toThrow(/未登记/)
+  expect((await cli('quick', '--unknown')).exit).toBe(2)
+  expect(help.commands.full).toBeTruthy()
+})
+test.concurrent('覆盖清单包含全部编号与对照入口，严格区分原版和新版', async () => {
+  const report = await cli('coverage')
+  expect(report.features).toHaveLength(78)
+  expect(report.features.find((f: { id: string }) => f.id === 'JM-005')).toMatchObject({
+    samples: expect.any(Number),
+    adapter: 'tools/migration/targets/JM-005.mts',
+    source: expect.stringContaining('balanced_segments'),
+  })
+  expect(report.features.filter((f: { pending: boolean }) => f.pending)).toHaveLength(4)
+  expect((await cli('replay', '../../package.json')).exit).toBe(2)
+})
+
+test.concurrent('隔离仓库的命令失败保留证据，修复后只复跑同一入口', async () => {
+  const { mkdtempSync, writeFileSync, rmSync, existsSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { execFileSync } = await import('node:child_process')
+  const cwd = mkdtempSync(join(tmpdir(), 'verify-test-'))
+  try {
+    const call = (...args: string[]) => execute(cwd, args)
+    const pkg = join(cwd, 'package.json')
+    writeFileSync(pkg, JSON.stringify({ scripts: { 'contract:compare': 'node demo.cjs' } }))
+    writeFileSync(join(cwd, 'demo.cjs'), "console.error('fixture failure');process.exit(1)")
+    execFileSync('git', ['init', '-q'], { cwd, timeout: 2000 })
+    expect((await call('contract', '--dry-run')).status).toBe('planned')
+    expect(existsSync(join(cwd, '.cache'))).toBe(false)
+    const failed = await call('contract')
+    expect(failed.exit).toBe(1)
+    const info = call('evidence', failed.id)
+    writeFileSync(join(cwd, '.cache/verify/contract.lock'), 'fixture')
+    expect((await call('contract')).exit).toBe(8)
+    expect((await info).record.status).toBe('failed')
+    rmSync(join(cwd, '.cache/verify/contract.lock'))
+    writeFileSync(join(cwd, 'demo.cjs'), "console.log('fixed')")
+    expect(await call('replay', failed.id)).toMatchObject({ exit: 0, previous: failed.id, status: 'passed' })
+  } finally {
+    rmSync(cwd, { force: true, recursive: true })
+  }
+})
+test.concurrent('历史证据按指定批次核查，缺失时不冒用其他批次', async () => {
+  expect(await cli('drift', 'a'.repeat(32))).toMatchObject({ exit: 7, status: 'stale', baseline: null })
+  expect(() => plan(['drift', '../x'])).toThrow(/ID/)
+})
