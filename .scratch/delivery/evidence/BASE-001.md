@@ -1,6 +1,6 @@
 # BASE-001 · 两仓独立构建、启动与回退（双仓本地验收）
 
-版本　Optisensus 工作树基于提交 4a814f9（未提交，发布快照标记 dirty），2026-12-23。Node 26.14.0、pnpm 11.21.0、TypeScript 7.0.2；业务 API 锁定 @nestjs/common、@nestjs/core、@nestjs/platform-fastify 12.3.2、fastify 5.12.7、reflect-metadata 0.2.2、rxjs 7.8.2；Web 锁定 next 16.5.3、react/react-dom 19.3.1。
+版本　2026-12-24 独立复验 Optisensus 945d6d7 与 tc-agent-runtime 1fc4e7be。初测基于 4a814f9 工作树。Node 26.14.0、pnpm 11.21.0、TypeScript 7.0.2；业务 API 锁定 @nestjs/common、@nestjs/core、@nestjs/platform-fastify 12.3.2、fastify 5.12.7、reflect-metadata 0.2.2、rxjs 7.8.2；Web 锁定 next 16.5.3、react/react-dom 19.3.1。
 
 复跑　本仓：包管理器命令 `pnpm` 子命令 `install --frozen-lockfile --ignore-scripts`、`pnpm typecheck`、`pnpm --filter @optisensus/api test`、`pnpm --filter @optisensus/web build`、`BASE001_SCREENSHOT_DIR=.scratch/delivery/evidence/base-001 pnpm --filter @optisensus/web test`、`pnpm exec vitest run tools/dev/release.test.mts`、`pnpm release:build base-001-a`、`pnpm release:activate base-001-a`、`pnpm release:build base-001-b`、`pnpm release:activate base-001-b`、`pnpm release:rollback`、`node .cache/base-001/verify-release.mts <预期版本>`、`node --test tools/migration/layers.test.mts`、`pnpm check`、`pnpm knip`、`pnpm architecture`、`pnpm verify`。运行记录在 `.cache/base-001/`（首败 `first-fail-*.log`、重评红测 `red-*.log`、当前 `*-final.log`、`release-test.log` 与 `release-*.log`）。
 
@@ -87,15 +87,19 @@
 
 ## 双仓本机验收 · 2026-12-24
 
-主线程用 Optisensus 4a814f9 和 tc-agent-runtime 422efca1 的未提交工作树补测。此记录更新上方单仓阶段的待联调结论。中台目录执行 `node platform/scripts/verify.mjs` 通过 9 阶段，`node platform/scripts/verify-media-image.mjs` 通过 4 阶段。Colima arm64 验证 FFmpeg、FFprobe、只读根目录、512 MiB 临时盘和禁网。中台只修改 platform 与工作区依赖，不引入 SCRM 路由、配置或队列。构建和回退细节见中台 platform/README.md。
+先用工作树补测，再从上方两个提交独立取出代码，按锁文件离线安装，分别生产构建，并从浏览器复验。中台只安装 platform/api 和 platform/workers/media。此记录更新上方单仓阶段的待联调结论。中台目录执行 `node platform/scripts/verify.mjs` 通过 9 阶段，`node platform/scripts/verify-media-image.mjs` 通过 4 阶段。Colima arm64 验证 FFmpeg、FFprobe、只读根目录、512 MiB 临时盘和禁网。中台只修改 platform 与工作区依赖，不引入 SCRM 路由、配置或队列。构建和回退细节见中台 platform/README.md。
 
 本机用 Node 分别启动中台 platform/workers/media 与 platform/api 的 dist/main.js，业务 apps/api/dist/main.js 和 apps/web/scripts/start.mts。按顺序监听回环地址 43610～43613。依次用 PLATFORM_WORKER_URL、TC_PLATFORM_BASE_URL、OPTISENSUS_API_BASE_URL 指向前一进程，浏览器只允许访问业务 Web。页面与业务日志核对完整 traceId，中台在线的三次同时核对中台日志。
 
 | 操作 | 页面结果 | traceId 前八位 |
 |---|---|---|
-| 打开首页 | 服务正常 | b78d4b52 |
-| 单停 Worker 后重试 | 执行进程未就绪 | 93708edd |
-| 再停中台 API 后重试 | 中台服务不可用 | 5c563418 |
-| 重启 Worker 和中台 API 后重试 | 服务正常 | ac747f8f |
+| 打开首页 | 服务正常 | 007c4f3c |
+| 单停 Worker 后重试 | 执行进程未就绪 | a68f1ae0 |
+| 再停中台 API 后重试 | 中台服务不可用 | b285c6b2 |
+| 重启 Worker 和中台 API 后重试 | 服务正常 | f1aad953 |
 
-截图按顺序见 base-001/pair0.png 至 pair3.png。四个进程均已关闭。此处仅验收本地启动与回退，未部署、未使用真实业务数据。并发变更的全仓质量检查另行复跑。
+截图按顺序见 base-001/pair0.png 至 pair3.png。四个进程均已关闭。此处仅验收本地启动与回退，未部署、未使用真实业务数据。干净副本运行 `pnpm verify full` 通过（e3b3e4f2e2084fd3a3512741236c4a18）。新版业务验收仍为 0/78。
+
+## 前期评审复核
+
+sunwentong MacBook 的 agy Gemini Helium XHigh 审查开发快照。第 1、2 项分别复现构建失败导致活动版本不一致、异常载荷误报就绪。新增构建失败重试、回退、加载态和错误响应测试。第 5～8、12、13、15 项补充模块边界、探针日志、强退退出码、异常响应、发布信息及隔离验证。保留中台两个可独立部署的产物，不因少量重复引入跨包运行时依赖。合成回退不证明线上无停机发布。
