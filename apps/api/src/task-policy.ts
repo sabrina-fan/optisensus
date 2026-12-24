@@ -1,63 +1,18 @@
 import { isIdentifier } from './access-policy.js'
-import type { MediaTime, OutputSizing, OutputSpec, SelectionPolicy } from './mp-003-contract.js'
-import { canonicalJson, MP003_CONTRACT, sha256Hex } from './mp-003-contract.js'
+import { parseFrameContext, type TaskFrameContext } from './frame-context.js'
+import {
+  canonicalJson,
+  MP003_CONTRACT,
+  sha256Hex,
+  type MediaTime,
+  type OutputSizing,
+  type OutputSpec,
+  type SelectionPolicy,
+} from './mp-003-contract.js'
 import type { EventRecord, OutboxRecord, TaskRecord } from './task-records.js'
+import { TaskError, type TaskRequest, type TaskRetryPolicy } from './task-request-types.js'
 
-export type TaskRetryPolicy = {
-  readonly maxAttempts: number
-  readonly baseDelayMs: number
-  readonly maxDelayMs: number
-  readonly retryOn: readonly string[]
-}
-
-export type TaskRequest = {
-  readonly contractVersion: '0.2.0'
-  readonly taskKind: string
-  readonly operation: 'media.frame'
-  readonly source: {
-    readonly assetId?: string
-    readonly versionId: string
-    readonly sha256: string
-    readonly byteSize: number
-    readonly objectVersion: string
-    readonly authorizationExpiresAt: string
-    readonly width?: number
-    readonly height?: number
-  }
-  readonly selection: SelectionPolicy
-  readonly output: OutputSpec
-  readonly write: { readonly contentType: 'image/jpeg' | 'image/png'; readonly maxBytes: number }
-  readonly retryPolicy: TaskRetryPolicy
-  readonly requiresApproval: boolean
-}
-
-export type TaskErrorCode =
-  | 'INVALID_INPUT'
-  | 'TASK_NOT_FOUND'
-  | 'INTENT_CONFLICT'
-  | 'APPROVAL_NOT_PENDING'
-  | 'TASK_ALREADY_TERMINAL'
-  | 'AUTHORIZATION_CONFLICT'
-  | 'PRICING_RULE_MISSING'
-  | 'BUDGET_ACCOUNT_MISSING'
-  | 'BUDGET_EXCEEDED'
-  | 'BUDGET_LIMIT_BELOW_USED'
-  | 'BUDGET_ACCOUNT_INCONSISTENT'
-  | 'BUDGET_CONFLICT'
-  | 'RESERVATION_NOT_FOUND'
-  | 'RESERVATION_NOT_SETTLED'
-  | 'REVERSAL_EXCEEDS_SETTLED'
-  | 'LEDGER_IDEMPOTENCY_CONFLICT'
-
-export class TaskError extends Error {
-  override readonly name = 'TaskError'
-  readonly code: TaskErrorCode
-
-  constructor(code: TaskErrorCode, message: string) {
-    super(message)
-    this.code = code
-  }
-}
+export { TaskError, type TaskRequest, type TaskRetryPolicy } from './task-request-types.js'
 
 const SHA256 = /^[0-9a-f]{64}$/u
 const TASK_KIND = /^[a-z][a-z0-9_-]{0,63}$/u
@@ -266,6 +221,10 @@ function parseHeader(
   }
 }
 
+function parseOptionalFrameContext(input: Record<string, unknown>): TaskFrameContext | null | undefined {
+  return input.frameContext === undefined ? undefined : (parseFrameContext(input.frameContext) ?? null)
+}
+
 function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractVersion'> | undefined {
   const header = parseHeader(input)
   if (header === undefined) return undefined
@@ -277,6 +236,8 @@ function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractV
   if (source === undefined) return undefined
   const write = parseWrite(input.write, output)
   if (write === undefined) return undefined
+  const frameContext = parseOptionalFrameContext(input)
+  if (frameContext === null) return undefined
   const retryPolicy = parseRetryPolicy(input.retryPolicy)
   if (retryPolicy === undefined) return undefined
   return {
@@ -288,11 +249,14 @@ function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractV
     write,
     retryPolicy,
     requiresApproval: header.requiresApproval,
+    ...(frameContext === undefined ? {} : { frameContext }),
   }
 }
 
 export function parseTaskRequest(input: unknown): { request: TaskRequest; digest: string } {
-  if (!isRecord(input) || !exactKeys(input, ENVELOPE_KEYS, ['requiresApproval'])) invalid()
+  if (!isRecord(input) || !exactKeys(input, ENVELOPE_KEYS, ['requiresApproval', 'frameContext'])) {
+    invalid()
+  }
   if (input.contractVersion !== MP003_CONTRACT.version) invalid()
   const core = parseCore(input)
   if (core === undefined) invalid()

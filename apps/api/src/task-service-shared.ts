@@ -21,6 +21,9 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   RESERVATION_NOT_SETTLED: { status: 409, message: '仅已结算预留可冲正' },
   REVERSAL_EXCEEDS_SETTLED: { status: 409, message: '冲正金额超过可冲正结算额' },
   LEDGER_IDEMPOTENCY_CONFLICT: { status: 409, message: '账本幂等键对应不同冲正请求' },
+  ATTACHMENT_LIMIT_REACHED: { status: 409, message: '图片已满 3 张，不能附上当前帧' },
+  PROJECT_REVISION_STALE: { status: 409, message: '工程修订已变化，请核对当前版本' },
+  SOURCE_AUTHORIZATION_INVALID: { status: 409, message: '素材版本授权已失效，请重新授权' },
 }
 
 export type TaskRuntime = {

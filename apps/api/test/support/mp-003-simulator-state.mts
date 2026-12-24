@@ -27,6 +27,7 @@ export function createSimulatorState(): SimulatorState {
     submitStatuses: [],
     rateLimitRemaining: 0,
     lookupFaults: [],
+    getFaults: [],
   }
   const state: SimulatorState = {
     requests,

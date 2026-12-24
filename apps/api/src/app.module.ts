@@ -26,6 +26,8 @@ import { ExecutorController } from './executor.controller.js'
 import { ExecutorDatabaseService } from './executor-database.service.js'
 import { ExecutorService } from './executor.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
+import { FrameJobController } from './frame-job.controller.js'
+import { FrameJobService } from './frame-job.service.js'
 import { GalleryController } from './gallery.controller.js'
 import { GalleryDatabaseService } from './gallery-database.service.js'
 import { GalleryService } from './gallery.service.js'
@@ -84,6 +86,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     LibraryController,
     TaskController,
     ExecutorController,
+    FrameJobController,
     GalleryController,
     PersonalAssetsController,
     UsageController,
@@ -121,6 +124,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TaskService,
     ExecutorDatabaseService,
     ExecutorService,
+    FrameJobService,
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,

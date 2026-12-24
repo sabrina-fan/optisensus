@@ -95,6 +95,47 @@ function DetailUnavailable({ message }: { message: string }) {
   )
 }
 
+function ProjectLinks({
+  workbench,
+  projectId,
+  workspaceId,
+}: {
+  workbench: string
+  projectId: string
+  workspaceId: string
+}) {
+  const query = encodeURIComponent(workspaceId)
+  return (
+    <div className="detail-project-links">
+      {workbench === 'cy' ? (
+        <>
+          <a
+            className="detail-library-link"
+            href={`/workbench/cy/projects/${projectId}/library?workspaceId=${query}`}
+            data-testid="detail-library-link"
+          >
+            素材库
+          </a>
+          <a
+            className="detail-library-link"
+            href={`/workbench/cy/projects/${projectId}/frame-jobs?workspaceId=${query}`}
+            data-testid="detail-frame-jobs-link"
+          >
+            取帧任务
+          </a>
+        </>
+      ) : null}
+      <a
+        className="detail-workflow-link"
+        href={`/workbench/${workbench}/projects/${projectId}/workflows?workspaceId=${query}`}
+        data-testid="detail-workflow-link"
+      >
+        创作工作流
+      </a>
+    </div>
+  )
+}
+
 function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
   if (detail.projects.length === 0) {
     return (
@@ -126,24 +167,11 @@ function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
           >
             {permissionLabel(project.canWrite)}
           </span>
-          <div className="detail-project-links">
-            {detail.workbench === 'cy' ? (
-              <a
-                className="detail-library-link"
-                href={`/workbench/cy/projects/${project.id}/library?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-                data-testid="detail-library-link"
-              >
-                素材库
-              </a>
-            ) : null}
-            <a
-              className="detail-workflow-link"
-              href={`/workbench/${detail.workbench}/projects/${project.id}/workflows?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-              data-testid="detail-workflow-link"
-            >
-              创作工作流
-            </a>
-          </div>
+          <ProjectLinks
+            workbench={detail.workbench}
+            projectId={project.id}
+            workspaceId={detail.workspace.id}
+          />
         </li>
       ))}
     </ul>

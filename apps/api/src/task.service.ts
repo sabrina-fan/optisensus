@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { AccessGuard } from './access-guard.js'
 import type { AccessResult } from './access-policy.js'
 import { IdentityService } from './identity.service.js'
+import { parseEventCursor } from './event-cursor.js'
 import { currentTraceId } from './observability-context.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { applyAuthorizationUpdate } from './task-authorization.js'
@@ -20,14 +21,7 @@ import { isTerminalTaskStatus, type TaskRecord, type TaskScope } from './task-re
 import { reconcileInternal } from './task-reconcile.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { TaskMediaGateway } from './task-media.gateway.js'
-import {
-  TASK_FAILURES,
-  exactBody,
-  failure,
-  isRecord,
-  requireTask,
-  type TaskRuntime,
-} from './task-service-shared.js'
+import { TASK_FAILURES, exactBody, failure, requireTask, type TaskRuntime } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
@@ -51,14 +45,6 @@ function scopeOf(authorized: AuthorizedWorkbenchScope & { projectId: string }): 
     projectId: authorized.projectId,
     workbench: authorized.workbench,
   }
-}
-
-function parseAfter(query: unknown): number {
-  const raw = isRecord(query) ? query.after : undefined
-  if (raw === undefined) return 0
-  if (typeof raw === 'string' && /^\d+$/u.test(raw)) return Number(raw)
-  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) return raw
-  failure('INVALID_INPUT')
 }
 
 @Injectable()
@@ -242,9 +228,9 @@ export class TaskService {
     }))
   }
 
-  listEvents(route: TaskRoute, taskId: string, query: unknown): Promise<AccessResult> {
+  listEvents(route: TaskRoute, taskId: string, query: unknown, lastEventId?: string): Promise<AccessResult> {
     return this.withScope(route, 'list_task_events', false, async (context, store) => {
-      const after = parseAfter(query)
+      const after = parseEventCursor(query, lastEventId)
       const task = await requireTask(store, context.scope, taskId)
       const events = await store.listEvents(context.scope, task.id, after)
       return {

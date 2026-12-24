@@ -294,7 +294,7 @@ export function syntheticBatch(label: string): SyntheticBatch {
   }
 }
 
-export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
+function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
     'auth.user': [batch.auth.user],
     'auth.session': [batch.auth.session],
@@ -336,6 +336,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workflow_runs': batch.business.workflowRuns,
     'business.workflow_step_runs': batch.business.workflowStepRuns,
     'business.executor_jobs': batch.business.executorJobs,
+    ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,
     'business.gallery_history_clips': batch.business.galleryHistoryClips,
     'business.gallery_tasks': batch.business.galleryTasks,
@@ -347,13 +348,24 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.personal_asset_versions': batch.business.personalAssetVersions,
     'business.personal_asset_references': batch.business.personalAssetReferences,
     'business.personal_asset_sync_states': batch.business.personalAssetSyncStates,
-    ...usageBatchRows(batch.business),
+  }
+}
+
+function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
+  return {
     'business.observability_records': batch.business.observabilityRecords,
     'business.asset_drafts': batch.business.assetDrafts,
     'business.asset_draft_versions': batch.business.assetDraftVersions,
     'business.asset_draft_references': batch.business.assetDraftReferences,
     'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
     ...jmBatchRows(batch.business),
+  }
+}
+
+export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
+  return {
+    ...primaryBatchRows(batch),
+    ...secondaryBatchRows(batch),
   }
 }
 

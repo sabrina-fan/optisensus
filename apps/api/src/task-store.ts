@@ -49,6 +49,7 @@ export type TaskTx = BudgetTxOps & {
   ): Promise<{ readonly taskId: string } | null>
   findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
   updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
+  claimTask(taskId: string, expectedVersion: number, data: Row, now: Date): Promise<TaskRecord | null>
   insertEvent(
     scope: TaskScope,
     taskId: string,
@@ -87,7 +88,7 @@ function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
   }
 }
 
-function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask'> {
+function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask' | 'claimTask'> {
   const taskDelegate = client.businessTask
   return {
     async findTask(scope, taskId) {
@@ -100,6 +101,15 @@ function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask'
         data: { ...data, updatedAt: now, version: { increment: 1 } },
       })
       return toTask(row)
+    },
+    async claimTask(taskId, expectedVersion, data, now) {
+      const changed = await taskDelegate.updateMany({
+        where: { id: taskId, version: expectedVersion },
+        data: { ...data, updatedAt: now, version: { increment: 1 } },
+      })
+      if (changed.count === 0) return null
+      const row = await taskDelegate.findUnique({ where: { id: taskId } })
+      return row === null ? null : toTask(row)
     },
   }
 }
@@ -197,6 +207,7 @@ function txOps(client: BusinessModels): TaskTx {
 export type TaskStore = {
   createOrGet(input: TaskCreateInput): Promise<CreateResult>
   findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+  findIntent(scope: TaskScope, operation: string, intentKey: string): Promise<string | null>
   listTasks(scope: TaskScope): Promise<TaskRecord[]>
   listOutbox(taskId: string): Promise<OutboxRecord[]>
   listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
@@ -310,6 +321,10 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     },
     findTask(scope, taskId) {
       return ops.findTask(scope, taskId)
+    },
+    async findIntent(scope, operation, intentKey) {
+      const found = await ops.findIntent(scope, operation, intentKey)
+      return found === null ? null : found.taskId
     },
     async listTasks(scope) {
       const rows = await client.businessTask.findMany({

@@ -46,13 +46,15 @@ async function beginDispatch(
   request: TaskRequest,
   attemptNumber: number,
   now: Date,
-): Promise<void> {
-  await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+): Promise<TaskRecord | null> {
+  return runtime.store.transaction(async (tx) => {
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       { status: 'dispatching', submissionUnknown: true, localAttempts: attemptNumber, errorJson: null },
       now,
     )
+    if (claimed === null) return null
     await markOutboxSending(tx, {
       scope: runtime.scope,
       taskId: task.id,
@@ -67,6 +69,7 @@ async function beginDispatch(
       { attempt: attemptNumber, idempotencyKey: task.intentKey },
       now,
     )
+    return claimed
   })
 }
 
@@ -78,8 +81,9 @@ async function recordSubmitAccepted(
   settledAt: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         executionId: outcome.executionId,
         executionStatus: 'queued',
@@ -89,6 +93,7 @@ async function recordSubmitAccepted(
       },
       settledAt,
     )
+    if (claimed === null) return
     await markOutboxDone(tx, task.id, 'submit', null, settledAt)
     await tx.insertEvent(
       runtime.scope,
@@ -103,7 +108,7 @@ async function recordSubmitAccepted(
     )
   })
   const accepted = await requireTask(runtime.store, runtime.scope, task.id)
-  await syncExecution(runtime, accepted, settledAt)
+  if (accepted.executionId !== null) await syncExecution(runtime, accepted, settledAt)
 }
 
 async function recordSubmitConflict(
@@ -325,24 +330,25 @@ export async function dispatchTask(
   now: Date,
 ): Promise<void> {
   const attemptNumber = task.localAttempts + 1
-  await beginDispatch(runtime, task, request, attemptNumber, now)
-  const outcome = await runtime.gateway.submit(task, attemptNumber, now)
+  const current = await beginDispatch(runtime, task, request, attemptNumber, now)
+  if (current === null) return
+  const outcome = await runtime.gateway.submit(current, attemptNumber, now)
   const settledAt = new Date()
   if (outcome.kind === 'accepted') {
-    await recordSubmitAccepted(runtime, task, outcome, attemptNumber, settledAt)
+    await recordSubmitAccepted(runtime, current, outcome, attemptNumber, settledAt)
     return
   }
   if (outcome.kind === 'conflict') {
-    await recordSubmitConflict(runtime, task, outcome, settledAt)
+    await recordSubmitConflict(runtime, current, outcome, settledAt)
     return
   }
   if (outcome.kind === 'rate_limited') {
-    await applyRateLimited(runtime, task, request, attemptNumber, settledAt)
+    await applyRateLimited(runtime, current, request, attemptNumber, settledAt)
     return
   }
   if (outcome.kind === 'rejected') {
-    await recordSubmitRejected(runtime, task, outcome, settledAt)
+    await recordSubmitRejected(runtime, current, outcome, settledAt)
     return
   }
-  await recordReceiptLost(runtime, task, { request, outcome, attemptNumber, settledAt })
+  await recordReceiptLost(runtime, current, { request, outcome, attemptNumber, settledAt })
 }

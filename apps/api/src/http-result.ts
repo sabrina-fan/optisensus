@@ -46,7 +46,8 @@ function errorDetails(error: unknown): { status: number; code?: string } {
   return { status: 500 }
 }
 
-function fail(reply: FastifyReply, event: string, error: unknown): void {
+export function sendHttpFailure(reply: FastifyReply, event: string, error: unknown): void {
+  if (reply.sent || reply.raw.headersSent) return
   if (error instanceof AuthError || error instanceof IdentityConfigError || error instanceof AccessError) {
     send(reply, { status: error.status, body: { code: error.code, message: error.message } })
     return
@@ -74,7 +75,7 @@ export async function executeHttpResult(
     } catch (error) {
       const details = errorDetails(error)
       noteTrace({ httpStatus: details.status, ...(details.code ? { errorCode: details.code } : {}) })
-      fail(reply, failureEvent, error)
+      sendHttpFailure(reply, failureEvent, error)
     }
   })
 }

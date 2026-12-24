@@ -17,7 +17,9 @@ const workspaces: WorkspaceEntry[] = [
         workbench: 'ic',
         label: 'IC 灵感工作台',
         canWrite: true,
-        projects: [{ id: 'p-ic', name: '项目 A', updatedAt: '2026-01-01T00:00:00.000Z', canWrite: true }],
+        projects: [
+          { id: 'p-ic', name: '项目 A', version: 1, updatedAt: '2026-01-01T00:00:00.000Z', canWrite: true },
+        ],
       },
       {
         workbench: 'cy',

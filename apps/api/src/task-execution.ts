@@ -12,6 +12,7 @@ import {
   type TaskRuntime,
 } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
+import { recordLookupFailure } from './task-lookup-retry.js'
 import { releaseBudgetInTx, settleTaskUsage } from './task-usage.js'
 
 type AppendedEvent = { readonly type: string; readonly payload: unknown }
@@ -182,20 +183,20 @@ export async function cancelIfRequested(
   return task
 }
 
-async function markExecutionNotFound(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
-  await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
-      task.id,
-      { status: 'awaiting_verification', errorJson: { code: 'LOOKUP_NOT_FOUND', retryable: false } },
-      now,
-    )
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.review_required',
-      { reason: 'execution_get_404', executionId: task.executionId },
-      now,
-    )
+async function markExecutionLookupFailure(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  kind: 'not_found' | 'error',
+  now: Date,
+): Promise<void> {
+  const notFound = kind === 'not_found'
+  await recordLookupFailure({
+    runtime,
+    task,
+    now,
+    code: notFound ? 'LOOKUP_NOT_FOUND' : 'LOOKUP_UNAVAILABLE',
+    reason: notFound ? 'execution_get_404' : 'timeout-or-unavailable',
+    via: 'execution',
   })
 }
 
@@ -312,9 +313,12 @@ async function commitRunningExecution(
 export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   if (task.executionId === null || isTerminalTaskStatus(task.status)) return
   const got = await runtime.gateway.get(task)
-  if (got.kind === 'error') return
+  if (got.kind === 'error') {
+    await markExecutionLookupFailure(runtime, task, 'error', now)
+    return
+  }
   if (got.kind === 'not_found') {
-    await markExecutionNotFound(runtime, task, now)
+    await markExecutionLookupFailure(runtime, task, 'not_found', now)
     return
   }
   const execution = got.execution as ExecutionValue

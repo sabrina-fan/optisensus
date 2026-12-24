@@ -157,12 +157,26 @@ export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
   })
 }
 
+function respondGetFault(ctx: SimulatorHttp): boolean {
+  const fault = ctx.state.faults.getFaults.shift() ?? ctx.state.faults.getAlways
+  if (fault === undefined) return false
+  if (fault === 'timeout') {
+    ctx.state.log('GET', ctx.path, 'dropped', undefined, ctx.request)
+    ctx.request.socket.destroy()
+    return true
+  }
+  if (fault === '404') rejectHttp(ctx, 404, 'NOT_FOUND')
+  else rejectHttp(ctx, 503, 'UNAVAILABLE', true)
+  return true
+}
+
 export function handleExecutionGet(
   ctx: SimulatorHttp,
   executionId: string,
   version: 'v1' | 'v2' | 'v3',
 ): void {
   if (callerDenied(ctx, 'media.execute')) return
+  if (respondGetFault(ctx)) return
   const execution = ctx.state.executions.get(executionId)
   if (execution === undefined) {
     rejectHttp(ctx, 404, 'NOT_FOUND')
