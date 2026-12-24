@@ -5,6 +5,7 @@ import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
+import { promptFixtureRows } from './fixture-prompts.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
 
 type Row = Record<string, unknown>
@@ -13,7 +14,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof bookFixtureRows> &
   ReturnType<typeof importsFixtureRows> &
   ReturnType<typeof deliveryFixtureRows> &
-  ReturnType<typeof taskFixtureRows>
+  ReturnType<typeof taskFixtureRows> &
+  ReturnType<typeof promptFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -155,10 +157,7 @@ function organizationRows(label: string, names: SyntheticBatch['names']) {
 }
 
 function authRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['auth'] {
-  return {
-    ...personalRows(label, names),
-    ...organizationRows(label, names),
-  }
+  return { ...personalRows(label, names), ...organizationRows(label, names) }
 }
 
 function businessWorkspaceRows(
@@ -336,6 +335,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
     ...taskFixtureRows(seed),
+    ...promptFixtureRows(seed),
   }
 }
 
@@ -390,6 +390,9 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.business_task_intents': batch.business.businessTaskIntents,
     'business.business_task_outbox': batch.business.businessTaskOutbox,
     'business.business_task_events': batch.business.businessTaskEvents,
+    'business.prompt_categories': batch.business.promptCategories,
+    'business.prompt_entries': batch.business.promptEntries,
+    'business.prompt_generation_snapshots': batch.business.promptGenerationSnapshots,
   }
 }
 

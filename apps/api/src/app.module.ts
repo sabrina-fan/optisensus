@@ -13,6 +13,9 @@ import { BookService } from './book-http.service.js'
 import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasService } from './canvas-http.service.js'
+import { PromptController } from './prompt-http.controller.js'
+import { PromptDatabaseService } from './prompt-database.service.js'
+import { PromptService } from './prompt-http.service.js'
 import { DeliveryController } from './delivery.controller.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
@@ -41,6 +44,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ExtensionsController,
     TemplateController,
     CanvasController,
+    PromptController,
     BookController,
     ImportsController,
     DeliveryController,
@@ -59,6 +63,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     TemplateService,
     CanvasDatabaseService,
     CanvasService,
+    PromptDatabaseService,
+    PromptService,
     BookDatabaseService,
     BookAssetGateway,
     BookService,
