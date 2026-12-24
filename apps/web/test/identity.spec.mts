@@ -36,6 +36,7 @@ test('网页完成管理员分配账号登录、首次改密、工作台探针�
     page,
     apiBase: services.apiBase,
     webBase: services.webBase,
+    identityUrl: services.identityUrl,
     apiOutput: services.apiOutput,
     ...(services.platformOutput ? { platformOutput: services.platformOutput } : {}),
     localPlatform: services.localPlatform,

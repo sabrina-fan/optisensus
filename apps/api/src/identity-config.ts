@@ -1,11 +1,13 @@
 import { createPrivateKey, type KeyObject } from 'node:crypto'
-import { resolveAuthRuntimeUrl } from '@optisensus/database'
+import { resolveAuthRuntimeUrl, resolveRuntimeUrl } from '@optisensus/database'
 
 export type ServiceJwtConfig = {
   privateKey: KeyObject
+  keyId: string
   issuer: string
   audience: string
   clientId: string
+  environment?: string
   tenantId: string
   ownerNamespace: string
   scope: string
@@ -23,6 +25,10 @@ export type IdentityConfig = {
     resetTtlSeconds: number
   }
   serviceJwt: ServiceJwtConfig | undefined
+  access: {
+    identityDatabaseUrl: string | undefined
+    projectDatabaseUrl: string | undefined
+  }
 }
 
 export class IdentityConfigError extends Error {
@@ -115,6 +121,14 @@ function nonEmpty(raw: string | undefined, name: string, fallback: string): stri
   return value
 }
 
+function keyIdValue(raw: string | undefined): string {
+  const value = raw === undefined ? 'primary' : raw.trim()
+  if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(value)) {
+    configError('OPTISENSUS_SERVICE_JWT_KEY_ID', '须为 1-128 字符且不含空白')
+  }
+  return value
+}
+
 function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
   const ttlSeconds = integerValue(
     env.OPTISENSUS_SERVICE_JWT_TTL_SECONDS,
@@ -122,6 +136,10 @@ function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
     30,
     1,
     300,
+  )
+  const environment = optionalLabel(
+    env.OPTISENSUS_SERVICE_JWT_ENVIRONMENT,
+    'OPTISENSUS_SERVICE_JWT_ENVIRONMENT',
   )
   const raw =
     env.OPTISENSUS_SERVICE_JWT_PRIVATE_KEY_BASE64?.trim() || env.OPTISENSUS_SERVICE_JWT_PRIVATE_KEY?.trim()
@@ -142,6 +160,7 @@ function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
   const scope = nonEmpty(env.OPTISENSUS_SERVICE_JWT_SCOPE, 'OPTISENSUS_SERVICE_JWT_SCOPE', 'platform.probe')
   return {
     privateKey,
+    keyId: keyIdValue(env.OPTISENSUS_SERVICE_JWT_KEY_ID),
     issuer: nonEmpty(env.OPTISENSUS_SERVICE_JWT_ISSUER, 'OPTISENSUS_SERVICE_JWT_ISSUER', 'optisensus-api'),
     audience: nonEmpty(
       env.OPTISENSUS_SERVICE_JWT_AUDIENCE,
@@ -153,6 +172,7 @@ function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
       'OPTISENSUS_SERVICE_JWT_CLIENT_ID',
       'optisensus-business-api',
     ),
+    ...(environment === undefined ? {} : { environment }),
     tenantId: nonEmpty(
       env.OPTISENSUS_SERVICE_JWT_TENANT_ID,
       'OPTISENSUS_SERVICE_JWT_TENANT_ID',
@@ -175,6 +195,23 @@ function optionalDatabaseUrl(env: Env): string | undefined {
     return resolveAuthRuntimeUrl(raw)
   } catch (error) {
     return configError('OPTISENSUS_AUTH_DATABASE_URL', error instanceof Error ? error.message : '连接串无效')
+  }
+}
+
+function optionalLabel(raw: string | undefined, name: string): string | undefined {
+  const value = raw?.trim()
+  if (!value) return undefined
+  if (!/^[A-Za-z0-9._:@-]{1,200}$/u.test(value)) configError(name, '须为 1-200 字符且不含空白')
+  return value
+}
+
+function optionalModuleUrl(env: Env, name: string, module: 'identity' | 'project'): string | undefined {
+  const raw = env[name]?.trim()
+  if (!raw) return undefined
+  try {
+    return resolveRuntimeUrl(module, raw)
+  } catch (error) {
+    return configError(name, error instanceof Error ? error.message : '连接串无效')
   }
 }
 
@@ -218,5 +255,9 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
   return {
     auth: buildAuthConfig(env, baseUrl),
     serviceJwt: serviceJwtConfig(env),
+    access: {
+      identityDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_IDENTITY_DATABASE_URL', 'identity'),
+      projectDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_PROJECT_DATABASE_URL', 'project'),
+    },
   }
 }

@@ -22,6 +22,9 @@ export type SyntheticBatch = {
     passwordResetRequest: Row
   }
   business: {
+    workspace: Row
+    membership: Row
+    invitation: Row
     entitlements: Row[]
     projects: Row[]
     assets: Row[]
@@ -31,7 +34,7 @@ export type SyntheticBatch = {
 const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const UPDATED_AT = '2026-01-01T00:00:00.000Z'
 const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
-const OWNER_NAMESPACE = 'synthetic-owner'
+const OWNER_NAMESPACE_PREFIX = 'synthetic-owner'
 const USER_EMAIL = 'fixture-owner@example.test'
 const INVITEE_EMAIL = 'invitee@example.test'
 const WORKSPACE_SLUG = 'synthetic-workspace'
@@ -147,32 +150,71 @@ function authRows(label: string, names: SyntheticBatch['names']): SyntheticBatch
   }
 }
 
+function businessWorkspaceRows(
+  label: string,
+  workspaceName: string,
+): { workspace: Row; membership: Row; invitation: Row } {
+  const workspaceId = `workspace-${label}`
+  const userId = `user-${label}`
+  const workspace: Row = {
+    id: workspaceId,
+    name: workspaceName,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const membership: Row = {
+    id: `membership-${label}`,
+    workspaceId,
+    userId,
+    role: 'owner',
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+  const invitation: Row = {
+    id: `business-invitation-${label}`,
+    workspaceId,
+    email: INVITEE_EMAIL,
+    role: 'member',
+    status: 'pending',
+    invitedByUserId: userId,
+    createdAt: CREATED_AT,
+    acceptedAt: null,
+    acceptedByUserId: null,
+    revokedAt: null,
+  }
+  return { workspace, membership, invitation }
+}
+
 function businessRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['business'] {
+  const workspaceRows = businessWorkspaceRows(label, names.organization)
+  const workspaceId = `workspace-${label}`
+  const ownerNamespace = (workbench: string): string => `${OWNER_NAMESPACE_PREFIX}-${label}-${workbench}`
   const entitlement = (workbench: string): Row => ({
     id: `entitlement-${label}-${workbench}`,
-    workspaceId: `workspace-${label}`,
-    ownerNamespace: OWNER_NAMESPACE,
+    workspaceId,
+    ownerNamespace: ownerNamespace(workbench),
     workbench,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   })
   const project = (workbench: string): Row => ({
     id: `project-${label}-${workbench}`,
-    workspaceId: `workspace-${label}`,
-    ownerNamespace: OWNER_NAMESPACE,
+    workspaceId,
+    ownerNamespace: ownerNamespace(workbench),
     name: names.project,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   })
   const asset = (workbench: string): Row => ({
     id: `asset-${label}-${workbench}`,
-    workspaceId: `workspace-${label}`,
-    ownerNamespace: OWNER_NAMESPACE,
+    workspaceId,
+    ownerNamespace: ownerNamespace(workbench),
     name: names.asset,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   })
   return {
+    ...workspaceRows,
     entitlements: ['ic', 'cy', 'jm'].map(entitlement),
     projects: ['ic', 'cy'].map(project),
     assets: ['ic', 'cy'].map(asset),
@@ -205,6 +247,9 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'auth.member': [batch.auth.member],
     'auth.invitation': [batch.auth.invitation],
     'auth.password_reset_request': [batch.auth.passwordResetRequest],
+    'business.workspaces': [batch.business.workspace],
+    'business.memberships': [batch.business.membership],
+    'business.invitations': [batch.business.invitation],
     'business.workbench_entitlements': batch.business.entitlements,
     'business.projects': batch.business.projects,
     'business.assets': batch.business.assets,

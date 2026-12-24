@@ -8,7 +8,27 @@ const keyPair = generateKeyPairSync('ed25519')
 const privatePem = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
 const publicKey = keyPair.publicKey
 
-test('身份配置读取隔离数据库连接并生成默认服务身份，拒绝错误角色与非法密钥', () => {
+const configuredEnv = {
+  OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_PROJECT_DATABASE_URL: 'postgresql://project_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
+  OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
+  OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
+  OPTISENSUS_COOKIE_SECURE: 'true',
+  OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+  OPTISENSUS_SERVICE_JWT_KEY_ID: 'key-test-2026',
+  OPTISENSUS_SERVICE_JWT_ISSUER: 'issuer-synthetic',
+  OPTISENSUS_SERVICE_JWT_AUDIENCE: 'audience-synthetic',
+  OPTISENSUS_SERVICE_JWT_CLIENT_ID: 'client-synthetic',
+  OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+  OPTISENSUS_SERVICE_JWT_TENANT_ID: 'tenant-synthetic',
+  OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: 'owner-synthetic',
+  OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe workbench.read',
+  OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '20',
+}
+
+test('身份配置读取隔离数据库连接并生成服务身份', () => {
   const base = resolveIdentityConfig({})
   assert.equal(base.auth.databaseUrl, undefined)
   assert.equal(base.auth.sessionSecret, undefined)
@@ -18,33 +38,30 @@ test('身份配置读取隔离数据库连接并生成默认服务身份，拒�
   assert.equal(base.auth.sessionTtlSeconds, 43200)
   assert.equal(base.auth.resetTtlSeconds, 600)
   assert.equal(base.serviceJwt, undefined)
+  assert.equal(base.access.identityDatabaseUrl, undefined)
+  assert.equal(base.access.projectDatabaseUrl, undefined)
 
-  const configured = resolveIdentityConfig({
-    OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=auth',
-    OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
-    OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
-    OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
-    OPTISENSUS_COOKIE_SECURE: 'true',
-    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
-    OPTISENSUS_SERVICE_JWT_ISSUER: 'issuer-synthetic',
-    OPTISENSUS_SERVICE_JWT_AUDIENCE: 'audience-synthetic',
-    OPTISENSUS_SERVICE_JWT_CLIENT_ID: 'client-synthetic',
-    OPTISENSUS_SERVICE_JWT_TENANT_ID: 'tenant-synthetic',
-    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: 'owner-synthetic',
-    OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe workbench.read',
-    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '20',
-  })
-  assert.equal(configured.auth.databaseUrl?.includes('auth_app'), true)
+  const configured = resolveIdentityConfig(configuredEnv)
+  assert.ok(configured.auth.databaseUrl?.includes('auth_app'))
   assert.equal(configured.auth.webBaseUrl, 'https://workbench.example.test')
   assert.equal(configured.auth.cookieSecure, true)
-  assert.equal(configured.serviceJwt?.issuer, 'issuer-synthetic')
-  assert.equal(configured.serviceJwt?.audience, 'audience-synthetic')
-  assert.equal(configured.serviceJwt?.clientId, 'client-synthetic')
-  assert.equal(configured.serviceJwt?.tenantId, 'tenant-synthetic')
-  assert.equal(configured.serviceJwt?.ownerNamespace, 'owner-synthetic')
-  assert.equal(configured.serviceJwt?.scope, 'platform.probe workbench.read')
-  assert.equal(configured.serviceJwt?.ttlSeconds, 20)
+  const serviceJwt = configured.serviceJwt
+  assert.ok(serviceJwt)
+  assert.equal(serviceJwt.keyId, 'key-test-2026')
+  assert.equal(serviceJwt.issuer, 'issuer-synthetic')
+  assert.equal(serviceJwt.audience, 'audience-synthetic')
+  assert.equal(serviceJwt.clientId, 'client-synthetic')
+  assert.equal(serviceJwt.environment, 'test')
+  assert.equal(serviceJwt.tenantId, 'tenant-synthetic')
+  assert.equal(serviceJwt.ownerNamespace, 'owner-synthetic')
+  assert.equal(serviceJwt.scope, 'platform.probe workbench.read')
+  assert.equal(serviceJwt.ttlSeconds, 20)
+  const { identityDatabaseUrl, projectDatabaseUrl } = configured.access
+  assert.ok(identityDatabaseUrl?.includes('identity_app'))
+  assert.ok(projectDatabaseUrl?.includes('project_app'))
+})
 
+test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
   for (const env of [
     { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_migrator:p@127.0.0.1:5432/optisensus?schema=auth' },
     { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
@@ -55,7 +72,15 @@ test('身份配置读取隔离数据库连接并生成默认服务身份，拒�
     { OPTISENSUS_COOKIE_SECURE: 'yes' },
     { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: 'not-a-key' },
     { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: publicKey.export({ type: 'spki', format: 'pem' }).toString() },
+    { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem, OPTISENSUS_SERVICE_JWT_KEY_ID: 'bad key id' },
     { OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '301' },
+    { OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'bad environment' },
+    { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
+    {
+      OPTISENSUS_PROJECT_DATABASE_URL:
+        'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=business',
+    },
+    { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
   ]) {
     assert.throws(
       () => resolveIdentityConfig(env),
@@ -68,6 +93,7 @@ test('身份配置读取隔离数据库连接并生成默认服务身份，拒�
 test('服务令牌使用 EdDSA 私钥签发短时声明，公钥可验证且不可篡改', () => {
   const config = resolveIdentityConfig({
     OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: Buffer.from(privatePem, 'utf8').toString('base64'),
+    OPTISENSUS_SERVICE_JWT_KEY_ID: 'key-test-2026',
     OPTISENSUS_SERVICE_JWT_ISSUER: 'issuer-synthetic',
     OPTISENSUS_SERVICE_JWT_AUDIENCE: 'audience-synthetic',
     OPTISENSUS_SERVICE_JWT_CLIENT_ID: 'client-synthetic',
@@ -82,7 +108,7 @@ test('服务令牌使用 EdDSA 私钥签发短时声明，公钥可验证且不�
   const parts = token.split('.')
   assert.equal(parts.length, 3)
   const header = JSON.parse(Buffer.from(parts[0]!, 'base64url').toString('utf8')) as Record<string, unknown>
-  assert.deepEqual(header, { alg: 'EdDSA', typ: 'JWT' })
+  assert.deepEqual(header, { alg: 'EdDSA', typ: 'JWT', kid: 'key-test-2026' })
   const payload = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as Record<string, unknown>
   assert.deepEqual(payload, {
     iss: 'issuer-synthetic',
@@ -115,6 +141,35 @@ test('服务令牌使用 EdDSA 私钥签发短时声明，公钥可验证且不�
     ),
     false,
   )
+})
+
+test('按工作台开具服务令牌时显式携带环境、归属命名空间与操作者身份', () => {
+  const config = resolveIdentityConfig({
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_ISSUER: 'issuer-synthetic',
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: 'audience-synthetic',
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: 'client-synthetic',
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: 'tenant-synthetic',
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: 'owner-default',
+    OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe',
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '20',
+  })
+  assert.ok(config.serviceJwt)
+  const now = new Date('2026-12-24T08:00:00.000Z')
+  const { claims } = createServiceToken(config.serviceJwt, {
+    now,
+    jti: 'jti-workbench',
+    ownerNamespace: 'ns_workspace',
+    actorId: 'user-synthetic',
+  })
+  assert.equal(claims.environment, 'test')
+  assert.equal(claims.ownerNamespace, 'ns_workspace')
+  assert.equal(claims.actorId, 'user-synthetic')
+  assert.equal(claims.clientId, 'client-synthetic')
+  assert.equal(claims.tenantId, 'tenant-synthetic')
+  assert.equal(claims.scope, 'platform.probe')
+  assert.equal(claims.exp, Math.floor(now.getTime() / 1000) + 20)
 })
 
 test('HTTPS 公开地址默认启用安全 Cookie，显式配置可覆盖', () => {

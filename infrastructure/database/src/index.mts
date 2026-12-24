@@ -26,6 +26,7 @@ export {
   resolveAuthRuntimeUrl,
   resolveMigrationConfig,
   resolveRuntimeConfig,
+  resolveRuntimeUrl,
 } from './config.mts'
 export type { EnvRecord, MigrationConfig, RuntimeConfig } from './config.mts'
 export { sanitizedEnv } from './env.mts'

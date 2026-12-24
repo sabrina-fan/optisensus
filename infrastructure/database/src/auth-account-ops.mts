@@ -63,6 +63,12 @@ export async function createUser(
   }
 }
 
+export async function findUserByEmail(deps: AuthDeps, rawEmail: string): Promise<AuthUser | null> {
+  const email = normalizeEmail(rawEmail)
+  const row = await deps.client.user.findUnique({ where: { email } })
+  return row ? betterAuthUserView(row) : null
+}
+
 type SignInResult = {
   headers: Headers
   response: { token: string }

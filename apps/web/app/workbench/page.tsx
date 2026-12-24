@@ -3,6 +3,7 @@ import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../lib/api-base.ts'
 import { asRecord } from '../../lib/identity-client.ts'
+import { loadWorkspaceList } from '../../lib/workbench-access.ts'
 import { WorkbenchView } from './WorkbenchView.tsx'
 
 export const metadata: Metadata = {
@@ -85,7 +86,20 @@ export default async function WorkbenchPage() {
     return null
   }
   if (result.kind === 'unavailable') return <WorkbenchUnavailable message={result.message} />
-  return <WorkbenchView user={result.data.user} entry={result.data.entry} />
+  const workspacesResult = await loadWorkspaceList(baseUrl, cookie)
+  if (workspacesResult.kind === 'redirect') {
+    redirect(workspacesResult.to)
+    return null
+  }
+  if (workspacesResult.kind === 'denied') {
+    return <WorkbenchUnavailable message="工作空间暂不可用，请稍后重试" />
+  }
+  if (workspacesResult.kind === 'unavailable') {
+    return <WorkbenchUnavailable message={workspacesResult.message} />
+  }
+  return (
+    <WorkbenchView user={result.data.user} entry={result.data.entry} workspaces={workspacesResult.data} />
+  )
 }
 
 function WorkbenchUnavailable({ message }: { message: string }) {

@@ -12,11 +12,13 @@ import {
   type ProbeObservation,
 } from './identity-fixtures.mts'
 import { adminRequest, assertNoSecretText, listPendingRequests, screenshot } from './identity-web-support.mts'
+import { seedWorkspaceMembership } from '../../../../infrastructure/database/support/workspace-fixtures.mts'
 
 export type WebFlowContext = {
   page: Page
   apiBase: string
   webBase: string
+  identityUrl: string
   apiOutput: () => string
   platformOutput?: () => string
   localPlatform: boolean
@@ -38,9 +40,15 @@ export async function createAssignedAccount(ctx: WebFlowContext): Promise<void> 
     password: initialPassword,
   })
   expect(createUser.status).toBe(201)
-  const createdUser = createUser.body.user as { mustChangePassword: boolean }
+  const createdUser = createUser.body.user as { id: string; mustChangePassword: boolean }
   expect(createdUser.mustChangePassword).toBe(true)
   expect(JSON.stringify(createUser.body)).not.toContain(initialPassword)
+  await seedWorkspaceMembership(ctx.identityUrl, {
+    id: 'membership-web-test-owner',
+    workspaceId: 'workspace-web',
+    userId: createdUser.id,
+    role: 'owner',
+  })
 
   const publicSignUp = await fetch(`${webBase}/api/auth/sign-up/email`, {
     method: 'POST',

@@ -3,11 +3,12 @@ import type { ApiClient } from './identity-http-client.mts'
 import type { PlatformIdentity, ProbeObservation } from './identity-platform-stub.mts'
 
 export const identityConfig: PlatformIdentity = {
+  keyId: 'optisensus-http-2026',
   issuer: 'issuer-synthetic',
   audience: 'audience-synthetic',
   clientId: 'client-synthetic',
   tenantId: 'tenant-synthetic',
-  ownerNamespace: 'owner-synthetic',
+  ownerNamespace: 'synthetic-owner-http-ic',
   scope: 'platform.probe',
 }
 
@@ -26,6 +27,7 @@ export const publicKey = keyPair.publicKey
 export type FlowContext = {
   client: ApiClient
   authUrl: string
+  identityUrl: string
   identity: PlatformIdentity
   probes: ProbeObservation[]
   output: () => string

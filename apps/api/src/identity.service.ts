@@ -1,9 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common'
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import { createAuthService, type AuthService, type AuthSession, type AuthUser } from '@optisensus/database'
 import { IdentityConfigError, resolveIdentityConfig, type IdentityConfig } from './identity-config.js'
-import { resolveApiConfig } from './platform-readiness.js'
-import { createServiceToken } from './service-token.js'
 
 type RecordBody = Record<string, unknown>
 
@@ -41,79 +39,6 @@ function bearerToken(authorization: string | undefined): string | undefined {
   if (!authorization) return undefined
   const match = /^Bearer\s+(.+)$/iu.exec(authorization.trim())
   return match?.[1]?.trim()
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-function probeSubjectView(
-  subject: Record<string, unknown> | undefined,
-): Record<string, string | undefined> | undefined {
-  if (!subject) return undefined
-  return {
-    issuer: stringValue(subject.issuer),
-    audience: stringValue(subject.audience),
-    clientId: stringValue(subject.clientId),
-    tenantId: stringValue(subject.tenantId),
-    ownerNamespace: stringValue(subject.ownerNamespace),
-    scope: stringValue(subject.scope),
-  }
-}
-
-async function readProbePayload(response: Response): Promise<Record<string, unknown> | undefined> {
-  try {
-    return record(await response.json())
-  } catch {
-    return undefined
-  }
-}
-
-async function fetchPlatformProbe(
-  platform: { baseUrl: string; timeoutMs: number },
-  token: string,
-  traceId: string,
-): Promise<Response | undefined> {
-  try {
-    return await fetch(`${platform.baseUrl}/v1/identity/probe`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-        'X-Trace-Id': traceId,
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(platform.timeoutMs),
-    })
-  } catch {
-    return undefined
-  }
-}
-
-function probeResponseValid(
-  response: Response,
-  body: Record<string, unknown> | undefined,
-): body is Record<string, unknown> {
-  return Boolean(body && response.status === 200 && body.status === 'ok' && body.service === 'platform-api')
-}
-
-function probeResultBody(traceId: string, body: Record<string, unknown>): unknown {
-  const subject = probeSubjectView(record(body.subject))
-  return {
-    status: 'ok',
-    traceId,
-    probe: {
-      service: 'platform-api',
-      ...(subject ? { subject } : {}),
-      ...(stringValue(body.jti) ? { jti: stringValue(body.jti) } : {}),
-    },
-  }
 }
 
 @Injectable()
@@ -299,45 +224,7 @@ export class IdentityService implements OnModuleDestroy {
     }
   }
 
-  async platformProbe(cookieHeader: string | undefined): Promise<IdentityResult> {
-    const session = await this.requireWorkbenchSession(cookieHeader)
-    const config = this.config()
-    if (!config.serviceJwt) {
-      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
-    }
-    const platform = resolveApiConfig(this.env).platform
-    const traceId = randomUUID()
-    const { token } = createServiceToken(config.serviceJwt)
-    const response = await fetchPlatformProbe(platform, token, traceId)
-    if (!response) {
-      this.log('identity.platform_probe', { traceId, userId: session.user.id, outcome: 'unavailable' })
-      throw new IdentityConfigError('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503)
-    }
-    const body = await readProbePayload(response)
-    if (!probeResponseValid(response, body)) {
-      this.log('identity.platform_probe', {
-        traceId,
-        userId: session.user.id,
-        outcome: 'rejected',
-        upstreamStatus: response.status,
-      })
-      const rejected = response.status === 401 || response.status === 403
-      throw new IdentityConfigError(
-        'PLATFORM_PROBE_FAILED',
-        rejected ? '中台拒绝服务身份' : '中台探针响应异常',
-        502,
-      )
-    }
-    this.log('identity.platform_probe', {
-      traceId,
-      userId: session.user.id,
-      outcome: 'ok',
-      jti: stringValue(body.jti),
-    })
-    return { status: 200, body: probeResultBody(traceId, body) }
-  }
-
-  private requireAdmin(authorization?: string, adminHeader?: string): void {
+  requireAdmin(authorization?: string, adminHeader?: string): void {
     const expected = this.config().auth.adminToken
     if (!expected) {
       throw new IdentityConfigError('ADMIN_NOT_CONFIGURED', '管理员接口未配置凭据', 503)
@@ -348,11 +235,25 @@ export class IdentityService implements OnModuleDestroy {
     }
   }
 
-  private async requireWorkbenchSession(
+  async requireWorkbenchSession(
     cookieHeader: string | undefined,
   ): Promise<{ user: AuthUser; session: AuthSession }> {
     const { service } = await this.auth()
     return service.requireWorkbenchAccess(cookieHeader)
+  }
+
+  async findUserByEmail(email: string): Promise<AuthUser | null> {
+    const { service } = await this.auth()
+    return service.findUserByEmail(email)
+  }
+
+  accessDatabaseUrls(): { identityUrl: string | undefined; projectUrl: string | undefined } {
+    const access = this.config().access
+    return { identityUrl: access.identityDatabaseUrl, projectUrl: access.projectDatabaseUrl }
+  }
+
+  serviceJwtConfig() {
+    return this.config().serviceJwt
   }
 
   async onModuleDestroy(): Promise<void> {

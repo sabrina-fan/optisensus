@@ -4,6 +4,13 @@ export type ProxyKind = 'auth' | 'workbench'
 
 const MAX_BODY_BYTES = 64 * 1024
 const UPSTREAM_TIMEOUT_MS = 5000
+const MAX_USER_AGENT_LENGTH = 512
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+const SAFE_RESPONSE_HEADERS = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+} as const
 
 function jsonError(
   status: number,
@@ -16,6 +23,7 @@ function jsonError(
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...SAFE_RESPONSE_HEADERS,
       ...headers,
     },
   })
@@ -77,7 +85,62 @@ function allowedRequestHeaders(request: Request): Headers {
   if (contentType) headers.set('Content-Type', contentType)
   const cookie = request.headers.get('cookie')
   if (cookie) headers.set('Cookie', cookie)
+  const origin = request.headers.get('origin')
+  if (origin) headers.set('Origin', origin)
+  const userAgent = request.headers.get('user-agent')
+  if (userAgent && userAgent.length <= MAX_USER_AGENT_LENGTH) headers.set('User-Agent', userAgent)
   return headers
+}
+
+function configuredWebOrigin(): string | undefined {
+  const raw = process.env.OPTISENSUS_PUBLIC_WEB_URL?.trim()
+  if (!raw) return undefined
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function forwardedProtocol(request: Request, fallback: string): string {
+  const raw = request.headers.get('x-forwarded-proto')?.split(',', 1)[0]?.trim().toLowerCase()
+  return raw === 'http' || raw === 'https' ? `${raw}:` : fallback
+}
+
+function originFromHost(protocol: string, host: string | undefined): string | undefined {
+  if (!host || /[\s@/\\?#]/u.test(host)) return undefined
+  try {
+    const candidate = new URL(`${protocol}//${host}`)
+    return candidate.host ? candidate.origin : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function expectedRequestOrigin(request: Request): string | undefined {
+  const configured = configuredWebOrigin()
+  if (configured) return configured
+  const url = new URL(request.url)
+  const protocol = forwardedProtocol(request, url.protocol)
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',', 1)[0]?.trim()
+  const host = forwardedHost || request.headers.get('host')?.trim()
+  return host === undefined ? url.origin : originFromHost(protocol, host)
+}
+
+function sameOriginRequest(request: Request): boolean {
+  const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false
+  const rawOrigin = request.headers.get('origin')?.trim()
+  if (!rawOrigin) return true
+  let origin: string
+  try {
+    origin = new URL(rawOrigin).origin
+  } catch {
+    return false
+  }
+  const expected = expectedRequestOrigin(request)
+  return expected !== undefined && origin === expected
 }
 
 async function safeUpstreamBody(upstream: Response): Promise<string | undefined> {
@@ -98,6 +161,7 @@ function responseHeaders(kind: ProxyKind, upstream: Response): Headers {
   const headers = new Headers({
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...SAFE_RESPONSE_HEADERS,
   })
   if (kind !== 'auth') return headers
   for (const cookie of upstream.headers.getSetCookie()) {
@@ -181,6 +245,9 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   const method = request.method.toUpperCase()
   const rejected = methodNotAllowed(kind, method)
   if (rejected) return rejected
+  if (UNSAFE_METHODS.has(method) && !sameOriginRequest(request)) {
+    return jsonError(403, proxyCode(kind, 'ORIGIN_FORBIDDEN'), '请求来源不受信任')
+  }
   const path = upstreamPath(url.pathname, kind)
   if (!path) return jsonError(400, proxyCode(kind, 'INVALID_PATH'), '请求路径不合法')
   const baseUrl = resolveBusinessApiBase()

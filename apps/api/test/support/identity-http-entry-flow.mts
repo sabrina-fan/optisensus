@@ -7,6 +7,7 @@ import {
   assertStoredSessions,
   readStoredCredential,
 } from '../../../../infrastructure/database/support/auth-evidence.mts'
+import { seedWorkspaceMembership } from '../../../../infrastructure/database/support/workspace-fixtures.mts'
 import { initialPassword, nextPassword, type FlowContext } from './identity-http-fixtures.mts'
 
 const ownerEmail = 'test-ic-owner@example.test'
@@ -51,6 +52,12 @@ export async function createFirstAccount(ctx: FlowContext): Promise<void> {
   assert.equal(createdUser.email, ownerEmail)
   assert.equal(createdUser.mustChangePassword, true)
   assert.ok(!created.text.includes(initialPassword))
+  await seedWorkspaceMembership(ctx.identityUrl, {
+    id: 'membership-http-test-owner',
+    workspaceId: 'workspace-http',
+    userId: createdUser.id,
+    role: 'owner',
+  })
   const stored = await readStoredCredential(ctx.authUrl, ownerEmail, true)
   assert.equal(stored.userId, createdUser.id)
   assert.equal(stored.sessionTokens.length, 0)

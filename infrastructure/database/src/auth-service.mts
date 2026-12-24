@@ -3,6 +3,7 @@ import { buildBetterAuth } from './auth-better.mts'
 import {
   changePassword,
   createUser,
+  findUserByEmail,
   getSession,
   requestPasswordReset,
   requireWorkbenchAccess,
@@ -88,6 +89,7 @@ export async function createAuthService(config: AuthServiceConfig): Promise<Auth
     const deps: AuthDeps = { client, auth, context, now, resetTtlSeconds }
     return {
       createUser: (input) => createUser(deps, input),
+      findUserByEmail: (email) => findUserByEmail(deps, email),
       signIn: (input) => signIn(deps, input),
       getSession: (cookieHeader) => getSession(deps, cookieHeader),
       signOut: (cookieHeader) => signOut(deps, cookieHeader),

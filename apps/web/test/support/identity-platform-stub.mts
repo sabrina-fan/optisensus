@@ -8,6 +8,7 @@ import type { PlatformIdentity, ProbeObservation } from './identity-fixtures.mts
 export type PlatformSupportConfig = {
   publicKeyPem: string
   identity: PlatformIdentity
+  acceptAnyOwnerNamespace?: boolean
 }
 
 export type PlatformSupport = {
@@ -67,14 +68,22 @@ function expectedClaims(identity: PlatformIdentity): Record<string, unknown> {
     iss: identity.issuer,
     aud: identity.audience,
     clientId: identity.clientId,
+    ...(identity.environment === undefined ? {} : { environment: identity.environment }),
     tenantId: identity.tenantId,
     ownerNamespace: identity.ownerNamespace,
     scope: identity.scope,
   }
 }
 
-function claimsMatch(claims: Record<string, unknown>, identity: PlatformIdentity): boolean {
-  return Object.entries(expectedClaims(identity)).every(([key, value]) => claims[key] === value)
+function claimsMatch(claims: Record<string, unknown>, config: PlatformSupportConfig): boolean {
+  for (const [key, value] of Object.entries(expectedClaims(config.identity))) {
+    if (key === 'ownerNamespace' && config.acceptAnyOwnerNamespace === true) {
+      if (typeof claims.ownerNamespace !== 'string' || claims.ownerNamespace.length === 0) return false
+      continue
+    }
+    if (claims[key] !== value) return false
+  }
+  return true
 }
 
 function timeValid(claims: Record<string, unknown>, now: number): boolean {
@@ -83,11 +92,16 @@ function timeValid(claims: Record<string, unknown>, now: number): boolean {
   return iat <= now && exp > now && exp - iat > 0 && exp - iat <= 60
 }
 
-function tokenValid(parsed: ParsedToken, identity: PlatformIdentity, now: number): boolean {
+function tokenValid(parsed: ParsedToken, config: PlatformSupportConfig, now: number): boolean {
   const { header, claims, signatureOk } = parsed
   const jtiOk = typeof claims.jti === 'string' && claims.jti.length > 0
   return (
-    header.alg === 'EdDSA' && signatureOk && claimsMatch(claims, identity) && jtiOk && timeValid(claims, now)
+    header.alg === 'EdDSA' &&
+    header.kid === config.identity.keyId &&
+    signatureOk &&
+    claimsMatch(claims, config) &&
+    jtiOk &&
+    timeValid(claims, now)
   )
 }
 
@@ -105,8 +119,10 @@ function probeResponse(claims: Record<string, unknown>, traceId: string | undefi
       issuer: claims.iss,
       audience: claims.aud,
       clientId: claims.clientId,
+      ...(typeof claims.environment === 'string' ? { environment: claims.environment } : {}),
       tenantId: claims.tenantId,
       ownerNamespace: claims.ownerNamespace,
+      ...(typeof claims.actorId === 'string' ? { actorId: claims.actorId } : {}),
       scope: claims.scope,
     },
     jti: claims.jti,
@@ -128,7 +144,7 @@ function probeHandler(config: PlatformSupportConfig, observations: ProbeObservat
     const parsed = parseToken(token, config.publicKeyPem)
     const traceId = traceIdFrom(request)
     const now = Math.floor(Date.now() / 1000)
-    if (!tokenValid(parsed, config.identity, now)) {
+    if (!tokenValid(parsed, config, now)) {
       sendPlatform(response, 401, { code: 'SERVICE_UNAUTHORIZED', message: '服务身份令牌无效' })
       return
     }
@@ -171,9 +187,11 @@ function platformEnv(config: PlatformSupportConfig, port: number): NodeJS.Proces
     PLATFORM_API_PORT: String(port),
     PLATFORM_WORKER_URL: 'http://127.0.0.1:1',
     PLATFORM_SERVICE_JWT_PUBLIC_KEY: config.publicKeyPem,
+    PLATFORM_SERVICE_JWT_KEY_ID: identity.keyId,
     PLATFORM_SERVICE_JWT_ISSUER: identity.issuer,
     PLATFORM_SERVICE_JWT_AUDIENCE: identity.audience,
     PLATFORM_SERVICE_JWT_CLIENT_ID: identity.clientId,
+    ...(identity.environment === undefined ? {} : { PLATFORM_SERVICE_JWT_ENVIRONMENT: identity.environment }),
     PLATFORM_SERVICE_JWT_TENANT_ID: identity.tenantId,
     PLATFORM_SERVICE_JWT_OWNER_NAMESPACE: identity.ownerNamespace,
     PLATFORM_SERVICE_JWT_REQUIRED_SCOPES: identity.scope,

@@ -10,6 +10,8 @@ type Observation = {
   url?: string
   cookie?: string
   contentType?: string
+  origin?: string
+  userAgent?: string
   body: string
 }
 
@@ -32,6 +34,10 @@ async function withUpstream(
         ...(typeof request.headers.cookie === 'string' ? { cookie: request.headers.cookie } : {}),
         ...(typeof request.headers['content-type'] === 'string'
           ? { contentType: request.headers['content-type'] }
+          : {}),
+        ...(typeof request.headers.origin === 'string' ? { origin: request.headers.origin } : {}),
+        ...(typeof request.headers['user-agent'] === 'string'
+          ? { userAgent: request.headers['user-agent'] }
           : {}),
         body: Buffer.concat(chunks).toString('utf8'),
       }
@@ -86,6 +92,9 @@ test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，�
         headers: {
           'Content-Type': 'application/json',
           Cookie: 'better-auth.session_token=old; other=ignored',
+          Origin: 'http://127.0.0.1',
+          'Sec-Fetch-Site': 'same-origin',
+          'User-Agent': 'Optisensus-Test/1.0',
           'X-Upstream-Secret': 'client-value',
         },
         body: JSON.stringify({ email: 'test@example.test', password: 'synthetic-password' }),
@@ -94,6 +103,8 @@ test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，�
       assert.equal(response.status, 200)
       assert.equal(response.headers.get('cache-control'), 'no-store')
       assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8')
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
       assert.equal(response.headers.get('x-upstream-secret'), null)
       const cookies = response.headers.getSetCookie()
       assert.equal(cookies.length, 1)
@@ -105,10 +116,101 @@ test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，�
   assert.equal(seen.url, '/api/auth/sign-in/email')
   assert.equal(seen.cookie, 'better-auth.session_token=old; other=ignored')
   assert.equal(seen.contentType, 'application/json')
+  assert.equal(seen.origin, 'http://127.0.0.1')
+  assert.equal(seen.userAgent, 'Optisensus-Test/1.0')
   assert.deepEqual(JSON.parse(seen.body), {
     email: 'test@example.test',
     password: 'synthetic-password',
   })
+})
+
+test('认证 BFF 拒绝跨站状态变更请求且不访问上游', async () => {
+  let called = false
+  await withUpstream(
+    () => {
+      called = true
+      return { status: 200, body: '{}' }
+    },
+    async () => {
+      const crossSite = await authPost(
+        jsonRequest('/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://attacker.example',
+            'Sec-Fetch-Site': 'cross-site',
+          },
+          body: '{}',
+        }),
+      )
+      assert.equal(crossSite.status, 403)
+      assert.deepEqual(await crossSite.json(), {
+        code: 'AUTH_ORIGIN_FORBIDDEN',
+        message: '请求来源不受信任',
+      })
+      const badOrigin = await authPost(
+        jsonRequest('/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: 'not-a-url' },
+          body: '{}',
+        }),
+      )
+      assert.equal(badOrigin.status, 403)
+    },
+  )
+  assert.equal(called, false)
+})
+
+test('认证 BFF 在 Next 内部 URL 与访问 Host 不同时仍按公开同源校验', async () => {
+  await withUpstream(
+    () => ({ status: 200, body: '{}' }),
+    async () => {
+      const request = new Request('http://localhost/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Host: '127.0.0.1:4310',
+          Origin: 'http://127.0.0.1:4310',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: '{}',
+      })
+      const response = await authPost(request)
+      assert.equal(response.status, 200)
+    },
+  )
+})
+
+test('认证 BFF 配置公网 Origin 后拒绝伪造 Host 同源请求', async () => {
+  const previous = process.env.OPTISENSUS_PUBLIC_WEB_URL
+  process.env.OPTISENSUS_PUBLIC_WEB_URL = 'https://workbench.example.test'
+  try {
+    let called = false
+    await withUpstream(
+      () => {
+        called = true
+        return { status: 200, body: '{}' }
+      },
+      async () => {
+        const request = new Request('http://localhost/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Host: 'attacker.example',
+            Origin: 'http://attacker.example',
+            'Sec-Fetch-Site': 'same-origin',
+          },
+          body: '{}',
+        })
+        const response = await authPost(request)
+        assert.equal(response.status, 403)
+      },
+    )
+    assert.equal(called, false)
+  } finally {
+    if (previous === undefined) delete process.env.OPTISENSUS_PUBLIC_WEB_URL
+    else process.env.OPTISENSUS_PUBLIC_WEB_URL = previous
+  }
 })
 
 test('认证 BFF 对公开注册直接请求透传 403 安全载荷，并校验查询与路径', async () => {

@@ -8,6 +8,48 @@ datasource db {
   schemas  = ["business"]
 }
 
+model Workspace {
+  id        String   @id
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("workspaces")
+  @@schema("business")
+}
+
+model Membership {
+  id          String   @id
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  role        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("memberships")
+  @@schema("business")
+}
+
+model Invitation {
+  id               String    @id
+  workspaceId      String    @map("workspace_id")
+  email            String
+  role             String
+  status           String    @default("pending")
+  invitedByUserId  String    @map("invited_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  acceptedAt       DateTime? @map("accepted_at")
+  acceptedByUserId String?   @map("accepted_by_user_id")
+  revokedAt        DateTime? @map("revoked_at")
+
+  @@index([workspaceId, email])
+  @@index([workspaceId, status])
+  @@map("invitations")
+  @@schema("business")
+}
+
 model WorkbenchEntitlement {
   id             String   @id
   workspaceId    String   @map("workspace_id")
@@ -16,7 +58,8 @@ model WorkbenchEntitlement {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  @@unique([workspaceId, ownerNamespace, workbench])
+  @@unique([workspaceId, workbench])
+  @@unique([ownerNamespace])
   @@index([workspaceId, ownerNamespace])
   @@map("workbench_entitlements")
   @@schema("business")

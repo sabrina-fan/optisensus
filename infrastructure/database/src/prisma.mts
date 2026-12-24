@@ -27,6 +27,9 @@ export type AuthModels = {
 }
 
 export type BusinessModels = {
+  workspace: RecordDelegate
+  membership: RecordDelegate
+  invitation: RecordDelegate
   workbenchEntitlement: RecordDelegate
   project: RecordDelegate
   asset: RecordDelegate
@@ -40,7 +43,10 @@ export type ConnectedAuthClient = GeneratedClient &
   AuthModels & {
     $transaction<T>(fn: (tx: AuthModels) => Promise<T>): Promise<T>
   }
-export type ConnectedBusinessClient = GeneratedClient & BusinessModels
+export type ConnectedBusinessClient = GeneratedClient &
+  BusinessModels & {
+    $transaction<T>(fn: (tx: BusinessModels) => Promise<T>): Promise<T>
+  }
 
 export type RuntimeDatabase = {
   auth: AuthModels

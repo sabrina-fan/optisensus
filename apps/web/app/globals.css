@@ -401,3 +401,255 @@ code {
     align-items: flex-start;
   }
 }
+
+.workspace-section {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid #e8eef8;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.section-head h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.count-badge {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #d8e4fa;
+  background: #f3f7ff;
+  color: #36578e;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.workspace-grid {
+  margin-top: 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.workspace-card {
+  padding: 18px 20px;
+  border: 1px solid #dbe5f5;
+  border-radius: 16px;
+  background: #f9fbff;
+}
+
+.workspace-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.workspace-head .eyebrow {
+  margin-bottom: 5px;
+}
+
+.workspace-head h3 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.role-badge,
+.permission-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.role-badge[data-role='owner'] {
+  color: #1c3c7a;
+  background: #eaf1ff;
+  border-color: #c9dafc;
+}
+
+.role-badge[data-role='admin'] {
+  color: #076a4a;
+  background: #e3f7ee;
+  border-color: #b9ebd5;
+}
+
+.role-badge[data-role='member'] {
+  color: #36578e;
+  background: #f3f7ff;
+  border-color: #d8e4fa;
+}
+
+.role-badge[data-role='viewer'] {
+  color: #6c5a1f;
+  background: #fff7e2;
+  border-color: #f3dca6;
+}
+
+.permission-badge[data-can-write='true'] {
+  color: #076a4a;
+  background: #e3f7ee;
+  border-color: #b9ebd5;
+}
+
+.permission-badge[data-can-write='false'] {
+  color: #6c5a1f;
+  background: #fff7e2;
+  border-color: #f3dca6;
+}
+
+.workbench-links {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.workbench-link {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #dbe5f5;
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.workbench-link:hover {
+  border-color: #9db7ee;
+  box-shadow: 0 10px 24px rgba(31, 54, 96, 0.1);
+  transform: translateY(-1px);
+}
+
+.workbench-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workbench-link-head strong {
+  font-size: 14.5px;
+}
+
+.workbench-code {
+  justify-self: start;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: #51627d;
+  background: #eef4ff;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.project-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.project-list li {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #d8e4fa;
+  background: #f3f7ff;
+  color: #33486e;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.project-list li.project-empty {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #7a89a3;
+  font-weight: 500;
+}
+
+.workspace-empty {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px dashed #cbd8ec;
+  border-radius: 12px;
+  background: #f7faff;
+  color: #60728f;
+  font-size: 13.5px;
+}
+
+.workspace-empty.compact {
+  margin-top: 12px;
+}
+
+.detail-projects {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #e8eef8;
+}
+
+.detail-project-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.detail-project-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #dbe5f5;
+  border-radius: 12px;
+  background: #f9fbff;
+  color: #243755;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.denied-card {
+  border-color: #f4c5bb;
+  background: linear-gradient(180deg, #fffaf8 0%, #fff 100%);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+@media (max-width: 620px) {
+  .section-head,
+  .workspace-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .workbench-links {
+    grid-template-columns: 1fr;
+  }
+}

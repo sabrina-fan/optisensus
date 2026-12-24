@@ -3,6 +3,12 @@
 import { useRouter } from 'next/navigation.js'
 import { useState } from 'react'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
+import {
+  permissionLabel,
+  ROLE_LABELS,
+  type WorkbenchEntry,
+  type WorkspaceEntry,
+} from '../../lib/workbench-model.ts'
 
 type ProbeSubject = {
   issuer?: string
@@ -70,9 +76,11 @@ async function requestProbe(): Promise<ProbeOutcome> {
 export function WorkbenchView({
   user,
   entry,
+  workspaces,
 }: {
   user: { id: string; name: string; email: string }
   entry: { id: string; protected: boolean }
+  workspaces: WorkspaceEntry[]
 }) {
   const router = useRouter()
   const [probeState, setProbeState] = useState<ProbeState>('idle')
@@ -113,6 +121,7 @@ export function WorkbenchView({
       <section className="card workbench-card" data-testid="workbench-page">
         <WorkbenchHeader busy={busy} onSignOut={signOut} />
         <WorkbenchMeta user={user} entry={entry} />
+        <WorkspaceDirectory workspaces={workspaces} />
         <ProbePanel state={probeState} probe={probe} error={probeError} onRun={runProbe} />
       </section>
     </main>
@@ -231,5 +240,106 @@ function ProbePanel({
         {state === 'ok' && probe ? <ProbeDetails probe={probe} /> : null}
       </div>
     </div>
+  )
+}
+
+function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
+  return (
+    <section className="workspace-section" data-testid="workspace-list">
+      <div className="section-head">
+        <div>
+          <h2>我的工作空间</h2>
+          <p className="lede">仅展示当前账号已加入的空间、已开通的工作台及所属项目。</p>
+        </div>
+        <span className="count-badge" data-testid="workspace-count">
+          {workspaces.length} 个空间
+        </span>
+      </div>
+      {workspaces.length === 0 ? (
+        <p className="workspace-empty" data-testid="workspace-empty">
+          尚未加入任何工作空间，请联系空间所有者邀请。
+        </p>
+      ) : (
+        <div className="workspace-grid">
+          {workspaces.map((workspace) => (
+            <WorkspaceCard key={workspace.id} workspace={workspace} />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
+  return (
+    <article
+      className="workspace-card"
+      data-testid="workspace-item"
+      data-workspace-id={workspace.id}
+      data-role={workspace.role}
+    >
+      <header className="workspace-head">
+        <div>
+          <p className="eyebrow">WORKSPACE</p>
+          <h3 data-testid="workspace-name">{workspace.name}</h3>
+        </div>
+        <span className="role-badge" data-testid="workspace-role" data-role={workspace.role}>
+          {ROLE_LABELS[workspace.role]}
+        </span>
+      </header>
+      {workspace.workbenches.length === 0 ? (
+        <p className="workspace-empty compact" data-testid="workbench-empty">
+          尚未开通任何工作台。
+        </p>
+      ) : (
+        <div className="workbench-links">
+          {workspace.workbenches.map((entry) => (
+            <WorkbenchLinkCard key={entry.workbench} workspaceId={workspace.id} entry={entry} />
+          ))}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function WorkbenchLinkCard({ workspaceId, entry }: { workspaceId: string; entry: WorkbenchEntry }) {
+  return (
+    <a
+      className="workbench-link"
+      data-testid="workbench-link"
+      data-workbench={entry.workbench}
+      data-workspace-id={workspaceId}
+      href={`/workbench/${entry.workbench}?workspaceId=${encodeURIComponent(workspaceId)}`}
+    >
+      <div className="workbench-link-head">
+        <strong data-testid="workbench-link-label">{entry.label}</strong>
+        <span
+          className="permission-badge"
+          data-testid="workbench-permission"
+          data-can-write={String(entry.canWrite)}
+        >
+          {permissionLabel(entry.canWrite)}
+        </span>
+      </div>
+      <span className="workbench-code">{entry.workbench}</span>
+      <ul className="project-list" data-testid="project-list">
+        {entry.projects.length === 0 ? (
+          <li className="project-empty" data-testid="project-empty">
+            暂无项目
+          </li>
+        ) : (
+          entry.projects.map((project) => (
+            <li
+              key={project.id}
+              data-testid="project-item"
+              data-project-id={project.id}
+              data-can-write={String(project.canWrite)}
+            >
+              {project.name}
+            </li>
+          ))
+        )}
+      </ul>
+    </a>
   )
 }

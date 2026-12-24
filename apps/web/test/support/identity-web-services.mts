@@ -35,6 +35,7 @@ import { startPlatformSupport } from './identity-platform-stub.mts'
 export type WebServices = {
   apiBase: string
   webBase: string
+  identityUrl: string
   platformUrl: string
   blocked: string[]
   apiOutput: () => string
@@ -49,7 +50,18 @@ type StartedService = {
   base: string
 }
 
-function apiEnv(port: number, authUrl: string, platformUrl: string, webPort: number): NodeJS.ProcessEnv {
+type DatabaseUrls = {
+  authUrl: string
+  identityUrl: string
+  projectUrl: string
+}
+
+function apiEnv(
+  port: number,
+  databases: DatabaseUrls,
+  platformUrl: string,
+  webPort: number,
+): NodeJS.ProcessEnv {
   return {
     ...process.env,
     NODE_ENV: 'production',
@@ -57,15 +69,21 @@ function apiEnv(port: number, authUrl: string, platformUrl: string, webPort: num
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: platformUrl,
     TC_PLATFORM_READY_TIMEOUT_MS: '1500',
-    OPTISENSUS_AUTH_DATABASE_URL: authUrl,
+    OPTISENSUS_AUTH_DATABASE_URL: databases.authUrl,
+    OPTISENSUS_IDENTITY_DATABASE_URL: databases.identityUrl,
+    OPTISENSUS_PROJECT_DATABASE_URL: databases.projectUrl,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${webPort}`,
     OPTISENSUS_RESET_TOKEN_TTL_SECONDS: '2',
     OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: identity.keyId,
     OPTISENSUS_SERVICE_JWT_ISSUER: identity.issuer,
     OPTISENSUS_SERVICE_JWT_AUDIENCE: identity.audience,
     OPTISENSUS_SERVICE_JWT_CLIENT_ID: identity.clientId,
+    ...(identity.environment === undefined
+      ? {}
+      : { OPTISENSUS_SERVICE_JWT_ENVIRONMENT: identity.environment }),
     OPTISENSUS_SERVICE_JWT_TENANT_ID: identity.tenantId,
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identity.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identity.scope,
@@ -81,14 +99,19 @@ function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
     OPTISENSUS_WEB_HOST: '127.0.0.1',
     OPTISENSUS_WEB_PORT: String(port),
     OPTISENSUS_API_BASE_URL: apiBase,
+    OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${port}`,
   }
 }
 
-async function startApi(authUrl: string, platformUrl: string, webPort: number): Promise<StartedService> {
+async function startApi(
+  databases: DatabaseUrls,
+  platformUrl: string,
+  webPort: number,
+): Promise<StartedService> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, authUrl, platformUrl, webPort),
+    env: (port) => apiEnv(port, databases, platformUrl, webPort),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: '业务 API',
   })
@@ -106,7 +129,7 @@ async function startWeb(webPort: number, apiBase: string): Promise<StartedServic
   return { process: running, base: `http://127.0.0.1:${webPort}` }
 }
 
-async function provisionAuth(container: TestPostgres): Promise<string> {
+async function provisionDatabases(container: TestPostgres): Promise<DatabaseUrls> {
   const passwords: RolePasswords = createRolePasswords()
   const space: TestSpace = await provisionTestSpace({
     adminUrl: container.adminUrl,
@@ -115,8 +138,12 @@ async function provisionAuth(container: TestPostgres): Promise<string> {
     batch: syntheticBatch('web'),
   })
   const authUrl = space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL
-  if (!authUrl) throw new Error('测试空间应提供认证数据库连接')
-  return authUrl
+  const identityUrl = space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL
+  const projectUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
+  if (!authUrl || !identityUrl || !projectUrl) {
+    throw new Error('测试空间应提供认证与业务数据库连接')
+  }
+  return { authUrl, identityUrl, projectUrl }
 }
 
 async function cleanupStarted(
@@ -133,14 +160,18 @@ async function cleanupStarted(
 
 export async function startWebServices(): Promise<WebServices> {
   await mkdir(screenshotDir, { recursive: true })
-  const platform = await startPlatformSupport({ publicKeyPem: publicPem, identity })
+  const platform = await startPlatformSupport({
+    publicKeyPem: publicPem,
+    identity,
+    acceptAnyOwnerNamespace: true,
+  })
   const container = await startTestPostgres()
-  const authUrl = await provisionAuth(container)
+  const databases = await provisionDatabases(container)
   const webPort = await freePort()
   let api: StartedService | undefined
   let web: StartedService | undefined
   try {
-    api = await startApi(authUrl, platform.url, webPort)
+    api = await startApi(databases, platform.url, webPort)
     web = await startWeb(webPort, api.base)
   } catch (error) {
     await cleanupStarted(web, api, platform, container)
@@ -153,6 +184,7 @@ export async function startWebServices(): Promise<WebServices> {
   return {
     apiBase: api.base,
     webBase: web.base,
+    identityUrl: databases.identityUrl,
     platformUrl: platform.url,
     blocked,
     apiOutput: () => api.process.output(),

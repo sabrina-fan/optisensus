@@ -5,9 +5,11 @@ export type ServiceTokenClaims = {
   iss: string
   aud: string
   clientId: string
+  environment?: string
   tenantId: string
   ownerNamespace: string
   scope: string
+  actorId?: string
   iat: number
   exp: number
   jti: string
@@ -19,7 +21,13 @@ function segment(value: unknown): string {
 
 export function createServiceToken(
   config: ServiceJwtConfig,
-  options: { now?: Date; jti?: string } = {},
+  options: {
+    now?: Date
+    jti?: string
+    ownerNamespace?: string
+    actorId?: string
+    scope?: string
+  } = {},
 ): { token: string; claims: ServiceTokenClaims } {
   const now = options.now ?? new Date()
   const iat = Math.floor(now.getTime() / 1000)
@@ -27,14 +35,16 @@ export function createServiceToken(
     iss: config.issuer,
     aud: config.audience,
     clientId: config.clientId,
+    ...(config.environment === undefined ? {} : { environment: config.environment }),
     tenantId: config.tenantId,
-    ownerNamespace: config.ownerNamespace,
-    scope: config.scope,
+    ownerNamespace: options.ownerNamespace ?? config.ownerNamespace,
+    scope: options.scope ?? config.scope,
+    ...(options.actorId === undefined ? {} : { actorId: options.actorId }),
     iat,
     exp: iat + config.ttlSeconds,
     jti: options.jti ?? randomUUID(),
   }
-  const header = segment({ alg: 'EdDSA', typ: 'JWT' })
+  const header = segment({ alg: 'EdDSA', typ: 'JWT', kid: config.keyId })
   const payload = segment(claims)
   const signingInput = `${header}.${payload}`
   const signature = sign(null, Buffer.from(signingInput, 'utf8'), config.privateKey).toString('base64url')

@@ -1,0 +1,209 @@
+import {
+  connectGeneratedClient,
+  type BusinessModels,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import {
+  createEntitlement,
+  deleteEntitlement,
+  entitlementByNamespace,
+  entitlementFor,
+  entitlementsForWorkspace,
+} from './access-entitlement-store.js'
+import {
+  createInvitation,
+  invitationById,
+  invitationOperations,
+  markInvitationAccepted,
+  pendingInvitation,
+} from './access-invitation-store.js'
+import { projectOperations, type ProjectSummary } from './access-project-store.js'
+import type { WorkbenchKind, WorkspaceRole } from './access-policy.js'
+import {
+  createMembership,
+  createWorkspace,
+  deleteMembership,
+  membershipFor,
+  membershipsForWorkspace,
+  updateMembershipRole,
+  workspaceById,
+  workspacesForUser,
+} from './access-workspace-store.js'
+import type {
+  AcceptInvitationResult,
+  EntitlementRecord,
+  InvitationRecord,
+  MembershipRecord,
+  WorkspaceRecord,
+  WorkspaceSummary,
+} from './access-records.js'
+
+export type { EntitlementRecord, MembershipRecord, ProjectSummary, WorkspaceRecord }
+
+export type WorkspaceTransaction = {
+  workspaceById(workspaceId: string): Promise<WorkspaceRecord | null>
+  membershipFor(workspaceId: string, userId: string): Promise<MembershipRecord | null>
+  membershipsForWorkspace(workspaceId: string): Promise<MembershipRecord[]>
+  entitlementsForWorkspace(workspaceId: string): Promise<EntitlementRecord[]>
+  entitlementFor(workspaceId: string, workbench: string): Promise<EntitlementRecord | null>
+  createMembership(input: {
+    id: string
+    workspaceId: string
+    userId: string
+    role: WorkspaceRole
+  }): Promise<MembershipRecord>
+  updateMembershipRole(
+    workspaceId: string,
+    userId: string,
+    role: WorkspaceRole,
+  ): Promise<MembershipRecord | null>
+  deleteMembership(workspaceId: string, userId: string): Promise<boolean>
+  createEntitlement(input: {
+    id: string
+    workspaceId: string
+    ownerNamespace: string
+    workbench: WorkbenchKind
+  }): Promise<EntitlementRecord>
+  deleteEntitlement(workspaceId: string, workbench: string): Promise<boolean>
+  invitationById(invitationId: string): Promise<InvitationRecord | null>
+  pendingInvitation(workspaceId: string, email: string): Promise<InvitationRecord | null>
+  createInvitation(input: {
+    id: string
+    workspaceId: string
+    email: string
+    role: WorkspaceRole
+    invitedByUserId: string
+  }): Promise<InvitationRecord>
+  markInvitationAccepted(invitationId: string, acceptedByUserId: string): Promise<boolean>
+}
+
+type WorkspaceTransactionResult<T> = { locked: true; value: T } | { locked: false }
+
+export type AccessStore = WorkspaceTransaction & {
+  workspacesForUser(userId: string): Promise<WorkspaceSummary[]>
+  entitlementByNamespace(ownerNamespace: string): Promise<EntitlementRecord | null>
+  createWorkspaceWithOwner(input: {
+    workspace: { id: string; name: string }
+    membership: { id: string; workspaceId: string; userId: string; role: WorkspaceRole }
+  }): Promise<{ workspace: WorkspaceRecord; membership: MembershipRecord }>
+  pendingInvitationsForEmail(email: string): Promise<InvitationRecord[]>
+  acceptPendingInvitation(input: {
+    invitationId: string
+    userId: string
+    normalizedEmail: string
+    membershipId: string
+  }): Promise<AcceptInvitationResult>
+  runWorkspaceTransaction<T>(
+    workspaceId: string,
+    action: (transactionClient: WorkspaceTransaction) => Promise<T>,
+  ): Promise<WorkspaceTransactionResult<T>>
+  projectsFor(workspaceId: string, ownerNamespace: string): Promise<ProjectSummary[]>
+  projectFor(workspaceId: string, ownerNamespace: string, projectId: string): Promise<ProjectSummary | null>
+  createProject(input: {
+    id: string
+    workspaceId: string
+    ownerNamespace: string
+    name: string
+  }): Promise<ProjectSummary>
+  updateProjectName(
+    workspaceId: string,
+    ownerNamespace: string,
+    projectId: string,
+    name: string,
+  ): Promise<ProjectSummary | null>
+  disconnect(): Promise<void>
+}
+
+function workspaceTransaction(businessClient: BusinessModels): WorkspaceTransaction {
+  return {
+    workspaceById: (workspaceId) => workspaceById(businessClient, workspaceId),
+    membershipFor: (workspaceId, userId) => membershipFor(businessClient, workspaceId, userId),
+    membershipsForWorkspace: (workspaceId) => membershipsForWorkspace(businessClient, workspaceId),
+    entitlementsForWorkspace: (workspaceId) => entitlementsForWorkspace(businessClient, workspaceId),
+    entitlementFor: (workspaceId, workbench) => entitlementFor(businessClient, workspaceId, workbench),
+    createMembership: (input) => createMembership(businessClient, input),
+    updateMembershipRole: (workspaceId, userId, role) =>
+      updateMembershipRole(businessClient, workspaceId, userId, role),
+    deleteMembership: (workspaceId, userId) => deleteMembership(businessClient, workspaceId, userId),
+    createEntitlement: (input) => createEntitlement(businessClient, input),
+    deleteEntitlement: (workspaceId, workbench) => deleteEntitlement(businessClient, workspaceId, workbench),
+    invitationById: (invitationId) => invitationById(businessClient, invitationId),
+    pendingInvitation: (workspaceId, email) => pendingInvitation(businessClient, workspaceId, email),
+    createInvitation: (input) => createInvitation(businessClient, input),
+    markInvitationAccepted: (invitationId, acceptedByUserId) =>
+      markInvitationAccepted(businessClient, invitationId, acceptedByUserId),
+  }
+}
+
+function workspaceOperations(businessClient: ConnectedBusinessClient) {
+  return {
+    workspacesForUser: (userId: string) => workspacesForUser(businessClient, userId),
+    ...workspaceTransaction(businessClient),
+    async createWorkspaceWithOwner(input: {
+      workspace: { id: string; name: string }
+      membership: { id: string; workspaceId: string; userId: string; role: WorkspaceRole }
+    }) {
+      return businessClient.$transaction(async (transactionClient) => {
+        const workspace = await createWorkspace(transactionClient, input.workspace)
+        const membership = await createMembership(transactionClient, input.membership)
+        return { workspace, membership }
+      })
+    },
+    runWorkspaceTransaction: async <T>(
+      workspaceId: string,
+      action: (transactionClient: WorkspaceTransaction) => Promise<T>,
+    ): Promise<WorkspaceTransactionResult<T>> =>
+      businessClient.$transaction(async (transactionClient) => {
+        const locked = await transactionClient.workspace.updateMany({
+          where: { id: workspaceId },
+          data: { updatedAt: new Date() },
+        })
+        if (locked.count === 0) return { locked: false as const }
+        return {
+          locked: true as const,
+          value: await action(workspaceTransaction(transactionClient)),
+        }
+      }),
+  }
+}
+
+function entitlementOperations(businessClient: ConnectedBusinessClient) {
+  return {
+    entitlementsForWorkspace: (workspaceId: string) => entitlementsForWorkspace(businessClient, workspaceId),
+    entitlementFor: (workspaceId: string, workbench: string) =>
+      entitlementFor(businessClient, workspaceId, workbench),
+    entitlementByNamespace: (ownerNamespace: string) =>
+      entitlementByNamespace(businessClient, ownerNamespace),
+    createEntitlement: (input: {
+      id: string
+      workspaceId: string
+      ownerNamespace: string
+      workbench: WorkbenchKind
+    }) => createEntitlement(businessClient, input),
+    deleteEntitlement: (workspaceId: string, workbench: string) =>
+      deleteEntitlement(businessClient, workspaceId, workbench),
+  }
+}
+
+export async function connectAccessStore(identityUrl: string, projectUrl: string): Promise<AccessStore> {
+  const identityClient = await connectGeneratedClient('business', identityUrl)
+  let projectClient: ConnectedBusinessClient
+  try {
+    projectClient = await connectGeneratedClient('business', projectUrl)
+  } catch (error) {
+    await identityClient.$disconnect().catch(() => undefined)
+    throw error
+  }
+  return {
+    ...workspaceOperations(identityClient),
+    ...entitlementOperations(identityClient),
+    ...invitationOperations(identityClient),
+    ...projectOperations(projectClient),
+    async disconnect() {
+      await Promise.all([
+        identityClient.$disconnect().catch(() => undefined),
+        projectClient.$disconnect().catch(() => undefined),
+      ])
+    },
+  }
+}

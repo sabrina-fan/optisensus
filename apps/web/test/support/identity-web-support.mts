@@ -76,8 +76,11 @@ export async function assertNoSecretText(text: string): Promise<void> {
 export function makeServiceToken(
   claims: Record<string, unknown>,
   key: typeof keyPair.privateKey = keyPair.privateKey,
+  keyId: string = identity.keyId,
 ): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT' }), 'utf8').toString('base64url')
+  const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid: keyId }), 'utf8').toString(
+    'base64url',
+  )
   const payload = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url')
   const input = `${header}.${payload}`
   return `${input}.${sign(null, Buffer.from(input, 'utf8'), key).toString('base64url')}`
@@ -146,6 +149,7 @@ export async function verifyPlatformTokenBoundary(platformUrl: string): Promise<
     iss: identity.issuer,
     aud: identity.audience,
     clientId: identity.clientId,
+    ...(identity.environment === undefined ? {} : { environment: identity.environment }),
     tenantId: identity.tenantId,
     ownerNamespace: identity.ownerNamespace,
     scope: identity.scope,

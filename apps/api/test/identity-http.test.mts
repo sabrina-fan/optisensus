@@ -49,6 +49,8 @@ let space: TestSpace
 let running: RunningProcess
 let base: string
 let authUrl: string
+let identityUrl: string
+let projectUrl: string
 let platform: PlatformStub
 
 before(async () => {
@@ -64,6 +66,11 @@ before(async () => {
   const url = space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL
   assert.ok(url)
   authUrl = url
+  const identityDatabaseUrl = space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL
+  const projectDatabaseUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
+  assert.ok(identityDatabaseUrl && projectDatabaseUrl)
+  identityUrl = identityDatabaseUrl
+  projectUrl = projectDatabaseUrl
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
@@ -75,10 +82,13 @@ before(async () => {
       TC_PLATFORM_BASE_URL: platform.url,
       TC_PLATFORM_READY_TIMEOUT_MS: '1500',
       OPTISENSUS_AUTH_DATABASE_URL: authUrl,
+      OPTISENSUS_IDENTITY_DATABASE_URL: identityUrl,
+      OPTISENSUS_PROJECT_DATABASE_URL: projectUrl,
       OPTISENSUS_SESSION_SECRET: sessionSecret,
       OPTISENSUS_ADMIN_TOKEN: adminToken,
       OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
       OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+      OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
       OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
       OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
       OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
@@ -104,6 +114,7 @@ test('公开入口、首次改密、审核重置、旧会话失效与服务身�
   const ctx: FlowContext = {
     client: createApiClient(base),
     authUrl,
+    identityUrl,
     identity: identityConfig,
     probes: platform.probes,
     output: () => running.output(),
@@ -148,10 +159,13 @@ async function startHttpsApi(): Promise<HttpsApi> {
       TC_PLATFORM_BASE_URL: platform.url,
       TC_PLATFORM_READY_TIMEOUT_MS: '1500',
       OPTISENSUS_AUTH_DATABASE_URL: authUrl,
+      OPTISENSUS_IDENTITY_DATABASE_URL: identityUrl,
+      OPTISENSUS_PROJECT_DATABASE_URL: projectUrl,
       OPTISENSUS_SESSION_SECRET: sessionSecret,
       OPTISENSUS_ADMIN_TOKEN: adminToken,
       OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test',
       OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+      OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
       OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
       OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
       OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,

@@ -9,15 +9,21 @@ export type ProbeObservation = {
 }
 
 export type PlatformIdentity = {
+  keyId: string
   issuer: string
   audience: string
   clientId: string
+  environment?: string
   tenantId: string
   ownerNamespace: string
   scope: string
 }
 
-export type PlatformStubConfig = PlatformIdentity & { publicKey: KeyObject }
+export type PlatformStubConfig = PlatformIdentity & {
+  publicKey: KeyObject
+  acceptAnyOwnerNamespace?: boolean
+  requireActorId?: boolean
+}
 
 export type PlatformStub = {
   server: Server
@@ -85,14 +91,25 @@ function expectedClaims(identity: PlatformIdentity): Record<string, unknown> {
     iss: identity.issuer,
     aud: identity.audience,
     clientId: identity.clientId,
+    ...(identity.environment === undefined ? {} : { environment: identity.environment }),
     tenantId: identity.tenantId,
     ownerNamespace: identity.ownerNamespace,
     scope: identity.scope,
   }
 }
 
-function claimsMatch(claims: Record<string, unknown>, identity: PlatformIdentity): boolean {
-  return Object.entries(expectedClaims(identity)).every(([key, value]) => claims[key] === value)
+function claimsMatch(claims: Record<string, unknown>, config: PlatformStubConfig): boolean {
+  for (const [key, value] of Object.entries(expectedClaims(config))) {
+    if (key === 'ownerNamespace' && config.acceptAnyOwnerNamespace === true) {
+      if (typeof claims.ownerNamespace !== 'string' || claims.ownerNamespace.length === 0) return false
+      continue
+    }
+    if (claims[key] !== value) return false
+  }
+  if (config.requireActorId === true && (typeof claims.actorId !== 'string' || claims.actorId.length === 0)) {
+    return false
+  }
+  return true
 }
 
 function claimsTimeValid(claims: Record<string, unknown>, now: number): boolean {
@@ -106,6 +123,7 @@ function tokenValid(parsed: ParsedToken, config: PlatformStubConfig, traceId: st
   const jtiOk = typeof claims.jti === 'string' && claims.jti.length > 0
   return (
     header.alg === 'EdDSA' &&
+    header.kid === config.keyId &&
     signatureOk &&
     claimsMatch(claims, config) &&
     jtiOk &&
@@ -119,8 +137,10 @@ function subjectFromClaims(claims: Record<string, unknown>): Record<string, unkn
     issuer: claims.iss,
     audience: claims.aud,
     clientId: claims.clientId,
+    ...(typeof claims.environment === 'string' ? { environment: claims.environment } : {}),
     tenantId: claims.tenantId,
     ownerNamespace: claims.ownerNamespace,
+    ...(typeof claims.actorId === 'string' ? { actorId: claims.actorId } : {}),
     scope: claims.scope,
   }
 }

@@ -17,20 +17,24 @@ export const expiredAttemptPassword = 'expired-Base003-2026!'
 export const resetPassword = 'reset-Base003-2026!'
 
 export type PlatformIdentity = {
+  keyId: string
   issuer: string
   audience: string
   clientId: string
+  environment?: string
   tenantId: string
   ownerNamespace: string
   scope: string
 }
 
 export const identity: PlatformIdentity = {
+  keyId: 'optisensus-web-2026',
   issuer: 'optisensus-api',
   audience: 'tc-agent-runtime',
   clientId: 'optisensus-business-api',
+  environment: 'test',
   tenantId: 'synthetic-tenant',
-  ownerNamespace: 'synthetic-owner',
+  ownerNamespace: 'synthetic-owner-web-ic',
   scope: 'platform.probe',
 }
 
