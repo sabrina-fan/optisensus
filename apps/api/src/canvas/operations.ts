@@ -271,6 +271,26 @@ export function captureVideoFrame(
   return appendDerived({ doc, source, input, type: 'image', metadata })
 }
 
+function collectNestedStorageKeys(value: unknown, addKey: (key: unknown) => void): void {
+  if (!Array.isArray(value)) return
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue
+    addKey((item as CanvasJsonObject).storageKey)
+  }
+}
+
+function collectEditRefs(node: CanvasNode, addKey: (key: unknown) => void): void {
+  const videoEdit = node.metadata.videoEdit
+  if (typeof videoEdit === 'object' && videoEdit !== null && !Array.isArray(videoEdit)) {
+    addKey((videoEdit as CanvasJsonObject).storageKey)
+  }
+  const directorProject = node.metadata.directorProject
+  if (typeof directorProject === 'object' && directorProject !== null && !Array.isArray(directorProject)) {
+    collectNestedStorageKeys((directorProject as CanvasJsonObject).assets, addKey)
+  }
+  collectNestedStorageKeys(node.metadata.sourceAssets, addKey)
+}
+
 function collectNodeRefs(node: CanvasNode): { mediaKeys: Set<string>; references: Set<string> } {
   const mediaKeys = new Set<string>()
   const references = new Set<string>()
@@ -280,10 +300,7 @@ function collectNodeRefs(node: CanvasNode): { mediaKeys: Set<string>; references
   addKey(node.metadata.storageKey)
   addKey(node.metadata.sourceStorageKey)
   addKey(node.metadata.originalStorageKey)
-  const videoEdit = node.metadata.videoEdit
-  if (typeof videoEdit === 'object' && videoEdit !== null && !Array.isArray(videoEdit)) {
-    addKey((videoEdit as CanvasJsonObject).storageKey)
-  }
+  collectEditRefs(node, addKey)
   const addRef = (value: unknown): void => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return
     const referenceId = (value as CanvasJsonObject).referenceId

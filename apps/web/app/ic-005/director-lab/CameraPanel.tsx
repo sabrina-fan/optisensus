@@ -1,0 +1,189 @@
+'use client'
+
+import type { DirectorCamera, Vec3 } from './model.ts'
+import { ASPECT_PRESETS, ASPECT_RATIOS, type AspectRatioValue } from './model.ts'
+import type { CameraPatch } from './project.ts'
+import type { DirectorLabController } from './use-director-lab.ts'
+import styles from './DirectorLab.module.css'
+
+function NumberField(props: {
+  label: string
+  testId: string
+  value: number
+  step: number
+  min?: number
+  max?: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className={styles.numberField}>
+      <span>{props.label}</span>
+      <input
+        type="number"
+        data-testid={props.testId}
+        value={props.value}
+        step={props.step}
+        min={props.min}
+        max={props.max}
+        onChange={(event) => {
+          const next = event.currentTarget.valueAsNumber
+          if (!Number.isFinite(next)) return
+          if (props.min !== undefined && next < props.min) return
+          if (props.max !== undefined && next > props.max) return
+          props.onChange(next)
+        }}
+      />
+    </label>
+  )
+}
+
+function VecEditor(props: {
+  title: string
+  prefix: string
+  values: Vec3
+  step: number
+  onChange: (axis: 0 | 1 | 2, value: number) => void
+}) {
+  const labels = ['X', 'Y', 'Z'] as const
+  return (
+    <div className={styles.vecRow}>
+      <span className={styles.vecTitle}>{props.title}</span>
+      <div className={styles.numberRow}>
+        {labels.map((label, index) => (
+          <NumberField
+            key={label}
+            label={label}
+            testId={`${props.prefix}-${label.toLowerCase()}`}
+            value={props.values[index]!}
+            step={props.step}
+            onChange={(value) => props.onChange(index as 0 | 1 | 2, value)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function patchVec(
+  camera: DirectorCamera,
+  field: 'position' | 'rotation',
+  axis: 0 | 1 | 2,
+  value: number,
+): Vec3 {
+  const next: Vec3 = [...camera.transform[field]]
+  next[axis] = value
+  return next
+}
+
+function CameraList({ controller }: { controller: DirectorLabController }) {
+  const { project } = controller
+  return (
+    <div className={styles.cameraList} data-testid="director-camera-list" data-count={project.cameras.length}>
+      {project.cameras.map((camera) => {
+        const active = camera.id === project.activeCameraId
+        return (
+          <button
+            key={camera.id}
+            type="button"
+            className={active ? styles.cameraActive : styles.cameraItem}
+            data-testid={`director-camera-${camera.id}`}
+            data-active={active ? 'true' : 'false'}
+            aria-pressed={active}
+            onClick={() => controller.actions.selectCamera(camera.id)}
+          >
+            <span>{camera.name}</span>
+            <span className={styles.muted}>
+              {camera.id} · FOV {camera.fov}° · {camera.aspectRatio}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function CameraFields({ controller, camera }: { controller: DirectorLabController; camera: DirectorCamera }) {
+  const position = camera.transform.position
+  const rotation = camera.transform.rotation
+  const update = (patch: CameraPatch): void => controller.actions.updateCamera(camera.id, patch)
+  return (
+    <div className={styles.cameraFields} data-testid="camera-fields" data-camera-id={camera.id}>
+      <VecEditor
+        title="位置"
+        prefix="camera-position"
+        values={position}
+        step={0.1}
+        onChange={(axis, value) => update({ position: patchVec(camera, 'position', axis, value) })}
+      />
+      <VecEditor
+        title="旋转（俯仰 / 偏航 / 滚转）"
+        prefix="camera-rotation"
+        values={rotation}
+        step={1}
+        onChange={(axis, value) => update({ rotation: patchVec(camera, 'rotation', axis, value) })}
+      />
+      <div className={styles.vecRow}>
+        <span className={styles.vecTitle}>镜头</span>
+        <div className={styles.numberRow}>
+          <NumberField
+            label="FOV°"
+            testId="camera-fov"
+            value={camera.fov}
+            step={1}
+            min={10}
+            max={120}
+            onChange={(value) => update({ fov: value })}
+          />
+          <label className={styles.numberField}>
+            <span>画幅</span>
+            <select
+              data-testid="camera-aspect"
+              value={camera.aspectRatio}
+              onChange={(event) => {
+                const value = event.currentTarget.value as AspectRatioValue
+                if (ASPECT_RATIOS.includes(value)) update({ aspectRatio: value })
+              }}
+            >
+              {ASPECT_PRESETS.map((preset) => (
+                <option key={preset.value} value={preset.value}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+      <p className={styles.mono} data-testid="camera-spec">
+        位置 ({position.map((value) => String(Math.round(value * 100) / 100)).join(', ')}) · 旋转 (
+        {rotation.map((value) => String(Math.round(value * 100) / 100)).join(', ')}) · FOV {camera.fov}° ·
+        画幅 {camera.aspectRatio}
+      </p>
+    </div>
+  )
+}
+
+export function CameraPanel({ controller }: { controller: DirectorLabController }) {
+  const { project } = controller
+  const active = project.cameras.find((camera) => camera.id === project.activeCameraId)
+  return (
+    <section className={styles.sidePanel} data-testid="director-camera-panel">
+      <div className={styles.sectionHead}>
+        <h3>机位与镜头</h3>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          data-testid="director-add-camera"
+          onClick={() => controller.actions.addCamera()}
+        >
+          添加机位
+        </button>
+      </div>
+      <CameraList controller={controller} />
+      {active ? (
+        <CameraFields controller={controller} camera={active} />
+      ) : (
+        <p className={styles.empty}>当前没有可用机位</p>
+      )}
+    </section>
+  )
+}

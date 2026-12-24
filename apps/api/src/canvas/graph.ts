@@ -1,3 +1,4 @@
+import { validateDirectorNode } from './director-project.ts'
 import { cloneJsonObject } from './json.ts'
 import { validateNodePresentation } from './views.ts'
 import { connectionViolation, validateNodeMedia, validateNodePorts } from './media.ts'
@@ -139,6 +140,7 @@ function validateNodeReferences(
   for (const node of nodes) {
     validateNodeMedia(node, mediaByKey)
     validateGroupReference(node, byId)
+    validateDirectorNode(node, mediaByKey)
   }
 }
 
