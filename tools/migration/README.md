@@ -53,6 +53,8 @@ pnpm --silent migration:preview ./contracts.mts ./example.mts tools/migration/pr
 
 ## 新增对照
 
+CY-007 每条样例用 `scope` 标记取帧（frame）、批注（annotation）或改片（revision）。QA-FRAME 先登记取帧，CY-007 补其余两类，QA-CY 复核。只通过部分子项时显示缺项，严格验收仍阻断。
+
 适配器目录只放与已确认样例编号匹配的 .mts 文件。
 
 1. 在 [cases.json](cases.json) 按编号添加具名样例，每条含 `name`、`input`、`expected`。使用合成数据，避免敏感信息。除原版探针外也可为没有旧实现的能力登记独立契约样例。

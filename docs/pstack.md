@@ -1,6 +1,6 @@
 # Pstack 工具与验收路线
 
-2026-12-23 本机核查。Matt 负责规格、拆票、实现与行为测试。开发先读全局 pstack/SKILL.md，按风险选技能。项目路由脚本仅读取本机技能并返回候选路径，无常驻进程、自动派发、写入或发布。全局配置不随仓库同步，升级后复核。
+2026-12-23 本机核查。Matt 负责规格、拆票、实现与行为测试。开发先读全局 pstack/SKILL.md，按风险选技能。项目路由脚本仅读取本机技能并返回候选路径，无常驻进程、自动派发、写入或发布。非默认安装可用 PSTACK_SKILLS_DIR 指定含 statechart 等技能的目录。全局配置不随仓库同步，升级后复核。
 
 ```sh
 node .agents/skills/verify-optisensus/scripts/verify-route.mjs '重构并发重试状态机'
@@ -31,7 +31,7 @@ statechart 读取已写好的 TLA+ 或 Lean 文件。先从用户规则提取状
 
 将 [TLC 官方 jar](https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar) 的绝对路径赋给 TLA2TOOLS，默认 ~/.local/share/pstack-toolchains/tla2tools-1.7.4.jar。运行器验证 SHA-256 为 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88。[Lean 官方发行版](https://github.com/leanprover/lean4/releases/tag/v4.34.1) 选择对应平台并核对发行摘要。本机 macOS arm64 的 zip 摘要为 9019fcd34e93fddf0ecf9d40d28f05a86ba563ac3b701a9c5116ce1c96379360。其他平台需独立核验。
 
-报告位于 .cache/formal/report，先确认命令成功和 passed.json 中的输入摘要，再看 frame、gate、negative 和 z3.txt。旧图可能来自前次运行。变更后按 maintain-formal-verification-skill 复查事件映射及假设，按 maintain-verification-skill 核对用户入口。增加调用方时人工补覆盖清单。回退时可单独停用重型命令并记录缺口，保留业务严格验收。长任务按 show-me-your-work 在本地留 decisions.tsv，避免记录凭据和用户素材。
+报告位于 .cache/formal/report，先确认命令成功和 passed.json 中的输入摘要，再看 frame、gate、negative、revocation 和 z3.txt。旧图可能来自前次运行。变更后按 maintain-formal-verification-skill 复查事件映射及假设，按 maintain-verification-skill 核对用户入口。增加调用方时人工补覆盖清单。回退时可单独停用重型命令并记录缺口，保留业务严格验收。长任务按 show-me-your-work 在本地留 decisions.tsv，避免记录凭据和用户素材。
 
 ## 配套技能
 

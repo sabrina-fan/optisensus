@@ -182,3 +182,30 @@ test('批量改写只输出差异，拒绝范围外文件', () => {
   assert.throws(() => run(process.execPath, [...args, probes['IC-006']!.path]), /自有 TS/)
   assert.throws(() => run(process.execPath, [path, args[1]!, '..\\ReferEnces\\old.ts', path]), /禁止导入/)
 })
+
+test('CY-007 取帧通过仍须独立覆盖批注与改片', (t) => {
+  const path = scratch(t)
+  writeFileSync(
+    path,
+    `import {readFileSync} from 'node:fs'
+ console.log(JSON.stringify(JSON.parse(readFileSync(0,'utf8')).map(value=>({value}))))`,
+  )
+  const task = tasks.find((t) => t.id === 'CY-007')!
+  const all = ['frame', 'annotation', 'revision'].map((scope) => ({ ...sample, name: scope, scope }))
+  const part = checkTask(task, all.slice(0, 1), path)
+  assert.throws(() => gate([part]), /未通过/)
+  assert.doesNotThrow(() => gate([checkTask(task, all, path)]))
+})
+
+test('拒绝未标注或错误的 CY-007 子项及其他编号误用', () => {
+  for (const bad of [sample, { ...sample, scope: 'frames' }])
+    assert.throws(() => validate(tasks, { ...suites, 'CY-007': [bad] }), /scope/)
+  assert.throws(() => validate(tasks, { ...suites, 'PL-001': [{ ...sample, scope: 'frame' }] }), /scope/)
+})
+
+test('导入迁移工具不会触发命令行或回放', () => {
+  assert.equal(
+    run(process.execPath, ['--input-type=module', '-e', "await import('./tools/migration/run.mts')"]),
+    '',
+  )
+})

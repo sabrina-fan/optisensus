@@ -151,3 +151,23 @@ test('@network 运行时拦截未授权网页请求，保留本地页面访问',
   expect(response).toBe(false)
   expect(denied.get(page.context())).toEqual(['fixture.invalid'])
 })
+
+test('合成取帧通过时标明 CY-007 剩余范围', async ({ page }) => {
+  const { render } = await import('./report.mts')
+  const { catalog } = await import('./contracts.mts')
+  const task = catalog().find((t) => t.id === 'CY-007')!
+  const sample = { scope: 'frame', name: '合成样例 · 仅取帧通过', input: 0, expected: 0 }
+  await page.setContent(
+    render(
+      [{ ...task, count: 1, source: undefined, state: 'partial', missing: ['annotation', 'revision'] }],
+      { tree: '合成测试', counts: {} },
+      new Date().toISOString(),
+      { 'CY-007': [sample] },
+    ),
+  )
+  await page.getByLabel('状态').selectOption('partial')
+  await page.locator('summary').click()
+  await expect(page.locator('tbody tr:visible')).toHaveCount(1)
+  await expect(page.locator('.partial')).toContainText('缺批注、改片')
+  await page.screenshot({ path: output + '/partial.png', clip: { x: 0, y: 0, width: 1160, height: 650 } })
+})

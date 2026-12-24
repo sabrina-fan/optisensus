@@ -29,7 +29,7 @@ async function verify() {
     test(),
     launch('contract:breaking'),
     import('./architecture.mts'),
-    import('../migration/run.mts'),
+    import('../migration/run.mts').then((m) => m.runMigration({ command: 'verify', id: undefined })),
   ])
   assert(verified() && !process.exitCode, '验证未通过')
 }

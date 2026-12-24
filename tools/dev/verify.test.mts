@@ -58,9 +58,20 @@ test.concurrent('隔离仓库的命令失败保留证据，修复后只复跑同
     writeFileSync(join(cwd, '.cache/verify/contract.lock'), 'fixture')
     expect((await call('contract')).exit).toBe(8)
     expect((await info).record.status).toBe('failed')
-    rmSync(join(cwd, '.cache/verify/contract.lock'))
+    writeFileSync(join(cwd, '.cache/verify/contract.lock'), String(process.pid))
+    expect((await call('contract')).exit).toBe(8)
+    const lock = join(cwd, '.cache/verify/contract.lock')
+    writeFileSync(lock, '99999999 ' + process.pid)
+    expect((await call('contract')).exit).toBe(8)
+    writeFileSync(lock, '99999999 99999998')
     writeFileSync(join(cwd, 'demo.cjs'), "console.log('fixed')")
     expect(await call('replay', failed.id)).toMatchObject({ exit: 0, previous: failed.id, status: 'passed' })
+    writeFileSync(
+      join(cwd, 'demo.cjs'),
+      "require('node:fs').writeFileSync('.cache/verify/contract.lock','123456')",
+    )
+    expect((await call('contract')).exit).toBe(0)
+    expect(existsSync(lock)).toBe(true)
   } finally {
     rmSync(cwd, { force: true, recursive: true })
   }

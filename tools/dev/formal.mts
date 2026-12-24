@@ -10,7 +10,10 @@ import type { gate } from '../migration/contracts.mts'
 const read = (path: string) => readFileSync(path, 'utf8')
 const out = resolve('.cache/formal/report')
 const scratch = mkdtempSync(join(tmpdir(), 'optisensus-formal-'))
-const skill = join(homedir(), '.local/share/pstack/skills/statechart/scripts/statechart.ts')
+const skill = join(
+  process.env.PSTACK_SKILLS_DIR ?? join(homedir(), '.local/share/pstack/skills'),
+  'statechart/scripts/statechart.ts',
+)
 const jar = process.env.TLA2TOOLS ?? join(homedir(), '.local/share/pstack-toolchains/tla2tools-1.7.4.jar')
 const env: NodeJS.ProcessEnv = { ...process.env, TLA2TOOLS: jar }
 delete env.STATECHART_LEAN_REPLAY
@@ -80,6 +83,10 @@ async function negative() {
       /Send: .*calls=2/.test(report) &&
       !report.includes('Rules not checked'),
   )
+  writeFileSync(file, source.replace("authorized /\\ ~revoked /\\ leaked'", "authorized /\\ leaked'"))
+  command(process.execPath, [skill, 'Frame.tla', '--out', 'revocation'], 1)
+  const race = read(join(scratch, 'revocation/report.md'))
+  assert(race.includes('NoNewGrant breaks') && /Authorize:[\s\S]*Revoke:[\s\S]*Sign:/.test(race))
   const copy = join(scratch, 'broken.mts')
   const original = read('tools/migration/contracts.mts')
   writeFileSync(copy, original.replace("row.state !== 'matched'", "row.state === 'failed'"))
@@ -96,6 +103,7 @@ function fingerprint() {
     'tools/migration/python-imports.py',
     'tools/migration/tests/test_import_properties.py',
     'contracts/mp-003/openapi.json',
+    'contracts/mp-003-v2/openapi.json',
     'tools/dev/execution.machine.mts',
     'tools/dev/formal.test.mts',
     'tools/dev/formal.mts',
@@ -116,7 +124,7 @@ try {
   cpSync('tools/formal', scratch, { recursive: true })
   await chart()
   await negative()
-  for (const name of ['frame', 'gate', 'negative', 'z3.txt'])
+  for (const name of ['frame', 'gate', 'negative', 'revocation', 'z3.txt'])
     cpSync(join(scratch, name), join(out, name), { recursive: true })
   assert.deepEqual(fingerprint(), inputs, '验证期间输入发生变化')
   writeFileSync(join(out, 'passed.json'), JSON.stringify({ at: new Date().toISOString(), inputs }, null, 2))

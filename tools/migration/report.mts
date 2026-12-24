@@ -2,6 +2,7 @@ import type { inventory, Row, Suites } from './contracts.mts'
 
 const labels: Record<string, string> = {
   pending: '待确认',
+  partial: '部分通过',
   empty: '待补样例',
   waiting: '待新版接入',
   drift: '原版输出变化',
@@ -17,6 +18,12 @@ function escape(text: string) {
     .replaceAll('"', '&quot;')
 }
 
+function label(row: Row) {
+  const names: Record<string, string> = { frame: '取帧', annotation: '批注', revision: '改片' }
+  const suffix = row.missing ? ' · 缺' + row.missing.map((s) => names[s]).join('、') : ''
+  return labels[row.state] + suffix
+}
+
 function tableRows(rows: Row[], suites: Suites) {
   return [...rows]
     .sort((a, b) => Number(!!b.count) - Number(!!a.count))
@@ -28,7 +35,7 @@ function tableRows(rows: Row[], suites: Suites) {
       <p>${escape(row.acceptance ?? '')}</p>${names.length ? '<p>' + names.join(' · ') + '</p>' : ''}
       <a href="../../docs/Optisensus.html#${row.backend ? 's16' : row.id}">查看设计</a> · 待办第 ${row.line} 行</details></td>
       <td class="${row.source && row.state !== 'drift' ? 'ok' : ''}">${status}</td>
-      <td><span class="${row.state}">${labels[row.state]}</span></td></tr>`
+      <td><span class="${row.state}">${label(row)}</span></td></tr>`
     })
     .join('')
 }
@@ -51,9 +58,9 @@ article{padding:15px 20px}strong{display:block;font-size:30px;line-height:1.4;fo
 em{font-style:normal;font-size:16px;color:#647889}.sheet{overflow:auto}nav{padding:17px 20px}nav strong{font-size:18px}
 input,select{border-radius:7px;border:1px solid #cbd6e1;padding:8px 10px;background:#fff;color:inherit;font:inherit}
 table{border-collapse:collapse;width:100%;min-width:640px;table-layout:fixed}td,th{text-align:left;padding:13px 20px;border-top:1px solid #e2e8ef}
-th{background:#f7f9fc;font-size:13px}th:first-child{width:16%}th:nth-child(n+3){width:19%}
+th{background:#f7f9fc;font-size:13px}th:first-child{width:16%}th:nth-child(3){width:16%}th:last-child{width:22%}
 summary{cursor:pointer}p{font-size:14px}a{color:#345bb2}span{display:inline-block;padding:3px 10px;border-radius:6px;background:#eff2f6;color:#586b80;font-size:14px}
-.waiting{color:#2756a1;background:#eaf1ff}.pending{color:#865b19;background:#fff1cd}.ok,.matched{color:#00785f}.failed,.drift{color:#ad2424;background:#ffe5df}
+.waiting{color:#2756a1;background:#eaf1ff}.partial,.pending{color:#865b19;background:#fff1cd}.ok,.matched{color:#00785f}.failed,.drift{color:#ad2424;background:#ffe5df}
 </style>
 <main><header><div><b>OPTISENSUS　/　MIGRATION</b><h1>迁移验收清单</h1></div>
 <div><small>参考快照　${snapshot.tree.slice(0, 8)}　·　${Object.values(snapshot.counts).reduce((a, b) => a + b, 0)} 个文件<br>${time.slice(0, 19).replace('T', ' ')} UTC</small></div></header>

@@ -2,14 +2,14 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "generate": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/contracts/mp-003/openapi.json"],
-      "outputs": ["$TURBO_ROOT$/.cache/contracts/mp-003.d.ts"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/contracts/mp-003*/openapi.json"],
+      "outputs": ["$TURBO_ROOT$/.cache/contracts/mp-003*.d.ts"]
     },
     "//#contract:check": {
       "dependsOn": ["@optisensus/contract-gen#generate"],
       "inputs": [
         "package.json",
-        "contracts/mp-003/openapi.json",
+        "contracts/mp-003*/openapi.json",
         "tools/contract-gen/package.json",
         "turbo.json"
       ],

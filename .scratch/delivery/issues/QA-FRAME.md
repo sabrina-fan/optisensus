@@ -12,4 +12,6 @@
 
 ## 验收标准
 
+在 tools/migration/cases.json 登记 CY-007 的取帧样例，scope 为 frame。单项通过仍须阻断完整编号。
+
 - [ ] [CY-007/11](../../cy-007-frame/issues/11-web-reconciliation.md)　CY 剪辑者在 Windows 和 macOS 重开网页仍能核对原版本、时间、附件及历史。Optisensus 的 CY、SH-002/003 与 tc-agent-runtime 的 MP-001～004 联合验收。逐条核对链接内原验收标准。

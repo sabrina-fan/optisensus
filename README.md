@@ -2,7 +2,7 @@
 
 三个独立 Web 工作台仍在规划，仓库保存设计、任务与参考源码。Optisensus 与 `tc-agent-runtime` 并行开发，中台执行共用操作，专属能力留在业务仓。保留 66 个功能编号和 12 项后端能力，负责人确认候选项，全部确认范围通过后[一次发布](docs/Optisensus.html#s13)。抽帧、隔离和单模板出片仅用于联调。Langfuse 仅评测 Agent，普通日志、监控与用量独立保存。
 
-业务用 TypeScript。[配置](tsconfig.json)启用 `strict` 及 8 个额外选项。安装后 `pnpm typecheck` 以 TS 7.0.2 增量检查 `type-tests/`、`devices/media/` 的 TS，排除 `references/`，不生成 JS。中台与 SCRM 范围见[第 14 章](docs/Optisensus.html#s14)。
+业务用 TypeScript。[配置](tsconfig.json)启用 `strict` 及 8 个额外选项。安装后 `pnpm typecheck` 以 TS 7.0.2 增量检查 项目 TS（含 type-tests、devices/media、contracts 和 tools），排除 `references/`，不生成 JS。中台与 SCRM 范围见[第 14 章](docs/Optisensus.html#s14)。
 
 ## 纯 Web 工作台与服务端执行
 
@@ -68,7 +68,7 @@ CY-007 早期工单引用原 GitLab 提交 `b819fd7` 的 `references/` 树 `7b5a
 在仓库根目录执行下面两条命令。第一条从 Markdown 生成 HTML 和 CSV，第二条只读检查编号、待办与文档一致性。
 
 ```sh
-uv run --no-project --with markdown-it-py==4.4.0 python docs/build.py
+uv run --locked docs/build.py
 python3 docs/check.py
 ```
 

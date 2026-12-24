@@ -29,7 +29,11 @@ if (/性能|耗时|benchmark/i.test(request)) add('benchmark-checklist')
 if (/长任务|决策记录|无人值守|审计轨迹/i.test(request)) add('show-me-your-work')
 if (/类型建模|类型约束/i.test(request)) add('principle-type-system-discipline')
 for (const name of selected) {
-  const path = join(homedir(), '.local/share/pstack/skills', name, 'SKILL.md')
+  const path = join(
+    process.env.PSTACK_SKILLS_DIR ?? join(homedir(), '.local/share/pstack/skills'),
+    name,
+    'SKILL.md',
+  )
   if (!existsSync(path)) throw new Error('缺少 ' + path)
   console.log(path)
 }

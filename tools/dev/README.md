@@ -34,7 +34,7 @@ pnpm verify
 
 JS/TS 使用 npm 的 Oxlint 和 oxlint-tsgolint，保留独立的 TS 7 严格检查。参考 heirloom-lite 的 Promise、TS 注释和 Vitest 规则，结合 tc-agent-runtime 的类型感知检查，拦截未处理的 Promise、误用异步回调、无说明的类型豁免、遗漏断言匹配器和误留的 `test.only`。Node 测试运行器管理 `node:test` 的测试注册，其他异步调用仍检查。Oxfmt 负责排版。
 
-Python 从 PyPI 安装，项目专用 `.venv` 由 uv 按 uv.lock 精确同步，会移除未声明的包。依赖变化后运行 `pnpm python:sync`。用 `uv run --locked docs/build.py` 生成文档。现有脚本兼容 Python 3.9。内置规则覆盖 Pyflakes、isort、flake8-annotations、Bugbear、pyupgrade、comprehensions、simplify、refurb 和无效豁免。直接使用 Ruff Format。升级时同步 ruff.toml、pyproject.toml 与 uv.lock。
+Python 从 PyPI 安装，项目专用 `.venv` 由 uv 按 uv.lock 精确同步，会移除未声明的包。依赖变化后运行 `pnpm python:sync`。用 `uv run --locked docs/build.py` 生成文档。系统 Python 3.9 可运行文档检查，项目质量工具用 .venv 的 Python 3.12+。内置规则覆盖 Pyflakes、isort、flake8-annotations、Bugbear、pyupgrade、comprehensions、simplify、refurb 和无效豁免。直接使用 Ruff Format。升级时同步 ruff.toml、pyproject.toml 与 uv.lock。
 
 `pnpm fix tools/dev/quality.mts docs/check.py` 可混合指定文件。只对指定路径应用安全修复与格式化，然后复查工作区。检查排除 `references/`。ty 检查自有 Python 文件。Import Linter 限制 docs 与 tools 互相导入和同级循环。新增 Python 根目录要同步扩展 pyproject.toml 与 deptry 命令。`tools/migration/tests/` 允许引入 pytest 等开发依赖，不参与 deptry 生产依赖检查，仍受类型、格式及模块边界检查。React 19 与 jsdom 仅作为测试依赖，实际浏览器流程仍由 Playwright 验证。
 
@@ -77,9 +77,9 @@ Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB �
 
 ## 两仓契约
 
-中台的 `platform/contracts/mp-003/openapi.json` 为首份抽帧草案，Optisensus 只消费 `contracts/mp-003/` 下锁定的版本。`pnpm contract:compare` 默认比较相邻的 `../tc-agent-runtime/platform`，也可显式传入另一检出目录的 `platform` 路径。比对不改写任何文件。两仓单独检出时仍可用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
+中台 platform/contracts 与本仓 contracts 分别保留 mp-003（0.1.0）和 mp-003-v2（0.2.0）。两版独立锁定。`pnpm contract:compare` 默认比较相邻的 `../tc-agent-runtime/platform`，也可显式传入另一检出目录的 `platform` 路径。比对不改写任何文件。两仓单独检出时仍可用 `pnpm test:contract` 核对本地副本、固定摘要、请求、结果及异常样例。
 
-更新时先审查提供方协议，核对版本及变动后再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 运行独立生成工具，输出 `.cache/contracts/mp-003.d.ts`。契约生成和生成声明的 TS 7 严格检查复用本地任务缓存。契约源文件、生成工具、Node 版本或锁文件变更时重新执行。普通源码检查、测试、浏览器截图和安全审计每次执行。工具使用 TS 5 的生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。当前没有建设业务服务，真实鉴权、幂等、授权过期、存储与跨机调用仍需后续联调。
+更新时先审查提供方协议，核对版本及变动后再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 运行独立生成工具，输出 `.cache/contracts/mp-003.d.ts` 与 `mp-003-v2.d.ts`。契约生成和生成声明的 TS 7 严格检查复用本地任务缓存。契约源文件、生成工具、Node 版本或锁文件变更时重新执行。普通源码检查、测试、浏览器截图和安全审计每次执行。工具使用 TS 5 的生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。当前没有建设业务服务，真实鉴权、幂等、授权过期、存储与跨机调用仍需后续联调。
 
 ## 本地 Docker
 
@@ -128,7 +128,7 @@ macOS 使用 `colima-optisensus`，Linux 使用本机 `default`。每次测试�
 
 ### 提交前与基准对比
 
-安装本仓钩子后，代码提交从 Git 暂存区构造检查副本。先检查当前全部依赖边界，再与 HEAD 对比 JS/TS 本地文件引用。引用目录数量增加时提示原值和现值。首次提交没有基准时仍检查全部边界。用 `ARCH_BASE=$(git rev-parse HEAD~1) pnpm architecture` 可在有父提交时比较上一版。报告使用当前解析规则扫描基准源码，不运行旧版本脚本，统计仓库内可解析的文件依赖。外部包升级、运行时动态引用不在图中。
+安装本仓钩子后，提交时从 Git 暂存区构造副本并运行 docs/check.py，包含工单核验。仅文档变更到此结束。代码提交继续执行以下检查。先检查当前全部依赖边界，再与 HEAD 对比 JS/TS 本地文件引用。引用目录数量增加时提示原值和现值。首次提交没有基准时仍检查全部边界。用 `ARCH_BASE=$(git rev-parse HEAD~1) pnpm architecture` 可在有父提交时比较上一版。报告使用当前解析规则扫描基准源码，不运行旧版本脚本，统计仓库内可解析的文件依赖。外部包升级、运行时动态引用不在图中。
 
 Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyright 降级指令需追加第二个 `#` 和原因，至少三个文字字符。例如 `# type: ignore[attr-defined]  # 上游 SDK 缺少声明`。说明通过后仍需通过类型和无用豁免检查。
 
@@ -142,7 +142,7 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 ]
 ```
 
-- owner 使用工作台功能目录或 platform 下的一级模块。table 为 public 下的表名，model 为 Prisma 客户端的访问名。一个模块可拥有多张表，角色不能跨模块共享。中央 Prisma schema 和中央 SQL 迁移可以声明已登记对象。
+- owner 使用工作台功能目录或 platform 下的一级模块。schema 默认 public，其他 schema 必须显式登记并在 SQL 和 Prisma @@schema 中指定。按 schema 与 table 组合判定归属，model 为 Prisma 客户端的访问名。一个模块可拥有多张表，角色不能跨模块共享。只有根目录的中央 Prisma schema 和中央 SQL 迁移可声明所有已登记对象。嵌套迁移只能操作当前模块登记的表，apps 下无表所有权。SQL 未加引号按小写匹配，加双引号区分大小写。
 - `pnpm check`、提交钩子和架构报告检查 apps、modules、platform、engines、packages、devices、prisma、migrations 下的常见 SQL 和 Prisma 访问。静态匹配支持 prisma、client、db、tx 等常用名称，可能误判注释和复杂 SQL，也可能遗漏别名、拼接语句和其他访问器。发现差异时先增加回归样例。
 - `pnpm test:containers` 单独启动本地隔离容器。三个合成运行角色各自读写自己的表，对另外两张表分别执行 SELECT、INSERT、UPDATE、DELETE 和 TRUNCATE，必须得到 PostgreSQL 权限不足错误。最后回滚并清理容器。该命令独立于 `pnpm verify`，无需在提交时启动 Docker。
 - 真实表上线前必须按登记分配最小权限的运行角色，隔离迁移账号。再以真实迁移和业务入口运行集成测试。登记文件本身不会改变实际数据库授权。
@@ -192,6 +192,6 @@ pnpm verify evidence
 
 - `full` 允许缺新版。`feature` 和 `workspace` 各执行一轮完整迁移验证，再按编号或前缀严格检查登记样例，待定也阻断。跨仓对照、形式化、数据库、性能与联网审计按需单跑。预演只展示命令、范围和潜在副作用，实际增量范围另看 `pnpm affected --plan`。
 - 机器调用用 `pnpm --silent verify 命令 --json`，避免 pnpm 在失败时追加文本。退出码为 0 成功、1 检查失败、2 参数错误、3 环境异常、4 依赖缺失、5 验收阻断、6 超时、7 证据过期或缺失、8 占用。环境和依赖按工具诊断归类，排错须复核日志。
-- 运行记录在 `.cache/verify/<ID>/`，包含 summary.json、run.log 及本轮相关报告。日志仅做基础脱敏，禁止生产凭据、私人素材与直接外传。同组检查互斥，异常中断遗留锁须先核对锁内 PID 和子任务。普通检查限时 300 秒，性能套件限时 600 秒。
+- 运行记录在 `.cache/verify/<ID>/`，包含 summary.json、run.log 及本轮相关报告。日志仅做基础脱敏，禁止生产凭据、私人素材与直接外传。同组检查互斥，确认主进程与登记的子进程组均已退出后自动回收锁。同组互斥由 Node 内置 SQLite 的本地文件锁保护，只用于 CLI。空闲 .guard 文件可保留，遇到 PID 格式异常或权限不足先人工核查。普通检查限时 300 秒，增量回退全量预留 30 秒收尾，统一入口的 affected 总限时 360 秒，性能套件限时 600 秒。
 - `coverage` 读取 78 项登记信息，fresh 只表明结果与输入一致。`drift [ID]` 对比指定或最近一次迁移检查的源码、样例、配置、项目技能和文档摘要。review 提醒人工检查未同步文件，无法判定语义等价。过期状态按 unknown 展示。只读查询和预演不留记录。
 - 用 `evidence ID` 查结果，`replay ID` 在当前工作树重跑同一命令并写新记录。按[项目技能](../../.agents/skills/verify-optisensus/SKILL.md)处理失败。CLI 给出复现命令和停止信号，修复由获得授权的 Agent 执行。

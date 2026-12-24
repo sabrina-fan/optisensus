@@ -46,7 +46,10 @@ async function selection() {
   return affected(changed, graph, registry)
 }
 function execute(...args: string[]) {
-  const result = spawnSync(process.execPath, args, { stdio: 'inherit', timeout: 150000 })
+  const result = spawnSync(process.execPath, args, {
+    stdio: 'inherit',
+    timeout: args[1] === 'verify' ? 330000 : 150000,
+  })
   assert.equal(result.status, 0, result.error?.message ?? args.join(' '))
 }
 const tasks = await selection()

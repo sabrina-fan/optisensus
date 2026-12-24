@@ -36,6 +36,8 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
     expect(result.status, arg).toBe(1)
     expect(result.stderr).toMatch(/中台目录不能为空|不能与消费端为同一文件/)
   }
+  for (const root of [dir, join(dir, 'platform')])
+    cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
   cpSync(contract, join(dir, 'platform', contract))
   expect((await compare('platform')).status).toBe(0)
   writeFileSync(join(dir, 'platform', contract), readFileSync(contract, 'utf8') + '\n')
@@ -151,3 +153,48 @@ test
     expect(result.stderr).toContain('pip-audit 审计未完成')
     expect(result.stdout).not.toContain('未发现已知漏洞')
   })
+
+test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async (context) => {
+  const cwd = scratch(context)
+  const git = (...args: string[]) => invoke('git', args, { cwd, timeout: 4000 })
+  await git('init', '-q')
+  for (const file of [
+    '.scratch/delivery',
+    '.scratch/foundation',
+    '.scratch/cy-007-frame',
+    'contracts',
+    'docs',
+    'package.json',
+    'tsconfig.json',
+  ]) {
+    cpSync(file, join(cwd, file), {
+      recursive: true,
+      filter: (path) => !path.endsWith('.xlsx') && !path.includes('__pycache__'),
+    })
+  }
+  const ticket = '.scratch/delivery/issues/BASE-006.md'
+  const doc = join(cwd, ticket)
+  const valid = readFileSync(doc, 'utf8') + '\n补充验收说明。\n'
+  await git('add', '.')
+  await git(
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'commit.gpgSign=false',
+    '-c',
+    'user.name=test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '-qm',
+    'fixture',
+  )
+  writeFileSync(doc, valid + '[失效链接](missing.md)\n')
+  await git('add', ticket)
+  writeFileSync(doc, valid)
+  const check = () =>
+    invoke(process.execPath, [resolve('tools/dev/quality.mts'), 'staged'], { cwd, timeout: 5000 })
+  expect((await check()).stderr).toContain('失效链接 BASE-006.md')
+  await git('add', ticket)
+  expect((await check()).status).toBe(0)
+})

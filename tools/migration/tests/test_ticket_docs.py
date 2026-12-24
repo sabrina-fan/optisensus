@@ -46,6 +46,7 @@ def work(tmp_path: Path) -> Path:
     for name in ["check_tickets.py", "features.csv", "Optisensus.md", "to-do-list.md"]:
         shutil.copyfile(ROOT / "docs" / name, tmp_path / "docs" / name)
     shutil.copyfile(ROOT / "package.json", tmp_path / "package.json")
+    shutil.copytree(ROOT / "contracts", tmp_path / "contracts")
     return tmp_path
 
 

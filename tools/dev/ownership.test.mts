@@ -50,3 +50,29 @@ test('仅中央迁移可以创建已登记的表，普通脚本不可借目录�
     /数据所有权/,
   )
 })
+
+test('同名表按 schema 隔离，Prisma 与 SQL 不能换库绕过', () => {
+  const rows = [
+    { ...book, schema: 'cy' },
+    { ...video, schema: 'jm', table: book.table },
+  ]
+  const schema = 'model BookJob { id Int @id @@map("book_jobs") @@schema("jm") }'
+  expect(() => checkAccess('prisma/schema.prisma', schema, rows)).toThrow(/数据所有权/)
+  expect(() => checkAccess('prisma/schema.prisma', schema.replace('"jm"', '"cy"'), rows)).not.toThrow()
+  expect(() => checkAccess(file, 'SELECT * FROM "cy".book_jobs', rows)).not.toThrow()
+  for (const name of ['jm.book_jobs', 'book_jobs', '"CY".book_jobs'])
+    expect(() => checkAccess(file, 'SELECT * FROM ' + name, rows)).toThrow(/数据所有权/)
+  expect(permissions(rows)).toContain('"cy"."book_jobs"')
+  expect(() => permissions([{ ...book, schema: 'bad;sql' }])).toThrow(/数据所有权/)
+})
+
+test('嵌套迁移只有所属模块能访问自身表，带引号的表名区分大小写', () => {
+  const rows = [{ ...book, table: 'BookJobs' }]
+  const sql = 'CREATE TABLE "BookJobs" (id int)'
+  expect(() => checkAccess(book.owner + '/migrations/init.sql', sql, rows)).not.toThrow()
+  expect(() => checkAccess(video.owner + '/migrations/init.sql', sql, rows)).toThrow(/数据所有权/)
+  expect(() => checkAccess(file, 'SELECT * FROM BookJobs', rows)).toThrow(/数据所有权/)
+  expect(() =>
+    checkAccess('apps/web/prisma/schema.prisma', 'model BookJob { id Int @id @@map("BookJobs") }', rows),
+  ).toThrow(/数据所有权/)
+})

@@ -3,7 +3,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
-import { verifyCompilerVersion, run } from '../migration/contracts.mts'
+import { verifyCompilerVersion, run, reportCommandFailure } from '../migration/contracts.mts'
 import { compareBaseline } from './baseline.mts'
 import { checkOwnership } from './ownership.mts'
 import { checkImports } from '../migration/inventory.mts'
@@ -142,14 +142,9 @@ async function stagedCheck() {
   run('git', ['diff', '--cached', '--check'])
   if (!changed.length) return
   // 仅跳过已知的说明文件。重命名按删除和新增处理，不能隐藏源码删除。
-  if (
-    changed.every((p) =>
-      /^(?:(?:docs|\.scratch)\/.+\.md|(?:AGENTS|README)\.md|docs\/Optisensus\.html)$/.test(p),
-    )
-  ) {
-    console.log('仅文档变更，暂存区保护与空白检查通过。')
-    return
-  }
+  const docsOnly = changed.every((p) =>
+    /^(?:(?:docs|\.scratch)\/.+\.md|(?:AGENTS|README)\.md|docs\/Optisensus\.html)$/.test(p),
+  )
   // 用索引构造临时目录，避免未暂存的修复掩盖提交中的错误。
   mkdirSync('.cache', { recursive: true })
   const dir = mkdtempSync(resolve('.cache', 'index-'))
@@ -157,7 +152,8 @@ async function stagedCheck() {
     run('git', ['checkout-index', '-z', '--stdin', `--prefix=${dir}${sep}`], gitFiles.join('\0') + '\0')
     symlinkSync(resolve(root, 'node_modules'), resolve(dir, 'node_modules'), 'junction')
     process.chdir(dir)
-    await check()
+    console.log(run('python3', ['-B', 'docs/check.py']).trim())
+    if (!docsOnly) await check()
   } finally {
     process.chdir(root)
     rmSync(dir, { recursive: true, force: true })
@@ -182,7 +178,5 @@ if (import.meta.main)
     if (staged) await stagedCheck()
     else await check()
   } catch (error) {
-    if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
-    console.error(error instanceof Error ? error.message : error)
-    process.exitCode = 1
+    reportCommandFailure(error)
   }

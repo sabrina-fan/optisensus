@@ -14,6 +14,7 @@ import {
   inventory,
   output,
   probes,
+  reportCommandFailure,
   run,
   runAsync,
   targetPath,
@@ -107,12 +108,11 @@ function options() {
   return { command, id }
 }
 
-async function main() {
-  const { command, id } = options()
+export async function runMigration({ command, id }: ReturnType<typeof options>) {
   mkdirSync(output, { recursive: true })
   const verify = command !== 'plan'
   const artifacts = ['plan.json', 'dependencies.json', 'references.json']
-  if (verify) artifacts.push('index.html', 'results.json', 'report.png', 'player.png')
+  if (verify) artifacts.push('index.html', 'results.json', 'report.png', 'player.png', 'partial.png')
   for (const file of artifacts) rmSync(`${output}/${file}`, { force: true })
 
   console.log(run('python3', ['docs/check.py']).trim())
@@ -157,10 +157,9 @@ async function main() {
   if (command === 'gate') gate(rows, id)
 }
 
-try {
-  await main()
-} catch (error) {
-  if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
-  console.error(error instanceof Error ? error.message : error)
-  process.exitCode = 1
-}
+if (import.meta.main)
+  try {
+    await runMigration(options())
+  } catch (error) {
+    reportCommandFailure(error)
+  }

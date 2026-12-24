@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -5,6 +6,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   renameSync,
   statSync,
@@ -89,13 +91,14 @@ function scrub(log: string) {
     )
     .replace(/(https?:\/\/[^?\s]+)\?[^\s]+/g, '$1?[redacted]')
 }
-async function execute(p: Plan, id: string) {
-  const timeout = p.name === 'performance' ? 600000 : 300000
+async function execute(p: Plan, id: string, lock: string) {
+  const timeout = p.name === 'performance' ? 600000 : p.name === 'affected' ? 360000 : 300000
   const child = spawn(process.execPath, p.argv, {
     env: { ...process.env, OPTISENSUS_RUN_ID: id },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   })
+  if (child.pid) publish(lock, process.pid + ' ' + child.pid)
   const chunks: Buffer[] = []
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => chunks.push(chunk))
   let expired = false
@@ -135,6 +138,7 @@ const migration = [
   'migration/plan.json',
   'migration/report.png',
   'migration/player.png',
+  'migration/partial.png',
   'migration/index.html',
 ]
 function artifacts(name: string) {
@@ -210,23 +214,62 @@ function versionInfo() {
   const dirty = git('status', '--porcelain', '-uno')
   return { branch, trackedDirty: dirty === null ? null : !!dirty }
 }
+function inactive(pid: number) {
+  if (!Number.isSafeInteger(pid) || Math.abs(pid) > 2147483647) return false
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH'
+  }
+}
+// 本机 CLI 用系统文件锁串行化同组验证。进程退出即释放，不依赖可残留的目录锁。
+function acquire(lock: string) {
+  const db = new DatabaseSync(lock + '.guard')
+  const busy = new Error('检查占用 ' + lock)
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    if (existsSync(lock) && !abandoned(readFileSync(lock, 'utf8'))) throw busy
+    publish(lock, String(process.pid))
+    return db
+  } catch (error) {
+    db.close()
+    if ((error as { errcode?: number }).errcode === 5) throw busy
+    throw error
+  }
+}
+function abandoned(value: string) {
+  if (!/^[1-9]\d*( [1-9]\d*)?$/.test(value)) return false
+  const [parent, worker] = value.split(' ').map(Number)
+  if (!inactive(parent!)) return false
+  return !worker || (inactive(worker) && (process.platform === 'win32' || inactive(-worker)))
+}
+function publish(lock: string, value: string) {
+  const temp = lock + '.' + randomUUID()
+  try {
+    writeFileSync(temp, value, { flag: 'wx' })
+    renameSync(temp, lock)
+  } finally {
+    rmSync(temp, { force: true })
+  }
+}
 export async function verify(p: Plan, prior?: ReturnType<typeof record>) {
   const group = ['feature', 'workspace', 'full'].includes(p.name) ? 'migration' : p.name
   const lock = root + '/' + group + '.lock'
   mkdirSync(root, { recursive: true })
+  const db = acquire(lock)
   try {
-    writeFileSync(lock, String(process.pid), { flag: 'wx' })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw Error('检查占用 ' + lock)
-    throw error
-  }
-  try {
-    return await perform(p, prior)
+    return await perform(p, lock, prior)
   } finally {
-    rmSync(lock, { force: true })
+    try {
+      if (existsSync(lock) && readFileSync(lock, 'utf8').split(' ')[0] === String(process.pid))
+        rmSync(lock, { force: true })
+    } finally {
+      db.close()
+    }
   }
 }
-async function perform(p: Plan, prior?: ReturnType<typeof record>) {
+async function perform(p: Plan, lock: string, prior?: ReturnType<typeof record>) {
   const start = Date.now()
   const id = randomUUID().replaceAll('-', '')
   const dir = root + '/' + id
@@ -235,7 +278,7 @@ async function perform(p: Plan, prior?: ReturnType<typeof record>) {
   const version = versionInfo()
   const revision = git('rev-parse', 'HEAD')
 
-  const r = await execute(p, id)
+  const r = await execute(p, id, lock)
 
   writeFileSync(dir + '/run.log', r.log, { mode: 0o600 })
   const files = archive(dir, artifacts(p.name), start)

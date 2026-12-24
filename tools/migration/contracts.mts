@@ -42,6 +42,12 @@ export async function runAsync(name: string, params: string[], timeout = 30000) 
   })
   return stdout
 }
+export function reportCommandFailure(error: unknown) {
+  if (error && typeof error === 'object' && 'stdout' in error && error.stdout) console.error(error.stdout)
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 1
+}
+
 export function run(name: string, params: string[], input = '', timeout = 30000) {
   const { command, args, env } = localCommand(name, params)
   return execFileSync(command, args, {
@@ -111,7 +117,7 @@ export function catalog() {
 }
 
 export type Task = ReturnType<typeof catalog>[number]
-export type Sample = { name: string; input: unknown; expected: unknown }
+export type Sample = { scope?: string; name: string; input: unknown; expected: unknown }
 export type Suites = Record<string, Sample[]>
 
 export const probes: Record<string, { path: string; digest: string; fn: string }> = {
@@ -132,6 +138,12 @@ export const probes: Record<string, { path: string; digest: string; fn: string }
   },
 }
 
+const scopes = ['frame', 'annotation', 'revision']
+function checkScope(id: string, s: Sample) {
+  const valid = id === 'CY-007' ? scopes.includes(s.scope ?? '') : s.scope === undefined
+  assert(valid, '无效样例 scope ' + id + ' ' + s.name)
+}
+
 export function validate(tasks: Task[], suites: Suites, targets = `${base}/targets`) {
   for (const id of Object.keys(probes)) assert(suites[id], `缺少原版样例 ${id}`)
   for (const [id, samples] of Object.entries(suites)) {
@@ -141,6 +153,7 @@ export function validate(tasks: Task[], suites: Suites, targets = `${base}/targe
     const seen = new Set<string>()
     for (const s of samples) {
       assert(typeof s.name === 'string' && s.name.trim() && !seen.has(s.name), `样例名为空或重复 ${id}`)
+      checkScope(id, s)
       seen.add(s.name)
       assert(Object.hasOwn(s, 'input') && Object.hasOwn(s, 'expected'), `样例不完整 ${id} ${s.name}`)
     }
@@ -232,13 +245,28 @@ export function checkTask(task: Task, samples: Sample[] = [], target = targetPat
     const differences = compare(samples, replay(id, inputs))
     if (differences.length) return { ...row, state: 'drift', differences }
   }
+  return checkTarget(row, target, samples, inputs)
+}
+
+function checkTarget(
+  row: Task & { count: number; source: string | undefined },
+  target: string,
+  samples: Sample[],
+  inputs: unknown[],
+) {
+  const { id } = row
   if (!existsSync(target)) return { ...row, state: 'waiting' }
   const actual: unknown = JSON.parse(run(process.execPath, [target], JSON.stringify(inputs), 10000))
   const differences = compare(samples, actual)
-  return { ...row, state: differences.length ? 'failed' : 'matched', differences }
+  if (differences.length) return { ...row, state: 'failed', differences }
+  if (id === 'CY-007') {
+    const missing = scopes.filter((scope) => !samples.some((s) => s.scope === scope))
+    if (missing.length) return { ...row, state: 'partial', missing }
+  }
+  return { ...row, state: 'matched', differences }
 }
 
-export type Row = ReturnType<typeof checkTask>
+export type Row = ReturnType<typeof checkTask> & { missing?: string[] }
 export function gate(rows: Row[], id?: string) {
   const selection = id ? rows.filter((row) => row.id === id) : rows
   assert(selection.length, `未找到编号 ${id}`)

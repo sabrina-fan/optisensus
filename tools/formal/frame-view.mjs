@@ -21,6 +21,8 @@ const actions = {
   Finish: '完成',
   Confirm: '确认取消',
   Revoke: '撤权',
+  Authorize: '预检授权',
+  LateAccept: '原单迟到并占用同一键',
   Sign: '签发',
   Replay: '重复投递',
 }

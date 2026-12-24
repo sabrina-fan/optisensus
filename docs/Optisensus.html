@@ -145,6 +145,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 </table>
 <p><strong>定制版接口与许可边界</strong>　原定制版 <code>/api/local-codex/[action]</code>、<code>/api/local-popost/[...path]</code>、<code>/api/script-example/[file]</code> 均不再直接透传。Web 端只暴露结构化操作、资产版本 ID 和任务 ID，禁止转发任意本机路径、Shell 命令或源码修改。本期将 Popost 限于组织内部使用。对外交付采用自研渲染方案，相关授权核对见第 12 章。</p>
 <p><strong>复刻与深度捕捉的区别</strong>　IC-015 负责按镜头节奏和运动重新制作视频。IC-016 是可单独调用的视觉分析能力。没有深度结果时允许使用普通复刻，用户明确要求深度版时必须报告缺失原因，不能静默降级。</p>
+<p><strong>IC-014 旁白优先级</strong>　逐镜保留已上传的配音。开启旁白时，仅为未上传配音的镜头合成语音，复核混音和镜头时长。</p>
 </section><section id="s03"><h2><small>03</small>CY·Studio 功能清单</h2><p>分享版首页将工程剪辑、代码动画和图书剪辑列为可使用。CY-017～020 在原版只有占位入口。四项均保留待定。先按<a href="to-do-list.md">待办中的需求问题</a>澄清场景、输入、输出与授权，再由项目负责人逐项决定是否开发。下表仅为建议。</p>
 <table>
 <thead>
@@ -317,6 +318,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 </tr>
 </tbody>
 </table>
+<p><strong>JM-010 分段验收</strong>　9:16 口播首段 720p，后续 480p，核对首段尾帧引用。带看各段 480p，核对服装连续性。供应商不支持时明确提示。</p>
 <p><strong>水印与账号边界</strong>　无水印交付以正式授权和 API 实际产物为准，不启用原版 delogo 擦除。原版账号与对话锁改为项目权限、分段幂等和 API 配额控制。保留人工导入分段的恢复路径，不能将其计为自动生成通过。</p>
 </section><section id="s05"><h2><small>05</small>共用能力与新增能力</h2><p>SH 表示三方可共用的后端能力。每个工作台保留自己的入口、术语、项目模型、素材库、任务页、模板和历史记录，并以独立命名空间（<code>wb:ic</code>、<code>wb:cy</code>、<code>wb:jm</code>）隔离资源。用户只开通一方也能完成全部核心操作。跨工作台汇总和传递作品均保留待定。</p>
 <table>
@@ -2389,8 +2391,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-ru
 <p><strong>核对范围（北京时间 2026-12-22）。</strong> 仅取每个已核实项目的一个提交。Optisensus <code>2116aba</code>、BoomAI <code>1b5141c</code>、CatCut <code>578b7e7</code>、AI 萌宠 <code>8fc58a6</code>、员工社区 <code>a9abdf7</code>、paw-franchise <code>e286213</code>、tc-agent-runtime <code>458de41</code>、tc-langfuse <code>1e739d9</code>，以及岁阅传家 MacBook 工作树 <code>feat/memoir-v2@5a7a45ae3</code>。范围限可核实仓库，不代表群组全量或生产部署。除上面的离线样本外，供应商行为来自代码与配置，未做付费联调。</p>
 <p>复核入口包括 BoomAI 的 <code>commerce-asr-provider.ts</code>、<code>dialogue-asr.ts</code>、<code>commerce-tts-provider.service.ts</code>，CatCut 的 <code>source/scripts/speech/doubao-asr.mjs</code>、<code>source/worker/video-narration.mjs</code>，岁阅传家的 <code>file-dialect-routing.ts</code>、<code>creative-reply-audio.service.ts</code> 与 <code>cosyvoice.provider.ts</code>。上线前重新核对所选提交、配置和实际回执。</p>
 <h3>跨仓契约与首个联调流程</h3>
-<p><strong>当前代码</strong>　以 <a href="../contracts/mp-003/openapi.json">MP-003 OpenAPI</a> 为准。0.1.0 仅定义提交、按幂等键查单、按 ID 查询和取消。上下文不含 <code>projectId</code>。指定时间只接受非负整数毫秒，成功产物只含类型、字节数与摘要。两仓契约一致不代表服务或 SDK 已上线。</p>
-<p><strong>待实现</strong>　业务端校验项目成员和资源归属，中台校验服务身份、应用、环境、租户、命名空间、调用者及资源授权。BASE-006 需版本化补齐精确展示点、实际 PTS 与时基、对象版本和计量关联。当前契约不能无损表达时提示用户，不得取整猜帧。下表为目标流程，业务接口示意不代替锁定契约。</p>
+<p><strong>当前代码</strong>　以 <a href="../contracts/mp-003/openapi.json">MP-003 OpenAPI</a> 为准。0.1.0 仅定义提交、按幂等键查单、按 ID 查询和取消。上下文不含 <code>projectId</code>。指定时间只接受非负整数毫秒，成功产物只含类型、字节数与摘要。新增独立的 <a href="../contracts/mp-003-v2/openapi.json">0.2.0 草案</a>，用整数 PTS 和有理时基表达展示点与实际帧，绑定输入输出对象版本和用量记录。仅按键查单的权威 204 可同键补交，404 或超时维持待核对。两仓契约一致不代表服务或 SDK 已上线。</p>
+<p><strong>待实现</strong>　业务端校验项目成员和资源归属，中台校验服务身份、应用、环境、租户、命名空间、调用者及资源授权。BASE-006 需交付兼容 SDK，验证两版回退、幂等与回执关联。当前契约不能无损表达时提示用户，不得取整猜帧。下表为目标流程，业务接口示意不代替锁定契约。</p>
 <pre><code class="language-typescript">// 全中台统一调用上下文，由服务端从认证与资源归属构造，中台不硬编码产品名。
 interface PlatformContext {
   clientId: string

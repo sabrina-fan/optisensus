@@ -94,3 +94,83 @@ test('查单终态必须与结果一致，取消不能携带成功产物', () =>
   expect(receipt({ ...done, output, status: 'cancelled' })).toBe(false)
   expect(receipt({ ...done, status: 'failed' })).toBe(false)
 })
+
+const path = 'contracts/mp-003-v2/openapi.json'
+const v2 = (await SwaggerParser.validate(path, { resolve: { external: false } })) as unknown as typeof doc
+test('0.2.0 固定摘要与所有请求、响应样例一致', () => {
+  expect(JSON.parse(readFileSync('contracts/mp-003-v2/pin.json', 'utf8'))).toEqual({
+    version: '0.2.0',
+    sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+  })
+  expect(v2.info.version).toBe('0.2.0')
+  for (const methods of Object.values(v2.paths))
+    for (const op of Object.values(methods)) {
+      const bodies = Object.entries(op.responses)
+        .filter(([status]) => status !== '204')
+        .map(([, body]) => body)
+      if (op.requestBody) bodies.push(op.requestBody)
+      for (const body of bodies) {
+        const json = body.content['application/json']
+        const validate = ajv.compile(json.schema)
+        expect(Object.keys(json.examples).length).toBeGreaterThan(0)
+        for (const { value } of Object.values(json.examples))
+          expect(validate(value), ajv.errorsText(validate.errors)).toBe(true)
+      }
+    }
+  expect(v2.paths['/v2/executions/lookup']!.post!.responses['204']).toBeDefined()
+})
+test('精确取帧边界与两版查单兼容性', () => {
+  const inputs = v2.paths['/v2/media/frame-jobs']!.post!.requestBody!.content['application/json'].examples
+  const frame = inputs.timestamp!.value
+  const validate = ajv.compile(v2.components.schemas.FrameRequest!)
+  for (const [schema, version] of [
+    [doc, 'v1'],
+    [v2, 'v2'],
+  ] as const) {
+    const lookup = ajv.compile(schema.components.schemas.Lookup!)
+    const original =
+      schema.paths['/' + version + '/executions/lookup']!.post!.requestBody!.content['application/json']
+        .examples.lookup!.value
+    expect(lookup({ ...original, operation: 'incorrect' })).toBe(false)
+    expect(lookup({ ...original, contractVersion: undefined })).toBe(false)
+  }
+  expect(validate({ ...frame, maxLongEdge: 1920 })).toBe(false)
+  const { transfer } = frame as { transfer: { readGrants: object[] } }
+  const source = transfer.readGrants[0]!
+  for (const readGrants of [
+    [{ ...source, objectVersion: undefined }],
+    [{ ...source, role: 'unknown' }],
+    [source, source],
+  ]) {
+    expect(validate({ ...frame, transfer: { ...transfer, readGrants } })).toBe(false)
+  }
+  expect(request(frame)).toBe(false)
+  expect(validate(timestamp)).toBe(false)
+  const point = { pts: 4167, timeBaseNumerator: 1, timeBaseDenominator: 100000 }
+  expect(frame).toMatchObject({ point })
+  for (const invalid of [
+    { pts: -1 },
+    { pts: 1.1 },
+    { timeBaseNumerator: 0 },
+    { timeBaseDenominator: -1 },
+    { timeBaseDenominator: 0 },
+    { pts: 2 ** 53 },
+  ])
+    expect(validate({ ...frame, point: { ...point, ...invalid } })).toBe(false)
+  expect(validate({ ...inputs.tail!.value, point })).toBe(false)
+  const result = v2.paths['/v2/executions/{id}']!.get!.responses['200']!.content['application/json'].examples
+    .succeeded!.value as { output: object }
+  const valid = ajv.compile(v2.components.schemas.Execution!)
+  expect(valid({ ...result, output: { ...result.output, actual: { ...point, pts: -1 } } })).toBe(true)
+  expect(valid({ ...result, usageId: undefined })).toBe(false)
+  for (const invalid of [
+    { actual: undefined },
+    { objectVersion: '' },
+    { sourceObjectVersion: '' },
+    { width: 1281 },
+    { height: 1281 },
+    { height: undefined },
+    { contentType: 'image/png' },
+  ])
+    expect(valid({ ...result, output: { ...result.output, ...invalid } })).toBe(false)
+})

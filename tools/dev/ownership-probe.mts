@@ -1,8 +1,8 @@
 import { permissions } from './ownership.mts'
 const rows = [
   { owner: 'modules/infinite-canvas/probe', role: 'probe_ic', table: 'ic_records', model: 'icRecord' },
-  { owner: 'modules/cy-studio/probe', role: 'probe_cy', table: 'cy_records', model: 'cyRecord' },
-  { owner: 'modules/jimeng/probe', role: 'probe_jm', table: 'jm_records', model: 'jmRecord' },
+  { owner: 'modules/cy-studio/probe', role: 'probe_cy', schema: 'cy', table: 'records', model: 'cyRecord' },
+  { owner: 'modules/jimeng/probe', role: 'probe_jm', schema: 'jm', table: 'records', model: 'jmRecord' },
 ]
 function exercise(role: string, own: string, other: string) {
   const statements = [
@@ -32,12 +32,26 @@ function exercise(role: string, own: string, other: string) {
 export function ownershipProbe() {
   return [
     'BEGIN;',
+    'CREATE SCHEMA cy; CREATE SCHEMA jm;',
     ...rows.map(
-      (r) => 'CREATE ROLE ' + r.role + ' NOLOGIN; CREATE TABLE public.' + r.table + ' (v integer);',
+      (r) =>
+        'CREATE ROLE ' +
+        r.role +
+        ' NOLOGIN; CREATE TABLE ' +
+        (r.schema ?? 'public') +
+        '.' +
+        r.table +
+        ' (v integer);',
     ),
-    'GRANT USAGE ON SCHEMA public TO probe_cy, probe_jm, probe_ic;',
+    'GRANT USAGE ON SCHEMA public,cy,jm TO probe_cy, probe_jm, probe_ic;',
     permissions(rows),
-    ...rows.flatMap((r) => rows.filter((o) => o !== r).map((o) => exercise(r.role, r.table, o.table))),
+    ...rows.flatMap((r) =>
+      rows
+        .filter((o) => o !== r)
+        .map((o) =>
+          exercise(r.role, (r.schema ?? 'public') + '.' + r.table, (o.schema ?? 'public') + '.' + o.table),
+        ),
+    ),
     'ROLLBACK;',
   ].join('\n')
 }
