@@ -1,3 +1,5 @@
+import { parsePreflightBody } from './imports/index.ts'
+
 type RecordValue = Record<string, unknown>
 
 export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
@@ -9,6 +11,11 @@ export type CopyCanvasPayload = { expectedVersion: unknown; name: unknown }
 export type DeleteCanvasPayload = { expectedVersion: unknown }
 export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown }
 export type ExportCanvasPackagePayload = { projectIds?: unknown; exportedAt?: unknown }
+export type ImportCanvasArchivePayload = {
+  archive: Buffer
+  archiveSha256?: string
+  fileName: string
+}
 export type ListCanvasesQuery = { includeDeleted: boolean }
 
 const identityFields = new Set([
@@ -104,6 +111,17 @@ function parseBoolean(value: unknown): boolean | undefined {
   if (value === true || value === 'true') return true
   if (value === false || value === 'false') return false
   return undefined
+}
+
+export function parseImportCanvasArchiveBody(body: unknown): CanvasParseResult<ImportCanvasArchivePayload> {
+  const parsed = parsePreflightBody(body)
+  if (!parsed.ok) return parsed
+  const value: ImportCanvasArchivePayload = {
+    archive: parsed.value.archive,
+    fileName: parsed.value.fileName,
+  }
+  if (parsed.value.archiveSha256 !== undefined) value.archiveSha256 = parsed.value.archiveSha256
+  return { ok: true, value }
 }
 
 export function parseListCanvasesQuery(query: unknown): CanvasParseResult<ListCanvasesQuery> {

@@ -86,6 +86,14 @@ type SourceFileRecord = {
   sha256: string
 }
 
+export type ParsedArchiveFile = {
+  storageKey: string
+  path: string
+  mimeType: string
+  bytes: number
+  sha256: string
+}
+
 export type ParsedImportProject = {
   sourceId: string
   sourceVersion: string
@@ -95,6 +103,7 @@ export type ParsedImportProject = {
   media: ParsedMedia[]
   references: MediaReference[]
   sourceFiles: SourceFileRecord[]
+  archiveFiles?: ParsedArchiveFile[]
 }
 
 type PreflightProjectSummary = {

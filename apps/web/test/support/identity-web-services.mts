@@ -55,6 +55,7 @@ type DatabaseUrls = {
   identityUrl: string
   projectUrl: string
   assetsUrl: string
+  canvasUrl: string
   deliveryUrl: string
 }
 
@@ -75,6 +76,7 @@ function apiEnv(
     OPTISENSUS_IDENTITY_DATABASE_URL: databases.identityUrl,
     OPTISENSUS_PROJECT_DATABASE_URL: databases.projectUrl,
     OPTISENSUS_ASSETS_DATABASE_URL: databases.assetsUrl,
+    OPTISENSUS_CANVAS_DATABASE_URL: databases.canvasUrl,
     OPTISENSUS_DELIVERY_DATABASE_URL: databases.deliveryUrl,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
@@ -145,11 +147,12 @@ async function provisionDatabases(container: TestPostgres): Promise<DatabaseUrls
   const identityUrl = space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL
   const projectUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
   const assetsUrl = space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL
+  const canvasUrl = space.runtimeEnv.OPTISENSUS_CANVAS_DATABASE_URL
   const deliveryUrl = space.runtimeEnv.OPTISENSUS_DELIVERY_DATABASE_URL
-  if (!authUrl || !identityUrl || !projectUrl || !assetsUrl || !deliveryUrl) {
+  if (!authUrl || !identityUrl || !projectUrl || !assetsUrl || !canvasUrl || !deliveryUrl) {
     throw new Error('测试空间应提供认证与业务数据库连接')
   }
-  return { authUrl, identityUrl, projectUrl, assetsUrl, deliveryUrl }
+  return { authUrl, identityUrl, projectUrl, assetsUrl, canvasUrl, deliveryUrl }
 }
 
 async function cleanupStarted(

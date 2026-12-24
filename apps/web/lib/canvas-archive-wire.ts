@@ -1,0 +1,199 @@
+import type {
+  CanvasArchiveIssue,
+  CanvasArchiveReport,
+  CanvasBackgroundMode,
+  CanvasDocument,
+  CanvasFailure,
+  CanvasProject,
+  CanvasProjectSummary,
+} from './canvas-archive-types.ts'
+
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+function isSummaryBase(record: Record<string, unknown>): boolean {
+  return typeof record.id === 'string' && typeof record.name === 'string'
+}
+
+function isSummaryVersion(record: Record<string, unknown>): boolean {
+  return typeof record.version === 'number' && Number.isSafeInteger(record.version)
+}
+
+function isSummaryStatus(record: Record<string, unknown>): boolean {
+  return record.status === 'active' || record.status === 'deleted'
+}
+
+function isSummaryTime(record: Record<string, unknown>): boolean {
+  return typeof record.createdAt === 'string' && typeof record.updatedAt === 'string'
+}
+
+function isSummaryDeleted(record: Record<string, unknown>): boolean {
+  return record.deletedAt === null || typeof record.deletedAt === 'string'
+}
+
+function hasSummaryFields(record: Record<string, unknown>): boolean {
+  const checks = [isSummaryBase, isSummaryVersion, isSummaryStatus, isSummaryTime, isSummaryDeleted]
+  return checks.every((check) => check(record))
+}
+
+export function parseSummary(value: unknown): CanvasProjectSummary | undefined {
+  const record = asRecord(value)
+  if (!record || !hasSummaryFields(record)) return undefined
+  return {
+    id: record.id as string,
+    name: record.name as string,
+    version: record.version as number,
+    status: record.status as 'active' | 'deleted',
+    createdAt: record.createdAt as string,
+    updatedAt: record.updatedAt as string,
+    deletedAt: record.deletedAt as string | null,
+  }
+}
+
+function isBackgroundMode(value: unknown): value is CanvasBackgroundMode {
+  return value === 'dots' || value === 'lines' || value === 'blank'
+}
+
+function isViewportShape(viewport: Record<string, unknown>): boolean {
+  return typeof viewport.x === 'number' && typeof viewport.y === 'number' && typeof viewport.k === 'number'
+}
+
+function isCanvasViewport(value: unknown): boolean {
+  const viewport = asRecord(value)
+  if (!viewport || !isViewportShape(viewport)) return false
+  return Number.isFinite(viewport.k) && (viewport.k as number) > 0
+}
+
+function hasCanvasCollections(document: Record<string, unknown>): boolean {
+  const collections = [document.nodes, document.edges, document.media]
+  return collections.every((item) => Array.isArray(item))
+}
+
+function isCanvasDocument(value: unknown): value is CanvasDocument {
+  const document = asRecord(value)
+  if (!document || !hasCanvasCollections(document)) return false
+  return isBackgroundMode(document.backgroundMode) && isCanvasViewport(document.viewport)
+}
+
+export function parseCanvas(value: unknown): CanvasProject | undefined {
+  const record = asRecord(value)
+  if (!record) return undefined
+  const summary = parseSummary(record)
+  if (!summary || !isCanvasDocument(record.document)) return undefined
+  return { ...summary, document: record.document }
+}
+
+function redirectForFailure(failure: CanvasFailure): void {
+  if (typeof window === 'undefined') return
+  if (failure.status === 401) {
+    window.location.assign('/login')
+    return
+  }
+  if (failure.status === 403 && failure.code === 'PASSWORD_CHANGE_REQUIRED') {
+    window.location.assign('/change-password')
+  }
+}
+
+export function failureOf(
+  status: number,
+  payload: Record<string, unknown> | undefined,
+  fallbackMessage = '画布请求失败，请稍后重试',
+): CanvasFailure {
+  const failure: CanvasFailure = {
+    status,
+    code: text(payload?.code) ?? 'CANVAS_ARCHIVE_REQUEST_FAILED',
+    message: text(payload?.message) ?? fallbackMessage,
+  }
+  const report = asRecord(payload?.report)
+  if (report) failure.report = report as unknown as CanvasArchiveReport
+  if (Array.isArray(payload?.issues)) failure.issues = payload.issues as CanvasArchiveIssue[]
+  redirectForFailure(failure)
+  return failure
+}
+
+export async function readPayload(response: Response): Promise<Record<string, unknown> | undefined> {
+  const raw = await response.text().catch(() => '')
+  if (raw.length === 0) return undefined
+  try {
+    return asRecord(JSON.parse(raw))
+  } catch {
+    return undefined
+  }
+}
+
+type JsonReply =
+  | { ok: true; status: number; payload: Record<string, unknown> }
+  | { ok: false; error: CanvasFailure }
+
+export function networkFailure(): { ok: false; error: CanvasFailure } {
+  return {
+    ok: false,
+    error: {
+      status: 0,
+      code: 'CANVAS_ARCHIVE_NETWORK_ERROR',
+      message: '网络异常，请稍后重试',
+    },
+  }
+}
+
+export function invalidResponse(status: number): { ok: false; error: CanvasFailure } {
+  return {
+    ok: false,
+    error: {
+      status,
+      code: 'CANVAS_ARCHIVE_RESPONSE_INVALID',
+      message: '业务响应异常，请稍后重试',
+    },
+  }
+}
+
+const defaultHeaders = { Accept: 'application/json' }
+
+function requestInit(init: RequestInit): RequestInit {
+  const headers = new Headers(init.headers)
+  if (!headers.has('Accept')) headers.set('Accept', defaultHeaders.Accept)
+  return { credentials: 'same-origin', cache: 'no-store', ...init, headers }
+}
+
+export async function requestJson(path: string, init: RequestInit = {}): Promise<JsonReply> {
+  let response: Response
+  try {
+    response = await fetch(path, requestInit(init))
+  } catch {
+    return networkFailure()
+  }
+  const payload = await readPayload(response)
+  if (!response.ok) return { ok: false, error: failureOf(response.status, payload) }
+  if (!payload) return invalidResponse(response.status)
+  return { ok: true, status: response.status, payload }
+}
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(copy).set(bytes)
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
+  const view = new Uint8Array(digest)
+  return Array.from(view, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function base64Of(bytes: Uint8Array): string {
+  const chunkSize = 0x8000
+  const parts: string[] = []
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)))
+  }
+  return globalThis.btoa(parts.join(''))
+}
+
+export function fileNameFromDisposition(value: string | null, fallback: string): string {
+  if (!value) return fallback
+  const match = /filename="([A-Za-z0-9._-]{1,128})"/u.exec(value)
+  return match?.[1] ?? fallback
+}
