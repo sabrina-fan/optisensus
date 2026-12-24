@@ -127,6 +127,34 @@
       "role": "assets_app"
     },
     {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_tasks",
+      "model": "businessTask",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_intents",
+      "model": "businessTaskIntent",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_outbox",
+      "model": "businessTaskOutbox",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_events",
+      "model": "businessTaskEvent",
+      "role": "assets_app"
+    },
+    {
       "owner": "platform/templates",
       "schema": "business",
       "table": "templates",
@@ -226,7 +254,8 @@
       "apps/api/src/asset-store-upload.ts",
       "apps/api/src/asset-store-references.ts",
       "apps/api/src/asset-store-outbox.ts",
-      "apps/api/src/asset-store-import.ts"
+      "apps/api/src/asset-store-import.ts",
+      "apps/api/src/task-store.ts"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"
@@ -255,7 +284,8 @@
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
-      "infrastructure/database/src/fixture-imports.mts"
+      "infrastructure/database/src/fixture-imports.mts",
+      "infrastructure/database/src/fixture-tasks.mts"
     ],
     "test": [
       "infrastructure/database/support/",

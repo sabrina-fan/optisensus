@@ -38,6 +38,10 @@ export type BusinessModels = {
   assetVersionLink: RecordDelegate
   assetReference: RecordDelegate
   assetHoldOutbox: RecordDelegate
+  businessTask: RecordDelegate
+  businessTaskIntent: RecordDelegate
+  businessTaskOutbox: RecordDelegate
+  businessTaskEvent: RecordDelegate
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate

@@ -42,36 +42,69 @@ test('缺口审计按精确路径段与 schema 属性判定，不硬编码版本
   expect(resolvedGap.present).toBe(false)
 })
 
+type ExampleMap = Record<string, { value: object }>
+type V2Operation = {
+  requestBody?: { content: { 'application/json': { examples: ExampleMap } } }
+  responses?: Record<string, { content?: { 'application/json': { examples?: ExampleMap } } }>
+}
+type V2Paths = Record<string, Record<string, V2Operation>>
+
+function v2PathsOf(v2: OpenApiDocument): V2Paths {
+  return v2.paths as unknown as V2Paths
+}
+
+function requestExamples(paths: V2Paths, path: string): ExampleMap | undefined {
+  return paths[path]?.post?.requestBody?.content['application/json'].examples
+}
+
+function responseExamples(paths: V2Paths, path: string, method: string, status: string) {
+  return paths[path]?.[method]?.responses?.[status]?.content?.['application/json']?.examples
+}
+
+function expectRequestExamplesValid(
+  v2Validators: ReturnType<typeof createContractValidators>,
+  paths: V2Paths,
+): void {
+  for (const [name, path] of [
+    ['ProbeRequest', '/v2/media/probe'],
+    ['RenewRequest', '/v2/executions/{id}/renew'],
+  ] as const) {
+    const example = Object.values(requestExamples(paths, path) ?? {})[0]!.value
+    expect(validateAgainstSchema(v2Validators[name]!, example).ok).toBe(true)
+  }
+}
+
+function expectResponseExamplesValid(
+  v2Validators: ReturnType<typeof createContractValidators>,
+  paths: V2Paths,
+): void {
+  const usage = responseExamples(paths, '/v2/usage/{usageId}', 'get', '200')!
+  for (const entry of Object.values(usage)) {
+    expect(validateAgainstSchema(v2Validators.Usage!, entry.value).ok).toBe(true)
+  }
+  const exec = responseExamples(paths, '/v2/executions/{id}', 'get', '200')!
+  for (const status of ['queued', 'running', 'succeeded', 'failed', 'cancelled']) {
+    expect(validateAgainstSchema(v2Validators.Execution!, exec[status]!.value).ok).toBe(true)
+  }
+  const cancel = responseExamples(paths, '/v2/executions/{id}/cancel', 'post', '202')!
+  expect(validateAgainstSchema(v2Validators.Accepted!, cancel.accepted!.value).ok).toBe(true)
+}
+
 test('0.2.0 草案 OpenAPI 结构与请求响应样例通过校验', async () => {
   const v2 = (await SwaggerParser.validate('contracts/mp-003-v2/openapi.json', {
     resolve: { external: false },
   })) as unknown as OpenApiDocument
   expect(v2.info.version).toBe('0.2.0')
   const v2Validators = createContractValidators(ajv, v2)
-  const ops = v2.paths as unknown as Record<
-    string,
-    Record<
-      string,
-      {
-        requestBody?: { content: { 'application/json': { examples: Record<string, { value: object }> } } }
-        responses?: Record<
-          string,
-          { content?: { 'application/json': { examples?: Record<string, { value: object }> } } }
-        >
-      }
-    >
-  >
-  const submit = ops['/v2/media/frame-jobs']!.post!.requestBody!.content['application/json'].examples
-  const lookup = ops['/v2/executions/lookup']!.post!.requestBody!.content['application/json'].examples
-  const exec = ops['/v2/executions/{id}']!.get!.responses!['200']!.content!['application/json']!.examples!
-  const cancel =
-    ops['/v2/executions/{id}/cancel']!.post!.responses!['202']!.content!['application/json']!.examples!
+  const paths = v2PathsOf(v2)
+  const submit = requestExamples(paths, '/v2/media/frame-jobs')!
+  const lookup = requestExamples(paths, '/v2/executions/lookup')!
   expect(validateAgainstSchema(v2Validators.FrameRequest!, submit.timestamp!.value).ok).toBe(true)
-  expect(validateAgainstSchema(v2Validators.FrameRequest!, submit.tail!.value).ok).toBe(true)
+  expect(validateAgainstSchema(v2Validators.FrameRequest!, submit.tailPngJm!.value).ok).toBe(true)
+  expect(validateAgainstSchema(v2Validators.FrameRequest!, submit.headPngIc!.value).ok).toBe(true)
   expect(validateAgainstSchema(v2Validators.Lookup!, lookup.lookup!.value).ok).toBe(true)
-  for (const status of ['queued', 'running', 'succeeded', 'failed', 'cancelled'])
-    expect(validateAgainstSchema(v2Validators.Execution!, exec[status]!.value).ok).toBe(true)
-  expect(validateAgainstSchema(v2Validators.Accepted!, cancel.accepted!.value).ok).toBe(true)
+  expectRequestExamplesValid(v2Validators, paths)
+  expectResponseExamplesValid(v2Validators, paths)
 })
 
 test('缺口清单覆盖整数 timeMs、lookup 缺操作、成功字段不足、探测/续签/用量与封闭对象', () => {
@@ -95,9 +128,9 @@ test('缺口清单覆盖整数 timeMs、lookup 缺操作、成功字段不足、
   expect(v2Gaps.get('integer-timeMs-precision')!.present).toBe(false)
   expect(v2Gaps.get('lookup-missing-operation')!.present).toBe(false)
   expect(v2Gaps.get('success-lacks-frame-and-version')!.present).toBe(false)
-  expect(v2Gaps.get('probe-renew-usage-operations')!.present).toBe(true)
+  expect(v2Gaps.get('probe-renew-usage-operations')!.present).toBe(false)
   expect(v2Gaps.get('business-jobId-not-in-contract')!.present).toBe(true)
-  // 0.2.0 的 DisplayPoint 是 allOf 组合对象（未直接写 additionalProperties），但核心请求/回执仍封闭，扩展限制仍在
+  // 0.2.0 参数化后核心请求/回执仍封闭，扩展限制仍在
   expect(v2Gaps.get('closed-objects-require-versioned-extension')!.present).toBe(true)
   const openCore = structuredClone(v2)
   openCore.components.schemas.FrameRequest.additionalProperties = true

@@ -5,17 +5,19 @@ import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
+import { taskFixtureRows } from './fixture-tasks.mts'
 
 type Row = Record<string, unknown>
+type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
+  ReturnType<typeof canvasFixtureRows> &
+  ReturnType<typeof bookFixtureRows> &
+  ReturnType<typeof importsFixtureRows> &
+  ReturnType<typeof deliveryFixtureRows> &
+  ReturnType<typeof taskFixtureRows>
 
 export type SyntheticBatch = {
   label: string
-  names: {
-    user: string
-    organization: string
-    project: string
-    asset: string
-  }
+  names: Record<'user' | 'organization' | 'project' | 'asset', string>
   auth: {
     user: Row
     session: Row
@@ -37,18 +39,7 @@ export type SyntheticBatch = {
     versionLinks: Row[]
     references: Row[]
     holdOutbox: Row[]
-    templates: Row[]
-    templateVersions: Row[]
-    canvasProjects: Row[]
-    books: Row[]
-    bookPages: Row[]
-    bookPageImages: Row[]
-    importPreflights: Row[]
-    projectImports: Row[]
-    deliveryArchives: Row[]
-    deliveryItems: Row[]
-    deliveryDownloadGrants: Row[]
-  }
+  } & GeneratedFixtureRows
 }
 
 const CREATED_AT = '2026-01-01T00:00:00.000Z'
@@ -344,6 +335,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...bookFixtureRows(seed),
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
+    ...taskFixtureRows(seed),
   }
 }
 
@@ -394,6 +386,10 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
+    'business.business_tasks': batch.business.businessTasks,
+    'business.business_task_intents': batch.business.businessTaskIntents,
+    'business.business_task_outbox': batch.business.businessTaskOutbox,
+    'business.business_task_events': batch.business.businessTaskEvents,
   }
 }
 

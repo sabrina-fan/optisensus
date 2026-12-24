@@ -180,6 +180,28 @@ export class WorkbenchAccessService {
     }
   }
 
+  async authorizeProject(
+    input: {
+      workspaceId: string
+      workbench: string
+      projectId: string
+      cookieHeader: string | undefined
+    },
+    action: string,
+    writable = false,
+  ): Promise<AuthorizedWorkbenchScope & { projectId: string }> {
+    const authorized = await this.authorizeProjectScope({ ...input, action }, writable)
+    return {
+      userId: authorized.userId,
+      workspaceId: authorized.workspaceId,
+      workbench: authorized.workbench,
+      ownerNamespace: authorized.ownerNamespace,
+      role: authorized.role,
+      canWrite: authorized.canWrite,
+      projectId: authorized.project.id,
+    }
+  }
+
   async listProjects(
     workspaceId: string,
     workbench: string,

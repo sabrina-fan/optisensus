@@ -1,0 +1,116 @@
+import { isTerminalTaskStatus } from './task-records.js'
+import type { TaskRecord } from './task-records.js'
+import { cancelIfRequested, syncExecution } from './task-execution.js'
+import { reconcileInternal } from './task-reconcile.js'
+import { cancelStateSettled, ensureOutbox, updateOutbox, type TaskRuntime } from './task-service-shared.js'
+
+async function recordCancelIgnored(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  await runtime.store.transaction(async (tx) => {
+    await tx.insertEvent(
+      runtime.scope,
+      task.id,
+      'task.cancel_ignored',
+      { reason: 'terminal', status: task.status },
+      now,
+    )
+  })
+}
+
+async function cancelBeforeDispatch(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  await runtime.store.transaction(async (tx) => {
+    await tx.updateTask(
+      task.id,
+      {
+        cancelRequested: true,
+        cancelState: 'completed',
+        status: 'cancelled',
+        errorJson: { code: 'CANCELLED_BEFORE_DISPATCH', retryable: false },
+        terminalAt: now,
+      },
+      now,
+    )
+    await updateOutbox(
+      tx,
+      task.id,
+      'submit',
+      {
+        status: 'done',
+        lastErrorCode: 'CANCELLED_BEFORE_DISPATCH',
+        nextAttemptAt: null,
+        completedAt: now,
+      },
+      now,
+    )
+    await tx.insertEvent(runtime.scope, task.id, 'task.cancel_requested', { stage: 'before_dispatch' }, now)
+    await tx.insertEvent(runtime.scope, task.id, 'task.cancelled', { reason: 'before_dispatch' }, now)
+  })
+}
+
+async function markCancelRequested(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<TaskRecord> {
+  return runtime.store.transaction(async (tx) => {
+    const updated = await tx.updateTask(
+      task.id,
+      { cancelRequested: true, cancelState: task.cancelState ?? 'requested' },
+      now,
+    )
+    const cancelOutbox = await ensureOutbox({
+      tx,
+      scope: runtime.scope,
+      taskId: task.id,
+      operation: 'cancel',
+      maxAttempts: 2,
+      now,
+    })
+    if (cancelOutbox.status === 'blocked') {
+      await tx.updateOutbox(
+        cancelOutbox.id,
+        { status: 'pending', lastErrorCode: null, nextAttemptAt: null },
+        now,
+      )
+    }
+    await tx.insertEvent(
+      runtime.scope,
+      task.id,
+      'task.cancel_requested',
+      {
+        stage: task.executionId === null ? 'dispatch_unknown' : 'execution_known',
+        executionId: task.executionId,
+      },
+      now,
+    )
+    return updated
+  })
+}
+
+function isBeforeDispatch(task: TaskRecord): boolean {
+  return task.executionId === null && !task.submissionUnknown && task.localAttempts === 0
+}
+
+async function continueRequestedCancel(
+  runtime: TaskRuntime,
+  requested: TaskRecord,
+  now: Date,
+): Promise<void> {
+  let current = requested
+  if (!cancelStateSettled(current)) {
+    current = await cancelIfRequested(runtime, current, now)
+  }
+  await syncExecution(runtime, current, now)
+}
+
+export async function performCancel(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  if (isTerminalTaskStatus(task.status)) {
+    await recordCancelIgnored(runtime, task, now)
+    return
+  }
+  if (isBeforeDispatch(task)) {
+    await cancelBeforeDispatch(runtime, task, now)
+    return
+  }
+  const requested = await markCancelRequested(runtime, task, now)
+  if (requested.executionId !== null) {
+    await continueRequestedCancel(runtime, requested, now)
+    return
+  }
+  await reconcileInternal(runtime, requested.id)
+}
