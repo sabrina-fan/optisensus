@@ -2,6 +2,15 @@ export { CanvasError } from './errors.ts'
 export type { CanvasErrorCode } from './errors.ts'
 export { createEmptyCanvasDocument, exportCanvasDocument, parseCanvasDocument } from './document.ts'
 export { createCanvasExportPackage, parseCanvasPackage } from './package.ts'
+export { captureVideoFrame, deleteCanvasNodes, deriveAudioTrack, deriveTrimmedMedia } from './operations.ts'
+export type { CanvasAudioExtractInput, CanvasFrameCaptureInput, CanvasTrimInput } from './operations.ts'
+export {
+  frameIndexAt,
+  lastVideoFrameIndex,
+  offsetMilliseconds,
+  selectionTimeline,
+  trimFrameRange,
+} from './timing.ts'
 export { CanvasProjectStore } from './projects.ts'
 export type {
   CanvasBackgroundMode,
