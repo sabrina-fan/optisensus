@@ -55,6 +55,20 @@ export type CanvasEdge = {
   referenceOrder?: number
 }
 
+export type CanvasCameraControl = {
+  enabled: boolean
+  camera: string
+  lens: string
+  focalLength: number
+  aperture: number
+}
+
+export type CanvasPanoramaView = {
+  yaw: number
+  pitch: number
+  fov: number
+}
+
 export type CanvasMediaSummary = {
   storageKey: string
   path: string
