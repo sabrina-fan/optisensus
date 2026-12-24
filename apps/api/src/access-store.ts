@@ -97,16 +97,23 @@ export type AccessStore = WorkspaceTransaction & {
     workspaceId: string,
     action: (transactionClient: WorkspaceTransaction) => Promise<T>,
   ): Promise<WorkspaceTransactionResult<T>>
-  projectsFor(workspaceId: string, ownerNamespace: string): Promise<ProjectSummary[]>
-  projectFor(workspaceId: string, ownerNamespace: string, projectId: string): Promise<ProjectSummary | null>
+  projectsFor(workspaceId: string, workbench: string, ownerNamespace: string): Promise<ProjectSummary[]>
+  projectFor(
+    workspaceId: string,
+    workbench: string,
+    ownerNamespace: string,
+    projectId: string,
+  ): Promise<ProjectSummary | null>
   createProject(input: {
     id: string
     workspaceId: string
+    workbench: string
     ownerNamespace: string
     name: string
   }): Promise<ProjectSummary>
   updateProjectName(
     workspaceId: string,
+    workbench: string,
     ownerNamespace: string,
     projectId: string,
     name: string,

@@ -69,11 +69,14 @@ model Project {
   id             String   @id
   workspaceId    String   @map("workspace_id")
   ownerNamespace String   @map("owner_namespace")
+  workbench      String?
   name           String
+  version        Int      @default(1)
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@index([workspaceId, ownerNamespace])
+  @@index([workspaceId, workbench, ownerNamespace])
   @@map("projects")
   @@schema("business")
 }

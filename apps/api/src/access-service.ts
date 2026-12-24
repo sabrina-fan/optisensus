@@ -337,7 +337,11 @@ export class AccessService {
       const workbenches = []
       for (const entitlement of entitlements) {
         const canWrite = canWriteRole(membership.role)
-        const projects = await store.projectsFor(membership.id, entitlement.ownerNamespace)
+        const projects = await store.projectsFor(
+          membership.id,
+          entitlement.workbench,
+          entitlement.ownerNamespace,
+        )
         workbenches.push({
           workbench: entitlement.workbench,
           label: WORKBENCH_LABELS[entitlement.workbench],

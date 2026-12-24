@@ -201,7 +201,9 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     id: `project-${label}-${workbench}`,
     workspaceId,
     ownerNamespace: ownerNamespace(workbench),
+    workbench,
     name: names.project,
+    version: 1,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   })

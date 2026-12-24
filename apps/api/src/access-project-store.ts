@@ -1,56 +1,67 @@
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import { projectView } from './access-policy.js'
 
-export type ProjectSummary = { id: string; name: string; updatedAt: string }
+export type ProjectSummary = { id: string; name: string; version: number; updatedAt: string }
+
+type CreateProjectInput = {
+  id: string
+  workspaceId: string
+  workbench: string
+  ownerNamespace: string
+  name: string
+}
 
 export function projectOperations(businessClient: ConnectedBusinessClient) {
   return {
-    async projectsFor(workspaceId: string, ownerNamespace: string): Promise<ProjectSummary[]> {
+    async projectsFor(
+      workspaceId: string,
+      workbench: string,
+      ownerNamespace: string,
+    ): Promise<ProjectSummary[]> {
       const rows = await businessClient.project.findMany({
-        where: { workspaceId, ownerNamespace },
-        orderBy: { createdAt: 'asc' },
+        where: { workspaceId, workbench, ownerNamespace },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       })
       return rows.map(projectView)
     },
     async projectFor(
       workspaceId: string,
+      workbench: string,
       ownerNamespace: string,
       projectId: string,
     ): Promise<ProjectSummary | null> {
       const row = await businessClient.project.findFirst({
-        where: { id: projectId, workspaceId, ownerNamespace },
+        where: { id: projectId, workspaceId, workbench, ownerNamespace },
       })
       return row ? projectView(row) : null
     },
-    async createProject(input: {
-      id: string
-      workspaceId: string
-      ownerNamespace: string
-      name: string
-    }): Promise<ProjectSummary> {
+    async createProject(input: CreateProjectInput): Promise<ProjectSummary> {
       const row = await businessClient.project.create({
         data: {
           id: input.id,
           workspaceId: input.workspaceId,
+          workbench: input.workbench,
           ownerNamespace: input.ownerNamespace,
           name: input.name,
+          version: 1,
         },
       })
       return projectView(row)
     },
     async updateProjectName(
       workspaceId: string,
+      workbench: string,
       ownerNamespace: string,
       projectId: string,
       name: string,
     ): Promise<ProjectSummary | null> {
       const updated = await businessClient.project.updateMany({
-        where: { id: projectId, workspaceId, ownerNamespace },
-        data: { name },
+        where: { id: projectId, workspaceId, workbench, ownerNamespace },
+        data: { name, version: { increment: 1 } },
       })
       if (updated.count === 0) return null
       const row = await businessClient.project.findFirst({
-        where: { id: projectId, workspaceId, ownerNamespace },
+        where: { id: projectId, workspaceId, workbench, ownerNamespace },
       })
       return row ? projectView(row) : null
     },

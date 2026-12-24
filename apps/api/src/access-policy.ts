@@ -41,6 +41,7 @@ const identityFields = [
   'workspaceId',
   'ownerNamespace',
   'projectId',
+  'workbench',
   'userId',
   'clientId',
   'tenantId',
@@ -111,12 +112,15 @@ function validEmail(value: unknown): value is string {
 export function projectView(row: Record<string, unknown>): {
   id: string
   name: string
+  version: number
   updatedAt: string
 } {
   const updated = row.updatedAt
   const updatedAt =
     updated instanceof Date ? updated.toISOString() : typeof updated === 'string' ? updated : ''
-  return { id: String(row.id), name: String(row.name), updatedAt }
+  const version = typeof row.version === 'number' ? row.version : Number(row.version)
+  if (!Number.isInteger(version) || version < 1) throw new Error('业务记录缺少项目版本')
+  return { id: String(row.id), name: String(row.name), version, updatedAt }
 }
 
 export type ParsedValue<T> = { ok: true; value: T } | { ok: false; tampered: boolean }

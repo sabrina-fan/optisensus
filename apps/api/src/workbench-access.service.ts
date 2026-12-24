@@ -122,7 +122,11 @@ export class WorkbenchAccessService {
     cookieHeader: string | undefined,
   ): Promise<AccessResult> {
     const context = await this.requireScope(workspaceId, workbench, cookieHeader, 'read_projects')
-    const projects = await context.store.projectsFor(context.workspace.id, context.entitlement.ownerNamespace)
+    const projects = await context.store.projectsFor(
+      context.workspace.id,
+      context.entitlement.workbench,
+      context.entitlement.ownerNamespace,
+    )
     return {
       status: 200,
       body: {
@@ -149,6 +153,7 @@ export class WorkbenchAccessService {
     const project = await context.store.createProject({
       id: `prj_${randomUUID()}`,
       workspaceId: context.workspace.id,
+      workbench: context.entitlement.workbench,
       ownerNamespace: context.entitlement.ownerNamespace,
       name,
     })
@@ -176,6 +181,7 @@ export class WorkbenchAccessService {
     if (!isIdentifier(projectId)) this.denyProject(context, 'read_project', projectId)
     const project = await context.store.projectFor(
       context.workspace.id,
+      context.entitlement.workbench,
       context.entitlement.ownerNamespace,
       projectId,
     )
@@ -199,6 +205,7 @@ export class WorkbenchAccessService {
     if (!isIdentifier(projectId)) this.denyProject(context, 'update_project', projectId)
     const project = await context.store.updateProjectName(
       context.workspace.id,
+      context.entitlement.workbench,
       context.entitlement.ownerNamespace,
       projectId,
       name,
