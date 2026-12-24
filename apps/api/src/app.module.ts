@@ -48,6 +48,8 @@ import { LibraryController } from './library-http.controller.js'
 import { LibraryService } from './library-http.service.js'
 import { ModelGatewayController } from './model-gateway.controller.js'
 import { ModelGatewayService } from './model-gateway.service.js'
+import { SpeechGatewayController } from './speech-gateway.controller.js'
+import { SpeechGatewayService } from './speech-gateway.service.js'
 import { ObservabilityController } from './observability.controller.js'
 import { ObservabilityDatabaseService } from './observability-database.service.js'
 import { ObservabilityInterceptor } from './observability.interceptor.js'
@@ -96,6 +98,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmController,
     WorkflowController,
     ModelGatewayController,
+    SpeechGatewayController,
   ],
   providers: [
     IdentityService,
@@ -144,6 +147,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     WorkflowAdvancer,
     WorkflowService,
     ModelGatewayService,
+    SpeechGatewayService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

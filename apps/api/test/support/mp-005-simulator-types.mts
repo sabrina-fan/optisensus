@@ -1,4 +1,5 @@
 import type { KeyObject } from 'node:crypto'
+import type { SimSpeechState } from './mp-006-simulator-types.mts'
 
 export const SIM005_VERSION = '0.1.0'
 
@@ -166,6 +167,7 @@ export class SimHttpError extends Error {
 
 export type SimulatorState = {
   readonly options: SimulatorOptions
+  readonly speech: SimSpeechState
   readonly requests: SimRequestRecord[]
   readonly operations: SimOperation[]
   readonly profiles: Map<string, Map<string, SimProfile>>
@@ -205,6 +207,7 @@ export type SimulatorControls = {
   failNext(status: number, code: string): void
   overrideNext(status: number, body: unknown): void
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
+  setSpeechExtra(value: Record<string, unknown> | undefined): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>
 }

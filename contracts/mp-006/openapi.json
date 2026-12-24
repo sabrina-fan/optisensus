@@ -1,0 +1,1766 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MP-006 语音处理 · 文件转写与时间轴协议",
+    "version": "0.1.0",
+    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关，经配置的百炼兼容文件转写适配器产出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照；重复台词按出现位置全部保留，缺失或非法词级时间标缺口，不编造位置。供应商、模型、参数与端点只来自中台配置，不在业务代码写死。"
+  },
+  "security": [
+    {
+      "service": []
+    }
+  ],
+  "paths": {
+    "/v1/speech/transcriptions": {
+      "post": {
+        "operationId": "submitSpeechTranscription",
+        "summary": "提交标准化与文件转写任务",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSubmitRequest"
+              },
+              "examples": {
+                "submit": {
+                  "value": {
+                    "contractVersion": "0.1.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-demo",
+                      "namespace": "ns_demo",
+                      "actorId": "user-1",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    },
+                    "idempotencyKey": "speech-submit-001",
+                    "source": {
+                      "readGrant": {
+                        "url": "http://127.0.0.1:4101/v1/cos/grants/grt_demo?sig=demo",
+                        "expiresAt": "2026-12-24T10:01:00.000Z",
+                        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                        "byteSize": 32078,
+                        "objectVersion": "src-demo"
+                      }
+                    },
+                    "normalization": {
+                      "sampleRate": 16000,
+                      "channels": 1
+                    },
+                    "model": {
+                      "purpose": "speech.transcribe",
+                      "profileKey": "transcription-default",
+                      "parameters": {
+                        "language_hints": [
+                          "zh"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "已受理或幂等重放，返回当前转写任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscriptionResponse"
+                },
+                "examples": {
+                  "transcription": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005",
+                      "transcription": {
+                        "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
+                        "status": "normalizing",
+                        "cancelRequested": false,
+                        "purpose": "speech.transcribe",
+                        "profileKey": "transcription-default",
+                        "parameters": {
+                          "language_hints": [
+                            "zh"
+                          ]
+                        },
+                        "source": {
+                          "objectVersion": "src-demo",
+                          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "byteSize": 32078
+                        },
+                        "normalization": {
+                          "format": "wav",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "normalizedAudio": null,
+                        "normalizationExecutionId": "run_00000000-0000-4000-8000-000000000003",
+                        "modelInvocationId": null,
+                        "timeline": null,
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:05.000Z",
+                        "completedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求或授权地址不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "服务身份或上下文不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同幂等键不同请求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "conflict": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "执行提交受限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/transcriptions/{transcriptionId}": {
+      "get": {
+        "operationId": "getSpeechTranscription",
+        "summary": "读取转写任务并推进标准化/模型查单",
+        "parameters": [
+          {
+            "name": "transcriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^spc_"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "转写任务视图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscriptionResponse"
+                },
+                "examples": {
+                  "transcription": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005",
+                      "transcription": {
+                        "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
+                        "status": "succeeded",
+                        "cancelRequested": false,
+                        "purpose": "speech.transcribe",
+                        "profileKey": "transcription-default",
+                        "parameters": {
+                          "language_hints": [
+                            "zh"
+                          ]
+                        },
+                        "source": {
+                          "objectVersion": "src-demo",
+                          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "byteSize": 32078
+                        },
+                        "normalization": {
+                          "format": "wav",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "normalizedAudio": {
+                          "versionId": "av_00000000-0000-4000-8000-000000000002",
+                          "format": "wav",
+                          "contentType": "audio/wav",
+                          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                          "byteSize": 32206,
+                          "durationPts": 16000,
+                          "timeBaseNumerator": 1,
+                          "timeBaseDenominator": 16000
+                        },
+                        "normalizationExecutionId": "run_00000000-0000-4000-8000-000000000003",
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000004",
+                        "timeline": {
+                          "schemaVersion": "1.0",
+                          "text": "今天天氣很好，\n今天天氣很好，",
+                          "simplifiedText": "今天天气很好，\n今天天气很好，",
+                          "normalizedText": "今天天气很好今天天气很好",
+                          "sentences": [
+                            {
+                              "index": 0,
+                              "text": "今天天氣很好，",
+                              "simplifiedText": "今天天气很好，",
+                              "normalizedText": "今天天气很好",
+                              "beginMs": 0,
+                              "endMs": 2400,
+                              "timingGap": false,
+                              "timingReason": null,
+                              "words": [
+                                {
+                                  "index": 0,
+                                  "text": "今天",
+                                  "punctuation": "",
+                                  "simplifiedText": "今天",
+                                  "simplifiedPunctuation": "",
+                                  "normalizedText": "今天",
+                                  "beginMs": 0,
+                                  "endMs": 700,
+                                  "timingGap": false,
+                                  "timingReason": null,
+                                  "confidence": 0.99
+                                },
+                                {
+                                  "index": 1,
+                                  "text": "天氣",
+                                  "punctuation": "",
+                                  "simplifiedText": "天气",
+                                  "simplifiedPunctuation": "",
+                                  "normalizedText": "天气",
+                                  "beginMs": 700,
+                                  "endMs": 1400,
+                                  "timingGap": false,
+                                  "timingReason": null,
+                                  "confidence": 0.98
+                                },
+                                {
+                                  "index": 2,
+                                  "text": "很好",
+                                  "punctuation": "，",
+                                  "simplifiedText": "很好",
+                                  "simplifiedPunctuation": "，",
+                                  "normalizedText": "很好",
+                                  "beginMs": 1400,
+                                  "endMs": 2400,
+                                  "timingGap": false,
+                                  "timingReason": null,
+                                  "confidence": 0.97
+                                }
+                              ]
+                            },
+                            {
+                              "index": 1,
+                              "text": "今天天氣很好，",
+                              "simplifiedText": "今天天气很好，",
+                              "normalizedText": "今天天气很好",
+                              "beginMs": 6000,
+                              "endMs": 8400,
+                              "timingGap": false,
+                              "timingReason": null,
+                              "words": [
+                                {
+                                  "index": 0,
+                                  "text": "今天",
+                                  "punctuation": "",
+                                  "simplifiedText": "今天",
+                                  "simplifiedPunctuation": "",
+                                  "normalizedText": "今天",
+                                  "beginMs": 6000,
+                                  "endMs": 6700,
+                                  "timingGap": false,
+                                  "timingReason": null,
+                                  "confidence": 0.97
+                                },
+                                {
+                                  "index": 1,
+                                  "text": "天氣",
+                                  "punctuation": "",
+                                  "simplifiedText": "天气",
+                                  "simplifiedPunctuation": "",
+                                  "normalizedText": "天气",
+                                  "beginMs": null,
+                                  "endMs": null,
+                                  "timingGap": true,
+                                  "timingReason": "missing_word_timing",
+                                  "confidence": null
+                                },
+                                {
+                                  "index": 2,
+                                  "text": "很好",
+                                  "punctuation": "，",
+                                  "simplifiedText": "很好",
+                                  "simplifiedPunctuation": "，",
+                                  "normalizedText": "很好",
+                                  "beginMs": 7400,
+                                  "endMs": 8400,
+                                  "timingGap": false,
+                                  "timingReason": null,
+                                  "confidence": 0.95
+                                }
+                              ]
+                            }
+                          ],
+                          "timingGaps": [
+                            {
+                              "sentenceIndex": 1,
+                              "wordIndex": 1,
+                              "reason": "missing_word_timing",
+                              "text": "天氣"
+                            }
+                          ],
+                          "sentenceCount": 2,
+                          "wordCount": 6,
+                          "gapCount": 1,
+                          "repeatedLinesPreserved": true
+                        },
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:05.000Z",
+                        "completedAt": "2026-12-24T10:00:05.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "服务身份或上下文不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/transcriptions/{transcriptionId}/cancel": {
+      "post": {
+        "operationId": "cancelSpeechTranscription",
+        "summary": "取消标准化或转写任务",
+        "parameters": [
+          {
+            "name": "transcriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^spc_"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechCancelRequest"
+              },
+              "examples": {
+                "cancel": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "取消已受理或任务已完成取消",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTranscriptionResponse"
+                },
+                "examples": {
+                  "transcription": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005",
+                      "transcription": {
+                        "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
+                        "status": "cancelled",
+                        "cancelRequested": true,
+                        "purpose": "speech.transcribe",
+                        "profileKey": "transcription-default",
+                        "parameters": {
+                          "language_hints": [
+                            "zh"
+                          ]
+                        },
+                        "source": {
+                          "objectVersion": "src-demo",
+                          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "byteSize": 32078
+                        },
+                        "normalization": {
+                          "format": "wav",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "normalizedAudio": {
+                          "versionId": "av_00000000-0000-4000-8000-000000000002",
+                          "format": "wav",
+                          "contentType": "audio/wav",
+                          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                          "byteSize": 32206,
+                          "durationPts": 16000,
+                          "timeBaseNumerator": 1,
+                          "timeBaseDenominator": 16000
+                        },
+                        "normalizationExecutionId": "run_00000000-0000-4000-8000-000000000003",
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000004",
+                        "timeline": null,
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:05.000Z",
+                        "completedAt": "2026-12-24T10:00:05.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "服务身份或上下文不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "任务不可取消或供应商不支持取消",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "notCancellable": {
+                    "value": {
+                      "code": "SPEECH_NOT_CANCELLABLE",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "供应商取消失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "type": "boolean"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "retryable",
+                    "traceId"
+                  ]
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "service": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Context": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "namespace": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traceId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          }
+        },
+        "required": [
+          "clientId",
+          "environment",
+          "tenantId",
+          "namespace",
+          "actorId",
+          "traceId"
+        ]
+      },
+      "ReadGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "objectVersion": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "sha256",
+          "byteSize",
+          "objectVersion"
+        ]
+      },
+      "SpeechSubmitRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "readGrant": {
+                "$ref": "#/components/schemas/ReadGrant"
+              }
+            },
+            "required": [
+              "readGrant"
+            ]
+          },
+          "normalization": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sampleRate": {
+                "type": "integer",
+                "minimum": 8000,
+                "maximum": 96000
+              },
+              "channels": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            }
+          },
+          "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+              },
+              "profileKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "purpose",
+              "profileKey",
+              "parameters"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "idempotencyKey",
+          "source",
+          "model"
+        ]
+      },
+      "SpeechCancelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "SpeechTranscriptionView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^spc_"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normalizing",
+              "transcribing",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "profileKey": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "objectVersion": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "byteSize": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "objectVersion",
+              "sha256",
+              "byteSize"
+            ]
+          },
+          "normalization": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "const": "wav"
+              },
+              "sampleRate": {
+                "type": "integer"
+              },
+              "channels": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            },
+            "required": [
+              "format",
+              "sampleRate",
+              "channels"
+            ]
+          },
+          "normalizedAudio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NormalizedAudio"
+              }
+            ]
+          },
+          "normalizationExecutionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modelInvocationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeline": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Timeline"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechError"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "transcriptionId",
+          "status",
+          "cancelRequested",
+          "purpose",
+          "profileKey",
+          "parameters",
+          "source",
+          "normalization",
+          "normalizedAudio",
+          "normalizationExecutionId",
+          "modelInvocationId",
+          "timeline",
+          "error",
+          "createdAt",
+          "updatedAt",
+          "completedAt"
+        ]
+      },
+      "SpeechTranscriptionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "transcription": {
+            "$ref": "#/components/schemas/SpeechTranscriptionView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "transcription"
+        ]
+      },
+      "SpeechError": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable"
+        ]
+      },
+      "NormalizedAudio": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "const": "wav"
+          },
+          "contentType": {
+            "const": "audio/wav"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "durationPts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeBaseNumerator": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeBaseDenominator": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "versionId",
+          "format",
+          "contentType",
+          "sha256",
+          "byteSize",
+          "durationPts",
+          "timeBaseNumerator",
+          "timeBaseDenominator"
+        ]
+      },
+      "Timeline": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "const": "1.0"
+          },
+          "text": {
+            "type": "string"
+          },
+          "simplifiedText": {
+            "type": "string"
+          },
+          "normalizedText": {
+            "type": "string"
+          },
+          "sentences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineSentence"
+            }
+          },
+          "timingGaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineGap"
+            }
+          },
+          "sentenceCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wordCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gapCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "repeatedLinesPreserved": {
+            "const": true
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "text",
+          "simplifiedText",
+          "normalizedText",
+          "sentences",
+          "timingGaps",
+          "sentenceCount",
+          "wordCount",
+          "gapCount",
+          "repeatedLinesPreserved"
+        ]
+      },
+      "TimelineSentence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
+          },
+          "simplifiedText": {
+            "type": "string"
+          },
+          "normalizedText": {
+            "type": "string"
+          },
+          "beginMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "timingGap": {
+            "type": "boolean"
+          },
+          "timingReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineGapReason"
+              }
+            ]
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineWord"
+            }
+          }
+        },
+        "required": [
+          "index",
+          "text",
+          "simplifiedText",
+          "normalizedText",
+          "beginMs",
+          "endMs",
+          "timingGap",
+          "timingReason",
+          "words"
+        ]
+      },
+      "TimelineWord": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
+          },
+          "punctuation": {
+            "type": "string"
+          },
+          "simplifiedText": {
+            "type": "string"
+          },
+          "simplifiedPunctuation": {
+            "type": "string"
+          },
+          "normalizedText": {
+            "type": "string"
+          },
+          "beginMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "timingGap": {
+            "type": "boolean"
+          },
+          "timingReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineGapReason"
+              }
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "index",
+          "text",
+          "punctuation",
+          "simplifiedText",
+          "simplifiedPunctuation",
+          "normalizedText",
+          "beginMs",
+          "endMs",
+          "timingGap",
+          "timingReason",
+          "confidence"
+        ]
+      },
+      "TimelineGap": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sentenceIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wordIndex": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "reason": {
+            "$ref": "#/components/schemas/TimelineGapReason"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentenceIndex",
+          "wordIndex",
+          "reason",
+          "text"
+        ]
+      },
+      "TimelineGapReason": {
+        "type": "string",
+        "enum": [
+          "word_timestamps_missing",
+          "missing_word_timing",
+          "partial_word_timing",
+          "invalid_word_timing",
+          "missing_sentence_timing",
+          "partial_sentence_timing",
+          "invalid_sentence_timing"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "traceId"
+        ]
+      }
+    }
+  }
+}
