@@ -74,6 +74,25 @@ export function handleUsage(ctx: SimulatorHttp, usageId: string): void {
   })
 }
 
+export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
+  if (callerDenied(ctx, 'media.execute')) return
+  const execution = usageOf(ctx.state, usageId)
+  if (execution === undefined) {
+    rejectHttp(ctx, 404, 'NOT_FOUND')
+    return
+  }
+  ctx.state.log('GET', ctx.path, 200, undefined, ctx.request)
+  sendJson(ctx.response, 200, {
+    usageId,
+    executionId: execution.executionId,
+    assetVersionId: execution.assetVersionId,
+    state: execution.usageState,
+    quantity: execution.usageState === 'settled' ? 1 : 0,
+    receipts: [],
+    totals: execution.usageTotals,
+  })
+}
+
 export function handleExecutionGet(ctx: SimulatorHttp, executionId: string, version: 'v1' | 'v2'): void {
   if (callerDenied(ctx, 'media.execute')) return
   const execution = ctx.state.executions.get(executionId)

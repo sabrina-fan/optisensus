@@ -1,0 +1,77 @@
+import type { BusinessModels } from '@optisensus/database'
+import type { TaskScope } from './task-records.js'
+import { TaskError } from './task-policy.js'
+import {
+  toAccount,
+  toPricingRule,
+  toPricingRuleTerm,
+  toReservation,
+  type BudgetAccountRecord,
+  type BudgetReservationRecord,
+  type PricingRuleRecord,
+} from './budget-records.js'
+
+export interface AccountChange<T> {
+  readonly data: Record<string, unknown>
+  readonly result: T
+}
+
+export async function casAccount<T>(
+  client: BusinessModels,
+  accountId: string,
+  now: Date,
+  change: (account: BudgetAccountRecord) => AccountChange<T>,
+): Promise<{ readonly account: BudgetAccountRecord; readonly result: T }> {
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const row = await client.budgetAccount.findUnique({ where: { id: accountId } })
+    if (row === null) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+    const account = toAccount(row)
+    const step = change(account)
+    const updated = await client.budgetAccount.updateMany({
+      where: { id: accountId, version: account.version },
+      data: { ...step.data, version: { increment: 1 }, updatedAt: now },
+    })
+    if (updated.count === 1) {
+      const fresh = await client.budgetAccount.findUnique({ where: { id: accountId } })
+      if (fresh === null) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+      return { account: toAccount(fresh), result: step.result }
+    }
+  }
+  throw new TaskError('BUDGET_CONFLICT', '预算账户并发更新冲突')
+}
+
+export async function findActivePricingRule(
+  client: BusinessModels,
+  scope: Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>,
+  taskKind: string,
+  operation: string,
+): Promise<PricingRuleRecord | null> {
+  const row = await client.pricingRule.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+      taskKind,
+      operation,
+      active: true,
+    },
+    orderBy: { version: 'desc' },
+  })
+  if (row === null) return null
+  const termRows = await client.pricingRuleTerm.findMany({
+    where: { ruleId: String(row.id) },
+    orderBy: { unit: 'asc' },
+  })
+  return toPricingRule(row, termRows.map(toPricingRuleTerm))
+}
+
+export async function listReservations(
+  client: BusinessModels,
+  taskId: string,
+): Promise<BudgetReservationRecord[]> {
+  const rows = await client.budgetReservation.findMany({
+    where: { taskId },
+    orderBy: [{ accountId: 'asc' }, { unit: 'asc' }],
+  })
+  return rows.map(toReservation)
+}

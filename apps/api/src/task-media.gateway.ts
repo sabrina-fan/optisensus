@@ -152,6 +152,11 @@ export class TaskMediaGateway {
     return this.client(task).getUsage(task.usageId, this.callerOf(task), this.tenantId())
   }
 
+  async usageDetail(task: TaskRecord): Promise<ReturnType<PlatformMediaClient['getUsageDetail']>> {
+    if (task.usageId === null) return { kind: 'error', status: 404, code: 'NOT_FOUND', retryable: false }
+    return this.client(task).getUsageDetail(task.usageId, this.callerOf(task), this.tenantId())
+  }
+
   private tenantId(): string {
     const config = this.identity.serviceJwtConfig()
     if (!config) {

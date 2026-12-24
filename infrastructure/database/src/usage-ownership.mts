@@ -1,0 +1,42 @@
+export const USAGE_OWNERSHIP = [
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'budget_accounts',
+    model: 'BudgetAccount',
+    delegate: 'budgetAccount',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'pricing_rules',
+    model: 'PricingRule',
+    delegate: 'pricingRule',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'pricing_rule_terms',
+    model: 'PricingRuleTerm',
+    delegate: 'pricingRuleTerm',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'budget_reservations',
+    model: 'BudgetReservation',
+    delegate: 'budgetReservation',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'ledger_entries',
+    model: 'LedgerEntry',
+    delegate: 'ledgerEntry',
+    role: 'assets_app',
+  },
+] as const

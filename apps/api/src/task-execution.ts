@@ -12,6 +12,7 @@ import {
   type TaskRuntime,
 } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
+import { releaseBudgetInTx, settleTaskUsage } from './task-usage.js'
 
 type AppendedEvent = { readonly type: string; readonly payload: unknown }
 type CollectedEvents = { progress: number; lastSeq: number; readonly appended: AppendedEvent[] }
@@ -90,6 +91,7 @@ export async function cancelLocal(
       now,
     )
     await tx.insertEvent(scope, task.id, 'task.cancelled', { reason }, now)
+    await releaseBudgetInTx(tx, scope, task.id, 'cancelled_before_dispatch', now)
   })
 }
 
@@ -271,6 +273,9 @@ async function commitTerminalExecution(
     for (const event of collected.appended) {
       await tx.insertEvent(runtime.scope, task.id, event.type, event.payload, now)
     }
+    if (execution.status !== 'succeeded') {
+      await releaseBudgetInTx(tx, runtime.scope, task.id, `execution_${execution.status}`, now)
+    }
   })
 }
 
@@ -317,6 +322,10 @@ export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now:
   const collected = collectPlatformEvents(task, eventsOutcome)
   if (isTerminalExecution(execution.status)) {
     await commitTerminalExecution(runtime, task, execution, collected, now)
+    if (execution.status === 'succeeded') {
+      const settled = await runtime.store.findTask(runtime.scope, task.id)
+      if (settled !== null) await settleTaskUsage(runtime, settled, now)
+    }
     return
   }
   await commitRunningExecution(runtime, task, execution, collected, now)

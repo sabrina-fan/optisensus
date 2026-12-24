@@ -11,6 +11,16 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   APPROVAL_NOT_PENDING: { status: 409, message: '任务当前不在待审批状态' },
   TASK_ALREADY_TERMINAL: { status: 409, message: '任务已结束' },
   AUTHORIZATION_CONFLICT: { status: 409, message: '任务授权状态不允许该操作' },
+  PRICING_RULE_MISSING: { status: 409, message: '任务定价或结算规则未配置' },
+  BUDGET_ACCOUNT_MISSING: { status: 409, message: '用户预算账户未配置' },
+  BUDGET_EXCEEDED: { status: 409, message: '用户预算不足，暂停提交' },
+  BUDGET_LIMIT_BELOW_USED: { status: 409, message: '预算上限低于已占用或已结算额度' },
+  BUDGET_ACCOUNT_INCONSISTENT: { status: 500, message: '预算账户状态不一致' },
+  BUDGET_CONFLICT: { status: 409, message: '预算并发更新冲突' },
+  RESERVATION_NOT_FOUND: { status: 404, message: '预算预留记录不存在' },
+  RESERVATION_NOT_SETTLED: { status: 409, message: '仅已结算预留可冲正' },
+  REVERSAL_EXCEEDS_SETTLED: { status: 409, message: '冲正金额超过可冲正结算额' },
+  LEDGER_IDEMPOTENCY_CONFLICT: { status: 409, message: '账本幂等键对应不同冲正请求' },
 }
 
 export type TaskRuntime = {

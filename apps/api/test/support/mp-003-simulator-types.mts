@@ -19,6 +19,13 @@ export type SimulatorRequestLog = {
   traceId: string | undefined
 }
 
+export type SimulatorUsageTotal = {
+  unit: string
+  measured: number | null
+  estimated: number | null
+  unknownCount: number
+}
+
 export type SimulatedExecution = {
   executionId: string
   usageId: string
@@ -33,6 +40,7 @@ export type SimulatedExecution = {
   cancelRequested: boolean
   authorizationExpiresAt: string
   usageState: 'reserved' | 'settled' | 'released'
+  usageTotals: SimulatorUsageTotal[]
   events: { seq: number; type: string; attemptId: string | null; payload: Row; createdAt: string }[]
   createdAt: string
 }
@@ -68,6 +76,7 @@ export type Mp003Simulator = {
   complete(executionId: string, output?: Row): Row
   fail(executionId: string, code: string, retryable?: boolean): void
   cancel(executionId: string): void
+  setUsageTotals(executionId: string, totals: readonly SimulatorUsageTotal[]): void
   setReverseEvents(reverse: boolean): void
   resetRequests(): void
   close(): Promise<void>

@@ -91,8 +91,15 @@ export type TaskHarness = {
   readonly space: TestSpace
   scenario(workbench: 'ic' | 'cy' | 'jm'): Promise<TaskScenario>
   createTask(sc: TaskScenario, body: TaskBody): Promise<ApiResponse>
+  listTasks(sc: TaskScenario): Promise<ApiResponse>
   getTask(sc: TaskScenario, taskId: string): Promise<ApiResponse>
   postAction(sc: TaskScenario, taskId: string, action: string, body?: unknown): Promise<ApiResponse>
+  usage(
+    sc: TaskScenario,
+    method: 'GET' | 'PUT' | 'POST',
+    suffix: string,
+    body?: unknown,
+  ): Promise<ApiResponse>
   events(sc: TaskScenario, taskId: string, after?: number): Promise<TaskEvent[]>
   restart(): Promise<void>
   close(): Promise<void>
@@ -235,6 +242,23 @@ function taskPath(sc: TaskScenario): string {
   return `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects/${sc.project.id}/tasks`
 }
 
+function usagePath(sc: TaskScenario): string {
+  return `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/usage`
+}
+
+async function usageRequest(
+  sc: TaskScenario,
+  method: 'GET' | 'PUT' | 'POST',
+  suffix: string,
+  body?: unknown,
+): Promise<ApiResponse> {
+  return createApiClient(ctx.base).request(`${usagePath(sc)}${suffix}`, {
+    method,
+    cookie: sc.group.account.cookie,
+    ...(body === undefined ? {} : { body }),
+  })
+}
+
 export function taskOf(response: ApiResponse, status: number): TaskView {
   assert.equal(response.status, status, `任务响应异常: ${response.text}`)
   const body = response.body as TaskApiBody
@@ -248,6 +272,10 @@ async function createTask(sc: TaskScenario, body: TaskBody): Promise<ApiResponse
     cookie: sc.group.account.cookie,
     body,
   })
+}
+
+async function listTasks(sc: TaskScenario): Promise<ApiResponse> {
+  return createApiClient(ctx.base).request(taskPath(sc), { cookie: sc.group.account.cookie })
 }
 
 async function getTask(sc: TaskScenario, taskId: string): Promise<ApiResponse> {
@@ -328,8 +356,10 @@ export async function startTaskHarness(): Promise<TaskHarness> {
     space,
     scenario: scenarioFor,
     createTask,
+    listTasks,
     getTask,
     postAction,
+    usage: usageRequest,
     events: taskEvents,
     restart: async () => {
       await ctx.running?.stop()

@@ -38,6 +38,8 @@ import { TemplateService } from './template.service.js'
 import { TaskController } from './task.controller.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { TaskService } from './task.service.js'
+import { UsageController } from './usage.controller.js'
+import { UsageService } from './usage.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 @Module({
@@ -55,6 +57,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     LibraryController,
     TaskController,
     GalleryController,
+    UsageController,
   ],
   providers: [
     IdentityService,
@@ -84,6 +87,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,
+    UsageService,
   ],
 })
 export class AppModule {}

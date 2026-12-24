@@ -1,4 +1,5 @@
 import type { OwnedTable } from './role-types.mts'
+import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 
 export const OWNERSHIP: readonly OwnedTable[] = [
   {
@@ -177,6 +178,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'businessTaskEvent',
     role: 'assets_app',
   },
+  ...USAGE_OWNERSHIP,
   {
     owner: 'platform/templates',
     schema: 'business',

@@ -145,6 +145,10 @@ export function createExecutionRecord(
     cancelRequested: false,
     authorizationExpiresAt: normalized.transfer.readGrants[0].expiresAt,
     usageState: 'reserved',
+    usageTotals: [
+      { unit: 'provider_fee_micros', measured: 360, estimated: null, unknownCount: 0 },
+      { unit: 'compute_ms', measured: 1200, estimated: null, unknownCount: 0 },
+    ],
     events: [],
     createdAt,
   }

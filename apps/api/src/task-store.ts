@@ -5,6 +5,26 @@ import {
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
+import { settleBudgetTransaction, budgetOps, type BudgetTxOps } from './budget-lifecycle.ts'
+import type {
+  BudgetAccountRecord,
+  BudgetReservationRecord,
+  MeasuredUsageInput,
+  PricingRuleRecord,
+  SettleBudgetResult,
+} from './budget-records.ts'
+import {
+  budgetSummary,
+  createPricingRule,
+  reverseReservation,
+  setBudgetAccount,
+  type BudgetSummary,
+  type BudgetSummaryFilter,
+  type CreatePricingRuleInput,
+  type ReverseReservationInput,
+  type ReverseReservationResult,
+  type SetBudgetAccountInput,
+} from './usage-store.ts'
 import {
   intentCreateData,
   taskCreateData,
@@ -21,7 +41,7 @@ type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
   | { readonly kind: 'conflict' }
 
-export type TaskTx = {
+export type TaskTx = BudgetTxOps & {
   findIntent(
     scope: TaskScope,
     operation: string,
@@ -170,6 +190,7 @@ function txOps(client: BusinessModels): TaskTx {
     ...taskOps(client),
     ...eventOps(client),
     ...outboxOps(client),
+    ...budgetOps(client),
   }
 }
 
@@ -180,6 +201,12 @@ export type TaskStore = {
   listOutbox(taskId: string): Promise<OutboxRecord[]>
   listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
   transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>
+  listReservations(taskId: string): Promise<BudgetReservationRecord[]>
+  settleTaskBudget(taskId: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
+  setBudgetAccount(input: SetBudgetAccountInput): Promise<BudgetAccountRecord>
+  createPricingRule(input: CreatePricingRuleInput): Promise<PricingRuleRecord>
+  reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
+  budgetSummary(filter: BudgetSummaryFilter): Promise<BudgetSummary>
   disconnect(): Promise<void>
 }
 
@@ -219,6 +246,31 @@ async function createNewTask(
     },
     input.now,
   )
+  const reservations = await tx.reserveBudget({
+    scope: input.scope,
+    userId: input.userId,
+    taskId: input.taskId,
+    request,
+    now: input.now,
+  })
+  if (reservations.length > 0) {
+    await tx.insertEvent(
+      input.scope,
+      input.taskId,
+      'task.budget_reserved',
+      {
+        model: reservations[0]?.model,
+        reservations: reservations.map((entry) => ({
+          reservationId: entry.id,
+          unit: entry.unit,
+          estimatedAmount: entry.estimatedAmount,
+          multiplierNumerator: entry.multiplierNumerator,
+          multiplierDenominator: entry.multiplierDenominator,
+        })),
+      },
+      input.now,
+    )
+  }
   return { kind: 'created', task: toTask(taskRow) }
 }
 
@@ -274,6 +326,24 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     },
     transaction(fn) {
       return client.$transaction(async (transaction) => fn(txOps(transaction)))
+    },
+    listReservations(taskId) {
+      return ops.listReservations(taskId)
+    },
+    settleTaskBudget(taskId, input) {
+      return settleBudgetTransaction(client, taskId, input)
+    },
+    setBudgetAccount(input) {
+      return setBudgetAccount(client, input)
+    },
+    createPricingRule(input) {
+      return createPricingRule(client, input)
+    },
+    reverseReservation(input) {
+      return reverseReservation(client, input)
+    },
+    budgetSummary(filter) {
+      return budgetSummary(client, filter)
     },
     async disconnect() {
       await client.$disconnect().catch(() => undefined)

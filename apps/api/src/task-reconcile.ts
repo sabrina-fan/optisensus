@@ -6,6 +6,7 @@ import { cancelIfRequested, cancelLocal, syncExecution } from './task-execution.
 import { lookupAndResume } from './task-lookup.js'
 import { cancelStateSettled, requireTask, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
+import { settleTaskUsage } from './task-usage.js'
 
 function approvalHold(task: TaskRecord): boolean {
   return (
@@ -77,8 +78,12 @@ async function markAuthorizationBlocked(runtime: TaskRuntime, task: TaskRecord, 
 
 export async function reconcileInternal(runtime: TaskRuntime, taskId: string): Promise<void> {
   const task = await requireTask(runtime.store, runtime.scope, taskId)
-  if (shouldSkipReconcile(task)) return
   const now = new Date()
+  if (task.status === 'succeeded') {
+    await settleTaskUsage(runtime, task, now)
+    return
+  }
+  if (shouldSkipReconcile(task)) return
   if (task.executionId !== null) {
     await continueExistingExecution(runtime, task, now)
     return
