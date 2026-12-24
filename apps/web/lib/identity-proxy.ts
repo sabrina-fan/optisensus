@@ -1,0 +1,204 @@
+import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
+
+export type ProxyKind = 'auth' | 'workbench'
+
+const MAX_BODY_BYTES = 64 * 1024
+const UPSTREAM_TIMEOUT_MS = 5000
+
+function jsonError(
+  status: number,
+  code: string,
+  message: string,
+  headers?: Readonly<Record<string, string>>,
+): Response {
+  return new Response(JSON.stringify({ code, message }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...headers,
+    },
+  })
+}
+
+function proxyCode(kind: ProxyKind, suffix: string): string {
+  return `${kind === 'auth' ? 'AUTH' : 'WORKBENCH'}_${suffix}`
+}
+
+const ALLOWED_SET_COOKIE_NAMES = new Set([
+  SESSION_COOKIE_NAME,
+  `__Secure-${SESSION_COOKIE_NAME}`,
+  'better-auth.session_data',
+  '__Secure-better-auth.session_data',
+  'better-auth.dont_remember',
+  '__Secure-better-auth.dont_remember',
+  'better-auth.account_data',
+  '__Secure-better-auth.account_data',
+])
+
+function isAllowedSetCookie(value: string): boolean {
+  const first = value.split(';', 1)[0]?.trim() ?? ''
+  const separator = first.indexOf('=')
+  if (separator <= 0) return false
+  return ALLOWED_SET_COOKIE_NAMES.has(first.slice(0, separator))
+}
+
+function isSafeSegment(value: string): boolean {
+  if (value.length === 0 || value === '.' || value === '..') return false
+  return !value.includes('/') && !value.includes('\\') && !value.includes('\0')
+}
+
+function decodeSegment(segment: string): string | undefined {
+  try {
+    const value = decodeURIComponent(segment)
+    return isSafeSegment(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function upstreamPath(pathname: string, kind: ProxyKind): string | undefined {
+  const prefix = kind === 'auth' ? '/api/auth' : '/api/workbench'
+  if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return undefined
+  const decoded: string[] = []
+  for (const segment of pathname.slice(prefix.length).split('/').filter(Boolean)) {
+    const value = decodeSegment(segment)
+    if (!value) return undefined
+    decoded.push(value)
+  }
+  const targetPrefix = kind === 'auth' ? '/api/auth' : '/v1/workbench'
+  const suffix = decoded.length === 0 ? '' : `/${decoded.map((value) => encodeURIComponent(value)).join('/')}`
+  return `${targetPrefix}${suffix}`
+}
+
+function allowedRequestHeaders(request: Request): Headers {
+  const headers = new Headers({ Accept: request.headers.get('accept') ?? 'application/json' })
+  const contentType = request.headers.get('content-type')
+  if (contentType) headers.set('Content-Type', contentType)
+  const cookie = request.headers.get('cookie')
+  if (cookie) headers.set('Cookie', cookie)
+  return headers
+}
+
+async function safeUpstreamBody(upstream: Response): Promise<string | undefined> {
+  const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
+  if (!contentType.includes('application/json')) return undefined
+  const text = await upstream.text()
+  if (text.length > MAX_BODY_BYTES * 4) return undefined
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+  } catch {
+    return undefined
+  }
+  return text
+}
+
+function responseHeaders(kind: ProxyKind, upstream: Response): Headers {
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  })
+  if (kind !== 'auth') return headers
+  for (const cookie of upstream.headers.getSetCookie()) {
+    if (isAllowedSetCookie(cookie)) headers.append('Set-Cookie', cookie)
+  }
+  return headers
+}
+
+async function proxyUpstreamResponse(kind: ProxyKind, upstream: Response): Promise<Response> {
+  if (upstream.status >= 500) {
+    return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
+  }
+  const text = await safeUpstreamBody(upstream)
+  if (text === undefined) {
+    return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
+  }
+  return new Response(text, {
+    status: upstream.status,
+    headers: responseHeaders(kind, upstream),
+  })
+}
+
+type BodyResult = { ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }
+
+function tooLarge(kind: ProxyKind): Response {
+  return jsonError(413, proxyCode(kind, 'PAYLOAD_TOO_LARGE'), '请求内容过大')
+}
+
+async function readProxyBody(request: Request, kind: ProxyKind, method: string): Promise<BodyResult> {
+  if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined }
+  const declared = Number(request.headers.get('content-length') ?? '0')
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return { ok: false, response: tooLarge(kind) }
+  }
+  try {
+    const body = await request.arrayBuffer()
+    if (body.byteLength > MAX_BODY_BYTES) return { ok: false, response: tooLarge(kind) }
+    return { ok: true, body }
+  } catch {
+    return {
+      ok: false,
+      response: jsonError(400, proxyCode(kind, 'BODY_UNREADABLE'), '请求内容无法读取'),
+    }
+  }
+}
+
+type ForwardContext = {
+  baseUrl: string
+  url: URL
+  path: string
+  method: string
+  request: Request
+  body: ArrayBuffer | undefined
+}
+
+async function forwardToUpstream(context: ForwardContext): Promise<Response | undefined> {
+  try {
+    return await fetch(`${context.baseUrl}${context.path}${context.url.search}`, {
+      method: context.method,
+      headers: allowedRequestHeaders(context.request),
+      ...(context.body === undefined ? {} : { body: context.body }),
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    })
+  } catch {
+    return undefined
+  }
+}
+
+function methodNotAllowed(kind: ProxyKind, method: string): Response | undefined {
+  const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET']
+  if (allowedMethods.includes(method)) return undefined
+  return jsonError(405, proxyCode(kind, 'METHOD_NOT_ALLOWED'), '请求方法不受支持', {
+    Allow: allowedMethods.join(', '),
+  })
+}
+
+export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Promise<Response> {
+  const url = new URL(request.url)
+  const method = request.method.toUpperCase()
+  const rejected = methodNotAllowed(kind, method)
+  if (rejected) return rejected
+  const path = upstreamPath(url.pathname, kind)
+  if (!path) return jsonError(400, proxyCode(kind, 'INVALID_PATH'), '请求路径不合法')
+  const baseUrl = resolveBusinessApiBase()
+  if (!baseUrl) {
+    return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
+  }
+  const bodyResult = await readProxyBody(request, kind, method)
+  if (!bodyResult.ok) return bodyResult.response
+  const upstream = await forwardToUpstream({
+    baseUrl,
+    url,
+    path,
+    method,
+    request,
+    body: bodyResult.body,
+  })
+  if (!upstream) {
+    return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
+  }
+  return proxyUpstreamResponse(kind, upstream)
+}

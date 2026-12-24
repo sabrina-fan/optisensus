@@ -21,7 +21,12 @@ export type {
   RolePasswords,
   SchemaName,
 } from './roles.mts'
-export { DatabaseConfigError, resolveMigrationConfig, resolveRuntimeConfig } from './config.mts'
+export {
+  DatabaseConfigError,
+  resolveAuthRuntimeUrl,
+  resolveMigrationConfig,
+  resolveRuntimeConfig,
+} from './config.mts'
 export type { EnvRecord, MigrationConfig, RuntimeConfig } from './config.mts'
 export { sanitizedEnv } from './env.mts'
 export { UnsafeTestSpaceError } from './errors.mts'
@@ -55,6 +60,17 @@ export type {
 export { batchRows, seedSyntheticBatch, syntheticBatch } from './fixture.mts'
 export type { SyntheticBatch } from './fixture.mts'
 export { summarizeSpace } from './summary.mts'
+export { AuthError, createAuthService } from './auth-service.mts'
+export type {
+  AuthErrorCode,
+  AuthService,
+  AuthServiceConfig,
+  AuthSession,
+  AuthSessionResult,
+  AuthUser,
+  PasswordResetRequestView,
+  PasswordResetStatus,
+} from './auth-service.mts'
 export type { SpaceSummary, TableSummary } from './summary.mts'
 export {
   buildMigrationEnv,

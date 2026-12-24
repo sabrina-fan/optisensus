@@ -19,6 +19,7 @@ export type SyntheticBatch = {
     organization: Row
     member: Row
     invitation: Row
+    passwordResetRequest: Row
   }
   business: {
     entitlements: Row[]
@@ -31,12 +32,26 @@ const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const UPDATED_AT = '2026-01-01T00:00:00.000Z'
 const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
 const OWNER_NAMESPACE = 'synthetic-owner'
-const USER_EMAIL = 'test-ic-owner@example.test'
+const USER_EMAIL = 'fixture-owner@example.test'
 const INVITEE_EMAIL = 'invitee@example.test'
 const WORKSPACE_SLUG = 'synthetic-workspace'
 
 function assertLabel(label: string): void {
   if (!/^[a-z0-9]+$/.test(label)) throw new Error(`合成批次标签无效: ${label}`)
+}
+
+function sessionRow(label: string, userId: string): Row {
+  return {
+    id: `session-${label}`,
+    userId,
+    token: `token-${label}`,
+    expiresAt: EXPIRES_AT,
+    ipAddress: null,
+    userAgent: null,
+    impersonatedBy: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
 }
 
 function personalRows(label: string, names: SyntheticBatch['names']) {
@@ -47,19 +62,15 @@ function personalRows(label: string, names: SyntheticBatch['names']) {
     email: USER_EMAIL,
     emailVerified: true,
     image: null,
+    mustChangePassword: true,
+    role: 'user',
+    banned: false,
+    banReason: null,
+    banExpires: null,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }
-  const session: Row = {
-    id: `session-${label}`,
-    userId,
-    token: `token-${label}`,
-    expiresAt: EXPIRES_AT,
-    ipAddress: null,
-    userAgent: null,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
+  const session = sessionRow(label, userId)
   const account: Row = {
     id: `account-${label}`,
     userId,
@@ -83,7 +94,18 @@ function personalRows(label: string, names: SyntheticBatch['names']) {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   }
-  return { user, session, account, verification }
+  const passwordResetRequest: Row = {
+    id: `password-reset-${label}`,
+    userId,
+    status: 'pending',
+    tokenHash: null,
+    expiresAt: null,
+    requestedAt: CREATED_AT,
+    reviewedAt: null,
+    reviewedBy: null,
+    consumedAt: null,
+  }
+  return { user, session, account, verification, passwordResetRequest }
 }
 
 function organizationRows(label: string, names: SyntheticBatch['names']) {
@@ -182,6 +204,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'auth.organization': [batch.auth.organization],
     'auth.member': [batch.auth.member],
     'auth.invitation': [batch.auth.invitation],
+    'auth.password_reset_request': [batch.auth.passwordResetRequest],
     'business.workbench_entitlements': batch.business.entitlements,
     'business.projects': batch.business.projects,
     'business.assets': batch.business.assets,

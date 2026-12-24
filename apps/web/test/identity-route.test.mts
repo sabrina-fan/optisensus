@@ -1,0 +1,294 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { test } from 'node:test'
+import { GET as authGet, POST as authPost } from '../app/api/auth/[...path]/route.ts'
+import { readSessionCookie } from '../lib/api-base.ts'
+import { GET as workbenchGet } from '../app/api/workbench/[...path]/route.ts'
+
+type Observation = {
+  method?: string
+  url?: string
+  cookie?: string
+  contentType?: string
+  body: string
+}
+
+async function withUpstream(
+  reply: (observation: Observation) => {
+    status: number
+    headers?: Record<string, string | string[]>
+    body?: string
+  },
+  run: (baseUrl: string) => Promise<void>,
+): Promise<void> {
+  let observation: Observation = { body: '' }
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = []
+    request.on('data', (chunk: Buffer) => chunks.push(chunk))
+    request.on('end', () => {
+      observation = {
+        ...(request.method ? { method: request.method } : {}),
+        ...(request.url ? { url: request.url } : {}),
+        ...(typeof request.headers.cookie === 'string' ? { cookie: request.headers.cookie } : {}),
+        ...(typeof request.headers['content-type'] === 'string'
+          ? { contentType: request.headers['content-type'] }
+          : {}),
+        body: Buffer.concat(chunks).toString('utf8'),
+      }
+      const result = reply(observation)
+      response.writeHead(result.status, result.headers ?? { 'Content-Type': 'application/json' })
+      response.end(result.body ?? '')
+    })
+  })
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = server.address()
+  assert(address && typeof address === 'object')
+  const previous = process.env.OPTISENSUS_API_BASE_URL
+  process.env.OPTISENSUS_API_BASE_URL = `http://127.0.0.1:${address.port}`
+  try {
+    await run(process.env.OPTISENSUS_API_BASE_URL)
+  } finally {
+    if (previous === undefined) delete process.env.OPTISENSUS_API_BASE_URL
+    else process.env.OPTISENSUS_API_BASE_URL = previous
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+function jsonRequest(path: string, init?: RequestInit): Request {
+  return new Request(`http://127.0.0.1${path}`, init)
+}
+
+test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，不泄露无关头', async () => {
+  let seen: Observation = { body: '' }
+  await withUpstream(
+    (observation) => {
+      seen = observation
+      return {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Set-Cookie': [
+            'better-auth.session_token=signed.session; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600',
+            'other_cookie=should-not-forward; Path=/',
+          ],
+          'X-Upstream-Secret': 'must-not-leak',
+        },
+        body: JSON.stringify({ ok: true }),
+      }
+    },
+    async () => {
+      const request = jsonRequest('/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: 'better-auth.session_token=old; other=ignored',
+          'X-Upstream-Secret': 'client-value',
+        },
+        body: JSON.stringify({ email: 'test@example.test', password: 'synthetic-password' }),
+      })
+      const response = await authPost(request)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8')
+      assert.equal(response.headers.get('x-upstream-secret'), null)
+      const cookies = response.headers.getSetCookie()
+      assert.equal(cookies.length, 1)
+      assert.match(cookies[0] ?? '', /^better-auth\.session_token=signed\.session;/u)
+      assert.deepEqual(await response.json(), { ok: true })
+    },
+  )
+  assert.equal(seen.method, 'POST')
+  assert.equal(seen.url, '/api/auth/sign-in/email')
+  assert.equal(seen.cookie, 'better-auth.session_token=old; other=ignored')
+  assert.equal(seen.contentType, 'application/json')
+  assert.deepEqual(JSON.parse(seen.body), {
+    email: 'test@example.test',
+    password: 'synthetic-password',
+  })
+})
+
+test('认证 BFF 对公开注册直接请求透传 403 安全载荷，并校验查询与路径', async () => {
+  await withUpstream(
+    () => ({
+      status: 403,
+      body: JSON.stringify({ code: 'SIGN_UP_DISABLED', message: '公开注册已关闭，请联系管理员分配账号' }),
+    }),
+    async () => {
+      const signUp = await authPost(
+        jsonRequest('/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'public@example.test', password: 'synthetic-password' }),
+        }),
+      )
+      assert.equal(signUp.status, 403)
+      assert.deepEqual(await signUp.json(), {
+        code: 'SIGN_UP_DISABLED',
+        message: '公开注册已关闭，请联系管理员分配账号',
+      })
+      assert.equal(signUp.headers.getSetCookie().length, 0)
+    },
+  )
+
+  await withUpstream(
+    () => ({ status: 200, body: '{}' }),
+    async () => {
+      const traversal = await authGet(jsonRequest('/api/auth/sign-in%2F..%2Fadmin/users'))
+      assert.equal(traversal.status, 400)
+      assert.equal(((await traversal.json()) as { code: string }).code, 'AUTH_INVALID_PATH')
+      const wrongMethod = await authGet(jsonRequest('/api/auth/sign-in/email'))
+      assert.equal(wrongMethod.status, 200)
+    },
+  )
+})
+
+test('工作台 BFF 仅允许 GET，转发会话并只回传脱敏探针结果', async () => {
+  let seen: Observation = { body: '' }
+  await withUpstream(
+    (observation) => {
+      seen = observation
+      return {
+        status: 200,
+        body: JSON.stringify({
+          status: 'ok',
+          traceId: '11111111-1111-4111-8111-111111111111',
+          probe: { service: 'platform-api', subject: { issuer: 'optisensus-api' }, jti: 'jti-1' },
+        }),
+      }
+    },
+    async () => {
+      const request = jsonRequest('/api/workbench/platform-probe', {
+        headers: { Cookie: 'better-auth.session_token=signed.session', Accept: 'application/json' },
+      })
+      const response = await workbenchGet(request)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.getSetCookie().length, 0)
+      const body = (await response.json()) as { probe: { service: string } }
+      assert.equal(body.probe.service, 'platform-api')
+    },
+  )
+  assert.equal(seen.method, 'GET')
+  assert.equal(seen.url, '/v1/workbench/platform-probe')
+  assert.equal(seen.cookie, 'better-auth.session_token=signed.session')
+})
+
+test('上游不可用、非 JSON、错误状态与超大请求均返回安全错误', async () => {
+  const previous = process.env.OPTISENSUS_API_BASE_URL
+  process.env.OPTISENSUS_API_BASE_URL = 'http://127.0.0.1:1'
+  try {
+    const down = await authGet(jsonRequest('/api/auth/get-session'))
+    assert.equal(down.status, 503)
+    assert.deepEqual(await down.json(), {
+      code: 'AUTH_UPSTREAM_UNAVAILABLE',
+      message: '业务服务暂不可用，请稍后重试',
+    })
+  } finally {
+    if (previous === undefined) delete process.env.OPTISENSUS_API_BASE_URL
+    else process.env.OPTISENSUS_API_BASE_URL = previous
+  }
+
+  await withUpstream(
+    () => ({
+      status: 200,
+      headers: { 'Content-Type': 'text/html', 'Set-Cookie': 'better-auth.session_token=evil; Path=/' },
+      body: '<html>not json</html>',
+    }),
+    async () => {
+      const invalid = await authGet(jsonRequest('/api/auth/get-session'))
+      assert.equal(invalid.status, 502)
+      assert.equal(invalid.headers.getSetCookie().length, 0)
+      assert.deepEqual(await invalid.json(), {
+        code: 'AUTH_UPSTREAM_RESPONSE_INVALID',
+        message: '业务响应异常，请稍后重试',
+      })
+    },
+  )
+
+  await withUpstream(
+    () => ({ status: 500, body: JSON.stringify({ code: 'INTERNAL_ERROR', message: '上游细节' }) }),
+    async () => {
+      const failed = await authPost(
+        jsonRequest('/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+      )
+      assert.equal(failed.status, 503)
+      const body = (await failed.json()) as { code: string; message: string }
+      assert.equal(body.code, 'AUTH_UPSTREAM_UNAVAILABLE')
+      assert.ok(!JSON.stringify(body).includes('上游细节'))
+    },
+  )
+
+  const tooLarge = await authPost(
+    jsonRequest('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'x'.repeat(65 * 1024),
+    }),
+  )
+  assert.equal(tooLarge.status, 413)
+  assert.equal(((await tooLarge.json()) as { code: string }).code, 'AUTH_PAYLOAD_TOO_LARGE')
+})
+
+test('认证 BFF 转发 HTTPS __Secure- 前缀的 Better Auth Set-Cookie 并拒绝无关 Cookie', async () => {
+  let seen: Observation = { body: '' }
+  await withUpstream(
+    (observation) => {
+      seen = observation
+      return {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Set-Cookie': [
+            '__Secure-better-auth.session_token=secure.signed; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600',
+            '__Secure-better-auth.session_data=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0',
+            '__Secure-evil=should-not-forward; Path=/; Secure',
+            'unrelated_cookie=should-not-forward; Path=/',
+          ],
+        },
+        body: JSON.stringify({ ok: true }),
+      }
+    },
+    async () => {
+      const request = jsonRequest('/api/auth/get-session', {
+        headers: { Cookie: '__Secure-better-auth.session_token=secure.signed' },
+      })
+      const response = await authGet(request)
+      assert.equal(response.status, 200)
+      const cookies = response.headers.getSetCookie()
+      assert.equal(cookies.length, 2)
+      assert.match(cookies[0] ?? '', /^__Secure-better-auth\.session_token=secure\.signed;/u)
+      assert.match(cookies[0] ?? '', /Secure/u)
+      assert.match(cookies[1] ?? '', /^__Secure-better-auth\.session_data=;/u)
+      assert.ok(cookies.every((cookie) => !cookie.includes('evil') && !cookie.includes('unrelated')))
+    },
+  )
+  assert.equal(seen.method, 'GET')
+  assert.equal(seen.url, '/api/auth/get-session')
+  assert.equal(seen.cookie, '__Secure-better-auth.session_token=secure.signed')
+})
+
+test('网页会话读取兼容 HTTP 与 HTTPS 的 Better Auth Cookie 名称并拒绝其他 Cookie', () => {
+  const storeOf = (cookies: Record<string, string>) => ({
+    get: (name: string) => {
+      const value = cookies[name]
+      return value === undefined ? undefined : { value }
+    },
+  })
+  assert.equal(
+    readSessionCookie(storeOf({ 'better-auth.session_token': 'plain.value' })),
+    'better-auth.session_token=plain.value',
+  )
+  assert.equal(
+    readSessionCookie(storeOf({ '__Secure-better-auth.session_token': 'secure.value' })),
+    '__Secure-better-auth.session_token=secure.value',
+  )
+  assert.equal(readSessionCookie(storeOf({ other_cookie: 'ignored' })), undefined)
+})

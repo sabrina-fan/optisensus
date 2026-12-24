@@ -118,6 +118,10 @@ export function resolveRuntimeConfig(env: EnvRecord): RuntimeConfig {
   }
 }
 
+export function resolveAuthRuntimeUrl(raw: string | undefined): string {
+  return parseConnection(raw, runtimeExpected('auth'))
+}
+
 function resolveMigrationDomain(env: EnvRecord, domain: Domain): string {
   return parseConnection(env[MIGRATION_ENV_KEYS[domain]], migrationExpected(domain))
 }

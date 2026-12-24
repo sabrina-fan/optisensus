@@ -12,29 +12,36 @@ model User {
   id            String       @id
   name          String
   email         String       @unique
-  emailVerified Boolean      @default(false) @map("email_verified")
-  image         String?
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
-  sessions      Session[]
-  accounts      Account[]
-  members       Member[]
-  invitations   Invitation[]
+  emailVerified      Boolean              @default(false) @map("email_verified")
+  image              String?
+  mustChangePassword Boolean              @default(true) @map("must_change_password")
+  role               String?
+  banned             Boolean?             @default(false)
+  banReason          String?              @map("ban_reason")
+  banExpires         DateTime?            @map("ban_expires")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  sessions           Session[]
+  accounts           Account[]
+  members            Member[]
+  invitations        Invitation[]
+  passwordResetRequests PasswordResetRequest[]
 
   @@map("user")
   @@schema("auth")
 }
 
 model Session {
-  id        String   @id
-  userId    String   @map("user_id")
-  token     String   @unique
-  expiresAt DateTime @map("expires_at")
-  ipAddress String?  @map("ip_address")
-  userAgent String?  @map("user_agent")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String   @id
+  userId         String   @map("user_id")
+  token          String   @unique
+  expiresAt      DateTime @map("expires_at")
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+  impersonatedBy String?  @map("impersonated_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("session")
@@ -60,6 +67,24 @@ model Account {
   @@unique([providerId, accountId])
   @@index([userId])
   @@map("account")
+  @@schema("auth")
+}
+
+model PasswordResetRequest {
+  id          String    @id
+  userId      String    @map("user_id")
+  status      String    @default("pending")
+  tokenHash   String?   @unique @map("token_hash")
+  expiresAt   DateTime? @map("expires_at")
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  reviewedAt  DateTime? @map("reviewed_at")
+  reviewedBy  String?   @map("reviewed_by")
+  consumedAt  DateTime? @map("consumed_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@map("password_reset_request")
   @@schema("auth")
 }
 

@@ -121,6 +121,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'auth_app',
   },
   {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'password_reset_request',
+    model: 'PasswordResetRequest',
+    delegate: 'passwordResetRequest',
+    role: 'auth_app',
+  },
+  {
     owner: 'platform/identity',
     schema: 'business',
     table: 'workbench_entitlements',

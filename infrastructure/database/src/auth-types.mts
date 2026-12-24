@@ -1,0 +1,71 @@
+export type AuthUser = {
+  id: string
+  name: string
+  email: string
+  mustChangePassword: boolean
+}
+
+export type AuthSession = {
+  id: string
+  userId: string
+  expiresAt: string
+}
+
+export type AuthSessionResult = {
+  user: AuthUser
+  session: AuthSession
+}
+
+export type PasswordResetStatus = 'pending' | 'approved' | 'rejected' | 'consumed'
+
+export type PasswordResetRequestView = {
+  id: string
+  userId: string
+  email: string
+  status: PasswordResetStatus
+  expiresAt: string | null
+  requestedAt: string
+  reviewedAt: string | null
+  reviewedBy: string | null
+  consumedAt: string | null
+}
+
+export type AuthServiceConfig = {
+  authUrl: string
+  sessionSecret: string
+  baseURL: string
+  trustedOrigins?: string[]
+  cookieSecure?: boolean
+  sessionTtlSeconds?: number
+  resetTtlSeconds?: number
+  now?: () => Date
+}
+
+export type AuthService = {
+  createUser(input: { email: string; name?: string; password: string }): Promise<AuthUser>
+  signIn(input: { email: string; password: string }): Promise<
+    AuthSessionResult & {
+      setCookie: string[]
+    }
+  >
+  getSession(cookieHeader: string | undefined): Promise<{
+    session: AuthSessionResult | null
+    setCookie: string[]
+  }>
+  signOut(cookieHeader: string | undefined): Promise<{ setCookie: string[] }>
+  changePassword(input: {
+    cookieHeader: string | undefined
+    currentPassword: string
+    newPassword: string
+  }): Promise<{ user: AuthUser; setCookie: string[] }>
+  requestPasswordReset(email: string): Promise<{ requestId: string | null }>
+  listPasswordResetRequests(): Promise<PasswordResetRequestView[]>
+  reviewPasswordReset(input: {
+    requestId: string
+    decision: 'approve' | 'reject'
+    reviewer: string
+  }): Promise<{ request: PasswordResetRequestView; resetToken?: string }>
+  resetPassword(input: { token: string; newPassword: string }): Promise<{ userId: string }>
+  requireWorkbenchAccess(cookieHeader: string | undefined): Promise<AuthSessionResult>
+  disconnect(): Promise<void>
+}

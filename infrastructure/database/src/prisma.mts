@@ -6,7 +6,12 @@ type Row = Record<string, unknown>
 
 export type RecordDelegate = {
   findMany(args?: Record<string, unknown>): Promise<Row[]>
+  findFirst(args?: Record<string, unknown>): Promise<Row | null>
+  findUnique(args: Record<string, unknown>): Promise<Row | null>
   create(args: { data: Row }): Promise<Row>
+  update(args: { where: Row; data: Row }): Promise<Row>
+  updateMany(args: { where: Row; data: Row }): Promise<{ count: number }>
+  deleteMany(args: { where: Row }): Promise<{ count: number }>
   count(): Promise<number>
 }
 
@@ -18,6 +23,7 @@ export type AuthModels = {
   organization: RecordDelegate
   member: RecordDelegate
   invitation: RecordDelegate
+  passwordResetRequest: RecordDelegate
 }
 
 export type BusinessModels = {
@@ -30,7 +36,10 @@ export type GeneratedClient = {
   $disconnect(): Promise<void>
 }
 
-export type ConnectedAuthClient = GeneratedClient & AuthModels
+export type ConnectedAuthClient = GeneratedClient &
+  AuthModels & {
+    $transaction<T>(fn: (tx: AuthModels) => Promise<T>): Promise<T>
+  }
 export type ConnectedBusinessClient = GeneratedClient & BusinessModels
 
 export type RuntimeDatabase = {
