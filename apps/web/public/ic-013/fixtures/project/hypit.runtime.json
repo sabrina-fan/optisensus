@@ -1,0 +1,8 @@
+{
+  "format": "hypit.runtime-local@1",
+  "dataRoot": ".hypit/runtimes/local",
+  "endpoints": {
+    "media.local": { "use": "@hypit/media-local" },
+    "html.local": { "use": "@hypit/provider-html-local" }
+  }
+}
