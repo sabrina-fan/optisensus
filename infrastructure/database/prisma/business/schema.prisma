@@ -1336,3 +1336,21 @@ model PersonalAssetSyncState {
   @@map("personal_asset_sync_states")
   @@schema("business")
 }
+
+model ProjectEditingRevision {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  revision        Int
+  snapshotJson    Json     @map("snapshot_json")
+  summaryJson     Json     @map("summary_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, revision], map: "project_editing_revisions_scope_revision_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_editing_revisions_scope_created_idx")
+  @@map("project_editing_revisions")
+  @@schema("business")
+}

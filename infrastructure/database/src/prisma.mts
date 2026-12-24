@@ -33,6 +33,7 @@ export type BusinessModels = {
   invitation: RecordDelegate
   workbenchEntitlement: RecordDelegate
   project: RecordDelegate
+  projectEditingRevision: RecordDelegate
   asset: RecordDelegate
   assetUploadIntent: RecordDelegate
   assetVersionLink: RecordDelegate

@@ -92,6 +92,13 @@
       "role": "project_app"
     },
     {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_editing_revisions",
+      "model": "projectEditingRevision",
+      "role": "project_app"
+    },
+    {
       "owner": "platform/assets",
       "schema": "business",
       "table": "assets",
@@ -491,7 +498,8 @@
       "apps/api/src/access-store.ts"
     ],
     "platform/project": [
-      "apps/api/src/access-project-store.ts"
+      "apps/api/src/access-project-store.ts",
+      "apps/api/src/editor-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -566,7 +574,8 @@
       "infrastructure/database/src/fixture-executor.mts",
       "infrastructure/database/src/fixture-jm.mts",
       "infrastructure/database/src/fixture-workflows.mts",
-      "infrastructure/database/src/fixture-drafts.mts"
+      "infrastructure/database/src/fixture-drafts.mts",
+      "infrastructure/database/src/fixture-editing.mts"
     ],
     "test": [
       "infrastructure/database/support/",
