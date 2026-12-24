@@ -1,0 +1,82 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { accessFail, type AccessResult } from './access-policy.js'
+import { IdentityService } from './identity.service.js'
+import {
+  isEmptySpeechActionBody,
+  parseSpeechSubmitBody,
+  parseTranscriptionId,
+  platformTraceId,
+} from './mp-006-contract.js'
+import { currentTraceId } from './observability-context.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { SpeechGatewayClient, type SpeechGatewayCaller } from './speech-gateway.client.js'
+import { WorkbenchAccessService } from './workbench-access.service.js'
+
+export type SpeechGatewayRoute = {
+  readonly workspaceId: string
+  readonly workbench: string
+  readonly cookieHeader: string | undefined
+}
+
+function invalidInput(): never {
+  accessFail('INVALID_INPUT', '请求参数不合法', 400, 'invalid_input')
+}
+
+@Injectable()
+export class SpeechGatewayService {
+  constructor(
+    @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
+  ) {}
+
+  private async authorize(
+    route: SpeechGatewayRoute,
+    action: string,
+    writable: boolean,
+  ): Promise<SpeechGatewayCaller> {
+    const authorized = await this.workbench.authorizeScope(
+      route.workspaceId,
+      route.workbench,
+      route.cookieHeader,
+      action,
+      writable,
+    )
+    return { ownerNamespace: authorized.ownerNamespace, actorId: authorized.userId }
+  }
+
+  private client(): SpeechGatewayClient {
+    return new SpeechGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
+
+  private trace(): string {
+    return platformTraceId(currentTraceId())
+  }
+
+  async submitTranscription(route: SpeechGatewayRoute, body: unknown): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.transcriptions.submit', true)
+    const parsed = parseSpeechSubmitBody(body)
+    if (parsed === undefined) invalidInput()
+    const transcription = await this.client().submitTranscription(caller, parsed, this.trace())
+    return { status: 202, body: { status: 'ok', transcription } }
+  }
+
+  async getTranscription(route: SpeechGatewayRoute, transcriptionId: string): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.transcriptions.get', false)
+    const id = parseTranscriptionId(transcriptionId)
+    if (id === undefined) invalidInput()
+    const transcription = await this.client().getTranscription(caller, id, this.trace())
+    return { status: 200, body: { status: 'ok', transcription } }
+  }
+
+  async cancelTranscription(
+    route: SpeechGatewayRoute,
+    transcriptionId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.transcriptions.cancel', true)
+    const id = parseTranscriptionId(transcriptionId)
+    if (id === undefined || !isEmptySpeechActionBody(body)) invalidInput()
+    const transcription = await this.client().cancelTranscription(caller, id, this.trace())
+    return { status: 200, body: { status: 'ok', transcription } }
+  }
+}

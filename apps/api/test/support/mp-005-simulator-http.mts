@@ -1,9 +1,17 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { SimHttpError } from './mp-005-simulator-types.mts'
+import { SimHttpError, type SimRequestRecord } from './mp-005-simulator-types.mts'
+
+const TRACE = /^[A-Za-z0-9._:-]{1,64}$/u
 
 export function header(request: IncomingMessage, name: string): string | undefined {
   const value = request.headers[name]
   return typeof value === 'string' ? value : Array.isArray(value) ? value[0] : undefined
+}
+
+export function traceOf(record: SimRequestRecord): string {
+  return record.traceHeader !== undefined && TRACE.test(record.traceHeader)
+    ? record.traceHeader
+    : 'trace-unavailable'
 }
 
 export function sendJson(response: ServerResponse, status: number, body: unknown): void {

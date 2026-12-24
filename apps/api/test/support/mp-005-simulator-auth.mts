@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http'
 import { SimHttpError, type SimRequestClaims, type SimulatorState } from './mp-005-simulator-types.mts'
 import { header } from './mp-005-simulator-http.mts'
 
-type RequiredScope = 'model.read' | 'model.execute' | 'model.admin'
+type RequiredScope = 'model.read' | 'model.execute' | 'model.admin' | 'speech.execute' | 'speech.read'
 
 function unauthenticated(): never {
   throw new SimHttpError(401, 'UNAUTHENTICATED')

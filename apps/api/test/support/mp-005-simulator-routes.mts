@@ -20,15 +20,18 @@ import {
   requireParts,
   sendJson,
   sendProblem,
+  traceOf,
   writeSse,
   writeSseHeaders,
 } from './mp-005-simulator-http.mts'
 import { handleSimulatorAdmin } from './mp-005-simulator-admin-routes.mts'
 import { assertIdentityHeaders, authenticate, forbidden } from './mp-005-simulator-auth.mts'
+import { handleSpeechSimulatorRequest } from './mp-006-simulator-routes.mts'
 
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
 const TRACE = /^[A-Za-z0-9._:-]{1,64}$/u
+const SPEECH_PATH = /^\/v1\/speech\/transcriptions(?:\/|$)/u
 const SUBMIT_KEYS = [
   'contractVersion',
   'context',
@@ -121,12 +124,6 @@ function assertContextMatches(context: ParsedContext, claims: SimRequestClaims):
   ) {
     forbidden()
   }
-}
-
-function traceOf(record: SimRequestRecord): string {
-  return record.traceHeader !== undefined && TRACE.test(record.traceHeader)
-    ? record.traceHeader
-    : 'trace-unavailable'
 }
 
 function recordOf(
@@ -265,8 +262,16 @@ function cancelInvocationId(method: string, parts: readonly string[]): string | 
   return parts[3]
 }
 
+function isAdminRequest(parts: readonly string[]): boolean {
+  return parts.length >= 3 && (parts[2] === 'profiles' || parts[2] === 'credentials')
+}
+
 async function dispatch(ctx: RouteContext): Promise<void> {
   const method = ctx.request.method ?? 'GET'
+  if (SPEECH_PATH.test(ctx.url.pathname)) {
+    await handleSpeechSimulatorRequest(ctx.state, ctx.request, ctx.response, ctx.url, ctx.record)
+    return
+  }
   const parts = requireParts(ctx.url.pathname)
   if (isCapabilitiesRequest(method, parts)) {
     handleCapabilities(ctx)
@@ -290,7 +295,7 @@ async function dispatch(ctx: RouteContext): Promise<void> {
     await handleCancel(ctx, cancelId)
     return
   }
-  if (parts.length >= 3 && (parts[2] === 'profiles' || parts[2] === 'credentials')) {
+  if (isAdminRequest(parts)) {
     await handleSimulatorAdmin(ctx, parts)
     return
   }

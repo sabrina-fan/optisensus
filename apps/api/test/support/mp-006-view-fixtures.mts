@@ -1,0 +1,115 @@
+export const sha = 'a'.repeat(64)
+
+type WordTuple = readonly [
+  index: number,
+  textValue: string,
+  punctuation: string,
+  simplified: string,
+  beginMs: number | null,
+  endMs: number | null,
+  timingReason: string | null,
+  confidence: number | null,
+]
+
+function fixtureWord(spec: WordTuple): Record<string, unknown> {
+  const [index, textValue, punctuation, simplified, beginMs, endMs, timingReason, confidence] = spec
+  return {
+    index,
+    text: textValue,
+    punctuation,
+    simplifiedText: simplified,
+    simplifiedPunctuation: punctuation,
+    normalizedText: simplified,
+    beginMs,
+    endMs,
+    timingGap: timingReason !== null,
+    timingReason,
+    confidence,
+  }
+}
+
+function fixtureSentence(
+  index: number,
+  beginMs: number,
+  endMs: number,
+  words: unknown[],
+): Record<string, unknown> {
+  return {
+    index,
+    text: '今天天氣很好，',
+    simplifiedText: '今天天气很好，',
+    normalizedText: '今天天气很好',
+    beginMs,
+    endMs,
+    timingGap: false,
+    timingReason: null,
+    words,
+  }
+}
+
+function fixtureTimeline(): Record<string, unknown> {
+  return {
+    schemaVersion: '1.0',
+    text: '今天天氣很好，\n今天天氣很好，',
+    simplifiedText: '今天天气很好，\n今天天气很好，',
+    normalizedText: '今天天气很好今天天气很好',
+    sentences: [
+      fixtureSentence(0, 0, 2400, [
+        fixtureWord([0, '今天', '', '今天', 0, 700, null, 0.99]),
+        fixtureWord([1, '天氣', '', '天气', 700, 1400, null, 0.98]),
+        fixtureWord([2, '很好', '，', '很好', 1400, 2400, null, 0.97]),
+      ]),
+      fixtureSentence(1, 6000, 8400, [
+        fixtureWord([0, '今天', '', '今天', 6000, 6700, null, 0.97]),
+        fixtureWord([1, '天氣', '', '天气', null, null, 'missing_word_timing', null]),
+        fixtureWord([2, '很好', '，', '很好', 7400, 8400, null, 0.95]),
+      ]),
+    ],
+    timingGaps: [
+      {
+        sentenceIndex: 1,
+        wordIndex: 1,
+        reason: 'missing_word_timing',
+        text: '天氣',
+      },
+    ],
+    sentenceCount: 2,
+    wordCount: 6,
+    gapCount: 1,
+    repeatedLinesPreserved: true,
+  }
+}
+
+export function validTranscription(): Record<string, unknown> {
+  return {
+    transcriptionId: 'spc_test_001',
+    status: 'succeeded',
+    cancelRequested: false,
+    purpose: 'speech.transcribe',
+    profileKey: 'transcription-default',
+    parameters: { language_hints: ['zh'] },
+    source: { objectVersion: 'src-1', sha256: sha, byteSize: 32078 },
+    normalization: { format: 'wav', sampleRate: 16000, channels: 1 },
+    normalizedAudio: {
+      versionId: 'av_1',
+      format: 'wav',
+      contentType: 'audio/wav',
+      sha256: sha,
+      byteSize: 32206,
+      durationPts: 8400,
+      timeBaseNumerator: 1,
+      timeBaseDenominator: 16000,
+    },
+    normalizationExecutionId: 'run_1',
+    modelInvocationId: 'inv_1',
+    timeline: fixtureTimeline(),
+    error: null,
+    createdAt: '2026-12-24T10:00:00.000Z',
+    updatedAt: '2026-12-24T10:00:05.000Z',
+    completedAt: '2026-12-24T10:00:05.000Z',
+  }
+}
+
+export function responseWith(transcription: Record<string, unknown>): Record<string, unknown> {
+  return { contractVersion: '0.1.0', traceId: 'trace-boundary-1', transcription }
+}
