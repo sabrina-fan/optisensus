@@ -81,6 +81,23 @@ Linux 小内存主机上，Knip 的实验性解析模式可能因申请 6 GiB �
 
 更新时先审查提供方协议，核对版本及变动后再同步消费端 JSON 和 `pin.json`。`pnpm contract:types` 通过 Turborepo 运行独立生成工具，输出 `.cache/contracts/mp-003.d.ts` 与 `mp-003-v2.d.ts`。契约生成和生成声明的 TS 7 严格检查复用本地任务缓存。契约源文件、生成工具、Node 版本或锁文件变更时重新执行。普通源码检查、测试、浏览器截图和安全审计每次执行。工具使用 TS 5 的生成 API，依赖扫描使用 TS 6，项目和生成声明均由 TS 7 检查。当前没有建设业务服务，真实鉴权、幂等、授权过期、存储与跨机调用仍需后续联调。
 
+## 远端测试入口只读核对
+
+`tools/dev/remote-env.mts` 用于 ENG-ENV 开工前的只读核对：先查本机配置与网络，再按需确认目标设备，不改动 SCRM 或远端服务。脚本只从 `.env` 读取 `TC_PLATFORM_SERVER_IP` 与 `TC_PLATFORM_BASE_URL`，忽略其他键；不读取、输出任何密钥或令牌。
+
+- 本机检查：Tailscale 状态与目标节点、私网域名解析、TCP 端口、TLS 证书主机名匹配、公网 IP 对应、目标设备资源与端口占用。默认不连接远端。
+- 远端检查：只有显式 `--ssh` 才以 `BatchMode=yes`、`StrictHostKeyChecking=yes` 连接设备私网地址，并只执行固定白名单的只读命令（如 `hostname`、`tailscale ip -4`、`uname`、`free`、`df`、`ss -ltn`、`docker ps` 与 `tailscale serve status`）。不使用 sudo，不写入远端文件或数据，不启停服务，不触碰既有应用。
+- 平台入口：仅在配置了私网 HTTPS `TC_PLATFORM_BASE_URL` 时，无凭据 GET `/health`、`/version`、`/ready`（带合成 `X-Trace-Id`）与 `/v1/identity/probe`，核对身份拒绝、版本、就绪与 Worker 状态。
+
+```sh
+node tools/dev/remote-env.mts --help
+node tools/dev/remote-env.mts
+node tools/dev/remote-env.mts --ssh
+pnpm exec vitest run tools/dev/remote-env/*.test.mts
+```
+
+报告输出 JSON，包含 `checks`、`blockers`、`minimalSteps` 与 `acceptance`。退出码 0 为只读条件就绪，1 为存在阻断，2 为参数错误。阻断时保留缺失项与最小配置步骤，不视为远端通过；授权身份、真实 COS 测试前缀/清理与取帧 11 真实联调记录不由本脚本验证，未满足时只能继续本地模拟。测试仅使用合成名称、合成 IP 与本地合成服务。
+
 ## 本地 Docker
 
 本机使用独立的 Colima 配置，保留 Docker 默认上下文。首次启动与恢复使用同一命令。

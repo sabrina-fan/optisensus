@@ -1,0 +1,285 @@
+{
+  "ticket": "ENG-ENV",
+  "generatedAt": "2026-12-24T22:52:36.533Z",
+  "status": "blocked",
+  "checks": [
+    {
+      "id": "env.file",
+      "status": "pass",
+      "detail": "只读取白名单键：/Users/tongchong/Desktop/optisensus/.env"
+    },
+    {
+      "id": "env.server_ip",
+      "status": "pass",
+      "detail": "TC_PLATFORM_SERVER_IP=124.221.89.232"
+    },
+    {
+      "id": "env.base_url",
+      "status": "blocked",
+      "detail": "TC_PLATFORM_BASE_URL：TC_PLATFORM_BASE_URL 未配置"
+    },
+    {
+      "id": "tailscale.peer",
+      "status": "pass",
+      "detail": "设备 VM-0-4-ubuntu 在线；私网 100.84.182.71,fd7a:115c:a1e0::af30:b648；DNS vm-0-4-ubuntu.tail2c8d56.ts.net；直连端点 101.43.31.82"
+    },
+    {
+      "id": "public_ip.correspondence",
+      "status": "fail",
+      "detail": "TC_PLATFORM_SERVER_IP=124.221.89.232；设备 VM-0-4-ubuntu（100.84.182.71）元数据公网 IP=101.43.31.82；Tailscale 直连端点=101.43.31.82；公网端口 22:开放 443:开放 4000:开放 4100:开放 12146:开放；设备私网端口 22:开放 443:开放 4000:关闭 4100:关闭 12146:关闭。结论：124.221.89.232 与 VM-0-4-ubuntu/…"
+    },
+    {
+      "id": "host.identity",
+      "status": "pass",
+      "detail": "只读 SSH root@100.84.182.71 成功：hostname=VM-0-4-ubuntu，tailscale ip -4=100.84.182.71，OS=Ubuntu 24.04.5 LTS，内核=6.8.0-147-generic，主机密钥=SHA256:7B2aGljJoKZSvkQemSAfjDHdf4BoD4GVZi3ftzBDz9s"
+    },
+    {
+      "id": "host.ports",
+      "status": "pass",
+      "detail": "设备 100.84.182.71 未监听 4000/4100（可分配独立联调端口）；已监听端口 80,443,3000,8443,12121,13333,13334,33395,64542；容器数 10，SCRM/平台类容器数 0"
+    },
+    {
+      "id": "network.port_surface",
+      "status": "warn",
+      "detail": "TC_PLATFORM_SERVER_IP=124.221.89.232 端口探测：22:开放 443:开放 4000:开放 4100:开放 12146:开放；设备私网 100.84.182.71 端口探测：22:开放 443:开放 4000:关闭 4100:关闭 12146:关闭（仅 TCP 握手，未访问既有服务）"
+    },
+    {
+      "id": "host.resources",
+      "status": "pass",
+      "detail": "CPU 4 核；可用内存 5097 MiB（共 7685 MiB，swap 已用 722 MiB）；根分区剩余 45.5 GiB（共 118 GiB）；负载 1.5, 1.87, 2.01（每核 0.4）；既有容器 10 个（SCRM/平台类 0）；资源余量满足轻量联调实例起点，正式压测另验"
+    },
+    {
+      "id": "private_https",
+      "status": "blocked",
+      "detail": "未配置私网 HTTPS 入口：Tailscale Serve=No serve config；设备 443 证书匹配私网域名=false（CN=test-boomai.tazhuyipet.com，SAN=test-boomai.tazhuyipet.com）"
+    },
+    {
+      "id": "service.readonly",
+      "status": "blocked",
+      "detail": "未执行平台 API 只读检查：缺少可用的私网 HTTPS 基地址"
+    },
+    {
+      "id": "acceptance.identity",
+      "status": "blocked",
+      "detail": "未验证：只读脚本不读取服务身份凭据或令牌"
+    },
+    {
+      "id": "acceptance.cos_storage",
+      "status": "blocked",
+      "detail": "未验证：真实 COS 测试桶/前缀、预签名与清理未检查（当前仅本机模拟 BASE-008）"
+    },
+    {
+      "id": "acceptance.frame11",
+      "status": "blocked",
+      "detail": "未满足：取帧第 11 票需要真实联调环境记录（私网 HTTPS、测试身份与真实存储）"
+    }
+  ],
+  "blockers": [
+    {
+      "code": "BASE_URL_MISSING",
+      "detail": "TC_PLATFORM_BASE_URL 未配置",
+      "nextStep": "为确认的联调实例配置匹配私网域名的 HTTPS 入口（如 tailscale serve --bg 新回环端口，或既有受控反代的新监听与新证书；仅开放联调端口，不得复用或改动既有 443 服务与证书），并将验证通过的地址写入本机 .env 的 TC_PLATFORM_BASE_URL 后重跑只读核对。"
+    },
+    {
+      "code": "PUBLIC_IP_MISMATCH",
+      "detail": "TC_PLATFORM_SERVER_IP=124.221.89.232；设备 VM-0-4-ubuntu（100.84.182.71）元数据公网 IP=101.43.31.82；Tailscale 直连端点=101.43.31.82；公网端口 22:开放 443:开放 4000:开放 4100:开放 12146:开放；设备私网端口 22:开放 443:开放 4000:关闭 4100:关闭 12146:关闭。结论：124.221.89.232 与 VM-0-4-ubuntu/…",
+      "nextStep": "确认联调主机：若使用 VM-0-4-ubuntu（100.84.182.71），请核对设备实际公网 IP 与本机 .env 的 TC_PLATFORM_SERVER_IP （124.221.89.232）并使二者一致（本票未修改 .env）；若使用 124.221.89.232，请提供该主机的只读 SSH（BatchMode）与设备名/私网地址，确认与 VM-0-4-ubuntu 的关系。"
+    },
+    {
+      "code": "PRIVATE_HTTPS_NOT_CONFIGURED",
+      "detail": "未配置私网 HTTPS 入口：Tailscale Serve=No serve config；设备 443 证书匹配私网域名=false（CN=test-boomai.tazhuyipet.com，SAN=test-boomai.tazhuyipet.com）",
+      "nextStep": "为确认的联调实例配置匹配私网域名的 HTTPS 入口（如 tailscale serve --bg 新回环端口，或既有受控反代的新监听与新证书；仅开放联调端口，不得复用或改动既有 443 服务与证书），并将验证通过的地址写入本机 .env 的 TC_PLATFORM_BASE_URL 后重跑只读核对。"
+    },
+    {
+      "code": "SERVICE_NOT_VERIFIED",
+      "detail": "未验证 /health、/version、/ready 与匿名访问拒绝（缺少可用私网 HTTPS 入口）",
+      "nextStep": "为确认的联调实例配置匹配私网域名的 HTTPS 入口（如 tailscale serve --bg 新回环端口，或既有受控反代的新监听与新证书；仅开放联调端口，不得复用或改动既有 443 服务与证书），并将验证通过的地址写入本机 .env 的 TC_PLATFORM_BASE_URL 后重跑只读核对。"
+    },
+    {
+      "code": "TEST_IDENTITY_PENDING",
+      "detail": "尚未用独立测试服务身份验证授权、跨应用隔离与 403 场景",
+      "nextStep": "由授权人员为独立测试空间配置测试服务身份（凭据仅存于环境变量或密钥服务，不进入仓库、证据或命令行），执行带鉴权的只读验收，核对授权、跨应用隔离与 403 场景。"
+    },
+    {
+      "code": "COS_TEST_STORAGE_PENDING",
+      "detail": "真实 COS 测试存储与限额尚未验证",
+      "nextStep": "配置限额测试 COS 桶/前缀与独立测试凭据（不进入仓库或证据），按 BASE-008 与 MP-003 契约补跑真实 COS 上传、预签名读取、Range、撤权与清理验收。"
+    },
+    {
+      "code": "FRAME_11_REAL_ENV_PENDING",
+      "detail": "取帧第 11 票真实联调环境记录缺失，仅可保留本地模拟结论",
+      "nextStep": "上述主机、私网 HTTPS、测试身份与真实存储条件满足后，由 QA-FRAME 按取帧第 11 票补齐真实跨机 COS 联调记录；条件未满足前仅保留本地模拟结论。"
+    }
+  ],
+  "minimalSteps": [
+    "为确认的联调实例配置匹配私网域名的 HTTPS 入口（如 tailscale serve --bg 新回环端口，或既有受控反代的新监听与新证书；仅开放联调端口，不得复用或改动既有 443 服务与证书），并将验证通过的地址写入本机 .env 的 TC_PLATFORM_BASE_URL 后重跑只读核对。",
+    "确认联调主机：若使用 VM-0-4-ubuntu（100.84.182.71），请核对设备实际公网 IP 与本机 .env 的 TC_PLATFORM_SERVER_IP （124.221.89.232）并使二者一致（本票未修改 .env）；若使用 124.221.89.232，请提供该主机的只读 SSH（BatchMode）与设备名/私网地址，确认与 VM-0-4-ubuntu 的关系。",
+    "由授权人员为独立测试空间配置测试服务身份（凭据仅存于环境变量或密钥服务，不进入仓库、证据或命令行），执行带鉴权的只读验收，核对授权、跨应用隔离与 403 场景。",
+    "配置限额测试 COS 桶/前缀与独立测试凭据（不进入仓库或证据），按 BASE-008 与 MP-003 契约补跑真实 COS 上传、预签名读取、Range、撤权与清理验收。",
+    "上述主机、私网 HTTPS、测试身份与真实存储条件满足后，由 QA-FRAME 按取帧第 11 票补齐真实跨机 COS 联调记录；条件未满足前仅保留本地模拟结论。"
+  ],
+  "observations": {
+    "env": {
+      "envFile": "/Users/tongchong/Desktop/optisensus/.env",
+      "serverIp": "124.221.89.232",
+      "baseUrlHost": null,
+      "baseUrlProblem": "TC_PLATFORM_BASE_URL 未配置"
+    },
+    "target": {
+      "deviceName": "VM-0-4-ubuntu",
+      "deviceIp": "100.84.182.71"
+    },
+    "tailscale": {
+      "available": true,
+      "backendState": "Running",
+      "peer": {
+        "name": "VM-0-4-ubuntu",
+        "dnsName": "vm-0-4-ubuntu.tail2c8d56.ts.net",
+        "tailscaleIps": [
+          "100.84.182.71",
+          "fd7a:115c:a1e0::af30:b648"
+        ],
+        "online": true,
+        "endpointIps": [
+          "101.43.31.82"
+        ],
+        "relay": "sea"
+      },
+      "error": null
+    },
+    "dns": {
+      "hostname": "vm-0-4-ubuntu.tail2c8d56.ts.net",
+      "addresses": [
+        "100.84.182.71"
+      ]
+    },
+    "ports": [
+      {
+        "host": "100.84.182.71",
+        "port": 22,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "100.84.182.71",
+        "port": 443,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "100.84.182.71",
+        "port": 4000,
+        "open": false,
+        "errorCode": "ECONNREFUSED"
+      },
+      {
+        "host": "100.84.182.71",
+        "port": 4100,
+        "open": false,
+        "errorCode": "ECONNREFUSED"
+      },
+      {
+        "host": "100.84.182.71",
+        "port": 12146,
+        "open": false,
+        "errorCode": "ECONNREFUSED"
+      },
+      {
+        "host": "124.221.89.232",
+        "port": 22,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "124.221.89.232",
+        "port": 443,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "124.221.89.232",
+        "port": 4000,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "124.221.89.232",
+        "port": 4100,
+        "open": true,
+        "errorCode": null
+      },
+      {
+        "host": "124.221.89.232",
+        "port": 12146,
+        "open": true,
+        "errorCode": null
+      }
+    ],
+    "tls": [
+      {
+        "host": "100.84.182.71",
+        "port": 443,
+        "servername": "vm-0-4-ubuntu.tail2c8d56.ts.net",
+        "connected": true,
+        "protocol": "TLSv1.3",
+        "certificateValidForHost": false,
+        "subjectCommonName": "test-boomai.tazhuyipet.com",
+        "subjectAltNames": [
+          "test-boomai.tazhuyipet.com"
+        ],
+        "issuer": "TrustAsia Technologies, Inc.",
+        "validTo": "Feb 3 01:59:59 2027 GMT"
+      }
+    ],
+    "ssh": {
+      "attempted": true,
+      "target": "root@100.84.182.71",
+      "available": true,
+      "error": null,
+      "hostname": "VM-0-4-ubuntu",
+      "tailscaleIp": "100.84.182.71",
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "6.8.0-147-generic",
+      "cpuCount": 4,
+      "memoryTotalMb": 7685,
+      "memoryAvailableMb": 5097,
+      "swapUsedMb": 722,
+      "diskTotalKb": 123726136,
+      "diskUsedKb": 70864468,
+      "diskAvailableKb": 47707700,
+      "loadAverage": [
+        1.5,
+        1.87,
+        2.01
+      ],
+      "uptimeSeconds": 744301,
+      "serveStatus": "No serve config",
+      "metadataPublicIp": "101.43.31.82",
+      "hostKeyFingerprint": "SHA256:7B2aGljJoKZSvkQemSAfjDHdf4BoD4GVZi3ftzBDz9s",
+      "listenPorts": [
+        22,
+        53,
+        80,
+        443,
+        3000,
+        8443,
+        12121,
+        13333,
+        13334,
+        33395,
+        64542
+      ],
+      "dockerRunningCount": 10,
+      "dockerPlatformLikeCount": 0
+    },
+    "baseProbe": {
+      "attempted": false,
+      "baseUrlHost": null,
+      "traceId": "11111111-1111-4111-8111-111111111111",
+      "health": null,
+      "version": null,
+      "ready": null,
+      "identityProbe": null
+    }
+  }
+}

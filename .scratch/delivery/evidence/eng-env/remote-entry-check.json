@@ -1,0 +1,25 @@
+{
+  "ticket": "ENG-ENV",
+  "scope": "read-only",
+  "generatedAt": "2026-12-24T22:51:22.259Z",
+  "baseUrlHost": null,
+  "traceId": "22222222-2222-4222-8222-222222222222",
+  "status": "blocked",
+  "checks": [],
+  "blockers": [
+    {
+      "code": "BASE_URL_REQUIRED",
+      "detail": "基地址校验未通过：BASE_URL_REQUIRED"
+    }
+  ],
+  "gaps": [
+    {
+      "code": "AUTHENTICATED_IDENTITY_NOT_CHECKED",
+      "detail": "只读脚本不读取服务凭据，未验证授权身份、命名空间隔离与跨应用 403。"
+    },
+    {
+      "code": "TEST_STORAGE_NOT_CHECKED",
+      "detail": "未验证真实 COS 测试桶/前缀、预签名、Range、撤权与清理。"
+    }
+  ]
+}
