@@ -22,14 +22,14 @@ export type LoadStoredPanoramaView =
   | { status: 'stored'; view: PanoramaView }
   | { status: 'corrupt'; view: PanoramaView; reason: string }
 
-export const PANORAMA_FOV_MIN = 25
-export const PANORAMA_FOV_MAX = 110
+const PANORAMA_FOV_MIN = 25
+const PANORAMA_FOV_MAX = 110
 const PITCH_MIN = -90
 const PITCH_MAX = 90
 const YAW_MIN = -180
 const YAW_MAX = 180
-export const PANORAMA_VIEW_APP = 'optisensus-panorama-view'
-export const PANORAMA_VIEW_VERSION = 1
+const PANORAMA_VIEW_APP = 'optisensus-panorama-view'
+const PANORAMA_VIEW_VERSION = 1
 const STORAGE_PREFIX = 'optisensus:ic-004:panorama:'
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/
 
@@ -37,12 +37,12 @@ export function defaultPanoramaView(): PanoramaView {
   return { yaw: 0, pitch: 0, fov: 60 }
 }
 
-export function roundAngle(value: number): number {
+function roundAngle(value: number): number {
   const rounded = Math.round(value * 10) / 10
   return Object.is(rounded, -0) ? 0 : rounded
 }
 
-export function normalizeYaw(value: number): number {
+function normalizeYaw(value: number): number {
   const wrapped = ((((value + 180) % 360) + 360) % 360) - 180
   return roundAngle(wrapped === -180 ? 180 : wrapped)
 }

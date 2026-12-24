@@ -16,7 +16,7 @@ import {
 } from './camera-control.ts'
 import styles from './PanoramaLab.module.css'
 
-export const SYNTHETIC_SUBJECT_PROMPT = '合成主体：黄昏湖畔场景'
+const SYNTHETIC_SUBJECT_PROMPT = '合成主体：黄昏湖畔场景'
 
 type CameraPanelProps = { control: CameraControl; onChange: (next: CameraControl) => void }
 

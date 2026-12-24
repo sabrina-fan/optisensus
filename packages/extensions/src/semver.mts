@@ -25,7 +25,7 @@ export function isValidVersion(value: string): boolean {
   return parseVersion(value) !== undefined
 }
 
-export function compareVersions(left: SemanticVersion, right: SemanticVersion): number {
+function compareVersions(left: SemanticVersion, right: SemanticVersion): number {
   if (left.major !== right.major) return left.major < right.major ? -1 : 1
   if (left.minor !== right.minor) return left.minor < right.minor ? -1 : 1
   if (left.patch !== right.patch) return left.patch < right.patch ? -1 : 1

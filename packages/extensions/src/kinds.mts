@@ -45,10 +45,6 @@ export function isWorkbenchKind(value: unknown): value is WorkbenchKind {
   return memberOf(WORKBENCH_KINDS, value)
 }
 
-export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
-  return memberOf(WORKSPACE_ROLES, value)
-}
-
 export function isResourceClass(value: unknown): value is ResourceClass {
   return memberOf(RESOURCE_CLASSES, value)
 }
@@ -67,10 +63,6 @@ export function isValidPermission(value: unknown): value is string {
 
 export function isValidIoType(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 80 && ioTypePattern.test(value)
-}
-
-export function extensionIdentityKey(kind: ExtensionKind, name: string): string {
-  return `${kind}:${name}`
 }
 
 export function extensionKey(identity: ExtensionIdentity): string {
