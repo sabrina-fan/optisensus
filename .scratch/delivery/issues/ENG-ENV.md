@@ -4,7 +4,15 @@
 
 **Blocked by:** BASE-008、MP-012
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　Claude Code DeepSeek V4.1 Flash（eng-env 工作树只读核对）
+
+**验收证据**　evidence/ENG-ENV.md
+
+**复用核对**　已核对 BASE-008 本机模拟联调、中台 platform/scripts 结构、docs/Optisensus.md 第 16～18 章与 docs/to-do-list.md 联调准备；复用本机 `.env` 白名单读取、Tailscale 节点状态、BatchMode 只读 SSH 与既有平台只读契约。本次只新增可重复只读核对脚本、合成测试与文档，不部署、不写远端、不触碰 SCRM 或既有服务。
+
+**写入文件**　Optisensus/tools/dev/remote-env.mts、Optisensus/tools/dev/remote-env、Optisensus/tools/dev/README.md、Optisensus/.scratch/delivery/issues/ENG-ENV.md、Optisensus/.scratch/delivery/evidence/ENG-ENV.md、Optisensus/.scratch/delivery/evidence/eng-env、tc-agent-runtime/platform/scripts/remote-entry-check.mjs、tc-agent-runtime/platform/scripts/remote-entry-check.test.mjs、tc-agent-runtime/platform/README.md
 
 **原任务归属**　ENG-ENV
 
@@ -18,3 +26,11 @@
 
 - [ ] 先本机再远端，禁止影响 SCRM，未授权或服务不可用保留阻断。
 - [ ] 给取帧 11 提供真实联调环境记录。未满足对应私网、权限和存储条件时，只能进行本地模拟。
+
+## 只读核对记录（2026-12-24）
+
+- **主机对应不成立**：本机 `.env` 的 `TC_PLATFORM_SERVER_IP=124.221.89.232`，但 Tailscale 目标设备 `VM-0-4-ubuntu/100.84.182.71` 的元数据公网 IP 与直连端点均为 `101.43.31.82`；`124.221.89.232` 的端口面、443 证书（`airesp.tongchongpet.cn`）与 BatchMode SSH 均与设备不一致。未访问 `124.221.89.232` 的既有服务，主机身份、容量与部署权限待负责人确认。
+- **设备只读事实**：`root@100.84.182.71` BatchMode 只读核验成功，`hostname=VM-0-4-ubuntu`、`tailscale ip -4=100.84.182.71`、Ubuntu 24.04.5 LTS、4 核、可用内存约 5.0 GiB、根分区剩余约 45.5 GiB、`4000/4100` 未占用，既有容器 10 个且无 SCRM/平台类容器；未触碰既有服务。
+- **私网 HTTPS 缺失**：未配置 `TC_PLATFORM_BASE_URL`；`tailscale serve status` 为 `No serve config`；设备 443 为既有 nginx，证书 `test-boomai.tazhuyipet.com` 与 `vm-0-4-ubuntu.tail2c8d56.ts.net` 不匹配。未验证 `/health`、`/version`、`/ready`、`/v1/identity/probe`，对应 `SERVICE_NOT_VERIFIED`。
+- **验收缺口**：测试服务身份与授权未验证；真实 COS 限额测试桶/前缀、预签名、Range、撤权与清理未验证；取帧第 11 票真实跨机联调记录缺失，条件满足前仅保留 BASE-008 本机模拟结论。完整阻断清单与最小配置步骤见 `evidence/ENG-ENV.md` 及 `evidence/eng-env/remote-env-report.json`、`evidence/eng-env/remote-entry-check.json`。
+- **可重复工具**：Optisensus `node tools/dev/remote-env.mts [--ssh]` 与 tc-agent-runtime `node platform/scripts/remote-entry-check.mjs --base-url <私网HTTPS>` 仅作只读核对，默认不读取凭据、不写入、不部署/重启、不触碰 SCRM；合成测试与 `pnpm check`、`pnpm architecture --fitness` 通过。未修改 `.env`，未提交、推送、部署或创建 PR，未派发子线程。
