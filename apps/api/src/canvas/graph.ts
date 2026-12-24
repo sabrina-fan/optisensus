@@ -1,4 +1,5 @@
 import { cloneJsonObject } from './json.ts'
+import { validateNodePresentation } from './views.ts'
 import { connectionViolation, validateNodeMedia, validateNodePorts } from './media.ts'
 import type {
   CanvasEdge,
@@ -116,6 +117,7 @@ function parseNode(value: unknown): CanvasNode {
     ports,
     metadata,
   }
+  validateNodePresentation(node)
   validateNodePorts(node)
   return node
 }

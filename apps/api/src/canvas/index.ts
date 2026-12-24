@@ -14,7 +14,9 @@ export {
 export { CanvasProjectStore } from './projects.ts'
 export type {
   CanvasBackgroundMode,
+  CanvasCameraControl,
   CanvasDocument,
+  CanvasPanoramaView,
   CanvasEdge,
   CanvasExportPackage,
   CanvasExportPackageInput,
