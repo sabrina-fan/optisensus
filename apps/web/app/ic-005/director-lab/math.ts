@@ -1,0 +1,179 @@
+import type { DirectorCamera, DirectorObject, Vec3 } from './model.ts'
+
+export type CameraBasis = {
+  position: Vec3
+  forward: Vec3
+  right: Vec3
+  up: Vec3
+  fov: number
+}
+
+export type ProjectedPoint = {
+  x: number
+  y: number
+  depth: number
+  visible: boolean
+}
+
+export type ProjectedSegment = {
+  ax: number
+  ay: number
+  bx: number
+  by: number
+}
+
+const NEAR_PLANE = 0.08
+const WORLD_UP: Vec3 = [0, 1, 0]
+
+function add3(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+export function sub3(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+function scale3(a: Vec3, factor: number): Vec3 {
+  return [a[0] * factor, a[1] * factor, a[2] * factor]
+}
+
+export function dot3(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+function cross3(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+function length3(a: Vec3): number {
+  return Math.hypot(a[0], a[1], a[2])
+}
+
+export function normalize3(a: Vec3): Vec3 {
+  const length = length3(a)
+  if (length <= 1e-9) return [0, 0, -1]
+  return [a[0] / length, a[1] / length, a[2] / length]
+}
+
+function degToRad(degrees: number): number {
+  return (degrees * Math.PI) / 180
+}
+
+function rotateAxis(vector: Vec3, axis: Vec3, radians: number): Vec3 {
+  if (Math.abs(radians) <= 1e-9) return vector
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  return add3(
+    add3(scale3(vector, cos), scale3(cross3(axis, vector), sin)),
+    scale3(axis, dot3(axis, vector) * (1 - cos)),
+  )
+}
+
+export function basisFromTransform(position: Vec3, rotation: Vec3, fov: number): CameraBasis {
+  const pitch = degToRad(rotation[0])
+  const yaw = degToRad(rotation[1])
+  const roll = degToRad(rotation[2])
+  const cosPitch = Math.cos(pitch)
+  const forward: Vec3 = [Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch]
+  const rightBase = normalize3(cross3(forward, WORLD_UP))
+  const upBase = normalize3(cross3(rightBase, forward))
+  return {
+    position,
+    forward,
+    right: rotateAxis(rightBase, forward, roll),
+    up: rotateAxis(upBase, forward, roll),
+    fov,
+  }
+}
+
+export function cameraBasis(camera: DirectorCamera): CameraBasis {
+  return basisFromTransform(camera.transform.position, camera.transform.rotation, camera.fov)
+}
+
+function lookAtBasis(position: Vec3, target: Vec3, fov: number): CameraBasis {
+  const forward = normalize3(sub3(target, position))
+  const right = normalize3(cross3(forward, WORLD_UP))
+  const up = normalize3(cross3(right, forward))
+  return { position, forward, right, up, fov }
+}
+
+export function overviewBasis(projectTarget: Vec3): CameraBasis {
+  const distance = 7.4
+  const position: Vec3 = [projectTarget[0] + 4.4, 3.3, projectTarget[2] + distance * 0.68]
+  return lookAtBasis(position, projectTarget, 44)
+}
+
+function focalLength(fov: number, height: number): number {
+  return height / 2 / Math.tan(degToRad(fov) / 2)
+}
+
+export function projectPoint(point: Vec3, basis: CameraBasis, width: number, height: number): ProjectedPoint {
+  const relative = sub3(point, basis.position)
+  const xCam = dot3(relative, basis.right)
+  const yCam = dot3(relative, basis.up)
+  const depth = dot3(relative, basis.forward)
+  const focal = focalLength(basis.fov, height)
+  const safeDepth = Math.max(depth, 0.001)
+  return {
+    x: width / 2 + (xCam / safeDepth) * focal,
+    y: height / 2 - (yCam / safeDepth) * focal,
+    depth,
+    visible: depth > NEAR_PLANE,
+  }
+}
+
+function clipToNear(start: Vec3, end: Vec3, basis: CameraBasis): [Vec3, Vec3] | null {
+  const startDepth = dot3(sub3(start, basis.position), basis.forward)
+  const endDepth = dot3(sub3(end, basis.position), basis.forward)
+  if (startDepth <= NEAR_PLANE && endDepth <= NEAR_PLANE) return null
+  if (startDepth > NEAR_PLANE && endDepth > NEAR_PLANE) return [start, end]
+  const ratio = (NEAR_PLANE - startDepth) / (endDepth - startDepth)
+  const clipped: Vec3 = [
+    start[0] + (end[0] - start[0]) * ratio,
+    start[1] + (end[1] - start[1]) * ratio,
+    start[2] + (end[2] - start[2]) * ratio,
+  ]
+  return startDepth > NEAR_PLANE ? [start, clipped] : [clipped, end]
+}
+
+export function projectSegment(
+  start: Vec3,
+  end: Vec3,
+  basis: CameraBasis,
+  width: number,
+  height: number,
+): ProjectedSegment | null {
+  const clipped = clipToNear(start, end, basis)
+  if (!clipped) return null
+  const a = projectPoint(clipped[0], basis, width, height)
+  const b = projectPoint(clipped[1], basis, width, height)
+  return { ax: a.x, ay: a.y, bx: b.x, by: b.y }
+}
+
+export function objectVertexToWorld(vertex: Vec3, object: DirectorObject): Vec3 {
+  const rotation = object.transform.rotation
+  const pitch = degToRad(rotation[0])
+  const yaw = degToRad(rotation[1])
+  const roll = degToRad(rotation[2])
+  let x = vertex[0] * object.transform.scale[0]
+  let y = vertex[1] * object.transform.scale[1]
+  let z = vertex[2] * object.transform.scale[2]
+  const cosYaw = Math.cos(yaw)
+  const sinYaw = Math.sin(yaw)
+  ;[x, z] = [x * cosYaw + z * sinYaw, -x * sinYaw + z * cosYaw]
+  const cosPitch = Math.cos(pitch)
+  const sinPitch = Math.sin(pitch)
+  ;[y, z] = [y * cosPitch - z * sinPitch, y * sinPitch + z * cosPitch]
+  const cosRoll = Math.cos(roll)
+  const sinRoll = Math.sin(roll)
+  ;[x, y] = [x * cosRoll - y * sinRoll, x * sinRoll + y * cosRoll]
+  return [
+    x + object.transform.position[0],
+    y + object.transform.position[1],
+    z + object.transform.position[2],
+  ]
+}
+
+export function triangleNormal(a: Vec3, b: Vec3, c: Vec3): Vec3 {
+  return normalize3(cross3(sub3(b, a), sub3(c, a)))
+}
