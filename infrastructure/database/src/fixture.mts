@@ -10,7 +10,14 @@ import { libraryFixtureRows } from './fixture-library.mts'
 import { galleryFixtureRows } from './fixture-gallery.mts'
 import { promptFixtureRows } from './fixture-prompts.mts'
 import { usageBatchRows, usageFixtureRows } from './fixture-usage.mts'
-import { CREATED_AT, INVITEE_EMAIL, UPDATED_AT, authRows } from './fixture-auth.mts'
+import {
+  CREATED_AT,
+  INVITEE_EMAIL,
+  UPDATED_AT,
+  authFixtureRows,
+  type AuthFixtureRows,
+  type FixtureNames,
+} from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 
 type Row = Record<string, unknown>
@@ -28,17 +35,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
 
 export type SyntheticBatch = {
   label: string
-  names: Record<'user' | 'organization' | 'project' | 'asset', string>
-  auth: {
-    user: Row
-    session: Row
-    account: Row
-    verification: Row
-    organization: Row
-    member: Row
-    invitation: Row
-    passwordResetRequest: Row
-  }
+  names: FixtureNames
+  auth: AuthFixtureRows
   business: {
     workspace: Row
     membership: Row
@@ -50,6 +48,7 @@ export type SyntheticBatch = {
     versionLinks: Row[]
     references: Row[]
     holdOutbox: Row[]
+    observabilityRecords: Row[]
   } & GeneratedFixtureRows
 }
 
@@ -207,6 +206,30 @@ function seedHoldOutbox(seed: AssetSeed): Row {
   }
 }
 
+function observabilityRecordRow(seed: AssetSeed): Row {
+  const taskId = `task-${seed.label}-ic-node`
+  return {
+    id: `obs-${seed.label}-ic-1`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('ic'),
+    workbench: 'ic',
+    projectId: `project-${seed.label}-ic`,
+    traceId: `trace-${seed.label}-fixture`,
+    category: 'audit',
+    action: 'create_task',
+    outcome: 'ok',
+    actorId: `user-${seed.label}`,
+    resourceType: 'task',
+    resourceId: taskId,
+    resourceVersion: 1,
+    requestDigest: '6'.repeat(64),
+    resultSummary: { status: 'ready' },
+    errorCode: null,
+    durationMs: 1,
+    createdAt: CREATED_AT,
+  }
+}
+
 function businessRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['business'] {
   const workspaceId = `workspace-${label}`
   const ownerNamespace = (workbench: string): string => `${OWNER_NAMESPACE_PREFIX}-${label}-${workbench}`
@@ -239,6 +262,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...promptFixtureRows(seed),
     ...usageFixtureRows(seed),
     ...executorFixtureRows(seed),
+    observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
 
@@ -253,7 +277,7 @@ export function syntheticBatch(label: string): SyntheticBatch {
   return {
     label,
     names,
-    auth: authRows(label, names),
+    auth: authFixtureRows(label, names),
     business: businessRows(label, names),
   }
 }
@@ -304,6 +328,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.prompt_entries': batch.business.promptEntries,
     'business.prompt_generation_snapshots': batch.business.promptGenerationSnapshots,
     ...usageBatchRows(batch.business),
+    'business.observability_records': batch.business.observabilityRecords,
   }
 }
 

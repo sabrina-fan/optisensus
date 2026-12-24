@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
+import { ObservabilityRecorder } from './observability-recorder.js'
+import { requestDigestOf } from './observability-records.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TEMPLATE_FAILURES, TemplateError } from './templates/errors.js'
 import {
@@ -30,10 +32,12 @@ export class TemplateService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(TemplateDatabaseService) private readonly database: TemplateDatabaseService,
+    @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
   ) {}
 
   async createTemplate(route: TemplateRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'create_template', true, async (scope) => {
+      const started = Date.now()
       const input = this.parse(parseCreateTemplateBody(body), scope, 'create_template')
       const store = await this.database.store()
       const template = await store.create({
@@ -43,7 +47,16 @@ export class TemplateService {
         snapshot: input.snapshot,
         createdByUserId: scope.userId,
       })
-      this.audit(scope, 'create_template', template.templateId, template.version)
+      await this.audit(scope, 'create_template', template.templateId, template.version, {
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          kind: template.kind,
+          name: template.name,
+          templateId: template.templateId,
+          version: template.version,
+        },
+      })
       return { status: 201, body: { status: 'ok', template } }
     })
   }
@@ -78,6 +91,7 @@ export class TemplateService {
 
   async updateTemplate(route: TemplateRoute, templateId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'update_template', true, async (scope) => {
+      const started = Date.now()
       const input = this.parse(parseUpdateTemplateBody(body), scope, 'update_template')
       const store = await this.database.store()
       const template = await store.update({
@@ -88,13 +102,23 @@ export class TemplateService {
         snapshot: input.snapshot,
         createdByUserId: scope.userId,
       })
-      this.audit(scope, 'update_template', template.templateId, template.version)
+      await this.audit(scope, 'update_template', template.templateId, template.version, {
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          kind: template.kind,
+          name: template.name,
+          templateId: template.templateId,
+          version: template.version,
+        },
+      })
       return { status: 200, body: { status: 'ok', template } }
     })
   }
 
   async copyTemplate(route: TemplateRoute, templateId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'copy_template', true, async (scope) => {
+      const started = Date.now()
       const input = this.parse(parseCopyTemplateBody(body), scope, 'copy_template')
       const store = await this.database.store()
       const template = await store.copy({
@@ -105,13 +129,24 @@ export class TemplateService {
         name: input.name,
         createdByUserId: scope.userId,
       })
-      this.audit(scope, 'copy_template', template.templateId, template.version)
+      await this.audit(scope, 'copy_template', template.templateId, template.version, {
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          kind: template.kind,
+          name: template.name,
+          templateId: template.templateId,
+          version: template.version,
+          sourceVersion: input.sourceVersion,
+        },
+      })
       return { status: 201, body: { status: 'ok', template } }
     })
   }
 
   async retireTemplate(route: TemplateRoute, templateId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'retire_template', true, async (scope) => {
+      const started = Date.now()
       const input = this.parse(parseRetireTemplateBody(body), scope, 'retire_template')
       const store = await this.database.store()
       const template = await store.retire({
@@ -120,7 +155,17 @@ export class TemplateService {
         templateId,
         expectedVersion: input.expectedVersion,
       })
-      this.audit(scope, 'retire_template', template.templateId, template.latestVersion)
+      await this.audit(scope, 'retire_template', template.templateId, template.latestVersion, {
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          kind: template.kind,
+          name: template.name,
+          templateId: template.templateId,
+          latestVersion: template.latestVersion,
+          retired: template.status === 'retired',
+        },
+      })
       return { status: 200, body: { status: 'ok', template } }
     })
   }
@@ -131,6 +176,7 @@ export class TemplateService {
     writable: boolean,
     operation: (scope: TemplateScope) => Promise<T>,
   ): Promise<T> {
+    const started = Date.now()
     const authorized = await this.workbench.authorizeScope(
       route.workspaceId,
       route.workbench,
@@ -144,6 +190,19 @@ export class TemplateService {
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error
       const failure = TEMPLATE_FAILURES[error.code]
+      await this.observability.record({
+        scope: {
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: scope.workbench,
+        },
+        category: 'error',
+        action,
+        outcome: 'error',
+        actorId: scope.userId,
+        errorCode: error.code,
+        durationMs: Date.now() - started,
+      })
       return this.guard.deny(
         action,
         'template_rule',
@@ -172,7 +231,13 @@ export class TemplateService {
     )
   }
 
-  private audit(scope: TemplateScope, action: string, templateId: string, version: number): void {
+  private async audit(
+    scope: TemplateScope,
+    action: string,
+    templateId: string,
+    version: number,
+    input: { requestDigest: string; durationMs: number; resultSummary: Record<string, unknown> },
+  ): Promise<void> {
     this.guard.log('templates.audit', {
       outcome: 'ok',
       action,
@@ -181,6 +246,24 @@ export class TemplateService {
       workbench: scope.workbench,
       templateId,
       version,
+      durationMs: input.durationMs,
+    })
+    await this.observability.record({
+      scope: {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: scope.workbench,
+      },
+      category: 'audit',
+      action,
+      outcome: 'ok',
+      actorId: scope.userId,
+      resourceType: 'template',
+      resourceId: templateId,
+      resourceVersion: version,
+      requestDigest: input.requestDigest,
+      resultSummary: input.resultSummary,
+      durationMs: input.durationMs,
     })
   }
 }

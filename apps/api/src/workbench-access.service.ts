@@ -21,6 +21,7 @@ import type {
 } from './access-store.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { IdentityConfigError } from './identity-config.js'
+import { noteTrace } from './observability-context.js'
 import { IdentityService } from './identity.service.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import {
@@ -126,6 +127,12 @@ export class WorkbenchAccessService {
     if (!workspace) this.denyWorkbench(action, 'workspace_missing', fields)
     const entitlement = await store.entitlementFor(workspaceId, workbench)
     if (!entitlement) this.denyWorkbench(action, 'entitlement_missing', fields)
+    noteTrace({
+      userId,
+      workspaceId: workspace.id,
+      workbench: entitlement.workbench,
+      ownerNamespace: entitlement.ownerNamespace,
+    })
     return { userId, store, membership, workspace, entitlement }
   }
 
@@ -169,6 +176,7 @@ export class WorkbenchAccessService {
       projectId,
     )
     if (!project) this.denyProject(context, action, projectId)
+    noteTrace({ projectId: project.id })
     return {
       userId: context.userId,
       workspaceId: context.workspace.id,

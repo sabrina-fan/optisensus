@@ -83,6 +83,7 @@ type HarnessContext = {
   running: RunningProcess | undefined
   base: string
   readonly scenarios: Map<string, TaskScenario>
+  readonly extraEnv: Readonly<Record<string, string>>
 }
 
 export type TaskHarness = {
@@ -101,6 +102,7 @@ export type TaskHarness = {
     body?: unknown,
   ): Promise<ApiResponse>
   events(sc: TaskScenario, taskId: string, after?: number): Promise<TaskEvent[]>
+  output(): string
   restart(): Promise<void>
   close(): Promise<void>
 }
@@ -199,6 +201,8 @@ function apiEnv(port: number): Record<string, string> {
     OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL!,
     OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL!,
     OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL!,
+    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL!,
+    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
@@ -212,6 +216,7 @@ function apiEnv(port: number): Record<string, string> {
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    ...ctx.extraEnv,
   }
 }
 
@@ -329,7 +334,9 @@ export function assertNoGrantLinks(value: unknown, label: string): void {
   assert.ok(!text.includes('media-grants'), `${label} 不得包含授权地址`)
 }
 
-export async function startTaskHarness(): Promise<TaskHarness> {
+export async function startTaskHarness(
+  options: { extraEnv?: Readonly<Record<string, string>> } = {},
+): Promise<TaskHarness> {
   const simulator = await startMp003Simulator()
   const container = await startTestPostgres()
   let space: TestSpace
@@ -340,7 +347,15 @@ export async function startTaskHarness(): Promise<TaskHarness> {
       passwords: createRolePasswords(),
       batch: syntheticBatch('task'),
     })
-    ctx = { simulator, container, space, running: undefined, base: '', scenarios: new Map() }
+    ctx = {
+      simulator,
+      container,
+      space,
+      running: undefined,
+      base: '',
+      scenarios: new Map(),
+      extraEnv: options.extraEnv ?? {},
+    }
     await startApi()
   } catch (error) {
     await ctx?.running?.stop().catch(() => undefined)
@@ -361,6 +376,7 @@ export async function startTaskHarness(): Promise<TaskHarness> {
     postAction,
     usage: usageRequest,
     events: taskEvents,
+    output: () => ctx.running?.output() ?? '',
     restart: async () => {
       await ctx.running?.stop()
       await startApi()

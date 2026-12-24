@@ -7,7 +7,23 @@ export const INVITEE_EMAIL = 'invitee@example.test'
 const USER_EMAIL = 'fixture-owner@example.test'
 const WORKSPACE_SLUG = 'synthetic-workspace'
 
-type AuthNames = { user: string; organization: string }
+export type FixtureNames = {
+  user: string
+  organization: string
+  project: string
+  asset: string
+}
+
+export type AuthFixtureRows = {
+  user: Row
+  session: Row
+  account: Row
+  verification: Row
+  organization: Row
+  member: Row
+  invitation: Row
+  passwordResetRequest: Row
+}
 
 function sessionRow(label: string, userId: string): Row {
   return {
@@ -23,7 +39,10 @@ function sessionRow(label: string, userId: string): Row {
   }
 }
 
-function personalRows(label: string, names: AuthNames) {
+function personalRows(
+  label: string,
+  names: FixtureNames,
+): Omit<AuthFixtureRows, 'organization' | 'member' | 'invitation'> {
   const userId = `user-${label}`
   const user: Row = {
     id: userId,
@@ -77,7 +96,7 @@ function personalRows(label: string, names: AuthNames) {
   return { user, session, account, verification, passwordResetRequest }
 }
 
-function organizationRows(label: string, names: AuthNames) {
+function organizationRows(label: string, names: FixtureNames) {
   const userId = `user-${label}`
   const organizationId = `org-${label}`
   const organization: Row = {
@@ -109,7 +128,7 @@ function organizationRows(label: string, names: AuthNames) {
   return { organization, member, invitation }
 }
 
-export function authRows(label: string, names: AuthNames) {
+export function authFixtureRows(label: string, names: FixtureNames): AuthFixtureRows {
   return {
     ...personalRows(label, names),
     ...organizationRows(label, names),

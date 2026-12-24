@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { APP_INTERCEPTOR } from '@nestjs/core'
 import { AccessController } from './access.controller.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessService } from './access-service.js'
@@ -38,6 +39,11 @@ import { LibraryAssetGateway } from './library-asset-gateway.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { LibraryController } from './library-http.controller.js'
 import { LibraryService } from './library-http.service.js'
+import { ObservabilityController } from './observability.controller.js'
+import { ObservabilityDatabaseService } from './observability-database.service.js'
+import { ObservabilityInterceptor } from './observability.interceptor.js'
+import { ObservabilityRecorder } from './observability-recorder.js'
+import { ObservabilityService } from './observability.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateService } from './template.service.js'
@@ -66,6 +72,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ExecutorController,
     GalleryController,
     UsageController,
+    ObservabilityController,
   ],
   providers: [
     IdentityService,
@@ -100,6 +107,10 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     GalleryService,
     GalleryTemplateService,
     UsageService,
+    ObservabilityDatabaseService,
+    ObservabilityRecorder,
+    ObservabilityService,
+    { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })
 export class AppModule {}

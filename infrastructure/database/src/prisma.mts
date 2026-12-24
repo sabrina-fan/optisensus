@@ -68,6 +68,7 @@ export type BusinessModels = {
   galleryHistoryClip: RecordDelegate
   galleryTask: RecordDelegate
   galleryTaskItem: RecordDelegate
+  observabilityRecord: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -95,6 +96,7 @@ export type RuntimeDatabase = {
   delivery: BusinessModels
   library: BusinessModels
   gallery: BusinessModels
+  observability: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -155,6 +157,7 @@ async function readRoles(
     delivery: await roleOf('delivery', clients.delivery),
     library: await roleOf('library', clients.library),
     gallery: await roleOf('gallery', clients.gallery),
+    observability: await roleOf('observability', clients.observability),
   }
 }
 
@@ -187,6 +190,8 @@ async function connectRuntimeClients(
     connected.push(library)
     const gallery = await connectGeneratedClient('business', config.gallery)
     connected.push(gallery)
+    const observability = await connectGeneratedClient('business', config.observability)
+    connected.push(observability)
     return {
       clients: {
         auth,
@@ -200,6 +205,7 @@ async function connectRuntimeClients(
         delivery,
         library,
         gallery,
+        observability,
       },
       connected,
     }
@@ -230,6 +236,7 @@ const ROLE_SELECTORS: Readonly<Record<RuntimeRole, (db: RuntimeDatabase) => obje
   delivery_app: (db) => db.delivery,
   library_app: (db) => db.library,
   gallery_app: (db) => db.gallery,
+  observability_app: (db) => db.observability,
 }
 
 export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {

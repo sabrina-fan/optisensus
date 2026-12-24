@@ -83,6 +83,14 @@ function ambiguousSubmit(error: unknown): SubmitOutcome {
   return { kind: 'ambiguous', reason: isTimeout(error) ? 'timeout' : 'unavailable' }
 }
 
+function contextTraceId(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  const context = (body as { context?: unknown }).context
+  if (typeof context !== 'object' || context === null || Array.isArray(context)) return undefined
+  const traceId = (context as { traceId?: unknown }).traceId
+  return typeof traceId === 'string' && traceId.length > 0 ? traceId : undefined
+}
+
 export class PlatformMediaClient {
   readonly #options: MediaClientOptions
   readonly #fetch: typeof fetch
@@ -105,6 +113,9 @@ export class PlatformMediaClient {
     }
     if (caller !== undefined && tenantId !== undefined) {
       Object.assign(headers, traceHeadersOf(caller, tenantId))
+    } else {
+      const traceId = contextTraceId(body)
+      if (traceId !== undefined) headers['X-Trace-Id'] = traceId
     }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const response = await this.#fetch(`${this.#options.baseUrl}${path}`, {

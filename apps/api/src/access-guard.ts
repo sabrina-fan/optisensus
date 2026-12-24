@@ -1,4 +1,5 @@
 import { accessFail, canManageWorkspace, type ParsedValue } from './access-policy.js'
+import { logStructured } from './observability-log.js'
 import type { MembershipRecord } from './access-records.js'
 
 type Fields = Readonly<Record<string, unknown>>
@@ -6,7 +7,7 @@ type Failure = { code: string; message: string; status?: number }
 
 export class AccessGuard {
   log(event: string, fields: Fields): void {
-    console.log(JSON.stringify({ event, ...fields }))
+    logStructured('info', event, fields)
   }
 
   deny(action: string, reason: string, fields: Fields, failure: Failure): never {

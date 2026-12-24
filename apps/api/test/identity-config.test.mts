@@ -20,6 +20,8 @@ const configuredEnv = {
   OPTISENSUS_DELIVERY_DATABASE_URL: 'postgresql://delivery_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_LIBRARY_DATABASE_URL: 'postgresql://library_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_GALLERY_DATABASE_URL: 'postgresql://gallery_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_OBSERVABILITY_DATABASE_URL:
+    'postgresql://observability_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -100,16 +102,7 @@ const invalidConfigurations = [
   },
 ]
 
-test('身份配置读取隔离数据库连接并生成服务身份', () => {
-  const base = resolveIdentityConfig({})
-  assert.equal(base.auth.databaseUrl, undefined)
-  assert.equal(base.auth.sessionSecret, undefined)
-  assert.equal(base.auth.adminToken, undefined)
-  assert.equal(base.auth.webBaseUrl, 'http://127.0.0.1:3000')
-  assert.equal(base.auth.cookieSecure, false)
-  assert.equal(base.auth.sessionTtlSeconds, 43200)
-  assert.equal(base.auth.resetTtlSeconds, 600)
-  assert.equal(base.serviceJwt, undefined)
+function assertUnconfiguredAccess(base: ReturnType<typeof resolveIdentityConfig>): void {
   assert.equal(base.access.identityDatabaseUrl, undefined)
   assert.equal(base.access.projectDatabaseUrl, undefined)
   assert.equal(base.access.assetsDatabaseUrl, undefined)
@@ -120,6 +113,20 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.deliveryDatabaseUrl, undefined)
   assert.equal(base.access.libraryDatabaseUrl, undefined)
   assert.equal(base.access.galleryDatabaseUrl, undefined)
+  assert.equal(base.access.observabilityDatabaseUrl, undefined)
+}
+
+test('身份配置读取隔离数据库连接并生成服务身份', () => {
+  const base = resolveIdentityConfig({})
+  assert.equal(base.auth.databaseUrl, undefined)
+  assert.equal(base.auth.sessionSecret, undefined)
+  assert.equal(base.auth.adminToken, undefined)
+  assert.equal(base.auth.webBaseUrl, 'http://127.0.0.1:3000')
+  assert.equal(base.auth.cookieSecure, false)
+  assert.equal(base.auth.sessionTtlSeconds, 43200)
+  assert.equal(base.auth.resetTtlSeconds, 600)
+  assert.equal(base.serviceJwt, undefined)
+  assertUnconfiguredAccess(base)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl)
@@ -154,6 +161,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
     delivery: configured.access.deliveryDatabaseUrl,
     library: configured.access.libraryDatabaseUrl,
     gallery: configured.access.galleryDatabaseUrl,
+    observability: configured.access.observabilityDatabaseUrl,
   }
   for (const [module, url] of Object.entries(moduleUrls)) {
     assert.ok(url)

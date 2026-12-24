@@ -499,6 +499,7 @@ model BusinessTask {
   intentKey                String    @map("intent_key")
   createdByUserId          String    @map("created_by_user_id")
   requestDigest            String    @map("request_digest")
+  traceId                  String    @default("trace-unavailable") @map("trace_id")
   requestJson              Json      @map("request_json")
   status                   String    @default("ready")
   approvalStatus           String    @default("not_required") @map("approval_status")
@@ -895,5 +896,32 @@ model PromptGenerationSnapshot {
   @@index([workspaceId, ownerNamespace, workbench, createdAt], map: "prompt_generation_snapshots_scope_created_idx")
   @@index([workspaceId, ownerNamespace, workbench, promptId], map: "prompt_generation_snapshots_scope_prompt_idx")
   @@map("prompt_generation_snapshots")
+  @@schema("business")
+}
+
+model ObservabilityRecord {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String?  @map("project_id")
+  traceId         String   @map("trace_id")
+  category        String
+  action          String
+  outcome         String
+  actorId         String?  @map("actor_id")
+  resourceType    String?  @map("resource_type")
+  resourceId      String?  @map("resource_id")
+  resourceVersion Int?     @map("resource_version")
+  requestDigest   String?  @map("request_digest")
+  resultSummary   Json?    @map("result_summary")
+  errorCode       String?  @map("error_code")
+  durationMs      Int      @default(0) @map("duration_ms")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, workbench, traceId])
+  @@index([ownerNamespace, workspaceId, workbench, category, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt])
+  @@map("observability_records")
   @@schema("business")
 }

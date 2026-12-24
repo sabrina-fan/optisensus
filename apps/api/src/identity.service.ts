@@ -258,6 +258,7 @@ export class IdentityService implements OnModuleDestroy {
     deliveryUrl: string | undefined
     libraryUrl: string | undefined
     galleryUrl: string | undefined
+    observabilityUrl: string | undefined
   } {
     const access = this.config().access
     return {
@@ -271,6 +272,7 @@ export class IdentityService implements OnModuleDestroy {
       deliveryUrl: access.deliveryDatabaseUrl,
       libraryUrl: access.libraryDatabaseUrl,
       galleryUrl: access.galleryDatabaseUrl,
+      observabilityUrl: access.observabilityDatabaseUrl,
     }
   }
 

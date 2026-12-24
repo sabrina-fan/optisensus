@@ -36,6 +36,7 @@ export type IdentityConfig = {
     deliveryDatabaseUrl: string | undefined
     libraryDatabaseUrl: string | undefined
     galleryDatabaseUrl: string | undefined
+    observabilityDatabaseUrl: string | undefined
   }
 }
 
@@ -226,7 +227,8 @@ function optionalModuleUrl(
     | 'imports'
     | 'delivery'
     | 'library'
-    | 'gallery',
+    | 'gallery'
+    | 'observability',
 ): string | undefined {
   const raw = env[name]?.trim()
   if (!raw) return undefined
@@ -288,6 +290,11 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
       deliveryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_DELIVERY_DATABASE_URL', 'delivery'),
       libraryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_LIBRARY_DATABASE_URL', 'library'),
       galleryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_GALLERY_DATABASE_URL', 'gallery'),
+      observabilityDatabaseUrl: optionalModuleUrl(
+        env,
+        'OPTISENSUS_OBSERVABILITY_DATABASE_URL',
+        'observability',
+      ),
     },
   }
 }

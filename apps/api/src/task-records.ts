@@ -16,6 +16,7 @@ export type TaskRecord = {
   readonly intentKey: string
   readonly createdByUserId: string
   readonly requestDigest: string
+  readonly traceId: string
   readonly requestJson: unknown
   readonly status: string
   readonly approvalStatus: string

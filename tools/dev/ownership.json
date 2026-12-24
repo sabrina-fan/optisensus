@@ -335,6 +335,13 @@
       "table": "gallery_task_items",
       "model": "galleryTaskItem",
       "role": "gallery_app"
+    },
+    {
+      "owner": "platform/observability",
+      "schema": "business",
+      "table": "observability_records",
+      "model": "observabilityRecord",
+      "role": "observability_app"
     }
   ],
   "sources": {
@@ -391,6 +398,9 @@
     ],
     "platform/gallery": [
       "apps/api/src/gallery-store.ts"
+    ],
+    "platform/observability": [
+      "apps/api/src/observability-store.ts"
     ]
   },
   "boundaries": {

@@ -347,4 +347,12 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'galleryTaskItem',
     role: 'gallery_app',
   },
+  {
+    owner: 'platform/observability',
+    schema: 'business',
+    table: 'observability_records',
+    model: 'ObservabilityRecord',
+    delegate: 'observabilityRecord',
+    role: 'observability_app',
+  },
 ]
