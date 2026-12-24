@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { OWNERSHIP } from '../src/roles.mts'
+import {
+  validateRealTableRegistry,
+  validateRegistry,
+  type OwnershipRegistry,
+  type RealTableEvidence,
+} from '../../../tools/dev/ownership.mts'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+
+function migrationFiles(schema: 'auth' | 'business'): string[] {
+  const files: string[] = []
+  const walk = (path: string): void => {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const full = join(path, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (entry.name.endsWith('.sql')) files.push(full)
+    }
+  }
+  walk(join(root, 'infrastructure/database/prisma', schema, 'migrations'))
+  return files.sort()
+}
+
+function evidence(): RealTableEvidence {
+  return {
+    schemas: (['auth', 'business'] as const).map((schema) => ({
+      schema,
+      source: readFileSync(join(root, `infrastructure/database/prisma/${schema}/schema.prisma`), 'utf8'),
+    })),
+    migrations: (['auth', 'business'] as const).map((schema) => ({
+      schema,
+      sources: migrationFiles(schema).map((full) => ({
+        file: relative(root, full),
+        source: readFileSync(full, 'utf8'),
+      })),
+    })),
+    roles: OWNERSHIP,
+  }
+}
+
+function registry(): OwnershipRegistry {
+  return JSON.parse(readFileSync(join(root, 'tools/dev/ownership.json'), 'utf8')) as OwnershipRegistry
+}
+
+function cloneRegistry(): OwnershipRegistry {
+  return structuredClone(registry())
+}
+
+test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权一致', () => {
+  const current = registry()
+  assert.doesNotThrow(() => validateRegistry(current))
+  assert.doesNotThrow(() => validateRealTableRegistry(current, evidence()))
+  assert.equal(current.tables.length, 21)
+  assert.equal(OWNERSHIP.length, 21)
+  const owners = [...new Set(current.tables.map((row) => row.owner))].sort()
+  assert.deepEqual(owners, [
+    'platform/assets',
+    'platform/auth',
+    'platform/canvas',
+    'platform/identity',
+    'platform/project',
+    'platform/templates',
+  ])
+})
+
+test('未登记的 Prisma 模型或中央迁移表会失败', () => {
+  const missing = cloneRegistry()
+  missing.tables = missing.tables.filter((row) => row.table !== 'templates')
+  assert.throws(() => validateRealTableRegistry(missing, evidence()), /数据所有权/)
+
+  const ghostSchema = evidence()
+  ghostSchema.schemas[0]!.source += '\nmodel Ghost { id String @id @@map("ghosts") @@schema("auth") }\n'
+  assert.throws(() => validateRealTableRegistry(registry(), ghostSchema), /数据所有权/)
+
+  const ghostMigration = evidence()
+  ghostMigration.migrations[0]!.sources[0]!.source += '\nCREATE TABLE "auth"."ghosts" ("id" TEXT);\n'
+  assert.throws(() => validateRealTableRegistry(registry(), ghostMigration), /数据所有权/)
+})
+
+test('缺失授权、错误角色授权和 roles.mts 漂移会失败', () => {
+  const missingGrant = evidence()
+  for (const migration of missingGrant.migrations) {
+    for (const source of migration.sources) {
+      source.source = source.source.replace(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "business"."templates" TO "templates_app";',
+        '',
+      )
+    }
+  }
+  assert.throws(() => validateRealTableRegistry(registry(), missingGrant), /数据所有权/)
+
+  const wrongGrant = evidence()
+  for (const migration of wrongGrant.migrations) {
+    for (const source of migration.sources) {
+      source.source = source.source.replaceAll('TO "templates_app"', 'TO "identity_app"')
+    }
+  }
+  assert.throws(() => validateRealTableRegistry(registry(), wrongGrant), /数据所有权/)
+
+  const extraGrant = evidence()
+  for (const migration of extraGrant.migrations) {
+    for (const source of migration.sources) {
+      source.source = source.source.replace(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "business"."templates" TO "templates_app";',
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "business"."templates" TO "templates_app";\nGRANT TRUNCATE ON TABLE "business"."templates" TO "templates_app";',
+      )
+    }
+  }
+  assert.throws(() => validateRealTableRegistry(registry(), extraGrant), /数据所有权/)
+
+  const roles = OWNERSHIP.filter((entry) => entry.table !== 'template_versions')
+  assert.throws(() => validateRealTableRegistry(registry(), { ...evidence(), roles }), /数据所有权/)
+})

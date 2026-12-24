@@ -1,1 +1,186 @@
-[]
+{
+  "tables": [
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "user",
+      "model": "user",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "session",
+      "model": "session",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "account",
+      "model": "account",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "verification",
+      "model": "verification",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "organization",
+      "model": "organization",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "member",
+      "model": "member",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "invitation",
+      "model": "invitation",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/auth",
+      "schema": "auth",
+      "table": "password_reset_request",
+      "model": "passwordResetRequest",
+      "role": "auth_app"
+    },
+    {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "workspaces",
+      "model": "workspace",
+      "role": "identity_app"
+    },
+    {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "memberships",
+      "model": "membership",
+      "role": "identity_app"
+    },
+    {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "invitations",
+      "model": "invitation",
+      "role": "identity_app"
+    },
+    {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "workbench_entitlements",
+      "model": "workbenchEntitlement",
+      "role": "identity_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "projects",
+      "model": "project",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "assets",
+      "model": "asset",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_upload_intents",
+      "model": "assetUploadIntent",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_version_links",
+      "model": "assetVersionLink",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_references",
+      "model": "assetReference",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_hold_outbox",
+      "model": "assetHoldOutbox",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/templates",
+      "schema": "business",
+      "table": "templates",
+      "model": "template",
+      "role": "templates_app"
+    },
+    {
+      "owner": "platform/templates",
+      "schema": "business",
+      "table": "template_versions",
+      "model": "templateVersion",
+      "role": "templates_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_projects",
+      "model": "canvasProject",
+      "role": "canvas_app"
+    }
+  ],
+  "sources": {
+    "platform/auth": [
+      "infrastructure/database/src/auth-account-ops.mts",
+      "infrastructure/database/src/auth-better.mts",
+      "infrastructure/database/src/auth-reset-ops.mts",
+      "infrastructure/database/src/auth-service.mts"
+    ],
+    "platform/identity": [
+      "apps/api/src/access-workspace-store.ts",
+      "apps/api/src/access-entitlement-store.ts",
+      "apps/api/src/access-invitation-store.ts",
+      "apps/api/src/access-store.ts"
+    ],
+    "platform/project": ["apps/api/src/access-project-store.ts"],
+    "platform/assets": [
+      "apps/api/src/asset-store-tx.ts",
+      "apps/api/src/asset-store-assets.ts",
+      "apps/api/src/asset-store-upload.ts",
+      "apps/api/src/asset-store-references.ts",
+      "apps/api/src/asset-store-outbox.ts"
+    ],
+    "platform/templates": ["apps/api/src/template-store.ts"],
+    "platform/canvas": ["apps/api/src/canvas-store.ts"]
+  },
+  "boundaries": {
+    "admin": [
+      "infrastructure/database/src/bootstrap.mts",
+      "infrastructure/database/src/fixture.mts",
+      "infrastructure/database/src/fixture-canvas.mts",
+      "infrastructure/database/src/fixture-templates.mts",
+      "infrastructure/database/src/summary.mts",
+      "infrastructure/database/src/test-space.mts"
+    ],
+    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
+  }
+}

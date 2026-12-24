@@ -689,7 +689,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **依赖与接口回归**　按功能目录聚合 JS/TS 引用，阻断模块循环、未知工作台、底层反向导入 apps 和无法解析的导入。ast-grep 检查公开入口直接再导出内部实现，以及已登记供应商的直连地址字面量。变更已有 OpenAPI 契约时，`pnpm verify` 使用 oasdiff 检查破坏性变更。跨仓另跑 `pnpm contract:compare`。修改模块循环规则后可单独运行 `pnpm test:mutation` 核对测试能否发现规则退化。相同输入可复用本地结果，独立复验用 `pnpm test:mutation --force`。每次完整验证重新分析当前依赖，同一进程内核对输入后共享结果。
 
-**数据所有权检查**　业务表在 `tools/dev/ownership.json` 登记所属模块、表名、Prisma 访问名和角色。每张表只允许一个所属模块，模块间不得共享运行角色。静态检查覆盖常见 Prisma 与 SQL 写法。用 `pnpm test:containers` 在隔离 PostgreSQL 中验证双向越权拒绝。当前使用合成角色和表，真实模块落地时还须核对实际迁移脚本、连接身份和应用接口。
+**数据所有权检查**　业务表在 `tools/dev/ownership.json` 登记所属模块、表名、Prisma 访问名和角色，空登记会被拒绝。每张表只允许一个所属模块，模块间不得共享运行角色。静态检查覆盖常见 Prisma 与 SQL 写法，并按 ADR 0004 核对 `roles.mts`、中央 Prisma schema、迁移建表和最小 DML 授权。`pnpm test:containers` 仍用合成表验证双向越权拒绝；真实表还须由各模块服务端入口与临时 PostgreSQL 集成测试核对连接身份和接口，不把静态登记当成运行验收。
 
 **架构决策与定向回归**　按 [ADR 0001](adr/0001-architecture-checks.md) 管理模块变更。同工作台跨功能调用须登记方向。当前 TS 7 项目引用和声明比对覆盖循环检测与依赖策略，前端 gzip 预算覆盖本地播放器。离线 Chromium 拦截网页外联，合成角色验证数据库权限。真实工作台和服务端调用链须在接入后独立验收。日常运行 `pnpm affected --plan` 核对影响，再用 `pnpm affected` 回归，范围不明时全量验证。交付前始终执行 `pnpm verify`。
 
@@ -700,7 +700,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 截至 2026-12-24，以下差距按代码现状登记，不能当作已完成：
 
 - **业务构建与发布**　`@optisensus/database` 目前只有源码入口，没有生产 `dist` 产物；`pnpm release:build` 仅快照 `apps/api/dist` 和 `apps/web/.next`，未包含数据库包与 Prisma 生成物。`pnpm verify` 和 GitLab CI 也尚未把 database、api、web 的完整 build/test 串成一个必过门禁。
-- **真实表治理**　`tools/dev/ownership.json` 当前为空，`ownership.mts` 扫描范围未覆盖 `infrastructure/database`。现有容器测试只验证合成表隔离；BASE-004 已落地的业务表须在后续模块接入前登记并补正反例，否则不得宣称数据所有权检查已生效。
+- **真实表治理**　阶段 0–1 已按 [ADR 0004](adr/0004-real-table-ownership.md) 的 Route A 在 `tools/dev/ownership.json` 登记 `roles.mts` 对应的 21 张真实表（auth 8 张、business 13 张，含 `canvas_projects`）、源码映射与显式管理/测试边界；`ownership.mts` 覆盖 `infrastructure/database/prisma` 两个 schema 与中央迁移并按域校验，一致性测试已纳入 `@optisensus/database` 默认 `test`，核对 `roles.mts`、两个 Prisma schema、迁移建表和最小 DML `GRANT`。空登记、边界类别越位、任意 Prisma 接收者、字面量/动态中括号、客户端风格解构和模板字符串动态 SQL 已被阻断或有明确说明。仍未覆盖 Better Auth 内部适配器的动态访问、显式管理员/测试边界文件、非常量键或别名/间接包装、字符串拼接 SQL 等静态盲区；现有隔离测试只验证登记表与测试账号的 PostgreSQL 授权，不替代真实服务端入口集成验收，不能视为真实表治理已全部完成。
 - **中台平台治理**　`tc-agent-runtime/platform` 尚无统一 lint、格式检查和平台 CI，`boundary.mjs` 的扩展边界白名单仍需补齐。运行时数据库角色已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit`；JWT `jti` 防重放目前只保证单实例。
 
 **维护性与趋势**　`pnpm architecture` 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见[工程说明](../tools/dev/README.md)。

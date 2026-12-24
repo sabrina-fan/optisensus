@@ -134,18 +134,37 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 
 ### 表访问隔离
 
-`tools/dev/ownership.json` 当前为空。创建业务表时在同一提交登记，下面仅示范格式。
+`tools/dev/ownership.json` 按 [ADR 0004](../../docs/adr/0004-real-table-ownership.md) 采用 Route A：保留现有文件位置，用登记表、源码映射和显式边界确定逻辑归属。当前登记 `roles.mts` 与中央 Prisma schema 对应的 21 张真实表（auth 8 张、business 13 张，含 `canvas_projects`），owner 为 `platform/auth`、`platform/identity`、`platform/project`、`platform/assets`、`platform/templates`、`platform/canvas`。新增表、迁移或访问文件须在同一提交登记。
 
 ```json
-[
-  { "owner": "modules/cy-studio/book", "table": "book_jobs", "model": "bookJob", "role": "book_app" }
-]
+{
+  "tables": [
+    {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "invitations",
+      "model": "invitation",
+      "role": "identity_app"
+    }
+  ],
+  "sources": {
+    "platform/identity": ["apps/api/src/access-invitation-store.ts"]
+  },
+  "boundaries": {
+    "admin": ["infrastructure/database/src/fixture.mts"],
+    "test": ["infrastructure/database/support/"]
+  }
+}
 ```
 
-- owner 使用工作台功能目录或 platform 下的一级模块。schema 默认 public，其他 schema 必须显式登记并在 SQL 和 Prisma @@schema 中指定。按 schema 与 table 组合判定归属，model 为 Prisma 客户端的访问名。一个模块可拥有多张表，角色不能跨模块共享。只有根目录的中央 Prisma schema 和中央 SQL 迁移可声明所有已登记对象。嵌套迁移只能操作当前模块登记的表，apps 下无表所有权。SQL 未加引号按小写匹配，加双引号区分大小写。
-- `pnpm check`、提交钩子和架构报告检查 apps、modules、platform、engines、packages、devices、prisma、migrations 下的常见 SQL 和 Prisma 访问。静态匹配支持 prisma、client、db、tx 等常用名称，可能误判注释和复杂 SQL，也可能遗漏别名、拼接语句和其他访问器。发现差异时先增加回归样例。
+- `tables` 的 `model` 是 Prisma 客户端访问名（对应 `roles.mts` 的 `delegate`），不是 PascalCase 模型名。schema 默认 public，其他 schema 必须显式登记并在 SQL 和 Prisma `@@schema` 中指定。按 schema 与 table 组合判定表归属；同一访问名可在不同 schema 登记，同 schema 仍冲突。一个模块可拥有多张表，角色不能跨模块共享。
+- `tables` 不能为空。`sources` 必须覆盖每个有表的 owner，列出源码文件或目录前缀，且不同 owner 之间不得重叠。登记映射决定文件归属；没有登记的文件不能访问真实表。`boundaries.admin` 仅允许 `infrastructure/database/src/` 下的数据库管理源码，`boundaries.test` 仅允许 `infrastructure/database/{support,test}/` 下的测试工具；两者都不得覆盖 `infrastructure/database/prisma/` 或源码映射，避免用整目录跳过检查。
+- 只有中央 Prisma schema 和中央 SQL 迁移可声明已登记对象：根目录 `prisma/`、`migrations/` 保留兼容，新增支持 `infrastructure/database/prisma/<schema>/schema.prisma` 与对应 `migrations/**/*.sql`，按 schema 只允许该域已登记表。嵌套迁移只能操作当前模块登记的表，apps 下无表所有权。SQL 未加引号按小写匹配，加双引号区分大小写；SQL 注释先剔除。
+- `pnpm check`、提交钩子和架构报告检查 apps、modules、platform、engines、packages、devices、prisma、migrations、infrastructure/database（排除 generated）下的常见 SQL 和 Prisma 访问。Prisma 检测按已登记 delegate 识别任意接收者名称（如 `templateClient`、`businessClient`、`assetsClient`、`transaction`、`transactionClient`），不依赖 `prisma`/`db`/`tx`/`client` 固定名称；未登记 delegate 在接收者名称呈客户端风格时仍会拒绝。字面量或动态中括号模型访问、客户端风格接收者的解构、模板字符串动态 SQL、`$queryRawUnsafe`/`$executeRawUnsafe` 会阻断。
+- 仍未覆盖的静态边界：解构或中括号访问中的非常量别名、任意非客户端风格接收者访问未登记 delegate、间接包装与延迟访问、字符串拼接 SQL、正则误判注释或复杂 SQL，以及 Better Auth 内部适配器的动态访问。`infrastructure/database/support/`、`infrastructure/database/test/` 与 `sources`/`boundaries` 显式登记的管理测试文件跳过静态检查；`infrastructure/database/src/prisma.mts` 的动态角色计数与 `roles.mts` 的模型映射不在静态访问检测内。发现差异时先增加回归样例，再收窄边界。
+- 一致性测试 `infrastructure/database/test/ownership-registry.test.mts` 已纳入 `@optisensus/database` 默认 `test` 脚本，核对 `roles.mts`、`ownership.json`、两个 Prisma schema、中央迁移建表与 `GRANT` 授权；未登记的真实模型、迁移表、缺失/错误角色授权或超出最小 DML 的 `GRANT` 都会失败。
 - `pnpm test:containers` 单独启动本地隔离容器。三个合成运行角色各自读写自己的表，对另外两张表分别执行 SELECT、INSERT、UPDATE、DELETE 和 TRUNCATE，必须得到 PostgreSQL 权限不足错误。最后回滚并清理容器。该命令独立于 `pnpm verify`，无需在提交时启动 Docker。
-- 真实表上线前必须按登记分配最小权限的运行角色，隔离迁移账号。再以真实迁移和业务入口运行集成测试。登记文件本身不会改变实际数据库授权。
+- 真实表上线前必须按登记分配最小权限的运行角色，隔离迁移账号。再以真实迁移和业务入口运行集成测试。登记文件本身不会改变实际数据库授权；静态登记与隔离测试不能替代真实服务端入口的集成验收。
 
 ### 依赖与接口回归
 

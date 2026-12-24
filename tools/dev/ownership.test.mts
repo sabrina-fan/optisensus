@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { checkAccess, permissions } from './ownership.mts'
+import { checkAccess, permissions, validateRegistry } from './ownership.mts'
 
 const book = { owner: 'modules/cy-studio/book', table: 'book_jobs', model: 'bookJob', role: 'book_app' }
 const video = { owner: 'modules/jimeng/video', table: 'video_jobs', model: 'videoJob', role: 'video_app' }
@@ -75,4 +75,194 @@ test('嵌套迁移只有所属模块能访问自身表，带引号的表名区�
   expect(() =>
     checkAccess('apps/web/prisma/schema.prisma', 'model BookJob { id Int @id @@map("BookJobs") }', rows),
   ).toThrow(/数据所有权/)
+})
+
+test('任意接收者名称都按登记归属校验，不依赖 prisma/db/tx/client 名称', () => {
+  const allowed = book.owner + '/api/db.ts'
+  const foreign = video.owner + '/api/db.ts'
+  for (const statement of [
+    'templateClient.bookJob.findFirst({})',
+    'businessClient.bookJob.findMany()',
+    'assetsClient.bookJob.updateMany({})',
+    'await transaction.bookJob.create({})',
+    'await transactionClient.bookJob.deleteMany({})',
+    'await deps.client.bookJob.findUnique({})',
+  ]) {
+    expect(() => checkAccess(allowed, statement, tables)).not.toThrow()
+    expect(() => checkAccess(foreign, statement, tables)).toThrow(/数据所有权/)
+  }
+  expect(() => checkAccess(allowed, 'bookClient.unknown.findMany()', tables)).toThrow(/数据所有权/)
+})
+
+test('中括号、解构和动态 SQL 有明确阻断', () => {
+  for (const statement of [
+    "client['bookJob'].findMany()",
+    'client?.["bookJob"].findFirst({})',
+    'const { bookJob } = bookClient; bookJob.findMany()',
+    'const { bookJob: jobs } = templateClient; jobs.findMany()',
+    'const sql = `SELECT * FROM ${table}`',
+    'const sql = `UPDATE book_jobs SET state = ${state}`',
+    'client[key].findMany()',
+    'await client.$queryRawUnsafe("SELECT 1")',
+  ]) {
+    expect(() => checkAccess(file, statement, tables)).toThrow(/数据所有权/)
+  }
+  expect(() => checkAccess(file, "type Account = SyntheticGroup['account']", tables)).not.toThrow()
+})
+
+test('中央 infrastructure/database/prisma schema 与迁移按 schema 识别', () => {
+  const row = { ...book, schema: 'business' }
+  const schema = 'model BookJob { id Int @id @@map("book_jobs") @@schema("business") }'
+  expect(() =>
+    checkAccess('infrastructure/database/prisma/business/schema.prisma', schema, [row]),
+  ).not.toThrow()
+  expect(() =>
+    checkAccess(
+      'infrastructure/database/prisma/business/migrations/init.sql',
+      'CREATE TABLE "business"."book_jobs" (id int)',
+      [row],
+    ),
+  ).not.toThrow()
+  expect(() => checkAccess('infrastructure/database/prisma/auth/schema.prisma', schema, [row])).toThrow(
+    /数据所有权/,
+  )
+  expect(() =>
+    checkAccess(
+      'infrastructure/database/prisma/business/migrations/init.sql',
+      'CREATE TABLE "auth"."book_jobs" (id int)',
+      [row],
+    ),
+  ).toThrow(/数据所有权/)
+})
+
+test('同一 Prisma 访问名可在不同 schema 登记，同 schema 仍冲突', () => {
+  const authInvitation = {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'invitation',
+    model: 'invitation',
+    role: 'auth_app',
+  }
+  const businessInvitation = {
+    owner: 'platform/identity',
+    schema: 'business',
+    table: 'invitations',
+    model: 'invitation',
+    role: 'identity_app',
+  }
+  expect(() => permissions([authInvitation, businessInvitation])).not.toThrow()
+  expect(() =>
+    permissions([authInvitation, { ...businessInvitation, schema: 'auth', table: 'other_invitations' }]),
+  ).toThrow(/数据所有权/)
+})
+
+test('登记源码映射决定文件归属，显式边界跳过且不扩大普通目录', () => {
+  const rows = [
+    {
+      owner: 'platform/auth',
+      schema: 'auth',
+      table: 'invitation',
+      model: 'invitation',
+      role: 'auth_app',
+    },
+    {
+      owner: 'platform/identity',
+      schema: 'business',
+      table: 'invitations',
+      model: 'invitation',
+      role: 'identity_app',
+    },
+  ]
+  const sources = {
+    'platform/auth': ['infrastructure/database/src/auth-ops.mts'],
+    'platform/identity': ['apps/api/src/access-invitation-store.ts'],
+  }
+  const boundaries = {
+    admin: ['infrastructure/database/src/fixture.mts'],
+    test: ['infrastructure/database/support/'],
+  }
+  const authFile = 'infrastructure/database/src/auth-ops.mts'
+  const identityFile = 'apps/api/src/access-invitation-store.ts'
+  expect(() =>
+    checkAccess(authFile, 'deps.client.invitation.findUnique({})', rows, { sources }),
+  ).not.toThrow()
+  expect(() =>
+    checkAccess(identityFile, 'businessClient.invitation.findMany()', rows, { sources }),
+  ).not.toThrow()
+  expect(() =>
+    checkAccess('platform/auth/src/other.ts', 'client.invitation.findUnique({})', rows, { sources }),
+  ).toThrow(/数据所有权/)
+  expect(() =>
+    checkAccess('infrastructure/database/src/fixture.mts', 'client.invitation.findMany()', rows, {
+      sources,
+      boundaries,
+    }),
+  ).not.toThrow()
+  expect(() =>
+    checkAccess('infrastructure/database/support/role-boundary.mts', 'client.invitation.findMany()', rows, {
+      sources,
+      boundaries,
+    }),
+  ).not.toThrow()
+  expect(() =>
+    checkAccess('infrastructure/database/src/summary.mts', 'client.invitation.findMany()', rows, {
+      sources,
+      boundaries,
+    }),
+  ).toThrow(/数据所有权/)
+})
+
+test('登记文件必须给出唯一源码映射，边界仅限显式数据库管理或测试路径', () => {
+  const rows = [
+    { owner: 'platform/auth', schema: 'auth', table: 'invitation', model: 'invitation', role: 'auth_app' },
+  ]
+  const valid = {
+    tables: rows,
+    sources: { 'platform/auth': ['infrastructure/database/src/auth-account-ops.mts'] },
+    boundaries: {
+      admin: ['infrastructure/database/src/fixture.mts'],
+      test: ['infrastructure/database/support/'],
+    },
+  }
+  expect(() => validateRegistry(valid)).not.toThrow()
+  for (const change of [
+    [],
+    { tables: [], sources: {} },
+    { tables: rows, sources: {} },
+    {
+      tables: rows,
+      sources: {
+        'platform/auth': ['infrastructure/database/src/auth-account-ops.mts'],
+        'platform/identity': ['infrastructure/database/src/auth-account-ops.mts'],
+      },
+    },
+    { tables: rows, sources: valid.sources, boundaries: { admin: ['apps/api/src/index.ts'] } },
+    {
+      tables: rows,
+      sources: valid.sources,
+      boundaries: { admin: ['infrastructure/database/test/'] },
+    },
+    {
+      tables: rows,
+      sources: valid.sources,
+      boundaries: { test: ['infrastructure/database/src/fixture.mts'] },
+    },
+    { ...valid, extra: true },
+    { tables: rows, sources: valid.sources, boundaries: { test: ['infrastructure/database/prisma/'] } },
+    {
+      tables: rows,
+      sources: valid.sources,
+      boundaries: { admin: ['infrastructure/database/src/auth-account-ops.mts'] },
+    },
+    {
+      tables: rows,
+      sources: valid.sources,
+      boundaries: {
+        admin: ['infrastructure/database/support/'],
+        test: ['infrastructure/database/support/role-boundary.mts'],
+      },
+    },
+  ]) {
+    expect(() => validateRegistry(change)).toThrow(/数据所有权/)
+  }
 })

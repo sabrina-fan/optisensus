@@ -436,7 +436,7 @@
 | 缺口 | 当前事实 | 收口要求 |
 |---|---|---|
 | 业务构建与发布 | `@optisensus/database` 仅有源码入口和 `src/index.mts` 导出，无生产 `dist`；`pnpm release:build` 只快照 `apps/api/dist` 与 `apps/web/.next`；`pnpm verify` 与 GitLab CI 未串起 database、api、web 的完整 build/test | 补齐数据库包与 Prisma 生成物的生产构建、发布快照和三包完整验证门禁，之后才视为可部署 |
-| 真实表治理 | `tools/dev/ownership.json` 当前为空，扫描范围未覆盖 `infrastructure/database`；容器测试只验证合成表 | 将 `infrastructure/database` 与已落地业务表纳入登记、静态正反例和权限集成测试，空清单不得当作真实表治理完成 |
+| 真实表治理 | 阶段 0–1 已登记 `roles.mts` 对应的 21 张真实表、源码映射和管理/测试边界，并将 schema、迁移建表与最小 DML 授权一致性纳入数据库默认测试；Better Auth 动态访问、非常量键和间接包装等静态盲区仍保留说明 | 真实服务端入口继续以临时 PostgreSQL 核对角色与接口；不把静态登记或合成容器测试宣称为真实表治理全部完成 |
 | 中台平台治理 | `tc-agent-runtime/platform` 未统一 lint、格式检查和平台 CI，扩展边界白名单仍待补；迁移已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit` | 补平台 lint、格式、CI 和边界白名单；运行角色显式 `NOINHERIT` 并加继承负例；多实例前为 JWT `jti` 接入共享防重放 |
 | 排期与保留项 | BASE-006 同时承载契约、SDK、持久执行与恢复；ENG-ENV 排期偏后；PL-004、PL-006 可以按资源延后 | BASE-006 按“契约与 SDK / 持久执行与恢复”两段验收；BASE-004 后先做只读环境核对，完整 ENG-ENV 仍按依赖执行；PL-004、PL-006 保留在交付清单，不删除 |
 | 外部许可 | Remotion 许可与遥测、Seedance 真人 `asset://` 授权、Linux 商业字体尚未放行 | 逐项取得书面确认；未获准前不运行对应引擎或付费任务，不阻塞无关工作 |
