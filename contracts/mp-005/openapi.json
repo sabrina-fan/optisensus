@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MP-005 统一模型网关协议",
-    "version": "0.1.0",
-    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。"
+    "version": "0.2.0",
+    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。支持流式输出（SSE 实时分块并落库）、结构化 JSON 结果与工具参数校验、授权样片 OCR，以及统一用量记录；断流保留 interrupted 状态与已收分块，非法工具参数不执行，结构化/工具/OCR 字段不足或质量不足保留阻断，不自动换模。"
   },
   "security": [
     {
@@ -37,7 +37,7 @@
                 "examples": {
                   "capabilities": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -134,7 +134,7 @@
                 "examples": {
                   "profiles": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -275,7 +275,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -380,7 +380,7 @@
                 "examples": {
                   "profile": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -527,7 +527,7 @@
                 "examples": {
                   "updated": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -649,7 +649,7 @@
                 "examples": {
                   "published": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -813,7 +813,7 @@
                 "examples": {
                   "rolledBack": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -974,7 +974,7 @@
                 "examples": {
                   "disabled": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1094,7 +1094,7 @@
                 "examples": {
                   "enabled": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1222,7 +1222,7 @@
                 "examples": {
                   "authorized": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1327,7 +1327,7 @@
                 "examples": {
                   "versions": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "versions": [
                         {
@@ -1416,7 +1416,7 @@
                 "examples": {
                   "credentials": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "credentials": [
                         {
@@ -1501,7 +1501,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1588,7 +1588,7 @@
                 "examples": {
                   "rotated": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1672,7 +1672,7 @@
                 "examples": {
                   "revoked": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1729,7 +1729,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.1.0",
+                    "contractVersion": "0.2.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1764,7 +1764,7 @@
                 "examples": {
                   "accepted": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "replayed": false,
                       "invocation": {
@@ -1786,6 +1786,7 @@
                         "output": null,
                         "error": null,
                         "usage": null,
+                        "stream": null,
                         "createdAt": "2026-12-24T08:00:00.000Z",
                         "updatedAt": "2026-12-24T08:00:00.000Z",
                         "completedAt": null
@@ -1806,7 +1807,7 @@
                 "examples": {
                   "replayed": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "replayed": true,
                       "invocation": {
@@ -1835,6 +1836,7 @@
                           "totalTokens": 20,
                           "providerFeeMicros": 0
                         },
+                        "stream": null,
                         "createdAt": "2026-12-24T08:00:00.000Z",
                         "updatedAt": "2026-12-24T08:00:00.000Z",
                         "completedAt": "2026-12-24T08:00:01.000Z"
@@ -1847,6 +1849,80 @@
           },
           "default": {
             "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/invocations/stream": {
+      "post": {
+        "operationId": "submitModelInvocationStream",
+        "summary": "提交流式模型调用（SSE 实时分块并在结束后落库调用记录）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvocationRequest"
+              },
+              "examples": {
+                "submitStream": {
+                  "value": {
+                    "contractVersion": "0.2.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-default",
+                    "idempotencyKey": "invocation-stream-001",
+                    "parameters": {
+                      "tone": "concise"
+                    },
+                    "input": {
+                      "stream": true,
+                      "prompt": "synthetic stream prompt"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE 事件流：chunk 增量、completed 最终调用记录（含 interrupted/失败）、error 流后异常",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "每帧为 event: chunk|completed|error 与 data: JSON；JSON 形状见 StreamChunkEvent/StreamCompletedEvent/StreamErrorEvent。"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "流开始前错误响应",
             "content": {
               "application/json": {
                 "schema": {
@@ -1930,7 +2006,7 @@
                 "examples": {
                   "invocation": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -1958,6 +2034,7 @@
                           "totalTokens": 20,
                           "providerFeeMicros": 0
                         },
+                        "stream": null,
                         "createdAt": "2026-12-24T08:00:00.000Z",
                         "updatedAt": "2026-12-24T08:00:00.000Z",
                         "completedAt": "2026-12-24T08:00:01.000Z"
@@ -2068,7 +2145,7 @@
                 "examples": {
                   "cancelled": {
                     "value": {
-                      "contractVersion": "0.1.0",
+                      "contractVersion": "0.2.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -2089,6 +2166,7 @@
                         "output": null,
                         "error": null,
                         "usage": null,
+                        "stream": null,
                         "createdAt": "2026-12-24T08:00:00.000Z",
                         "updatedAt": "2026-12-24T08:00:00.000Z",
                         "completedAt": "2026-12-24T08:00:01.000Z"
@@ -2722,7 +2800,8 @@
               "succeeded",
               "failed",
               "cancelled",
-              "unknown"
+              "unknown",
+              "interrupted"
             ]
           },
           "purpose": {
@@ -2797,6 +2876,16 @@
               }
             ]
           },
+          "stream": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StreamState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2833,6 +2922,7 @@
           "output",
           "error",
           "usage",
+          "stream",
           "createdAt",
           "updatedAt",
           "completedAt"
@@ -3004,7 +3094,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3049,7 +3139,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3072,7 +3162,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3092,7 +3182,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3115,7 +3205,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3138,7 +3228,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3162,7 +3252,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3182,7 +3272,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3205,7 +3295,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3225,7 +3315,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.1.0"
+            "const": "0.2.0"
           },
           "traceId": {
             "type": "string"
@@ -3242,6 +3332,118 @@
           "traceId",
           "replayed",
           "invocation"
+        ]
+      },
+      "StreamState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "chunkCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "complete",
+          "chunkCount"
+        ]
+      },
+      "StreamChunkEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.2.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "invocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delta": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "invocationId",
+          "index",
+          "delta"
+        ]
+      },
+      "StreamCompletedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.2.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "invocation": {
+            "$ref": "#/components/schemas/InvocationView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "replayed",
+          "invocation"
+        ]
+      },
+      "StreamErrorEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.2.0"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "code",
+          "message",
+          "retryable"
         ]
       }
     }

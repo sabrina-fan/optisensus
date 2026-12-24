@@ -1,15 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import {
   SimHttpError,
   type SimCredential,
   type SimInvocation,
-  type SimParameterField,
   type SimProfile,
   type SimProfileConfig,
   type SimRequestClaims,
   type SimulatorState,
   type SimUsage,
 } from './mp-005-simulator-types.mts'
+import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-modes.mts'
+import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 
 export type SimInvocationInput = {
@@ -31,67 +32,6 @@ const SYNTHETIC_USAGE: SimUsage = {
   outputTokens: 2,
   totalTokens: 6,
   providerFeeMicros: 0,
-}
-
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  if (value !== null && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    const keys = Object.keys(record).sort()
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`
-  }
-  return JSON.stringify(value)
-}
-
-function sha256(value: unknown): string {
-  return createHash('sha256').update(canonical(value), 'utf8').digest('hex')
-}
-
-function matchesString(field: SimParameterField, value: unknown): boolean {
-  if (typeof value !== 'string') return false
-  if (field.minLength !== undefined && value.length < field.minLength) return false
-  if (field.maxLength !== undefined && value.length > field.maxLength) return false
-  return true
-}
-
-function matchesNumber(field: SimParameterField, value: unknown): boolean {
-  if (field.type === 'integer') {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value)) return false
-  } else if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return false
-  }
-  if (field.min !== undefined && value < field.min) return false
-  if (field.max !== undefined && value > field.max) return false
-  return true
-}
-
-function matchesField(field: SimParameterField, value: unknown): boolean {
-  if (field.type === 'string') return matchesString(field, value)
-  if (field.type === 'enum') return typeof value === 'string' && (field.enum ?? []).includes(value)
-  if (field.type === 'boolean') return typeof value === 'boolean'
-  return matchesNumber(field, value)
-}
-
-function normalizeParameters(
-  fields: Record<string, SimParameterField>,
-  supplied: Record<string, unknown>,
-): Record<string, unknown> | undefined {
-  for (const key of Object.keys(supplied)) {
-    if (!Object.hasOwn(fields, key)) return undefined
-  }
-  const normalized: Record<string, unknown> = {}
-  for (const [name, field] of Object.entries(fields)) {
-    if (Object.hasOwn(supplied, name)) {
-      const value = supplied[name]
-      if (!matchesField(field, value)) return undefined
-      normalized[name] = value
-    } else if (field.default !== undefined) {
-      normalized[name] = field.default
-    } else if (field.required === true) {
-      return undefined
-    }
-  }
-  return normalized
 }
 
 function authorizationOf(profile: SimProfile, nowMs: number) {
@@ -162,6 +102,7 @@ export function invocationView(invocation: SimInvocation) {
     output: invocation.output,
     error: invocation.error,
     usage: invocation.usage,
+    stream: invocation.stream,
     createdAt: invocation.createdAt,
     updatedAt: invocation.updatedAt,
     completedAt: invocation.completedAt,
@@ -250,10 +191,67 @@ function enforceRateLimit(profile: SimProfile, config: SimProfileConfig): void {
   profile.rateCount += 1
 }
 
+type InvocationResult = {
+  readonly status: SimInvocation['status']
+  readonly output: unknown
+  readonly error: SimInvocation['error']
+  readonly usage: SimInvocation['usage']
+  readonly stream: SimInvocation['stream']
+  readonly completed: boolean
+}
+
+function modeResult(outcome: ReturnType<typeof buildModeOutcome>): InvocationResult | undefined {
+  if (outcome === undefined) return undefined
+  return {
+    status: outcome.status,
+    output: outcome.output,
+    error: outcome.error,
+    usage: outcome.usage,
+    stream: outcome.stream,
+    completed: true,
+  }
+}
+
+function pendingResult(input: Record<string, unknown>): InvocationResult {
+  return {
+    status: 'pending',
+    output: null,
+    error: null,
+    usage: null,
+    stream: input.stream === true ? { complete: false, chunkCount: 0 } : null,
+    completed: false,
+  }
+}
+
+function syncResult(active: ActiveVersion, parameters: Record<string, unknown>): InvocationResult {
+  return {
+    status: 'succeeded',
+    output: syntheticOutput(active.config, active.version, parameters),
+    error: null,
+    usage: SYNTHETIC_USAGE,
+    stream: null,
+    completed: true,
+  }
+}
+
+function resultFor(
+  outcome: ReturnType<typeof buildModeOutcome>,
+  active: ActiveVersion,
+  parameters: Record<string, unknown>,
+  input: Record<string, unknown>,
+  asyncTask: boolean,
+): InvocationResult {
+  const mode = modeResult(outcome)
+  if (mode !== undefined) return mode
+  return asyncTask ? pendingResult(input) : syncResult(active, parameters)
+}
+
 function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvocation {
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
-  const asyncTask = active.config.modelId.includes('async')
+  const outcome = buildModeOutcome(input.input, active.config.modelId)
+  const asyncTask = outcome === undefined && active.config.modelId.includes('async')
+  const result = resultFor(outcome, active, parameters, input.input, asyncTask)
   const providerRequestId = `provider-${++state.sequence}`
   const invocation: SimInvocation = {
     id: randomUUID(),
@@ -271,14 +269,15 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
     parameters,
     inputDigest: sha256(input.input),
     providerRequestId,
-    status: asyncTask ? 'pending' : 'succeeded',
+    status: result.status,
     cancelRequested: false,
-    output: asyncTask ? null : syntheticOutput(active.config, active.version, parameters),
-    error: null,
-    usage: asyncTask ? null : SYNTHETIC_USAGE,
+    output: result.output,
+    error: result.error,
+    usage: result.usage,
+    stream: result.stream,
     createdAt: now,
     updatedAt: now,
-    completedAt: asyncTask ? null : now,
+    completedAt: result.completed ? now : null,
     async: asyncTask,
   }
   state.invocations.set(invocation.id, invocation)
@@ -310,7 +309,9 @@ export function submitInvocation(
   claims: SimRequestClaims,
   input: SimInvocationInput,
   traceId: string,
+  streaming = false,
 ): SimSubmitResult {
+  validateInvocationModes(input.input, streaming)
   const digest = digestOf(input)
   const existing = findByIdempotency(state, claims.ownerNamespace, input.idempotencyKey)
   if (existing !== undefined) return replayOrConflict(existing, digest)

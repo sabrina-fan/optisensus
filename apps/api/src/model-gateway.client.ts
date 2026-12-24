@@ -1,4 +1,4 @@
-import { accessFail } from './access-policy.js'
+import { AccessError, accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import {
   MP005_CONTRACT,
@@ -8,6 +8,12 @@ import {
   type ModelCapabilitiesQuery,
   type ModelInvocationInput,
 } from './mp-005-contract.js'
+import {
+  ModelStreamProtocolError,
+  readPlatformModelStream,
+  type ModelInvocationStream,
+  type ModelInvocationStreamEvent,
+} from './mp-005-stream.js'
 import {
   parseCapabilitiesResponse,
   parseInvocationResponse,
@@ -47,6 +53,7 @@ type FailureRule = readonly [
 const FAILURE_RULES: readonly FailureRule[] = [
   [400, 'INVALID_REQUEST', 400, 'INVALID_INPUT', '请求参数不合法'],
   [400, 'MODEL_INVALID_PARAMETERS', 400, 'MODEL_INVALID_PARAMETERS', '模型参数不合法'],
+  [400, 'MODEL_CONFIG_INVALID', 503, 'MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用'],
   [400, 'MODEL_PURPOSE_MISMATCH', 400, 'MODEL_PURPOSE_MISMATCH', '模型用途不匹配'],
   [401, 'UNAUTHENTICATED', 503, 'SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未通过中台校验'],
   [403, 'FORBIDDEN', 403, 'MODEL_ACCESS_DENIED', '无权使用该模型'],
@@ -107,10 +114,59 @@ function upstreamFailure(status: number, payload: unknown): never {
   accessFail('PLATFORM_REQUEST_FAILED', '中台拒绝或无法完成请求', 502, 'platform_rejected')
 }
 
+function streamFailure(code: string): { readonly code: string; readonly message: string } {
+  const rule = FAILURE_RULES.find((item) => item[1] === code)
+  return rule === undefined
+    ? { code: 'PLATFORM_UNAVAILABLE', message: '中台服务不可用，请稍后重试' }
+    : { code: rule[3], message: rule[4] }
+}
+
 function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
   const scopes = new Set([...config.scope.split(/\s+/u), scope])
   scopes.delete('')
   return [...scopes].join(' ')
+}
+
+type GatewayContext = {
+  readonly config: ServiceJwtConfig
+  readonly environment: string
+}
+
+function invocationPayload(
+  context: GatewayContext,
+  caller: ModelGatewayCaller,
+  input: ModelInvocationInput,
+  traceId: string,
+): Record<string, unknown> {
+  return {
+    contractVersion: MP005_CONTRACT.version,
+    context: {
+      clientId: context.config.clientId,
+      environment: context.environment,
+      tenantId: context.config.tenantId,
+      namespace: caller.ownerNamespace,
+      actorId: caller.actorId,
+      traceId,
+    },
+    purpose: input.purpose,
+    profileKey: input.profileKey,
+    idempotencyKey: input.idempotencyKey,
+    parameters: input.parameters,
+    input: input.input,
+  }
+}
+
+function streamHeaders(token: string, traceId: string): Record<string, string> {
+  return {
+    Accept: 'text/event-stream',
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    'X-Trace-Id': traceId,
+  }
+}
+
+function isEventStream(contentType: string): boolean {
+  return /^text\/event-stream(?:\s*;|$)/iu.test(contentType)
 }
 
 export class ModelGatewayClient {
@@ -213,28 +269,123 @@ export class ModelGatewayClient {
       scope: 'model.execute',
       caller,
       traceId: resolvedTrace,
-      body: {
-        contractVersion: MP005_CONTRACT.version,
-        context: {
-          clientId: context.config.clientId,
-          environment: context.environment,
-          tenantId: context.config.tenantId,
-          namespace: caller.ownerNamespace,
-          actorId: caller.actorId,
-          traceId: resolvedTrace,
-        },
-        purpose: input.purpose,
-        profileKey: input.profileKey,
-        idempotencyKey: input.idempotencyKey,
-        parameters: input.parameters,
-        input: input.input,
-      },
+      body: invocationPayload(context, caller, input, resolvedTrace),
     })
     const parsed = parseInvocationSubmitResponse(result.payload, result.status)
     if (parsed === undefined) responseInvalid()
     return parsed
   }
 
+  private async *streamEvents(
+    body: ReadableStream<Uint8Array>,
+    signal: AbortSignal | undefined,
+    cleanup: () => void,
+  ): AsyncGenerator<ModelInvocationStreamEvent> {
+    try {
+      for await (const event of readPlatformModelStream(body)) {
+        if (event.type === 'chunk') {
+          yield {
+            type: 'chunk',
+            invocationId: event.invocationId,
+            index: event.index,
+            delta: event.delta,
+          }
+          continue
+        }
+        if (event.type === 'completed') {
+          yield {
+            type: 'completed',
+            replayed: event.replayed,
+            invocation: event.invocation,
+          }
+          return
+        }
+        yield { type: 'error', ...streamFailure(event.code) }
+        return
+      }
+      responseInvalid()
+    } catch (error) {
+      if (error instanceof AccessError) throw error
+      if (error instanceof ModelStreamProtocolError) responseInvalid()
+      if (signal?.aborted === true) throw error
+      accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+    } finally {
+      cleanup()
+    }
+  }
+
+  private async openStreamFetch(
+    payload: Record<string, unknown>,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+    cleanup: () => void,
+  ): Promise<Response> {
+    try {
+      return await fetch(`${this.platform.baseUrl}${MP005_PATHS.stream}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        redirect: 'error',
+        signal,
+      })
+    } catch {
+      cleanup()
+      accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+    }
+  }
+
+  private async streamResponseBody(
+    response: Response,
+    cleanup: () => void,
+  ): Promise<ReadableStream<Uint8Array>> {
+    if (!response.ok) {
+      let payloadError: unknown
+      try {
+        payloadError = await response.json()
+      } catch {
+        cleanup()
+        responseInvalid()
+      }
+      cleanup()
+      upstreamFailure(response.status, payloadError)
+    }
+    const body = response.body
+    if (!isEventStream(response.headers.get('content-type') ?? '') || body === null) {
+      cleanup()
+      responseInvalid()
+    }
+    return body
+  }
+
+  async openStream(
+    caller: ModelGatewayCaller,
+    input: ModelInvocationInput,
+    traceId: string,
+    signal?: AbortSignal,
+  ): Promise<ModelInvocationStream> {
+    const context = this.contextOf(caller)
+    const resolvedTrace = platformTraceId(traceId)
+    const { token } = createServiceToken(context.config, {
+      ownerNamespace: caller.ownerNamespace,
+      actorId: caller.actorId,
+      scope: scopesOf(context.config, 'model.execute'),
+    })
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), this.platform.timeoutMs)
+    const forwardAbort = (): void => controller.abort()
+    signal?.addEventListener('abort', forwardAbort, { once: true })
+    const cleanup = (): void => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', forwardAbort)
+    }
+    const headers = streamHeaders(token, resolvedTrace)
+    const payload = invocationPayload(context, caller, input, resolvedTrace)
+    const response = await this.openStreamFetch(payload, headers, controller.signal, cleanup)
+    clearTimeout(timer)
+    const body = await this.streamResponseBody(response, cleanup)
+    const events = this.streamEvents(body, signal, cleanup)
+    return { events, abort: () => controller.abort() }
+  }
   async getInvocation(
     caller: ModelGatewayCaller,
     invocationId: string,

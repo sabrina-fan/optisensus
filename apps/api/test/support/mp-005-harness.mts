@@ -25,7 +25,12 @@ import {
   type ActiveAccount,
   type PermissionContext,
 } from './permissions-http-flow.mts'
-import { createSyntheticGroup, type SyntheticGroup } from './projects-http-flow.mts'
+import {
+  createNamedProject,
+  createSyntheticGroup,
+  type ProjectIdentity,
+  type SyntheticGroup,
+} from './projects-http-flow.mts'
 
 export type ModelScenario = { readonly group: SyntheticGroup }
 
@@ -34,6 +39,7 @@ export type ModelHarness = {
   readonly simulator: Mp005Simulator
   readonly space: TestSpace
   newScenario(workbench?: 'ic' | 'cy' | 'jm'): Promise<ModelScenario>
+  createProject(sc: ModelScenario, name?: string): Promise<ProjectIdentity>
   addViewer(sc: ModelScenario): Promise<ActiveAccount>
   request(path: string, options?: RequestOptions): Promise<ApiResponse>
   api(sc: ModelScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>
@@ -46,6 +52,11 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 function modelsPath(sc: ModelScenario, suffix = ''): string {
   const { workspaceId, workbench } = sc.group
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/models${suffix}`
+}
+
+function projectModelsPath(sc: ModelScenario, projectId: string, suffix = ''): string {
+  const { workspaceId, workbench } = sc.group
+  return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/projects/${projectId}/models${suffix}`
 }
 
 function apiEnv(space: TestSpace, port: number, platformUrl: string): NodeJS.ProcessEnv {
@@ -175,6 +186,7 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
     simulator: resources.simulator,
     space: resources.space,
     newScenario: (workbench = 'ic') => createModelScenario(context, ++scenarioIndex, workbench),
+    createProject: (sc, name = '模型测试项目') => createNamedProject(context, sc.group, name),
     addViewer: (sc) => addScenarioViewer(context, sc),
     request: (path, options) => client().request(path, options),
     api: (sc, suffix, options = {}) =>
@@ -194,4 +206,4 @@ export async function startModelHarness(): Promise<ModelHarness> {
   return harnessFrom(await bootHarnessResources())
 }
 
-export { modelsPath }
+export { modelsPath, projectModelsPath }
