@@ -220,6 +220,15 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/storage-driver:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   packages/ui:
     dependencies:
       react:
