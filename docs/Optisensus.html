@@ -679,7 +679,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 ├── modules/          infinite-canvas、cy-studio、jimeng
 ├── platform/         身份权限、资产授权、业务任务、额度账本、中台客户端
 ├── engines/          画布、工作流、时间线和模板编辑
-├── packages/         UI、业务契约、存储驱动、数据库与工程配置
+├── packages/         公共 UI、设计令牌、业务契约、存储驱动、数据库与工程配置
 ├── templates/        分镜与声明式创作配方
 └── infrastructure/   业务环境、测试与发布
 
@@ -796,6 +796,9 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </tr>
 </tbody>
 </table>
+<h3>跨工作台 UI 基础与页面归属</h3>
+<p>公共 UI 基础由 <a href="../.scratch/delivery/issues/UI-001.md">UI-001</a> 唯一维护，落在 <code>packages/ui</code> 与 <code>apps/web</code> 壳层，包括设计令牌、浅色与深色主题、响应式壳层、按 BASE-004 权限生成的导航、通用页面状态、可访问性和 Playwright 视觉回归。三个工作台传入配置和业务内容，不按工作台名称写公共组件分支。</p>
+<p>业务页面与交互仍归各自 IC、CY、JM 工单实现和验收，UI-001 不另拆重复页面票。原型 HTML 只作视觉和交互参考，生产实现前核对确认稿与跨批架构评审结论。共享 UI 包不得导入工作台内部实现、数据库、凭据或文件系统。公共组件测试不能替代功能、权限、费用和真实联调证据。</p>
 <h3>单个模块如何组织</h3>
 <p>以 <code>modules/infinite-canvas/video-remake</code> 为例。<code>web</code> 维护复刻页面和交互，<code>contracts</code> 定义命令、结果和事件，<code>api/domain</code> 定义镜头匹配与版本规则，<code>api/application</code> 编排复刻用例，<code>api/infrastructure</code> 对接数据库和中台契约，<code>api/presentation</code> 处理 HTTP，<code>workers</code> 提供业务编排处理器，<code>tests</code> 保存样例和回归测试。</p>
 <ul>
@@ -1556,6 +1559,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <p><strong>效果对比</strong>　测试前按功能确定主指标、允许误差、样本构成和复核方法。确定性行为看正确性与边界。模型行为保留重复运行的全部结果，以独立原稿、标注和匿名对照评审判断提升。报告每个工作台的得分、退步样本、失败率和实际使用成本。原版已正确的样本继续要求正确，已确认的误识别另设纠错用例。仅有供应商调用成功、单次优选结果或一项平均分提高时，效果结论保留待核对。</p>
 <p><strong>现有检查与发布判定</strong>　<code>pnpm migration:plan JM-005</code> 查看范围，<code>pnpm migration:verify</code> 回放已有样例，<code>pnpm migration:gate JM-005</code> 严格检查指定编号。前两者及 <code>pnpm verify</code> 通过均不能证明新版功能完成。严格检查只证明已登记的样例一致，仍需验证未覆盖的用户流程。缺少证据或有未批准差异时，保留未完成状态。详见<a href="../tools/migration/README.md">迁移工具说明</a>。</p>
 <p>当前工具按编号严格比较全部登记样例，尚未按行为分开历史回放与交付验收。未指定编号的严格检查也包含待定项。开发中按编号报告阻断原因，不能以工具限制为由跳过失败或重建已暂缓功能。分离历史样例、自动回归受影响调用方和按确认范围汇总放行仍是待办。</p>
+<p><strong>UI 与视觉回归</strong>　UI-001 锁定设计令牌、主题和公共页面状态。页面改动用 Playwright 在 Windows 与 macOS 的 Chromium 中核对 1440、768、390 视口及浅色、深色主题，比较人工确认后的截图、可访问名称和焦点顺序。共享 UI 变化回归三个工作台代表页面，视觉基线不得用新版结果直接覆盖，更新前须说明原因并人工核对。</p>
 <p><strong>日常先用 <code>pnpm check</code>，改了业务逻辑再用 <code>pnpm test</code>，合并前用 <code>pnpm verify</code>。</strong> 页面改动另跑相关的浏览器场景。只有 <code>pnpm fix</code> 主动修改源码。</p>
 <p><strong>架构强制检查</strong>　<code>pnpm check</code> 和 <code>pnpm verify</code> 拒绝可解析的 JS/TS 循环、快照及中台源码导入、跨工作台引用、越过功能公开入口、公共层反向引用业务，以及已登记的领域层、应用层、浏览器和模型 SDK 违规依赖。Python 通过 Import Linter 约束现有 docs、tools 根包。未说明的类型豁免、已识别的未登记表访问和跨模块表访问会阻断提交。新包建立时同步登记规则并验证反例。</p>
 <p><strong>依赖与接口回归</strong>　按功能目录聚合 JS/TS 引用，阻断模块循环、未知工作台、底层反向导入 apps 和无法解析的导入。ast-grep 检查公开入口直接再导出内部实现，以及已登记供应商的直连地址字面量。变更已有 OpenAPI 契约时，<code>pnpm verify</code> 使用 oasdiff 检查破坏性变更。跨仓另跑 <code>pnpm contract:compare</code>。修改模块循环规则后可单独运行 <code>pnpm test:mutation</code> 核对测试能否发现规则退化。相同输入可复用本地结果，独立复验用 <code>pnpm test:mutation --force</code>。每次完整验证重新分析当前依赖，同一进程内核对输入后共享结果。</p>

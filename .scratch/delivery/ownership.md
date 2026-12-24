@@ -33,6 +33,7 @@
 | ENG-RIGHTS | [ENG-RIGHTS](issues/ENG-RIGHTS.md) | 【平台新增】核对内部许可与授权范围 | 无 | 无 |
 | PL-004 | [PL-004](issues/PL-004.md) | 【平台新增】扩展注册与版本兼容 · 按权限发现兼容扩展 | BASE-004 | 无 |
 | SH-001 | [SH-001](issues/SH-001.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】创作项目 · 独立创建与恢复项目 | BASE-004 | 无 |
+| UI-001 | [UI-001](issues/UI-001.md) | 【平台新增】跨工作台 UI 基础、主题与视觉回归 | BASE-004 | 无 |
 | CY-002 | [CY-002](issues/CY-002.md) | 【CY·Studio】本地素材与自动选镜 · 目录重选与自动选镜 | BASE-005 | 无 |
 | CY-010 | [CY-010](issues/CY-010.md) | 【CY·Studio】书架与 PDF 导入 · 书架与 PDF 页面 | BASE-005 | 无 |
 | IC-001 | [IC-001](issues/IC-001.md) | 【无限画布】画布项目管理 · 建立与管理画布 | SH-001 | 无 |
@@ -114,4 +115,4 @@
 | QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC、QA-JM | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED | 无 |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | 无 |

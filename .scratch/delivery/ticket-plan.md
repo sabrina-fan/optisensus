@@ -3,7 +3,7 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-103 张执行票，其中开发与准备 90 张、验收 13 张。另有 8 项待确认。按最早开工批次排列，实际以各票前置及签收条件为准。
+104 张执行票，其中开发与准备 91 张、验收 13 张。另有 8 项待确认。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
@@ -13,7 +13,7 @@
 | 2 | [BASE-002](issues/BASE-002.md) | — | [FRAME-02](issues/FRAME-02.md) | — | — |
 | 3 | [BASE-003](issues/BASE-003.md) | — | — | — | — |
 | 4 | [BASE-004](issues/BASE-004.md) | — | — | — | — |
-| 5 | [BASE-005](issues/BASE-005.md)、[PL-004](issues/PL-004.md)、[SH-001](issues/SH-001.md) | — | — | — | — |
+| 5 | [BASE-005](issues/BASE-005.md)、[PL-004](issues/PL-004.md)、[SH-001](issues/SH-001.md)、[UI-001](issues/UI-001.md) | — | — | — | — |
 | 6 | [BASE-006](issues/BASE-006.md)、[PL-006](issues/PL-006.md)、[SH-006](issues/SH-006.md)、[SH-007](issues/SH-007.md) | [IC-001](issues/IC-001.md) | [CY-002](issues/CY-002.md)、[CY-010](issues/CY-010.md) | — | — |
 | 7 | [BASE-007](issues/BASE-007.md)、[ENG-OFF](issues/ENG-OFF.md)、[MP-003](issues/MP-003.md)、[MP-009](issues/MP-009.md)、[MP-012](issues/MP-012.md)、[SH-005](issues/SH-005.md) | [IC-002](issues/IC-002.md)、[IC-003](issues/IC-003.md)、[IC-009](issues/IC-009.md) | [CY-009](issues/CY-009.md) | [JM-002](issues/JM-002.md) | — |
 | 8 | [BASE-008](issues/BASE-008.md)、[ENG-CACHE](issues/ENG-CACHE.md)、[MP-005](issues/MP-005.md)、[MP-007](issues/MP-007.md)、[SH-002-P](issues/SH-002-P.md) | [IC-001-B](issues/IC-001-B.md)、[IC-004](issues/IC-004.md)、[IC-005](issues/IC-005.md)、[IC-011](issues/IC-011.md)、[IC-013](issues/IC-013.md)、[IC-015](issues/IC-015.md) | [FRAME-03](issues/FRAME-03.md)、[FRAME-04](issues/FRAME-04.md) | — | — |
