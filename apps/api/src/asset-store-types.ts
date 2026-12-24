@@ -79,4 +79,9 @@ export type OutboxInput = StoreInput & {
   id: string
   platformVersionId: string
   holderId: string
+  operation?: 'release' | 'acquire'
+}
+
+export type CreatePendingReferenceInput = CreateReferenceInput & {
+  outboxId: string
 }

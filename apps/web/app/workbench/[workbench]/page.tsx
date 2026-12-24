@@ -8,6 +8,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
+import { DraftPanel } from '../draft/DraftPanel.tsx'
 import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
@@ -215,6 +216,7 @@ function WorkbenchDetailView({
         </div>
         <DeliveryPanel detail={detail} />
         {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
+        <DraftPanel detail={detail} />
       </section>
     </WorkbenchShell>
   )

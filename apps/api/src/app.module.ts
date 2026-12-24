@@ -14,6 +14,8 @@ import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasService } from './canvas-http.service.js'
 import { DeliveryController } from './delivery.controller.js'
+import { DraftController } from './draft.controller.js'
+import { DraftService } from './draft.service.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
@@ -54,6 +56,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     BookController,
     ImportsController,
     DeliveryController,
+    DraftController,
     LibraryController,
     TaskController,
     GalleryController,
@@ -79,6 +82,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ImportsService,
     DeliveryDatabaseService,
     DeliveryService,
+    DraftService,
     LibraryDatabaseService,
     LibraryAssetGateway,
     LibraryService,
