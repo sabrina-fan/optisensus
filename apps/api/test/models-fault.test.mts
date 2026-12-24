@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
+import { FAILURE_CASES, seedRejectionModels } from './support/mp-005-test-fixtures.mts'
+import {
+  assertApiError,
+  invocationOf,
+  submitBody,
+  type InvocationView,
+  type SubmitBody,
+} from './support/mp-005-test-support.mts'
+
+let harness: ModelHarness
+let sc: ModelScenario
+let ns: string
+
+function submit(body: SubmitBody) {
+  return harness.api(sc, '/invocations', { method: 'POST', body })
+}
+
+function getInvocation(invocationId: string) {
+  return harness.api(sc, `/invocations/${invocationId}`)
+}
+
+function cancelInvocation(invocationId: string) {
+  return harness.api(sc, `/invocations/${invocationId}/cancel`, { method: 'POST', body: {} })
+}
+
+function capabilities() {
+  return harness.api(sc, '/capabilities')
+}
+
+function validEnvelope(invocation: InvocationView, replayed: boolean) {
+  return {
+    contractVersion: '0.1.0',
+    traceId: 'trace-override-01',
+    replayed,
+    invocation,
+  }
+}
+
+async function baselineInvocation(key: string, profileKey: string): Promise<InvocationView> {
+  return invocationOf(
+    await submit(
+      submitBody(key, {
+        profileKey,
+        parameters: { prompt: '基线请求' },
+      }),
+    ),
+    202,
+  )
+}
+
+before(async () => {
+  harness = await startModelHarness()
+  sc = await harness.newScenario('ic')
+  ns = sc.group.namespace
+  seedRejectionModels(harness.simulator, ns)
+})
+
+after(async () => {
+  await harness.close()
+})
+
+test('MP-005 中台错误码逐项映射为业务错误且不泄漏内部信息', async () => {
+  const requestsBefore = harness.simulator.requests.length
+  for (const [simStatus, simCode, status, code, message] of FAILURE_CASES) {
+    harness.simulator.failNext(simStatus, simCode)
+    const response = await capabilities()
+    assertApiError(response, status, code, message)
+  }
+  assert.equal(harness.simulator.requests.length, requestsBefore + FAILURE_CASES.length)
+})
+
+test('MP-005 提交遇中台异常不产生调用记录，恢复后下一次提交成功', async () => {
+  const operationsBefore = harness.simulator.operations.length
+  harness.simulator.failNext(503, 'MODELS_NOT_CONFIGURED')
+  const failed = await submit(
+    submitBody('fault-recover-1', {
+      profileKey: 'chat-valid',
+      parameters: { prompt: '失败请求' },
+    }),
+  )
+  assertApiError(failed, 503, 'PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试')
+  assert.equal(harness.simulator.operations.length, operationsBefore)
+  const recovered = invocationOf(
+    await submit(
+      submitBody('fault-recover-1', {
+        profileKey: 'chat-valid',
+        parameters: { prompt: '恢复请求' },
+      }),
+    ),
+    202,
+  )
+  assert.equal(recovered.status, 'succeeded')
+  assert.equal(recovered.configVersion, 1)
+  assert.equal(harness.simulator.operations.length, operationsBefore + 1)
+})
+
+test('MP-005 中台能力或查单响应结构异常时不透传并返回 502', async () => {
+  const operationsBefore = harness.simulator.operations.length
+  harness.simulator.overrideNext(200, {
+    contractVersion: '9.9.9',
+    traceId: 'trace-override-01',
+    profiles: [],
+  })
+  assertApiError(await capabilities(), 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  harness.simulator.overrideNext(200, {
+    contractVersion: '0.1.0',
+    traceId: 'trace-override-01',
+    invocation: null,
+  })
+  assertApiError(
+    await getInvocation('00000000-0000-4000-8000-0000000000aa'),
+    502,
+    'PLATFORM_RESPONSE_INVALID',
+    '中台响应异常，请稍后重试',
+  )
+  assert.equal(harness.simulator.operations.length, operationsBefore)
+})
+
+test('MP-005 中台提交响应状态与重放标记不一致或调用结构异常时返回 502', async () => {
+  const base = await baselineInvocation('fault-submit-base', 'chat-valid')
+  harness.simulator.overrideNext(200, validEnvelope(base, false))
+  const acceptedMismatch = await submit(
+    submitBody('fault-submit-1', {
+      profileKey: 'chat-valid',
+      parameters: { prompt: '状态不一致' },
+    }),
+  )
+  assertApiError(acceptedMismatch, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  harness.simulator.overrideNext(202, validEnvelope(base, true))
+  const replayMismatch = await submit(
+    submitBody('fault-submit-2', {
+      profileKey: 'chat-valid',
+      parameters: { prompt: '重放不一致' },
+    }),
+  )
+  assertApiError(replayMismatch, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  harness.simulator.overrideNext(202, validEnvelope({ ...base, status: 'bogus' }, false))
+  const malformed = await submit(
+    submitBody('fault-submit-3', {
+      profileKey: 'chat-valid',
+      parameters: { prompt: '结构异常' },
+    }),
+  )
+  assertApiError(malformed, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+})
+
+test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态', async () => {
+  const pending = await baselineInvocation('fault-cancel-base', 'job-cancel')
+  assert.equal(pending.status, 'pending')
+  const cancelOperationsBefore = harness.simulator.operations.filter(
+    (operation) => operation.kind === 'cancel',
+  ).length
+  harness.simulator.overrideNext(202, {
+    contractVersion: '0.1.0',
+    traceId: 'trace-override-01',
+    invocation: { ...pending, cancelRequested: 'not-bool' },
+  })
+  const malformed = await cancelInvocation(pending.invocationId)
+  assertApiError(malformed, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
+  assert.equal(harness.simulator.invocation(ns, pending.invocationId)?.status, 'pending')
+  assert.equal(
+    harness.simulator.operations.filter((operation) => operation.kind === 'cancel').length,
+    cancelOperationsBefore,
+  )
+})

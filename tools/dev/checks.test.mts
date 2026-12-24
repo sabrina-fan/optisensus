@@ -46,6 +46,7 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   for (const root of [dir, join(dir, 'platform')]) {
     cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
     cpSync('contracts/mp-003-v3', join(root, 'contracts/mp-003-v3'), { recursive: true })
+    cpSync('contracts/mp-005', join(root, 'contracts/mp-005'), { recursive: true })
   }
   cpSync('apps/api/contracts/mp-002', join(dir, 'platform/contracts/mp-002'), { recursive: true })
   cpSync(contract, join(dir, 'platform', contract))
