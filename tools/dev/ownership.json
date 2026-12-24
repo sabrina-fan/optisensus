@@ -181,6 +181,20 @@
       "table": "project_imports",
       "model": "projectImport",
       "role": "imports_app"
+    },
+    {
+      "owner": "platform/library",
+      "schema": "business",
+      "table": "library_items",
+      "model": "libraryItem",
+      "role": "library_app"
+    },
+    {
+      "owner": "platform/library",
+      "schema": "business",
+      "table": "library_jobs",
+      "model": "libraryJob",
+      "role": "library_app"
     }
   ],
   "sources": {
@@ -218,6 +232,9 @@
     ],
     "platform/imports": [
       "apps/api/src/imports-store.ts"
+    ],
+    "platform/library": [
+      "apps/api/src/library-store.ts"
     ]
   },
   "boundaries": {
@@ -229,7 +246,8 @@
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
-      "infrastructure/database/src/fixture-imports.mts"
+      "infrastructure/database/src/fixture-imports.mts",
+      "infrastructure/database/src/fixture-library.mts"
     ],
     "test": [
       "infrastructure/database/support/",

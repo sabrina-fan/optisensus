@@ -255,6 +255,7 @@ export class IdentityService implements OnModuleDestroy {
     canvasUrl: string | undefined
     booksUrl: string | undefined
     importsUrl: string | undefined
+    libraryUrl: string | undefined
   } {
     const access = this.config().access
     return {
@@ -265,6 +266,7 @@ export class IdentityService implements OnModuleDestroy {
       canvasUrl: access.canvasDatabaseUrl,
       booksUrl: access.booksDatabaseUrl,
       importsUrl: access.importsDatabaseUrl,
+      libraryUrl: access.libraryDatabaseUrl,
     }
   }
 

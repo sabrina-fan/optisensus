@@ -17,6 +17,7 @@ const configuredEnv = {
   OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_LIBRARY_DATABASE_URL: 'postgresql://library_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -50,6 +51,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.canvasDatabaseUrl, undefined)
   assert.equal(base.access.booksDatabaseUrl, undefined)
   assert.equal(base.access.importsDatabaseUrl, undefined)
+  assert.equal(base.access.libraryDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl)
@@ -81,6 +83,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
     canvas: configured.access.canvasDatabaseUrl,
     books: configured.access.booksDatabaseUrl,
     imports: configured.access.importsDatabaseUrl,
+    library: configured.access.libraryDatabaseUrl,
   }
   for (const [module, url] of Object.entries(moduleUrls)) {
     assert.ok(url)
@@ -136,6 +139,23 @@ test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
     },
     {
       OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=auth',
+    },
+  ]) {
+    assert.throws(
+      () => resolveIdentityConfig(env),
+      (error: unknown) => error instanceof IdentityConfigError,
+      JSON.stringify(env).slice(0, 80),
+    )
+  }
+})
+
+test('身份配置拒绝素材库角色或 schema 错配', () => {
+  for (const env of [
+    {
+      OPTISENSUS_LIBRARY_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=business',
+    },
+    {
+      OPTISENSUS_LIBRARY_DATABASE_URL: 'postgresql://library_app:p@127.0.0.1:5432/optisensus?schema=auth',
     },
   ]) {
     assert.throws(

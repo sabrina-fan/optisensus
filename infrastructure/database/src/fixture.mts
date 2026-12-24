@@ -4,6 +4,7 @@ import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
+import { libraryFixtureRows } from './fixture-library.mts'
 
 type Row = Record<string, unknown>
 
@@ -44,6 +45,8 @@ export type SyntheticBatch = {
     bookPageImages: Row[]
     importPreflights: Row[]
     projectImports: Row[]
+    libraryItems: Row[]
+    libraryJobs: Row[]
   }
 }
 
@@ -339,6 +342,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...canvasFixtureRows(seed),
     ...bookFixtureRows(seed),
     ...importsFixtureRows(seed),
+    ...libraryFixtureRows(seed),
   }
 }
 
@@ -386,6 +390,8 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.book_page_images': batch.business.bookPageImages,
     'business.import_preflights': batch.business.importPreflights,
     'business.project_imports': batch.business.projectImports,
+    'business.library_items': batch.business.libraryItems,
+    'business.library_jobs': batch.business.libraryJobs,
   }
 }
 

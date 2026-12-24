@@ -48,6 +48,8 @@ function readerForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.books
     case 'imports_app':
       return db.imports
+    case 'library_app':
+      return db.library
   }
 }
 

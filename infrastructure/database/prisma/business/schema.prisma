@@ -356,3 +356,62 @@ model ProjectImport {
   @@map("project_imports")
   @@schema("business")
 }
+
+model LibraryItem {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  relativePath    String   @map("relative_path")
+  fileName        String   @map("file_name")
+  kind            String
+  category        String
+  purpose         String
+  bookId          String?  @map("book_id")
+  sha256          String
+  byteSize        BigInt   @map("byte_size")
+  contentType     String   @map("content_type")
+  takeKey         String   @map("take_key")
+  durationMs      Int?     @map("duration_ms")
+  width           Int?
+  height          Int?
+  corrupt         Boolean  @default(false)
+  assetId         String   @map("asset_id")
+  versionLinkId   String   @map("version_link_id")
+  versionId       String   @map("version_id")
+  referenceId     String   @map("reference_id")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, relativePath])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@index([ownerNamespace, workbench, projectId, bookId])
+  @@map("library_items")
+  @@schema("business")
+}
+
+model LibraryJob {
+  id              String    @id
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  bookId          String    @map("book_id")
+  batchId         String    @default("") @map("batch_id")
+  status          String    @default("pending")
+  ownerInstanceId String    @map("owner_instance_id")
+  shots           Json
+  leaseExpiresAt  DateTime  @map("lease_expires_at")
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  committedAt     DateTime? @map("committed_at")
+  cancelledAt     DateTime? @map("cancelled_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, bookId, status])
+  @@index([leaseExpiresAt])
+  @@map("library_jobs")
+  @@schema("business")
+}
