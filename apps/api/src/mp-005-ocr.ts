@@ -1,7 +1,6 @@
-import { accessFail } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
-import { normalizedContentType } from './asset-views.js'
 import { isRecord, type ModelOcrSubmission } from './mp-005-contract.js'
+import { resolveAuthorizedSample, type SampleScope } from './mp-005-sample.js'
 
 type ModelOcrLine = {
   readonly frameTimeMs: number
@@ -27,43 +26,15 @@ export type ModelOcrPlatformInput = {
   }
 }
 
-type OcrScope = {
-  readonly workspaceId: string
-  readonly ownerNamespace: string
-  readonly projectId: string
-}
-
-function denySample(): never {
-  accessFail('ASSET_FORBIDDEN', '素材不存在或无权访问', 403, 'asset_forbidden')
-}
-
 export async function resolveOcrInput(
   store: AssetStore,
-  scope: OcrScope,
+  scope: SampleScope,
   submission: ModelOcrSubmission,
 ): Promise<ModelOcrPlatformInput> {
-  const asset = await store.assetById(submission.assetId, scope.workspaceId, scope.ownerNamespace)
-  if (!asset || asset.status !== 'active') denySample()
-  const reference = await store.referenceFor(
-    scope.projectId,
-    asset.id,
-    scope.workspaceId,
-    scope.ownerNamespace,
-  )
-  const owned = asset.projectId === scope.projectId
-  const referenced = reference !== null && reference.state === 'active'
-  if (!owned && !referenced) denySample()
-  const links = await store.versionLinksForAsset(asset.id, scope.workspaceId, scope.ownerNamespace)
-  const link = links.find((item) => item.platformVersionId === submission.versionId)
-  if (!link) denySample()
-  if (!owned && referenced && reference.platformVersionId !== link.platformVersionId) denySample()
+  const sample = await resolveAuthorizedSample(store, scope, submission.assetId, submission.versionId)
   return {
     ocr: {
-      sample: {
-        assetVersionId: link.platformVersionId,
-        digest: link.sha256,
-        mediaType: normalizedContentType(link.contentType),
-      },
+      sample,
       frameTimeMs: submission.frameTimeMs,
       minConfidence: submission.minConfidence,
     },

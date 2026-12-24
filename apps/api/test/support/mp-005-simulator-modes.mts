@@ -1,4 +1,6 @@
-import { SimHttpError, type SimUsage } from './mp-005-simulator-types.mts'
+import type { SimUsage } from './mp-005-simulator-types.mts'
+import { invalidRequest, isRecord } from './mp-005-simulator-shared.mts'
+import { depthOutcome, validateDepthShape } from './mp-005-simulator-depth.mts'
 
 type SimModeStatus = 'succeeded' | 'failed' | 'interrupted'
 
@@ -40,14 +42,6 @@ const STREAM_USAGE: SimUsage = {
   providerFeeMicros: 9,
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function invalidRequest(): never {
-  throw new SimHttpError(400, 'INVALID_REQUEST')
-}
-
 function validConfidence(value: unknown): boolean {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 }
@@ -84,17 +78,34 @@ function validateModeShape(input: Record<string, unknown>): void {
   if (input.responseFormat !== undefined) validateResponseFormat(input.responseFormat)
   if (input.tools !== undefined) validateTools(input.tools)
   if (input.ocr !== undefined) validateOcrShape(input.ocr)
+  if (input.depth !== undefined) validateDepthShape(input.depth)
+}
+
+const MODE_CONFLICTS: readonly (readonly [string, string])[] = [
+  ['ocr', 'stream'],
+  ['ocr', 'responseFormat'],
+  ['ocr', 'tools'],
+  ['ocr', 'depth'],
+  ['depth', 'stream'],
+  ['depth', 'responseFormat'],
+  ['depth', 'tools'],
+  ['responseFormat', 'tools'],
+  ['stream', 'tools'],
+]
+
+function selectedModes(input: Record<string, unknown>, stream: boolean): Set<string> {
+  const modes = new Set<string>()
+  if (stream) modes.add('stream')
+  if (input.responseFormat !== undefined) modes.add('responseFormat')
+  if (input.tools !== undefined) modes.add('tools')
+  if (input.ocr !== undefined) modes.add('ocr')
+  if (input.depth !== undefined) modes.add('depth')
+  return modes
 }
 
 function validateModeCombination(input: Record<string, unknown>, stream: boolean): void {
-  if (
-    input.ocr !== undefined &&
-    (stream || input.responseFormat !== undefined || input.tools !== undefined)
-  ) {
-    invalidRequest()
-  }
-  if (input.responseFormat !== undefined && input.tools !== undefined) invalidRequest()
-  if (stream && input.tools !== undefined) invalidRequest()
+  const modes = selectedModes(input, stream)
+  if (MODE_CONFLICTS.some(([left, right]) => modes.has(left) && modes.has(right))) invalidRequest()
 }
 
 export function validateInvocationModes(input: Record<string, unknown>, streaming: boolean): void {
@@ -412,6 +423,7 @@ export function buildModeOutcome(
   input: Record<string, unknown>,
   modelId: string,
 ): SimModeOutcome | undefined {
+  if (input.depth !== undefined) return depthOutcome(modelId, input)
   if (input.ocr !== undefined) return ocrOutcome(modelId, input)
   if (input.responseFormat !== undefined) return formatOutcome(modelId, input)
   if (input.tools !== undefined) return toolOutcome(modelId, input)

@@ -30,6 +30,7 @@ export type LProfileSeed = {
   readonly purpose?: string
   readonly provider?: string
   readonly credentialAlias?: string
+  readonly capabilities?: string[]
   readonly parameters?: Record<string, SimParameterField>
 }
 
@@ -45,13 +46,42 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
     modelId: input.modelId,
     provider,
     credentialAlias,
-    capabilities: [purpose],
+    capabilities: input.capabilities ?? [purpose],
     parameters:
       input.parameters ??
       (purpose === 'vision.ocr'
         ? { language: { type: 'string', default: 'zh' } }
-        : { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }),
+        : purpose === 'vision.depth'
+          ? {}
+          : { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }),
   })
+}
+
+function depthSeeds(): LProfileSeed[] {
+  return [
+    { profileKey: 'depth-default', modelId: 'vendor-l-depth-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-text', modelId: 'vendor-l-depth-text-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-missing', modelId: 'vendor-l-depth-missing-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-gap', modelId: 'vendor-l-depth-gap-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-order', modelId: 'vendor-l-depth-order-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-values', modelId: 'vendor-l-depth-values-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-dims', modelId: 'vendor-l-depth-dims-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-async', modelId: 'vendor-l-depth-async-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-async-text', modelId: 'vendor-l-depth-async-text-v1', purpose: 'vision.depth' },
+    {
+      profileKey: 'depth-nocancel',
+      modelId: 'vendor-l-depth-no-cancel-async-v1',
+      purpose: 'vision.depth',
+    },
+    {
+      profileKey: 'depth-bailian',
+      modelId: 'vendor-l-depth-bailian-v1',
+      purpose: 'vision.depth',
+      provider: 'bailian',
+      credentialAlias: 'vendor-depth-bailian',
+      capabilities: ['vision.depth', 'depth.frame-sequence'],
+    },
+  ]
 }
 
 export function seedLProfiles(simulator: Mp005Simulator, ns: string): void {
@@ -101,6 +131,7 @@ export function seedLProfiles(simulator: Mp005Simulator, ns: string): void {
       provider: 'bailian',
       credentialAlias: 'vendor-ocr',
     },
+    ...depthSeeds(),
   ]
   for (const profile of profiles) seedLProfile(simulator, ns, profile)
 }

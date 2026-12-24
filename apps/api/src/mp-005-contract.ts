@@ -22,8 +22,8 @@ export type {
 } from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
-  version: '0.2.0',
-  sha256: 'a3f92e0d82c299d5dba39d8922a4fe3c1648433197b884a6a9193556ed50b372',
+  version: '0.3.0',
+  sha256: 'a927747f4a261260cf49ed06af43b1d5e4424bfcec71c6f76d6537119789bcec',
 } as const
 
 export const MP005_PATHS = {
@@ -66,6 +66,24 @@ export type ModelOcrSubmission = {
   readonly frameTimeMs: number
   readonly minConfidence: number
 }
+
+export type ModelDepthSubmission = {
+  readonly purpose: string
+  readonly profileKey: string
+  readonly idempotencyKey: string
+  readonly parameters: Record<string, unknown>
+  readonly assetId: string
+  readonly versionId: string
+  readonly frameCount: number
+  readonly frameIntervalMs: number
+}
+
+export const MP005_DEPTH_LIMITS = {
+  maxFrames: 1000,
+  maxFrameIntervalMs: 60_000,
+  maxDimension: 4096,
+  maxPixels: 65_536,
+} as const
 
 export type ModelCapabilitiesQuery = { readonly purpose?: string }
 
@@ -125,12 +143,12 @@ function validOcrInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 86_400_000
 }
 
-type OcrIdentity = Pick<
+type SampleIdentity = Pick<
   ModelOcrSubmission,
   'purpose' | 'profileKey' | 'idempotencyKey' | 'assetId' | 'versionId'
 >
 
-function parseOcrIdentity(body: Record<string, unknown>): OcrIdentity | undefined {
+function parseSampleIdentity(body: Record<string, unknown>): SampleIdentity | undefined {
   const { purpose, profileKey, idempotencyKey, assetId, versionId } = body
   if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
   if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
@@ -147,7 +165,7 @@ function validConfidence(value: unknown): value is number {
 
 export function parseOcrBody(body: unknown): ModelOcrSubmission | undefined {
   if (!isRecord(body) || !hasExactKeys(body, OCR_KEYS)) return undefined
-  const identity = parseOcrIdentity(body)
+  const identity = parseSampleIdentity(body)
   if (identity === undefined) return undefined
   if (!isRecord(body.parameters) || !validOcrInteger(body.frameTimeMs)) return undefined
   if (!validConfidence(body.minConfidence)) return undefined
@@ -157,6 +175,33 @@ export function parseOcrBody(body: unknown): ModelOcrSubmission | undefined {
     frameTimeMs: body.frameTimeMs,
     minConfidence: body.minConfidence,
   }
+}
+
+const DEPTH_KEYS = [
+  'purpose',
+  'profileKey',
+  'idempotencyKey',
+  'parameters',
+  'assetId',
+  'versionId',
+  'frameCount',
+  'frameIntervalMs',
+] as const
+
+function validBoundedInteger(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
+}
+
+export function parseDepthBody(body: unknown): ModelDepthSubmission | undefined {
+  if (!isRecord(body) || !hasExactKeys(body, DEPTH_KEYS)) return undefined
+  const identity = parseSampleIdentity(body)
+  if (identity === undefined) return undefined
+  if (!isRecord(body.parameters)) return undefined
+  const frameCount = body.frameCount
+  const frameIntervalMs = body.frameIntervalMs
+  if (!validBoundedInteger(frameCount, 1, MP005_DEPTH_LIMITS.maxFrames)) return undefined
+  if (!validBoundedInteger(frameIntervalMs, 1, MP005_DEPTH_LIMITS.maxFrameIntervalMs)) return undefined
+  return { ...identity, parameters: body.parameters, frameCount, frameIntervalMs }
 }
 
 export function parseInvocationId(value: unknown): string | undefined {

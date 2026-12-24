@@ -63,6 +63,13 @@ export class ModelGatewayController {
     )
   }
 
+  @Post(`${projectBase}/depth`)
+  depthProjectSample(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.depth_failed', () =>
+      this.models.depthProjectSample(projectRouteOf(request), request.body),
+    )
+  }
+
   @Get(`${base}/invocations/:invocationId`)
   getInvocation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'models.request_failed', () =>

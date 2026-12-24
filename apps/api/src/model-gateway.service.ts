@@ -7,12 +7,14 @@ import type { ModelRoute } from './model-route.js'
 import {
   isEmptyActionBody,
   parseCapabilitiesQuery,
+  parseDepthBody,
   parseInvocationBody,
   parseInvocationId,
   parseOcrBody,
   parseStreamingInvocationBody,
   platformTraceId,
 } from './mp-005-contract.js'
+import { parseDepthOutput, resolveDepthInput, type ModelDepthOutput } from './mp-005-depth.js'
 import { parseOcrOutput, resolveOcrInput, type ModelOcrOutput } from './mp-005-ocr.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import { currentTraceId } from './observability-context.js'
@@ -139,6 +141,56 @@ export class ModelGatewayService {
     return {
       status: result.replayed ? 200 : 202,
       body: { status: 'ok', replayed: result.replayed, invocation: result.invocation, ocr },
+    }
+  }
+
+  async depthProjectSample(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
+    const scope = await this.workbench.authorizeProjectScope(
+      {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action: 'models.invocations.depth',
+      },
+      true,
+    )
+    const parsed = parseDepthBody(body)
+    if (parsed === undefined) invalidInput()
+    const store = await this.assets.store()
+    const input = await resolveDepthInput(
+      store,
+      {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        projectId: scope.project.id,
+      },
+      parsed,
+    )
+    const caller: ModelGatewayCaller = {
+      ownerNamespace: scope.ownerNamespace,
+      actorId: scope.userId,
+    }
+    const result = await this.client().submitInvocation(
+      caller,
+      {
+        purpose: parsed.purpose,
+        profileKey: parsed.profileKey,
+        idempotencyKey: parsed.idempotencyKey,
+        parameters: parsed.parameters,
+        input,
+      },
+      this.trace(),
+    )
+    let depth: ModelDepthOutput | null = null
+    if (result.invocation.status === 'succeeded') {
+      const parsedOutput = parseDepthOutput(result.invocation.output, input.depth)
+      if (parsedOutput === undefined) responseInvalid()
+      depth = parsedOutput
+    }
+    return {
+      status: result.replayed ? 200 : 202,
+      body: { status: 'ok', replayed: result.replayed, invocation: result.invocation, depth },
     }
   }
 

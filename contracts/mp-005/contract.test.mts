@@ -45,7 +45,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交调用请求固定当前契约版本', () => {
   expect(doc.components.schemas.InvocationRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.2.0' } },
+    properties: { contractVersion: { const: '0.3.0' } },
   })
 })
 
@@ -206,7 +206,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(streamStateSchema({ complete: true, chunkCount: 1, extra: true })).toBe(false)
 
   const chunk = {
-    contractVersion: '0.2.0',
+    contractVersion: '0.3.0',
     traceId: 'trace-stream-01',
     invocationId: 'inv-1',
     index: 0,
@@ -219,7 +219,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(chunkEventSchema({ ...chunk, extra: true })).toBe(false)
 
   const completed = {
-    contractVersion: '0.2.0',
+    contractVersion: '0.3.0',
     traceId: 'trace-stream-01',
     replayed: false,
     invocation: { ...invocationExample.invocation, stream: { complete: true, chunkCount: 2 } },
@@ -231,7 +231,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(completedEventSchema({ ...completed, invocation: missingStream })).toBe(false)
 
   const failure = {
-    contractVersion: '0.2.0',
+    contractVersion: '0.3.0',
     traceId: 'trace-stream-01',
     code: 'MODEL_STREAM_INTERRUPTED',
     message: 'MODEL_STREAM_INTERRUPTED',
@@ -240,4 +240,71 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(errorEventSchema(failure)).toBe(true)
   expect(errorEventSchema({ ...failure, code: '' })).toBe(false)
   expect(errorEventSchema({ ...failure, retryable: 'no' })).toBe(false)
+})
+
+const depthInputSchema = compileNamed('DepthInput')
+const depthOutputSchema = compileNamed('DepthOutput')
+const depthFrameSchema = compileNamed('DepthFrame')
+
+const depthSubmit = doc.paths['/v1/models/invocations']!.post!.requestBody!.content['application/json']
+  .examples.submitDepth!.value as { input: { depth: Record<string, unknown> } }
+const depthInput = depthSubmit.input.depth
+const depthSample = depthInput.sample as Record<string, unknown>
+const depthFrame = { index: 0, timeMs: 0, width: 2, height: 2, depth: [0.1, 0.2, 0.3, 0.4] }
+
+test('深度请求固定视频样片版本与帧数、间隔和单帧数值边界', () => {
+  expect(depthInputSchema(depthInput)).toBe(true)
+  for (const bad of [
+    { ...depthInput, sample: { ...depthSample, mediaType: 'image/png' } },
+    { ...depthInput, sample: { ...depthSample, digest: 'A'.repeat(64) } },
+    { ...depthInput, sample: { ...depthSample, mediaType: 'VIDEO/MP4' } },
+    { ...depthInput, sample: { ...depthSample, extra: true } },
+    { ...depthInput, frameCount: 0 },
+    { ...depthInput, frameCount: 1001 },
+    { ...depthInput, frameCount: 1.5 },
+    { ...depthInput, frameIntervalMs: 0 },
+    { ...depthInput, frameIntervalMs: 60_001 },
+    { ...depthInput, extra: true },
+  ]) {
+    expect(depthInputSchema(bad)).toBe(false)
+  }
+  expect(depthFrameSchema(depthFrame)).toBe(true)
+  for (const bad of [
+    { ...depthFrame, index: -1 },
+    { ...depthFrame, timeMs: -1 },
+    { ...depthFrame, width: 0 },
+    { ...depthFrame, height: 4097 },
+    { ...depthFrame, depth: [] },
+    { ...depthFrame, depth: [0, 1.1] },
+    { ...depthFrame, depth: [-0.1, 0.5] },
+    { ...depthFrame, depth: [0, '0.5'] },
+    { ...depthFrame, extra: true },
+  ]) {
+    expect(depthFrameSchema(bad)).toBe(false)
+  }
+})
+
+test('深度回片固定连续帧、归一化输出与调用记录示例', () => {
+  const depthOutput = {
+    sample: depthSample,
+    frameCount: 3,
+    frameIntervalMs: 100,
+    frames: [0, 1, 2].map((index) => ({ ...depthFrame, index, timeMs: index * 100 })),
+  }
+  expect(depthOutputSchema(depthOutput)).toBe(true)
+  for (const bad of [
+    { ...depthOutput, sample: { ...depthSample, digest: 'A'.repeat(64) } },
+    { ...depthOutput, frameCount: 0 },
+    { ...depthOutput, frameIntervalMs: 60_001 },
+    { ...depthOutput, frames: [] },
+    { ...depthOutput, extra: true },
+  ]) {
+    expect(depthOutputSchema(bad)).toBe(false)
+  }
+  const depthView = doc.paths['/v1/models/invocations/{invocationId}']!.get!.responses['200']!.content[
+    'application/json'
+  ].examples.depthSucceeded!.value as { invocation: Record<string, unknown> }
+  expect(invocationSchema(depthView.invocation)).toBe(true)
+  expect(depthOutputSchema(depthView.invocation.output)).toBe(true)
+  expect(depthView.invocation).toMatchObject({ purpose: 'vision.depth', status: 'succeeded', stream: null })
 })
