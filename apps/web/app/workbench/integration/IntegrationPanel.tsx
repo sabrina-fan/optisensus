@@ -1,0 +1,256 @@
+'use client'
+
+import { useRouter } from 'next/navigation.js'
+import { useEffect, useState } from 'react'
+import {
+  createTask,
+  loadAssetPanel,
+  loadUsageSummary,
+  reconcileTask,
+} from '../../../lib/integration-client.ts'
+import type {
+  AssetPanelData,
+  CallResult,
+  IntegrationScope,
+  TaskSummary,
+  UsageSummary,
+  VersionView,
+} from '../../../lib/integration-types.ts'
+import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
+import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import { WorkbenchShell } from '../WorkbenchShell.tsx'
+import {
+  AssetSection,
+  IntegrationMeta,
+  TaskPanel,
+  type AssetViewState,
+  type IntegrationSelection,
+  type IntegrationUser,
+} from './IntegrationParts.tsx'
+
+export type InitialSelection = {
+  workspaceId?: string
+  workbench?: string
+  projectId?: string
+}
+
+type Router = ReturnType<typeof useRouter>
+
+type TaskFlowContext = {
+  scope: IntegrationScope
+  router: Router
+  setBusy: (value: boolean) => void
+  setError: (value: string) => void
+  setTask: (value: TaskSummary) => void
+  setUsage: (value: UsageSummary) => void
+}
+
+function pickWorkspace(workspaces: WorkspaceEntry[], id: string | undefined): WorkspaceEntry | undefined {
+  const candidates = workspaces.filter((workspace) => workspace.workbenches.length > 0)
+  return candidates.find((workspace) => workspace.id === id) ?? candidates[0]
+}
+
+function pickWorkbench(workspace: WorkspaceEntry, value: string | undefined): WorkbenchEntry | undefined {
+  return workspace.workbenches.find((entry) => entry.workbench === value) ?? workspace.workbenches[0]
+}
+
+function pickProject(workbench: WorkbenchEntry, id: string | undefined): ProjectSummary | undefined {
+  return workbench.projects.find((project) => project.id === id) ?? workbench.projects[0]
+}
+
+function resolveSelection(
+  workspaces: WorkspaceEntry[],
+  initial: InitialSelection,
+): IntegrationSelection | undefined {
+  const workspace = pickWorkspace(workspaces, initial.workspaceId)
+  if (!workspace) return undefined
+  const workbench = pickWorkbench(workspace, initial.workbench)
+  if (!workbench) return undefined
+  const project = pickProject(workbench, initial.projectId)
+  return project ? { workspace, workbench, project } : undefined
+}
+
+function scopeOf(selection: IntegrationSelection): IntegrationScope {
+  return {
+    workspaceId: selection.workspace.id,
+    workbench: selection.workbench.workbench,
+    projectId: selection.project.id,
+  }
+}
+
+function latestVersion(detail: AssetPanelData['detail']): VersionView | undefined {
+  return detail?.versions.at(-1)
+}
+
+async function createThenReconcile(
+  scope: IntegrationScope,
+  detail: AssetPanelData['detail'],
+): Promise<CallResult<TaskSummary>> {
+  const version = latestVersion(detail)
+  if (!detail || !version) return { kind: 'error', message: '缺少可用的合成样片版本' }
+  const created = await createTask(scope, detail.asset.id, version)
+  if (created.kind !== 'data') return created
+  return reconcileTask(scope, created.data.id)
+}
+
+async function runTaskFlow(
+  context: TaskFlowContext,
+  flow: () => Promise<CallResult<TaskSummary>>,
+): Promise<void> {
+  context.setBusy(true)
+  context.setError('')
+  try {
+    const result = await flow()
+    if (result.kind === 'redirect') {
+      context.router.replace(result.to)
+      return
+    }
+    if (result.kind === 'error') {
+      context.setError(result.message)
+      return
+    }
+    context.setTask(result.data)
+    const usage = await loadUsageSummary(context.scope, result.data.id)
+    if (usage.kind === 'redirect') {
+      context.router.replace(usage.to)
+      return
+    }
+    if (usage.kind === 'error') {
+      context.setError(usage.message)
+      return
+    }
+    context.setUsage(usage.data)
+  } finally {
+    context.setBusy(false)
+  }
+}
+
+function useAssetState(selection: IntegrationSelection, router: Router): AssetViewState {
+  const [state, setState] = useState<AssetViewState>({
+    loading: true,
+    error: '',
+    data: undefined,
+  })
+  const workspaceId = selection.workspace.id
+  const workbenchKey = selection.workbench.workbench
+  const projectId = selection.project.id
+  useEffect(() => {
+    let cancelled = false
+    setState({ loading: true, error: '', data: undefined })
+    void loadAssetPanel({ workspaceId, workbench: workbenchKey, projectId }).then((result) => {
+      if (cancelled) return
+      if (result.kind === 'redirect') {
+        router.replace(result.to)
+        return
+      }
+      if (result.kind === 'error') {
+        setState({ loading: false, error: result.message, data: undefined })
+        return
+      }
+      setState({ loading: false, error: '', data: result.data })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [workspaceId, workbenchKey, projectId, router])
+  return state
+}
+
+function useTaskFlow(selection: IntegrationSelection, detail: AssetPanelData['detail'], router: Router) {
+  const [task, setTask] = useState<TaskSummary | undefined>(undefined)
+  const [usage, setUsage] = useState<UsageSummary | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const selectionKey = `${selection.workspace.id}|${selection.workbench.workbench}|${selection.project.id}`
+  useEffect(() => {
+    setTask(undefined)
+    setUsage(undefined)
+    setError('')
+  }, [selectionKey])
+  const run = (flow: (scope: IntegrationScope) => Promise<CallResult<TaskSummary>>) => {
+    if (busy) return
+    const scope = scopeOf(selection)
+    const context: TaskFlowContext = { scope, router, setBusy, setError, setTask, setUsage }
+    void runTaskFlow(context, () => flow(scope))
+  }
+  const onCreate = () => {
+    if (!detail) {
+      setError('缺少可用的合成样片版本')
+      return
+    }
+    run((scope) => createThenReconcile(scope, detail))
+  }
+  const onReconcile = () => {
+    if (!task) return
+    run((scope) => reconcileTask(scope, task.id))
+  }
+  return { task, usage, busy, error, onCreate, onReconcile }
+}
+
+function IntegrationBody({ selection, user }: { selection: IntegrationSelection; user: IntegrationUser }) {
+  const router = useRouter()
+  const assetState = useAssetState(selection, router)
+  const flow = useTaskFlow(selection, assetState.data?.detail, router)
+  return (
+    <>
+      <IntegrationMeta user={user} selection={selection} />
+      <AssetSection state={assetState} />
+      <TaskPanel
+        task={flow.task}
+        usage={flow.usage}
+        busy={flow.busy}
+        error={flow.error}
+        canCreate={assetState.data?.detail !== undefined}
+        onCreate={flow.onCreate}
+        onReconcile={flow.onReconcile}
+      />
+    </>
+  )
+}
+
+export function IntegrationPanel({
+  user,
+  workspaces,
+  initial,
+}: {
+  user: IntegrationUser
+  workspaces: WorkspaceEntry[]
+  initial: InitialSelection
+}) {
+  const selection = resolveSelection(workspaces, initial)
+  const navigation = buildShellNavigation(workspaces)
+  const activeKey = selection
+    ? workbenchNavigationKey(selection.workspace.id, selection.workbench.workbench)
+    : 'integration'
+  return (
+    <WorkbenchShell
+      navigation={navigation}
+      activeKey={activeKey}
+      user={{ name: user.name, email: user.email }}
+    >
+      <section
+        className="os-card workbench-card integration-card"
+        data-testid="integration-page"
+        data-state={selection ? 'ready' : 'empty'}
+      >
+        <div className="head">
+          <div>
+            <p className="eyebrow">INTEGRATION · 本地合成联调</p>
+            <h1>本地合成联调入口</h1>
+            <p className="lede">
+              仅使用本机合成数据、本机模拟供应商与测试存储；不连接真实 COS、模型、付费任务或生产数据库。
+            </p>
+          </div>
+          <span className="gallery-auth-badge">本地合成 · {selection ? '已就绪' : '待准备'}</span>
+        </div>
+        {selection ? (
+          <IntegrationBody selection={selection} user={user} />
+        ) : (
+          <p className="integration-empty" data-testid="integration-empty">
+            当前账号暂无可用工作空间、工作台或项目。
+          </p>
+        )}
+      </section>
+    </WorkbenchShell>
+  )
+}

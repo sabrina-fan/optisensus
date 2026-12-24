@@ -1,0 +1,930 @@
+{
+  "testRunId": "base008-e2e07-b",
+  "target": "local-synthetic",
+  "kind": "optisensus-integration-pre-cleanup-evidence",
+  "generatedAt": "2026-12-24T21:17:32.441Z",
+  "baseRunId": "base008-e2e07",
+  "batch": "b",
+  "resources": {
+    "testRunId": "base008-e2e07-b",
+    "target": "local-synthetic",
+    "databaseName": "optisensus_test_int_d637875424e29b89",
+    "batchLabel": "intd637875424e2",
+    "postgresPort": 34966,
+    "redisPort": 34965,
+    "servicePorts": {
+      "platformApi": 59420,
+      "platformWorker": 59421,
+      "businessApi": 59422,
+      "web": 59423
+    },
+    "runtimeDatabaseName": "tc_platform_test_rd637875424e2",
+    "runtime": {
+      "queuePrefix": "platform:test:base008-e2e07-b:",
+      "namespacePrefix": "ns_base008-e2e07-b_",
+      "objectPrefix": "runtime/storage/objects/base008-e2e07-b/",
+      "recordPrefix": "integration:base008-e2e07-b:",
+      "storageRoot": "runtime/storage/objects/base008-e2e07-b",
+      "tmpDir": "runtime/tmp/base008-e2e07-b"
+    },
+    "workspaceControlFile": "control/keep-base008-e2e07-b.txt",
+    "scopes": [
+      {
+        "identityKey": "ic",
+        "email": "test-ic-owner@example.test",
+        "userId": "ATBCjiZCRMj6H2dXeUgKzbH73RlqUMm0",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-e2e07-b_ic",
+        "workspaceName": "合成联调空间·ic",
+        "ownerNamespace": "ns_base008-e2e07-b_ic_ic",
+        "projectId": "proj_base008-e2e07-b_ic_ic",
+        "projectName": "联调项目·ic·ic",
+        "assetId": "asset_base008-e2e07-b_ic_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_ic_ic_v1",
+            "sha256": "f802ea50d8ce610bd666fbb4b68e6329fa11cc8e93e7b603b9a869f5b9d352c1",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_ic_ic_v2",
+            "sha256": "f2eadd2d1cb21edf6413578edf89febaa8a06fd4264846dc83c84c4e53f7575f",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_ic_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_ic_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_ic_ic_v1"
+      },
+      {
+        "identityKey": "cy",
+        "email": "test-cy-owner@example.test",
+        "userId": "ExhrHEUsWBKHAqX1QQHbMhCIISJYZjGo",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-e2e07-b_cy",
+        "workspaceName": "合成联调空间·cy",
+        "ownerNamespace": "ns_base008-e2e07-b_cy_cy",
+        "projectId": "proj_base008-e2e07-b_cy_cy",
+        "projectName": "联调项目·cy·cy",
+        "assetId": "asset_base008-e2e07-b_cy_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_cy_cy_v1",
+            "sha256": "f90e782051bd6ae02a1d5df18a79baa1a690c5f343d492e02d69847ed98b418c",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_cy_cy_v2",
+            "sha256": "c119b75d125c00ca261b88270453875a5a0e22edbced00a917c34a854b7c3436",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_cy_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_cy_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_cy_cy_v1"
+      },
+      {
+        "identityKey": "jm",
+        "email": "test-jm-owner@example.test",
+        "userId": "jp6VtU7W0yj6PP8ARXU4edQ2UZcFekbb",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-e2e07-b_jm",
+        "workspaceName": "合成联调空间·jm",
+        "ownerNamespace": "ns_base008-e2e07-b_jm_jm",
+        "projectId": "proj_base008-e2e07-b_jm_jm",
+        "projectName": "联调项目·jm·jm",
+        "assetId": "asset_base008-e2e07-b_jm_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_jm_jm_v1",
+            "sha256": "d7e7740aac95cdddd00abdd599745ec2ecc440b3ad67a24f244ba086638a3ae0",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_jm_jm_v2",
+            "sha256": "df4ce6023dbd8ef8167429298c0874b6a14126c23e3a1dc23dc8e03a4ae693c2",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_jm_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_jm_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_jm_jm_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pXXbU4qRinmuNh6KH4GSi4N3Opq59UMU",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-e2e07-b_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-b_multi_ic",
+        "projectId": "proj_base008-e2e07-b_multi_ic",
+        "projectName": "联调项目·multi·ic",
+        "assetId": "asset_base008-e2e07-b_multi_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_multi_ic_v1",
+            "sha256": "0630cb3f28df31c837f1476f8776a5e41667994f625a0f9d6a01f7964e73fa18",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_multi_ic_v2",
+            "sha256": "502bce509371731473c26e01ab07013f9e1acb4afb3778f37a32e206d064888d",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_multi_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_multi_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_multi_ic_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pXXbU4qRinmuNh6KH4GSi4N3Opq59UMU",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-e2e07-b_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-b_multi_cy",
+        "projectId": "proj_base008-e2e07-b_multi_cy",
+        "projectName": "联调项目·multi·cy",
+        "assetId": "asset_base008-e2e07-b_multi_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_multi_cy_v1",
+            "sha256": "8dbb8d64a9cf07e7f7cc687e8d1d61a53d5029d46d10498dd7758bd5531d201b",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_multi_cy_v2",
+            "sha256": "31f554a238220481475d63e7d9349a84cd7c46974c0845a3929ad39f99b19a16",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_multi_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_multi_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_multi_cy_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pXXbU4qRinmuNh6KH4GSi4N3Opq59UMU",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-e2e07-b_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-b_multi_jm",
+        "projectId": "proj_base008-e2e07-b_multi_jm",
+        "projectName": "联调项目·multi·jm",
+        "assetId": "asset_base008-e2e07-b_multi_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-b_multi_jm_v1",
+            "sha256": "54f343a200f1e4e57ffbcb99ff5272b5f581ba44fd51b0585819cf6bc66d2f1a",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-b_multi_jm_v2",
+            "sha256": "2a761d8da4218bea927533b6d7158262b03b430dcd519bc4012270b05e59c924",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-b_multi_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-b_multi_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-b_multi_jm_v1"
+      }
+    ],
+    "users": {
+      "ic": "ATBCjiZCRMj6H2dXeUgKzbH73RlqUMm0",
+      "cy": "ExhrHEUsWBKHAqX1QQHbMhCIISJYZjGo",
+      "jm": "jp6VtU7W0yj6PP8ARXU4edQ2UZcFekbb",
+      "multi": "pXXbU4qRinmuNh6KH4GSi4N3Opq59UMU"
+    }
+  },
+  "idempotency": {
+    "testRunId": "base008-e2e07-b",
+    "reused": true,
+    "firstRuntimeReused": false,
+    "createdAuthUsers": 0,
+    "createdTotal": 0,
+    "createdRows": {
+      "workspaces": 0,
+      "memberships": 0,
+      "workbenchEntitlements": 0,
+      "projects": 0,
+      "assets": 0,
+      "assetVersionLinks": 0,
+      "assetReferences": 0,
+      "budgetAccounts": 0,
+      "pricingRules": 0,
+      "pricingRuleTerms": 0
+    },
+    "countsUnchanged": true,
+    "countsAfter": {
+      "authUsers": 5,
+      "workspaces": 5,
+      "memberships": 5,
+      "workbenchEntitlements": 9,
+      "projects": 8,
+      "assets": 8,
+      "assetVersionLinks": 14,
+      "assetReferences": 8,
+      "budgetAccounts": 14,
+      "pricingRules": 7,
+      "pricingRuleTerms": 14,
+      "businessTasks": 1,
+      "businessTaskEvents": 1,
+      "budgetReservations": 2,
+      "ledgerEntries": 5
+    },
+    "portsStable": true,
+    "databaseStable": true,
+    "runtimeStable": true,
+    "databaseName": "optisensus_test_int_d637875424e29b89"
+  },
+  "services": {
+    "order": [
+      {
+        "order": 1,
+        "name": "data-services",
+        "kind": "compose",
+        "status": "ready"
+      },
+      {
+        "order": 2,
+        "name": "platform-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 10174
+      },
+      {
+        "order": 3,
+        "name": "platform-worker",
+        "kind": "process",
+        "status": "started",
+        "pid": 10192
+      },
+      {
+        "order": 4,
+        "name": "business-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 10217
+      },
+      {
+        "order": 5,
+        "name": "business-worker",
+        "kind": "process",
+        "status": "not_applicable",
+        "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+      },
+      {
+        "order": 6,
+        "name": "optisensus-web",
+        "kind": "process",
+        "status": "started",
+        "pid": 10256
+      }
+    ],
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+          "releaseId": "02896cc90676",
+          "dirty": false,
+          "builtAt": "2026-12-24T19:42:29.806Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+            "releaseId": "02896cc90676",
+            "dirty": false,
+            "builtAt": "2026-12-24T19:42:30.404Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "urls": {
+      "platformApi": "http://127.0.0.1:59420",
+      "platformWorker": "http://127.0.0.1:59421",
+      "businessApi": "http://127.0.0.1:59422",
+      "web": "http://127.0.0.1:59423"
+    },
+    "pids": {
+      "platformApi": 10174,
+      "platformWorker": 10192,
+      "businessApi": 10217,
+      "web": 10256
+    }
+  },
+  "verification": {
+    "status": "ok",
+    "testRunId": "base008-e2e07-b",
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+          "releaseId": "02896cc90676",
+          "dirty": false,
+          "builtAt": "2026-12-24T19:42:29.806Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+            "releaseId": "02896cc90676",
+            "dirty": false,
+            "builtAt": "2026-12-24T19:42:30.404Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "identity": {
+      "probe": {
+        "anonymousStatus": 401,
+        "anonymousCode": "SERVICE_UNAUTHORIZED",
+        "subject": {
+          "issuer": "optisensus-api",
+          "audience": "tc-agent-runtime",
+          "clientId": "optisensus-business-api",
+          "environment": "test",
+          "tenantId": "synthetic-tenant",
+          "ownerNamespace": "ns_base008-e2e07-b_primary",
+          "actorId": "synthetic-primary-actor",
+          "scope": "platform.probe"
+        },
+        "probeOnlyStorageStatus": 403,
+        "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+      },
+      "primaryExecutionId": "run_86d22fcf-0678-4230-931a-58694a431945",
+      "secondExecutionId": "run_3bb1be86-21f5-41d1-a06d-667f64de5461",
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "ownReadStatus": 200,
+      "ownExecutionStatus": "queued",
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      },
+      "crossClaimStatus": 403,
+      "crossClaimCode": "FORBIDDEN"
+    },
+    "storage": {
+      "upload": {
+        "status": "ready",
+        "partSizeBytes": 8,
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+        "versionId": "av_df295b88-56de-4038-b59a-6aef59fbb078",
+        "replayStatus": 200,
+        "replaySameVersion": true,
+        "replayDeduplicated": false
+      },
+      "secondUpload": {
+        "status": "ready",
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+        "versionId": "av_04da4e36-7b06-4491-b4cb-b3710644ea85"
+      },
+      "read": {
+        "fullStatus": 200,
+        "fullMatches": true,
+        "rangeStatus": 206,
+        "rangeContentRange": "bytes 2-9/24",
+        "rangeMatches": true,
+        "outOfRangeStatus": 416,
+        "outOfRangeContentRange": "bytes */24",
+        "metadataStatus": 200,
+        "metadataState": "ready"
+      },
+      "write": {
+        "putStatus": 200,
+        "completeStatus": 201,
+        "versionId": "av_661183c4-6caa-47d5-b8de-63eebb08fa4f",
+        "status": "ready"
+      },
+      "cross": {
+        "secondReadsPrimaryStatus": 403,
+        "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+        "primaryReadsSecondStatus": 403,
+        "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+        "crossUploadStatus": 403,
+        "probeUploadStatus": 403,
+        "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+      }
+    }
+  },
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          59364,
+          59365,
+          59366,
+          59367
+        ],
+        "postgres": 34963,
+        "redis": 34962
+      },
+      "b": {
+        "service": [
+          59420,
+          59421,
+          59422,
+          59423
+        ],
+        "postgres": 34966,
+        "redis": 34965
+      }
+    }
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "base008-e2e07-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-e2e07-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-e2e07-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-e2e07-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-e2e07-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "base008-e2e07-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-e2e07-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-e2e07-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-e2e07-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-e2e07-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "preCleanupInspect": {
+    "summary": {
+      "testRunId": "base008-e2e07-b",
+      "databaseExists": true,
+      "controlsPass": true,
+      "runtimeCleaned": false,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 2,
+        "platformRecords": 2,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "storageFiles": 3,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:base008-e2e07-b"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:base008-e2e07-b"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:base008-e2e07-b"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:base008-e2e07-b"
+      },
+      "pass": true
+    }
+  },
+  "inspectedAt": "2026-12-24T21:17:32.441Z",
+  "failures": []
+}

@@ -1,0 +1,1378 @@
+{
+  "testRunId": "base008-e2e07-a",
+  "target": "local-synthetic",
+  "kind": "optisensus-integration-pre-cleanup-evidence",
+  "generatedAt": "2026-12-24T21:17:32.441Z",
+  "baseRunId": "base008-e2e07",
+  "batch": "a",
+  "resources": {
+    "testRunId": "base008-e2e07-a",
+    "target": "local-synthetic",
+    "databaseName": "optisensus_test_int_ff965a2f63bd4f3b",
+    "batchLabel": "intff965a2f63bd",
+    "postgresPort": 34963,
+    "redisPort": 34962,
+    "servicePorts": {
+      "platformApi": 59364,
+      "platformWorker": 59365,
+      "businessApi": 59366,
+      "web": 59367
+    },
+    "runtimeDatabaseName": "tc_platform_test_rff965a2f63bd",
+    "runtime": {
+      "queuePrefix": "platform:test:base008-e2e07-a:",
+      "namespacePrefix": "ns_base008-e2e07-a_",
+      "objectPrefix": "runtime/storage/objects/base008-e2e07-a/",
+      "recordPrefix": "integration:base008-e2e07-a:",
+      "storageRoot": "runtime/storage/objects/base008-e2e07-a",
+      "tmpDir": "runtime/tmp/base008-e2e07-a"
+    },
+    "workspaceControlFile": "control/keep-base008-e2e07-a.txt",
+    "scopes": [
+      {
+        "identityKey": "ic",
+        "email": "test-ic-owner@example.test",
+        "userId": "ANEl0bo5UURQLfqRLcEeJEoAVkqq3UKH",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-e2e07-a_ic",
+        "workspaceName": "合成联调空间·ic",
+        "ownerNamespace": "ns_base008-e2e07-a_ic_ic",
+        "projectId": "proj_base008-e2e07-a_ic_ic",
+        "projectName": "联调项目·ic·ic",
+        "assetId": "asset_base008-e2e07-a_ic_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_ic_ic_v1",
+            "sha256": "2f6bc6eb668d81f4cacec8540e630327d3f347171002b3ba4a1c7536fef2324e",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_ic_ic_v2",
+            "sha256": "718e21a48004bfb91488d8e1f95c8202178700cce381a8ee0489def71cab20d4",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_ic_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_ic_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_ic_ic_v1"
+      },
+      {
+        "identityKey": "cy",
+        "email": "test-cy-owner@example.test",
+        "userId": "uzb2qkY8w5a9aDZBh9Mii3DE9XRPpLJc",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-e2e07-a_cy",
+        "workspaceName": "合成联调空间·cy",
+        "ownerNamespace": "ns_base008-e2e07-a_cy_cy",
+        "projectId": "proj_base008-e2e07-a_cy_cy",
+        "projectName": "联调项目·cy·cy",
+        "assetId": "asset_base008-e2e07-a_cy_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_cy_cy_v1",
+            "sha256": "1368c003da5d83d958480261d03c85aaa8707fbd3f09bdbe48b25fd5679deffa",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_cy_cy_v2",
+            "sha256": "3cdd81fc5cfdb51fea29d01714b84e1f13a094aa80c3a3f1563776516e494222",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_cy_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_cy_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_cy_cy_v1"
+      },
+      {
+        "identityKey": "jm",
+        "email": "test-jm-owner@example.test",
+        "userId": "XEZ4lw7mdOlbRgQqFVaM3pdS0XTO8qWl",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-e2e07-a_jm",
+        "workspaceName": "合成联调空间·jm",
+        "ownerNamespace": "ns_base008-e2e07-a_jm_jm",
+        "projectId": "proj_base008-e2e07-a_jm_jm",
+        "projectName": "联调项目·jm·jm",
+        "assetId": "asset_base008-e2e07-a_jm_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_jm_jm_v1",
+            "sha256": "969d3d55c74b1105997fb214824af35d589315adf024943e2aff8cfc3402f734",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_jm_jm_v2",
+            "sha256": "4ab00d743a1b6e6e3a45401988735b917bcc1774ef26f5e30b6ff22229c6a132",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_jm_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_jm_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_jm_jm_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-e2e07-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+        "projectId": "proj_base008-e2e07-a_multi_ic",
+        "projectName": "联调项目·multi·ic",
+        "assetId": "asset_base008-e2e07-a_multi_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_multi_ic_v1",
+            "sha256": "98fcc1c7ef0c7ddaadea7dc966564805b39b4fbef6423d5f7ae9fbf8d3f1b53a",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_multi_ic_v2",
+            "sha256": "92e229fe1408c9ac887acb826a6954dde81f9e6a64017609a0929833914d785c",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_multi_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_multi_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_multi_ic_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-e2e07-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-a_multi_cy",
+        "projectId": "proj_base008-e2e07-a_multi_cy",
+        "projectName": "联调项目·multi·cy",
+        "assetId": "asset_base008-e2e07-a_multi_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_multi_cy_v1",
+            "sha256": "1338942433add3aacf258a076e011cc1dd622c9941561d6bf83686b6c118aadc",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_multi_cy_v2",
+            "sha256": "bb647dd54d89bb1f10b7f38245b471d2683dc64f4002d930d6543a7c3e7827de",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_multi_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_multi_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_multi_cy_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-e2e07-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-e2e07-a_multi_jm",
+        "projectId": "proj_base008-e2e07-a_multi_jm",
+        "projectName": "联调项目·multi·jm",
+        "assetId": "asset_base008-e2e07-a_multi_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-e2e07-a_multi_jm_v1",
+            "sha256": "7fe1d3880e64f5ba70a50c2ad1810817ccd5021785c163da8c1539aa82bfdba5",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-e2e07-a_multi_jm_v2",
+            "sha256": "f490fefe174f079f0aa35f0fccad2bce630032a1c6fda6aefec58ed812d81c67",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-e2e07-a_multi_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-e2e07-a_multi_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-e2e07-a_multi_jm_v1"
+      }
+    ],
+    "users": {
+      "ic": "ANEl0bo5UURQLfqRLcEeJEoAVkqq3UKH",
+      "cy": "uzb2qkY8w5a9aDZBh9Mii3DE9XRPpLJc",
+      "jm": "XEZ4lw7mdOlbRgQqFVaM3pdS0XTO8qWl",
+      "multi": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q"
+    }
+  },
+  "idempotency": {
+    "testRunId": "base008-e2e07-a",
+    "reused": true,
+    "firstRuntimeReused": false,
+    "createdAuthUsers": 0,
+    "createdTotal": 0,
+    "createdRows": {
+      "workspaces": 0,
+      "memberships": 0,
+      "workbenchEntitlements": 0,
+      "projects": 0,
+      "assets": 0,
+      "assetVersionLinks": 0,
+      "assetReferences": 0,
+      "budgetAccounts": 0,
+      "pricingRules": 0,
+      "pricingRuleTerms": 0
+    },
+    "countsUnchanged": true,
+    "countsAfter": {
+      "authUsers": 5,
+      "workspaces": 5,
+      "memberships": 5,
+      "workbenchEntitlements": 9,
+      "projects": 8,
+      "assets": 8,
+      "assetVersionLinks": 14,
+      "assetReferences": 8,
+      "budgetAccounts": 14,
+      "pricingRules": 7,
+      "pricingRuleTerms": 14,
+      "businessTasks": 1,
+      "businessTaskEvents": 1,
+      "budgetReservations": 2,
+      "ledgerEntries": 5
+    },
+    "portsStable": true,
+    "databaseStable": true,
+    "runtimeStable": true,
+    "databaseName": "optisensus_test_int_ff965a2f63bd4f3b"
+  },
+  "services": {
+    "order": [
+      {
+        "order": 1,
+        "name": "data-services",
+        "kind": "compose",
+        "status": "ready"
+      },
+      {
+        "order": 2,
+        "name": "platform-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 10128
+      },
+      {
+        "order": 3,
+        "name": "platform-worker",
+        "kind": "process",
+        "status": "started",
+        "pid": 10129
+      },
+      {
+        "order": 4,
+        "name": "business-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 10154
+      },
+      {
+        "order": 5,
+        "name": "business-worker",
+        "kind": "process",
+        "status": "not_applicable",
+        "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+      },
+      {
+        "order": 6,
+        "name": "optisensus-web",
+        "kind": "process",
+        "status": "started",
+        "pid": 10162
+      }
+    ],
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+          "releaseId": "02896cc90676",
+          "dirty": false,
+          "builtAt": "2026-12-24T19:42:29.806Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+            "releaseId": "02896cc90676",
+            "dirty": false,
+            "builtAt": "2026-12-24T19:42:30.404Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "urls": {
+      "platformApi": "http://127.0.0.1:59364",
+      "platformWorker": "http://127.0.0.1:59365",
+      "businessApi": "http://127.0.0.1:59366",
+      "web": "http://127.0.0.1:59367"
+    },
+    "pids": {
+      "platformApi": 10128,
+      "platformWorker": 10129,
+      "businessApi": 10154,
+      "web": 10162
+    }
+  },
+  "verification": {
+    "status": "ok",
+    "testRunId": "base008-e2e07-a",
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+          "releaseId": "02896cc90676",
+          "dirty": false,
+          "builtAt": "2026-12-24T19:42:29.806Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "02896cc9067643b0a529657191a6ff7d6c32e140",
+            "releaseId": "02896cc90676",
+            "dirty": false,
+            "builtAt": "2026-12-24T19:42:30.404Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "identity": {
+      "probe": {
+        "anonymousStatus": 401,
+        "anonymousCode": "SERVICE_UNAUTHORIZED",
+        "subject": {
+          "issuer": "optisensus-api",
+          "audience": "tc-agent-runtime",
+          "clientId": "optisensus-business-api",
+          "environment": "test",
+          "tenantId": "synthetic-tenant",
+          "ownerNamespace": "ns_base008-e2e07-a_primary",
+          "actorId": "synthetic-primary-actor",
+          "scope": "platform.probe"
+        },
+        "probeOnlyStorageStatus": 403,
+        "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+      },
+      "primaryExecutionId": "run_0b93202f-7547-4ece-9a13-e006ce29ff1f",
+      "secondExecutionId": "run_22868e4f-a1cf-44cd-8d35-0823a29d6d69",
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "ownReadStatus": 200,
+      "ownExecutionStatus": "queued",
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      },
+      "crossClaimStatus": 403,
+      "crossClaimCode": "FORBIDDEN"
+    },
+    "storage": {
+      "upload": {
+        "status": "ready",
+        "partSizeBytes": 8,
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+        "versionId": "av_cd1545a8-b879-469b-aa3d-3a14a5a29027",
+        "replayStatus": 200,
+        "replaySameVersion": true,
+        "replayDeduplicated": false
+      },
+      "secondUpload": {
+        "status": "ready",
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+        "versionId": "av_d5b9e86b-d628-4108-ae40-afea0a2b26ec"
+      },
+      "read": {
+        "fullStatus": 200,
+        "fullMatches": true,
+        "rangeStatus": 206,
+        "rangeContentRange": "bytes 2-9/24",
+        "rangeMatches": true,
+        "outOfRangeStatus": 416,
+        "outOfRangeContentRange": "bytes */24",
+        "metadataStatus": 200,
+        "metadataState": "ready"
+      },
+      "write": {
+        "putStatus": 200,
+        "completeStatus": 201,
+        "versionId": "av_bec2b799-f45f-4a40-8a21-7d8ebc4554c9",
+        "status": "ready"
+      },
+      "cross": {
+        "secondReadsPrimaryStatus": 403,
+        "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+        "primaryReadsSecondStatus": 403,
+        "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+        "crossUploadStatus": 403,
+        "probeUploadStatus": 403,
+        "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+      }
+    }
+  },
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          59364,
+          59365,
+          59366,
+          59367
+        ],
+        "postgres": 34963,
+        "redis": 34962
+      },
+      "b": {
+        "service": [
+          59420,
+          59421,
+          59422,
+          59423
+        ],
+        "postgres": 34966,
+        "redis": 34965
+      }
+    }
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "base008-e2e07-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-e2e07-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-e2e07-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-e2e07-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-e2e07-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "base008-e2e07-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-e2e07-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-e2e07-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-e2e07-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-e2e07-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "scope": {
+      "identityKey": "multi",
+      "email": "test-multi-owner@example.test",
+      "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+      "workspaceId": "ws_base008-e2e07-a_multi",
+      "workbench": "ic",
+      "projectId": "proj_base008-e2e07-a_multi_ic",
+      "assetId": "asset_base008-e2e07-a_multi_ic",
+      "assetName": "合成样片·同名异版",
+      "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+      "versions": [
+        {
+          "versionNumber": 1,
+          "versionId": "av_base008-e2e07-a_multi_ic_v1",
+          "sha256": "98fcc1c7ef0c7ddaadea7dc966564805b39b4fbef6423d5f7ae9fbf8d3f1b53a",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v1.png"
+        },
+        {
+          "versionNumber": 2,
+          "versionId": "av_base008-e2e07-a_multi_ic_v2",
+          "sha256": "92e229fe1408c9ac887acb826a6954dde81f9e6a64017609a0929833914d785c",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v2.png"
+        }
+      ]
+    },
+    "screenshots": {
+      "initial": "base-008-integration-initial.png",
+      "succeeded": "base-008-integration-succeeded.png"
+    },
+    "snapshot": {
+      "identity": {
+        "text": "测试·多工作台负责人（test-multi-owner@example.test）",
+        "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q"
+      },
+      "workspace": {
+        "text": "合成联调空间·multi · ws_base008-e2e07-a_multi",
+        "id": "ws_base008-e2e07-a_multi"
+      },
+      "workbench": {
+        "text": "IC 工作台 · ic",
+        "key": "ic"
+      },
+      "project": {
+        "text": "联调项目·multi·ic · proj_base008-e2e07-a_multi_ic",
+        "id": "proj_base008-e2e07-a_multi_ic"
+      },
+      "asset": {
+        "text": "合成样片·同名异版image · reference · 状态 active2 个版本v1synthetic-multi-ic-v1.pngav_base008-e2e07-a_multi_ic_v1sha256 · 98fcc1c7ef0c7ddaadea7dc966564805b39b4fbef6423d5f7ae9fbf8d3f1b53a24 字节 · image/pngv2synthetic-multi-ic-v2.png当前引用av_base008-e2e07-a_multi_ic_v2sha256 · 92e229fe1408c9ac887acb826a6954dde81f9e6a64017609a0929833914d785c24 字节 · image/png",
+        "id": "asset_base008-e2e07-a_multi_ic"
+      },
+      "versions": {
+        "v1": {
+          "text": "v1synthetic-multi-ic-v1.pngav_base008-e2e07-a_multi_ic_v1sha256 · 98fcc1c7ef0c7ddaadea7dc966564805b39b4fbef6423d5f7ae9fbf8d3f1b53a24 字节 · image/png",
+          "versionId": "av_base008-e2e07-a_multi_ic_v1"
+        },
+        "v2": {
+          "text": "v2synthetic-multi-ic-v2.png当前引用av_base008-e2e07-a_multi_ic_v2sha256 · 92e229fe1408c9ac887acb826a6954dde81f9e6a64017609a0929833914d785c24 字节 · image/png",
+          "versionId": "av_base008-e2e07-a_multi_ic_v2"
+        }
+      }
+    },
+    "task": {
+      "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+      "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+      "statusAfterDispatch": "accepted",
+      "usageIdAfterDispatch": "usage_63654541-7f88-4027-b86f-4872e29d5c53",
+      "handoff": {
+        "sourceObjectVersion": "obj-av_base008-e2e07-a_multi_ic_v2",
+        "writeContentType": "image/png",
+        "writeMaxBytes": 65536
+      }
+    },
+    "preProviderUsage": {
+      "status": "ok",
+      "totals": {
+        "limitAmount": 200000,
+        "reservedAmount": 1300,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 198700
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 2,
+        "ledgerEntries": 2
+      },
+      "accounts": [
+        {
+          "id": "bacct_base008-e2e07-a_multi_ic_compute_ms",
+          "unit": "compute_ms",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "limitAmount": 100000,
+          "reservedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99000
+        },
+        {
+          "id": "bacct_base008-e2e07-a_multi_ic_provider_fee_micros",
+          "unit": "provider_fee_micros",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "limitAmount": 100000,
+          "reservedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99700
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+          "unit": "compute_ms",
+          "status": "reserved",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "estimatedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        },
+        {
+          "id": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+          "unit": "provider_fee_micros",
+          "status": "reserved",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "estimatedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_83c76d4e-2514-4fc8-9996-d61bb78bf92a",
+          "unit": "compute_ms",
+          "kind": "reserve",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+          "reservationId": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+          "reason": null
+        },
+        {
+          "id": "bldg_f36d176c-8e4d-4cd1-9863-761b6cfb4d9b",
+          "unit": "provider_fee_micros",
+          "kind": "reserve",
+          "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+          "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+          "reservationId": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+          "reason": null
+        }
+      ]
+    },
+    "provider": {
+      "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+      "status": "succeeded",
+      "progress": 100,
+      "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53",
+      "attemptStatus": "active",
+      "progressStatus": "running",
+      "receipt": {
+        "duplicate": true,
+        "duplicateReplay": true
+      },
+      "output": {
+        "byteSize": 24,
+        "sha256": "0a9cc2a9b7058597d5914be475b958e66d47cf50d01fe7945caec43e73b6d163",
+        "contentType": "image/png",
+        "objectVersion": "out_base008-e2e07-a_c871bd",
+        "sourceObjectVersion": "obj-av_base008-e2e07-a_multi_ic_v2",
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "settled": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_base008-e2e07-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_base008-e2e07-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+            "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53"
+          },
+          {
+            "id": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+            "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_83c76d4e-2514-4fc8-9996-d61bb78bf92a",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "reason": null
+          },
+          {
+            "id": "bldg_f36d176c-8e4d-4cd1-9863-761b6cfb4d9b",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "reason": null
+          },
+          {
+            "id": "bldg_10115127-8f21-4a95-9816-f5a8d5d1507f",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "reason": null
+          },
+          {
+            "id": "bldg_419c400c-71b7-44e0-8df0-99589713d340",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "repeated": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_base008-e2e07-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_base008-e2e07-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+            "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53"
+          },
+          {
+            "id": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_fdc34711-7a4a-458d-af4e-e5c040c871bd",
+            "usageId": "usage_63654541-7f88-4027-b86f-4872e29d5c53"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_83c76d4e-2514-4fc8-9996-d61bb78bf92a",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "reason": null
+          },
+          {
+            "id": "bldg_f36d176c-8e4d-4cd1-9863-761b6cfb4d9b",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "reason": null
+          },
+          {
+            "id": "bldg_10115127-8f21-4a95-9816-f5a8d5d1507f",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_7b9b37f4-a61e-4cd0-a504-2ffa88e1ce43",
+            "reason": null
+          },
+          {
+            "id": "bldg_419c400c-71b7-44e0-8df0-99589713d340",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-e2e07-a_multi_ic",
+            "userId": "BotRpbbSYPdV4qI6Y5WKT9ESXPEd7y9q",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d7ea79c3-fe4a-4e30-90e8-8738dea40035",
+            "reservationId": "brsv_e566fd24-3129-47ae-b5a2-e027d3906947",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "blockedExternalHosts": []
+  },
+  "preCleanupInspect": {
+    "summary": {
+      "testRunId": "base008-e2e07-a",
+      "databaseExists": true,
+      "controlsPass": true,
+      "runtimeCleaned": false,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 3,
+        "platformRecords": 2,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "storageFiles": 3,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:base008-e2e07-a"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:base008-e2e07-a"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:base008-e2e07-a"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:base008-e2e07-a"
+      },
+      "pass": true
+    }
+  },
+  "inspectedAt": "2026-12-24T21:17:32.441Z",
+  "failures": []
+}
