@@ -155,6 +155,16 @@ export type ImportedCanvasProject = {
   document: CanvasDocument
 }
 
+export type ImportedCanvasArchiveProject = {
+  id: string
+  project: ImportedCanvasProject
+}
+
+export type ImportCanvasArchiveInput = {
+  scope: CanvasScope
+  projects: readonly ImportedCanvasArchiveProject[]
+}
+
 export type CanvasProjectStoreOptions = {
   now?: () => string
   nextId?: () => string

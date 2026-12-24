@@ -41,6 +41,7 @@ export type {
   CreateCanvasProjectInput,
   DeleteCanvasProjectInput,
   ExportCanvasPackageInput,
+  ImportedCanvasArchiveProject,
   ImportedCanvasProject,
   ImportCanvasPackageInput,
   ListCanvasProjectsInput,

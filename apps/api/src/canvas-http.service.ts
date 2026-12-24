@@ -1,12 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
+import { AssetDatabaseService } from './asset-database.service.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
+import { exportCanvasArchive as runCanvasArchiveExport } from './canvas-archive-export.ts'
+import { importCanvasArchive as runCanvasArchiveImport } from './canvas-archive-import.ts'
+import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
 import {
   parseCopyCanvasBody,
   parseCreateCanvasBody,
   parseDeleteCanvasBody,
   parseExportCanvasPackageBody,
+  parseImportCanvasArchiveBody,
   parseImportCanvasPackageBody,
   parseListCanvasesQuery,
   parseRenameCanvasBody,
@@ -14,6 +19,10 @@ import {
   type CanvasParseResult,
 } from './canvas-http-policy.js'
 import { CanvasError, type CanvasErrorCode, type CanvasScope } from './canvas/index.js'
+import { IdentityService } from './identity.service.js'
+import { parseImportArchive } from './imports/index.ts'
+import { PlatformAssetsClient } from './platform-assets.client.ts'
+import { resolveApiConfig } from './platform-readiness.ts'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
 export type CanvasRoute = {
@@ -48,7 +57,13 @@ export class CanvasService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(CanvasDatabaseService) private readonly database: CanvasDatabaseService,
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
+
+  private platform(): PlatformAssetsClient {
+    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
 
   async createCanvas(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'create_canvas', true, async (scope) => {
@@ -172,6 +187,77 @@ export class CanvasService {
     })
   }
 
+  async importCanvasArchive(route: CanvasRoute, body: unknown): Promise<AccessResult> {
+    return this.withScope(route, 'import_canvas_archive', true, async (scope) => {
+      const input = this.parse(parseImportCanvasArchiveBody(body), scope, 'import_canvas_archive')
+      const parsed = parseImportArchive(input.archive, {
+        workbench: 'ic',
+        fileName: input.fileName,
+        includeAccountData: false,
+        ...(input.archiveSha256 === undefined ? {} : { archiveSha256: input.archiveSha256 }),
+      })
+      const prepared = prepareCanvasArchiveImport(parsed)
+      if (!prepared.ok) {
+        this.auditRejected(scope, 'import_canvas_archive', 'CANVAS_ARCHIVE_REJECTED')
+        return prepared.result
+      }
+      const store = await this.database.store()
+      const assetStore = await this.assets.store()
+      const canvases = await runCanvasArchiveImport(
+        {
+          scope: { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace },
+          parsed: prepared.parsed,
+          projects: prepared.projects,
+          caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+        },
+        { canvasStore: store, assetStore, platform: this.platform() },
+      )
+      for (const canvas of canvases) {
+        this.audit(scope, 'import_canvas_archive', canvas.id, canvas.version)
+      }
+      return { status: 201, body: { status: 'ok', canvases, report: parsed.report } }
+    })
+  }
+
+  async exportCanvasArchive(route: CanvasRoute, canvasId: string): Promise<AccessResult> {
+    return this.withScope(route, 'export_canvas_archive', false, async (scope) => {
+      const store = await this.database.store()
+      const assetStore = await this.assets.store()
+      const exported = await runCanvasArchiveExport(
+        {
+          scope: canvasScopeOf(scope),
+          projectId: canvasId,
+          caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+        },
+        { canvasStore: store, assetStore, platform: this.platform() },
+      )
+      if (!exported.ok) {
+        if (exported.kind === 'too_large') {
+          this.auditRejected(scope, 'export_canvas_archive', 'CANVAS_ARCHIVE_TOO_LARGE')
+          return {
+            status: 413,
+            body: { code: 'CANVAS_ARCHIVE_TOO_LARGE', message: '画布归档超过大小上限' },
+          }
+        }
+        this.auditRejected(scope, 'export_canvas_archive', 'CANVAS_MEDIA_UNAVAILABLE')
+        return {
+          status: 409,
+          body: { code: 'CANVAS_MEDIA_UNAVAILABLE', message: '画布媒体无法导出', issues: exported.issues },
+        }
+      }
+      this.audit(scope, 'export_canvas_archive', exported.canvas.id, exported.canvas.version)
+      return {
+        status: 200,
+        body: exported.archive,
+        contentType: 'application/zip',
+        headers: {
+          'Content-Disposition': `attachment; filename="${exported.fileName}"`,
+          'X-Canvas-Version': String(exported.canvas.version),
+        },
+      }
+    })
+  }
+
   private async withScope<T extends AccessResult>(
     route: CanvasRoute,
     action: string,
@@ -240,6 +326,17 @@ export class CanvasService {
       workbench: scope.workbench,
       canvasId,
       version,
+    })
+  }
+
+  private auditRejected(scope: CanvasHttpScope, action: string, code: string): void {
+    this.guard.log('canvas.audit', {
+      outcome: 'rejected',
+      action,
+      userId: scope.userId,
+      workspaceId: scope.workspaceId,
+      workbench: scope.workbench,
+      code,
     })
   }
 }

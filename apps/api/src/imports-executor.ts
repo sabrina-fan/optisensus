@@ -45,7 +45,7 @@ export type ExecuteImportParams = {
   uploadPart?: UploadPartFn
 }
 
-async function uploadNewTargets(
+export async function uploadNewTargets(
   plan: ImportPlan,
   platform: ImportExecutionDeps['platform'],
   caller: PlatformCaller,
@@ -75,7 +75,7 @@ async function uploadNewTargets(
   }
 }
 
-async function acquireReferenceHolds(
+export async function acquireReferenceHolds(
   plan: ImportPlan,
   platform: ImportExecutionDeps['platform'],
   caller: PlatformCaller,

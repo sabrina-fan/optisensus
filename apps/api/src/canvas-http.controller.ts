@@ -52,6 +52,20 @@ export class CanvasController {
     )
   }
 
+  @Post(`${base}/archive/import`)
+  importCanvasArchive(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.importCanvasArchive(routeOf(request), request.body),
+    )
+  }
+
+  @Get(`${base}/:canvasId/archive`)
+  exportCanvasArchive(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.exportCanvasArchive(routeOf(request), routeParam(request, 'canvasId')),
+    )
+  }
+
   @Get(`${base}/:canvasId`)
   openCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

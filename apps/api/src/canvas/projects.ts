@@ -22,6 +22,7 @@ import type {
   CreateCanvasProjectInput,
   DeleteCanvasProjectInput,
   ExportCanvasPackageInput,
+  ImportCanvasArchiveInput,
   ImportCanvasPackageInput,
   ImportedCanvasProject,
   ListCanvasProjectsInput,
@@ -231,6 +232,30 @@ export class CanvasProjectStore {
     return prepared.map(projectView)
   }
 
+  importArchive(input: ImportCanvasArchiveInput): CanvasProject[] {
+    assertInputObject(input, '导入画布归档输入')
+    const scope = parseCanvasScope(input.scope)
+    requireCanvasWorkbench(scope)
+    if (!Array.isArray(input.projects)) failInput('导入画布归档列表必须是数组')
+    const now = this.timestamp()
+    const seen = new Set<string>()
+    const prepared = input.projects.map((entry) => {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        failInput('导入画布归档条目必须是对象')
+      }
+      const id = parseProjectId(entry.id)
+      if (seen.has(id)) failInput(`导入画布 ID 重复：${id}`)
+      seen.add(id)
+      if (this.projects.has(id)) fail('CANVAS_VERSION_CONFLICT', '画布项目 ID 已存在')
+      if (typeof entry.project !== 'object' || entry.project === null || Array.isArray(entry.project)) {
+        failInput('导入画布内容必须是对象')
+      }
+      return this.prepareImported(scope, entry.project, now, id)
+    })
+    for (const project of prepared) this.projects.set(project.id, project)
+    return prepared.map(projectView)
+  }
+
   exportPackage(input: ExportCanvasPackageInput): CanvasExportPackage {
     assertInputObject(input, '导出画布包输入')
     const scope = parseCanvasScope(input.scope)
@@ -241,9 +266,14 @@ export class CanvasProjectStore {
     return createCanvasExportPackage({ projects, exportedAt })
   }
 
-  private prepareImported(scope: CanvasScope, item: ImportedCanvasProject, now: string): StoredCanvasProject {
+  private prepareImported(
+    scope: CanvasScope,
+    item: ImportedCanvasProject,
+    now: string,
+    id: string = this.projectId(),
+  ): StoredCanvasProject {
     return {
-      id: this.projectId(),
+      id,
       scope: { ...scope },
       name: nameValue(item.name, '画布名称', internalFail),
       version: 1,

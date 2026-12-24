@@ -12,6 +12,7 @@ import {
   parseCanvasPackage,
   type CanvasExportPackage,
   type CanvasProject,
+  type ImportedCanvasArchiveProject,
   type CanvasProjectSummary,
   type CanvasScope,
 } from './canvas/index.js'
@@ -68,6 +69,10 @@ export type CanvasImportInput = {
   package: unknown
   mediaDigests?: unknown
 }
+type CanvasImportArchiveInput = {
+  scope: CanvasScope
+  projects: readonly ImportedCanvasArchiveProject[]
+}
 export type CanvasExportInput = {
   scope: CanvasScope
   projectIds?: unknown
@@ -83,6 +88,7 @@ export type CanvasStore = {
   copy(input: CanvasCopyInput): Promise<CanvasProject>
   softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
   importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
+  importArchive(input: CanvasImportArchiveInput): Promise<CanvasProject[]>
   exportPackage(input: CanvasExportInput): Promise<CanvasExportPackage>
   disconnect(): Promise<void>
 }
@@ -263,6 +269,44 @@ async function importCanvasPackage(
   return rows.map(projectView)
 }
 
+async function importCanvasArchive(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasImportArchiveInput,
+): Promise<CanvasProject[]> {
+  const scope = checkedScope(input.scope)
+  if (!Array.isArray(input.projects) || input.projects.length === 0) {
+    throw new CanvasError('INVALID_CANVAS_INPUT', '导入画布列表必须是非空数组')
+  }
+  const ids = new Set<string>()
+  const now = new Date()
+  const prepared = input.projects.map((item) => {
+    const id = parseProjectId(item.id)
+    if (ids.has(id)) {
+      throw new CanvasError('INVALID_CANVAS_INPUT', `导入画布 ID 重复：${id}`)
+    }
+    ids.add(id)
+    if (typeof item.project !== 'object' || item.project === null) {
+      throw new CanvasError('INVALID_CANVAS_INPUT', '导入画布内容必须是对象')
+    }
+    return importedRowData(scope, id, item.project, now)
+  })
+  const rows = await canvasClient.$transaction(async (transaction) => {
+    const existing = await transaction.canvasProject.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true },
+    })
+    if (existing.length > 0) {
+      throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目 ID 已存在')
+    }
+    const created: Row[] = []
+    for (const data of prepared) {
+      created.push(await transaction.canvasProject.create({ data }))
+    }
+    return created
+  })
+  return rows.map(projectView)
+}
+
 async function exportProjects(
   canvasClient: ConnectedBusinessClient,
   scope: CanvasScope,
@@ -313,6 +357,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     copy: (input) => copyCanvas(canvasClient, input),
     softDelete: (input) => softDeleteCanvas(canvasClient, input),
     importPackage: (input) => importCanvasPackage(canvasClient, input),
+    importArchive: (input) => importCanvasArchive(canvasClient, input),
     exportPackage: (input) => exportCanvasPackage(canvasClient, input),
     disconnect: () => canvasClient.$disconnect(),
   }

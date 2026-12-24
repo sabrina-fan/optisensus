@@ -1,0 +1,351 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { proxyCanvasArchiveToBusinessApi } from '../lib/canvas-archive-proxy.ts'
+import { jsonRequest, withUpstream } from './support/route-upstream.mts'
+
+const sessionCookie = 'better-auth.session_token=synthetic'
+const sameOriginHeaders = {
+  Origin: 'http://127.0.0.1',
+  'Sec-Fetch-Site': 'same-origin',
+}
+
+type UpstreamReply = {
+  status: number
+  headers?: Record<string, string | string[]>
+  body?: string
+}
+
+function jsonReply(status: number, body: unknown): UpstreamReply {
+  return {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+}
+
+function writeHeaders(): Record<string, string> {
+  return { ...sameOriginHeaders, Cookie: sessionCookie, 'Content-Type': 'application/json' }
+}
+
+function proxy(path: string, init?: RequestInit): Promise<Response> {
+  return proxyCanvasArchiveToBusinessApi(jsonRequest(path, init))
+}
+
+async function errorCodeOf(response: Response): Promise<string> {
+  return ((await response.json()) as { code: string }).code
+}
+
+test('IC-001-B 画布归档代理转发导出请求并返回安全 ZIP 响应头', async () => {
+  let observedCookie: string | undefined
+  let observedUrl: string | undefined
+  const zipBody = 'PK\u0003\u0004synthetic-archive'
+  await withUpstream(
+    (observation) => {
+      observedCookie = observation.cookie
+      observedUrl = observation.url
+      return {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="canvas-prj_1.zip"',
+          'X-Canvas-Version': '3',
+          'Cache-Control': 'public, max-age=999',
+          'Set-Cookie': 'leaked=1',
+          'X-Internal': 'secret',
+        },
+        body: zipBody,
+      }
+    },
+    async () => {
+      const response = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/archive?download=1', {
+        method: 'GET',
+        headers: {
+          Accept: 'application/zip',
+          Cookie: sessionCookie,
+          'User-Agent': 'synthetic-agent',
+        },
+      })
+      assert.equal(response.status, 200)
+      assert.equal(
+        observedUrl,
+        '/v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1/archive?download=1',
+      )
+      assert.equal(observedCookie, sessionCookie)
+      assert.equal(response.headers.get('content-type'), 'application/zip')
+      assert.equal(response.headers.get('content-disposition'), 'attachment; filename="canvas-prj_1.zip"')
+      assert.equal(response.headers.get('x-canvas-version'), '3')
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+      assert.equal(response.headers.get('set-cookie'), null)
+      assert.equal(response.headers.get('x-internal'), null)
+      assert.equal(await response.text(), zipBody)
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理转发导入正文并透传 422 报告', async () => {
+  let observedBody = ''
+  let observedContentType: string | undefined
+  const reportBody = JSON.stringify({
+    code: 'CANVAS_ARCHIVE_REJECTED',
+    message: '画布归档未通过校验',
+    report: {
+      ready: false,
+      findings: [
+        { code: 'MISSING_MEDIA', severity: 'error', message: '缺少媒体', location: 'projects.json' },
+      ],
+      missingMedia: [{ expectedPath: 'projects/legacy/files/audio_four.wav', reason: 'member_missing' }],
+    },
+  })
+  await withUpstream(
+    (observation) => {
+      observedBody = observation.body
+      observedContentType = observation.contentType
+      return {
+        status: 422,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: reportBody,
+      }
+    },
+    async () => {
+      const payload = JSON.stringify({
+        archiveBase64: 'UEsDBA==',
+        fileName: 'fixture.zip',
+        archiveSha256: 'a'.repeat(64),
+      })
+      const response = await proxy('/api/ic/canvas/ws_1/canvases/archive/import', {
+        method: 'POST',
+        headers: writeHeaders(),
+        body: payload,
+      })
+      assert.equal(response.status, 422)
+      assert.equal(observedBody, payload)
+      assert.equal(observedContentType, 'application/json')
+      const parsed = (await response.json()) as {
+        code: string
+        report: { ready: boolean; missingMedia: Array<{ expectedPath: string }> }
+      }
+      assert.equal(parsed.code, 'CANVAS_ARCHIVE_REJECTED')
+      assert.equal(parsed.report.ready, false)
+      assert.equal(parsed.report.missingMedia[0]?.expectedPath, 'projects/legacy/files/audio_four.wav')
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理映射列表、改名与文档保存请求', async () => {
+  const observations: { method: string | undefined; url: string | undefined }[] = []
+  const replies = [
+    jsonReply(200, { status: 'ok', canvases: [] }),
+    jsonReply(200, { status: 'ok', canvas: { id: 'prj_1' } }),
+    jsonReply(200, { status: 'ok', canvas: { id: 'prj_1', version: 2 } }),
+  ]
+  await withUpstream(
+    (observation) => {
+      observations.push({ method: observation.method, url: observation.url })
+      return replies.shift() ?? { status: 500 }
+    },
+    async () => {
+      const list = await proxy('/api/ic/canvas/ws_1/canvases?includeDeleted=true', {
+        method: 'GET',
+        headers: { Cookie: sessionCookie },
+      })
+      assert.equal(list.status, 200)
+      const rename = await proxy('/api/ic/canvas/ws_1/canvases/prj_1', {
+        method: 'PATCH',
+        headers: writeHeaders(),
+        body: JSON.stringify({ expectedVersion: 1, name: '新名称' }),
+      })
+      assert.equal(rename.status, 200)
+      const save = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/document', {
+        method: 'PUT',
+        headers: writeHeaders(),
+        body: JSON.stringify({
+          expectedVersion: 1,
+          document: { viewport: { x: 0, y: 0, k: 0.5 } },
+        }),
+      })
+      assert.equal(save.status, 200)
+      assert.deepEqual(
+        observations.map((item) => `${item.method} ${item.url}`),
+        [
+          'GET /v1/workbench/workspaces/ws_1/workbenches/ic/canvases?includeDeleted=true',
+          'PATCH /v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1',
+          'PUT /v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1/document',
+        ],
+      )
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理透传媒体冲突响应', async () => {
+  const reply = jsonReply(409, {
+    code: 'CANVAS_MEDIA_UNAVAILABLE',
+    message: '画布媒体无法导出',
+    issues: [
+      {
+        storageKey: 'video:one',
+        path: 'projects/a.mp4',
+        code: 'MEDIA_VERSION_NOT_FOUND',
+        message: '媒体版本不可用',
+      },
+    ],
+  })
+  await withUpstream(
+    () => reply,
+    async () => {
+      const conflict = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/archive', {
+        method: 'GET',
+        headers: { Accept: 'application/zip', Cookie: sessionCookie },
+      })
+      assert.equal(conflict.status, 409)
+      assert.equal(conflict.headers.get('content-type'), 'application/json; charset=utf-8')
+      const body = (await conflict.json()) as { issues: Array<{ code: string }> }
+      assert.equal(body.issues[0]?.code, 'MEDIA_VERSION_NOT_FOUND')
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理拒绝跨源写请求', async () => {
+  let upstreamCalls = 0
+  await withUpstream(
+    () => {
+      upstreamCalls += 1
+      return jsonReply(200, { status: 'ok' })
+    },
+    async () => {
+      const crossOrigin = await proxy('/api/ic/canvas/ws_1/canvases/archive/import', {
+        method: 'POST',
+        headers: {
+          Origin: 'http://evil.example.test',
+          'Sec-Fetch-Site': 'cross-site',
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      })
+      assert.equal(crossOrigin.status, 403)
+      assert.equal(await errorCodeOf(crossOrigin), 'CANVAS_ARCHIVE_ORIGIN_FORBIDDEN')
+
+      const crossSite = await proxy('/api/ic/canvas/ws_1/canvases/prj_1', {
+        method: 'PATCH',
+        headers: { 'Sec-Fetch-Site': 'cross-site', 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      assert.equal(crossSite.status, 403)
+      assert.equal(upstreamCalls, 0)
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理拒绝非法路径、不支持方法与超限正文', async () => {
+  let upstreamCalls = 0
+  const largeLength = String(92 * 1024 * 1024 + 1)
+  await withUpstream(
+    () => {
+      upstreamCalls += 1
+      return jsonReply(200, { status: 'ok' })
+    },
+    async () => {
+      for (const path of [
+        '/api/ic/canvas/ws_1',
+        '/api/ic/canvas/ws_1/other',
+        '/api/ic/canvas/ws_1/canvases/archive',
+        '/api/ic/canvas/ws_1/canvases/%2e%2e/archive',
+        '/api/ic/canvas/ws_1/canvases/prj_1/%2Farchive',
+        '/api/ic/canvas/ws_1/canvases/prj_1/archive/extra',
+        '/api/ic/canvas/ws_1/canvases/prj_1/unknown',
+        '/api/ic/canvas/ws_1/canvases/archive/other',
+      ]) {
+        const response = await proxy(path)
+        assert.equal(response.status, 400, path)
+        assert.equal(await errorCodeOf(response), 'CANVAS_ARCHIVE_INVALID_PATH')
+      }
+
+      for (const method of ['OPTIONS', 'HEAD']) {
+        const response = await proxy('/api/ic/canvas/ws_1/canvases', { method })
+        assert.equal(response.status, 405)
+        assert.equal(response.headers.get('allow'), 'GET, POST, PATCH, PUT, DELETE')
+        assert.equal(await errorCodeOf(response), 'CANVAS_ARCHIVE_METHOD_NOT_ALLOWED')
+      }
+
+      const oversized = await proxy('/api/ic/canvas/ws_1/canvases/archive/import', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': largeLength,
+        },
+      })
+      assert.equal(oversized.status, 413)
+      assert.equal(await errorCodeOf(oversized), 'CANVAS_ARCHIVE_PAYLOAD_TOO_LARGE')
+      assert.equal(upstreamCalls, 0)
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理对上游异常响应返回受控错误', async () => {
+  const replies: UpstreamReply[] = [
+    jsonReply(500, { code: 'INTERNAL' }),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'text/html' },
+      body: '<html>unexpected</html>',
+    },
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: '[]',
+    },
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"status":"ok"}',
+    },
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': 'attachment; filename="../../evil.zip"',
+        'X-Canvas-Version': '1',
+      },
+      body: 'PK\u0003\u0004',
+    },
+  ]
+  await withUpstream(
+    () => replies.shift() ?? { status: 500 },
+    async () => {
+      const failed = await proxy('/api/ic/canvas/ws_1/canvases')
+      assert.equal(failed.status, 503)
+      assert.equal(await errorCodeOf(failed), 'CANVAS_ARCHIVE_UPSTREAM_UNAVAILABLE')
+
+      const html = await proxy('/api/ic/canvas/ws_1/canvases')
+      assert.equal(html.status, 502)
+      assert.equal(await errorCodeOf(html), 'CANVAS_ARCHIVE_UPSTREAM_RESPONSE_INVALID')
+
+      const arrayBody = await proxy('/api/ic/canvas/ws_1/canvases')
+      assert.equal(arrayBody.status, 502)
+
+      const notZip = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/archive')
+      assert.equal(notZip.status, 502)
+      assert.equal(await errorCodeOf(notZip), 'CANVAS_ARCHIVE_UPSTREAM_RESPONSE_INVALID')
+
+      const unsafeDisposition = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/archive')
+      assert.equal(unsafeDisposition.status, 502)
+    },
+  )
+})
+
+test('IC-001-B 画布归档代理对不可达上游返回 503', async () => {
+  const previous = process.env.OPTISENSUS_API_BASE_URL
+  process.env.OPTISENSUS_API_BASE_URL = 'http://127.0.0.1:1'
+  try {
+    const unavailable = await proxy('/api/ic/canvas/ws_1/canvases')
+    assert.equal(unavailable.status, 503)
+    assert.equal(await errorCodeOf(unavailable), 'CANVAS_ARCHIVE_UPSTREAM_UNAVAILABLE')
+  } finally {
+    if (previous === undefined) delete process.env.OPTISENSUS_API_BASE_URL
+    else process.env.OPTISENSUS_API_BASE_URL = previous
+  }
+})

@@ -2,13 +2,12 @@ import { addDigestMismatch, addError, addUnparseableField, type ImportContext } 
 import { readJsonMember } from './json.ts'
 import { buildMedia, sourceFilesFor, type MediaUsage } from './media.ts'
 import { scanStructuredLocalPaths, sanitizeValue, sanitizedForDigest } from './security.ts'
-import type { ParsedFormatProjects, ParsedImportProject } from './types.ts'
+import type { ParsedArchiveFile, ParsedFormatProjects, ParsedImportProject } from './types.ts'
 import {
   basenameOf,
   canonicalJson,
   isIdentifierValue,
   isNonEmptyString,
-  isPositiveInteger,
   isRecord,
   isSha256Hex,
   isTimestampString,
@@ -161,14 +160,18 @@ function verifyIcFile(ctx: ImportContext, file: IcFile, baseSuffix: string): voi
   }
 }
 
+function isPositiveDimension(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
 function validateIcNodeGeometry(ctx: ImportContext, node: Record<string, unknown>, locator: string): void {
   if (node.position !== undefined && !isRecord(node.position)) {
     addUnparseableField(ctx, `${locator}.position`, '节点位置无效')
   }
-  if (node.width !== undefined && !isPositiveInteger(node.width)) {
+  if (node.width !== undefined && !isPositiveDimension(node.width)) {
     addUnparseableField(ctx, `${locator}.width`, '节点宽度无效')
   }
-  if (node.height !== undefined && !isPositiveInteger(node.height)) {
+  if (node.height !== undefined && !isPositiveDimension(node.height)) {
     addUnparseableField(ctx, `${locator}.height`, '节点高度无效')
   }
   if (node.metadata !== undefined && !isRecord(node.metadata)) {
@@ -324,6 +327,22 @@ function collectUnusedIcFiles(
   }
 }
 
+function archiveFilesOf(ctx: ImportContext, files: IcFilesResult): ParsedArchiveFile[] {
+  const result: ParsedArchiveFile[] = []
+  for (const file of files.files) {
+    const data = ctx.members.get(file.path)
+    if (data === undefined) continue
+    result.push({
+      storageKey: file.storageKey,
+      path: file.path,
+      mimeType: file.mimeType,
+      bytes: data.length,
+      sha256: sha256Hex(data),
+    })
+  }
+  return result
+}
+
 function parseIcProject(ctx: ImportContext, raw: unknown, baseSuffix: string): ParsedImportProject | null {
   if (!isRecord(raw) || !isRecord(raw.project)) {
     addUnparseableField(ctx, locationOf(MANIFEST, baseSuffix), '项目条目必须包含 project 对象')
@@ -362,6 +381,7 @@ function parseIcProject(ctx: ImportContext, raw: unknown, baseSuffix: string): P
     media,
     references,
     sourceFiles: sourceFilesFor(ctx, new Set([MANIFEST])),
+    archiveFiles: archiveFilesOf(ctx, files),
   }
 }
 

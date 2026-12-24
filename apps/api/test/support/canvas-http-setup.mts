@@ -9,18 +9,26 @@ import {
   adminToken,
   identityConfig,
   privatePem,
+  publicKey,
   sessionSecret,
   syntheticDatabaseName,
   type FlowContext,
 } from './identity-http-fixtures.mts'
+import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
 
 export type CanvasApiHarness = {
   readonly ctx: FlowContext
+  readonly platform: AssetsPlatformStub | undefined
   restart(): Promise<FlowContext>
   stop(): Promise<void>
+}
+
+export type CanvasApiHarnessOptions = {
+  withPlatform?: boolean
+  readGrantTtlSeconds?: number
 }
 
 type StartedApi = { running: RunningProcess; base: string }
@@ -38,23 +46,49 @@ function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   }
 }
 
-async function startCanvasApi(env: Record<string, string>): Promise<StartedApi> {
+function platformEnv(platformUrl: string): Record<string, string> {
+  return {
+    TC_PLATFORM_BASE_URL: platformUrl,
+    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
+    OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: identityConfig.tenantId,
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
+    OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+  }
+}
+
+async function startCanvasApi(
+  env: Record<string, string>,
+  platformUrl: string | undefined,
+): Promise<StartedApi> {
+  const merged = platformUrl === undefined ? env : { ...env, ...platformEnv(platformUrl) }
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, env),
+    env: (port) => apiEnv(port, merged),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: '画布 API',
   })
   return { running: started.running, base: `http://127.0.0.1:${started.port}` }
 }
 
-function contextFor(base: string, space: TestSpace, running: RunningProcess): FlowContext {
+function contextFor(
+  base: string,
+  space: TestSpace,
+  running: RunningProcess,
+  withPlatform: boolean,
+): FlowContext {
   return {
     client: createApiClient(base),
     authUrl: space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
     identityUrl: space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: identityConfig,
+    identity: withPlatform ? { ...identityConfig, environment: 'test' } : identityConfig,
     probes: [],
     output: () => running.output(),
     adminToken,
@@ -63,7 +97,21 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
   }
 }
 
-export async function startCanvasApiHarness(): Promise<CanvasApiHarness> {
+export async function startCanvasApiHarness(
+  options: CanvasApiHarnessOptions = {},
+): Promise<CanvasApiHarness> {
+  const withPlatform = options.withPlatform === true
+  const platform = withPlatform
+    ? await startAssetsPlatformStub({
+        ...identityConfig,
+        environment: 'test',
+        publicKey,
+        partSizeBytes: 8,
+        ...(options.readGrantTtlSeconds === undefined
+          ? {}
+          : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
+      })
+    : undefined
   const container = await startTestPostgres()
   const passwords: RolePasswords = createRolePasswords()
   const space = await provisionTestSpace({
@@ -72,17 +120,19 @@ export async function startCanvasApiHarness(): Promise<CanvasApiHarness> {
     passwords,
     batch: syntheticBatch('canvas'),
   })
-  let started = await startCanvasApi(space.runtimeEnv)
-  const ctx = contextFor(started.base, space, started.running)
+  let started = await startCanvasApi(space.runtimeEnv, platform?.url)
+  const ctx = contextFor(started.base, space, started.running, withPlatform)
   return {
     ctx,
+    platform,
     async restart() {
       await started.running.stop()
-      started = await startCanvasApi(space.runtimeEnv)
-      return contextFor(started.base, space, started.running)
+      started = await startCanvasApi(space.runtimeEnv, platform?.url)
+      return contextFor(started.base, space, started.running, withPlatform)
     },
     async stop() {
       await started.running.stop().catch(() => undefined)
+      await platform?.close().catch(() => undefined)
       await container.stop().catch(() => undefined)
     },
   }
