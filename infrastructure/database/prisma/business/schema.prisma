@@ -428,3 +428,93 @@ model DeliveryDownloadGrant {
   @@map("delivery_download_grants")
   @@schema("business")
 }
+
+model GalleryEntry {
+  id               String    @id
+  workspaceId      String    @map("workspace_id")
+  ownerNamespace   String    @map("owner_namespace")
+  workbench        String
+  entryKey         String    @map("entry_key")
+  library          String
+  kind             String
+  name             String
+  family           String
+  note             String
+  coverSource      String    @map("cover_source")
+  previewSource    String?   @map("preview_source")
+  licenseStatus    String    @map("license_status")
+  licenseScope     String    @map("license_scope")
+  licenseId        String?   @map("license_id")
+  licenseExpiresAt DateTime? @map("license_expires_at")
+  createdByUserId  String    @map("created_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, entryKey])
+  @@index([workspaceId, ownerNamespace, workbench, library, kind])
+  @@map("gallery_entries")
+  @@schema("business")
+}
+
+model GalleryHistoryClip {
+  id               String    @id
+  workspaceId      String    @map("workspace_id")
+  ownerNamespace   String    @map("owner_namespace")
+  workbench        String
+  projectId        String    @map("project_id")
+  title            String
+  version          Int
+  status           String    @default("ready")
+  licenseStatus    String    @map("license_status")
+  licenseScope     String    @map("license_scope")
+  licenseId        String?   @map("license_id")
+  licenseExpiresAt DateTime? @map("license_expires_at")
+  createdByUserId  String    @map("created_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt])
+  @@map("gallery_history_clips")
+  @@schema("business")
+}
+
+model GalleryTask {
+  id                   String   @id
+  workspaceId          String   @map("workspace_id")
+  ownerNamespace       String   @map("owner_namespace")
+  workbench            String
+  projectId            String   @map("project_id")
+  title                String
+  templateId           String   @map("template_id")
+  templateVersion      Int      @map("template_version")
+  templateSnapshotHash String   @map("template_snapshot_hash")
+  templateFrozen       Json     @map("template_frozen")
+  createdByUserId      String   @map("created_by_user_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt])
+  @@map("gallery_tasks")
+  @@schema("business")
+}
+
+model GalleryTaskItem {
+  id              String   @id
+  taskId          String   @map("task_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  position        Int
+  itemKey         String   @map("item_key")
+  label           String
+  bindingKind     String   @map("binding_kind")
+  sourceId        String?  @map("source_id")
+  binding         Json
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([taskId, itemKey])
+  @@unique([taskId, position])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, taskId])
+  @@map("gallery_task_items")
+  @@schema("business")
+}

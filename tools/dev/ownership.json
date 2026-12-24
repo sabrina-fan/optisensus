@@ -202,6 +202,34 @@
       "table": "delivery_download_grants",
       "model": "deliveryDownloadGrant",
       "role": "delivery_app"
+    },
+    {
+      "owner": "platform/gallery",
+      "schema": "business",
+      "table": "gallery_entries",
+      "model": "galleryEntry",
+      "role": "gallery_app"
+    },
+    {
+      "owner": "platform/gallery",
+      "schema": "business",
+      "table": "gallery_history_clips",
+      "model": "galleryHistoryClip",
+      "role": "gallery_app"
+    },
+    {
+      "owner": "platform/gallery",
+      "schema": "business",
+      "table": "gallery_tasks",
+      "model": "galleryTask",
+      "role": "gallery_app"
+    },
+    {
+      "owner": "platform/gallery",
+      "schema": "business",
+      "table": "gallery_task_items",
+      "model": "galleryTaskItem",
+      "role": "gallery_app"
     }
   ],
   "sources": {
@@ -243,6 +271,9 @@
     "platform/delivery": [
       "apps/api/src/delivery-store.ts",
       "apps/api/src/delivery-store-ops.ts"
+    ],
+    "platform/gallery": [
+      "apps/api/src/gallery-store.ts"
     ]
   },
   "boundaries": {
@@ -255,7 +286,9 @@
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
-      "infrastructure/database/src/fixture-imports.mts"
+      "infrastructure/database/src/fixture-imports.mts",
+      "infrastructure/database/src/fixture-auth.mts",
+      "infrastructure/database/src/fixture-gallery.mts"
     ],
     "test": [
       "infrastructure/database/support/",

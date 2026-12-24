@@ -56,6 +56,8 @@ type DatabaseUrls = {
   projectUrl: string
   assetsUrl: string
   deliveryUrl: string
+  templatesUrl: string
+  galleryUrl: string
 }
 
 function apiEnv(
@@ -76,6 +78,8 @@ function apiEnv(
     OPTISENSUS_PROJECT_DATABASE_URL: databases.projectUrl,
     OPTISENSUS_ASSETS_DATABASE_URL: databases.assetsUrl,
     OPTISENSUS_DELIVERY_DATABASE_URL: databases.deliveryUrl,
+    OPTISENSUS_TEMPLATES_DATABASE_URL: databases.templatesUrl,
+    OPTISENSUS_GALLERY_DATABASE_URL: databases.galleryUrl,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${webPort}`,
@@ -146,10 +150,12 @@ async function provisionDatabases(container: TestPostgres): Promise<DatabaseUrls
   const projectUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
   const assetsUrl = space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL
   const deliveryUrl = space.runtimeEnv.OPTISENSUS_DELIVERY_DATABASE_URL
-  if (!authUrl || !identityUrl || !projectUrl || !assetsUrl || !deliveryUrl) {
+  const templatesUrl = space.runtimeEnv.OPTISENSUS_TEMPLATES_DATABASE_URL
+  const galleryUrl = space.runtimeEnv.OPTISENSUS_GALLERY_DATABASE_URL
+  if (!authUrl || !identityUrl || !projectUrl || !assetsUrl || !deliveryUrl || !templatesUrl || !galleryUrl) {
     throw new Error('测试空间应提供认证与业务数据库连接')
   }
-  return { authUrl, identityUrl, projectUrl, assetsUrl, deliveryUrl }
+  return { authUrl, identityUrl, projectUrl, assetsUrl, deliveryUrl, templatesUrl, galleryUrl }
 }
 
 async function cleanupStarted(

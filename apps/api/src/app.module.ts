@@ -17,6 +17,10 @@ import { DeliveryController } from './delivery.controller.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
+import { GalleryController } from './gallery.controller.js'
+import { GalleryDatabaseService } from './gallery-database.service.js'
+import { GalleryService } from './gallery.service.js'
+import { GalleryTemplateService } from './gallery-template.service.js'
 import { ExtensionsService } from './extensions/extensions.service.js'
 import { IdentityController } from './identity.controller.js'
 import { IdentityService } from './identity.service.js'
@@ -41,6 +45,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     BookController,
     ImportsController,
     DeliveryController,
+    GalleryController,
   ],
   providers: [
     IdentityService,
@@ -62,6 +67,9 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ImportsService,
     DeliveryDatabaseService,
     DeliveryService,
+    GalleryDatabaseService,
+    GalleryService,
+    GalleryTemplateService,
   ],
 })
 export class AppModule {}

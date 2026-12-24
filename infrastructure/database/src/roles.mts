@@ -9,6 +9,7 @@ export type RuntimeModule =
   | 'books'
   | 'imports'
   | 'delivery'
+  | 'gallery'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -19,6 +20,7 @@ export type RuntimeRole =
   | 'books_app'
   | 'imports_app'
   | 'delivery_app'
+  | 'gallery_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -34,6 +36,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   books: 'OPTISENSUS_BOOKS_DATABASE_URL',
   imports: 'OPTISENSUS_IMPORTS_DATABASE_URL',
   delivery: 'OPTISENSUS_DELIVERY_DATABASE_URL',
+  gallery: 'OPTISENSUS_GALLERY_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -51,6 +54,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   books: 'books_app',
   imports: 'imports_app',
   delivery: 'delivery_app',
+  gallery: 'gallery_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -68,6 +72,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   books: 'business',
   imports: 'business',
   delivery: 'business',
+  gallery: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -82,6 +87,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'books_app',
   'imports_app',
   'delivery_app',
+  'gallery_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -95,6 +101,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'books_app',
   'imports_app',
   'delivery_app',
+  'gallery_app',
 ]
 
 export type OwnedTable = {
@@ -338,6 +345,38 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'DeliveryDownloadGrant',
     delegate: 'deliveryDownloadGrant',
     role: 'delivery_app',
+  },
+  {
+    owner: 'platform/gallery',
+    schema: 'business',
+    table: 'gallery_entries',
+    model: 'GalleryEntry',
+    delegate: 'galleryEntry',
+    role: 'gallery_app',
+  },
+  {
+    owner: 'platform/gallery',
+    schema: 'business',
+    table: 'gallery_history_clips',
+    model: 'GalleryHistoryClip',
+    delegate: 'galleryHistoryClip',
+    role: 'gallery_app',
+  },
+  {
+    owner: 'platform/gallery',
+    schema: 'business',
+    table: 'gallery_tasks',
+    model: 'GalleryTask',
+    delegate: 'galleryTask',
+    role: 'gallery_app',
+  },
+  {
+    owner: 'platform/gallery',
+    schema: 'business',
+    table: 'gallery_task_items',
+    model: 'GalleryTaskItem',
+    delegate: 'galleryTaskItem',
+    role: 'gallery_app',
   },
 ]
 

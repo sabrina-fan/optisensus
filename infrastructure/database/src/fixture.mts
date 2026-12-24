@@ -5,6 +5,8 @@ import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
+import { galleryFixtureRows } from './fixture-gallery.mts'
+import { CREATED_AT, INVITEE_EMAIL, UPDATED_AT, authRows } from './fixture-auth.mts'
 
 type Row = Record<string, unknown>
 
@@ -48,126 +50,17 @@ export type SyntheticBatch = {
     deliveryArchives: Row[]
     deliveryItems: Row[]
     deliveryDownloadGrants: Row[]
+    galleryEntries: Row[]
+    galleryHistoryClips: Row[]
+    galleryTasks: Row[]
+    galleryTaskItems: Row[]
   }
 }
 
-const CREATED_AT = '2026-01-01T00:00:00.000Z'
-const UPDATED_AT = '2026-01-01T00:00:00.000Z'
-const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
 const OWNER_NAMESPACE_PREFIX = 'synthetic-owner'
-const USER_EMAIL = 'fixture-owner@example.test'
-const INVITEE_EMAIL = 'invitee@example.test'
-const WORKSPACE_SLUG = 'synthetic-workspace'
 
 function assertLabel(label: string): void {
   if (!/^[a-z0-9]+$/.test(label)) throw new Error(`合成批次标签无效: ${label}`)
-}
-
-function sessionRow(label: string, userId: string): Row {
-  return {
-    id: `session-${label}`,
-    userId,
-    token: `token-${label}`,
-    expiresAt: EXPIRES_AT,
-    ipAddress: null,
-    userAgent: null,
-    impersonatedBy: null,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-}
-
-function personalRows(label: string, names: SyntheticBatch['names']) {
-  const userId = `user-${label}`
-  const user: Row = {
-    id: userId,
-    name: names.user,
-    email: USER_EMAIL,
-    emailVerified: true,
-    image: null,
-    mustChangePassword: true,
-    role: 'user',
-    banned: false,
-    banReason: null,
-    banExpires: null,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const session = sessionRow(label, userId)
-  const account: Row = {
-    id: `account-${label}`,
-    userId,
-    accountId: `account-${label}`,
-    providerId: 'credential',
-    accessToken: null,
-    refreshToken: null,
-    idToken: null,
-    accessTokenExpiresAt: null,
-    refreshTokenExpiresAt: null,
-    scope: null,
-    password: null,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const verification: Row = {
-    id: `verification-${label}`,
-    identifier: `verify-${label}`,
-    value: `value-${label}`,
-    expiresAt: EXPIRES_AT,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const passwordResetRequest: Row = {
-    id: `password-reset-${label}`,
-    userId,
-    status: 'pending',
-    tokenHash: null,
-    expiresAt: null,
-    requestedAt: CREATED_AT,
-    reviewedAt: null,
-    reviewedBy: null,
-    consumedAt: null,
-  }
-  return { user, session, account, verification, passwordResetRequest }
-}
-
-function organizationRows(label: string, names: SyntheticBatch['names']) {
-  const userId = `user-${label}`
-  const organizationId = `org-${label}`
-  const organization: Row = {
-    id: organizationId,
-    name: names.organization,
-    slug: WORKSPACE_SLUG,
-    logo: null,
-    metadata: null,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const member: Row = {
-    id: `member-${label}`,
-    organizationId,
-    userId,
-    role: 'owner',
-    createdAt: CREATED_AT,
-  }
-  const invitation: Row = {
-    id: `invitation-${label}`,
-    organizationId,
-    email: INVITEE_EMAIL,
-    role: 'member',
-    status: 'pending',
-    expiresAt: EXPIRES_AT,
-    inviterId: userId,
-    createdAt: CREATED_AT,
-  }
-  return { organization, member, invitation }
-}
-
-function authRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['auth'] {
-  return {
-    ...personalRows(label, names),
-    ...organizationRows(label, names),
-  }
 }
 
 function businessWorkspaceRows(
@@ -344,6 +237,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...bookFixtureRows(seed),
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
+    ...galleryFixtureRows(seed),
   }
 }
 
@@ -394,6 +288,10 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
+    'business.gallery_entries': batch.business.galleryEntries,
+    'business.gallery_history_clips': batch.business.galleryHistoryClips,
+    'business.gallery_tasks': batch.business.galleryTasks,
+    'business.gallery_task_items': batch.business.galleryTaskItems,
   }
 }
 

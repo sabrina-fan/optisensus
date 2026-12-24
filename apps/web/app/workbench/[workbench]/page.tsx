@@ -8,6 +8,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
+import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
 export const metadata: Metadata = {
@@ -204,6 +205,7 @@ function WorkbenchDetailView({
           <ProjectRows detail={detail} />
         </div>
         <DeliveryPanel detail={detail} />
+        {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
       </section>
     </WorkbenchShell>
   )
