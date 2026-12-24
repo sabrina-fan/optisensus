@@ -49,6 +49,8 @@ import { LibraryAssetGateway } from './library-asset-gateway.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { LibraryController } from './library-http.controller.js'
 import { LibraryService } from './library-http.service.js'
+import { ModelConfigController } from './model-config.controller.js'
+import { ModelConfigService } from './model-config.service.js'
 import { ModelGatewayController } from './model-gateway.controller.js'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { ObservabilityController } from './observability.controller.js'
@@ -100,6 +102,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmController,
     WorkflowController,
     ModelGatewayController,
+    ModelConfigController,
   ],
   providers: [
     IdentityService,
@@ -150,6 +153,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     WorkflowAdvancer,
     WorkflowService,
     ModelGatewayService,
+    ModelConfigService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

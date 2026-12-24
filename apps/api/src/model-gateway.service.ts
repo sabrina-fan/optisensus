@@ -3,6 +3,7 @@ import { accessFail, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { IdentityService } from './identity.service.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelRoute } from './model-route.js'
 import {
   isEmptyActionBody,
   parseCapabilitiesQuery,
@@ -18,11 +19,7 @@ import { currentTraceId } from './observability-context.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
-export type ModelGatewayRoute = {
-  readonly workspaceId: string
-  readonly workbench: string
-  readonly cookieHeader: string | undefined
-}
+export type ModelGatewayRoute = ModelRoute
 
 export type ModelGatewayProjectRoute = ModelGatewayRoute & { readonly projectId: string }
 

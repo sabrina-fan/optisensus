@@ -1,4 +1,25 @@
 import { randomUUID } from 'node:crypto'
+import { MP005_PATTERNS, hasExactKeys, isRecord, matchesPattern } from './mp-005-contract-base.ts'
+
+export { MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract-base.ts'
+export {
+  isSensitiveConfigKey,
+  parseAuthorizationBody,
+  parseProfileConfigInput,
+  parseProfileCreateBody,
+  parseProfileKeyParam,
+  parseProfileUpdateBody,
+  parsePublishBody,
+  parseRollbackBody,
+} from './mp-005-admin-contract.ts'
+export type {
+  ModelAuthorizationInput,
+  ModelProfileConfigInput,
+  ModelProfileCreateInput,
+  ModelProfileUpdateInput,
+  ModelPublishInput,
+  ModelRollbackInput,
+} from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
   version: '0.2.0',
@@ -11,39 +32,17 @@ export const MP005_PATHS = {
   stream: '/v1/models/invocations/stream',
   invocation: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}`,
   cancel: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}/cancel`,
+  profiles: '/v1/models/profiles',
+  profile: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}`,
+  profilePublish: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/publish`,
+  profileRollback: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/rollback`,
+  profileEnable: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/enable`,
+  profileDisable: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/disable`,
+  profileAuthorization: (profileKey: string) =>
+    `/v1/models/profiles/${encodeURIComponent(profileKey)}/authorization`,
+  profileVersions: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/versions`,
+  credentials: '/v1/models/credentials',
 } as const
-
-export const MP005_PATTERNS = {
-  purpose: /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u,
-  profileKey: /^[A-Za-z0-9._:-]{1,128}$/u,
-  provider: /^[a-z][a-z0-9-]{0,31}$/u,
-  modelId: /^[A-Za-z0-9._:/@-]{1,128}$/u,
-  capability: /^[a-z][a-z0-9._-]{0,63}$/u,
-  parameterName: /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u,
-  digest: /^[0-9a-f]{64}$/u,
-  traceId: /^[A-Za-z0-9._:-]{1,64}$/u,
-} as const
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function primitiveJson(value: unknown): boolean {
-  return (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean' ||
-    (typeof value === 'number' && Number.isFinite(value))
-  )
-}
-
-export function isJsonValue(value: unknown, depth = 0): boolean {
-  if (depth > 64) return false
-  if (primitiveJson(value)) return true
-  if (Array.isArray(value)) return value.every((item) => isJsonValue(item, depth + 1))
-  if (!isRecord(value)) return false
-  return Object.values(value).every((item) => isJsonValue(item, depth + 1))
-}
 
 export function platformTraceId(candidate: string | undefined): string {
   return candidate !== undefined && MP005_PATTERNS.traceId.test(candidate) ? candidate : randomUUID()
@@ -81,14 +80,6 @@ export function parseCapabilitiesQuery(query: unknown): ModelCapabilitiesQuery |
 }
 
 const INVOCATION_KEYS = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'input'] as const
-
-function hasExactKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
-  return Object.keys(record).length === keys.length && keys.every((key) => Object.hasOwn(record, key))
-}
-
-function matchesPattern(value: unknown, pattern: RegExp): value is string {
-  return typeof value === 'string' && pattern.test(value)
-}
 
 function parseInvocationFields(record: Record<string, unknown>): ModelInvocationInput | undefined {
   const { purpose, profileKey, idempotencyKey, parameters, input } = record

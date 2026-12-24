@@ -1,0 +1,210 @@
+import { accessFail } from './access-policy.js'
+import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
+import { isRecord, platformTraceId } from './mp-005-contract.js'
+import type { PlatformConfig } from './platform-readiness.js'
+import { createServiceToken } from './service-token.js'
+
+export type ModelGatewayCaller = {
+  readonly ownerNamespace: string
+  readonly actorId: string
+}
+
+type GatewayScope = 'model.read' | 'model.execute' | 'model.admin'
+
+export type GatewayRequestOptions = {
+  readonly scope: GatewayScope
+  readonly caller: ModelGatewayCaller
+  readonly traceId: string
+  readonly body?: unknown
+  readonly headers?: Record<string, string>
+}
+
+export type RequestResult = { readonly status: number; readonly payload: unknown }
+
+type FailureRule = readonly [
+  status: number,
+  platformCode: string,
+  http: number,
+  code: string,
+  message: string,
+]
+
+type FailurePolicy = 'validation' | 'execution'
+
+const FAILURE_RULES: readonly FailureRule[] = [
+  [400, 'INVALID_REQUEST', 400, 'INVALID_INPUT', '请求参数不合法'],
+  [400, 'MODEL_INVALID_PARAMETERS', 400, 'MODEL_INVALID_PARAMETERS', '模型参数不合法'],
+  [400, 'MODEL_PURPOSE_MISMATCH', 400, 'MODEL_PURPOSE_MISMATCH', '模型用途不匹配'],
+  [400, 'MODEL_CONFIG_INVALID', 400, 'MODEL_CONFIG_INVALID', '模型配置不合法'],
+  [401, 'UNAUTHENTICATED', 503, 'SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未通过中台校验'],
+  [403, 'FORBIDDEN', 403, 'MODEL_ACCESS_DENIED', '无权使用该模型'],
+  [403, 'MODEL_ACCESS_DENIED', 403, 'MODEL_ACCESS_DENIED', '无权使用该模型'],
+  [403, 'MODEL_PROFILE_DISABLED', 403, 'MODEL_PROFILE_DISABLED', '模型已停用'],
+  [403, 'MODEL_AUTHORIZATION_REVOKED', 403, 'MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销'],
+  [403, 'MODEL_AUTHORIZATION_EXPIRED', 403, 'MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期'],
+  [403, 'MODEL_CREDENTIAL_MISSING', 403, 'MODEL_CREDENTIAL_MISSING', '模型凭据不可用'],
+  [403, 'MODEL_CREDENTIAL_REVOKED', 403, 'MODEL_CREDENTIAL_REVOKED', '模型凭据已撤销'],
+  [404, 'MODEL_PROFILE_NOT_FOUND', 404, 'MODEL_PROFILE_NOT_FOUND', '模型配置不存在'],
+  [404, 'MODEL_VERSION_NOT_FOUND', 404, 'MODEL_VERSION_NOT_FOUND', '模型版本不存在'],
+  [404, 'MODEL_INVOCATION_NOT_FOUND', 404, 'MODEL_INVOCATION_NOT_FOUND', '模型调用不存在'],
+  [409, 'MODEL_PROFILE_EXISTS', 409, 'MODEL_PROFILE_EXISTS', '模型配置已存在'],
+  [409, 'MODEL_PROFILE_NOT_PUBLISHED', 409, 'MODEL_PROFILE_NOT_PUBLISHED', '模型配置尚未发布'],
+  [409, 'MODEL_IDEMPOTENCY_CONFLICT', 409, 'MODEL_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求'],
+  [409, 'MODEL_INVOCATION_NOT_CANCELLABLE', 409, 'MODEL_INVOCATION_NOT_CANCELLABLE', '模型调用不可取消'],
+  [409, 'MODEL_CANCEL_UNSUPPORTED', 409, 'MODEL_CANCEL_UNSUPPORTED', '供应商不支持取消'],
+  [429, 'MODEL_RATE_LIMITED', 429, 'MODEL_RATE_LIMITED', '模型调用过于频繁，请稍后重试'],
+  [500, 'MODEL_CONFIG_UNAVAILABLE', 503, 'MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用'],
+  [502, 'MODEL_PROVIDER_REJECTED', 502, 'MODEL_PROVIDER_REJECTED', '模型供应商拒绝了请求'],
+  [
+    502,
+    'MODEL_PROVIDER_UNAVAILABLE',
+    502,
+    'MODEL_PROVIDER_UNAVAILABLE',
+    '模型供应商暂不可用，请稍后查单确认',
+  ],
+  [503, 'MODEL_CREDENTIAL_KEY_UNAVAILABLE', 503, 'MODEL_CREDENTIAL_KEY_UNAVAILABLE', '模型凭据密钥未配置'],
+  [503, 'MODEL_CREDENTIAL_UNAVAILABLE', 503, 'MODEL_CREDENTIAL_UNAVAILABLE', '模型凭据服务不可用'],
+  [503, 'MODELS_NOT_CONFIGURED', 503, 'PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试'],
+]
+
+export function responseInvalid(): never {
+  accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+}
+
+function problemCode(payload: unknown): string | undefined {
+  return isRecord(payload) && typeof payload.code === 'string' ? payload.code : undefined
+}
+
+function matchRule(status: number, code: string): FailureRule | undefined {
+  return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
+}
+
+function upstreamFailure(status: number, payload: unknown, policy: FailurePolicy): never {
+  const code = problemCode(payload)
+  if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
+    accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
+  }
+  const rule = code === undefined ? undefined : matchRule(status, code)
+  if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
+  if (status === 401) {
+    accessFail(
+      'SERVICE_IDENTITY_NOT_CONFIGURED',
+      '业务服务身份未通过中台校验',
+      503,
+      'service_identity_rejected',
+    )
+  }
+  if (status >= 500) {
+    accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+  }
+  accessFail('PLATFORM_REQUEST_FAILED', '中台拒绝或无法完成请求', 502, 'platform_rejected')
+}
+
+function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
+  const scopes = new Set([...config.scope.split(/\s+/u), scope])
+  scopes.delete('')
+  return [...scopes].join(' ')
+}
+
+export class ModelGatewayTransport {
+  constructor(
+    private readonly platform: PlatformConfig,
+    private readonly tokenConfig: ServiceJwtConfig | undefined,
+    private readonly failurePolicy: FailurePolicy = 'validation',
+  ) {}
+
+  contextOf(caller: ModelGatewayCaller): {
+    readonly config: ServiceJwtConfig
+    readonly environment: string
+  } {
+    const config = this.tokenConfig
+    if (!config || config.environment === undefined || config.environment.length === 0) {
+      throw new IdentityConfigError(
+        'SERVICE_IDENTITY_NOT_CONFIGURED',
+        '业务服务身份未配置私钥或运行环境',
+        503,
+      )
+    }
+    if (caller.actorId.length === 0 || caller.ownerNamespace.length === 0) {
+      accessFail('MODEL_ACCESS_DENIED', '无权使用该模型', 403, 'model_caller_invalid')
+    }
+    return { config, environment: config.environment }
+  }
+
+  identityHeaders(caller: ModelGatewayCaller, config: ServiceJwtConfig): Record<string, string> {
+    return {
+      'X-Tenant-ID': config.tenantId,
+      'X-Namespace': caller.ownerNamespace,
+      'X-Actor-ID': caller.actorId,
+    }
+  }
+
+  credentialsFor(
+    caller: ModelGatewayCaller,
+    scope: GatewayScope,
+    traceId: string,
+  ): {
+    readonly config: ServiceJwtConfig
+    readonly environment: string
+    readonly resolvedTrace: string
+    readonly token: string
+  } {
+    const { config, environment } = this.contextOf(caller)
+    const resolvedTrace = platformTraceId(traceId)
+    const { token } = createServiceToken(config, {
+      ownerNamespace: caller.ownerNamespace,
+      actorId: caller.actorId,
+      scope: scopesOf(config, scope),
+    })
+    return { config, environment, resolvedTrace, token }
+  }
+
+  failUpstream(status: number, payload: unknown): never {
+    upstreamFailure(status, payload, this.failurePolicy)
+  }
+
+  streamFailure(code: string): { readonly code: string; readonly message: string } {
+    if (this.failurePolicy === 'execution' && code === 'MODEL_CONFIG_INVALID') {
+      return { code: 'MODEL_CONFIG_UNAVAILABLE', message: '模型配置暂不可用' }
+    }
+    const rule = FAILURE_RULES.find((item) => item[1] === code)
+    return rule === undefined
+      ? { code: 'PLATFORM_UNAVAILABLE', message: '中台服务不可用，请稍后重试' }
+      : { code: rule[3], message: rule[4] }
+  }
+
+  async request(
+    method: 'GET' | 'POST' | 'PUT',
+    path: string,
+    options: GatewayRequestOptions,
+  ): Promise<RequestResult> {
+    const { resolvedTrace, token } = this.credentialsFor(options.caller, options.scope, options.traceId)
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-Trace-Id': resolvedTrace,
+    }
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    if (options.headers) Object.assign(headers, options.headers)
+    let response: Response
+    try {
+      response = await fetch(`${this.platform.baseUrl}${path}`, {
+        method,
+        headers,
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.platform.timeoutMs),
+      })
+    } catch {
+      accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+    }
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      responseInvalid()
+    }
+    if (!response.ok) this.failUpstream(response.status, payload)
+    return { status: response.status, payload }
+  }
+}

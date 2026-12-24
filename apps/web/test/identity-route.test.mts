@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GET as authGet, POST as authPost } from '../app/api/auth/[...path]/route.ts'
 import { readSessionCookie } from '../lib/api-base.ts'
-import { GET as workbenchGet } from '../app/api/workbench/[...path]/route.ts'
+import { GET as workbenchGet, PUT as workbenchPut } from '../app/api/workbench/[...path]/route.ts'
 import { jsonRequest, withUpstream, type Observation } from './support/route-upstream.mts'
 
 test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，不泄露无关头', async () => {
@@ -185,7 +185,7 @@ test('认证 BFF 对公开注册直接请求透传 403 安全载荷，并校验�
   )
 })
 
-test('工作台 BFF 允许 GET 与 POST，转发会话并只回传脱敏探针结果', async () => {
+test('工作台 BFF 允许 GET、POST 与 PUT，转发会话并只回传脱敏探针结果', async () => {
   let seen: Observation = { body: '' }
   await withUpstream(
     (observation) => {
@@ -330,4 +330,73 @@ test('网页会话读取兼容 HTTP 与 HTTPS 的 Better Auth Cookie 名称并�
     '__Secure-better-auth.session_token=secure.value',
   )
   assert.equal(readSessionCookie(storeOf({ other_cookie: 'ignored' })), undefined)
+})
+
+test('工作台 BFF 转发模型配置 PUT 草稿请求并校验同源', async () => {
+  let seen: Observation = { body: '' }
+  await withUpstream(
+    (observation) => {
+      seen = observation
+      return {
+        status: 200,
+        body: JSON.stringify({ status: 'ok', profile: { profileKey: 'chat-default' } }),
+      }
+    },
+    async () => {
+      const request = jsonRequest(
+        '/api/workbench/workspaces/ws-1/workbenches/ic/models/admin/profiles/chat-default',
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: 'better-auth.session_token=signed.session',
+            Origin: 'http://127.0.0.1',
+            'Sec-Fetch-Site': 'same-origin',
+          },
+          body: JSON.stringify({ config: { provider: 'vendor-a', modelId: 'text-basic' } }),
+        },
+      )
+      const response = await workbenchPut(request)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+      assert.deepEqual(await response.json(), {
+        status: 'ok',
+        profile: { profileKey: 'chat-default' },
+      })
+    },
+  )
+  assert.equal(seen.method, 'PUT')
+  assert.equal(seen.url, '/v1/workbench/workspaces/ws-1/workbenches/ic/models/admin/profiles/chat-default')
+  assert.equal(seen.cookie, 'better-auth.session_token=signed.session')
+  assert.equal(seen.contentType, 'application/json')
+  assert.deepEqual(JSON.parse(seen.body), {
+    config: { provider: 'vendor-a', modelId: 'text-basic' },
+  })
+})
+
+test('工作台 BFF 拒绝跨站模型配置 PUT 请求且不访问上游', async () => {
+  let called = false
+  await withUpstream(
+    () => {
+      called = true
+      return { status: 200, body: '{}' }
+    },
+    async () => {
+      const crossSite = await workbenchPut(
+        jsonRequest('/api/workbench/workspaces/ws-1/workbenches/ic/models/admin/profiles/chat-default', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://attacker.example',
+            'Sec-Fetch-Site': 'cross-site',
+          },
+          body: '{}',
+        }),
+      )
+      assert.equal(crossSite.status, 403)
+      assert.equal(((await crossSite.json()) as { code: string }).code, 'WORKBENCH_ORIGIN_FORBIDDEN')
+    },
+  )
+  assert.equal(called, false)
 })

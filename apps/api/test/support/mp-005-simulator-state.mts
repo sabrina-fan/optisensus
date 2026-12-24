@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import {
   SimHttpError,
   type SimCredential,
+  type SimVersion,
   type SimProfile,
   type SimProfileChange,
   type SimProfileConfig,
@@ -25,6 +27,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     failures: [],
     override: undefined,
     capabilityExtra: undefined,
+    adminExtra: undefined,
     sequence: 0,
   }
 }
@@ -63,7 +66,7 @@ export function getCredential(
   return state.credentials.get(ownerNamespace)?.get(alias)
 }
 
-function configFromInput(input: SimProfileInput): SimProfileConfig {
+export function configFromInput(input: SimProfileInput): SimProfileConfig {
   return {
     provider: input.provider ?? 'http',
     modelId: input.modelId,
@@ -71,6 +74,27 @@ function configFromInput(input: SimProfileInput): SimProfileConfig {
     capabilities: input.capabilities ?? ['text.generate'],
     parameters: input.parameters ?? {},
     rateLimit: input.rateLimit ?? null,
+    providerOptions: clone(input.providerOptions ?? {}),
+  }
+}
+
+function versionRecord(
+  profile: SimProfile,
+  version: number,
+  config: SimProfileConfig,
+  sourceVersion: number | null,
+  createdAt: string,
+): SimVersion {
+  return {
+    version,
+    action: sourceVersion === null ? 'publish' : 'rollback',
+    sourceVersion,
+    purpose: profile.purpose,
+    displayName: profile.displayName,
+    config: clone(config),
+    changeSummary: null,
+    actorId: 'simulator',
+    createdAt,
   }
 }
 
@@ -79,19 +103,59 @@ export function seedProfile(
   ownerNamespace: string,
   input: SimProfileInput,
 ): SimProfile {
+  const now = new Date().toISOString()
+  const displayName = input.displayName ?? '合成模型'
+  const config = configFromInput(input)
   const profile: SimProfile = {
     profileKey: input.profileKey,
     purpose: input.purpose,
-    displayName: input.displayName ?? '合成模型',
+    displayName,
+    draft: clone(config),
     enabled: true,
     authorizationState: 'active',
     authorizationExpiresAt: null,
     publishedVersion: input.published === false ? null : 1,
-    versions: [{ version: 1, config: configFromInput(input) }],
+    versions: [],
     rateCount: 0,
+    draftUpdatedBy: 'simulator',
+    draftUpdatedAt: now,
+    createdBy: 'simulator',
+    createdAt: now,
+    updatedAt: now,
+  }
+  if (input.published !== false) {
+    profile.versions.push(versionRecord(profile, 1, config, null, now))
   }
   profileMap(state, ownerNamespace).set(profile.profileKey, profile)
   return profile
+}
+
+export function addProfileVersion(
+  profile: SimProfile,
+  config: SimProfileConfig,
+  input: {
+    action: 'publish' | 'rollback'
+    sourceVersion: number | null
+    changeSummary: string | null
+    actorId: string
+    now: string
+  },
+): SimVersion {
+  const version: SimVersion = {
+    version: profile.versions.length + 1,
+    action: input.action,
+    sourceVersion: input.sourceVersion,
+    purpose: profile.purpose,
+    displayName: profile.displayName,
+    config: clone(config),
+    changeSummary: input.changeSummary,
+    actorId: input.actorId,
+    createdAt: input.now,
+  }
+  profile.versions.push(version)
+  profile.publishedVersion = version.version
+  profile.updatedAt = input.now
+  return version
 }
 
 function changedConfig(base: SimProfileConfig, change: SimProfileChange): SimProfileConfig {
@@ -102,6 +166,7 @@ function changedConfig(base: SimProfileConfig, change: SimProfileChange): SimPro
   if (change.capabilities !== undefined) next.capabilities = clone(change.capabilities)
   if (change.parameters !== undefined) next.parameters = clone(change.parameters)
   if (change.rateLimit !== undefined) next.rateLimit = clone(change.rateLimit)
+  if (change.providerOptions !== undefined) next.providerOptions = clone(change.providerOptions)
   return next
 }
 
@@ -119,12 +184,19 @@ export function publishProfile(
 ): number {
   const profile = getProfile(state, ownerNamespace, profileKey)
   if (!profile) throw new Error(`缺少模型配置 ${profileKey}`)
-  const nextVersion = profile.versions.length + 1
+  const now = new Date().toISOString()
   const base = latestVersion(profile).config
-  profile.versions.push({ version: nextVersion, config: changedConfig(base, change) })
-  profile.publishedVersion = nextVersion
+  profile.draft = changedConfig(base, change)
+  profile.draftUpdatedBy = 'simulator'
+  profile.draftUpdatedAt = now
   if (change.displayName !== undefined) profile.displayName = change.displayName
-  return nextVersion
+  return addProfileVersion(profile, profile.draft, {
+    action: 'publish',
+    sourceVersion: null,
+    changeSummary: null,
+    actorId: 'simulator',
+    now,
+  }).version
 }
 
 export function rollbackProfile(
@@ -137,10 +209,13 @@ export function rollbackProfile(
   if (!profile) throw new Error(`缺少模型配置 ${profileKey}`)
   const target = profile.versions.find((item) => item.version === targetVersion)
   if (!target) throw new Error(`缺少模型版本 ${targetVersion}`)
-  const nextVersion = profile.versions.length + 1
-  profile.versions.push({ version: nextVersion, config: clone(target.config) })
-  profile.publishedVersion = nextVersion
-  return nextVersion
+  return addProfileVersion(profile, target.config, {
+    action: 'rollback',
+    sourceVersion: targetVersion,
+    changeSummary: null,
+    actorId: 'simulator',
+    now: new Date().toISOString(),
+  }).version
 }
 
 export function setProfileEnabled(
@@ -152,6 +227,7 @@ export function setProfileEnabled(
   const profile = getProfile(state, ownerNamespace, profileKey)
   if (!profile) throw new Error(`缺少模型配置 ${profileKey}`)
   profile.enabled = enabled
+  profile.updatedAt = new Date().toISOString()
 }
 
 export function setAuthorization(
@@ -165,6 +241,7 @@ export function setAuthorization(
   if (!profile) throw new Error(`缺少模型配置 ${profileKey}`)
   profile.authorizationState = authorizationState
   profile.authorizationExpiresAt = authorizationExpiresAt
+  profile.updatedAt = new Date().toISOString()
 }
 
 export function seedCredential(
@@ -177,12 +254,20 @@ export function seedCredential(
     secret?: string
   },
 ): SimCredential {
+  const now = new Date().toISOString()
+  const mode = input.mode ?? 'encrypted'
   const credential: SimCredential = {
     alias: input.alias,
     provider: input.provider ?? 'http',
-    mode: input.mode ?? 'encrypted',
+    mode,
     secret: input.secret ?? `synthetic-secret-${input.alias}`,
     status: 'active',
+    keyId: mode === 'mock' ? null : 'synthetic-key-1',
+    fingerprint: createHash('sha256').update(input.alias, 'utf8').digest('hex').slice(0, 16),
+    createdBy: 'simulator',
+    updatedBy: 'simulator',
+    createdAt: now,
+    updatedAt: now,
   }
   credentialMap(state, ownerNamespace).set(credential.alias, credential)
   return credential
@@ -197,6 +282,7 @@ export function setCredentialStatus(
   const credential = getCredential(state, ownerNamespace, alias)
   if (!credential) throw new Error(`缺少模型凭据 ${alias}`)
   credential.status = status
+  credential.updatedAt = new Date().toISOString()
 }
 
 export function requireProfile(

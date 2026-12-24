@@ -250,7 +250,9 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
   const outcome = buildModeOutcome(input.input, active.config.modelId)
-  const asyncTask = outcome === undefined && active.config.modelId.includes('async')
+  const asyncTask =
+    outcome === undefined &&
+    (active.config.providerOptions.async === true || active.config.modelId.includes('async'))
   const result = resultFor(outcome, active, parameters, input.input, asyncTask)
   const providerRequestId = `provider-${++state.sequence}`
   const invocation: SimInvocation = {

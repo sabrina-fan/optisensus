@@ -1,14 +1,14 @@
 import { MP005_CONTRACT, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
 
-type ModelAuthorizationView = {
+export type ModelAuthorizationView = {
   state: 'active' | 'revoked'
   authorized: boolean
   expiresAt: string | null
 }
 
-type ModelRateLimitView = { maxRequests: number; windowMs: number }
+export type ModelRateLimitView = { maxRequests: number; windowMs: number }
 
-type ModelParameterFieldView = {
+export type ModelParameterFieldView = {
   type: 'string' | 'number' | 'integer' | 'boolean' | 'enum'
   required: boolean
   default?: unknown
@@ -88,17 +88,17 @@ export type ModelInvocationSubmitResult = {
 const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u
 const fieldBoundKeys = ['min', 'max', 'minLength', 'maxLength'] as const
 
-function defined<T extends Record<string, unknown>>(
+export function defined<T extends Record<string, unknown>>(
   value: T,
 ): value is { [K in keyof T]: Exclude<T[K], undefined> } {
   return Object.values(value).every((item) => item !== undefined)
 }
 
-function parsePattern(value: unknown, pattern: RegExp): string | undefined {
+export function parsePattern(value: unknown, pattern: RegExp): string | undefined {
   return typeof value === 'string' && pattern.test(value) ? value : undefined
 }
 
-function parseString(value: unknown, min: number, max: number): string | undefined {
+export function parseString(value: unknown, min: number, max: number): string | undefined {
   return typeof value === 'string' && value.length >= min && value.length <= max ? value : undefined
 }
 
@@ -108,7 +108,7 @@ function parseBoundedInt(value: unknown, min: number, max: number): number | und
     : undefined
 }
 
-function parsePositiveInt(value: unknown): number | undefined {
+export function parsePositiveInt(value: unknown): number | undefined {
   return parseBoundedInt(value, 1, Number.MAX_SAFE_INTEGER)
 }
 
@@ -116,17 +116,20 @@ function parseNonNegativeInt(value: unknown): number | undefined {
   return parseBoundedInt(value, 0, Number.MAX_SAFE_INTEGER)
 }
 
-function parseDate(value: unknown): string | undefined {
+export function parseDate(value: unknown): string | undefined {
   return typeof value === 'string' && dateTimePattern.test(value) && !Number.isNaN(Date.parse(value))
     ? value
     : undefined
 }
 
-function parseNullable<T>(value: unknown, parse: (raw: unknown) => T | undefined): T | null | undefined {
+export function parseNullable<T>(
+  value: unknown,
+  parse: (raw: unknown) => T | undefined,
+): T | null | undefined {
   return value === null ? null : parse(value)
 }
 
-function parseBoolean(value: unknown): boolean | undefined {
+export function parseBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
@@ -134,7 +137,7 @@ function parseJsonField(value: unknown): unknown {
   return isJsonValue(value) ? value : undefined
 }
 
-function parseJsonRecord(value: unknown): Record<string, unknown> | undefined {
+export function parseJsonRecord(value: unknown): Record<string, unknown> | undefined {
   return isRecord(value) && isJsonValue(value) ? value : undefined
 }
 
@@ -194,7 +197,7 @@ function parseParameterField(value: unknown): ModelParameterFieldView | undefine
   return assignParameterExtras(field, value) ? field : undefined
 }
 
-function parseParameters(value: unknown): Record<string, ModelParameterFieldView> | undefined {
+export function parseParameters(value: unknown): Record<string, ModelParameterFieldView> | undefined {
   if (!isRecord(value)) return undefined
   const names = Object.keys(value)
   if (names.length > 32) return undefined
@@ -208,7 +211,7 @@ function parseParameters(value: unknown): Record<string, ModelParameterFieldView
   return result
 }
 
-function parseCapabilitiesList(value: unknown): string[] | undefined {
+export function parseCapabilitiesList(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length === 0 || value.length > 32) return undefined
   const seen = new Set<string>()
   for (const item of value) {
@@ -220,7 +223,7 @@ function parseCapabilitiesList(value: unknown): string[] | undefined {
   return value as string[]
 }
 
-function parseRateLimit(value: unknown): ModelRateLimitView | null | undefined {
+export function parseRateLimit(value: unknown): ModelRateLimitView | null | undefined {
   if (value === null) return null
   if (!isRecord(value)) return undefined
   const fields = {
@@ -234,7 +237,7 @@ function parseAuthState(value: unknown): ModelAuthorizationView['state'] | undef
   return value === 'active' || value === 'revoked' ? value : undefined
 }
 
-function parseAuthorization(value: unknown): ModelAuthorizationView | undefined {
+export function parseAuthorization(value: unknown): ModelAuthorizationView | undefined {
   if (!isRecord(value)) return undefined
   const fields = {
     state: parseAuthState(value.state),
@@ -340,7 +343,7 @@ export function parseInvocationView(value: unknown): ModelInvocationView | undef
   return defined(fields) ? fields : undefined
 }
 
-function parseEnvelope(value: unknown): Record<string, unknown> | undefined {
+export function parseEnvelope(value: unknown): Record<string, unknown> | undefined {
   if (!isRecord(value) || value.contractVersion !== MP005_CONTRACT.version) return undefined
   return parseString(value.traceId, 1, 128) === undefined ? undefined : value
 }
