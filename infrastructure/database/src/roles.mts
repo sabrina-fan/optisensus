@@ -1,6 +1,6 @@
 export type Domain = 'auth' | 'business'
-export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets'
-export type RuntimeRole = 'auth_app' | 'identity_app' | 'project_app' | 'assets_app'
+export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates'
+export type RuntimeRole = 'auth_app' | 'identity_app' | 'project_app' | 'assets_app' | 'templates_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -11,6 +11,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   identity: 'OPTISENSUS_IDENTITY_DATABASE_URL',
   project: 'OPTISENSUS_PROJECT_DATABASE_URL',
   assets: 'OPTISENSUS_ASSETS_DATABASE_URL',
+  templates: 'OPTISENSUS_TEMPLATES_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -23,6 +24,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   identity: 'identity_app',
   project: 'project_app',
   assets: 'assets_app',
+  templates: 'templates_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -35,6 +37,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   identity: 'business',
   project: 'business',
   assets: 'business',
+  templates: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -44,6 +47,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'identity_app',
   'project_app',
   'assets_app',
+  'templates_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -52,6 +56,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'identity_app',
   'project_app',
   'assets_app',
+  'templates_app',
 ]
 
 export type OwnedTable = {
@@ -207,6 +212,22 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'AssetHoldOutbox',
     delegate: 'assetHoldOutbox',
     role: 'assets_app',
+  },
+  {
+    owner: 'platform/templates',
+    schema: 'business',
+    table: 'templates',
+    model: 'Template',
+    delegate: 'template',
+    role: 'templates_app',
+  },
+  {
+    owner: 'platform/templates',
+    schema: 'business',
+    table: 'template_versions',
+    model: 'TemplateVersion',
+    delegate: 'templateVersion',
+    role: 'templates_app',
   },
 ]
 

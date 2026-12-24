@@ -18,6 +18,7 @@ export type RuntimeConfig = {
   identity: string
   project: string
   assets: string
+  templates: string
 }
 
 export type MigrationConfig = {
@@ -115,6 +116,7 @@ export function resolveRuntimeConfig(env: EnvRecord): RuntimeConfig {
     identity: resolveRuntimeModule(env, 'identity'),
     project: resolveRuntimeModule(env, 'project'),
     assets: resolveRuntimeModule(env, 'assets'),
+    templates: resolveRuntimeModule(env, 'templates'),
   }
 }
 

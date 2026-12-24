@@ -251,12 +251,14 @@ export class IdentityService implements OnModuleDestroy {
     identityUrl: string | undefined
     projectUrl: string | undefined
     assetsUrl: string | undefined
+    templatesUrl: string | undefined
   } {
     const access = this.config().access
     return {
       identityUrl: access.identityDatabaseUrl,
       projectUrl: access.projectDatabaseUrl,
       assetsUrl: access.assetsDatabaseUrl,
+      templatesUrl: access.templatesDatabaseUrl,
     }
   }
 

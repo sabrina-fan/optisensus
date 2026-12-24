@@ -29,6 +29,7 @@ export type IdentityConfig = {
     identityDatabaseUrl: string | undefined
     projectDatabaseUrl: string | undefined
     assetsDatabaseUrl: string | undefined
+    templatesDatabaseUrl: string | undefined
   }
 }
 
@@ -209,7 +210,7 @@ function optionalLabel(raw: string | undefined, name: string): string | undefine
 function optionalModuleUrl(
   env: Env,
   name: string,
-  module: 'identity' | 'project' | 'assets',
+  module: 'identity' | 'project' | 'assets' | 'templates',
 ): string | undefined {
   const raw = env[name]?.trim()
   if (!raw) return undefined
@@ -264,6 +265,7 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
       identityDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_IDENTITY_DATABASE_URL', 'identity'),
       projectDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_PROJECT_DATABASE_URL', 'project'),
       assetsDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_ASSETS_DATABASE_URL', 'assets'),
+      templatesDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_TEMPLATES_DATABASE_URL', 'templates'),
     },
   }
 }

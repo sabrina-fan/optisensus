@@ -37,6 +37,8 @@ export type BusinessModels = {
   assetVersionLink: RecordDelegate
   assetReference: RecordDelegate
   assetHoldOutbox: RecordDelegate
+  template: RecordDelegate
+  templateVersion: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -57,6 +59,7 @@ export type RuntimeDatabase = {
   identity: BusinessModels
   project: BusinessModels
   assets: BusinessModels
+  templates: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -110,6 +113,7 @@ async function readRoles(
     identity: await roleOf('identity', clients.identity),
     project: await roleOf('project', clients.project),
     assets: await roleOf('assets', clients.assets),
+    templates: await roleOf('templates', clients.templates),
   }
 }
 
@@ -125,12 +129,15 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
     connected.push(project)
     const assets = await connectGeneratedClient('business', config.assets)
     connected.push(assets)
+    const templates = await connectGeneratedClient('business', config.templates)
+    connected.push(templates)
     return {
       auth,
       identity,
       project,
       assets,
-      currentRoles: () => readRoles({ auth, identity, project, assets }),
+      templates,
+      currentRoles: () => readRoles({ auth, identity, project, assets, templates }),
       disconnect: async () => {
         await Promise.all(connected.map((client) => client.$disconnect()))
       },
@@ -151,6 +158,8 @@ export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.project
     case 'assets_app':
       return db.assets
+    case 'templates_app':
+      return db.templates
   }
 }
 

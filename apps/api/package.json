@@ -7,13 +7,13 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "pnpm build && node --test --test-concurrency=1 --test-timeout=180000 test/asset-contract.test.mts test/platform-readiness.test.mts test/dependencies.test.mts test/process.test.mts test/identity-config.test.mts test/identity-http.test.mts test/permissions-http.test.mts test/projects-http.test.mts test/assets-http.test.mts"
+    "test": "pnpm build && node --test --test-concurrency=1 --test-timeout=180000 test/asset-contract.test.mts test/platform-readiness.test.mts test/dependencies.test.mts test/process.test.mts test/identity-config.test.mts test/identity-http.test.mts test/permissions-http.test.mts test/projects-http.test.mts test/assets-http.test.mts test/template-catalog.test.mts test/template-http.test.mts"
   },
   "dependencies": {
-    "@optisensus/database": "workspace:*",
     "@nestjs/common": "12.3.2",
     "@nestjs/core": "12.3.2",
     "@nestjs/platform-fastify": "12.3.2",
+    "@optisensus/database": "workspace:*",
     "fastify": "5.12.7",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"

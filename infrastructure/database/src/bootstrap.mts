@@ -81,7 +81,9 @@ export async function createDomainSchemas(client: Client): Promise<void> {
   await client.query('CREATE SCHEMA "auth" AUTHORIZATION "auth_migrator"')
   await client.query('CREATE SCHEMA "business" AUTHORIZATION "business_migrator"')
   await client.query('GRANT USAGE ON SCHEMA "auth" TO "auth_app"')
-  await client.query('GRANT USAGE ON SCHEMA "business" TO "identity_app", "project_app", "assets_app"')
+  await client.query(
+    'GRANT USAGE ON SCHEMA "business" TO "identity_app", "project_app", "assets_app", "templates_app"',
+  )
 }
 
 export async function recreateDomainSchemas(client: Client): Promise<void> {

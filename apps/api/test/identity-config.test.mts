@@ -13,6 +13,7 @@ const configuredEnv = {
   OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_PROJECT_DATABASE_URL: 'postgresql://project_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -42,6 +43,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.identityDatabaseUrl, undefined)
   assert.equal(base.access.projectDatabaseUrl, undefined)
   assert.equal(base.access.assetsDatabaseUrl, undefined)
+  assert.equal(base.access.templatesDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl?.includes('auth_app'))
@@ -58,10 +60,12 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(serviceJwt.ownerNamespace, 'owner-synthetic')
   assert.equal(serviceJwt.scope, 'platform.probe workbench.read')
   assert.equal(serviceJwt.ttlSeconds, 20)
-  const { identityDatabaseUrl, projectDatabaseUrl, assetsDatabaseUrl } = configured.access
+  const { identityDatabaseUrl, projectDatabaseUrl, assetsDatabaseUrl, templatesDatabaseUrl } =
+    configured.access
   assert.ok(identityDatabaseUrl?.includes('identity_app'))
   assert.ok(projectDatabaseUrl?.includes('project_app'))
   assert.ok(assetsDatabaseUrl?.includes('assets_app'))
+  assert.ok(templatesDatabaseUrl?.includes('templates_app'))
 })
 
 test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
@@ -86,6 +90,13 @@ test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
     { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
     { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
     { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=auth' },
+    {
+      OPTISENSUS_TEMPLATES_DATABASE_URL:
+        'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=business',
+    },
+    {
+      OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=auth',
+    },
   ]) {
     assert.throws(
       () => resolveIdentityConfig(env),

@@ -84,22 +84,34 @@ function qualify(entry: OwnedTable): string {
 }
 
 async function assertOwnTableAccess(client: Client, role: RuntimeRole): Promise<void> {
-  for (const entry of tablesForRole(role)) {
+  const entries = tablesForRole(role)
+  const counts = new Map<string, number>()
+  for (const entry of entries) {
     const table = qualify(entry)
     const before = await client.query<{ count: number }>(`SELECT count(*)::int AS count FROM ${table}`)
     const count = before.rows[0]?.count ?? 0
     assert.ok(count > 0, `${role} 应有本模块合成记录 ${table}`)
-    await client.query('BEGIN')
-    try {
+    counts.set(table, count)
+  }
+  await client.query('BEGIN')
+  try {
+    for (const entry of entries) {
+      const table = qualify(entry)
       const updated = await client.query(`UPDATE ${table} SET "id" = "id"`)
-      assert.equal(updated.rowCount, count, `${role} 应能更新本模块表 ${table}`)
-      const deleted = await client.query(`DELETE FROM ${table}`)
-      assert.equal(deleted.rowCount, count, `${role} 应能删除本模块表 ${table}`)
-    } finally {
-      await client.query('ROLLBACK')
+      assert.equal(updated.rowCount, counts.get(table), `${role} 应能更新本模块表 ${table}`)
     }
+    for (const entry of [...entries].reverse()) {
+      const table = qualify(entry)
+      const deleted = await client.query(`DELETE FROM ${table}`)
+      assert.equal(deleted.rowCount, counts.get(table), `${role} 应能删除本模块表 ${table}`)
+    }
+  } finally {
+    await client.query('ROLLBACK')
+  }
+  for (const entry of entries) {
+    const table = qualify(entry)
     const restored = await client.query<{ count: number }>(`SELECT count(*)::int AS count FROM ${table}`)
-    assert.equal(restored.rows[0]?.count, count, `${role} 回滚后记录应恢复 ${table}`)
+    assert.equal(restored.rows[0]?.count, counts.get(table), `${role} 回滚后记录应恢复 ${table}`)
   }
 }
 

@@ -8,6 +8,8 @@ import {
   WORKBENCH_LABELS,
   type AccessResult,
   type ParsedValue,
+  type WorkbenchKind,
+  type WorkspaceRole,
 } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import type {
@@ -35,6 +37,15 @@ type ScopeContext = {
   membership: MembershipRecord
   workspace: WorkspaceRecord
   entitlement: EntitlementRecord
+}
+
+export type AuthorizedWorkbenchScope = {
+  userId: string
+  workspaceId: string
+  workbench: WorkbenchKind
+  ownerNamespace: string
+  role: WorkspaceRole
+  canWrite: boolean
 }
 
 function projectView(project: ProjectSummary, role: MembershipRecord['role']) {
@@ -114,6 +125,25 @@ export class WorkbenchAccessService {
     const entitlement = await store.entitlementFor(workspaceId, workbench)
     if (!entitlement) this.denyWorkbench(action, 'entitlement_missing', fields)
     return { userId, store, membership, workspace, entitlement }
+  }
+
+  async authorizeScope(
+    workspaceId: string,
+    workbench: string,
+    cookieHeader: string | undefined,
+    action: string,
+    writable = false,
+  ): Promise<AuthorizedWorkbenchScope> {
+    const context = await this.requireScope(workspaceId, workbench, cookieHeader, action)
+    if (writable && !canWriteRole(context.membership.role)) this.denyRole(context, action)
+    return {
+      userId: context.userId,
+      workspaceId: context.workspace.id,
+      workbench: context.entitlement.workbench,
+      ownerNamespace: context.entitlement.ownerNamespace,
+      role: context.membership.role,
+      canWrite: canWriteRole(context.membership.role),
+    }
   }
 
   async listProjects(

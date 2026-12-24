@@ -9,10 +9,13 @@ import { AppController } from './app.controller.js'
 import { IdentityController } from './identity.controller.js'
 import { IdentityService } from './identity.service.js'
 import { InvitationService } from './invitation.service.js'
+import { TemplateController } from './template.controller.js'
+import { TemplateDatabaseService } from './template-database.service.js'
+import { TemplateService } from './template.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 @Module({
-  controllers: [AppController, IdentityController, AccessController, AssetController],
+  controllers: [AppController, IdentityController, AccessController, AssetController, TemplateController],
   providers: [
     IdentityService,
     AccessDatabaseService,
@@ -21,6 +24,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     WorkbenchAccessService,
     AssetDatabaseService,
     AssetService,
+    TemplateDatabaseService,
+    TemplateService,
   ],
 })
 export class AppModule {}

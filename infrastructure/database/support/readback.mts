@@ -40,6 +40,8 @@ function readerForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.project
     case 'assets_app':
       return db.assets
+    case 'templates_app':
+      return db.templates
   }
 }
 

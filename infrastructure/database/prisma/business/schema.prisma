@@ -181,3 +181,37 @@ model AssetHoldOutbox {
   @@map("asset_hold_outbox")
   @@schema("business")
 }
+
+model Template {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  kind            String
+  name            String
+  status          String   @default("active")
+  latestVersion   Int      @default(1) @map("latest_version")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, kind])
+  @@index([ownerNamespace, workbench, kind, status])
+  @@map("templates")
+  @@schema("business")
+}
+
+model TemplateVersion {
+  id              String   @id
+  templateId      String   @map("template_id")
+  version         Int
+  snapshot        Json
+  snapshotHash    String   @map("snapshot_hash")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([templateId, version])
+  @@index([templateId, createdAt])
+  @@map("template_versions")
+  @@schema("business")
+}
