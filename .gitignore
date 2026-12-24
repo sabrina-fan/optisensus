@@ -21,6 +21,8 @@ Thumbs.db
 *.pth
 *.safetensors
 *.mp4
+!apps/web/public/ic-013/fixtures/cuts.mp4
+!apps/web/public/ic-013/fixtures/cfr25.mp4
 *.mov
 *.tsbuildinfo
 __pycache__/
