@@ -94,7 +94,7 @@ export async function startWebPlatformCombined(): Promise<WebPlatformSupport> {
   const assets = await startAssetsPlatformStub({
     ...identity,
     publicKey: createPublicKey(publicPem),
-    partSizeBytes: 8,
+    partSizeBytes: 4096,
     readGrantTtlSeconds: 2,
   })
   const server = createServer((request, response) => {

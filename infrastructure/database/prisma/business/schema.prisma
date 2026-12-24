@@ -1248,3 +1248,91 @@ model WorkflowStepRun {
   @@map("workflow_step_runs")
   @@schema("business")
 }
+
+model PersonalAsset {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  userId         String    @map("user_id")
+  kind           String
+  title          String
+  content        String?
+  assetVersionId String?   @map("asset_version_id")
+  tags           Json
+  category       String?
+  source         String?
+  metadata       Json?
+  status         String    @default("active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, userId, status], map: "personal_assets_scope_user_status_idx")
+  @@index([workspaceId, ownerNamespace, workbench, userId, assetVersionId], map: "personal_assets_scope_user_version_idx")
+  @@map("personal_assets")
+  @@schema("business")
+}
+
+model PersonalAssetVersion {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  userId           String   @map("user_id")
+  assetVersionId   String   @map("asset_version_id")
+  platformUploadId String?  @map("platform_upload_id")
+  sha256           String
+  byteSize         BigInt   @map("byte_size")
+  contentType      String   @map("content_type")
+  fileName         String   @map("file_name")
+  width            Int?
+  height           Int?
+  durationMs       Int?     @map("duration_ms")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, userId, assetVersionId], map: "personal_asset_versions_scope_version_key")
+  @@index([workspaceId, ownerNamespace, workbench, userId, sha256], map: "personal_asset_versions_scope_sha_idx")
+  @@map("personal_asset_versions")
+  @@schema("business")
+}
+
+model PersonalAssetReference {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  userId         String   @map("user_id")
+  entryId        String   @map("entry_id")
+  assetVersionId String?  @map("asset_version_id")
+  target         String
+  holderId       String   @unique @map("holder_id")
+  state          String   @default("active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, userId, entryId, target], map: "personal_asset_references_scope_target_key")
+  @@index([workspaceId, ownerNamespace, workbench, userId, entryId], map: "personal_asset_references_scope_entry_idx")
+  @@map("personal_asset_references")
+  @@schema("business")
+}
+
+model PersonalAssetSyncState {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  userId         String    @map("user_id")
+  revision       Int       @default(0)
+  digest         String
+  entryCount     Int       @default(0) @map("entry_count")
+  receiptId      String?   @map("receipt_id")
+  savedAt        DateTime? @map("saved_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, userId], map: "personal_asset_sync_states_scope_user_key")
+  @@map("personal_asset_sync_states")
+  @@schema("business")
+}

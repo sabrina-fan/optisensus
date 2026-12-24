@@ -49,6 +49,9 @@ import { ObservabilityDatabaseService } from './observability-database.service.j
 import { ObservabilityInterceptor } from './observability.interceptor.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { ObservabilityService } from './observability.service.js'
+import { PersonalAssetsController } from './personal-assets/controller.js'
+import { PersonalAssetsService } from './personal-assets/service.js'
+import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateService } from './template.service.js'
@@ -82,6 +85,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TaskController,
     ExecutorController,
     GalleryController,
+    PersonalAssetsController,
     UsageController,
     ObservabilityController,
     JmController,
@@ -120,6 +124,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,
+    PersonalAssetsDatabaseService,
+    PersonalAssetsService,
     UsageService,
     ObservabilityDatabaseService,
     ObservabilityRecorder,

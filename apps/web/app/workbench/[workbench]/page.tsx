@@ -10,6 +10,7 @@ import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
 import { DraftPanel } from '../draft/DraftPanel.tsx'
 import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
+import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
 import { PromptPanel } from '../prompts/PromptPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
@@ -227,6 +228,7 @@ function WorkbenchDetailView({
         <DeliveryPanel detail={detail} />
         {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
         {detail.workbench === 'ic' ? <PromptPanel detail={detail} /> : null}
+        {detail.workbench === 'ic' ? <PersonalAssetsPanel detail={detail} /> : null}
         <DraftPanel detail={detail} />
       </section>
     </WorkbenchShell>

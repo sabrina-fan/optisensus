@@ -365,6 +365,34 @@
       "role": "assets_app"
     },
     {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_assets",
+      "model": "personalAsset",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_versions",
+      "model": "personalAssetVersion",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_references",
+      "model": "personalAssetReference",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_sync_states",
+      "model": "personalAssetSyncState",
+      "role": "assets_app"
+    },
+    {
       "owner": "platform/observability",
       "schema": "business",
       "table": "observability_records",
@@ -477,7 +505,8 @@
       "apps/api/src/budget-lifecycle.ts",
       "apps/api/src/usage-store.ts",
       "apps/api/src/executor-store.ts",
-      "apps/api/src/draft-store.ts"
+      "apps/api/src/draft-store.ts",
+      "apps/api/src/personal-assets/"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"
