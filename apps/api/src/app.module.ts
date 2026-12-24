@@ -32,6 +32,9 @@ import { LibraryAssetGateway } from './library-asset-gateway.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { LibraryController } from './library-http.controller.js'
 import { LibraryService } from './library-http.service.js'
+import { PersonalAssetsController } from './personal-assets/controller.js'
+import { PersonalAssetsService } from './personal-assets/service.js'
+import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateService } from './template.service.js'
@@ -57,6 +60,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     LibraryController,
     TaskController,
     GalleryController,
+    PersonalAssetsController,
     UsageController,
   ],
   providers: [
@@ -87,6 +91,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,
+    PersonalAssetsDatabaseService,
+    PersonalAssetsService,
     UsageService,
   ],
 })

@@ -9,6 +9,7 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-a
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { DeliveryPanel } from '../DeliveryPanel.tsx'
 import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
+import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
 export const metadata: Metadata = {
@@ -215,6 +216,7 @@ function WorkbenchDetailView({
         </div>
         <DeliveryPanel detail={detail} />
         {detail.workbench === 'cy' ? <GalleryPanel detail={detail} /> : null}
+        {detail.workbench === 'ic' ? <PersonalAssetsPanel detail={detail} /> : null}
       </section>
     </WorkbenchShell>
   )

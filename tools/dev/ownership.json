@@ -307,6 +307,34 @@
       "table": "gallery_task_items",
       "model": "galleryTaskItem",
       "role": "gallery_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_assets",
+      "model": "personalAsset",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_versions",
+      "model": "personalAssetVersion",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_references",
+      "model": "personalAssetReference",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "personal_asset_sync_states",
+      "model": "personalAssetSyncState",
+      "role": "assets_app"
     }
   ],
   "sources": {
@@ -335,7 +363,8 @@
       "apps/api/src/task-store.ts",
       "apps/api/src/budget-access.ts",
       "apps/api/src/budget-lifecycle.ts",
-      "apps/api/src/usage-store.ts"
+      "apps/api/src/usage-store.ts",
+      "apps/api/src/personal-assets/"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"

@@ -64,6 +64,10 @@ export type BusinessModels = {
   galleryHistoryClip: RecordDelegate
   galleryTask: RecordDelegate
   galleryTaskItem: RecordDelegate
+  personalAsset: RecordDelegate
+  personalAssetVersion: RecordDelegate
+  personalAssetReference: RecordDelegate
+  personalAssetSyncState: RecordDelegate
 }
 
 export type GeneratedClient = {

@@ -62,12 +62,13 @@ export async function startApiHttpTestEnvironment(options: {
   batch: string
   label: string
   readGrantTtlSeconds?: number
+  partSizeBytes?: number
 }): Promise<ApiHttpTestEnvironment> {
   const platform = await startAssetsPlatformStub({
     ...identityConfig,
     environment: 'test',
     publicKey,
-    partSizeBytes: 8,
+    partSizeBytes: options.partSizeBytes ?? 8,
     ...(options.readGrantTtlSeconds === undefined
       ? {}
       : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
