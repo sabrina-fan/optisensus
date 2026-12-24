@@ -3,5 +3,12 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "all",
-  "ignorePatterns": ["references/**", ".cache/**", "node_modules/**", "pnpm-lock.yaml", "docs/**"]
+  "ignorePatterns": [
+    "references/**",
+    ".cache/**",
+    "node_modules/**",
+    "pnpm-lock.yaml",
+    "docs/**",
+    "**/next-env.d.ts"
+  ]
 }

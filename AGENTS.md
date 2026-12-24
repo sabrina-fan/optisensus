@@ -4,6 +4,8 @@
 
 经授权派发开发任务时，默认用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max）。按需使用 Kimi K3.2 Flash（火山 Ark Agent Plan，Max）辅助审查、测试或精简代码。每张工单只实现一次，除非用户要求对比。
 
+前期代码质量由 sunwentong MacBook 的 agy（Gemini Helium XHigh）评审。BASE-004～007、MP-003、MP-005、MP-006 系列（含 R/T/V）、MP-007、MP-009、MP-012、SH-004 签收前须由上述 Kimi 独立审查。两类评审重叠时都做，在工单证据中记录版本、结论和复测结果。
+
 ## 开工
 
 - 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 待定。

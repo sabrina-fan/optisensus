@@ -4,7 +4,9 @@
 
 **Blocked by:** 无
 
-**Status:** ready-for-agent
+**Status:** done
+
+**验收证据**　evidence/ENG-RIGHTS.md
 
 **原任务归属**　ENG-RIGHTS
 
@@ -14,5 +16,5 @@
 
 ## 验收标准
 
-- [ ] **ENG-RIGHTS**　分别列 Hypit、Popost、Remotion Player、自动化渲染、字体、即梦正式接口及真人资料的授权与成本。
-- [ ] 单列证据、责任人、允许用途和缺口，未获准不得运行对应引擎或付费任务。
+- [x] **ENG-RIGHTS**　分别列 Hypit、Popost、Remotion Player、自动化渲染、字体、即梦正式接口及真人资料的授权与成本。
+- [x] 单列证据、责任人、允许用途和缺口，未获准不得运行对应引擎或付费任务。

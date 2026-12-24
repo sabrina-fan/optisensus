@@ -4,21 +4,25 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { checkImports } from './inventory.mts'
 import { scratch } from './scratch.mts'
-test('架构规则隔离领域、浏览器、工作台、中台和模块私有实现', async (t) => {
-  const root = dirname(scratch(t))
-  const report = join(root, 'policy.json')
-  const entry = (name: string, dependency?: string) => {
+
+function fixtureWriter(root: string) {
+  return (name: string, dependency?: string) => {
     const file = join(root, name + '.mts')
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, dependency ? `import '${dependency}'` : 'export {}')
     return file
   }
+}
+
+function deniedFixtures(root: string) {
+  const entry = fixtureWriter(root)
   const module = 'modules/cy-studio/book'
-  const denied = [
+  return [
     entry(module + '/api/domain/task', 'react'),
     entry(module + '/api/application/job', '../infrastructure/db.mts'),
     entry(module + '/api/infrastructure/db', '@prisma/client'),
     entry('apps/web/ui', '../../bridge.mts'),
+    entry('apps/web/app/page', 'node:fs'),
     entry('bridge', 'node:fs'),
     entry('engines/video/input', '../../modules/cy-studio/book/api/index.mts'),
     entry('packages/shared/input', '../../modules/cy-studio/book/api/index.mts'),
@@ -31,12 +35,33 @@ test('架构规则隔离领域、浏览器、工作台、中台和模块私有�
     entry('apps/api/handler', '../../modules/cy-studio/book/api/domain/task.mts'),
     entry(module + '/api/index'),
   ]
-  await assert.rejects(checkImports(denied, report), /依赖边界违规/)
+}
+
+function allowedFixtures(root: string) {
+  const entry = fixtureWriter(root)
+  const module = 'modules/cy-studio/book'
+  return [
+    entry(module + '/api/domain/task'),
+    entry(module + '/api/application/job', '../domain/task.mts'),
+    entry(module + '/api/index', './application/job.mts'),
+    entry('apps/api/handler', '../../modules/cy-studio/book/api/index.mts'),
+    entry('apps/web/ui', 'react'),
+    entry('apps/web/app/api/status/route', 'node:fs'),
+    entry('apps/web/scripts/start', 'node:child_process'),
+    entry('apps/web/test/check', 'node:fs'),
+  ]
+}
+
+test('架构规则隔离领域、浏览器、工作台、中台和模块私有实现', async (t) => {
+  const root = dirname(scratch(t))
+  const report = join(root, 'policy.json')
+  await assert.rejects(checkImports(deniedFixtures(root), report), /依赖边界违规/)
   const violations = JSON.parse(readFileSync(report, 'utf8')).summary.violations as {
     rule: { name: string }
     from: string
   }[]
   assert(violations.some((v) => v.from.endsWith('bridge-private.mts') && v.rule.name === 'public-entry'))
+  assert(violations.some((v) => v.from.endsWith('apps/web/app/page.mts') && v.rule.name === 'web-safe'))
   for (const rule of [
     'domain-pure',
     'application-independent',
@@ -53,16 +78,7 @@ test('架构规则隔离领域、浏览器、工作台、中台和模块私有�
       rule,
     )
   }
-  await checkImports(
-    [
-      entry(module + '/api/domain/task'),
-      entry(module + '/api/application/job', '../domain/task.mts'),
-      entry(module + '/api/index', './application/job.mts'),
-      entry('apps/api/handler', '../../modules/cy-studio/book/api/index.mts'),
-      entry('apps/web/ui', 'react'),
-    ],
-    report,
-  )
+  await checkImports(allowedFixtures(root), report)
 })
 
 test('阻断模块成环、拼错工作台、反向引用应用、无法解析的依赖', async (t) => {

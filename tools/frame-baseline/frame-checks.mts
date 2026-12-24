@@ -6,9 +6,11 @@ import {
   VFR_B_V1,
   secondsToMsText,
   lookupFrameByExactTime,
+  type FrameLookupResult,
   type FrameOracleTable,
 } from './frame-oracle.mts'
 import {
+  checkRowReadings,
   parseObservationsCsv,
   defaultTableForSample as timelineTable,
   lookupSecondsOnRawAxis,
@@ -27,16 +29,26 @@ function exactFor(r: ParsedObservation): string {
   return (F.boundaryExactRequestSeconds as Record<string, string>)[r.observationFile] ?? r.requestSeconds
 }
 
+function probeOf(sample: string) {
+  const probe = F.sourceProbe[sample as keyof typeof F.sourceProbe]
+  if (!probe) throw new Error(`未知样片 ${sample}`)
+  return probe
+}
+
+function orientationText(sample: string): string {
+  const probe = probeOf(sample)
+  return probe.displayRotationDeg === 0
+    ? '0deg'
+    : `${probe.displayRotationDeg}deg（ffprobe side_data rotation=${probe.sideDataRotationDeg}）`
+}
+
 function auditRow(r: ParsedObservation) {
   const table = timelineTable(r.sample)
   const exact = exactFor(r)
   const byRequest = lookupSecondsOnRawAxis(table, exact)
   const byRead = lookupSecondsOnRawAxis(table, r.playerReadbackSeconds)
   const bySaved = lookupSecondsOnRawAxis(table, r.savedSeconds)
-  const consistent =
-    byRequest === r.frameByRequest &&
-    byRead === r.frameByPlayerReadback &&
-    (r.frameBySavedSeconds === null || bySaved === r.frameBySavedSeconds)
+  const consistent = checkRowReadings(r, table, { ...F.boundaryExactRequestSeconds })
   return {
     observationFile: r.observationFile,
     group: r.group,
@@ -53,10 +65,7 @@ function auditRow(r: ParsedObservation) {
     recomputedFrames: { byRequest, byPlayerReadback: byRead, bySavedSeconds: bySaved },
     burnedFrame: r.actualBurnedFrame,
     jpegSha256: r.jpegSha256,
-    orientation:
-      r.sample === 'VFR-offset' || r.sample === 'VFR-turn'
-        ? '90deg（ffprobe side_data rotation=-90）'
-        : '0deg',
+    orientation: orientationText(r.sample),
     consistentWithRecordedReadings: consistent,
   }
 }
@@ -179,18 +188,79 @@ function originalAttachmentEvidence(row709: ParsedObservation) {
     requestedSeconds: Number(row709.requestSeconds),
     readbackSeconds: Number(row709.playerReadbackSeconds),
     savedSeconds: Number(row709.savedSeconds),
-    label: `${Number(row709.savedSeconds).toFixed(2)} 秒 · VFR-offset.mp4`,
+    label: `${Number(row709.savedSeconds).toFixed(2)} 秒 · ${row709.sample}.mp4`,
     jpegSha256: row709.jpegSha256,
     note: '来自原版组件实测归档 CSV（只读引用摘要，未复制图片或代码），与精确命中证据并列保存、互不覆盖',
   }
 }
 
+function offset709Row(rows: ParsedObservation[]): ParsedObservation {
+  const row = rows.find((r) => r.observationFile === 'CY-07-edge-VFR-offset-0.709.json')
+  if (!row) throw new Error('缺少 709 ms 观测行')
+  return row
+}
+
+function playerReadbackSeconds(row: ParsedObservation): string {
+  if (!row.playerReadbackSeconds) throw new Error('缺少 709 ms 回读')
+  return row.playerReadbackSeconds
+}
+
+function orientationEvidence(probe: ReturnType<typeof probeOf>): string {
+  if (probe.displayRotationDeg === 0) return '0deg'
+  const swapped = Math.abs(probe.displayRotationDeg) % 180 === 90
+  const displayDims = swapped ? `${probe.height}×${probe.width}` : `${probe.width}×${probe.height}`
+  return `旋转 ${probe.displayRotationDeg}°（side_data rotation=${probe.sideDataRotationDeg}，显示方向 ${probe.displayRotationDeg}deg，原编码 ${probe.width}×${probe.height} → 显示 ${displayDims}）`
+}
+
+function normalizedInterval(offset: FrameOracleTable, normalizedMs: string): [string, string] | null {
+  const hit = lookupFrameByExactTime(offset, normalizedMs)
+  return hit.ok ? hit.displayIntervalMs : null
+}
+
+interface HitSummary {
+  normalizedMs: string
+  frame: number | null
+  interval: [string, string] | null
+}
+
+function hitSummary(offset: FrameOracleTable, hit: FrameLookupResult | null | undefined): HitSummary {
+  if (!hit?.ok) return { normalizedMs: '未知', frame: null, interval: null }
+  return {
+    normalizedMs: hit.normalizedMs,
+    frame: hit.frameIndex,
+    interval: normalizedInterval(offset, hit.normalizedMs),
+  }
+}
+
+function intervalText(interval: [string, string] | null): string {
+  return interval ? `[${interval[0]},${interval[1]}) ms` : '区间未知'
+}
+
+function burnInEvidence(
+  offset: FrameOracleTable,
+  row: ParsedObservation,
+  orientation: string,
+  readback: HitSummary,
+) {
+  return {
+    independentBurnedNumber: `帧 ${row.actualBurnedFrame}（与 independentFrameTable 帧号一致）`,
+    orientation,
+    editListAndStart: `原始 PTS=${offset.originalPts.join(',')}，起点 startPts=${offset.originalStartPts}（${offset.originalStartMs} ms），time_base=${offset.timeBase.num}/${offset.timeBase.den}，末点 endPts=${offset.endPts} ticks`,
+    proxyMapping:
+      '归档原版组件直接播放原片；生产代理映射须由探测接口提供并确认映射回同一所看版本（本票离线未知）',
+    independentInterval:
+      readback.frame === null
+        ? '无法判定归零后区间'
+        : `${intervalText(readback.interval)}（归零后），命中帧 ${readback.frame}`,
+    originalAttachmentEvidence: originalAttachmentEvidence(row),
+  }
+}
+
 function seek709EvidenceBundle(offset: FrameOracleTable, rows: ParsedObservation[]) {
-  const row709 = rows.find((r) => r.observationFile === 'CY-07-edge-VFR-offset-0.709.json')
-  if (!row709) throw new Error('缺少 709 ms 观测行')
-  if (!row709.playerReadbackSeconds) throw new Error('缺少 709 ms 回读')
+  const row709 = offset709Row(rows)
+  const readbackSeconds = playerReadbackSeconds(row709)
   const requestedMs = secondsToMsText(row709.requestSeconds)
-  const playerReadbackMs = secondsToMsText(row709.playerReadbackSeconds)
+  const playerReadbackMs = secondsToMsText(readbackSeconds)
   const seek709 = resolveSeekEvidence(offset, {
     requestedMs,
     playerReadbackMs,
@@ -198,28 +268,22 @@ function seek709EvidenceBundle(offset: FrameOracleTable, rows: ParsedObservation
     clock: 'raw-source',
     expectedBurnedFrame: row709.actualBurnedFrame,
   })
-  const burnInEvidence = {
-    independentBurnedNumber: '帧 3（与 independentFrameTable 帧号一致）',
-    orientation: '旋转 90°（side_data rotation=-90，显示方向 90deg，原编码 1920×1080 → 显示 1080×1920）',
-    editListAndStart: `原始 PTS=${offset.originalPts.join(',')}，起点 startPts=${offset.originalStartPts}（${offset.originalStartMs} ms），time_base=${offset.timeBase.num}/${offset.timeBase.den}，末点 endPts=${offset.endPts} ticks`,
-    proxyMapping:
-      '归档原版组件直接播放原片；生产代理映射须由探测接口提供并确认映射回同一所看版本（本票离线未知）',
-    independentInterval: '[150,210) ms（归零后），命中帧 3',
-    originalAttachmentEvidence: originalAttachmentEvidence(row709),
-  }
+  const orientation = orientationEvidence(probeOf(row709.sample))
+  const request = hitSummary(offset, seek709.byRequest)
+  const readback = hitSummary(offset, seek709.byPlayerReadback)
   return {
     rawRequestedMs: requestedMs,
     warning: seek709.warning,
-    rawNormalizedRequestMs: '209',
-    normalizedRequestHit: pickMs(offset, requestedMs, true),
+    rawNormalizedRequestMs: request.normalizedMs,
+    normalizedRequestHit: request.frame ?? '拒绝',
     browserReadbackRawSourceMs: playerReadbackMs,
-    browserReadbackNormalizedMs: '150',
+    browserReadbackNormalizedMs: readback.normalizedMs,
     playerReadbackHitRaw: pickMs(offset, playerReadbackMs, true),
-    playerReadbackHitNormalized: pickMs(offset, '150'),
-    note: '请求秒 0.709（源 PTS 轴 709 ms，归零展示轴 209 ms）落在帧 3 源轴区间 [650,710) ms（归零 [150,210)）；播放器回读秒被钳到 0.65（源 PTS 轴 650 ms，归零 150 ms）仍在帧 3，请求秒与回读秒不一致时不按标签或截断值反推',
+    playerReadbackHitNormalized: readback.frame ?? '拒绝',
+    note: `请求秒 ${row709.requestSeconds}（源 PTS 轴 ${requestedMs} ms，归零展示轴 ${request.normalizedMs} ms）落在帧 ${request.frame ?? '未知'}（归零区间 ${intervalText(request.interval)}）；播放器回读秒 ${readbackSeconds}（源 PTS 轴 ${playerReadbackMs} ms，归零 ${readback.normalizedMs} ms，归零区间 ${intervalText(readback.interval)}）仍在帧 ${readback.frame ?? '未知'}，请求秒与回读秒不一致时不按标签或截断值反推`,
     seek709Judgment: seek709.judgment,
     seek709BurnedLabel: seek709.burnedLabel,
-    burnInEvidence,
+    burnInEvidence: burnInEvidence(offset, row709, orientation, readback),
   }
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 import { verifyCompilerVersion, run, reportCommandFailure } from '../migration/contracts.mts'
 import { compareBaseline } from './baseline.mts'
 import { checkOwnership } from './ownership.mts'
@@ -150,7 +150,12 @@ async function stagedCheck() {
   const dir = mkdtempSync(resolve('.cache', 'index-'))
   try {
     run('git', ['checkout-index', '-z', '--stdin', `--prefix=${dir}${sep}`], gitFiles.join('\0') + '\0')
-    symlinkSync(resolve(root, 'node_modules'), resolve(dir, 'node_modules'), 'junction')
+    // pnpm 按包安装依赖，索引快照也要保留各包的解析位置。
+    for (const file of gitFiles) {
+      if (!/(^|\/)package\.json$/.test(file)) continue
+      const modules = resolve(root, dirname(file), 'node_modules')
+      if (existsSync(modules)) symlinkSync(modules, resolve(dir, dirname(file), 'node_modules'), 'junction')
+    }
     process.chdir(dir)
     console.log(run('python3', ['-B', 'docs/check.py']).trim())
     if (!docsOnly) await check()

@@ -1,6 +1,7 @@
 import { FRAME_PROBE_FIXTURES } from './fixtures.mts'
 import {
   buildFrameOracleSample,
+  equalExactMs,
   lookupFrameByExactTime,
   secondsToMsText,
   type FrameOracleTable,
@@ -110,15 +111,30 @@ function exactRequestOf(r: ParsedObservation, exactMap?: Record<string, string>)
   return exactMap?.[r.observationFile] ?? r.requestSeconds
 }
 
-function checkRowReadings(
+function readingConsistent(
+  text: string | null,
+  recorded: number | null,
+  table: FrameOracleTable,
+  skipWhenRecordedMissing: boolean,
+): boolean {
+  if (recorded === null) {
+    if (text === null) return true
+    const computed = lookupSecondsOnRawAxis(table, text)
+    return skipWhenRecordedMissing ? computed !== null : false
+  }
+  if (text === null) return false
+  const computed = lookupSecondsOnRawAxis(table, text)
+  return computed !== null && computed === recorded
+}
+
+export function checkRowReadings(
   r: ParsedObservation,
   table: FrameOracleTable,
   exactMap?: Record<string, string>,
 ): boolean {
-  const reqOk = lookupSecondsOnRawAxis(table, exactRequestOf(r, exactMap)) === r.frameByRequest
-  const readOk = lookupSecondsOnRawAxis(table, r.playerReadbackSeconds) === r.frameByPlayerReadback
-  const saved = lookupSecondsOnRawAxis(table, r.savedSeconds)
-  const savedOk = r.frameBySavedSeconds === null || saved === r.frameBySavedSeconds
+  const reqOk = readingConsistent(exactRequestOf(r, exactMap), r.frameByRequest, table, false)
+  const readOk = readingConsistent(r.playerReadbackSeconds, r.frameByPlayerReadback, table, false)
+  const savedOk = readingConsistent(r.savedSeconds, r.frameBySavedSeconds, table, true)
   return reqOk && readOk && savedOk
 }
 
@@ -202,8 +218,9 @@ interface SeekInput {
 
 type Lookup = ReturnType<typeof lookupFrameByExactTime>
 
-function seekJudgment(byRead: Lookup | null, byReq: Lookup): string {
-  if (byRead?.ok) return 'player-readback-confirmed'
+function seekJudgment(confirmed: boolean, byRead: Lookup | null, byReq: Lookup): string {
+  if (confirmed) return 'player-readback-confirmed'
+  if (byRead?.ok) return 'mismatch'
   if (byReq.ok) return 'request-only-unconfirmed'
   return 'cannot-determine'
 }
@@ -219,7 +236,7 @@ function labelMatchesFrame(frame: Lookup | null, expected?: number): boolean {
 }
 
 function readbackWarning(playerMs: string | null, requestedMs: string): string {
-  if (playerMs === null || playerMs === requestedMs) return ''
+  if (playerMs === null || equalExactMs(playerMs, requestedMs)) return ''
   return '请求与回读不一致：浏览器钳制位置后回读变化，实际画面以回读和截图烧录号共同核对'
 }
 
@@ -238,7 +255,7 @@ export function resolveSeekEvidence(table: FrameOracleTable, input: SeekInput) {
     byRequest,
     byPlayerReadback: byRead,
     bySavedSeconds: bySaved,
-    judgment: seekJudgment(byRead, byRequest),
+    judgment: seekJudgment(confirmed, byRead, byRequest),
     independentMatch: confirmed ? 'confirmed-by-player-readback' : 'cannot-determine',
     burnedLabel: frameForLabel && frameForLabel.ok ? frameForLabel.burnedLabel : 'unknown',
     warning: readbackWarning(input.playerReadbackMs, input.requestedMs),

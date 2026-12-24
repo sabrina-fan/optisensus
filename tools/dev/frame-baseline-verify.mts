@@ -2,9 +2,14 @@ import { contractFiles } from './contract-files.mts'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { runFrameChecks } from '../frame-baseline/frame-checks.mts'
 import { RECEIPT_TABLES, runReceiptChecks } from '../frame-baseline/receipt-checks.mts'
 import { FRAME_PROBE_FIXTURES as F } from '../frame-baseline/fixtures.mts'
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
+const observationsCsvPath = resolve(repoRoot, '.scratch/cy-007-frame/frame-observations.csv')
+const archiveScriptPath = resolve(repoRoot, 'references/CY-Studio/app/web/task-codex.js')
 
 function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -44,7 +49,7 @@ function toMarkdown(report: ReturnType<typeof buildReport>): string {
   const lines = [
     '# FRAME-01 离线核验报告（合成数据 · 静态契约 + 独立帧表，非运行时联调）',
     '',
-    `总体结果 ${report.summary.ok ? '通过' : '失败'}，原版脚本摘要匹配 ${report.provenance.scriptSha256InRepoMatchesArchive}。`,
+    `总体结果 ${report.summary.ok ? '通过' : '失败'}，原版脚本摘要匹配 ${report.provenance.scriptSha256InRepoMatchesArchive}，帧观测 CSV 摘要匹配 ${report.provenance.frameObservationsCsvSha256InRepoMatchesArchive}。`,
     `核验用例：${report.summary.passCount}/${report.summary.totalCount} 通过。`,
     '',
     '## 01 契约版本与摘要',
@@ -111,13 +116,18 @@ function readProviderFiles(providerPlatformDir: string) {
 function buildReport(providerPlatformDir: string) {
   const files = readProviderFiles(providerPlatformDir)
   const receipts = runReceiptChecks(files)
-  const frames = runFrameChecks(readFileSync('.scratch/cy-007-frame/frame-observations.csv', 'utf8'))
+  const csvBytes = readFileSync(observationsCsvPath)
+  const frames = runFrameChecks(csvBytes.toString('utf8'))
   const allCases = [...receipts.cases, ...frames.cases]
   const passCount = allCases.filter((c) => c.pass).length
   const scriptSha256InRepoMatchesArchive =
-    sha256Hex(readFileSync('references/CY-Studio/app/web/task-codex.js')) === F.provenance.scriptSha256
+    sha256Hex(readFileSync(archiveScriptPath)) === F.provenance.scriptSha256
+  const frameObservationsCsvSha256 = sha256Hex(csvBytes)
+  const frameObservationsCsvSha256InRepoMatchesArchive =
+    frameObservationsCsvSha256 === F.provenance.frameObservationsCsvSha256
   const ok =
     scriptSha256InRepoMatchesArchive &&
+    frameObservationsCsvSha256InRepoMatchesArchive &&
     passCount === allCases.length &&
     receipts.matchesExpectedV010Sha256 &&
     receipts.contract010.differences.length === 0 &&
@@ -128,7 +138,8 @@ function buildReport(providerPlatformDir: string) {
     provenance: {
       ...F.provenance,
       scriptSha256InRepoMatchesArchive,
-      frameObservationsCsvSha256: sha256Hex(readFileSync('.scratch/cy-007-frame/frame-observations.csv')),
+      frameObservationsCsvSha256,
+      frameObservationsCsvSha256InRepoMatchesArchive,
       openapi010Sha256: sha256Hex(files.localV1),
     },
     receipts,
@@ -137,12 +148,35 @@ function buildReport(providerPlatformDir: string) {
   }
 }
 
+function parseArgs(argv: string[]) {
+  const options: { outDir?: string; providerDir?: string } = {}
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (arg !== '--out' && arg !== '--provider-platform') throw new Error(`未知参数 ${arg}`)
+    const value = argv[i + 1]
+    if (!value || value.startsWith('-')) throw new Error(`${arg} 缺少参数值`)
+    if (arg === '--out') options.outDir = value
+    else options.providerDir = value
+    i++
+  }
+  return options
+}
+
 function main() {
-  const outIdx = process.argv.indexOf('--out')
-  const outDir = outIdx >= 0 ? resolve(process.argv[outIdx + 1] ?? '') : resolve('.cache/frame-baseline')
-  const pIdx = process.argv.indexOf('--provider-platform')
+  let options: ReturnType<typeof parseArgs>
+  try {
+    options = parseArgs(process.argv.slice(2))
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    process.exitCode = 1
+    return
+  }
+  const outDir =
+    options.outDir !== undefined ? resolve(options.outDir) : resolve(repoRoot, '.cache/frame-baseline')
   const providerDir =
-    pIdx >= 0 ? resolve(process.argv[pIdx + 1] ?? '') : resolve('../tc-agent-runtime/platform')
+    options.providerDir !== undefined
+      ? resolve(options.providerDir)
+      : resolve(repoRoot, '../tc-agent-runtime/platform')
   const report = buildReport(providerDir)
   mkdirSync(outDir, { recursive: true })
   writeFileSync(resolve(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n')

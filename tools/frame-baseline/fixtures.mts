@@ -4,6 +4,7 @@ export const FRAME_PROBE_FIXTURES = {
     scriptSha256: '5136f80403188dac87cc71860a6615a447997f984d7f66736fc902bf57756ee7',
     frameComparisonJsonSha256: '31f9df31296c9c7853757bd7e7610344d84f4ee09df63a537dd922e69ece01d3',
     boundaryComparisonJsonSha256: '9b6bd4a7cbc3bc75ec49f35b9b748b6613477541fc5e94b8b3056d55bbadf0a2',
+    frameObservationsCsvSha256: 'd58f986ef8007eac736e9ea24c8bd7cb6acac936e8e2478ea0ba6e86a9477f5f',
     method:
       'ffprobe 只读探测包级 pts/duration 与流元数据 + 归档精确请求分数（未运行原版程序、未读取或复制实现逻辑）',
   },

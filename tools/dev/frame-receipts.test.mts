@@ -1,10 +1,6 @@
-import SwaggerParser from '@apidevtools/swagger-parser'
-import { Ajv2020 } from 'ajv/dist/2020.js'
-import { fullFormats } from 'ajv-formats/dist/formats.js'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import {
-  RECEIPT_TABLE,
   checkRequiredHeaders,
   checkTwoRepoContracts,
   classifyReceipt,
@@ -13,39 +9,16 @@ import {
   nextReceiptAction,
   validateAgainstSchema,
 } from '../frame-baseline/receipts.mts'
-
-import type { OpenApiDocument } from '../frame-baseline/receipts.mts'
 import {
-  UNKNOWN_FIELD,
-  auditReceiptGaps,
-  buildOfflineReconciliationTemplate,
-} from '../frame-baseline/gaps.mts'
-
-const EXPECTED_V010_SHA256 = '1d9466932d9f5bd00bc6104e1d1150226799fdeaf2e0f1af96f4c3441598a512'
-const localPath = 'contracts/mp-003/openapi.json'
-const doc = (await SwaggerParser.validate(localPath, {
-  resolve: { external: false },
-})) as unknown as OpenApiDocument
-const ajv = new Ajv2020({ formats: fullFormats, allErrors: true })
-const validators = createContractValidators(ajv, doc)
-const submitExample = docExample('FrameRequest', 'timestamp')
-const context = (submitExample as { context: object }).context
-
-function docExample(schema: string, name: string): Record<string, unknown> {
-  const paths = doc.paths as unknown as {
-    '/v1/media/frame-jobs': {
-      post: {
-        requestBody: {
-          content: { 'application/json': { examples: Record<string, { value: Record<string, unknown> }> } }
-        }
-      }
-    }
-  }
-  void schema
-  return structuredClone(
-    paths['/v1/media/frame-jobs'].post.requestBody.content['application/json'].examples[name]!.value,
-  )
-}
+  EXPECTED_V010_SHA256,
+  ajv,
+  context,
+  doc,
+  docExample,
+  localPath,
+  submitExample,
+  validators,
+} from './frame-receipts-fixture.mts'
 
 test('两仓 0.1.0 OpenAPI、请求版本常量与固定摘要一致', () => {
   const report = checkTwoRepoContracts({
@@ -201,6 +174,83 @@ test('请求拒绝缺时间、负数、小数、字符串与非 HTTPS 授权', (
   }
 })
 
+test('拒绝数组体、非法错误状态码与 Problem.code 与 HTTP 状态不匹配的回执', () => {
+  expect(classifyReceipt(validators, '/v1/media/frame-jobs', 'post', 202, []).kind).toBe('invalid')
+  const successStatusWithProblem = classifyReceipt(validators, '/v1/media/frame-jobs', 'post', 200, {
+    code: 'UNAVAILABLE',
+    traceId: 'trace-1',
+    retryable: true,
+  })
+  expect(successStatusWithProblem.kind).toBe('invalid')
+  const get409 = classifyReceipt(validators, '/v1/executions/{id}', 'get', 409, {
+    code: 'IDEMPOTENCY_CONFLICT',
+    traceId: 'trace-1',
+    retryable: false,
+  })
+  expect(get409.kind).toBe('invalid')
+  const lookup409 = classifyReceipt(validators, '/v1/executions/lookup', 'post', 409, {
+    code: 'IDEMPOTENCY_CONFLICT',
+    traceId: 'trace-1',
+    retryable: false,
+  })
+  expect(lookup409.kind).toBe('invalid')
+  const codeMismatch = classifyReceipt(validators, '/v1/executions/{id}', 'get', 403, {
+    code: 'UNAUTHENTICATED',
+    traceId: 'trace-1',
+    retryable: false,
+  })
+  expect(codeMismatch.kind).toBe('invalid')
+})
+
+test('400/401/403 即使带 retryable=true 也转人工核对，仅 503 查原键', () => {
+  for (const [status, code] of [
+    [400, 'INVALID_REQUEST'],
+    [401, 'UNAUTHENTICATED'],
+    [403, 'FORBIDDEN'],
+  ] as const) {
+    const r = classifyReceipt(validators, '/v1/executions/{id}', 'get', status, {
+      code,
+      traceId: 'trace-1',
+      retryable: true,
+    })
+    expect(r).toMatchObject({ kind: 'problem', code, retryable: true })
+    expect(nextReceiptAction(r)).toMatchObject({
+      action: 'manual-review',
+      autoRetryWithNewKey: false,
+    })
+  }
+  const e503 = classifyReceipt(validators, '/v1/executions/{id}', 'get', 503, {
+    code: 'UNAVAILABLE',
+    traceId: 'trace-1',
+    retryable: true,
+  })
+  expect(nextReceiptAction(e503).action).toBe('lookup-by-key')
+})
+
+test('拒绝 tail 带 timeMs、空 readGrants 与终态缺产物、错进度或错误', () => {
+  const tail = docExample('FrameRequest', 'tail')
+  expect(validateAgainstSchema(validators.FrameRequest!, { ...tail, timeMs: 0 }).ok).toBe(false)
+  const transfer = (submitExample as { transfer: { readGrants: object[] } }).transfer
+  expect(
+    validateAgainstSchema(validators.FrameRequest!, {
+      ...submitExample,
+      transfer: { ...transfer, readGrants: [] },
+    }).ok,
+  ).toBe(false)
+  const missingContext = structuredClone(submitExample) as { context: Record<string, unknown> }
+  delete missingContext.context.actorId
+  expect(validateAgainstSchema(validators.FrameRequest!, missingContext).ok).toBe(false)
+
+  const output = { byteSize: 1, sha256: 'b'.repeat(64), contentType: 'image/png' }
+  for (const body of [
+    { executionId: 'run-001', status: 'succeeded', progress: 100 },
+    { executionId: 'run-001', status: 'succeeded', progress: 99, output },
+    { executionId: 'run-001', status: 'failed', progress: 40 },
+  ]) {
+    expect(classifyReceipt(validators, '/v1/executions/{id}', 'get', 200, body).kind).toBe('invalid')
+  }
+})
+
 test('拒绝取消带产物、非 202/200 错误码与缺归属头', () => {
   const badExecution = classifyReceipt(validators, '/v1/executions/{id}', 'get', 200, {
     executionId: 'run-001',
@@ -247,55 +297,71 @@ test('拒绝取消带产物、非 202/200 错误码与缺归属头', () => {
   })
 })
 
-test('缺口清单覆盖整数 timeMs、lookup 缺操作、成功字段不足、探测/续签/用量与封闭对象', () => {
-  const gaps = auditReceiptGaps(doc)
-  const byId = new Map(gaps.map((g) => [g.id, g]))
-  for (const id of [
-    'integer-timeMs-precision',
-    'lookup-missing-operation',
-    'success-lacks-frame-and-version',
-    'probe-renew-usage-operations',
-    'closed-objects-require-versioned-extension',
-    'business-jobId-not-in-contract',
-    'idempotency-scope-and-grant-expired',
-  ]) {
-    expect(byId.get(id)?.present, id).toBe(true)
+test('Schema 引用改写只作用于 $ref，保留描述、常量与示例原值', () => {
+  const refDoc = structuredClone(doc)
+  refDoc.components.schemas.RefText = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['label'],
+    properties: {
+      label: { type: 'string', const: '#/components/schemas/Output' },
+    },
   }
-  expect(byId.get('integer-timeMs-precision')!.detail).toContain('125/3')
-  // 0.2.0 草案关闭部分缺口（精确点、lookup 操作、Output 实际 PTS/版本、usageId），用于对照而非替代 0.1.0
-  const v2 = JSON.parse(readFileSync('contracts/mp-003-v2/openapi.json', 'utf8'))
-  const v2Gaps = new Map(auditReceiptGaps(v2).map((g) => [g.id, g]))
-  expect(v2Gaps.get('integer-timeMs-precision')!.present).toBe(false)
-  expect(v2Gaps.get('lookup-missing-operation')!.present).toBe(false)
-  expect(v2Gaps.get('success-lacks-frame-and-version')!.present).toBe(false)
-  expect(v2Gaps.get('probe-renew-usage-operations')!.present).toBe(true)
-  expect(v2Gaps.get('business-jobId-not-in-contract')!.present).toBe(true)
-  // 0.2.0 的 DisplayPoint 是 allOf 组合对象（未直接写 additionalProperties），但核心请求/回执仍封闭，扩展限制仍在
-  expect(v2Gaps.get('closed-objects-require-versioned-extension')!.present).toBe(true)
-  const openCore = structuredClone(v2)
-  openCore.components.schemas.FrameRequest.additionalProperties = true
-  openCore.components.schemas.Lookup.additionalProperties = true
-  openCore.components.schemas.Execution.additionalProperties = true
-  openCore.components.schemas.Output.additionalProperties = true
-  const openGaps = new Map(auditReceiptGaps(openCore).map((g) => [g.id, g]))
-  expect(openGaps.get('closed-objects-require-versioned-extension')!.present).toBe(false)
+  const refValidators = createContractValidators(ajv, refDoc)
+  expect(validateAgainstSchema(refValidators.RefText!, { label: '#/components/schemas/Output' })).toEqual({
+    ok: true,
+    errors: [],
+  })
+  expect(validateAgainstSchema(validators.FrameRequest!, submitExample).ok).toBe(true)
 })
 
-test('离线对照模板缺项一律标未知，真实逐单由 11 补齐，交付表可复用', () => {
-  const row = buildOfflineReconciliationTemplate({
-    businessJobId: 'job-cy-001',
-    contractVersion: '0.1.0',
-    assetVersionId: 'asset-v1',
+test('回执分类透传 Ajv 错误明细并提取 failed 的 error.retryable', () => {
+  const badAccepted = classifyReceipt(validators, '/v1/media/frame-jobs', 'post', 202, {})
+  expect(badAccepted.kind).toBe('invalid')
+  expect(badAccepted.errors.some((e) => e.includes('executionId'))).toBe(true)
+  const badProblem = classifyReceipt(validators, '/v1/media/frame-jobs', 'post', 400, {
+    code: 'INVALID_REQUEST',
+    traceId: 'trace-1',
+    retryable: 'yes',
   })
-  expect(row.version).toBe('0.1.0')
-  expect(row.assetVersionId).toBe('asset-v1')
-  expect(row.businessJobId).toBe('job-cy-001')
-  expect(row.executionId).toBe(UNKNOWN_FIELD)
-  expect(row.actualPtsAndTimeBase).toBe(UNKNOWN_FIELD)
-  expect(row.imageEvidenceLocation).toBe(UNKNOWN_FIELD)
-  expect(row.usageEvidenceLocation).toBe(UNKNOWN_FIELD)
-  expect(row.realPerOrderStatus).toContain('11')
-  expect(row.forensicLocations.version).toContain('Execution')
-  expect(row.forensicLocations.image).toContain('sha256')
-  expect(RECEIPT_TABLE.length).toBeGreaterThanOrEqual(10)
+  expect(badProblem.kind).toBe('invalid')
+  expect(badProblem.errors.some((e) => e.includes('retryable'))).toBe(true)
+  const failed = classifyReceipt(validators, '/v1/executions/{id}', 'get', 200, {
+    executionId: 'run-001',
+    status: 'failed',
+    progress: 40,
+    error: { code: 'GRANT_EXPIRED', traceId: 'trace-1', retryable: true },
+  })
+  expect(failed).toMatchObject({ kind: 'execution', status: 'failed', hasError: true, retryable: true })
+  const failedExample = (
+    doc.paths['/v1/executions/{id}'] as unknown as {
+      get: {
+        responses: {
+          '200': { content: { 'application/json': { examples: Record<string, { value: object }> } } }
+        }
+      }
+    }
+  ).get.responses['200'].content['application/json'].examples.failed!.value
+  expect(classifyReceipt(validators, '/v1/executions/{id}', 'get', 200, failedExample).retryable).toBe(false)
+})
+
+test('业务 jobId 与 executionId 相同或为空时拒绝分列结论', () => {
+  const same = compareJobAndExecution({
+    businessJobId: 'same-1',
+    firstAccept: { executionId: 'same-1' },
+    repeatedAccept: { executionId: 'same-1' },
+    lookedUp: { executionId: 'same-1', status: 'queued', progress: 0 },
+  })
+  expect(same.distinctColumns).toBe(false)
+  expect(same.consistent).toBe(false)
+  expect(same.issues.length).toBeGreaterThan(0)
+  const empty = compareJobAndExecution({
+    businessJobId: 'job-1',
+    firstAccept: { executionId: '' },
+    repeatedAccept: { executionId: '' },
+    lookedUp: { executionId: '', status: 'queued', progress: 0 },
+  })
+  expect(empty.distinctColumns).toBe(false)
+  expect(empty.consistent).toBe(false)
+  expect(empty.issues.length).toBeGreaterThan(0)
 })

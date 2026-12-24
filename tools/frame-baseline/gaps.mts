@@ -27,8 +27,8 @@ export interface ReconciliationRow {
 }
 type JsonObject = Record<string, unknown>
 
-function hasPath(doc: OpenApiDocument, suffix: string): boolean {
-  return Object.keys(doc.paths).some((p) => p.includes(suffix))
+function hasPathSegment(doc: OpenApiDocument, segment: string): boolean {
+  return Object.keys(doc.paths).some((p) => p.split('/').includes(segment))
 }
 
 function refSchemaName(value: unknown): string {
@@ -82,13 +82,57 @@ function gapOutput(doc: OpenApiDocument): GapEntry {
 }
 
 function gapOperations(doc: OpenApiDocument): GapEntry {
-  const present = !hasPath(doc, '/probe') || !hasPath(doc, '/renew') || !hasPath(doc, '/usage')
+  const present =
+    !hasPathSegment(doc, 'probe') || !hasPathSegment(doc, 'renew') || !hasPathSegment(doc, 'usage')
   return {
     id: 'probe-renew-usage-operations',
     title: '探测、续签和用量缺口',
     present,
     detail: `当前 paths：${Object.keys(doc.paths).join(', ')}；无媒体探测、执行中 Grant 续签、预览授权和 MP-010 用量查询操作`,
     forensicLocation: 'openapi.json paths 与 failed 样例 error.code=GRANT_EXPIRED(retryable=false)',
+  }
+}
+
+function asObject(value: unknown): JsonObject | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as JsonObject)
+    : undefined
+}
+
+function responseExample(doc: OpenApiDocument, status: string, name: string): JsonObject | undefined {
+  return doc.components.responses?.[status]?.content?.['application/json']?.examples?.[name]?.value
+}
+
+function failedErrorExample(doc: OpenApiDocument): JsonObject | undefined {
+  return asObject(responseExample(doc, 'Status200', 'failed')?.error)
+}
+
+function missingIdempotencyOperation(doc: OpenApiDocument): boolean {
+  const lookupProps = (doc.components.schemas.Lookup?.properties ?? {}) as JsonObject
+  return !Object.hasOwn(lookupProps, 'operation')
+}
+
+function grantExpiredError(doc: OpenApiDocument): JsonObject | undefined {
+  const failedError = failedErrorExample(doc)
+  return failedError?.code === 'GRANT_EXPIRED' ? failedError : undefined
+}
+
+function gapIdempotencyAndGrant(doc: OpenApiDocument): GapEntry {
+  const grantExpired = grantExpiredError(doc)
+  const parts: string[] = []
+  if (missingIdempotencyOperation(doc))
+    parts.push('context 明列 clientId/environment/tenantId/namespace，操作字段缺失')
+  if (grantExpired?.retryable === false) parts.push('GRANT_EXPIRED retryable=false')
+  if (grantExpired !== undefined && !hasPathSegment(doc, 'renew')) parts.push('未定义执行中换 Grant 流程')
+  const present = parts.length > 0
+  return {
+    id: 'idempotency-scope-and-grant-expired',
+    title: '幂等范围与 GRANT_EXPIRED 续签语义',
+    present,
+    detail: present
+      ? parts.join('；')
+      : '幂等范围已含 operation，失败样例未保留 GRANT_EXPIRED retryable=false 且已定义续签操作',
+    forensicLocation: 'Lookup.properties.operation、Status200 failed 样例 error 与 paths 续签操作',
   }
 }
 
@@ -119,14 +163,7 @@ export function auditReceiptGaps(doc: OpenApiDocument): GapEntry[] {
         '业务 MediaPort 的 jobId 与平台 executionId 分离，需业务侧持久保存映射，不能从中台回执反查业务单',
       forensicLocation: 'Execution.required=[executionId,status,progress] 与业务任务表映射',
     },
-    {
-      id: 'idempotency-scope-and-grant-expired',
-      title: '幂等范围与 GRANT_EXPIRED 续签语义',
-      present: true,
-      detail:
-        '0.1.0 context 明列 clientId/environment/tenantId/namespace，操作字段缺失；GRANT_EXPIRED retryable=false 且未定义执行中换 Grant 流程',
-      forensicLocation: 'PlatformContext.properties 与 Status200 failed 样例 error',
-    },
+    gapIdempotencyAndGrant(doc),
   ]
 }
 

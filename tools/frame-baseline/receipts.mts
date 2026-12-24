@@ -10,8 +10,13 @@ export type CompiledSchema = ((data: unknown) => boolean) & { errors?: SchemaErr
 export interface AjvCompiler {
   compile(schema: JsonObject): CompiledSchema
 }
+interface ResponseContent {
+  schema?: JsonObject
+  examples?: Record<string, { value?: JsonObject }>
+}
 interface ResponseSpec {
-  content?: Record<string, { schema: JsonObject; examples?: Record<string, { value: JsonObject }> }>
+  $ref?: string
+  content?: Record<string, ResponseContent>
 }
 interface OperationSpec {
   parameters?: { name: string; in: string; required?: boolean }[]
@@ -25,7 +30,7 @@ export interface OpenApiDocument {
   paths: Record<string, Record<string, OperationSpec>>
   components: {
     schemas: Record<string, JsonObject>
-    responses?: Record<string, { content?: Record<string, { schema: JsonObject }> }>
+    responses?: Record<string, ResponseSpec>
   }
 }
 
@@ -54,10 +59,16 @@ export interface NextAction {
 const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'cancelled'])
 
 function rewriteSchemaRefs(value: unknown): unknown {
-  if (typeof value === 'string') return value.replaceAll('#/components/schemas/', '#/$defs/')
   if (Array.isArray(value)) return value.map(rewriteSchemaRefs)
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteSchemaRefs(v)]))
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        k === '$ref' && typeof v === 'string'
+          ? v.replaceAll('#/components/schemas/', '#/$defs/')
+          : rewriteSchemaRefs(v),
+      ]),
+    )
   }
   return value
 }
@@ -67,6 +78,7 @@ export function createContractValidators(ajv: AjvCompiler, doc: OpenApiDocument)
   const out: Record<string, CompiledSchema> = {}
   for (const name of Object.keys(doc.components.schemas))
     out[name] = ajv.compile({ $defs: defs, $ref: `#/$defs/${name}` })
+  OPERATION_CONTRACTS.set(out, buildOperationContracts(doc))
   return out
 }
 
@@ -167,8 +179,14 @@ function classifyAccepted(
   isCancel: boolean,
 ): ClassifiedReceipt {
   const v = validators.Accepted
-  if (!v || !validateAgainstSchema(v, data).ok)
-    return invalidReceipt(httpStatus, ['Accepted 结构不合法'], Object.hasOwn(data, 'output'))
+  if (!v) return invalidReceipt(httpStatus, ['缺少 Accepted 校验器'], Object.hasOwn(data, 'output'))
+  const checked = validateAgainstSchema(v, data)
+  if (!checked.ok)
+    return invalidReceipt(
+      httpStatus,
+      ['Accepted 结构不合法', ...checked.errors],
+      Object.hasOwn(data, 'output'),
+    )
   return baseReceipt('accepted', httpStatus, {
     stage: isCancel ? 'cancel-accepted' : 'accepted',
     executionId: String(data.executionId),
@@ -181,7 +199,9 @@ function classifyProblem(
   data: JsonObject,
 ): ClassifiedReceipt {
   const v = validators.Problem
-  if (!v || !validateAgainstSchema(v, data).ok) return invalidReceipt(httpStatus, ['Problem 结构不合法'])
+  if (!v) return invalidReceipt(httpStatus, ['缺少 Problem 校验器'])
+  const checked = validateAgainstSchema(v, data)
+  if (!checked.ok) return invalidReceipt(httpStatus, ['Problem 结构不合法', ...checked.errors])
   return baseReceipt('problem', httpStatus, {
     stage: 'problem',
     code: String(data.code),
@@ -198,6 +218,7 @@ function classifyExecution(
   const checked = v ? validateAgainstSchema(v, data) : { ok: false, errors: ['缺少 Execution 校验器'] }
   if (!checked.ok) return invalidReceipt(httpStatus, checked.errors, Object.hasOwn(data, 'output'))
   const status = String(data.status)
+  const error = status === 'failed' ? (data.error as JsonObject | undefined) : undefined
   return baseReceipt('execution', httpStatus, {
     stage: 'query',
     executionId: String(data.executionId),
@@ -206,6 +227,7 @@ function classifyExecution(
     terminal: TERMINAL_STATUSES.has(status),
     hasOutput: Object.hasOwn(data, 'output'),
     hasError: Object.hasOwn(data, 'error'),
+    retryable: error && typeof error.retryable === 'boolean' ? error.retryable : null,
   })
 }
 
@@ -218,6 +240,88 @@ function expectedHttpStatus(path: string, method: string): number | null {
   return null
 }
 
+interface ErrorRule {
+  code: string
+  retryable: boolean
+}
+interface OperationContract {
+  expected: number
+  errors: Map<number, ErrorRule>
+}
+const OPERATION_CONTRACTS = new WeakMap<Record<string, CompiledSchema>, Map<string, OperationContract>>()
+
+function operationKey(method: string, path: string): string {
+  return `${method.toLowerCase()} ${path}`
+}
+
+function resolveResponse(doc: OpenApiDocument, spec: ResponseSpec | undefined): ResponseSpec | undefined {
+  if (!spec) return undefined
+  if (spec.$ref?.startsWith('#/components/responses/'))
+    return doc.components.responses?.[spec.$ref.slice('#/components/responses/'.length)]
+  return spec
+}
+
+function responseExamples(doc: OpenApiDocument, spec: ResponseSpec | undefined) {
+  return resolveResponse(doc, spec)?.content?.['application/json']?.examples
+}
+
+function errorRuleOf(doc: OpenApiDocument, spec: ResponseSpec | undefined): ErrorRule | undefined {
+  const failure = responseExamples(doc, spec)?.failure?.value
+  if (typeof failure?.code !== 'string' || typeof failure?.retryable !== 'boolean') return undefined
+  return { code: failure.code, retryable: failure.retryable }
+}
+
+function operationErrors(
+  doc: OpenApiDocument,
+  responses: Record<string, ResponseSpec> | undefined,
+): Map<number, ErrorRule> {
+  const errors = new Map<number, ErrorRule>()
+  for (const [statusText, spec] of Object.entries(responses ?? {})) {
+    const status = Number(statusText)
+    if (!Number.isInteger(status) || status < 400) continue
+    const rule = errorRuleOf(doc, spec)
+    if (rule) errors.set(status, rule)
+  }
+  return errors
+}
+
+function buildOperationContracts(doc: OpenApiDocument): Map<string, OperationContract> {
+  const contracts = new Map<string, OperationContract>()
+  for (const [path, methods] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(methods)) {
+      const expected = expectedHttpStatus(path, method)
+      if (expected === null) continue
+      contracts.set(operationKey(method, path), {
+        expected,
+        errors: operationErrors(doc, op.responses),
+      })
+    }
+  }
+  return contracts
+}
+
+const bodyObject = (body: unknown): JsonObject | undefined =>
+  body && typeof body === 'object' && !Array.isArray(body) ? (body as JsonObject) : undefined
+
+const isCancelPost = (path: string, method: string) =>
+  path.endsWith('/cancel') && method.toLowerCase() === 'post'
+
+function classifyError(
+  validators: Record<string, CompiledSchema>,
+  httpStatus: number,
+  data: JsonObject,
+  allowed: ErrorRule | undefined,
+): ClassifiedReceipt {
+  if (!allowed) return invalidReceipt(httpStatus, [`HTTP ${httpStatus} 不是该操作契约允许的错误状态`])
+  const problem = classifyProblem(validators, httpStatus, data)
+  if (problem.kind !== 'problem') return problem
+  if (problem.code !== allowed.code)
+    return invalidReceipt(httpStatus, [
+      `Problem.code 与 HTTP ${httpStatus} 不匹配：期望 ${allowed.code}，实际 ${problem.code}`,
+    ])
+  return problem
+}
+
 export function classifyReceipt(
   validators: Record<string, CompiledSchema>,
   path: string,
@@ -225,12 +329,13 @@ export function classifyReceipt(
   httpStatus: number,
   body: unknown,
 ): ClassifiedReceipt {
-  const expected = expectedHttpStatus(path, method)
-  if (!expected || !body || typeof body !== 'object') return invalidReceipt(httpStatus, ['未知操作或空回执'])
-  const data = body as JsonObject
-  if (httpStatus !== expected) return classifyProblem(validators, httpStatus, data)
-  const isCancel = path.endsWith('/cancel') && method.toLowerCase() === 'post'
-  if (expected === 202) return classifyAccepted(httpStatus, data, validators, isCancel)
+  const contract = OPERATION_CONTRACTS.get(validators)?.get(operationKey(method, path))
+  const expected = contract?.expected ?? expectedHttpStatus(path, method)
+  const data = bodyObject(body)
+  if (!expected || !data) return invalidReceipt(httpStatus, ['未知操作或空回执'])
+  if (httpStatus !== expected)
+    return classifyError(validators, httpStatus, data, contract?.errors.get(httpStatus))
+  if (expected === 202) return classifyAccepted(httpStatus, data, validators, isCancelPost(path, method))
   return classifyExecution(validators, httpStatus, data)
 }
 
@@ -269,7 +374,7 @@ export function nextReceiptAction(receipt: ClassifiedReceipt): NextAction {
         requiresAuthoritativeNotAccepted: true,
         reason: '单次 404 不能证明未受理，不得换键重投',
       }
-    if (receipt.retryable)
+    if (receipt.httpStatus === 503)
       return {
         ...base,
         action: 'lookup-by-key',
@@ -297,17 +402,19 @@ export function compareJobAndExecution(input: {
   repeatedAccept: { executionId: string }
   lookedUp: { executionId: string; status: string; progress: number }
 }) {
-  const duplicateReusedExecution = input.firstAccept.executionId === input.repeatedAccept.executionId
+  const executionId = input.firstAccept.executionId
+  const duplicateReusedExecution = executionId === input.repeatedAccept.executionId
+  const distinctColumns = Boolean(input.businessJobId && executionId && input.businessJobId !== executionId)
   const issues: string[] = []
   if (!duplicateReusedExecution) issues.push('重复受理未沿用原 executionId')
-  if (input.lookedUp.executionId !== input.firstAccept.executionId)
-    issues.push('查单 executionId 与受理回执不一致')
-  if (!input.businessJobId || input.businessJobId === input.firstAccept.executionId)
-    issues.push('业务 jobId 与中台 executionId 必须分列且不同')
+  if (!executionId.trim()) issues.push('executionId 不能为空')
+  if (input.lookedUp.executionId !== executionId) issues.push('查单 executionId 与受理回执不一致')
+  if (!input.businessJobId.trim()) issues.push('业务 jobId 不能为空')
+  else if (input.businessJobId === executionId) issues.push('业务 jobId 与中台 executionId 必须分列且不同')
   return {
     businessJobId: input.businessJobId,
-    executionId: input.firstAccept.executionId,
-    distinctColumns: true,
+    executionId,
+    distinctColumns,
     duplicateReusedExecution,
     consistent: issues.length === 0,
     issues,

@@ -16,6 +16,7 @@ import {
   resolveSeekEvidence,
   summarizeObservationGroups,
 } from '../frame-baseline/observations.mts'
+import { runFrameChecks } from '../frame-baseline/frame-checks.mts'
 
 test('CFR-A v1：2 秒 25 fps 从 0 编号，左闭右开精确命中，越界拒绝，同名 v2 异画面', () => {
   expect(CFR_A_V1.durationMs).toBe(2000)
@@ -90,9 +91,9 @@ test('24 fps 精度：41、41.66 取 0，精确 125/3 与 41.67 取 1，截 41 �
   const exact = lookupFrameByExactTime(CFR_24_PRECISION, '125/3')
   expect(exact.ok && exact.frameIndex).toBe(1)
   // 0.1.0 timeMs 整数契约下 42 ms 才落第二帧；41 ms 传整毫秒不跨帧但丢精度
-  expect(lookupFrameByExactTime(CFR_24_PRECISION, '42').ok).toBe(true)
+  expect(lookupFrameByExactTime(CFR_24_PRECISION, '42')).toMatchObject({ ok: true, frameIndex: 1 })
   // 秒数标签 0.04 反推会得到帧 0，不能代替实际帧
-  expect(lookupFrameByExactTime(CFR_24_PRECISION, '40').ok).toBe(true)
+  expect(lookupFrameByExactTime(CFR_24_PRECISION, '40')).toMatchObject({ ok: true, frameIndex: 0 })
 })
 
 test('41 点原版观测：首组 21 点与补测 20 点分开，回读与保存不倒推缺项，三组命中率复现', () => {
@@ -175,6 +176,29 @@ test('非零起点与映射缺口：原始 619/620/709 对应归零 119/120/209�
   if (!noMap.ok) expect(noMap.userPrompt).toContain('无法判定')
 })
 
+test('seek 结论与烧录帧核对一致，数值相等不误报回读不一致', () => {
+  const sameNumbers = resolveSeekEvidence(offsetTable, {
+    requestedMs: '150.0',
+    playerReadbackMs: '150',
+    savedSeconds: null,
+    clock: 'normalized',
+    expectedBurnedFrame: 3,
+  })
+  expect(sameNumbers.warning).toBe('')
+  expect(sameNumbers.judgment).toBe('player-readback-confirmed')
+
+  const mismatched = resolveSeekEvidence(offsetTable, {
+    requestedMs: '650',
+    playerReadbackMs: '650',
+    savedSeconds: '0.65',
+    clock: 'raw-source',
+    expectedBurnedFrame: 2,
+  })
+  expect(mismatched.byPlayerReadback).toMatchObject({ ok: true, burnedLabel: '3' })
+  expect(mismatched.judgment).toBe('mismatch')
+  expect(mismatched.independentMatch).toBe('cannot-determine')
+})
+
 test('帧表完整性：烧录编号、方向、编辑列表、代理映射、起点、PTS、时基、末点与双证据分列', () => {
   const check = assertFrameOracle(VFR_B_V1)
   expect(check.ok).toBe(true)
@@ -233,5 +257,114 @@ test('帧表时基、编辑列表、帧号与时间轴不完整时拒绝猜帧',
     { originalPts: [500, 540, 620, 650.5] },
   ]) {
     expect(lookupFrameByExactTime({ ...VFR_B_V1, ...bad }, 120)).toMatchObject({ ok: false })
+  }
+})
+
+test('帧表完整性拒绝帧号、帧时基、方向或烧录标签不一致', () => {
+  const base = VFR_B_V1.frames[0]!
+  for (const frames of [
+    VFR_B_V1.frames.map((f, i) => (i === 0 ? { ...f, index: 99 } : f)),
+    VFR_B_V1.frames.map((f, i) => (i === 0 ? { ...f, timeBase: { num: 1, den: 90000 } } : f)),
+    VFR_B_V1.frames.map((f, i) => (i === 0 ? { ...f, orientation: '0deg' } : f)),
+    VFR_B_V1.frames.map((f, i) => (i === 0 ? { ...f, burnedLabel: '' } : f)),
+  ]) {
+    expect(assertFrameOracle({ ...VFR_B_V1, frames })).toMatchObject({ ok: false })
+  }
+  expect(assertFrameOracle({ ...VFR_B_V1, frames: [base, ...VFR_B_V1.frames.slice(1)] }).ok).toBe(true)
+})
+
+test('来源摘要覆盖影响帧解释的元数据，大整数时长按精确整数相减', () => {
+  const baseInput = {
+    name: 'META',
+    version: 'v1',
+    timeBase: { num: 1, den: 1000 },
+    originalPts: [500, 540, 620, 650],
+    endPts: 710,
+    rotationDeg: 0,
+    width: 1920,
+    height: 1080,
+  }
+  const base = buildFrameOracleSample(baseInput)
+  for (const patch of [
+    { endPts: 720 },
+    { timeBase: { num: 1, den: 2000 } },
+    { rotationDeg: 90 },
+    { width: 1280 },
+    { height: 720 },
+  ]) {
+    expect(buildFrameOracleSample({ ...baseInput, ...patch }).sourceSha256).not.toBe(base.sourceSha256)
+  }
+  const big = buildFrameOracleSample({
+    name: 'BIG',
+    version: 'v1',
+    timeBase: { num: 1, den: 1 },
+    originalPts: [Number.MIN_SAFE_INTEGER],
+    endPts: Number.MAX_SAFE_INTEGER,
+    rotationDeg: 0,
+    width: 1,
+    height: 1,
+  })
+  expect(big.durationMsExact).toBe('18014398509481982000')
+})
+
+test('观测读数越界不能以未记录帧号掩盖', () => {
+  const [base] = parseObservationsCsv(readFileSync('.scratch/cy-007-frame/frame-observations.csv', 'utf8'))
+  if (!base) throw new Error('缺少首条取帧观测')
+  expect(base.sample).toBe('CFR24')
+  expect(summarizeObservationGroups([base]).allRowsMatchIndependentIntervals).toBe(true)
+  for (const row of [
+    { ...base, playerReadbackSeconds: '5', frameByPlayerReadback: null },
+    { ...base, requestSeconds: '5', frameByRequest: null },
+    { ...base, savedSeconds: '5', frameBySavedSeconds: null },
+  ]) {
+    expect(summarizeObservationGroups([row]).allRowsMatchIndependentIntervals).toBe(false)
+  }
+  const csv = readFileSync('.scratch/cy-007-frame/frame-observations.csv', 'utf8')
+  const modified = csv.replace(
+    ',CY-07-CFR24-0.001.json,CFR24,0.001,,0.001,0,,,0,',
+    ',CY-07-CFR24-0.001.json,CFR24,0.001,5,0.001,0,,,0,',
+  )
+  expect(modified).not.toBe(csv)
+  const result = runFrameChecks(modified)
+  expect(
+    result.observations41.rows.find((r) => r.observationFile === 'CY-07-CFR24-0.001.json')
+      ?.consistentWithRecordedReadings,
+  ).toBe(false)
+  expect(result.observations41.allRowsMatchIndependentIntervals).toBe(false)
+})
+
+test('非法时间点输入返回无法判定而非抛异常', () => {
+  for (const bad of ['abc', '1/0', '', '1/2/3']) {
+    expect(lookupFrameByExactTime(VFR_B_V1, bad)).toMatchObject({
+      ok: false,
+      userPrompt: expect.stringContaining('无法判定'),
+    })
+  }
+})
+
+test('边界报告从观测与帧表动态取值，方向和烧录帧不靠硬编码', () => {
+  const csv = readFileSync('.scratch/cy-007-frame/frame-observations.csv', 'utf8')
+  const modified = csv.replace(
+    'CY-07-edge-VFR-offset-0.709.json,VFR-offset,0.709,0.65,0.65,3,3,3,3',
+    'CY-07-edge-VFR-offset-0.709.json,VFR-offset,0.6,0.54,0.54,1,1,1,1',
+  )
+  expect(modified).not.toBe(csv)
+  const shifted = runFrameChecks(modified)
+  expect(shifted.seek709Evidence.rawNormalizedRequestMs).toBe('100')
+  expect(shifted.seek709Evidence.browserReadbackNormalizedMs).toBe('40')
+  expect(shifted.seek709Evidence.playerReadbackHitNormalized).toBe(1)
+  expect(shifted.seek709Evidence.burnInEvidence.independentBurnedNumber).toContain('1')
+  expect(shifted.seek709Evidence.burnInEvidence.independentInterval).toBe('[40,120) ms（归零后），命中帧 1')
+
+  const probe = FRAME_PROBE_FIXTURES.sourceProbe['VFR-turn'] as unknown as {
+    displayRotationDeg: number
+  }
+  const original = probe.displayRotationDeg
+  probe.displayRotationDeg = 0
+  try {
+    const turned = runFrameChecks(csv)
+    expect(turned.observations41.rows.find((r) => r.sample === 'VFR-turn')?.orientation).toBe('0deg')
+  } finally {
+    probe.displayRotationDeg = original
   }
 })

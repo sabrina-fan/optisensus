@@ -15,6 +15,7 @@
     "forceConsistentCasingInFileNames": true,
     "useUnknownInCatchVariables": true,
     "isolatedModules": true,
+    "experimentalDecorators": true,
     "skipLibCheck": true,
     "noEmit": true
   },
@@ -24,6 +25,7 @@
     "**/dist",
     "**/build",
     "**/.next",
-    "**/coverage"
+    "**/coverage",
+    "apps/web/next-env.d.ts"
   ]
 }

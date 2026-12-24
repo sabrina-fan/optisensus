@@ -28,6 +28,7 @@ __pycache__/
 .venv/
 node_modules/
 .next/
+/apps/web/next-env.d.ts
 .turbo/
 .cache/
 coverage/

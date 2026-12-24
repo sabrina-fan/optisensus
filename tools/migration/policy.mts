@@ -34,12 +34,17 @@ function layer(from: string, target: string, specifier: string) {
   return undefined
 }
 
+const webTooling =
+  /(^|\/)apps\/[^/]+\/(?:(?:app\/api|scripts|test|e2e)(\/|$)|[^/]+\.config\.[cm]?[jt]s$|(?:next-env|global)\.d\.[cm]?ts$)/i
+const packaged = /(^|\/)node_modules\//
+
 function unsafeWeb(from: string, target: string, specifier: string) {
+  const browser = /(^|\/)(web|packages\/ui)\//i.test(from) && !webTooling.test(from)
   return (
-    /(^|\/)(web|packages\/ui)\//i.test(from) &&
+    browser &&
     (service.test(specifier) ||
       /^(node:)?(fs|child_process|net|tls)(\/|$)/.test(specifier) ||
-      /\/(api|workers|infrastructure|secrets|server)\//i.test('/' + target))
+      (!packaged.test(target) && /\/(api|workers|infrastructure|secrets|server)\//i.test('/' + target)))
   )
 }
 

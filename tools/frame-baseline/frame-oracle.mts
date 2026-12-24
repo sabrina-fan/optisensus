@@ -77,6 +77,16 @@ export function secondsToMsText(secText: string): string {
   return formatRational(ms)
 }
 
+export function equalExactMs(a: RationalInput, b: RationalInput): boolean {
+  const left = String(a)
+  const right = String(b)
+  try {
+    return cmp(parseRational(left), parseRational(right)) === 0
+  } catch {
+    return left === right
+  }
+}
+
 function neg(r: Rational): Rational {
   return { n: -r.n, d: r.d }
 }
@@ -113,23 +123,11 @@ export function buildFrameOracleSample(input: {
   proxyMappingKnown?: boolean
 }): FrameOracleTable {
   const startPts = input.originalPts[0] ?? 0
-  const durationTicks = BigInt((input.endPts ?? startPts) - startPts)
+  const durationTicks = BigInt(input.endPts ?? startPts) - BigInt(startPts)
   const durationMsRat = ticksToMs(durationTicks, input.timeBase)
-  const orientation = `${input.rotationDeg}deg`
-  const frames: FrameRow[] = input.originalPts.map((p, index) => ({
-    index,
-    pts: p - startPts,
-    originalPts: p,
-    timeBase: { ...input.timeBase },
-    burnedLabel: String(index),
-    orientation,
-  }))
+  const frames = buildFrameRows(input, startPts)
   const markerNamespace = input.markerNamespace ?? `${input.name}:${input.version}`
-  const sourceSha256 = createHash('sha256')
-    .update(
-      JSON.stringify({ name: input.name, version: input.version, markerNamespace, pts: input.originalPts }),
-    )
-    .digest('hex')
+  const sourceSha256 = frameSourceSha256(input, markerNamespace)
   return {
     name: input.name,
     version: input.version,
@@ -154,23 +152,79 @@ export function buildFrameOracleSample(input: {
   }
 }
 
+type FrameSampleInput = Parameters<typeof buildFrameOracleSample>[0]
+
+function buildFrameRows(input: FrameSampleInput, startPts: number): FrameRow[] {
+  const orientation = `${input.rotationDeg}deg`
+  return input.originalPts.map((p, index) => ({
+    index,
+    pts: p - startPts,
+    originalPts: p,
+    timeBase: { ...input.timeBase },
+    burnedLabel: String(index),
+    orientation,
+  }))
+}
+
+function frameSourceSha256(input: FrameSampleInput, markerNamespace: string): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        name: input.name,
+        version: input.version,
+        markerNamespace,
+        pts: input.originalPts,
+        endPts: input.endPts,
+        timeBase: input.timeBase,
+        rotationDeg: input.rotationDeg,
+        width: input.width,
+        height: input.height,
+      }),
+    )
+    .digest('hex')
+}
+
 function hasReliableEnd(table: FrameOracleTable): boolean {
   return table.reliableEndKnown && table.endPts !== null && table.frames.length > 0
 }
 function hasUsableMapping(table: FrameOracleTable): boolean {
   return table.proxyMappingKnown && (table.proxyMapping === null || table.proxyMapping.mappedToSameVersion)
 }
+function sameTimeBase(value: unknown, expected: TimeBase): boolean {
+  if (!value || typeof value !== 'object') return false
+  const actual = value as Partial<TimeBase>
+  return actual.num === expected.num && actual.den === expected.den
+}
+
+function frameTimelineMatches(frame: FrameRow, pts: number, index: number, table: FrameOracleTable): boolean {
+  return (
+    frame.index === index &&
+    frame.originalPts === pts &&
+    frame.pts === pts - table.originalStartPts &&
+    sameTimeBase(frame.timeBase, table.timeBase)
+  )
+}
+
+function frameContentMatches(frame: FrameRow, rotationDeg: number): boolean {
+  return (
+    frame.orientation === `${rotationDeg}deg` &&
+    typeof frame.burnedLabel === 'string' &&
+    frame.burnedLabel.trim() !== ''
+  )
+}
+
+function validFrameAt(table: FrameOracleTable, index: number, pts: number): boolean {
+  const frame = table.frames[index]
+  if (frame === undefined || !Number.isSafeInteger(pts)) return false
+  return frameTimelineMatches(frame, pts, index, table) && frameContentMatches(frame, table.rotationDeg)
+}
+
 function validTimeline(table: FrameOracleTable) {
   const { originalPts, originalStartPts, endPts, frames, editList } = table
   if (originalPts[0] !== originalStartPts || frames.length !== originalPts.length) return false
   if (!Number.isSafeInteger(endPts) || editList?.mediaTime !== originalStartPts) return false
   if (editList.segmentDurationTicks !== endPts! - originalStartPts) return false
-  return originalPts.every(
-    (pts, i) =>
-      Number.isSafeInteger(pts) &&
-      frames[i]?.originalPts === pts &&
-      frames[i]?.pts === pts - originalStartPts,
-  )
+  return originalPts.every((pts, i) => validFrameAt(table, i, pts))
 }
 function ptsStrictlyIncreasing(pts: number[]): boolean {
   return pts.every((p, i) => i === 0 || p > pts[i - 1]!)
@@ -214,7 +268,21 @@ export function lookupFrameByExactTime(
   const check = assertFrameOracle(table)
   if (!check.ok) return { ok: false, reason: check.reason, userPrompt: `无法判定展示帧：${check.reason}` }
   const rawClock = options?.rawSourceClock ?? false
-  const query = parseRational(String(pointMs))
+  const parsedPoint = (() => {
+    try {
+      return { ok: true as const, value: parseRational(String(pointMs)) }
+    } catch (error) {
+      return { ok: false as const, detail: error instanceof Error ? error.message : String(error) }
+    }
+  })()
+  if (!parsedPoint.ok) {
+    return {
+      ok: false,
+      reason: `时间点无法解析：${parsedPoint.detail}`,
+      userPrompt: '无法判定展示帧：时间点格式无效',
+    }
+  }
+  const query = parsedPoint.value
   const startMs = ticksToMs(table.originalStartPts, table.timeBase)
   const norm = (ms: Rational) => (rawClock ? ms : add(ms, neg(startMs)))
   const loList = table.originalPts.map((p) => norm(ticksToMs(p, table.timeBase)))

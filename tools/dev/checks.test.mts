@@ -144,7 +144,7 @@ test
     writeFileSync(join(dir, 'uv'), '#!/bin/sh\nexit 2\n', { mode: 0o700 })
     const result = await invoke(process.execPath, [resolve('tools/dev/audit.mts')], {
       cwd: dir,
-      env: { PATH: dir, npm_execpath: cli },
+      env: { PATH: dir, npm_execpath: cli, NODE_ENV: 'test' },
       encoding: 'utf8',
       timeout: 5000,
     })
