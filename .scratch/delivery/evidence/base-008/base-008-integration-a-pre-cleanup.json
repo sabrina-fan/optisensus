@@ -1,0 +1,1378 @@
+{
+  "testRunId": "base008-merge2-a",
+  "target": "local-synthetic",
+  "kind": "optisensus-integration-pre-cleanup-evidence",
+  "generatedAt": "2026-12-24T21:57:12.270Z",
+  "baseRunId": "base008-merge2",
+  "batch": "a",
+  "resources": {
+    "testRunId": "base008-merge2-a",
+    "target": "local-synthetic",
+    "databaseName": "optisensus_test_int_ca29319a8efe72ef",
+    "batchLabel": "intca29319a8efe",
+    "postgresPort": 35286,
+    "redisPort": 35285,
+    "servicePorts": {
+      "platformApi": 60470,
+      "platformWorker": 60471,
+      "businessApi": 60472,
+      "web": 60473
+    },
+    "runtimeDatabaseName": "tc_platform_test_rca29319a8efe",
+    "runtime": {
+      "queuePrefix": "platform:test:base008-merge2-a:",
+      "namespacePrefix": "ns_base008-merge2-a_",
+      "objectPrefix": "runtime/storage/objects/base008-merge2-a/",
+      "recordPrefix": "integration:base008-merge2-a:",
+      "storageRoot": "runtime/storage/objects/base008-merge2-a",
+      "tmpDir": "runtime/tmp/base008-merge2-a"
+    },
+    "workspaceControlFile": "control/keep-base008-merge2-a.txt",
+    "scopes": [
+      {
+        "identityKey": "ic",
+        "email": "test-ic-owner@example.test",
+        "userId": "oW31VGaan0jWkPZknSYaO5bwbVSFB6gV",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-merge2-a_ic",
+        "workspaceName": "合成联调空间·ic",
+        "ownerNamespace": "ns_base008-merge2-a_ic_ic",
+        "projectId": "proj_base008-merge2-a_ic_ic",
+        "projectName": "联调项目·ic·ic",
+        "assetId": "asset_base008-merge2-a_ic_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_ic_ic_v1",
+            "sha256": "ea228a29b6968277174bd7514310e70fd1aaab50b4c346651128238baa86a598",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_ic_ic_v2",
+            "sha256": "079f3391d12d2a332c3b24124cabf68a2615a62cf5399a8253595e3f1d55473a",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_ic_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_ic_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_ic_ic_v1"
+      },
+      {
+        "identityKey": "cy",
+        "email": "test-cy-owner@example.test",
+        "userId": "5yA121bWowi5oFJZPVYp12gVVbge8p4v",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-merge2-a_cy",
+        "workspaceName": "合成联调空间·cy",
+        "ownerNamespace": "ns_base008-merge2-a_cy_cy",
+        "projectId": "proj_base008-merge2-a_cy_cy",
+        "projectName": "联调项目·cy·cy",
+        "assetId": "asset_base008-merge2-a_cy_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_cy_cy_v1",
+            "sha256": "93a1e1f8078594fc4f72aa216de64ed41a0421d841131664d0d392c0beacd9bd",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_cy_cy_v2",
+            "sha256": "e0968dd4313bd3bee1e441d760615bd4e9b2eae2e63dd65c153d3ebb012bd36b",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_cy_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_cy_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_cy_cy_v1"
+      },
+      {
+        "identityKey": "jm",
+        "email": "test-jm-owner@example.test",
+        "userId": "LOrvjZcIUu2h8hzTnMeXlEUNGdWHuMZR",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-merge2-a_jm",
+        "workspaceName": "合成联调空间·jm",
+        "ownerNamespace": "ns_base008-merge2-a_jm_jm",
+        "projectId": "proj_base008-merge2-a_jm_jm",
+        "projectName": "联调项目·jm·jm",
+        "assetId": "asset_base008-merge2-a_jm_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_jm_jm_v1",
+            "sha256": "bb342275611936ff73e2fbb5988eaf59663911481b337dd3ffcf5970a717cb3c",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_jm_jm_v2",
+            "sha256": "52f75a6d6353e9aad71ae3256340d4e559c3b2190329588213490399f00a0b8d",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_jm_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_jm_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_jm_jm_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_base008-merge2-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+        "projectId": "proj_base008-merge2-a_multi_ic",
+        "projectName": "联调项目·multi·ic",
+        "assetId": "asset_base008-merge2-a_multi_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_multi_ic_v1",
+            "sha256": "c4b289a8970f7d637f3461c4d648bc7d07d44f83704d8b508b0f5cf247b71dc6",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_multi_ic_v2",
+            "sha256": "c16b00ebf95e120d39ccb13681bef0f84727df8b9cd80ceeeb5b37e0f74f09b1",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_multi_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_multi_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_multi_ic_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_base008-merge2-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-merge2-a_multi_cy",
+        "projectId": "proj_base008-merge2-a_multi_cy",
+        "projectName": "联调项目·multi·cy",
+        "assetId": "asset_base008-merge2-a_multi_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_multi_cy_v1",
+            "sha256": "afaadc8055a69530ed73f9d712e59d49715137a6b42ee6b157d721790c7fbeef",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_multi_cy_v2",
+            "sha256": "0fb30b58b074d89eeaf19fd002a76566e7b763d16f0314a1f62d7e183c522415",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_multi_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_multi_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_multi_cy_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_base008-merge2-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_base008-merge2-a_multi_jm",
+        "projectId": "proj_base008-merge2-a_multi_jm",
+        "projectName": "联调项目·multi·jm",
+        "assetId": "asset_base008-merge2-a_multi_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_base008-merge2-a_multi_jm_v1",
+            "sha256": "f99b7d0846dbb18d8f413f442a91921bff9105c4420a7bb51f3b4dbe1476400d",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_base008-merge2-a_multi_jm_v2",
+            "sha256": "9c62c0d70e4821af209487e05bbaf40c70418277d04326a915fef6d71a13dc87",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_base008-merge2-a_multi_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_base008-merge2-a_multi_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_base008-merge2-a_multi_jm_v1"
+      }
+    ],
+    "users": {
+      "ic": "oW31VGaan0jWkPZknSYaO5bwbVSFB6gV",
+      "cy": "5yA121bWowi5oFJZPVYp12gVVbge8p4v",
+      "jm": "LOrvjZcIUu2h8hzTnMeXlEUNGdWHuMZR",
+      "multi": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu"
+    }
+  },
+  "idempotency": {
+    "testRunId": "base008-merge2-a",
+    "reused": true,
+    "firstRuntimeReused": false,
+    "createdAuthUsers": 0,
+    "createdTotal": 0,
+    "createdRows": {
+      "workspaces": 0,
+      "memberships": 0,
+      "workbenchEntitlements": 0,
+      "projects": 0,
+      "assets": 0,
+      "assetVersionLinks": 0,
+      "assetReferences": 0,
+      "budgetAccounts": 0,
+      "pricingRules": 0,
+      "pricingRuleTerms": 0
+    },
+    "countsUnchanged": true,
+    "countsAfter": {
+      "authUsers": 5,
+      "workspaces": 5,
+      "memberships": 5,
+      "workbenchEntitlements": 9,
+      "projects": 8,
+      "assets": 8,
+      "assetVersionLinks": 14,
+      "assetReferences": 8,
+      "budgetAccounts": 14,
+      "pricingRules": 7,
+      "pricingRuleTerms": 14,
+      "businessTasks": 1,
+      "businessTaskEvents": 1,
+      "budgetReservations": 2,
+      "ledgerEntries": 5
+    },
+    "portsStable": true,
+    "databaseStable": true,
+    "runtimeStable": true,
+    "databaseName": "optisensus_test_int_ca29319a8efe72ef"
+  },
+  "services": {
+    "order": [
+      {
+        "order": 1,
+        "name": "data-services",
+        "kind": "compose",
+        "status": "ready"
+      },
+      {
+        "order": 2,
+        "name": "platform-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 2449
+      },
+      {
+        "order": 3,
+        "name": "platform-worker",
+        "kind": "process",
+        "status": "started",
+        "pid": 2456
+      },
+      {
+        "order": 4,
+        "name": "business-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 2491
+      },
+      {
+        "order": 5,
+        "name": "business-worker",
+        "kind": "process",
+        "status": "not_applicable",
+        "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+      },
+      {
+        "order": 6,
+        "name": "optisensus-web",
+        "kind": "process",
+        "status": "started",
+        "pid": 2498
+      }
+    ],
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "f48e620851ab843d8f680d59a3bcf7aac5d5021c",
+          "releaseId": "f48e620851ab",
+          "dirty": false,
+          "builtAt": "2026-12-24T21:56:47.665Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "692abaa61cfeb5af69afa5e9f15932990826c07d",
+            "releaseId": "692abaa61cfe",
+            "dirty": false,
+            "builtAt": "2026-12-24T21:52:00.426Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "base-001-a",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "urls": {
+      "platformApi": "http://127.0.0.1:60470",
+      "platformWorker": "http://127.0.0.1:60471",
+      "businessApi": "http://127.0.0.1:60472",
+      "web": "http://127.0.0.1:60473"
+    },
+    "pids": {
+      "platformApi": 2449,
+      "platformWorker": 2456,
+      "businessApi": 2491,
+      "web": 2498
+    }
+  },
+  "verification": {
+    "status": "ok",
+    "testRunId": "base008-merge2-a",
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "f48e620851ab843d8f680d59a3bcf7aac5d5021c",
+          "releaseId": "f48e620851ab",
+          "dirty": false,
+          "builtAt": "2026-12-24T21:56:47.665Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "692abaa61cfeb5af69afa5e9f15932990826c07d",
+            "releaseId": "692abaa61cfe",
+            "dirty": false,
+            "builtAt": "2026-12-24T21:52:00.426Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "base-001-a",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "identity": {
+      "probe": {
+        "anonymousStatus": 401,
+        "anonymousCode": "SERVICE_UNAUTHORIZED",
+        "subject": {
+          "issuer": "optisensus-api",
+          "audience": "tc-agent-runtime",
+          "clientId": "optisensus-business-api",
+          "environment": "test",
+          "tenantId": "synthetic-tenant",
+          "ownerNamespace": "ns_base008-merge2-a_primary",
+          "actorId": "synthetic-primary-actor",
+          "scope": "platform.probe"
+        },
+        "probeOnlyStorageStatus": 403,
+        "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+      },
+      "primaryExecutionId": "run_67c4713b-6f78-476d-b51a-8289bc776a09",
+      "secondExecutionId": "run_7101d75b-b287-4b6c-be11-b22cf5301fb2",
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "ownReadStatus": 200,
+      "ownExecutionStatus": "queued",
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      },
+      "crossClaimStatus": 403,
+      "crossClaimCode": "FORBIDDEN"
+    },
+    "storage": {
+      "upload": {
+        "status": "ready",
+        "partSizeBytes": 8,
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+        "versionId": "av_e164a1ad-1901-44a7-afa5-4bd52ed8bbcf",
+        "replayStatus": 200,
+        "replaySameVersion": true,
+        "replayDeduplicated": false
+      },
+      "secondUpload": {
+        "status": "ready",
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+        "versionId": "av_60b48751-8a97-4424-909f-eb760ddf2a39"
+      },
+      "read": {
+        "fullStatus": 200,
+        "fullMatches": true,
+        "rangeStatus": 206,
+        "rangeContentRange": "bytes 2-9/24",
+        "rangeMatches": true,
+        "outOfRangeStatus": 416,
+        "outOfRangeContentRange": "bytes */24",
+        "metadataStatus": 200,
+        "metadataState": "ready"
+      },
+      "write": {
+        "putStatus": 200,
+        "completeStatus": 201,
+        "versionId": "av_3326c07b-fc39-40f4-80b8-fa0d72457dc4",
+        "status": "ready"
+      },
+      "cross": {
+        "secondReadsPrimaryStatus": 403,
+        "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+        "primaryReadsSecondStatus": 403,
+        "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+        "crossUploadStatus": 403,
+        "probeUploadStatus": 403,
+        "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+      }
+    }
+  },
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          60470,
+          60471,
+          60472,
+          60473
+        ],
+        "postgres": 35286,
+        "redis": 35285
+      },
+      "b": {
+        "service": [
+          60547,
+          60548,
+          60549,
+          60550
+        ],
+        "postgres": 35288,
+        "redis": 35287
+      }
+    }
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "base008-merge2-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-merge2-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-merge2-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-merge2-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-merge2-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "base008-merge2-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:base008-merge2-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:base008-merge2-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:base008-merge2-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:base008-merge2-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "scope": {
+      "identityKey": "multi",
+      "email": "test-multi-owner@example.test",
+      "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+      "workspaceId": "ws_base008-merge2-a_multi",
+      "workbench": "ic",
+      "projectId": "proj_base008-merge2-a_multi_ic",
+      "assetId": "asset_base008-merge2-a_multi_ic",
+      "assetName": "合成样片·同名异版",
+      "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+      "versions": [
+        {
+          "versionNumber": 1,
+          "versionId": "av_base008-merge2-a_multi_ic_v1",
+          "sha256": "c4b289a8970f7d637f3461c4d648bc7d07d44f83704d8b508b0f5cf247b71dc6",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v1.png"
+        },
+        {
+          "versionNumber": 2,
+          "versionId": "av_base008-merge2-a_multi_ic_v2",
+          "sha256": "c16b00ebf95e120d39ccb13681bef0f84727df8b9cd80ceeeb5b37e0f74f09b1",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v2.png"
+        }
+      ]
+    },
+    "screenshots": {
+      "initial": "base-008-integration-initial.png",
+      "succeeded": "base-008-integration-succeeded.png"
+    },
+    "snapshot": {
+      "identity": {
+        "text": "测试·多工作台负责人（test-multi-owner@example.test）",
+        "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu"
+      },
+      "workspace": {
+        "text": "合成联调空间·multi · ws_base008-merge2-a_multi",
+        "id": "ws_base008-merge2-a_multi"
+      },
+      "workbench": {
+        "text": "IC 工作台 · ic",
+        "key": "ic"
+      },
+      "project": {
+        "text": "联调项目·multi·ic · proj_base008-merge2-a_multi_ic",
+        "id": "proj_base008-merge2-a_multi_ic"
+      },
+      "asset": {
+        "text": "合成样片·同名异版image · reference · 状态 active2 个版本v1synthetic-multi-ic-v1.pngav_base008-merge2-a_multi_ic_v1sha256 · c4b289a8970f7d637f3461c4d648bc7d07d44f83704d8b508b0f5cf247b71dc624 字节 · image/pngv2synthetic-multi-ic-v2.png当前引用av_base008-merge2-a_multi_ic_v2sha256 · c16b00ebf95e120d39ccb13681bef0f84727df8b9cd80ceeeb5b37e0f74f09b124 字节 · image/png",
+        "id": "asset_base008-merge2-a_multi_ic"
+      },
+      "versions": {
+        "v1": {
+          "text": "v1synthetic-multi-ic-v1.pngav_base008-merge2-a_multi_ic_v1sha256 · c4b289a8970f7d637f3461c4d648bc7d07d44f83704d8b508b0f5cf247b71dc624 字节 · image/png",
+          "versionId": "av_base008-merge2-a_multi_ic_v1"
+        },
+        "v2": {
+          "text": "v2synthetic-multi-ic-v2.png当前引用av_base008-merge2-a_multi_ic_v2sha256 · c16b00ebf95e120d39ccb13681bef0f84727df8b9cd80ceeeb5b37e0f74f09b124 字节 · image/png",
+          "versionId": "av_base008-merge2-a_multi_ic_v2"
+        }
+      }
+    },
+    "task": {
+      "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+      "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+      "statusAfterDispatch": "accepted",
+      "usageIdAfterDispatch": "usage_dba89048-2866-46af-aadb-041c69919918",
+      "handoff": {
+        "sourceObjectVersion": "obj-av_base008-merge2-a_multi_ic_v2",
+        "writeContentType": "image/png",
+        "writeMaxBytes": 65536
+      }
+    },
+    "preProviderUsage": {
+      "status": "ok",
+      "totals": {
+        "limitAmount": 200000,
+        "reservedAmount": 1300,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 198700
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 2,
+        "ledgerEntries": 2
+      },
+      "accounts": [
+        {
+          "id": "bacct_base008-merge2-a_multi_ic_compute_ms",
+          "unit": "compute_ms",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "limitAmount": 100000,
+          "reservedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99000
+        },
+        {
+          "id": "bacct_base008-merge2-a_multi_ic_provider_fee_micros",
+          "unit": "provider_fee_micros",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "limitAmount": 100000,
+          "reservedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99700
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+          "unit": "compute_ms",
+          "status": "reserved",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "estimatedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        },
+        {
+          "id": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+          "unit": "provider_fee_micros",
+          "status": "reserved",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "estimatedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_1303f2ed-b37e-44cc-b58c-ee29f461a9bc",
+          "unit": "provider_fee_micros",
+          "kind": "reserve",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+          "reservationId": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+          "reason": null
+        },
+        {
+          "id": "bldg_37fd5352-1463-4d73-9aae-026ab2df880e",
+          "unit": "compute_ms",
+          "kind": "reserve",
+          "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+          "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+          "reservationId": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+          "reason": null
+        }
+      ]
+    },
+    "provider": {
+      "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+      "status": "succeeded",
+      "progress": 100,
+      "usageId": "usage_dba89048-2866-46af-aadb-041c69919918",
+      "attemptStatus": "active",
+      "progressStatus": "running",
+      "receipt": {
+        "duplicate": true,
+        "duplicateReplay": true
+      },
+      "output": {
+        "byteSize": 24,
+        "sha256": "0a9cc2a9b7058597d5914be475b958e66d47cf50d01fe7945caec43e73b6d163",
+        "contentType": "image/png",
+        "objectVersion": "out_base008-merge2-a_e56074",
+        "sourceObjectVersion": "obj-av_base008-merge2-a_multi_ic_v2",
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "settled": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_dba89048-2866-46af-aadb-041c69919918",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_base008-merge2-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_base008-merge2-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+            "usageId": "usage_dba89048-2866-46af-aadb-041c69919918"
+          },
+          {
+            "id": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+            "usageId": "usage_dba89048-2866-46af-aadb-041c69919918"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_1303f2ed-b37e-44cc-b58c-ee29f461a9bc",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "reason": null
+          },
+          {
+            "id": "bldg_37fd5352-1463-4d73-9aae-026ab2df880e",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "reason": null
+          },
+          {
+            "id": "bldg_9cfdd75e-8591-44e3-9848-597497d9ed9a",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "reason": null
+          },
+          {
+            "id": "bldg_faab25c3-85fc-4e8e-9238-e97de5992b93",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "repeated": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_dba89048-2866-46af-aadb-041c69919918",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_base008-merge2-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_base008-merge2-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+            "usageId": "usage_dba89048-2866-46af-aadb-041c69919918"
+          },
+          {
+            "id": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_b3d2f0b7-2c9c-4958-8657-a8a14fe56074",
+            "usageId": "usage_dba89048-2866-46af-aadb-041c69919918"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_1303f2ed-b37e-44cc-b58c-ee29f461a9bc",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "reason": null
+          },
+          {
+            "id": "bldg_37fd5352-1463-4d73-9aae-026ab2df880e",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "reason": null
+          },
+          {
+            "id": "bldg_9cfdd75e-8591-44e3-9848-597497d9ed9a",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_4a334551-ec6d-4d17-9ff0-186cea43a340",
+            "reason": null
+          },
+          {
+            "id": "bldg_faab25c3-85fc-4e8e-9238-e97de5992b93",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_base008-merge2-a_multi_ic",
+            "userId": "r9gzjY3sUJjji0RahhTVLt67M5HDipsu",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d5f18cc9-5deb-4ad8-9875-93e2e1241a04",
+            "reservationId": "brsv_1432f10a-7a76-404c-8f6e-2ba588afa827",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "blockedExternalHosts": []
+  },
+  "preCleanupInspect": {
+    "summary": {
+      "testRunId": "base008-merge2-a",
+      "databaseExists": true,
+      "controlsPass": true,
+      "runtimeCleaned": false,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 3,
+        "platformRecords": 2,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "storageFiles": 3,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:base008-merge2-a"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:base008-merge2-a"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:base008-merge2-a"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:base008-merge2-a"
+      },
+      "pass": true
+    }
+  },
+  "inspectedAt": "2026-12-24T21:57:12.270Z",
+  "failures": []
+}

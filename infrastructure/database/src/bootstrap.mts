@@ -77,6 +77,21 @@ export async function assertTestDatabaseMarker(adminUrl: string, database: strin
   }
 }
 
+export async function dropTestDatabase(adminUrl: string, database: string): Promise<void> {
+  await assertTestDatabaseMarker(adminUrl, database)
+  const admin = new Client({ connectionString: adminUrl })
+  await admin.connect()
+  try {
+    await admin.query(
+      'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [database],
+    )
+    await admin.query(`DROP DATABASE ${escapeIdentifier(database)}`)
+  } finally {
+    await admin.end()
+  }
+}
+
 export async function createDomainSchemas(client: Client): Promise<void> {
   await client.query('CREATE SCHEMA "auth" AUTHORIZATION "auth_migrator"')
   await client.query('CREATE SCHEMA "business" AUTHORIZATION "business_migrator"')
@@ -107,5 +122,17 @@ export async function bootstrapDatabase(adminUrl: string, database: string): Pro
     await createDomainSchemas(client)
   } finally {
     await client.end()
+  }
+}
+
+export async function testDatabaseExists(adminUrl: string, database: string): Promise<boolean> {
+  if (database.length === 0 || database.length > MAX_IDENTIFIER_LENGTH) return false
+  const admin = new Client({ connectionString: adminUrl })
+  await admin.connect()
+  try {
+    const result = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [database])
+    return result.rows.length > 0
+  } finally {
+    await admin.end()
   }
 }

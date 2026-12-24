@@ -21,6 +21,7 @@
     "contract:types": "turbo run contract:check --cache=local:rw",
     "contract:compare": "node tools/dev/compare.mts",
     "test:contract": "node --run contract:types && vitest run",
+    "test:integration": "node tools/dev/integration.mts",
     "test:containers": "node tools/dev/containers.mts",
     "typecheck": "tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
     "preview": "node devices/media/preview.mts",

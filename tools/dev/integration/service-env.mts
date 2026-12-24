@@ -1,0 +1,128 @@
+import { resolve } from 'node:path'
+import { buildRuntimeEnv } from '../../../infrastructure/database/src/index.mts'
+import type { BatchSecrets, ServicePorts } from './batch-state.mts'
+import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
+
+export type ServiceTarget = {
+  runId: string
+  workspace: string
+  databaseName: string
+  ports: ServicePorts
+  secrets: BatchSecrets
+  manifest: RuntimeManifest
+  runtimeSecrets: RuntimeSecrets
+}
+
+export type ServiceUrls = {
+  platformApi: string
+  platformWorker: string
+  businessApi: string
+  web: string
+}
+
+export function serviceUrls(ports: ServicePorts): ServiceUrls {
+  return {
+    platformApi: `http://127.0.0.1:${ports.platformApi}`,
+    platformWorker: `http://127.0.0.1:${ports.platformWorker}`,
+    businessApi: `http://127.0.0.1:${ports.businessApi}`,
+    web: `http://127.0.0.1:${ports.web}`,
+  }
+}
+
+export function workerWorkDir(workspace: string): string {
+  return resolve(workspace, 'worker-work')
+}
+
+function secondClientGrant(target: ServiceTarget): Record<string, unknown> {
+  const { manifest, runId } = target
+  return {
+    clientId: manifest.identity.second.clientId,
+    environment: manifest.identity.environment,
+    tenantId: manifest.identity.tenantId,
+    ownerNamespace: `ns_${runId}_second`,
+    requiredScopes: manifest.identity.second.requiredScopes,
+    keyId: manifest.identity.second.keyId,
+    publicKey: manifest.identity.second.publicKey,
+  }
+}
+
+export function buildPlatformApiEnv(target: ServiceTarget): Record<string, string> {
+  const { manifest, ports, runtimeSecrets, secrets, workspace } = target
+  return {
+    NODE_ENV: 'test',
+    PLATFORM_API_HOST: '127.0.0.1',
+    PLATFORM_API_PORT: String(ports.platformApi),
+    PLATFORM_WORKER_URL: `http://127.0.0.1:${ports.platformWorker}`,
+    PLATFORM_WORKER_PROBE_TIMEOUT_MS: '1500',
+    PLATFORM_EXECUTION_DISPATCH: 'external',
+    PLATFORM_WORKER_TOKEN: secrets.workerToken,
+    PLATFORM_DATABASE_URL: runtimeSecrets.runtimeUrl,
+    PLATFORM_STORAGE_ROOT: resolve(workspace, manifest.storageRoot),
+    PLATFORM_STORAGE_SIGNING_SECRET: secrets.storageSigningSecret,
+    PLATFORM_STORAGE_PART_SIZE_BYTES: '8',
+    PLATFORM_STORAGE_MAX_OBJECT_BYTES: '1048576',
+    PLATFORM_SERVICE_JWT_PUBLIC_KEY: manifest.identity.primary.publicKey,
+    PLATFORM_SERVICE_JWT_KEY_ID: manifest.identity.primary.keyId,
+    PLATFORM_SERVICE_JWT_ISSUER: manifest.identity.issuer,
+    PLATFORM_SERVICE_JWT_AUDIENCE: manifest.identity.audience,
+    PLATFORM_SERVICE_JWT_CLIENT_ID: manifest.identity.primary.clientId,
+    PLATFORM_SERVICE_JWT_ENVIRONMENT: manifest.identity.environment,
+    PLATFORM_SERVICE_JWT_TENANT_ID: manifest.identity.tenantId,
+    PLATFORM_SERVICE_JWT_REQUIRED_SCOPES: manifest.identity.primary.requiredScopes.join(' '),
+    PLATFORM_SERVICE_JWT_MAX_TTL_SECONDS: '60',
+    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([secondClientGrant(target)]),
+  }
+}
+
+export function buildWorkerEnv(target: ServiceTarget): Record<string, string> {
+  const { ports, secrets, workspace } = target
+  return {
+    NODE_ENV: 'test',
+    PLATFORM_WORKER_HOST: '127.0.0.1',
+    PLATFORM_WORKER_PORT: String(ports.platformWorker),
+    PLATFORM_WORKER_WORK_DIR: workerWorkDir(workspace),
+    PLATFORM_WORKER_TOKEN: secrets.workerToken,
+    PLATFORM_FFMPEG_PATH: 'ffmpeg',
+    PLATFORM_FFPROBE_PATH: 'ffprobe',
+  }
+}
+
+export function buildBusinessApiEnv(target: ServiceTarget): Record<string, string> {
+  const { databaseName, manifest, ports, runtimeSecrets, secrets } = target
+  const databaseEnv = buildRuntimeEnv(secrets.adminUrl, databaseName, secrets.rolePasswords)
+  return {
+    ...databaseEnv,
+    NODE_ENV: 'test',
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(ports.businessApi),
+    TC_PLATFORM_BASE_URL: `http://127.0.0.1:${ports.platformApi}`,
+    TC_PLATFORM_READY_TIMEOUT_MS: '3000',
+    OPTISENSUS_SESSION_SECRET: secrets.sessionSecret,
+    OPTISENSUS_ADMIN_TOKEN: secrets.adminToken,
+    OPTISENSUS_COOKIE_SECURE: 'false',
+    OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${ports.web}`,
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: runtimeSecrets.primaryPrivateKeyPem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: manifest.identity.primary.keyId,
+    OPTISENSUS_SERVICE_JWT_ISSUER: manifest.identity.issuer,
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: manifest.identity.audience,
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: manifest.identity.primary.clientId,
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: manifest.identity.environment,
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: manifest.identity.tenantId,
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: 'synthetic-owner',
+    OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe',
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+  }
+}
+
+export function buildWebEnv(target: ServiceTarget): Record<string, string> {
+  const { ports } = target
+  const webUrl = `http://127.0.0.1:${ports.web}`
+  return {
+    NODE_ENV: 'production',
+    NEXT_TELEMETRY_DISABLED: '1',
+    OPTISENSUS_WEB_HOST: '127.0.0.1',
+    OPTISENSUS_WEB_PORT: String(ports.web),
+    OPTISENSUS_API_BASE_URL: `http://127.0.0.1:${ports.businessApi}`,
+    OPTISENSUS_PUBLIC_WEB_URL: webUrl,
+  }
+}

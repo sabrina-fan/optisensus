@@ -925,7 +925,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。使用前检查冲突。端口、路径与脚本均为设计值，尚未部署。
 2. 两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 `TC_PLATFORM_BASE_URL=http://127.0.0.1:4000` 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。
 3. 调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
-4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务就绪、授权、测试存储和无付费样片集成测试待 BASE-008 接入。
+4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务版本、就绪、授权、测试存储与无付费样片联调由 `pnpm test:integration run` 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 `pnpm test:integration --help`。
 
 ### Tailscale 接入与故障定位
 

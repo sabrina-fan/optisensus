@@ -1,0 +1,299 @@
+import { createServer } from 'node:net'
+import { resolve } from 'node:path'
+import type { BatchSecrets, ServicePorts } from './batch-state.mts'
+import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
+import {
+  buildBusinessApiEnv,
+  buildPlatformApiEnv,
+  buildWebEnv,
+  buildWorkerEnv,
+  serviceUrls,
+  workerWorkDir,
+  type ServiceTarget,
+} from './service-env.mts'
+import {
+  startManagedService,
+  terminateProcess,
+  type ManagedService,
+  type ProcessStopResult,
+  type ServiceSpec,
+  type StartMode,
+} from './process-runner.mts'
+import { requestJson } from './platform-http.mts'
+import { IntegrationError, ensureDir, isRecord, secretValuesOf, type JsonRecord } from './safety.mts'
+import { collectServiceChecks } from './service-checks.mts'
+
+export type BatchServiceInput = {
+  runId: string
+  workspace: string
+  runtimeRoot: string
+  repoRoot: string
+  databaseName: string
+  ports: ServicePorts
+  secrets: BatchSecrets
+  manifest: RuntimeManifest
+  runtimeSecrets: RuntimeSecrets
+  mode?: StartMode
+}
+
+export type StartedBatchServices = {
+  order: JsonRecord[]
+  checks: JsonRecord
+  urls: ReturnType<typeof serviceUrls>
+  pids: Record<string, number>
+  services: {
+    platformApi: ManagedService
+    platformWorker: ManagedService
+    businessApi: ManagedService
+    web: ManagedService
+  }
+}
+
+const CHECK_TIMEOUT_MS = 5000
+
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      server.close(() => {
+        if (!Number.isSafeInteger(port) || port <= 0) {
+          reject(new IntegrationError('PORT_ALLOC_FAILED', '无法分配本机测试端口'))
+          return
+        }
+        resolvePort(port)
+      })
+    })
+  })
+}
+
+export async function allocateServicePorts(used: Set<number>): Promise<ServicePorts> {
+  const allocate = async (): Promise<number> => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const port = await freePort()
+      if (!used.has(port)) {
+        used.add(port)
+        return port
+      }
+    }
+    throw new IntegrationError('PORT_ALLOC_FAILED', '连续未能分配未占用的本机测试端口')
+  }
+  const platformApi = await allocate()
+  const platformWorker = await allocate()
+  const businessApi = await allocate()
+  const web = await allocate()
+  return { platformApi, platformWorker, businessApi, web }
+}
+
+async function healthy(url: string, path: string, headers?: Record<string, string>): Promise<boolean> {
+  try {
+    const response = await requestJson(`${url}${path}`, {
+      ...(headers === undefined ? {} : { headers }),
+      timeoutMs: CHECK_TIMEOUT_MS,
+    })
+    return response.status === 200 && isRecord(response.json) && response.json.status === 'ok'
+  } catch {
+    return false
+  }
+}
+
+function asTarget(input: BatchServiceInput): ServiceTarget {
+  return {
+    runId: input.runId,
+    workspace: input.workspace,
+    databaseName: input.databaseName,
+    ports: input.ports,
+    secrets: input.secrets,
+    manifest: input.manifest,
+    runtimeSecrets: input.runtimeSecrets,
+  }
+}
+
+function buildSpecs(input: BatchServiceInput): Record<string, ServiceSpec> {
+  const urls = serviceUrls(input.ports)
+  const context: SpecContext = {
+    input,
+    target: asTarget(input),
+    urls,
+    secrets: secretValuesOf(input.secrets, input.runtimeSecrets),
+  }
+  return {
+    platformApi: platformApiSpec(context),
+    platformWorker: platformWorkerSpec(context),
+    businessApi: businessApiSpec(context),
+    web: webSpec(context),
+  }
+}
+
+type SpecContext = {
+  input: BatchServiceInput
+  target: ServiceTarget
+  urls: ReturnType<typeof serviceUrls>
+  secrets: readonly string[]
+}
+
+async function requestReady(url: string, service: string): Promise<boolean> {
+  try {
+    const response = await requestJson(url, { timeoutMs: CHECK_TIMEOUT_MS })
+    return (
+      response.status === 200 &&
+      isRecord(response.json) &&
+      response.json.status === 'ok' &&
+      response.json.service === service
+    )
+  } catch {
+    return false
+  }
+}
+
+function platformApiSpec(context: SpecContext): ServiceSpec {
+  const { input, target, urls, secrets } = context
+  return {
+    name: 'platform-api',
+    args: [resolve(input.runtimeRoot, 'platform/api/dist/main.js')],
+    cwd: input.runtimeRoot,
+    env: buildPlatformApiEnv(target),
+    ready: () => healthy(urls.platformApi, '/health'),
+    timeoutMs: 20_000,
+    secrets,
+  }
+}
+
+function platformWorkerSpec(context: SpecContext): ServiceSpec {
+  const { input, target, urls, secrets } = context
+  const headers = { 'x-platform-worker-token': input.secrets.workerToken }
+  return {
+    name: 'platform-worker',
+    args: [resolve(input.runtimeRoot, 'platform/workers/media/dist/main.js')],
+    cwd: input.runtimeRoot,
+    env: buildWorkerEnv(target),
+    ready: () => healthy(urls.platformWorker, '/health', headers),
+    timeoutMs: 25_000,
+    secrets,
+  }
+}
+
+function businessApiSpec(context: SpecContext): ServiceSpec {
+  const { input, target, urls, secrets } = context
+  return {
+    name: 'business-api',
+    args: [resolve(input.repoRoot, 'apps/api/dist/main.js')],
+    cwd: resolve(input.repoRoot, 'apps/api'),
+    env: buildBusinessApiEnv(target),
+    ready: () => requestReady(`${urls.businessApi}/health`, 'optisensus-api'),
+    timeoutMs: 30_000,
+    secrets,
+  }
+}
+
+function webSpec(context: SpecContext): ServiceSpec {
+  const { input, target, urls, secrets } = context
+  return {
+    name: 'optisensus-web',
+    args: [resolve(input.repoRoot, 'apps/web/scripts/start.mts')],
+    cwd: resolve(input.repoRoot, 'apps/web'),
+    env: buildWebEnv(target),
+    ready: () => requestReady(`${urls.web}/api/health`, 'optisensus-web'),
+    timeoutMs: 30_000,
+    secrets,
+  }
+}
+
+async function stopManagedList(services: readonly ManagedService[]): Promise<ProcessStopResult[]> {
+  const results: ProcessStopResult[] = []
+  for (const service of [...services].reverse()) {
+    try {
+      results.push(await service.stop())
+    } catch {
+      results.push({ pid: service.pid, wasRunning: true, forced: false, stopped: false })
+    }
+  }
+  return results
+}
+
+export async function stopStartedServices(
+  services: Partial<Record<keyof StartedBatchServices['services'], ManagedService>>,
+): Promise<Array<ProcessStopResult & { name: string }>> {
+  const names = ['web', 'businessApi', 'platformWorker', 'platformApi'] as const
+  const results: Array<ProcessStopResult & { name: string }> = []
+  for (const name of names) {
+    const service = services[name]
+    if (service === undefined) continue
+    try {
+      results.push({ name, ...(await service.stop()) })
+    } catch {
+      results.push({ name, pid: service.pid, wasRunning: true, forced: false, stopped: false })
+    }
+  }
+  return results
+}
+
+export async function startBatchServices(input: BatchServiceInput): Promise<StartedBatchServices> {
+  const mode: StartMode = input.mode ?? 'managed'
+  const specs = buildSpecs(input)
+  const order: JsonRecord[] = [{ order: 1, name: 'data-services', kind: 'compose', status: 'ready' }]
+  const started: ManagedService[] = []
+  const handles: Partial<Record<keyof StartedBatchServices['services'], ManagedService>> = {}
+  const launch = async (
+    key: keyof StartedBatchServices['services'],
+    orderIndex: number,
+  ): Promise<ManagedService> => {
+    const spec = specs[key]
+    if (spec === undefined) throw new IntegrationError('SERVICE_SPEC_MISSING', `缺少服务配置 ${key}`)
+    if (key === 'platformWorker') await ensureDir(workerWorkDir(input.workspace))
+    const service = await startManagedService(spec, mode)
+    started.push(service)
+    handles[key] = service
+    order.push({ order: orderIndex, name: spec.name, kind: 'process', status: 'started', pid: service.pid })
+    return service
+  }
+  try {
+    const platformApi = await launch('platformApi', 2)
+    const platformWorker = await launch('platformWorker', 3)
+    const businessApi = await launch('businessApi', 4)
+    order.push({
+      order: 5,
+      name: 'business-worker',
+      kind: 'process',
+      status: 'not_applicable',
+      reason: '本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算',
+    })
+    const web = await launch('web', 6)
+    const checks = await collectServiceChecks({
+      ports: input.ports,
+      workerToken: input.secrets.workerToken,
+    })
+    return {
+      order,
+      checks,
+      urls: serviceUrls(input.ports),
+      pids: {
+        platformApi: platformApi.pid,
+        platformWorker: platformWorker.pid,
+        businessApi: businessApi.pid,
+        web: web.pid,
+      },
+      services: { platformApi, platformWorker, businessApi, web },
+    }
+  } catch (error) {
+    await stopManagedList(started)
+    throw error
+  }
+}
+
+export async function stopServicePids(
+  pids: Record<string, number>,
+): Promise<Array<ProcessStopResult & { name: string }>> {
+  const results: Array<ProcessStopResult & { name: string }> = []
+  const entries = Object.entries(pids)
+  for (const [name, pid] of entries.reverse()) {
+    try {
+      results.push({ name, ...(await terminateProcess(pid)) })
+    } catch {
+      results.push({ name, pid, wasRunning: true, forced: false, stopped: false })
+    }
+  }
+  return results
+}
