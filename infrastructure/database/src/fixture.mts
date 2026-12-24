@@ -1,5 +1,5 @@
-import { clientForRole, type RuntimeDatabase } from './prisma.mts'
-import { OWNERSHIP } from './roles.mts'
+import { businessDbNull, clientForRole, type RuntimeDatabase } from './prisma.mts'
+import { OWNERSHIP, type OwnedTable } from './roles.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
@@ -22,6 +22,7 @@ import {
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
+import { remakeFixtureRows } from './fixture-remake.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -37,7 +38,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof executorFixtureRows> &
   ReturnType<typeof jmFixtureRows> &
   ReturnType<typeof draftFixtureRows> &
-  ReturnType<typeof workflowFixtureRows>
+  ReturnType<typeof workflowFixtureRows> &
+  ReturnType<typeof remakeFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -271,6 +273,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...draftFixtureRows(seed),
     ...jmFixtureRows(seed),
     ...workflowFixtureRows(seed),
+    ...remakeFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -346,6 +349,8 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.asset_draft_versions': batch.business.assetDraftVersions,
     'business.asset_draft_references': batch.business.assetDraftReferences,
     'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
+    'business.remake_references': batch.business.remakeReferences,
+    'business.remake_frame_bases': batch.business.remakeFrameBases,
     ...jmBatchRows(batch.business),
   }
 }
@@ -366,12 +371,22 @@ function seederOf(client: object, name: string): Seeder {
   return candidate as Seeder
 }
 
+async function seedRow(entry: OwnedTable, data: Row): Promise<Row> {
+  if (entry.schema !== 'business' || entry.table !== 'remake_frame_bases') return data
+  const dbNull = await businessDbNull()
+  return {
+    ...data,
+    ...(data.resultJson === null ? { resultJson: dbNull } : {}),
+    ...(data.errorJson === null ? { errorJson: dbNull } : {}),
+  }
+}
+
 export async function seedSyntheticBatch(db: RuntimeDatabase, batch: SyntheticBatch): Promise<void> {
   const rows = batchRows(batch)
   for (const entry of OWNERSHIP) {
     const seeder = seederOf(clientForRole(db, entry.role), entry.delegate)
     for (const data of rows[`${entry.schema}.${entry.table}`] ?? []) {
-      await seeder.create({ data })
+      await seeder.create({ data: await seedRow(entry, data) })
     }
   }
 }

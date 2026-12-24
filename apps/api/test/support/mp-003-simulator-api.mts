@@ -104,6 +104,13 @@ export function createSimulatorApi(
     failNextSubmit: (status, code, retryable = false) => {
       state.faults.submitStatuses.push({ status, code, retryable })
     },
+    failNextProbe: (status, code, retryable = false) => {
+      state.faults.probeStatuses.push({ status, code, retryable })
+    },
+    setProbeOverride: (override) => {
+      if (override === undefined) delete state.probeOverride
+      else state.probeOverride = override
+    },
     progress: (executionId, value) => progressExecution(state, executionId, value),
     appendRawEvent: (executionId, type, payload) => {
       const execution = state.executions.get(executionId)

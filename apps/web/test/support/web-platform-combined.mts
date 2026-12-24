@@ -5,6 +5,7 @@ import {
   startAssetsPlatformStub,
   type AssetsPlatformStub,
 } from '../../../api/test/support/assets-platform-stub.mts'
+import { startMp003Simulator, type Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
 import { identity, publicPem, type ProbeObservation } from './identity-fixtures.mts'
 import { startPlatformSupport } from './identity-platform-stub.mts'
 
@@ -12,9 +13,14 @@ export type WebPlatformSupport = {
   url: string
   observations: ProbeObservation[]
   assets: AssetsPlatformStub
+  simulator: Mp003Simulator
   local: boolean
   realProcess?: RunningProcess
   close: () => Promise<void>
+}
+
+export type WebPlatformOptions = {
+  readGrantScheme?: 'http' | 'https'
 }
 
 async function requestBody(request: IncomingMessage): Promise<Buffer | undefined> {
@@ -85,7 +91,9 @@ async function listen(server: ReturnType<typeof createServer>): Promise<string> 
   return `http://127.0.0.1:${address.port}`
 }
 
-export async function startWebPlatformCombined(): Promise<WebPlatformSupport> {
+export async function startWebPlatformCombined(
+  options: WebPlatformOptions = {},
+): Promise<WebPlatformSupport> {
   const identitySupport = await startPlatformSupport({
     publicKeyPem: publicPem,
     identity,
@@ -96,11 +104,18 @@ export async function startWebPlatformCombined(): Promise<WebPlatformSupport> {
     publicKey: createPublicKey(publicPem),
     partSizeBytes: 8,
     readGrantTtlSeconds: 2,
+    readGrantScheme: options.readGrantScheme ?? 'http',
+    cors: true,
   })
+  const simulator = await startMp003Simulator()
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     const target =
-      pathname === '/v1/identity/probe' || pathname === '/ready' ? identitySupport.url : assets.url
+      pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
+        ? simulator.url
+        : pathname === '/v1/identity/probe' || pathname === '/ready'
+          ? identitySupport.url
+          : assets.url
     void forward(target, request, response).catch(() => {
       if (!response.headersSent) response.writeHead(502, { 'content-type': 'application/json' })
       response.end(JSON.stringify({ code: 'PLATFORM_UNAVAILABLE', message: '组合测试桩转发失败' }))
@@ -111,11 +126,13 @@ export async function startWebPlatformCombined(): Promise<WebPlatformSupport> {
     url,
     observations: identitySupport.observations,
     assets,
+    simulator,
     local: identitySupport.local,
     ...(identitySupport.realProcess ? { realProcess: identitySupport.realProcess } : {}),
     close: async () => {
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))
+      await simulator.close().catch(() => undefined)
       await assets.close().catch(() => undefined)
       await identitySupport.close().catch(() => undefined)
     },

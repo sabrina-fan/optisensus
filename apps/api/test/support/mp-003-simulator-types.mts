@@ -47,9 +47,12 @@ export type SimulatedExecution = {
   createdAt: string
 }
 
+export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)
+
 export type SimulatorFaults = {
   submitDrop: ('after-persist' | 'before-persist')[]
   submitStatuses: { status: number; code: string; retryable: boolean }[]
+  probeStatuses: { status: number; code: string; retryable: boolean }[]
   rateLimitRemaining: number
   lookupFaults: ('404' | '503' | 'timeout')[]
   lookupAlways?: '404' | '503' | 'timeout'
@@ -74,6 +77,8 @@ export type Mp003Simulator = {
   failNextLookup(kind: '404' | '503' | 'timeout'): void
   failAllLookups(kind: '404' | '503' | 'timeout' | undefined): void
   failNextSubmit(status: number, code: string, retryable?: boolean): void
+  failNextProbe(status: number, code: string, retryable?: boolean): void
+  setProbeOverride(override?: SimulatorProbeOverride): void
   progress(executionId: string, value: number): void
   appendRawEvent(executionId: string, type: string, payload: Row): void
   complete(executionId: string, output?: Row): Row

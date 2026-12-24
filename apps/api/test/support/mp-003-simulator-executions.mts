@@ -26,9 +26,14 @@ function callerDenied(ctx: SimulatorHttp, scope: string): boolean {
 }
 
 function probeResponse(ctx: SimulatorHttp, version: 'v2' | 'v3'): void {
+  const fault = ctx.state.faults.probeStatuses.shift()
+  if (fault !== undefined) {
+    rejectHttp(ctx, fault.status, fault.code, fault.retryable)
+    return
+  }
   const body = ctx.body as Record<string, unknown>
   const source = body.source as Record<string, unknown>
-  const base = {
+  const base: Record<string, unknown> = {
     assetVersionId: body.assetVersionId,
     sourceObjectVersion: source.objectVersion,
     width: 1920,
@@ -48,22 +53,29 @@ function probeResponse(ctx: SimulatorHttp, version: 'v2' | 'v3'): void {
     audioCodec: 'aac',
     formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
   }
+  const override = ctx.state.probeOverride
+  const final =
+    override === undefined
+      ? base
+      : typeof override === 'function'
+        ? override(base, body)
+        : { ...base, ...override }
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
   if (version === 'v3') {
-    sendJson(ctx.response, 200, base)
+    sendJson(ctx.response, 200, final)
     return
   }
   sendJson(ctx.response, 200, {
-    assetVersionId: base.assetVersionId,
-    sourceObjectVersion: base.sourceObjectVersion,
-    width: base.width,
-    height: base.height,
-    firstPts: base.firstPts,
-    durationPts: base.durationPts,
-    timeBaseNumerator: base.timeBaseNumerator,
-    timeBaseDenominator: base.timeBaseDenominator,
-    frameRateNumerator: base.frameRateNumerator,
-    frameRateDenominator: base.frameRateDenominator,
+    assetVersionId: final.assetVersionId,
+    sourceObjectVersion: final.sourceObjectVersion,
+    width: final.width,
+    height: final.height,
+    firstPts: final.firstPts,
+    durationPts: final.durationPts,
+    timeBaseNumerator: final.timeBaseNumerator,
+    timeBaseDenominator: final.timeBaseDenominator,
+    frameRateNumerator: final.frameRateNumerator,
+    frameRateDenominator: final.frameRateDenominator,
   })
 }
 

@@ -94,6 +94,17 @@ function stubControls(state: StubState, server: Server, url: string): AssetsPlat
 export async function startAssetsPlatformStub(config: AssetsPlatformStubConfig): Promise<AssetsPlatformStub> {
   const state = createStubState(config)
   const server: Server = createServer((request, response) => {
+    if (state.config.cors) {
+      response.setHeader('Access-Control-Allow-Origin', '*')
+      response.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS')
+      response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range, Authorization')
+      response.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, ETag')
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, { 'Access-Control-Max-Age': '600' })
+        response.end()
+        return
+      }
+    }
     void dispatchStubRequest(state, request, response).catch(() => {
       if (!response.writableEnded) sendError(response, 500, 'INTERNAL_ERROR', '服务暂时无法处理请求')
     })

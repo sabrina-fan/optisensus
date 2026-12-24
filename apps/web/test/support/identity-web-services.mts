@@ -29,7 +29,11 @@ import {
   webEntry,
   type ProbeObservation,
 } from './identity-fixtures.mts'
-import { startWebPlatformCombined, type WebPlatformSupport } from './web-platform-combined.mts'
+import {
+  startWebPlatformCombined,
+  type WebPlatformOptions,
+  type WebPlatformSupport,
+} from './web-platform-combined.mts'
 
 export type WebServices = {
   apiBase: string
@@ -37,6 +41,7 @@ export type WebServices = {
   identityUrl: string
   platformUrl: string
   assets: WebPlatformSupport['assets']
+  simulator: WebPlatformSupport['simulator']
   blocked: string[]
   apiOutput: () => string
   platformOutput?: () => string
@@ -183,9 +188,9 @@ async function cleanupStarted(
   await container.stop().catch(() => undefined)
 }
 
-export async function startWebServices(): Promise<WebServices> {
+export async function startWebServices(options: WebPlatformOptions = {}): Promise<WebServices> {
   await mkdir(screenshotDir, { recursive: true })
-  const platform = await startWebPlatformCombined()
+  const platform = await startWebPlatformCombined(options)
   const container = await startTestPostgres()
   const databases = await provisionDatabases(container)
   const webPort = await freePort()
@@ -208,6 +213,7 @@ export async function startWebServices(): Promise<WebServices> {
     identityUrl: databases.identityUrl,
     platformUrl: platform.url,
     assets: platform.assets,
+    simulator: platform.simulator,
     blocked,
     apiOutput: () => api.process.output(),
     ...(realPlatform ? { platformOutput: () => realPlatform.output() } : {}),

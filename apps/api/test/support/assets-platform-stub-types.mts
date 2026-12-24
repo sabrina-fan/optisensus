@@ -5,6 +5,8 @@ export type AssetsPlatformStubConfig = PlatformIdentity & {
   publicKey: KeyObject
   partSizeBytes?: number
   readGrantTtlSeconds?: number
+  readGrantScheme?: 'http' | 'https'
+  cors?: boolean
 }
 
 export type StorageScope = {

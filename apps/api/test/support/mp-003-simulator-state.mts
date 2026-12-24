@@ -4,6 +4,7 @@ import type {
   Row,
   SimulatedExecution,
   SimulatorFaults,
+  SimulatorProbeOverride,
   SimulatorRequestLog,
 } from './mp-003-simulator-types.mts'
 
@@ -12,6 +13,7 @@ export type SimulatorState = {
   readonly executions: Map<string, SimulatedExecution>
   readonly byKey: Map<string, string>
   readonly faults: SimulatorFaults
+  probeOverride?: SimulatorProbeOverride
   eventSeq: number
   reverseEvents: boolean
   appendEvent(execution: SimulatedExecution, type: string, payload: Row, attemptId?: string | null): void
@@ -25,6 +27,7 @@ export function createSimulatorState(): SimulatorState {
   const faults: SimulatorFaults = {
     submitDrop: [],
     submitStatuses: [],
+    probeStatuses: [],
     rateLimitRemaining: 0,
     lookupFaults: [],
   }

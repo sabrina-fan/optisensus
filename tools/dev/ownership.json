@@ -239,6 +239,20 @@
       "role": "canvas_app"
     },
     {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "remake_references",
+      "model": "remakeReference",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "remake_frame_bases",
+      "model": "remakeFrameBase",
+      "role": "canvas_app"
+    },
+    {
       "owner": "platform/books",
       "schema": "business",
       "table": "books",
@@ -484,6 +498,7 @@
     ],
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
+      "apps/api/src/remake-store.ts",
       "apps/api/src/prompt-store-categories.ts",
       "apps/api/src/prompt-store-entries.ts",
       "apps/api/src/prompt-store-references.ts",

@@ -270,6 +270,22 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'canvas_app',
   },
   {
+    owner: 'platform/canvas',
+    schema: 'business',
+    table: 'remake_references',
+    model: 'RemakeReference',
+    delegate: 'remakeReference',
+    role: 'canvas_app',
+  },
+  {
+    owner: 'platform/canvas',
+    schema: 'business',
+    table: 'remake_frame_bases',
+    model: 'RemakeFrameBase',
+    delegate: 'remakeFrameBase',
+    role: 'canvas_app',
+  },
+  {
     owner: 'platform/books',
     schema: 'business',
     table: 'books',

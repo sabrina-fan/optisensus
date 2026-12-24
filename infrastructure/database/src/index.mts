@@ -48,7 +48,13 @@ export {
   createTestDatabase,
   recreateDomainSchemas,
 } from './bootstrap.mts'
-export { clientForRole, connectGeneratedClient, countOwnedTables, createRuntimeDatabase } from './prisma.mts'
+export {
+  businessDbNull,
+  clientForRole,
+  connectGeneratedClient,
+  countOwnedTables,
+  createRuntimeDatabase,
+} from './prisma.mts'
 export type {
   AuthModels,
   BusinessModels,
