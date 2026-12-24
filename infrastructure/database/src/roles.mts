@@ -1,3 +1,5 @@
+import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
+
 export type Domain = 'auth' | 'business'
 export type RuntimeModule =
   | 'auth'
@@ -10,6 +12,7 @@ export type RuntimeModule =
   | 'imports'
   | 'delivery'
   | 'library'
+  | 'workflows'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -21,6 +24,7 @@ export type RuntimeRole =
   | 'imports_app'
   | 'delivery_app'
   | 'library_app'
+  | 'workflows_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -37,6 +41,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   imports: 'OPTISENSUS_IMPORTS_DATABASE_URL',
   delivery: 'OPTISENSUS_DELIVERY_DATABASE_URL',
   library: 'OPTISENSUS_LIBRARY_DATABASE_URL',
+  workflows: 'OPTISENSUS_WORKFLOWS_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -55,6 +60,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   imports: 'imports_app',
   delivery: 'delivery_app',
   library: 'library_app',
+  workflows: 'workflows_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -73,22 +79,8 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   imports: 'business',
   delivery: 'business',
   library: 'business',
+  workflows: 'business',
 }
-
-export const ROLE_NAMES: readonly RoleName[] = [
-  'auth_migrator',
-  'business_migrator',
-  'auth_app',
-  'identity_app',
-  'project_app',
-  'assets_app',
-  'templates_app',
-  'canvas_app',
-  'books_app',
-  'imports_app',
-  'delivery_app',
-  'library_app',
-]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
 export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
@@ -102,7 +94,10 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'imports_app',
   'delivery_app',
   'library_app',
+  'workflows_app',
 ]
+
+export const ROLE_NAMES: readonly RoleName[] = [...MIGRATOR_ROLE_NAMES, ...RUNTIME_ROLE_NAMES]
 
 export type OwnedTable = {
   owner: string
@@ -394,6 +389,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'libraryJob',
     role: 'library_app',
   },
+  ...WORKFLOW_OWNED_TABLES,
 ]
 
 export function tablesForRole(role: RuntimeRole): readonly OwnedTable[] {

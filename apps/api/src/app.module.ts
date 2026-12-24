@@ -35,6 +35,11 @@ import { TaskController } from './task.controller.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { TaskService } from './task.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
+import { WorkflowDatabaseService } from './workflow-database.service.js'
+import { WorkflowAdvancer } from './workflows/workflow-advance.js'
+import { WorkflowController } from './workflows/workflow.controller.js'
+import { WorkflowService } from './workflows/workflow.service.js'
+import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
 
 @Module({
   controllers: [
@@ -50,6 +55,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     DeliveryController,
     LibraryController,
     TaskController,
+    WorkflowController,
   ],
   providers: [
     IdentityService,
@@ -76,6 +82,10 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     LibraryService,
     TaskDatabaseService,
     TaskService,
+    WorkflowDatabaseService,
+    WorkflowTaskRunner,
+    WorkflowAdvancer,
+    WorkflowService,
   ],
 })
 export class AppModule {}

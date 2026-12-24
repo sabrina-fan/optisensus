@@ -587,3 +587,95 @@ model BusinessTaskEvent {
   @@map("business_task_events")
   @@schema("business")
 }
+
+model Workflow {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  kind            String
+  name            String
+  latestVersion   Int      @default(1) @map("latest_version")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("workflows")
+  @@schema("business")
+}
+
+model WorkflowVersion {
+  id              String   @id
+  workflowId      String   @map("workflow_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  version         Int
+  definitionJson  Json     @map("definition_json")
+  definitionHash  String   @map("definition_hash")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([workflowId, version])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("workflow_versions")
+  @@schema("business")
+}
+
+model WorkflowRun {
+  id              String    @id
+  workflowId      String    @map("workflow_id")
+  workflowVersion Int       @map("workflow_version")
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  kind            String
+  name            String
+  definitionJson  Json      @map("definition_json")
+  inputsJson      Json      @map("inputs_json")
+  status          String
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  completedAt     DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, status])
+  @@index([workflowId, createdAt])
+  @@map("workflow_runs")
+  @@schema("business")
+}
+
+model WorkflowStepRun {
+  id             String    @id
+  runId          String    @map("run_id")
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  projectId      String    @map("project_id")
+  stepId         String    @map("step_id")
+  title          String
+  stepType       String    @map("step_type")
+  dependsOnJson  Json      @map("depends_on_json")
+  requiresJson   Json      @map("requires_json")
+  status         String
+  attempt        Int       @default(0)
+  taskId         String?   @map("task_id")
+  taskStatus     String?   @map("task_status")
+  outputJson     Json?     @map("output_json")
+  errorJson      Json?     @map("error_json")
+  decisionJson   Json?     @map("decision_json")
+  attemptsJson   Json      @map("attempts_json")
+  startedAt      DateTime? @map("started_at")
+  completedAt    DateTime? @map("completed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@unique([runId, stepId])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, runId])
+  @@map("workflow_step_runs")
+  @@schema("business")
+}

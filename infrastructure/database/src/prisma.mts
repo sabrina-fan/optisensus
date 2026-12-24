@@ -55,6 +55,10 @@ export type BusinessModels = {
   deliveryDownloadGrant: RecordDelegate
   libraryItem: RecordDelegate
   libraryJob: RecordDelegate
+  workflow: RecordDelegate
+  workflowVersion: RecordDelegate
+  workflowRun: RecordDelegate
+  workflowStepRun: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -81,6 +85,7 @@ export type RuntimeDatabase = {
   imports: BusinessModels
   delivery: BusinessModels
   library: BusinessModels
+  workflows: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -140,33 +145,33 @@ async function readRoles(
     imports: await roleOf('imports', clients.imports),
     delivery: await roleOf('delivery', clients.delivery),
     library: await roleOf('library', clients.library),
+    workflows: await roleOf('workflows', clients.workflows),
   }
+}
+
+async function connectBusiness(url: string, connected: GeneratedClient[]): Promise<ConnectedBusinessClient> {
+  const client = await connectGeneratedClient('business', url)
+  connected.push(client)
+  return client
 }
 
 export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeDatabase> {
   const config = resolveRuntimeConfig(env)
   const connected: GeneratedClient[] = []
+  const business = (url: string) => connectBusiness(url, connected)
   try {
     const auth = await connectGeneratedClient('auth', config.auth)
     connected.push(auth)
-    const identity = await connectGeneratedClient('business', config.identity)
-    connected.push(identity)
-    const project = await connectGeneratedClient('business', config.project)
-    connected.push(project)
-    const assets = await connectGeneratedClient('business', config.assets)
-    connected.push(assets)
-    const templates = await connectGeneratedClient('business', config.templates)
-    connected.push(templates)
-    const canvas = await connectGeneratedClient('business', config.canvas)
-    connected.push(canvas)
-    const books = await connectGeneratedClient('business', config.books)
-    connected.push(books)
-    const imports = await connectGeneratedClient('business', config.imports)
-    connected.push(imports)
-    const delivery = await connectGeneratedClient('business', config.delivery)
-    connected.push(delivery)
-    const library = await connectGeneratedClient('business', config.library)
-    connected.push(library)
+    const identity = await business(config.identity)
+    const project = await business(config.project)
+    const assets = await business(config.assets)
+    const templates = await business(config.templates)
+    const canvas = await business(config.canvas)
+    const books = await business(config.books)
+    const imports = await business(config.imports)
+    const delivery = await business(config.delivery)
+    const library = await business(config.library)
+    const workflows = await business(config.workflows)
     return {
       auth,
       identity,
@@ -178,6 +183,7 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
       imports,
       delivery,
       library,
+      workflows,
       currentRoles: () =>
         readRoles({
           auth,
@@ -190,6 +196,7 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
           imports,
           delivery,
           library,
+          workflows,
         }),
       disconnect: async () => {
         await Promise.all(connected.map((client) => client.$disconnect()))
@@ -213,6 +220,7 @@ export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
     imports_app: db.imports,
     delivery_app: db.delivery,
     library_app: db.library,
+    workflows_app: db.workflows,
   }
   return clients[role]
 }

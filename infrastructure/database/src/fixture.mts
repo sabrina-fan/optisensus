@@ -1,5 +1,3 @@
-import { clientForRole, type RuntimeDatabase } from './prisma.mts'
-import { OWNERSHIP } from './roles.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
@@ -7,42 +5,12 @@ import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
 import { libraryFixtureRows } from './fixture-library.mts'
+import { workflowFixtureRows } from './fixture-workflows.mts'
+import type { SyntheticBatch } from './fixture-types.mts'
 
 type Row = Record<string, unknown>
-type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
-  ReturnType<typeof canvasFixtureRows> &
-  ReturnType<typeof bookFixtureRows> &
-  ReturnType<typeof importsFixtureRows> &
-  ReturnType<typeof deliveryFixtureRows> &
-  ReturnType<typeof taskFixtureRows> &
-  ReturnType<typeof libraryFixtureRows>
 
-export type SyntheticBatch = {
-  label: string
-  names: Record<'user' | 'organization' | 'project' | 'asset', string>
-  auth: {
-    user: Row
-    session: Row
-    account: Row
-    verification: Row
-    organization: Row
-    member: Row
-    invitation: Row
-    passwordResetRequest: Row
-  }
-  business: {
-    workspace: Row
-    membership: Row
-    invitation: Row
-    entitlements: Row[]
-    projects: Row[]
-    assets: Row[]
-    uploadIntents: Row[]
-    versionLinks: Row[]
-    references: Row[]
-    holdOutbox: Row[]
-  } & GeneratedFixtureRows
-}
+export type { SyntheticBatch } from './fixture-types.mts'
 
 const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const UPDATED_AT = '2026-01-01T00:00:00.000Z'
@@ -339,6 +307,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...deliveryFixtureRows(seed),
     ...taskFixtureRows(seed),
     ...libraryFixtureRows(seed),
+    ...workflowFixtureRows(seed),
   }
 }
 
@@ -358,68 +327,4 @@ export function syntheticBatch(label: string): SyntheticBatch {
   }
 }
 
-export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
-  return {
-    'auth.user': [batch.auth.user],
-    'auth.session': [batch.auth.session],
-    'auth.account': [batch.auth.account],
-    'auth.verification': [batch.auth.verification],
-    'auth.organization': [batch.auth.organization],
-    'auth.member': [batch.auth.member],
-    'auth.invitation': [batch.auth.invitation],
-    'auth.password_reset_request': [batch.auth.passwordResetRequest],
-    'business.workspaces': [batch.business.workspace],
-    'business.memberships': [batch.business.membership],
-    'business.invitations': [batch.business.invitation],
-    'business.workbench_entitlements': batch.business.entitlements,
-    'business.projects': batch.business.projects,
-    'business.assets': batch.business.assets,
-    'business.asset_upload_intents': batch.business.uploadIntents,
-    'business.asset_version_links': batch.business.versionLinks,
-    'business.asset_references': batch.business.references,
-    'business.asset_hold_outbox': batch.business.holdOutbox,
-    'business.templates': batch.business.templates,
-    'business.template_versions': batch.business.templateVersions,
-    'business.canvas_projects': batch.business.canvasProjects,
-    'business.books': batch.business.books,
-    'business.book_pages': batch.business.bookPages,
-    'business.book_page_images': batch.business.bookPageImages,
-    'business.import_preflights': batch.business.importPreflights,
-    'business.project_imports': batch.business.projectImports,
-    'business.library_items': batch.business.libraryItems,
-    'business.library_jobs': batch.business.libraryJobs,
-    'business.delivery_archives': batch.business.deliveryArchives,
-    'business.delivery_items': batch.business.deliveryItems,
-    'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
-    'business.business_tasks': batch.business.businessTasks,
-    'business.business_task_intents': batch.business.businessTaskIntents,
-    'business.business_task_outbox': batch.business.businessTaskOutbox,
-    'business.business_task_events': batch.business.businessTaskEvents,
-  }
-}
-
-type Seeder = {
-  create(args: { data: Row }): Promise<unknown>
-}
-
-function seederOf(client: object, name: string): Seeder {
-  const candidate = (client as Record<string, unknown>)[name]
-  if (
-    typeof candidate !== 'object' ||
-    candidate === null ||
-    typeof (candidate as { create?: unknown }).create !== 'function'
-  ) {
-    throw new Error(`Prisma 客户端缺少模型委托 ${name}`)
-  }
-  return candidate as Seeder
-}
-
-export async function seedSyntheticBatch(db: RuntimeDatabase, batch: SyntheticBatch): Promise<void> {
-  const rows = batchRows(batch)
-  for (const entry of OWNERSHIP) {
-    const seeder = seederOf(clientForRole(db, entry.role), entry.delegate)
-    for (const data of rows[`${entry.schema}.${entry.table}`] ?? []) {
-      await seeder.create({ data })
-    }
-  }
-}
+export { batchRows, seedSyntheticBatch } from './fixture-seed.mts'

@@ -557,7 +557,15 @@ code {
   overflow-wrap: anywhere;
 }
 
-.detail-library-link {
+.detail-project-links {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.detail-library-link,
+.detail-workflow-link {
   flex-shrink: 0;
   color: var(--os-color-accent);
   font-size: 13px;
@@ -565,7 +573,8 @@ code {
   text-decoration: none;
 }
 
-.detail-library-link:hover {
+.detail-library-link:hover,
+.detail-workflow-link:hover {
   text-decoration: underline;
 }
 

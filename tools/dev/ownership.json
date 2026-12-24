@@ -244,6 +244,34 @@
       "table": "delivery_download_grants",
       "model": "deliveryDownloadGrant",
       "role": "delivery_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflows",
+      "model": "workflow",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_versions",
+      "model": "workflowVersion",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_runs",
+      "model": "workflowRun",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_step_runs",
+      "model": "workflowStepRun",
+      "role": "workflows_app"
     }
   ],
   "sources": {
@@ -289,6 +317,9 @@
     "platform/delivery": [
       "apps/api/src/delivery-store.ts",
       "apps/api/src/delivery-store-ops.ts"
+    ],
+    "platform/workflows": [
+      "apps/api/src/workflow-store.ts"
     ]
   },
   "boundaries": {
@@ -303,7 +334,9 @@
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
       "infrastructure/database/src/fixture-imports.mts",
-      "infrastructure/database/src/fixture-tasks.mts"
+      "infrastructure/database/src/fixture-tasks.mts",
+      "infrastructure/database/src/fixture-workflows.mts",
+      "infrastructure/database/src/fixture-seed.mts"
     ],
     "test": [
       "infrastructure/database/support/",
