@@ -8,6 +8,8 @@ import {
 } from './canvas-archive-model.ts'
 import type { CanvasEditor } from './use-canvas-editor.ts'
 import type { CanvasExport } from './use-canvas-export.ts'
+import type { CanvasFrame } from './use-canvas-frame.ts'
+import { CanvasFramePanel } from './CanvasFramePanel.tsx'
 import { EdgesSection, GroupsSection, MediaSection, NodesSection } from './CanvasArchiveSections.tsx'
 import styles from './CanvasArchive.module.css'
 
@@ -174,8 +176,9 @@ function CanvasDetailPanel(props: {
   actionState: ActionState
   editor: CanvasEditor
   exported: CanvasExport
+  frame: CanvasFrame
 }) {
-  const { canvas, canWrite, busy, actionState, editor, exported } = props
+  const { canvas, canWrite, busy, actionState, editor, exported, frame } = props
   const document = canvas.document
   const nodes = document.nodes
   const groups = groupsOf(nodes)
@@ -195,6 +198,7 @@ function CanvasDetailPanel(props: {
         {actionState.message || '编辑画布名称、视口缩放或背景后保存，版本随写入递增。'}
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
+      <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
       <div className={styles.viewGrid}>
         <GroupsSection groups={groups} />
         <EdgesSection edges={document.edges} />
@@ -213,6 +217,7 @@ export function CanvasDetailArea(props: {
   actionState: ActionState
   editor: CanvasEditor
   exported: CanvasExport
+  frame: CanvasFrame
 }) {
   const { detailLoading, canvas, ...rest } = props
   if (detailLoading) {
@@ -238,6 +243,7 @@ export function CanvasDetailArea(props: {
       actionState={rest.actionState}
       editor={rest.editor}
       exported={rest.exported}
+      frame={rest.frame}
     />
   )
 }

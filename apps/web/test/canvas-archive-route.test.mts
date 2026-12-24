@@ -240,6 +240,62 @@ test('IC-001-B 画布归档代理拒绝跨源写请求', async () => {
   )
 })
 
+test('IC-003 画布代理转发取帧请求并透传无法定位错误', async () => {
+  const observations: { method: string | undefined; url: string | undefined; body: string }[] = []
+  const replies = [
+    jsonReply(200, {
+      status: 'ok',
+      canvas: { id: 'prj_1', version: 2 },
+      frame: { nodeId: 'frame-current-1' },
+    }),
+    jsonReply(422, { code: 'CANVAS_FRAME_UNLOCATABLE', message: '无法定位当前帧：播放时间超出视频范围' }),
+  ]
+  await withUpstream(
+    (observation) => {
+      observations.push({
+        method: observation.method,
+        url: observation.url,
+        body: observation.body,
+      })
+      return replies.shift() ?? { status: 500 }
+    },
+    async () => {
+      const payload = JSON.stringify({
+        expectedVersion: 1,
+        sourceNodeId: 'video-1',
+        frame: 'current',
+        currentTime: 0.75,
+      })
+      const ok = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/media/frame', {
+        method: 'POST',
+        headers: writeHeaders(),
+        body: payload,
+      })
+      assert.equal(ok.status, 200)
+      assert.equal((await ok.json()).frame.nodeId, 'frame-current-1')
+      const rejected = await proxy('/api/ic/canvas/ws_1/canvases/prj_1/media/frame', {
+        method: 'POST',
+        headers: writeHeaders(),
+        body: payload,
+      })
+      assert.equal(rejected.status, 422)
+      assert.equal(await errorCodeOf(rejected), 'CANVAS_FRAME_UNLOCATABLE')
+      assert.deepEqual(observations, [
+        {
+          method: 'POST',
+          url: '/v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1/media/frame',
+          body: payload,
+        },
+        {
+          method: 'POST',
+          url: '/v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1/media/frame',
+          body: payload,
+        },
+      ])
+    },
+  )
+})
+
 test('IC-001-B 画布归档代理拒绝非法路径、不支持方法与超限正文', async () => {
   let upstreamCalls = 0
   const largeLength = String(92 * 1024 * 1024 + 1)
@@ -258,6 +314,10 @@ test('IC-001-B 画布归档代理拒绝非法路径、不支持方法与超限�
         '/api/ic/canvas/ws_1/canvases/prj_1/archive/extra',
         '/api/ic/canvas/ws_1/canvases/prj_1/unknown',
         '/api/ic/canvas/ws_1/canvases/archive/other',
+        '/api/ic/canvas/ws_1/canvases/prj_1/media/other',
+        '/api/ic/canvas/ws_1/canvases/prj_1/other/frame',
+        '/api/ic/canvas/ws_1/canvases/archive/media/frame',
+        '/api/ic/canvas/ws_1/canvases/prj_1/media/frame/extra',
       ]) {
         const response = await proxy(path)
         assert.equal(response.status, 400, path)

@@ -113,6 +113,12 @@ function fixtureControls(state: SimulatorState) {
     clearTranscodeFixture: (assetVersionId: string) => {
       state.transcodeFixtures.delete(assetVersionId)
     },
+    setFrameFixture: (assetVersionId: string, fixture: Parameters<Mp003Simulator['setFrameFixture']>[1]) => {
+      state.frameFixtures.set(assetVersionId, { ...fixture })
+    },
+    clearFrameFixture: (assetVersionId: string) => {
+      state.frameFixtures.delete(assetVersionId)
+    },
   }
 }
 

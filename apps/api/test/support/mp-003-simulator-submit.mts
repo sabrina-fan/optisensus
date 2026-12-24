@@ -27,6 +27,7 @@ import {
 } from './mp-003-simulator-shared.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import { applyTranscodeFixture } from './mp-003-simulator-transcode.mts'
+import { applyFrameFixture } from './mp-003-simulator-frame.mts'
 import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 type SubmitParse =
@@ -39,11 +40,12 @@ type LookupParse =
 
 const MEDIA_V3_OPERATIONS = ['media.audio-extract', 'media.crop', 'media.transcode', 'media.concat'] as const
 
-function parseSubmitV2(body: Row): SubmitParse {
+function parseSubmitV2(body: Row, allowLoopbackHttpGrants: boolean): SubmitParse {
   if (body.contractVersion !== MP003_CONTRACT.version) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
   }
-  if (validateFrameRequestV2(body).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
+  const validationInput = normalizedForValidation(body, allowLoopbackHttpGrants)
+  if (validateFrameRequestV2(validationInput).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
   return { ok: true, request: body as unknown as FrameRequestV2 }
 }
 
@@ -63,7 +65,7 @@ function parseSubmitBody(
 ): SubmitParse {
   if (!isRecord(body)) return { ok: false, code: 'INVALID_REQUEST' }
   if (version === 'v3') return parseSubmitV3(body, allowLoopbackHttpGrants)
-  if (version === 'v2') return parseSubmitV2(body)
+  if (version === 'v2') return parseSubmitV2(body, allowLoopbackHttpGrants)
   if (body.contractVersion !== MP003_V1_CONTRACT.version) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
   }
@@ -158,6 +160,7 @@ export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v
   const execution = persistExecution(ctx.state, normalized, digest)
   ctx.state.byKey.set(scopeKey, execution.executionId)
   await applyTranscodeFixture(ctx.state, execution)
+  await applyFrameFixture(ctx.state, execution)
   if (drop === 'after-persist') {
     dropSubmit(ctx)
     return

@@ -8,6 +8,7 @@ const MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
 const MAX_ARCHIVE_RESPONSE_BYTES = 64 * 1024 * 1024 + 64 * 1024
 const DEFAULT_STANDARD_TIMEOUT_MS = 15_000
 const DEFAULT_ARCHIVE_TIMEOUT_MS = 120_000
+const DEFAULT_FRAME_TIMEOUT_MS = 60_000
 const ALLOWED_METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const
 
 const SAFE_RESPONSE_HEADERS = {
@@ -54,9 +55,22 @@ function validFourthSegment(third: string, fourth: string): boolean {
   return fourth === 'archive' || fourth === 'document' || fourth === 'copy'
 }
 
+function validFrameSegments(decoded: readonly string[]): boolean {
+  const canvasId = decoded[2] ?? ''
+  return (
+    decoded.length === 5 &&
+    decoded[3] === 'media' &&
+    decoded[4] === 'frame' &&
+    canvasId !== 'archive' &&
+    canvasId !== 'import' &&
+    canvasId !== 'export'
+  )
+}
+
 function validateSegments(decoded: readonly string[]): boolean {
-  if (decoded.length < 2 || decoded.length > 4) return false
+  if (decoded.length < 2 || decoded.length > 5) return false
   if (decoded[1] !== 'canvases') return false
+  if (decoded.length === 5) return validFrameSegments(decoded)
   if (decoded.length === 3 && decoded[2] === 'archive') return false
   if (decoded.length !== 4) return true
   return validFourthSegment(decoded[2] ?? '', decoded[3] ?? '')
@@ -77,7 +91,7 @@ function parseCanvasSegments(pathname: string): string[] | undefined {
   const tail = pathname.slice(PREFIX.length)
   if (!tail.startsWith('/')) return undefined
   const rawSegments = tail.slice(1).split('/')
-  if (rawSegments.length < 2 || rawSegments.length > 4) return undefined
+  if (rawSegments.length < 2 || rawSegments.length > 5) return undefined
   const decoded = decodeSegments(rawSegments)
   if (decoded === undefined || !validateSegments(decoded)) return undefined
   return decoded
@@ -108,6 +122,9 @@ function allowedRequestHeaders(request: Request): Headers {
 function timeoutFor(segments: readonly string[]): number {
   const last = segments[segments.length - 1]
   const previous = segments[segments.length - 2]
+  if (segments.length === 5 && segments[3] === 'media' && segments[4] === 'frame') {
+    return DEFAULT_FRAME_TIMEOUT_MS
+  }
   if (last === 'archive' || (last === 'import' && previous === 'archive')) {
     return DEFAULT_ARCHIVE_TIMEOUT_MS
   }

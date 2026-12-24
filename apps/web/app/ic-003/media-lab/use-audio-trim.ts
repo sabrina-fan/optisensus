@@ -8,7 +8,7 @@ import {
   type TrimRange,
 } from './audio-trim-runtime.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
-import { clamp } from './timing.ts'
+import { clamp, validateTrimInput, type TrimInputResult } from './timing.ts'
 
 export type TrimFeedback = { state: 'ok' | 'error' | 'idle'; text: string }
 
@@ -40,11 +40,13 @@ export function useTrimSelection(duration: number) {
     [duration],
   )
   const handleTimeInput = useCallback(
-    (field: 'start' | 'end', raw: string) => {
-      const value = Number(raw)
-      if (raw.trim().length === 0 || !Number.isFinite(value)) return
+    (field: 'start' | 'end', raw: string): TrimInputResult => {
+      if (duration <= 0) return { ok: false, reason: '媒体时长尚未就绪' }
       const base = range ?? { start: 0, end: duration }
-      apply(field === 'start' ? { start: value, end: base.end } : { start: base.start, end: value })
+      const result = validateTrimInput(base, field, raw, duration)
+      if (!result.ok) return result
+      apply(result.range)
+      return result
     },
     [range, duration, apply],
   )
@@ -221,8 +223,12 @@ export function useAudioTrimActions(
   }
   const handleTimeInput = (field: 'start' | 'end', raw: string): void => {
     playback.pause()
+    const result = selection.handleTimeInput(field, raw)
+    if (!result.ok) {
+      job.setStatus({ state: 'error', text: `拒绝裁剪范围：${result.reason}，选区保持不变` })
+      return
+    }
     job.clearOutput()
-    selection.handleTimeInput(field, raw)
     job.setStatus(READY_STATUS)
   }
   const handleSeek = (time: number): void => {

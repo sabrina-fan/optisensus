@@ -1,5 +1,8 @@
 import type {
   CanvasArchiveExportValue,
+  CanvasFrameCapture,
+  CanvasFrameCaptureInput,
+  CanvasFrameCaptureValue,
   CanvasArchiveFile,
   CanvasArchiveImportValue,
   CanvasArchiveReport,
@@ -98,6 +101,94 @@ export async function saveCanvasDocument(
   )
   if (!result.ok) return result
   return projectResult(result.payload, result.status)
+}
+
+function isFramePosition(value: unknown): value is CanvasFrameCapture['position'] {
+  return value === 'first' || value === 'last' || value === 'current'
+}
+
+function finiteNumberField(record: Record<string, unknown>, key: string): number | undefined {
+  const value = record[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function recordField(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key]
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+type FrameCaptureTextFields = Pick<
+  CanvasFrameCapture,
+  'nodeId' | 'edgeId' | 'title' | 'sha256' | 'assetVersionId' | 'sourceAssetVersionId'
+>
+
+type FrameCaptureNumberFields = Pick<
+  CanvasFrameCapture,
+  'frameIndex' | 'timeSeconds' | 'fps' | 'durationSeconds' | 'bytes' | 'width' | 'height'
+>
+
+function frameTextFields(record: Record<string, unknown>): FrameCaptureTextFields | undefined {
+  const nodeId = recordField(record, 'nodeId')
+  const edgeId = recordField(record, 'edgeId')
+  const title = recordField(record, 'title')
+  const sha256 = recordField(record, 'sha256')
+  const assetVersionId = recordField(record, 'assetVersionId')
+  const sourceAssetVersionId = recordField(record, 'sourceAssetVersionId')
+  if (!nodeId || !edgeId || !title) return undefined
+  if (!sha256 || !assetVersionId || !sourceAssetVersionId) return undefined
+  return { nodeId, edgeId, title, sha256, assetVersionId, sourceAssetVersionId }
+}
+
+function frameNumberFields(record: Record<string, unknown>): FrameCaptureNumberFields | undefined {
+  const frameIndex = finiteNumberField(record, 'frameIndex')
+  const timeSeconds = finiteNumberField(record, 'timeSeconds')
+  const fps = finiteNumberField(record, 'fps')
+  const durationSeconds = finiteNumberField(record, 'durationSeconds')
+  const bytes = finiteNumberField(record, 'bytes')
+  const width = finiteNumberField(record, 'width')
+  const height = finiteNumberField(record, 'height')
+  if (frameIndex === undefined || timeSeconds === undefined || fps === undefined) return undefined
+  if (durationSeconds === undefined) return undefined
+  if (bytes === undefined || width === undefined || height === undefined) return undefined
+  return { frameIndex, timeSeconds, fps, durationSeconds, bytes, width, height }
+}
+
+function parseFrameCapture(value: unknown): CanvasFrameCapture | undefined {
+  const record = asRecord(value)
+  if (!record) return undefined
+  const text = frameTextFields(record)
+  const numbers = frameNumberFields(record)
+  if (!text || !numbers) return undefined
+  if (!isFramePosition(record.position) || record.mimeType !== 'image/png') return undefined
+  if (typeof record.previewMapped !== 'boolean') return undefined
+  return {
+    ...text,
+    ...numbers,
+    position: record.position,
+    previewMapped: record.previewMapped,
+    mimeType: 'image/png',
+  }
+}
+
+export async function captureCanvasFrame(
+  workspaceId: string,
+  canvasId: string,
+  input: CanvasFrameCaptureInput,
+): Promise<CanvasResult<CanvasFrameCaptureValue>> {
+  const result = await requestJson(
+    `${canvasArchiveBase(workspaceId)}/canvases/${encodeURIComponent(canvasId)}/media/frame`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  )
+  if (!result.ok) return result
+  if (result.payload.status !== 'ok') return invalidResponse(result.status)
+  const canvas = parseCanvas(result.payload.canvas)
+  const frame = parseFrameCapture(result.payload.frame)
+  if (!canvas || !frame) return invalidResponse(result.status)
+  return { ok: true, value: { canvas, frame } }
 }
 
 function parseImportedCanvases(items: unknown[], status: number): CanvasResult<CanvasProject[]> {

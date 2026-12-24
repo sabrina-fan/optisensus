@@ -5,6 +5,7 @@ import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas
 import type { CanvasCollection } from './use-canvas-collection.ts'
 import type { CanvasEditor } from './use-canvas-editor.ts'
 import type { CanvasExport } from './use-canvas-export.ts'
+import type { CanvasFrame } from './use-canvas-frame.ts'
 import type { CanvasImport } from './use-canvas-import.ts'
 import { CanvasArchiveHeader, CanvasToolbar } from './CanvasArchiveToolbar.tsx'
 import { ArchiveImportPanel, CanvasListPanel } from './CanvasArchiveSidebar.tsx'
@@ -53,8 +54,9 @@ function CanvasMain(props: {
   collection: CanvasCollection
   editor: CanvasEditor
   exported: CanvasExport
+  frame: CanvasFrame
 }) {
-  const { canWrite, busy, collection, editor, exported } = props
+  const { canWrite, busy, collection, editor, exported, frame } = props
   return (
     <section className={styles.mainColumn}>
       <CanvasDetailArea
@@ -65,6 +67,7 @@ function CanvasMain(props: {
         actionState={collection.actionState}
         editor={editor}
         exported={exported}
+        frame={frame}
       />
     </section>
   )
@@ -72,7 +75,7 @@ function CanvasMain(props: {
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaces, workspaceId, onWorkspaceChange, controller } = props
-  const { collection, imported, editor, exported } = controller
+  const { collection, imported, editor, exported, frame } = controller
   return (
     <main
       className={styles.page}
@@ -106,6 +109,7 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           collection={collection}
           editor={editor}
           exported={exported}
+          frame={frame}
         />
       </div>
     </main>

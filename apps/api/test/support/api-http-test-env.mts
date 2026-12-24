@@ -79,6 +79,7 @@ function apiEnv(
     OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL,
     OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL,
     OPTISENSUS_DELIVERY_DATABASE_URL: env.OPTISENSUS_DELIVERY_DATABASE_URL,
+    OPTISENSUS_CANVAS_DATABASE_URL: env.OPTISENSUS_CANVAS_DATABASE_URL,
     OPTISENSUS_JM_DATABASE_URL: env.OPTISENSUS_JM_DATABASE_URL,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
@@ -110,7 +111,10 @@ async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string)
   if (!options.media) return { simulator: undefined, gateway: undefined, previewCacheDir: undefined }
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
   const gateway = await startPlatformGateway({
-    routes: [{ prefix: '/v3/', target: simulator.url }],
+    routes: [
+      { prefix: '/v3/', target: simulator.url },
+      { prefix: '/v2/', target: simulator.url },
+    ],
     fallback: platformUrl,
   })
   const previewCacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))

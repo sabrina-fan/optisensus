@@ -139,3 +139,36 @@ export type CanvasArchiveFile = {
   name: string
   bytes: Uint8Array
 }
+
+export type CanvasFramePosition = 'first' | 'last' | 'current'
+
+export type CanvasFrameCapture = {
+  nodeId: string
+  edgeId: string
+  title: string
+  position: CanvasFramePosition
+  frameIndex: number
+  timeSeconds: number
+  fps: number
+  durationSeconds: number
+  previewMapped: boolean
+  mimeType: 'image/png'
+  bytes: number
+  sha256: string
+  width: number
+  height: number
+  assetVersionId: string
+  sourceAssetVersionId: string
+}
+
+export type CanvasFrameCaptureValue = {
+  canvas: CanvasProject
+  frame: CanvasFrameCapture
+}
+
+export type CanvasFrameCaptureInput = {
+  expectedVersion: number
+  sourceNodeId: string
+  frame: CanvasFramePosition
+  currentTime?: number
+}

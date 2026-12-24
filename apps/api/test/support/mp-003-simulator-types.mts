@@ -1,4 +1,4 @@
-import type { FrameRequestV2, JobRequestV3, ProbeResultV3 } from '../../src/mp-003-contract.ts'
+import type { FrameRequestV2, JobRequestV3, MediaTime, ProbeResultV3 } from '../../src/mp-003-contract.ts'
 
 export type SimulatedRequest = FrameRequestV2 | JobRequestV3
 
@@ -48,6 +48,18 @@ export type SimulatedExecution = {
 }
 
 export type ProbeFixture = Partial<ProbeResultV3>
+
+export type FrameFixture = {
+  bytes?: Buffer
+  sha256?: string
+  byteSize?: number
+  contentType?: string
+  width?: number
+  height?: number
+  actual?: MediaTime
+  hold?: boolean
+  fail?: { code: string; retryable?: boolean }
+}
 
 export type TranscodeFixture = {
   bytes?: Buffer
@@ -109,6 +121,8 @@ export type Mp003Simulator = {
   setProbe(assetVersionId: string, fixture: ProbeFixture): void
   setTranscodeFixture(assetVersionId: string, fixture: TranscodeFixture): void
   clearTranscodeFixture(assetVersionId: string): void
+  setFrameFixture(assetVersionId: string, fixture: FrameFixture): void
+  clearFrameFixture(assetVersionId: string): void
   complete(executionId: string, output?: Row): Row
   completeUploaded(executionId: string): Promise<Row>
   fail(executionId: string, code: string, retryable?: boolean): void

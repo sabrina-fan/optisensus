@@ -1,7 +1,7 @@
 import { parseCanvasDocument } from './document.ts'
 import { cloneJsonObject } from './json.ts'
 import { connectionViolation, mimeMediaKind, nodeMediaKind } from './media.ts'
-import { trimFrameRange, frameIndexAt, type CanvasFrameRange } from './timing.ts'
+import { trimFrameRange, frameIndexAt, lastVideoFrameIndex, type CanvasFrameRange } from './timing.ts'
 import type {
   CanvasDocument,
   CanvasEdge,
@@ -240,27 +240,39 @@ export function deriveTrimmedMedia(documentInput: unknown, input: CanvasTrimInpu
   return appendDerived({ doc, source, input, type: input.kind, metadata })
 }
 
+function requirePngFrame(media: CanvasMediaSummary): void {
+  requireMediaKind(media, 'image')
+  const normalized = media.mimeType.split(';', 1)[0]!.trim().toLowerCase()
+  if (normalized !== 'image/png') failDocument('取帧输出必须是 image/png')
+}
+
+function frameTimeOf(input: CanvasFrameCaptureInput, duration: number): number {
+  const safeEnd = Math.max(0, duration - 0.001)
+  if (input.frame === 'first') return 0
+  if (input.frame === 'last') return safeEnd
+  if (input.frame !== 'current') return failDocument('取帧位置无效')
+  if (input.currentTime === undefined) failDocument('当前帧必须提供播放时间')
+  const currentTime = finite(input.currentTime, '播放时间')
+  if (currentTime < 0 || currentTime > safeEnd + 1e-9) {
+    failDocument('当前帧无法定位：播放时间超出视频范围')
+  }
+  return currentTime
+}
+
 export function captureVideoFrame(
   documentInput: unknown,
   input: CanvasFrameCaptureInput,
 ): CanvasDeriveResult {
   const doc = parseCanvasDocument(documentInput)
   const source = requireSource(doc, input.sourceNodeId, ['video'])
-  requireMediaKind(input.media, 'image')
+  requirePngFrame(input.media)
   const duration = positive(input.duration, '视频时长')
   const fps = positive(input.fps, '帧率')
-  const safeEnd = Math.max(0, duration - 0.001)
-  if (input.frame !== 'first' && input.frame !== 'last' && input.frame !== 'current') {
-    failDocument('取帧位置无效')
-  }
-  let rawTime = 0
-  if (input.frame === 'last') rawTime = safeEnd
-  if (input.frame === 'current') {
-    if (input.currentTime === undefined) failDocument('当前帧必须提供播放时间')
-    rawTime = Math.min(Math.max(finite(input.currentTime, '播放时间'), 0), safeEnd)
-  }
-  const timeSeconds = Math.round(rawTime * 1000) / 1000
+  const timeSeconds = frameTimeOf(input, duration)
   const frameIndex = frameIndexAt(timeSeconds, fps, duration)
+  if (frameIndex < 0 || frameIndex > lastVideoFrameIndex(fps, duration)) {
+    failDocument('当前帧无法定位：超出视频帧范围')
+  }
   const metadata = baseMetadata(source, input.media, {
     derivedKind: 'video-frame',
     framePosition: input.frame,

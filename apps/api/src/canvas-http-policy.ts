@@ -17,6 +17,13 @@ export type ImportCanvasArchivePayload = {
   fileName: string
 }
 export type ListCanvasesQuery = { includeDeleted: boolean }
+export type CaptureCanvasFramePayload = {
+  expectedVersion: unknown
+  sourceNodeId: unknown
+  frame: unknown
+  currentTime?: unknown
+  previewTimeSeconds?: unknown
+}
 
 const identityFields = new Set([
   'actorId',
@@ -121,6 +128,25 @@ export function parseImportCanvasArchiveBody(body: unknown): CanvasParseResult<I
     fileName: parsed.value.fileName,
   }
   if (parsed.value.archiveSha256 !== undefined) value.archiveSha256 = parsed.value.archiveSha256
+  return { ok: true, value }
+}
+
+export function parseCaptureCanvasFrameBody(body: unknown): CanvasParseResult<CaptureCanvasFramePayload> {
+  const parsed = optionalFields<RecordValue>(
+    body as RecordValue,
+    ['expectedVersion', 'sourceNodeId', 'frame', 'currentTime', 'previewTimeSeconds'],
+    ['expectedVersion', 'sourceNodeId', 'frame'],
+  )
+  if (!parsed.ok) return parsed
+  const value: CaptureCanvasFramePayload = {
+    expectedVersion: parsed.value.expectedVersion,
+    sourceNodeId: parsed.value.sourceNodeId,
+    frame: parsed.value.frame,
+  }
+  if (Object.hasOwn(parsed.value, 'currentTime')) value.currentTime = parsed.value.currentTime
+  if (Object.hasOwn(parsed.value, 'previewTimeSeconds')) {
+    value.previewTimeSeconds = parsed.value.previewTimeSeconds
+  }
   return { ok: true, value }
 }
 

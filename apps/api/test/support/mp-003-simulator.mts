@@ -8,6 +8,7 @@ import type { Mp003Simulator, Mp003SimulatorOptions } from './mp-003-simulator-t
 
 export { simulatorToken } from './mp-003-simulator-shared.mts'
 export type {
+  FrameFixture,
   Mp003Simulator,
   Mp003SimulatorOptions,
   ProbeFixture,

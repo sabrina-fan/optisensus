@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { TranscodeJobRequestV3 } from '../../src/mp-003-contract.ts'
 import { markFailed, settleSuccess, synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
+import { completeUploadedFrame } from './mp-003-simulator-frame.mts'
 import type { Row, SimulatedExecution, TranscodeFixture } from './mp-003-simulator-types.mts'
 
 function transcodeRequestOf(execution: SimulatedExecution): TranscodeJobRequestV3 | undefined {
@@ -91,6 +92,8 @@ export async function completeUploadedExecution(state: SimulatorState, execution
   if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
     return viewOf(execution)
   }
+  const frameResult = await completeUploadedFrame(state, execution)
+  if (frameResult !== undefined) return frameResult
   const fixture = state.transcodeFixtures.get(execution.assetVersionId)
   const request = transcodeRequestOf(execution)
   if (fixture === undefined || request === undefined) {
