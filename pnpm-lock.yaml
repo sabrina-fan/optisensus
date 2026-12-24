@@ -111,6 +111,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@babel/parser':
+        specifier: 8.1.9
+        version: 8.1.9
       '@napi-rs/canvas':
         specifier: 1.2.1
         version: 1.2.1
@@ -4701,7 +4704,7 @@ snapshots:
 
   '@babel/generator@8.0.10':
     dependencies:
-      '@babel/parser': 8.0.10
+      '@babel/parser': 8.1.9
       '@babel/types': 8.1.8
       '@jridgewell/gen-mapping': 0.4.0-beta.0
       '@jridgewell/trace-mapping': 0.3.31
@@ -4906,7 +4909,7 @@ snapshots:
       '@babel/code-frame': 8.1.8
       '@babel/generator': 8.0.10
       '@babel/helper-globals': 8.1.7
-      '@babel/parser': 8.0.10
+      '@babel/parser': 8.1.9
       '@babel/template': 8.1.5
       '@babel/types': 8.1.8
       obug: 3.0.0

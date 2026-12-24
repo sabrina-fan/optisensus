@@ -1,0 +1,128 @@
+import { CJK_FALLBACK_FONT, fontManifestEntry } from './templates.ts'
+import { renderFail } from './errors.ts'
+
+export const CARD_FONT_SELECTOR = '#render-caption'
+export const CARD_RENDER_FUNCTION = '__renderSandboxFrame'
+const CARD_SAMPLE_TEXT = '固定配方渲染校验'
+
+const CARD_STYLE = `
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;width:__W__px;height:__H__px;overflow:hidden;background:#0b1220;}
+#render-stage{position:relative;width:__W__px;height:__H__px;overflow:hidden;background:linear-gradient(135deg,#0b1220,#1e3a5f);}
+#render-source{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.55;}
+#render-title{position:absolute;left:24px;top:18px;font-family:"__FONT__","PingFang SC","Hiragino Sans GB",sans-serif;font-size:__TITLE__px;font-weight:700;color:#fde68a;text-shadow:0 2px 5px rgba(0,0,0,0.85);}
+#render-caption{position:absolute;left:0;right:0;bottom:18%;text-align:center;font-family:"__FONT__","PingFang SC","Hiragino Sans GB",sans-serif;font-size:__CAPTION__px;font-weight:700;color:#f8fafc;letter-spacing:1px;text-shadow:0 2px 6px rgba(0,0,0,0.85);}
+#render-frame{position:absolute;right:24px;bottom:18px;font-family:"__FONT__","PingFang SC","Hiragino Sans GB",sans-serif;font-size:14px;color:#e2e8f0;}
+#render-motion{position:absolute;top:56%;left:0;width:24px;height:24px;border-radius:12px;background:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,0.7);}
+`
+
+const CARD_SCRIPT = `
+(function(){
+  var frames = __FRAMES__;
+  var width = __W__;
+  var bar = document.getElementById('render-motion');
+  var frameEl = document.getElementById('render-frame');
+  window.__RENDER_FN__ = function(frame){
+    var n = Number(frame);
+    var span = Math.max(1, frames - 1);
+    var x = Math.round((n / span) * (width - 24));
+    if (bar) bar.style.left = x + 'px';
+    if (frameEl) frameEl.textContent = String(n + 1) + '/' + String(frames);
+    return new Promise(function(resolve){
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){ resolve(n); });
+      });
+    });
+  };
+  return window.__RENDER_FN__(0);
+})();
+`
+
+export type CardDocumentOptions = {
+  width: number
+  height: number
+  frames: number
+  fontFamily: string
+  title: string
+  dataUrl: string
+}
+
+export function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function fillStyle(options: CardDocumentOptions): string {
+  const captionSize = Math.max(18, Math.round(options.width / 16))
+  const titleSize = Math.max(14, Math.round(options.width / 28))
+  return CARD_STYLE.replaceAll('__W__', String(options.width))
+    .replaceAll('__H__', String(options.height))
+    .replaceAll('__FONT__', options.fontFamily)
+    .replaceAll('__CAPTION__', String(captionSize))
+    .replaceAll('__TITLE__', String(titleSize))
+}
+
+function fillScript(options: CardDocumentOptions): string {
+  return CARD_SCRIPT.replaceAll('__FRAMES__', String(options.frames))
+    .replaceAll('__W__', String(options.width))
+    .replaceAll('__RENDER_FN__', CARD_RENDER_FUNCTION)
+}
+
+export function buildCardHtml(options: CardDocumentOptions): string {
+  const title = escapeHtml(options.title)
+  const style = fillStyle(options)
+  const script = fillScript(options)
+  return (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    `<title>Optisensus 固定配方渲染</title><style>${style}</style></head><body>` +
+    `<div id="render-stage"><img id="render-source" src="${options.dataUrl}" alt=""/>` +
+    `<div id="render-title">${title}</div>` +
+    `<div id="render-caption">${CARD_SAMPLE_TEXT}</div>` +
+    `<div id="render-frame">1/${String(options.frames)}</div>` +
+    `<div id="render-motion"></div></div><script>${script}</script></body></html>`
+  )
+}
+
+export type FontCheckResult = {
+  requested: string
+  rendered: string[]
+  matched: boolean
+  fallback: boolean
+  approved: true
+  license: string
+}
+
+export function verifyRenderedFonts(
+  requested: string,
+  rendered: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): FontCheckResult {
+  const manifest = fontManifestEntry(requested)
+  if (manifest === undefined || !manifest.approved) {
+    renderFail('RENDER_FONT_FORBIDDEN', `字体未获准用于渲染：${requested}`, `FONT:${requested}`)
+  }
+  if (rendered.length === 0) {
+    renderFail('RENDER_FONT_UNSUPPORTED', 'Chromium 未报告实际使用字体')
+  }
+  const matched = rendered.includes(requested)
+  const fallback = !matched && rendered.some((family) => CJK_FALLBACK_FONT.test(family))
+  if (!matched && !(fallback && platform === 'darwin')) {
+    renderFail(
+      'RENDER_FONT_UNSUPPORTED',
+      `实际渲染字体不符合受控字体：${rendered.join(',')}`,
+      `FONT_RENDERED:${rendered.join(',')}`,
+    )
+  }
+  return {
+    requested,
+    rendered: [...rendered],
+    matched,
+    fallback,
+    approved: true,
+    license: manifest.license,
+  }
+}
