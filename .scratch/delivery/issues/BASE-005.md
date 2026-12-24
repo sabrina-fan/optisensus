@@ -4,7 +4,13 @@
 
 **Blocked by:** BASE-004
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　Claude Code DeepSeek V4.1 Flash（主线程 `t4r` 派发）
+
+**复用核对**　已核对 BASE-004 的成员、工作台开通、不透明 `ownerNamespace`、SH-001 的项目身份隔离，以及 tc-agent-runtime 现有平台 API、数据库迁移和测试结构；本票只补对象授权、不可变素材版本、引用持有与模拟 COS 链路。
+
+**写入文件**　Optisensus/apps/api、Optisensus/infrastructure/database、tc-agent-runtime/platform/api、tc-agent-runtime/platform/database、tc-agent-runtime/platform/contracts
 
 **原任务归属**　BASE-005、MP-002、SH-002
 
