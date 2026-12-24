@@ -3,7 +3,7 @@
   "info": {
     "title": "MP-003 抽帧联调草案",
     "version": "0.2.0",
-    "description": "离线协议。按认证身份核对应用、环境、租户、命名空间和调用者权限。幂等键按应用、环境、租户、命名空间及操作隔离。同键同参数返回原执行，参数变化返回 409。授权续签不改变任务身份。所有操作从 Bearer 服务身份推导 clientId 和 environment，若正文含对应字段必须一致。"
+    "description": "离线协议 0.2.0。按认证身份核对应用、环境、租户、命名空间和调用者权限。幂等作用域含 clientId/environment/tenantId/namespace/operation/idempotencyKey；同键同参数返回原执行，同键换参返回 409 IDEMPOTENCY_CONFLICT。授权续签不改变任务身份。查单仅权威 204 允许同键自动补交；404、超时或不可用保持待核对。输出格式、尺寸、质量与选帧策略由调用方声明并由中台校验，不按产品名分支。"
   },
   "security": [
     {
@@ -35,11 +35,13 @@
                     },
                     "idempotencyKey": "frame-001",
                     "assetVersionId": "demo-001",
-                    "mode": "timestamp",
-                    "point": {
-                      "pts": 4167,
-                      "timeBaseNumerator": 1,
-                      "timeBaseDenominator": 100000
+                    "selection": {
+                      "strategy": "timestamp",
+                      "point": {
+                        "pts": 4167,
+                        "timeBaseNumerator": 1,
+                        "timeBaseDenominator": 100000
+                      }
                     },
                     "transfer": {
                       "readGrants": [
@@ -59,11 +61,18 @@
                         "contentType": "image/jpeg"
                       }
                     },
-                    "operation": "media.frame",
-                    "maxLongEdge": 1280
+                    "output": {
+                      "format": "jpeg",
+                      "sizing": {
+                        "mode": "long-edge",
+                        "maxLongEdge": 1280
+                      },
+                      "quality": 85
+                    },
+                    "operation": "media.frame"
                   }
                 },
-                "tail": {
+                "tailPngJm": {
                   "value": {
                     "contractVersion": "0.2.0",
                     "context": {
@@ -76,7 +85,9 @@
                     },
                     "idempotencyKey": "frame-002",
                     "assetVersionId": "demo-001",
-                    "mode": "tail",
+                    "selection": {
+                      "strategy": "tail"
+                    },
                     "transfer": {
                       "readGrants": [
                         {
@@ -89,14 +100,64 @@
                         }
                       ],
                       "writeGrant": {
-                        "url": "https://cos.example.invalid/frame.jpg",
+                        "url": "https://cos.example.invalid/frame.png",
                         "expiresAt": "2030-01-01T00:05:00Z",
                         "maxBytes": 4096,
-                        "contentType": "image/jpeg"
+                        "contentType": "image/png"
                       }
                     },
-                    "operation": "media.frame",
-                    "maxLongEdge": 1280
+                    "output": {
+                      "format": "png",
+                      "sizing": {
+                        "mode": "source"
+                      }
+                    },
+                    "operation": "media.frame"
+                  }
+                },
+                "headPngIc": {
+                  "value": {
+                    "contractVersion": "0.2.0",
+                    "context": {
+                      "clientId": "example-app",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "wb:ic",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "idempotencyKey": "frame-003",
+                    "assetVersionId": "demo-001",
+                    "selection": {
+                      "strategy": "head"
+                    },
+                    "transfer": {
+                      "readGrants": [
+                        {
+                          "role": "source",
+                          "url": "https://cos.example.invalid/source.mp4",
+                          "expiresAt": "2030-01-01T00:05:00Z",
+                          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "byteSize": 8192,
+                          "objectVersion": "input-v1"
+                        }
+                      ],
+                      "writeGrant": {
+                        "url": "https://cos.example.invalid/frame.png",
+                        "expiresAt": "2030-01-01T00:05:00Z",
+                        "maxBytes": 4096,
+                        "contentType": "image/png"
+                      }
+                    },
+                    "output": {
+                      "format": "png",
+                      "sizing": {
+                        "mode": "box",
+                        "maxWidth": 1920,
+                        "maxHeight": 1080
+                      }
+                    },
+                    "operation": "media.frame"
                   }
                 }
               }
@@ -118,6 +179,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Status409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Status429"
           },
           "503": {
             "$ref": "#/components/responses/Status503"
@@ -159,6 +223,9 @@
           "200": {
             "$ref": "#/components/responses/Status200"
           },
+          "204": {
+            "description": "同一作用域、同一操作和幂等键权威未受理。补交与迟到请求必须原子去重。"
+          },
           "400": {
             "$ref": "#/components/responses/Status400"
           },
@@ -173,9 +240,6 @@
           },
           "503": {
             "$ref": "#/components/responses/Status503"
-          },
-          "204": {
-            "description": "同一作用域、同一操作和幂等键权威未受理。补交与迟到请求必须原子去重。"
           }
         },
         "description": "仅权威未受理可用原键补交。404、超时或不可用均保持待核对。"
@@ -324,6 +388,326 @@
           }
         }
       }
+    },
+    "/v2/media/probe": {
+      "post": {
+        "operationId": "probeMedia",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeRequest"
+              },
+              "examples": {
+                "probe": {
+                  "value": {
+                    "contractVersion": "0.2.0",
+                    "context": {
+                      "clientId": "example-app",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "wb:cy",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "assetVersionId": "demo-001",
+                    "source": {
+                      "role": "source",
+                      "url": "https://cos.example.invalid/source.mp4",
+                      "expiresAt": "2030-01-01T00:05:00Z",
+                      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                      "byteSize": 8192,
+                      "objectVersion": "input-v1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "探测映射结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeResult"
+                },
+                "examples": {
+                  "probe": {
+                    "value": {
+                      "assetVersionId": "demo-001",
+                      "sourceObjectVersion": "input-v1",
+                      "width": 1920,
+                      "height": 1080,
+                      "firstPts": 0,
+                      "durationPts": 240000,
+                      "timeBaseNumerator": 1,
+                      "timeBaseDenominator": 100000,
+                      "frameRateNumerator": 24,
+                      "frameRateDenominator": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/v2/executions/{id}/renew": {
+      "post": {
+        "operationId": "renewExecutionAuthorization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewRequest"
+              },
+              "examples": {
+                "renew": {
+                  "value": {
+                    "contractVersion": "0.2.0",
+                    "context": {
+                      "clientId": "example-app",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "wb:cy",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "transfer": {
+                      "readGrants": [
+                        {
+                          "role": "source",
+                          "url": "https://cos.example.invalid/source.mp4",
+                          "expiresAt": "2030-01-01T00:05:00Z",
+                          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "byteSize": 8192,
+                          "objectVersion": "input-v1"
+                        }
+                      ],
+                      "writeGrant": {
+                        "url": "https://cos.example.invalid/frame.jpg",
+                        "expiresAt": "2030-01-01T00:05:00Z",
+                        "maxBytes": 4096,
+                        "contentType": "image/jpeg"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "授权续签成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renewed"
+                },
+                "examples": {
+                  "renewed": {
+                    "value": {
+                      "executionId": "run-001",
+                      "authorizationExpiresAt": "2030-01-01T00:10:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/v2/usage/{usageId}": {
+      "get": {
+        "operationId": "getUsage",
+        "parameters": [
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "用量关联",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                },
+                "examples": {
+                  "reserved": {
+                    "value": {
+                      "usageId": "usage-001",
+                      "executionId": "run-001",
+                      "assetVersionId": "demo-001",
+                      "state": "reserved",
+                      "quantity": 1
+                    }
+                  },
+                  "settled": {
+                    "value": {
+                      "usageId": "usage-001",
+                      "executionId": "run-001",
+                      "assetVersionId": "demo-001",
+                      "state": "settled",
+                      "quantity": 1
+                    }
+                  },
+                  "released": {
+                    "value": {
+                      "usageId": "usage-001",
+                      "executionId": "run-001",
+                      "assetVersionId": "demo-001",
+                      "state": "released",
+                      "quantity": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -437,7 +821,10 @@
           },
           "contentType": {
             "type": "string",
-            "const": "image/jpeg"
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
           }
         }
       },
@@ -452,10 +839,10 @@
           "readGrants": {
             "type": "array",
             "minItems": 1,
+            "maxItems": 1,
             "items": {
               "$ref": "#/components/schemas/ReadGrant"
-            },
-            "maxItems": 1
+            }
           },
           "writeGrant": {
             "$ref": "#/components/schemas/WriteGrant"
@@ -471,9 +858,9 @@
           "idempotencyKey",
           "assetVersionId",
           "transfer",
-          "mode",
-          "operation",
-          "maxLongEdge"
+          "selection",
+          "output",
+          "operation"
         ],
         "properties": {
           "contractVersion": {
@@ -494,56 +881,17 @@
           "transfer": {
             "$ref": "#/components/schemas/MediaTransferSpec"
           },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "tail",
-              "timestamp"
-            ]
+          "selection": {
+            "$ref": "#/components/schemas/SelectionPolicy"
           },
-          "point": {
-            "$ref": "#/components/schemas/DisplayPoint"
+          "output": {
+            "$ref": "#/components/schemas/OutputSpec"
           },
           "operation": {
             "type": "string",
             "const": "media.frame"
-          },
-          "maxLongEdge": {
-            "type": "integer",
-            "const": 1280
           }
-        },
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "const": "timestamp"
-              },
-              "point": {
-                "$ref": "#/components/schemas/DisplayPoint"
-              }
-            },
-            "required": [
-              "mode",
-              "point"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "const": "tail"
-              },
-              "point": false
-            },
-            "required": [
-              "mode"
-            ]
-          }
-        ]
+        }
       },
       "Lookup": {
         "type": "object",
@@ -609,7 +957,10 @@
           },
           "contentType": {
             "type": "string",
-            "const": "image/jpeg"
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
           },
           "actual": {
             "$ref": "#/components/schemas/MediaTime"
@@ -622,17 +973,19 @@
           "objectVersion": {
             "type": "string",
             "minLength": 1,
-            "description": "本次 JPEG 产物的不可变对象版本。"
+            "description": "本次产物的不可变对象版本。"
           },
           "width": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1280
+            "maximum": 8192,
+            "description": "输出宽度，须符合提交时 OutputSpec.sizing 且不放大。"
           },
           "height": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1280
+            "maximum": 8192,
+            "description": "输出高度，须符合提交时 OutputSpec.sizing 且不放大。"
           }
         }
       },
@@ -806,6 +1159,332 @@
             }
           }
         ]
+      },
+      "OutputSpec": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "sizing"
+        ],
+        "description": "输出策略由调用方声明并由中台校验，不按工作台名称分支。format 须与 WriteGrant.contentType 一致。",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "png"
+            ]
+          },
+          "sizing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "maxLongEdge"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "long-edge"
+                  },
+                  "maxLongEdge": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "maxWidth",
+                  "maxHeight"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "box"
+                  },
+                  "maxWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  },
+                  "maxHeight": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "source"
+                  }
+                }
+              }
+            ]
+          },
+          "quality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "JPEG 编码质量；PNG 不得传 quality。"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "png"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "quality": false
+              }
+            }
+          }
+        ]
+      },
+      "SelectionPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "strategy"
+        ],
+        "description": "选帧策略：timestamp 按 DisplayPoint 精确展示时刻选取覆盖该点的帧；head 取首帧；tail 取末帧。",
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "timestamp",
+              "head",
+              "tail"
+            ]
+          },
+          "point": {
+            "$ref": "#/components/schemas/DisplayPoint"
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "strategy": {
+                "const": "timestamp"
+              },
+              "point": {
+                "$ref": "#/components/schemas/DisplayPoint"
+              }
+            },
+            "required": [
+              "strategy",
+              "point"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "strategy": {
+                "enum": [
+                  "head",
+                  "tail"
+                ]
+              },
+              "point": false
+            },
+            "required": [
+              "strategy"
+            ]
+          }
+        ]
+      },
+      "ProbeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "context",
+          "assetVersionId",
+          "source"
+        ],
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "0.2.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/PlatformContext"
+          },
+          "assetVersionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReadGrant"
+          }
+        }
+      },
+      "ProbeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetVersionId",
+          "sourceObjectVersion",
+          "width",
+          "height",
+          "firstPts",
+          "durationPts",
+          "timeBaseNumerator",
+          "timeBaseDenominator",
+          "frameRateNumerator",
+          "frameRateDenominator"
+        ],
+        "description": "探测映射：展示秒数 = pts * timeBaseNumerator / timeBaseDenominator；firstPts 为展示起点，durationPts 为展示时长，按同一有理时基表达。禁止浮点舍入。",
+        "properties": {
+          "assetVersionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceObjectVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8192
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8192
+          },
+          "firstPts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "durationPts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "timeBaseNumerator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "timeBaseDenominator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "frameRateNumerator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "frameRateDenominator": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "RenewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractVersion",
+          "context",
+          "transfer"
+        ],
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "0.2.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/PlatformContext"
+          },
+          "transfer": {
+            "$ref": "#/components/schemas/MediaTransferSpec"
+          }
+        },
+        "description": "执行中续签授权。源 objectVersion/sha256/byteSize 与写 contentType 必须与受理时一致；续签不改变任务身份与幂等键。"
+      },
+      "Renewed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "executionId",
+          "authorizationExpiresAt"
+        ],
+        "properties": {
+          "executionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authorizationExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "usageId",
+          "executionId",
+          "assetVersionId",
+          "state",
+          "quantity"
+        ],
+        "description": "MP-010 用量关联查询来源。取消也保留关联，不代表已扣用户额度。",
+        "properties": {
+          "usageId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "executionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assetVersionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "reserved",
+              "settled",
+              "released"
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
       }
     },
     "responses": {
@@ -992,6 +1671,29 @@
                   "usageId": "usage-001",
                   "assetVersionId": "demo-001"
                 }
+              },
+              "succeededPng": {
+                "value": {
+                  "executionId": "run-001",
+                  "status": "succeeded",
+                  "progress": 100,
+                  "output": {
+                    "byteSize": 1024,
+                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "contentType": "image/png",
+                    "actual": {
+                      "pts": 1,
+                      "timeBaseNumerator": 1,
+                      "timeBaseDenominator": 24
+                    },
+                    "sourceObjectVersion": "input-v1",
+                    "objectVersion": "output-v2",
+                    "width": 1920,
+                    "height": 1080
+                  },
+                  "usageId": "usage-001",
+                  "assetVersionId": "demo-001"
+                }
               }
             }
           }
@@ -1027,6 +1729,25 @@
               "accepted": {
                 "value": {
                   "executionId": "run-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Status429": {
+        "description": "RATE_LIMITED",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "failure": {
+                "value": {
+                  "code": "RATE_LIMITED",
+                  "traceId": "trace-1",
+                  "retryable": true
                 }
               }
             }

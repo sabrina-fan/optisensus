@@ -234,3 +234,103 @@ model CanvasProject {
   @@map("canvas_projects")
   @@schema("business")
 }
+
+model BusinessTask {
+  id                       String    @id
+  workspaceId              String    @map("workspace_id")
+  ownerNamespace           String    @map("owner_namespace")
+  projectId                String    @map("project_id")
+  workbench                String
+  taskKind                 String    @map("task_kind")
+  operation                String
+  intentKey                String    @map("intent_key")
+  createdByUserId          String    @map("created_by_user_id")
+  requestDigest            String    @map("request_digest")
+  requestJson              Json      @map("request_json")
+  status                   String    @default("ready")
+  approvalStatus           String    @default("not_required") @map("approval_status")
+  requiresApproval         Boolean   @default(false) @map("requires_approval")
+  cancelRequested          Boolean   @default(false) @map("cancel_requested")
+  cancelState              String?   @map("cancel_state")
+  progress                 Int       @default(0)
+  submissionUnknown        Boolean   @default(false) @map("submission_unknown")
+  executionId              String?   @map("execution_id")
+  executionStatus          String?   @map("execution_status")
+  usageId                  String?   @map("usage_id")
+  outputJson               Json?     @map("output_json")
+  errorJson                Json?     @map("error_json")
+  retryPolicy              Json      @map("retry_policy")
+  localAttempts            Int       @default(0) @map("local_attempts")
+  lastPlatformSeq          Int       @default(0) @map("last_platform_seq")
+  authorizationState       String    @default("active") @map("authorization_state")
+  authorizationExpiresAt   DateTime  @map("authorization_expires_at")
+  sourceAssetId            String?   @map("source_asset_id")
+  sourceVersionId          String    @map("source_version_id")
+  sourceSha256             String    @map("source_sha256")
+  sourceByteSize           BigInt    @map("source_byte_size")
+  sourceObjectVersion      String    @map("source_object_version")
+  version                  Int       @default(1)
+  createdAt                DateTime  @default(now()) @map("created_at")
+  updatedAt                DateTime  @updatedAt @map("updated_at")
+  terminalAt               DateTime? @map("terminal_at")
+
+  @@index([workspaceId, ownerNamespace, projectId, status])
+  @@index([workspaceId, ownerNamespace, projectId, createdAt])
+  @@map("business_tasks")
+  @@schema("business")
+}
+
+model BusinessTaskIntent {
+  id             String   @id
+  taskId         String   @unique @map("task_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  projectId      String   @map("project_id")
+  workbench      String
+  operation      String
+  intentKey      String   @map("intent_key")
+  requestDigest  String   @map("request_digest")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, operation, intentKey])
+  @@index([workspaceId, ownerNamespace, projectId])
+  @@map("business_task_intents")
+  @@schema("business")
+}
+
+model BusinessTaskOutbox {
+  id             String    @id
+  taskId         String    @map("task_id")
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  operation      String
+  status         String    @default("pending")
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(1) @map("max_attempts")
+  nextAttemptAt  DateTime? @map("next_attempt_at")
+  lastErrorCode  String?   @map("last_error_code")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  completedAt    DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, status, nextAttemptAt])
+  @@index([taskId, operation])
+  @@map("business_task_outbox")
+  @@schema("business")
+}
+
+model BusinessTaskEvent {
+  id             String   @id
+  taskId         String   @map("task_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  seq            Int
+  type           String
+  payload        Json
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([taskId, seq])
+  @@index([workspaceId, ownerNamespace, taskId, seq])
+  @@map("business_task_events")
+  @@schema("business")
+}

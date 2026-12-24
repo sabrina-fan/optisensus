@@ -1,0 +1,287 @@
+import { randomUUID } from 'node:crypto'
+import {
+  connectGeneratedClient,
+  type BusinessModels,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
+import {
+  intentCreateData,
+  taskCreateData,
+  taskScopeWhere,
+  toEvent,
+  toOutbox,
+  toTask,
+  uniqueViolation,
+  type Row,
+  type TaskCreateInput,
+} from './task-store-codec.ts'
+
+type CreateResult =
+  | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
+  | { readonly kind: 'conflict' }
+
+export type TaskTx = {
+  findIntent(
+    scope: TaskScope,
+    operation: string,
+    intentKey: string,
+  ): Promise<{ readonly taskId: string } | null>
+  findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+  updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
+  insertEvent(
+    scope: TaskScope,
+    taskId: string,
+    type: string,
+    payload: unknown,
+    now: Date,
+  ): Promise<EventRecord>
+  listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
+  listOutbox(taskId: string): Promise<OutboxRecord[]>
+  findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
+  createOutbox(input: {
+    readonly taskId: string
+    readonly scope: TaskScope
+    readonly operation: string
+    readonly maxAttempts: number
+    readonly now: Date
+  }): Promise<OutboxRecord>
+  updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
+}
+
+function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
+  return {
+    async findIntent(scope, operation, intentKey) {
+      const row = await client.businessTaskIntent.findFirst({
+        where: {
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: scope.workbench,
+          projectId: scope.projectId,
+          operation,
+          intentKey,
+        },
+      })
+      return row === null ? null : { taskId: String(row.taskId) }
+    },
+  }
+}
+
+function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask'> {
+  const taskDelegate = client.businessTask
+  return {
+    async findTask(scope, taskId) {
+      const row = await taskDelegate.findFirst({ where: { id: taskId, ...taskScopeWhere(scope) } })
+      return row === null ? null : toTask(row)
+    },
+    async updateTask(taskId, data, now) {
+      const row = await taskDelegate.update({
+        where: { id: taskId },
+        data: { ...data, updatedAt: now, version: { increment: 1 } },
+      })
+      return toTask(row)
+    },
+  }
+}
+
+function eventOps(client: BusinessModels): Pick<TaskTx, 'insertEvent' | 'listEvents'> {
+  const eventDelegate = client.businessTaskEvent
+  return {
+    async insertEvent(scope, taskId, type, payload, now) {
+      const last = await eventDelegate.findFirst({ where: { taskId }, orderBy: { seq: 'desc' } })
+      const seq = (last === null ? 0 : Number(last.seq)) + 1
+      const row = await eventDelegate.create({
+        data: {
+          id: `tevt_${randomUUID()}`,
+          taskId,
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          seq,
+          type,
+          payload: payload ?? {},
+          createdAt: now,
+        },
+      })
+      return toEvent(row)
+    },
+    async listEvents(scope, taskId, after) {
+      const rows = await eventDelegate.findMany({
+        where: {
+          taskId,
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          seq: { gt: after },
+        },
+        orderBy: { seq: 'asc' },
+      })
+      return rows.map(toEvent)
+    },
+  }
+}
+
+function outboxOps(
+  client: BusinessModels,
+): Pick<TaskTx, 'listOutbox' | 'findOutbox' | 'createOutbox' | 'updateOutbox'> {
+  const outboxDelegate = client.businessTaskOutbox
+  return {
+    async listOutbox(taskId) {
+      const rows = await outboxDelegate.findMany({
+        where: { taskId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(toOutbox)
+    },
+    async findOutbox(taskId, operation) {
+      const row = await outboxDelegate.findFirst({ where: { taskId, operation } })
+      return row === null ? null : toOutbox(row)
+    },
+    async createOutbox(input) {
+      const row = await outboxDelegate.create({
+        data: {
+          id: `tout_${randomUUID()}`,
+          taskId: input.taskId,
+          workspaceId: input.scope.workspaceId,
+          ownerNamespace: input.scope.ownerNamespace,
+          operation: input.operation,
+          status: 'pending',
+          attempts: 0,
+          maxAttempts: input.maxAttempts,
+          nextAttemptAt: null,
+          lastErrorCode: null,
+          createdAt: input.now,
+          updatedAt: input.now,
+          completedAt: null,
+        },
+      })
+      return toOutbox(row)
+    },
+    async updateOutbox(outboxId, data, now) {
+      await outboxDelegate.updateMany({
+        where: { id: outboxId },
+        data: { ...data, updatedAt: now },
+      })
+    },
+  }
+}
+
+function txOps(client: BusinessModels): TaskTx {
+  return {
+    ...intentOps(client),
+    ...taskOps(client),
+    ...eventOps(client),
+    ...outboxOps(client),
+  }
+}
+
+export type TaskStore = {
+  createOrGet(input: TaskCreateInput): Promise<CreateResult>
+  findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+  listTasks(scope: TaskScope): Promise<TaskRecord[]>
+  listOutbox(taskId: string): Promise<OutboxRecord[]>
+  listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
+  transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>
+  disconnect(): Promise<void>
+}
+
+async function findExistingTask(tx: TaskTx, input: TaskCreateInput): Promise<CreateResult | null> {
+  const intent = await tx.findIntent(input.scope, input.request.operation, input.intentKey)
+  if (intent === null) return null
+  const task = await tx.findTask(input.scope, intent.taskId)
+  if (task === null) throw new Error('任务意图缺少对应业务单')
+  const kind = task.requestDigest === input.digest ? 'replayed' : 'conflict'
+  return { kind, task }
+}
+
+async function createNewTask(
+  transaction: BusinessModels,
+  tx: TaskTx,
+  input: TaskCreateInput,
+): Promise<CreateResult> {
+  const request = input.request
+  const taskRow = await transaction.businessTask.create({ data: taskCreateData(input) })
+  await transaction.businessTaskIntent.create({ data: intentCreateData(input) })
+  await tx.createOutbox({
+    taskId: input.taskId,
+    scope: input.scope,
+    operation: 'submit',
+    maxAttempts: request.retryPolicy.maxAttempts,
+    now: input.now,
+  })
+  await tx.insertEvent(
+    input.scope,
+    input.taskId,
+    'task.created',
+    {
+      taskKind: request.taskKind,
+      operation: request.operation,
+      requiresApproval: request.requiresApproval,
+      intentKey: input.intentKey,
+    },
+    input.now,
+  )
+  return { kind: 'created', task: toTask(taskRow) }
+}
+
+async function replayAfterUniqueViolation(
+  client: ConnectedBusinessClient,
+  input: TaskCreateInput,
+  original: unknown,
+): Promise<CreateResult> {
+  return client.$transaction(async (transaction) => {
+    const existing = await findExistingTask(txOps(transaction), input)
+    if (existing === null) throw original
+    return existing
+  })
+}
+
+async function createOrGetTask(
+  client: ConnectedBusinessClient,
+  input: TaskCreateInput,
+): Promise<CreateResult> {
+  try {
+    return await client.$transaction(async (transaction) => {
+      const tx = txOps(transaction)
+      const existing = await findExistingTask(tx, input)
+      return existing ?? createNewTask(transaction, tx, input)
+    })
+  } catch (error) {
+    if (!uniqueViolation(error)) throw error
+    return replayAfterUniqueViolation(client, input, error)
+  }
+}
+
+function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
+  const ops = txOps(client)
+  return {
+    createOrGet(input) {
+      return createOrGetTask(client, input)
+    },
+    findTask(scope, taskId) {
+      return ops.findTask(scope, taskId)
+    },
+    async listTasks(scope) {
+      const rows = await client.businessTask.findMany({
+        where: taskScopeWhere(scope),
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      })
+      return rows.map(toTask)
+    },
+    listOutbox(taskId) {
+      return ops.listOutbox(taskId)
+    },
+    listEvents(scope, taskId, after) {
+      return ops.listEvents(scope, taskId, after)
+    },
+    transaction(fn) {
+      return client.$transaction(async (transaction) => fn(txOps(transaction)))
+    },
+    async disconnect() {
+      await client.$disconnect().catch(() => undefined)
+    },
+  }
+}
+
+export async function connectTaskDatabase(assetsUrl: string): Promise<TaskStore> {
+  const client = await connectGeneratedClient('business', assetsUrl)
+  return connectTaskStore(client)
+}

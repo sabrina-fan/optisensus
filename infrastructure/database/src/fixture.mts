@@ -2,6 +2,7 @@ import { clientForRole, type RuntimeDatabase } from './prisma.mts'
 import { OWNERSHIP } from './roles.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
+import { taskFixtureRows } from './fixture-tasks.mts'
 
 type Row = Record<string, unknown>
 
@@ -37,6 +38,10 @@ export type SyntheticBatch = {
     templates: Row[]
     templateVersions: Row[]
     canvasProjects: Row[]
+    businessTasks: Row[]
+    businessTaskIntents: Row[]
+    businessTaskOutbox: Row[]
+    businessTaskEvents: Row[]
   }
 }
 
@@ -330,6 +335,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     holdOutbox: [seedHoldOutbox(seed)],
     ...templateFixtureRows(seed),
     ...canvasFixtureRows(seed),
+    ...taskFixtureRows(seed),
   }
 }
 
@@ -372,6 +378,10 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.templates': batch.business.templates,
     'business.template_versions': batch.business.templateVersions,
     'business.canvas_projects': batch.business.canvasProjects,
+    'business.business_tasks': batch.business.businessTasks,
+    'business.business_task_intents': batch.business.businessTaskIntents,
+    'business.business_task_outbox': batch.business.businessTaskOutbox,
+    'business.business_task_events': batch.business.businessTaskEvents,
   }
 }
 

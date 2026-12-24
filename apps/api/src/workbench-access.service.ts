@@ -146,6 +146,37 @@ export class WorkbenchAccessService {
     }
   }
 
+  async authorizeProject(
+    input: {
+      readonly workspaceId: string
+      readonly workbench: string
+      readonly projectId: string
+      readonly cookieHeader: string | undefined
+    },
+    action: string,
+    writable = false,
+  ): Promise<AuthorizedWorkbenchScope & { projectId: string }> {
+    const context = await this.requireScope(input.workspaceId, input.workbench, input.cookieHeader, action)
+    if (writable && !canWriteRole(context.membership.role)) this.denyRole(context, action)
+    if (!isIdentifier(input.projectId)) this.denyProject(context, action, input.projectId)
+    const project = await context.store.projectFor(
+      context.workspace.id,
+      context.entitlement.workbench,
+      context.entitlement.ownerNamespace,
+      input.projectId,
+    )
+    if (!project) this.denyProject(context, action, input.projectId)
+    return {
+      userId: context.userId,
+      workspaceId: context.workspace.id,
+      workbench: context.entitlement.workbench,
+      ownerNamespace: context.entitlement.ownerNamespace,
+      role: context.membership.role,
+      canWrite: canWriteRole(context.membership.role),
+      projectId: project.id,
+    }
+  }
+
   async listProjects(
     workspaceId: string,
     workbench: string,

@@ -127,6 +127,34 @@
       "role": "assets_app"
     },
     {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_tasks",
+      "model": "businessTask",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_intents",
+      "model": "businessTaskIntent",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_outbox",
+      "model": "businessTaskOutbox",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "business_task_events",
+      "model": "businessTaskEvent",
+      "role": "assets_app"
+    },
+    {
       "owner": "platform/templates",
       "schema": "business",
       "table": "templates",
@@ -161,16 +189,23 @@
       "apps/api/src/access-invitation-store.ts",
       "apps/api/src/access-store.ts"
     ],
-    "platform/project": ["apps/api/src/access-project-store.ts"],
+    "platform/project": [
+      "apps/api/src/access-project-store.ts"
+    ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
       "apps/api/src/asset-store-assets.ts",
       "apps/api/src/asset-store-upload.ts",
       "apps/api/src/asset-store-references.ts",
-      "apps/api/src/asset-store-outbox.ts"
+      "apps/api/src/asset-store-outbox.ts",
+      "apps/api/src/task-store.ts"
     ],
-    "platform/templates": ["apps/api/src/template-store.ts"],
-    "platform/canvas": ["apps/api/src/canvas-store.ts"]
+    "platform/templates": [
+      "apps/api/src/template-store.ts"
+    ],
+    "platform/canvas": [
+      "apps/api/src/canvas-store.ts"
+    ]
   },
   "boundaries": {
     "admin": [
@@ -181,6 +216,9 @@
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts"
     ],
-    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
+    "test": [
+      "infrastructure/database/support/",
+      "infrastructure/database/test/"
+    ]
   }
 }

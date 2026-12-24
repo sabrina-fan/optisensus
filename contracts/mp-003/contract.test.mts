@@ -121,7 +121,7 @@ test('0.2.0 固定摘要与所有请求、响应样例一致', () => {
 })
 test('精确取帧边界与两版查单兼容性', () => {
   const inputs = v2.paths['/v2/media/frame-jobs']!.post!.requestBody!.content['application/json'].examples
-  const frame = inputs.timestamp!.value
+  const frame = inputs.timestamp!.value as Record<string, unknown>
   const validate = ajv.compile(v2.components.schemas.FrameRequest!)
   for (const [schema, version] of [
     [doc, 'v1'],
@@ -134,8 +134,26 @@ test('精确取帧边界与两版查单兼容性', () => {
     expect(lookup({ ...original, operation: 'incorrect' })).toBe(false)
     expect(lookup({ ...original, contractVersion: undefined })).toBe(false)
   }
-  expect(validate({ ...frame, maxLongEdge: 1920 })).toBe(false)
-  const { transfer } = frame as { transfer: { readGrants: object[] } }
+  const output = frame.output as { format: string; sizing: Record<string, unknown>; quality?: number }
+  for (const invalid of [
+    { ...frame, maxLongEdge: 1920 },
+    { ...frame, selection: { strategy: 'timestamp' } },
+    {
+      ...frame,
+      selection: { strategy: 'tail', point: { pts: 1, timeBaseNumerator: 1, timeBaseDenominator: 1 } },
+    },
+    { ...frame, output: { ...output, sizing: { mode: 'long-edge', maxLongEdge: 8193 } } },
+    { ...frame, output: { ...output, format: 'png' } },
+    { ...frame, output: { ...output, quality: 0 } },
+    { ...frame, output: { ...output, quality: 101 } },
+    { ...frame, output: { ...output, format: 'webp' } },
+    { ...frame, output: undefined },
+  ])
+    expect(validate(invalid)).toBe(false)
+  const transfer = frame.transfer as {
+    readGrants: Record<string, unknown>[]
+    writeGrant: Record<string, unknown>
+  }
   const source = transfer.readGrants[0]!
   for (const readGrants of [
     [{ ...source, objectVersion: undefined }],
@@ -144,10 +162,23 @@ test('精确取帧边界与两版查单兼容性', () => {
   ]) {
     expect(validate({ ...frame, transfer: { ...transfer, readGrants } })).toBe(false)
   }
+  expect(
+    validate({
+      ...frame,
+      transfer: { ...transfer, writeGrant: { ...transfer.writeGrant, contentType: 'image/gif' } },
+    }),
+  ).toBe(false)
   expect(request(frame)).toBe(false)
   expect(validate(timestamp)).toBe(false)
+})
+
+test('精确时间点、JPEG/PNG 输出规则与尺寸校验', () => {
+  const inputs = v2.paths['/v2/media/frame-jobs']!.post!.requestBody!.content['application/json'].examples
+  const frame = inputs.timestamp!.value as Record<string, unknown>
+  const validate = ajv.compile(v2.components.schemas.FrameRequest!)
+  const selection = frame.selection as { strategy: string; point?: object }
   const point = { pts: 4167, timeBaseNumerator: 1, timeBaseDenominator: 100000 }
-  expect(frame).toMatchObject({ point })
+  expect(selection.point).toEqual(point)
   for (const invalid of [
     { pts: -1 },
     { pts: 1.1 },
@@ -155,11 +186,34 @@ test('精确取帧边界与两版查单兼容性', () => {
     { timeBaseDenominator: -1 },
     { timeBaseDenominator: 0 },
     { pts: 2 ** 53 },
-  ])
-    expect(validate({ ...frame, point: { ...point, ...invalid } })).toBe(false)
-  expect(validate({ ...inputs.tail!.value, point })).toBe(false)
+  ]) {
+    expect(
+      validate({ ...frame, selection: { strategy: 'timestamp', point: { ...point, ...invalid } } }),
+    ).toBe(false)
+  }
+  expect(validate({ ...inputs.tailPngJm!.value })).toBe(true)
+  expect(validate({ ...inputs.headPngIc!.value })).toBe(true)
+  expect(
+    validate({
+      ...frame,
+      output: { format: 'jpeg', sizing: { mode: 'box', maxWidth: 800, maxHeight: 600 } },
+    }),
+  ).toBe(true)
+  expect(validate({ ...frame, output: { format: 'jpeg', sizing: { mode: 'source' } } })).toBe(true)
+  const png = inputs.tailPngJm!.value as Record<string, unknown>
+  expect(validate({ ...png, output: { format: 'png', sizing: { mode: 'source' }, quality: 80 } })).toBe(false)
+  expect(
+    validate({
+      ...png,
+      output: { format: 'png', sizing: { mode: 'box', maxWidth: 3000, maxHeight: 3000 } },
+    }),
+  ).toBe(true)
+})
+
+test('结果回执校验实际 PTS、版本、字节尺寸与用量关联', () => {
+  const point = { pts: 4167, timeBaseNumerator: 1, timeBaseDenominator: 100000 }
   const result = v2.paths['/v2/executions/{id}']!.get!.responses['200']!.content['application/json'].examples
-    .succeeded!.value as { output: object }
+    .succeeded!.value as { output: Record<string, unknown> }
   const valid = ajv.compile(v2.components.schemas.Execution!)
   expect(valid({ ...result, output: { ...result.output, actual: { ...point, pts: -1 } } })).toBe(true)
   expect(valid({ ...result, usageId: undefined })).toBe(false)
@@ -167,10 +221,31 @@ test('精确取帧边界与两版查单兼容性', () => {
     { actual: undefined },
     { objectVersion: '' },
     { sourceObjectVersion: '' },
-    { width: 1281 },
-    { height: 1281 },
+    { width: 8193 },
+    { height: 8193 },
     { height: undefined },
-    { contentType: 'image/png' },
+    { contentType: 'image/gif' },
   ])
     expect(valid({ ...result, output: { ...result.output, ...invalid } })).toBe(false)
+  expect(
+    valid({ ...result, output: { ...result.output, contentType: 'image/png', width: 1920, height: 1080 } }),
+  ).toBe(true)
+})
+
+test('探测、续签、用量与限流响应均可校验', () => {
+  const probe = v2.paths['/v2/media/probe']!.post!
+  const probeRequest = ajv.compile(v2.components.schemas.ProbeRequest!)
+  const probeValue = probe.requestBody!.content['application/json'].examples.probe!.value
+  expect(probeRequest(probeValue)).toBe(true)
+  expect(
+    probeRequest({ ...probeValue, source: { ...(probeValue as { source: object }).source, role: 'other' } }),
+  ).toBe(false)
+  const renew = v2.paths['/v2/executions/{id}/renew']!.post!
+  const renewRequest = ajv.compile(v2.components.schemas.RenewRequest!)
+  expect(renewRequest(renew.requestBody!.content['application/json'].examples.renew!.value)).toBe(true)
+  const usage = v2.paths['/v2/usage/{usageId}']!.get!.responses['200']!.content['application/json'].examples
+  const usageValid = ajv.compile(v2.components.schemas.Usage!)
+  for (const state of ['reserved', 'settled', 'released']) expect(usageValid(usage[state]!.value)).toBe(true)
+  expect(usageValid({ ...usage.reserved!.value, quantity: -1 })).toBe(false)
+  expect(v2.paths['/v2/media/frame-jobs']!.post!.responses['429']).toBeDefined()
 })

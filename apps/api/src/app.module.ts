@@ -17,6 +17,9 @@ import { InvitationService } from './invitation.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateService } from './template.service.js'
+import { TaskController } from './task.controller.js'
+import { TaskDatabaseService } from './task-database.service.js'
+import { TaskService } from './task.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 @Module({
@@ -28,6 +31,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ExtensionsController,
     TemplateController,
     CanvasController,
+    TaskController,
   ],
   providers: [
     IdentityService,
@@ -42,6 +46,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     TemplateService,
     CanvasDatabaseService,
     CanvasService,
+    TaskDatabaseService,
+    TaskService,
   ],
 })
 export class AppModule {}
