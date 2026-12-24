@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   OWNERSHIP,
   batchRows,
+  clientForRole,
   type OwnedTable,
   type RuntimeDatabase,
   type RuntimeRole,
@@ -28,29 +29,6 @@ function delegateOf(client: object, name: string): DelegateLike {
     throw new Error(`Prisma 客户端缺少模型委托 ${name}`)
   }
   return value as DelegateLike
-}
-
-function readerForRole(db: RuntimeDatabase, role: RuntimeRole): object {
-  switch (role) {
-    case 'auth_app':
-      return db.auth
-    case 'identity_app':
-      return db.identity
-    case 'project_app':
-      return db.project
-    case 'assets_app':
-      return db.assets
-    case 'templates_app':
-      return db.templates
-    case 'canvas_app':
-      return db.canvas
-    case 'books_app':
-      return db.books
-    case 'imports_app':
-      return db.imports
-    case 'delivery_app':
-      return db.delivery
-  }
 }
 
 export function expectedTableCounts(batch: SyntheticBatch): Record<string, number> {
@@ -82,7 +60,7 @@ function byId(a: Row, b: Row): number {
 export async function assertSeededReadback(db: RuntimeDatabase, batch: SyntheticBatch): Promise<void> {
   const rows = batchRows(batch)
   for (const entry of OWNERSHIP) {
-    const delegate = delegateOf(readerForRole(db, entry.role), entry.delegate)
+    const delegate = delegateOf(clientForRole(db, entry.role), entry.delegate)
     const actual = await delegate.findMany()
     const expected = (rows[`${entry.schema}.${entry.table}`] ?? []) as Row[]
     const label = `${entry.schema}.${entry.table} (${entry.role})`

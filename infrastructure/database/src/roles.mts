@@ -9,6 +9,7 @@ export type RuntimeModule =
   | 'books'
   | 'imports'
   | 'delivery'
+  | 'library'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -19,6 +20,7 @@ export type RuntimeRole =
   | 'books_app'
   | 'imports_app'
   | 'delivery_app'
+  | 'library_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -34,6 +36,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   books: 'OPTISENSUS_BOOKS_DATABASE_URL',
   imports: 'OPTISENSUS_IMPORTS_DATABASE_URL',
   delivery: 'OPTISENSUS_DELIVERY_DATABASE_URL',
+  library: 'OPTISENSUS_LIBRARY_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -51,6 +54,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   books: 'books_app',
   imports: 'imports_app',
   delivery: 'delivery_app',
+  library: 'library_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -68,6 +72,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   books: 'business',
   imports: 'business',
   delivery: 'business',
+  library: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -82,6 +87,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'books_app',
   'imports_app',
   'delivery_app',
+  'library_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -95,6 +101,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'books_app',
   'imports_app',
   'delivery_app',
+  'library_app',
 ]
 
 export type OwnedTable = {
@@ -370,6 +377,22 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'DeliveryDownloadGrant',
     delegate: 'deliveryDownloadGrant',
     role: 'delivery_app',
+  },
+  {
+    owner: 'platform/library',
+    schema: 'business',
+    table: 'library_items',
+    model: 'LibraryItem',
+    delegate: 'libraryItem',
+    role: 'library_app',
+  },
+  {
+    owner: 'platform/library',
+    schema: 'business',
+    table: 'library_jobs',
+    model: 'LibraryJob',
+    delegate: 'libraryJob',
+    role: 'library_app',
   },
 ]
 

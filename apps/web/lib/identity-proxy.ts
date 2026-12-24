@@ -19,7 +19,7 @@ const SAFE_RESPONSE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 } as const
 
-function jsonError(
+export function jsonError(
   status: number,
   code: string,
   message: string,
@@ -135,7 +135,7 @@ function expectedRequestOrigin(request: Request): string | undefined {
   return host === undefined ? url.origin : originFromHost(protocol, host)
 }
 
-function sameOriginRequest(request: Request): boolean {
+export function sameOriginRequest(request: Request): boolean {
   const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
   if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false
   const rawOrigin = request.headers.get('origin')?.trim()

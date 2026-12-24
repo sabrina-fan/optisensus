@@ -1,0 +1,244 @@
+'use client'
+
+import { ActionButton, FormMessage } from '@optisensus/ui'
+import type { LibraryItem, LibraryJob, LibraryOptions } from '../../../../../../lib/library-types.ts'
+import { SelectionJobCard } from './SelectionJobCard.tsx'
+import { SelectionSceneEditor } from './SelectionSceneEditor.tsx'
+import { isSelectableItem, type SelectionFormState } from './selection-model.ts'
+import styles from './library.module.css'
+import { useSelectionController } from './useSelectionController.ts'
+
+function SelectionHeader() {
+  return (
+    <div className={styles.panelHead}>
+      <div>
+        <h2>3. 自动选镜</h2>
+        <p className={styles.panelNote}>
+          按图书、用途和素材分类匹配；翻书优先、占用时回退内页或其它素材，取消或租约到期后释放，提交后写入历史并在下一轮避让。
+        </p>
+      </div>
+      <span className="count-badge">多选避让 · 取消释放</span>
+    </div>
+  )
+}
+
+function SelectionConfigFields({
+  form,
+  options,
+  onPatch,
+}: {
+  form: SelectionFormState
+  options: LibraryOptions
+  onPatch: (patch: Partial<SelectionFormState>) => void
+}) {
+  return (
+    <div className={styles.fields}>
+      <label className={styles.field}>
+        图书编号（16 位十六进制）
+        <input
+          data-testid="selection-book-id"
+          value={form.bookId}
+          maxLength={16}
+          placeholder="abcdef0123456789"
+          onChange={(event) => onPatch({ bookId: event.target.value })}
+        />
+      </label>
+      <label className={styles.field}>
+        匹配用途
+        <select
+          data-testid="selection-purpose"
+          value={form.purpose}
+          onChange={(event) => onPatch({ purpose: event.target.value })}
+        >
+          {options.purposes.map((option) => (
+            <option key={option.key} value={option.key}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
+}
+
+function SelectionTimingFields({
+  form,
+  matched,
+  onPatch,
+}: {
+  form: SelectionFormState
+  matched: number
+  onPatch: (patch: Partial<SelectionFormState>) => void
+}) {
+  return (
+    <div className={styles.fields}>
+      <label className={styles.field}>
+        帧率 fps
+        <input
+          data-testid="selection-fps"
+          type="number"
+          min={1}
+          max={240}
+          value={form.fps}
+          onChange={(event) => onPatch({ fps: event.target.value })}
+        />
+      </label>
+      <label className={styles.field}>
+        批次编号（可选）
+        <input
+          data-testid="selection-batch-id"
+          value={form.batchId}
+          maxLength={128}
+          onChange={(event) => onPatch({ batchId: event.target.value })}
+        />
+      </label>
+      <div className={styles.field} data-testid="selection-matched-count">
+        可参与选镜的素材：{matched} 条
+        <span className={styles.muted}>损坏、尺寸不足 300px 或时长不足 0.5 秒会被过滤。</span>
+      </div>
+    </div>
+  )
+}
+
+function SelectionFeedback({ error, notice }: { error: string; notice: string }) {
+  if (error) {
+    return (
+      <FormMessage kind="error" testId="selection-error">
+        {error}
+      </FormMessage>
+    )
+  }
+  if (notice) {
+    return (
+      <FormMessage kind="success" testId="selection-notice">
+        {notice}
+      </FormMessage>
+    )
+  }
+  return null
+}
+
+function SelectionActionRow({
+  canWrite,
+  disabled,
+  preparing,
+  onPrepare,
+}: {
+  canWrite: boolean
+  disabled: boolean
+  preparing: boolean
+  onPrepare: () => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <ActionButton
+        label="准备选镜"
+        variant="primary"
+        testId="selection-prepare"
+        busy={preparing}
+        busyLabel="正在计算选镜方案…"
+        disabled={!canWrite || disabled}
+        onClick={onPrepare}
+      />
+      {canWrite ? null : <span className={styles.muted}>当前为只读权限，仅可查看素材。</span>}
+    </div>
+  )
+}
+
+function JobList({
+  jobs,
+  items,
+  canWrite,
+  busyJobId,
+  onCommit,
+  onCancel,
+  onClear,
+}: {
+  jobs: readonly LibraryJob[]
+  items: readonly LibraryItem[]
+  canWrite: boolean
+  busyJobId: string
+  onCommit: (jobId: string) => void
+  onCancel: (jobId: string) => void
+  onClear: () => void
+}) {
+  if (jobs.length === 0) {
+    return (
+      <p className={styles.panelNote} data-testid="selection-jobs-empty">
+        还没有选镜方案。设置图书与场景后点击「准备选镜」，可连续准备多个方案观察占用避让。
+      </p>
+    )
+  }
+  return (
+    <div className={styles.jobList} data-testid="selection-jobs">
+      <div className={styles.actions}>
+        <ActionButton label="清除已结束方案" variant="ghost" testId="jobs-clear" onClick={onClear} />
+        <span className={styles.muted}>仅保留预留中的方案；提交、取消与过期记录已持久化或释放。</span>
+      </div>
+      {jobs.map((job) => (
+        <SelectionJobCard
+          key={job.id}
+          job={job}
+          items={items}
+          canWrite={canWrite}
+          busy={busyJobId === job.id}
+          onCommit={onCommit}
+          onCancel={onCancel}
+        />
+      ))}
+    </div>
+  )
+}
+
+export function SelectionPanel({
+  base,
+  items,
+  options,
+  canWrite,
+  initialBookId,
+}: {
+  base: string
+  items: readonly LibraryItem[]
+  options: LibraryOptions
+  canWrite: boolean
+  initialBookId: string
+}) {
+  const controller = useSelectionController(base, initialBookId)
+  const matched = items.filter((item) =>
+    isSelectableItem(item, controller.form.bookId.trim(), controller.form.purpose),
+  ).length
+  const busy = controller.preparing || controller.busyJobId.length > 0
+  function patch(next: Partial<SelectionFormState>): void {
+    controller.setForm((previous) => ({ ...previous, ...next }))
+  }
+  return (
+    <section className={styles.panel} data-testid="selection-panel">
+      <SelectionHeader />
+      <SelectionConfigFields form={controller.form} options={options} onPatch={patch} />
+      <SelectionTimingFields form={controller.form} matched={matched} onPatch={patch} />
+      <SelectionSceneEditor scenes={controller.scenes} onChange={controller.setScenes} />
+      <SelectionFeedback error={controller.error} notice={controller.notice} />
+      <SelectionActionRow
+        canWrite={canWrite}
+        disabled={busy}
+        preparing={controller.preparing}
+        onPrepare={() => {
+          void controller.runPrepare()
+        }}
+      />
+      <JobList
+        jobs={controller.jobs}
+        items={items}
+        canWrite={canWrite}
+        busyJobId={controller.busyJobId}
+        onCommit={(jobId) => {
+          void controller.runTransition(jobId, 'commit')
+        }}
+        onCancel={(jobId) => {
+          void controller.runTransition(jobId, 'cancel')
+        }}
+        onClear={controller.clearFinished}
+      />
+    </section>
+  )
+}

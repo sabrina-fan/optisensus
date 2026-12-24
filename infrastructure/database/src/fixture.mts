@@ -6,6 +6,7 @@ import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
+import { libraryFixtureRows } from './fixture-library.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -13,7 +14,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof bookFixtureRows> &
   ReturnType<typeof importsFixtureRows> &
   ReturnType<typeof deliveryFixtureRows> &
-  ReturnType<typeof taskFixtureRows>
+  ReturnType<typeof taskFixtureRows> &
+  ReturnType<typeof libraryFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -336,6 +338,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
     ...taskFixtureRows(seed),
+    ...libraryFixtureRows(seed),
   }
 }
 
@@ -383,6 +386,8 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.book_page_images': batch.business.bookPageImages,
     'business.import_preflights': batch.business.importPreflights,
     'business.project_imports': batch.business.projectImports,
+    'business.library_items': batch.business.libraryItems,
+    'business.library_jobs': batch.business.libraryJobs,
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,

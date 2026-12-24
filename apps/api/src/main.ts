@@ -1,34 +1,33 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify'
+import type { FastifyInstance } from 'fastify'
 import { AppModule } from './app.module.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readRelease } from './release.js'
 
-async function bootstrap() {
-  const config = resolveApiConfig(process.env)
-  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024 })
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
-    logger: ['error', 'warn'],
+function addBufferParser(fastify: FastifyInstance, contentType: string | string[], bodyLimit: number): void {
+  fastify.addContentTypeParser(contentType, { parseAs: 'buffer', bodyLimit }, (_request, body, done) => {
+    done(null, body)
   })
-  adapter
-    .getInstance()
-    .addContentTypeParser(
-      ['application/pdf', 'application/octet-stream'],
-      { parseAs: 'buffer', bodyLimit: 160_000_000 },
-      (_request, body, done) => {
-        done(null, body)
-      },
-    )
-  await app.listen(config.port, config.host)
-  console.log(
-    JSON.stringify({
-      event: 'api.ready',
-      host: config.host,
-      port: config.port,
-      release: readRelease(),
-    }),
-  )
+}
+
+function registerBodyParsers(fastify: FastifyInstance): void {
+  addBufferParser(fastify, ['application/pdf'], 160_000_000)
+  for (const contentType of [
+    'application/octet-stream',
+    'video/mp4',
+    'video/quicktime',
+    'video/webm',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+  ]) {
+    addBufferParser(fastify, contentType, 300_000_000)
+  }
+}
+
+function installShutdown(app: NestFastifyApplication): void {
   let stopping = false
   const stop = async () => {
     if (stopping) return
@@ -50,12 +49,30 @@ async function bootstrap() {
       process.exit(1)
     }
   }
-  process.once('SIGTERM', () => {
+  const requestStop = () => {
     void stop()
+  }
+  process.once('SIGTERM', requestStop)
+  process.once('SIGINT', requestStop)
+}
+
+async function bootstrap() {
+  const config = resolveApiConfig(process.env)
+  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024 })
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
+    logger: ['error', 'warn'],
   })
-  process.once('SIGINT', () => {
-    void stop()
-  })
+  registerBodyParsers(adapter.getInstance())
+  await app.listen(config.port, config.host)
+  console.log(
+    JSON.stringify({
+      event: 'api.ready',
+      host: config.host,
+      port: config.port,
+      release: readRelease(),
+    }),
+  )
+  installShutdown(app)
 }
 
 bootstrap().catch((error: unknown) => {

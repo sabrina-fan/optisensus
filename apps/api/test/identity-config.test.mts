@@ -18,6 +18,7 @@ const configuredEnv = {
   OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_DELIVERY_DATABASE_URL: 'postgresql://delivery_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_LIBRARY_DATABASE_URL: 'postgresql://library_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -104,6 +105,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.booksDatabaseUrl, undefined)
   assert.equal(base.access.importsDatabaseUrl, undefined)
   assert.equal(base.access.deliveryDatabaseUrl, undefined)
+  assert.equal(base.access.libraryDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl)
@@ -136,6 +138,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
     books: configured.access.booksDatabaseUrl,
     imports: configured.access.importsDatabaseUrl,
     delivery: configured.access.deliveryDatabaseUrl,
+    library: configured.access.libraryDatabaseUrl,
   }
   for (const [module, url] of Object.entries(moduleUrls)) {
     assert.ok(url)

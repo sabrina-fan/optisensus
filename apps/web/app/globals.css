@@ -557,6 +557,18 @@ code {
   overflow-wrap: anywhere;
 }
 
+.detail-library-link {
+  flex-shrink: 0;
+  color: var(--os-color-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.detail-library-link:hover {
+  text-decoration: underline;
+}
+
 .detail-project-empty {
   margin-top: 14px;
 }
