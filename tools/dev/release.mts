@@ -97,10 +97,17 @@ function manifest(id: string): Manifest {
 
 function readState(): State | undefined {
   if (!existsSync(statePath)) return undefined
-  const value = readJson<State>(statePath)
-  assert(pattern.test(value.active), '发布状态损坏：active 无效')
-  assert(value.previous === undefined || pattern.test(value.previous), '发布状态损坏：previous 无效')
-  return value
+  const value = readJson<unknown>(statePath)
+  assert(typeof value === 'object' && value !== null && !Array.isArray(value), '发布状态损坏：格式无效')
+  const record = value as Record<string, unknown>
+  const active = record.active
+  assert(typeof active === 'string' && pattern.test(active), '发布状态损坏：active 无效')
+  const previous = record.previous
+  assert(
+    previous === undefined || (typeof previous === 'string' && pattern.test(previous)),
+    '发布状态损坏：previous 无效',
+  )
+  return previous === undefined ? { active } : { active, previous }
 }
 
 function stageRelease(id: string, apiStage: string, webStage: string) {
@@ -110,6 +117,21 @@ function stageRelease(id: string, apiStage: string, webStage: string) {
   cpSync(webSnapshot(id), webStage, { recursive: true })
 }
 
+function tryStep(errors: unknown[], step: () => void) {
+  try {
+    step()
+    return true
+  } catch (error) {
+    errors.push(error)
+    return false
+  }
+}
+
+function restoreSide(errors: unknown[], active: string, backup: string, old: boolean, fresh: boolean) {
+  const removed = !fresh || tryStep(errors, () => rmSync(active, { recursive: true, force: true }))
+  if (old && removed) tryStep(errors, () => renameSync(backup, active))
+}
+
 function rollbackSwapped(
   swapped: Swapped,
   apiStage: string,
@@ -117,14 +139,12 @@ function rollbackSwapped(
   apiBackup: string,
   webBackup: string,
 ) {
-  if (swapped.webNew) rmSync(webActive, { recursive: true, force: true })
-  if (swapped.webOld) renameSync(webBackup, webActive)
-  if (swapped.apiNew) rmSync(apiActive, { recursive: true, force: true })
-  if (swapped.apiOld) renameSync(apiBackup, apiActive)
-  rmSync(apiStage, { recursive: true, force: true })
-  rmSync(webStage, { recursive: true, force: true })
-  rmSync(apiBackup, { recursive: true, force: true })
-  rmSync(webBackup, { recursive: true, force: true })
+  const errors: unknown[] = []
+  restoreSide(errors, apiActive, apiBackup, swapped.apiOld, swapped.apiNew)
+  restoreSide(errors, webActive, webBackup, swapped.webOld, swapped.webNew)
+  tryStep(errors, () => rmSync(apiStage, { recursive: true, force: true }))
+  tryStep(errors, () => rmSync(webStage, { recursive: true, force: true }))
+  return errors
 }
 
 function swapAndPersist(apiStage: string, webStage: string, token: string, next: State) {
@@ -146,7 +166,8 @@ function swapAndPersist(apiStage: string, webStage: string, token: string, next:
     swapped.webNew = true
     writeJson(statePath, next)
   } catch (error) {
-    rollbackSwapped(swapped, apiStage, webStage, apiBackup, webBackup)
+    const rollbackErrors = rollbackSwapped(swapped, apiStage, webStage, apiBackup, webBackup)
+    if (rollbackErrors.length) throw new AggregateError([error, ...rollbackErrors], '发布切换与回滚均失败')
     throw error
   }
   rmSync(apiBackup, { recursive: true, force: true })
@@ -187,10 +208,11 @@ function moveActiveToBackups(apiBackup: string, webBackup: string) {
 }
 
 function restoreActive(moved: { api: boolean; web: boolean }, apiBackup: string, webBackup: string) {
-  rmSync(apiActive, { recursive: true, force: true })
-  rmSync(webActive, { recursive: true, force: true })
-  if (moved.api) renameSync(apiBackup, apiActive)
-  if (moved.web) renameSync(webBackup, webActive)
+  const errors: unknown[] = []
+  restoreSide(errors, apiActive, apiBackup, moved.api, true)
+  restoreSide(errors, webActive, webBackup, moved.web, true)
+  if (errors.length === 1) throw errors[0]
+  if (errors.length > 1) throw new AggregateError(errors, '恢复活动版本失败')
 }
 
 function writeSnapshot(id: string, target: string, record: Manifest) {
@@ -238,7 +260,6 @@ async function build(id: string) {
     restoreActive(moved, apiBackup, webBackup)
   } catch (error) {
     errors.push(error)
-    rmSync(target, { recursive: true, force: true })
   }
   if (errors.length > 1) throw new AggregateError(errors, '构建与恢复活动版本均失败')
   if (errors.length) throw errors[0]
