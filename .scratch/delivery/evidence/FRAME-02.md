@@ -4,7 +4,7 @@
 
 复跑　`rtk pnpm verify`、`rtk pnpm check`、`rtk pnpm typecheck`、`rtk pnpm architecture`、`rtk proxy pnpm --filter @optisensus/web typecheck`、`rtk proxy pnpm --filter @optisensus/web build`、`node --test --test-timeout=90000 apps/web/test/frame-pixels.test.mts apps/web/test/frame-player-math.test.mts apps/web/test/frame-player-position.test.mts apps/web/test/frame-player-evidence.test.mts`、`node --test --test-timeout=120000 apps/web/test/frame-player-preview.test.mts`、`node --test --test-timeout=120000 apps/web/test/frame-player-preview-interaction.test.mts`。
 
-结果　19 项单元测试、7 项预览浏览器测试、5 项交互浏览器测试共 31 项通过，0 失败，全量 `pnpm verify` 通过。TS7 类型检查、架构边界与 Web 生产构建通过。架构检查可维护性提醒为 0，新增重复率为 2.08%，未改动 `debt.json`。生产构建生成动态页面 `/cy-007/frame-player/preview`。本票只覆盖合成样例、浏览器画面像素解码和固定注入替身，未覆盖真实服务端取帧、COS 上传、模型调用与用量计量。
+结果　19 项单元测试、7 项预览浏览器测试、5 项交互浏览器测试共 31 项通过，0 失败，全量 `pnpm verify` 通过。TS7 类型检查、架构边界与 Web 生产构建通过。架构检查可维护性提醒为 0，新增重复率为 2.08%，未改动 `debt.json`。生产构建生成动态页面 `/cy-007/frame-player/preview`。本票只覆盖像素条码视频与全量帧表合成夹具、浏览器画面像素解码和固定注入替身，不代表生产播放器已适配任意无条码视频；真实无条码视频的浏览器定位、服务端 FFmpeg 精确取帧、结果回显、COS 上传、用量对账与模型调用未覆盖，由 FRAME-03 及后续联调验收。
 
 ## 验收覆盖
 

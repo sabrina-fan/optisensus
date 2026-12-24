@@ -22,7 +22,7 @@
 | 【无限画布＋CY·Studio＋即梦自动生成工作台】 | SH-001 起 | 三个项目共同使用、需要统一设计的能力 |
 | 【平台新增】 | PL-001 起 | 为 Web 化新设计的能力，不能算作原项目现成功能 |
 
-**命名示例**　需求标题写成“【无限画布】视频复刻 · IC-015”，测试用例写成“IC-015｜替换参考视频后沿用原分镜”。只涉及两个项目时按上表顺序列出两方，不能简写为“其他”。工程内部使用稳定的英文模块名与不透明命名空间（`wb:ic`、`wb:cy`、`wb:jm`），中文显示名从功能目录读取。
+**命名示例**　需求标题写成“【无限画布】视频复刻 · IC-015”，测试用例写成“IC-015｜替换参考视频后沿用原分镜”。只涉及两个项目时按上表顺序列出两方，不能简写为“其他”。工程内部使用稳定的英文模块名。工作台类型保存为 `workbench=ic|cy|jm`，资源隔离使用每个工作空间开通工作台时生成的不透明 `ownerNamespace`（形如 `ns_<32位十六进制>`），不把产品名写成固定命名空间。冻结契约中的 `wb:ic`、`wb:cy`、`wb:jm` 只是示例占位值。中文显示名从功能目录读取。
 
 - 在产品需求、功能目录、页面标题、任务详情和导出清单中保留来源。侧栏空间不足时可用分组标题，搜索结果和跨模块页面必须显示完整前缀。
 - 记录 `featureId`、`origins[]`、`variant`、`displayName`、`ownerModule`。来源说明最初由谁提供，归属模块说明建设后谁负责维护。两者可以不同。
@@ -119,7 +119,7 @@
 
 ## 05　共用能力与新增能力
 
-SH 表示三方可共用的后端能力。每个工作台保留自己的入口、术语、项目模型、素材库、任务页、模板和历史记录，并以独立命名空间（`wb:ic`、`wb:cy`、`wb:jm`）隔离资源。用户只开通一方也能完成全部核心操作。跨工作台汇总和传递作品均保留待定。
+SH 表示三方可共用的后端能力。每个工作台保留自己的入口、术语、项目模型、素材库、任务页、模板和历史记录。同一工作空间开通多个工作台时，每个工作台分别获得独立的不透明 `ownerNamespace`，工作台类型另存为 `workbench=ic|cy|jm`。用户只开通一方也能完成全部核心操作。跨工作台汇总和传递作品均保留待定。
 
 | 编号 | 带来源的功能名 | 阶段 | 共用范围与独立边界 |
 |---|---|---|---|
@@ -228,7 +228,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 |---|---|---|
 | 应用与语言 | Next.js 16、React 19、TypeScript、Node.js LTS | 前后端业务代码继续使用 TypeScript。生产环境固定验证过的 Node.js 和包管理器版本 |
 | 类型检查 | TypeScript 7（TS7）的 `tsc --noEmit` | Optisensus 和中台新增公共能力使用 TS7 严格检查。构建、声明生成与运行分别验证，见第 14 章 |
-| 界面 | Ant Design 6、Tailwind CSS 4、Lucide、Motion | 组件负责交互，样式变量统一颜色、间距、字号和状态反馈 |
+| 界面 | Next.js 16、React 19、Ant Design 6、Tailwind CSS 4、Lucide、Motion | 共享组件与响应式壳层放在 `packages/ui`，用 CSS 变量统一浅色/深色令牌、颜色、间距、字号和状态反馈。按需引入组件、图标和动画，不叠加第二套样式或主题来源 |
 | 客户端数据 | Zustand、TanStack Query、React Hook Form、Zod | 本地编辑状态、远端缓存、表单和运行时校验各有归属 |
 | 编辑体验 | 自研/MIT 许可画布引擎、Remotion Player、MediaBunny | 洁净室实现避免 AGPL 传染；画布按需加载，预览用代理媒体，大文件元数据浏览器先读 |
 | 业务后端 | NestJS、Fastify、REST、OpenAPI | 模块化单体发布接口并生成 SDK。Next.js 路由只承担页面与必要 BFF 代理 |
@@ -244,7 +244,9 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 | 测试 | Vitest、Testing Library、Playwright、pytest、Ruff、ty、Pyright Strict、deptry、Import Linter | 覆盖业务逻辑、组件、流程、视觉算法和静态检查 |
 | 交付与基础监控 | Docker Compose、Nginx、CI、结构化日志（推荐 Pino） | 统一跨仓 `traceId`，提供基础指标接口。后续工具选型见第 16 章 |
 
-**登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。本项目独立使用 `tc-agent-runtime` 的 Better Auth 集成作为参考，在 Optisensus 业务仓使用 Better Auth + PostgreSQL 管理用户、会话、工作空间和基础组织关系。Better Auth 表和业务表共用 PostgreSQL 实例，但使用独立 schema 和数据库账号，业务模块不直接读写认证表。公司内部使用管理员分配账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码时由管理员审核并签发一次性短时重置链接，旧密码和旧会话立即失效。首版不启用 MFA 和 Passkey，后续有需要时再增加。Optisensus 负责工作台授权、`ownerNamespace` 和业务角色，中台不读取业务用户表，也不接收浏览器 Cookie。Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。Optisensus 保存私钥，中台只保存公钥并校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。两个仓库不共享用户登录状态。
+**登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。本项目独立使用 `tc-agent-runtime` 的 Better Auth 集成作为参考，在 Optisensus 业务仓使用 Better Auth + PostgreSQL 管理用户、会话、工作空间和基础组织关系。Better Auth 表和业务表共用 PostgreSQL 实例，但使用独立 schema 和数据库账号，业务模块不直接读写认证表。公司内部使用管理员分配账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码时由管理员审核并签发一次性短时重置链接，旧密码和旧会话立即失效。首版不启用 MFA 和 Passkey，后续有需要时再增加。Optisensus 负责工作台授权、动态 `ownerNamespace` 和业务角色，中台不读取业务用户表，也不接收浏览器 Cookie。
+
+Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。令牌头携带 `kid`，Optisensus 保存 Ed25519 私钥，中台只保存公钥。中台支持不同调用方使用独立公钥，也支持同一调用方同时配置多把不同 `kid` 的公钥完成轮换。授权按调用方、环境、租户和可选 `ownerNamespace` 约束，随机生成的命名空间不逐个预登记。中台校验 `issuer`、`audience`、`clientId`、`environment`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`，资源操作还要求 `actorId`。当前 `jti` 防重放保存在单进程内存中，只保证单实例在令牌有效期内不重复使用。多实例部署前必须接入共享存储或网关层防重放，不能把现有内存实现当作跨实例保证。两个仓库不共享用户登录状态。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
 
@@ -310,9 +312,9 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 
 ### 跨工作台 UI 基础与页面归属
 
-公共 UI 基础由 [UI-001](../.scratch/delivery/issues/UI-001.md) 唯一维护，落在 `packages/ui` 与 `apps/web` 壳层，包括设计令牌、浅色与深色主题、响应式壳层、按 BASE-004 权限生成的导航、通用页面状态、可访问性和 Playwright 视觉回归。三个工作台传入配置和业务内容，不按工作台名称写公共组件分支。
+公共 UI 基础由 [UI-001](../.scratch/delivery/issues/UI-001.md) 唯一维护，安排在开发顺序第 5 批，前置 BASE-004。它落在 `packages/ui` 与 `apps/web` 壳层，沿用 Next.js 16、React 19、Ant Design 6、Tailwind CSS 4、Lucide 和 Motion，并用 CSS 变量统一主题令牌。范围包括浅色与深色主题、响应式壳层、按 BASE-004 权限生成的导航、通用页面状态、键盘与无障碍和 Playwright 视觉回归。三个工作台传入配置和业务内容，不按工作台名称写公共组件分支。
 
-业务页面与交互仍归各自 IC、CY、JM 工单实现和验收，UI-001 不另拆重复页面票。原型 HTML 只作视觉和交互参考，生产实现前核对确认稿与跨批架构评审结论。共享 UI 包不得导入工作台内部实现、数据库、凭据或文件系统。公共组件测试不能替代功能、权限、费用和真实联调证据。
+UI-001 只使用截至 BASE-004 已存在的真实页面和状态建立基础壳层与视觉基线，包括登录、首次改密、工作区总览、工作台详情、空状态、错误、无权限，以及既有服务检查页的就绪、不可用和重试恢复状态；离线恢复和任务进行中作为公共状态组件验收。它不制造 IC、CY、JM 占位业务页。三个工作台的真实业务代表页在各页面工单落地时接入公共 UI 并补充视觉回归，最后由 QA-FINAL 收齐，不把壳层测试当作业务验收。原型 HTML 只作视觉和交互参考，生产实现前核对确认稿与架构评审结论。共享 UI 包不得导入工作台内部实现、数据库、凭据或文件系统。
 
 ### 单个模块如何组织
 
@@ -332,7 +334,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 
 | 数据域 | 主要实体 | 必须维持的约束 |
 |---|---|---|
-| 身份与命名空间 | `users`、`workspaces`、`memberships`、`roles`、`workbench_entitlements` | 认证解析 `actorId`，按 `(workspace_id, owner_namespace)` 校验工作台开通权与动作权限 |
+| 身份与命名空间 | `users`、`workspaces`、`memberships`、`roles`、`workbench_entitlements` | `workbench` 保存 `ic`、`cy`、`jm`。每次开通生成全局唯一的 `ownerNamespace`（如 `ns_<32位十六进制>`），按 `(workspace_id, workbench, owner_namespace)` 校验开通权与动作权限 |
 | 项目与画布 | `projects`、`canvases`、`canvas_revisions`、`nodes`、`edges` | 强制带 `owner_namespace`；画布有修订号，基于旧版本的并发写入返回 412 冲突 |
 | 素材与工程（业务库） | `assets`、工程修订与素材版本的关联 | 维护归属、展示与用途，通过版本 ID 引用对象。新增引用确认前不得发布或渲染 |
 | 对象与持有记录（中台库） | `asset_versions`、`asset_ref_holds`、`renditions` | MP-002 唯一写入。对象版本不可变，记录命名空间、存储标识、对象键、摘要与大小 |
@@ -343,7 +345,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 
 **COS 文件链路**　浏览器申请上传 → 业务 API 校验 `(tenantId, namespace)` 权限，再由中台 MP-002 分配 COS 临时前缀键并签发限定大小与类型的短时 COS 预签名上传 Grant → 浏览器直传腾讯云 COS → 上传完成回调/确认接口校验 COS 对象大小、魔数格式、摘要与媒体参数 → MP-002 将对象复制到不可变正式前缀，校验成功后在中台库登记版本和初始持有记录，再标记就绪并触发代理预览。复制成功但登记失败时按上传编号补偿核对。所有任务只接收已就绪且有权访问的 `assetVersionId`；下载、渲染与远端中台处理统一申请短时 COS `ReadGrant`（支持 HTTP Range）与 `WriteGrant`，过期重新签发。
 
-**工作台权限与引用保护**　中台先按环境、应用、租户和命名空间联合隔离资源。Optisensus 下的 `wb:ic`、`wb:cy`、`wb:jm` 分别标识三个工作台，命名空间不能替代应用身份。服务端在上传、读取、下载、提交作业、订阅或续接 SSE、取消任务时，强制校验调用者拥有对应 `(workspace_id, owner_namespace)` 权限且 `resource.owner_namespace === ctx.namespace`。跨工作台复用时，先检查源命名空间分享权与目标命名空间写入权，再显式生成目标命名空间的受权派生引用或独立副本；引用本身不授予原命名空间访问权。
+**工作台权限与引用保护**　中台先按环境、应用、租户和命名空间联合隔离资源。Optisensus 的工作台类型保存为 `workbench=ic|cy|jm`，每个工作空间开通工作台时生成独立的不透明 `ownerNamespace`，不同空间或不同工作台不复用同一值。命名空间不能替代应用身份。服务端在上传、读取、下载、提交作业、订阅或续接 SSE、取消任务时，强制校验调用者拥有对应 `(workspace_id, owner_namespace)` 权限且 `resource.owner_namespace === ctx.namespace`。跨工作台复用时，先检查源命名空间分享权与目标命名空间写入权，再显式生成目标命名空间的受权派生引用或独立副本。引用本身不授予原命名空间访问权。
 
 **引用登记与清理互斥。** 业务模块先用稳定的持有者编号向 MP-002 幂等调用 `acquireHold`。确认后才允许发布工程、归档快照或派发依赖任务。替换素材时先确认新引用，再提交业务变更，最后通过 Outbox 释放旧引用。业务提交失败时按持有者编号对账，确认无需保留后补发 `releaseHold`。停用工作台不会释放引用。
 
@@ -360,12 +362,12 @@ MP-002 给未确认上传和新版本留出宽限期。登记持有和标记待�
 | `POST /v1/workbenches/{workbench}/projects` | SH-001 | 校验工作台权限后建项，返回 ID 与版本 |
 | `POST /v1/workbenches/{workbench}/assets/uploads` | SH-002 | 向 MP-002 申请限定前缀与大小的 COS 预签名上传 Grant 及上传 ID |
 | `POST /v1/workbenches/{workbench}/assets/uploads/{id}/complete` | SH-002 | 校验 COS 对象并登记不可变 `asset_version`，返回探测任务 |
-| `PUT /v1/canvases/{id}` | IC-002 | 校验 `wb:ic` 归属并按 `If-Match` 修订号更新，冲突返回 412 |
+| `PUT /v1/canvases/{id}` | IC-002 | 校验 IC 工作台（`workbench=ic`）的 `ownerNamespace` 归属，按 `If-Match` 修订号更新，冲突返回 412 |
 | `POST /v1/workflows/{id}/runs` | SH-005 | 校验工作流、输入归属与额度，写前落库并返回运行 ID |
-| `POST /v1/depth-jobs` | IC-016 | 校验 `wb:ic` 归属，写前落库并返回 202 和本地任务 ID |
-| `POST /v1/remakes` | IC-015 | 校验 `wb:ic` 归属，返回按参考片创建的复刻工程 ID |
-| `POST /v1/segments/{id}/remakes` | JM-012 | 校验 `wb:jm` 归属，预留本段额度，写前落库并返回新尝试和任务 ID |
-| `POST /v1/edits/{id}/approvals` | CY-006 | 校验 `wb:cy` 归属，保存阶段、版本和确认人 |
+| `POST /v1/depth-jobs` | IC-016 | 校验 IC 工作台的 `ownerNamespace` 归属，写前落库并返回 202 和本地任务 ID |
+| `POST /v1/remakes` | IC-015 | 校验 IC 工作台的 `ownerNamespace` 归属，返回按参考片创建的复刻工程 ID |
+| `POST /v1/segments/{id}/remakes` | JM-012 | 校验 JM 工作台的 `ownerNamespace` 归属，预留本段额度，写前落库并返回新尝试和任务 ID |
+| `POST /v1/edits/{id}/approvals` | CY-006 | 校验 CY 工作台的 `ownerNamespace` 归属，保存阶段、版本和确认人 |
 | `GET /v1/jobs/{id}/events` | SH-003 | 校验任务 `ownerNamespace` 权限后订阅 SSE，断线按 `Last-Event-ID` 补齐 |
 | `POST /v1/jobs/{id}/cancel` | SH-003 | 校验任务 `ownerNamespace` 权限后记录取消意图，按持久化 `provider_id` 通知停止 |
 
@@ -677,7 +679,9 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 当前工具按编号严格比较全部登记样例，尚未按行为分开历史回放与交付验收。未指定编号的严格检查也包含待定项。开发中按编号报告阻断原因，不能以工具限制为由跳过失败或重建已暂缓功能。分离历史样例、自动回归受影响调用方和按确认范围汇总放行仍是待办。
 
-**UI 与视觉回归**　UI-001 锁定设计令牌、主题和公共页面状态。页面改动用 Playwright 在 Windows 与 macOS 的 Chromium 中核对 1440、768、390 视口及浅色、深色主题，比较人工确认后的截图、可访问名称和焦点顺序。共享 UI 变化回归三个工作台代表页面，视觉基线不得用新版结果直接覆盖，更新前须说明原因并人工核对。
+**取帧验收边界**　FRAME-02 的像素条码视频和全量帧表只是合成夹具，不能说明生产播放器已适配任意无条码视频，也不能说明真实服务端 FFmpeg 解码已经接入。真实无条码视频的浏览器定位、服务端精确取帧、结果回显、COS 上传和用量对账由 FRAME-03 及后续联调验收。
+
+**UI 与视觉回归**　UI-001 位于第 5 批并前置 BASE-004，先锁定设计令牌、主题、响应式壳层和截至 BASE-004 已存在的真实页面与状态；它不新建 IC、CY、JM 占位业务页。页面改动用 Playwright 在 Windows 与 macOS 的 Chromium 中核对 1440、768、390 视口及浅色、深色主题，比较人工确认后的截图、可访问名称和焦点顺序。共享 UI 变化回归公共组件调用方和后续三个工作台的真实代表页面；各代表页由对应页面工单接入并补视觉回归，QA-FINAL 统一核对，视觉基线不得用新版结果直接覆盖，更新前须说明原因并人工核对。
 
 **日常先用 `pnpm check`，改了业务逻辑再用 `pnpm test`，合并前用 `pnpm verify`。** 页面改动另跑相关的浏览器场景。只有 `pnpm fix` 主动修改源码。
 
@@ -690,6 +694,14 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 **架构决策与定向回归**　按 [ADR 0001](adr/0001-architecture-checks.md) 管理模块变更。同工作台跨功能调用须登记方向。当前 TS 7 项目引用和声明比对覆盖循环检测与依赖策略，前端 gzip 预算覆盖本地播放器。离线 Chromium 拦截网页外联，合成角色验证数据库权限。真实工作台和服务端调用链须在接入后独立验收。日常运行 `pnpm affected --plan` 核对影响，再用 `pnpm affected` 回归，范围不明时全量验证。交付前始终执行 `pnpm verify`。
 
 **质量基线**　维护性存量按文件、规则和消息计数，新增问题阻断完整验证。报告展示本地最近 30 次扫描、目录内部连通情况和间接影响。运行 `pnpm perf` 后重建架构报告可查看耗时回退。
+
+### 当前工程治理缺口
+
+截至 2026-12-24，以下差距按代码现状登记，不能当作已完成：
+
+- **业务构建与发布**　`@optisensus/database` 目前只有源码入口，没有生产 `dist` 产物；`pnpm release:build` 仅快照 `apps/api/dist` 和 `apps/web/.next`，未包含数据库包与 Prisma 生成物。`pnpm verify` 和 GitLab CI 也尚未把 database、api、web 的完整 build/test 串成一个必过门禁。
+- **真实表治理**　`tools/dev/ownership.json` 当前为空，`ownership.mts` 扫描范围未覆盖 `infrastructure/database`。现有容器测试只验证合成表隔离；BASE-004 已落地的业务表须在后续模块接入前登记并补正反例，否则不得宣称数据所有权检查已生效。
+- **中台平台治理**　`tc-agent-runtime/platform` 尚无统一 lint、格式检查和平台 CI，`boundary.mjs` 的扩展边界白名单仍需补齐。运行时数据库角色已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit`；JWT `jti` 防重放目前只保证单实例。
 
 **维护性与趋势**　`pnpm architecture` 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见[工程说明](../tools/dev/README.md)。
 
@@ -803,7 +815,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 **开发与发布前验证**
 
-1. 在全自研洁净室基线下，核定第三方字体、配乐、音效、模型权重、即梦无水印接口，以及 Popost 面向对外多租户时的替代引擎排期。
+1. 在全自研洁净室基线下，逐项核定 Remotion 许可与遥测义务、Seedance 真人 `asset://` 授权流程、Linux 商业字体许可、配乐与音效授权、模型权重、即梦无水印接口，以及 Popost 面向对外多租户时的替代引擎排期。ENG-RIGHTS 的登记不等于获准运行。
 2. 开发即梦流程时核对 Seedance 授权、真人素材、样片、预算、提交、查单和成片差异。不能等价时逐项确认，人工导入只用于恢复。
 3. 在 Linux 验证 FFmpeg、字体、所有交付模板、渲染沙箱、OpenCC、ASR、TTS、深度与轨迹。逐项保留真实调用、资源峰值和失败恢复证据。
 4. 争取取得无限画布定制页面及 API 的原始行为说明或源码供对照；未取得时按四个页面、三个接口的实际行为建回归基线。
@@ -1056,6 +1068,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-ru
 
 **当前代码**　以 [MP-003 OpenAPI](../contracts/mp-003/openapi.json) 为准。0.1.0 仅定义提交、按幂等键查单、按 ID 查询和取消。上下文不含 `projectId`。指定时间只接受非负整数毫秒，成功产物只含类型、字节数与摘要。新增独立的 [0.2.0 草案](../contracts/mp-003-v2/openapi.json)，用整数 PTS 和有理时基表达展示点与实际帧，绑定输入输出对象版本和用量记录。仅按键查单的权威 204 可同键补交，404 或超时维持待核对。两仓契约一致不代表服务或 SDK 已上线。
 
+0.2.0 草案目前把输出固定为 `image/jpeg`、长边最多 1280，这仅是 CY-007 的业务策略，不能当作三个工作台通用规则。IC 的视频节点需要 PNG 图片节点，JM 连续口播需要同尺寸 PNG 尾帧。进入 BASE-006 或 MP-003 契约锁定前，输出格式、尺寸或长边上限、质量和选帧策略必须参数化到通用请求或策略字段，由调用方声明并由中台校验，禁止按产品名写分支。完成这项调整前，不得宣称 0.2.0 已支持三个工作台规则。
+
 **待实现**　业务端校验项目成员和资源归属，中台校验服务身份、应用、环境、租户、命名空间、调用者及资源授权。BASE-006 需交付兼容 SDK，验证两版回退、幂等与回执关联。当前契约不能无损表达时提示用户，不得取整猜帧。下表为目标流程，业务接口示意不代替锁定契约。
 
 ```typescript
@@ -1064,7 +1078,7 @@ interface PlatformContext {
   clientId: string
   environment: string  // 与 clientId 一起从已认证的服务身份确定
   tenantId: string
-  namespace: string   // 不透明命名空间：wb:ic / wb:cy / wb:jm 或外部项目命名空间
+  namespace: string   // 不透明 ownerNamespace：ns_<32位十六进制> 或外部项目命名空间
   actorId: string
   traceId: string
 }
@@ -1102,7 +1116,7 @@ interface MediaPort {
 
 ### 发布、降级与回退
 
-- **独立发布。** 中台先发布向后兼容的候选版本和 SDK，业务锁定兼容版本。按现行中台流程固定 `test` 分支的具体提交，分别记录联调与正式配置。已有应用、联调和正式实例各自发布，禁止覆盖其他服务。
+- **独立发布。** 中台先发布向后兼容的候选版本和 SDK，业务锁定兼容版本。按现行中台流程固定 `test` 分支的具体提交，分别记录联调与正式配置。已有应用、联调和正式实例各自发布，禁止覆盖其他服务。当前业务发布快照只覆盖 `apps/api/dist` 和 `apps/web/.next`，补齐数据库包及 Prisma 生成物前不视为可部署版本。
 - **统一开放。** 两仓候选版本按第 13 章完成全部验收后，三个工作台同时按授权开放。真实付费测试须独立额度和明确授权，禁止为比对效果重复提交付费任务。
 - **回退。** 发生越权、重复计费或既有服务受影响，停止新流量，回退到兼容版本。保留原执行记录与查单入口，待在途任务结清、历史资产可访问并完成对账后再下线旧版。禁止把未确认任务转给其他提供方重做。
 - **业务上服务器。** 新业务主机先验证到原中台的访问、凭据和 COS 授权，再迁移业务配置及状态。切换时同一批任务只有一个业务投递方。复用上述样片验收，验证开发电脑关机后服务端任务仍可完成，未完成的浏览器上传需用户恢复后继续。联调环境保留测试数据边界，不直接升级为生产数据。
