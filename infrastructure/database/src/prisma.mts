@@ -50,6 +50,9 @@ export type BusinessModels = {
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate
+  promptCategory: RecordDelegate
+  promptEntry: RecordDelegate
+  promptGenerationSnapshot: RecordDelegate
   book: RecordDelegate
   bookPage: RecordDelegate
   bookPageImage: RecordDelegate

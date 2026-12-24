@@ -794,3 +794,73 @@ model LedgerEntry {
   @@map("ledger_entries")
   @@schema("business")
 }
+
+model PromptCategory {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  code           String
+  name           String
+  description    String   @default("")
+  sourceKind     String   @default("custom") @map("source_kind")
+  sourceUrl      String?  @map("source_url")
+  revision       String   @default("")
+  enabled        Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, code], map: "prompt_categories_scope_code_key")
+  @@index([workspaceId, ownerNamespace, workbench, enabled], map: "prompt_categories_scope_enabled_idx")
+  @@map("prompt_categories")
+  @@schema("business")
+}
+
+model PromptEntry {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  categoryCode   String    @map("category_code")
+  title          String
+  promptText     String    @map("prompt_text")
+  tags           Json
+  coverUrl       String?   @map("cover_url")
+  sourceKind     String    @default("local") @map("source_kind")
+  externalKey    String?   @map("external_key")
+  locallyEdited  Boolean   @default(false) @map("locally_edited")
+  status         String    @default("active")
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, status, categoryCode], map: "prompt_entries_scope_status_category_idx")
+  @@index([workspaceId, ownerNamespace, workbench, categoryCode, externalKey], map: "prompt_entries_scope_category_external_idx")
+  @@map("prompt_entries")
+  @@schema("business")
+}
+
+model PromptGenerationSnapshot {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  promptId         String   @map("prompt_id")
+  promptTitle      String   @map("prompt_title")
+  promptText       String   @map("prompt_text")
+  promptVersion    Int      @map("prompt_version")
+  categoryCode     String   @map("category_code")
+  tags             Json
+  promptSha256     String   @map("prompt_sha256")
+  parameters       Json
+  parametersSha256 String   @map("parameters_sha256")
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, createdAt], map: "prompt_generation_snapshots_scope_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, promptId], map: "prompt_generation_snapshots_scope_prompt_idx")
+  @@map("prompt_generation_snapshots")
+  @@schema("business")
+}

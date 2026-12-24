@@ -211,6 +211,27 @@
       "role": "canvas_app"
     },
     {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "prompt_categories",
+      "model": "promptCategory",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "prompt_entries",
+      "model": "promptEntry",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "prompt_generation_snapshots",
+      "model": "promptGenerationSnapshot",
+      "role": "canvas_app"
+    },
+    {
       "owner": "platform/books",
       "schema": "business",
       "table": "books",
@@ -341,7 +362,11 @@
       "apps/api/src/template-store.ts"
     ],
     "platform/canvas": [
-      "apps/api/src/canvas-store.ts"
+      "apps/api/src/canvas-store.ts",
+      "apps/api/src/prompt-store-categories.ts",
+      "apps/api/src/prompt-store-entries.ts",
+      "apps/api/src/prompt-store-references.ts",
+      "apps/api/src/prompt-store-sync.ts"
     ],
     "platform/books": [
       "apps/api/src/book-store.ts"
