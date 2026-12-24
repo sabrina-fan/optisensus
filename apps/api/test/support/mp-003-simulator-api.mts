@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { MP003_PATHS, MP003_SDK_LOCK, MP003_V3_PATHS } from '../../src/mp-003-contract.ts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { Mp003Simulator, Row, SimulatedExecution, SimulatorClaims } from './mp-003-simulator-types.mts'
-import { synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
+import { markFailed, settleSuccess, synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
+import { completeUploadedExecution } from './mp-003-simulator-transcode.mts'
 import { isRecord, isTerminalStatus, keyOf } from './mp-003-simulator-shared.mts'
 
 function lookupByKey(
@@ -50,22 +51,13 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
   if (isTerminalStatus(execution.status)) return viewOf(execution)
-  const finalOutput = output ?? synthesizeOutput(execution)
-  execution.status = 'succeeded'
-  execution.progress = 100
-  execution.output = finalOutput
-  execution.usageState = 'settled'
-  state.appendEvent(execution, 'succeeded', { progress: 100, output: finalOutput })
-  return viewOf(execution)
+  return settleSuccess(state, execution, output ?? synthesizeOutput(execution))
 }
 
 function failExecution(state: SimulatorState, executionId: string, code: string, retryable = false): void {
   const execution = state.executions.get(executionId)
   if (execution === undefined || isTerminalStatus(execution.status)) return
-  execution.status = 'failed'
-  execution.error = { code, traceId: 'sim-trace', retryable }
-  execution.usageState = 'released'
-  state.appendEvent(execution, 'failed', { error: execution.error })
+  markFailed(state, execution, code, retryable)
 }
 
 function cancelExecution(state: SimulatorState, executionId: string): void {
@@ -75,6 +67,62 @@ function cancelExecution(state: SimulatorState, executionId: string): void {
   execution.cancelRequested = true
   execution.usageState = 'released'
   state.appendEvent(execution, 'cancelled', { attemptId: null })
+}
+
+function faultControls(state: SimulatorState) {
+  return {
+    dropNextReceiptAfterPersist: () => state.faults.submitDrop.push('after-persist'),
+    dropNextBeforePersist: () => state.faults.submitDrop.push('before-persist'),
+    rateLimitNextSubmits: (count: number) => {
+      state.faults.rateLimitRemaining += count
+    },
+    failNextLookup: (kind: '404' | '503' | 'timeout') => state.faults.lookupFaults.push(kind),
+    failAllLookups: (kind: '404' | '503' | 'timeout' | undefined) => {
+      if (kind === undefined) delete state.faults.lookupAlways
+      else state.faults.lookupAlways = kind
+    },
+    failNextGet: (kind: '404' | '503' | 'timeout') => state.faults.getFaults.push(kind),
+    failAllGets: (kind: '404' | '503' | 'timeout' | undefined) => {
+      if (kind === undefined) delete state.faults.getAlways
+      else state.faults.getAlways = kind
+    },
+    failNextSubmit: (status: number, code: string, retryable = false) => {
+      state.faults.submitStatuses.push({ status, code, retryable })
+    },
+  }
+}
+
+function fixtureControls(state: SimulatorState) {
+  return {
+    setProbe: (assetVersionId: string, fixture: Parameters<Mp003Simulator['setProbe']>[1]) => {
+      state.probes.set(assetVersionId, { ...fixture })
+    },
+    setTranscodeFixture: (
+      assetVersionId: string,
+      fixture: Parameters<Mp003Simulator['setTranscodeFixture']>[1],
+    ) => {
+      state.transcodeFixtures.set(assetVersionId, { ...fixture })
+    },
+    clearTranscodeFixture: (assetVersionId: string) => {
+      state.transcodeFixtures.delete(assetVersionId)
+    },
+  }
+}
+
+function stateControls(state: SimulatorState) {
+  return {
+    setUsageTotals: (executionId: string, totals: Parameters<Mp003Simulator['setUsageTotals']>[1]) => {
+      const execution = state.executions.get(executionId)
+      if (execution === undefined) return
+      execution.usageTotals = totals.map((entry) => ({ ...entry }))
+    },
+    setReverseEvents: (reverse: boolean) => {
+      state.reverseEvents = reverse
+    },
+    resetRequests: () => {
+      state.requests.length = 0
+    },
+  }
 }
 
 export function createSimulatorApi(
@@ -91,43 +139,18 @@ export function createSimulatorApi(
     lookupByKey: (claims, key, operation) => lookupByKey(state, claims, key, operation),
     executionOf: (executionId) => state.executions.get(executionId),
     submissionsFor: (key) => submissionLogs(state, key),
-    dropNextReceiptAfterPersist: () => state.faults.submitDrop.push('after-persist'),
-    dropNextBeforePersist: () => state.faults.submitDrop.push('before-persist'),
-    rateLimitNextSubmits: (count) => {
-      state.faults.rateLimitRemaining += count
-    },
-    failNextLookup: (kind) => state.faults.lookupFaults.push(kind),
-    failAllLookups: (kind) => {
-      if (kind === undefined) delete state.faults.lookupAlways
-      else state.faults.lookupAlways = kind
-    },
-    failNextGet: (kind) => state.faults.getFaults.push(kind),
-    failAllGets: (kind) => {
-      if (kind === undefined) delete state.faults.getAlways
-      else state.faults.getAlways = kind
-    },
-    failNextSubmit: (status, code, retryable = false) => {
-      state.faults.submitStatuses.push({ status, code, retryable })
-    },
+    ...faultControls(state),
     progress: (executionId, value) => progressExecution(state, executionId, value),
     appendRawEvent: (executionId, type, payload) => {
       const execution = state.executions.get(executionId)
       if (execution !== undefined) state.appendEvent(execution, type, payload)
     },
+    ...fixtureControls(state),
     complete: (executionId, output) => completeExecution(state, executionId, output),
+    completeUploaded: (executionId) => completeUploadedExecution(state, executionId),
     fail: (executionId, code, retryable = false) => failExecution(state, executionId, code, retryable),
     cancel: (executionId) => cancelExecution(state, executionId),
-    setUsageTotals: (executionId, totals) => {
-      const execution = state.executions.get(executionId)
-      if (execution === undefined) return
-      execution.usageTotals = totals.map((entry) => ({ ...entry }))
-    },
-    setReverseEvents: (reverse) => {
-      state.reverseEvents = reverse
-    },
-    resetRequests: () => {
-      state.requests.length = 0
-    },
+    ...stateControls(state),
     close,
   }
 }

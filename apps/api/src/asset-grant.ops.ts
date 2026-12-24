@@ -6,21 +6,14 @@ import type { AssetRoute } from './asset-views.js'
 
 const grantAction = 'issue_asset_read_grant'
 
-function denyVersion(kernel: AssetKernel, context: AssetContext, asset: AssetRecord, reason: string): never {
-  kernel.denyAsset(context, grantAction, reason, {
-    code: 'ASSET_VERSION_FORBIDDEN',
-    message: '素材版本不存在或无权访问',
-    assetId: asset.id,
-  })
-}
-
-async function grantTarget(
+export async function assetVersionTarget(
   kernel: AssetKernel,
   context: AssetContext,
   assetId: string,
   versionId: string,
+  action: string,
 ): Promise<{ asset: AssetRecord; link: VersionLinkRecord }> {
-  const asset = await kernel.loadAsset(context, assetId, grantAction, true)
+  const asset = await kernel.loadAsset(context, assetId, action, true)
   const reference = await context.assetStore.referenceFor(
     context.project.id,
     asset.id,
@@ -29,15 +22,36 @@ async function grantTarget(
   )
   const allowed =
     asset.projectId === context.project.id || (reference !== null && reference.state === 'active')
-  if (!allowed) kernel.denyAsset(context, grantAction, 'asset_not_accessible', { assetId: asset.id })
-  if (!isIdentifier(versionId)) denyVersion(kernel, context, asset, 'version_id_invalid')
+  if (!allowed) kernel.denyAsset(context, action, 'asset_not_accessible', { assetId: asset.id })
+  if (!isIdentifier(versionId)) {
+    return kernel.denyAsset(context, action, 'version_id_invalid', {
+      code: 'ASSET_VERSION_FORBIDDEN',
+      message: '素材版本不存在或无权访问',
+      assetId: asset.id,
+    })
+  }
   const link = await context.assetStore.versionLinkByPlatformId(
     versionId,
     context.workspace.id,
     context.entitlement.ownerNamespace,
   )
-  if (!link || link.assetId !== asset.id) denyVersion(kernel, context, asset, 'version_not_found')
+  if (!link || link.assetId !== asset.id) {
+    return kernel.denyAsset(context, action, 'version_not_found', {
+      code: 'ASSET_VERSION_FORBIDDEN',
+      message: '素材版本不存在或无权访问',
+      assetId: asset.id,
+    })
+  }
   return { asset, link }
+}
+
+async function grantTarget(
+  kernel: AssetKernel,
+  context: AssetContext,
+  assetId: string,
+  versionId: string,
+): Promise<{ asset: AssetRecord; link: VersionLinkRecord }> {
+  return assetVersionTarget(kernel, context, assetId, versionId, grantAction)
 }
 
 export async function issueReadGrant(

@@ -4,6 +4,7 @@ import {
   validateProbeRequestV3,
   validateRenewRequestV3,
 } from '../../src/mp-003-contract.ts'
+import { normalizedForValidation } from './mp-003-simulator-grants.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
 import { v1View, v2View, v3View } from './mp-003-simulator-model.mts'
 import {
@@ -28,9 +29,8 @@ function callerDenied(ctx: SimulatorHttp, scope: string): boolean {
 function probeResponse(ctx: SimulatorHttp, version: 'v2' | 'v3'): void {
   const body = ctx.body as Record<string, unknown>
   const source = body.source as Record<string, unknown>
+  const fixture = ctx.state.probes.get(String(body.assetVersionId)) ?? {}
   const base = {
-    assetVersionId: body.assetVersionId,
-    sourceObjectVersion: source.objectVersion,
     width: 1920,
     height: 1080,
     codedWidth: 1920,
@@ -47,6 +47,9 @@ function probeResponse(ctx: SimulatorHttp, version: 'v2' | 'v3'): void {
     videoCodec: 'h264',
     audioCodec: 'aac',
     formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
+    ...fixture,
+    assetVersionId: body.assetVersionId,
+    sourceObjectVersion: source.objectVersion,
   }
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
   if (version === 'v3') {
@@ -72,7 +75,8 @@ function probeV3Response(
   body: Record<string, unknown>,
   claims: SimulatorClaims | null,
 ): void {
-  if (body.contractVersion !== MP003_V3_CONTRACT.version || validateProbeRequestV3(body).length > 0) {
+  const normalized = normalizedForValidation(body, ctx.state.allowLoopbackHttpGrants)
+  if (body.contractVersion !== MP003_V3_CONTRACT.version || validateProbeRequestV3(normalized).length > 0) {
     rejectHttp(ctx, 400, 'INVALID_REQUEST')
     return
   }
@@ -258,15 +262,16 @@ function renewMatchesExecution(body: Record<string, unknown>, execution: Simulat
 }
 
 function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
+  const normalized = normalizedForValidation(ctx.body, ctx.state.allowLoopbackHttpGrants)
   if (
-    !isRecord(ctx.body) ||
-    ctx.body.contractVersion !== MP003_V3_CONTRACT.version ||
-    validateRenewRequestV3(ctx.body).length > 0
+    !isRecord(normalized) ||
+    normalized.contractVersion !== MP003_V3_CONTRACT.version ||
+    validateRenewRequestV3(normalized).length > 0
   ) {
     rejectHttp(ctx, 400, 'INVALID_REQUEST')
     return
   }
-  if (!checkContext(ctx.body.context, readToken(ctx.request))) {
+  if (!checkContext(normalized.context, readToken(ctx.request))) {
     rejectHttp(ctx, 403, 'FORBIDDEN')
     return
   }
@@ -279,11 +284,11 @@ function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
     rejectHttp(ctx, 409, 'EXECUTION_TERMINAL')
     return
   }
-  if (!renewMatchesExecution(ctx.body, execution)) {
+  if (!renewMatchesExecution(normalized, execution)) {
     rejectHttp(ctx, 409, 'AUTHORIZATION_MISMATCH')
     return
   }
-  const expiresAt = earliestRenewExpiry(ctx.body)
+  const expiresAt = earliestRenewExpiry(normalized)
   if (expiresAt === undefined) {
     rejectHttp(ctx, 400, 'INVALID_REQUEST')
     return

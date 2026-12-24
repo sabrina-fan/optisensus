@@ -13,5 +13,7 @@ export const MP002_PATHS = {
   hold: (versionId: string, holderId: string) =>
     `/v1/storage/assets/${encodeURIComponent(versionId)}/holds/${encodeURIComponent(holderId)}`,
   readGrants: (versionId: string) => `/v1/storage/assets/${encodeURIComponent(versionId)}/read-grants`,
+  writeGrants: '/v1/storage/write-grants',
+  writeComplete: (writeId: string) => `/v1/storage/write-grants/${encodeURIComponent(writeId)}/complete`,
   cosGrant: (grantId: string) => `/v1/cos/grants/${encodeURIComponent(grantId)}`,
 } as const

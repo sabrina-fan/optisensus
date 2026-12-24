@@ -1,4 +1,4 @@
-import type { FrameRequestV2, JobRequestV3 } from '../../src/mp-003-contract.ts'
+import type { FrameRequestV2, JobRequestV3, ProbeResultV3 } from '../../src/mp-003-contract.ts'
 
 export type SimulatedRequest = FrameRequestV2 | JobRequestV3
 
@@ -47,6 +47,27 @@ export type SimulatedExecution = {
   createdAt: string
 }
 
+export type ProbeFixture = Partial<ProbeResultV3>
+
+export type TranscodeFixture = {
+  bytes?: Buffer
+  sha256?: string
+  byteSize?: number
+  contentType?: string
+  durationPts?: number
+  timeBaseNumerator?: number
+  timeBaseDenominator?: number
+  width?: number
+  height?: number
+  fileName?: string
+  hold?: boolean
+  fail?: { code: string; retryable?: boolean }
+}
+
+export type Mp003SimulatorOptions = {
+  allowLoopbackHttpGrants?: boolean
+}
+
 export type SimulatorFaults = {
   submitDrop: ('after-persist' | 'before-persist')[]
   submitStatuses: { status: number; code: string; retryable: boolean }[]
@@ -80,7 +101,11 @@ export type Mp003Simulator = {
   failNextSubmit(status: number, code: string, retryable?: boolean): void
   progress(executionId: string, value: number): void
   appendRawEvent(executionId: string, type: string, payload: Row): void
+  setProbe(assetVersionId: string, fixture: ProbeFixture): void
+  setTranscodeFixture(assetVersionId: string, fixture: TranscodeFixture): void
+  clearTranscodeFixture(assetVersionId: string): void
   complete(executionId: string, output?: Row): Row
+  completeUploaded(executionId: string): Promise<Row>
   fail(executionId: string, code: string, retryable?: boolean): void
   cancel(executionId: string): void
   setUsageTotals(executionId: string, totals: readonly SimulatorUsageTotal[]): void

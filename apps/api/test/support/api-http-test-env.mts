@@ -1,4 +1,6 @@
-import { resolve } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
 import {
@@ -16,12 +18,16 @@ import {
   sessionSecret,
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
+import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
+import { startPlatformGateway, type PlatformGateway } from './platform-gateway.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
 
 export type ApiHttpTestEnvironment = {
   platform: AssetsPlatformStub
+  simulator?: Mp003Simulator
+  previewCacheDir?: string
   container: TestPostgres
   space: TestSpace
   running: RunningProcess
@@ -29,11 +35,37 @@ export type ApiHttpTestEnvironment = {
   stop(): Promise<void>
 }
 
+export type ApiHttpTestOptions = {
+  batch: string
+  label: string
+  readGrantTtlSeconds?: number
+  draftAuthorizationTtlSeconds?: number
+  media?: boolean
+  previewWaitMs?: number
+  previewLeaseTtlSeconds?: number
+  previewCacheTtlSeconds?: number
+  partSizeBytes?: number
+}
+
+function previewEnvOf(
+  options: ApiHttpTestOptions,
+  cacheDir: string | undefined,
+): Record<string, string> | undefined {
+  if (!options.media || cacheDir === undefined) return undefined
+  return {
+    OPTISENSUS_PREVIEW_CACHE_DIR: cacheDir,
+    OPTISENSUS_PREVIEW_WAIT_MS: String(options.previewWaitMs ?? 150),
+    OPTISENSUS_PREVIEW_LEASE_TTL_SECONDS: String(options.previewLeaseTtlSeconds ?? 60),
+    OPTISENSUS_PREVIEW_CACHE_TTL_SECONDS: String(options.previewCacheTtlSeconds ?? 2_592_000),
+  }
+}
+
 function apiEnv(
   port: number,
   env: TestSpace['runtimeEnv'],
   platformUrl: string,
-  draftAuthorizationTtlSeconds?: number,
+  draftAuthorizationTtlSeconds: number | undefined,
+  previewEnv: Record<string, string> | undefined,
 ): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -64,16 +96,30 @@ function apiEnv(
     ...(draftAuthorizationTtlSeconds === undefined
       ? {}
       : { OPTISENSUS_DRAFT_AUTHORIZATION_TTL_SECONDS: String(draftAuthorizationTtlSeconds) }),
+    ...previewEnv,
   }
 }
 
-export async function startApiHttpTestEnvironment(options: {
-  batch: string
-  label: string
-  readGrantTtlSeconds?: number
-  draftAuthorizationTtlSeconds?: number
-  partSizeBytes?: number
-}): Promise<ApiHttpTestEnvironment> {
+type MediaParts = {
+  simulator: Mp003Simulator | undefined
+  gateway: PlatformGateway | undefined
+  previewCacheDir: string | undefined
+}
+
+async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string): Promise<MediaParts> {
+  if (!options.media) return { simulator: undefined, gateway: undefined, previewCacheDir: undefined }
+  const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
+  const gateway = await startPlatformGateway({
+    routes: [{ prefix: '/v3/', target: simulator.url }],
+    fallback: platformUrl,
+  })
+  const previewCacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
+  return { simulator, gateway, previewCacheDir }
+}
+
+export async function startApiHttpTestEnvironment(
+  options: ApiHttpTestOptions,
+): Promise<ApiHttpTestEnvironment> {
   const platform = await startAssetsPlatformStub({
     ...identityConfig,
     environment: 'test',
@@ -83,6 +129,7 @@ export async function startApiHttpTestEnvironment(options: {
       ? {}
       : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
+  const { simulator, gateway, previewCacheDir } = await startMediaParts(options, platform.url)
   const container = await startTestPostgres()
   const passwords: RolePasswords = createRolePasswords()
   const space = await provisionTestSpace({
@@ -91,23 +138,38 @@ export async function startApiHttpTestEnvironment(options: {
     passwords,
     batch: syntheticBatch(options.batch),
   })
+  const previewEnv = previewEnvOf(options, previewCacheDir)
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, space.runtimeEnv, platform.url, options.draftAuthorizationTtlSeconds),
+    env: (port) =>
+      apiEnv(
+        port,
+        space.runtimeEnv,
+        gateway?.url ?? platform.url,
+        options.draftAuthorizationTtlSeconds,
+        previewEnv,
+      ),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: options.label,
   })
   return {
     platform,
+    ...(simulator === undefined ? {} : { simulator }),
+    ...(previewCacheDir === undefined ? {} : { previewCacheDir }),
     container,
     space,
     running: started.running,
     base: `http://127.0.0.1:${started.port}`,
     stop: async () => {
       await started.running.stop().catch(() => undefined)
+      await gateway?.close().catch(() => undefined)
       await container.stop().catch(() => undefined)
+      await simulator?.close().catch(() => undefined)
       await platform.close().catch(() => undefined)
+      if (previewCacheDir !== undefined) {
+        await rm(previewCacheDir, { recursive: true, force: true }).catch(() => undefined)
+      }
     },
   }
 }

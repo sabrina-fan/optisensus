@@ -275,7 +275,7 @@ export class PlatformAssetsClient {
     private readonly tokenConfig: ServiceJwtConfig | undefined,
   ) {}
 
-  private async request(
+  async request(
     method: 'GET' | 'POST' | 'DELETE',
     path: string,
     caller: PlatformCaller,

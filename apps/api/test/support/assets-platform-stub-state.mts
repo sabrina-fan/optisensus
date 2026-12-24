@@ -19,10 +19,11 @@ export function createStubState(config: AssetsPlatformStubConfig): StubState {
     uploads: new Map(),
     versions: new Map(),
     grants: new Map(),
+    writes: new Map(),
     storedContent: new Set(),
     requests: [],
     holdEvents: [],
-    faults: { hold: null, release: null, complete: null },
+    faults: { hold: null, release: null, complete: null, writeComplete: null },
   }
 }
 

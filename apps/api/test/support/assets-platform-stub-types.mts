@@ -5,6 +5,7 @@ export type AssetsPlatformStubConfig = PlatformIdentity & {
   publicKey: KeyObject
   partSizeBytes?: number
   readGrantTtlSeconds?: number
+  writeGrantTtlSeconds?: number
 }
 
 export type StorageScope = {
@@ -54,6 +55,19 @@ export type StubUpload = {
   versionId?: string
 }
 
+export type StubWrite = {
+  writeId: string
+  grantId: string
+  scope: StorageScope
+  status: 'pending' | 'completed'
+  contentType: string
+  maxBytes: number
+  retentionClass: 'temp' | 'original' | 'result'
+  expiresAt: number
+  bytes?: Buffer
+  versionId?: string
+}
+
 export type StubGrant =
   | {
       grantId: string
@@ -69,6 +83,13 @@ export type StubGrant =
       scope: StorageScope
       versionId: string
       purpose: 'preview' | 'transfer'
+      expiresAt: number
+    }
+  | {
+      grantId: string
+      kind: 'write'
+      scope: StorageScope
+      writeId: string
       expiresAt: number
     }
 
@@ -90,7 +111,7 @@ export type HoldEvent = {
   outcome: string
 }
 
-export type FaultKind = 'hold' | 'release' | 'complete'
+export type FaultKind = 'hold' | 'release' | 'complete' | 'writeComplete'
 
 export type StubState = {
   config: AssetsPlatformStubConfig
@@ -98,6 +119,7 @@ export type StubState = {
   uploads: Map<string, StubUpload>
   versions: Map<string, StubVersion>
   grants: Map<string, StubGrant>
+  writes: Map<string, StubWrite>
   storedContent: Set<string>
   requests: RequestObservation[]
   holdEvents: HoldEvent[]

@@ -126,4 +126,52 @@ export class AssetController {
       ),
     )
   }
+
+  @Post(`${base}/:assetId/versions/:versionId/preview`)
+  ensurePreviewProxy(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'assets.request_failed', () =>
+      this.assets.ensurePreviewProxy(
+        routeOf(request),
+        routeParam(request, 'assetId'),
+        routeParam(request, 'versionId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:assetId/versions/:versionId/preview/map`)
+  mapPreviewTime(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'assets.request_failed', () =>
+      this.assets.mapPreviewTime(
+        routeOf(request),
+        routeParam(request, 'assetId'),
+        routeParam(request, 'versionId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:assetId/versions/:versionId/preview/lease/release`)
+  releasePreviewLease(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'assets.request_failed', () =>
+      this.assets.releasePreviewLease(
+        routeOf(request),
+        routeParam(request, 'assetId'),
+        routeParam(request, 'versionId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:assetId/versions/:versionId/preview/cleanup`)
+  cleanupPreviewProxy(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'assets.request_failed', () =>
+      this.assets.cleanupPreviewProxy(
+        routeOf(request),
+        routeParam(request, 'assetId'),
+        routeParam(request, 'versionId'),
+        request.body,
+      ),
+    )
+  }
 }
