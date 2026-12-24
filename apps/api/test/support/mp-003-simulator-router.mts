@@ -1,4 +1,4 @@
-import { MP003_PATHS } from '../../src/mp-003-contract.ts'
+import { MP003_PATHS, MP003_V3_PATHS } from '../../src/mp-003-contract.ts'
 import {
   handleExecutionCancel,
   handleExecutionEvents,
@@ -11,40 +11,56 @@ import {
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
 import { handleLookup, handleSubmit } from './mp-003-simulator-submit.mts'
 
+type SimulatorVersion = 'v1' | 'v2' | 'v3'
+
+const SUBMIT_ROUTES: readonly (readonly [string, SimulatorVersion])[] = [
+  [MP003_PATHS.submit, 'v2'],
+  [MP003_PATHS.submitV1, 'v1'],
+  [MP003_V3_PATHS.submit, 'v3'],
+]
+
+const LOOKUP_ROUTES: readonly (readonly [string, SimulatorVersion])[] = [
+  [MP003_PATHS.lookup, 'v2'],
+  [MP003_PATHS.lookupV1, 'v1'],
+  [MP003_V3_PATHS.lookup, 'v3'],
+]
+
 function routeSubmitLookup(ctx: SimulatorHttp): boolean {
-  if (ctx.method === 'POST' && ctx.path === MP003_PATHS.submit) {
-    handleSubmit(ctx, 'v2')
+  if (ctx.method !== 'POST') return false
+  const submit = SUBMIT_ROUTES.find(([path]) => path === ctx.path)
+  if (submit !== undefined) {
+    handleSubmit(ctx, submit[1])
     return true
   }
-  if (ctx.method === 'POST' && ctx.path === MP003_PATHS.submitV1) {
-    handleSubmit(ctx, 'v1')
-    return true
-  }
-  if (ctx.method === 'POST' && ctx.path === MP003_PATHS.lookup) {
-    handleLookup(ctx, 'v2')
-    return true
-  }
-  if (ctx.method === 'POST' && ctx.path === MP003_PATHS.lookupV1) {
-    handleLookup(ctx, 'v1')
+  const lookup = LOOKUP_ROUTES.find(([path]) => path === ctx.path)
+  if (lookup !== undefined) {
+    handleLookup(ctx, lookup[1])
     return true
   }
   return false
 }
 
 function routeProbe(ctx: SimulatorHttp): boolean {
-  if (ctx.method !== 'POST' || ctx.path !== MP003_PATHS.probe) return false
-  handleProbe(ctx)
-  return true
+  if (ctx.method !== 'POST') return false
+  if (ctx.path === MP003_PATHS.probe) {
+    handleProbe(ctx, 'v2')
+    return true
+  }
+  if (ctx.path === MP003_V3_PATHS.probe) {
+    handleProbe(ctx, 'v3')
+    return true
+  }
+  return false
 }
 
 function routeUsage(ctx: SimulatorHttp): boolean {
   const parts = ctx.path.split('/').filter((part) => part.length > 0)
-  if (parts[0] !== 'v2' || parts[1] !== 'usage' || ctx.method !== 'GET') return false
-  if (parts.length === 3) {
+  if (parts[1] !== 'usage' || ctx.method !== 'GET') return false
+  if ((parts[0] === 'v2' || parts[0] === 'v3') && parts.length === 3) {
     handleUsage(ctx, decodeURIComponent(parts[2]!))
     return true
   }
-  if (parts.length === 4 && parts[3] === 'detail') {
+  if (parts[0] === 'v2' && parts.length === 4 && parts[3] === 'detail') {
     handleUsageDetail(ctx, decodeURIComponent(parts[2]!))
     return true
   }
@@ -53,7 +69,7 @@ function routeUsage(ctx: SimulatorHttp): boolean {
 
 function routeExecutionAction(
   ctx: SimulatorHttp,
-  version: 'v1' | 'v2',
+  version: 'v1' | 'v2' | 'v3',
   executionId: string,
   action: string | undefined,
 ): boolean {
@@ -69,7 +85,7 @@ function routeExecutionAction(
     handleExecutionRenew(ctx, executionId)
     return true
   }
-  if (action === 'events' && ctx.method === 'GET') {
+  if (action === 'events' && ctx.method === 'GET' && version === 'v2') {
     handleExecutionEvents(ctx, executionId)
     return true
   }
@@ -79,7 +95,12 @@ function routeExecutionAction(
 function routeExecution(ctx: SimulatorHttp): boolean {
   const parts = ctx.path.split('/').filter((part) => part.length > 0)
   const version = parts[0]
-  if ((version !== 'v1' && version !== 'v2') || parts[1] !== 'executions' || parts.length < 3) return false
+  if (
+    (version !== 'v1' && version !== 'v2' && version !== 'v3') ||
+    parts[1] !== 'executions' ||
+    parts.length < 3
+  )
+    return false
   const executionId = decodeURIComponent(parts[2]!)
   return routeExecutionAction(ctx, version, executionId, parts[3])
 }

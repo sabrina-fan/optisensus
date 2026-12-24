@@ -1,8 +1,21 @@
+import {
+  allowedMime,
+  hasExactKeys,
+  intInRange,
+  isRecord,
+  matchesSha,
+  nonEmpty,
+  validContext,
+  validDateText,
+  validHttpsUrl,
+  validReadGrantSource,
+  validReadGrantTarget,
+  validWriteGrantTarget,
+  type Row,
+} from './mp-003-validation-common.ts'
+
 const CONTRACT_VERSION = '0.2.0'
 const V1_CONTRACT_VERSION = '0.1.0'
-const HTTPS_URL = /^https:\/\/[^/?#\s]+\/[^\s]*$/u
-const SHA256_PATTERN = /^[0-9a-f]{64}$/u
-const CONTEXT_KEYS = ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']
 const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
 const ENVELOPE_KEYS = [
   'contractVersion',
@@ -24,35 +37,6 @@ const V1_ENVELOPE_REQUIRED = [
 ]
 const V1_READ_GRANT_KEYS = ['url', 'expiresAt', 'role', 'sha256', 'byteSize']
 const V1_WRITE_GRANT_KEYS = ['url', 'expiresAt', 'maxBytes', 'contentType']
-type Row = Record<string, unknown>
-
-function isRecord(value: unknown): value is Row {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
-
-function intInRange(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-}
-
-function validDateText(value: unknown): boolean {
-  return nonEmpty(value) && !Number.isNaN(Date.parse(value))
-}
-
-function validHttpsUrl(value: unknown): boolean {
-  return nonEmpty(value) && HTTPS_URL.test(value)
-}
-
-function matchesSha(value: unknown): boolean {
-  return typeof value === 'string' && SHA256_PATTERN.test(value)
-}
-
-function allowedMime(value: unknown): value is 'image/jpeg' | 'image/png' {
-  return value === 'image/jpeg' || value === 'image/png'
-}
 
 function checkEnvelope(input: Row, errors: string[]): void {
   if (Object.keys(input).some((key) => !ENVELOPE_KEYS.includes(key))) errors.push('unknown_field')
@@ -61,22 +45,6 @@ function checkEnvelope(input: Row, errors: string[]): void {
   if (input.operation !== 'media.frame') errors.push('unsupported_operation')
   if (!nonEmpty(input.idempotencyKey)) errors.push('invalid_idempotency_key')
   if (!nonEmpty(input.assetVersionId)) errors.push('invalid_asset_version_id')
-}
-
-function validContext(context: unknown): boolean {
-  if (!isRecord(context)) return false
-  if (Object.keys(context).length !== CONTEXT_KEYS.length) return false
-  return CONTEXT_KEYS.every((key) => nonEmpty(context[key]))
-}
-
-function validReadGrantTarget(grant: Row): boolean {
-  if (grant.role !== 'source' || !validHttpsUrl(grant.url)) return false
-  return validDateText(grant.expiresAt)
-}
-
-function validReadGrantSource(grant: Row): boolean {
-  if (!matchesSha(grant.sha256) || !intInRange(grant.byteSize, 1)) return false
-  return nonEmpty(grant.objectVersion)
 }
 
 function checkReadGrants(readGrants: unknown, errors: string[]): void {
@@ -88,11 +56,6 @@ function checkReadGrants(readGrants: unknown, errors: string[]): void {
   if (!isRecord(grant) || !validReadGrantTarget(grant) || !validReadGrantSource(grant)) {
     errors.push('invalid_read_grant')
   }
-}
-
-function validWriteGrantTarget(write: Row): boolean {
-  if (!validHttpsUrl(write.url) || !validDateText(write.expiresAt)) return false
-  return intInRange(write.maxBytes, 1)
 }
 
 function checkWriteGrant(write: unknown, errors: string[]): string | undefined {
@@ -232,14 +195,6 @@ export function validateFrameRequestV2(input: unknown): readonly string[] {
   checkSelection(input.selection, errors)
   checkOutput(input.output, writeContentType, errors)
   return errors
-}
-
-function hasExactKeys(value: Row, required: readonly string[], optional: readonly string[] = []): boolean {
-  const allowed = [...required, ...optional]
-  return (
-    Object.keys(value).every((key) => allowed.includes(key)) &&
-    required.every((key) => Object.hasOwn(value, key))
-  )
 }
 
 function validV1ReadGrant(grant: unknown): boolean {

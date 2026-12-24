@@ -1,6 +1,11 @@
-import { MP003_CONTRACT } from '../../src/mp-003-contract.ts'
+import {
+  MP003_CONTRACT,
+  MP003_V3_CONTRACT,
+  validateProbeRequestV3,
+  validateRenewRequestV3,
+} from '../../src/mp-003-contract.ts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
-import { v1View, v2View } from './mp-003-simulator-model.mts'
+import { v1View, v2View, v3View } from './mp-003-simulator-model.mts'
 import {
   checkCallerHeaders,
   checkContext,
@@ -11,7 +16,7 @@ import {
   sendJson,
 } from './mp-003-simulator-shared.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
-import type { SimulatedExecution } from './mp-003-simulator-types.mts'
+import type { SimulatedExecution, SimulatorClaims } from './mp-003-simulator-types.mts'
 
 function callerDenied(ctx: SimulatorHttp, scope: string): boolean {
   const claims = readToken(ctx.request)
@@ -20,37 +25,96 @@ function callerDenied(ctx: SimulatorHttp, scope: string): boolean {
   return true
 }
 
-export function handleProbe(ctx: SimulatorHttp): void {
-  const claims = readToken(ctx.request)
-  if (!hasScope(claims, 'media.execute')) {
-    rejectHttp(ctx, 403, 'FORBIDDEN')
-    return
-  }
-  if (
-    !isRecord(ctx.body) ||
-    ctx.body.contractVersion !== MP003_CONTRACT.version ||
-    !isRecord(ctx.body.source)
-  ) {
-    rejectHttp(ctx, 400, 'INVALID_REQUEST')
-    return
-  }
-  if (!checkContext(ctx.body.context, claims)) {
-    rejectHttp(ctx, 403, 'FORBIDDEN')
-    return
-  }
-  ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
-  sendJson(ctx.response, 200, {
-    assetVersionId: ctx.body.assetVersionId,
-    sourceObjectVersion: ctx.body.source.objectVersion,
+function probeResponse(ctx: SimulatorHttp, version: 'v2' | 'v3'): void {
+  const body = ctx.body as Record<string, unknown>
+  const source = body.source as Record<string, unknown>
+  const base = {
+    assetVersionId: body.assetVersionId,
+    sourceObjectVersion: source.objectVersion,
     width: 1920,
     height: 1080,
+    codedWidth: 1920,
+    codedHeight: 1080,
+    rotation: 0,
     firstPts: 0,
     durationPts: 90_000,
     timeBaseNumerator: 1,
     timeBaseDenominator: 90_000,
     frameRateNumerator: 30,
     frameRateDenominator: 1,
+    endConfirmed: true,
+    hasAudio: true,
+    videoCodec: 'h264',
+    audioCodec: 'aac',
+    formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
+  }
+  ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
+  if (version === 'v3') {
+    sendJson(ctx.response, 200, base)
+    return
+  }
+  sendJson(ctx.response, 200, {
+    assetVersionId: base.assetVersionId,
+    sourceObjectVersion: base.sourceObjectVersion,
+    width: base.width,
+    height: base.height,
+    firstPts: base.firstPts,
+    durationPts: base.durationPts,
+    timeBaseNumerator: base.timeBaseNumerator,
+    timeBaseDenominator: base.timeBaseDenominator,
+    frameRateNumerator: base.frameRateNumerator,
+    frameRateDenominator: base.frameRateDenominator,
   })
+}
+
+function probeV3Response(
+  ctx: SimulatorHttp,
+  body: Record<string, unknown>,
+  claims: SimulatorClaims | null,
+): void {
+  if (body.contractVersion !== MP003_V3_CONTRACT.version || validateProbeRequestV3(body).length > 0) {
+    rejectHttp(ctx, 400, 'INVALID_REQUEST')
+    return
+  }
+  if (!checkContext(body.context, claims)) {
+    rejectHttp(ctx, 403, 'FORBIDDEN')
+    return
+  }
+  probeResponse(ctx, 'v3')
+}
+
+function probeV2Response(
+  ctx: SimulatorHttp,
+  body: Record<string, unknown>,
+  claims: SimulatorClaims | null,
+): void {
+  if (body.contractVersion !== MP003_CONTRACT.version || !isRecord(body.source)) {
+    rejectHttp(ctx, 400, 'INVALID_REQUEST')
+    return
+  }
+  if (!checkContext(body.context, claims)) {
+    rejectHttp(ctx, 403, 'FORBIDDEN')
+    return
+  }
+  probeResponse(ctx, 'v2')
+}
+
+export function handleProbe(ctx: SimulatorHttp, version: 'v2' | 'v3' = 'v2'): void {
+  const claims = readToken(ctx.request)
+  if (!hasScope(claims, 'media.execute')) {
+    rejectHttp(ctx, 403, 'FORBIDDEN')
+    return
+  }
+  if (!isRecord(ctx.body)) {
+    rejectHttp(ctx, 400, 'INVALID_REQUEST')
+    return
+  }
+  const body = ctx.body
+  if (version === 'v3' || body.contractVersion === MP003_V3_CONTRACT.version) {
+    probeV3Response(ctx, body, claims)
+    return
+  }
+  probeV2Response(ctx, body, claims)
 }
 
 function usageOf(state: SimulatorState, usageId: string): SimulatedExecution | undefined {
@@ -93,7 +157,11 @@ export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
   })
 }
 
-export function handleExecutionGet(ctx: SimulatorHttp, executionId: string, version: 'v1' | 'v2'): void {
+export function handleExecutionGet(
+  ctx: SimulatorHttp,
+  executionId: string,
+  version: 'v1' | 'v2' | 'v3',
+): void {
   if (callerDenied(ctx, 'media.execute')) return
   const execution = ctx.state.executions.get(executionId)
   if (execution === undefined) {
@@ -101,7 +169,11 @@ export function handleExecutionGet(ctx: SimulatorHttp, executionId: string, vers
     return
   }
   ctx.state.log('GET', ctx.path, 200, undefined, ctx.request)
-  sendJson(ctx.response, 200, version === 'v2' ? v2View(execution) : v1View(execution))
+  sendJson(
+    ctx.response,
+    200,
+    version === 'v3' ? v3View(execution) : version === 'v2' ? v2View(execution) : v1View(execution),
+  )
 }
 
 function cancelExecution(execution: SimulatedExecution, state: SimulatorState): void {
@@ -131,8 +203,88 @@ function renewExpiresAt(body: unknown): string | undefined {
   return typeof readGrants[0].expiresAt === 'string' ? readGrants[0].expiresAt : undefined
 }
 
+function earliestRenewExpiry(body: unknown): string | undefined {
+  if (!isRecord(body) || !isRecord(body.transfer)) return undefined
+  const readGrants = body.transfer.readGrants
+  const write = body.transfer.writeGrant
+  if (!Array.isArray(readGrants) || !isRecord(write)) return undefined
+  const expiries: string[] = []
+  for (const grant of readGrants) {
+    if (!isRecord(grant) || typeof grant.expiresAt !== 'string') return undefined
+    expiries.push(grant.expiresAt)
+  }
+  if (typeof write.expiresAt !== 'string') return undefined
+  expiries.push(write.expiresAt)
+  return expiries.reduce((earliest, expiry) =>
+    Date.parse(expiry) < Date.parse(earliest) ? expiry : earliest,
+  )
+}
+
+function renewMatchesExecution(body: Record<string, unknown>, execution: SimulatedExecution): boolean {
+  const transfer = body.transfer as {
+    readonly readGrants: readonly Record<string, unknown>[]
+    readonly writeGrant: Record<string, unknown>
+  }
+  const stored = execution.request.transfer
+  if (transfer.readGrants.length !== stored.readGrants.length) return false
+  for (const [index, grant] of transfer.readGrants.entries()) {
+    const expected = stored.readGrants[index]!
+    if (
+      grant.objectVersion !== expected.objectVersion ||
+      grant.sha256 !== expected.sha256 ||
+      grant.byteSize !== expected.byteSize
+    ) {
+      return false
+    }
+  }
+  return (
+    transfer.writeGrant.contentType === stored.writeGrant.contentType &&
+    transfer.writeGrant.maxBytes === stored.writeGrant.maxBytes
+  )
+}
+
+function handleRenewV3(ctx: SimulatorHttp, executionId: string): void {
+  if (
+    !isRecord(ctx.body) ||
+    ctx.body.contractVersion !== MP003_V3_CONTRACT.version ||
+    validateRenewRequestV3(ctx.body).length > 0
+  ) {
+    rejectHttp(ctx, 400, 'INVALID_REQUEST')
+    return
+  }
+  if (!checkContext(ctx.body.context, readToken(ctx.request))) {
+    rejectHttp(ctx, 403, 'FORBIDDEN')
+    return
+  }
+  const execution = ctx.state.executions.get(executionId)
+  if (execution === undefined) {
+    rejectHttp(ctx, 404, 'NOT_FOUND')
+    return
+  }
+  if (isTerminalStatus(execution.status)) {
+    rejectHttp(ctx, 409, 'EXECUTION_TERMINAL')
+    return
+  }
+  if (!renewMatchesExecution(ctx.body, execution)) {
+    rejectHttp(ctx, 409, 'AUTHORIZATION_MISMATCH')
+    return
+  }
+  const expiresAt = earliestRenewExpiry(ctx.body)
+  if (expiresAt === undefined) {
+    rejectHttp(ctx, 400, 'INVALID_REQUEST')
+    return
+  }
+  execution.authorizationExpiresAt = expiresAt
+  ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
+  sendJson(ctx.response, 200, { executionId, authorizationExpiresAt: expiresAt })
+}
+
 export function handleExecutionRenew(ctx: SimulatorHttp, executionId: string): void {
   if (callerDenied(ctx, 'media.execute')) return
+  if (isRecord(ctx.body) && ctx.body.contractVersion === MP003_V3_CONTRACT.version) {
+    handleRenewV3(ctx, executionId)
+    return
+  }
   if (
     !isRecord(ctx.body) ||
     ctx.body.contractVersion !== MP003_CONTRACT.version ||

@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { MP003_CONTRACT, validateFrameRequestV1, type FrameRequestV2 } from '../../src/mp-003-contract.ts'
-import type { Row, SimulatedExecution } from './mp-003-simulator-types.mts'
+import {
+  MP003_CONTRACT,
+  validateFrameRequestV1,
+  type FrameRequestV2,
+  type JobRequestV3,
+} from '../../src/mp-003-contract.ts'
+import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 export function v2View(execution: SimulatedExecution): Row {
   return {
@@ -14,6 +19,14 @@ export function v2View(execution: SimulatedExecution): Row {
       : {}),
     ...(execution.status === 'failed' && execution.error !== undefined ? { error: execution.error } : {}),
   }
+}
+
+export function v3View(execution: SimulatedExecution): Row {
+  return v2View(execution)
+}
+
+export function viewOf(execution: SimulatedExecution): Row {
+  return execution.request.operation === 'media.frame' ? v2View(execution) : v3View(execution)
 }
 
 export function v1View(execution: SimulatedExecution): Row {
@@ -35,8 +48,8 @@ export function v1View(execution: SimulatedExecution): Row {
   }
 }
 
-function outputDimensions(execution: SimulatedExecution): { width: number; height: number } {
-  const sizing = execution.request.output.sizing
+function outputDimensions(request: FrameRequestV2): { width: number; height: number } {
+  const sizing = request.output.sizing
   if (sizing.mode === 'long-edge') {
     return {
       width: sizing.maxLongEdge,
@@ -47,9 +60,8 @@ function outputDimensions(execution: SimulatedExecution): { width: number; heigh
   return { width: 1920, height: 1080 }
 }
 
-export function synthesizeOutput(execution: SimulatedExecution): Row {
-  const request = execution.request
-  const { width, height } = outputDimensions(execution)
+function synthesizeFrameOutput(execution: SimulatedExecution, request: FrameRequestV2): Row {
+  const { width, height } = outputDimensions(request)
   const point = request.selection.strategy === 'timestamp' ? request.selection.point : undefined
   return {
     byteSize: 128,
@@ -61,6 +73,44 @@ export function synthesizeOutput(execution: SimulatedExecution): Row {
     width,
     height,
   }
+}
+
+function v3Dimensions(request: JobRequestV3): { width: number; height: number } | undefined {
+  if (request.operation === 'media.audio-extract') return undefined
+  if (request.operation === 'media.crop') {
+    return { width: request.output.region.width, height: request.output.region.height }
+  }
+  if (request.operation === 'media.transcode') {
+    return { width: request.output.width, height: request.output.height }
+  }
+  return request.output.mode === 'transcode'
+    ? { width: request.output.width, height: request.output.height }
+    : { width: 1920, height: 1080 }
+}
+
+function synthesizeV3Output(execution: SimulatedExecution, request: JobRequestV3): Row {
+  const format = request.operation === 'media.audio-extract' ? request.output.format : 'mp4'
+  const dimensions = v3Dimensions(request)
+  const durationPts = request.operation === 'media.concat' ? 2000 : 1000
+  return {
+    byteSize: 256,
+    sha256: createHash('sha256').update(`${execution.executionId}:${request.idempotencyKey}`).digest('hex'),
+    contentType: request.transfer.writeGrant.contentType,
+    objectVersion: `out-${execution.executionId}`,
+    sourceObjectVersions: request.transfer.readGrants.map((grant) => grant.objectVersion),
+    format,
+    durationPts,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 1000,
+    ...(dimensions === undefined ? {} : { width: dimensions.width, height: dimensions.height }),
+  }
+}
+
+export function synthesizeOutput(execution: SimulatedExecution): Row {
+  const request = execution.request
+  return request.operation === 'media.frame'
+    ? synthesizeFrameOutput(execution, request)
+    : synthesizeV3Output(execution, request)
 }
 
 type V1Grant = {
@@ -127,8 +177,18 @@ export function normalizeV1Request(body: Row): FrameRequestV2 | undefined {
   }
 }
 
+function earliestExpiry(request: SimulatedRequest): string {
+  const expiries = [
+    ...request.transfer.readGrants.map((grant) => grant.expiresAt),
+    request.transfer.writeGrant.expiresAt,
+  ]
+  return expiries.reduce((earliest, expiry) =>
+    Date.parse(expiry) < Date.parse(earliest) ? expiry : earliest,
+  )
+}
+
 export function createExecutionRecord(
-  normalized: FrameRequestV2,
+  normalized: SimulatedRequest,
   digest: string,
   createdAt: string,
 ): SimulatedExecution {
@@ -143,7 +203,7 @@ export function createExecutionRecord(
     status: 'queued',
     progress: 0,
     cancelRequested: false,
-    authorizationExpiresAt: normalized.transfer.readGrants[0].expiresAt,
+    authorizationExpiresAt: earliestExpiry(normalized),
     usageState: 'reserved',
     usageTotals: [
       { unit: 'provider_fee_micros', measured: 360, estimated: null, unknownCount: 0 },

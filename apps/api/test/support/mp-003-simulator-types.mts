@@ -1,4 +1,6 @@
-import type { FrameRequestV2 } from '../../src/mp-003-contract.ts'
+import type { FrameRequestV2, JobRequestV3 } from '../../src/mp-003-contract.ts'
+
+export type SimulatedRequest = FrameRequestV2 | JobRequestV3
 
 export type Row = Record<string, unknown>
 
@@ -32,7 +34,7 @@ export type SimulatedExecution = {
   assetVersionId: string
   idempotencyKey: string
   requestDigest: string
-  request: FrameRequestV2
+  request: SimulatedRequest
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   progress: number
   output?: Row
@@ -62,6 +64,7 @@ export type Mp003Simulator = {
   lookupByKey(
     claims: Pick<SimulatorClaims, 'clientId' | 'environment' | 'tenantId' | 'ownerNamespace'>,
     idempotencyKey: string,
+    operation?: string,
   ): SimulatedExecution | undefined
   executionOf(executionId: string): SimulatedExecution | undefined
   submissionsFor(idempotencyKey: string): SimulatorRequestLog[]
