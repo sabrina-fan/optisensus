@@ -35,6 +35,7 @@ coverage/
 dist/
 build/
 playwright-report/
+apps/web/test-artifacts/
 test-results/
 /dev/
 /CY-Studio/

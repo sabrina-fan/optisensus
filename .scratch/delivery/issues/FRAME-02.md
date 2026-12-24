@@ -4,7 +4,9 @@
 
 **Blocked by:** BASE-001、FRAME-01
 
-**Status:** ready-for-agent
+**Status:** done
+
+**验收证据**　evidence/FRAME-02.md
 
 **原任务归属**　CY-007/04
 
@@ -12,4 +14,4 @@
 
 ## 验收标准
 
-- [ ] [CY-007/04](../../cy-007-frame/issues/04-player-position.md)　Optisensus 的 CY 用户从任务播放器或具体输出视频点“附上当前帧”，能确认本次版本和位置。MP-003 提供约定的探测数据。逐条核对链接内原验收标准。
+- [x] [CY-007/04](../../cy-007-frame/issues/04-player-position.md)　Optisensus 的 CY 用户从任务播放器或具体输出视频点“附上当前帧”，能确认本次版本和位置。MP-003 提供约定的探测数据。逐条核对链接内原验收标准。
