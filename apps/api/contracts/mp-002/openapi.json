@@ -1,0 +1,1063 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "tc-agent-runtime MP-002 Object Version, Grant & Hold Contract",
+    "version": "0.1.0",
+    "description": "中台对象版本、短时 ReadGrant/WriteGrant 与 asset_ref_holds 引用持有契约。0.1.0 使用本机文件系统模拟对象存储，响应不包含内部对象键或跨命名空间元数据。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:4000"
+    }
+  ],
+  "security": [
+    {
+      "serviceJwt": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "serviceJwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "EdDSA JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["code", "message", "retryable"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RetentionClass": {
+        "type": "string",
+        "enum": ["temp", "original", "result"]
+      },
+      "UploadedPart": {
+        "type": "object",
+        "required": ["partNumber", "byteSize", "sha256"],
+        "properties": {
+          "partNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "UploadGrant": {
+        "type": "object",
+        "required": ["url", "method", "expiresAt"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "不透明限时上传授权地址；不含内部对象键或凭据。"
+          },
+          "method": {
+            "const": "PUT"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Upload": {
+        "type": "object",
+        "required": [
+          "uploadId",
+          "status",
+          "fileName",
+          "contentType",
+          "byteSize",
+          "retentionClass",
+          "partSizeBytes",
+          "partCount",
+          "uploadedParts",
+          "expiresAt",
+          "graceUntil"
+        ],
+        "properties": {
+          "uploadId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "promoted_pending_registration", "ready", "expired"]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "retentionClass": {
+            "$ref": "#/components/schemas/RetentionClass"
+          },
+          "partSizeBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "partCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uploadedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadedPart"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graceUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versionId": {
+            "type": "string"
+          },
+          "uploadGrant": {
+            "$ref": "#/components/schemas/UploadGrant"
+          }
+        }
+      },
+      "AssetVersion": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "status",
+          "sha256",
+          "byteSize",
+          "contentType",
+          "fileName",
+          "retentionClass",
+          "createdAt",
+          "graceUntil",
+          "retentionUntil"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ready", "pending_delete", "deleted"]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "retentionClass": {
+            "$ref": "#/components/schemas/RetentionClass"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graceUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retentionUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Hold": {
+        "type": "object",
+        "required": ["versionId", "holderId", "state"],
+        "properties": {
+          "versionId": {
+            "type": "string"
+          },
+          "holderId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["active", "released"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "releasedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReadGrant": {
+        "type": "object",
+        "required": ["grantId", "url", "method", "expiresAt", "purpose", "versionId"],
+        "properties": {
+          "grantId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "短时 ReadGrant 地址，支持 HTTP Range 与过期续签。无内部对象键。"
+          },
+          "method": {
+            "const": "GET"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": ["preview", "transfer"]
+          },
+          "versionId": {
+            "type": "string"
+          }
+        }
+      },
+      "WriteGrant": {
+        "type": "object",
+        "required": ["grantId", "url", "method", "expiresAt", "writeId", "maxBytes", "contentType"],
+        "properties": {
+          "grantId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "限时限定对象、大小与内容类型的 PUT 地址。无内部对象键。"
+          },
+          "method": {
+            "const": "PUT"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "writeId": {
+            "type": "string"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "contentType": {
+            "type": "string"
+          }
+        }
+      },
+      "CleanupReport": {
+        "type": "object",
+        "required": [
+          "scanned",
+          "markedVersions",
+          "deletedVersions",
+          "deletedObjects",
+          "cleanedUploads",
+          "cleanedWrites",
+          "retained"
+        ],
+        "properties": {
+          "scanned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "markedVersions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deletedVersions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deletedObjects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cleanedUploads": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cleanedWrites": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CompleteResult": {
+        "type": "object",
+        "required": ["version", "deduplicated"],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/AssetVersion"
+          },
+          "deduplicated": {
+            "type": "boolean",
+            "description": "同一命名空间内相同内容复用存储对象，但版本条目独立。"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "错误响应，不泄露内部对象键、凭据或跨命名空间元数据",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/storage/uploads": {
+      "post": {
+        "summary": "申请分片上传会话与限定上传授权",
+        "description": "需要 storage.write scope 与 actorId。业务侧传入项目命名空间通过服务身份携带，不接受请求体篡改。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fileName", "contentType", "byteSize"],
+                "additionalProperties": false,
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "contentType": {
+                    "type": "string"
+                  },
+                  "byteSize": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "retentionClass": {
+                    "$ref": "#/components/schemas/RetentionClass"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "上传会话已创建",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["upload"],
+                  "properties": {
+                    "upload": {
+                      "$ref": "#/components/schemas/Upload"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/uploads/{uploadId}": {
+      "get": {
+        "summary": "查询上传进度与已传分片，用于断传恢复",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "上传会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["upload"],
+                  "properties": {
+                    "upload": {
+                      "$ref": "#/components/schemas/Upload"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/uploads/{uploadId}/grant": {
+      "post": {
+        "summary": "断传续签上传授权",
+        "description": "续签保持 uploadId、对象与已传分片不变；旧上传授权立即失效。",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已续签",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["upload"],
+                  "properties": {
+                    "upload": {
+                      "$ref": "#/components/schemas/Upload"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/uploads/{uploadId}/complete": {
+      "post": {
+        "summary": "确认分片、校验大小/魔数/SHA-256，复制到不可变对象并登记版本",
+        "description": "重复完成同上传编号只登记一个版本并返回同一版本；复制成功但登记失败后重试按上传编号补偿核对。",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["sha256", "byteSize"],
+                "additionalProperties": false,
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "byteSize": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "首次登记版本",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复完成幂等返回",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/assets/{versionId}": {
+      "get": {
+        "summary": "按版本 ID 查询就绪/待删除状态与元数据",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "版本元数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["version"],
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/AssetVersion"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/assets/{versionId}/holds": {
+      "post": {
+        "summary": "幂等登记引用持有（asset_ref_holds）",
+        "description": "需在发布业务引用前确认。版本进入 pending_delete/deleted 时拒绝新增持有，并提示重新选择或上传。",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["holderId"],
+                "additionalProperties": false,
+                "properties": {
+                  "holderId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "首次登记",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["hold"],
+                  "properties": {
+                    "hold": {
+                      "$ref": "#/components/schemas/Hold"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "幂等返回已有持有",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["hold"],
+                  "properties": {
+                    "hold": {
+                      "$ref": "#/components/schemas/Hold"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/assets/{versionId}/holds/{holderId}": {
+      "delete": {
+        "summary": "幂等释放引用持有",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "holderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已释放",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["hold"],
+                  "properties": {
+                    "hold": {
+                      "$ref": "#/components/schemas/Hold"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/assets/{versionId}/read-grants": {
+      "post": {
+        "summary": "签发短时 ReadGrant（支持 HTTP Range）",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["preview", "transfer"],
+                    "default": "preview"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["grant"],
+                  "properties": {
+                    "grant": {
+                      "$ref": "#/components/schemas/ReadGrant"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/write-grants": {
+      "post": {
+        "summary": "签发限定对象、大小与内容类型的短时 WriteGrant",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["contentType", "maxBytes"],
+                "additionalProperties": false,
+                "properties": {
+                  "contentType": {
+                    "type": "string"
+                  },
+                  "maxBytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "retentionClass": {
+                    "$ref": "#/components/schemas/RetentionClass"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["writeId", "grant"],
+                  "properties": {
+                    "writeId": {
+                      "type": "string"
+                    },
+                    "grant": {
+                      "$ref": "#/components/schemas/WriteGrant"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/write-grants/{writeId}/complete": {
+      "post": {
+        "summary": "确认写入对象并登记不可变版本",
+        "parameters": [
+          {
+            "name": "writeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["sha256"],
+                "additionalProperties": false,
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已登记",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "幂等返回"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/grants/{grantId}/renew": {
+      "post": {
+        "summary": "授权续签（保持同一对象；预览授权总寿命不超过 60 秒）",
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "续签结果，对象 ID 不变",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["grant"],
+                  "properties": {
+                    "grant": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/storage/cleanup/run": {
+      "post": {
+        "summary": "清理协程单轮校验（运维/模拟桶），需 storage.admin",
+        "description": "仅临时对象在持有数为零、保留期与宽限期均满且无待确认上传时先标记待删除，再复核删除；原片、正式结果和未知引用保留。",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "phase": {
+                    "type": "string",
+                    "enum": ["all", "mark", "delete"],
+                    "default": "all"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "清理结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["cleanup"],
+                  "properties": {
+                    "cleanup": {
+                      "$ref": "#/components/schemas/CleanupReport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/cos/grants/{grantId}": {
+      "get": {
+        "summary": "使用短时 ReadGrant 读取完整对象或 Range",
+        "description": "由不透明签名授权定位对象，不接受对象键；支持单段 Range，返回 206 或 416。",
+        "security": [],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完整对象"
+          },
+          "206": {
+            "description": "部分对象"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "416": {
+            "description": "Range 不可满足"
+          }
+        }
+      },
+      "put": {
+        "summary": "使用限定 WriteGrant 或分片上传授权 PUT 对象",
+        "description": "分片上传附加 partNumber 查询参数；WriteGrant 校验内容类型与 maxBytes，未授权方法、篡改签名、过期或越权均拒绝。",
+        "security": [],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partNumber",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "写入或分片成功"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  }
+}

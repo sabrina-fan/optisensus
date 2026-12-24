@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { createServer, type Server } from 'node:http'
+import { sendError } from './assets-platform-stub-http.mts'
+import { dispatchStubRequest } from './assets-platform-stub-router.mts'
+import { createStubState, createVersion } from './assets-platform-stub-state.mts'
+import type {
+  AssetsPlatformStub,
+  AssetsPlatformStubConfig,
+  RequestObservation,
+  StubState,
+} from './assets-platform-stub-types.mts'
+
+export type {
+  AssetsPlatformStub,
+  AssetsPlatformStubConfig,
+  HoldEvent,
+  RequestObservation,
+} from './assets-platform-stub-types.mts'
+
+function activeHoldsOf(state: StubState, versionId: string): string[] {
+  const version = state.versions.get(versionId)
+  if (version === undefined) return []
+  return [...version.holds.values()].filter((hold) => hold.state === 'active').map((hold) => hold.holderId)
+}
+
+function versionSummary(state: StubState, versionId: string): ReturnType<AssetsPlatformStub['version']> {
+  const version = state.versions.get(versionId)
+  if (version === undefined) return null
+  return {
+    versionId: version.versionId,
+    status: version.status,
+    sha256: version.sha256,
+    byteSize: version.byteSize,
+    contentType: version.contentType,
+    fileName: version.fileName,
+    deduplicated: version.deduplicated,
+    activeHolds: activeHoldsOf(state, versionId),
+  }
+}
+
+function seedUnregistered(
+  state: StubState,
+  input: Parameters<AssetsPlatformStub['seedUnregisteredVersion']>[0],
+): string {
+  const version = createVersion(state, {
+    scope: {
+      ownerNamespace: input.ownerNamespace,
+      clientId: state.config.clientId,
+      environment: state.config.environment ?? null,
+      tenantId: state.config.tenantId,
+    },
+    bytes: input.bytes,
+    contentType: input.contentType,
+    fileName: input.fileName,
+    retentionClass: input.retentionClass ?? 'original',
+    status: input.status ?? 'ready',
+  })
+  return version.versionId
+}
+
+function closeServer(server: Server): Promise<void> {
+  server.closeAllConnections()
+  return new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+}
+
+function stubControls(state: StubState, server: Server, url: string): AssetsPlatformStub {
+  return {
+    url,
+    requests: state.requests,
+    holdEvents: state.holdEvents,
+    requestsFor: (versionId): RequestObservation[] =>
+      state.requests.filter((entry) => entry.pathname.includes(versionId)),
+    failNext(kind, fault = {}) {
+      state.faults[kind] = {
+        status: fault.status ?? 503,
+        code: fault.code ?? 'PLATFORM_UNAVAILABLE',
+        message: fault.message ?? '中台服务暂时不可用',
+      }
+    },
+    activeHolds: (versionId) => activeHoldsOf(state, versionId),
+    isHeld: (versionId, holderId) => state.versions.get(versionId)?.holds.get(holderId)?.state === 'active',
+    version: (versionId) => versionSummary(state, versionId),
+    markPendingDelete(versionId) {
+      const version = state.versions.get(versionId)
+      if (version === undefined) return false
+      version.status = 'pending_delete'
+      return true
+    },
+    seedUnregisteredVersion: (input) => seedUnregistered(state, input),
+    close: () => closeServer(server),
+  }
+}
+
+export async function startAssetsPlatformStub(config: AssetsPlatformStubConfig): Promise<AssetsPlatformStub> {
+  const state = createStubState(config)
+  const server: Server = createServer((request, response) => {
+    void dispatchStubRequest(state, request, response).catch(() => {
+      if (!response.writableEnded) sendError(response, 500, 'INTERNAL_ERROR', '服务暂时无法处理请求')
+    })
+  })
+  await new Promise<void>((resolveListen, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolveListen())
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return stubControls(state, server, `http://127.0.0.1:${address.port}`)
+}

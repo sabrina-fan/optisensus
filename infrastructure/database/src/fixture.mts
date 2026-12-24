@@ -28,6 +28,10 @@ export type SyntheticBatch = {
     entitlements: Row[]
     projects: Row[]
     assets: Row[]
+    uploadIntents: Row[]
+    versionLinks: Row[]
+    references: Row[]
+    holdOutbox: Row[]
   }
 }
 
@@ -185,41 +189,140 @@ function businessWorkspaceRows(
   return { workspace, membership, invitation }
 }
 
+type BusinessSeed = {
+  label: string
+  names: SyntheticBatch['names']
+  workspaceId: string
+  ownerNamespace: (workbench: string) => string
+}
+
+const seedBase = (seed: BusinessSeed, workbench: string) => ({
+  workspaceId: seed.workspaceId,
+  ownerNamespace: seed.ownerNamespace(workbench),
+  createdAt: CREATED_AT,
+  updatedAt: UPDATED_AT,
+})
+
+function seedEntitlement(seed: BusinessSeed, workbench: string): Row {
+  return {
+    id: `entitlement-${seed.label}-${workbench}`,
+    ...seedBase(seed, workbench),
+    workbench,
+  }
+}
+
+function seedProject(seed: BusinessSeed, workbench: string): Row {
+  return {
+    id: `project-${seed.label}-${workbench}`,
+    ...seedBase(seed, workbench),
+    workbench,
+    name: seed.names.project,
+    version: 1,
+  }
+}
+
+type AssetSeed = BusinessSeed & {
+  platformVersionId: (workbench: string) => string
+  uploadId: (workbench: string) => string
+  versionLinkId: (workbench: string) => string
+}
+
+function seedAsset(seed: AssetSeed, workbench: string): Row {
+  return {
+    id: `asset-${seed.label}-${workbench}`,
+    ...seedBase(seed, workbench),
+    projectId: `project-${seed.label}-${workbench}`,
+    name: seed.names.asset,
+    category: 'image',
+    purpose: 'reference',
+    status: 'active',
+    currentVersionLinkId: seed.versionLinkId(workbench),
+  }
+}
+
+function seedUploadIntent(seed: AssetSeed, workbench: string): Row {
+  return {
+    id: seed.uploadId(workbench),
+    ...seedBase(seed, workbench),
+    projectId: `project-${seed.label}-${workbench}`,
+    workbench,
+    createdByUserId: `user-${seed.label}`,
+    fileName: `${seed.names.asset}.png`,
+    contentType: 'image/png',
+    byteSize: BigInt(24),
+    status: 'registered',
+    assetId: `asset-${seed.label}-${workbench}`,
+    platformVersionId: seed.platformVersionId(workbench),
+  }
+}
+
+function seedVersionLink(seed: AssetSeed, workbench: string, index: number): Row {
+  return {
+    id: seed.versionLinkId(workbench),
+    assetId: `asset-${seed.label}-${workbench}`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace(workbench),
+    platformVersionId: seed.platformVersionId(workbench),
+    platformUploadId: seed.uploadId(workbench),
+    sha256: (workbench === 'ic' ? '1' : '2').repeat(64),
+    byteSize: BigInt(24),
+    contentType: 'image/png',
+    fileName: `${seed.names.asset}.png`,
+    versionNumber: index,
+    createdAt: CREATED_AT,
+  }
+}
+
+function seedReference(seed: AssetSeed, workbench: string): Row {
+  return {
+    id: `asset-ref-${seed.label}-${workbench}`,
+    assetId: `asset-${seed.label}-${workbench}`,
+    versionLinkId: seed.versionLinkId(workbench),
+    platformVersionId: seed.platformVersionId(workbench),
+    projectId: `project-${seed.label}-${workbench}`,
+    ...seedBase(seed, workbench),
+    holderId: `ref:asset-ref-${seed.label}-${workbench}`,
+    state: 'active',
+  }
+}
+
+function seedHoldOutbox(seed: AssetSeed): Row {
+  return {
+    id: `asset-outbox-${seed.label}-ic`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('ic'),
+    platformVersionId: seed.platformVersionId('ic'),
+    holderId: `asset:asset-${seed.label}-ic`,
+    operation: 'release',
+    status: 'pending',
+    attempts: 0,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    completedAt: null,
+  }
+}
+
 function businessRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['business'] {
-  const workspaceRows = businessWorkspaceRows(label, names.organization)
   const workspaceId = `workspace-${label}`
   const ownerNamespace = (workbench: string): string => `${OWNER_NAMESPACE_PREFIX}-${label}-${workbench}`
-  const entitlement = (workbench: string): Row => ({
-    id: `entitlement-${label}-${workbench}`,
+  const seed: AssetSeed = {
+    label,
+    names,
     workspaceId,
-    ownerNamespace: ownerNamespace(workbench),
-    workbench,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  })
-  const project = (workbench: string): Row => ({
-    id: `project-${label}-${workbench}`,
-    workspaceId,
-    ownerNamespace: ownerNamespace(workbench),
-    workbench,
-    name: names.project,
-    version: 1,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  })
-  const asset = (workbench: string): Row => ({
-    id: `asset-${label}-${workbench}`,
-    workspaceId,
-    ownerNamespace: ownerNamespace(workbench),
-    name: names.asset,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  })
+    ownerNamespace,
+    platformVersionId: (workbench) => `av-${label}-${workbench}-1`,
+    uploadId: (workbench) => `upl-${label}-${workbench}-1`,
+    versionLinkId: (workbench) => `asset-version-${label}-${workbench}-1`,
+  }
   return {
-    ...workspaceRows,
-    entitlements: ['ic', 'cy', 'jm'].map(entitlement),
-    projects: ['ic', 'cy'].map(project),
-    assets: ['ic', 'cy'].map(asset),
+    ...businessWorkspaceRows(label, names.organization),
+    entitlements: ['ic', 'cy', 'jm'].map((workbench) => seedEntitlement(seed, workbench)),
+    projects: ['ic', 'cy'].map((workbench) => seedProject(seed, workbench)),
+    assets: ['ic', 'cy'].map((workbench) => seedAsset(seed, workbench)),
+    uploadIntents: ['ic', 'cy'].map((workbench) => seedUploadIntent(seed, workbench)),
+    versionLinks: ['ic', 'cy'].map((workbench) => seedVersionLink(seed, workbench, 1)),
+    references: ['ic', 'cy'].map((workbench) => seedReference(seed, workbench)),
+    holdOutbox: [seedHoldOutbox(seed)],
   }
 }
 
@@ -255,6 +358,10 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workbench_entitlements': batch.business.entitlements,
     'business.projects': batch.business.projects,
     'business.assets': batch.business.assets,
+    'business.asset_upload_intents': batch.business.uploadIntents,
+    'business.asset_version_links': batch.business.versionLinks,
+    'business.asset_references': batch.business.references,
+    'business.asset_hold_outbox': batch.business.holdOutbox,
   }
 }
 

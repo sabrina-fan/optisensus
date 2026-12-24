@@ -247,9 +247,17 @@ export class IdentityService implements OnModuleDestroy {
     return service.findUserByEmail(email)
   }
 
-  accessDatabaseUrls(): { identityUrl: string | undefined; projectUrl: string | undefined } {
+  accessDatabaseUrls(): {
+    identityUrl: string | undefined
+    projectUrl: string | undefined
+    assetsUrl: string | undefined
+  } {
     const access = this.config().access
-    return { identityUrl: access.identityDatabaseUrl, projectUrl: access.projectDatabaseUrl }
+    return {
+      identityUrl: access.identityDatabaseUrl,
+      projectUrl: access.projectDatabaseUrl,
+      assetsUrl: access.assetsDatabaseUrl,
+    }
   }
 
   serviceJwtConfig() {

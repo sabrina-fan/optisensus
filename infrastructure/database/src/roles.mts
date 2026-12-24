@@ -176,6 +176,38 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'asset',
     role: 'assets_app',
   },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'asset_upload_intents',
+    model: 'AssetUploadIntent',
+    delegate: 'assetUploadIntent',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'asset_version_links',
+    model: 'AssetVersionLink',
+    delegate: 'assetVersionLink',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'asset_references',
+    model: 'AssetReference',
+    delegate: 'assetReference',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'asset_hold_outbox',
+    model: 'AssetHoldOutbox',
+    delegate: 'assetHoldOutbox',
+    role: 'assets_app',
+  },
 ]
 
 export function tablesForRole(role: RuntimeRole): readonly OwnedTable[] {

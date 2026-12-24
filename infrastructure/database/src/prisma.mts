@@ -33,6 +33,10 @@ export type BusinessModels = {
   workbenchEntitlement: RecordDelegate
   project: RecordDelegate
   asset: RecordDelegate
+  assetUploadIntent: RecordDelegate
+  assetVersionLink: RecordDelegate
+  assetReference: RecordDelegate
+  assetHoldOutbox: RecordDelegate
 }
 
 export type GeneratedClient = {

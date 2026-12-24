@@ -82,14 +82,102 @@ model Project {
 }
 
 model Asset {
-  id             String   @id
-  workspaceId    String   @map("workspace_id")
-  ownerNamespace String   @map("owner_namespace")
-  name           String
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id                   String   @id
+  workspaceId          String   @map("workspace_id")
+  ownerNamespace       String   @map("owner_namespace")
+  projectId            String?  @map("project_id")
+  name                 String
+  category             String   @default("image")
+  purpose              String   @default("reference")
+  status               String   @default("active")
+  currentVersionLinkId String?  @map("current_version_link_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@index([workspaceId, ownerNamespace])
+  @@index([workspaceId, ownerNamespace, projectId])
   @@map("assets")
+  @@schema("business")
+}
+
+model AssetUploadIntent {
+  id                String   @id
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  projectId         String   @map("project_id")
+  workbench         String
+  createdByUserId   String   @map("created_by_user_id")
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  status            String   @default("pending")
+  assetId           String?  @map("asset_id")
+  platformVersionId String?  @map("platform_version_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, projectId])
+  @@index([workspaceId, ownerNamespace, status])
+  @@map("asset_upload_intents")
+  @@schema("business")
+}
+
+model AssetVersionLink {
+  id                String   @id
+  assetId           String   @map("asset_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  platformVersionId String   @unique @map("platform_version_id")
+  platformUploadId  String?  @map("platform_upload_id")
+  sha256            String
+  byteSize          BigInt   @map("byte_size")
+  contentType       String   @map("content_type")
+  fileName          String   @map("file_name")
+  versionNumber     Int      @map("version_number")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@unique([assetId, versionNumber])
+  @@index([workspaceId, ownerNamespace, sha256])
+  @@index([workspaceId, ownerNamespace])
+  @@map("asset_version_links")
+  @@schema("business")
+}
+
+model AssetReference {
+  id                String   @id
+  assetId           String   @map("asset_id")
+  versionLinkId     String   @map("version_link_id")
+  platformVersionId String   @map("platform_version_id")
+  projectId         String   @map("project_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  holderId          String   @unique @map("holder_id")
+  state             String   @default("active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([projectId, assetId])
+  @@index([workspaceId, ownerNamespace, projectId])
+  @@index([platformVersionId])
+  @@map("asset_references")
+  @@schema("business")
+}
+
+model AssetHoldOutbox {
+  id                String    @id
+  workspaceId       String    @map("workspace_id")
+  ownerNamespace    String    @map("owner_namespace")
+  platformVersionId String    @map("platform_version_id")
+  holderId          String    @map("holder_id")
+  operation         String    @default("release")
+  status            String    @default("pending")
+  attempts          Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, status])
+  @@index([status, createdAt])
+  @@map("asset_hold_outbox")
   @@schema("business")
 }
