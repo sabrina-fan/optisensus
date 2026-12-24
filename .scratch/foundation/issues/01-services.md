@@ -1,12 +1,8 @@
 # 01 · BASE-001 · 从网页检查两仓服务
 
-**What to build:** 从 Next.js 页面经 NestJS + Fastify 访问独立中台，能辨认服务中断。
+**核对范围** 从 Next.js 页面经 NestJS + Fastify 访问独立中台，能辨认服务中断。
 
-**Blocked by:** 无
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，待授权。对应 PL-001、MP-001 的取帧前置范围。见[依赖和验收记录](../ticket-plan.md)。
+**验收明细，禁止单独派发。** 在 [BASE-001](../../delivery/issues/BASE-001.md) 记录进度和结果。
 
 ## 两仓交付
 

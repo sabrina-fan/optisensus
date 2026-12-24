@@ -1,14 +1,8 @@
 # 11 · 【CY·Studio】CY-007 · 从网页逐单核对跨机取帧
 
-**What to build:** CY 剪辑者在 Windows 和 macOS 重开网页仍能核对原版本、时间、附件及历史。Optisensus 的 CY、SH-002/003 与 tc-agent-runtime 的 MP-001～004 联合验收。
+**核对范围** CY 剪辑者在 Windows 和 macOS 重开网页仍能核对原版本、时间、附件及历史。Optisensus 的 CY、SH-002/003 与 tc-agent-runtime 的 MP-001～004 联合验收。
 
-**Blocked by:** BASE-008、CY-007/01、CY-007/02、CY-007/03、CY-007/04、CY-007/05、CY-007/06、CY-007/07、CY-007/08、CY-007/09、CY-007/10
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　前置列全量验收条件。BASE-008 和 01～06 完成后可先跑成功路径。07～10 分项复验。真实跨机另需已授权测试环境、私网 HTTPS、测试身份与限定 COS。
+**验收明细，禁止单独派发。** 在 [QA-FRAME](../../delivery/issues/QA-FRAME.md) 记录进度和结果。
 
 ## 验收标准
 

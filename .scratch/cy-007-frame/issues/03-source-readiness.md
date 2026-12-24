@@ -1,14 +1,8 @@
 # 03 · 【CY·Studio】CY-007 · 确认当前播放器版本可取帧
 
-**What to build:** CY 用户能看见当前样片、预览、成片或输出视频是否就绪。Optisensus 的 SH-002 绑定版本，tc-agent-runtime 的 MP-001～003 确认授权、持有与探测。
+**核对范围** CY 用户能看见当前样片、预览、成片或输出视频是否就绪。Optisensus 的 SH-002 绑定版本，tc-agent-runtime 的 MP-001～003 确认授权、持有与探测。
 
-**Blocked by:** BASE-006
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　使用锁版探测和授权接口，可与 06 并行。
+**验收明细，禁止单独派发。** 在 [FRAME-03](../../delivery/issues/FRAME-03.md) 记录进度和结果。
 
 ## 验收标准
 

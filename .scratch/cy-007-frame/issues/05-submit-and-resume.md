@@ -1,14 +1,8 @@
 # 05 · 【CY·Studio】CY-007 · 关页后找回原取帧单
 
-**What to build:** CY 用户附上当前帧后能按业务号恢复进度。Optisensus 的 SH-002/003 管引用和任务，tc-agent-runtime 的 MP-001～004 管受理与执行。
+**核对范围** CY 用户附上当前帧后能按业务号恢复进度。Optisensus 的 SH-002/003 管引用和任务，tc-agent-runtime 的 MP-001～004 管受理与执行。
 
-**Blocked by:** BASE-007
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　预置授权源、精确点与附件名额，可与 03、06 分别验证。
+**验收明细，禁止单独派发。** 在 [FRAME-04](../../delivery/issues/FRAME-04.md) 记录进度和结果。
 
 ## 验收标准
 

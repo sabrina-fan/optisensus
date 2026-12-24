@@ -1,14 +1,8 @@
 # 07 · 【CY·Studio】CY-007 · 重复请求只认原单
 
-**What to build:** CY 用户连点、断网或重启后找回原单，无法确认时看到待核对。Optisensus 的 SH-003 和账本与 tc-agent-runtime 的 MP-003/004 核对次数。
+**核对范围** CY 用户连点、断网或重启后找回原单，无法确认时看到待核对。Optisensus 的 SH-003 和账本与 tc-agent-runtime 的 MP-003/004 核对次数。
 
-**Blocked by:** CY-007/05
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　基于 05 注入三类回执，附件和账本按同版样例核对。
+**验收明细，禁止单独派发。** 在 [FRAME-04](../../delivery/issues/FRAME-04.md) 记录进度和结果。
 
 ## 验收标准
 

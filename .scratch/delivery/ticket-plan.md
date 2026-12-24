@@ -1,0 +1,56 @@
+<!-- 由 python3 docs/check_tickets.py --write 生成，请修改 issues 中的执行票。 -->
+# 全量开发顺序
+
+[执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
+
+103 张执行票，其中开发与准备 90 张、验收 13 张。另有 8 项待确认。按最早开工批次排列，实际以各票前置及签收条件为准。
+
+## 开发顺序
+
+| 批次 | 基础与共用 | 无限画布 | CY·Studio | 即梦 | 验收 |
+|---|---|---|---|---|---|
+| 1 | [BASE-001](issues/BASE-001.md)、[ENG-RIGHTS](issues/ENG-RIGHTS.md) | — | [FRAME-01](issues/FRAME-01.md) | — | — |
+| 2 | [BASE-002](issues/BASE-002.md) | — | [FRAME-02](issues/FRAME-02.md) | — | — |
+| 3 | [BASE-003](issues/BASE-003.md) | — | — | — | — |
+| 4 | [BASE-004](issues/BASE-004.md) | — | — | — | — |
+| 5 | [BASE-005](issues/BASE-005.md)、[PL-004](issues/PL-004.md)、[SH-001](issues/SH-001.md) | — | — | — | — |
+| 6 | [BASE-006](issues/BASE-006.md)、[PL-006](issues/PL-006.md)、[SH-006](issues/SH-006.md)、[SH-007](issues/SH-007.md) | [IC-001](issues/IC-001.md) | [CY-002](issues/CY-002.md)、[CY-010](issues/CY-010.md) | — | — |
+| 7 | [BASE-007](issues/BASE-007.md)、[ENG-OFF](issues/ENG-OFF.md)、[MP-003](issues/MP-003.md)、[MP-009](issues/MP-009.md)、[MP-012](issues/MP-012.md)、[SH-005](issues/SH-005.md) | [IC-002](issues/IC-002.md)、[IC-003](issues/IC-003.md)、[IC-009](issues/IC-009.md) | [CY-009](issues/CY-009.md) | [JM-002](issues/JM-002.md) | — |
+| 8 | [BASE-008](issues/BASE-008.md)、[ENG-CACHE](issues/ENG-CACHE.md)、[MP-005](issues/MP-005.md)、[MP-007](issues/MP-007.md)、[SH-002-P](issues/SH-002-P.md) | [IC-001-B](issues/IC-001-B.md)、[IC-004](issues/IC-004.md)、[IC-005](issues/IC-005.md)、[IC-011](issues/IC-011.md)、[IC-013](issues/IC-013.md)、[IC-015](issues/IC-015.md) | [FRAME-03](issues/FRAME-03.md)、[FRAME-04](issues/FRAME-04.md) | — | — |
+| 9 | [ENG-ENV](issues/ENG-ENV.md)、[MP-005-D](issues/MP-005-D.md)、[MP-005-I](issues/MP-005-I.md)、[MP-005-L](issues/MP-005-L.md)、[MP-005-S](issues/MP-005-S.md)、[MP-006](issues/MP-006.md)、[MP-006-R](issues/MP-006-R.md)、[MP-006-T](issues/MP-006-T.md)、[MP-006-V](issues/MP-006-V.md)、[SH-004](issues/SH-004.md) | [IC-003-B](issues/IC-003-B.md)、[IC-017](issues/IC-017.md) | [CY-001](issues/CY-001.md)、[CY-007](issues/CY-007.md)、[FRAME-05](issues/FRAME-05.md) | — | — |
+| 10 | — | [IC-006](issues/IC-006.md)、[IC-007](issues/IC-007.md)、[IC-008](issues/IC-008.md)、[IC-010](issues/IC-010.md)、[IC-012](issues/IC-012.md)、[IC-014](issues/IC-014.md)、[IC-016](issues/IC-016.md) | [CY-001-B](issues/CY-001-B.md)、[CY-003](issues/CY-003.md)、[CY-004](issues/CY-004.md)、[CY-005](issues/CY-005.md)、[CY-013](issues/CY-013.md)、[CY-014](issues/CY-014.md)、[CY-016](issues/CY-016.md) | [JM-001](issues/JM-001.md)、[JM-004](issues/JM-004.md) | [QA-AI](issues/QA-AI.md)、[QA-FRAME](issues/QA-FRAME.md)、[QA-HOST](issues/QA-HOST.md)、[QA-RUNTIME](issues/QA-RUNTIME.md) |
+| 11 | [ENG-EVAL](issues/ENG-EVAL.md) | [IC-015-B](issues/IC-015-B.md) | [CY-006](issues/CY-006.md)、[CY-011](issues/CY-011.md) | [JM-005](issues/JM-005.md)、[JM-013](issues/JM-013.md)、[JM-016](issues/JM-016.md) | — |
+| 12 | — | — | [CY-008](issues/CY-008.md)、[CY-012](issues/CY-012.md) | [JM-006](issues/JM-006.md)、[JM-007](issues/JM-007.md)、[JM-009](issues/JM-009.md)、[JM-014](issues/JM-014.md) | [QA-IC](issues/QA-IC.md) |
+| 13 | — | — | [CY-015](issues/CY-015.md) | [JM-008](issues/JM-008.md)、[JM-010](issues/JM-010.md) | — |
+| 14 | — | — | — | — | [QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
+| 15 | — | — | — | [JM-011](issues/JM-011.md)、[JM-015](issues/JM-015.md) | [QA-APP](issues/QA-APP.md) |
+| 16 | — | — | — | — | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-SEC](issues/QA-SEC.md) |
+| 17 | — | — | — | — | [QA-SHARED](issues/QA-SHARED.md) |
+| 18 | — | — | — | — | [QA-FINAL](issues/QA-FINAL.md) |
+
+## 验收工单
+
+- [QA-AI](issues/QA-AI.md)　【三个工作台】模型与语音质量
+- [QA-FRAME](issues/QA-FRAME.md)　【CY·Studio】取帧跨机验收
+- [QA-HOST](issues/QA-HOST.md)　【平台新增】业务服务器切换
+- [QA-RUNTIME](issues/QA-RUNTIME.md)　【平台新增】跨仓契约与执行器验收
+- [QA-IC](issues/QA-IC.md)　【无限画布】17 项验收与取帧复用
+- [QA-CY](issues/QA-CY.md)　【CY·Studio】16 项独立验收
+- [QA-LOAD](issues/QA-LOAD.md)　【平台新增】容量与性能
+- [QA-APP](issues/QA-APP.md)　【三个工作台】应用与工作台隔离
+- [QA-JM](issues/QA-JM.md)　【即梦自动生成工作台】16 项独立验收
+- [QA-RECOVERY](issues/QA-RECOVERY.md)　【平台新增】稳定性与灾备
+- [QA-SEC](issues/QA-SEC.md)　【平台新增】安全与审计
+- [QA-SHARED](issues/QA-SHARED.md)　【三个工作台】共用能力与独立运行
+- [QA-FINAL](issues/QA-FINAL.md)　【平台新增】全系统交付评审
+
+## 待确认
+
+- [CY-017](issues/CY-017.md)　【CY·Studio】自动剪辑独立入口
+- [CY-018](issues/CY-018.md)　【CY·Studio】即梦数字人生成入口
+- [CY-019](issues/CY-019.md)　【CY·Studio】短剧工作室
+- [CY-020](issues/CY-020.md)　【CY·Studio】对标查找独立入口
+- [OPT-SAVE](issues/OPT-SAVE.md)　是否要求自动静默写入指定本机目录？
+- [OPT-SEND](issues/OPT-SEND.md)　是否需要跨工作台传递作品？
+- [OPT-VIEW](issues/OPT-VIEW.md)　是否需要跨工作台汇总视图？
+- [OPT-WATCH](issues/OPT-WATCH.md)　是否要求关页后继续监控本机目录？

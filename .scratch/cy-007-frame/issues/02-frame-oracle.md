@@ -1,14 +1,8 @@
 # 02 · 【CY·Studio】CY-007 · 用独立帧表判定播放器画面
 
-**What to build:** Optisensus 的 CY 剪辑者用帧号和方向核对所见版本，tc-agent-runtime 的 MP-003 复核解码所需证据。
+**核对范围** Optisensus 的 CY 剪辑者用帧号和方向核对所见版本，tc-agent-runtime 的 MP-003 复核解码所需证据。
 
-**Blocked by:** 无
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　与 01、BASE-001 并行，复核已有组件记录，另列独立算例。
+**验收明细，禁止单独派发。** 在 [FRAME-01](../../delivery/issues/FRAME-01.md) 记录进度和结果。
 
 ## 验收标准
 

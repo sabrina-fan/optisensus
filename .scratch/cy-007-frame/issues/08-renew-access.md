@@ -1,14 +1,8 @@
 # 08 · 【CY·Studio】CY-007 · 过期时恢复访问并区分终态失败
 
-**What to build:** CY 用户在权限有效时自动恢复访问，终态失败由本人手动重试。Optisensus 的 SH-003 协调 tc-agent-runtime 的 MP-002～004。
+**核对范围** CY 用户在权限有效时自动恢复访问，终态失败由本人手动重试。Optisensus 的 SH-003 协调 tc-agent-runtime 的 MP-002～004。
 
-**Blocked by:** CY-007/03、CY-007/07
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　与 10 并行，按 03 的对象和 07 的原单查验规则测试。
+**验收明细，禁止单独派发。** 在 [FRAME-05](../../delivery/issues/FRAME-05.md) 记录进度和结果。
 
 ## 验收标准
 

@@ -1,17 +1,13 @@
 # 04 · BASE-004 · 验证工作空间和工作台权限
 
-**What to build:** 四类用户只能看到和操作已开通的工作台及所属项目。
+**核对范围** 四类用户只能看到和操作已开通的工作台及所属项目。
 
-**Blocked by:** BASE-003
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，待授权。对应 PL-001、MP-001 的取帧前置范围。见[依赖和验收记录](../ticket-plan.md)。
+**验收明细，禁止单独派发。** 在 [BASE-004](../../delivery/issues/BASE-004.md) 记录进度和结果。
 
 ## 两仓交付
 
 - Optisensus 校验空间成员、角色、开通范围和项目归属。用服务端记录构造调用身份，拒绝客户端篡改。
-- tc-agent-runtime 核对 app、environment、tenant、namespace、project、actor 及操作授权。命名空间不透明，不解释业务角色。
+- tc-agent-runtime 按服务身份核对 clientId、environment、tenantId、namespace、actorId 及资源操作授权。项目归属由业务仓校验，0.1.0 不传 projectId。
 
 ## 验收标准
 

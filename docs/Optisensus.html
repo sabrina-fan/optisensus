@@ -14,7 +14,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 <a id="all" href="#features" onclick="showList()">功能地图　66 项</a><a href="#overview" onclick="readDoc()">架构文档</a><p>章节目录</p><nav><a href="#s01" onclick="readDoc()"><small>01</small>功能怎么命名</a><a href="#s02" onclick="readDoc()"><small>02</small>无限画布功能清单</a><a href="#s03" onclick="readDoc()"><small>03</small>CY·Studio 功能清单</a><a href="#s04" onclick="readDoc()"><small>04</small>即梦自动生成工作台功能清单</a><a href="#s05" onclick="readDoc()"><small>05</small>共用能力与新增能力</a><a href="#s06" onclick="readDoc()"><small>06</small>跨工作台协作（待确认）</a><a href="#s07" onclick="readDoc()"><small>07</small>总体架构与部署边界</a><a href="#s08" onclick="readDoc()"><small>08</small>技术栈与选型依据</a><a href="#s09" onclick="readDoc()"><small>09</small>仓库组织与模块职责</a><a href="#s10" onclick="readDoc()"><small>10</small>数据模型、接口与文件流</a><a href="#s11" onclick="readDoc()"><small>11</small>工作流、队列与扩展</a><a href="#s12" onclick="readDoc()"><small>12</small>Web 化、安全与运维</a><a href="#s13" onclick="readDoc()"><small>13</small>迁移计划与验收</a><a href="#s14" onclick="readDoc()"><small>14</small>快速检查与回归测试</a><a href="#s15" onclick="readDoc()"><small>15</small>来源索引与未决事项</a><a href="#s16" onclick="readDoc()"><small>16</small>中台能力与业务边界</a><a href="#s17" onclick="readDoc()"><small>17</small>两仓联调与单台中台部署</a><a href="#s18" onclick="readDoc()"><small>18</small>跨仓调用、验收与回退</a></nav></aside>
 <main><div id="reader"><div id="overview"><h1>Optisensus · Web 创作平台架构与功能地图</h1>
 <p>2026-12-22　｜　设计稿 v2.15　｜　产品、设计、开发与测试共用</p>
-<p>三个工作台均为纯 Web，免装客户端、扩展和本地模型。员工在浏览器选择并上传素材。服务端保存任务、历史与产物，已受理且输入齐备的任务关页后继续运行。</p>
+<p><strong>目标架构</strong>　三个工作台均为纯 Web，免装客户端、扩展和本地模型。员工在浏览器选择并上传素材。服务端保存任务、历史与产物，已受理且输入齐备的任务关页后继续运行。</p>
 <p><strong>三个工作台按确认范围一次完整交付。清单保留 66 个功能编号和 12 项后端能力。</strong> 业务先在本机运行，调用现有单台中台服务器上的隔离实例。两仓独立构建和回退，统一验收后对外开放。抽帧和单模板出片仅用于联调。其他项目只作代码参考，本期不改造、不接入。</p>
 <p>架构速读　<a href="#s07">07 纯 Web 架构</a>　·　<a href="#s12">12 原版依赖</a>　·　<a href="#s13">13 重写与验收</a>　·　<a href="#s14">14 测试与回归</a>　·　<a href="#s16">16 责任边界</a>　·　<a href="#s17">17 本地与服务器联调</a>　·　<a href="#s18">18 跨仓调用与验收</a>　·　<a href="to-do-list.md">实施待办</a></p>
 <p>功能清单记录原项目能力。架构与验收条件描述尚未实施的新平台。</p>
@@ -2066,7 +2066,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。使用前检查冲突。端口、路径与脚本均为设计值，尚未部署。</li>
 <li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。</li>
 <li>调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
-<li>拟提供 <code>pnpm doctor</code> 检查配置、服务版本、健康与就绪、应用授权和测试存储，<code>pnpm test:contract</code> 运行两端契约测试，<code>pnpm test:integration</code> 提交一次无付费样片任务。三者需随工程落实，不能把当前文档检查当作服务验收。</li>
+<li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务就绪、授权、测试存储和无付费样片集成测试待 BASE-008 接入。</li>
 </ol>
 <h3>Tailscale 接入与故障定位</h3>
 <table>
@@ -2389,6 +2389,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-ru
 <p><strong>核对范围（北京时间 2026-12-22）。</strong> 仅取每个已核实项目的一个提交。Optisensus <code>2116aba</code>、BoomAI <code>1b5141c</code>、CatCut <code>578b7e7</code>、AI 萌宠 <code>8fc58a6</code>、员工社区 <code>a9abdf7</code>、paw-franchise <code>e286213</code>、tc-agent-runtime <code>458de41</code>、tc-langfuse <code>1e739d9</code>，以及岁阅传家 MacBook 工作树 <code>feat/memoir-v2@5a7a45ae3</code>。范围限可核实仓库，不代表群组全量或生产部署。除上面的离线样本外，供应商行为来自代码与配置，未做付费联调。</p>
 <p>复核入口包括 BoomAI 的 <code>commerce-asr-provider.ts</code>、<code>dialogue-asr.ts</code>、<code>commerce-tts-provider.service.ts</code>，CatCut 的 <code>source/scripts/speech/doubao-asr.mjs</code>、<code>source/worker/video-narration.mjs</code>，岁阅传家的 <code>file-dialect-routing.ts</code>、<code>creative-reply-audio.service.ts</code> 与 <code>cosyvoice.provider.ts</code>。上线前重新核对所选提交、配置和实际回执。</p>
 <h3>跨仓契约与首个联调流程</h3>
+<p><strong>当前代码</strong>　以 <a href="../contracts/mp-003/openapi.json">MP-003 OpenAPI</a> 为准。0.1.0 仅定义提交、按幂等键查单、按 ID 查询和取消。上下文不含 <code>projectId</code>。指定时间只接受非负整数毫秒，成功产物只含类型、字节数与摘要。两仓契约一致不代表服务或 SDK 已上线。</p>
+<p><strong>待实现</strong>　业务端校验项目成员和资源归属，中台校验服务身份、应用、环境、租户、命名空间、调用者及资源授权。BASE-006 需版本化补齐精确展示点、实际 PTS 与时基、对象版本和计量关联。当前契约不能无损表达时提示用户，不得取整猜帧。下表为目标流程，业务接口示意不代替锁定契约。</p>
 <pre><code class="language-typescript">// 全中台统一调用上下文，由服务端从认证与资源归属构造，中台不硬编码产品名。
 interface PlatformContext {
   clientId: string

@@ -1,14 +1,8 @@
 # 10 · 【CY·Studio】CY-007 · 分清取消中、已取消与已完成
 
-**What to build:** CY 用户能核实终态和预留释放。Optisensus 的 SH-003、素材持有与账本对照 tc-agent-runtime 的 MP-002～004 记录。
+**核对范围** CY 用户能核实终态和预留释放。Optisensus 的 SH-003、素材持有与账本对照 tc-agent-runtime 的 MP-002～004 记录。
 
-**Blocked by:** CY-007/07
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　与 08 并行，复用 07 的受理判据和 BASE-007 账本，预置迟到对象。
+**验收明细，禁止单独派发。** 在 [FRAME-05](../../delivery/issues/FRAME-05.md) 记录进度和结果。
 
 ## 验收标准
 

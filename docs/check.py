@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,6 +59,7 @@ for code in mp:
 for n in ("07", "12", "13", "16", "17", "18"):
     if f'id="s{n}"' not in page or f"Optisensus.html#s{n}" not in todo:
         errors.append(f"架构章节 {n} 链接缺失")
+subprocess.run([sys.executable, str(root / "check_tickets.py")], check=True, timeout=10)
 if errors:
     sys.exit("\n".join(errors))
 print(

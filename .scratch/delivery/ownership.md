@@ -1,0 +1,117 @@
+<!-- 由 python3 docs/check_tickets.py --write 生成，请修改 issues 中的执行票。 -->
+# 唯一归属与依赖
+
+[全量排期](ticket-plan.md) · [功能覆盖](coverage.md)
+
+## 首条链路
+
+| 原任务 | 唯一执行票 | 交付 | 开工前置 | 追加签收前置 |
+|---|---|---|---|---|
+| BASE-001、ENG-REL | [BASE-001](issues/BASE-001.md) | 两仓独立构建、启动与回退 | 无 | 无 |
+| CY-007/01、CY-007/02 | [FRAME-01](issues/FRAME-01.md) | 【CY·Studio】回执与独立帧表基线 | 无 | 无 |
+| BASE-002 | [BASE-002](issues/BASE-002.md) | 重建隔离的测试库 | BASE-001 | 无 |
+| CY-007/04 | [FRAME-02](issues/FRAME-02.md) | 【CY·Studio】播放器定位与所见帧 | BASE-001、FRAME-01 | 无 |
+| BASE-003 | [BASE-003](issues/BASE-003.md) | 分配账号并恢复登录 | BASE-002 | 无 |
+| BASE-004、PL-001、MP-001 | [BASE-004](issues/BASE-004.md) | 成员授权与服务端隔离 | BASE-003 | 无 |
+| BASE-005、MP-002、SH-002 | [BASE-005](issues/BASE-005.md) | 对象授权、素材版本与引用保护 | BASE-004 | 无 |
+| BASE-006、MP-004、SH-003 | [BASE-006](issues/BASE-006.md) | 契约、持久执行与业务任务恢复 | BASE-005、FRAME-01 | 无 |
+| BASE-007、MP-010、PL-002 | [BASE-007](issues/BASE-007.md) | 平台实耗、用户预算与结算 | BASE-006 | 无 |
+| MP-003、MP-003-B | [MP-003](issues/MP-003.md) | 【平台新增】通用探测、精确解码与媒体处理 | BASE-006 | 无 |
+| MP-009、PL-003 | [MP-009](issues/MP-009.md) | 【平台新增】共享和专属队列容量隔离 | BASE-006 | 无 |
+| MP-012、PL-005 | [MP-012](issues/MP-012.md) | 【平台新增】跨仓追踪与业务审计 | BASE-006 | 无 |
+| BASE-008、ENG-CLI | [BASE-008](issues/BASE-008.md) | 可重复的测试环境与联调命令 | BASE-007 | 无 |
+| CY-007/03、CY-007/06 | [FRAME-03](issues/FRAME-03.md) | 【CY·Studio】版本探测、精确取帧与附图 | MP-003@取帧 | 无 |
+| CY-007/05、CY-007/07 | [FRAME-04](issues/FRAME-04.md) | 【CY·Studio】提交、断线查单与幂等恢复 | BASE-007 | 无 |
+| ENG-ENV | [ENG-ENV](issues/ENG-ENV.md) | 【平台新增】验证远端测试入口 | BASE-008、MP-012 | 无 |
+| CY-007/08、CY-007/10、CY-007/09 | [FRAME-05](issues/FRAME-05.md) | 【CY·Studio】续签、取消与撤权 | FRAME-03、FRAME-04 | 无 |
+| CY-007/11 | [QA-FRAME](issues/QA-FRAME.md) | 【CY·Studio】取帧跨机验收 | ENG-ENV、FRAME-02、FRAME-05、MP-009 | 无 |
+
+## 其余工单
+
+| 原任务 | 唯一执行票 | 交付 | 开工前置 | 追加签收前置 |
+|---|---|---|---|---|
+| ENG-RIGHTS | [ENG-RIGHTS](issues/ENG-RIGHTS.md) | 【平台新增】核对内部许可与授权范围 | 无 | 无 |
+| PL-004 | [PL-004](issues/PL-004.md) | 【平台新增】扩展注册与版本兼容 · 按权限发现兼容扩展 | BASE-004 | 无 |
+| SH-001 | [SH-001](issues/SH-001.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】创作项目 · 独立创建与恢复项目 | BASE-004 | 无 |
+| CY-002 | [CY-002](issues/CY-002.md) | 【CY·Studio】本地素材与自动选镜 · 目录重选与自动选镜 | BASE-005 | 无 |
+| CY-010 | [CY-010](issues/CY-010.md) | 【CY·Studio】书架与 PDF 导入 · 书架与 PDF 页面 | BASE-005 | 无 |
+| IC-001 | [IC-001](issues/IC-001.md) | 【无限画布】画布项目管理 · 建立与管理画布 | SH-001 | 无 |
+| PL-006 | [PL-006](issues/PL-006.md) | 【平台新增】历史工程导入 · 预检并导入历史工程 | BASE-005、SH-001 | 无 |
+| SH-006 | [SH-006](issues/SH-006.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】模板与版本 · 保存不可变模板快照 | SH-001 | 无 |
+| SH-007 | [SH-007](issues/SH-007.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】作品交付 · 归档、下载与重试 | BASE-005 | 无 |
+| CY-009 | [CY-009](issues/CY-009.md) | 【CY·Studio】风格图鉴与模板 · 风格图鉴与授权模板 | BASE-005、SH-006 | 无 |
+| ENG-OFF | [ENG-OFF](issues/ENG-OFF.md) | 【平台新增】中台中断时保存草稿 | BASE-006、SH-001 | 无 |
+| IC-002 | [IC-002](issues/IC-002.md) | 【无限画布】画布视图与编辑 · 视图、分组与撤销 | IC-001 | 无 |
+| IC-003 | [IC-003](issues/IC-003.md) | 【无限画布】媒体节点与连线 · 节点、端口与媒体引用 | BASE-005、IC-001 | 无 |
+| IC-009 | [IC-009](issues/IC-009.md) | 【无限画布】提示词库 · 分类、搜索与提示词快照 | SH-006 | 无 |
+| JM-002 | [JM-002](issues/JM-002.md) | 【即梦自动生成工作台】人物与音色素材库 · 人物与音色库 | BASE-005、SH-006 | 无 |
+| SH-005 | [SH-005](issues/SH-005.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】创作工作流 · 按依赖推进业务流程 | BASE-006 | 无 |
+| ENG-CACHE | [ENG-CACHE](issues/ENG-CACHE.md) | 【平台新增】执行节点只读缓存 | MP-003、MP-009 | 无 |
+| IC-001-B | [IC-001-B](issues/IC-001-B.md) | 【无限画布】画布项目管理 · 画布往返导入导出 | IC-003、PL-006、SH-007 | 无 |
+| IC-004 | [IC-004](issues/IC-004.md) | 【无限画布】摄像机与全景图 · 全景视角 | IC-003 | 无 |
+| IC-005 | [IC-005](issues/IC-005.md) | 【无限画布】三维导演台 · 导演台取景 | IC-003 | 无 |
+| IC-011 | [IC-011](issues/IC-011.md) | 【无限画布】我的素材与素材库 · 个人素材库与同步 | IC-003、SH-007 | 无 |
+| IC-013、IC-013-B | [IC-013](issues/IC-013.md) | 【无限画布】Hypit 导入、媒体检查与编译导出 | MP-003、MP-009、SH-007 | 无 |
+| IC-015 | [IC-015](issues/IC-015.md) | 【无限画布】视频复刻 · 独立导入参考片并取帧 | MP-003 | 无 |
+| MP-005 | [MP-005](issues/MP-005.md) | 【平台新增】AI 模型 · 发布模型配置与统一路由 | BASE-007、MP-009、MP-012 | 无 |
+| MP-007 | [MP-007](issues/MP-007.md) | 【CY·Studio＋无限画布】视频渲染 · 隔离 Linux 渲染与 Remotion | MP-003、MP-009 | 无 |
+| SH-002-P | [SH-002-P](issues/SH-002-P.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】素材中心 · 浏览器预览与代理视频 | MP-003 | 无 |
+| CY-001 | [CY-001](issues/CY-001.md) | 【CY·Studio】工程剪辑 · 时间线与工程修订 | SH-001、SH-002-P | 无 |
+| CY-007、CY-007-B | [CY-007](issues/CY-007.md) | 【CY·Studio】取帧批注、版本化改片与撤销 | FRAME-03 | CY-006 |
+| IC-003-B、IC-003-C | [IC-003-B](issues/IC-003-B.md) | 【无限画布】波形、蒙版、裁剪与取帧生成节点 | IC-003、SH-002-P | 无 |
+| IC-017 | [IC-017](issues/IC-017.md) | 【无限画布】脚本视频与示例工程 · 脚本视频与示例副本 | MP-007、SH-006、SH-007 | 无 |
+| MP-005-D | [MP-005-D](issues/MP-005-D.md) | 【平台新增】AI 模型 · 云深度请求与回片 | MP-005 | 无 |
+| MP-005-I | [MP-005-I](issues/MP-005-I.md) | 【平台新增】AI 模型 · 图片、视频与工作流任务 | MP-005 | 无 |
+| MP-005-L、MP-005-O | [MP-005-L](issues/MP-005-L.md) | 【平台新增】百炼文本、视觉、工具与字幕识别 | MP-005 | 无 |
+| MP-005-S | [MP-005-S](issues/MP-005-S.md) | 【平台新增】AI 模型 · 火山 Seedance 直连接口 | MP-005 | 无 |
+| MP-006 | [MP-006](issues/MP-006.md) | 【平台新增】语音处理 · 文件转写与时间轴 | MP-003、MP-005 | 无 |
+| MP-006-R | [MP-006-R](issues/MP-006-R.md) | 【平台新增】语音处理 · 实时转写 | MP-005 | 无 |
+| MP-006-T | [MP-006-T](issues/MP-006-T.md) | 【平台新增】语音处理 · 百炼语音合成 | MP-005 | 无 |
+| MP-006-V | [MP-006-V](issues/MP-006-V.md) | 【平台新增】语音处理 · 人声区间、静音与语速 | MP-003、MP-005 | 无 |
+| SH-004 | [SH-004](issues/SH-004.md) | 【无限画布＋CY·Studio＋即梦自动生成工作台】模型接入 · 网页配置模型与回退 | MP-005 | 无 |
+| CY-001-B | [CY-001-B](issues/CY-001-B.md) | 【CY·Studio】工程剪辑 · 按停顿剪辑口播 | CY-001、MP-006-V | 无 |
+| CY-003 | [CY-003](issues/CY-003.md) | 【CY·Studio】代码动画 · 动画配方预览与渲染 | CY-001、MP-007、SH-006 | 无 |
+| CY-004、CY-004-B | [CY-004](issues/CY-004.md) | 【CY·Studio】原片配稿与缺稿转写 | MP-006、SH-004 | 无 |
+| CY-005 | [CY-005](issues/CY-005.md) | 【CY·Studio】参考片研究与风格提案 · 参考片分析与无参考提案 | MP-003、MP-005-L、SH-004 | 无 |
+| CY-013 | [CY-013](issues/CY-013.md) | 【CY·Studio】原稿校对与截图插入 · 原稿校对与定时插图 | CY-001 | 无 |
+| CY-014 | [CY-014](issues/CY-014.md) | 【CY·Studio】动作音效与配乐 · 动作音效与配乐混音 | CY-001 | 无 |
+| CY-016 | [CY-016](issues/CY-016.md) | 【CY·Studio】成片、字幕与工程交接 · 成片、字幕与工程交接 | CY-001、SH-007 | 无 |
+| IC-006 | [IC-006](issues/IC-006.md) | 【无限画布】图片工作流 · 批量运行图片工作流 | IC-003、MP-005-I、SH-004、SH-005、SH-006 | 无 |
+| IC-007 | [IC-007](issues/IC-007.md) | 【无限画布】AI 图片创作 · 按提示与参考图生成 | MP-005-I、SH-004 | 无 |
+| IC-008 | [IC-008](issues/IC-008.md) | 【无限画布】AI 视频创作 · 按能力生成视频 | MP-005-I、SH-004 | 无 |
+| IC-010 | [IC-010](issues/IC-010.md) | 【无限画布】画布助手与工具调用 · 助手受控操作画布 | IC-003、MP-005-L、SH-004 | 无 |
+| IC-012 | [IC-012](issues/IC-012.md) | 【无限画布】账号与管理后台 · 管理画布账号和设置 | PL-004、SH-004 | 无 |
+| MP-007-P、IC-014 | [IC-014](issues/IC-014.md) | 【无限画布】Popost 场景渲染与打包 | MP-006-T、MP-007、SH-004、SH-007 | 无 |
+| MP-008、IC-016 | [IC-016](issues/IC-016.md) | 【无限画布】云深度结果、轨迹与画布回写 | IC-003、IC-015、MP-005-D、SH-004 | 无 |
+| JM-003、JM-001 | [JM-001](issues/JM-001.md) | 【即梦自动生成工作台】授权模型选择与建立口播任务 | JM-002、SH-004 | 无 |
+| JM-004 | [JM-004](issues/JM-004.md) | 【即梦自动生成工作台】语音转写与标点恢复 · 转写、校订与回听 | MP-006、SH-004 | 无 |
+| QA-AI、QA-SPEECH | [QA-AI](issues/QA-AI.md) | 【三个工作台】模型与语音质量 | ENG-ENV、MP-005-I、MP-005-S、MP-006-R | CY-004、IC-015-B、IC-016、JM-013 |
+| QA-HOST | [QA-HOST](issues/QA-HOST.md) | 【平台新增】业务服务器切换 | ENG-ENV、SH-007 | 无 |
+| QA-RUNTIME、QA-RENDER | [QA-RUNTIME](issues/QA-RUNTIME.md) | 【平台新增】跨仓契约与执行器验收 | ENG-ENV | CY-006、CY-012、IC-013、IC-014、IC-016、JM-010、MP-005-I、MP-006-R |
+| CY-006 | [CY-006](issues/CY-006.md) | 【CY·Studio】截图与样片审批 · 画面与样片分步审批 | CY-003、CY-005、SH-005 | 无 |
+| CY-011、CY-011-B | [CY-011](issues/CY-011.md) | 【CY·Studio】图书选稿、对齐与一键或分步出片 | CY-002、CY-003、CY-010、MP-005-L、MP-006、MP-006-T、SH-004、SH-005 | 无 |
+| ENG-EVAL | [ENG-EVAL](issues/ENG-EVAL.md) | 【平台新增】按批次评测 Agent | IC-010 | 无 |
+| IC-015-B | [IC-015-B](issues/IC-015-B.md) | 【无限画布】视频复刻 · 分镜、替换与复刻导出 | IC-014、IC-015、MP-005-L、MP-006-V | 无 |
+| JM-005 | [JM-005](issues/JM-005.md) | 【即梦自动生成工作台】语速校准与均衡分段 · 语速校准与均衡分段 | JM-001、MP-006-V | 无 |
+| JM-013 | [JM-013](issues/JM-013.md) | 【即梦自动生成工作台】语音与片段复核 · 台词、音高和静音复核 | JM-004、MP-006-V | 无 |
+| JM-016 | [JM-016](issues/JM-016.md) | 【即梦自动生成工作台】任务回收站 · 任务回收站 | JM-001 | 无 |
+| CY-008、CY-008-B | [CY-008](issues/CY-008.md) | 【CY·Studio】暂停续作、版本历史与回收 | CY-006 | 无 |
+| CY-012、CY-012-B | [CY-012](issues/CY-012.md) | 【CY·Studio】五种图书创作模式与沙箱校验 | CY-009、CY-011 | 无 |
+| JM-006 | [JM-006](issues/JM-006.md) | 【即梦自动生成工作台】连续口播与镜头提示词 · 逐段提示与连续口播 | JM-005 | 无 |
+| JM-007 | [JM-007](issues/JM-007.md) | 【即梦自动生成工作台】场景带看与路线规划 · 带看路线与局部优化 | JM-005、MP-005-L | 无 |
+| JM-009 | [JM-009](issues/JM-009.md) | 【即梦自动生成工作台】API 费用估算与预算上限 · 费用估算与预算限制 | JM-005 | 无 |
+| JM-014 | [JM-014](issues/JM-014.md) | 【即梦自动生成工作台】视频合成与保存 · 合成、换片与下载 | JM-013、SH-007 | 无 |
+| QA-REUSE、QA-IC | [QA-IC](issues/QA-IC.md) | 【无限画布】17 项验收与取帧复用 | IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME | 无 |
+| CY-015、CY-015-B | [CY-015](issues/CY-015.md) | 【CY·Studio】批量配对、风格轮换与单条补交 | CY-012 | 无 |
+| JM-008、JM-008-B | [JM-008](issues/JM-008.md) | 【即梦自动生成工作台】人物、产品与同服装参考 | JM-007 | 无 |
+| MP-011、JM-010、JM-010-B | [JM-010](issues/JM-010.md) | 【即梦自动生成工作台】口播和带看分段编排、提交及取回 | JM-006、JM-009、MP-005-S、SH-005 | JM-008 |
+| QA-CY | [QA-CY](issues/QA-CY.md) | 【CY·Studio】16 项独立验收 | CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME | 无 |
+| QA-LOAD | [QA-LOAD](issues/QA-LOAD.md) | 【平台新增】容量与性能 | CY-015、ENG-CACHE、IC-016、QA-HOST | 无 |
+| JM-011、JM-012 | [JM-011](issues/JM-011.md) | 【即梦自动生成工作台】停止、恢复与单段重做 | JM-010 | 无 |
+| JM-015、JM-015-B | [JM-015](issues/JM-015.md) | 【即梦自动生成工作台】草稿、模板复用与复制换装 | JM-010、JM-014 | 无 |
+| QA-APP、QA-ACCESS | [QA-APP](issues/QA-APP.md) | 【三个工作台】应用与工作台隔离 | CY-006、ENG-ENV、IC-006、JM-010 | 无 |
+| QA-JM | [QA-JM](issues/QA-JM.md) | 【即梦自动生成工作台】16 项独立验收 | ENG-ENV、JM-011、JM-015、JM-016 | 无 |
+| QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
+| QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME | 无 |
+| QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC、QA-JM | 无 |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED | 无 |

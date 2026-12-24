@@ -1,14 +1,8 @@
 # 09 · 【CY·Studio】CY-007 · 隔离项目并验证撤权时限
 
-**What to build:** CY 合法成员可查看本单，越权者不能读图、收事件或取消。Optisensus 的 SH-002/003 和 tc-agent-runtime 的 MP-001～004 分别验证权限。
+**核对范围** CY 合法成员可查看本单，越权者不能读图、收事件或取消。Optisensus 的 SH-002/003 和 tc-agent-runtime 的 MP-001～004 分别验证权限。
 
-**Blocked by:** CY-007/08、CY-007/10
-
-**Status:** ready-for-agent
-
-**执行状态**　未开工，未授权开发。标签用于归类，依赖仅表示技术顺序。
-
-**并行条件**　可先准备身份矩阵，待续签和取消入口接通后逐项实测。
+**验收明细，禁止单独派发。** 在 [FRAME-05](../../delivery/issues/FRAME-05.md) 记录进度和结果。
 
 ## 验收标准
 
