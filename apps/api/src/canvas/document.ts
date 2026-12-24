@@ -109,8 +109,7 @@ export function parseCanvasDocument(value: unknown): CanvasDocument {
   const backgroundMode = parseBackgroundMode(record.backgroundMode)
   const showImageInfo = booleanValue(record.showImageInfo, 'showImageInfo', failDocument)
   const media = parseMediaList(record.media)
-  const mediaKeys = new Set(media.map((entry) => entry.storageKey))
-  const nodes = parseNodes(record.nodes, mediaKeys)
+  const nodes = parseNodes(record.nodes, media)
   const edges = parseEdges(record.edges, nodes)
   return {
     viewport,

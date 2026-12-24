@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Page } from '@playwright/test'
+import { attr, dragBy, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
+import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
+
+const activeHarness = installMediaLab()
+
+async function verifyAudioCancelAndSelection(page: Page): Promise<void> {
+  await waitAttr(page, 'audio-trim-panel', 'state', 'ready')
+  await page.getByTestId('audio-trim-timeline').waitFor()
+
+  await page.getByTestId('audio-trim-cancel').click()
+  await waitText(page, 'audio-trim-status', '已取消裁剪')
+  const cancelText = await text(page, 'audio-trim-status')
+  assert.match(cancelText, /原始音频 audio-1 与 media:audio:pace 保持完整/)
+  assert.match(cancelText, /未创建派生节点/)
+  assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 0)
+  assert.equal(await page.getByTestId('graph-edge-edge-audio-trim-1').count(), 0)
+  assert.equal(await page.getByTestId('audio-trim-output').count(), 0)
+  assert.equal(await attr(page, 'audio-trim-selection', 'start'), '0.00')
+  assert.equal(await attr(page, 'audio-trim-selection', 'end'), '3.20')
+
+  await page.getByTestId('audio-start-input').fill('0.50')
+  await page.getByTestId('audio-end-input').fill('1.50')
+  await waitAttr(page, 'audio-trim-selection', 'start', '0.50')
+  await waitAttr(page, 'audio-trim-selection', 'end', '1.50')
+
+  const trackBox = await page.getByTestId('audio-trim-timeline').boundingBox()
+  assert.ok(trackBox)
+  await dragBy(page, 'audio-trim-timeline-start', trackBox.width * (0.25 / 3.2))
+  await page.waitForFunction(() => {
+    const value = Number(
+      document.querySelector('[data-testid="audio-trim-selection"]')?.getAttribute('data-start'),
+    )
+    return value > 0.65 && value < 0.9
+  })
+  assert.equal(await attr(page, 'audio-trim-selection', 'end'), '1.50')
+  await page.getByTestId('audio-start-input').fill('0.50')
+  await waitAttr(page, 'audio-trim-selection', 'start', '0.50')
+  await waitAttr(page, 'audio-trim-selection', 'end', '1.50')
+}
+
+async function verifyAudioPlayback(page: Page): Promise<void> {
+  await page.getByTestId('audio-play').click()
+  await page.waitForFunction(() => {
+    const audio = document.querySelector('[data-testid="audio-trim-audio"]') as HTMLAudioElement | null
+    return audio !== null && !audio.paused && audio.currentTime > 0.55
+  })
+  assert.match(await text(page, 'audio-trim-status'), /从选区起点 0\.50 s 播放/)
+  await waitText(page, 'audio-trim-status', '已在选区终点 1.50 s 停止', 8000)
+  const audioEnded = await page.getByTestId('audio-trim-audio').evaluate((element) => {
+    const audio = element as HTMLAudioElement
+    return { paused: audio.paused, currentTime: audio.currentTime }
+  })
+  assert.equal(audioEnded.paused, true)
+  assert.ok(Math.abs(audioEnded.currentTime - 1.5) < 0.06)
+}
+
+async function outputDuration(page: Page): Promise<number> {
+  return page.getByTestId('audio-trim-output').evaluate((element) => {
+    return new Promise<number>((resolve, reject) => {
+      const audio = element as HTMLAudioElement
+      if (audio.readyState >= 1 && Number.isFinite(audio.duration)) {
+        resolve(audio.duration)
+        return
+      }
+      const timer = setTimeout(() => reject(new Error('输出 WAV 元数据超时')), 4000)
+      audio.addEventListener(
+        'loadedmetadata',
+        () => {
+          clearTimeout(timer)
+          resolve(audio.duration)
+        },
+        { once: true },
+      )
+      audio.addEventListener(
+        'error',
+        () => {
+          clearTimeout(timer)
+          reject(new Error('输出 WAV 无法解码'))
+        },
+        { once: true },
+      )
+    })
+  })
+}
+
+async function verifyAudioOutput(page: Page): Promise<void> {
+  await page.getByTestId('audio-trim-confirm').click()
+  await page.getByTestId('audio-trim-output-box').waitFor({ timeout: 15000 })
+  await waitText(page, 'audio-trim-status', '已生成裁剪音频 audio-trim-1')
+  assert.equal(await attr(page, 'audio-trim-output-info', 'sample-rate'), '16000')
+  assert.equal(await attr(page, 'audio-trim-output-info', 'sample-count'), '16000')
+  assert.equal(await attr(page, 'audio-trim-output-info', 'bytes'), '32044')
+  assert.equal(await attr(page, 'audio-trim-output-info', 'duration-ms'), '1000')
+  assert.match(
+    await text(page, 'audio-trim-output-info'),
+    /WAV 16 kHz 单声道 · 1\.00 秒 · 16000 采样 · 32044 字节/,
+  )
+  const outputSrc = await page.getByTestId('audio-trim-output').getAttribute('src')
+  assert.match(outputSrc ?? '', /^blob:/)
+  assert.ok(Math.abs((await outputDuration(page)) - 1) < 0.02)
+
+  assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 1)
+  assert.equal(await page.getByTestId('graph-edge-edge-audio-trim-1').count(), 1)
+  await page.getByTestId('graph-media-audio:trim-1').waitFor()
+  const trimNode = await text(page, 'graph-node-audio-trim-1')
+  assert.match(trimNode, /PCM 裁剪/)
+  assert.match(trimNode, /来源:audio:pace/)
+  assert.match(trimNode, /ref:ref_synth_audio/)
+  assert.match(await text(page, 'graph-media-audio:trim-1'), /32044 字节/)
+  assert.equal(await page.getByTestId('graph-node-audio-1').count(), 1)
+  assert.equal(await page.getByTestId('graph-media-audio:pace').count(), 1)
+  assert.equal(await attr(page, 'graph-summary', 'nodes'), '6')
+  assert.equal(await attr(page, 'graph-summary', 'edges'), '1')
+  assert.equal(await attr(page, 'graph-summary', 'media'), '4')
+}
+
+test('音频裁剪：拖动选区与有限播放，取消保留原片，确认输出真实 PCM WAV', { timeout: 60000 }, async () => {
+  const active = activeHarness()
+  const { context, page, blocked } = await active.openPage()
+  try {
+    await verifyAudioCancelAndSelection(page)
+    await verifyAudioPlayback(page)
+    await verifyAudioOutput(page)
+    await page.getByTestId('audio-trim-panel').screenshot({
+      path: active.screenshotPath('audio-trim.png'),
+    })
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})

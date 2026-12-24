@@ -1,7 +1,9 @@
 import { cloneJsonObject } from './json.ts'
+import { connectionViolation, validateNodeMedia, validateNodePorts } from './media.ts'
 import type {
   CanvasEdge,
   CanvasJsonObject,
+  CanvasMediaSummary,
   CanvasNode,
   CanvasNodePort,
   CanvasNodeType,
@@ -104,7 +106,7 @@ function parseNode(value: unknown): CanvasNode {
   const ports = record.ports === undefined ? defaultPorts() : parsePorts(record.ports)
   const metadata: CanvasJsonObject =
     record.metadata === undefined ? {} : cloneJsonObject(record.metadata, failDocument)
-  return {
+  const node: CanvasNode = {
     id: identifierValue(record.id, '节点 ID', failDocument),
     type: nodeTypeValue(record.type),
     title: stringValue(record.title, '节点标题', failDocument, 2000),
@@ -114,14 +116,8 @@ function parseNode(value: unknown): CanvasNode {
     ports,
     metadata,
   }
-}
-
-function validateMediaReference(node: CanvasNode, mediaKeys: ReadonlySet<string>): void {
-  const storageKey = node.metadata.storageKey
-  if (storageKey === undefined || storageKey === '') return
-  if (typeof storageKey !== 'string' || !mediaKeys.has(storageKey)) {
-    failDocument(`节点引用了不存在的媒体：${node.id}`)
-  }
+  validateNodePorts(node)
+  return node
 }
 
 function validateGroupReference(node: CanvasNode, byId: ReadonlyMap<string, CanvasNode>): void {
@@ -133,15 +129,18 @@ function validateGroupReference(node: CanvasNode, byId: ReadonlyMap<string, Canv
   }
 }
 
-function validateNodeReferences(nodes: CanvasNode[], mediaKeys: ReadonlySet<string>): void {
+function validateNodeReferences(
+  nodes: CanvasNode[],
+  mediaByKey: ReadonlyMap<string, CanvasMediaSummary>,
+): void {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   for (const node of nodes) {
-    validateMediaReference(node, mediaKeys)
+    validateNodeMedia(node, mediaByKey)
     validateGroupReference(node, byId)
   }
 }
 
-export function parseNodes(value: unknown, mediaKeys: ReadonlySet<string>): CanvasNode[] {
+export function parseNodes(value: unknown, media: readonly CanvasMediaSummary[]): CanvasNode[] {
   if (!Array.isArray(value)) return failDocument('节点列表必须是数组')
   const nodes: CanvasNode[] = []
   const ids = new Set<string>()
@@ -151,7 +150,7 @@ export function parseNodes(value: unknown, mediaKeys: ReadonlySet<string>): Canv
     ids.add(node.id)
     nodes.push(node)
   }
-  validateNodeReferences(nodes, mediaKeys)
+  validateNodeReferences(nodes, new Map(media.map((entry) => [entry.storageKey, entry])))
   return nodes
 }
 
@@ -202,12 +201,19 @@ function parseEdge(value: unknown, byId: ReadonlyMap<string, CanvasNode>): Canva
   if (!fromNode) failDocument(`连线起点不存在：${fromNodeId}`)
   const toNode = byId.get(toNodeId)
   if (!toNode) failDocument(`连线终点不存在：${toNodeId}`)
+  const fromPortId = resolvePortId(record.fromPortId, fromNode, 'output', 'out')
+  const toPortId = resolvePortId(record.toPortId, toNode, 'input', 'in')
+  const fromPort = fromNode.ports.find((port) => port.id === fromPortId)
+  const toPort = toNode.ports.find((port) => port.id === toPortId)
+  if (!fromPort || !toPort) failDocument('连线端口不匹配')
+  const violation = connectionViolation(fromNode, fromPort, toNode, toPort)
+  if (violation) failDocument(`非法连线：${violation}`)
   const edge: CanvasEdge = {
     id: identifierValue(record.id, '连线 ID', failDocument),
     fromNodeId,
-    fromPortId: resolvePortId(record.fromPortId, fromNode, 'output', 'out'),
+    fromPortId,
     toNodeId,
-    toPortId: resolvePortId(record.toPortId, toNode, 'input', 'in'),
+    toPortId,
   }
   if (record.referenceOrder !== undefined) {
     edge.referenceOrder = integerAtLeast(record.referenceOrder, '连线参考顺序', failDocument, 0)
@@ -220,10 +226,14 @@ export function parseEdges(value: unknown, nodes: readonly CanvasNode[]): Canvas
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const edges: CanvasEdge[] = []
   const ids = new Set<string>()
+  const pairs = new Set<string>()
   for (const item of value) {
     const edge = parseEdge(item, byId)
     if (ids.has(edge.id)) failDocument(`连线 ID 重复：${edge.id}`)
+    const pairKey = `${edge.fromNodeId}\u0000${edge.toNodeId}`
+    if (pairs.has(pairKey)) failDocument(`连线重复：${edge.fromNodeId} → ${edge.toNodeId}`)
     ids.add(edge.id)
+    pairs.add(pairKey)
     edges.push(edge)
   }
   return edges
