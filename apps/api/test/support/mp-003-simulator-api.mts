@@ -109,6 +109,11 @@ export function createSimulatorApi(
     complete: (executionId, output) => completeExecution(state, executionId, output),
     fail: (executionId, code, retryable = false) => failExecution(state, executionId, code, retryable),
     cancel: (executionId) => cancelExecution(state, executionId),
+    setUsageTotals: (executionId, totals) => {
+      const execution = state.executions.get(executionId)
+      if (execution === undefined) return
+      execution.usageTotals = totals.map((entry) => ({ ...entry }))
+    },
     setReverseEvents: (reverse) => {
       state.reverseEvents = reverse
     },

@@ -42,6 +42,11 @@ export type BusinessModels = {
   businessTaskIntent: RecordDelegate
   businessTaskOutbox: RecordDelegate
   businessTaskEvent: RecordDelegate
+  budgetAccount: RecordDelegate
+  pricingRule: RecordDelegate
+  pricingRuleTerm: RecordDelegate
+  budgetReservation: RecordDelegate
+  ledgerEntry: RecordDelegate
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate

@@ -528,3 +528,120 @@ model BusinessTaskEvent {
   @@map("business_task_events")
   @@schema("business")
 }
+
+model BudgetAccount {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  userId         String   @map("user_id")
+  model          String
+  unit           String
+  limitAmount    BigInt   @map("limit_amount")
+  reservedAmount BigInt   @default(0) @map("reserved_amount")
+  settledAmount  BigInt   @default(0) @map("settled_amount")
+  reversedAmount BigInt   @default(0) @map("reversed_amount")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, userId, model, unit], map: "budget_accounts_scope_user_model_unit_key")
+  @@index([workspaceId, ownerNamespace, workbench, userId], map: "budget_accounts_scope_user_idx")
+  @@map("budget_accounts")
+  @@schema("business")
+}
+
+model PricingRule {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  taskKind       String   @map("task_kind")
+  operation      String
+  model          String
+  version        Int
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, taskKind, operation, version], map: "pricing_rules_scope_version_key")
+  @@index([workspaceId, ownerNamespace, workbench, taskKind, operation, version], map: "pricing_rules_scope_lookup_idx")
+  @@map("pricing_rules")
+  @@schema("business")
+}
+
+model PricingRuleTerm {
+  id                    String   @id
+  ruleId                String   @map("rule_id")
+  unit                  String
+  estimateAmount        BigInt   @map("estimate_amount")
+  multiplierNumerator   BigInt   @map("multiplier_numerator")
+  multiplierDenominator BigInt   @map("multiplier_denominator")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  @@unique([ruleId, unit])
+  @@map("pricing_rule_terms")
+  @@schema("business")
+}
+
+model BudgetReservation {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  workspaceId           String    @map("workspace_id")
+  ownerNamespace        String    @map("owner_namespace")
+  projectId             String    @map("project_id")
+  workbench             String
+  userId                String    @map("user_id")
+  model                 String
+  unit                  String
+  taskId                String    @map("task_id")
+  pricingRuleId         String    @map("pricing_rule_id")
+  status                String    @default("reserved")
+  estimatedAmount       BigInt    @map("estimated_amount")
+  multiplierNumerator   BigInt    @map("multiplier_numerator")
+  multiplierDenominator BigInt    @map("multiplier_denominator")
+  settledAmount         BigInt    @default(0) @map("settled_amount")
+  reversedAmount        BigInt    @default(0) @map("reversed_amount")
+  measuredQuantity      BigInt?   @map("measured_quantity")
+  executionId           String?   @map("execution_id")
+  usageId               String?   @map("usage_id")
+  releaseReason         String?   @map("release_reason")
+  version               Int       @default(1)
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  settledAt             DateTime? @map("settled_at")
+  releasedAt            DateTime? @map("released_at")
+
+  @@unique([taskId, unit])
+  @@index([accountId, status])
+  @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "budget_reservations_scope_user_task_idx")
+  @@map("budget_reservations")
+  @@schema("business")
+}
+
+model LedgerEntry {
+  id             String   @id
+  accountId      String   @map("account_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  projectId      String   @map("project_id")
+  workbench      String
+  userId         String   @map("user_id")
+  model          String
+  unit           String
+  taskId         String   @map("task_id")
+  reservationId  String?  @map("reservation_id")
+  kind           String
+  reservedDelta  BigInt   @default(0) @map("reserved_delta")
+  settledDelta   BigInt   @default(0) @map("settled_delta")
+  reversedDelta  BigInt   @default(0) @map("reversed_delta")
+  idempotencyKey String   @map("idempotency_key")
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([accountId, idempotencyKey])
+  @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "ledger_entries_scope_user_task_idx")
+  @@index([reservationId])
+  @@map("ledger_entries")
+  @@schema("business")
+}

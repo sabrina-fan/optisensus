@@ -1,6 +1,7 @@
 import type { TaskRecord, TaskScope } from './task-records.js'
 import { updateOutbox } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
+import { releaseBudgetInTx } from './task-usage.js'
 
 type ApprovalInput = {
   readonly scope: TaskScope
@@ -37,6 +38,7 @@ async function recordRejected(store: TaskStore, input: ApprovalInput): Promise<v
       input.now,
     )
     await tx.insertEvent(input.scope, input.task.id, 'task.rejected', { rejectedBy: input.userId }, input.now)
+    await releaseBudgetInTx(tx, input.scope, input.task.id, 'approval_rejected', input.now)
   })
 }
 

@@ -18,6 +18,7 @@ import {
   renewOutcomeOf,
   submitOutcomeOf,
   traceHeadersOf,
+  usageDetailOutcomeOf,
   usageOutcomeOf,
   type CancelOutcome,
   type EventsOutcome,
@@ -31,6 +32,7 @@ import {
   type ProbeOutcome,
   type RenewOutcome,
   type SubmitOutcome,
+  type UsageDetailOutcome,
   type UsageOutcome,
 } from './mp-003-client-support.ts'
 
@@ -46,6 +48,7 @@ export type {
   ProbeOutcome,
   RenewOutcome,
   SubmitOutcome,
+  UsageDetailOutcome,
   UsageOutcome,
 } from './mp-003-client-support.ts'
 
@@ -218,6 +221,15 @@ export class PlatformMediaClient {
     try {
       const response = await this.#send('GET', MP003_PATHS.usage(usageId), undefined, caller, tenantId)
       return usageOutcomeOf(response)
+    } catch {
+      return unavailableError()
+    }
+  }
+
+  async getUsageDetail(usageId: string, caller: MediaCaller, tenantId: string): Promise<UsageDetailOutcome> {
+    try {
+      const path = `${MP003_PATHS.usage(usageId)}/detail`
+      return usageDetailOutcomeOf(await this.#send('GET', path, undefined, caller, tenantId))
     } catch {
       return unavailableError()
     }

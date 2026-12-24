@@ -1,3 +1,5 @@
+import { USAGE_OWNERSHIP } from './usage-ownership.mts'
+
 export type Domain = 'auth' | 'business'
 export type RuntimeModule =
   | 'auth'
@@ -283,6 +285,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'businessTaskEvent',
     role: 'assets_app',
   },
+  ...USAGE_OWNERSHIP,
   {
     owner: 'platform/templates',
     schema: 'business',

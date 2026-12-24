@@ -3,6 +3,7 @@ import type { TaskRecord } from './task-records.js'
 import { cancelIfRequested, syncExecution } from './task-execution.js'
 import { reconcileInternal } from './task-reconcile.js'
 import { cancelStateSettled, ensureOutbox, updateOutbox, type TaskRuntime } from './task-service-shared.js'
+import { releaseBudgetInTx } from './task-usage.js'
 
 async function recordCancelIgnored(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   await runtime.store.transaction(async (tx) => {
@@ -43,6 +44,7 @@ async function cancelBeforeDispatch(runtime: TaskRuntime, task: TaskRecord, now:
     )
     await tx.insertEvent(runtime.scope, task.id, 'task.cancel_requested', { stage: 'before_dispatch' }, now)
     await tx.insertEvent(runtime.scope, task.id, 'task.cancelled', { reason: 'before_dispatch' }, now)
+    await releaseBudgetInTx(tx, runtime.scope, task.id, 'cancelled_before_dispatch', now)
   })
 }
 

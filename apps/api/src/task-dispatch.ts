@@ -4,6 +4,7 @@ import { syncExecution } from './task-execution.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 import { markOutboxDone, requireTask, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 import type { TaskTx } from './task-store.js'
+import { releaseBudgetInTx } from './task-usage.js'
 
 type AcceptedOutcome = Extract<SubmitOutcome, { kind: 'accepted' }>
 type ConflictOutcome = Extract<SubmitOutcome, { kind: 'conflict' }>
@@ -169,6 +170,7 @@ async function recordSubmitRejected(
       { code: outcome.code, status: outcome.status, retryable: outcome.retryable },
       settledAt,
     )
+    await releaseBudgetInTx(tx, runtime.scope, task.id, 'submit_rejected', settledAt)
   })
 }
 

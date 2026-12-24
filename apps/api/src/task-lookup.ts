@@ -8,6 +8,7 @@ import {
   type ExecutionValue,
   type TaskRuntime,
 } from './task-service-shared.js'
+import { releaseBudgetInTx } from './task-usage.js'
 
 async function adoptFoundExecution(
   runtime: TaskRuntime,
@@ -82,6 +83,7 @@ async function cancelAfterNotAccepted(runtime: TaskRuntime, task: TaskRecord, no
       now,
     )
     await tx.insertEvent(runtime.scope, task.id, 'task.cancelled', { reason: 'platform_not_accepted' }, now)
+    await releaseBudgetInTx(tx, runtime.scope, task.id, 'cancelled_before_dispatch', now)
   })
 }
 

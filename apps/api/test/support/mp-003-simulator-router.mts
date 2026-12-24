@@ -6,6 +6,7 @@ import {
   handleExecutionRenew,
   handleProbe,
   handleUsage,
+  handleUsageDetail,
 } from './mp-003-simulator-executions.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
 import { handleLookup, handleSubmit } from './mp-003-simulator-submit.mts'
@@ -38,9 +39,16 @@ function routeProbe(ctx: SimulatorHttp): boolean {
 
 function routeUsage(ctx: SimulatorHttp): boolean {
   const parts = ctx.path.split('/').filter((part) => part.length > 0)
-  if (parts.length !== 3 || parts[0] !== 'v2' || parts[1] !== 'usage' || ctx.method !== 'GET') return false
-  handleUsage(ctx, decodeURIComponent(parts[2]!))
-  return true
+  if (parts[0] !== 'v2' || parts[1] !== 'usage' || ctx.method !== 'GET') return false
+  if (parts.length === 3) {
+    handleUsage(ctx, decodeURIComponent(parts[2]!))
+    return true
+  }
+  if (parts.length === 4 && parts[3] === 'detail') {
+    handleUsageDetail(ctx, decodeURIComponent(parts[2]!))
+    return true
+  }
+  return false
 }
 
 function routeExecutionAction(

@@ -76,6 +76,31 @@ export type UsageOutcome =
       readonly retryable: boolean
     }
 
+type UsageTotal = {
+  readonly unit: string
+  readonly measured: number | null
+  readonly estimated: number | null
+  readonly unknownCount: number
+}
+
+export type UsageDetail = {
+  readonly usageId: string
+  readonly executionId: string
+  readonly assetVersionId: string
+  readonly state: string
+  readonly quantity: number
+  readonly totals: readonly UsageTotal[]
+}
+
+export type UsageDetailOutcome =
+  | { readonly kind: 'found'; readonly detail: UsageDetail }
+  | {
+      readonly kind: 'error'
+      readonly status: number | null
+      readonly code: string
+      readonly retryable: boolean
+    }
+
 export type LegacyLookupRequest = {
   readonly contractVersion: '0.1.0'
   readonly context: PlatformContext
@@ -333,24 +358,86 @@ export function legacyGetOutcomeOf(response: ParsedResponse): LegacyExecutionV1 
   }
 }
 
-function usageBodyOf(body: unknown): Extract<UsageOutcome, { kind: 'found' }>['usage'] | undefined {
-  if (!isRecord(body)) return undefined
+type UsageCore = {
+  usageId: string
+  executionId: string
+  assetVersionId: string
+  state: string
+}
+
+function usageCoreOf(body: Record<string, unknown>): UsageCore | undefined {
   if (typeof body.usageId !== 'string' || typeof body.executionId !== 'string') return undefined
   if (typeof body.assetVersionId !== 'string' || typeof body.state !== 'string') return undefined
-  if (typeof body.quantity !== 'number') return undefined
   return {
     usageId: body.usageId,
     executionId: body.executionId,
     assetVersionId: body.assetVersionId,
     state: body.state,
-    quantity: body.quantity,
   }
+}
+
+function usageBodyOf(body: unknown): Extract<UsageOutcome, { kind: 'found' }>['usage'] | undefined {
+  if (!isRecord(body)) return undefined
+  const core = usageCoreOf(body)
+  if (core === undefined || typeof body.quantity !== 'number') return undefined
+  return { ...core, quantity: body.quantity }
 }
 
 export function usageOutcomeOf(response: ParsedResponse): UsageOutcome {
   if (response.status === 200) {
     const usage = usageBodyOf(response.body)
     if (usage !== undefined) return { kind: 'found', usage }
+  }
+  return { kind: 'error', ...errorFields(response) }
+}
+
+function nonNegativeNumberOrNull(value: unknown): number | null | undefined {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  return undefined
+}
+
+function usageTotalOf(value: unknown): UsageTotal | undefined {
+  if (!isRecord(value) || typeof value.unit !== 'string') return undefined
+  const measured = nonNegativeNumberOrNull(value.measured)
+  const estimated = nonNegativeNumberOrNull(value.estimated)
+  if (measured === undefined || estimated === undefined) return undefined
+  const unknownCount = value.unknownCount
+  if (typeof unknownCount !== 'number' || !Number.isInteger(unknownCount) || unknownCount < 0) {
+    return undefined
+  }
+  return { unit: value.unit, measured, estimated, unknownCount }
+}
+
+function nonNegativeQuantityOf(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined
+  return value
+}
+
+function totalsOf(value: unknown): UsageTotal[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const totals: UsageTotal[] = []
+  for (const raw of value) {
+    const total = usageTotalOf(raw)
+    if (total === undefined) return undefined
+    totals.push(total)
+  }
+  return totals
+}
+
+function usageDetailBodyOf(body: unknown): UsageDetail | undefined {
+  if (!isRecord(body)) return undefined
+  const core = usageCoreOf(body)
+  const quantity = nonNegativeQuantityOf(body.quantity)
+  const totals = totalsOf(body.totals)
+  if (core === undefined || quantity === undefined || totals === undefined) return undefined
+  return { ...core, quantity, totals }
+}
+
+export function usageDetailOutcomeOf(response: ParsedResponse): UsageDetailOutcome {
+  if (response.status === 200) {
+    const detail = usageDetailBodyOf(response.body)
+    if (detail !== undefined) return { kind: 'found', detail }
   }
   return { kind: 'error', ...errorFields(response) }
 }

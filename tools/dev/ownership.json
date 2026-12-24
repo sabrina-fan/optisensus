@@ -155,6 +155,41 @@
       "role": "assets_app"
     },
     {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "budget_accounts",
+      "model": "budgetAccount",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "pricing_rules",
+      "model": "pricingRule",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "pricing_rule_terms",
+      "model": "pricingRuleTerm",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "budget_reservations",
+      "model": "budgetReservation",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "ledger_entries",
+      "model": "ledgerEntry",
+      "role": "assets_app"
+    },
+    {
       "owner": "platform/templates",
       "schema": "business",
       "table": "templates",
@@ -255,7 +290,10 @@
       "apps/api/src/asset-store-references.ts",
       "apps/api/src/asset-store-outbox.ts",
       "apps/api/src/asset-store-import.ts",
-      "apps/api/src/task-store.ts"
+      "apps/api/src/task-store.ts",
+      "apps/api/src/budget-access.ts",
+      "apps/api/src/budget-lifecycle.ts",
+      "apps/api/src/usage-store.ts"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"
@@ -285,7 +323,8 @@
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
       "infrastructure/database/src/fixture-imports.mts",
-      "infrastructure/database/src/fixture-tasks.mts"
+      "infrastructure/database/src/fixture-tasks.mts",
+      "infrastructure/database/src/fixture-usage.mts"
     ],
     "test": [
       "infrastructure/database/support/",
