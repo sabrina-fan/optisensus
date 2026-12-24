@@ -1,0 +1,3249 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MP-005 统一模型网关协议",
+    "version": "0.1.0",
+    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。"
+  },
+  "security": [
+    {
+      "service": []
+    }
+  ],
+  "paths": {
+    "/v1/models/capabilities": {
+      "get": {
+        "operationId": "listModelCapabilities",
+        "summary": "按用途查询已发布模型能力、版本与授权",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityListResponse"
+                },
+                "examples": {
+                  "capabilities": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profiles": [
+                        {
+                          "profileKey": "chat-default",
+                          "purpose": "text.chat",
+                          "displayName": "默认对话模型",
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "configVersion": 1,
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "available": true,
+                          "unavailableReason": null,
+                          "authorization": {
+                            "state": "active",
+                            "authorized": true,
+                            "expiresAt": null
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles": {
+      "get": {
+        "operationId": "listModelProfiles",
+        "summary": "列出作用域内模型配置草稿与发布状态",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileListResponse"
+                },
+                "examples": {
+                  "profiles": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profiles": [
+                        {
+                          "profileKey": "chat-default",
+                          "purpose": "text.chat",
+                          "displayName": "默认对话模型",
+                          "draft": {
+                            "provider": "http",
+                            "modelId": "vendor-chat-model-v1",
+                            "credentialAlias": "vendor-primary",
+                            "capabilities": [
+                              "text.generate"
+                            ],
+                            "parameters": {
+                              "tone": {
+                                "type": "enum",
+                                "enum": [
+                                  "concise",
+                                  "detailed"
+                                ],
+                                "required": true
+                              },
+                              "temperature": {
+                                "type": "number",
+                                "min": 0,
+                                "max": 2,
+                                "default": 0.7
+                              }
+                            },
+                            "rateLimit": {
+                              "maxRequests": 60,
+                              "windowMs": 60000
+                            },
+                            "providerOptions": {
+                              "endpoint": "http://127.0.0.1:45123"
+                            }
+                          },
+                          "publishedVersion": 1,
+                          "enabled": true,
+                          "authorization": {
+                            "state": "active",
+                            "authorized": true,
+                            "expiresAt": null
+                          },
+                          "draftUpdatedBy": "user-1",
+                          "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                          "createdBy": "user-1",
+                          "createdAt": "2026-12-24T08:00:00.000Z",
+                          "updatedAt": "2026-12-24T08:00:00.000Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createModelProfile",
+        "summary": "创建模型配置草稿",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileCreateRequest"
+              },
+              "examples": {
+                "create": {
+                  "value": {
+                    "profileKey": "chat-default",
+                    "purpose": "text.chat",
+                    "displayName": "默认对话模型",
+                    "config": {
+                      "provider": "http",
+                      "modelId": "vendor-chat-model-v1",
+                      "credentialAlias": "vendor-primary",
+                      "capabilities": [
+                        "text.generate"
+                      ],
+                      "parameters": {
+                        "tone": {
+                          "type": "enum",
+                          "enum": [
+                            "concise",
+                            "detailed"
+                          ],
+                          "required": true
+                        },
+                        "temperature": {
+                          "type": "number",
+                          "min": 0,
+                          "max": 2,
+                          "default": 0.7
+                        }
+                      },
+                      "rateLimit": {
+                        "maxRequests": 60,
+                        "windowMs": 60000
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}": {
+      "get": {
+        "operationId": "getModelProfile",
+        "summary": "读取模型配置草稿与发布状态",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "profile": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateModelProfileDraft",
+        "summary": "更新模型配置草稿",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              },
+              "examples": {
+                "update": {
+                  "value": {
+                    "config": {
+                      "provider": "http",
+                      "modelId": "vendor-chat-model-v1",
+                      "credentialAlias": "vendor-primary",
+                      "capabilities": [
+                        "text.generate"
+                      ],
+                      "parameters": {
+                        "tone": {
+                          "type": "enum",
+                          "enum": [
+                            "concise",
+                            "detailed"
+                          ],
+                          "required": true
+                        },
+                        "temperature": {
+                          "type": "number",
+                          "min": 0,
+                          "max": 2,
+                          "default": 0.7
+                        }
+                      },
+                      "rateLimit": {
+                        "maxRequests": 60,
+                        "windowMs": 60000
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "updated": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/publish": {
+      "post": {
+        "operationId": "publishModelProfile",
+        "summary": "发布草稿生成不可变版本并设为当前版本",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              },
+              "examples": {
+                "publish": {
+                  "value": {
+                    "changeSummary": "首次发布"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResponse"
+                },
+                "examples": {
+                  "published": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      },
+                      "version": {
+                        "version": 1,
+                        "action": "publish",
+                        "sourceVersion": null,
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "config": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "changeSummary": "首次发布",
+                        "actorId": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/rollback": {
+      "post": {
+        "operationId": "rollbackModelProfile",
+        "summary": "回退到指定历史版本并生成新的发布版本",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              },
+              "examples": {
+                "rollback": {
+                  "value": {
+                    "targetVersion": 1,
+                    "changeSummary": "回退"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResponse"
+                },
+                "examples": {
+                  "rolledBack": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      },
+                      "version": {
+                        "version": 2,
+                        "action": "rollback",
+                        "sourceVersion": 1,
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "config": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "changeSummary": "回退",
+                        "actorId": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/disable": {
+      "post": {
+        "operationId": "disableModelProfile",
+        "summary": "停用模型配置（影响新任务）",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              },
+              "examples": {
+                "empty": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "disabled": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": false,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/enable": {
+      "post": {
+        "operationId": "enableModelProfile",
+        "summary": "启用模型配置",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              },
+              "examples": {
+                "empty": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "enabled": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/authorization": {
+      "post": {
+        "operationId": "setModelProfileAuthorization",
+        "summary": "设置或撤销模型授权与到期时间",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationRequest"
+              },
+              "examples": {
+                "active": {
+                  "value": {
+                    "state": "active",
+                    "expiresAt": null
+                  }
+                },
+                "revoked": {
+                  "value": {
+                    "state": "revoked"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                },
+                "examples": {
+                  "authorized": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "profile": {
+                        "profileKey": "chat-default",
+                        "purpose": "text.chat",
+                        "displayName": "默认对话模型",
+                        "draft": {
+                          "provider": "http",
+                          "modelId": "vendor-chat-model-v1",
+                          "credentialAlias": "vendor-primary",
+                          "capabilities": [
+                            "text.generate"
+                          ],
+                          "parameters": {
+                            "tone": {
+                              "type": "enum",
+                              "enum": [
+                                "concise",
+                                "detailed"
+                              ],
+                              "required": true
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "min": 0,
+                              "max": 2,
+                              "default": 0.7
+                            }
+                          },
+                          "rateLimit": {
+                            "maxRequests": 60,
+                            "windowMs": 60000
+                          },
+                          "providerOptions": {
+                            "endpoint": "http://127.0.0.1:45123"
+                          }
+                        },
+                        "publishedVersion": 1,
+                        "enabled": true,
+                        "authorization": {
+                          "state": "active",
+                          "authorized": true,
+                          "expiresAt": null
+                        },
+                        "draftUpdatedBy": "user-1",
+                        "draftUpdatedAt": "2026-12-24T08:00:00.000Z",
+                        "createdBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/profiles/{profileKey}/versions": {
+      "get": {
+        "operationId": "listModelProfileVersions",
+        "summary": "查看模型配置发布与回退版本历史",
+        "parameters": [
+          {
+            "name": "profileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionListResponse"
+                },
+                "examples": {
+                  "versions": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "versions": [
+                        {
+                          "version": 1,
+                          "action": "publish",
+                          "sourceVersion": null,
+                          "purpose": "text.chat",
+                          "displayName": "默认对话模型",
+                          "config": {
+                            "provider": "http",
+                            "modelId": "vendor-chat-model-v1",
+                            "credentialAlias": "vendor-primary",
+                            "capabilities": [
+                              "text.generate"
+                            ],
+                            "parameters": {
+                              "tone": {
+                                "type": "enum",
+                                "enum": [
+                                  "concise",
+                                  "detailed"
+                                ],
+                                "required": true
+                              },
+                              "temperature": {
+                                "type": "number",
+                                "min": 0,
+                                "max": 2,
+                                "default": 0.7
+                              }
+                            },
+                            "rateLimit": {
+                              "maxRequests": 60,
+                              "windowMs": 60000
+                            },
+                            "providerOptions": {
+                              "endpoint": "http://127.0.0.1:45123"
+                            }
+                          },
+                          "changeSummary": "首次发布",
+                          "actorId": "user-1",
+                          "createdAt": "2026-12-24T08:00:00.000Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/credentials": {
+      "get": {
+        "operationId": "listModelCredentials",
+        "summary": "列出凭据元数据（不返回密钥或密文）",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialListResponse"
+                },
+                "examples": {
+                  "credentials": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "credentials": [
+                        {
+                          "alias": "vendor-primary",
+                          "provider": "http",
+                          "mode": "encrypted",
+                          "status": "active",
+                          "keyId": "primary",
+                          "fingerprint": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                          "createdBy": "user-1",
+                          "updatedBy": "user-1",
+                          "createdAt": "2026-12-24T08:00:00.000Z",
+                          "updatedAt": "2026-12-24T08:00:00.000Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createModelCredential",
+        "summary": "创建加密或模拟模型凭据",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialCreateRequest"
+              },
+              "examples": {
+                "encrypted": {
+                  "value": {
+                    "alias": "vendor-primary",
+                    "provider": "http",
+                    "mode": "encrypted",
+                    "secret": "synthetic-secret-value"
+                  }
+                },
+                "mock": {
+                  "value": {
+                    "alias": "mock-primary",
+                    "provider": "mock",
+                    "mode": "mock"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialResponse"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "credential": {
+                        "alias": "vendor-primary",
+                        "provider": "http",
+                        "mode": "encrypted",
+                        "status": "active",
+                        "keyId": "primary",
+                        "fingerprint": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                        "createdBy": "user-1",
+                        "updatedBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/credentials/{alias}/rotate": {
+      "post": {
+        "operationId": "rotateModelCredential",
+        "summary": "轮换凭据密钥或模式",
+        "parameters": [
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRotateRequest"
+              },
+              "examples": {
+                "rotate": {
+                  "value": {
+                    "mode": "encrypted",
+                    "secret": "synthetic-secret-value-2"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialResponse"
+                },
+                "examples": {
+                  "rotated": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "credential": {
+                        "alias": "vendor-primary",
+                        "provider": "http",
+                        "mode": "encrypted",
+                        "status": "active",
+                        "keyId": "primary",
+                        "fingerprint": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                        "createdBy": "user-1",
+                        "updatedBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/credentials/{alias}/revoke": {
+      "post": {
+        "operationId": "revokeModelCredential",
+        "summary": "停用凭据",
+        "parameters": [
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              },
+              "examples": {
+                "empty": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialResponse"
+                },
+                "examples": {
+                  "revoked": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "credential": {
+                        "alias": "vendor-primary",
+                        "provider": "http",
+                        "mode": "encrypted",
+                        "status": "revoked",
+                        "keyId": "primary",
+                        "fingerprint": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                        "createdBy": "user-1",
+                        "updatedBy": "user-1",
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/invocations": {
+      "post": {
+        "operationId": "submitModelInvocation",
+        "summary": "提交统一模型调用（按幂等键防止重复调用与重复计费）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvocationRequest"
+              },
+              "examples": {
+                "submit": {
+                  "value": {
+                    "contractVersion": "0.1.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.chat",
+                    "profileKey": "chat-default",
+                    "idempotencyKey": "invocation-001",
+                    "parameters": {
+                      "tone": "concise"
+                    },
+                    "input": {
+                      "prompt": "synthetic prompt"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvocationSubmitResponse"
+                },
+                "examples": {
+                  "accepted": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "replayed": false,
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "pending",
+                        "purpose": "text.chat",
+                        "profileKey": "chat-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-chat-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {
+                          "tone": "concise",
+                          "temperature": 0.7
+                        },
+                        "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "providerRequestId": null,
+                        "cancelRequested": false,
+                        "output": null,
+                        "error": null,
+                        "usage": null,
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z",
+                        "completedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "幂等重放",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvocationSubmitResponse"
+                },
+                "examples": {
+                  "replayed": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "replayed": true,
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "succeeded",
+                        "purpose": "text.chat",
+                        "profileKey": "chat-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-chat-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {
+                          "tone": "concise",
+                          "temperature": 0.7
+                        },
+                        "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "providerRequestId": "vendor-task-1",
+                        "cancelRequested": false,
+                        "output": {
+                          "text": "synthetic response"
+                        },
+                        "error": null,
+                        "usage": {
+                          "inputTokens": 12,
+                          "outputTokens": 8,
+                          "totalTokens": 20,
+                          "providerFeeMicros": 0
+                        },
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z",
+                        "completedAt": "2026-12-24T08:00:01.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/invocations/{invocationId}": {
+      "get": {
+        "operationId": "getModelInvocation",
+        "summary": "查询调用记录；待处理异步任务按原固定版本与模型查单",
+        "parameters": [
+          {
+            "name": "invocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvocationResponse"
+                },
+                "examples": {
+                  "invocation": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "succeeded",
+                        "purpose": "text.chat",
+                        "profileKey": "chat-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-chat-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {
+                          "tone": "concise",
+                          "temperature": 0.7
+                        },
+                        "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "providerRequestId": "vendor-task-1",
+                        "cancelRequested": false,
+                        "output": {
+                          "text": "synthetic response"
+                        },
+                        "error": null,
+                        "usage": {
+                          "inputTokens": 12,
+                          "outputTokens": 8,
+                          "totalTokens": 20,
+                          "providerFeeMicros": 0
+                        },
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z",
+                        "completedAt": "2026-12-24T08:00:01.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/invocations/{invocationId}/cancel": {
+      "post": {
+        "operationId": "cancelModelInvocation",
+        "summary": "取消待处理模型调用",
+        "parameters": [
+          {
+            "name": "invocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TENANT-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-NAMESPACE",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-ACTOR-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-TRACE-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              },
+              "examples": {
+                "empty": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvocationResponse"
+                },
+                "examples": {
+                  "cancelled": {
+                    "value": {
+                      "contractVersion": "0.1.0",
+                      "traceId": "trace-1",
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "cancelled",
+                        "purpose": "text.chat",
+                        "profileKey": "chat-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-chat-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {
+                          "tone": "concise",
+                          "temperature": 0.7
+                        },
+                        "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "providerRequestId": "vendor-task-1",
+                        "cancelRequested": true,
+                        "output": null,
+                        "error": null,
+                        "usage": null,
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z",
+                        "completedAt": "2026-12-24T08:00:01.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "service": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Context": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "namespace": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traceId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          }
+        },
+        "required": [
+          "clientId",
+          "environment",
+          "tenantId",
+          "namespace",
+          "actorId",
+          "traceId"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "traceId"
+        ]
+      },
+      "JsonValue": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            }
+          }
+        ]
+      },
+      "ParameterField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "enum"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "default": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "minLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enum": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "RateLimit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "maxRequests": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "windowMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "maxRequests",
+          "windowMs"
+        ]
+      },
+      "ProfileConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "modelId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+          },
+          "credentialAlias": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+            }
+          },
+          "parameters": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterField"
+            }
+          },
+          "rateLimit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RateLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providerOptions": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "provider",
+          "modelId",
+          "credentialAlias",
+          "capabilities",
+          "parameters"
+        ]
+      },
+      "Authorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "authorized": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "authorized",
+          "expiresAt"
+        ]
+      },
+      "Capability": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "modelId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "configVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ParameterField"
+            }
+          },
+          "rateLimit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RateLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "oneOf": [
+              {
+                "enum": [
+                  "MODEL_PROFILE_DISABLED",
+                  "MODEL_AUTHORIZATION_REVOKED",
+                  "MODEL_AUTHORIZATION_EXPIRED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          }
+        },
+        "required": [
+          "profileKey",
+          "purpose",
+          "displayName",
+          "provider",
+          "modelId",
+          "capabilities",
+          "configVersion",
+          "parameters",
+          "rateLimit",
+          "available",
+          "unavailableReason",
+          "authorization"
+        ]
+      },
+      "ProfileView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "draft": {
+            "$ref": "#/components/schemas/ProfileConfig"
+          },
+          "publishedVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          },
+          "draftUpdatedBy": {
+            "type": "string"
+          },
+          "draftUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "profileKey",
+          "purpose",
+          "displayName",
+          "draft",
+          "publishedVersion",
+          "enabled",
+          "authorization",
+          "draftUpdatedBy",
+          "draftUpdatedAt",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VersionView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "enum": [
+              "publish",
+              "rollback"
+            ]
+          },
+          "sourceVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "config": {
+            "$ref": "#/components/schemas/ProfileConfig"
+          },
+          "changeSummary": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "version",
+          "action",
+          "sourceVersion",
+          "purpose",
+          "displayName",
+          "config",
+          "changeSummary",
+          "actorId",
+          "createdAt"
+        ]
+      },
+      "CredentialView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "mode": {
+            "enum": [
+              "encrypted",
+              "mock"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "keyId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "alias",
+          "provider",
+          "mode",
+          "status",
+          "keyId",
+          "fingerprint",
+          "createdBy",
+          "updatedBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UsageView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "providerFeeMicros": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ErrorView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable"
+        ]
+      },
+      "InvocationView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "invocationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "configVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "modelId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+          },
+          "credentialAlias": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            }
+          },
+          "inputDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "providerRequestId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "output": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ErrorView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "invocationId",
+          "status",
+          "purpose",
+          "profileKey",
+          "configVersion",
+          "provider",
+          "modelId",
+          "credentialAlias",
+          "parameters",
+          "inputDigest",
+          "providerRequestId",
+          "cancelRequested",
+          "output",
+          "error",
+          "usage",
+          "createdAt",
+          "updatedAt",
+          "completedAt"
+        ]
+      },
+      "ProfileCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "config": {
+            "$ref": "#/components/schemas/ProfileConfig"
+          }
+        },
+        "required": [
+          "profileKey",
+          "purpose",
+          "config"
+        ]
+      },
+      "ProfileUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ProfileConfig"
+          }
+        },
+        "required": [
+          "config"
+        ]
+      },
+      "PublishRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "changeSummary": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RollbackRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "targetVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "changeSummary": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "targetVersion"
+        ]
+      },
+      "AuthorizationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "expiresAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "CredentialCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "mode": {
+            "enum": [
+              "encrypted",
+              "mock"
+            ]
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "alias",
+          "provider",
+          "mode"
+        ]
+      },
+      "CredentialRotateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "encrypted",
+              "mock"
+            ]
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "EmptyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "InvocationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "purpose": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+          },
+          "profileKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            }
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "purpose",
+          "profileKey",
+          "idempotencyKey",
+          "parameters",
+          "input"
+        ]
+      },
+      "CapabilityListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profiles"
+        ]
+      },
+      "ProfileResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profile"
+        ]
+      },
+      "ProfileListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileView"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profiles"
+        ]
+      },
+      "VersionListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionView"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "versions"
+        ]
+      },
+      "PublishResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileView"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "profile",
+          "version"
+        ]
+      },
+      "CredentialResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/CredentialView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "credential"
+        ]
+      },
+      "CredentialListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "credentials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CredentialView"
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "credentials"
+        ]
+      },
+      "InvocationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "invocation": {
+            "$ref": "#/components/schemas/InvocationView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "invocation"
+        ]
+      },
+      "InvocationSubmitResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.1.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "invocation": {
+            "$ref": "#/components/schemas/InvocationView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "replayed",
+          "invocation"
+        ]
+      }
+    }
+  }
+}

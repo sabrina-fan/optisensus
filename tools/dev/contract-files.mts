@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
-export type ContractName = 'mp-002' | 'mp-003' | 'mp-003-v2' | 'mp-003-v3'
+export type ContractName = 'mp-002' | 'mp-003' | 'mp-003-v2' | 'mp-003-v3' | 'mp-005'
 
-export const contractNames: readonly ContractName[] = ['mp-002', 'mp-003', 'mp-003-v2', 'mp-003-v3']
+export const contractNames: readonly ContractName[] = ['mp-002', 'mp-003', 'mp-003-v2', 'mp-003-v3', 'mp-005']
 
 const layouts: Record<
   ContractName,
@@ -28,6 +28,10 @@ const layouts: Record<
   'mp-003-v3': {
     localDirectory: 'contracts/mp-003-v3',
     requestVersionSchemas: ['AudioExtractJob', 'CropJob', 'TranscodeJob', 'ConcatJob', 'Lookup'],
+  },
+  'mp-005': {
+    localDirectory: 'contracts/mp-005',
+    requestVersionSchemas: ['InvocationRequest'],
   },
 }
 

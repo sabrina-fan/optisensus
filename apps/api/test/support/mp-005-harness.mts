@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
+import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
+import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
+import { createApiClient, type ApiResponse, type RequestOptions } from './identity-http-client.mts'
+import {
+  adminToken,
+  identityConfig,
+  privatePem,
+  publicKey,
+  sessionSecret,
+  syntheticDatabaseName,
+} from './identity-http-fixtures.mts'
+import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  type ActiveAccount,
+  type PermissionContext,
+} from './permissions-http-flow.mts'
+import { createSyntheticGroup, type SyntheticGroup } from './projects-http-flow.mts'
+
+export type ModelScenario = { readonly group: SyntheticGroup }
+
+export type ModelHarness = {
+  readonly base: string
+  readonly simulator: Mp005Simulator
+  readonly space: TestSpace
+  newScenario(workbench?: 'ic' | 'cy' | 'jm'): Promise<ModelScenario>
+  addViewer(sc: ModelScenario): Promise<ActiveAccount>
+  request(path: string, options?: RequestOptions): Promise<ApiResponse>
+  api(sc: ModelScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>
+  close(): Promise<void>
+}
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const apiEntry = resolve(root, 'apps/api/dist/main.js')
+
+function modelsPath(sc: ModelScenario, suffix = ''): string {
+  const { workspaceId, workbench } = sc.group
+  return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/models${suffix}`
+}
+
+function apiEnv(space: TestSpace, port: number, platformUrl: string): NodeJS.ProcessEnv {
+  const env = space.runtimeEnv
+  return {
+    ...process.env,
+    NODE_ENV: 'production',
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(port),
+    TC_PLATFORM_BASE_URL: platformUrl,
+    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
+    OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL!,
+    OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL!,
+    OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL!,
+    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL!,
+    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
+    OPTISENSUS_SESSION_SECRET: sessionSecret,
+    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
+    OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: identityConfig.tenantId,
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
+    OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+  }
+}
+
+type HarnessResources = {
+  readonly simulator: Mp005Simulator
+  readonly container: TestPostgres
+  readonly space: TestSpace
+  running: RunningProcess | undefined
+  base: string
+}
+
+function harnessContext(resources: HarnessResources): PermissionContext {
+  return {
+    client: createApiClient(resources.base),
+    authUrl: resources.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
+    identityUrl: resources.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    identity: { ...identityConfig, environment: 'test' },
+    probes: [],
+    output: () => resources.running?.output() ?? '',
+    adminToken,
+    sessionSecret,
+    privatePem,
+  }
+}
+
+async function createModelScenario(
+  context: PermissionContext,
+  index: number,
+  workbench: 'ic' | 'cy' | 'jm',
+): Promise<ModelScenario> {
+  const label = `models-${index}-${workbench}`
+  return { group: await createSyntheticGroup(context, label, workbench) }
+}
+
+async function addScenarioViewer(context: PermissionContext, sc: ModelScenario): Promise<ActiveAccount> {
+  const email = `models-viewer-${randomUUID().slice(0, 8)}@example.test`
+  const account = await createActiveAccount(context, email, '模型只读成员')
+  const invitationId = await inviteMember(
+    context,
+    sc.group.account.cookie,
+    sc.group.workspaceId,
+    email,
+    'viewer',
+  )
+  await acceptInvitation(context, account.cookie, invitationId)
+  return account
+}
+
+async function bootHarnessResources(): Promise<HarnessResources> {
+  const simulator = await startMp005Simulator({
+    clientId: identityConfig.clientId,
+    tenantId: identityConfig.tenantId,
+    environment: 'test',
+    keyId: identityConfig.keyId,
+    issuer: identityConfig.issuer,
+    audience: identityConfig.audience,
+    publicKey,
+    baseScope: identityConfig.scope,
+  })
+  const container = await startTestPostgres()
+  try {
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('models'),
+    })
+    const started = await startOnFreePort({
+      args: [apiEntry],
+      cwd: root,
+      env: (port) => apiEnv(space, port, simulator.url),
+      health: (port) => `http://127.0.0.1:${port}/health`,
+      label: '模型 API',
+    })
+    return {
+      simulator,
+      container,
+      space,
+      running: started.running,
+      base: `http://127.0.0.1:${started.port}`,
+    }
+  } catch (error) {
+    await container.stop().catch(() => undefined)
+    await simulator.close().catch(() => undefined)
+    throw error
+  }
+}
+
+function harnessFrom(resources: HarnessResources): ModelHarness {
+  const context = harnessContext(resources)
+  let scenarioIndex = 0
+  const client = () => createApiClient(resources.base)
+  return {
+    get base() {
+      return resources.base
+    },
+    simulator: resources.simulator,
+    space: resources.space,
+    newScenario: (workbench = 'ic') => createModelScenario(context, ++scenarioIndex, workbench),
+    addViewer: (sc) => addScenarioViewer(context, sc),
+    request: (path, options) => client().request(path, options),
+    api: (sc, suffix, options = {}) =>
+      client().request(modelsPath(sc, suffix), {
+        cookie: sc.group.account.cookie,
+        ...options,
+      }),
+    async close() {
+      await resources.running?.stop().catch(() => undefined)
+      await resources.container.stop().catch(() => undefined)
+      await resources.simulator.close().catch(() => undefined)
+    },
+  }
+}
+
+export async function startModelHarness(): Promise<ModelHarness> {
+  return harnessFrom(await bootHarnessResources())
+}
+
+export { modelsPath }

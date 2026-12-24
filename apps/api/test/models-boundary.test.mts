@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { patternViolations } from '../../../tools/migration/patterns.mts'
+import { policyViolations, type SourceModule } from '../../../tools/migration/policy.mts'
+import {
+  MP005_CONTRACT,
+  MP005_PATHS,
+  isEmptyActionBody,
+  parseCapabilitiesQuery,
+  parseInvocationBody,
+  parseInvocationId,
+  platformTraceId,
+} from '../src/mp-005-contract.ts'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const modelSourceFiles = [
+  'apps/api/src/model-gateway.client.ts',
+  'apps/api/src/model-gateway.controller.ts',
+  'apps/api/src/model-gateway.service.ts',
+  'apps/api/src/mp-005-contract.ts',
+  'apps/api/src/mp-005-views.ts',
+] as const
+const forbiddenModelSdk =
+  /^(?:openai|@anthropic-ai\/sdk|@alicloud\/dashscope[^/]*|dashscope|@volcengine\/ark[^/]*|@ai-sdk\/[^/]+)(?:\/|$)/u
+const forbiddenProviderText = /(?:dashscope|volces\.com|bytedance|api\.openai\.com|api\.anthropic\.com)/iu
+const forbiddenModelText = /\b(?:gpt-3|gpt-4|qwen|doubao|deepseek|claude|gemini)\b/iu
+const kinds = /\.[cm]?[jt]sx?$/u
+
+type Manifest = {
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
+}
+
+function posix(path: string): string {
+  return path.split(sep).join('/')
+}
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return sourceFiles(path)
+    return kinds.test(entry.name) ? [path] : []
+  })
+}
+
+function importSpecifiers(source: string): string[] {
+  const patterns = [
+    /\b(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gu,
+    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+    /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+  ]
+  return patterns.flatMap((pattern) => [...source.matchAll(pattern)].map((match) => match[1]!))
+}
+
+function manifestEntries(): [string, string][] {
+  const manifests = [
+    'package.json',
+    'apps/api/package.json',
+    'apps/web/package.json',
+    'infrastructure/database/package.json',
+    'packages/extensions/package.json',
+    'packages/ui/package.json',
+    'tools/contract-gen/package.json',
+  ]
+  return manifests.flatMap((path) => {
+    const manifest = JSON.parse(readFileSync(join(root, path), 'utf8')) as Manifest
+    return [
+      ...Object.entries(manifest.dependencies ?? {}),
+      ...Object.entries(manifest.devDependencies ?? {}),
+      ...Object.entries(manifest.optionalDependencies ?? {}),
+      ...Object.entries(manifest.peerDependencies ?? {}),
+    ]
+  })
+}
+
+test('MP-005 业务模块不引入供应商 SDK、中台源码或写死供应商地址与模型', () => {
+  for (const [name, version] of manifestEntries()) {
+    assert.ok(!forbiddenModelSdk.test(name), `依赖清单不得包含供应商 SDK: ${name}`)
+    assert.ok(!name.includes('tc-agent-runtime'), `依赖清单不得引用中台包: ${name}`)
+    assert.ok(!version.includes('tc-agent-runtime'), `${name}: ${version}`)
+  }
+  for (const file of modelSourceFiles) {
+    assert.ok(existsSync(join(root, file)), `缺少模型网关源文件 ${file}`)
+  }
+  for (const directory of ['apps/api/src', 'apps/web']) {
+    for (const file of sourceFiles(join(root, directory))) {
+      const relativePath = posix(relative(root, file))
+      const source = readFileSync(file, 'utf8')
+      for (const specifier of importSpecifiers(source)) {
+        assert.ok(!forbiddenModelSdk.test(specifier), `${relativePath} 不得导入供应商 SDK: ${specifier}`)
+        assert.ok(
+          !specifier.includes('tc-agent-runtime') && !specifier.startsWith('@tongchong/'),
+          `${relativePath} 不得导入中台或共享仓源码: ${specifier}`,
+        )
+      }
+      assert.deepEqual(patternViolations(relativePath, source), [], relativePath)
+    }
+  }
+  for (const file of modelSourceFiles) {
+    const source = readFileSync(join(root, file), 'utf8')
+    assert.ok(!forbiddenProviderText.test(source), `${file} 不得写死供应商地址`)
+    assert.ok(!forbiddenModelText.test(source), `${file} 不得写死供应商模型名`)
+    assert.ok(
+      !/text\.generate|image\.generate|chat-default|vendor-/u.test(source),
+      `${file} 不得写死用途、配置键或模型标识`,
+    )
+  }
+  const gatewayRoots = sourceFiles(join(root, 'apps/api/src'))
+    .filter((file) => readFileSync(file, 'utf8').includes('/v1/models/'))
+    .map((file) => posix(relative(root, file)))
+  assert.deepEqual(gatewayRoots, ['apps/api/src/mp-005-contract.ts'])
+})
+
+test('MP-005 依赖边界规则阻断供应商 SDK，却允许业务内部网关调用', () => {
+  const models = [
+    'openai',
+    '@anthropic-ai/sdk',
+    '@alicloud/dashscope-sdk',
+    'dashscope',
+    '@volcengine/ark-runtime',
+    '@ai-sdk/openai',
+  ]
+  for (const sdk of models) {
+    const modules: SourceModule[] = [
+      {
+        source: 'apps/api/src/model-gateway.client.ts',
+        dependencies: [{ module: sdk, resolved: `node_modules/${sdk}/index.js` }],
+      },
+    ]
+    const violations = policyViolations(modules)
+    assert.ok(
+      violations.some((item) => item.rule.name === 'model-gateway'),
+      sdk,
+    )
+  }
+  const local: SourceModule[] = [
+    {
+      source: 'apps/api/src/models/service.ts',
+      dependencies: [
+        { module: './client.js', resolved: 'apps/api/src/models/client.ts' },
+        { module: 'node:crypto', resolved: 'node:crypto' },
+      ],
+    },
+  ]
+  assert.deepEqual(policyViolations(local), [])
+})
+
+test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', () => {
+  const pin = JSON.parse(readFileSync(join(root, 'contracts/mp-005/pin.json'), 'utf8')) as {
+    version: string
+    sha256: string
+  }
+  const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
+  const digest = createHash('sha256').update(bytes).digest('hex')
+  assert.equal(pin.version, '0.1.0')
+  assert.equal(pin.sha256, digest)
+  assert.equal(MP005_CONTRACT.version, pin.version)
+  assert.equal(MP005_CONTRACT.sha256, digest)
+  const document = JSON.parse(bytes.toString('utf8')) as {
+    info: { version: string }
+    paths: Record<string, unknown>
+  }
+  assert.equal(document.info.version, pin.version)
+  for (const template of [
+    '/v1/models/capabilities',
+    '/v1/models/invocations',
+    '/v1/models/invocations/{invocationId}',
+    '/v1/models/invocations/{invocationId}/cancel',
+  ]) {
+    assert.ok(Object.hasOwn(document.paths, template), template)
+  }
+  assert.equal(MP005_PATHS.capabilities, '/v1/models/capabilities')
+  assert.equal(MP005_PATHS.invocations, '/v1/models/invocations')
+  assert.equal(MP005_PATHS.invocation('inv-1'), '/v1/models/invocations/inv-1')
+  assert.equal(MP005_PATHS.cancel('inv-1'), '/v1/models/invocations/inv-1/cancel')
+})
+
+test('MP-005 本地输入解析拒绝身份、密钥与非法字段，追踪号规范化', () => {
+  assert.deepEqual(parseCapabilitiesQuery({}), {})
+  assert.deepEqual(parseCapabilitiesQuery({ purpose: 'text.generate' }), {
+    purpose: 'text.generate',
+  })
+  for (const query of [
+    null,
+    [],
+    { purpose: '' },
+    { purpose: 'Text Generate' },
+    { purpose: 1 },
+    { foo: 'bar' },
+    { purpose: 'text.generate', extra: 'x' },
+  ]) {
+    assert.equal(parseCapabilitiesQuery(query), undefined)
+  }
+
+  const valid = {
+    purpose: 'text.generate',
+    profileKey: 'chat.default',
+    idempotencyKey: 'task-1',
+    parameters: { prompt: '合成' },
+    input: { messages: [] },
+  }
+  assert.deepEqual(parseInvocationBody(valid), valid)
+  for (const body of [
+    null,
+    [],
+    {},
+    { ...valid, namespace: 'ns_injected' },
+    { ...valid, actorId: 'user_injected' },
+    { ...valid, context: {} },
+    { ...valid, credential: 'synthetic-secret' },
+    { ...valid, secret: 'synthetic-secret' },
+    { ...valid, provider: 'http' },
+    { ...valid, purpose: 'Text Generate' },
+    { ...valid, profileKey: 'bad key' },
+    { ...valid, idempotencyKey: 'bad key' },
+    { ...valid, parameters: [] },
+    { ...valid, input: null },
+    { purpose: 'text.generate', profileKey: 'chat.default', idempotencyKey: 'task-1' },
+  ]) {
+    assert.equal(parseInvocationBody(body), undefined)
+  }
+  assert.equal(parseInvocationId('inv_1234567890'), 'inv_1234567890')
+  assert.equal(parseInvocationId('bad id'), undefined)
+  assert.equal(parseInvocationId('bad/id'), undefined)
+  assert.equal(parseInvocationId('x'.repeat(129)), undefined)
+  assert.equal(parseInvocationId(123), undefined)
+  assert.equal(isEmptyActionBody(undefined), true)
+  assert.equal(isEmptyActionBody({}), true)
+  assert.equal(isEmptyActionBody({ reason: 'tamper' }), false)
+  assert.equal(isEmptyActionBody([]), false)
+  assert.equal(isEmptyActionBody(null), false)
+
+  assert.equal(platformTraceId('trace-models-1234'), 'trace-models-1234')
+  for (const candidate of [undefined, '', 'bad trace', `trace-${'a'.repeat(60)}`]) {
+    const normalized = platformTraceId(candidate)
+    assert.notEqual(normalized, candidate)
+    assert.match(normalized, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u)
+  }
+})

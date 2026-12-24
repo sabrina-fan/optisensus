@@ -1,0 +1,185 @@
+import SwaggerParser from '@apidevtools/swagger-parser'
+import { Ajv2020 } from 'ajv/dist/2020.js'
+import { fullFormats } from 'ajv-formats/dist/formats.js'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+
+type Body = {
+  content: { 'application/json': { schema: object; examples: Record<string, { value: object }> } }
+}
+type Operation = { operationId: string; requestBody?: Body; responses: Record<string, Body> }
+const file = 'contracts/mp-005/openapi.json'
+const raw = readFileSync(file, 'utf8')
+const doc = JSON.parse(raw) as {
+  info: { version: string }
+  components: { schemas: Record<string, object> }
+  paths: Record<string, Record<string, Operation>>
+}
+const contractId = 'https://contract.local/mp-005/openapi.json'
+const ajv = new Ajv2020({ formats: fullFormats, allErrors: true, strict: false })
+ajv.addSchema({ $id: contractId, components: doc.components })
+let inlineCount = 0
+
+function compileNamed(name: string) {
+  return ajv.compile({ $ref: `${contractId}#/components/schemas/${name}` })
+}
+
+function compileBody(schema: object) {
+  inlineCount += 1
+  const id = `https://contract.local/mp-005/inline-${inlineCount}.json`
+  ajv.addSchema({ $id: id, components: doc.components, ...schema })
+  return ajv.compile({ $ref: id })
+}
+
+test('OpenAPI 文档结构合法', async () => {
+  await SwaggerParser.validate(file, { resolve: { external: false } })
+})
+
+test('消费端契约与固定的版本和文件摘要一致', () => {
+  expect(JSON.parse(readFileSync('contracts/mp-005/pin.json', 'utf8'))).toEqual({
+    version: doc.info.version,
+    sha256: createHash('sha256').update(readFileSync(file)).digest('hex'),
+  })
+})
+
+test('提交调用请求固定当前契约版本', () => {
+  expect(doc.components.schemas.InvocationRequest).toMatchObject({
+    properties: { contractVersion: { const: '0.1.0' } },
+  })
+})
+
+for (const [path, methods] of Object.entries(doc.paths)) {
+  for (const [method, op] of Object.entries(methods)) {
+    test(`${method.toUpperCase()} ${path} 的所有请求与响应样例符合契约`, () => {
+      const bodies = Object.values(op.responses)
+      if (op.requestBody) bodies.push(op.requestBody)
+      for (const body of bodies) {
+        const { schema, examples } = body.content['application/json']
+        const validate = compileBody(schema)
+        expect(Object.keys(examples).length).toBeGreaterThan(0)
+        for (const example of Object.values(examples)) {
+          expect(validate(example.value), ajv.errorsText(validate.errors)).toBe(true)
+        }
+      }
+    })
+  }
+}
+
+const request = compileNamed('InvocationRequest')
+const submit = doc.paths['/v1/models/invocations']!.post!
+const body = submit.requestBody!.content['application/json'].examples.submit!.value as Record<string, unknown>
+const context = body.context as Record<string, unknown>
+
+test('调用请求拒绝缺失输入、非法标识、篡改身份或夹带凭据', () => {
+  expect(request(body)).toBe(true)
+  for (const missing of [
+    'contractVersion',
+    'context',
+    'purpose',
+    'profileKey',
+    'idempotencyKey',
+    'parameters',
+    'input',
+  ]) {
+    const copy = { ...body }
+    delete copy[missing]
+    expect(request(copy), missing).toBe(false)
+  }
+  for (const extra of [
+    { actorId: 'spoofed-actor' },
+    { namespace: 'spoofed-namespace' },
+    { credentialAlias: 'vendor-primary' },
+    { secret: 'synthetic-secret-value' },
+  ]) {
+    expect(request({ ...body, ...extra })).toBe(false)
+  }
+  for (const purpose of ['', '1chat', 'text chat', 'a'.repeat(66), 7]) {
+    expect(request({ ...body, purpose }), String(purpose)).toBe(false)
+  }
+  for (const field of ['profileKey', 'idempotencyKey']) {
+    for (const value of ['', 'bad key', 'a'.repeat(129), 9]) {
+      expect(request({ ...body, [field]: value }), field).toBe(false)
+    }
+  }
+  for (const field of ['parameters', 'input']) {
+    expect(request({ ...body, [field]: [] })).toBe(false)
+    expect(request({ ...body, [field]: null })).toBe(false)
+  }
+  expect(request({ ...body, parameters: { nested: { values: [1, true, null, 'x'] } } })).toBe(true)
+  expect(request({ ...body, parameters: { bad: undefined } })).toBe(false)
+})
+
+test('调用上下文必须完整且拒绝未知字段', () => {
+  const contextSchema = compileNamed('Context')
+  expect(contextSchema(context)).toBe(true)
+  for (const key of ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']) {
+    const copy = { ...context }
+    delete copy[key]
+    expect(contextSchema(copy), key).toBe(false)
+  }
+  expect(contextSchema({ ...context, environment: '' })).toBe(false)
+  expect(contextSchema({ ...context, traceId: 'bad trace' })).toBe(false)
+  expect(contextSchema({ ...context, role: 'owner' })).toBe(false)
+})
+
+const capabilityExample = doc.paths['/v1/models/capabilities']!.get!.responses['200']!.content[
+  'application/json'
+].examples.capabilities!.value as {
+  profiles: Record<string, unknown>[]
+}
+const capabilitySchema = compileNamed('Capability')
+
+test('能力项限定停用原因、授权状态与参数边界', () => {
+  const profile = capabilityExample.profiles[0]!
+  expect(capabilitySchema(profile)).toBe(true)
+  for (const unavailableReason of [
+    'MODEL_PROFILE_DISABLED',
+    'MODEL_AUTHORIZATION_REVOKED',
+    'MODEL_AUTHORIZATION_EXPIRED',
+    null,
+  ]) {
+    expect(capabilitySchema({ ...profile, available: unavailableReason === null, unavailableReason })).toBe(
+      true,
+    )
+  }
+  expect(capabilitySchema({ ...profile, unavailableReason: 'MODEL_RATE_LIMITED' })).toBe(false)
+  expect(
+    capabilitySchema({
+      ...profile,
+      authorization: { ...(profile.authorization as object), state: 'expired' },
+    }),
+  ).toBe(false)
+  expect(capabilitySchema({ ...profile, configVersion: 0 })).toBe(false)
+  expect(capabilitySchema({ ...profile, rateLimit: { maxRequests: 0, windowMs: 1000 } })).toBe(false)
+  expect(capabilitySchema({ ...profile, secret: 'synthetic-secret' })).toBe(false)
+  expect(capabilitySchema({ ...profile, providerOptions: { endpoint: 'http://127.0.0.1:9' } })).toBe(false)
+})
+
+const invocationSchema = compileNamed('InvocationView')
+const invocationExample = doc.paths['/v1/models/invocations/{invocationId}']!.get!.responses['200']!.content[
+  'application/json'
+].examples.invocation!.value as { invocation: Record<string, unknown> }
+
+test('调用记录状态、错误与用量遵守固定形状', () => {
+  const invocation = invocationExample.invocation
+  expect(invocationSchema(invocation)).toBe(true)
+  for (const status of ['pending', 'running', 'succeeded', 'failed', 'cancelled', 'unknown']) {
+    expect(invocationSchema({ ...invocation, status })).toBe(true)
+  }
+  expect(invocationSchema({ ...invocation, status: 'retrying' })).toBe(false)
+  expect(invocationSchema({ ...invocation, providerRequestId: null })).toBe(true)
+  expect(
+    invocationSchema({ ...invocation, error: { code: 'UPSTREAM_RESULT_UNKNOWN', retryable: false } }),
+  ).toBe(true)
+  expect(invocationSchema({ ...invocation, error: { code: 'X', retryable: false, message: 'x' } })).toBe(
+    false,
+  )
+  expect(
+    invocationSchema({ ...invocation, usage: { ...(invocation.usage as object), totalTokens: -1 } }),
+  ).toBe(false)
+  expect(invocationSchema({ ...invocation, inputDigest: 'A'.repeat(64) })).toBe(false)
+  expect(invocationSchema({ ...invocation, output: { nested: [1, { text: 'ok' }, null] } })).toBe(true)
+  expect(invocationSchema({ ...invocation, output: { bad: undefined } })).toBe(false)
+  expect(invocationSchema({ ...invocation, credentialSecret: 'synthetic-secret' })).toBe(false)
+})
