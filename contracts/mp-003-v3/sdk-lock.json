@@ -1,0 +1,18 @@
+{
+  "name": "@tongchong/platform-media-sdk",
+  "version": "0.3.0",
+  "contract": {
+    "version": "0.3.0",
+    "sha256": "63b00cb58051b0380c4f8ec7b8ddc0b1077ded0b954e419507e2657eaf86e6b6"
+  },
+  "compatibleContracts": [
+    {
+      "version": "0.2.0",
+      "sha256": "97467f87eb4a45a77b3598fcf4c6e6db12075eeeddd0bfad318ad244e69e7a0c"
+    },
+    {
+      "version": "0.1.0",
+      "sha256": "1d9466932d9f5bd00bc6104e1d1150226799fdeaf2e0f1af96f4c3441598a512"
+    }
+  ]
+}

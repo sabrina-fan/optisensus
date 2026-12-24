@@ -1,10 +1,14 @@
 import {
   parseExecutionV2,
+  parseExecutionV3,
   type ExecutionV2,
+  type ExecutionV3,
   type FrameRequestV2,
   type LookupOutcome,
+  type LookupOutcomeV3,
   type PlatformContext,
   type PlatformEvent,
+  type ProbeResultV3,
 } from './mp-003-contract.ts'
 
 export type MediaCaller = {
@@ -23,6 +27,25 @@ export type SubmitOutcome =
 export type GetOutcome =
   | { readonly kind: 'found'; readonly execution: ExecutionV2 }
   | { readonly kind: 'not_found' }
+  | {
+      readonly kind: 'error'
+      readonly status: number | null
+      readonly code: string
+      readonly retryable: boolean
+    }
+
+export type GetOutcomeV3 =
+  | { readonly kind: 'found'; readonly execution: ExecutionV3 }
+  | { readonly kind: 'not_found' }
+  | {
+      readonly kind: 'error'
+      readonly status: number | null
+      readonly code: string
+      readonly retryable: boolean
+    }
+
+export type ProbeOutcomeV3 =
+  | { readonly kind: 'found'; readonly value: ProbeResultV3 }
   | {
       readonly kind: 'error'
       readonly status: number | null
@@ -248,6 +271,48 @@ export function lookupOutcomeOf(response: ParsedResponse): LookupOutcome {
   return response.status >= 500
     ? { kind: 'unknown', mayAutoResubmit: false }
     : { kind: 'invalid', mayAutoResubmit: false }
+}
+
+export function lookupOutcomeV3Of(response: ParsedResponse): LookupOutcomeV3 {
+  if (response.status === 204) {
+    return { kind: 'authoritative-not-accepted', status: 204, mayAutoResubmit: true }
+  }
+  if (response.status === 404) return { kind: 'not-found', status: 404, mayAutoResubmit: false }
+  if (response.status === 200) {
+    const execution = parseExecutionV3(response.body)
+    if (execution === undefined) return { kind: 'invalid', mayAutoResubmit: false }
+    return { kind: 'found', execution }
+  }
+  return response.status >= 500
+    ? { kind: 'unknown', mayAutoResubmit: false }
+    : { kind: 'invalid', mayAutoResubmit: false }
+}
+
+export function getExecutionV3OutcomeOf(response: ParsedResponse): GetOutcomeV3 {
+  if (response.status === 200) {
+    const execution = parseExecutionV3(response.body)
+    if (execution !== undefined) return { kind: 'found', execution }
+    return { kind: 'error', status: 502, code: 'PLATFORM_RESPONSE_INVALID', retryable: false }
+  }
+  if (response.status === 404) return { kind: 'not_found' }
+  return { kind: 'error', ...errorFields(response) }
+}
+
+function probeBodyV3Of(body: unknown): ProbeResultV3 | undefined {
+  if (!isRecord(body)) return undefined
+  if (typeof body.assetVersionId !== 'string' || typeof body.sourceObjectVersion !== 'string')
+    return undefined
+  if (typeof body.durationPts !== 'number' || typeof body.timeBaseDenominator !== 'number') return undefined
+  if (typeof body.endConfirmed !== 'boolean') return undefined
+  return body as unknown as ProbeResultV3
+}
+
+export function probeOutcomeV3Of(response: ParsedResponse): ProbeOutcomeV3 {
+  if (response.status === 200) {
+    const value = probeBodyV3Of(response.body)
+    if (value !== undefined) return { kind: 'found', value }
+  }
+  return { kind: 'error', ...errorFields(response) }
 }
 
 export function getExecutionOutcomeOf(response: ParsedResponse): GetOutcome {

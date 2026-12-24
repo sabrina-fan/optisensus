@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
-import { MP003_PATHS, MP003_SDK_LOCK } from '../../src/mp-003-contract.ts'
+import { MP003_PATHS, MP003_SDK_LOCK, MP003_V3_PATHS } from '../../src/mp-003-contract.ts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { Mp003Simulator, Row, SimulatedExecution, SimulatorClaims } from './mp-003-simulator-types.mts'
-import { synthesizeOutput, v2View } from './mp-003-simulator-model.mts'
+import { synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
 import { isRecord, isTerminalStatus, keyOf } from './mp-003-simulator-shared.mts'
 
 function lookupByKey(
   state: SimulatorState,
   claims: Pick<SimulatorClaims, 'clientId' | 'environment' | 'tenantId' | 'ownerNamespace'>,
   idempotencyKey: string,
+  operation = 'media.frame',
 ): SimulatedExecution | undefined {
   const executionId = state.byKey.get(
     keyOf({
@@ -16,7 +17,7 @@ function lookupByKey(
       environment: claims.environment ?? '',
       tenantId: claims.tenantId,
       ownerNamespace: claims.ownerNamespace,
-      operation: 'media.frame',
+      operation,
       idempotencyKey,
     }),
   )
@@ -28,7 +29,9 @@ function submissionLogs(state: SimulatorState, idempotencyKey: string) {
     const body = entry.body
     return (
       entry.method === 'POST' &&
-      (entry.path === MP003_PATHS.submit || entry.path === MP003_PATHS.submitV1) &&
+      (entry.path === MP003_PATHS.submit ||
+        entry.path === MP003_PATHS.submitV1 ||
+        entry.path === MP003_V3_PATHS.submit) &&
       isRecord(body) &&
       body.idempotencyKey === idempotencyKey
     )
@@ -46,14 +49,14 @@ function progressExecution(state: SimulatorState, executionId: string, value: nu
 function completeExecution(state: SimulatorState, executionId: string, output?: Row): Row {
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
-  if (isTerminalStatus(execution.status)) return v2View(execution)
+  if (isTerminalStatus(execution.status)) return viewOf(execution)
   const finalOutput = output ?? synthesizeOutput(execution)
   execution.status = 'succeeded'
   execution.progress = 100
   execution.output = finalOutput
   execution.usageState = 'settled'
   state.appendEvent(execution, 'succeeded', { progress: 100, output: finalOutput })
-  return v2View(execution)
+  return viewOf(execution)
 }
 
 function failExecution(state: SimulatorState, executionId: string, code: string, retryable = false): void {
@@ -85,7 +88,7 @@ export function createSimulatorApi(
     requests: state.requests,
     executions: state.executions,
     faults: state.faults,
-    lookupByKey: (claims, key) => lookupByKey(state, claims, key),
+    lookupByKey: (claims, key, operation) => lookupByKey(state, claims, key, operation),
     executionOf: (executionId) => state.executions.get(executionId),
     submissionsFor: (key) => submissionLogs(state, key),
     dropNextReceiptAfterPersist: () => state.faults.submitDrop.push('after-persist'),

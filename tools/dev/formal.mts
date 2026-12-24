@@ -104,6 +104,7 @@ function fingerprint() {
     'tools/migration/tests/test_import_properties.py',
     'contracts/mp-003/openapi.json',
     'contracts/mp-003-v2/openapi.json',
+    'contracts/mp-003-v3/openapi.json',
     'tools/dev/execution.machine.mts',
     'tools/dev/formal.test.mts',
     'tools/dev/formal.mts',

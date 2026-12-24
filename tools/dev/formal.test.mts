@@ -30,7 +30,10 @@ test('MP-003 合成执行器只允许契约状态，终态忽略迟到消息', a
   const { readFileSync } = await import('node:fs')
   const states: string[] = JSON.parse(readFileSync('contracts/mp-003/openapi.json', 'utf8')).components
     .schemas.Execution.properties.status.enum
+  const v3States: string[] = JSON.parse(readFileSync('contracts/mp-003-v3/openapi.json', 'utf8')).components
+    .schemas.Execution.properties.status.enum
   expect(Object.keys(execution.states).sort()).toEqual(states.toSorted())
+  expect(v3States.toSorted()).toEqual(states.toSorted())
   await fc.assert(
     fc.property(
       fc.array(fc.constantFrom('start', 'cancel', 'complete', 'fail', 'duplicate'), { maxLength: 20 }),

@@ -1,12 +1,21 @@
 import {
   MP003_CONTRACT,
   MP003_V1_CONTRACT,
+  MP003_V3_CONTRACT,
   requestSemanticDigest,
   validateFrameRequestV2,
+  validateJobRequestV3,
   type FrameRequestV2,
+  type JobRequestV3,
 } from '../../src/mp-003-contract.ts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
-import { createExecutionRecord, normalizeV1Request, v1View, v2View } from './mp-003-simulator-model.mts'
+import {
+  createExecutionRecord,
+  normalizeV1Request,
+  v1View,
+  v2View,
+  v3View,
+} from './mp-003-simulator-model.mts'
 import {
   checkContext,
   executionCallerCheck,
@@ -16,15 +25,17 @@ import {
   sendProblem,
 } from './mp-003-simulator-shared.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
-import type { Row, SimulatedExecution } from './mp-003-simulator-types.mts'
+import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 type SubmitParse =
-  | { readonly ok: true; readonly request: FrameRequestV2 }
+  | { readonly ok: true; readonly request: SimulatedRequest }
   | { readonly ok: false; readonly code: 'INVALID_REQUEST' | 'UNSUPPORTED_CONTRACT_VERSION' }
 
 type LookupParse =
-  | { readonly ok: true; readonly context: Row; readonly idempotencyKey: string }
+  | { readonly ok: true; readonly context: Row; readonly idempotencyKey: string; readonly operation: string }
   | { readonly ok: false; readonly code: 'INVALID_REQUEST' | 'UNSUPPORTED_CONTRACT_VERSION' }
+
+const MEDIA_V3_OPERATIONS = ['media.audio-extract', 'media.crop', 'media.transcode', 'media.concat'] as const
 
 function parseSubmitV2(body: Row): SubmitParse {
   if (body.contractVersion !== MP003_CONTRACT.version) {
@@ -34,8 +45,17 @@ function parseSubmitV2(body: Row): SubmitParse {
   return { ok: true, request: body as unknown as FrameRequestV2 }
 }
 
-function parseSubmitBody(body: unknown, version: 'v1' | 'v2'): SubmitParse {
+function parseSubmitV3(body: Row): SubmitParse {
+  if (body.contractVersion !== MP003_V3_CONTRACT.version) {
+    return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
+  }
+  if (validateJobRequestV3(body).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
+  return { ok: true, request: body as unknown as JobRequestV3 }
+}
+
+function parseSubmitBody(body: unknown, version: 'v1' | 'v2' | 'v3'): SubmitParse {
   if (!isRecord(body)) return { ok: false, code: 'INVALID_REQUEST' }
+  if (version === 'v3') return parseSubmitV3(body)
   if (version === 'v2') return parseSubmitV2(body)
   if (body.contractVersion !== MP003_V1_CONTRACT.version) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
@@ -70,7 +90,7 @@ function replayExisting(ctx: SimulatorHttp, existing: SimulatedExecution, digest
 
 function persistExecution(
   state: SimulatorState,
-  request: FrameRequestV2,
+  request: SimulatedRequest,
   digest: string,
 ): SimulatedExecution {
   const execution = createExecutionRecord(request, digest, new Date().toISOString())
@@ -79,13 +99,13 @@ function persistExecution(
   return execution
 }
 
-function scopeKeyOf(context: Row, idempotencyKey: string): string {
+function scopeKeyOf(context: Row, idempotencyKey: string, operation = 'media.frame'): string {
   return keyOf({
     clientId: String(context.clientId),
     environment: typeof context.environment === 'string' ? context.environment : '',
     tenantId: String(context.tenantId),
     ownerNamespace: String(context.namespace),
-    operation: 'media.frame',
+    operation,
     idempotencyKey,
   })
 }
@@ -95,7 +115,7 @@ function dropSubmit(ctx: SimulatorHttp): void {
   ctx.request.socket.destroy()
 }
 
-export function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2'): void {
+export function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): void {
   const caller = executionCallerCheck(ctx.request)
   if (!caller.ok) {
     rejectHttp(ctx, caller.status, caller.code)
@@ -112,7 +132,11 @@ export function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2'): void {
     return
   }
   if (respondSubmitFault(ctx)) return
-  const scopeKey = scopeKeyOf(normalized.context as unknown as Row, normalized.idempotencyKey)
+  const scopeKey = scopeKeyOf(
+    normalized.context as unknown as Row,
+    normalized.idempotencyKey,
+    normalized.operation,
+  )
   const digest = requestSemanticDigest(normalized)
   const drop = ctx.state.faults.submitDrop.shift()
   if (drop === 'before-persist') {
@@ -149,7 +173,7 @@ function parseLookupV2(body: Row): LookupParse {
   if (typeof body.idempotencyKey !== 'string' || body.idempotencyKey.length === 0) {
     return { ok: false, code: 'INVALID_REQUEST' }
   }
-  return { ok: true, context: body.context, idempotencyKey: body.idempotencyKey }
+  return { ok: true, context: body.context, idempotencyKey: body.idempotencyKey, operation: 'media.frame' }
 }
 
 function parseLookupV1(body: Row): LookupParse {
@@ -168,11 +192,38 @@ function parseLookupV1(body: Row): LookupParse {
   ) {
     return { ok: false, code: 'INVALID_REQUEST' }
   }
-  return { ok: true, context: body.context, idempotencyKey: body.idempotencyKey }
+  return { ok: true, context: body.context, idempotencyKey: body.idempotencyKey, operation: 'media.frame' }
 }
 
-function parseLookupBody(body: unknown, version: 'v1' | 'v2'): LookupParse {
+function parseLookupV3(body: Row): LookupParse {
+  const allowed = ['contractVersion', 'context', 'idempotencyKey', 'operation']
+  const present = allowed.every((key) => Object.hasOwn(body, key))
+  if (!present || Object.keys(body).some((key) => !allowed.includes(key))) {
+    return { ok: false, code: 'INVALID_REQUEST' }
+  }
+  if (body.contractVersion !== MP003_V3_CONTRACT.version) {
+    return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
+  }
+  if (
+    typeof body.operation !== 'string' ||
+    !(MEDIA_V3_OPERATIONS as readonly string[]).includes(body.operation) ||
+    !isRecord(body.context) ||
+    typeof body.idempotencyKey !== 'string' ||
+    body.idempotencyKey.length === 0
+  ) {
+    return { ok: false, code: 'INVALID_REQUEST' }
+  }
+  return {
+    ok: true,
+    context: body.context,
+    idempotencyKey: body.idempotencyKey,
+    operation: body.operation,
+  }
+}
+
+function parseLookupBody(body: unknown, version: 'v1' | 'v2' | 'v3'): LookupParse {
   if (!isRecord(body)) return { ok: false, code: 'INVALID_REQUEST' }
+  if (version === 'v3') return parseLookupV3(body)
   return version === 'v2' ? parseLookupV2(body) : parseLookupV1(body)
 }
 
@@ -191,7 +242,22 @@ function respondLookupFault(ctx: SimulatorHttp): boolean {
   return true
 }
 
-export function handleLookup(ctx: SimulatorHttp, version: 'v1' | 'v2'): void {
+function sendLookupMissing(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): void {
+  if (version === 'v1') {
+    rejectHttp(ctx, 404, 'NOT_FOUND')
+    return
+  }
+  ctx.state.log('POST', ctx.path, 204, ctx.body, ctx.request)
+  sendJson(ctx.response, 204)
+}
+
+function lookupViewOf(execution: SimulatedExecution, version: 'v1' | 'v2' | 'v3'): unknown {
+  if (version === 'v3') return v3View(execution)
+  if (version === 'v2') return v2View(execution)
+  return v1View(execution)
+}
+
+export function handleLookup(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): void {
   const caller = executionCallerCheck(ctx.request)
   if (!caller.ok) {
     rejectHttp(ctx, caller.status, caller.code)
@@ -207,17 +273,12 @@ export function handleLookup(ctx: SimulatorHttp, version: 'v1' | 'v2'): void {
     return
   }
   if (respondLookupFault(ctx)) return
-  const executionId = ctx.state.byKey.get(scopeKeyOf(parsed.context, parsed.idempotencyKey))
+  const executionId = ctx.state.byKey.get(scopeKeyOf(parsed.context, parsed.idempotencyKey, parsed.operation))
   const execution = executionId === undefined ? undefined : ctx.state.executions.get(executionId)
   if (execution === undefined) {
-    if (version === 'v2') {
-      ctx.state.log('POST', ctx.path, 204, ctx.body, ctx.request)
-      sendJson(ctx.response, 204)
-    } else {
-      rejectHttp(ctx, 404, 'NOT_FOUND')
-    }
+    sendLookupMissing(ctx, version)
     return
   }
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
-  sendJson(ctx.response, 200, version === 'v2' ? v2View(execution) : v1View(execution))
+  sendJson(ctx.response, 200, lookupViewOf(execution, version))
 }

@@ -249,3 +249,131 @@ test('探测、续签、用量与限流响应均可校验', () => {
   expect(usageValid({ ...usage.reserved!.value, quantity: -1 })).toBe(false)
   expect(v2.paths['/v2/media/frame-jobs']!.post!.responses['429']).toBeDefined()
 })
+
+const v3Path = 'contracts/mp-003-v3/openapi.json'
+const v3 = (await SwaggerParser.validate(v3Path, { resolve: { external: false } })) as unknown as typeof doc
+test('0.3.0 通用媒体任务固定摘要、样例与操作参数化一致', () => {
+  expect(JSON.parse(readFileSync('contracts/mp-003-v3/pin.json', 'utf8'))).toEqual({
+    version: '0.3.0',
+    sha256: createHash('sha256').update(readFileSync(v3Path)).digest('hex'),
+  })
+  expect(v3.info.version).toBe('0.3.0')
+  for (const methods of Object.values(v3.paths)) {
+    for (const op of Object.values(methods)) {
+      const bodies = Object.entries(op.responses)
+        .filter(([status]) => status !== '204')
+        .map(([, body]) => body)
+      if (op.requestBody) bodies.push(op.requestBody)
+      for (const body of bodies) {
+        const json = body.content['application/json']
+        const validate = ajv.compile(json.schema)
+        expect(Object.keys(json.examples).length).toBeGreaterThan(0)
+        for (const { value } of Object.values(json.examples))
+          expect(validate(value), ajv.errorsText(validate.errors)).toBe(true)
+      }
+    }
+  }
+  const jobs = v3.paths['/v3/media/jobs']!.post!.requestBody!.content['application/json'].examples
+  expect(Object.keys(jobs).sort()).toEqual(['audioM4a', 'concatCopy', 'concatTranscode', 'crop', 'transcode'])
+})
+test('0.3.0 通用任务不按工作台分支，输出、授权数量与媒体约束由字段声明', () => {
+  const job = ajv.compile(v3.components.schemas.JobRequest!)
+  const inputs = v3.paths['/v3/media/jobs']!.post!.requestBody!.content['application/json'].examples
+  for (const { value } of Object.values(inputs)) expect(job(value)).toBe(true)
+  const concat = inputs.concatCopy!.value as {
+    transfer: { readGrants: Record<string, unknown>[]; writeGrant: Record<string, unknown> }
+    output: Record<string, unknown>
+  }
+  expect(
+    job({ ...concat, transfer: { ...concat.transfer, readGrants: concat.transfer.readGrants.slice(0, 1) } }),
+  ).toBe(false)
+  const wav = structuredClone(inputs.audioM4a!.value) as unknown as {
+    output: Record<string, unknown>
+    transfer: { writeGrant: Record<string, unknown> }
+  }
+  wav.output = { format: 'wav', bitrateKbps: 128 }
+  wav.transfer.writeGrant.contentType = 'audio/wav'
+  expect(job(wav)).toBe(false)
+  wav.output = { format: 'wav' }
+  expect(job(wav)).toBe(true)
+  const oddCrop = structuredClone(inputs.crop!.value) as unknown as {
+    output: { region: { width: number } }
+  }
+  oddCrop.output.region.width = 641
+  expect(job(oddCrop)).toBe(false)
+  const transcode = structuredClone(inputs.transcode!.value) as unknown as {
+    output: { format: string; width: number; height: number; fps: number; fit: string }
+  }
+  transcode.output.width = 1279
+  transcode.output.fps = 0
+  expect(job(transcode)).toBe(false)
+  transcode.output = { format: 'mp4', width: 1280, height: 720, fps: 30, fit: 'stretch' }
+  expect(job(transcode)).toBe(true)
+  const audioAsFrame = { ...structuredClone(inputs.audioM4a!.value), operation: 'media.frame' }
+  expect(job(audioAsFrame)).toBe(false)
+  const productBranch = { ...structuredClone(inputs.crop!.value), workbench: 'cy' }
+  expect(job(productBranch)).toBe(false)
+  expect(JSON.stringify(v3.components.schemas.JobRequest)).not.toMatch(
+    /workbench|productName|wb:cy|wb:ic|wb:jm/u,
+  )
+})
+test('0.3.0 回执、探测与续签约束匹配真实时基、方向与多输入顺序', () => {
+  const output = ajv.compile(v3.components.schemas.MediaOutput!)
+  const result = v3.paths['/v3/executions/{id}']!.get!.responses['200']!.content['application/json'].examples
+  const success = result.succeeded!.value as {
+    executionId: string
+    status: string
+    progress: number
+    usageId: string
+    assetVersionId: string
+    output: Record<string, unknown>
+  }
+  expect(output(success.output)).toBe(true)
+  expect(output({ ...success.output, contentType: 'audio/mp4' })).toBe(false)
+  expect(output({ ...success.output, sourceObjectVersions: [] })).toBe(false)
+  expect(output({ ...success.output, durationPts: 0 })).toBe(false)
+  const audioOutput = structuredClone(success.output)
+  delete audioOutput.width
+  delete audioOutput.height
+  audioOutput.format = 'm4a'
+  audioOutput.contentType = 'audio/mp4'
+  expect(output(audioOutput)).toBe(true)
+  const execution = ajv.compile(v3.components.schemas.Execution!)
+  expect(execution(success)).toBe(true)
+  for (const invalid of [
+    { ...success, error: { code: 'FAILED', traceId: 't', retryable: false } },
+    { ...success, progress: 5 },
+    { ...success, output: undefined },
+  ])
+    expect(execution(invalid)).toBe(false)
+  const probe = ajv.compile(v3.components.schemas.ProbeResult!)
+  const probeValue =
+    v3.paths['/v3/media/probe']!.post!.responses['200']!.content['application/json'].examples.probe!.value
+  expect(probe(probeValue)).toBe(true)
+  expect(probe({ ...probeValue, rotation: 45 })).toBe(false)
+  expect(probe({ ...probeValue, endConfirmed: false, endReason: 'missing_duration' })).toBe(true)
+  const renewRequest = ajv.compile(v3.components.schemas.RenewRequest!)
+  const renew = v3.paths['/v3/executions/{id}/renew']!.post!.requestBody!.content['application/json'].examples
+    .renew!.value as {
+    transfer: { readGrants: Record<string, unknown>[] }
+  }
+  expect(renewRequest(renew)).toBe(true)
+  expect(
+    renewRequest({
+      ...renew,
+      transfer: {
+        ...renew.transfer,
+        readGrants: [renew.transfer.readGrants[0], renew.transfer.readGrants[0]],
+      },
+    }),
+  ).toBe(true)
+  expect(
+    renewRequest({
+      ...renew,
+      transfer: {
+        ...renew.transfer,
+        readGrants: Array.from({ length: 9 }, () => renew.transfer.readGrants[0]),
+      },
+    }),
+  ).toBe(false)
+})

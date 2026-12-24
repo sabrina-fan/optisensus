@@ -1,4 +1,64 @@
-import { createHash } from 'node:crypto'
+import {
+  canonicalJson,
+  isRecord,
+  nonEmpty,
+  sha256Hex,
+  type MediaTime,
+  type OutputSpec,
+  type PlatformContext,
+  type SelectionPolicy,
+} from './mp-003-contract-common.ts'
+import {
+  MP003_V3_CONTRACT,
+  requestSemanticDigestV3,
+  type JobRequestV3,
+  type LookupOutcomeV3,
+} from './mp-003-contract-v3.ts'
+
+export {
+  canonicalJson,
+  sha256Hex,
+  type MediaTime,
+  type OutputSizing,
+  type OutputSpec,
+  type PlatformContext,
+  type SelectionPolicy,
+} from './mp-003-contract-common.ts'
+export {
+  MP003_V3_CONTRACT,
+  MP003_V3_PATHS,
+  MP003_V3_SDK_LOCK,
+  parseExecutionV3,
+  requestSemanticDigestV3,
+  type AudioExtractJobRequestV3,
+  type ConcatJobRequestV3,
+  type ConcatOutputV3,
+  type CropJobRequestV3,
+  type CropRegionV3,
+  type ExecutionV3,
+  type JobRequestV3,
+  type LookupOutcomeV3,
+  type LookupRequestV3,
+  type MediaTransferSpecV3,
+  type MediaV3ContentType,
+  type ProbeRequestV3,
+  type ProbeResultV3,
+  type ReadGrantV3,
+  type RenewRequestV3,
+  type TranscodeJobRequestV3,
+  type WriteGrantV3,
+} from './mp-003-contract-v3.ts'
+export {
+  validateFrameRequestV1,
+  validateFrameRequestV2,
+  validateOutputForRequest,
+} from './mp-003-validation.ts'
+export {
+  validateJobRequestV3,
+  validateMediaOutputForRequest,
+  validateProbeRequestV3,
+  validateRenewRequestV3,
+} from './mp-003-validation-v3.ts'
 
 export const MP003_CONTRACT = {
   version: '0.2.0',
@@ -29,37 +89,6 @@ export const MP003_PATHS = {
   usage: (usageId: string) => `/v2/usage/${encodeURIComponent(usageId)}`,
   events: (id: string, after = 0) => `/v2/executions/${encodeURIComponent(id)}/events?after=${after}`,
 } as const
-
-export type PlatformContext = {
-  readonly clientId: string
-  readonly environment: string
-  readonly tenantId: string
-  readonly namespace: string
-  readonly actorId: string
-  readonly traceId: string
-}
-
-export type MediaTime = {
-  readonly pts: number
-  readonly timeBaseNumerator: number
-  readonly timeBaseDenominator: number
-}
-
-export type SelectionPolicy =
-  | { readonly strategy: 'timestamp'; readonly point: MediaTime }
-  | { readonly strategy: 'head' }
-  | { readonly strategy: 'tail' }
-
-export type OutputSizing =
-  | { readonly mode: 'long-edge'; readonly maxLongEdge: number }
-  | { readonly mode: 'box'; readonly maxWidth: number; readonly maxHeight: number }
-  | { readonly mode: 'source' }
-
-export type OutputSpec = {
-  readonly format: 'jpeg' | 'png'
-  readonly sizing: OutputSizing
-  readonly quality?: number
-}
 
 type ReadGrant = {
   readonly role: 'source'
@@ -140,7 +169,7 @@ export type LookupAction =
       readonly reason: 'lookup-404' | 'timeout-or-unavailable' | 'invalid-response'
     }
 
-export function nextActionForLookup(outcome: LookupOutcome): LookupAction {
+export function nextActionForLookup(outcome: LookupOutcome | LookupOutcomeV3): LookupAction {
   if (outcome.kind === 'found') return { action: 'adopt', executionId: outcome.execution.executionId }
   if (outcome.kind === 'authoritative-not-accepted') return { action: 'resubmit-original-key' }
   if (outcome.kind === 'not-found') return { action: 'manual-review', reason: 'lookup-404' }
@@ -148,41 +177,8 @@ export function nextActionForLookup(outcome: LookupOutcome): LookupAction {
   return { action: 'manual-review', reason: 'invalid-response' }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
-
-export {
-  validateFrameRequestV1,
-  validateFrameRequestV2,
-  validateOutputForRequest,
-} from './mp-003-validation.ts'
-
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (isRecord(value)) {
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, canonicalize(value[key])]),
-    )
-  }
-  return value
-}
-
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(canonicalize(value))
-}
-
-export function sha256Hex(value: string | Buffer): string {
-  return createHash('sha256').update(value).digest('hex')
-}
-
-export function requestSemanticDigest(request: FrameRequestV2): string {
+export function requestSemanticDigest(request: FrameRequestV2 | JobRequestV3): string {
+  if (request.contractVersion === MP003_V3_CONTRACT.version) return requestSemanticDigestV3(request)
   const semantic = {
     contractVersion: request.contractVersion,
     operation: request.operation,

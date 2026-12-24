@@ -17,7 +17,7 @@ import { expect, test } from 'vitest'
 const cliPath = fileURLToPath(new URL('./frame-baseline-verify.mts', import.meta.url))
 
 function copyProviderContracts(dir: string) {
-  for (const name of ['mp-003', 'mp-003-v2']) {
+  for (const name of ['mp-003', 'mp-003-v2', 'mp-003-v3']) {
     mkdirSync(join(dir, 'contracts', name), { recursive: true })
     copyFileSync(join('contracts', name, 'openapi.json'), join(dir, 'contracts', name, 'openapi.json'))
   }
@@ -127,7 +127,7 @@ function withCliWorkspace(check: (paths: { root: string; provider: string; out: 
       mkdirSync(dirname(join(root, rel)), { recursive: true })
       copyFileSync(rel, join(root, rel))
     }
-    for (const name of ['mp-003', 'mp-003-v2']) {
+    for (const name of ['mp-003', 'mp-003-v2', 'mp-003-v3']) {
       for (const dir of [root, provider]) {
         mkdirSync(join(dir, 'contracts', name), { recursive: true })
         for (const file of ['openapi.json', 'pin.json'])
