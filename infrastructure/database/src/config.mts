@@ -26,6 +26,7 @@ export type RuntimeConfig = {
   library: string
   gallery: string
   observability: string
+  jm: string
 }
 
 export type MigrationConfig = {
@@ -131,6 +132,7 @@ export function resolveRuntimeConfig(env: EnvRecord): RuntimeConfig {
     library: resolveRuntimeModule(env, 'library'),
     gallery: resolveRuntimeModule(env, 'gallery'),
     observability: resolveRuntimeModule(env, 'observability'),
+    jm: resolveRuntimeModule(env, 'jm'),
   }
 }
 

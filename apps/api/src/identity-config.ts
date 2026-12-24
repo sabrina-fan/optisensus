@@ -37,6 +37,7 @@ export type IdentityConfig = {
     libraryDatabaseUrl: string | undefined
     galleryDatabaseUrl: string | undefined
     observabilityDatabaseUrl: string | undefined
+    jmDatabaseUrl: string | undefined
   }
 }
 
@@ -228,7 +229,8 @@ function optionalModuleUrl(
     | 'delivery'
     | 'library'
     | 'gallery'
-    | 'observability',
+    | 'observability'
+    | 'jm',
 ): string | undefined {
   const raw = env[name]?.trim()
   if (!raw) return undefined
@@ -295,6 +297,7 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
         'OPTISENSUS_OBSERVABILITY_DATABASE_URL',
         'observability',
       ),
+      jmDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_JM_DATABASE_URL', 'jm'),
     },
   }
 }

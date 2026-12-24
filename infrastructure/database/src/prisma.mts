@@ -69,6 +69,13 @@ export type BusinessModels = {
   galleryTask: RecordDelegate
   galleryTaskItem: RecordDelegate
   observabilityRecord: RecordDelegate
+  jmLibrary: RecordDelegate
+  jmLibraryAsset: RecordDelegate
+  jmLibraryUpload: RecordDelegate
+  jmLibrarySetting: RecordDelegate
+  jmTask: RecordDelegate
+  jmTaskMedia: RecordDelegate
+  jmHoldOutbox: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -97,6 +104,7 @@ export type RuntimeDatabase = {
   library: BusinessModels
   gallery: BusinessModels
   observability: BusinessModels
+  jm: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -158,6 +166,7 @@ async function readRoles(
     library: await roleOf('library', clients.library),
     gallery: await roleOf('gallery', clients.gallery),
     observability: await roleOf('observability', clients.observability),
+    jm: await roleOf('jm', clients.jm),
   }
 }
 
@@ -192,6 +201,8 @@ async function connectRuntimeClients(
     connected.push(gallery)
     const observability = await connectGeneratedClient('business', config.observability)
     connected.push(observability)
+    const jm = await connectGeneratedClient('business', config.jm)
+    connected.push(jm)
     return {
       clients: {
         auth,
@@ -206,6 +217,7 @@ async function connectRuntimeClients(
         library,
         gallery,
         observability,
+        jm,
       },
       connected,
     }
@@ -237,6 +249,7 @@ const ROLE_SELECTORS: Readonly<Record<RuntimeRole, (db: RuntimeDatabase) => obje
   library_app: (db) => db.library,
   gallery_app: (db) => db.gallery,
   observability_app: (db) => db.observability,
+  jm_app: (db) => db.jm,
 }
 
 export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {

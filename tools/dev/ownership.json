@@ -342,6 +342,55 @@
       "table": "observability_records",
       "model": "observabilityRecord",
       "role": "observability_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_libraries",
+      "model": "jmLibrary",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_library_assets",
+      "model": "jmLibraryAsset",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_library_uploads",
+      "model": "jmLibraryUpload",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_library_settings",
+      "model": "jmLibrarySetting",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_tasks",
+      "model": "jmTask",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_task_media",
+      "model": "jmTaskMedia",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_hold_outbox",
+      "model": "jmHoldOutbox",
+      "role": "jm_app"
     }
   ],
   "sources": {
@@ -401,6 +450,12 @@
     ],
     "platform/observability": [
       "apps/api/src/observability-store.ts"
+    ],
+    "platform/jm": [
+      "apps/api/src/jm-store.ts",
+      "apps/api/src/jm-store-library.ts",
+      "apps/api/src/jm-store-task.ts",
+      "apps/api/src/jm-store-outbox.ts"
     ]
   },
   "boundaries": {
@@ -419,7 +474,8 @@
       "infrastructure/database/src/fixture-auth.mts",
       "infrastructure/database/src/fixture-gallery.mts",
       "infrastructure/database/src/fixture-usage.mts",
-      "infrastructure/database/src/fixture-executor.mts"
+      "infrastructure/database/src/fixture-executor.mts",
+      "infrastructure/database/src/fixture-jm.mts"
     ],
     "test": [
       "infrastructure/database/support/",

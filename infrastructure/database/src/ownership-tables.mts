@@ -1,4 +1,5 @@
 import type { OwnedTable } from './role-types.mts'
+import { JM_OWNERSHIP } from './roles-jm.mts'
 import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 
 export const OWNERSHIP: readonly OwnedTable[] = [
@@ -355,4 +356,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'observabilityRecord',
     role: 'observability_app',
   },
+  ...JM_OWNERSHIP,
 ]

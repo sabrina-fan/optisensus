@@ -6,6 +6,7 @@ import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
+import { jmBatchRows, jmFixtureRows } from './fixture-jm.mts'
 import { libraryFixtureRows } from './fixture-library.mts'
 import { galleryFixtureRows } from './fixture-gallery.mts'
 import { promptFixtureRows } from './fixture-prompts.mts'
@@ -31,7 +32,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof galleryFixtureRows> &
   ReturnType<typeof promptFixtureRows> &
   ReturnType<typeof usageFixtureRows> &
-  ReturnType<typeof executorFixtureRows>
+  ReturnType<typeof executorFixtureRows> &
+  ReturnType<typeof jmFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -262,6 +264,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...promptFixtureRows(seed),
     ...usageFixtureRows(seed),
     ...executorFixtureRows(seed),
+    ...jmFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -329,6 +332,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.prompt_generation_snapshots': batch.business.promptGenerationSnapshots,
     ...usageBatchRows(batch.business),
     'business.observability_records': batch.business.observabilityRecords,
+    ...jmBatchRows(batch.business),
   }
 }
 

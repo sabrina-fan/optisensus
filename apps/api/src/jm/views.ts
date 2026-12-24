@@ -1,0 +1,247 @@
+import type { PlatformUpload } from '../platform-assets.client.ts'
+import type {
+  JmLibraryAssetRecord,
+  JmLibraryRecord,
+  JmLibraryUploadRecord,
+  JmMediaRole,
+  JmTaskMediaRecord,
+  JmTaskRecord,
+} from './types.ts'
+
+type JmMediaView = {
+  role: JmMediaRole
+  fileName: string
+  contentType: string
+  byteSize: number
+  sha256: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmLibraryView = {
+  id: string
+  name: string
+  purpose: JmLibraryRecord['purpose']
+  authorization: JmLibraryRecord['authorization']
+  assetRevision: number
+  ready: boolean
+  media: { person: JmMediaView | null; voice: JmMediaView | null }
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmLibraryTrashView = {
+  id: string
+  name: string
+  deletedAt: string
+}
+
+type JmTaskMediaView = {
+  role: JmMediaRole
+  fileName: string
+  contentType: string
+  byteSize: number
+  sha256: string
+  sourceLibraryId: string
+  sourceLibraryName: string
+  sourceLibraryRevision: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmTaskView = {
+  id: string
+  projectId: string
+  name: string
+  kind: JmTaskRecord['kind']
+  script: string
+  speed: number
+  budget: number
+  spent: number
+  segments: JmTaskRecord['segments']
+  libraryId: string | null
+  libraryName: string | null
+  materialRevision: string | null
+  media: { person: JmTaskMediaView | null; voice: JmTaskMediaView | null }
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmUploadView = {
+  uploadId: string
+  libraryId: string
+  role: JmMediaRole
+  status: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  retentionClass: string
+  partSizeBytes: number
+  partCount: number
+  uploadedParts: { partNumber: number; byteSize: number; sha256: string }[]
+  expiresAt: string
+  graceUntil: string
+  uploadGrant?: NonNullable<PlatformUpload['uploadGrant']>
+  versionId?: string
+}
+
+export type JmUploadRecordView = {
+  uploadId: string
+  libraryId: string
+  role: JmMediaRole
+  status: 'pending' | 'registered'
+  fileName: string
+  contentType: string
+  byteSize: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmReadGrantView = {
+  url: string
+  method: string
+  expiresAt: string
+  purpose: 'preview' | 'transfer'
+  versionId: string
+}
+
+function mediaView(asset: JmLibraryAssetRecord): JmMediaView {
+  return {
+    role: asset.role,
+    fileName: asset.fileName,
+    contentType: asset.contentType,
+    byteSize: asset.byteSize,
+    sha256: asset.sha256,
+    createdAt: asset.createdAt,
+    updatedAt: asset.updatedAt,
+  }
+}
+
+function mediaByRole<T extends { role: JmMediaRole }>(
+  assets: readonly T[],
+): { person: T | null; voice: T | null } {
+  return {
+    person: assets.find((asset) => asset.role === 'person') ?? null,
+    voice: assets.find((asset) => asset.role === 'voice') ?? null,
+  }
+}
+
+export function libraryView(
+  library: JmLibraryRecord,
+  assets: readonly JmLibraryAssetRecord[],
+): JmLibraryView {
+  const scoped = assets.filter((asset) => asset.libraryId === library.id)
+  const pair = mediaByRole(scoped)
+  return {
+    id: library.id,
+    name: library.name,
+    purpose: library.purpose,
+    authorization: library.authorization,
+    assetRevision: library.assetRevision,
+    ready: pair.person !== null && pair.voice !== null,
+    media: {
+      person: pair.person === null ? null : mediaView(pair.person),
+      voice: pair.voice === null ? null : mediaView(pair.voice),
+    },
+    createdAt: library.createdAt,
+    updatedAt: library.updatedAt,
+  }
+}
+
+export function trashView(library: JmLibraryRecord): JmLibraryTrashView {
+  if (library.deletedAt === null) throw new Error('JM 回收站记录缺少删除时间')
+  return { id: library.id, name: library.name, deletedAt: library.deletedAt }
+}
+
+function taskMediaView(media: JmTaskMediaRecord): JmTaskMediaView {
+  return {
+    role: media.role,
+    fileName: media.fileName,
+    contentType: media.contentType,
+    byteSize: media.byteSize,
+    sha256: media.sha256,
+    sourceLibraryId: media.sourceLibraryId,
+    sourceLibraryName: media.sourceLibraryName,
+    sourceLibraryRevision: media.sourceLibraryRevision,
+    createdAt: media.createdAt,
+    updatedAt: media.updatedAt,
+  }
+}
+
+export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]): JmTaskView {
+  const pair = mediaByRole(media.filter((entry) => entry.taskId === task.id))
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    name: task.name,
+    kind: task.kind,
+    script: task.script,
+    speed: task.speed,
+    budget: task.budget,
+    spent: task.spent,
+    segments: task.segments,
+    libraryId: task.libraryId,
+    libraryName: task.libraryName,
+    materialRevision: task.materialRevision,
+    media: {
+      person: pair.person === null ? null : taskMediaView(pair.person),
+      voice: pair.voice === null ? null : taskMediaView(pair.voice),
+    },
+    version: task.version,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+  }
+}
+
+export function uploadView(upload: PlatformUpload, role: JmMediaRole, libraryId: string): JmUploadView {
+  const grant = upload.uploadGrant
+  return {
+    uploadId: upload.uploadId,
+    libraryId,
+    role,
+    status: upload.status,
+    fileName: upload.fileName,
+    contentType: upload.contentType,
+    byteSize: upload.byteSize,
+    retentionClass: upload.retentionClass,
+    partSizeBytes: upload.partSizeBytes,
+    partCount: upload.partCount,
+    uploadedParts: upload.uploadedParts.map((part) => ({
+      partNumber: part.partNumber,
+      byteSize: part.byteSize,
+      sha256: part.sha256,
+    })),
+    expiresAt: upload.expiresAt,
+    graceUntil: upload.graceUntil,
+    ...(grant === undefined ? {} : { uploadGrant: grant }),
+    ...(upload.versionId === undefined ? {} : { versionId: upload.versionId }),
+  }
+}
+
+export function uploadRecordView(upload: JmLibraryUploadRecord): JmUploadRecordView {
+  return {
+    uploadId: upload.id,
+    libraryId: upload.libraryId,
+    role: upload.role,
+    status: upload.status,
+    fileName: upload.fileName,
+    contentType: upload.contentType,
+    byteSize: upload.byteSize,
+    createdAt: upload.createdAt,
+    updatedAt: upload.updatedAt,
+  }
+}
+
+export function readGrantView(
+  grant: { url: string; method: string; expiresAt: string; purpose: string; versionId: string },
+  purpose: 'preview' | 'transfer',
+): JmReadGrantView {
+  return {
+    url: grant.url,
+    method: grant.method,
+    expiresAt: grant.expiresAt,
+    purpose,
+    versionId: grant.versionId,
+  }
+}

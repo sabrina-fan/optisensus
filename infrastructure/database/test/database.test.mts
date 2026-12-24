@@ -42,7 +42,7 @@ after(async () => {
 })
 
 test('从空库迁移、重复迁移不产生重复数据并读回合成记录', async () => {
-  assert.equal(expectedTotal(batch), 67)
+  assert.equal(expectedTotal(batch), 76)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)
@@ -70,6 +70,7 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
       library: 'library_app',
       gallery: 'gallery_app',
       observability: 'observability_app',
+      jm: 'jm_app',
     })
     await assertSeededReadback(db, batch)
   } finally {
@@ -94,6 +95,7 @@ test('启动入口以运行时角色读回合成记录', async () => {
     library: 'library_app',
     gallery: 'gallery_app',
     observability: 'observability_app',
+    jm: 'jm_app',
   })
   assert.deepEqual(output.counts, expectedTableCounts(batch))
 })
