@@ -337,6 +337,34 @@
       "role": "gallery_app"
     },
     {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_drafts",
+      "model": "assetDraft",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_draft_versions",
+      "model": "assetDraftVersion",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_draft_references",
+      "model": "assetDraftReference",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_draft_render_requests",
+      "model": "assetDraftRenderRequest",
+      "role": "assets_app"
+    },
+    {
       "owner": "platform/observability",
       "schema": "business",
       "table": "observability_records",
@@ -420,7 +448,8 @@
       "apps/api/src/budget-access.ts",
       "apps/api/src/budget-lifecycle.ts",
       "apps/api/src/usage-store.ts",
-      "apps/api/src/executor-store.ts"
+      "apps/api/src/executor-store.ts",
+      "apps/api/src/draft-store.ts"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"
@@ -475,7 +504,8 @@
       "infrastructure/database/src/fixture-gallery.mts",
       "infrastructure/database/src/fixture-usage.mts",
       "infrastructure/database/src/fixture-executor.mts",
-      "infrastructure/database/src/fixture-jm.mts"
+      "infrastructure/database/src/fixture-jm.mts",
+      "infrastructure/database/src/fixture-drafts.mts"
     ],
     "test": [
       "infrastructure/database/support/",

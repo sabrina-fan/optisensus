@@ -18,6 +18,8 @@ import { PromptController } from './prompt-http.controller.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
 import { PromptService } from './prompt-http.service.js'
 import { DeliveryController } from './delivery.controller.js'
+import { DraftController } from './draft.controller.js'
+import { DraftService } from './draft.service.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
 import { ExecutorController } from './executor.controller.js'
@@ -70,6 +72,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     BookController,
     ImportsController,
     DeliveryController,
+    DraftController,
     LibraryController,
     TaskController,
     ExecutorController,
@@ -100,6 +103,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ImportsService,
     DeliveryDatabaseService,
     DeliveryService,
+    DraftService,
     LibraryDatabaseService,
     LibraryAssetGateway,
     LibraryService,

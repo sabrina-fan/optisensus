@@ -1,0 +1,92 @@
+'use client'
+
+import type { DraftAssetOption } from '../../../lib/draft-model.ts'
+
+function DraftRefOptionRow({
+  assetId,
+  label,
+  testId,
+  checked,
+  disabled,
+  onToggle,
+  extra,
+}: {
+  assetId: string
+  label: string
+  testId: string
+  checked: boolean
+  disabled: boolean
+  onToggle: (assetId: string) => void
+  extra?: boolean
+}) {
+  return (
+    <li>
+      <label className="draft-ref-option">
+        <input
+          type="checkbox"
+          data-testid={testId}
+          data-asset-id={assetId}
+          data-extra={extra ? 'true' : undefined}
+          checked={checked}
+          disabled={disabled}
+          onChange={() => onToggle(assetId)}
+        />
+        <span>{label}</span>
+      </label>
+    </li>
+  )
+}
+
+export function DraftRefPicker({
+  assets,
+  selected,
+  testId,
+  disabled,
+  onToggle,
+}: {
+  assets: readonly DraftAssetOption[]
+  selected: readonly string[]
+  testId: string
+  disabled: boolean
+  onToggle: (assetId: string) => void
+}) {
+  const knownIds = new Set(assets.map((asset) => asset.assetId))
+  const extraIds = selected.filter((assetId) => !knownIds.has(assetId))
+  return (
+    <fieldset className="draft-ref-picker" data-testid={`${testId}-picker`}>
+      <legend>选择已持有或可引用的素材</legend>
+      <p className="gallery-hint">断开中台时新增引用会标为待确认；已持有引用可直接随草稿保存供离线浏览。</p>
+      {assets.length === 0 && extraIds.length === 0 ? (
+        <p className="gallery-empty" data-testid={`${testId}-empty`}>
+          当前项目暂无可引用素材。
+        </p>
+      ) : (
+        <ul className="draft-ref-option-list">
+          {assets.map((asset) => (
+            <DraftRefOptionRow
+              key={asset.assetId}
+              assetId={asset.assetId}
+              label={asset.name}
+              testId={testId}
+              checked={selected.includes(asset.assetId)}
+              disabled={disabled}
+              onToggle={onToggle}
+            />
+          ))}
+          {extraIds.map((assetId) => (
+            <DraftRefOptionRow
+              key={assetId}
+              assetId={assetId}
+              label={`${assetId}（不在当前项目素材列表或已不可用）`}
+              testId={testId}
+              checked
+              disabled={disabled}
+              onToggle={onToggle}
+              extra
+            />
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  )
+}

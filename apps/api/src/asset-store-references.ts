@@ -2,6 +2,7 @@ import type { ConnectedBusinessClient } from '@optisensus/database'
 import { toReferenceRecord, type HoldOutboxRecord, type ReferenceRecord } from './asset-records.js'
 import { AssetStoreConflictError, insertOutbox, selectReference } from './asset-store-tx.js'
 import type {
+  CreatePendingReferenceInput,
   CreateReferenceInput,
   ReferenceKey,
   ReplaceReferenceInput,
@@ -39,6 +40,77 @@ async function createReference(
     },
   })
   return toReferenceRecord(row)
+}
+
+async function createPendingReference(
+  assetsClient: ConnectedBusinessClient,
+  input: CreatePendingReferenceInput,
+): Promise<ReferenceRecord> {
+  return assetsClient.$transaction(async (transaction) => {
+    const now = new Date()
+    const row = await transaction.assetReference.create({
+      data: {
+        id: input.id,
+        assetId: input.assetId,
+        versionLinkId: input.versionLinkId,
+        platformVersionId: input.platformVersionId,
+        projectId: input.projectId,
+        workspaceId: input.workspaceId,
+        ownerNamespace: input.ownerNamespace,
+        holderId: input.holderId,
+        state: 'pending_hold',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await insertOutbox(transaction, {
+      id: input.outboxId,
+      workspaceId: input.workspaceId,
+      ownerNamespace: input.ownerNamespace,
+      platformVersionId: input.platformVersionId,
+      holderId: input.holderId,
+      operation: 'acquire',
+    })
+    return toReferenceRecord(row)
+  })
+}
+
+async function activatePendingReference(
+  assetsClient: ConnectedBusinessClient,
+  ref: ReferenceKey,
+): Promise<ReferenceRecord | null> {
+  const updated = await assetsClient.assetReference.updateMany({
+    where: {
+      id: ref.referenceId,
+      projectId: ref.projectId,
+      assetId: ref.assetId,
+      workspaceId: ref.workspaceId,
+      ownerNamespace: ref.ownerNamespace,
+      state: 'pending_hold',
+    },
+    data: { state: 'active', updatedAt: new Date() },
+  })
+  if (updated.count === 0) return null
+  return selectReference(assetsClient, ref)
+}
+
+async function markPendingReselect(
+  assetsClient: ConnectedBusinessClient,
+  ref: ReferenceKey,
+): Promise<ReferenceRecord | null> {
+  const updated = await assetsClient.assetReference.updateMany({
+    where: {
+      id: ref.referenceId,
+      projectId: ref.projectId,
+      assetId: ref.assetId,
+      workspaceId: ref.workspaceId,
+      ownerNamespace: ref.ownerNamespace,
+      state: 'pending_hold',
+    },
+    data: { state: 'needs_reselect', updatedAt: new Date() },
+  })
+  if (updated.count === 0) return selectReference(assetsClient, ref)
+  return selectReference(assetsClient, ref)
 }
 
 async function setReferenceState(
@@ -182,7 +254,22 @@ export function referenceStoreOperations(assetsClient: ConnectedBusinessClient) 
       return rows.map(toReferenceRecord)
     },
 
+    async referenceByHolder(
+      holderId: string,
+      workspaceId: string,
+      ownerNamespace: string,
+    ): Promise<ReferenceRecord | null> {
+      const row = await assetsClient.assetReference.findFirst({
+        where: { holderId, workspaceId, ownerNamespace },
+      })
+      return row ? toReferenceRecord(row) : null
+    },
+
     createReference: (input: CreateReferenceInput) => createReference(assetsClient, input),
+    createPendingReference: (input: CreatePendingReferenceInput) =>
+      createPendingReference(assetsClient, input),
+    activatePendingReference: (ref: ReferenceKey) => activatePendingReference(assetsClient, ref),
+    markPendingReselect: (ref: ReferenceKey) => markPendingReselect(assetsClient, ref),
     setReferenceState: (ref: ReferenceKey, state: string) => setReferenceState(assetsClient, ref, state),
     replaceReference: (input: ReplaceReferenceInput) => replaceReference(assetsClient, input),
     releaseReference: (

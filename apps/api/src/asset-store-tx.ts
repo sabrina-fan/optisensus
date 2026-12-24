@@ -61,7 +61,7 @@ export async function insertOutbox(
       ownerNamespace: input.ownerNamespace,
       platformVersionId: input.platformVersionId,
       holderId: input.holderId,
-      operation: 'release',
+      operation: input.operation ?? 'release',
       status: 'pending',
       attempts: 0,
       createdAt: now,

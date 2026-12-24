@@ -1,6 +1,7 @@
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
 import {
+  AccessError,
   accessFail,
   canWriteRole,
   isIdentifier,
@@ -16,7 +17,13 @@ import type {
   WorkspaceRecord,
 } from './access-store.js'
 import { AssetDatabaseService } from './asset-database.service.js'
-import type { AssetRecord, ReferenceRecord, UploadIntentRecord, VersionLinkRecord } from './asset-records.js'
+import type {
+  AssetRecord,
+  HoldOutboxRecord,
+  ReferenceRecord,
+  UploadIntentRecord,
+  VersionLinkRecord,
+} from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { assetView, referenceView, versionView, type AssetRoute } from './asset-views.js'
 import { IdentityService } from './identity.service.js'
@@ -267,6 +274,41 @@ export class AssetKernel {
     }
   }
 
+  private async drainAcquire(context: AssetContext, row: HoldOutboxRecord): Promise<number> {
+    const reference = await context.assetStore.referenceByHolder(
+      row.holderId,
+      context.workspace.id,
+      context.entitlement.ownerNamespace,
+    )
+    if (!reference || reference.state !== 'pending_hold') {
+      await context.assetStore.markOutboxDone(row.id)
+      return 1
+    }
+    try {
+      await context.platform.acquireHold(this.caller(context), row.platformVersionId, row.holderId)
+      await context.assetStore.activatePendingReference({
+        referenceId: reference.id,
+        projectId: reference.projectId,
+        assetId: reference.assetId,
+        workspaceId: reference.workspaceId,
+        ownerNamespace: reference.ownerNamespace,
+      })
+      await context.assetStore.markOutboxDone(row.id)
+      return 1
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.code !== 'ASSET_VERSION_UNAVAILABLE') throw error
+      await context.assetStore.markPendingReselect({
+        referenceId: reference.id,
+        projectId: reference.projectId,
+        assetId: reference.assetId,
+        workspaceId: reference.workspaceId,
+        ownerNamespace: reference.ownerNamespace,
+      })
+      await context.assetStore.markOutboxDone(row.id)
+      return 1
+    }
+  }
+
   async drainOutbox(context: AssetContext): Promise<{ drained: number; pending: number }> {
     const rows = await context.assetStore.pendingOutbox(
       context.workspace.id,
@@ -276,6 +318,10 @@ export class AssetKernel {
     let pending = 0
     for (const row of rows) {
       try {
+        if (row.operation === 'acquire') {
+          drained += await this.drainAcquire(context, row)
+          continue
+        }
         await context.platform.releaseHold(this.caller(context), row.platformVersionId, row.holderId)
         await context.assetStore.markOutboxDone(row.id)
         drained += 1

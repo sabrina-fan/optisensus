@@ -29,7 +29,12 @@ export type ApiHttpTestEnvironment = {
   stop(): Promise<void>
 }
 
-function apiEnv(port: number, env: TestSpace['runtimeEnv'], platformUrl: string): NodeJS.ProcessEnv {
+function apiEnv(
+  port: number,
+  env: TestSpace['runtimeEnv'],
+  platformUrl: string,
+  draftAuthorizationTtlSeconds?: number,
+): NodeJS.ProcessEnv {
   return {
     ...process.env,
     NODE_ENV: 'production',
@@ -56,6 +61,9 @@ function apiEnv(port: number, env: TestSpace['runtimeEnv'], platformUrl: string)
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    ...(draftAuthorizationTtlSeconds === undefined
+      ? {}
+      : { OPTISENSUS_DRAFT_AUTHORIZATION_TTL_SECONDS: String(draftAuthorizationTtlSeconds) }),
   }
 }
 
@@ -63,6 +71,7 @@ export async function startApiHttpTestEnvironment(options: {
   batch: string
   label: string
   readGrantTtlSeconds?: number
+  draftAuthorizationTtlSeconds?: number
 }): Promise<ApiHttpTestEnvironment> {
   const platform = await startAssetsPlatformStub({
     ...identityConfig,
@@ -84,7 +93,7 @@ export async function startApiHttpTestEnvironment(options: {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, space.runtimeEnv, platform.url),
+    env: (port) => apiEnv(port, space.runtimeEnv, platform.url, options.draftAuthorizationTtlSeconds),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: options.label,
   })

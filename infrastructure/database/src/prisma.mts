@@ -38,6 +38,10 @@ export type BusinessModels = {
   assetVersionLink: RecordDelegate
   assetReference: RecordDelegate
   assetHoldOutbox: RecordDelegate
+  assetDraft: RecordDelegate
+  assetDraftVersion: RecordDelegate
+  assetDraftReference: RecordDelegate
+  assetDraftRenderRequest: RecordDelegate
   businessTask: RecordDelegate
   businessTaskIntent: RecordDelegate
   businessTaskOutbox: RecordDelegate

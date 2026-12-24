@@ -1077,3 +1077,82 @@ model JmHoldOutbox {
   @@map("jm_hold_outbox")
   @@schema("business")
 }
+
+model AssetDraft {
+  id                     String    @id
+  workspaceId            String    @map("workspace_id")
+  ownerNamespace         String    @map("owner_namespace")
+  workbench              String
+  projectId              String    @map("project_id")
+  title                  String
+  currentVersion         Int       @default(1) @map("current_version")
+  publishedVersion       Int?      @map("published_version")
+  publishedAt            DateTime? @map("published_at")
+  authorizationState     String    @default("active") @map("authorization_state")
+  authorizationExpiresAt DateTime  @map("authorization_expires_at")
+  createdByUserId        String    @map("created_by_user_id")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, updatedAt], map: "asset_drafts_scope_updated_idx")
+  @@map("asset_drafts")
+  @@schema("business")
+}
+
+model AssetDraftVersion {
+  id              String   @id
+  draftId         String   @map("draft_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  version         Int
+  title           String
+  text            String
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([draftId, version], map: "asset_draft_versions_draft_version_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, draftId], map: "asset_draft_versions_scope_idx")
+  @@map("asset_draft_versions")
+  @@schema("business")
+}
+
+model AssetDraftReference {
+  id             String   @id
+  draftId        String   @map("draft_id")
+  draftVersionId String   @map("draft_version_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  projectId      String   @map("project_id")
+  position       Int
+  assetId        String   @map("asset_id")
+  referenceId    String   @map("reference_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([draftVersionId, position], map: "asset_draft_references_version_position_key")
+  @@unique([draftVersionId, assetId], map: "asset_draft_references_version_asset_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, draftId], map: "asset_draft_references_scope_idx")
+  @@map("asset_draft_references")
+  @@schema("business")
+}
+
+model AssetDraftRenderRequest {
+  id              String   @id
+  draftId         String   @map("draft_id")
+  draftVersionId  String   @map("draft_version_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  requestKey      String   @map("request_key")
+  status          String   @default("queued")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([draftId, requestKey], map: "asset_draft_render_requests_draft_key_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, draftId], map: "asset_draft_render_requests_scope_idx")
+  @@map("asset_draft_render_requests")
+  @@schema("business")
+}
