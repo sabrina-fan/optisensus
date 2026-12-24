@@ -8,12 +8,6 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-export function parseNumberInput(raw: string): number | null {
-  if (raw.trim().length === 0) return null
-  const value = Number(raw)
-  return Number.isFinite(value) ? value : null
-}
-
 export function normalizeTrimRange(duration: number, next: TrimRange, minSpan = MIN_TRIM_SPAN): TrimRange {
   if (duration <= 0) return { start: 0, end: 0 }
   const span = Math.min(minSpan, duration)

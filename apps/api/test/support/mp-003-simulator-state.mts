@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http'
 import { headerString } from './mp-003-simulator-shared.mts'
 import type {
   Mp003SimulatorOptions,
+  FrameFixture,
   ProbeFixture,
   Row,
   SimulatedExecution,
@@ -17,6 +18,7 @@ export type SimulatorState = {
   readonly faults: SimulatorFaults
   readonly probes: Map<string, ProbeFixture>
   readonly transcodeFixtures: Map<string, TranscodeFixture>
+  readonly frameFixtures: Map<string, FrameFixture>
   readonly allowLoopbackHttpGrants: boolean
   eventSeq: number
   reverseEvents: boolean
@@ -42,6 +44,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
     faults,
     probes: new Map(),
     transcodeFixtures: new Map(),
+    frameFixtures: new Map(),
     allowLoopbackHttpGrants: options.allowLoopbackHttpGrants === true,
     eventSeq: 0,
     reverseEvents: false,

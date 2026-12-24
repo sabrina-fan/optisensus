@@ -61,6 +61,8 @@ export type PreviewWebServices = {
   projectId: string
   assetId: string
   versionId: string
+  referenceId: string
+  accountCookie: string
   sourceSha256: string
   proxySha256: string
   close: () => Promise<void>
@@ -196,7 +198,7 @@ async function uploadSourceVideo(
   workspaceId: string,
   projectId: string,
   bytes: Buffer,
-): Promise<{ assetId: string; versionId: string }> {
+): Promise<{ assetId: string; versionId: string; referenceId: string }> {
   const base = `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/projects/${projectId}/assets`
   const started = await fetch(`${apiBase}${base}/uploads`, {
     method: 'POST',
@@ -238,8 +240,14 @@ async function uploadSourceVideo(
   const body = (await completed.json()) as {
     asset: { id: string }
     version: { versionId: string }
+    reference?: { id: string }
   }
-  return { assetId: body.asset.id, versionId: body.version.versionId }
+  assert.ok(body.reference?.id, '上传完成响应应包含素材引用')
+  return {
+    assetId: body.asset.id,
+    versionId: body.version.versionId,
+    referenceId: body.reference.id,
+  }
 }
 
 function configureFixtures(simulator: Mp003Simulator, versionId: string, proxyBytes: Buffer): void {
@@ -306,7 +314,10 @@ async function startPlatformStack(): Promise<PlatformStack> {
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
   const gateway = await startPlatformGateway({
-    routes: [{ prefix: '/v3/', target: simulator.url }],
+    routes: [
+      { prefix: '/v3/', target: simulator.url },
+      { prefix: '/v2/', target: simulator.url },
+    ],
     fallback: platform.url,
   })
   return { platform, simulator, gateway }
@@ -351,6 +362,8 @@ export async function startPreviewWebServices(): Promise<PreviewWebServices> {
       projectId: project.id,
       assetId: uploaded.assetId,
       versionId: uploaded.versionId,
+      referenceId: uploaded.referenceId,
+      accountCookie: account.cookie,
       sourceSha256: sha256Of(sourceBytes),
       proxySha256: sha256Of(proxyBytes),
       close: async () => {

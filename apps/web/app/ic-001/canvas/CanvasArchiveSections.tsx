@@ -98,22 +98,41 @@ export function MediaSection({ media }: { media: CanvasMediaSummary[] }) {
   )
 }
 
+function frameMarkerText(node: CanvasNode): string | undefined {
+  if (node.metadata.derivedKind !== 'video-frame') return undefined
+  const frameIndex = node.metadata.frameIndex
+  const timeSeconds = node.metadata.timeSeconds
+  const fps = node.metadata.fps
+  return ` · 帧 ${String(frameIndex)} · ${String(timeSeconds)} 秒 · ${String(fps)} fps`
+}
+
 export function NodesSection({ nodes }: { nodes: CanvasNode[] }) {
   return (
     <section className={styles.subPanel} data-testid="canvas-nodes-section">
       <h3>节点（{nodes.length}）</h3>
       <ul className={styles.nodeList}>
-        {nodes.map((node) => (
-          <li
-            key={node.id}
-            className={styles.nodeChip}
-            data-testid="canvas-node"
-            data-node-id={node.id}
-            data-node-type={node.type}
-          >
-            <span className={styles.mono}>{node.id}</span> · {node.type} · {node.title}
-          </li>
-        ))}
+        {nodes.map((node) => {
+          const frameText = frameMarkerText(node)
+          return (
+            <li
+              key={node.id}
+              className={styles.nodeChip}
+              data-testid="canvas-node"
+              data-node-id={node.id}
+              data-node-type={node.type}
+              data-frame-index={
+                node.metadata.derivedKind === 'video-frame' ? String(node.metadata.frameIndex) : ''
+              }
+              data-frame-time={
+                node.metadata.derivedKind === 'video-frame' ? String(node.metadata.timeSeconds) : ''
+              }
+              data-mime-type={typeof node.metadata.mimeType === 'string' ? node.metadata.mimeType : ''}
+            >
+              <span className={styles.mono}>{node.id}</span> · {node.type} · {node.title}
+              {frameText ? <span className={styles.frameTag}>{frameText}</span> : null}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

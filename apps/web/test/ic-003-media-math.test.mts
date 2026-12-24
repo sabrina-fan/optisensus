@@ -6,6 +6,7 @@ import {
   offsetMilliseconds,
   selectionTimeline,
   trimFrameRange,
+  validateTrimInput,
 } from '../app/ic-003/media-lab/timing.ts'
 import { maskPixelCount, toNaturalPoint } from '../app/ic-003/media-lab/mask-math.ts'
 import { inspectPcmWav, slicePcmWav } from '../app/ic-003/media-lab/wav.ts'
@@ -90,6 +91,34 @@ test('帧区间与取帧语义：CFR30 0.50～1.50 为 15～44，CFR25 0.750 为
   assert.equal(lastVideoFrameIndex(25, 0.8), 19)
   assert.equal(lastVideoFrameIndex(30, 2), 59)
   assert.throws(() => trimFrameRange(0.5, 0.5, 30), /时长|区间|时间/)
+})
+
+test('裁剪时间输入严格校验非法范围并保留原选区', () => {
+  assert.deepEqual(validateTrimInput({ start: 0.5, end: 1.5 }, 'start', '0.50', 3.2), {
+    ok: true,
+    range: { start: 0.5, end: 1.5 },
+  })
+  assert.deepEqual(validateTrimInput({ start: 0.5, end: 1.5 }, 'end', '2.00', 3.2), {
+    ok: true,
+    range: { start: 0.5, end: 2 },
+  })
+  const cases: readonly [string, 'start' | 'end', string, RegExp][] = [
+    ['', 'end', '3.2', /有限数字/],
+    ['x', 'start', '3.2', /有限数字/],
+    ['Infinity', 'end', '3.2', /有限数字/],
+    ['-0.1', 'start', '3.2', /不能为负/],
+    ['1.5', 'start', '3.2', /必须早于结束时间/],
+    ['3.5', 'end', '3.2', /不能超过媒体时长/],
+    ['1.2', 'start', '3.2', /至少 0\.50 秒/],
+    ['0.8', 'end', '3.2', /至少 0\.50 秒/],
+  ]
+  for (const [raw, field, duration, pattern] of cases) {
+    const result = validateTrimInput({ start: 0.5, end: 1.5 }, field, raw, Number(duration))
+    assert.equal(result.ok, false, `${field}=${raw}`)
+    if (!result.ok) assert.match(result.reason, pattern)
+  }
+  const tooShort = validateTrimInput({ start: 0, end: 0.4 }, 'end', '0.40', 0.4)
+  assert.deepEqual(tooShort, { ok: true, range: { start: 0, end: 0.4 } })
 })
 
 test('选区时间线裁剪字幕并计算音画偏移', () => {

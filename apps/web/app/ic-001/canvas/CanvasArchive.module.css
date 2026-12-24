@@ -467,3 +467,60 @@
   border: 1px solid #e4b2a9;
   border-radius: 6px;
 }
+
+.frameControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.frameField {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #44546a;
+}
+
+.errorText {
+  margin: 0;
+  font-size: 13px;
+  color: #b12a1b;
+}
+
+.frameResult {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: #f7fafc;
+  border: 1px solid #d6e0ea;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.frameResult > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.frameResult dt {
+  color: #526477;
+}
+
+.frameResult dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.frameDigest dd {
+  font-size: 11px;
+}
+
+.frameTag {
+  color: #1c4f9c;
+  font-weight: 600;
+}

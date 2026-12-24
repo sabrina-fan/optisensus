@@ -73,6 +73,13 @@ export class CanvasController {
     )
   }
 
+  @Post(`${base}/:canvasId/media/frame`)
+  captureCanvasFrame(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.captureCanvasFrame(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
   @Patch(`${base}/:canvasId`)
   renameCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

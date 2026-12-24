@@ -40,6 +40,8 @@ async function verifyVideoSelection(page: Page): Promise<void> {
     /输出（本机模拟）：CFR30 帧 15–44（30 帧）· 时长 1\.00 s/,
   )
 
+  await verifyVideoInvalidRanges(page)
+
   const trackBox = await page.getByTestId('video-trim-timeline').boundingBox()
   assert.ok(trackBox)
   await dragBy(page, 'video-trim-timeline-start', trackBox.width * (0.25 / duration))
@@ -54,6 +56,31 @@ async function verifyVideoSelection(page: Page): Promise<void> {
   await waitAttr(page, 'video-trim-selection', 'start', '0.50')
   await waitAttr(page, 'video-trim-output-info', 'first', '15')
   await waitAttr(page, 'video-trim-output-info', 'last', '44')
+}
+
+async function verifyVideoInvalidRanges(page: Page): Promise<void> {
+  await page.getByTestId('video-end-input').fill('2.50')
+  await waitAttr(page, 'video-status', 'state', 'error')
+  assert.match(await text(page, 'video-status'), /拒绝裁剪范围：结束时间不能超过媒体时长/)
+  assert.equal(await attr(page, 'video-trim-selection', 'start'), '0.50')
+  assert.equal(await attr(page, 'video-trim-selection', 'end'), '1.50')
+  assert.equal(await attr(page, 'video-trim-output-info', 'first'), '15')
+  assert.equal(await attr(page, 'video-trim-output-info', 'last'), '44')
+  await page.getByTestId('video-start-input').fill('1.60')
+  await waitText(page, 'video-status', '开始时间必须早于结束时间')
+  assert.equal(await attr(page, 'video-trim-selection', 'start'), '0.50')
+  assert.equal(await attr(page, 'video-trim-selection', 'end'), '1.50')
+  await page.getByTestId('video-start-input').fill('1.20')
+  await waitText(page, 'video-status', '裁剪区间至少 0.50 秒')
+  await page.getByTestId('video-end-input').fill('')
+  await waitText(page, 'video-status', '必须是有限数字')
+  assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 0)
+  await page.getByTestId('video-end-input').fill('1.40')
+  await waitAttr(page, 'video-status', 'state', 'idle')
+  await waitAttr(page, 'video-trim-selection', 'end', '1.40')
+  await page.getByTestId('video-end-input').fill('1.50')
+  await waitAttr(page, 'video-trim-selection', 'start', '0.50')
+  await waitAttr(page, 'video-trim-selection', 'end', '1.50')
 }
 
 async function verifyVideoPlayback(page: Page): Promise<void> {

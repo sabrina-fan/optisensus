@@ -61,6 +61,52 @@ function roundMillis(value: number): number {
   return Math.round(value * 1000) / 1000
 }
 
+export type TrimRangeValue = { start: number; end: number }
+
+export type TrimInputResult = { ok: true; range: TrimRangeValue } | { ok: false; reason: string }
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+function trimValue(raw: string, label: string): { ok: true; value: number } | { ok: false; reason: string } {
+  if (raw.trim().length === 0) return { ok: false, reason: `${label}必须是有限数字` }
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return { ok: false, reason: `${label}必须是有限数字` }
+  if (value < 0) return { ok: false, reason: `${label}不能为负` }
+  return { ok: true, value }
+}
+
+function trimRangeProblem(start: number, end: number, duration: number, minSpan: number): string | null {
+  if (start >= end) return '开始时间必须早于结束时间'
+  if (end > duration + 1e-6) return `结束时间不能超过媒体时长 ${duration.toFixed(2)} s`
+  const requiredSpan = Math.min(minSpan, duration)
+  if (end - start < requiredSpan - 1e-9) {
+    return `裁剪区间至少 ${requiredSpan.toFixed(2)} 秒`
+  }
+  return null
+}
+
+export function validateTrimInput(
+  range: TrimRangeValue,
+  field: 'start' | 'end',
+  raw: string,
+  duration: number,
+  minSpan = 0.5,
+): TrimInputResult {
+  if (!Number.isFinite(duration) || duration <= 0) {
+    return { ok: false, reason: '媒体时长尚未就绪' }
+  }
+  const label = field === 'start' ? '开始时间' : '结束时间'
+  const parsed = trimValue(raw, label)
+  if (!parsed.ok) return parsed
+  const start = field === 'start' ? parsed.value : range.start
+  const end = field === 'end' ? parsed.value : range.end
+  const problem = trimRangeProblem(start, end, duration, minSpan)
+  if (problem !== null) return { ok: false, reason: problem }
+  return { ok: true, range: { start: round2(start), end: round2(end) } }
+}
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }

@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AccessResult } from './access-policy.js'
+import { AccessError, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { exportCanvasArchive as runCanvasArchiveExport } from './canvas-archive-export.ts'
 import { importCanvasArchive as runCanvasArchiveImport } from './canvas-archive-import.ts'
+import { captureCanvasFrame as runCanvasFrameCapture } from './canvas-frame-capture.js'
 import { prepareCanvasArchiveImport } from './canvas-http-archive.ts'
 import {
+  parseCaptureCanvasFrameBody,
   parseCopyCanvasBody,
   parseCreateCanvasBody,
   parseDeleteCanvasBody,
@@ -126,6 +128,35 @@ export class CanvasService {
       })
       this.audit(scope, 'save_canvas_document', canvas.id, canvas.version)
       return { status: 200, body: { status: 'ok', canvas } }
+    })
+  }
+
+  async captureCanvasFrame(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
+    return this.withScope(route, 'capture_canvas_frame', true, async (scope) => {
+      const input = this.parse(parseCaptureCanvasFrameBody(body), scope, 'capture_canvas_frame')
+      try {
+        const store = await this.database.store()
+        const assetStore = await this.assets.store()
+        const result = await runCanvasFrameCapture({
+          scope,
+          canvasId,
+          body: input,
+          store,
+          assetStore,
+          platform: this.platform(),
+          identity: this.identity,
+        })
+        const canvas = result.body as { readonly canvas?: { readonly id: string; readonly version: number } }
+        if (canvas.canvas) {
+          this.audit(scope, 'capture_canvas_frame', canvas.canvas.id, canvas.canvas.version)
+        }
+        return result
+      } catch (error) {
+        if (error instanceof AccessError) {
+          this.auditRejected(scope, 'capture_canvas_frame', error.code)
+        }
+        throw error
+      }
     })
   }
 

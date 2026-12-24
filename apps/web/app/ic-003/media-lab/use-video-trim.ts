@@ -4,13 +4,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { trackPlayback, type TrimRange } from './audio-trim-runtime.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
 import { verifyRenderedFrames } from './frame-verification.ts'
-import {
-  VIDEO_FPS,
-  fullVideoRange,
-  normalizeTrimRange,
-  parseNumberInput,
-  videoFrameSummary,
-} from './video-trim-runtime.ts'
+import { validateTrimInput } from './timing.ts'
+import { VIDEO_FPS, fullVideoRange, normalizeTrimRange, videoFrameSummary } from './video-trim-runtime.ts'
 
 export type VideoFeedback = { state: 'idle' | 'ok' | 'error'; text: string }
 
@@ -258,19 +253,18 @@ function toggleVideoPlayback(context: VideoTrimContext): void {
   )
 }
 
-function selectionForInput(selection: TrimRange, field: 'start' | 'end', value: number): TrimRange {
-  return field === 'start' ? { start: value, end: selection.end } : { start: selection.start, end: value }
-}
-
 function useVideoTrimActions(context: VideoTrimContext) {
   const { duration, selection, playback, verify, job, onSelectionChange } = context
   const handleRangeChange = (next: TrimRange): void => {
     changeVideoSelection(context, next)
   }
   const handleInput = (field: 'start' | 'end', raw: string): void => {
-    const value = parseNumberInput(raw)
-    if (value === null) return
-    changeVideoSelection(context, selectionForInput(selection, field, value), Math.min(duration, value))
+    const result = validateTrimInput(selection, field, raw, duration)
+    if (!result.ok) {
+      job.setStatus({ state: 'error', text: `拒绝裁剪范围：${result.reason}，选区保持不变` })
+      return
+    }
+    changeVideoSelection(context, result.range, result.range[field])
   }
   const handleSeek = (time: number): void => {
     seekVideoPreview(context, time)
