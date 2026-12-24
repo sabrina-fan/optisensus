@@ -4,6 +4,7 @@ import type { PlatformIdentity } from './identity-platform-stub.mts'
 export type AssetsPlatformStubConfig = PlatformIdentity & {
   publicKey: KeyObject
   partSizeBytes?: number
+  readGrantTtlSeconds?: number
 }
 
 export type StorageScope = {

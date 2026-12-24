@@ -2,7 +2,14 @@ import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
 
 export type ProxyKind = 'auth' | 'workbench'
 
-const MAX_BODY_BYTES = 64 * 1024
+const REQUEST_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
+  auth: 64 * 1024,
+  workbench: 1024 * 1024,
+}
+const RESPONSE_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
+  auth: 64 * 1024,
+  workbench: 256 * 1024,
+}
 const UPSTREAM_TIMEOUT_MS = 5000
 const MAX_USER_AGENT_LENGTH = 512
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -143,11 +150,11 @@ function sameOriginRequest(request: Request): boolean {
   return expected !== undefined && origin === expected
 }
 
-async function safeUpstreamBody(upstream: Response): Promise<string | undefined> {
+async function safeUpstreamBody(upstream: Response, limit: number): Promise<string | undefined> {
   const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
   if (!contentType.includes('application/json')) return undefined
   const text = await upstream.text()
-  if (text.length > MAX_BODY_BYTES * 4) return undefined
+  if (text.length > limit) return undefined
   try {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
@@ -174,7 +181,7 @@ async function proxyUpstreamResponse(kind: ProxyKind, upstream: Response): Promi
   if (upstream.status >= 500) {
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  const text = await safeUpstreamBody(upstream)
+  const text = await safeUpstreamBody(upstream, RESPONSE_BODY_LIMITS[kind])
   if (text === undefined) {
     return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
   }
@@ -192,13 +199,14 @@ function tooLarge(kind: ProxyKind): Response {
 
 async function readProxyBody(request: Request, kind: ProxyKind, method: string): Promise<BodyResult> {
   if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined }
+  const limit = REQUEST_BODY_LIMITS[kind]
   const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+  if (Number.isFinite(declared) && declared > limit) {
     return { ok: false, response: tooLarge(kind) }
   }
   try {
     const body = await request.arrayBuffer()
-    if (body.byteLength > MAX_BODY_BYTES) return { ok: false, response: tooLarge(kind) }
+    if (body.byteLength > limit) return { ok: false, response: tooLarge(kind) }
     return { ok: true, body }
   } catch {
     return {
@@ -233,7 +241,7 @@ async function forwardToUpstream(context: ForwardContext): Promise<Response | un
 }
 
 function methodNotAllowed(kind: ProxyKind, method: string): Response | undefined {
-  const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET']
+  const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET', 'POST']
   if (allowedMethods.includes(method)) return undefined
   return jsonError(405, proxyCode(kind, 'METHOD_NOT_ALLOWED'), '请求方法不受支持', {
     Allow: allowedMethods.join(', '),

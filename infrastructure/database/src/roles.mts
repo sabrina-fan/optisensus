@@ -1,5 +1,5 @@
 export type Domain = 'auth' | 'business'
-export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates' | 'canvas'
+export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates' | 'canvas' | 'delivery'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -7,6 +7,7 @@ export type RuntimeRole =
   | 'assets_app'
   | 'templates_app'
   | 'canvas_app'
+  | 'delivery_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -19,6 +20,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   assets: 'OPTISENSUS_ASSETS_DATABASE_URL',
   templates: 'OPTISENSUS_TEMPLATES_DATABASE_URL',
   canvas: 'OPTISENSUS_CANVAS_DATABASE_URL',
+  delivery: 'OPTISENSUS_DELIVERY_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -33,6 +35,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   assets: 'assets_app',
   templates: 'templates_app',
   canvas: 'canvas_app',
+  delivery: 'delivery_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -47,6 +50,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   assets: 'business',
   templates: 'business',
   canvas: 'business',
+  delivery: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -58,6 +62,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'assets_app',
   'templates_app',
   'canvas_app',
+  'delivery_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -68,6 +73,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'assets_app',
   'templates_app',
   'canvas_app',
+  'delivery_app',
 ]
 
 export type OwnedTable = {
@@ -247,6 +253,30 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'CanvasProject',
     delegate: 'canvasProject',
     role: 'canvas_app',
+  },
+  {
+    owner: 'platform/delivery',
+    schema: 'business',
+    table: 'delivery_archives',
+    model: 'DeliveryArchive',
+    delegate: 'deliveryArchive',
+    role: 'delivery_app',
+  },
+  {
+    owner: 'platform/delivery',
+    schema: 'business',
+    table: 'delivery_items',
+    model: 'DeliveryItem',
+    delegate: 'deliveryItem',
+    role: 'delivery_app',
+  },
+  {
+    owner: 'platform/delivery',
+    schema: 'business',
+    table: 'delivery_download_grants',
+    model: 'DeliveryDownloadGrant',
+    delegate: 'deliveryDownloadGrant',
+    role: 'delivery_app',
   },
 ]
 

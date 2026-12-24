@@ -9,6 +9,9 @@ import { AppController } from './app.controller.js'
 import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasService } from './canvas-http.service.js'
+import { DeliveryController } from './delivery.controller.js'
+import { DeliveryDatabaseService } from './delivery-database.service.js'
+import { DeliveryService } from './delivery.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
 import { ExtensionsService } from './extensions/extensions.service.js'
 import { IdentityController } from './identity.controller.js'
@@ -28,6 +31,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ExtensionsController,
     TemplateController,
     CanvasController,
+    DeliveryController,
   ],
   providers: [
     IdentityService,
@@ -42,6 +46,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     TemplateService,
     CanvasDatabaseService,
     CanvasService,
+    DeliveryDatabaseService,
+    DeliveryService,
   ],
 })
 export class AppModule {}

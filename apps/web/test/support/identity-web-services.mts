@@ -22,7 +22,6 @@ import {
   apiEntry,
   identity,
   privatePem,
-  publicPem,
   root,
   screenshotDir,
   sessionSecret,
@@ -30,13 +29,14 @@ import {
   webEntry,
   type ProbeObservation,
 } from './identity-fixtures.mts'
-import { startPlatformSupport } from './identity-platform-stub.mts'
+import { startWebPlatformCombined, type WebPlatformSupport } from './web-platform-combined.mts'
 
 export type WebServices = {
   apiBase: string
   webBase: string
   identityUrl: string
   platformUrl: string
+  assets: WebPlatformSupport['assets']
   blocked: string[]
   apiOutput: () => string
   platformOutput?: () => string
@@ -54,6 +54,8 @@ type DatabaseUrls = {
   authUrl: string
   identityUrl: string
   projectUrl: string
+  assetsUrl: string
+  deliveryUrl: string
 }
 
 function apiEnv(
@@ -72,6 +74,8 @@ function apiEnv(
     OPTISENSUS_AUTH_DATABASE_URL: databases.authUrl,
     OPTISENSUS_IDENTITY_DATABASE_URL: databases.identityUrl,
     OPTISENSUS_PROJECT_DATABASE_URL: databases.projectUrl,
+    OPTISENSUS_ASSETS_DATABASE_URL: databases.assetsUrl,
+    OPTISENSUS_DELIVERY_DATABASE_URL: databases.deliveryUrl,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${webPort}`,
@@ -140,16 +144,18 @@ async function provisionDatabases(container: TestPostgres): Promise<DatabaseUrls
   const authUrl = space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL
   const identityUrl = space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL
   const projectUrl = space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL
-  if (!authUrl || !identityUrl || !projectUrl) {
+  const assetsUrl = space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL
+  const deliveryUrl = space.runtimeEnv.OPTISENSUS_DELIVERY_DATABASE_URL
+  if (!authUrl || !identityUrl || !projectUrl || !assetsUrl || !deliveryUrl) {
     throw new Error('测试空间应提供认证与业务数据库连接')
   }
-  return { authUrl, identityUrl, projectUrl }
+  return { authUrl, identityUrl, projectUrl, assetsUrl, deliveryUrl }
 }
 
 async function cleanupStarted(
   web: StartedService | undefined,
   api: StartedService | undefined,
-  platform: Awaited<ReturnType<typeof startPlatformSupport>>,
+  platform: WebPlatformSupport,
   container: TestPostgres,
 ): Promise<void> {
   await web?.process.stop().catch(() => undefined)
@@ -160,11 +166,7 @@ async function cleanupStarted(
 
 export async function startWebServices(): Promise<WebServices> {
   await mkdir(screenshotDir, { recursive: true })
-  const platform = await startPlatformSupport({
-    publicKeyPem: publicPem,
-    identity,
-    acceptAnyOwnerNamespace: true,
-  })
+  const platform = await startWebPlatformCombined()
   const container = await startTestPostgres()
   const databases = await provisionDatabases(container)
   const webPort = await freePort()
@@ -186,6 +188,7 @@ export async function startWebServices(): Promise<WebServices> {
     webBase: web.base,
     identityUrl: databases.identityUrl,
     platformUrl: platform.url,
+    assets: platform.assets,
     blocked,
     apiOutput: () => api.process.output(),
     ...(realPlatform ? { platformOutput: () => realPlatform.output() } : {}),

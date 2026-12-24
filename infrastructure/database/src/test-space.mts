@@ -29,6 +29,7 @@ const RUNTIME_MODULES: readonly RuntimeModule[] = [
   'assets',
   'templates',
   'canvas',
+  'delivery',
 ]
 const DOMAINS: readonly Domain[] = ['auth', 'business']
 

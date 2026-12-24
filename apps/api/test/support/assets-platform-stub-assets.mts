@@ -134,7 +134,7 @@ async function handleReadGrant(io: AssetIo, target: VersionTarget): Promise<void
     scope,
     versionId: version.versionId,
     purpose,
-    expiresAt: Math.floor(Date.now() / 1000) + 30,
+    expiresAt: Math.floor(Date.now() / 1000) + (state.config.readGrantTtlSeconds ?? 30),
   }
   state.grants.set(grant.grantId, grant)
   sendJson(response, 201, {

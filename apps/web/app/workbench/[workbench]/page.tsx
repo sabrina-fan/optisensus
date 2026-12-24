@@ -7,6 +7,7 @@ import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { DeliveryPanel } from '../DeliveryPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
 export const metadata: Metadata = {
@@ -202,6 +203,7 @@ function WorkbenchDetailView({
           </div>
           <ProjectRows detail={detail} />
         </div>
+        <DeliveryPanel detail={detail} />
       </section>
     </WorkbenchShell>
   )

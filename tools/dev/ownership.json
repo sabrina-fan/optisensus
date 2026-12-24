@@ -146,6 +146,27 @@
       "table": "canvas_projects",
       "model": "canvasProject",
       "role": "canvas_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_archives",
+      "model": "deliveryArchive",
+      "role": "delivery_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_items",
+      "model": "deliveryItem",
+      "role": "delivery_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_download_grants",
+      "model": "deliveryDownloadGrant",
+      "role": "delivery_app"
     }
   ],
   "sources": {
@@ -161,7 +182,9 @@
       "apps/api/src/access-invitation-store.ts",
       "apps/api/src/access-store.ts"
     ],
-    "platform/project": ["apps/api/src/access-project-store.ts"],
+    "platform/project": [
+      "apps/api/src/access-project-store.ts"
+    ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
       "apps/api/src/asset-store-assets.ts",
@@ -169,18 +192,30 @@
       "apps/api/src/asset-store-references.ts",
       "apps/api/src/asset-store-outbox.ts"
     ],
-    "platform/templates": ["apps/api/src/template-store.ts"],
-    "platform/canvas": ["apps/api/src/canvas-store.ts"]
+    "platform/templates": [
+      "apps/api/src/template-store.ts"
+    ],
+    "platform/canvas": [
+      "apps/api/src/canvas-store.ts"
+    ],
+    "platform/delivery": [
+      "apps/api/src/delivery-store.ts",
+      "apps/api/src/delivery-store-ops.ts"
+    ]
   },
   "boundaries": {
     "admin": [
       "infrastructure/database/src/bootstrap.mts",
       "infrastructure/database/src/fixture.mts",
       "infrastructure/database/src/fixture-canvas.mts",
+      "infrastructure/database/src/fixture-deliveries.mts",
       "infrastructure/database/src/fixture-templates.mts",
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts"
     ],
-    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
+    "test": [
+      "infrastructure/database/support/",
+      "infrastructure/database/test/"
+    ]
   }
 }

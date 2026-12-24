@@ -7,7 +7,7 @@ import { createServiceToken } from './service-token.js'
 
 type RecordValue = Record<string, unknown>
 
-export type PlatformUploadedPart = {
+type PlatformUploadedPart = {
   partNumber: number
   byteSize: number
   sha256: string
@@ -29,7 +29,7 @@ export type PlatformUpload = {
   uploadGrant?: PlatformUploadGrant
 }
 
-export type PlatformUploadGrant = {
+type PlatformUploadGrant = {
   url: string
   method: string
   expiresAt: string
@@ -327,11 +327,18 @@ export class PlatformAssetsClient {
 
   async createUpload(
     caller: PlatformCaller,
-    input: { fileName: string; contentType: string; byteSize: number },
+    input: {
+      fileName: string
+      contentType: string
+      byteSize: number
+      retentionClass?: 'temp' | 'original' | 'result'
+    },
   ): Promise<PlatformUpload> {
     const payload = await this.request('POST', MP002_PATHS.uploads, caller, {
-      ...input,
-      retentionClass: 'original',
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      retentionClass: input.retentionClass ?? 'original',
     })
     const upload = parseUpload(payload.upload)
     if (!upload || !upload.uploadGrant) {
