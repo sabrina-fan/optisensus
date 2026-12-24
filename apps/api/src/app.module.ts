@@ -6,6 +6,8 @@ import { AssetController } from './asset.controller.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { AssetService } from './asset.service.js'
 import { AppController } from './app.controller.js'
+import { ExtensionsController } from './extensions/extensions.controller.js'
+import { ExtensionsService } from './extensions/extensions.service.js'
 import { IdentityController } from './identity.controller.js'
 import { IdentityService } from './identity.service.js'
 import { InvitationService } from './invitation.service.js'
@@ -15,7 +17,14 @@ import { TemplateService } from './template.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 @Module({
-  controllers: [AppController, IdentityController, AccessController, AssetController, TemplateController],
+  controllers: [
+    AppController,
+    IdentityController,
+    AccessController,
+    AssetController,
+    ExtensionsController,
+    TemplateController,
+  ],
   providers: [
     IdentityService,
     AccessDatabaseService,
@@ -24,6 +33,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     WorkbenchAccessService,
     AssetDatabaseService,
     AssetService,
+    ExtensionsService,
     TemplateDatabaseService,
     TemplateService,
   ],

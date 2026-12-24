@@ -1,0 +1,21 @@
+{
+  "name": "@optisensus/extensions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mts",
+    "./examples": "./src/examples.mts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 --test-timeout=30000 test/discovery.test.mts test/execution.test.mts test/authorization.test.mts test/compatibility.test.mts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": "26.14.0"
+  }
+}
