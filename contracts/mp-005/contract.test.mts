@@ -45,7 +45,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交调用请求固定当前契约版本', () => {
   expect(doc.components.schemas.InvocationRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.1.0' } },
+    properties: { contractVersion: { const: '0.2.0' } },
   })
 })
 
@@ -55,7 +55,9 @@ for (const [path, methods] of Object.entries(doc.paths)) {
       const bodies = Object.values(op.responses)
       if (op.requestBody) bodies.push(op.requestBody)
       for (const body of bodies) {
-        const { schema, examples } = body.content['application/json']
+        const media = body.content['application/json']
+        if (media === undefined) continue
+        const { schema, examples } = media
         const validate = compileBody(schema)
         expect(Object.keys(examples).length).toBeGreaterThan(0)
         for (const example of Object.values(examples)) {
@@ -164,10 +166,14 @@ const invocationExample = doc.paths['/v1/models/invocations/{invocationId}']!.ge
 test('调用记录状态、错误与用量遵守固定形状', () => {
   const invocation = invocationExample.invocation
   expect(invocationSchema(invocation)).toBe(true)
-  for (const status of ['pending', 'running', 'succeeded', 'failed', 'cancelled', 'unknown']) {
+  for (const status of ['pending', 'running', 'succeeded', 'failed', 'cancelled', 'unknown', 'interrupted']) {
     expect(invocationSchema({ ...invocation, status })).toBe(true)
   }
   expect(invocationSchema({ ...invocation, status: 'retrying' })).toBe(false)
+  expect(invocationSchema({ ...invocation, stream: { complete: true, chunkCount: 2 } })).toBe(true)
+  expect(invocationSchema({ ...invocation, stream: { complete: false, chunkCount: 1 } })).toBe(true)
+  expect(invocationSchema({ ...invocation, stream: { complete: true, chunkCount: -1 } })).toBe(false)
+  expect(invocationSchema({ ...invocation, stream: { complete: true } })).toBe(false)
   expect(invocationSchema({ ...invocation, providerRequestId: null })).toBe(true)
   expect(
     invocationSchema({ ...invocation, error: { code: 'UPSTREAM_RESULT_UNKNOWN', retryable: false } }),
@@ -182,4 +188,56 @@ test('调用记录状态、错误与用量遵守固定形状', () => {
   expect(invocationSchema({ ...invocation, output: { nested: [1, { text: 'ok' }, null] } })).toBe(true)
   expect(invocationSchema({ ...invocation, output: { bad: undefined } })).toBe(false)
   expect(invocationSchema({ ...invocation, credentialSecret: 'synthetic-secret' })).toBe(false)
+})
+
+const streamPath = doc.paths['/v1/models/invocations/stream']!.post!
+const streamStateSchema = compileNamed('StreamState')
+const chunkEventSchema = compileNamed('StreamChunkEvent')
+const completedEventSchema = compileNamed('StreamCompletedEvent')
+const errorEventSchema = compileNamed('StreamErrorEvent')
+
+test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分块', () => {
+  expect(Object.keys(streamPath.responses['200']!.content)).toEqual(['text/event-stream'])
+  expect(Object.keys(streamPath.responses.default!.content)).toEqual(['application/json'])
+  expect(streamStateSchema({ complete: true, chunkCount: 2 })).toBe(true)
+  expect(streamStateSchema({ complete: false, chunkCount: 0 })).toBe(true)
+  expect(streamStateSchema({ complete: true })).toBe(false)
+  expect(streamStateSchema({ complete: true, chunkCount: -1 })).toBe(false)
+  expect(streamStateSchema({ complete: true, chunkCount: 1, extra: true })).toBe(false)
+
+  const chunk = {
+    contractVersion: '0.2.0',
+    traceId: 'trace-stream-01',
+    invocationId: 'inv-1',
+    index: 0,
+    delta: '合成',
+  }
+  expect(chunkEventSchema(chunk)).toBe(true)
+  expect(chunkEventSchema({ ...chunk, delta: '' })).toBe(false)
+  expect(chunkEventSchema({ ...chunk, index: -1 })).toBe(false)
+  expect(chunkEventSchema({ ...chunk, contractVersion: '0.1.0' })).toBe(false)
+  expect(chunkEventSchema({ ...chunk, extra: true })).toBe(false)
+
+  const completed = {
+    contractVersion: '0.2.0',
+    traceId: 'trace-stream-01',
+    replayed: false,
+    invocation: { ...invocationExample.invocation, stream: { complete: true, chunkCount: 2 } },
+  }
+  expect(completedEventSchema(completed)).toBe(true)
+  expect(completedEventSchema({ ...completed, replayed: 'no' })).toBe(false)
+  const missingStream = { ...invocationExample.invocation }
+  delete missingStream.stream
+  expect(completedEventSchema({ ...completed, invocation: missingStream })).toBe(false)
+
+  const failure = {
+    contractVersion: '0.2.0',
+    traceId: 'trace-stream-01',
+    code: 'MODEL_STREAM_INTERRUPTED',
+    message: 'MODEL_STREAM_INTERRUPTED',
+    retryable: false,
+  }
+  expect(errorEventSchema(failure)).toBe(true)
+  expect(errorEventSchema({ ...failure, code: '' })).toBe(false)
+  expect(errorEventSchema({ ...failure, retryable: 'no' })).toBe(false)
 })

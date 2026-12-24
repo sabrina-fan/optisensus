@@ -15,6 +15,26 @@ export function sendJson(response: ServerResponse, status: number, body: unknown
   response.end(bytes)
 }
 
+export function writeSseHeaders(response: ServerResponse, traceId: string): void {
+  response.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    'X-Trace-Id': traceId,
+  })
+}
+
+export function writeSse(
+  response: ServerResponse,
+  event: 'chunk' | 'completed' | 'error',
+  data: Record<string, unknown>,
+): boolean {
+  if (response.writableEnded || response.destroyed) return false
+  response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+  return true
+}
+
 export function sendProblem(
   response: ServerResponse,
   status: number,

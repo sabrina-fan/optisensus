@@ -15,7 +15,15 @@ import {
   submitInvocation,
   type SimInvocationInput,
 } from './mp-005-simulator-model.mts'
-import { header, readJson, requireParts, sendJson, sendProblem } from './mp-005-simulator-http.mts'
+import {
+  header,
+  readJson,
+  requireParts,
+  sendJson,
+  sendProblem,
+  writeSse,
+  writeSseHeaders,
+} from './mp-005-simulator-http.mts'
 
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
@@ -255,6 +263,40 @@ function handleCapabilities(ctx: RouteContext): void {
   })
 }
 
+async function handleStream(ctx: RouteContext): Promise<void> {
+  const body = await readJson(ctx.request)
+  ctx.record.body = body
+  const { context, input } = parseSubmit(body)
+  ctx.trace.value = context.traceId
+  const claims = authenticate(ctx.request, ctx.state, 'model.execute')
+  ctx.record.claims = claims
+  assertContextMatches(context, claims)
+  const result = submitInvocation(ctx.state, claims, input, context.traceId, true)
+  const invocation = result.invocation
+  writeSseHeaders(ctx.response, context.traceId)
+  if (!result.replayed) {
+    const output = invocation.output
+    const chunks = isRecord(output) && Array.isArray(output.chunks) ? output.chunks : []
+    for (const chunk of chunks) {
+      if (!isRecord(chunk)) continue
+      writeSse(ctx.response, 'chunk', {
+        contractVersion: SIM005_VERSION,
+        traceId: context.traceId,
+        invocationId: invocation.id,
+        index: chunk.index,
+        delta: chunk.delta,
+      })
+    }
+  }
+  writeSse(ctx.response, 'completed', {
+    contractVersion: SIM005_VERSION,
+    traceId: context.traceId,
+    replayed: result.replayed,
+    invocation: invocationView(invocation),
+  })
+  ctx.response.end()
+}
+
 async function handleSubmit(ctx: RouteContext): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
@@ -307,6 +349,10 @@ function isSubmitRequest(method: string, parts: readonly string[]): boolean {
   return method === 'POST' && parts.length === 3 && parts[2] === 'invocations'
 }
 
+function isStreamRequest(method: string, parts: readonly string[]): boolean {
+  return method === 'POST' && parts.length === 4 && parts[2] === 'invocations' && parts[3] === 'stream'
+}
+
 function getInvocationId(method: string, parts: readonly string[]): string | undefined {
   if (method !== 'GET' || parts.length !== 4 || parts[2] !== 'invocations') return undefined
   return parts[3]
@@ -324,6 +370,10 @@ async function dispatch(ctx: RouteContext): Promise<void> {
   const parts = requireParts(ctx.url.pathname)
   if (isCapabilitiesRequest(method, parts)) {
     handleCapabilities(ctx)
+    return
+  }
+  if (isStreamRequest(method, parts)) {
+    await handleStream(ctx)
     return
   }
   if (isSubmitRequest(method, parts)) {

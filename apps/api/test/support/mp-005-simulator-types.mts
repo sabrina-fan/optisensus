@@ -1,6 +1,6 @@
 import type { KeyObject } from 'node:crypto'
 
-export const SIM005_VERSION = '0.1.0'
+export const SIM005_VERSION = '0.2.0'
 
 export type SimulatorOptions = {
   readonly clientId: string
@@ -99,7 +99,16 @@ export type SimCredential = {
   status: 'active' | 'revoked'
 }
 
-export type SimInvocationStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
+export type SimInvocationStatus =
+  | 'pending'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'unknown'
+  | 'interrupted'
+
+export type SimStreamState = { complete: boolean; chunkCount: number }
 
 export type SimUsage = {
   inputTokens: number
@@ -131,6 +140,7 @@ export type SimInvocation = {
   output: unknown
   error: SimInvocationError | null
   usage: SimUsage | null
+  stream: SimStreamState | null
   createdAt: string
   updatedAt: string
   completedAt: string | null

@@ -13,15 +13,20 @@ import {
   parseCapabilitiesQuery,
   parseInvocationBody,
   parseInvocationId,
+  parseOcrBody,
+  parseStreamingInvocationBody,
   platformTraceId,
 } from '../src/mp-005-contract.ts'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const modelSourceFiles = [
   'apps/api/src/model-gateway.client.ts',
+  'apps/api/src/model-gateway-stream.ts',
   'apps/api/src/model-gateway.controller.ts',
   'apps/api/src/model-gateway.service.ts',
   'apps/api/src/mp-005-contract.ts',
+  'apps/api/src/mp-005-ocr.ts',
+  'apps/api/src/mp-005-stream.ts',
   'apps/api/src/mp-005-views.ts',
 ] as const
 const forbiddenModelSdk =
@@ -158,7 +163,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   }
   const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.1.0')
+  assert.equal(pin.version, '0.2.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP005_CONTRACT.version, pin.version)
   assert.equal(MP005_CONTRACT.sha256, digest)
@@ -170,6 +175,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   for (const template of [
     '/v1/models/capabilities',
     '/v1/models/invocations',
+    '/v1/models/invocations/stream',
     '/v1/models/invocations/{invocationId}',
     '/v1/models/invocations/{invocationId}/cancel',
   ]) {
@@ -177,11 +183,25 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   }
   assert.equal(MP005_PATHS.capabilities, '/v1/models/capabilities')
   assert.equal(MP005_PATHS.invocations, '/v1/models/invocations')
+  assert.equal(MP005_PATHS.stream, '/v1/models/invocations/stream')
   assert.equal(MP005_PATHS.invocation('inv-1'), '/v1/models/invocations/inv-1')
   assert.equal(MP005_PATHS.cancel('inv-1'), '/v1/models/invocations/inv-1/cancel')
 })
 
-test('MP-005 本地输入解析拒绝身份、密钥与非法字段，追踪号规范化', () => {
+const validInvocationBody = {
+  purpose: 'text.generate',
+  profileKey: 'chat.default',
+  idempotencyKey: 'task-1',
+  parameters: { prompt: '合成' },
+  input: { messages: [] },
+}
+
+const streamingInvocationBody = {
+  ...validInvocationBody,
+  input: { ...validInvocationBody.input, stream: true },
+}
+
+test('MP-005 本地输入解析拒绝身份、密钥与非法字段', () => {
   assert.deepEqual(parseCapabilitiesQuery({}), {})
   assert.deepEqual(parseCapabilitiesQuery({ purpose: 'text.generate' }), {
     purpose: 'text.generate',
@@ -197,34 +217,83 @@ test('MP-005 本地输入解析拒绝身份、密钥与非法字段，追踪号�
   ]) {
     assert.equal(parseCapabilitiesQuery(query), undefined)
   }
-
-  const valid = {
-    purpose: 'text.generate',
-    profileKey: 'chat.default',
-    idempotencyKey: 'task-1',
-    parameters: { prompt: '合成' },
-    input: { messages: [] },
-  }
-  assert.deepEqual(parseInvocationBody(valid), valid)
+  assert.deepEqual(parseInvocationBody(validInvocationBody), validInvocationBody)
+  assert.deepEqual(
+    parseInvocationBody({
+      ...validInvocationBody,
+      input: { ...validInvocationBody.input, stream: false },
+    }),
+    { ...validInvocationBody, input: { ...validInvocationBody.input, stream: false } },
+  )
   for (const body of [
     null,
     [],
     {},
-    { ...valid, namespace: 'ns_injected' },
-    { ...valid, actorId: 'user_injected' },
-    { ...valid, context: {} },
-    { ...valid, credential: 'synthetic-secret' },
-    { ...valid, secret: 'synthetic-secret' },
-    { ...valid, provider: 'http' },
-    { ...valid, purpose: 'Text Generate' },
-    { ...valid, profileKey: 'bad key' },
-    { ...valid, idempotencyKey: 'bad key' },
-    { ...valid, parameters: [] },
-    { ...valid, input: null },
-    { purpose: 'text.generate', profileKey: 'chat.default', idempotencyKey: 'task-1' },
+    { ...validInvocationBody, namespace: 'ns_injected' },
+    { ...validInvocationBody, actorId: 'user_injected' },
+    { ...validInvocationBody, context: {} },
+    { ...validInvocationBody, credential: 'synthetic-secret' },
+    { ...validInvocationBody, secret: 'synthetic-secret' },
+    { ...validInvocationBody, provider: 'http' },
+    { ...validInvocationBody, purpose: 'Text Generate' },
+    { ...validInvocationBody, profileKey: 'bad key' },
+    { ...validInvocationBody, idempotencyKey: 'bad key' },
+    { ...validInvocationBody, parameters: [] },
+    { ...validInvocationBody, input: null },
+    {
+      purpose: 'text.generate',
+      profileKey: 'chat.default',
+      idempotencyKey: 'task-1',
+    },
+    streamingInvocationBody,
+    { ...validInvocationBody, input: { ...validInvocationBody.input, stream: 'true' } },
   ]) {
     assert.equal(parseInvocationBody(body), undefined)
   }
+})
+
+test('MP-005 流式与 OCR 输入解析校验流标记、样片标识、时间与置信度', () => {
+  assert.deepEqual(parseStreamingInvocationBody(streamingInvocationBody), streamingInvocationBody)
+  for (const body of [
+    validInvocationBody,
+    { ...validInvocationBody, input: { ...validInvocationBody.input, stream: false } },
+    { ...validInvocationBody, input: { ...validInvocationBody.input, stream: 'true' } },
+    { ...streamingInvocationBody, extra: 'tamper' },
+  ]) {
+    assert.equal(parseStreamingInvocationBody(body), undefined)
+  }
+  const ocr = {
+    purpose: 'vision.ocr',
+    profileKey: 'ocr.default',
+    idempotencyKey: 'ocr-1',
+    parameters: { language: 'zh' },
+    assetId: 'asset_123',
+    versionId: 'pv_123',
+    frameTimeMs: 1200,
+    minConfidence: 0.8,
+  }
+  assert.deepEqual(parseOcrBody(ocr), ocr)
+  for (const body of [
+    null,
+    [],
+    {},
+    { ...ocr, assetId: 'bad id' },
+    { ...ocr, versionId: '' },
+    { ...ocr, frameTimeMs: -1 },
+    { ...ocr, frameTimeMs: 86_400_001 },
+    { ...ocr, frameTimeMs: 1.5 },
+    { ...ocr, minConfidence: -0.1 },
+    { ...ocr, minConfidence: 1.1 },
+    { ...ocr, minConfidence: '0.8' },
+    { ...ocr, parameters: [] },
+    { ...ocr, extra: 'tamper' },
+    { ...ocr, purpose: 'Text OCR' },
+  ]) {
+    assert.equal(parseOcrBody(body), undefined)
+  }
+})
+
+test('MP-005 调用标识、动作体与追踪号规范化', () => {
   assert.equal(parseInvocationId('inv_1234567890'), 'inv_1234567890')
   assert.equal(parseInvocationId('bad id'), undefined)
   assert.equal(parseInvocationId('bad/id'), undefined)

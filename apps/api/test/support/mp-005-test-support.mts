@@ -45,6 +45,7 @@ export type InvocationView = {
     totalTokens: number
     providerFeeMicros: number
   } | null
+  stream: { complete: boolean; chunkCount: number } | null
   createdAt: string
   updatedAt: string
   completedAt: string | null

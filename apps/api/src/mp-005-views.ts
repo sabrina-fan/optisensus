@@ -38,7 +38,16 @@ export type ModelCapabilityView = {
   authorization: ModelAuthorizationView
 }
 
-type ModelInvocationStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
+type ModelInvocationStatus =
+  | 'pending'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'unknown'
+  | 'interrupted'
+
+type ModelStreamState = { complete: boolean; chunkCount: number }
 
 type ModelInvocationErrorView = { code: string; retryable: boolean }
 
@@ -65,6 +74,7 @@ export type ModelInvocationView = {
   output: unknown
   error: ModelInvocationErrorView | null
   usage: ModelUsageView | null
+  stream: ModelStreamState | null
   createdAt: string
   updatedAt: string
   completedAt: string | null
@@ -271,8 +281,17 @@ function parseInvocationStatus(value: unknown): ModelInvocationStatus | undefine
     'failed',
     'cancelled',
     'unknown',
+    'interrupted',
   ]
   return statuses.find((status) => status === value)
+}
+
+function parseStreamState(value: unknown): ModelStreamState | null | undefined {
+  if (value === null) return null
+  if (!isRecord(value)) return undefined
+  const complete = parseBoolean(value.complete)
+  const chunkCount = parseNonNegativeInt(value.chunkCount)
+  return complete === undefined || chunkCount === undefined ? undefined : { complete, chunkCount }
 }
 
 function parseErrorView(value: unknown): ModelInvocationErrorView | undefined {
@@ -295,7 +314,7 @@ function parseUsageView(value: unknown): ModelUsageView | undefined {
   return defined(fields) ? fields : undefined
 }
 
-function parseInvocationView(value: unknown): ModelInvocationView | undefined {
+export function parseInvocationView(value: unknown): ModelInvocationView | undefined {
   if (!isRecord(value)) return undefined
   const fields = {
     invocationId: parseString(value.invocationId, 1, 128),
@@ -313,6 +332,7 @@ function parseInvocationView(value: unknown): ModelInvocationView | undefined {
     output: parseJsonField(value.output),
     error: parseNullable(value.error, parseErrorView),
     usage: parseNullable(value.usage, parseUsageView),
+    stream: parseStreamState(value.stream),
     createdAt: parseDate(value.createdAt),
     updatedAt: parseDate(value.updatedAt),
     completedAt: parseNullable(value.completedAt, parseDate),

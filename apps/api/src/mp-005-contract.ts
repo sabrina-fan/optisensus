@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 
 export const MP005_CONTRACT = {
-  version: '0.1.0',
-  sha256: '5a31c5be249d2454b4bc4f0b7cf350a31e50b9c6cec09afa9bf2cf8cf20a3749',
+  version: '0.2.0',
+  sha256: 'a3f92e0d82c299d5dba39d8922a4fe3c1648433197b884a6a9193556ed50b372',
 } as const
 
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
   invocations: '/v1/models/invocations',
+  stream: '/v1/models/invocations/stream',
   invocation: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}`,
   cancel: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}/cancel`,
 } as const
@@ -56,6 +57,17 @@ export type ModelInvocationInput = {
   readonly input: Record<string, unknown>
 }
 
+export type ModelOcrSubmission = {
+  readonly purpose: string
+  readonly profileKey: string
+  readonly idempotencyKey: string
+  readonly parameters: Record<string, unknown>
+  readonly assetId: string
+  readonly versionId: string
+  readonly frameTimeMs: number
+  readonly minConfidence: number
+}
+
 export type ModelCapabilitiesQuery = { readonly purpose?: string }
 
 export function parseCapabilitiesQuery(query: unknown): ModelCapabilitiesQuery | undefined {
@@ -87,9 +99,73 @@ function parseInvocationFields(record: Record<string, unknown>): ModelInvocation
   return { purpose, profileKey, idempotencyKey, parameters, input }
 }
 
-export function parseInvocationBody(body: unknown): ModelInvocationInput | undefined {
+function streamFlagOf(input: Record<string, unknown>): boolean | undefined {
+  if (!Object.hasOwn(input, 'stream')) return false
+  return typeof input.stream === 'boolean' ? input.stream : undefined
+}
+
+function parseInvocationWithStream(body: unknown, streaming: boolean): ModelInvocationInput | undefined {
   if (!isRecord(body) || !hasExactKeys(body, INVOCATION_KEYS)) return undefined
-  return parseInvocationFields(body)
+  const parsed = parseInvocationFields(body)
+  if (parsed === undefined) return undefined
+  return streamFlagOf(parsed.input) === streaming ? parsed : undefined
+}
+
+export function parseInvocationBody(body: unknown): ModelInvocationInput | undefined {
+  return parseInvocationWithStream(body, false)
+}
+
+export function parseStreamingInvocationBody(body: unknown): ModelInvocationInput | undefined {
+  return parseInvocationWithStream(body, true)
+}
+
+const OCR_KEYS = [
+  'purpose',
+  'profileKey',
+  'idempotencyKey',
+  'parameters',
+  'assetId',
+  'versionId',
+  'frameTimeMs',
+  'minConfidence',
+] as const
+
+function validOcrInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 86_400_000
+}
+
+type OcrIdentity = Pick<
+  ModelOcrSubmission,
+  'purpose' | 'profileKey' | 'idempotencyKey' | 'assetId' | 'versionId'
+>
+
+function parseOcrIdentity(body: Record<string, unknown>): OcrIdentity | undefined {
+  const { purpose, profileKey, idempotencyKey, assetId, versionId } = body
+  if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
+  if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(assetId, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(versionId, MP005_PATTERNS.profileKey)) return undefined
+  return { purpose, profileKey, idempotencyKey, assetId, versionId }
+}
+
+function validConfidence(value: unknown): value is number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false
+  return value >= 0 && value <= 1
+}
+
+export function parseOcrBody(body: unknown): ModelOcrSubmission | undefined {
+  if (!isRecord(body) || !hasExactKeys(body, OCR_KEYS)) return undefined
+  const identity = parseOcrIdentity(body)
+  if (identity === undefined) return undefined
+  if (!isRecord(body.parameters) || !validOcrInteger(body.frameTimeMs)) return undefined
+  if (!validConfidence(body.minConfidence)) return undefined
+  return {
+    ...identity,
+    parameters: body.parameters,
+    frameTimeMs: body.frameTimeMs,
+    minConfidence: body.minConfidence,
+  }
 }
 
 export function parseInvocationId(value: unknown): string | undefined {
