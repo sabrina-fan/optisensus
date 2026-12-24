@@ -13,7 +13,7 @@ export type RecordDelegate = {
   update(args: { where: Row; data: Row }): Promise<Row>
   updateMany(args: { where: Row; data: Row }): Promise<{ count: number }>
   deleteMany(args: { where: Row }): Promise<{ count: number }>
-  count(): Promise<number>
+  count(args?: Record<string, unknown>): Promise<number>
 }
 
 export type AuthModels = {
@@ -42,6 +42,7 @@ export type BusinessModels = {
   businessTaskIntent: RecordDelegate
   businessTaskOutbox: RecordDelegate
   businessTaskEvent: RecordDelegate
+  executorJob: RecordDelegate
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate
@@ -217,7 +218,7 @@ export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
 }
 
 type Counter = {
-  count(): Promise<number>
+  count(args?: Record<string, unknown>): Promise<number>
 }
 
 function counterOf(client: object, name: string): Counter {

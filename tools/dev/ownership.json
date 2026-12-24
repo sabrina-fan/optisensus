@@ -230,6 +230,13 @@
       "table": "delivery_download_grants",
       "model": "deliveryDownloadGrant",
       "role": "delivery_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "executor_jobs",
+      "model": "executorJob",
+      "role": "assets_app"
     }
   ],
   "sources": {
@@ -255,7 +262,8 @@
       "apps/api/src/asset-store-references.ts",
       "apps/api/src/asset-store-outbox.ts",
       "apps/api/src/asset-store-import.ts",
-      "apps/api/src/task-store.ts"
+      "apps/api/src/task-store.ts",
+      "apps/api/src/executor-store.ts"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"
@@ -285,7 +293,8 @@
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
       "infrastructure/database/src/fixture-imports.mts",
-      "infrastructure/database/src/fixture-tasks.mts"
+      "infrastructure/database/src/fixture-tasks.mts",
+      "infrastructure/database/src/fixture-executor.mts"
     ],
     "test": [
       "infrastructure/database/support/",

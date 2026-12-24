@@ -528,3 +528,36 @@ model BusinessTaskEvent {
   @@map("business_task_events")
   @@schema("business")
 }
+
+model ExecutorJob {
+  id                      String    @id
+  workspaceId             String    @map("workspace_id")
+  ownerNamespace          String    @map("owner_namespace")
+  workbench               String
+  projectId               String    @map("project_id")
+  queue                   String
+  heavy                   Boolean   @default(false)
+  status                  String    @default("queued")
+  cpuCores                Int       @map("cpu_cores")
+  memoryBytes             BigInt    @map("memory_bytes")
+  tempDiskBytes           BigInt    @map("temp_disk_bytes")
+  gpuSlots                Int       @default(0) @map("gpu_slots")
+  gpuMemoryBytes          BigInt    @default(0) @map("gpu_memory_bytes")
+  reservedCpuCores        Int       @default(0) @map("reserved_cpu_cores")
+  reservedMemoryBytes     BigInt    @default(0) @map("reserved_memory_bytes")
+  reservedTempDiskBytes   BigInt    @default(0) @map("reserved_temp_disk_bytes")
+  reservedGpuSlots        Int       @default(0) @map("reserved_gpu_slots")
+  reservedGpuMemoryBytes  BigInt    @default(0) @map("reserved_gpu_memory_bytes")
+  queueSeq                BigInt    @unique @map("queue_seq")
+  createdByUserId         String    @map("created_by_user_id")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+  startedAt               DateTime? @map("started_at")
+  terminalAt              DateTime? @map("terminal_at")
+  errorCode               String?   @map("error_code")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, queue, status, queueSeq], map: "executor_jobs_scope_queue_status_seq_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, status], map: "executor_jobs_scope_status_idx")
+  @@map("executor_jobs")
+  @@schema("business")
+}
