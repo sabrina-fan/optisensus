@@ -37,6 +37,8 @@ test('Optisensus 锁定的 MP-002 契约副本摘要、版本与客户端路由�
     '/v1/storage/assets/{versionId}/holds',
     '/v1/storage/assets/{versionId}/holds/{holderId}',
     '/v1/storage/assets/{versionId}/read-grants',
+    '/v1/storage/write-grants',
+    '/v1/storage/write-grants/{writeId}/complete',
     '/v1/cos/grants/{grantId}',
   ].sort()
   const paths = contractPaths()
@@ -49,6 +51,8 @@ test('Optisensus 锁定的 MP-002 契约副本摘要、版本与客户端路由�
   assert.equal(MP002_PATHS.holds('av_1'), '/v1/storage/assets/av_1/holds')
   assert.equal(MP002_PATHS.hold('av_1', 'ref:r1'), '/v1/storage/assets/av_1/holds/ref%3Ar1')
   assert.equal(MP002_PATHS.readGrants('av_1'), '/v1/storage/assets/av_1/read-grants')
+  assert.equal(MP002_PATHS.writeGrants, '/v1/storage/write-grants')
+  assert.equal(MP002_PATHS.writeComplete('wr_1'), '/v1/storage/write-grants/wr_1/complete')
   assert.equal(MP002_PATHS.cosGrant('g_1'), '/v1/cos/grants/g_1')
   assert.ok(
     !readFileSync(fileURLToPath(new URL('../src/asset.service.ts', import.meta.url)), 'utf8').includes(

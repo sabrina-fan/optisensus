@@ -1,0 +1,25 @@
+import type { Row } from './mp-003-simulator-types.mts'
+
+const LOOPBACK_HTTP = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//u
+
+function normalizeString(value: string): string {
+  return LOOPBACK_HTTP.test(value) ? value.replace(/^http:/u, 'https:') : value
+}
+
+function isRecord(value: unknown): value is Row {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function normalizeValue(value: unknown): unknown {
+  if (typeof value === 'string') return normalizeString(value)
+  if (Array.isArray(value)) return value.map(normalizeValue)
+  if (!isRecord(value)) return value
+  const result: Row = {}
+  for (const [key, entry] of Object.entries(value)) result[key] = normalizeValue(entry)
+  return result
+}
+
+export function normalizedForValidation(value: unknown, allowLoopbackHttpGrants: boolean): unknown {
+  if (!allowLoopbackHttpGrants) return value
+  return normalizeValue(value)
+}

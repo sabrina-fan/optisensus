@@ -1,10 +1,13 @@
 import type { IncomingMessage } from 'node:http'
 import { headerString } from './mp-003-simulator-shared.mts'
 import type {
+  Mp003SimulatorOptions,
+  ProbeFixture,
   Row,
   SimulatedExecution,
   SimulatorFaults,
   SimulatorRequestLog,
+  TranscodeFixture,
 } from './mp-003-simulator-types.mts'
 
 export type SimulatorState = {
@@ -12,13 +15,16 @@ export type SimulatorState = {
   readonly executions: Map<string, SimulatedExecution>
   readonly byKey: Map<string, string>
   readonly faults: SimulatorFaults
+  readonly probes: Map<string, ProbeFixture>
+  readonly transcodeFixtures: Map<string, TranscodeFixture>
+  readonly allowLoopbackHttpGrants: boolean
   eventSeq: number
   reverseEvents: boolean
   appendEvent(execution: SimulatedExecution, type: string, payload: Row, attemptId?: string | null): void
   log(method: string, path: string, status: number | 'dropped', body: unknown, request: IncomingMessage): void
 }
 
-export function createSimulatorState(): SimulatorState {
+export function createSimulatorState(options: Mp003SimulatorOptions = {}): SimulatorState {
   const requests: SimulatorRequestLog[] = []
   const executions = new Map<string, SimulatedExecution>()
   const byKey = new Map<string, string>()
@@ -33,6 +39,9 @@ export function createSimulatorState(): SimulatorState {
     executions,
     byKey,
     faults,
+    probes: new Map(),
+    transcodeFixtures: new Map(),
+    allowLoopbackHttpGrants: options.allowLoopbackHttpGrants === true,
     eventSeq: 0,
     reverseEvents: false,
     appendEvent(execution, type, payload, attemptId = null) {

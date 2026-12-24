@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normalizeContentType, readBody, sendError, sendJson, sha256 } from './assets-platform-stub-http.mts'
-import type { StubGrant, StubState, StubUpload, StubVersion } from './assets-platform-stub-types.mts'
+import type {
+  StubGrant,
+  StubState,
+  StubUpload,
+  StubVersion,
+  StubWrite,
+} from './assets-platform-stub-types.mts'
 
 type CosIo = {
   request: IncomingMessage
@@ -120,6 +126,53 @@ function sendRangeNotSatisfiable(
   response.end()
 }
 
+function contentTypeAllowed(request: IncomingMessage, write: StubWrite): boolean {
+  const header = request.headers['content-type']
+  const actual = normalizeContentType(typeof header === 'string' ? header : '')
+  return actual === normalizeContentType(write.contentType)
+}
+
+function grantWriteOf(state: StubState, grant: Extract<StubGrant, { kind: 'write' }>): StubWrite | undefined {
+  const write = state.writes.get(grant.writeId)
+  return write?.scope.ownerNamespace === grant.scope.ownerNamespace ? write : undefined
+}
+
+async function handleWriteGrant(
+  state: StubState,
+  io: CosIo,
+  grant: Extract<StubGrant, { kind: 'write' }>,
+): Promise<void> {
+  const { request, response, method } = io
+  if (method !== 'PUT') {
+    sendError(response, 405, 'METHOD_NOT_ALLOWED', '请求方法不支持')
+    return
+  }
+  const write = grantWriteOf(state, grant)
+  if (write === undefined) {
+    sendError(response, 403, 'GRANT_INVALID', '授权无效')
+    return
+  }
+  if (write.status !== 'pending') {
+    sendError(response, 409, 'WRITE_NOT_PENDING', '写入会话已结束')
+    return
+  }
+  if (!contentTypeAllowed(request, write)) {
+    sendError(response, 415, 'CONTENT_TYPE_NOT_ALLOWED', '对象类型与授权不符')
+    return
+  }
+  const body = await readBody(request, write.maxBytes)
+  if (body === null) {
+    sendError(response, 413, 'OBJECT_TOO_LARGE', '对象内容不符合授权限制')
+    return
+  }
+  if (body.length === 0) {
+    sendError(response, 400, 'INVALID_INPUT', '对象内容不符合授权限制')
+    return
+  }
+  write.bytes = body
+  sendJson(response, 200, { byteSize: body.length, sha256: sha256(body) })
+}
+
 function handleReadGrant(state: StubState, io: CosIo, grant: Extract<StubGrant, { kind: 'read' }>): void {
   const { request, response, method } = io
   if (method !== 'GET') {
@@ -150,6 +203,10 @@ export async function handleCosGrant(state: StubState, io: CosIo): Promise<void>
   }
   if (grant.kind === 'upload') {
     await handleUploadGrant(state, io, grant)
+    return
+  }
+  if (grant.kind === 'write') {
+    await handleWriteGrant(state, io, grant)
     return
   }
   handleReadGrant(state, io, grant)

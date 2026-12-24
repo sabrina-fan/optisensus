@@ -4,6 +4,12 @@ import type { AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { issueReadGrant } from './asset-grant.ops.js'
 import { AssetKernel } from './asset-kernel.js'
+import {
+  cleanupPreviewProxy,
+  ensurePreviewProxy,
+  mapPreviewTimeOp,
+  releasePreviewLease,
+} from './asset-preview.ops.js'
 import { deleteAsset, getAsset, listAssets, outboxReconcile, updateAsset } from './asset-library.ops.js'
 import { attachReference, deleteReference, reconcileReference } from './asset-reference-attach.ops.js'
 import { replaceAsset } from './asset-reference-replace.ops.js'
@@ -84,5 +90,41 @@ export class AssetService {
     body: unknown,
   ): Promise<AccessResult> {
     return issueReadGrant(this.kernel, route, assetId, versionId, body)
+  }
+
+  ensurePreviewProxy(
+    route: AssetRoute,
+    assetId: string,
+    versionId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return ensurePreviewProxy(this.kernel, route, assetId, versionId, body)
+  }
+
+  mapPreviewTime(
+    route: AssetRoute,
+    assetId: string,
+    versionId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return mapPreviewTimeOp(this.kernel, route, assetId, versionId, body)
+  }
+
+  releasePreviewLease(
+    route: AssetRoute,
+    assetId: string,
+    versionId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return releasePreviewLease(this.kernel, route, assetId, versionId, body)
+  }
+
+  cleanupPreviewProxy(
+    route: AssetRoute,
+    assetId: string,
+    versionId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return cleanupPreviewProxy(this.kernel, route, assetId, versionId, body)
   }
 }

@@ -25,11 +25,11 @@ const LOOKUP_ROUTES: readonly (readonly [string, SimulatorVersion])[] = [
   [MP003_V3_PATHS.lookup, 'v3'],
 ]
 
-function routeSubmitLookup(ctx: SimulatorHttp): boolean {
+async function routeSubmitLookup(ctx: SimulatorHttp): Promise<boolean> {
   if (ctx.method !== 'POST') return false
   const submit = SUBMIT_ROUTES.find(([path]) => path === ctx.path)
   if (submit !== undefined) {
-    handleSubmit(ctx, submit[1])
+    await handleSubmit(ctx, submit[1])
     return true
   }
   const lookup = LOOKUP_ROUTES.find(([path]) => path === ctx.path)
@@ -105,7 +105,7 @@ function routeExecution(ctx: SimulatorHttp): boolean {
   return routeExecutionAction(ctx, version, executionId, parts[3])
 }
 
-export function routeRequest(ctx: SimulatorHttp): void {
-  if (routeSubmitLookup(ctx) || routeProbe(ctx) || routeUsage(ctx) || routeExecution(ctx)) return
+export async function routeRequest(ctx: SimulatorHttp): Promise<void> {
+  if ((await routeSubmitLookup(ctx)) || routeProbe(ctx) || routeUsage(ctx) || routeExecution(ctx)) return
   rejectHttp(ctx, 404, 'NOT_FOUND')
 }

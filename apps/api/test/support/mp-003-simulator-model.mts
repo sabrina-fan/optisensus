@@ -5,6 +5,7 @@ import {
   type FrameRequestV2,
   type JobRequestV3,
 } from '../../src/mp-003-contract.ts'
+import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 export function v2View(execution: SimulatedExecution): Row {
@@ -27,6 +28,28 @@ export function v3View(execution: SimulatedExecution): Row {
 
 export function viewOf(execution: SimulatedExecution): Row {
   return execution.request.operation === 'media.frame' ? v2View(execution) : v3View(execution)
+}
+
+export function settleSuccess(state: SimulatorState, execution: SimulatedExecution, output: Row): Row {
+  execution.status = 'succeeded'
+  execution.progress = 100
+  execution.output = output
+  execution.usageState = 'settled'
+  state.appendEvent(execution, 'succeeded', { progress: 100, output })
+  return viewOf(execution)
+}
+
+export function markFailed(
+  state: SimulatorState,
+  execution: SimulatedExecution,
+  code: string,
+  retryable = false,
+): Row {
+  execution.status = 'failed'
+  execution.error = { code, traceId: 'sim-trace', retryable }
+  execution.usageState = 'released'
+  state.appendEvent(execution, 'failed', { error: execution.error })
+  return viewOf(execution)
 }
 
 export function v1View(execution: SimulatedExecution): Row {

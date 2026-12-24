@@ -8,6 +8,7 @@ import {
   type FrameRequestV2,
   type JobRequestV3,
 } from '../../src/mp-003-contract.ts'
+import { normalizedForValidation } from './mp-003-simulator-grants.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
 import {
   createExecutionRecord,
@@ -25,6 +26,7 @@ import {
   sendProblem,
 } from './mp-003-simulator-shared.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
+import { applyTranscodeFixture } from './mp-003-simulator-transcode.mts'
 import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 type SubmitParse =
@@ -45,17 +47,22 @@ function parseSubmitV2(body: Row): SubmitParse {
   return { ok: true, request: body as unknown as FrameRequestV2 }
 }
 
-function parseSubmitV3(body: Row): SubmitParse {
+function parseSubmitV3(body: Row, allowLoopbackHttpGrants: boolean): SubmitParse {
   if (body.contractVersion !== MP003_V3_CONTRACT.version) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
   }
-  if (validateJobRequestV3(body).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
+  const validationInput = normalizedForValidation(body, allowLoopbackHttpGrants)
+  if (validateJobRequestV3(validationInput).length > 0) return { ok: false, code: 'INVALID_REQUEST' }
   return { ok: true, request: body as unknown as JobRequestV3 }
 }
 
-function parseSubmitBody(body: unknown, version: 'v1' | 'v2' | 'v3'): SubmitParse {
+function parseSubmitBody(
+  body: unknown,
+  version: 'v1' | 'v2' | 'v3',
+  allowLoopbackHttpGrants = false,
+): SubmitParse {
   if (!isRecord(body)) return { ok: false, code: 'INVALID_REQUEST' }
-  if (version === 'v3') return parseSubmitV3(body)
+  if (version === 'v3') return parseSubmitV3(body, allowLoopbackHttpGrants)
   if (version === 'v2') return parseSubmitV2(body)
   if (body.contractVersion !== MP003_V1_CONTRACT.version) {
     return { ok: false, code: 'UNSUPPORTED_CONTRACT_VERSION' }
@@ -115,13 +122,13 @@ function dropSubmit(ctx: SimulatorHttp): void {
   ctx.request.socket.destroy()
 }
 
-export function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): void {
+export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): Promise<void> {
   const caller = executionCallerCheck(ctx.request)
   if (!caller.ok) {
     rejectHttp(ctx, caller.status, caller.code)
     return
   }
-  const parsed = parseSubmitBody(ctx.body, version)
+  const parsed = parseSubmitBody(ctx.body, version, ctx.state.allowLoopbackHttpGrants)
   if (!parsed.ok) {
     rejectHttp(ctx, 400, parsed.code)
     return
@@ -150,6 +157,7 @@ export function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v3'): v
   }
   const execution = persistExecution(ctx.state, normalized, digest)
   ctx.state.byKey.set(scopeKey, execution.executionId)
+  await applyTranscodeFixture(ctx.state, execution)
   if (drop === 'after-persist') {
     dropSubmit(ctx)
     return

@@ -26,9 +26,13 @@ import type {
 } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { assetView, referenceView, versionView, type AssetRoute } from './asset-views.js'
+import { IdentityConfigError } from './identity-config.js'
 import { IdentityService } from './identity.service.js'
+import { PlatformMediaClient } from './mp-003-client.js'
+import type { PlatformContext } from './mp-003-contract.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { createServiceToken } from './service-token.js'
 
 export type AssetContext = {
   userId: string
@@ -57,6 +61,48 @@ export class AssetKernel {
 
   caller(context: AssetContext): { ownerNamespace: string; actorId: string } {
     return { ownerNamespace: context.entitlement.ownerNamespace, actorId: context.userId }
+  }
+
+  private serviceConfig() {
+    const config = this.identity.serviceJwtConfig()
+    if (!config) {
+      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
+    }
+    return config
+  }
+
+  mediaPlatformFor(context: AssetContext): PlatformMediaClient {
+    const config = this.serviceConfig()
+    const platform = resolveApiConfig(process.env).platform
+    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
+      (scope) => scope.length > 0,
+    )
+    return new PlatformMediaClient({
+      baseUrl: platform.baseUrl,
+      timeoutMs: platform.timeoutMs,
+      authorization: () =>
+        createServiceToken(config, {
+          ownerNamespace: context.entitlement.ownerNamespace,
+          actorId: context.userId,
+          scope: scopes.join(' '),
+        }).token,
+    })
+  }
+
+  mediaContextOf(context: AssetContext, traceId: string): PlatformContext {
+    const config = this.serviceConfig()
+    return {
+      clientId: config.clientId,
+      environment: config.environment ?? '',
+      tenantId: config.tenantId,
+      namespace: context.entitlement.ownerNamespace,
+      actorId: context.userId,
+      traceId,
+    }
+  }
+
+  mediaTenantId(): string {
+    return this.serviceConfig().tenantId
   }
 
   logFields(context: AssetContext, projectId: string): Record<string, unknown> {

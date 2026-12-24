@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { MP003_PATHS, MP003_SDK_LOCK, MP003_V3_PATHS } from '../../src/mp-003-contract.ts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { Mp003Simulator, Row, SimulatedExecution, SimulatorClaims } from './mp-003-simulator-types.mts'
-import { synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
+import { markFailed, settleSuccess, synthesizeOutput, viewOf } from './mp-003-simulator-model.mts'
+import { completeUploadedExecution } from './mp-003-simulator-transcode.mts'
 import { isRecord, isTerminalStatus, keyOf } from './mp-003-simulator-shared.mts'
 
 function lookupByKey(
@@ -50,22 +51,13 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
   if (isTerminalStatus(execution.status)) return viewOf(execution)
-  const finalOutput = output ?? synthesizeOutput(execution)
-  execution.status = 'succeeded'
-  execution.progress = 100
-  execution.output = finalOutput
-  execution.usageState = 'settled'
-  state.appendEvent(execution, 'succeeded', { progress: 100, output: finalOutput })
-  return viewOf(execution)
+  return settleSuccess(state, execution, output ?? synthesizeOutput(execution))
 }
 
 function failExecution(state: SimulatorState, executionId: string, code: string, retryable = false): void {
   const execution = state.executions.get(executionId)
   if (execution === undefined || isTerminalStatus(execution.status)) return
-  execution.status = 'failed'
-  execution.error = { code, traceId: 'sim-trace', retryable }
-  execution.usageState = 'released'
-  state.appendEvent(execution, 'failed', { error: execution.error })
+  markFailed(state, execution, code, retryable)
 }
 
 function cancelExecution(state: SimulatorState, executionId: string): void {
@@ -109,7 +101,17 @@ export function createSimulatorApi(
       const execution = state.executions.get(executionId)
       if (execution !== undefined) state.appendEvent(execution, type, payload)
     },
+    setProbe: (assetVersionId, fixture) => {
+      state.probes.set(assetVersionId, { ...fixture })
+    },
+    setTranscodeFixture: (assetVersionId, fixture) => {
+      state.transcodeFixtures.set(assetVersionId, { ...fixture })
+    },
+    clearTranscodeFixture: (assetVersionId) => {
+      state.transcodeFixtures.delete(assetVersionId)
+    },
     complete: (executionId, output) => completeExecution(state, executionId, output),
+    completeUploaded: (executionId) => completeUploadedExecution(state, executionId),
     fail: (executionId, code, retryable = false) => failExecution(state, executionId, code, retryable),
     cancel: (executionId) => cancelExecution(state, executionId),
     setUsageTotals: (executionId, totals) => {
