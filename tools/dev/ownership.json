@@ -181,6 +181,27 @@
       "table": "project_imports",
       "model": "projectImport",
       "role": "imports_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_archives",
+      "model": "deliveryArchive",
+      "role": "delivery_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_items",
+      "model": "deliveryItem",
+      "role": "delivery_app"
+    },
+    {
+      "owner": "platform/delivery",
+      "schema": "business",
+      "table": "delivery_download_grants",
+      "model": "deliveryDownloadGrant",
+      "role": "delivery_app"
     }
   ],
   "sources": {
@@ -218,6 +239,10 @@
     ],
     "platform/imports": [
       "apps/api/src/imports-store.ts"
+    ],
+    "platform/delivery": [
+      "apps/api/src/delivery-store.ts",
+      "apps/api/src/delivery-store-ops.ts"
     ]
   },
   "boundaries": {
@@ -225,6 +250,7 @@
       "infrastructure/database/src/bootstrap.mts",
       "infrastructure/database/src/fixture.mts",
       "infrastructure/database/src/fixture-canvas.mts",
+      "infrastructure/database/src/fixture-deliveries.mts",
       "infrastructure/database/src/fixture-templates.mts",
       "infrastructure/database/src/summary.mts",
       "infrastructure/database/src/test-space.mts",

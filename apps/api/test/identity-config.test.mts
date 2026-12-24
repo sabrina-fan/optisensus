@@ -17,6 +17,7 @@ const configuredEnv = {
   OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_DELIVERY_DATABASE_URL: 'postgresql://delivery_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -32,6 +33,58 @@ const configuredEnv = {
   OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe workbench.read',
   OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '20',
 }
+
+const invalidConfigurations = [
+  { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_migrator:p@127.0.0.1:5432/optisensus?schema=auth' },
+  { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
+  { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
+  { OPTISENSUS_SESSION_SECRET: 'short' },
+  { OPTISENSUS_ADMIN_TOKEN: 'short' },
+  { OPTISENSUS_PUBLIC_WEB_URL: 'ftp://127.0.0.1:3000' },
+  { OPTISENSUS_COOKIE_SECURE: 'yes' },
+  { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: 'not-a-key' },
+  { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: publicKey.export({ type: 'spki', format: 'pem' }).toString() },
+  { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem, OPTISENSUS_SERVICE_JWT_KEY_ID: 'bad key id' },
+  { OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '301' },
+  { OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'bad environment' },
+  { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
+  {
+    OPTISENSUS_PROJECT_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
+  { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
+  { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=auth' },
+  {
+    OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
+  {
+    OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
+  {
+    OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
+  {
+    OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
+  {
+    OPTISENSUS_DELIVERY_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_DELIVERY_DATABASE_URL: 'postgresql://delivery_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
+]
 
 test('身份配置读取隔离数据库连接并生成服务身份', () => {
   const base = resolveIdentityConfig({})
@@ -50,6 +103,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.canvasDatabaseUrl, undefined)
   assert.equal(base.access.booksDatabaseUrl, undefined)
   assert.equal(base.access.importsDatabaseUrl, undefined)
+  assert.equal(base.access.deliveryDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl)
@@ -81,6 +135,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
     canvas: configured.access.canvasDatabaseUrl,
     books: configured.access.booksDatabaseUrl,
     imports: configured.access.importsDatabaseUrl,
+    delivery: configured.access.deliveryDatabaseUrl,
   }
   for (const [module, url] of Object.entries(moduleUrls)) {
     assert.ok(url)
@@ -90,54 +145,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
 })
 
 test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
-  for (const env of [
-    { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_migrator:p@127.0.0.1:5432/optisensus?schema=auth' },
-    { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
-    { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
-    { OPTISENSUS_SESSION_SECRET: 'short' },
-    { OPTISENSUS_ADMIN_TOKEN: 'short' },
-    { OPTISENSUS_PUBLIC_WEB_URL: 'ftp://127.0.0.1:3000' },
-    { OPTISENSUS_COOKIE_SECURE: 'yes' },
-    { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: 'not-a-key' },
-    { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: publicKey.export({ type: 'spki', format: 'pem' }).toString() },
-    { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem, OPTISENSUS_SERVICE_JWT_KEY_ID: 'bad key id' },
-    { OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '301' },
-    { OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'bad environment' },
-    { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
-    {
-      OPTISENSUS_PROJECT_DATABASE_URL:
-        'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=business',
-    },
-    { OPTISENSUS_IDENTITY_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
-    { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
-    { OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=auth' },
-    {
-      OPTISENSUS_TEMPLATES_DATABASE_URL:
-        'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=business',
-    },
-    {
-      OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=auth',
-    },
-    {
-      OPTISENSUS_CANVAS_DATABASE_URL:
-        'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
-    },
-    {
-      OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=auth',
-    },
-    {
-      OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
-    },
-    {
-      OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=auth',
-    },
-    {
-      OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
-    },
-    {
-      OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=auth',
-    },
-  ]) {
+  for (const env of invalidConfigurations) {
     assert.throws(
       () => resolveIdentityConfig(env),
       (error: unknown) => error instanceof IdentityConfigError,

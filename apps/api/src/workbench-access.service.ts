@@ -48,6 +48,8 @@ export type AuthorizedWorkbenchScope = {
   canWrite: boolean
 }
 
+export type AuthorizedProjectScope = AuthorizedWorkbenchScope & { project: ProjectSummary }
+
 function projectView(project: ProjectSummary, role: MembershipRecord['role']) {
   return { ...project, canWrite: canWriteRole(role) }
 }
@@ -143,6 +145,38 @@ export class WorkbenchAccessService {
       ownerNamespace: context.entitlement.ownerNamespace,
       role: context.membership.role,
       canWrite: canWriteRole(context.membership.role),
+    }
+  }
+
+  async authorizeProjectScope(
+    input: {
+      workspaceId: string
+      workbench: string
+      projectId: string
+      cookieHeader: string | undefined
+      action: string
+    },
+    writable = false,
+  ): Promise<AuthorizedProjectScope> {
+    const { workspaceId, workbench, projectId, cookieHeader, action } = input
+    const context = await this.requireScope(workspaceId, workbench, cookieHeader, action)
+    if (writable && !canWriteRole(context.membership.role)) this.denyRole(context, action)
+    if (!isIdentifier(projectId)) this.denyProject(context, action, projectId)
+    const project = await context.store.projectFor(
+      context.workspace.id,
+      context.entitlement.workbench,
+      context.entitlement.ownerNamespace,
+      projectId,
+    )
+    if (!project) this.denyProject(context, action, projectId)
+    return {
+      userId: context.userId,
+      workspaceId: context.workspace.id,
+      workbench: context.entitlement.workbench,
+      ownerNamespace: context.entitlement.ownerNamespace,
+      role: context.membership.role,
+      canWrite: canWriteRole(context.membership.role),
+      project,
     }
   }
 

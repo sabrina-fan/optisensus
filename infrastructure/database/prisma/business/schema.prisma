@@ -356,3 +356,75 @@ model ProjectImport {
   @@map("project_imports")
   @@schema("business")
 }
+
+model DeliveryArchive {
+  id              String    @id
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  archiveDate     String    @map("archive_date")
+  archiveKey      String?   @map("archive_key")
+  requestHash     String    @map("request_hash")
+  status          String
+  createdByUserId String    @map("created_by_user_id")
+  manifest        Json?
+  manifestSha256  String?   @map("manifest_sha256")
+  generatedAt     DateTime? @map("generated_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, archiveKey])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, archiveDate])
+  @@map("delivery_archives")
+  @@schema("business")
+}
+
+model DeliveryItem {
+  id                String   @id
+  archiveId         String   @map("archive_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  position          Int
+  itemKey           String   @map("item_key")
+  kind              String
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  sha256            String
+  content           Bytes?
+  status            String   @default("pending")
+  platformVersionId String?  @map("platform_version_id")
+  attempts          Int      @default(0)
+  lastErrorCode     String?  @map("last_error_code")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([archiveId, itemKey])
+  @@unique([archiveId, position])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, archiveId])
+  @@map("delivery_items")
+  @@schema("business")
+}
+
+model DeliveryDownloadGrant {
+  id                  String   @id
+  archiveId           String   @map("archive_id")
+  itemId              String   @map("item_id")
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  projectId           String   @map("project_id")
+  platformVersionId   String   @map("platform_version_id")
+  expiresAt           DateTime @map("expires_at")
+  createdByUserId     String   @map("created_by_user_id")
+  renewedFromGrantId  String?  @map("renewed_from_grant_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@index([archiveId, itemId])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("delivery_download_grants")
+  @@schema("business")
+}

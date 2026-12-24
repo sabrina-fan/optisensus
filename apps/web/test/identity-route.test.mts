@@ -1,72 +1,9 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { GET as authGet, POST as authPost } from '../app/api/auth/[...path]/route.ts'
 import { readSessionCookie } from '../lib/api-base.ts'
 import { GET as workbenchGet } from '../app/api/workbench/[...path]/route.ts'
-
-type Observation = {
-  method?: string
-  url?: string
-  cookie?: string
-  contentType?: string
-  origin?: string
-  userAgent?: string
-  body: string
-}
-
-async function withUpstream(
-  reply: (observation: Observation) => {
-    status: number
-    headers?: Record<string, string | string[]>
-    body?: string
-  },
-  run: (baseUrl: string) => Promise<void>,
-): Promise<void> {
-  let observation: Observation = { body: '' }
-  const server = createServer((request, response) => {
-    const chunks: Buffer[] = []
-    request.on('data', (chunk: Buffer) => chunks.push(chunk))
-    request.on('end', () => {
-      observation = {
-        ...(request.method ? { method: request.method } : {}),
-        ...(request.url ? { url: request.url } : {}),
-        ...(typeof request.headers.cookie === 'string' ? { cookie: request.headers.cookie } : {}),
-        ...(typeof request.headers['content-type'] === 'string'
-          ? { contentType: request.headers['content-type'] }
-          : {}),
-        ...(typeof request.headers.origin === 'string' ? { origin: request.headers.origin } : {}),
-        ...(typeof request.headers['user-agent'] === 'string'
-          ? { userAgent: request.headers['user-agent'] }
-          : {}),
-        body: Buffer.concat(chunks).toString('utf8'),
-      }
-      const result = reply(observation)
-      response.writeHead(result.status, result.headers ?? { 'Content-Type': 'application/json' })
-      response.end(result.body ?? '')
-    })
-  })
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve())
-  })
-  const address = server.address()
-  assert(address && typeof address === 'object')
-  const previous = process.env.OPTISENSUS_API_BASE_URL
-  process.env.OPTISENSUS_API_BASE_URL = `http://127.0.0.1:${address.port}`
-  try {
-    await run(process.env.OPTISENSUS_API_BASE_URL)
-  } finally {
-    if (previous === undefined) delete process.env.OPTISENSUS_API_BASE_URL
-    else process.env.OPTISENSUS_API_BASE_URL = previous
-    server.closeAllConnections()
-    await new Promise<void>((resolve) => server.close(() => resolve()))
-  }
-}
-
-function jsonRequest(path: string, init?: RequestInit): Request {
-  return new Request(`http://127.0.0.1${path}`, init)
-}
+import { jsonRequest, withUpstream, type Observation } from './support/route-upstream.mts'
 
 test('认证 BFF 转发路径、Cookie、请求体与允许的会话 Cookie，不泄露无关头', async () => {
   let seen: Observation = { body: '' }
@@ -248,7 +185,7 @@ test('认证 BFF 对公开注册直接请求透传 403 安全载荷，并校验�
   )
 })
 
-test('工作台 BFF 仅允许 GET，转发会话并只回传脱敏探针结果', async () => {
+test('工作台 BFF 允许 GET 与 POST，转发会话并只回传脱敏探针结果', async () => {
   let seen: Observation = { body: '' }
   await withUpstream(
     (observation) => {

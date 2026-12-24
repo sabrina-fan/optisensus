@@ -33,6 +33,7 @@ export type IdentityConfig = {
     canvasDatabaseUrl: string | undefined
     booksDatabaseUrl: string | undefined
     importsDatabaseUrl: string | undefined
+    deliveryDatabaseUrl: string | undefined
   }
 }
 
@@ -213,7 +214,7 @@ function optionalLabel(raw: string | undefined, name: string): string | undefine
 function optionalModuleUrl(
   env: Env,
   name: string,
-  module: 'identity' | 'project' | 'assets' | 'templates' | 'canvas' | 'books' | 'imports',
+  module: 'identity' | 'project' | 'assets' | 'templates' | 'canvas' | 'books' | 'imports' | 'delivery',
 ): string | undefined {
   const raw = env[name]?.trim()
   if (!raw) return undefined
@@ -272,6 +273,7 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
       canvasDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_CANVAS_DATABASE_URL', 'canvas'),
       booksDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_BOOKS_DATABASE_URL', 'books'),
       importsDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_IMPORTS_DATABASE_URL', 'imports'),
+      deliveryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_DELIVERY_DATABASE_URL', 'delivery'),
     },
   }
 }

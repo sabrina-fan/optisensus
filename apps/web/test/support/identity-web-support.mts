@@ -45,11 +45,16 @@ export async function screenshot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
 }
 
-export async function blockExternal(page: Page, allowedOrigin: string, blocked: string[]): Promise<void> {
+export async function blockExternal(
+  page: Page,
+  allowedOrigin: string,
+  blocked: string[],
+  extraAllowedOrigins: readonly string[] = [],
+): Promise<void> {
   const context = page.context()
   await context.route('**/*', (route) => {
     const origin = new URL(route.request().url()).origin
-    if (origin === allowedOrigin) return route.continue()
+    if (origin === allowedOrigin || extraAllowedOrigins.includes(origin)) return route.continue()
     blocked.push(route.request().url())
     return route.abort('blockedbyclient')
   })
