@@ -125,15 +125,24 @@ function ProjectRows({ detail }: { detail: WorkbenchDetail }) {
           >
             {permissionLabel(project.canWrite)}
           </span>
-          {detail.workbench === 'cy' ? (
+          <div className="detail-project-links">
+            {detail.workbench === 'cy' ? (
+              <a
+                className="detail-library-link"
+                href={`/workbench/cy/projects/${project.id}/library?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+                data-testid="detail-library-link"
+              >
+                素材库
+              </a>
+            ) : null}
             <a
-              className="detail-library-link"
-              href={`/workbench/cy/projects/${project.id}/library?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-              data-testid="detail-library-link"
+              className="detail-workflow-link"
+              href={`/workbench/${detail.workbench}/projects/${project.id}/workflows?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+              data-testid="detail-workflow-link"
             >
-              素材库
+              创作工作流
             </a>
-          ) : null}
+          </div>
         </li>
       ))}
     </ul>

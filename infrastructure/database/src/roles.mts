@@ -27,6 +27,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   gallery: 'OPTISENSUS_GALLERY_DATABASE_URL',
   observability: 'OPTISENSUS_OBSERVABILITY_DATABASE_URL',
   jm: 'OPTISENSUS_JM_DATABASE_URL',
+  workflows: 'OPTISENSUS_WORKFLOWS_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -48,6 +49,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   gallery: 'gallery_app',
   observability: 'observability_app',
   jm: 'jm_app',
+  workflows: 'workflows_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -69,6 +71,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   gallery: 'business',
   observability: 'business',
   jm: 'business',
+  workflows: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -87,6 +90,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'gallery_app',
   'observability_app',
   'jm_app',
+  'workflows_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -104,6 +108,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'gallery_app',
   'observability_app',
   'jm_app',
+  'workflows_app',
 ]
 
 export function tablesForRole(role: RuntimeRole): readonly OwnedTable[] {

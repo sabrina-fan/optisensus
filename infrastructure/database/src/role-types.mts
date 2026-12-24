@@ -13,6 +13,7 @@ export type RuntimeModule =
   | 'gallery'
   | 'observability'
   | 'jm'
+  | 'workflows'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -27,6 +28,7 @@ export type RuntimeRole =
   | 'gallery_app'
   | 'observability_app'
   | 'jm_app'
+  | 'workflows_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>

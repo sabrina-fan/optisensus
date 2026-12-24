@@ -21,6 +21,7 @@ import {
   type FixtureNames,
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
+import { workflowFixtureRows } from './fixture-workflows.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -35,7 +36,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof usageFixtureRows> &
   ReturnType<typeof executorFixtureRows> &
   ReturnType<typeof jmFixtureRows> &
-  ReturnType<typeof draftFixtureRows>
+  ReturnType<typeof draftFixtureRows> &
+  ReturnType<typeof workflowFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -268,6 +270,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...executorFixtureRows(seed),
     ...draftFixtureRows(seed),
     ...jmFixtureRows(seed),
+    ...workflowFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -325,6 +328,10 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.business_task_intents': batch.business.businessTaskIntents,
     'business.business_task_outbox': batch.business.businessTaskOutbox,
     'business.business_task_events': batch.business.businessTaskEvents,
+    'business.workflows': batch.business.workflows,
+    'business.workflow_versions': batch.business.workflowVersions,
+    'business.workflow_runs': batch.business.workflowRuns,
+    'business.workflow_step_runs': batch.business.workflowStepRuns,
     'business.executor_jobs': batch.business.executorJobs,
     'business.gallery_entries': batch.business.galleryEntries,
     'business.gallery_history_clips': batch.business.galleryHistoryClips,

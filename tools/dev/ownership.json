@@ -419,6 +419,34 @@
       "table": "jm_hold_outbox",
       "model": "jmHoldOutbox",
       "role": "jm_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflows",
+      "model": "workflow",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_versions",
+      "model": "workflowVersion",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_runs",
+      "model": "workflowRun",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "workflow_step_runs",
+      "model": "workflowStepRun",
+      "role": "workflows_app"
     }
   ],
   "sources": {
@@ -485,6 +513,9 @@
       "apps/api/src/jm-store-library.ts",
       "apps/api/src/jm-store-task.ts",
       "apps/api/src/jm-store-outbox.ts"
+    ],
+    "platform/workflows": [
+      "apps/api/src/workflow-store.ts"
     ]
   },
   "boundaries": {
@@ -505,6 +536,7 @@
       "infrastructure/database/src/fixture-usage.mts",
       "infrastructure/database/src/fixture-executor.mts",
       "infrastructure/database/src/fixture-jm.mts",
+      "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts"
     ],
     "test": [

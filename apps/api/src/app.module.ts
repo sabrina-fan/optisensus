@@ -58,6 +58,11 @@ import { TaskService } from './task.service.js'
 import { UsageController } from './usage.controller.js'
 import { UsageService } from './usage.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
+import { WorkflowDatabaseService } from './workflow-database.service.js'
+import { WorkflowAdvancer } from './workflows/workflow-advance.js'
+import { WorkflowController } from './workflows/workflow.controller.js'
+import { WorkflowService } from './workflows/workflow.service.js'
+import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
 
 @Module({
   controllers: [
@@ -80,6 +85,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     UsageController,
     ObservabilityController,
     JmController,
+    WorkflowController,
   ],
   providers: [
     IdentityService,
@@ -120,6 +126,10 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ObservabilityService,
     JmDatabaseService,
     JmService,
+    WorkflowDatabaseService,
+    WorkflowTaskRunner,
+    WorkflowAdvancer,
+    WorkflowService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

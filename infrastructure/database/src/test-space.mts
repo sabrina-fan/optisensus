@@ -36,6 +36,7 @@ const RUNTIME_MODULES: readonly RuntimeModule[] = [
   'gallery',
   'observability',
   'jm',
+  'workflows',
 ]
 const DOMAINS: readonly Domain[] = ['auth', 'business']
 

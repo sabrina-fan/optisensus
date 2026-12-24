@@ -23,6 +23,7 @@ const configuredEnv = {
   OPTISENSUS_OBSERVABILITY_DATABASE_URL:
     'postgresql://observability_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_JM_DATABASE_URL: 'postgresql://jm_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_WORKFLOWS_DATABASE_URL: 'postgresql://workflows_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -107,6 +108,13 @@ const invalidConfigurations = [
   {
     OPTISENSUS_JM_DATABASE_URL: 'postgresql://jm_app:p@127.0.0.1:5432/optisensus?schema=auth',
   },
+  {
+    OPTISENSUS_WORKFLOWS_DATABASE_URL:
+      'postgresql://delivery_app:p@127.0.0.1:5432/optisensus?schema=business',
+  },
+  {
+    OPTISENSUS_WORKFLOWS_DATABASE_URL: 'postgresql://workflows_app:p@127.0.0.1:5432/optisensus?schema=auth',
+  },
 ]
 
 function assertUnconfiguredAccess(base: ReturnType<typeof resolveIdentityConfig>): void {
@@ -122,6 +130,7 @@ function assertUnconfiguredAccess(base: ReturnType<typeof resolveIdentityConfig>
   assert.equal(base.access.galleryDatabaseUrl, undefined)
   assert.equal(base.access.observabilityDatabaseUrl, undefined)
   assert.equal(base.access.jmDatabaseUrl, undefined)
+  assert.equal(base.access.workflowsDatabaseUrl, undefined)
 }
 
 test('身份配置读取隔离数据库连接并生成服务身份', () => {
@@ -171,6 +180,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
     gallery: configured.access.galleryDatabaseUrl,
     observability: configured.access.observabilityDatabaseUrl,
     jm: configured.access.jmDatabaseUrl,
+    workflows: configured.access.workflowsDatabaseUrl,
   }
   for (const [module, url] of Object.entries(moduleUrls)) {
     assert.ok(url)

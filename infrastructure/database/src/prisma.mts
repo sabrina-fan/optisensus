@@ -80,6 +80,10 @@ export type BusinessModels = {
   jmTask: RecordDelegate
   jmTaskMedia: RecordDelegate
   jmHoldOutbox: RecordDelegate
+  workflow: RecordDelegate
+  workflowVersion: RecordDelegate
+  workflowRun: RecordDelegate
+  workflowStepRun: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -109,6 +113,7 @@ export type RuntimeDatabase = {
   gallery: BusinessModels
   observability: BusinessModels
   jm: BusinessModels
+  workflows: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -171,6 +176,7 @@ async function readRoles(
     gallery: await roleOf('gallery', clients.gallery),
     observability: await roleOf('observability', clients.observability),
     jm: await roleOf('jm', clients.jm),
+    workflows: await roleOf('workflows', clients.workflows),
   }
 }
 
@@ -207,6 +213,8 @@ async function connectRuntimeClients(
     connected.push(observability)
     const jm = await connectGeneratedClient('business', config.jm)
     connected.push(jm)
+    const workflows = await connectGeneratedClient('business', config.workflows)
+    connected.push(workflows)
     return {
       clients: {
         auth,
@@ -222,6 +230,7 @@ async function connectRuntimeClients(
         gallery,
         observability,
         jm,
+        workflows,
       },
       connected,
     }
@@ -254,6 +263,7 @@ const ROLE_SELECTORS: Readonly<Record<RuntimeRole, (db: RuntimeDatabase) => obje
   gallery_app: (db) => db.gallery,
   observability_app: (db) => db.observability,
   jm_app: (db) => db.jm,
+  workflows_app: (db) => db.workflows,
 }
 
 export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {

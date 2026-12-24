@@ -1,6 +1,7 @@
 import type { OwnedTable } from './role-types.mts'
 import { JM_OWNERSHIP } from './roles-jm.mts'
 import { USAGE_OWNERSHIP } from './usage-ownership.mts'
+import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
 
 export const OWNERSHIP: readonly OwnedTable[] = [
   {
@@ -389,4 +390,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'observability_app',
   },
   ...JM_OWNERSHIP,
+  ...WORKFLOW_OWNED_TABLES,
 ]
