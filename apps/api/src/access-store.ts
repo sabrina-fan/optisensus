@@ -118,6 +118,12 @@ export type AccessStore = WorkspaceTransaction & {
     projectId: string,
     name: string,
   ): Promise<ProjectSummary | null>
+  deleteProject(
+    workspaceId: string,
+    workbench: string,
+    ownerNamespace: string,
+    projectId: string,
+  ): Promise<boolean>
   disconnect(): Promise<void>
 }
 

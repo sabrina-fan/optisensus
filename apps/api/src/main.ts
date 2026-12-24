@@ -9,7 +9,7 @@ async function bootstrap() {
   const config = resolveApiConfig(process.env)
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: false }),
+    new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024 }),
     { logger: ['error', 'warn'] },
   )
   await app.listen(config.port, config.host)

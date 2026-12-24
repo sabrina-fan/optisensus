@@ -146,6 +146,20 @@
       "table": "canvas_projects",
       "model": "canvasProject",
       "role": "canvas_app"
+    },
+    {
+      "owner": "platform/imports",
+      "schema": "business",
+      "table": "import_preflights",
+      "model": "importPreflight",
+      "role": "imports_app"
+    },
+    {
+      "owner": "platform/imports",
+      "schema": "business",
+      "table": "project_imports",
+      "model": "projectImport",
+      "role": "imports_app"
     }
   ],
   "sources": {
@@ -161,16 +175,26 @@
       "apps/api/src/access-invitation-store.ts",
       "apps/api/src/access-store.ts"
     ],
-    "platform/project": ["apps/api/src/access-project-store.ts"],
+    "platform/project": [
+      "apps/api/src/access-project-store.ts"
+    ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
       "apps/api/src/asset-store-assets.ts",
       "apps/api/src/asset-store-upload.ts",
       "apps/api/src/asset-store-references.ts",
-      "apps/api/src/asset-store-outbox.ts"
+      "apps/api/src/asset-store-outbox.ts",
+      "apps/api/src/asset-store-import.ts"
     ],
-    "platform/templates": ["apps/api/src/template-store.ts"],
-    "platform/canvas": ["apps/api/src/canvas-store.ts"]
+    "platform/templates": [
+      "apps/api/src/template-store.ts"
+    ],
+    "platform/canvas": [
+      "apps/api/src/canvas-store.ts"
+    ],
+    "platform/imports": [
+      "apps/api/src/imports-store.ts"
+    ]
   },
   "boundaries": {
     "admin": [
@@ -179,8 +203,12 @@
       "infrastructure/database/src/fixture-canvas.mts",
       "infrastructure/database/src/fixture-templates.mts",
       "infrastructure/database/src/summary.mts",
-      "infrastructure/database/src/test-space.mts"
+      "infrastructure/database/src/test-space.mts",
+      "infrastructure/database/src/fixture-imports.mts"
     ],
-    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
+    "test": [
+      "infrastructure/database/support/",
+      "infrastructure/database/test/"
+    ]
   }
 }

@@ -11,7 +11,7 @@ type CreateProjectInput = {
   name: string
 }
 
-export function projectOperations(businessClient: ConnectedBusinessClient) {
+function projectReadOperations(businessClient: ConnectedBusinessClient) {
   return {
     async projectsFor(
       workspaceId: string,
@@ -35,6 +35,11 @@ export function projectOperations(businessClient: ConnectedBusinessClient) {
       })
       return row ? projectView(row) : null
     },
+  }
+}
+
+function projectWriteOperations(businessClient: ConnectedBusinessClient) {
+  return {
     async createProject(input: CreateProjectInput): Promise<ProjectSummary> {
       const row = await businessClient.project.create({
         data: {
@@ -65,5 +70,20 @@ export function projectOperations(businessClient: ConnectedBusinessClient) {
       })
       return row ? projectView(row) : null
     },
+    async deleteProject(
+      workspaceId: string,
+      workbench: string,
+      ownerNamespace: string,
+      projectId: string,
+    ): Promise<boolean> {
+      const deleted = await businessClient.project.deleteMany({
+        where: { id: projectId, workspaceId, workbench, ownerNamespace },
+      })
+      return deleted.count > 0
+    },
   }
+}
+
+export function projectOperations(businessClient: ConnectedBusinessClient) {
+  return { ...projectReadOperations(businessClient), ...projectWriteOperations(businessClient) }
 }

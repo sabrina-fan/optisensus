@@ -1,5 +1,6 @@
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import { assetStoreOperations } from './asset-store-assets.js'
+import { importAssetStoreOperations } from './asset-store-import.js'
 import { outboxStoreOperations } from './asset-store-outbox.js'
 import { referenceStoreOperations } from './asset-store-references.js'
 import { uploadStoreOperations } from './asset-store-upload.js'
@@ -22,6 +23,7 @@ function operations(assetsClient: ConnectedBusinessClient) {
     ...assetStoreOperations(assetsClient),
     ...referenceStoreOperations(assetsClient),
     ...outboxStoreOperations(assetsClient),
+    ...importAssetStoreOperations(assetsClient),
   }
 }
 
