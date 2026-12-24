@@ -1,0 +1,286 @@
+.lab {
+  min-height: 100vh;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 18px 48px;
+  font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #17212b;
+  background: #f3f6fa;
+}
+
+.header {
+  margin-bottom: 14px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #526477;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 25px;
+  line-height: 1.25;
+}
+
+.lede {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #44546a;
+}
+
+.versionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: #24364b;
+  background: #e9f1fa;
+  border: 1px solid #c7d8ea;
+  border-radius: 8px;
+}
+
+.panel {
+  margin-top: 14px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #d6e0ea;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(18, 38, 63, 0.04);
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.panel h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.hint {
+  margin: 0 0 8px;
+  max-width: 900px;
+  font-size: 13px;
+  color: #55687d;
+}
+
+.monoSmall {
+  margin: 2px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.engineCard,
+.infoCard {
+  min-width: 0;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #dde6ef;
+  border-radius: 8px;
+}
+
+.engineAllowed {
+  border-left: 4px solid #2c8a4b;
+}
+
+.engineBlocked {
+  border-left: 4px solid #b53232;
+  background: #fff8f8;
+}
+
+.blockedNote {
+  margin: 8px 0 0;
+  padding: 8px;
+  font-size: 12px;
+  color: #8a1c1c;
+  background: #fdecec;
+  border: 1px solid #f1b8b8;
+  border-radius: 6px;
+}
+
+.kv {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+}
+
+.kv div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kv dt {
+  color: #5a6d80;
+}
+
+.kv dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.kvWide {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.kvWide div {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kvWide dt {
+  color: #5a6d80;
+}
+
+.kvWide dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.secondaryButton,
+.primaryButton,
+.scenarioButton,
+.scenarioActive {
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 7px;
+}
+
+.primaryButton {
+  color: #ffffff;
+  background: #1f5f99;
+  border: 1px solid #174c7d;
+}
+
+.secondaryButton,
+.scenarioButton {
+  color: #1f3b55;
+  background: #eef4fb;
+  border: 1px solid #b9cfe4;
+}
+
+.scenarioActive {
+  color: #ffffff;
+  background: #1f5f99;
+  border: 1px solid #174c7d;
+}
+
+.scenarioGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sampleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: #31455a;
+}
+
+.sourceArea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #17212b;
+  background: #f8fafc;
+  border: 1px solid #b9c9d9;
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.result {
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 13px;
+  border: 1px solid #d6e0ea;
+  border-radius: 8px;
+}
+
+.result p {
+  margin: 4px 0;
+}
+
+.resultOk {
+  background: #f1f8f3;
+  border-color: #b9dfc3;
+}
+
+.resultFail {
+  color: #8a1c1c;
+  background: #fdecec;
+  border-color: #f1b8b8;
+}
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.diagnosticList {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diagnosticList li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid #e8eef4;
+}
+
+.footer {
+  margin-top: 18px;
+  font-size: 12px;
+  color: #5b6d80;
+}

@@ -58,6 +58,8 @@ import { ObservabilityDatabaseService } from './observability-database.service.j
 import { ObservabilityInterceptor } from './observability.interceptor.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { ObservabilityService } from './observability.service.js'
+import { RenderSandboxController } from './render-sandbox.controller.js'
+import { RenderSandboxService } from './render-sandbox.service.js'
 import { PersonalAssetsController } from './personal-assets/controller.js'
 import { PersonalAssetsService } from './personal-assets/service.js'
 import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
@@ -94,6 +96,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TaskController,
     RemakeController,
     ExecutorController,
+    RenderSandboxController,
     FrameJobController,
     GalleryController,
     PersonalAssetsController,
@@ -136,6 +139,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     RemakeService,
     ExecutorDatabaseService,
     ExecutorService,
+    RenderSandboxService,
     FrameJobService,
     GalleryDatabaseService,
     GalleryService,
