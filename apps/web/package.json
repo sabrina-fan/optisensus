@@ -8,7 +8,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "node scripts/start.mts",
-    "test": "node --test test/status-route.test.mts test/identity-route.test.mts test/delivery-route.test.mts test/delivery-model.test.mts test/supervise.test.mts test/ui-theme.test.mts test/ui-navigation.test.mts test/ic-003-graph.test.mts test/ic-003-media-math.test.mts && node --test --test-concurrency=1 --test-timeout=120000 test/ic-003-graph-browser.test.mts test/ic-003-waveform-browser.test.mts test/ic-003-mask-browser.test.mts test/ic-003-audio-trim-browser.test.mts test/ic-003-video-timing-browser.test.mts && playwright test -c playwright.config.mts"
+    "test": "node --test test/status-route.test.mts test/identity-route.test.mts test/delivery-route.test.mts test/delivery-model.test.mts test/gallery-model.test.mts test/supervise.test.mts test/ui-theme.test.mts test/ui-navigation.test.mts test/ic-003-graph.test.mts test/ic-003-media-math.test.mts && node --test --test-concurrency=1 --test-timeout=120000 test/ic-003-graph-browser.test.mts test/ic-003-waveform-browser.test.mts test/ic-003-mask-browser.test.mts test/ic-003-audio-trim-browser.test.mts test/ic-003-video-timing-browser.test.mts && playwright test -c playwright.config.mts"
   },
   "dependencies": {
     "@optisensus/ui": "workspace:*",

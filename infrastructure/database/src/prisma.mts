@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg'
-import { resolveRuntimeConfig, type EnvRecord } from './config.mts'
+import { resolveRuntimeConfig, type EnvRecord, type RuntimeConfig } from './config.mts'
 import { OWNERSHIP, type RuntimeModule, type RuntimeRole } from './roles.mts'
 
 type Row = Record<string, unknown>
@@ -55,6 +55,10 @@ export type BusinessModels = {
   deliveryDownloadGrant: RecordDelegate
   libraryItem: RecordDelegate
   libraryJob: RecordDelegate
+  galleryEntry: RecordDelegate
+  galleryHistoryClip: RecordDelegate
+  galleryTask: RecordDelegate
+  galleryTaskItem: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -81,6 +85,7 @@ export type RuntimeDatabase = {
   imports: BusinessModels
   delivery: BusinessModels
   library: BusinessModels
+  gallery: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -140,11 +145,15 @@ async function readRoles(
     imports: await roleOf('imports', clients.imports),
     delivery: await roleOf('delivery', clients.delivery),
     library: await roleOf('library', clients.library),
+    gallery: await roleOf('gallery', clients.gallery),
   }
 }
 
-export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeDatabase> {
-  const config = resolveRuntimeConfig(env)
+type RuntimeClients = Omit<RuntimeDatabase, 'currentRoles' | 'disconnect'>
+
+async function connectRuntimeClients(
+  config: RuntimeConfig,
+): Promise<{ clients: RuntimeClients; connected: GeneratedClient[] }> {
   const connected: GeneratedClient[] = []
   try {
     const auth = await connectGeneratedClient('auth', config.auth)
@@ -167,33 +176,23 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
     connected.push(delivery)
     const library = await connectGeneratedClient('business', config.library)
     connected.push(library)
+    const gallery = await connectGeneratedClient('business', config.gallery)
+    connected.push(gallery)
     return {
-      auth,
-      identity,
-      project,
-      assets,
-      templates,
-      canvas,
-      books,
-      imports,
-      delivery,
-      library,
-      currentRoles: () =>
-        readRoles({
-          auth,
-          identity,
-          project,
-          assets,
-          templates,
-          canvas,
-          books,
-          imports,
-          delivery,
-          library,
-        }),
-      disconnect: async () => {
-        await Promise.all(connected.map((client) => client.$disconnect()))
+      clients: {
+        auth,
+        identity,
+        project,
+        assets,
+        templates,
+        canvas,
+        books,
+        imports,
+        delivery,
+        library,
+        gallery,
       },
+      connected,
     }
   } catch (error) {
     await Promise.all(connected.map((client) => client.$disconnect())).catch(() => undefined)
@@ -201,20 +200,33 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
   }
 }
 
-export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
-  const clients: Record<RuntimeRole, object> = {
-    auth_app: db.auth,
-    identity_app: db.identity,
-    project_app: db.project,
-    assets_app: db.assets,
-    templates_app: db.templates,
-    canvas_app: db.canvas,
-    books_app: db.books,
-    imports_app: db.imports,
-    delivery_app: db.delivery,
-    library_app: db.library,
+export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeDatabase> {
+  const { clients, connected } = await connectRuntimeClients(resolveRuntimeConfig(env))
+  return {
+    ...clients,
+    currentRoles: () => readRoles(clients),
+    disconnect: () => Promise.all(connected.map((client) => client.$disconnect())).then(() => undefined),
   }
-  return clients[role]
+}
+
+const ROLE_SELECTORS: Readonly<Record<RuntimeRole, (db: RuntimeDatabase) => object>> = {
+  auth_app: (db) => db.auth,
+  identity_app: (db) => db.identity,
+  project_app: (db) => db.project,
+  assets_app: (db) => db.assets,
+  templates_app: (db) => db.templates,
+  canvas_app: (db) => db.canvas,
+  books_app: (db) => db.books,
+  imports_app: (db) => db.imports,
+  delivery_app: (db) => db.delivery,
+  library_app: (db) => db.library,
+  gallery_app: (db) => db.gallery,
+}
+
+export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
+  const selector = ROLE_SELECTORS[role]
+  if (!selector) throw new Error(`未知运行时数据库角色 ${String(role)}`)
+  return selector(db)
 }
 
 type Counter = {

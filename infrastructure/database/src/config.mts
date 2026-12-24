@@ -24,6 +24,7 @@ export type RuntimeConfig = {
   imports: string
   delivery: string
   library: string
+  gallery: string
 }
 
 export type MigrationConfig = {
@@ -127,6 +128,7 @@ export function resolveRuntimeConfig(env: EnvRecord): RuntimeConfig {
     imports: resolveRuntimeModule(env, 'imports'),
     delivery: resolveRuntimeModule(env, 'delivery'),
     library: resolveRuntimeModule(env, 'library'),
+    gallery: resolveRuntimeModule(env, 'gallery'),
   }
 }
 
