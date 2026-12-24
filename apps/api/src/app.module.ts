@@ -17,6 +17,9 @@ import { ExtensionsController } from './extensions/extensions.controller.js'
 import { ExtensionsService } from './extensions/extensions.service.js'
 import { IdentityController } from './identity.controller.js'
 import { IdentityService } from './identity.service.js'
+import { ImportsController } from './imports.controller.js'
+import { ImportsDatabaseService } from './imports-database.service.js'
+import { ImportsService } from './imports.service.js'
 import { InvitationService } from './invitation.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
@@ -33,6 +36,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     TemplateController,
     CanvasController,
     BookController,
+    ImportsController,
   ],
   providers: [
     IdentityService,
@@ -50,6 +54,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     BookDatabaseService,
     BookAssetGateway,
     BookService,
+    ImportsDatabaseService,
+    ImportsService,
   ],
 })
 export class AppModule {}

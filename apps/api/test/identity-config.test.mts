@@ -16,6 +16,7 @@ const configuredEnv = {
   OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -48,9 +49,11 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.templatesDatabaseUrl, undefined)
   assert.equal(base.access.canvasDatabaseUrl, undefined)
   assert.equal(base.access.booksDatabaseUrl, undefined)
+  assert.equal(base.access.importsDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
-  assert.ok(configured.auth.databaseUrl?.includes('auth_app'))
+  assert.ok(configured.auth.databaseUrl)
+  assert.match(configured.auth.databaseUrl, /auth_app/)
   assert.equal(configured.auth.webBaseUrl, 'https://workbench.example.test')
   assert.equal(configured.auth.cookieSecure, true)
   const serviceJwt = configured.serviceJwt
@@ -66,14 +69,24 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(serviceJwt.ttlSeconds, 20)
   const { identityDatabaseUrl, projectDatabaseUrl, assetsDatabaseUrl, templatesDatabaseUrl } =
     configured.access
-  assert.ok(identityDatabaseUrl?.includes('identity_app'))
-  assert.ok(projectDatabaseUrl?.includes('project_app'))
-  assert.ok(assetsDatabaseUrl?.includes('assets_app'))
-  assert.ok(templatesDatabaseUrl?.includes('templates_app'))
-  assert.ok(configured.access.canvasDatabaseUrl?.includes('canvas_app'))
-  assert.ok(configured.access.canvasDatabaseUrl?.includes('schema=business'))
-  assert.ok(configured.access.booksDatabaseUrl?.includes('books_app'))
-  assert.ok(configured.access.booksDatabaseUrl?.includes('schema=business'))
+  assert.ok(identityDatabaseUrl)
+  assert.match(identityDatabaseUrl, /identity_app/)
+  assert.ok(projectDatabaseUrl)
+  assert.match(projectDatabaseUrl, /project_app/)
+  assert.ok(assetsDatabaseUrl)
+  assert.match(assetsDatabaseUrl, /assets_app/)
+  assert.ok(templatesDatabaseUrl)
+  assert.match(templatesDatabaseUrl, /templates_app/)
+  const moduleUrls = {
+    canvas: configured.access.canvasDatabaseUrl,
+    books: configured.access.booksDatabaseUrl,
+    imports: configured.access.importsDatabaseUrl,
+  }
+  for (const [module, url] of Object.entries(moduleUrls)) {
+    assert.ok(url)
+    assert.match(url, new RegExp(`${module}_app`))
+    assert.match(url, /schema=business/)
+  }
 })
 
 test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
@@ -117,6 +130,12 @@ test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
     },
     {
       OPTISENSUS_BOOKS_DATABASE_URL: 'postgresql://books_app:p@127.0.0.1:5432/optisensus?schema=auth',
+    },
+    {
+      OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
+    },
+    {
+      OPTISENSUS_IMPORTS_DATABASE_URL: 'postgresql://imports_app:p@127.0.0.1:5432/optisensus?schema=auth',
     },
   ]) {
     assert.throws(

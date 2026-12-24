@@ -1,5 +1,13 @@
 export type Domain = 'auth' | 'business'
-export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates' | 'canvas' | 'books'
+export type RuntimeModule =
+  | 'auth'
+  | 'identity'
+  | 'project'
+  | 'assets'
+  | 'templates'
+  | 'canvas'
+  | 'books'
+  | 'imports'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -8,6 +16,7 @@ export type RuntimeRole =
   | 'templates_app'
   | 'canvas_app'
   | 'books_app'
+  | 'imports_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -21,6 +30,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   templates: 'OPTISENSUS_TEMPLATES_DATABASE_URL',
   canvas: 'OPTISENSUS_CANVAS_DATABASE_URL',
   books: 'OPTISENSUS_BOOKS_DATABASE_URL',
+  imports: 'OPTISENSUS_IMPORTS_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -36,6 +46,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   templates: 'templates_app',
   canvas: 'canvas_app',
   books: 'books_app',
+  imports: 'imports_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -51,6 +62,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   templates: 'business',
   canvas: 'business',
   books: 'business',
+  imports: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -63,6 +75,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'templates_app',
   'canvas_app',
   'books_app',
+  'imports_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -74,6 +87,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'templates_app',
   'canvas_app',
   'books_app',
+  'imports_app',
 ]
 
 export type OwnedTable = {
@@ -277,6 +291,22 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'BookPageImage',
     delegate: 'bookPageImage',
     role: 'books_app',
+  },
+  {
+    owner: 'platform/imports',
+    schema: 'business',
+    table: 'import_preflights',
+    model: 'ImportPreflight',
+    delegate: 'importPreflight',
+    role: 'imports_app',
+  },
+  {
+    owner: 'platform/imports',
+    schema: 'business',
+    table: 'project_imports',
+    model: 'ProjectImport',
+    delegate: 'projectImport',
+    role: 'imports_app',
   },
 ]
 

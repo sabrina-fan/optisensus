@@ -44,6 +44,8 @@ export type BusinessModels = {
   book: RecordDelegate
   bookPage: RecordDelegate
   bookPageImage: RecordDelegate
+  importPreflight: RecordDelegate
+  projectImport: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -67,6 +69,7 @@ export type RuntimeDatabase = {
   templates: BusinessModels
   canvas: BusinessModels
   books: BusinessModels
+  imports: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -123,6 +126,7 @@ async function readRoles(
     templates: await roleOf('templates', clients.templates),
     canvas: await roleOf('canvas', clients.canvas),
     books: await roleOf('books', clients.books),
+    imports: await roleOf('imports', clients.imports),
   }
 }
 
@@ -144,6 +148,8 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
     connected.push(canvas)
     const books = await connectGeneratedClient('business', config.books)
     connected.push(books)
+    const imports = await connectGeneratedClient('business', config.imports)
+    connected.push(imports)
     return {
       auth,
       identity,
@@ -152,7 +158,8 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
       templates,
       canvas,
       books,
-      currentRoles: () => readRoles({ auth, identity, project, assets, templates, canvas, books }),
+      imports,
+      currentRoles: () => readRoles({ auth, identity, project, assets, templates, canvas, books, imports }),
       disconnect: async () => {
         await Promise.all(connected.map((client) => client.$disconnect()))
       },
@@ -179,6 +186,8 @@ export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.canvas
     case 'books_app':
       return db.books
+    case 'imports_app':
+      return db.imports
   }
 }
 

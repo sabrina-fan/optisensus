@@ -304,3 +304,55 @@ model BookPageImage {
   @@map("book_page_images")
   @@schema("business")
 }
+
+model ImportPreflight {
+  id                 String   @id
+  workspaceId        String   @map("workspace_id")
+  ownerNamespace     String   @map("owner_namespace")
+  workbench          String
+  createdByUserId    String   @map("created_by_user_id")
+  archiveSha256      String   @map("archive_sha256")
+  archiveByteSize    BigInt   @map("archive_byte_size")
+  archiveFileName    String   @map("archive_file_name")
+  format             String
+  formatVersion      Int      @map("format_version")
+  manifestHash       String   @map("manifest_hash")
+  includeAccountData Boolean  @default(false) @map("include_account_data")
+  status             String   @default("pending")
+  report             Json
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, status, createdAt])
+  @@map("import_preflights")
+  @@schema("business")
+}
+
+model ProjectImport {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  preflightId     String   @map("preflight_id")
+  archiveSha256   String   @map("archive_sha256")
+  archiveByteSize BigInt   @map("archive_byte_size")
+  format          String
+  formatVersion   Int      @map("format_version")
+  sourceProjectId String   @map("source_project_id")
+  sourceVersion   String   @map("source_version")
+  sourceDigest    String   @map("source_digest")
+  projectId       String   @map("project_id")
+  name            String
+  snapshot        Json
+  report          Json
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, sourceProjectId, sourceVersion])
+  @@unique([projectId])
+  @@index([preflightId])
+  @@index([workspaceId, ownerNamespace, workbench, createdAt])
+  @@map("project_imports")
+  @@schema("business")
+}

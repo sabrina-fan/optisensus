@@ -7,7 +7,7 @@ import { readRelease } from './release.js'
 
 async function bootstrap() {
   const config = resolveApiConfig(process.env)
-  const adapter = new FastifyAdapter({ logger: false })
+  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024 })
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
     logger: ['error', 'warn'],
   })
