@@ -69,7 +69,7 @@ if (full) {
     return path + '/pre-commit'
   })
   check(
-    '两仓抽帧契约',
+    '两仓接口契约',
     async () => (await cli(process.execPath, 'tools/dev/compare.mts')).split('，SHA-256')[0]!,
   )
   check('Docker / Compose', async () => {

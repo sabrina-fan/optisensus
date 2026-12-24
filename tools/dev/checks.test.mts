@@ -28,7 +28,14 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
       encoding: 'utf8',
       timeout: 4000,
     })
+  cpSync('apps/api/contracts/mp-002', join(dir, 'apps/api/contracts/mp-002'), { recursive: true })
+  cpSync('apps/api/contracts/mp-002', join(dir, 'contracts/mp-002'), { recursive: true })
   cpSync('contracts/mp-003', join(dir, 'contracts/mp-003'), { recursive: true })
+  mkdirSync(join(dir, 'alias/contracts/mp-002'), { recursive: true })
+  linkSync(
+    join(dir, 'apps/api/contracts/mp-002/openapi.json'),
+    join(dir, 'alias/contracts/mp-002/openapi.json'),
+  )
   mkdirSync(join(dir, 'alias/contracts/mp-003'), { recursive: true })
   linkSync(join(dir, contract), join(dir, 'alias', contract))
   for (const arg of ['', '  ', '.', 'alias']) {
@@ -38,6 +45,7 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   }
   for (const root of [dir, join(dir, 'platform')])
     cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
+  cpSync('apps/api/contracts/mp-002', join(dir, 'platform/contracts/mp-002'), { recursive: true })
   cpSync(contract, join(dir, 'platform', contract))
   expect((await compare('platform')).status).toBe(0)
   writeFileSync(join(dir, 'platform', contract), readFileSync(contract, 'utf8') + '\n')

@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { MP002_CONTRACT, MP002_PATHS } from '../src/mp-002-contract.ts'
 
 const contractUrl = new URL('../contracts/mp-002/openapi.json', import.meta.url)
+const pinUrl = new URL('../contracts/mp-002/pin.json', import.meta.url)
 
 function contractPaths(): string[] {
   const raw = readFileSync(fileURLToPath(contractUrl))
@@ -15,6 +16,12 @@ function contractPaths(): string[] {
 test('Optisensus 锁定的 MP-002 契约副本摘要、版本与客户端路由保持一致', () => {
   const raw = readFileSync(fileURLToPath(contractUrl))
   const digest = createHash('sha256').update(raw).digest('hex')
+  const pin = JSON.parse(readFileSync(fileURLToPath(pinUrl), 'utf8')) as {
+    version: string
+    sha256: string
+  }
+  assert.equal(pin.version, MP002_CONTRACT.version)
+  assert.equal(pin.sha256, MP002_CONTRACT.sha256)
   assert.equal(digest, MP002_CONTRACT.sha256)
   const contract = JSON.parse(raw.toString('utf8')) as {
     info: { version: string }
