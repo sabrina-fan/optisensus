@@ -528,3 +528,155 @@ model BusinessTaskEvent {
   @@map("business_task_events")
   @@schema("business")
 }
+
+model JmLibrary {
+  id               String    @id
+  workspaceId      String    @map("workspace_id")
+  ownerNamespace   String    @map("owner_namespace")
+  workbench        String
+  name             String
+  purpose          String
+  authorization    Json
+  assetRevision    Int       @default(0) @map("asset_revision")
+  status           String    @default("active")
+  createdByUserId  String    @map("created_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+  deletedByUserId  String?   @map("deleted_by_user_id")
+
+  @@index([workspaceId, ownerNamespace, workbench, status])
+  @@index([workspaceId, ownerNamespace, workbench, deletedAt])
+  @@map("jm_libraries")
+  @@schema("business")
+}
+
+model JmLibraryAsset {
+  id                String   @id
+  libraryId         String   @map("library_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  role              String
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  sha256            String
+  platformVersionId String   @map("platform_version_id")
+  platformUploadId  String?  @map("platform_upload_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([libraryId, role])
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@map("jm_library_assets")
+  @@schema("business")
+}
+
+model JmLibraryUpload {
+  id                String   @id
+  libraryId         String   @map("library_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  role              String
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  sha256            String?  @map("sha256")
+  status            String   @default("pending")
+  platformVersionId String?  @map("platform_version_id")
+  createdByUserId   String   @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([libraryId, role, status])
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@map("jm_library_uploads")
+  @@schema("business")
+}
+
+model JmLibrarySetting {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  defaultLibraryId String?  @map("default_library_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench])
+  @@map("jm_library_settings")
+  @@schema("business")
+}
+
+model JmTask {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  name             String
+  kind             String
+  script           String
+  speed            Float
+  budget           Float
+  spent            Float    @default(0)
+  segments         Json
+  libraryId        String?  @map("library_id")
+  libraryName      String?  @map("library_name")
+  materialRevision String?  @map("material_revision")
+  createdByUserId  String   @map("created_by_user_id")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_tasks")
+  @@schema("business")
+}
+
+model JmTaskMedia {
+  id                    String   @id
+  taskId                String   @map("task_id")
+  workspaceId           String   @map("workspace_id")
+  ownerNamespace        String   @map("owner_namespace")
+  workbench             String
+  projectId             String   @map("project_id")
+  role                  String
+  sourceLibraryId       String   @map("source_library_id")
+  sourceLibraryName     String   @map("source_library_name")
+  sourceLibraryRevision Int      @map("source_library_revision")
+  platformVersionId     String   @map("platform_version_id")
+  holderId              String   @map("holder_id")
+  fileName              String   @map("file_name")
+  contentType           String   @map("content_type")
+  byteSize              BigInt   @map("byte_size")
+  sha256                String
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([taskId, role])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_task_media")
+  @@schema("business")
+}
+
+model JmHoldOutbox {
+  id                String    @id
+  workspaceId       String    @map("workspace_id")
+  ownerNamespace    String    @map("owner_namespace")
+  workbench         String
+  platformVersionId String    @map("platform_version_id")
+  holderId          String    @map("holder_id")
+  operation         String    @default("release")
+  status            String    @default("pending")
+  attempts          Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, status])
+  @@map("jm_hold_outbox")
+  @@schema("business")
+}

@@ -6,6 +6,7 @@ import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
+import { jmBatchRows, jmFixtureRows } from './fixture-jm.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -13,7 +14,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof bookFixtureRows> &
   ReturnType<typeof importsFixtureRows> &
   ReturnType<typeof deliveryFixtureRows> &
-  ReturnType<typeof taskFixtureRows>
+  ReturnType<typeof taskFixtureRows> &
+  ReturnType<typeof jmFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -336,6 +338,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
     ...taskFixtureRows(seed),
+    ...jmFixtureRows(seed),
   }
 }
 
@@ -390,6 +393,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.business_task_intents': batch.business.businessTaskIntents,
     'business.business_task_outbox': batch.business.businessTaskOutbox,
     'business.business_task_events': batch.business.businessTaskEvents,
+    ...jmBatchRows(batch.business),
   }
 }
 

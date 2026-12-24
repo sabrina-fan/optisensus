@@ -32,6 +32,7 @@ const RUNTIME_MODULES: readonly RuntimeModule[] = [
   'books',
   'imports',
   'delivery',
+  'jm',
 ]
 const DOMAINS: readonly Domain[] = ['auth', 'business']
 

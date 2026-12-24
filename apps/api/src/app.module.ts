@@ -24,6 +24,9 @@ import { ImportsController } from './imports.controller.js'
 import { ImportsDatabaseService } from './imports-database.service.js'
 import { ImportsService } from './imports.service.js'
 import { InvitationService } from './invitation.service.js'
+import { JmController } from './jm.controller.js'
+import { JmDatabaseService } from './jm-database.service.js'
+import { JmService } from './jm.service.js'
 import { TemplateController } from './template.controller.js'
 import { TemplateDatabaseService } from './template-database.service.js'
 import { TemplateService } from './template.service.js'
@@ -45,6 +48,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ImportsController,
     DeliveryController,
     TaskController,
+    JmController,
   ],
   providers: [
     IdentityService,
@@ -68,6 +72,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     DeliveryService,
     TaskDatabaseService,
     TaskService,
+    JmDatabaseService,
+    JmService,
   ],
 })
 export class AppModule {}

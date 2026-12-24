@@ -31,26 +31,19 @@ function delegateOf(client: object, name: string): DelegateLike {
 }
 
 function readerForRole(db: RuntimeDatabase, role: RuntimeRole): object {
-  switch (role) {
-    case 'auth_app':
-      return db.auth
-    case 'identity_app':
-      return db.identity
-    case 'project_app':
-      return db.project
-    case 'assets_app':
-      return db.assets
-    case 'templates_app':
-      return db.templates
-    case 'canvas_app':
-      return db.canvas
-    case 'books_app':
-      return db.books
-    case 'imports_app':
-      return db.imports
-    case 'delivery_app':
-      return db.delivery
+  const clients: Record<RuntimeRole, object> = {
+    auth_app: db.auth,
+    identity_app: db.identity,
+    project_app: db.project,
+    assets_app: db.assets,
+    templates_app: db.templates,
+    canvas_app: db.canvas,
+    books_app: db.books,
+    imports_app: db.imports,
+    delivery_app: db.delivery,
+    jm_app: db.jm,
   }
+  return clients[role]
 }
 
 export function expectedTableCounts(batch: SyntheticBatch): Record<string, number> {

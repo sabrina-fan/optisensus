@@ -1,0 +1,189 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { JmError, JmStoreConflictError } from './errors.js'
+import type { ReadyLibraryMedia } from './media.ops.js'
+import { loadReadyLibraryAssets } from './media.ops.js'
+import {
+  activeLibrary,
+  callerOf,
+  releaseQuietly,
+  requireTask,
+  type JmOperationDeps,
+  type JmProjectContext,
+} from './ops-shared.js'
+import { drainOutbox } from './outbox.js'
+import { evaluateAuthorization } from './policy.js'
+import { isTaskLocked } from './segments.js'
+import {
+  taskMediaHolderId,
+  type JmLibraryRecord,
+  type JmPurpose,
+  type JmSegment,
+  type JmTaskMediaRecord,
+  type JmTaskRecord,
+} from './types.js'
+
+export type AppliedTaskResult = {
+  task: JmTaskRecord
+  media: JmTaskMediaRecord[]
+}
+
+export type DefaultApplyOutcome = AppliedTaskResult & { applied: boolean }
+
+export type CreateTaskOpInput = {
+  name: string
+  kind: JmPurpose
+  script: string
+  speed: number
+  budget: number
+  spent: number
+  segments: JmSegment[]
+}
+
+type AcquiredHold = { versionId: string; holderId: string }
+
+export async function createTaskRecord(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  input: CreateTaskOpInput,
+): Promise<JmTaskRecord> {
+  return deps.store.createTask({
+    id: `jmt_${randomUUID()}`,
+    scope: context.scope,
+    name: input.name,
+    kind: input.kind,
+    script: input.script,
+    speed: input.speed,
+    budget: input.budget,
+    spent: input.spent,
+    segments: input.segments,
+    createdByUserId: context.userId,
+    now: deps.now(),
+  })
+}
+
+export async function readTaskRecord(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+): Promise<AppliedTaskResult> {
+  const task = await requireTask(deps.store, taskId, context.scope)
+  const media = await deps.store.taskMediaFor(task.id, context.scope)
+  return { task, media }
+}
+
+async function releaseAcquired(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  acquired: readonly AcquiredHold[],
+): Promise<void> {
+  for (const hold of [...acquired].reverse()) {
+    await releaseQuietly(deps.platform, callerOf(context), hold.versionId, hold.holderId)
+  }
+}
+
+async function acquireTaskHolds(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  assets: ReadyLibraryMedia,
+  existing: readonly JmTaskMediaRecord[],
+): Promise<AcquiredHold[]> {
+  const acquired: AcquiredHold[] = []
+  for (const asset of [assets.person, assets.voice]) {
+    const current = existing.find((entry) => entry.role === asset.role)
+    if (current && current.platformVersionId === asset.platformVersionId) continue
+    const holderId = taskMediaHolderId(taskId, asset.role)
+    try {
+      await deps.platform.acquireHold(callerOf(context), asset.platformVersionId, holderId)
+    } catch (error) {
+      await releaseAcquired(deps, context, acquired)
+      throw error
+    }
+    acquired.push({ versionId: asset.platformVersionId, holderId })
+  }
+  return acquired
+}
+
+function applyInputOf(
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  library: JmLibraryRecord,
+  assets: ReadyLibraryMedia,
+  now: Date,
+) {
+  return {
+    taskId: task.id,
+    expectedTaskVersion: task.version,
+    libraryId: library.id,
+    libraryName: library.name,
+    libraryRevision: library.assetRevision,
+    materialRevision: randomBytes(8).toString('hex'),
+    media: [assets.person, assets.voice].map((asset) => ({
+      role: asset.role,
+      platformVersionId: asset.platformVersionId,
+      fileName: asset.fileName,
+      contentType: asset.contentType,
+      byteSize: asset.byteSize,
+      sha256: asset.sha256,
+      releaseOutboxId: `obx_${randomUUID()}`,
+    })),
+    scope: context.scope,
+    now,
+  }
+}
+
+export async function applyLibraryCore(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  library: JmLibraryRecord,
+): Promise<AppliedTaskResult> {
+  if (isTaskLocked(task)) {
+    throw new JmError('JM_TASK_LOCKED', '已有生成结果，请先点击“在当前任务重新制作”，再更换人物')
+  }
+  const assets = await loadReadyLibraryAssets(deps.store, library.id, context.scope)
+  evaluateAuthorization(library, {
+    kind: task.kind,
+    projectId: context.scope.projectId,
+    nowMs: deps.now().getTime(),
+  })
+  const existing = await deps.store.taskMediaFor(task.id, context.scope)
+  const acquired = await acquireTaskHolds(deps, context, task.id, assets, existing)
+  let result: AppliedTaskResult
+  try {
+    result = await deps.store.applyLibraryToTask(applyInputOf(context, task, library, assets, deps.now()))
+  } catch (error) {
+    await releaseAcquired(deps, context, acquired)
+    throw error
+  }
+  await drainOutbox(deps, context)
+  return result
+}
+
+async function skippedDefault(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+): Promise<DefaultApplyOutcome> {
+  const latest = await deps.store.taskById(task.id, context.scope)
+  const media = await deps.store.taskMediaFor(task.id, context.scope)
+  return { task: latest ?? task, media, applied: false }
+}
+
+export async function applyDefaultLibrary(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+): Promise<DefaultApplyOutcome> {
+  const settings = await deps.store.settingsFor(context.scope)
+  const defaultLibraryId = settings?.defaultLibraryId ?? null
+  if (defaultLibraryId === null) return { task, media: [], applied: false }
+  try {
+    const library = await activeLibrary(deps.store, defaultLibraryId, context.scope)
+    const result = await applyLibraryCore(deps, context, task, library)
+    return { ...result, applied: true }
+  } catch (error) {
+    if (!(error instanceof JmError) && !(error instanceof JmStoreConflictError)) throw error
+    return skippedDefault(deps, context, task)
+  }
+}

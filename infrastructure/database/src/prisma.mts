@@ -53,6 +53,13 @@ export type BusinessModels = {
   deliveryArchive: RecordDelegate
   deliveryItem: RecordDelegate
   deliveryDownloadGrant: RecordDelegate
+  jmLibrary: RecordDelegate
+  jmLibraryAsset: RecordDelegate
+  jmLibraryUpload: RecordDelegate
+  jmLibrarySetting: RecordDelegate
+  jmTask: RecordDelegate
+  jmTaskMedia: RecordDelegate
+  jmHoldOutbox: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -78,6 +85,7 @@ export type RuntimeDatabase = {
   books: BusinessModels
   imports: BusinessModels
   delivery: BusinessModels
+  jm: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -136,6 +144,7 @@ async function readRoles(
     books: await roleOf('books', clients.books),
     imports: await roleOf('imports', clients.imports),
     delivery: await roleOf('delivery', clients.delivery),
+    jm: await roleOf('jm', clients.jm),
   }
 }
 
@@ -161,6 +170,8 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
     connected.push(imports)
     const delivery = await connectGeneratedClient('business', config.delivery)
     connected.push(delivery)
+    const jm = await connectGeneratedClient('business', config.jm)
+    connected.push(jm)
     return {
       auth,
       identity,
@@ -171,6 +182,7 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
       books,
       imports,
       delivery,
+      jm,
       currentRoles: () =>
         readRoles({
           auth,
@@ -182,6 +194,7 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
           books,
           imports,
           delivery,
+          jm,
         }),
       disconnect: async () => {
         await Promise.all(connected.map((client) => client.$disconnect()))
@@ -194,26 +207,19 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
 }
 
 export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
-  switch (role) {
-    case 'auth_app':
-      return db.auth
-    case 'identity_app':
-      return db.identity
-    case 'project_app':
-      return db.project
-    case 'assets_app':
-      return db.assets
-    case 'templates_app':
-      return db.templates
-    case 'canvas_app':
-      return db.canvas
-    case 'books_app':
-      return db.books
-    case 'imports_app':
-      return db.imports
-    case 'delivery_app':
-      return db.delivery
+  const clients: Record<RuntimeRole, object> = {
+    auth_app: db.auth,
+    identity_app: db.identity,
+    project_app: db.project,
+    assets_app: db.assets,
+    templates_app: db.templates,
+    canvas_app: db.canvas,
+    books_app: db.books,
+    imports_app: db.imports,
+    delivery_app: db.delivery,
+    jm_app: db.jm,
   }
+  return clients[role]
 }
 
 type Counter = {
