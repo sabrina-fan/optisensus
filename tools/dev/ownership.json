@@ -244,6 +244,13 @@
       "table": "delivery_download_grants",
       "model": "deliveryDownloadGrant",
       "role": "delivery_app"
+    },
+    {
+      "owner": "platform/observability",
+      "schema": "business",
+      "table": "observability_records",
+      "model": "observabilityRecord",
+      "role": "observability_app"
     }
   ],
   "sources": {
@@ -289,6 +296,9 @@
     "platform/delivery": [
       "apps/api/src/delivery-store.ts",
       "apps/api/src/delivery-store-ops.ts"
+    ],
+    "platform/observability": [
+      "apps/api/src/observability-store.ts"
     ]
   },
   "boundaries": {
@@ -303,7 +313,8 @@
       "infrastructure/database/src/test-space.mts",
       "infrastructure/database/src/fixture-books.mts",
       "infrastructure/database/src/fixture-imports.mts",
-      "infrastructure/database/src/fixture-tasks.mts"
+      "infrastructure/database/src/fixture-tasks.mts",
+      "infrastructure/database/src/fixture-auth.mts"
     ],
     "test": [
       "infrastructure/database/support/",

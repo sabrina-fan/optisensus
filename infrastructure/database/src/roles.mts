@@ -10,6 +10,7 @@ export type RuntimeModule =
   | 'imports'
   | 'delivery'
   | 'library'
+  | 'observability'
 export type RuntimeRole =
   | 'auth_app'
   | 'identity_app'
@@ -21,6 +22,7 @@ export type RuntimeRole =
   | 'imports_app'
   | 'delivery_app'
   | 'library_app'
+  | 'observability_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -37,6 +39,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   imports: 'OPTISENSUS_IMPORTS_DATABASE_URL',
   delivery: 'OPTISENSUS_DELIVERY_DATABASE_URL',
   library: 'OPTISENSUS_LIBRARY_DATABASE_URL',
+  observability: 'OPTISENSUS_OBSERVABILITY_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -55,6 +58,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   imports: 'imports_app',
   delivery: 'delivery_app',
   library: 'library_app',
+  observability: 'observability_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -73,36 +77,12 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   imports: 'business',
   delivery: 'business',
   library: 'business',
+  observability: 'business',
 }
 
-export const ROLE_NAMES: readonly RoleName[] = [
-  'auth_migrator',
-  'business_migrator',
-  'auth_app',
-  'identity_app',
-  'project_app',
-  'assets_app',
-  'templates_app',
-  'canvas_app',
-  'books_app',
-  'imports_app',
-  'delivery_app',
-  'library_app',
-]
-
-export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
-export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
-  'auth_app',
-  'identity_app',
-  'project_app',
-  'assets_app',
-  'templates_app',
-  'canvas_app',
-  'books_app',
-  'imports_app',
-  'delivery_app',
-  'library_app',
-]
+export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = Object.values(MIGRATOR_ROLES)
+export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = Object.values(RUNTIME_ROLES)
+export const ROLE_NAMES: readonly RoleName[] = [...MIGRATOR_ROLE_NAMES, ...RUNTIME_ROLE_NAMES]
 
 export type OwnedTable = {
   owner: string
@@ -393,6 +373,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'LibraryJob',
     delegate: 'libraryJob',
     role: 'library_app',
+  },
+  {
+    owner: 'platform/observability',
+    schema: 'business',
+    table: 'observability_records',
+    model: 'ObservabilityRecord',
+    delegate: 'observabilityRecord',
+    role: 'observability_app',
   },
 ]
 

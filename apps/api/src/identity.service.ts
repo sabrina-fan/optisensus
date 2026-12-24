@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common'
 import { timingSafeEqual } from 'node:crypto'
 import { createAuthService, type AuthService, type AuthSession, type AuthUser } from '@optisensus/database'
 import { IdentityConfigError, resolveIdentityConfig, type IdentityConfig } from './identity-config.js'
+import { logStructured } from './observability-log.js'
 
 type RecordBody = Record<string, unknown>
 
@@ -48,7 +49,7 @@ export class IdentityService implements OnModuleDestroy {
   private authPromise: Promise<AuthService> | undefined
 
   private log(event: string, fields: Readonly<Record<string, unknown>> = {}): void {
-    console.log(JSON.stringify({ event, ...fields }))
+    logStructured('info', event, fields)
   }
 
   private config(): IdentityConfig {
@@ -257,6 +258,7 @@ export class IdentityService implements OnModuleDestroy {
     importsUrl: string | undefined
     deliveryUrl: string | undefined
     libraryUrl: string | undefined
+    observabilityUrl: string | undefined
   } {
     const access = this.config().access
     return {
@@ -269,6 +271,7 @@ export class IdentityService implements OnModuleDestroy {
       importsUrl: access.importsDatabaseUrl,
       deliveryUrl: access.deliveryDatabaseUrl,
       libraryUrl: access.libraryDatabaseUrl,
+      observabilityUrl: access.observabilityDatabaseUrl,
     }
   }
 

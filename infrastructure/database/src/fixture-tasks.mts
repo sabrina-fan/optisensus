@@ -22,6 +22,7 @@ function taskRow(seed: TaskSeed, taskId: string, ownerNamespace: string): Row {
     operation: 'media.frame',
     intentKey: `fixture-${seed.label}-intent`,
     createdByUserId: `user-${seed.label}`,
+    traceId: `trace-${seed.label}-fixture`,
     requestDigest: '6'.repeat(64),
     requestJson: { output: { format: 'png', sizing: { mode: 'box', maxWidth: 1920, maxHeight: 1080 } } },
     status: 'ready',

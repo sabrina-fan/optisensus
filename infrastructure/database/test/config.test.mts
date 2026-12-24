@@ -24,6 +24,8 @@ function runtimeEnv(): EnvRecord {
     [RUNTIME_ENV_KEYS.delivery]:
       'postgresql://delivery_app:dlv-pass@127.0.0.1:5432/optisensus?schema=business',
     [RUNTIME_ENV_KEYS.library]: 'postgresql://library_app:lib-pass@127.0.0.1:5432/optisensus?schema=business',
+    [RUNTIME_ENV_KEYS.observability]:
+      'postgresql://observability_app:obs-pass@127.0.0.1:5432/optisensus?schema=business',
   }
 }
 
@@ -55,6 +57,7 @@ test('运行时配置只接受各模块对应的运行时账号与 schema', () =
   assert.equal(config.imports, runtimeEnv()[RUNTIME_ENV_KEYS.imports])
   assert.equal(config.delivery, runtimeEnv()[RUNTIME_ENV_KEYS.delivery])
   assert.equal(config.library, runtimeEnv()[RUNTIME_ENV_KEYS.library])
+  assert.equal(config.observability, runtimeEnv()[RUNTIME_ENV_KEYS.observability])
 })
 
 test('缺少任一运行时连接变量时明确报错', () => {

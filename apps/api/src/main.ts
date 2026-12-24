@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify'
 import type { FastifyInstance } from 'fastify'
 import { AppModule } from './app.module.js'
+import { installObservabilityHooks } from './observability-http-hooks.js'
+import { logStructured } from './observability-log.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readRelease } from './release.js'
 
@@ -40,12 +42,9 @@ function installShutdown(app: NestFastifyApplication): void {
       process.exit(0)
     } catch (error) {
       clearTimeout(force)
-      console.error(
-        JSON.stringify({
-          event: 'api.stop_failed',
-          reason: error instanceof Error ? error.message : 'unknown',
-        }),
-      )
+      logStructured('error', 'api.stop_failed', {
+        reason: error instanceof Error ? error.message : 'unknown',
+      })
       process.exit(1)
     }
   }
@@ -63,24 +62,19 @@ async function bootstrap() {
     logger: ['error', 'warn'],
   })
   registerBodyParsers(adapter.getInstance())
+  installObservabilityHooks(adapter.getInstance())
   await app.listen(config.port, config.host)
-  console.log(
-    JSON.stringify({
-      event: 'api.ready',
-      host: config.host,
-      port: config.port,
-      release: readRelease(),
-    }),
-  )
+  logStructured('info', 'api.ready', {
+    host: config.host,
+    port: config.port,
+    release: readRelease(),
+  })
   installShutdown(app)
 }
 
 bootstrap().catch((error: unknown) => {
-  console.error(
-    JSON.stringify({
-      event: 'api.start_failed',
-      reason: error instanceof Error ? error.message : 'unknown',
-    }),
-  )
+  logStructured('error', 'api.start_failed', {
+    reason: error instanceof Error ? error.message : 'unknown',
+  })
   process.exit(1)
 })

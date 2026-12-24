@@ -35,6 +35,7 @@ export type IdentityConfig = {
     importsDatabaseUrl: string | undefined
     deliveryDatabaseUrl: string | undefined
     libraryDatabaseUrl: string | undefined
+    observabilityDatabaseUrl: string | undefined
   }
 }
 
@@ -224,7 +225,8 @@ function optionalModuleUrl(
     | 'books'
     | 'imports'
     | 'delivery'
-    | 'library',
+    | 'library'
+    | 'observability',
 ): string | undefined {
   const raw = env[name]?.trim()
   if (!raw) return undefined
@@ -285,6 +287,11 @@ export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
       importsDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_IMPORTS_DATABASE_URL', 'imports'),
       deliveryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_DELIVERY_DATABASE_URL', 'delivery'),
       libraryDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_LIBRARY_DATABASE_URL', 'library'),
+      observabilityDatabaseUrl: optionalModuleUrl(
+        env,
+        'OPTISENSUS_OBSERVABILITY_DATABASE_URL',
+        'observability',
+      ),
     },
   }
 }

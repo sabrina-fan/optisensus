@@ -498,6 +498,7 @@ model BusinessTask {
   operation                String
   intentKey                String    @map("intent_key")
   createdByUserId          String    @map("created_by_user_id")
+  traceId                  String    @default("trace-unavailable") @map("trace_id")
   requestDigest            String    @map("request_digest")
   requestJson              Json      @map("request_json")
   status                   String    @default("ready")
@@ -585,5 +586,32 @@ model BusinessTaskEvent {
   @@unique([taskId, seq])
   @@index([workspaceId, ownerNamespace, taskId, seq])
   @@map("business_task_events")
+  @@schema("business")
+}
+
+model ObservabilityRecord {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String?  @map("project_id")
+  traceId         String   @map("trace_id")
+  category        String
+  action          String
+  outcome         String
+  actorId         String?  @map("actor_id")
+  resourceType    String?  @map("resource_type")
+  resourceId      String?  @map("resource_id")
+  resourceVersion Int?     @map("resource_version")
+  requestDigest   String?  @map("request_digest")
+  resultSummary   Json?    @map("result_summary")
+  errorCode       String?  @map("error_code")
+  durationMs      Int      @default(0) @map("duration_ms")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, workbench, traceId])
+  @@index([ownerNamespace, workspaceId, workbench, category, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt])
+  @@map("observability_records")
   @@schema("business")
 }

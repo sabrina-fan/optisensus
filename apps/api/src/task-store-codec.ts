@@ -11,6 +11,7 @@ export type TaskCreateInput = {
   readonly intentKey: string
   readonly request: TaskRequest
   readonly digest: string
+  readonly traceId: string
   readonly now: Date
 }
 
@@ -71,6 +72,7 @@ export function toTask(row: Row): TaskRecord {
     intentKey: String(row.intentKey),
     createdByUserId: String(row.createdByUserId),
     requestDigest: String(row.requestDigest),
+    traceId: typeof row.traceId === 'string' && row.traceId.length > 0 ? row.traceId : 'trace-unavailable',
     requestJson: jsonOf(row.requestJson),
     status: String(row.status),
     approvalStatus: String(row.approvalStatus),
@@ -154,6 +156,7 @@ export function taskCreateData(input: TaskCreateInput): Row {
     createdByUserId: input.userId,
     requestDigest: input.digest,
     requestJson: request,
+    traceId: input.traceId,
     status,
     approvalStatus,
     requiresApproval: request.requiresApproval,
