@@ -11,6 +11,7 @@ import { galleryFixtureRows } from './fixture-gallery.mts'
 import { promptFixtureRows } from './fixture-prompts.mts'
 import { usageBatchRows, usageFixtureRows } from './fixture-usage.mts'
 import { CREATED_AT, INVITEE_EMAIL, UPDATED_AT, authRows } from './fixture-auth.mts'
+import { executorFixtureRows } from './fixture-executor.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -22,7 +23,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof libraryFixtureRows> &
   ReturnType<typeof galleryFixtureRows> &
   ReturnType<typeof promptFixtureRows> &
-  ReturnType<typeof usageFixtureRows>
+  ReturnType<typeof usageFixtureRows> &
+  ReturnType<typeof executorFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -236,6 +238,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...galleryFixtureRows(seed),
     ...promptFixtureRows(seed),
     ...usageFixtureRows(seed),
+    ...executorFixtureRows(seed),
   }
 }
 
@@ -292,6 +295,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.business_task_intents': batch.business.businessTaskIntents,
     'business.business_task_outbox': batch.business.businessTaskOutbox,
     'business.business_task_events': batch.business.businessTaskEvents,
+    'business.executor_jobs': batch.business.executorJobs,
     'business.gallery_entries': batch.business.galleryEntries,
     'business.gallery_history_clips': batch.business.galleryHistoryClips,
     'business.gallery_tasks': batch.business.galleryTasks,

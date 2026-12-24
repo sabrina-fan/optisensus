@@ -19,6 +19,9 @@ import { PromptService } from './prompt-http.service.js'
 import { DeliveryController } from './delivery.controller.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
 import { DeliveryService } from './delivery.service.js'
+import { ExecutorController } from './executor.controller.js'
+import { ExecutorDatabaseService } from './executor-database.service.js'
+import { ExecutorService } from './executor.service.js'
 import { ExtensionsController } from './extensions/extensions.controller.js'
 import { GalleryController } from './gallery.controller.js'
 import { GalleryDatabaseService } from './gallery-database.service.js'
@@ -60,6 +63,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     DeliveryController,
     LibraryController,
     TaskController,
+    ExecutorController,
     GalleryController,
     UsageController,
   ],
@@ -90,6 +94,8 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     LibraryService,
     TaskDatabaseService,
     TaskService,
+    ExecutorDatabaseService,
+    ExecutorService,
     GalleryDatabaseService,
     GalleryService,
     GalleryTemplateService,

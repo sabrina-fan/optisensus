@@ -178,6 +178,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'businessTaskEvent',
     role: 'assets_app',
   },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
+    table: 'executor_jobs',
+    model: 'ExecutorJob',
+    delegate: 'executorJob',
+    role: 'assets_app',
+  },
   ...USAGE_OWNERSHIP,
   {
     owner: 'platform/templates',
