@@ -207,6 +207,31 @@ function DetailMeta({ detail }: { detail: WorkbenchDetail }) {
   )
 }
 
+function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
+  const query = encodeURIComponent(detail.workspace.id)
+  return (
+    <div className="head">
+      <div>
+        <p className="eyebrow">WORKBENCH · 已开通工作台</p>
+        <h1 data-testid="detail-workbench-label">{detail.label}</h1>
+        <p className="lede">仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。</p>
+      </div>
+      <div className="detail-header-actions">
+        <a
+          className="os-button os-button--ghost"
+          href={`/workbench/settings/models?workspaceId=${query}&workbench=${detail.workbench}`}
+          data-testid="detail-model-settings-link"
+        >
+          模型配置
+        </a>
+        <a className="os-button os-button--ghost back-link" href="/workbench" data-testid="back-to-overview">
+          返回总览
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function WorkbenchDetailView({
   detail,
   navigation,
@@ -226,20 +251,7 @@ function WorkbenchDetailView({
         data-workbench={detail.workbench}
         data-role={detail.role}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">WORKBENCH · 已开通工作台</p>
-            <h1 data-testid="detail-workbench-label">{detail.label}</h1>
-            <p className="lede">仅显示当前工作台命名空间内的项目，服务端按会话成员角色校验每次访问。</p>
-          </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href="/workbench"
-            data-testid="back-to-overview"
-          >
-            返回总览
-          </a>
-        </div>
+        <DetailHeader detail={detail} />
         <DetailMeta detail={detail} />
         <div className="detail-projects">
           <div className="section-head">

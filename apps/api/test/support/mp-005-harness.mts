@@ -35,6 +35,8 @@ export type ModelHarness = {
   readonly space: TestSpace
   newScenario(workbench?: 'ic' | 'cy' | 'jm'): Promise<ModelScenario>
   addViewer(sc: ModelScenario): Promise<ActiveAccount>
+  addMember(sc: ModelScenario): Promise<ActiveAccount>
+  output(): string
   request(path: string, options?: RequestOptions): Promise<ApiResponse>
   api(sc: ModelScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>
   close(): Promise<void>
@@ -110,16 +112,14 @@ async function createModelScenario(
   return { group: await createSyntheticGroup(context, label, workbench) }
 }
 
-async function addScenarioViewer(context: PermissionContext, sc: ModelScenario): Promise<ActiveAccount> {
-  const email = `models-viewer-${randomUUID().slice(0, 8)}@example.test`
-  const account = await createActiveAccount(context, email, '模型只读成员')
-  const invitationId = await inviteMember(
-    context,
-    sc.group.account.cookie,
-    sc.group.workspaceId,
-    email,
-    'viewer',
-  )
+async function addScenarioAccount(
+  context: PermissionContext,
+  sc: ModelScenario,
+  role: 'viewer' | 'member',
+): Promise<ActiveAccount> {
+  const email = `models-${role}-${randomUUID().slice(0, 8)}@example.test`
+  const account = await createActiveAccount(context, email, role === 'viewer' ? '模型只读成员' : '模型成员')
+  const invitationId = await inviteMember(context, sc.group.account.cookie, sc.group.workspaceId, email, role)
   await acceptInvitation(context, account.cookie, invitationId)
   return account
 }
@@ -175,7 +175,9 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
     simulator: resources.simulator,
     space: resources.space,
     newScenario: (workbench = 'ic') => createModelScenario(context, ++scenarioIndex, workbench),
-    addViewer: (sc) => addScenarioViewer(context, sc),
+    addViewer: (sc) => addScenarioAccount(context, sc, 'viewer'),
+    addMember: (sc) => addScenarioAccount(context, sc, 'member'),
+    output: () => resources.running?.output() ?? '',
     request: (path, options) => client().request(path, options),
     api: (sc, suffix, options = {}) =>
       client().request(modelsPath(sc, suffix), {

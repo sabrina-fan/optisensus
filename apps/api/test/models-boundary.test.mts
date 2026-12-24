@@ -18,9 +18,16 @@ import {
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const modelSourceFiles = [
+  'apps/api/src/model-config.client.ts',
+  'apps/api/src/model-config.controller.ts',
+  'apps/api/src/model-config.service.ts',
+  'apps/api/src/model-gateway-http.ts',
   'apps/api/src/model-gateway.client.ts',
   'apps/api/src/model-gateway.controller.ts',
   'apps/api/src/model-gateway.service.ts',
+  'apps/api/src/model-http.ts',
+  'apps/api/src/model-route.ts',
+  'apps/api/src/mp-005-admin-views.ts',
   'apps/api/src/mp-005-contract.ts',
   'apps/api/src/mp-005-views.ts',
 ] as const
@@ -172,6 +179,15 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
     '/v1/models/invocations',
     '/v1/models/invocations/{invocationId}',
     '/v1/models/invocations/{invocationId}/cancel',
+    '/v1/models/profiles',
+    '/v1/models/profiles/{profileKey}',
+    '/v1/models/profiles/{profileKey}/publish',
+    '/v1/models/profiles/{profileKey}/rollback',
+    '/v1/models/profiles/{profileKey}/enable',
+    '/v1/models/profiles/{profileKey}/disable',
+    '/v1/models/profiles/{profileKey}/authorization',
+    '/v1/models/profiles/{profileKey}/versions',
+    '/v1/models/credentials',
   ]) {
     assert.ok(Object.hasOwn(document.paths, template), template)
   }
@@ -179,6 +195,19 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   assert.equal(MP005_PATHS.invocations, '/v1/models/invocations')
   assert.equal(MP005_PATHS.invocation('inv-1'), '/v1/models/invocations/inv-1')
   assert.equal(MP005_PATHS.cancel('inv-1'), '/v1/models/invocations/inv-1/cancel')
+  assert.equal(MP005_PATHS.profiles, '/v1/models/profiles')
+  assert.equal(MP005_PATHS.profile('chat.default'), '/v1/models/profiles/chat.default')
+  assert.equal(MP005_PATHS.profilePublish('chat.default'), '/v1/models/profiles/chat.default/publish')
+  assert.equal(MP005_PATHS.profileRollback('chat.default'), '/v1/models/profiles/chat.default/rollback')
+  assert.equal(MP005_PATHS.profileEnable('chat.default'), '/v1/models/profiles/chat.default/enable')
+  assert.equal(MP005_PATHS.profileDisable('chat.default'), '/v1/models/profiles/chat.default/disable')
+  assert.equal(
+    MP005_PATHS.profileAuthorization('chat.default'),
+    '/v1/models/profiles/chat.default/authorization',
+  )
+  assert.equal(MP005_PATHS.profileVersions('chat.default'), '/v1/models/profiles/chat.default/versions')
+  assert.equal(MP005_PATHS.credentials, '/v1/models/credentials')
+  assert.equal(MP005_PATHS.profile('bad key'), '/v1/models/profiles/bad%20key')
 })
 
 test('MP-005 本地输入解析拒绝身份、密钥与非法字段，追踪号规范化', () => {

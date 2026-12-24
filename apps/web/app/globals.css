@@ -589,6 +589,74 @@ code {
   text-decoration: none;
 }
 
+.detail-header-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.model-settings-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface-muted);
+}
+
+.model-settings-switcher-label {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.model-settings-switcher-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.model-settings-switcher-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.model-settings-switcher-link small {
+  color: var(--os-color-text-muted);
+  font-family: var(--os-font-mono);
+  font-size: 11px;
+}
+
+.model-settings-switcher-link:hover {
+  border-color: var(--os-color-accent);
+}
+
+.model-settings-switcher-link[aria-current='page'] {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text, var(--os-color-accent));
+}
+
+.model-settings-switcher-empty {
+  margin: 16px 0;
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+}
+
 /* 工作台内置交付归档面板 */
 .delivery-card {
   margin-top: 24px;

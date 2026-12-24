@@ -1,0 +1,290 @@
+import { AppShell, StateView } from '@optisensus/ui'
+import type { Metadata } from 'next'
+import { cookies } from 'next/headers.js'
+import { redirect } from 'next/navigation.js'
+import { readSessionCookie, resolveBusinessApiBase } from '../../../../lib/api-base.ts'
+import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../lib/shell-config.ts'
+import { buildShellNavigation, workbenchNavigationKey } from '../../../../lib/shell-navigation.ts'
+import {
+  loadWorkbenchAccess,
+  loadWorkspaceList,
+  type WorkbenchDetailResult,
+} from '../../../../lib/workbench-access.ts'
+import {
+  permissionLabel,
+  ROLE_LABELS,
+  type WorkbenchDetail,
+  type WorkbenchKind,
+  type WorkspaceEntry,
+} from '../../../../lib/workbench-model.ts'
+import { WorkbenchShell } from '../../WorkbenchShell.tsx'
+import { ModelSettingsPanel } from './ModelSettingsPanel.tsx'
+
+export const metadata: Metadata = {
+  title: '模型配置 · Optisensus',
+  description: '按工作空间、工作台和用途管理模型接入、默认值、参数、启停、授权、发布与回退。',
+}
+
+export const dynamic = 'force-dynamic'
+
+type SearchParams = {
+  workspaceId?: string | string[]
+  workbench?: string | string[]
+}
+
+type WorkbenchCandidate = { workspaceId: string; workbench: WorkbenchKind }
+
+function queryText(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function candidatesOf(workspaces: readonly WorkspaceEntry[]): WorkbenchCandidate[] {
+  const candidates: WorkbenchCandidate[] = []
+  for (const workspace of workspaces) {
+    for (const entry of workspace.workbenches) {
+      candidates.push({ workspaceId: workspace.id, workbench: entry.workbench })
+    }
+  }
+  return candidates
+}
+
+function resolveTarget(
+  workspaces: readonly WorkspaceEntry[],
+  workspaceQuery: string | undefined,
+  workbenchQuery: string | undefined,
+): WorkbenchCandidate | undefined {
+  const candidates = candidatesOf(workspaces)
+  if (workspaceQuery && workbenchQuery) {
+    return { workspaceId: workspaceQuery, workbench: workbenchQuery as WorkbenchKind }
+  }
+  if (workspaceQuery) {
+    return candidates.find((candidate) => candidate.workspaceId === workspaceQuery) ?? candidates[0]
+  }
+  if (workbenchQuery) {
+    return candidates.find((candidate) => candidate.workbench === workbenchQuery) ?? candidates[0]
+  }
+  return candidates[0]
+}
+
+function SettingsDenied() {
+  return (
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="model-settings-denied-shell">
+      <div className="state-page">
+        <StateView
+          kind="forbidden"
+          testId="model-settings-denied"
+          eyebrow="WORKBENCH · 模型配置"
+          title="无权访问该工作台"
+          description="工作台不存在，或当前账号未被授予访问权限。"
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
+  )
+}
+
+function SettingsUnavailable({ message }: { message: string }) {
+  return (
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="model-settings-unavailable-shell">
+      <div className="state-page">
+        <StateView
+          kind="error"
+          testId="model-settings-unavailable"
+          eyebrow="WORKBENCH · 模型配置"
+          title="模型配置暂不可用"
+          description={message}
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
+  )
+}
+
+function SettingsEmpty() {
+  return (
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="model-settings-empty-shell">
+      <div className="state-page">
+        <StateView
+          kind="empty"
+          testId="model-settings-empty"
+          eyebrow="WORKBENCH · 模型配置"
+          title="暂无可用工作台"
+          description="当前账号还没有被授予任何工作台访问权限，无法配置或选择模型。"
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
+  )
+}
+
+function Switcher({
+  workspaces,
+  selected,
+}: {
+  workspaces: readonly WorkspaceEntry[]
+  selected: WorkbenchCandidate
+}) {
+  const items = workspaces.flatMap((workspace) =>
+    workspace.workbenches.map((entry) => ({
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      workbench: entry.workbench,
+      label: entry.label,
+      canWrite: entry.canWrite,
+    })),
+  )
+  if (items.length === 0) {
+    return <p className="model-settings-switcher-empty">当前账号暂无可用工作台。</p>
+  }
+  return (
+    <nav
+      className="model-settings-switcher"
+      data-testid="model-settings-workbench-switcher"
+      aria-label="选择工作台"
+    >
+      <span className="model-settings-switcher-label">切换工作空间 / 工作台</span>
+      <div className="model-settings-switcher-links">
+        {items.map((item) => {
+          const active = item.workspaceId === selected.workspaceId && item.workbench === selected.workbench
+          const href = `/workbench/settings/models?workspaceId=${encodeURIComponent(item.workspaceId)}&workbench=${item.workbench}`
+          return (
+            <a
+              key={`${item.workspaceId}:${item.workbench}`}
+              className="model-settings-switcher-link"
+              href={href}
+              data-testid="model-settings-workbench-link"
+              data-workspace-id={item.workspaceId}
+              data-workbench={item.workbench}
+              aria-current={active ? 'page' : undefined}
+            >
+              {item.workspaceName} · {item.label}
+              <small>{item.workbench}</small>
+            </a>
+          )
+        })}
+      </div>
+    </nav>
+  )
+}
+
+function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
+  const canManage = detail.role === 'owner' || detail.role === 'admin'
+  return (
+    <dl className="meta">
+      <div>
+        <dt>工作空间</dt>
+        <dd data-testid="model-settings-workspace">{detail.workspace.name}</dd>
+      </div>
+      <div>
+        <dt>成员角色</dt>
+        <dd data-testid="model-settings-role" data-role={detail.role}>
+          {ROLE_LABELS[detail.role]}
+        </dd>
+      </div>
+      <div>
+        <dt>工作台</dt>
+        <dd>
+          <code data-testid="model-settings-workbench">{detail.workbench}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>配置权限</dt>
+        <dd data-testid="model-settings-permission" data-can-manage={String(canManage)}>
+          {canManage
+            ? '所有者 / 管理员可管理配置'
+            : `仅可选择授权模型（${permissionLabel(detail.canWrite)}）`}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function WorkbenchSettingsView({
+  detail,
+  workspaces,
+  selected,
+}: {
+  detail: WorkbenchDetail
+  workspaces: readonly WorkspaceEntry[]
+  selected: WorkbenchCandidate
+}) {
+  return (
+    <WorkbenchShell
+      navigation={buildShellNavigation(workspaces)}
+      activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
+    >
+      <section
+        className="os-card workbench-card detail-card"
+        data-testid="model-settings-page"
+        data-workspace-id={detail.workspace.id}
+        data-workbench={detail.workbench}
+        data-role={detail.role}
+      >
+        <div className="head">
+          <div>
+            <p className="eyebrow">WORKBENCH · 系统设置</p>
+            <h1>模型配置</h1>
+            <p className="lede">
+              按工作空间、工作台和用途管理模型接入、默认值、参数、启停、授权、发布与回退。页面与接口响应只展示凭据别名与状态，不包含任何密钥。
+            </p>
+          </div>
+          <div className="detail-header-actions">
+            <a
+              className="os-button os-button--ghost"
+              href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+              data-testid="model-settings-back"
+            >
+              返回工作台
+            </a>
+          </div>
+        </div>
+        <SettingsMeta detail={detail} />
+        <Switcher workspaces={workspaces} selected={selected} />
+        <ModelSettingsPanel detail={detail} />
+      </section>
+    </WorkbenchShell>
+  )
+}
+
+export default async function ModelSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const query = await searchParams
+  const cookie = readSessionCookie(await cookies())
+  if (!cookie) {
+    redirect('/login')
+    return null
+  }
+  const baseUrl = resolveBusinessApiBase()
+  if (!baseUrl) return <SettingsUnavailable message="业务服务配置错误，请稍后重试" />
+  const listed = await loadWorkspaceList(baseUrl, cookie)
+  if (listed.kind === 'redirect') {
+    redirect(listed.to)
+    return null
+  }
+  if (listed.kind === 'denied') return <SettingsDenied />
+  if (listed.kind === 'unavailable') return <SettingsUnavailable message={listed.message} />
+  const workspaces = listed.data
+  const selected = resolveTarget(workspaces, queryText(query.workspaceId), queryText(query.workbench))
+  if (!selected) return <SettingsEmpty />
+  const result: WorkbenchDetailResult = await loadWorkbenchAccess(
+    baseUrl,
+    cookie,
+    selected.workbench,
+    selected.workspaceId,
+  )
+  if (result.kind === 'redirect') {
+    redirect(result.to)
+    return null
+  }
+  if (result.kind === 'denied') return <SettingsDenied />
+  if (result.kind === 'unavailable') return <SettingsUnavailable message={result.message} />
+  return (
+    <WorkbenchSettingsView
+      detail={result.data}
+      workspaces={workspaces}
+      selected={{
+        workspaceId: result.data.workspace.id,
+        workbench: result.data.workbench,
+      }}
+    />
+  )
+}

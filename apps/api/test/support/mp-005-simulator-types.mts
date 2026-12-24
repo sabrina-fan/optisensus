@@ -52,6 +52,7 @@ export type SimProfileConfig = {
   capabilities: string[]
   parameters: Record<string, SimParameterField>
   rateLimit: SimRateLimit | null
+  providerOptions: Record<string, unknown>
 }
 
 export type SimProfileInput = {
@@ -64,6 +65,7 @@ export type SimProfileInput = {
   capabilities?: string[]
   parameters?: Record<string, SimParameterField>
   rateLimit?: SimRateLimit | null
+  providerOptions?: Record<string, unknown>
   published?: boolean
 }
 
@@ -75,20 +77,37 @@ export type SimProfileChange = {
   capabilities?: string[]
   parameters?: Record<string, SimParameterField>
   rateLimit?: SimRateLimit | null
+  providerOptions?: Record<string, unknown>
 }
 
-export type SimVersion = { version: number; config: SimProfileConfig }
+export type SimVersion = {
+  version: number
+  action: 'publish' | 'rollback'
+  sourceVersion: number | null
+  purpose: string
+  displayName: string
+  config: SimProfileConfig
+  changeSummary: string | null
+  actorId: string
+  createdAt: string
+}
 
 export type SimProfile = {
   profileKey: string
   purpose: string
   displayName: string
+  draft: SimProfileConfig
   enabled: boolean
   authorizationState: 'active' | 'revoked'
   authorizationExpiresAt: string | null
   publishedVersion: number | null
   versions: SimVersion[]
   rateCount: number
+  draftUpdatedBy: string
+  draftUpdatedAt: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
 }
 
 export type SimCredential = {
@@ -97,6 +116,12 @@ export type SimCredential = {
   mode: 'mock' | 'encrypted'
   secret: string
   status: 'active' | 'revoked'
+  keyId: string | null
+  fingerprint: string
+  createdBy: string
+  updatedBy: string
+  createdAt: string
+  updatedAt: string
 }
 
 export type SimInvocationStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
@@ -175,7 +200,14 @@ export type SimulatorState = {
   readonly failures: SimFailure[]
   override: SimOverride | undefined
   capabilityExtra: Record<string, unknown> | undefined
+  adminExtra: SimAdminExtra | undefined
   sequence: number
+}
+
+export type SimAdminExtra = {
+  profile?: Record<string, unknown>
+  draft?: Record<string, unknown>
+  credential?: Record<string, unknown>
 }
 
 export type SimulatorControls = {
@@ -205,6 +237,7 @@ export type SimulatorControls = {
   failNext(status: number, code: string): void
   overrideNext(status: number, body: unknown): void
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
+  setAdminExtra(value: SimAdminExtra | undefined): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>
 }

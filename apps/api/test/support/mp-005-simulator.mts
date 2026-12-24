@@ -62,6 +62,9 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setCapabilityExtra(value) {
       state.capabilityExtra = value
     },
+    setAdminExtra(value) {
+      state.adminExtra = value
+    },
     invocation: (ownerNamespace, invocationId) => {
       const invocation = state.invocations.get(invocationId)
       return invocation?.ownerNamespace === ownerNamespace ? invocation : undefined

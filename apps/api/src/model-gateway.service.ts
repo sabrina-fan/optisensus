@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { IdentityService } from './identity.service.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelRoute } from './model-route.js'
 import {
   isEmptyActionBody,
   parseCapabilitiesQuery,
@@ -13,11 +14,7 @@ import { currentTraceId } from './observability-context.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
-export type ModelGatewayRoute = {
-  readonly workspaceId: string
-  readonly workbench: string
-  readonly cookieHeader: string | undefined
-}
+export type ModelGatewayRoute = ModelRoute
 
 function invalidInput(): never {
   accessFail('INVALID_INPUT', '请求参数不合法', 400, 'invalid_input')

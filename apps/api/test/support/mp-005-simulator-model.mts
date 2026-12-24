@@ -253,7 +253,7 @@ function enforceRateLimit(profile: SimProfile, config: SimProfileConfig): void {
 function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvocation {
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
-  const asyncTask = active.config.modelId.includes('async')
+  const asyncTask = active.config.providerOptions.async === true || active.config.modelId.includes('async')
   const providerRequestId = `provider-${++state.sequence}`
   const invocation: SimInvocation = {
     id: randomUUID(),
