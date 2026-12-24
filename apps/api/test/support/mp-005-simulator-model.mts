@@ -7,9 +7,9 @@ import {
   type SimProfileConfig,
   type SimRequestClaims,
   type SimulatorState,
-  type SimUsage,
 } from './mp-005-simulator-types.mts'
 import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-modes.mts'
+import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './mp-005-simulator-complete.mts'
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 
@@ -25,13 +25,6 @@ export type SimSubmitResult = {
   readonly status: 200 | 202
   readonly replayed: boolean
   readonly invocation: SimInvocation
-}
-
-const SYNTHETIC_USAGE: SimUsage = {
-  inputTokens: 4,
-  outputTokens: 2,
-  totalTokens: 6,
-  providerFeeMicros: 0,
 }
 
 function authorizationOf(profile: SimProfile, nowMs: number) {
@@ -116,17 +109,6 @@ function findByIdempotency(
 ): SimInvocation | undefined {
   const existing = state.idempotency.get(`${ownerNamespace}|${idempotencyKey}`)
   return existing?.ownerNamespace === ownerNamespace ? existing : undefined
-}
-
-function syntheticOutput(
-  config: SimProfileConfig,
-  configVersion: number,
-  parameters: Record<string, unknown>,
-): unknown {
-  return {
-    text: `synthetic:${config.modelId}:v${configVersion}`,
-    parameters,
-  }
 }
 
 function digestOf(input: SimInvocationInput): string {
@@ -250,8 +232,12 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
   const outcome = buildModeOutcome(input.input, active.config.modelId)
-  const asyncTask = outcome === undefined && active.config.modelId.includes('async')
-  const result = resultFor(outcome, active, parameters, input.input, asyncTask)
+  const depth = input.input.depth
+  const asyncDepth = depth !== undefined && active.config.modelId.includes('async')
+  const asyncTask = asyncDepth || (outcome === undefined && active.config.modelId.includes('async'))
+  const result = asyncDepth
+    ? pendingResult(input.input)
+    : resultFor(outcome, active, parameters, input.input, asyncTask)
   const providerRequestId = `provider-${++state.sequence}`
   const invocation: SimInvocation = {
     id: randomUUID(),
@@ -267,6 +253,7 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
     modelId: active.config.modelId,
     credentialAlias: credential.alias,
     parameters,
+    ...(depth === undefined ? {} : { depth }),
     inputDigest: sha256(input.input),
     providerRequestId,
     status: result.status,
@@ -317,6 +304,9 @@ export function submitInvocation(
   if (existing !== undefined) return replayOrConflict(existing, digest)
   const profile = requireProfile(state, claims.ownerNamespace, input.profileKey)
   const active = activeVersion(profile, input)
+  if (input.input.depth !== undefined && active.config.provider === 'bailian') {
+    throw new SimHttpError(422, 'MODEL_DEPTH_UNSUPPORTED')
+  }
   const parameters = normalizeParameters(active.config.parameters, input.parameters)
   if (parameters === undefined) throw new SimHttpError(400, 'MODEL_INVALID_PARAMETERS')
   const credential = requireActiveCredential(state, claims.ownerNamespace, active.config)
@@ -365,6 +355,8 @@ export function lookupInvocation(
   if (invocation.providerRequestId === null) return invocation
   const context = pinnedContext(state, invocation)
   if (context.credential.status !== 'active') return invocation
+  const outcomeStatus = completePendingInvocation(invocation, context.config, context.version)
+  const now = new Date().toISOString()
   state.operations.push({
     kind: 'lookup',
     invocationId: invocation.id,
@@ -372,12 +364,8 @@ export function lookupInvocation(
     configVersion: context.version,
     credentialAlias: context.credential.alias,
     providerRequestId: invocation.providerRequestId,
-    outcome: 'succeeded',
+    outcome: outcomeStatus,
   })
-  const now = new Date().toISOString()
-  invocation.status = 'succeeded'
-  invocation.output = syntheticOutput(context.config, context.version, invocation.parameters)
-  invocation.usage = SYNTHETIC_USAGE
   invocation.completedAt = now
   invocation.updatedAt = now
   return invocation

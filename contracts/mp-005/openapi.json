@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MP-005 统一模型网关协议",
-    "version": "0.2.0",
-    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。支持流式输出（SSE 实时分块并落库）、结构化 JSON 结果与工具参数校验、授权样片 OCR，以及统一用量记录；断流保留 interrupted 状态与已收分块，非法工具参数不执行，结构化/工具/OCR 字段不足或质量不足保留阻断，不自动换模。"
+    "version": "0.3.0",
+    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。支持流式输出（SSE 实时分块并落库）、结构化 JSON 结果与工具参数校验、授权样片 OCR，以及统一用量记录；断流保留 interrupted 状态与已收分块，非法工具参数不执行，结构化/工具/OCR 字段不足或质量不足保留阻断，不自动换模。支持授权视频样片逐帧深度请求与回片映射：连续帧和归一化深度值经校验，普通视频描述或缺失/错序帧以 422/失败码显式阻断，不具备 depth.frame-sequence 能力的适配器（如百炼）拒绝深度请求且不转发到其他路由。"
   },
   "security": [
     {
@@ -37,7 +37,7 @@
                 "examples": {
                   "capabilities": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -134,7 +134,7 @@
                 "examples": {
                   "profiles": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -275,7 +275,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -380,7 +380,7 @@
                 "examples": {
                   "profile": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -527,7 +527,7 @@
                 "examples": {
                   "updated": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -649,7 +649,7 @@
                 "examples": {
                   "published": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -813,7 +813,7 @@
                 "examples": {
                   "rolledBack": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -974,7 +974,7 @@
                 "examples": {
                   "disabled": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1094,7 +1094,7 @@
                 "examples": {
                   "enabled": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1222,7 +1222,7 @@
                 "examples": {
                   "authorized": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1327,7 +1327,7 @@
                 "examples": {
                   "versions": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "versions": [
                         {
@@ -1416,7 +1416,7 @@
                 "examples": {
                   "credentials": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "credentials": [
                         {
@@ -1501,7 +1501,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1588,7 +1588,7 @@
                 "examples": {
                   "rotated": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1672,7 +1672,7 @@
                 "examples": {
                   "revoked": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1729,7 +1729,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.2.0",
+                    "contractVersion": "0.3.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1748,6 +1748,35 @@
                       "prompt": "synthetic prompt"
                     }
                   }
+                },
+                "submitDepth": {
+                  "summary": "提交逐帧深度请求",
+                  "value": {
+                    "contractVersion": "0.3.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-depth-1"
+                    },
+                    "purpose": "vision.depth",
+                    "profileKey": "depth-default",
+                    "idempotencyKey": "depth-001",
+                    "parameters": {},
+                    "input": {
+                      "depth": {
+                        "sample": {
+                          "assetVersionId": "pv_demo_001",
+                          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                          "mediaType": "video/mp4"
+                        },
+                        "frameCount": 3,
+                        "frameIntervalMs": 100
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1764,7 +1793,7 @@
                 "examples": {
                   "accepted": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "replayed": false,
                       "invocation": {
@@ -1807,7 +1836,7 @@
                 "examples": {
                   "replayed": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "replayed": true,
                       "invocation": {
@@ -1884,7 +1913,7 @@
               "examples": {
                 "submitStream": {
                   "value": {
-                    "contractVersion": "0.2.0",
+                    "contractVersion": "0.3.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -2006,7 +2035,7 @@
                 "examples": {
                   "invocation": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -2033,6 +2062,85 @@
                           "outputTokens": 8,
                           "totalTokens": 20,
                           "providerFeeMicros": 0
+                        },
+                        "stream": null,
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:00.000Z",
+                        "completedAt": "2026-12-24T08:00:01.000Z"
+                      }
+                    }
+                  },
+                  "depthSucceeded": {
+                    "summary": "逐帧深度回片",
+                    "value": {
+                      "contractVersion": "0.3.0",
+                      "traceId": "trace-1",
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "succeeded",
+                        "purpose": "vision.depth",
+                        "profileKey": "depth-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-depth-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {},
+                        "inputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                        "providerRequestId": "vendor-task-1",
+                        "cancelRequested": false,
+                        "output": {
+                          "sample": {
+                            "assetVersionId": "pv_demo_001",
+                            "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                            "mediaType": "video/mp4"
+                          },
+                          "frameCount": 3,
+                          "frameIntervalMs": 100,
+                          "frames": [
+                            {
+                              "index": 0,
+                              "timeMs": 0,
+                              "width": 2,
+                              "height": 2,
+                              "depth": [
+                                0.1,
+                                0.2,
+                                0.3,
+                                0.4
+                              ]
+                            },
+                            {
+                              "index": 1,
+                              "timeMs": 100,
+                              "width": 2,
+                              "height": 2,
+                              "depth": [
+                                0.2,
+                                0.2,
+                                0.3,
+                                0.4
+                              ]
+                            },
+                            {
+                              "index": 2,
+                              "timeMs": 200,
+                              "width": 2,
+                              "height": 2,
+                              "depth": [
+                                0.3,
+                                0.2,
+                                0.3,
+                                0.4
+                              ]
+                            }
+                          ]
+                        },
+                        "error": null,
+                        "usage": {
+                          "inputTokens": 40,
+                          "outputTokens": 15,
+                          "totalTokens": 55,
+                          "providerFeeMicros": 60
                         },
                         "stream": null,
                         "createdAt": "2026-12-24T08:00:00.000Z",
@@ -2145,7 +2253,7 @@
                 "examples": {
                   "cancelled": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -3094,7 +3202,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3139,7 +3247,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3162,7 +3270,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3182,7 +3290,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3205,7 +3313,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3228,7 +3336,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3252,7 +3360,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3272,7 +3380,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3295,7 +3403,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3315,7 +3423,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3356,7 +3464,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string",
@@ -3391,7 +3499,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string",
@@ -3417,7 +3525,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string",
@@ -3444,6 +3552,133 @@
           "code",
           "message",
           "retryable"
+        ]
+      },
+      "DepthSample": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "授权视频样片输入版本，输出回片映射复用该版本标识与摘要。",
+        "properties": {
+          "assetVersionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^video/[a-z0-9][a-z0-9.+-]{0,63}$"
+          }
+        },
+        "required": [
+          "assetVersionId",
+          "digest",
+          "mediaType"
+        ]
+      },
+      "DepthInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "逐帧深度请求输入，frameCount 限 1..1000，frameIntervalMs 限 1..60000 毫秒。",
+        "properties": {
+          "sample": {
+            "$ref": "#/components/schemas/DepthSample"
+          },
+          "frameCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "frameIntervalMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          }
+        },
+        "required": [
+          "sample",
+          "frameCount",
+          "frameIntervalMs"
+        ]
+      },
+      "DepthFrame": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "单帧相对深度，width*height 不得超过 65536；depth 为行优先归一化深度值 0..1。",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          },
+          "timeMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 59940000
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "depth": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 65536,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "required": [
+          "index",
+          "timeMs",
+          "width",
+          "height",
+          "depth"
+        ]
+      },
+      "DepthOutput": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "逐帧深度回片，sample 固定映射自输入版本；frames 必须按 index 连续且 timeMs 等于 index*frameIntervalMs。",
+        "properties": {
+          "sample": {
+            "$ref": "#/components/schemas/DepthSample"
+          },
+          "frameCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "frameIntervalMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/DepthFrame"
+            }
+          }
+        },
+        "required": [
+          "sample",
+          "frameCount",
+          "frameIntervalMs",
+          "frames"
         ]
       }
     }

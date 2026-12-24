@@ -11,6 +11,7 @@ import {
   MP005_PATHS,
   isEmptyActionBody,
   parseCapabilitiesQuery,
+  parseDepthBody,
   parseInvocationBody,
   parseInvocationId,
   parseOcrBody,
@@ -25,7 +26,9 @@ const modelSourceFiles = [
   'apps/api/src/model-gateway.controller.ts',
   'apps/api/src/model-gateway.service.ts',
   'apps/api/src/mp-005-contract.ts',
+  'apps/api/src/mp-005-depth.ts',
   'apps/api/src/mp-005-ocr.ts',
+  'apps/api/src/mp-005-sample.ts',
   'apps/api/src/mp-005-stream.ts',
   'apps/api/src/mp-005-views.ts',
 ] as const
@@ -163,7 +166,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   }
   const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.2.0')
+  assert.equal(pin.version, '0.3.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP005_CONTRACT.version, pin.version)
   assert.equal(MP005_CONTRACT.sha256, digest)
@@ -290,6 +293,39 @@ test('MP-005 流式与 OCR 输入解析校验流标记、样片标识、时间�
     { ...ocr, purpose: 'Text OCR' },
   ]) {
     assert.equal(parseOcrBody(body), undefined)
+  }
+})
+
+test('MP-005 深度输入解析校验视频样片、帧数、间隔与额外字段', () => {
+  const depth = {
+    purpose: 'vision.depth',
+    profileKey: 'depth.default',
+    idempotencyKey: 'depth-1',
+    parameters: {},
+    assetId: 'asset_123',
+    versionId: 'pv_123',
+    frameCount: 3,
+    frameIntervalMs: 100,
+  }
+  assert.deepEqual(parseDepthBody(depth), depth)
+  for (const body of [
+    null,
+    [],
+    {},
+    { ...depth, assetId: 'bad id' },
+    { ...depth, versionId: '' },
+    { ...depth, frameCount: 0 },
+    { ...depth, frameCount: 1001 },
+    { ...depth, frameCount: 1.5 },
+    { ...depth, frameCount: '3' },
+    { ...depth, frameIntervalMs: 0 },
+    { ...depth, frameIntervalMs: 60_001 },
+    { ...depth, frameIntervalMs: 2.5 },
+    { ...depth, parameters: [] },
+    { ...depth, extra: 'tamper' },
+    { ...depth, purpose: 'Text Depth' },
+  ]) {
+    assert.equal(parseDepthBody(body), undefined)
   }
 })
 
