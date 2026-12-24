@@ -61,6 +61,21 @@ async function addVersionComplete(
   })
 }
 
+async function deletePendingUploadIntent(
+  assetsClient: ConnectedBusinessClient,
+  input: StoreInput & { id: string; projectId: string },
+): Promise<void> {
+  await assetsClient.assetUploadIntent.deleteMany({
+    where: {
+      id: input.id,
+      workspaceId: input.workspaceId,
+      ownerNamespace: input.ownerNamespace,
+      projectId: input.projectId,
+      status: 'pending',
+    },
+  })
+}
+
 export function uploadStoreOperations(assetsClient: ConnectedBusinessClient) {
   return {
     async createUploadIntent(
@@ -107,6 +122,9 @@ export function uploadStoreOperations(assetsClient: ConnectedBusinessClient) {
       })
       return row ? toUploadIntentRecord(row) : null
     },
+
+    deletePendingUploadIntent: (input: StoreInput & { id: string; projectId: string }) =>
+      deletePendingUploadIntent(assetsClient, input),
 
     createAssetComplete: (input: CreateAssetCompleteInput) => createAssetComplete(assetsClient, input),
     addVersionComplete: (input: AddVersionCompleteInput) => addVersionComplete(assetsClient, input),

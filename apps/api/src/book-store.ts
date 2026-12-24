@@ -1,0 +1,214 @@
+import { randomUUID } from 'node:crypto'
+import {
+  connectGeneratedClient,
+  type BusinessModels,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import { BookError } from './books/errors.js'
+import type { ConfigureBookInput } from './books/policy.js'
+import {
+  bookCreateRow,
+  bookDetailRecord,
+  bookPageCreateRows,
+  bookPageImageRecord,
+  bookRecord,
+  pageImageCreateRow,
+  scopeWhere,
+  type Row,
+} from './books/records.js'
+import { isBookId } from './books/policy.js'
+import type {
+  BookDetailRecord,
+  BookPageImageRecord,
+  BookRecord,
+  BookScope,
+  CreateBookInput,
+  CreatePageImageInput,
+} from './books/types.js'
+
+type PageImageLookup = {
+  bookId: string
+  page: number
+  variant: 'cover' | 'page'
+}
+
+export type BookStore = {
+  list(scope: BookScope): Promise<BookRecord[]>
+  detail(scope: BookScope, bookId: string): Promise<BookDetailRecord | null>
+  create(input: CreateBookInput): Promise<BookRecord>
+  configure(scope: BookScope, bookId: string, input: ConfigureBookInput): Promise<BookRecord>
+  findPageImage(lookup: PageImageLookup): Promise<BookPageImageRecord | null>
+  savePageImage(input: CreatePageImageInput): Promise<BookPageImageRecord>
+  disconnect(): Promise<void>
+}
+
+function checkedScope(scope: BookScope): BookScope {
+  if (scope.workbench !== 'cy' || scope.workspaceId.length === 0 || scope.ownerNamespace.length === 0) {
+    throw new Error('图书数据范围无效')
+  }
+  return scope
+}
+
+function positiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0
+}
+
+function validateCreatePage(page: CreateBookInput['pages'][number], index: number): void {
+  if (page.page !== index + 1) throw new Error('书页序号不一致')
+  if (!positiveFinite(page.width) || !positiveFinite(page.height)) throw new Error('书页尺寸无效')
+  if (![0, 90, 180, 270].includes(page.rotation)) throw new Error('书页旋转角度无效')
+}
+
+function validateCreateInput(input: CreateBookInput): CreateBookInput {
+  if (!isBookId(input.id)) throw new Error('图书编号无效')
+  if (input.pageCount !== input.pages.length || input.pageCount < 1) throw new Error('书页数量不一致')
+  for (const [index, page] of input.pages.entries()) validateCreatePage(page, index)
+  return { ...input, scope: checkedScope(input.scope) }
+}
+
+async function selectBookRow(client: BusinessModels, scope: BookScope, bookId: string): Promise<Row | null> {
+  return client.book.findFirst({ where: { id: bookId, ...scopeWhere(scope) } })
+}
+
+async function listBooks(client: BusinessModels, scope: BookScope): Promise<BookRecord[]> {
+  const rows = await client.book.findMany({
+    where: scopeWhere(checkedScope(scope)),
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows.map(bookRecord)
+}
+
+async function bookDetail(
+  client: BusinessModels,
+  scope: BookScope,
+  bookId: string,
+): Promise<BookDetailRecord | null> {
+  const row = await selectBookRow(client, checkedScope(scope), bookId)
+  if (!row) return null
+  const pages = await client.bookPage.findMany({
+    where: { bookId },
+    orderBy: [{ page: 'asc' }],
+  })
+  return bookDetailRecord(row, pages)
+}
+
+async function createBook(client: ConnectedBusinessClient, rawInput: CreateBookInput): Promise<BookRecord> {
+  const input = validateCreateInput(rawInput)
+  return client.$transaction(async (transaction) => {
+    await transaction.book.create({ data: bookCreateRow(input) })
+    const pages = bookPageCreateRows(input)
+    const created = await transaction.bookPage.createMany({ data: pages })
+    if (created.count !== pages.length) throw new Error('书页写入不完整')
+    const row = await selectBookRow(transaction, input.scope, input.id)
+    if (!row) throw new Error('图书创建后无法读取')
+    return bookRecord(row)
+  })
+}
+
+function coverPageValue(current: BookRecord, input: ConfigureBookInput): number | undefined {
+  if (input.coverPage === undefined) return undefined
+  if (input.coverPage > current.pageCount) {
+    throw new BookError(
+      'BOOK_PAGE_OUT_OF_RANGE',
+      `封面页码无效：第 ${input.coverPage} 页超出范围（共 ${current.pageCount} 页）。`,
+    )
+  }
+  return input.coverPage
+}
+
+function anchorChanges(current: BookRecord, input: ConfigureBookInput): boolean {
+  const enabling = input.dailyEnabled === true && !current.dailyEnabled
+  const changingTime = input.dailyTime !== undefined && input.dailyTime !== current.dailyTime
+  return enabling || changingTime
+}
+
+function configureData(current: BookRecord, input: ConfigureBookInput, now: Date): Row {
+  const data: Row = { version: current.version + 1, updatedAt: now }
+  const coverPage = coverPageValue(current, input)
+  if (coverPage !== undefined) data.coverPage = coverPage
+  if (input.title !== undefined) data.title = input.title
+  if (input.dailyEnabled !== undefined) data.dailyEnabled = input.dailyEnabled
+  if (input.dailyTime !== undefined) data.dailyTime = input.dailyTime
+  if (input.keywords !== undefined) data.keywords = [...input.keywords]
+  if (anchorChanges(current, input)) data.dailyAnchor = now
+  return data
+}
+
+async function configureBook(
+  client: ConnectedBusinessClient,
+  scope: BookScope,
+  bookId: string,
+  input: ConfigureBookInput,
+): Promise<BookRecord> {
+  const checked = checkedScope(scope)
+  return client.$transaction(async (transaction) => {
+    const existing = await selectBookRow(transaction, checked, bookId)
+    if (!existing) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    const current = bookRecord(existing)
+    if (current.version !== input.expectedVersion) {
+      throw new BookError('BOOK_VERSION_CONFLICT', '图书版本已变化，请刷新后重试。')
+    }
+    const data = configureData(current, input, new Date())
+    const updated = await transaction.book.updateMany({
+      where: { id: bookId, ...scopeWhere(checked), version: input.expectedVersion },
+      data,
+    })
+    if (updated.count !== 1) {
+      const again = await selectBookRow(transaction, checked, bookId)
+      if (!again) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+      throw new BookError('BOOK_VERSION_CONFLICT', '图书版本已变化，请刷新后重试。')
+    }
+    const row = await selectBookRow(transaction, checked, bookId)
+    if (!row) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    return bookRecord(row)
+  })
+}
+
+async function findPageImage(
+  client: BusinessModels,
+  lookup: PageImageLookup,
+): Promise<BookPageImageRecord | null> {
+  const row = await client.bookPageImage.findFirst({
+    where: { bookId: lookup.bookId, page: lookup.page, variant: lookup.variant },
+  })
+  return row ? bookPageImageRecord(row) : null
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
+}
+
+async function savePageImage(
+  client: ConnectedBusinessClient,
+  input: CreatePageImageInput,
+): Promise<BookPageImageRecord> {
+  const id = `bpi_${randomUUID()}`
+  try {
+    const row = await client.bookPageImage.create({ data: pageImageCreateRow(input, id) })
+    return bookPageImageRecord(row)
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    const existing = await findPageImage(client, {
+      bookId: input.bookId,
+      page: input.page,
+      variant: input.variant,
+    })
+    if (!existing) throw error
+    return existing
+  }
+}
+
+export async function connectBookStore(booksUrl: string): Promise<BookStore> {
+  const client = await connectGeneratedClient('business', booksUrl)
+  return {
+    list: (scope) => listBooks(client, scope),
+    detail: (scope, bookId) => bookDetail(client, scope, bookId),
+    create: (input) => createBook(client, input),
+    configure: (scope, bookId, input) => configureBook(client, scope, bookId, input),
+    findPageImage: (lookup) => findPageImage(client, lookup),
+    savePageImage: (input) => savePageImage(client, input),
+    disconnect: async () => {
+      await client.$disconnect().catch(() => undefined)
+    },
+  }
+}

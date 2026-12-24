@@ -5,11 +5,14 @@ export type ApiResponse = {
   body: unknown
   headers: Headers
   text: string
+  bytes: Buffer
 }
 
 export type RequestOptions = {
   method?: string
   body?: unknown
+  rawBody?: Uint8Array
+  headers?: Record<string, string>
   cookie?: string
   admin?: string
 }
@@ -21,9 +24,17 @@ export type ApiClient = {
   sessionFrom: (response: { headers: Headers }, name?: string) => Session
 }
 
+function hasHeader(headers: Record<string, string>, name: string): boolean {
+  const lowered = name.toLowerCase()
+  return Object.keys(headers).some((key) => key.toLowerCase() === lowered)
+}
+
 function requestHeaders(options: RequestOptions): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.headers) Object.assign(headers, options.headers)
+  if (options.body !== undefined && !hasHeader(headers, 'content-type')) {
+    headers['Content-Type'] = 'application/json'
+  }
   if (options.cookie) headers.Cookie = options.cookie
   if (options.admin) headers.Authorization = `Bearer ${options.admin}`
   return headers
@@ -70,13 +81,15 @@ export function tamperedSession(cookie: string, name = 'better-auth.session_toke
 
 export function createApiClient(base: string): ApiClient {
   async function request(path: string, options: RequestOptions = {}): Promise<ApiResponse> {
+    const payload = options.rawBody ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined)
     const response = await fetch(`${base}${path}`, {
       method: options.method ?? 'GET',
       headers: requestHeaders(options),
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(payload !== undefined ? { body: payload as BodyInit } : {}),
     })
-    const text = await response.text()
-    return { status: response.status, body: parseBody(text), headers: response.headers, text }
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const text = bytes.toString('utf8')
+    return { status: response.status, body: parseBody(text), headers: response.headers, text, bytes }
   }
   return { request, sessionFrom }
 }

@@ -6,6 +6,7 @@ import { IdentityConfigError } from './identity-config.js'
 export type HttpResult = {
   status: number
   body: unknown
+  contentType?: string
   headers?: Record<string, string | string[]>
 }
 
@@ -29,7 +30,10 @@ function send(reply: FastifyReply, result: HttpResult): void {
   if (result.headers) {
     for (const [name, value] of Object.entries(result.headers)) reply.header(name, value)
   }
-  reply.code(result.status).type('application/json; charset=utf-8').send(result.body)
+  reply
+    .code(result.status)
+    .type(result.contentType ?? 'application/json; charset=utf-8')
+    .send(result.body)
 }
 
 function fail(reply: FastifyReply, event: string, error: unknown): void {

@@ -20,6 +20,7 @@ export type RuntimeConfig = {
   assets: string
   templates: string
   canvas: string
+  books: string
 }
 
 export type MigrationConfig = {
@@ -119,6 +120,7 @@ export function resolveRuntimeConfig(env: EnvRecord): RuntimeConfig {
     assets: resolveRuntimeModule(env, 'assets'),
     templates: resolveRuntimeModule(env, 'templates'),
     canvas: resolveRuntimeModule(env, 'canvas'),
+    books: resolveRuntimeModule(env, 'books'),
   }
 }
 

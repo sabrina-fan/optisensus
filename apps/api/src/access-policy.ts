@@ -12,6 +12,7 @@ const WORKSPACE_ROLES: readonly WorkspaceRole[] = ['owner', 'admin', 'member', '
 export type AccessResult = {
   status: number
   body: unknown
+  contentType?: string
   headers?: Record<string, string | string[]>
 }
 

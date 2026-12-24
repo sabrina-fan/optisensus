@@ -1,0 +1,80 @@
+import { Controller, Get, Inject, Patch, Post, Req, Res } from '@nestjs/common'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
+import { BookService, type BookRoute } from './book-http.service.js'
+
+const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/books'
+
+function routeOf(request: FastifyRequest): BookRoute {
+  return {
+    workspaceId: routeParam(request, 'workspaceId'),
+    workbench: routeParam(request, 'workbench'),
+    cookieHeader: requestHeader(request, 'cookie'),
+  }
+}
+
+function queryOf(request: FastifyRequest): Record<string, unknown> {
+  const query = request.query
+  return typeof query === 'object' && query !== null && !Array.isArray(query)
+    ? (query as Record<string, unknown>)
+    : {}
+}
+
+@Controller()
+export class BookController {
+  constructor(@Inject(BookService) private readonly books: BookService) {}
+
+  @Get(base)
+  listBooks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.listBooks(routeOf(request), queryOf(request)),
+    )
+  }
+
+  @Post(base)
+  importBook(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.importBook(routeOf(request), request.body, requestHeader(request, 'x-filename')),
+    )
+  }
+
+  @Get(`${base}/:bookId`)
+  openBook(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.openBook(routeOf(request), routeParam(request, 'bookId')),
+    )
+  }
+
+  @Patch(`${base}/:bookId`)
+  configureBook(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.configureBook(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Post(`${base}/:bookId/settings`)
+  updateBookSettings(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.configureBook(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Get(`${base}/:bookId/pages/:page/image`)
+  getPageImage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.getPageImage(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'page'),
+        queryOf(request),
+      ),
+    )
+  }
+
+  @Get(`${base}/:bookId/cover`)
+  getCoverImage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.books.getCoverImage(routeOf(request), routeParam(request, 'bookId'), queryOf(request)),
+    )
+  }
+}

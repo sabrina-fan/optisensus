@@ -234,3 +234,73 @@ model CanvasProject {
   @@map("canvas_projects")
   @@schema("business")
 }
+
+model Book {
+  id                  String   @id
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  title               String
+  originalName        String   @map("original_name")
+  author              String   @default("")
+  version             Int      @default(1)
+  pageCount           Int      @map("page_count")
+  coverPage           Int      @default(1) @map("cover_page")
+  dailyEnabled        Boolean  @default(false) @map("daily_enabled")
+  dailyTime           String   @default("08:00") @map("daily_time")
+  dailyAnchor         DateTime @map("daily_anchor")
+  keywords            Json
+  stage               String   @default("ideas")
+  busy                Boolean  @default(false)
+  error               String   @default("")
+  sourceAssetId       String   @map("source_asset_id")
+  sourceVersionLinkId String   @map("source_version_link_id")
+  sourceVersionId     String   @map("source_version_id")
+  sourceReferenceId   String   @map("source_reference_id")
+  sourceSha256        String   @map("source_sha256")
+  sourceByteSize      BigInt   @map("source_byte_size")
+  sourceContentType   String   @map("source_content_type")
+  sourceFileName      String   @map("source_file_name")
+  createdByUserId     String   @map("created_by_user_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@index([ownerNamespace, workbench])
+  @@map("books")
+  @@schema("business")
+}
+
+model BookPage {
+  id          String   @id
+  bookId      String   @map("book_id")
+  page        Int
+  text        String
+  rotation    Int      @default(0)
+  orientation String
+  width       Float
+  height      Float
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([bookId, page])
+  @@map("book_pages")
+  @@schema("business")
+}
+
+model BookPageImage {
+  id          String   @id
+  bookId      String   @map("book_id")
+  page        Int
+  variant     String
+  width       Int
+  height      Int
+  contentType String   @map("content_type")
+  sha256      String
+  byteSize    Int      @map("byte_size")
+  data        Bytes
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([bookId, page, variant])
+  @@map("book_page_images")
+  @@schema("business")
+}

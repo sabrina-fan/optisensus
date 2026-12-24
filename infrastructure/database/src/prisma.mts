@@ -9,6 +9,7 @@ export type RecordDelegate = {
   findFirst(args?: Record<string, unknown>): Promise<Row | null>
   findUnique(args: Record<string, unknown>): Promise<Row | null>
   create(args: { data: Row }): Promise<Row>
+  createMany(args: { data: Row[] }): Promise<{ count: number }>
   update(args: { where: Row; data: Row }): Promise<Row>
   updateMany(args: { where: Row; data: Row }): Promise<{ count: number }>
   deleteMany(args: { where: Row }): Promise<{ count: number }>
@@ -40,6 +41,9 @@ export type BusinessModels = {
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate
+  book: RecordDelegate
+  bookPage: RecordDelegate
+  bookPageImage: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -62,6 +66,7 @@ export type RuntimeDatabase = {
   assets: BusinessModels
   templates: BusinessModels
   canvas: BusinessModels
+  books: BusinessModels
   currentRoles(): Promise<Record<RuntimeModule, RuntimeRole>>
   disconnect(): Promise<void>
 }
@@ -117,6 +122,7 @@ async function readRoles(
     assets: await roleOf('assets', clients.assets),
     templates: await roleOf('templates', clients.templates),
     canvas: await roleOf('canvas', clients.canvas),
+    books: await roleOf('books', clients.books),
   }
 }
 
@@ -136,6 +142,8 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
     connected.push(templates)
     const canvas = await connectGeneratedClient('business', config.canvas)
     connected.push(canvas)
+    const books = await connectGeneratedClient('business', config.books)
+    connected.push(books)
     return {
       auth,
       identity,
@@ -143,7 +151,8 @@ export async function createRuntimeDatabase(env: EnvRecord): Promise<RuntimeData
       assets,
       templates,
       canvas,
-      currentRoles: () => readRoles({ auth, identity, project, assets, templates, canvas }),
+      books,
+      currentRoles: () => readRoles({ auth, identity, project, assets, templates, canvas, books }),
       disconnect: async () => {
         await Promise.all(connected.map((client) => client.$disconnect()))
       },
@@ -168,6 +177,8 @@ export function clientForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.templates
     case 'canvas_app':
       return db.canvas
+    case 'books_app':
+      return db.books
   }
 }
 

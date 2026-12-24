@@ -7,11 +7,19 @@ import { readRelease } from './release.js'
 
 async function bootstrap() {
   const config = resolveApiConfig(process.env)
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter({ logger: false }),
-    { logger: ['error', 'warn'] },
-  )
+  const adapter = new FastifyAdapter({ logger: false })
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
+    logger: ['error', 'warn'],
+  })
+  adapter
+    .getInstance()
+    .addContentTypeParser(
+      ['application/pdf', 'application/octet-stream'],
+      { parseAs: 'buffer', bodyLimit: 160_000_000 },
+      (_request, body, done) => {
+        done(null, body)
+      },
+    )
   await app.listen(config.port, config.host)
   console.log(
     JSON.stringify({

@@ -146,6 +146,27 @@
       "table": "canvas_projects",
       "model": "canvasProject",
       "role": "canvas_app"
+    },
+    {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "books",
+      "model": "book",
+      "role": "books_app"
+    },
+    {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_pages",
+      "model": "bookPage",
+      "role": "books_app"
+    },
+    {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_page_images",
+      "model": "bookPageImage",
+      "role": "books_app"
     }
   ],
   "sources": {
@@ -161,7 +182,9 @@
       "apps/api/src/access-invitation-store.ts",
       "apps/api/src/access-store.ts"
     ],
-    "platform/project": ["apps/api/src/access-project-store.ts"],
+    "platform/project": [
+      "apps/api/src/access-project-store.ts"
+    ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
       "apps/api/src/asset-store-assets.ts",
@@ -169,8 +192,15 @@
       "apps/api/src/asset-store-references.ts",
       "apps/api/src/asset-store-outbox.ts"
     ],
-    "platform/templates": ["apps/api/src/template-store.ts"],
-    "platform/canvas": ["apps/api/src/canvas-store.ts"]
+    "platform/templates": [
+      "apps/api/src/template-store.ts"
+    ],
+    "platform/canvas": [
+      "apps/api/src/canvas-store.ts"
+    ],
+    "platform/books": [
+      "apps/api/src/book-store.ts"
+    ]
   },
   "boundaries": {
     "admin": [
@@ -179,8 +209,12 @@
       "infrastructure/database/src/fixture-canvas.mts",
       "infrastructure/database/src/fixture-templates.mts",
       "infrastructure/database/src/summary.mts",
-      "infrastructure/database/src/test-space.mts"
+      "infrastructure/database/src/test-space.mts",
+      "infrastructure/database/src/fixture-books.mts"
     ],
-    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
+    "test": [
+      "infrastructure/database/support/",
+      "infrastructure/database/test/"
+    ]
   }
 }

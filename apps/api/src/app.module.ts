@@ -6,6 +6,10 @@ import { AssetController } from './asset.controller.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { AssetService } from './asset.service.js'
 import { AppController } from './app.controller.js'
+import { BookAssetGateway } from './book-asset-gateway.js'
+import { BookDatabaseService } from './book-database.service.js'
+import { BookController } from './book-http.controller.js'
+import { BookService } from './book-http.service.js'
 import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasService } from './canvas-http.service.js'
@@ -28,6 +32,7 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     ExtensionsController,
     TemplateController,
     CanvasController,
+    BookController,
   ],
   providers: [
     IdentityService,
@@ -42,6 +47,9 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
     TemplateService,
     CanvasDatabaseService,
     CanvasService,
+    BookDatabaseService,
+    BookAssetGateway,
+    BookService,
   ],
 })
 export class AppModule {}
