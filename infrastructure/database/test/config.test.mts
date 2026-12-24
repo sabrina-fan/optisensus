@@ -18,6 +18,7 @@ function runtimeEnv(): EnvRecord {
     [RUNTIME_ENV_KEYS.assets]: 'postgresql://assets_app:ast-pass@127.0.0.1:5432/optisensus?schema=business',
     [RUNTIME_ENV_KEYS.templates]:
       'postgresql://templates_app:tpl-pass@127.0.0.1:5432/optisensus?schema=business',
+    [RUNTIME_ENV_KEYS.canvas]: 'postgresql://canvas_app:cnv-pass@127.0.0.1:5432/optisensus?schema=business',
   }
 }
 
@@ -44,6 +45,7 @@ test('运行时配置只接受各模块对应的运行时账号与 schema', () =
   assert.equal(config.project, runtimeEnv()[RUNTIME_ENV_KEYS.project])
   assert.equal(config.assets, runtimeEnv()[RUNTIME_ENV_KEYS.assets])
   assert.equal(config.templates, runtimeEnv()[RUNTIME_ENV_KEYS.templates])
+  assert.equal(config.canvas, runtimeEnv()[RUNTIME_ENV_KEYS.canvas])
 })
 
 test('缺少任一运行时连接变量时明确报错', () => {

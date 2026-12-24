@@ -1,0 +1,319 @@
+import { randomUUID } from 'node:crypto'
+import {
+  connectGeneratedClient,
+  type BusinessModels,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
+import {
+  CanvasError,
+  createCanvasExportPackage,
+  createEmptyCanvasDocument,
+  parseCanvasDocument,
+  parseCanvasPackage,
+  type CanvasExportPackage,
+  type CanvasProject,
+  type CanvasProjectSummary,
+  type CanvasScope,
+} from './canvas/index.js'
+import {
+  parseExpectedVersion,
+  parseExportTimestamp,
+  parseProjectId,
+  parseProjectName,
+} from './canvas/scope.js'
+import {
+  checkedScope,
+  createRowData,
+  importedRowData,
+  projectView,
+  scopeWhere,
+  summaryView,
+  type Row,
+  versionField,
+} from './canvas-store-records.js'
+
+export type CanvasCreateInput = {
+  scope: CanvasScope
+  name: unknown
+  document?: unknown
+}
+
+export type CanvasOpenInput = { scope: CanvasScope; projectId: unknown }
+export type CanvasListInput = { scope: CanvasScope; includeDeleted?: unknown }
+export type CanvasRenameInput = {
+  scope: CanvasScope
+  projectId: unknown
+  expectedVersion: unknown
+  name: unknown
+}
+export type CanvasSaveDocumentInput = {
+  scope: CanvasScope
+  projectId: unknown
+  expectedVersion: unknown
+  document: unknown
+}
+export type CanvasCopyInput = {
+  scope: CanvasScope
+  projectId: unknown
+  expectedVersion: unknown
+  name: unknown
+}
+export type CanvasDeleteInput = {
+  scope: CanvasScope
+  projectId: unknown
+  expectedVersion: unknown
+}
+export type CanvasImportInput = {
+  scope: CanvasScope
+  package: unknown
+  mediaDigests?: unknown
+}
+export type CanvasExportInput = {
+  scope: CanvasScope
+  projectIds?: unknown
+  exportedAt?: unknown
+}
+
+export type CanvasStore = {
+  create(input: CanvasCreateInput): Promise<CanvasProject>
+  open(input: CanvasOpenInput): Promise<CanvasProject>
+  list(input: CanvasListInput): Promise<CanvasProjectSummary[]>
+  rename(input: CanvasRenameInput): Promise<CanvasProject>
+  saveDocument(input: CanvasSaveDocumentInput): Promise<CanvasProject>
+  copy(input: CanvasCopyInput): Promise<CanvasProject>
+  softDelete(input: CanvasDeleteInput): Promise<CanvasProjectSummary>
+  importPackage(input: CanvasImportInput): Promise<CanvasProject[]>
+  exportPackage(input: CanvasExportInput): Promise<CanvasExportPackage>
+  disconnect(): Promise<void>
+}
+
+async function activeRow(canvasClient: BusinessModels, scope: CanvasScope, projectId: string): Promise<Row> {
+  const row = await canvasClient.canvasProject.findFirst({
+    where: { id: projectId, ...scopeWhere(scope), status: 'active' },
+  })
+  if (!row) throw new CanvasError('CANVAS_PROJECT_NOT_FOUND', '画布项目不存在')
+  return row
+}
+
+type PrepareUpdate = (existing: Row) => Row | Promise<Row>
+
+async function updateActiveRow(
+  canvasClient: ConnectedBusinessClient,
+  scope: CanvasScope,
+  projectId: string,
+  expectedVersion: number,
+  prepare: PrepareUpdate,
+): Promise<Row> {
+  return canvasClient.$transaction(async (transaction) => {
+    const existing = await activeRow(transaction, scope, projectId)
+    if (versionField(existing) !== expectedVersion) {
+      throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+    }
+    const data = await prepare(existing)
+    const updated = await transaction.canvasProject.updateMany({
+      where: {
+        id: projectId,
+        ...scopeWhere(scope),
+        status: 'active',
+        version: expectedVersion,
+      },
+      data,
+    })
+    if (updated.count === 0) {
+      await activeRow(transaction, scope, projectId)
+      throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+    }
+    return { ...existing, ...data }
+  })
+}
+
+async function createCanvas(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasCreateInput,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const name = parseProjectName(input.name)
+  const document =
+    input.document === undefined ? createEmptyCanvasDocument() : parseCanvasDocument(input.document)
+  const row = await canvasClient.canvasProject.create({
+    data: createRowData(scope, `prj_${randomUUID()}`, name, document, new Date()),
+  })
+  return projectView(row)
+}
+
+async function openCanvas(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasOpenInput,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  return projectView(await activeRow(canvasClient, scope, projectId))
+}
+
+async function listCanvases(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasListInput,
+): Promise<CanvasProjectSummary[]> {
+  const scope = checkedScope(input.scope)
+  if (input.includeDeleted !== undefined && typeof input.includeDeleted !== 'boolean') {
+    throw new CanvasError('INVALID_CANVAS_INPUT', 'includeDeleted 必须是布尔值')
+  }
+  const includeDeleted = input.includeDeleted ?? false
+  const rows = await canvasClient.canvasProject.findMany({
+    where: {
+      ...scopeWhere(scope),
+      ...(includeDeleted ? {} : { status: 'active' }),
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows.map(summaryView)
+}
+
+async function renameCanvas(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasRenameInput,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  const expectedVersion = parseExpectedVersion(input.expectedVersion)
+  const name = parseProjectName(input.name)
+  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, (existing) => {
+    const document = parseCanvasDocument(existing.document)
+    document.autoTitlePending = false
+    return { name, document, version: expectedVersion + 1, updatedAt: new Date() }
+  })
+  return projectView(row)
+}
+
+async function saveCanvasDocument(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasSaveDocumentInput,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  const expectedVersion = parseExpectedVersion(input.expectedVersion)
+  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, () => ({
+    document: parseCanvasDocument(input.document),
+    version: expectedVersion + 1,
+    updatedAt: new Date(),
+  }))
+  return projectView(row)
+}
+
+async function copyCanvas(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasCopyInput,
+): Promise<CanvasProject> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  const expectedVersion = parseExpectedVersion(input.expectedVersion)
+  const name = parseProjectName(input.name)
+  return canvasClient.$transaction(async (transaction) => {
+    const source = await activeRow(transaction, scope, projectId)
+    if (versionField(source) !== expectedVersion) {
+      throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布项目版本已变化')
+    }
+    const document = parseCanvasDocument(source.document)
+    document.autoTitlePending = false
+    const row = await transaction.canvasProject.create({
+      data: createRowData(scope, `prj_${randomUUID()}`, name, document, new Date()),
+    })
+    return projectView(row)
+  })
+}
+
+async function softDeleteCanvas(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasDeleteInput,
+): Promise<CanvasProjectSummary> {
+  const scope = checkedScope(input.scope)
+  const projectId = parseProjectId(input.projectId)
+  const expectedVersion = parseExpectedVersion(input.expectedVersion)
+  const row = await updateActiveRow(canvasClient, scope, projectId, expectedVersion, () => {
+    const now = new Date()
+    return {
+      status: 'deleted',
+      deletedAt: now,
+      updatedAt: now,
+      version: expectedVersion + 1,
+    }
+  })
+  return summaryView(row)
+}
+
+async function importCanvasPackage(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasImportInput,
+): Promise<CanvasProject[]> {
+  const scope = checkedScope(input.scope)
+  const options =
+    input.mediaDigests === undefined
+      ? {}
+      : { mediaDigests: input.mediaDigests as Readonly<Record<string, string>> }
+  const imported = parseCanvasPackage(input.package, options)
+  const now = new Date()
+  const prepared = imported.map((item) => importedRowData(scope, `prj_${randomUUID()}`, item, now))
+  const rows = await canvasClient.$transaction(async (transaction) => {
+    const created: Row[] = []
+    for (const data of prepared) {
+      created.push(await transaction.canvasProject.create({ data }))
+    }
+    return created
+  })
+  return rows.map(projectView)
+}
+
+async function exportProjects(
+  canvasClient: ConnectedBusinessClient,
+  scope: CanvasScope,
+  projectIds: unknown,
+): Promise<CanvasProject[]> {
+  if (projectIds === undefined) {
+    const rows = await canvasClient.canvasProject.findMany({
+      where: { ...scopeWhere(scope), status: 'active' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+    return rows.map(projectView)
+  }
+  if (!Array.isArray(projectIds) || projectIds.length === 0) {
+    throw new CanvasError('INVALID_CANVAS_INPUT', '导出项目 ID 列表必须是非空数组')
+  }
+  const seen = new Set<string>()
+  const projects: CanvasProject[] = []
+  for (const rawId of projectIds) {
+    const projectId = parseProjectId(rawId)
+    if (seen.has(projectId)) {
+      throw new CanvasError('INVALID_CANVAS_INPUT', `导出项目 ID 重复：${projectId}`)
+    }
+    seen.add(projectId)
+    projects.push(projectView(await activeRow(canvasClient, scope, projectId)))
+  }
+  return projects
+}
+
+async function exportCanvasPackage(
+  canvasClient: ConnectedBusinessClient,
+  input: CanvasExportInput,
+): Promise<CanvasExportPackage> {
+  const scope = checkedScope(input.scope)
+  const exportedAt =
+    input.exportedAt === undefined ? new Date().toISOString() : parseExportTimestamp(input.exportedAt)
+  const projects = await exportProjects(canvasClient, scope, input.projectIds)
+  return createCanvasExportPackage({ projects, exportedAt })
+}
+
+export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore> {
+  const canvasClient = await connectGeneratedClient('business', canvasUrl)
+  return {
+    create: (input) => createCanvas(canvasClient, input),
+    open: (input) => openCanvas(canvasClient, input),
+    list: (input) => listCanvases(canvasClient, input),
+    rename: (input) => renameCanvas(canvasClient, input),
+    saveDocument: (input) => saveCanvasDocument(canvasClient, input),
+    copy: (input) => copyCanvas(canvasClient, input),
+    softDelete: (input) => softDeleteCanvas(canvasClient, input),
+    importPackage: (input) => importCanvasPackage(canvasClient, input),
+    exportPackage: (input) => exportCanvasPackage(canvasClient, input),
+    disconnect: () => canvasClient.$disconnect(),
+  }
+}

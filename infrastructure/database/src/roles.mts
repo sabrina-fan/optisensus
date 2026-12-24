@@ -1,6 +1,12 @@
 export type Domain = 'auth' | 'business'
-export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates'
-export type RuntimeRole = 'auth_app' | 'identity_app' | 'project_app' | 'assets_app' | 'templates_app'
+export type RuntimeModule = 'auth' | 'identity' | 'project' | 'assets' | 'templates' | 'canvas'
+export type RuntimeRole =
+  | 'auth_app'
+  | 'identity_app'
+  | 'project_app'
+  | 'assets_app'
+  | 'templates_app'
+  | 'canvas_app'
 export type MigratorRole = 'auth_migrator' | 'business_migrator'
 export type RoleName = RuntimeRole | MigratorRole
 export type RolePasswords = Readonly<Record<RoleName, string>>
@@ -12,6 +18,7 @@ export const RUNTIME_ENV_KEYS: Readonly<Record<RuntimeModule, string>> = {
   project: 'OPTISENSUS_PROJECT_DATABASE_URL',
   assets: 'OPTISENSUS_ASSETS_DATABASE_URL',
   templates: 'OPTISENSUS_TEMPLATES_DATABASE_URL',
+  canvas: 'OPTISENSUS_CANVAS_DATABASE_URL',
 }
 
 export const MIGRATION_ENV_KEYS: Readonly<Record<Domain, string>> = {
@@ -25,6 +32,7 @@ export const RUNTIME_ROLES: Readonly<Record<RuntimeModule, RuntimeRole>> = {
   project: 'project_app',
   assets: 'assets_app',
   templates: 'templates_app',
+  canvas: 'canvas_app',
 }
 
 export const MIGRATOR_ROLES: Readonly<Record<Domain, MigratorRole>> = {
@@ -38,6 +46,7 @@ export const MODULE_DOMAINS: Readonly<Record<RuntimeModule, Domain>> = {
   project: 'business',
   assets: 'business',
   templates: 'business',
+  canvas: 'business',
 }
 
 export const ROLE_NAMES: readonly RoleName[] = [
@@ -48,6 +57,7 @@ export const ROLE_NAMES: readonly RoleName[] = [
   'project_app',
   'assets_app',
   'templates_app',
+  'canvas_app',
 ]
 
 export const MIGRATOR_ROLE_NAMES: readonly MigratorRole[] = ['auth_migrator', 'business_migrator']
@@ -57,6 +67,7 @@ export const RUNTIME_ROLE_NAMES: readonly RuntimeRole[] = [
   'project_app',
   'assets_app',
   'templates_app',
+  'canvas_app',
 ]
 
 export type OwnedTable = {
@@ -228,6 +239,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     model: 'TemplateVersion',
     delegate: 'templateVersion',
     role: 'templates_app',
+  },
+  {
+    owner: 'platform/canvas',
+    schema: 'business',
+    table: 'canvas_projects',
+    model: 'CanvasProject',
+    delegate: 'canvasProject',
+    role: 'canvas_app',
   },
 ]
 

@@ -1,6 +1,7 @@
 import { clientForRole, type RuntimeDatabase } from './prisma.mts'
 import { OWNERSHIP } from './roles.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
+import { canvasFixtureRows } from './fixture-canvas.mts'
 
 type Row = Record<string, unknown>
 
@@ -35,6 +36,7 @@ export type SyntheticBatch = {
     holdOutbox: Row[]
     templates: Row[]
     templateVersions: Row[]
+    canvasProjects: Row[]
   }
 }
 
@@ -327,6 +329,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     references: ['ic', 'cy'].map((workbench) => seedReference(seed, workbench)),
     holdOutbox: [seedHoldOutbox(seed)],
     ...templateFixtureRows(seed),
+    ...canvasFixtureRows(seed),
   }
 }
 
@@ -368,6 +371,7 @@ export function batchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.asset_hold_outbox': batch.business.holdOutbox,
     'business.templates': batch.business.templates,
     'business.template_versions': batch.business.templateVersions,
+    'business.canvas_projects': batch.business.canvasProjects,
   }
 }
 

@@ -42,6 +42,8 @@ function readerForRole(db: RuntimeDatabase, role: RuntimeRole): object {
       return db.assets
     case 'templates_app':
       return db.templates
+    case 'canvas_app':
+      return db.canvas
   }
 }
 

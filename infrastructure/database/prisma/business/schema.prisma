@@ -215,3 +215,22 @@ model TemplateVersion {
   @@map("template_versions")
   @@schema("business")
 }
+
+model CanvasProject {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  name           String
+  status         String    @default("active")
+  version        Int       @default(1)
+  document       Json
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, status])
+  @@index([ownerNamespace, workbench, status])
+  @@map("canvas_projects")
+  @@schema("business")
+}

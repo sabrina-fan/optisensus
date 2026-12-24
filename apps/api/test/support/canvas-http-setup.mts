@@ -1,0 +1,89 @@
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
+import { startTestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
+import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
+import { createApiClient } from './identity-http-client.mts'
+import {
+  adminToken,
+  identityConfig,
+  privatePem,
+  sessionSecret,
+  syntheticDatabaseName,
+  type FlowContext,
+} from './identity-http-fixtures.mts'
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const apiEntry = resolve(root, 'apps/api/dist/main.js')
+
+export type CanvasApiHarness = {
+  readonly ctx: FlowContext
+  restart(): Promise<FlowContext>
+  stop(): Promise<void>
+}
+
+type StartedApi = { running: RunningProcess; base: string }
+
+function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    ...env,
+    NODE_ENV: 'production',
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(port),
+    OPTISENSUS_SESSION_SECRET: sessionSecret,
+    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
+  }
+}
+
+async function startCanvasApi(env: Record<string, string>): Promise<StartedApi> {
+  const started = await startOnFreePort({
+    args: [apiEntry],
+    cwd: root,
+    env: (port) => apiEnv(port, env),
+    health: (port) => `http://127.0.0.1:${port}/health`,
+    label: '画布 API',
+  })
+  return { running: started.running, base: `http://127.0.0.1:${started.port}` }
+}
+
+function contextFor(base: string, space: TestSpace, running: RunningProcess): FlowContext {
+  return {
+    client: createApiClient(base),
+    authUrl: space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
+    identityUrl: space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    identity: identityConfig,
+    probes: [],
+    output: () => running.output(),
+    adminToken,
+    sessionSecret,
+    privatePem,
+  }
+}
+
+export async function startCanvasApiHarness(): Promise<CanvasApiHarness> {
+  const container = await startTestPostgres()
+  const passwords: RolePasswords = createRolePasswords()
+  const space = await provisionTestSpace({
+    adminUrl: container.adminUrl,
+    database: syntheticDatabaseName(),
+    passwords,
+    batch: syntheticBatch('canvas'),
+  })
+  let started = await startCanvasApi(space.runtimeEnv)
+  const ctx = contextFor(started.base, space, started.running)
+  return {
+    ctx,
+    async restart() {
+      await started.running.stop()
+      started = await startCanvasApi(space.runtimeEnv)
+      return contextFor(started.base, space, started.running)
+    },
+    async stop() {
+      await started.running.stop().catch(() => undefined)
+      await container.stop().catch(() => undefined)
+    },
+  }
+}

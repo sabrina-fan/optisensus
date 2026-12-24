@@ -14,6 +14,7 @@ const configuredEnv = {
   OPTISENSUS_PROJECT_DATABASE_URL: 'postgresql://project_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_ASSETS_DATABASE_URL: 'postgresql://assets_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
+  OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
   OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
@@ -44,6 +45,7 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.equal(base.access.projectDatabaseUrl, undefined)
   assert.equal(base.access.assetsDatabaseUrl, undefined)
   assert.equal(base.access.templatesDatabaseUrl, undefined)
+  assert.equal(base.access.canvasDatabaseUrl, undefined)
 
   const configured = resolveIdentityConfig(configuredEnv)
   assert.ok(configured.auth.databaseUrl?.includes('auth_app'))
@@ -66,6 +68,8 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assert.ok(projectDatabaseUrl?.includes('project_app'))
   assert.ok(assetsDatabaseUrl?.includes('assets_app'))
   assert.ok(templatesDatabaseUrl?.includes('templates_app'))
+  assert.ok(configured.access.canvasDatabaseUrl?.includes('canvas_app'))
+  assert.ok(configured.access.canvasDatabaseUrl?.includes('schema=business'))
 })
 
 test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
@@ -96,6 +100,13 @@ test('身份配置拒绝错误角色、非法密钥与越界配置', () => {
     },
     {
       OPTISENSUS_TEMPLATES_DATABASE_URL: 'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=auth',
+    },
+    {
+      OPTISENSUS_CANVAS_DATABASE_URL:
+        'postgresql://templates_app:p@127.0.0.1:5432/optisensus?schema=business',
+    },
+    {
+      OPTISENSUS_CANVAS_DATABASE_URL: 'postgresql://canvas_app:p@127.0.0.1:5432/optisensus?schema=auth',
     },
   ]) {
     assert.throws(

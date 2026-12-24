@@ -22,7 +22,14 @@ import {
 } from './roles.mts'
 import { connectionUrl, databaseAdminUrl } from './urls.mts'
 
-const RUNTIME_MODULES: readonly RuntimeModule[] = ['auth', 'identity', 'project', 'assets', 'templates']
+const RUNTIME_MODULES: readonly RuntimeModule[] = [
+  'auth',
+  'identity',
+  'project',
+  'assets',
+  'templates',
+  'canvas',
+]
 const DOMAINS: readonly Domain[] = ['auth', 'business']
 
 export type TestSpace = {

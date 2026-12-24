@@ -1,0 +1,89 @@
+import { Controller, Delete, Get, Inject, Patch, Post, Put, Req, Res } from '@nestjs/common'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
+import { CanvasService, type CanvasRoute } from './canvas-http.service.js'
+
+const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/canvases'
+
+function routeOf(request: FastifyRequest): CanvasRoute {
+  return {
+    workspaceId: routeParam(request, 'workspaceId'),
+    workbench: routeParam(request, 'workbench'),
+    cookieHeader: requestHeader(request, 'cookie'),
+  }
+}
+
+function queryOf(request: FastifyRequest): Record<string, unknown> {
+  const query = request.query
+  return typeof query === 'object' && query !== null && !Array.isArray(query)
+    ? (query as Record<string, unknown>)
+    : {}
+}
+
+@Controller()
+export class CanvasController {
+  constructor(@Inject(CanvasService) private readonly canvases: CanvasService) {}
+
+  @Get(base)
+  listCanvases(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.listCanvases(routeOf(request), queryOf(request)),
+    )
+  }
+
+  @Post(base)
+  createCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.createCanvas(routeOf(request), request.body),
+    )
+  }
+
+  @Post(`${base}/import`)
+  importCanvasPackage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.importCanvasPackage(routeOf(request), request.body),
+    )
+  }
+
+  @Post(`${base}/export`)
+  exportCanvasPackage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.exportCanvasPackage(routeOf(request), request.body),
+    )
+  }
+
+  @Get(`${base}/:canvasId`)
+  openCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.openCanvas(routeOf(request), routeParam(request, 'canvasId')),
+    )
+  }
+
+  @Patch(`${base}/:canvasId`)
+  renameCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.renameCanvas(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
+  @Put(`${base}/:canvasId/document`)
+  saveCanvasDocument(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.saveCanvasDocument(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
+  @Post(`${base}/:canvasId/copy`)
+  copyCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.copyCanvas(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
+  @Delete(`${base}/:canvasId`)
+  deleteCanvas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.deleteCanvas(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+}
