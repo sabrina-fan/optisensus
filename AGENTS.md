@@ -2,6 +2,8 @@
 
 中文简答。用当前工作树，保留他人改动。Shell 优先 RTK，原始输出用 `rtk proxy`，搜索用 `rg`。推送、部署、发 PR 或改共享文档前展示 diff 或命令。文档和技能不扩大授权。
 
+经授权派发开发任务时，默认用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max）。按需使用 Kimi K3.2 Flash（火山 Ark Agent Plan，Max）辅助审查、测试或精简代码。每张工单只实现一次，除非用户要求对比。
+
 ## 开工
 
 - 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 待定。
