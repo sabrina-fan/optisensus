@@ -6,6 +6,7 @@ import type {
   Row,
   SimulatedExecution,
   SimulatorFaults,
+  SimulatorProbeOverride,
   SimulatorRequestLog,
   TranscodeFixture,
 } from './mp-003-simulator-types.mts'
@@ -18,6 +19,7 @@ export type SimulatorState = {
   readonly probes: Map<string, ProbeFixture>
   readonly transcodeFixtures: Map<string, TranscodeFixture>
   readonly allowLoopbackHttpGrants: boolean
+  probeOverride?: SimulatorProbeOverride
   eventSeq: number
   reverseEvents: boolean
   appendEvent(execution: SimulatedExecution, type: string, payload: Row, attemptId?: string | null): void
@@ -31,6 +33,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
   const faults: SimulatorFaults = {
     submitDrop: [],
     submitStatuses: [],
+    probeStatuses: [],
     rateLimitRemaining: 0,
     lookupFaults: [],
     getFaults: [],

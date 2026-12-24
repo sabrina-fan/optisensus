@@ -1,5 +1,6 @@
 import type { OwnedTable } from './role-types.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
+import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
 import { JM_OWNERSHIP } from './roles-jm.mts'
 import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
@@ -302,6 +303,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'promptGenerationSnapshot',
     role: 'canvas_app',
   },
+  ...REMAKE_OWNERSHIP,
   {
     owner: 'platform/books',
     schema: 'business',

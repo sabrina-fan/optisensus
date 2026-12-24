@@ -1336,3 +1336,56 @@ model PersonalAssetSyncState {
   @@map("personal_asset_sync_states")
   @@schema("business")
 }
+
+model RemakeReference {
+  id                  String   @id
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  projectId           String   @map("project_id")
+  assetId             String   @map("asset_id")
+  sourceVersionId     String   @map("source_version_id")
+  sourceObjectVersion String   @map("source_object_version")
+  sha256              String
+  byteSize            BigInt   @map("byte_size")
+  contentType         String   @map("content_type")
+  fileName            String   @map("file_name")
+  probeJson           Json     @map("probe_json")
+  createdByUserId     String   @map("created_by_user_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, projectId, assetId, sourceVersionId], map: "remake_references_source_key")
+  @@index([workspaceId, ownerNamespace, projectId, createdAt], map: "remake_references_scope_idx")
+  @@map("remake_references")
+  @@schema("business")
+}
+
+model RemakeFrameBase {
+  id              String    @id
+  referenceId     String    @map("reference_id")
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  requestKey      String    @map("request_key")
+  requestedTime   String    @map("requested_time")
+  selectionJson   Json      @map("selection_json")
+  requestJson     Json      @map("request_json")
+  status          String    @default("pending")
+  taskId          String    @map("task_id")
+  intentKey       String    @map("intent_key")
+  taskStatus      String    @map("task_status")
+  executionId     String?   @map("execution_id")
+  usageId         String?   @map("usage_id")
+  resultJson      Json?     @map("result_json")
+  errorJson       Json?     @map("error_json")
+  createdByUserId String    @map("created_by_user_id")
+  verifiedAt      DateTime? @map("verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([referenceId, requestKey], map: "remake_frame_bases_reference_key_key")
+  @@index([workspaceId, ownerNamespace, projectId, referenceId, createdAt], map: "remake_frame_bases_scope_idx")
+  @@map("remake_frame_bases")
+  @@schema("business")
+}

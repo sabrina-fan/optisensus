@@ -17,6 +17,9 @@ import { CanvasService } from './canvas-http.service.js'
 import { PromptController } from './prompt-http.controller.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
 import { PromptService } from './prompt-http.service.js'
+import { RemakeController } from './remake.controller.js'
+import { RemakeDatabaseService } from './remake-database.service.js'
+import { RemakeService } from './remake.service.js'
 import { DeliveryController } from './delivery.controller.js'
 import { DraftController } from './draft.controller.js'
 import { DraftService } from './draft.service.js'
@@ -87,6 +90,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     DraftController,
     LibraryController,
     TaskController,
+    RemakeController,
     ExecutorController,
     FrameJobController,
     GalleryController,
@@ -125,6 +129,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     LibraryService,
     TaskDatabaseService,
     TaskService,
+    RemakeDatabaseService,
+    RemakeService,
     ExecutorDatabaseService,
     ExecutorService,
     FrameJobService,

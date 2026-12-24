@@ -243,14 +243,22 @@ export function revokeUploadGrants(state: StubState, uploadId: string): void {
   }
 }
 
-export function grantUrl(grant: StubGrant, request: IncomingMessage): string {
+export function grantUrl(
+  grant: StubGrant,
+  request: IncomingMessage,
+  scheme: 'http' | 'https' = 'http',
+): string {
   const base = request.headers.host
   const host = typeof base === 'string' && base.length > 0 ? base : '127.0.0.1'
-  return `http://${host}/v1/cos/grants/${encodeURIComponent(grant.grantId)}?sig=${encodeURIComponent(grant.grantId)}`
+  return `${scheme}://${host}/v1/cos/grants/${encodeURIComponent(grant.grantId)}?sig=${encodeURIComponent(grant.grantId)}`
 }
 
 export function uploadGrantView(grant: StubGrant, request: IncomingMessage): Record<string, unknown> {
-  return { url: grantUrl(grant, request), method: 'PUT', expiresAt: iso(grant.expiresAt * 1000) }
+  return {
+    url: grantUrl(grant, request, 'http'),
+    method: 'PUT',
+    expiresAt: iso(grant.expiresAt * 1000),
+  }
 }
 
 export function createVersion(

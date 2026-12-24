@@ -88,6 +88,8 @@ export type BusinessModels = {
   workflowVersion: RecordDelegate
   workflowRun: RecordDelegate
   workflowStepRun: RecordDelegate
+  remakeReference: RecordDelegate
+  remakeFrameBase: RecordDelegate
 }
 
 export type GeneratedClient = {
@@ -124,6 +126,7 @@ export type RuntimeDatabase = {
 
 type GeneratedClientModule = {
   PrismaClient: new (options: { adapter: PrismaPg }) => object
+  Prisma?: { DbNull?: object }
 }
 
 const generatedClientUrls: Record<'auth' | 'business', URL> = {
@@ -134,6 +137,15 @@ const generatedClientUrls: Record<'auth' | 'business', URL> = {
 async function loadGenerated(module: 'auth' | 'business'): Promise<GeneratedClientModule> {
   const loaded: unknown = await import(generatedClientUrls[module].href)
   return loaded as GeneratedClientModule
+}
+
+export async function businessDbNull(): Promise<object> {
+  const generated = await loadGenerated('business')
+  const sentinel = generated.Prisma?.DbNull
+  if (typeof sentinel !== 'object' || sentinel === null) {
+    throw new Error('无法读取 Prisma DbNull 占位值')
+  }
+  return sentinel
 }
 
 export async function connectGeneratedClient(module: 'auth', url: string): Promise<ConnectedAuthClient>

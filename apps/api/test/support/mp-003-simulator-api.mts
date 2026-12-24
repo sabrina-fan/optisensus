@@ -89,6 +89,13 @@ function faultControls(state: SimulatorState) {
     failNextSubmit: (status: number, code: string, retryable = false) => {
       state.faults.submitStatuses.push({ status, code, retryable })
     },
+    failNextProbe: (status: number, code: string, retryable = false) => {
+      state.faults.probeStatuses.push({ status, code, retryable })
+    },
+    setProbeOverride: (override: Parameters<Mp003Simulator['setProbeOverride']>[0]) => {
+      if (override === undefined) delete state.probeOverride
+      else state.probeOverride = override
+    },
   }
 }
 

@@ -51,7 +51,13 @@ export {
   testDatabaseExists,
 } from './bootstrap.mts'
 export { adminSqlExecute, adminSqlSelect } from './admin-sql.mts'
-export { clientForRole, connectGeneratedClient, countOwnedTables, createRuntimeDatabase } from './prisma.mts'
+export {
+  businessDbNull,
+  clientForRole,
+  connectGeneratedClient,
+  countOwnedTables,
+  createRuntimeDatabase,
+} from './prisma.mts'
 export type {
   AuthModels,
   BusinessModels,
