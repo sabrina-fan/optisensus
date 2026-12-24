@@ -8,6 +8,7 @@ import {
 } from './mp-003-preview.ts'
 import { hasExactKeys, isRecord, matchesSha, nonEmpty } from './mp-003-validation-common.ts'
 import { validateOutputForRequest } from './mp-003-validation.ts'
+import { compareRational, formatRational, reduce, type Rational } from './remake-rational.ts'
 
 export const REMAKE_MAX_OUTPUT_BYTES = 32 * 1024 * 1024
 export const REMAKE_OUTPUT_CONTENT_TYPE = 'image/png'
@@ -128,26 +129,42 @@ export type ProbeShapeFailure = {
 
 export type ProbeShapeResult = { readonly ok: true; readonly probe: ProbeResultV3 } | ProbeShapeFailure
 
+function probeVersionFailure(value: Record<string, unknown>): string | undefined {
+  return nonEmpty(value.assetVersionId) && nonEmpty(value.sourceObjectVersion)
+    ? undefined
+    : 'probe_version_missing'
+}
+
+function probeCodecFailure(value: Record<string, unknown>): string | undefined {
+  return nonEmpty(value.videoCodec) && nonEmpty(value.formatName) ? undefined : 'probe_codec_missing'
+}
+
+function probeOptionalTextFailure(value: Record<string, unknown>): string | undefined {
+  if (typeof value.hasAudio !== 'boolean') return 'probe_audio_flag_invalid'
+  if (value.endReason !== undefined && !nonEmpty(value.endReason)) return 'probe_end_reason_invalid'
+  if (value.audioCodec !== undefined && !nonEmpty(value.audioCodec)) {
+    return 'probe_audio_codec_invalid'
+  }
+  return undefined
+}
+
+function probeCompletionFailure(value: Record<string, unknown>): string | undefined {
+  if (typeof value.endConfirmed !== 'boolean') return 'probe_end_flag_invalid'
+  if (!value.endConfirmed) return 'source_end_not_confirmed'
+  return undefined
+}
+
 export function validateProbeResultV3(value: unknown): ProbeShapeResult {
   if (!isRecord(value)) return { ok: false, reason: 'probe_not_object' }
   if (!hasExactKeys(value, PROBE_REQUIRED_KEYS, PROBE_OPTIONAL_KEYS)) {
     return { ok: false, reason: 'probe_fields_invalid' }
   }
-  if (!nonEmpty(value.assetVersionId) || !nonEmpty(value.sourceObjectVersion)) {
-    return { ok: false, reason: 'probe_version_missing' }
-  }
-  if (!nonEmpty(value.videoCodec) || !nonEmpty(value.formatName)) {
-    return { ok: false, reason: 'probe_codec_missing' }
-  }
-  if (typeof value.hasAudio !== 'boolean') return { ok: false, reason: 'probe_audio_flag_invalid' }
-  if (value.endReason !== undefined && !nonEmpty(value.endReason)) {
-    return { ok: false, reason: 'probe_end_reason_invalid' }
-  }
-  if (value.audioCodec !== undefined && !nonEmpty(value.audioCodec)) {
-    return { ok: false, reason: 'probe_audio_codec_invalid' }
-  }
-  if (typeof value.endConfirmed !== 'boolean') return { ok: false, reason: 'probe_end_flag_invalid' }
-  if (!value.endConfirmed) return { ok: false, reason: 'source_end_not_confirmed' }
+  const failure =
+    probeVersionFailure(value) ??
+    probeCodecFailure(value) ??
+    probeOptionalTextFailure(value) ??
+    probeCompletionFailure(value)
+  if (failure !== undefined) return { ok: false, reason: failure }
   const probe = value as unknown as ProbeResultV3
   const geometry = previewGeometryOf(probe)
   if (!geometry.ok) return { ok: false, reason: geometry.reason }
@@ -237,40 +254,6 @@ export function mapRemakeTime(probe: ProbeResultV3, value: unknown): RemakeTimeR
   return { ok: false, code: 'REMAKE_SOURCE_PROBE_INVALID', status: 422, reason: 'probe_invalid' }
 }
 
-type Rational = { readonly n: bigint; readonly d: bigint }
-
-function abs(value: bigint): bigint {
-  return value < 0n ? -value : value
-}
-
-function gcd(left: bigint, right: bigint): bigint {
-  let a = abs(left)
-  let b = abs(right)
-  while (b !== 0n) {
-    const next = a % b
-    a = b
-    b = next
-  }
-  return a
-}
-
-function reduce(n: bigint, d: bigint): Rational {
-  if (d === 0n) return { n: 0n, d: 1n }
-  const divisor = gcd(n, d)
-  const sign = d < 0n ? -1n : 1n
-  return { n: (n / divisor) * sign, d: abs(d / divisor) }
-}
-
-function formatRational(value: Rational): string {
-  const reduced = reduce(value.n, value.d)
-  return reduced.d === 1n ? reduced.n.toString() : `${reduced.n}/${reduced.d}`
-}
-
-function compareRational(left: Rational, right: Rational): number {
-  const value = left.n * right.d - right.n * left.d
-  return value < 0n ? -1 : value > 0n ? 1 : 0
-}
-
 export function remakeDurationSeconds(probe: ProbeResultV3): string | undefined {
   const geometry = previewGeometryOf(probe)
   if (!geometry.ok) return undefined
@@ -316,64 +299,104 @@ export type RemakeOutputFailure = { readonly ok: false; readonly reason: string 
 
 export type RemakeOutputResult = { readonly ok: true; readonly basis: RemakeFrameBasis } | RemakeOutputFailure
 
-export function validateRemakeOutput(
-  output: unknown,
-  input: { readonly source: RemakeOutputSource; readonly mapping: PreviewTimeMapping },
-): RemakeOutputResult {
-  if (!isRecord(output)) return { ok: false, reason: 'output_not_object' }
-  if (!hasExactKeys(output, OUTPUT_KEYS)) return { ok: false, reason: 'output_fields_invalid' }
+function outputEnvelopeFailure(output: unknown, source: RemakeOutputSource): string | undefined {
+  if (!isRecord(output)) return 'output_not_object'
+  if (!hasExactKeys(output, OUTPUT_KEYS)) return 'output_fields_invalid'
   const errors = validateOutputForRequest(
     output,
     {
-      assetVersionId: input.source.sourceVersionId,
+      assetVersionId: source.sourceVersionId,
       output: { format: 'png', sizing: { mode: 'source' } },
       transfer: {
-        readGrants: [{ objectVersion: input.source.sourceObjectVersion }],
+        readGrants: [{ objectVersion: source.sourceObjectVersion }],
         writeGrant: { contentType: REMAKE_OUTPUT_CONTENT_TYPE, maxBytes: REMAKE_MAX_OUTPUT_BYTES },
       },
     },
-    { width: input.source.probe.width, height: input.source.probe.height },
+    { width: source.probe.width, height: source.probe.height },
   )
-  if (errors.length > 0) return { ok: false, reason: errors[0]! }
+  return errors.length > 0 ? errors[0] : undefined
+}
+
+function outputReceiptFailure(
+  output: Record<string, unknown>,
+  source: RemakeOutputSource,
+): string | undefined {
   if (!isRecord(output.actual) || !hasExactKeys(output.actual, MEDIA_TIME_KEYS)) {
-    return { ok: false, reason: 'actual_invalid' }
+    return 'actual_invalid'
   }
-  if (output.width !== input.source.probe.width || output.height !== input.source.probe.height) {
-    return { ok: false, reason: 'output_dimensions_mismatch' }
+  if (output.width !== source.probe.width || output.height !== source.probe.height) {
+    return 'output_dimensions_mismatch'
   }
   if (
     typeof output.objectVersion !== 'string' ||
     output.objectVersion.length > 256 ||
     !nonEmpty(output.objectVersion)
   ) {
-    return { ok: false, reason: 'object_version_invalid' }
+    return 'object_version_invalid'
   }
   if (!matchesSha(output.sha256) || typeof output.byteSize !== 'number') {
-    return { ok: false, reason: 'output_receipt_invalid' }
+    return 'output_receipt_invalid'
   }
+  return undefined
+}
+
+type OutputTiming = {
+  readonly ok: true
+  readonly actual: Rational
+  readonly frameDuration: Rational
+  readonly actualMediaTime: MediaTime
+}
+
+type OutputTimingFailure = { readonly ok: false; readonly reason: string }
+
+function frameWindowFailure(actual: Rational, point: Rational, frameDuration: Rational): string | undefined {
+  if (compareRational(actual, point) > 0) return 'actual_after_requested'
+  const upperBound = reduce(
+    actual.n * frameDuration.d + frameDuration.n * actual.d,
+    actual.d * frameDuration.d,
+  )
+  if (compareRational(point, upperBound) >= 0) return 'actual_frame_not_covering_point'
+  return undefined
+}
+
+function validateOutputTiming(
+  output: Record<string, unknown>,
+  source: RemakeOutputSource,
+  mapping: PreviewTimeMapping,
+): OutputTiming | OutputTimingFailure {
   const actualInput = output.actual as Record<string, unknown>
   const pts = actualInput.pts as number
   const timeBaseNumerator = actualInput.timeBaseNumerator as number
   const timeBaseDenominator = actualInput.timeBaseDenominator as number
   if (pts < 0) return { ok: false, reason: 'actual_negative' }
-  const point = parsePreviewSeconds(input.mapping.pointSeconds)
+  const point = parsePreviewSeconds(mapping.pointSeconds)
   if (point === undefined) return { ok: false, reason: 'mapping_invalid' }
   const actual: Rational = reduce(BigInt(pts) * BigInt(timeBaseNumerator), BigInt(timeBaseDenominator))
   const frameDuration: Rational = reduce(
-    BigInt(input.source.probe.frameRateDenominator),
-    BigInt(input.source.probe.frameRateNumerator),
+    BigInt(source.probe.frameRateDenominator),
+    BigInt(source.probe.frameRateNumerator),
   )
-  if (compareRational(actual, point) > 0) {
-    return { ok: false, reason: 'actual_after_requested' }
+  const windowFailure = frameWindowFailure(actual, point, frameDuration)
+  if (windowFailure !== undefined) return { ok: false, reason: windowFailure }
+  return {
+    ok: true,
+    actual,
+    frameDuration,
+    actualMediaTime: { pts, timeBaseNumerator, timeBaseDenominator },
   }
-  const upperBound = reduce(
-    actual.n * frameDuration.d + frameDuration.n * actual.d,
-    actual.d * frameDuration.d,
-  )
-  if (compareRational(point, upperBound) >= 0) {
-    return { ok: false, reason: 'actual_frame_not_covering_point' }
-  }
-  const actualMediaTime: MediaTime = { pts, timeBaseNumerator, timeBaseDenominator }
+}
+
+export function validateRemakeOutput(
+  output: unknown,
+  input: { readonly source: RemakeOutputSource; readonly mapping: PreviewTimeMapping },
+): RemakeOutputResult {
+  const envelopeFailure = outputEnvelopeFailure(output, input.source)
+  if (envelopeFailure !== undefined) return { ok: false, reason: envelopeFailure }
+  const record = output as Record<string, unknown>
+  const receiptFailure = outputReceiptFailure(record, input.source)
+  if (receiptFailure !== undefined) return { ok: false, reason: receiptFailure }
+  const timing = validateOutputTiming(record, input.source, input.mapping)
+  if (!timing.ok) return { ok: false, reason: timing.reason }
   return {
     ok: true,
     basis: {
@@ -386,17 +409,17 @@ export function validateRemakeOutput(
       requestedSeconds: input.mapping.requestedSeconds,
       pointSeconds: input.mapping.pointSeconds,
       durationSeconds: input.mapping.durationSeconds,
-      frameDurationSeconds: formatRational(frameDuration),
+      frameDurationSeconds: formatRational(timing.frameDuration),
       selection: input.mapping.selection,
-      actual: actualMediaTime,
-      actualSeconds: formatRational(actual),
+      actual: timing.actualMediaTime,
+      actualSeconds: formatRational(timing.actual),
       output: {
         contentType: 'image/png',
-        sha256: output.sha256 as string,
-        byteSize: output.byteSize as number,
-        objectVersion: output.objectVersion,
-        width: output.width as number,
-        height: output.height as number,
+        sha256: record.sha256 as string,
+        byteSize: record.byteSize as number,
+        objectVersion: record.objectVersion as string,
+        width: record.width as number,
+        height: record.height as number,
       },
     },
   }

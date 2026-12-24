@@ -181,7 +181,7 @@ test('时间点按精确有理数映射，负值与边界外拒绝', () => {
   }
 })
 
-test('结果校验锁定源对象版本、尺寸、摘要与显示帧窗口', () => {
+function assertAcceptedOutputs(): void {
   const valid = validateRemakeOutput(output(), { source: source() as never, mapping: mapping() })
   assert.equal(valid.ok, true)
   if (valid.ok) {
@@ -225,7 +225,9 @@ test('结果校验锁定源对象版本、尺寸、摘要与显示帧窗口', ()
   )
   assert.equal(zeroNegative.ok, false)
   if (!zeroNegative.ok) assert.equal(zeroNegative.reason, 'actual_negative')
+}
 
+function assertRotatedOutputs(): void {
   const rotatedSource = source({
     probe: probe({ width: 1080, height: 1920, codedWidth: 1920, codedHeight: 1080, rotation: 90 }),
   })
@@ -246,7 +248,9 @@ test('结果校验锁定源对象版本、尺寸、摘要与显示帧窗口', ()
   })
   assert.equal(rotatedUpscaled.ok, false)
   if (!rotatedUpscaled.ok) assert.equal(rotatedUpscaled.reason, 'upscaling_not_allowed')
+}
 
+function assertRejectedOutputReasons(): void {
   const failures: [Record<string, unknown>, string][] = [
     [{ extra: true }, 'output_fields_invalid'],
     [{ short: true }, 'output_fields_invalid'],
@@ -273,6 +277,12 @@ test('结果校验锁定源对象版本、尺寸、摘要与显示帧窗口', ()
     assert.equal(result.ok, false, JSON.stringify(overrides))
     if (!result.ok) assert.equal(result.reason, reason, JSON.stringify(overrides))
   }
+}
+
+test('结果校验锁定源对象版本、尺寸、摘要与显示帧窗口', () => {
+  assertAcceptedOutputs()
+  assertRotatedOutputs()
+  assertRejectedOutputReasons()
 })
 
 test('请求体仅接受声明的字段并拒绝身份字段注入', () => {

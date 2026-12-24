@@ -71,29 +71,13 @@ async function importVideo(page: Page, name: string, bytes: Buffer): Promise<voi
   await button.click()
 }
 
-test.describe.configure({ mode: 'serial' })
+type ReferenceSnapshot = {
+  referenceId: string
+  sourceVersionId: string
+  videoSha256: string
+}
 
-test.beforeAll(async () => {
-  await mkdir(screenshotDir, { recursive: true })
-  services = await startWebServices({ readGrantScheme: 'https' })
-  const account = await createSessionAccount(services.apiBase, email, '合成 IC-015 视频复刻用户')
-  workspaceId = await createWorkspace(services.apiBase, email, 'IC-015 复刻空间')
-  await grantEntitlement(services.apiBase, account.cookie, workspaceId, 'ic')
-  const project = await createProject(services.apiBase, account.cookie, workspaceId, 'ic', '参考片取帧项目')
-  projectId = project.id
-})
-
-test.afterAll(async () => {
-  await services?.close()
-})
-
-test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异常源与非法时间', async ({ page }) => {
-  const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.platformUrl, services.assets.url])
-  await login(page)
-  await openRemake(page)
-
-  const video = syntheticVideo(1, 96)
+async function importAndVerifyReference(page: Page, video: Buffer): Promise<ReferenceSnapshot> {
   const videoSha256 = sha256Of(video)
   await importVideo(page, '本地合成参考片.mp4', video)
   await expect(page.getByTestId('remake-import-status')).toHaveAttribute('data-state', 'success', {
@@ -136,7 +120,15 @@ test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异�
   await expect(referenceItem).toHaveAttribute('data-source-object-version', sourceVersionId)
   await expect(referenceItem).toHaveAttribute('data-source-sha256', videoSha256)
   await shot(page, '01-remake-reference.png')
+  return { referenceId, sourceVersionId, videoSha256 }
+}
 
+type FrameSnapshot = {
+  frameId: string
+  executionId: string
+}
+
+async function extractPendingFrame(page: Page, referenceId: string): Promise<FrameSnapshot> {
   await page.getByTestId('remake-time-input').fill('1/3')
   await page.getByTestId('remake-request-key-input').fill('web-frame-1')
   await page.getByTestId('remake-extract-button').click()
@@ -159,9 +151,20 @@ test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异�
   expect(executionId).not.toBe('')
   await expect(frame.getByTestId('frame-refresh-button')).toBeVisible()
   await shot(page, '02-remake-frame-pending.png')
+  return { frameId, executionId }
+}
 
-  const completed = services.simulator.complete(executionId)
+type ReadyFrameInput = {
+  referenceId: string
+  executionId: string
+  sourceVersionId: string
+  videoSha256: string
+}
+
+async function completeAndVerifyFrame(page: Page, input: ReadyFrameInput): Promise<string> {
+  const completed = services.simulator.complete(input.executionId)
   assert.equal(completed.status, 'succeeded')
+  const frame = page.locator('[data-testid="remake-frame-item"][data-request-key="web-frame-1"]')
   await frame.getByTestId('frame-refresh-button').click()
   await expect(frame).toHaveAttribute('data-status', 'ready', { timeout: 30_000 })
   await expect(page.getByTestId('remake-action-status')).toHaveAttribute('data-state', 'success')
@@ -169,31 +172,39 @@ test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异�
 
   const basis = frame.getByTestId('frame-basis')
   await expect(basis).toBeVisible()
-  const intentKey = `remake-frame-${referenceId}-web-frame-1`
-  const expectedOutputSha256 = createHash('sha256').update(`${executionId}:${intentKey}`).digest('hex')
-  await expect(basis).toHaveAttribute('data-source-version-id', sourceVersionId)
-  await expect(basis).toHaveAttribute('data-source-object-version', sourceVersionId)
-  await expect(basis).toHaveAttribute('data-source-sha256', videoSha256)
+  const intentKey = `remake-frame-${input.referenceId}-web-frame-1`
+  const expectedOutputSha256 = createHash('sha256').update(`${input.executionId}:${intentKey}`).digest('hex')
+  await expect(basis).toHaveAttribute('data-source-version-id', input.sourceVersionId)
+  await expect(basis).toHaveAttribute('data-source-object-version', input.sourceVersionId)
+  await expect(basis).toHaveAttribute('data-source-sha256', input.videoSha256)
   await expect(basis).toHaveAttribute('data-actual-seconds', '1/3')
   await expect(basis).toHaveAttribute('data-actual-pts', '30000')
   await expect(basis).toHaveAttribute('data-actual-time-base-numerator', '1')
   await expect(basis).toHaveAttribute('data-actual-time-base-denominator', '90000')
   await expect(basis).toHaveAttribute('data-output-sha256', expectedOutputSha256)
-  await expect(basis).toHaveAttribute('data-output-object-version', `out-${executionId}`)
+  await expect(basis).toHaveAttribute('data-output-object-version', `out-${input.executionId}`)
   await expect(basis).toHaveAttribute('data-output-width', '1920')
   await expect(basis).toHaveAttribute('data-output-height', '1080')
   await expect(basis).toHaveAttribute('data-output-byte-size', '128')
   await expect(basis).toHaveAttribute('data-output-content-type', 'image/png')
   await expect(frame.getByTestId('frame-actual-seconds')).toHaveText('1/3')
   await expect(frame.getByTestId('frame-actual-pts')).toContainText('30000 × 1/90000')
-  await expect(frame.getByTestId('frame-source-version-id')).toHaveText(sourceVersionId)
-  await expect(frame.getByTestId('frame-source-object-version')).toHaveText(sourceVersionId)
+  await expect(frame.getByTestId('frame-source-version-id')).toHaveText(input.sourceVersionId)
+  await expect(frame.getByTestId('frame-source-object-version')).toHaveText(input.sourceVersionId)
   await expect(frame.getByTestId('frame-output-dimensions')).toHaveText('1920×1080')
-  await expect(frame.getByTestId('frame-output-object-version')).toHaveText(`out-${executionId}`)
+  await expect(frame.getByTestId('frame-output-object-version')).toHaveText(`out-${input.executionId}`)
   await expect(frame.getByTestId('frame-output-sha256')).toHaveText(expectedOutputSha256)
   await expect(frame.getByTestId('frame-output-bytes')).toHaveText('128')
   await shot(page, '03-remake-frame-ready.png')
+  return expectedOutputSha256
+}
 
+type FrameIdentity = {
+  referenceId: string
+  frameId: string
+}
+
+async function rejectUncertainSource(page: Page, input: FrameIdentity): Promise<void> {
   services.simulator.setProbeOverride({ endConfirmed: false, endReason: 'eof_not_reached' })
   const uncertainVideo = syntheticVideo(2, 96)
   await importVideo(page, '结束位置不确定.mp4', uncertainVideo)
@@ -206,49 +217,111 @@ test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异�
   )
   await expect(page.getByTestId('remake-import-status')).toContainText('结束位置未确认')
   await expect(page.getByTestId('remake-reference-item')).toHaveCount(1)
-  await expect(page.getByTestId('remake-reference-detail')).toHaveAttribute('data-reference-id', referenceId)
-  await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
-  await expect(page.locator(`[data-testid="remake-frame-item"][data-frame-id="${frameId}"]`)).toHaveAttribute(
-    'data-status',
-    'ready',
+  await expect(page.getByTestId('remake-reference-detail')).toHaveAttribute(
+    'data-reference-id',
+    input.referenceId,
   )
+  await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
+  await expect(
+    page.locator(`[data-testid="remake-frame-item"][data-frame-id="${input.frameId}"]`),
+  ).toHaveAttribute('data-status', 'ready')
   await shot(page, '04-remake-source-rejected.png')
   services.simulator.setProbeOverride(undefined)
+}
 
+type ReloadedFrameInput = FrameIdentity & {
+  expectedOutputSha256: string
+}
+
+async function verifyReloadedFrames(page: Page, input: ReloadedFrameInput): Promise<void> {
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toBeVisible()
   await expect(page.getByTestId('remake-reference-item')).toHaveCount(1)
-  await expect(page.getByTestId('remake-reference-detail')).toHaveAttribute('data-reference-id', referenceId)
-  await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
-  await expect(page.locator(`[data-testid="remake-frame-item"][data-frame-id="${frameId}"]`)).toHaveAttribute(
-    'data-status',
-    'ready',
+  await expect(page.getByTestId('remake-reference-detail')).toHaveAttribute(
+    'data-reference-id',
+    input.referenceId,
   )
+  await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
+  await expect(
+    page.locator(`[data-testid="remake-frame-item"][data-frame-id="${input.frameId}"]`),
+  ).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('frame-basis')).toBeVisible()
-  await expect(page.getByTestId('frame-output-sha256')).toHaveText(expectedOutputSha256)
+  await expect(page.getByTestId('frame-output-sha256')).toHaveText(input.expectedOutputSha256)
+}
 
-  await page.getByTestId('remake-time-input').fill('2')
+type TimeRejection = {
+  time: string
+  code: string
+  message: string
+  screenshot?: string
+}
+
+async function expectTimeRejected(page: Page, input: TimeRejection): Promise<void> {
+  await page.getByTestId('remake-time-input').fill(input.time)
   await page.getByTestId('remake-extract-button').click()
   await expect(page.getByTestId('remake-action-status')).toHaveAttribute('data-state', 'error')
-  await expect(page.getByTestId('remake-action-status')).toHaveAttribute(
-    'data-code',
-    'REMAKE_TIME_OUT_OF_RANGE',
-  )
-  await expect(page.getByTestId('remake-action-status')).toContainText('超出参考片可判定范围')
+  await expect(page.getByTestId('remake-action-status')).toHaveAttribute('data-code', input.code)
+  await expect(page.getByTestId('remake-action-status')).toContainText(input.message)
   await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
-  await shot(page, '05-remake-time-rejected.png')
+  if (input.screenshot) await shot(page, input.screenshot)
+}
 
-  await page.getByTestId('remake-time-input').fill('1/0')
-  await page.getByTestId('remake-extract-button').click()
-  await expect(page.getByTestId('remake-action-status')).toHaveAttribute('data-state', 'error')
-  await expect(page.getByTestId('remake-action-status')).toHaveAttribute('data-code', 'REMAKE_TIME_INVALID')
-  await expect(page.getByTestId('remake-action-status')).toContainText('格式无效')
-  await expect(page.getByTestId('remake-frame-item')).toHaveCount(1)
-
+async function assertBrowserStayedLocal(page: Page, blocked: string[]): Promise<void> {
   const html = await page.content()
   await assertNoSecretText(html)
   expect(html).not.toContain('/v1/cos/grants/')
   expect(html).not.toContain('readGrant')
   expect(html).not.toContain('uploadGrant')
   expect(blocked).toEqual([])
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test.beforeAll(async () => {
+  await mkdir(screenshotDir, { recursive: true })
+  services = await startWebServices({ readGrantScheme: 'https' })
+  const account = await createSessionAccount(services.apiBase, email, '合成 IC-015 视频复刻用户')
+  workspaceId = await createWorkspace(services.apiBase, email, 'IC-015 复刻空间')
+  await grantEntitlement(services.apiBase, account.cookie, workspaceId, 'ic')
+  const project = await createProject(services.apiBase, account.cookie, workspaceId, 'ic', '参考片取帧项目')
+  projectId = project.id
+})
+
+test.afterAll(async () => {
+  await services?.close()
+})
+
+test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异常源与非法时间', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.platformUrl, services.assets.url])
+  await login(page)
+  await openRemake(page)
+
+  const video = syntheticVideo(1, 96)
+  const reference = await importAndVerifyReference(page, video)
+  const frame = await extractPendingFrame(page, reference.referenceId)
+  const expectedOutputSha256 = await completeAndVerifyFrame(page, {
+    referenceId: reference.referenceId,
+    executionId: frame.executionId,
+    sourceVersionId: reference.sourceVersionId,
+    videoSha256: reference.videoSha256,
+  })
+  await rejectUncertainSource(page, { referenceId: reference.referenceId, frameId: frame.frameId })
+  await verifyReloadedFrames(page, {
+    referenceId: reference.referenceId,
+    frameId: frame.frameId,
+    expectedOutputSha256,
+  })
+  await expectTimeRejected(page, {
+    time: '2',
+    code: 'REMAKE_TIME_OUT_OF_RANGE',
+    message: '超出参考片可判定范围',
+    screenshot: '05-remake-time-rejected.png',
+  })
+  await expectTimeRejected(page, {
+    time: '1/0',
+    code: 'REMAKE_TIME_INVALID',
+    message: '格式无效',
+  })
+  await assertBrowserStayedLocal(page, blocked)
 })
