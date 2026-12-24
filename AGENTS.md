@@ -14,7 +14,7 @@
 
 - 迁移、重写或重构先读[第 13、14 章](docs/Optisensus.html#s13)、[行为规则](tools/migration/README.md#黄金样本与交付判断)和[工单模板](docs/to-do-list.md#工单验收模板)。逐项追溯原版，保留差异，证据不足先保留并询问。
 - 复用已有材料，按需用 Matt 的 `to-spec`、`to-tickets`、`implement`、`tdd`。按 pstack 逐条从公开入口验证预期失败、实现、复跑，断言结果与副作用，不绑定内部调用顺序。
-- 架构调整或新增包先读 [ADR 0001](docs/adr/0001-architecture-checks.md)，按其中清单登记和回归。禁止改预期、关闭类型检查、放宽边界或抬高基线消除失败。
+- 架构调整或新增包先读 [ADR 0001](docs/adr/0001-architecture-checks.md)，按清单登记回归，接口设计见[深模块评审](tools/dev/README.md#深模块评审)。禁止改预期、关闭类型检查、放宽边界或抬高基线消除失败。
 - 验证失败、离线验收或页面入口变化按[项目验收技能](.agents/skills/verify-optisensus/SKILL.md)复测，新入口补断言。MP-003 状态、受理、取消、计量、授权或迁移放行规则变化按[形式化技能](.agents/skills/verify-optisensus-formal/SKILL.md)核对模型和实现，再跑 `pnpm formal`。
 
 ## 验证与交付

@@ -99,6 +99,15 @@ def verify(name: str, path: str, data: bytes) -> None:
     counts[name] += 1
 
 
+def verify_nested(name: str, dest: str, data: bytes) -> None:
+    with ZipFile(BytesIO(data)) as sub:
+        for item in sub.infolist():
+            if item.is_dir() or destination(item.filename) is None:
+                continue
+            verify(name, dest[:-4] + "/" + item.filename, sub.read(item))
+            inner[name] += 1
+
+
 for record in (ROOT / "docs/baseline/release-sha256.txt").read_text().splitlines():
     expected, filename = record.split(maxsplit=1)
     src = ARCHIVE / Path(filename).name
@@ -118,12 +127,7 @@ for record in (ROOT / "docs/baseline/release-sha256.txt").read_text().splitlines
             if dest is None:
                 skipped[name] += 1
             elif dest.endswith(".zip"):
-                with ZipFile(BytesIO(z.read(entry))) as sub:
-                    for item in sub.infolist():
-                        if item.is_dir() or destination(item.filename) is None:
-                            continue
-                        verify(name, dest[:-4] + "/" + item.filename, sub.read(item))
-                        inner[name] += 1
+                verify_nested(name, dest, z.read(entry))
             else:
                 verify(name, dest, z.read(entry))
 if seen != set(PROJECTS):

@@ -1,6 +1,6 @@
 import type { SourceModule } from '../migration/policy.mts'
 
-function reverse(graph: SourceModule[]) {
+export function reverse(graph: SourceModule[]) {
   const callers = new Map<string, Set<string>>()
   for (const { source, dependencies } of graph)
     for (const { resolved } of dependencies) {

@@ -376,7 +376,7 @@
 
 ## 快速检查与自动验证
 
-用[统一验证 CLI](../tools/dev/README.md#统一验证)查覆盖与证据，按 [Pstack 路线](pstack.md) 选专项检查。业务接入后核对网页、后台和实际用量。
+架构变更先查[术语](../GLOSSARY.md)与[深模块评审](../tools/dev/README.md#深模块评审)。用[统一验证 CLI](../tools/dev/README.md#统一验证)查覆盖与证据，按 [Pstack 路线](pstack.md) 选专项检查。业务接入后核对网页、后台和实际用量。
 
 命令与耗时目标见[第 14 章](Optisensus.html#s14)。新工程验收记录首次、重复、单模块修改和公共包修改四组实测。
 

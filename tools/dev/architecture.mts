@@ -1,3 +1,4 @@
+import { candidates, reviewGraph } from './review.mts'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -13,7 +14,7 @@ import { coupling, duplication, history, diffLines } from './metrics.mts'
 
 const out = '.cache/architecture'
 mkdirSync(out, { recursive: true })
-for (const file of ['index.html', 'report.json']) rmSync(out + '/' + file, { force: true })
+for (const file of ['index.html', 'report.json', 'view.json']) rmSync(out + '/' + file, { force: true })
 const list = (...args: string[]) =>
   run('git', ['ls-files', '-z', '--exclude=/references/', ...args, '--', '.', ':!references'])
     .split('\0')
@@ -124,10 +125,23 @@ async function diagnostics() {
   }))
 }
 
+const mode = import.meta.main ? (process.argv[2] ?? '') : ''
+const deep = mode === '--deep'
+const fitness = deep || mode === '--fitness'
+const suites = ['architecture', 'cycles', 'governance', 'ownership', 'patterns', 'review'].map(
+  (name) => 'tools/dev/' + name + '.test.mts',
+)
+async function testRules() {
+  const result = await execute(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...suites], {
+    timeout: 60000,
+  })
+  console.log(result.stdout)
+}
 const pending = Promise.all([
   diagnostics(),
   verified() ? undefined : execute(bin('lint-imports'), ['--no-cache'], { timeout: 30000 }),
   checkImports(ts, out + '/dependencies.json'),
+  fitness ? testRules() : undefined,
 ])
 const { base, lines } = changes()
 const scan = getJscpdReport(['--min-lines', '5', '--min-tokens', '50', ...files], { timeout: 30000 })
@@ -164,7 +178,16 @@ const trend = recordTrend(out + '/trend.json', {
   edges: groups.reduce((n, g) => n + g.outgoing.length, 0),
   percent: scan.statistics.total.percentage,
 })
+const review = reviewGraph(ts, graph, base, deep)
+const recent = history(log, files)
 const data = {
+  candidates: deep ? candidates(ts, graph, recent.hotspots) : [],
+  ...review,
+  fitness: {
+    suites: fitness ? suites : [],
+    staticChecks: ['JS/TS 导入边界', 'Python 分层', '表访问归属', '可维护性基线'],
+  },
+
   performance: existsSync(out + '/performance.json')
     ? JSON.parse(readFileSync(out + '/performance.json', 'utf8'))
     : {},
@@ -181,7 +204,37 @@ const data = {
   issues: issues.map((d) => ({ ...d, changed: lines.has(d.file) })),
   graph: groups,
   changeset,
-  ...history(log, files),
+  ...recent,
+}
+const views: Record<string, unknown> = {
+  '--matrix': { directories: groups.map((g) => g.name), cells: review.matrix },
+  '--diff': { base, changeset },
+  '--hotspots': { commits: data.commits, hotspots: data.hotspots, pairs: data.pairs },
+  '--fitness': { ...data.fitness, newDebt: debt.length },
+  '--erosion': {
+    base,
+    exceptions: review.exceptions,
+    growth: changeset?.directories?.growth ?? null,
+    shared: modules.filter((m) => m.warning),
+    debt,
+  },
+  '--deep': {
+    candidates: data.candidates,
+    matrix: data.matrix,
+    changeset,
+    base,
+    removal: review.removal,
+    exceptions: review.exceptions,
+    hotspots: data.hotspots,
+    pairs: data.pairs,
+    fitness: data.fitness,
+  },
+}
+if (mode) {
+  assert(Object.hasOwn(views, mode), '未知架构选项')
+  const view = views[mode]
+  writeFileSync(out + '/view.json', JSON.stringify(view, null, 2))
+  console.log(JSON.stringify(view, null, 2))
 }
 const json = JSON.stringify(data, null, 2)
 const html = readFileSync('tools/dev/architecture.html', 'utf8').replace('/*REPORT*/', () =>

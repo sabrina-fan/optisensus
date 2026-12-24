@@ -17,12 +17,8 @@ function escape(text: string) {
     .replaceAll('"', '&quot;')
 }
 
-export function render(rows: Row[], snapshot: ReturnType<typeof inventory>, time: string, suites: Suites) {
-  const total = (state: string) => rows.filter((row) => row.state === state).length
-  const features = rows.filter((r) => !r.backend).length
-  const recorded = rows.filter((r) => r.source)
-  const count = recorded.reduce((sum, r) => sum + r.count, 0)
-  const entries = [...rows]
+function tableRows(rows: Row[], suites: Suites) {
+  return [...rows]
     .sort((a, b) => Number(!!b.count) - Number(!!a.count))
     .map((row) => {
       const names = (suites[row.id] ?? []).map((s) => escape(s.name))
@@ -35,6 +31,14 @@ export function render(rows: Row[], snapshot: ReturnType<typeof inventory>, time
       <td><span class="${row.state}">${labels[row.state]}</span></td></tr>`
     })
     .join('')
+}
+
+export function render(rows: Row[], snapshot: ReturnType<typeof inventory>, time: string, suites: Suites) {
+  const total = (state: string) => rows.filter((row) => row.state === state).length
+  const features = rows.filter((r) => !r.backend).length
+  const recorded = rows.filter((r) => r.source)
+  const count = recorded.reduce((sum, r) => sum + r.count, 0)
+  const entries = tableRows(rows, suites)
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Optisensus 迁移验收</title>
 <style>

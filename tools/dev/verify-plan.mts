@@ -7,7 +7,8 @@ export const commands = {
   affected: '按工作区变更回归，范围不明跑 full。查看具体范围用 pnpm affected --plan',
   feature: '<编号> 完整迁移回放后严格核对一个编号',
   workspace: '<IC|CY|JM|SH|PL|MP> 严格核对整个前缀，含待定项',
-  architecture: '生成架构报告并更新趋势',
+  architecture:
+    '[--deep|--matrix|--diff|--fitness|--erosion|--hotspots] 生成架构报告，deep 与 fitness 另跑架构测试',
   formal: '性质测试、TLC、Lean、Z3，写入本机报告',
   security: '联网审计 Node 与 Python 依赖',
   performance: '预热并串行测量各检查，含多次 full',
@@ -57,10 +58,20 @@ export function plan(args: string[]) {
   assert(Object.hasOwn(commands, name) && !extra.length, '未知命令或多余参数，见 pnpm verify --help')
   const selection = select(name, value)
   const argv =
-    name === 'full' ? ['tools/dev/tasks.mts', 'verify'] : scripts[name] ? ['--run', scripts[name]] : []
+    name === 'architecture' && value
+      ? ['tools/dev/architecture.mts', value]
+      : name === 'full'
+        ? ['tools/dev/tasks.mts', 'verify']
+        : scripts[name]
+          ? ['--run', scripts[name]]
+          : []
   return { name, value, selection, argv, effect: commands[name as keyof typeof commands] }
 }
 function select(name: string, value: string) {
+  if (name === 'architecture' && value) {
+    assert(/^--(matrix|deep|diff|fitness|erosion|hotspots)$/.test(value), '未知架构选项')
+    return []
+  }
   if (name === 'replay' || (['evidence', 'drift'].includes(name) && value)) {
     assert(/^[a-f0-9]{32}$/.test(value), '运行 ID 无效')
     return []

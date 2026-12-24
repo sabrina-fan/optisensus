@@ -33,6 +33,10 @@ statechart 读取已写好的 TLA+ 或 Lean 文件。先从用户规则提取状
 
 报告位于 .cache/formal/report，先确认命令成功和 passed.json 中的输入摘要，再看 frame、gate、negative 和 z3.txt。旧图可能来自前次运行。变更后按 maintain-formal-verification-skill 复查事件映射及假设，按 maintain-verification-skill 核对用户入口。增加调用方时人工补覆盖清单。回退时可单独停用重型命令并记录缺口，保留业务严格验收。长任务按 show-me-your-work 在本地留 decisions.tsv，避免记录凭据和用户素材。
 
+## 配套技能
+
+Cursor Team Kit 的 `control-ui`、`control-cli`、`deslop` 独立安装在 Codex 用户技能目录，来源为 [Cursor 官方仓库](https://github.com/cursor/plugins/tree/ac52f05bf9c7b9f52c27d0955ce3b79f4ca5cd97/cursor-team-kit/skills)。优先复用本仓 Playwright 和验证 CLI，再按需审查冗余改动。Bun、gh、glab 仅供本机辅助流程使用，不加入工程依赖或自动登录。Matt [深模块评审](../tools/dev/README.md#深模块评审)显式触发。
+
 ## 本机 60 项清单
 
 已逐项读 SKILL.md，未批量执行。“脚本”表示自带 scripts 目录。访问历史、操作外部系统、派发或改配置前核对授权。

@@ -131,6 +131,21 @@
     #sample,#impact,#stats {overflow-wrap:anywhere}
     #impact {color:#0e655b;margin-top:6px}
     #trend button:focus-visible{outline:3px solid #c16409}
+    #review{display:grid;grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);gap:22px}
+    #review h2{margin:0 0 6px}
+    #review p{margin:6px 0 12px}
+    #review table{border-spacing:3px;font:13px ui-monospace,monospace;width:100%}
+    #review th{text-align:left;font-weight:500;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #review thead th{text-align:center;color:#5c7086}
+    #review td{min-width:30px;height:30px;text-align:center;background:#f1f5fa;border-radius:5px;color:#8da0b4}
+    #review .diag{background:#d7e2ef}
+    #review button{background:#007565;color:white;border:0;border-radius:5px;cursor:pointer;width:100%;height:100%;font-weight:700}
+    #review aside{padding:16px;background:#f6f9fc;border-radius:12px;overflow-wrap:anywhere}
+    #review details{margin-top:10px;max-height:190px;overflow:auto}
+    #review summary{cursor:pointer;color:#00695a}
+    #review .edge{font:600 14px ui-monospace,monospace;color:#00695a}
+    #review h3{margin:18px 0 4px;font-size:15px}
+    @media(max-width:850px){#review{grid-template-columns:1fr}}
   </style>
   <main>
     <header>
@@ -142,6 +157,20 @@
       <em>✓　静态边界通过</em>
     </header>
     <div class="grid" id="cards"></div>
+    <article id="review">
+      <div style="overflow:auto">
+        <h2>目录依赖矩阵 · JS / TS</h2>
+        <p>行引用列，数字为跨目录文件对数。点击绿色格查看影响。</p>
+        <table aria-label="目录依赖矩阵"><thead id="columns"></thead><tbody id="cells"></tbody></table>
+      </div>
+      <aside>
+        <h2>架构评审</h2>
+        <p id="direction" class="edge"></p>
+        <div id="removal"></div>
+        <h3>深模块候选</h3><div id="candidates"></div>
+        <h3>跨功能例外与自动检查</h3><div id="erosion"></div>
+      </aside>
+    </article>
     <div class="grid two">
       <article>
         <section><h2>本机趋势</h2><select id="metric" aria-label="趋势指标"><option value="issues">可维护性问题</option><option value="edges">目录依赖数</option><option value="percent">重复率</option></select></section>
@@ -203,6 +232,55 @@
     const d=/*REPORT*/;
     const el=id=>document.getElementById(id)
     const add=(parent,tag,value)=>{const node=document.createElement(tag);node.textContent=value;parent.append(node);return node}
+    function listing(node,title,items){
+      const details=add(node,'details','')
+      add(details,'summary',title)
+      for(const file of items)add(details,'div',file)
+    }
+    function explain(edge){
+      el('direction').textContent=edge.from+' → '+edge.to+' · '+edge.count+' 对'
+      const target=d.removal.find(x=>x.directory===edge.to)
+      const panel=el('removal')
+      panel.replaceChildren()
+      if(!target){panel.textContent='用 --deep 检查模拟移除后的调用方。';return}
+      add(panel,'div','模拟移除 '+edge.to+' 直属文件，静态引用影响如下。')
+      listing(panel,'直接调用 '+target.direct.length+' 个文件，间接调用 '+target.indirect.length+' 个文件',
+        [...target.direct.map(x=>'直接 · '+x),...target.indirect.map(x=>'间接 · '+x)])
+    }
+    function matrix(){
+      const names=d.graph.map(g=>g.name)
+      const head=add(el('columns'),'tr','')
+      add(head,'th','')
+      names.forEach((n,i)=>{add(head,'th',i+1).title=n})
+      const edges=new Map(d.matrix.map(e=>[JSON.stringify([e.from,e.to]),e]))
+      names.forEach((from,i)=>{
+        const row=add(el('cells'),'tr','')
+        add(row,'th',(i+1)+'  '+from).title=from
+        names.forEach((to,j)=>{
+          const cell=add(row,'td',i===j?'':'·')
+          if(i===j)cell.className='diag'
+          const edge=edges.get(JSON.stringify([from,to]))
+          if(!edge)return
+          cell.textContent=''
+          const button=add(cell,'button',edge.count)
+          button.title=from+' → '+to
+          button.setAttribute('aria-label',button.title)
+          button.onclick=()=>explain(edge)
+        })
+      })
+      if(d.matrix.length)explain(d.matrix[0])
+      else el('direction').textContent='暂无跨目录引用'
+    }
+    matrix()
+    if(!d.candidates.length)el('candidates').textContent=d.removal.length?'暂无跨目录调用':'用 --deep 展开热点与调用证据。'
+    for(const item of d.candidates.slice(0,3)){
+      listing(el('candidates'),item.file+' · '+item.callers.length+' 个外部调用文件'+(item.changes?' · '+item.changes+' 次修改':''),item.callers)
+    }
+    const ex=d.exceptions
+    add(el('erosion'),'div','已使用 '+ex.used.length+'　未使用 '+ex.unused.length+'　重复 '+ex.duplicates+'　新增 '+(ex.added?.length??'未知'))
+    if(ex.unused.length)listing(el('erosion'),'复核未使用例外',ex.unused)
+    if(ex.added?.length)listing(el('erosion'),'复核新增例外',ex.added)
+    add(el('erosion'),'div',d.fitness.suites.length?d.fitness.suites.length+' 组架构测试通过':'本页未单独执行架构测试组')
     const pct=n=>n===null?'—':n.toFixed(2)+'%'
     el('scope').textContent='自有源码 '+d.files+' 个文件 · jscpd 计入 '+d.eligible+' 个 · '+(d.base?'比较基准 '+d.base.slice(0,8):'缺少比较基准')
     function card(title,value,info,warn){

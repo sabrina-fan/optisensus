@@ -105,6 +105,27 @@ macOS 使用 `colima-optisensus`，Linux 使用本机 `default`。每次测试�
 - **比较**　优先使用 ARCH_BASE 指定的提交 SHA，其次使用 GitLab 合并请求基准、推送前提交。本机默认 HEAD。无新增、基准全零或浅克隆缺失基准时不显示增量比例。依赖图按 JS/TS 目录去重，出向占比等于出向数除以出入向总数。热点取当前可见的最近 100 次涉及现存源码的非合并提交，共同修改忽略涉及超过 15 个现存源码文件的提交。样本少时仅作定位参考。
 - **部署选择**　当前不引入 [SonarQube 服务和数据库](https://docs.sonarsource.com/sonarqube-community-build/server-installation/from-zip-file/overview) 或需要授权的 [CodeScene CLI](https://helpcenter.codescene.com/articles/0611544-how-to-install-the-cli-tool)。跨仓统一质量管理或历史分析需求明确后再评估。
 
+### 深模块评审
+
+`pnpm verify architecture --deep` 生成带评审候选的 HTML，证据保存在本轮 `architecture/`。按需用下列选项替换 `--deep`。脚本读取 `pnpm --silent verify architecture --matrix --json` 的 `view` 字段。一次选一项。
+
+| 选项 | 结果 |
+|---|---|
+| `--matrix` | 行引用列。按跨目录 JS/TS 文件对计数，同一对重复导入只算一次。JSON 只列非零格 |
+| `--diff` | 相对 Git 基准的文件和目录依赖增删、出向增长。没有基准时变化为 null |
+| `--hotspots` | 最近最多 100 次相关非合并提交的修改热点和共同变更。超过 15 个相关文件的提交不计配对 |
+| `--erosion` | 检查跨功能例外新增、移除、重复及未使用，列出公共目录膨胀、出向增长和新债务 |
+| `--fitness` | 运行边界、循环、权限、声明、预算、回归选择、矩阵等六组架构测试 |
+| `--deep` | 另列候选接口及模拟删除的直接和间接影响。选择绿色格查看目标目录。仅假定移除直属文件，包含测试引用，不改文件 |
+
+架构调整前读[领域词汇表](../../GLOSSARY.md)和 [ADR](../../docs/adr/0003-architecture-review.md)。按近期变动与跨目录调用量选候选。用 Matt 的 `codebase-design` 核对调用方必须知道哪些规则，比较保留、移除与收拢实现的成本。单一调用方可能合理，引用多也不能单独证明接口有问题。
+
+显式架构评审可用以下提示词。使用本机 Matt 技能时保留原始文件，未注册斜杠命令的环境可读取本机同名 SKILL.md。报告只给建议，改动另按授权执行。
+
+```text
+/improve-codebase-architecture 只读评审本次 --deep 的候选。对照术语与 ADR，从调用方追到公开入口，列出泄漏的规则、删除后的职责去向、两种接口方案、行为测试和回退条件。不要改业务代码或派发线程。
+```
+
 ### 提交前与基准对比
 
 安装本仓钩子后，代码提交从 Git 暂存区构造检查副本。先检查当前全部依赖边界，再与 HEAD 对比 JS/TS 本地文件引用。引用目录数量增加时提示原值和现值。首次提交没有基准时仍检查全部边界。用 `ARCH_BASE=$(git rev-parse HEAD~1) pnpm architecture` 可在有父提交时比较上一版。报告使用当前解析规则扫描基准源码，不运行旧版本脚本，统计仓库内可解析的文件依赖。外部包升级、运行时动态引用不在图中。

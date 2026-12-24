@@ -43,13 +43,17 @@ async function regular(file: string) {
   return s
 }
 
+function complete(files: string[]) {
+  return files.length === 3 && [marker, page, proxy].every((f) => files.includes(f))
+}
+
 // Only recognize complete entries produced by this utility. Never recurse into user content.
 async function entry(base: string, id: string) {
   if (!/^[a-f0-9]{64}$/.test(id)) return
   const dir = join(base, id)
   if (!(await lstat(dir)).isDirectory()) return
   const files = await readdir(dir)
-  if (files.length !== 3 || ![marker, page, proxy].every((f) => files.includes(f))) return
+  if (!complete(files)) return
   const meta = await regular(join(dir, marker))
   if (meta.size > 1024) return
   const info = JSON.parse(await readFile(join(dir, marker), 'utf8'))
@@ -74,12 +78,17 @@ async function intact(item: NonNullable<Awaited<ReturnType<typeof entry>>>) {
   )
 }
 
-export async function prune(base: string, keep: string, budget = limit, now = Date.now()) {
+async function entries(base: string) {
   const items = []
   for (const id of await readdir(base)) {
     const item = await entry(base, id).catch(() => undefined)
     if (item) items.push(item)
   }
+  return items
+}
+
+export async function prune(base: string, keep: string, budget = limit, now = Date.now()) {
+  const items = await entries(base)
   let used = items.reduce((sum, item) => sum + item.size, 0)
   let removed = 0
   for (const item of items.sort((a, b) => a.last - b.last)) {
@@ -91,6 +100,94 @@ export async function prune(base: string, keep: string, budget = limit, now = Da
     removed++
   }
   return { removed, used }
+}
+
+function encode(input: string, out: string, available: number) {
+  execFileSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-v',
+      'error',
+      '-xerror',
+      '-n',
+      ...inputArgs,
+      '-threads',
+      '2',
+      '-i',
+      input,
+      '-map',
+      '0:V:0',
+      '-map',
+      '0:a:0?',
+      '-map_metadata',
+      '-1',
+      '-map_chapters',
+      '-1',
+      '-vf',
+      "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1",
+      '-c:v',
+      'libx264',
+      '-threads',
+      '2',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '24',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-ac',
+      '2',
+      '-b:a',
+      '128k',
+      '-movflags',
+      '+faststart',
+      '-fs',
+      String(available),
+      out,
+    ],
+    { timeout: 3600000, killSignal: 'SIGKILL', stdio: ['ignore', 'ignore', 'pipe'] },
+  )
+}
+
+async function buildProxy(
+  input: string,
+  base: string,
+  id: string,
+  original: Awaited<ReturnType<typeof regular>>,
+) {
+  const dir = join(base, id)
+  const disk = await statfs(base)
+  const available = Math.min(limit, disk.bavail * disk.bsize - 512 * 1024 ** 2)
+  if (available < 1024 ** 2) throw new Error('可用空间不足，需为系统保留 512 MiB')
+  const tmp = await mkdtemp(join(base, '.building-'))
+  try {
+    const out = join(tmp, proxy)
+    encode(input, out, available)
+    const bytes = (await regular(out)).size
+    if (!bytes || bytes >= available) throw new Error('代理为空或达到空间上限')
+    const html = await readFile(new URL('./player.html', import.meta.url))
+    await writeFile(join(tmp, page), html)
+    await writeFile(
+      join(tmp, marker),
+      JSON.stringify({
+        id,
+        recipe,
+        bytes,
+        hash: await digest(out),
+        htmlSize: html.length,
+        htmlHash: createHash('sha256').update(html).digest('hex'),
+      }),
+    )
+    const after = await stat(input)
+    if (after.size !== original.size || after.mtimeMs !== original.mtimeMs || after.ino !== original.ino)
+      throw new Error('处理期间原片发生变化，请重新选择')
+    await rename(tmp, dir)
+  } finally {
+    await rm(tmp, { force: true, recursive: true })
+  }
 }
 
 export async function preview(source: string, base = root) {
@@ -109,81 +206,7 @@ export async function preview(source: string, base = root) {
   })
   if (hit && !(await intact(hit))) throw new Error('缓存文件已变化，请检查并移走该缓存目录：' + dir)
   if (!hit) {
-    const disk = await statfs(base)
-    const available = Math.min(limit, disk.bavail * disk.bsize - 512 * 1024 ** 2)
-    if (available < 1024 ** 2) throw new Error('可用空间不足，需为系统保留 512 MiB')
-    const tmp = await mkdtemp(join(base, '.building-'))
-    try {
-      const out = join(tmp, proxy)
-      execFileSync(
-        'ffmpeg',
-        [
-          '-nostdin',
-          '-v',
-          'error',
-          '-xerror',
-          '-n',
-          ...inputArgs,
-          '-threads',
-          '2',
-          '-i',
-          input,
-          '-map',
-          '0:V:0',
-          '-map',
-          '0:a:0?',
-          '-map_metadata',
-          '-1',
-          '-map_chapters',
-          '-1',
-          '-vf',
-          "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1",
-          '-c:v',
-          'libx264',
-          '-threads',
-          '2',
-          '-preset',
-          'veryfast',
-          '-crf',
-          '24',
-          '-pix_fmt',
-          'yuv420p',
-          '-c:a',
-          'aac',
-          '-ac',
-          '2',
-          '-b:a',
-          '128k',
-          '-movflags',
-          '+faststart',
-          '-fs',
-          String(available),
-          out,
-        ],
-        { timeout: 3600000, killSignal: 'SIGKILL', stdio: ['ignore', 'ignore', 'pipe'] },
-      )
-      const bytes = (await regular(out)).size
-      if (!bytes || bytes >= available) throw new Error('代理为空或达到空间上限')
-      const html = await readFile(new URL('./player.html', import.meta.url))
-      await writeFile(join(tmp, page), html)
-      await writeFile(
-        join(tmp, marker),
-        JSON.stringify({
-          id,
-          recipe,
-          bytes,
-          hash: await digest(out),
-          htmlSize: html.length,
-          htmlHash: createHash('sha256').update(html).digest('hex'),
-        }),
-      )
-      const after = await stat(input)
-      if (after.size !== original.size || after.mtimeMs !== original.mtimeMs || after.ino !== original.ino)
-        throw new Error('处理期间原片发生变化，请重新选择')
-      await rename(tmp, dir)
-    } finally {
-      await rm(tmp, { force: true, recursive: true })
-    }
+    await buildProxy(input, base, id, original)
   }
   const now = new Date()
   await utimes(join(dir, marker), now, now)

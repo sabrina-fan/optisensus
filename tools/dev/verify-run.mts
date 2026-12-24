@@ -154,6 +154,13 @@ function archive(dir: string, files: string[], start: number) {
   }
   return saved
 }
+function selectedView(p: Plan, dir: string, start: number, files: string[]) {
+  if (p.name !== 'architecture' || !p.value) return
+  const saved = archive(dir, ['architecture/view.json'], start)
+  if (!saved.length) return
+  files.push(...saved)
+  return jsonFile(dir + '/architecture/view.json')
+}
 function strict(rows: Row[], ids: string[]) {
   const selected = rows.filter((r) => ids.includes(r.id))
   if (selected.length !== ids.length) throw Error('验收结果缺少编号')
@@ -232,6 +239,7 @@ async function perform(p: Plan, prior?: ReturnType<typeof record>) {
 
   writeFileSync(dir + '/run.log', r.log, { mode: 0o600 })
   const files = archive(dir, artifacts(p.name), start)
+  const view = selectedView(p, dir, start, files)
   const result = assess(p, id, r.status, before)
   if (existsSync(dir + '/inputs.json')) files.push('inputs.json')
   const { status, blocked } = result
@@ -239,6 +247,7 @@ async function perform(p: Plan, prior?: ReturnType<typeof record>) {
   const command = ['pnpm verify', p.name, p.value].filter(Boolean).join(' ')
   const summary = {
     ...result,
+    view,
     id,
     name: p.name,
     value: p.value,
