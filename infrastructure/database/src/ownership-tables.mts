@@ -336,6 +336,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'books_app',
   },
   {
+    owner: 'platform/books',
+    schema: 'business',
+    table: 'book_studio_states',
+    model: 'BookStudioState',
+    delegate: 'bookStudioState',
+    role: 'books_app',
+  },
+  {
     owner: 'platform/imports',
     schema: 'business',
     table: 'import_preflights',

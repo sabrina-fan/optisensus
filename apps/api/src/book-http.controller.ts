@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Patch, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { BookService, type BookRoute } from './book-http.service.js'
+import { BookStudioService } from './book-studio.service.js'
 
 const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/books'
 
@@ -22,7 +23,10 @@ function queryOf(request: FastifyRequest): Record<string, unknown> {
 
 @Controller()
 export class BookController {
-  constructor(@Inject(BookService) private readonly books: BookService) {}
+  constructor(
+    @Inject(BookService) private readonly books: BookService,
+    @Inject(BookStudioService) private readonly studio: BookStudioService,
+  ) {}
 
   @Get(base)
   listBooks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
@@ -56,6 +60,114 @@ export class BookController {
   updateBookSettings(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>
       this.books.configureBook(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Post(`${base}/:bookId/ideas`)
+  generateIdeas(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.generateIdeas(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Post(base + '/:bookId/ideas/:ideaId/select')
+  selectIdea(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.selectIdea(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'ideaId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Patch(`${base}/:bookId/drafts/:draftId`)
+  updateDraft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.updateDraft(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/audio`)
+  uploadAudio(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.uploadAudio(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        {
+          query: queryOf(request),
+          body: request.body,
+          contentTypeHeader: requestHeader(request, 'content-type'),
+          fileNameHeader: requestHeader(request, 'x-filename'),
+        },
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/lock`)
+  lockDraft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.lockDraft(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/layouts`)
+  generateLayouts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.generateLayouts(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/approve`)
+  approveDraft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.approveDraft(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/final`)
+  finalizeDraft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.finalizeDraft(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/one-click`)
+  oneClickDraft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.oneClickDraft(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
     )
   }
 

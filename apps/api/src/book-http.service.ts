@@ -4,6 +4,7 @@ import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { BookAssetGateway } from './book-asset-gateway.js'
 import { BookDatabaseService } from './book-database.service.js'
+import { BookStudioViewService } from './book-studio-view.service.js'
 import {
   assertPageDirection,
   assertRenderedMeta,
@@ -38,7 +39,7 @@ import type {
   BookSourceRecord,
   RenderedPage,
 } from './books/types.js'
-import { bookCatalogView, bookDetailView } from './books/views.js'
+import { bookCatalogView } from './books/views.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
 export type BookRoute = {
@@ -58,6 +59,7 @@ export class BookService {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(BookDatabaseService) private readonly database: BookDatabaseService,
     @Inject(BookAssetGateway) private readonly gateway: BookAssetGateway,
+    @Inject(BookStudioViewService) private readonly studioView: BookStudioViewService,
   ) {}
 
   async listBooks(route: BookRoute, query: unknown): Promise<AccessResult> {
@@ -75,7 +77,10 @@ export class BookService {
       const store = await this.database.store()
       const detail = await store.detail(bookScopeOf(scope), bookId)
       if (!detail) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
-      return { status: 200, body: { status: 'ok', book: bookDetailView(detail) } }
+      return {
+        status: 200,
+        body: { status: 'ok', book: await this.studioView.view(scope, detail) },
+      }
     })
   }
 
@@ -88,7 +93,10 @@ export class BookService {
       const detail = await store.detail(bookScopeOf(scope), bookId)
       if (!detail) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
       this.audit(scope, 'configure_book', book.id, book.version)
-      return { status: 200, body: { status: 'ok', book: bookDetailView(detail) } }
+      return {
+        status: 200,
+        body: { status: 'ok', book: await this.studioView.view(scope, detail) },
+      }
     })
   }
 
@@ -118,12 +126,10 @@ export class BookService {
         now,
       })
       this.audit(scope, 'import_book', book.id, book.version)
+      const view = await this.studioView.view(scope, { book, pages: inspection.pages }, null)
       return {
         status: 201,
-        body: {
-          status: 'ok',
-          book: bookDetailView({ book, pages: inspection.pages }, now),
-        },
+        body: { status: 'ok', book: view },
       }
     })
   }

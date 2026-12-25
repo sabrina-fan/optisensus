@@ -1,0 +1,134 @@
+'use client'
+
+import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
+import styles from './book-studio.module.css'
+
+function BookSummary({ book }: { book: StudioBookDetail }) {
+  return (
+    <div className={styles.bookMeta} data-testid="book-studio-book">
+      <div>
+        <h3 data-testid="book-studio-book-title">{book.title}</h3>
+        <p className={styles.hint}>
+          {book.author || '未知作者'} · {book.pageCount} 页 · 版本 {book.version} · 原文件 {book.originalName}
+        </p>
+      </div>
+      <div className={styles.pageGrid}>
+        {book.pages.map((page) => (
+          <article
+            key={page.page}
+            className={styles.pageCard}
+            data-testid="book-studio-page"
+            data-page={page.page}
+          >
+            <strong>第 {page.page} 页</strong>
+            <p>{page.excerpt || '（该页未提取到文字）'}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ShelfToolbar({
+  books,
+  bookId,
+  busy,
+  canWrite,
+  onSelectBook,
+  onUploadPdf,
+}: {
+  books: StudioBookSummary[]
+  bookId: string
+  busy: string | null
+  canWrite: boolean
+  onSelectBook: (bookId: string) => void
+  onUploadPdf: (file: File) => void
+}) {
+  return (
+    <div className={styles.toolbar}>
+      <label className={styles.field}>
+        <span>当前图书</span>
+        <select
+          data-testid="book-studio-book-select"
+          value={bookId}
+          disabled={busy !== null}
+          onChange={(event) => {
+            const nextId = event.target.value
+            if (nextId) onSelectBook(nextId)
+          }}
+        >
+          <option value="">{books.length === 0 ? '书架暂无图书' : '请选择图书'}</option>
+          {books.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.title}（{entry.pageCount} 页）
+            </option>
+          ))}
+        </select>
+      </label>
+      {canWrite ? (
+        <label className={styles.fileField}>
+          <span>导入 PDF</span>
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            data-testid="book-studio-pdf-input"
+            disabled={busy !== null}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) onUploadPdf(file)
+            }}
+          />
+        </label>
+      ) : null}
+    </div>
+  )
+}
+
+export function StudioShelfPanel({
+  books,
+  book,
+  loading,
+  busy,
+  canWrite,
+  onSelectBook,
+  onUploadPdf,
+}: {
+  books: StudioBookSummary[]
+  book: StudioBookDetail | null
+  loading: boolean
+  busy: string | null
+  canWrite: boolean
+  onSelectBook: (bookId: string) => void
+  onUploadPdf: (file: File) => void
+}) {
+  return (
+    <section className={styles.panel} data-testid="book-studio-shelf-panel">
+      <div className={styles.panelHead}>
+        <div>
+          <p className={styles.eyebrow}>书页与选稿</p>
+          <h2>书架与书页</h2>
+          <p className={styles.note}>
+            导入可提取文字的 PDF，按书页生成基础稿或通过已配置的模型网关生成 AI
+            选稿；每条稿件保留引用页码，选择后进入制作草稿。
+          </p>
+        </div>
+      </div>
+      <ShelfToolbar
+        books={books}
+        bookId={book?.id ?? ''}
+        busy={busy}
+        canWrite={canWrite}
+        onSelectBook={onSelectBook}
+        onUploadPdf={onUploadPdf}
+      />
+      {book ? (
+        <BookSummary book={book} />
+      ) : !loading ? (
+        <p className={styles.note} data-testid="book-studio-empty">
+          书架暂无图书，请先导入合成 PDF 或可提取文字的图书 PDF。
+        </p>
+      ) : null}
+    </section>
+  )
+}

@@ -1,0 +1,69 @@
+'use client'
+
+import { useMemo } from 'react'
+import { bookStudioBasePath } from '../../../../../../lib/book-studio-client.ts'
+import { StudioDraftPanel } from './StudioDraftPanel.tsx'
+import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
+import { StudioShelfPanel } from './StudioShelfPanel.tsx'
+import { StudioStatusMessages } from './StudioStatusMessages.tsx'
+import { useBookStudio } from './useBookStudio.ts'
+import styles from './book-studio.module.css'
+
+export function BookStudioWorkspace({
+  workspaceId,
+  canWrite,
+}: {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}) {
+  const base = useMemo(() => bookStudioBasePath(workspaceId), [workspaceId])
+  const { shelf, form, run, uploadPdf, selectDraft } = useBookStudio(base, canWrite)
+  return (
+    <div
+      className={styles.page}
+      data-testid="book-studio-workspace"
+      data-can-write={String(canWrite)}
+      data-busy={shelf.busy ?? ''}
+    >
+      <StudioStatusMessages
+        loading={shelf.loading}
+        error={shelf.error}
+        notice={shelf.notice}
+        canWrite={canWrite}
+      />
+      <StudioShelfPanel
+        books={shelf.books}
+        book={shelf.book}
+        loading={shelf.loading}
+        busy={shelf.busy}
+        canWrite={canWrite}
+        onSelectBook={(bookId) => void shelf.loadBook(bookId, 'book')}
+        onUploadPdf={(file) => void uploadPdf(file)}
+      />
+      {shelf.book ? (
+        <>
+          <StudioIdeasPanel
+            base={base}
+            book={shelf.book}
+            mode={shelf.mode}
+            onModeChange={shelf.setMode}
+            busy={shelf.busy}
+            canWrite={canWrite}
+            run={run}
+          />
+          <StudioDraftPanel
+            base={base}
+            book={shelf.book}
+            draft={form.draft}
+            busy={shelf.busy}
+            canWrite={canWrite}
+            run={run}
+            form={form}
+            onSelectDraft={selectDraft}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}

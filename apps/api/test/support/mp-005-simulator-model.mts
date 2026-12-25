@@ -13,6 +13,7 @@ import { validateGenerationRequest } from './mp-005-simulator-generation.mts'
 import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './mp-005-simulator-complete.mts'
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
+import { authorizationOf, capabilityView } from './mp-005-simulator-capability.mts'
 
 export type SimInvocationInput = {
   readonly purpose: string
@@ -26,41 +27,6 @@ export type SimSubmitResult = {
   readonly status: 200 | 202
   readonly replayed: boolean
   readonly invocation: SimInvocation
-}
-
-function authorizationOf(profile: SimProfile, nowMs: number) {
-  const expired =
-    profile.authorizationExpiresAt !== null && Date.parse(profile.authorizationExpiresAt) <= nowMs
-  return {
-    expired,
-    view: {
-      state: profile.authorizationState,
-      authorized: profile.authorizationState === 'active' && !expired,
-      expiresAt: profile.authorizationExpiresAt,
-    },
-  }
-}
-
-function capabilityView(profile: SimProfile, config: SimProfileConfig, nowMs: number) {
-  const authorization = authorizationOf(profile, nowMs)
-  let unavailableReason: string | null = null
-  if (!profile.enabled) unavailableReason = 'MODEL_PROFILE_DISABLED'
-  else if (profile.authorizationState !== 'active') unavailableReason = 'MODEL_AUTHORIZATION_REVOKED'
-  else if (authorization.expired) unavailableReason = 'MODEL_AUTHORIZATION_EXPIRED'
-  return {
-    profileKey: profile.profileKey,
-    purpose: profile.purpose,
-    displayName: profile.displayName,
-    provider: config.provider,
-    modelId: config.modelId,
-    capabilities: config.capabilities,
-    configVersion: profile.publishedVersion,
-    parameters: config.parameters,
-    rateLimit: config.rateLimit,
-    available: unavailableReason === null,
-    unavailableReason,
-    authorization: authorization.view,
-  }
 }
 
 export function capabilityViews(state: SimulatorState, ownerNamespace: string, purpose: string | undefined) {
@@ -206,10 +172,14 @@ function pendingResult(input: Record<string, unknown>): InvocationResult {
   }
 }
 
-function syncResult(active: ActiveVersion, parameters: Record<string, unknown>): InvocationResult {
+function syncResult(
+  active: ActiveVersion,
+  parameters: Record<string, unknown>,
+  input?: Record<string, unknown>,
+): InvocationResult {
   return {
     status: 'succeeded',
-    output: syntheticOutput(active.config, active.version, parameters),
+    output: syntheticOutput(active.config, active.version, parameters, input),
     error: null,
     usage: SYNTHETIC_USAGE,
     stream: null,
@@ -232,7 +202,7 @@ function invocationResult(
   if (hasModeInput && asyncProvider) return pendingResult(input)
   const mode = modeResult(outcome)
   if (mode !== undefined) return mode
-  return asyncProvider ? pendingResult(input) : syncResult(active, parameters)
+  return asyncProvider ? pendingResult(input) : syncResult(active, parameters, input)
 }
 
 function modeInputFields(input: Record<string, unknown>) {

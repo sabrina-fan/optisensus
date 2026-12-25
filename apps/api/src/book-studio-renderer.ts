@@ -1,0 +1,336 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { buildBookHtml } from './book-studio-html.js'
+import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-film-check.js'
+import { BookError } from './books/errors.js'
+import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
+import {
+  captureSandboxFrames,
+  launchSandboxChromium,
+  openSandboxPage,
+  type SandboxChromium,
+} from './render/chromium.js'
+import { RenderError, isRenderError } from './render/errors.js'
+import { resolveTools } from './render/engine-support.js'
+import { probeMediaFile } from './render/media.js'
+import { runSandboxCommand } from './render/process.js'
+import { buildSandboxEnv } from './render/sandbox-policy.js'
+import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from './render/scratch.js'
+
+export type LayoutPreviewInput = {
+  scenes: readonly StudioScene[]
+  captions: readonly StudioCaption[]
+  frames: number
+  fps: number
+  width: number
+  height: number
+  previewFrame: number
+}
+
+export type LayoutPreviewOutput = {
+  option: 0 | 1 | 2
+  bytes: Buffer
+}
+
+export type FilmRenderInput = {
+  title: string
+  scenes: readonly StudioScene[]
+  captions: readonly StudioCaption[]
+  frames: number
+  fps: number
+  width: number
+  height: number
+  palette: StudioPalette
+  audio: Buffer
+  audioContentType: string
+  audioFileName: string
+}
+
+export type FilmRenderOutput = {
+  bytes: Buffer
+  duration: number
+  frames: number
+  width: number
+  height: number
+  fps: number
+}
+
+export type AudioProbeResult = {
+  duration: number
+}
+
+const PREVIEW_TIMEOUT_MS = 120_000
+const FILM_TIMEOUT_MS = 360_000
+const AUDIO_PROBE_TIMEOUT_MS = 30_000
+const PREVIEW_PALETTES: readonly { option: 0 | 1 | 2; palette: Omit<StudioPalette, 'option' | 'label'> }[] = [
+  { option: 0, palette: { bg: '#f3f0e8', ink: '#183c32', accent: '#d95d39', paper: '#ffffff' } },
+  { option: 1, palette: { bg: '#111e2b', ink: '#f2f0e6', accent: '#edb35d', paper: '#233548' } },
+  { option: 2, palette: { bg: '#f4f5f9', ink: '#282d45', accent: '#6055be', paper: '#ffffff' } },
+]
+
+function renderFailure(error: unknown): never {
+  if (error instanceof BookError) throw error
+  if (isRenderError(error)) {
+    if (error.code === 'RENDER_TIMEOUT') {
+      throw new BookError('BOOK_RENDER_FAILED', '成片渲染超时，请稍后重试。')
+    }
+    if (error.code === 'RENDER_NETWORK_FORBIDDEN') {
+      throw new BookError('BOOK_RENDER_FAILED', '渲染页面尝试访问外部网络，已拒绝。')
+    }
+    if (error.code === 'RENDER_DEPENDENCY_MISSING') {
+      throw new BookError('BOOK_RENDER_FAILED', '渲染依赖缺失，请检查本机渲染工具。')
+    }
+    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
+  }
+  if (error instanceof RenderError) {
+    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
+  }
+  throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
+}
+
+function sandboxEnv(scratch: SandboxScratch): NodeJS.ProcessEnv {
+  return buildSandboxEnv({
+    tmpDir: scratch.tmpDir,
+    homeDir: scratch.homeDir,
+    configDir: scratch.configDir,
+    cacheDir: scratch.cacheDir,
+  })
+}
+
+function audioExtension(contentType: string): string {
+  const normalized = contentType.split(';', 1)[0]!.trim().toLowerCase()
+  if (normalized === 'audio/wav' || normalized === 'audio/x-wav') return '.wav'
+  if (normalized === 'audio/mpeg') return '.mp3'
+  if (normalized === 'audio/mp4' || normalized === 'audio/aac') return '.m4a'
+  if (normalized === 'audio/ogg' || normalized === 'audio/opus') return '.ogg'
+  if (normalized === 'audio/flac') return '.flac'
+  if (normalized === 'audio/webm') return '.webm'
+  return '.bin'
+}
+
+function checkBlocked(chromium: SandboxChromium): void {
+  if (chromium.blockedRequests.length > 0) {
+    throw new BookError('BOOK_RENDER_FAILED', '渲染页面尝试访问外部网络，已拒绝。')
+  }
+}
+
+async function captureFilmFrames(
+  chromium: SandboxChromium,
+  input: FilmRenderInput,
+  scratch: SandboxScratch,
+  deadline: number,
+): Promise<void> {
+  const html = buildBookHtml({
+    title: input.title,
+    scenes: input.scenes,
+    captions: input.captions,
+    frames: input.frames,
+    fps: input.fps,
+    width: input.width,
+    height: input.height,
+    palette: input.palette,
+  })
+  const page = await openSandboxPage(chromium, {
+    html,
+    width: input.width,
+    height: input.height,
+    deadline,
+  })
+  await captureSandboxFrames(chromium, page.sessionId, {
+    framesDir: scratch.framesDir,
+    count: input.frames,
+    renderFunction: 'renderBookFrame',
+    deadline,
+  })
+  checkBlocked(chromium)
+}
+
+async function encodeFilm(
+  input: FilmRenderInput,
+  scratch: SandboxScratch,
+  env: NodeJS.ProcessEnv,
+  tools: ReturnType<typeof resolveTools>,
+  deadline: number,
+): Promise<{ outputPath: string; duration: number }> {
+  const audioPath = join(scratch.inputDir, `audio${audioExtension(input.audioContentType)}`)
+  await writeFile(audioPath, input.audio)
+  const outputPath = join(scratch.outputDir, 'film.mp4')
+  const duration = input.frames / input.fps
+  await runSandboxCommand({
+    command: tools.ffmpegPath,
+    args: filmEncodeArgs(input.fps, { framesDir: scratch.framesDir, audioPath, outputPath }, duration),
+    env,
+    timeoutMs: Math.max(1_000, deadline - Date.now()),
+    label: 'ffmpeg 图书成片编码',
+    missingCode: 'RENDER_DEPENDENCY_MISSING',
+    timeoutCode: 'RENDER_TIMEOUT',
+    failureCode: 'RENDER_FAILED',
+  })
+  return { outputPath, duration }
+}
+
+async function verifyFilm(
+  input: FilmRenderInput,
+  tools: ReturnType<typeof resolveTools>,
+  env: NodeJS.ProcessEnv,
+  output: { outputPath: string; duration: number; deadline: number },
+): Promise<{ bytes: Buffer; duration: number }> {
+  const probed = await probeMediaFile({
+    path: output.outputPath,
+    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+    env,
+    timeoutMs: Math.max(1_000, output.deadline - Date.now()),
+    countFrames: true,
+    invalidCode: 'RENDER_OUTPUT_INVALID',
+  })
+  assertFilmProbe(input, probed, output.duration)
+  await runSandboxCommand({
+    command: tools.ffmpegPath,
+    args: filmDecodeArgs(output.outputPath),
+    env,
+    timeoutMs: Math.max(1_000, output.deadline - Date.now()),
+    label: 'ffmpeg 成片完整解码校验',
+    missingCode: 'RENDER_DEPENDENCY_MISSING',
+    timeoutCode: 'RENDER_TIMEOUT',
+    failureCode: 'RENDER_OUTPUT_INVALID',
+  })
+  const bytes = await readFile(output.outputPath)
+  return { bytes, duration: Math.round(probed.durationSeconds * 1000) / 1000 }
+}
+
+export class BookStudioRenderer {
+  async probeAudio(bytes: Buffer): Promise<AudioProbeResult> {
+    let scratch: SandboxScratch | undefined
+    try {
+      scratch = await createSandboxScratch()
+      const env = sandboxEnv(scratch)
+      const tools = resolveTools(undefined)
+      const audioPath = join(scratch.inputDir, 'audio.bin')
+      await writeFile(audioPath, bytes)
+      const probed = await probeMediaFile({
+        path: audioPath,
+        deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+        env,
+        timeoutMs: AUDIO_PROBE_TIMEOUT_MS,
+        countFrames: false,
+        invalidCode: 'RENDER_AUDIO_INVALID',
+      })
+      if (probed.audio === null || probed.durationSeconds <= 0) {
+        throw new BookError('BOOK_AUDIO_INVALID', '读不到有效音轨，请换一个可播放的音频文件。')
+      }
+      return { duration: Math.round(probed.durationSeconds * 1000) / 1000 }
+    } catch (error) {
+      if (error instanceof BookError) throw error
+      if (isRenderError(error)) {
+        if (error.code === 'RENDER_DEPENDENCY_MISSING' || error.code === 'RENDER_TIMEOUT') {
+          throw new BookError('BOOK_RENDER_FAILED', '音频探测失败，请稍后重试。')
+        }
+        throw new BookError('BOOK_AUDIO_INVALID', '读不到有效音轨，请换一个可播放的音频文件。')
+      }
+      throw new BookError('BOOK_AUDIO_INVALID', '读不到有效音轨，请换一个可播放的音频文件。')
+    } finally {
+      if (scratch !== undefined) await cleanupSandboxScratch(scratch).catch(() => undefined)
+    }
+  }
+
+  async renderLayoutPreviews(input: LayoutPreviewInput): Promise<LayoutPreviewOutput[]> {
+    let scratch: SandboxScratch | undefined
+    let chromium: SandboxChromium | undefined
+    try {
+      scratch = await createSandboxScratch()
+      const env = sandboxEnv(scratch)
+      const tools = resolveTools(undefined)
+      const deadline = Date.now() + PREVIEW_TIMEOUT_MS
+      chromium = await launchSandboxChromium({
+        chromiumPath: tools.chromiumPath,
+        profileDir: scratch.profileDir,
+        env,
+        width: input.width,
+        height: input.height,
+        timeoutMs: 30_000,
+      })
+      const output: LayoutPreviewOutput[] = []
+      for (const entry of PREVIEW_PALETTES) {
+        if (Date.now() >= deadline) {
+          throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
+        }
+        const html = buildBookHtml({
+          title: '排版预览',
+          scenes: input.scenes,
+          captions: input.captions,
+          frames: input.frames,
+          fps: input.fps,
+          width: input.width,
+          height: input.height,
+          palette: entry.palette,
+        })
+        const page = await openSandboxPage(chromium, {
+          html,
+          width: input.width,
+          height: input.height,
+          deadline,
+        })
+        const framesDir = join(scratch.workDir, `preview-${entry.option}`)
+        await mkdir(framesDir, { recursive: true })
+        await captureSandboxFrames(chromium, page.sessionId, {
+          framesDir,
+          count: 1,
+          renderFunction: `((__unused) => renderBookFrame(${input.previewFrame}))`,
+          deadline,
+        })
+        checkBlocked(chromium)
+        const bytes = await readFile(join(framesDir, 'frame-00000.jpg'))
+        output.push({ option: entry.option, bytes })
+        await chromium.client
+          .send('Target.closeTarget', { targetId: page.targetId }, undefined, 5_000)
+          .catch(() => undefined)
+      }
+      return output
+    } catch (error) {
+      return renderFailure(error)
+    } finally {
+      if (chromium !== undefined) await chromium.close().catch(() => undefined)
+      if (scratch !== undefined) await cleanupSandboxScratch(scratch).catch(() => undefined)
+    }
+  }
+
+  async renderFilm(input: FilmRenderInput): Promise<FilmRenderOutput> {
+    let scratch: SandboxScratch | undefined
+    let chromium: SandboxChromium | undefined
+    try {
+      scratch = await createSandboxScratch()
+      const env = sandboxEnv(scratch)
+      const tools = resolveTools(undefined)
+      const deadline = Date.now() + FILM_TIMEOUT_MS
+      chromium = await launchSandboxChromium({
+        chromiumPath: tools.chromiumPath,
+        profileDir: scratch.profileDir,
+        env,
+        width: input.width,
+        height: input.height,
+        timeoutMs: Math.min(30_000, Math.max(1_000, deadline - Date.now())),
+      })
+      await captureFilmFrames(chromium, input, scratch, deadline)
+      await chromium.close()
+      chromium = undefined
+      const encoded = await encodeFilm(input, scratch, env, tools, deadline)
+      const verified = await verifyFilm(input, tools, env, {
+        ...encoded,
+        deadline,
+      })
+      return {
+        bytes: verified.bytes,
+        duration: verified.duration,
+        frames: input.frames,
+        width: input.width,
+        height: input.height,
+        fps: input.fps,
+      }
+    } catch (error) {
+      return renderFailure(error)
+    } finally {
+      if (chromium !== undefined) await chromium.close().catch(() => undefined)
+      if (scratch !== undefined) await cleanupSandboxScratch(scratch).catch(() => undefined)
+    }
+  }
+}

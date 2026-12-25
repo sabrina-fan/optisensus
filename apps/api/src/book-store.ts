@@ -5,6 +5,7 @@ import {
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import { BookError } from './books/errors.js'
+import type { StudioState } from './books/studio.js'
 import type { ConfigureBookInput } from './books/policy.js'
 import {
   bookCreateRow,
@@ -32,6 +33,11 @@ type PageImageLookup = {
   variant: 'cover' | 'page'
 }
 
+export type StudioRow = {
+  version: number
+  state: StudioState
+}
+
 export type BookStore = {
   list(scope: BookScope): Promise<BookRecord[]>
   detail(scope: BookScope, bookId: string): Promise<BookDetailRecord | null>
@@ -39,6 +45,8 @@ export type BookStore = {
   configure(scope: BookScope, bookId: string, input: ConfigureBookInput): Promise<BookRecord>
   findPageImage(lookup: PageImageLookup): Promise<BookPageImageRecord | null>
   savePageImage(input: CreatePageImageInput): Promise<BookPageImageRecord>
+  studio(scope: BookScope, bookId: string): Promise<StudioRow | null>
+  saveStudio(scope: BookScope, bookId: string, expectedVersion: number, state: StudioState): Promise<number>
   disconnect(): Promise<void>
 }
 
@@ -198,6 +206,77 @@ async function savePageImage(
   }
 }
 
+function studioStateOf(value: unknown): StudioState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('图书工作室状态损坏')
+  }
+  const record = value as Partial<StudioState>
+  const valid =
+    record.schemaVersion === 1 &&
+    Array.isArray(record.ideas) &&
+    Array.isArray(record.drafts) &&
+    (record.activeDraft === null || typeof record.activeDraft === 'string') &&
+    typeof record.updatedAt === 'string'
+  if (!valid) throw new Error('图书工作室状态损坏')
+  return record as StudioState
+}
+
+async function loadStudio(
+  client: BusinessModels,
+  scope: BookScope,
+  bookId: string,
+): Promise<StudioRow | null> {
+  const row = await client.bookStudioState.findFirst({
+    where: { bookId, ...scopeWhere(checkedScope(scope)) },
+  })
+  if (!row) return null
+  return { version: Number(row.version), state: studioStateOf(row.state) }
+}
+
+function studioConflict(): never {
+  throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '制作任务已更新，请刷新后操作。')
+}
+
+async function saveStudioState(
+  client: ConnectedBusinessClient,
+  scope: BookScope,
+  bookId: string,
+  expectedVersion: number,
+  state: StudioState,
+): Promise<number> {
+  const checked = checkedScope(scope)
+  return client.$transaction(async (transaction) => {
+    const book = await selectBookRow(transaction, checked, bookId)
+    if (!book) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    if (expectedVersion === 0) {
+      try {
+        const created = await transaction.bookStudioState.create({
+          data: {
+            id: `bss_${randomUUID()}`,
+            bookId,
+            workspaceId: checked.workspaceId,
+            ownerNamespace: checked.ownerNamespace,
+            workbench: checked.workbench,
+            version: 1,
+            state,
+            updatedAt: new Date(),
+          },
+        })
+        return Number(created.version)
+      } catch (error) {
+        if (isUniqueViolation(error)) studioConflict()
+        throw error
+      }
+    }
+    const updated = await transaction.bookStudioState.updateMany({
+      where: { bookId, ...scopeWhere(checked), version: expectedVersion },
+      data: { version: expectedVersion + 1, state, updatedAt: new Date() },
+    })
+    if (updated.count !== 1) studioConflict()
+    return expectedVersion + 1
+  })
+}
+
 export async function connectBookStore(booksUrl: string): Promise<BookStore> {
   const client = await connectGeneratedClient('business', booksUrl)
   return {
@@ -207,6 +286,9 @@ export async function connectBookStore(booksUrl: string): Promise<BookStore> {
     configure: (scope, bookId, input) => configureBook(client, scope, bookId, input),
     findPageImage: (lookup) => findPageImage(client, lookup),
     savePageImage: (input) => savePageImage(client, input),
+    studio: (scope, bookId) => loadStudio(client, scope, bookId),
+    saveStudio: (scope, bookId, expectedVersion, state) =>
+      saveStudioState(client, scope, bookId, expectedVersion, state),
     disconnect: async () => {
       await client.$disconnect().catch(() => undefined)
     },

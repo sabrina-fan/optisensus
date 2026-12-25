@@ -16,6 +16,21 @@ function addBufferParser(fastify: FastifyInstance, contentType: string | string[
 
 function registerBodyParsers(fastify: FastifyInstance): void {
   addBufferParser(fastify, ['application/pdf'], 160_000_000)
+  addBufferParser(
+    fastify,
+    [
+      'audio/wav',
+      'audio/x-wav',
+      'audio/mpeg',
+      'audio/mp4',
+      'audio/aac',
+      'audio/ogg',
+      'audio/flac',
+      'audio/webm',
+      'audio/opus',
+    ],
+    120_000_000,
+  )
   for (const contentType of [
     'application/octet-stream',
     'video/mp4',

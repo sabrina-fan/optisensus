@@ -1,0 +1,99 @@
+'use client'
+
+import type { StudioDraft } from '../../../../../../lib/book-studio-client.ts'
+import { StudioExportCard } from './StudioExportCard.tsx'
+import styles from './book-studio.module.css'
+
+function PublishHeader() {
+  return (
+    <div className={styles.cardHead}>
+      <div>
+        <h3>渲染出片</h3>
+        <p className={styles.hint}>
+          分步确认：先确认所选排版，再渲染可播放成片；一键出片：使用默认纸感编辑排版自动完成锁定、三套排版、确认和渲染。
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function PublishActions({
+  draft,
+  busy,
+  canWrite,
+  canPublish,
+  onFinal,
+  onOneClick,
+}: {
+  draft: StudioDraft
+  busy: string | null
+  canWrite: boolean
+  canPublish: boolean
+  onFinal: () => void
+  onOneClick: () => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        data-testid="book-studio-final"
+        data-can-publish={String(canPublish)}
+        disabled={busy !== null || !canWrite || !canPublish}
+        onClick={onFinal}
+      >
+        {busy === 'final' ? '渲染成片中…' : '确认后渲染成片'}
+      </button>
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        data-testid="book-studio-one-click"
+        disabled={busy !== null || !canWrite || !draft.audio}
+        onClick={onOneClick}
+      >
+        {busy === 'one-click' ? '一键出片中…' : '一键出片'}
+      </button>
+    </div>
+  )
+}
+
+export function StudioPublishPanel({
+  draft,
+  canPublish,
+  busy,
+  canWrite,
+  onFinal,
+  onOneClick,
+}: {
+  draft: StudioDraft
+  canPublish: boolean
+  busy: string | null
+  canWrite: boolean
+  onFinal: () => void
+  onOneClick: () => void
+}) {
+  return (
+    <div className={styles.subPanel} data-testid="book-studio-publish-panel">
+      <PublishHeader />
+      <PublishActions
+        draft={draft}
+        busy={busy}
+        canWrite={canWrite}
+        canPublish={canPublish}
+        onFinal={onFinal}
+        onOneClick={onOneClick}
+      />
+      {draft.exports.length === 0 ? (
+        <p className={styles.note} data-testid="book-studio-no-exports">
+          尚未生成成片。
+        </p>
+      ) : (
+        <div className={styles.exportList} data-testid="book-studio-exports">
+          {[...draft.exports].reverse().map((entry) => (
+            <StudioExportCard key={entry.id} entry={entry} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

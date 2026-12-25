@@ -1,0 +1,151 @@
+export type StudioCategory = 'code' | 'mixed' | 'live' | 'pages'
+type StudioStage = 'script' | 'layout' | 'review' | 'done'
+
+export type StudioIdea = {
+  id: string
+  date: string
+  created: string
+  generator: string
+  salesVerified: boolean
+  title: string
+  category: StudioCategory
+  script: string
+  pageRefs: number[]
+  referenceIds: string[]
+  adaptation: string
+  tags: string[]
+}
+
+export type StudioAudio = {
+  id: string
+  versionId: string
+  sha256: string
+  byteSize: number
+  contentType: string
+  fileName: string
+  duration: number
+  created: string
+}
+
+export type StudioCaption = {
+  from: number
+  to: number
+  text: string
+}
+
+export type StudioLock = {
+  scriptHash: string
+  audioHash: string
+  audio: string
+  duration: number
+  frames: number
+  fps: number
+  captions: StudioCaption[]
+  match: number
+  revision: number
+  created: string
+}
+
+export type StudioScene = {
+  id: string
+  from: number
+  to: number
+  title: string
+  text: string
+  tokens: string[]
+  motion: string
+  reason: string
+  page: number
+  media: null
+}
+
+export type StudioPalette = {
+  option: 0 | 1 | 2
+  label: string
+  bg: string
+  ink: string
+  accent: string
+  paper: string
+}
+
+export type StudioLayout = {
+  option: 0 | 1 | 2
+  file: string
+  frame: number
+  label: string
+  project: string
+  previewVersionId: string
+  previewSha256: string
+  previewByteSize: number
+  palette: Omit<StudioPalette, 'option' | 'label'>
+}
+
+export type StudioApproval = {
+  option: 0 | 1 | 2
+  revision: number
+  layoutVersion: string
+  created: string
+}
+
+type StudioMotionCheck = {
+  unique: number
+  scenes: number
+  palette: number
+}
+
+export type StudioExport = {
+  id: string
+  file: string
+  srt: string
+  source: string
+  project: string
+  created: string
+  revision: number
+  sha256: string
+  motionCheck: StudioMotionCheck
+  filmVersionId: string
+  srtVersionId: string
+  zipVersionId: string
+  srtSha256: string
+  zipSha256: string
+  duration: number
+  frames: number
+  width: number
+  height: number
+  fps: number
+}
+
+export type StudioDraft = {
+  id: string
+  ideaId: string
+  title: string
+  category: StudioCategory
+  script: string
+  pageRefs: number[]
+  referenceIds: string[]
+  adaptation: string
+  tags: string[]
+  generator: string
+  date: string
+  created: string
+  revision: number
+  stage: StudioStage
+  audio: StudioAudio | null
+  locked: StudioLock | null
+  layoutVersion: string | null
+  scenes: StudioScene[]
+  layouts: StudioLayout[]
+  approved: StudioApproval | null
+  exports: StudioExport[]
+  styleIds: string[]
+  referenceVideo: null
+  alignmentNotice: string | null
+}
+
+export type StudioState = {
+  schemaVersion: 1
+  ideas: StudioIdea[]
+  drafts: StudioDraft[]
+  activeDraft: string | null
+  updatedAt: string
+}

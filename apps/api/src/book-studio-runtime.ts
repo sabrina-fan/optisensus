@@ -1,0 +1,152 @@
+import type { AccessResult } from './access-policy.js'
+import { AccessGuard } from './access-guard.js'
+import { BookDatabaseService } from './book-database.service.js'
+import { bookFailureByCode, bookScopeOf } from './book-http-support.js'
+import type { BookStore } from './book-store.js'
+import { BookStudioPlatformService, type BookStudioCaller } from './book-studio-platform.service.js'
+import { BookStudioRenderer } from './book-studio-renderer.js'
+import { BookStudioViewService } from './book-studio-view.service.js'
+import { BookError } from './books/errors.js'
+import { isBookId } from './books/policy.js'
+import { emptyStudioState, type StudioState } from './books/studio.js'
+import { isStudioDraftId, type StudioParseResult } from './books/studio-policy.js'
+import type { BookDetailRecord } from './books/types.js'
+import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
+
+export type BookStudioRoute = {
+  workspaceId: string
+  workbench: string
+  cookieHeader: string | undefined
+}
+
+export type BookStudioAudioPayload = {
+  query: unknown
+  body: unknown
+  contentTypeHeader: string | undefined
+  fileNameHeader: string | undefined
+}
+
+export type ServiceScope = AuthorizedWorkbenchScope & { workbench: 'cy' }
+
+export type LoadedStudio = {
+  detail: BookDetailRecord
+  version: number
+  state: StudioState
+}
+
+export class BookStudioRuntime {
+  private readonly guard = new AccessGuard()
+
+  constructor(
+    private readonly workbench: WorkbenchAccessService,
+    readonly database: BookDatabaseService,
+    readonly platform: BookStudioPlatformService,
+    readonly renderer: BookStudioRenderer,
+    private readonly studioView: BookStudioViewService,
+  ) {}
+
+  input<T>(parsed: StudioParseResult<T>): T {
+    if (parsed.ok) return parsed.value
+    throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
+  }
+
+  callerOf(scope: ServiceScope): BookStudioCaller {
+    return { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+  }
+
+  async loaded(store: BookStore, scope: ServiceScope, bookId: string): Promise<LoadedStudio> {
+    const detail = await store.detail(bookScopeOf(scope), bookId)
+    if (!detail) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    const row = await store.studio(bookScopeOf(scope), bookId)
+    return { detail, version: row?.version ?? 0, state: row?.state ?? emptyStudioState() }
+  }
+
+  draftIndex(state: StudioState, draftId: string): number {
+    if (!isStudioDraftId(draftId)) throw new BookError('BOOK_DRAFT_NOT_FOUND', '制作任务不存在。')
+    const index = state.drafts.findIndex((entry) => entry.id === draftId)
+    if (index < 0) throw new BookError('BOOK_DRAFT_NOT_FOUND', '制作任务不存在。')
+    return index
+  }
+
+  async save(
+    store: BookStore,
+    scope: ServiceScope,
+    loaded: LoadedStudio,
+    state: StudioState,
+    now: Date,
+  ): Promise<LoadedStudio> {
+    const next: StudioState = { ...state, updatedAt: now.toISOString() }
+    const version = await store.saveStudio(bookScopeOf(scope), loaded.detail.book.id, loaded.version, next)
+    return { detail: loaded.detail, version, state: next }
+  }
+
+  async respond(scope: ServiceScope, loaded: LoadedStudio): Promise<AccessResult> {
+    const book = await this.studioView.view(scope, loaded.detail, {
+      version: loaded.version,
+      state: loaded.state,
+    })
+    return { status: 200, body: { status: 'ok', book } }
+  }
+
+  audit(scope: ServiceScope, action: string, bookId: string, detail?: Record<string, unknown>): void {
+    this.guard.log('books.audit', {
+      outcome: 'ok',
+      action,
+      userId: scope.userId,
+      workspaceId: scope.workspaceId,
+      workbench: scope.workbench,
+      bookId,
+      ...detail,
+    })
+  }
+
+  requireBookId(bookId: string): void {
+    if (isBookId(bookId)) return
+    throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+  }
+
+  async withScope<T extends AccessResult>(
+    route: BookStudioRoute,
+    action: string,
+    writable: boolean,
+    operation: (scope: ServiceScope) => Promise<T>,
+  ): Promise<T> {
+    const authorized = await this.workbench.authorizeScope(
+      route.workspaceId,
+      route.workbench,
+      route.cookieHeader,
+      action,
+      writable,
+    )
+    if (authorized.workbench !== 'cy') {
+      this.guard.deny(
+        action,
+        'book_workbench_forbidden',
+        {
+          userId: authorized.userId,
+          workspaceId: authorized.workspaceId,
+          workbench: authorized.workbench,
+        },
+        { code: 'BOOK_WORKBENCH_FORBIDDEN', message: '图书仅属于 CY 工作台', status: 403 },
+      )
+    }
+    const scope: ServiceScope = { ...authorized, workbench: 'cy' }
+    try {
+      return await operation(scope)
+    } catch (error) {
+      if (!(error instanceof BookError)) throw error
+      const failure = bookFailureByCode[error.code]
+      return this.guard.deny(
+        action,
+        'book_rule',
+        {
+          userId: scope.userId,
+          workspaceId: scope.workspaceId,
+          workbench: scope.workbench,
+          code: error.code,
+        },
+        { code: error.code, status: failure.status, message: error.message || failure.message },
+      )
+    }
+  }
+}
