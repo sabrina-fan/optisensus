@@ -168,6 +168,9 @@ const JOB_TAILS: Readonly<Record<string, Omit<StudioRoute, 'suffix'>>> = {
   'preview-links': { kind: 'json', allowPost: true },
   'preview-links/refresh': { kind: 'json', allowPost: true },
   'preview-revoke': { kind: 'json', allowPost: true },
+  authorization: { kind: 'json', allowPost: true },
+  cancel: { kind: 'json', allowPost: true },
+  retry: { kind: 'json', allowPost: true },
 }
 
 function previewRoute(base: string, jobId: string, tailParts: readonly string[]): ProxyTarget | undefined {

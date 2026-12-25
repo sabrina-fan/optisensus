@@ -4,16 +4,16 @@ import { cancelIfRequested, syncExecution } from './task-execution.js'
 import { reconcileInternal } from './task-reconcile.js'
 import { cancelStateSettled, ensureOutbox, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 import { releaseBudgetInTx } from './task-usage.js'
+import { isTerminalConflictFrozen } from './task-terminal-guard.js'
 
-async function recordCancelIgnored(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+async function recordCancelIgnored(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  now: Date,
+  reason = 'terminal',
+): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.cancel_ignored',
-      { reason: 'terminal', status: task.status },
-      now,
-    )
+    await tx.insertEvent(runtime.scope, task.id, 'task.cancel_ignored', { reason, status: task.status }, now)
   })
 }
 
@@ -101,6 +101,10 @@ async function continueRequestedCancel(
 }
 
 export async function performCancel(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  if (isTerminalConflictFrozen(task)) {
+    await recordCancelIgnored(runtime, task, now, 'terminal_conflict')
+    return
+  }
   if (isTerminalTaskStatus(task.status)) {
     await recordCancelIgnored(runtime, task, now)
     return

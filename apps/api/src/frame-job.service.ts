@@ -7,6 +7,10 @@ import { MAX_FRAME_ATTACHMENTS, frameIntentDigest, parseFrameJobInput } from './
 import type { FrameJobRoute } from './frame-job-route.js'
 import { frameJobView, isFrameJobTask, type FrameJobView } from './frame-job-view.js'
 import { FrameStudioService } from './frame-studio.service.js'
+import { recordJobAudit, type FrameJobContext } from './frame-job-audit.js'
+import { renewFrameAuthorization, retryFailedFrameJob } from './frame-job-actions.js'
+import { isTerminalConflictFrozen } from './task-terminal-guard.js'
+import { performCancel } from './task-cancel.js'
 import { IdentityService } from './identity.service.js'
 import { currentTraceId } from './observability-context.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
@@ -19,24 +23,12 @@ import { TASK_FAILURES, failure, requireTask, type TaskRuntime } from './task-se
 import type { TaskStore } from './task-store.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
-type FrameJobContext = {
-  readonly scope: TaskScope
-  readonly userId: string
-  readonly workbench: string
-  readonly projectVersion: number
-}
-
-type FrameJobAudit = {
-  readonly job: FrameJobView
-  readonly started: number
-  readonly replayed?: boolean
-}
-
 export type FrameJobStreamPlan = {
   readonly store: TaskStore
   readonly runtime: TaskRuntime
   readonly taskId: string
   readonly after: number
+  readonly stillAuthorized: () => Promise<boolean>
 }
 
 @Injectable()
@@ -139,50 +131,6 @@ export class FrameJobService {
     }
   }
 
-  private jobSummary(job: FrameJobView): Record<string, unknown> {
-    return {
-      taskKind: job.taskKind,
-      operation: job.operation,
-      status: job.status,
-      progress: job.progress,
-      executionStatus: job.executionStatus,
-      executionId: job.executionId,
-      usageId: job.usageId,
-      cancelRequested: job.cancelRequested,
-      authorizationState: job.source.authorizationState,
-    }
-  }
-
-  private async recordAudit(
-    context: FrameJobContext,
-    action: string,
-    task: TaskRecord,
-    audit: FrameJobAudit,
-  ): Promise<void> {
-    await this.observability.record({
-      scope: {
-        workspaceId: task.workspaceId,
-        ownerNamespace: task.ownerNamespace,
-        workbench: task.workbench,
-        projectId: task.projectId,
-      },
-      traceId: task.traceId,
-      category: 'audit',
-      action,
-      outcome: 'ok',
-      actorId: context.userId,
-      resourceType: 'task',
-      resourceId: task.id,
-      resourceVersion: task.version,
-      requestDigest: task.requestDigest,
-      resultSummary: {
-        ...this.jobSummary(audit.job),
-        ...(audit.replayed === undefined ? {} : { replayed: audit.replayed }),
-      },
-      durationMs: Date.now() - audit.started,
-    })
-  }
-
   private async requireFrameJobTask(store: TaskStore, scope: TaskScope, taskId: string): Promise<TaskRecord> {
     const task = await requireTask(store, scope, taskId)
     if (!isFrameJobTask(task)) failure('TASK_NOT_FOUND')
@@ -211,7 +159,11 @@ export class FrameJobService {
       failure('INTENT_CONFLICT')
     }
     const job = await this.viewOf(store, context.scope, existing.id)
-    await this.recordAudit(context, 'create_frame_job', existing, { job, started, replayed: true })
+    await recordJobAudit(this.observability, context, 'create_frame_job', existing, {
+      job,
+      started,
+      replayed: true,
+    })
     return {
       status: 200,
       body: {
@@ -253,7 +205,7 @@ export class FrameJobService {
         return this.replayOf(store, context, racedId, parsed.intentDigest, started)
       }
       const job = await this.viewOf(store, context.scope, result.task.id)
-      await this.recordAudit(context, 'create_frame_job', result.task, {
+      await recordJobAudit(this.observability, context, 'create_frame_job', result.task, {
         job,
         started,
         replayed: result.kind === 'replayed',
@@ -287,18 +239,96 @@ export class FrameJobService {
     }))
   }
 
+  private async cleanupTerminalConflict(
+    context: FrameJobContext,
+    store: TaskStore,
+    runtime: TaskRuntime,
+    task: TaskRecord,
+  ): Promise<TaskRecord> {
+    if (task.status !== 'cancelled' && !isTerminalConflictFrozen(task)) return task
+    await this.studio.recordCancellationCleanup(context.scope, task, runtime.gateway)
+    return this.requireFrameJobTask(store, context.scope, task.id)
+  }
+
   reconcileFrameJob(route: FrameJobRoute, jobId: string): Promise<AccessResult> {
     return this.withScope(route, 'reconcile_frame_job', true, async (context, store) => {
       const started = Date.now()
+      const runtime = this.runtimeOf(store, context.scope)
       const task = await this.requireFrameJobTask(store, context.scope, jobId)
-      await reconcileInternal(this.runtimeOf(store, context.scope), task.id)
-      const updated = await this.requireFrameJobTask(store, context.scope, task.id)
+      await reconcileInternal(runtime, task.id)
+      let updated = await this.requireFrameJobTask(store, context.scope, task.id)
+      updated = await this.cleanupTerminalConflict(context, store, runtime, updated)
       const job = await this.viewOf(store, context.scope, updated.id)
-      await this.recordAudit(context, 'reconcile_frame_job', updated, { job, started })
+      await recordJobAudit(this.observability, context, 'reconcile_frame_job', updated, { job, started })
       return {
         status: 200,
         body: { status: 'ok', job },
       }
+    })
+  }
+
+  renewFrameJob(route: FrameJobRoute, jobId: string, body: unknown): Promise<AccessResult> {
+    return this.withScope(route, 'renew_frame_job_authorization', true, async (context, store) => {
+      const started = Date.now()
+      const runtime = this.runtimeOf(store, context.scope)
+      await renewFrameAuthorization({
+        store,
+        scope: context.scope,
+        runtime,
+        studio: this.studio,
+        taskId: jobId,
+        actorId: context.userId,
+        body,
+      })
+      const updated = await this.requireFrameJobTask(store, context.scope, jobId)
+      const job = await this.viewOf(store, context.scope, updated.id)
+      await recordJobAudit(this.observability, context, 'renew_frame_job_authorization', updated, {
+        job,
+        started,
+      })
+      return { status: 200, body: { status: 'ok', job } }
+    })
+  }
+
+  retryFrameJob(route: FrameJobRoute, jobId: string, body: unknown): Promise<AccessResult> {
+    return this.withScope(route, 'retry_frame_job', true, async (context, store) => {
+      const started = Date.now()
+      const runtime = this.runtimeOf(store, context.scope)
+      const result = await retryFailedFrameJob({
+        store,
+        scope: context.scope,
+        runtime,
+        studio: this.studio,
+        taskId: jobId,
+        actorId: context.userId,
+        body,
+        projectVersion: context.projectVersion,
+      })
+      const updated = await this.requireFrameJobTask(store, context.scope, result.jobId)
+      const job = await this.viewOf(store, context.scope, updated.id)
+      await recordJobAudit(this.observability, context, 'retry_frame_job', updated, {
+        job,
+        started,
+        replayed: result.replayed,
+      })
+      return {
+        status: result.replayed ? 200 : 201,
+        body: { status: 'ok', replayed: result.replayed, job },
+      }
+    })
+  }
+
+  cancelFrameJob(route: FrameJobRoute, jobId: string): Promise<AccessResult> {
+    return this.withScope(route, 'cancel_frame_job', true, async (context, store) => {
+      const started = Date.now()
+      const runtime = this.runtimeOf(store, context.scope)
+      const task = await this.requireFrameJobTask(store, context.scope, jobId)
+      await performCancel(runtime, task, new Date())
+      let updated = await this.requireFrameJobTask(store, context.scope, jobId)
+      updated = await this.cleanupTerminalConflict(context, store, runtime, updated)
+      const job = await this.viewOf(store, context.scope, updated.id)
+      await recordJobAudit(this.observability, context, 'cancel_frame_job', updated, { job, started })
+      return { status: 200, body: { status: 'ok', job } }
     })
   }
 
@@ -343,11 +373,27 @@ export class FrameJobService {
     return this.withScope(route, 'stream_frame_job_events', false, async (context, store) => {
       const after = parseEventCursor(query, lastEventId)
       const task = await this.requireFrameJobTask(store, context.scope, jobId)
+      const streamRoute = {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action: 'stream_frame_job_events',
+      }
+      const userId = context.userId
       return {
         store,
         runtime: this.runtimeOf(store, context.scope),
         taskId: task.id,
         after,
+        stillAuthorized: async () => {
+          try {
+            const authorized = await this.workbench.authorizeProjectScope(streamRoute, false)
+            return authorized.userId === userId
+          } catch {
+            return false
+          }
+        },
       }
     })
   }

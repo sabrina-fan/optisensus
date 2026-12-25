@@ -2,7 +2,7 @@
 
 import type { StudioJobView } from '../../../../../../lib/frame-studio-api.ts'
 import styles from './frame-studio.module.css'
-import { statusLabel } from './frame-studio-workspace-model.ts'
+import { jobStatusLabel } from './frame-studio-workspace-model.ts'
 
 export type HistoryPanelProps = {
   jobs: readonly StudioJobView[]
@@ -63,7 +63,7 @@ function HistoryItem({
     >
       <div>
         <strong>
-          {job.jobId} · {statusLabel(job.status)}
+          {job.jobId} · {jobStatusLabel(job)}
         </strong>
         <span className={styles.mono}>
           版本 {job.source.versionId} · {meta.displayName} · 请求 {meta.requestPts} · 附{' '}

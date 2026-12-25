@@ -93,7 +93,7 @@ async function updateLocalAuthorization(
   })
 }
 
-async function recordRenewal(
+export async function recordRenewal(
   runtime: TaskRuntime,
   task: TaskRecord,
   input: AuthorizationInput,
@@ -151,6 +151,6 @@ export async function applyAuthorizationUpdate(
     return
   }
   const updatedTask: TaskRecord = { ...task, authorizationExpiresAt: input.expiresAt }
-  const result = await runtime.gateway.renew(updatedTask, input.expiresAt, task.localAttempts + 1)
+  const result = await runtime.gateway.renew(updatedTask, input.expiresAt, Math.max(1, task.localAttempts))
   await recordRenewal(runtime, task, input, result, now)
 }

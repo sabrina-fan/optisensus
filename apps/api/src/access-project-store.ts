@@ -2,6 +2,7 @@ import type { ConnectedBusinessClient } from '@optisensus/database'
 import { projectView } from './access-policy.js'
 
 export type ProjectSummary = { id: string; name: string; version: number; updatedAt: string }
+export type ProjectRouteScope = { id: string; ownerNamespace: string }
 
 type CreateProjectInput = {
   id: string
@@ -34,6 +35,18 @@ function projectReadOperations(businessClient: ConnectedBusinessClient) {
         where: { id: projectId, workspaceId, workbench, ownerNamespace },
       })
       return row ? projectView(row) : null
+    },
+    async projectRouteScope(
+      workspaceId: string,
+      workbench: string,
+      projectId: string,
+    ): Promise<ProjectRouteScope | null> {
+      const row = await businessClient.project.findFirst({
+        where: { id: projectId, workspaceId, workbench },
+      })
+      if (!row) return null
+      const owner = (row as Record<string, unknown>).ownerNamespace
+      return typeof owner === 'string' ? { id: projectView(row).id, ownerNamespace: owner } : null
     },
   }
 }

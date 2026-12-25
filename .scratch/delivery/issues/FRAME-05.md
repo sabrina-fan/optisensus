@@ -4,7 +4,9 @@
 
 **Blocked by:** FRAME-03、FRAME-04
 
-**Status:** ready-for-agent
+**Status:** done
+
+**验收证据**　evidence/FRAME-05.md
 
 **原任务归属**　CY-007/08、CY-007/10、CY-007/09
 
@@ -12,6 +14,6 @@
 
 ## 验收标准
 
-- [ ] [CY-007/08](../../cy-007-frame/issues/08-renew-access.md)　CY 用户在权限有效时自动恢复访问，终态失败由本人手动重试。Optisensus 的 SH-003 协调 tc-agent-runtime 的 MP-002～004。逐条核对链接内原验收标准。
-- [ ] [CY-007/10](../../cy-007-frame/issues/10-cancel-and-settle.md)　CY 用户能核实终态和预留释放。Optisensus 的 SH-003、素材持有与账本对照 tc-agent-runtime 的 MP-002～004 记录。逐条核对链接内原验收标准。
-- [ ] [CY-007/09](../../cy-007-frame/issues/09-access-revocation.md)　CY 合法成员可查看本单，越权者不能读图、收事件或取消。Optisensus 的 SH-002/003 和 tc-agent-runtime 的 MP-001～004 分别验证权限。逐条核对链接内原验收标准。
+- [x] [CY-007/08](../../cy-007-frame/issues/08-renew-access.md)　CY 用户在权限有效时自动恢复访问，终态失败由本人手动重试。Optisensus 的 SH-003 协调 tc-agent-runtime 的 MP-002～004。逐条核对链接内原验收标准。
+- [x] [CY-007/10](../../cy-007-frame/issues/10-cancel-and-settle.md)　CY 用户能核实终态和预留释放。Optisensus 的 SH-003、素材持有与账本对照 tc-agent-runtime 的 MP-002～004 记录。逐条核对链接内原验收标准。
+- [x] [CY-007/09](../../cy-007-frame/issues/09-access-revocation.md)　CY 合法成员可查看本单，越权者不能读图、收事件或取消。Optisensus 的 SH-002/003 和 tc-agent-runtime 的 MP-001～004 分别验证权限。逐条核对链接内原验收标准。

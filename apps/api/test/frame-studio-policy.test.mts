@@ -6,6 +6,7 @@ import { assertAttachmentPolicy } from './support/frame-studio-policy-attachment
 import { jpegBytes, pngBytes, webpBytes } from './support/frame-studio-policy-fixtures.mts'
 import { assertReadinessPolicy } from './support/frame-studio-policy-readiness-checks.mts'
 import { assertOutputVerificationPolicy } from './support/frame-studio-policy-verification-checks.mts'
+import { classifyCleanupObject } from '../src/frame-job-cleanup-policy.ts'
 
 test('图像信息解析：PNG/JPEG/WebP 尺寸、格式与拒绝原因', () => {
   assert.deepEqual(parseImageInfo(pngBytes(1920, 1080)), {
@@ -50,6 +51,10 @@ test('预览令牌：时限、篡改、过期与密钥配置', () => {
   const { token, payload } = issuePreviewToken(
     {
       jobId: 'tsk_1',
+      workspaceId: 'ws_1',
+      projectId: 'prj_1',
+      workbench: 'cy',
+      actorId: 'user-1',
       assetVersionId: 'av_1',
       outputObjectVersion: 'ov_1',
       nonce: 'nonce-12345678',
@@ -59,8 +64,13 @@ test('预览令牌：时限、篡改、过期与密钥配置', () => {
     secret,
   )
   assert.equal(payload.expiresAtMs - payload.issuedAtMs, 60_000)
+  assert.equal(payload.actorId, 'user-1')
+  assert.equal(payload.workspaceId, 'ws_1')
+  assert.equal(payload.projectId, 'prj_1')
+  assert.equal(payload.workbench, 'cy')
   const ok = verifyPreviewToken(token, secret, 'tsk_1', 10_000)
   assert.equal(ok.ok, true)
+  if (ok.ok) assert.equal(ok.payload.actorId, 'user-1')
   const tampered = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`
   assert.deepEqual(verifyPreviewToken(tampered, secret, 'tsk_1', 10_000), {
     ok: false,
@@ -78,4 +88,60 @@ test('预览令牌：时限、篡改、过期与密钥配置', () => {
     ok: false,
     code: 'PREVIEW_LINK_EXPIRED',
   })
+})
+
+test('取消清理分类：保留原片、已登记、持有与引用不明，仅隔离并清理迟到无引用临时文件', () => {
+  const base = { objectVersion: 'ov_1', registered: false, held: false, platformKnown: true }
+  assert.deepEqual(classifyCleanupObject({ ...base, role: 'source_original', retentionClass: 'temp' }), {
+    ...base,
+    role: 'source_original',
+    retentionClass: 'temp',
+    decision: 'retain',
+    retain: true,
+    cleanupEligible: false,
+    reason: 'source_original',
+  })
+  const registered = classifyCleanupObject({
+    ...base,
+    role: 'registered_output',
+    registered: true,
+    retentionClass: 'temp',
+  })
+  assert.equal(registered.decision, 'retain')
+  assert.equal(registered.reason, 'historical_registered')
+  assert.equal(registered.cleanupEligible, false)
+  const held = classifyCleanupObject({
+    ...base,
+    role: 'held_output',
+    held: true,
+    retentionClass: 'temp',
+  })
+  assert.equal(held.decision, 'retain')
+  assert.equal(held.reason, 'held_reference')
+  const unknownReference = classifyCleanupObject({
+    ...base,
+    role: 'late_output',
+    platformKnown: false,
+    retentionClass: 'temp',
+  })
+  assert.equal(unknownReference.decision, 'retain')
+  assert.equal(unknownReference.reason, 'unknown_reference')
+  const lateTemp = classifyCleanupObject({
+    ...base,
+    role: 'late_output',
+    retentionClass: 'temp',
+  })
+  assert.equal(lateTemp.decision, 'isolate_and_cleanup')
+  assert.equal(lateTemp.retain, false)
+  assert.equal(lateTemp.cleanupEligible, true)
+  assert.equal(lateTemp.reason, 'late_unreferenced_temp')
+  const lateResult = classifyCleanupObject({
+    ...base,
+    role: 'late_output',
+    retentionClass: 'result',
+  })
+  assert.equal(lateResult.decision, 'isolate')
+  assert.equal(lateResult.retain, true)
+  assert.equal(lateResult.cleanupEligible, false)
+  assert.equal(lateResult.reason, 'late_unregistered_retained')
 })

@@ -5,6 +5,10 @@ export const DEFAULT_PREVIEW_LINK_TTL_SECONDS = 30
 
 export type PreviewTokenPayload = {
   readonly jobId: string
+  readonly workspaceId: string
+  readonly projectId: string
+  readonly workbench: string
+  readonly actorId: string
   readonly assetVersionId: string
   readonly outputObjectVersion: string
   readonly issuedAtMs: number
@@ -44,14 +48,43 @@ function validWindow(issuedAtMs: number, expiresAtMs: number): boolean {
   return expiresAtMs > issuedAtMs && expiresAtMs - issuedAtMs <= MAX_PREVIEW_LINK_TTL_SECONDS * 1000
 }
 
+function validLabel(value: unknown): value is string {
+  return isText(value) && value.length > 0 && value.length <= 128
+}
+
+const LABEL_FIELDS = [
+  'jobId',
+  'workspaceId',
+  'projectId',
+  'workbench',
+  'actorId',
+  'assetVersionId',
+  'outputObjectVersion',
+] as const
+
+function validPayloadFields(row: Record<string, unknown>): boolean {
+  const labelsValid = LABEL_FIELDS.every((key) => validLabel(row[key]))
+  if (!labelsValid) return false
+  if (!validNonce(row.nonce)) return false
+  if (!validTimestamp(row.issuedAtMs) || !validTimestamp(row.expiresAtMs)) return false
+  return validWindow(row.issuedAtMs, row.expiresAtMs)
+}
+
 function parsePayload(value: unknown): PreviewTokenPayload | undefined {
   if (!isRecord(value)) return undefined
-  const { jobId, assetVersionId, outputObjectVersion, issuedAtMs, expiresAtMs, nonce } = value
-  if (!isText(jobId) || !isText(assetVersionId) || !isText(outputObjectVersion)) return undefined
-  if (!validNonce(nonce)) return undefined
-  if (!validTimestamp(issuedAtMs) || !validTimestamp(expiresAtMs)) return undefined
-  if (!validWindow(issuedAtMs, expiresAtMs)) return undefined
-  return { jobId, assetVersionId, outputObjectVersion, issuedAtMs, expiresAtMs, nonce }
+  if (!validPayloadFields(value)) return undefined
+  return {
+    jobId: value.jobId as string,
+    workspaceId: value.workspaceId as string,
+    projectId: value.projectId as string,
+    workbench: value.workbench as string,
+    actorId: value.actorId as string,
+    assetVersionId: value.assetVersionId as string,
+    outputObjectVersion: value.outputObjectVersion as string,
+    issuedAtMs: value.issuedAtMs as number,
+    expiresAtMs: value.expiresAtMs as number,
+    nonce: value.nonce as string,
+  }
 }
 
 export function previewTtlSeconds(raw: string | undefined): number {
@@ -64,6 +97,10 @@ export function previewTtlSeconds(raw: string | undefined): number {
 export function issuePreviewToken(
   input: {
     readonly jobId: string
+    readonly workspaceId: string
+    readonly projectId: string
+    readonly workbench: string
+    readonly actorId: string
     readonly assetVersionId: string
     readonly outputObjectVersion: string
     readonly nonce: string
@@ -76,6 +113,10 @@ export function issuePreviewToken(
   const ttl = Math.min(MAX_PREVIEW_LINK_TTL_SECONDS, Math.max(1, Math.floor(input.ttlSeconds)))
   const payload: PreviewTokenPayload = {
     jobId: input.jobId,
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    workbench: input.workbench,
+    actorId: input.actorId,
     assetVersionId: input.assetVersionId,
     outputObjectVersion: input.outputObjectVersion,
     issuedAtMs: input.nowMs,

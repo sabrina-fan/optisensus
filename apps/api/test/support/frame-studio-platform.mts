@@ -50,6 +50,8 @@ function platformStateOf(
     outputMutation: 'none',
     executionFaults: [],
     executionDelayMs: 0,
+    cancelHold: false,
+    submitDrops: [],
     eventSeq: 0,
     workerKey: createPrivateKey(privatePem),
   }
@@ -71,6 +73,19 @@ async function listenServer(server: Server): Promise<URL> {
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   return new URL(`http://127.0.0.1:${address.port}`)
+}
+
+function finishCancellation(state: PlatformState, executionId: string): boolean {
+  const execution = state.executions.get(executionId)
+  if (execution === undefined) return false
+  if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
+    return false
+  }
+  execution.status = 'cancelled'
+  execution.cancelRequested = true
+  execution.usageState = 'released'
+  appendEvent(execution, 'cancelled', { attemptId: null })
+  return true
 }
 
 function createPlatformApi(
@@ -102,6 +117,15 @@ function createPlatformApi(
     },
     setExecutionDelay(ms) {
       state.executionDelayMs = ms
+    },
+    setCancelHold(value) {
+      state.cancelHold = value
+    },
+    dropNextSubmit() {
+      state.submitDrops.push('before-persist')
+    },
+    finishCancellation(executionId) {
+      return finishCancellation(state, executionId)
     },
     appendEvent(executionId, type, payload) {
       const execution = state.executions.get(executionId)

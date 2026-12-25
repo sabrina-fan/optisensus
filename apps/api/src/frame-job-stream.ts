@@ -35,6 +35,34 @@ function eventChunk(seq: number, data: unknown): string {
   return `id: ${seq}\nevent: task\ndata: ${JSON.stringify(data)}\n\n`
 }
 
+async function writeTaskEvents(
+  plan: FrameJobStreamPlan,
+  reply: FastifyReply,
+  state: { stopped: boolean },
+  lastSeq: number,
+): Promise<{ readonly sent: boolean; readonly lastSeq: number }> {
+  const events = await plan.store.listEvents(plan.runtime.scope, plan.taskId, lastSeq)
+  let last = lastSeq
+  for (const event of events) {
+    if (state.stopped || !(await plan.stillAuthorized())) return { sent: false, lastSeq: last }
+    last = event.seq
+    if (!writeChunk(reply, eventChunk(event.seq, eventView(event)))) return { sent: false, lastSeq: last }
+  }
+  return { sent: true, lastSeq: last }
+}
+
+function writeTerminalEnd(reply: FastifyReply, task: TaskRecord, lastSeq: number): void {
+  writeChunk(
+    reply,
+    `event: end\ndata: ${JSON.stringify({
+      jobId: task.id,
+      status: task.status,
+      progress: task.progress,
+      nextAfter: lastSeq,
+    })}\n\n`,
+  )
+}
+
 async function streamEvents(
   plan: FrameJobStreamPlan,
   reply: FastifyReply,
@@ -43,24 +71,15 @@ async function streamEvents(
   const deadline = Date.now() + MAX_STREAM_MS
   let last = plan.after
   while (!state.stopped && Date.now() < deadline) {
-    const events = await plan.store.listEvents(plan.runtime.scope, plan.taskId, last)
-    for (const event of events) {
-      if (state.stopped) return
-      last = event.seq
-      if (!writeChunk(reply, eventChunk(event.seq, eventView(event)))) return
-    }
+    if (!(await plan.stillAuthorized())) return
+    const chunk = await writeTaskEvents(plan, reply, state, last)
+    last = chunk.lastSeq
+    if (!chunk.sent) return
     const task = await plan.store.findTask(plan.runtime.scope, plan.taskId)
     if (task === null) break
     if (streamShouldEnd(task)) {
-      writeChunk(
-        reply,
-        `event: end\ndata: ${JSON.stringify({
-          jobId: task.id,
-          status: task.status,
-          progress: task.progress,
-          nextAfter: last,
-        })}\n\n`,
-      )
+      if (!(await plan.stillAuthorized())) return
+      writeTerminalEnd(reply, task, last)
       return
     }
     await delay(POLL_MS)

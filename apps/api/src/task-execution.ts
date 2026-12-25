@@ -14,6 +14,7 @@ import {
 import type { TaskStore } from './task-store.js'
 import { recordLookupFailure } from './task-lookup-retry.js'
 import { releaseBudgetInTx, settleTaskUsage } from './task-usage.js'
+import { detectTerminalConflict, freezeTerminalConflict } from './task-terminal-guard.js'
 
 type AppendedEvent = { readonly type: string; readonly payload: unknown }
 type CollectedEvents = { progress: number; lastSeq: number; readonly appended: AppendedEvent[] }
@@ -354,6 +355,11 @@ export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now:
   }
   const execution = got.execution as ExecutionValue
   const eventsOutcome = await runtime.gateway.events(task, task.lastPlatformSeq)
+  const conflict = detectTerminalConflict(execution, eventsOutcome)
+  if (conflict !== undefined) {
+    await freezeTerminalConflict(runtime, task, execution, conflict, now)
+    return
+  }
   const collected = collectPlatformEvents(task, eventsOutcome)
   if (isTerminalExecution(execution.status)) {
     const effective = await applyTerminalGate(runtime, task, execution, collected, now)

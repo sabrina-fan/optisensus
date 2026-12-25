@@ -155,10 +155,15 @@ export function StudioResultColumn({ view }: { view: StudioWorkspaceView }) {
         events={jobs.events}
         preview={jobs.preview}
         previewBusy={jobs.previewBusy}
+        canWrite={view.canWrite}
+        lifecycleBusy={jobs.lifecycleBusy}
         onIssuePreview={view.flow.handlers.issuePreview}
         onRefreshPreview={view.flow.handlers.refreshPreview}
         onReloadPreview={view.flow.handlers.reloadPreview}
         onRevokePreview={view.flow.handlers.revokePreview}
+        onRenew={view.flow.handlers.renew}
+        onCancel={view.flow.handlers.cancel}
+        onRetry={view.flow.handlers.retry}
       />
       <HistoryPanel
         jobs={jobs.history}
