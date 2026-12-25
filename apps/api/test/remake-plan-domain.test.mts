@@ -1,0 +1,352 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  applyDepthToShots,
+  auditSpeechAnalysis,
+  changeoverForShot,
+  parseCreatePlanBody,
+  parsePatchPlanBody,
+  parseReviewShotBody,
+  shotDigestOf,
+  applyShotReview,
+  updatePlanShots,
+} from '../src/remake-plan/index.ts'
+import type { RemakeShot, RemakeSpeechAnalysisSnapshot } from '../src/remake-plan/types.ts'
+import type { DepthTrajectory } from '../src/depth/types.ts'
+
+function baseAnalysis(overrides: Partial<RemakeSpeechAnalysisSnapshot> = {}): RemakeSpeechAnalysisSnapshot {
+  return {
+    analysisId: 'spa_1',
+    status: 'succeeded',
+    durationMs: 3000,
+    silence: { noiseDb: -45, minDurationMs: 620, intervals: [{ beginMs: 1000, endMs: 1800 }], totalMs: 800 },
+    voice: {
+      source: 'model',
+      intervals: [
+        { beginMs: 0, endMs: 900 },
+        { beginMs: 1850, endMs: 2800 },
+      ],
+      totalMs: 1850,
+    },
+    localVoice: {
+      frameMs: 20,
+      energyDb: -40,
+      minVoiceMs: 160,
+      minSilenceMs: 250,
+      padMs: 60,
+      intervals: [
+        { beginMs: 0, endMs: 900 },
+        { beginMs: 1850, endMs: 2800 },
+      ],
+      totalMs: 1850,
+    },
+    voiceComparison: { overlapMs: 1850, cloudVoiceMs: 1850, localVoiceMs: 1850, consistent: true },
+    speechRate: {
+      value: 4.5,
+      spokenCharacters: 18,
+      effectiveMs: 2200,
+      excludedPauseMs: 800,
+      wordCount: 6,
+      timedWordCount: 6,
+    },
+    review: { required: false, reasons: [] },
+    ...overrides,
+  }
+}
+
+function makeShot(index: number, overrides: Partial<RemakeShot> = {}): RemakeShot {
+  const startFrame = index * 30
+  const endFrame = startFrame + 30
+  return {
+    index,
+    startFrame,
+    endFrame,
+    frames: 30,
+    transition: index === 0 ? 'cut' : 'dissolve',
+    transitionFrames: index === 0 ? 0 : 8,
+    direction: 'left',
+    camera: 'fixed',
+    amount: 100,
+    cameraKeys: [
+      [0, 0, 0, 1, 0],
+      [29, 0, 0, 1, 0],
+    ],
+    objectKeys: [
+      [0, 0, 0, 1, 0],
+      [29, 0, 0, 1, 0],
+    ],
+    mediaKeys: null,
+    activity: Array.from({ length: 30 }, () => 0.1),
+    flashes: [],
+    color: '#102030',
+    palette: ['#102030', '#f0f0f0'],
+    confidence: 0.92,
+    ocrText: [],
+    ocrBlocked: null,
+    source: {
+      kind: 'reference',
+      referenceId: 'rr_1',
+      assetId: 'asset_ref',
+      sourceVersionId: 'av_ref_v1',
+      sourceObjectVersion: 'av_ref_v1',
+      sha256: '1'.repeat(64),
+      startFrame,
+      endFrame,
+    },
+    replacement: null,
+    heading: `镜头 ${index + 1}`,
+    body: '',
+    hideText: false,
+    review: {
+      status: 'pending',
+      note: null,
+      confirmedVersion: null,
+      confirmedShotDigest: null,
+      reviewedByUserId: null,
+      reviewedAt: null,
+    },
+    ...overrides,
+  }
+}
+
+test('MP-006-V 人声区间审计：识别正常人声与短人声漏检', () => {
+  const normal = auditSpeechAnalysis(baseAnalysis())
+  assert.equal(normal.shortVoiceMissed, false)
+  assert.equal(normal.musicFalsePositive, false)
+  assert.equal(normal.noValidVoice, false)
+  assert.equal(normal.reviewRequired, false)
+  assert.equal(normal.speechRate, 4.5)
+
+  const shortMissed = auditSpeechAnalysis(
+    baseAnalysis({
+      voice: { source: 'model', intervals: [{ beginMs: 340, endMs: 540 }], totalMs: 200 },
+      localVoice: {
+        frameMs: 20,
+        energyDb: -40,
+        minVoiceMs: 250,
+        minSilenceMs: 250,
+        padMs: 0,
+        intervals: [],
+        totalMs: 0,
+      },
+      voiceComparison: { overlapMs: 0, cloudVoiceMs: 200, localVoiceMs: 0, consistent: false },
+      speechRate: {
+        value: null,
+        spokenCharacters: 2,
+        effectiveMs: null,
+        excludedPauseMs: 0,
+        wordCount: 1,
+        timedWordCount: 1,
+      },
+      review: { required: true, reasons: ['voice_evidence_mismatch', 'insufficient_spoken_characters'] },
+    }),
+  )
+  assert.equal(shortMissed.shortVoiceMissed, true)
+  assert.equal(shortMissed.musicFalsePositive, false)
+  assert.equal(shortMissed.reviewRequired, true)
+  assert.equal(shortMissed.speechRate, null)
+  assert.deepEqual(shortMissed.shortVoiceIntervals, [{ beginMs: 340, endMs: 540 }])
+})
+
+test('MP-006-V 人声区间审计：识别音乐误报与无字背景音', () => {
+  const musicFalsePositive = auditSpeechAnalysis(
+    baseAnalysis({
+      voice: { source: 'model', intervals: [], totalMs: 0 },
+      localVoice: {
+        frameMs: 20,
+        energyDb: -40,
+        minVoiceMs: 160,
+        minSilenceMs: 250,
+        padMs: 60,
+        intervals: [{ beginMs: 0, endMs: 2000 }],
+        totalMs: 2000,
+      },
+      voiceComparison: { overlapMs: 0, cloudVoiceMs: 0, localVoiceMs: 2000, consistent: false },
+      speechRate: {
+        value: null,
+        spokenCharacters: 0,
+        effectiveMs: null,
+        excludedPauseMs: 0,
+        wordCount: 0,
+        timedWordCount: 0,
+      },
+      review: { required: true, reasons: ['voice_evidence_mismatch', 'insufficient_spoken_characters'] },
+    }),
+  )
+  assert.equal(musicFalsePositive.musicFalsePositive, true)
+  assert.equal(musicFalsePositive.reviewRequired, true)
+  assert.equal(musicFalsePositive.speechRate, null)
+  assert.deepEqual(musicFalsePositive.musicRiskIntervals, [{ beginMs: 0, endMs: 2000 }])
+
+  const bgmConsistentNoWords = auditSpeechAnalysis(
+    baseAnalysis({
+      voice: { source: 'model', intervals: [{ beginMs: 0, endMs: 2000 }], totalMs: 2000 },
+      localVoice: {
+        frameMs: 20,
+        energyDb: -40,
+        minVoiceMs: 160,
+        minSilenceMs: 250,
+        padMs: 60,
+        intervals: [{ beginMs: 0, endMs: 2000 }],
+        totalMs: 2000,
+      },
+      voiceComparison: { overlapMs: 2000, cloudVoiceMs: 2000, localVoiceMs: 2000, consistent: true },
+      speechRate: {
+        value: null,
+        spokenCharacters: 0,
+        effectiveMs: null,
+        excludedPauseMs: 0,
+        wordCount: 0,
+        timedWordCount: 0,
+      },
+      review: { required: true, reasons: ['insufficient_spoken_characters'] },
+    }),
+  )
+  assert.equal(bgmConsistentNoWords.musicFalsePositive, true)
+  assert.equal(bgmConsistentNoWords.reviewRequired, true)
+})
+
+test('MP-006-V 人声区间审计：纯静音不输出虚假语速', () => {
+  const silence = auditSpeechAnalysis(
+    baseAnalysis({
+      voice: { source: 'model', intervals: [], totalMs: 0 },
+      localVoice: {
+        frameMs: 20,
+        energyDb: -40,
+        minVoiceMs: 160,
+        minSilenceMs: 250,
+        padMs: 60,
+        intervals: [],
+        totalMs: 0,
+      },
+      voiceComparison: { overlapMs: 0, cloudVoiceMs: 0, localVoiceMs: 0, consistent: true },
+      speechRate: {
+        value: null,
+        spokenCharacters: 0,
+        effectiveMs: null,
+        excludedPauseMs: 0,
+        wordCount: 0,
+        timedWordCount: 0,
+      },
+      review: { required: true, reasons: ['no_valid_voice'] },
+    }),
+  )
+  assert.equal(silence.noValidVoice, true)
+  assert.equal(silence.speechRate, null)
+  assert.equal(silence.reviewRequired, true)
+})
+
+test('替换单个镜头保留未替换镜头原版本引用，且仅清除被修改镜头的旧复核', () => {
+  const initial = [makeShot(0), makeShot(1), makeShot(2)]
+  const reviewed0 = applyShotReview(
+    initial[0]!,
+    { status: 'approved', note: 'OK' },
+    1,
+    'user_1',
+    '2026-12-25T00:00:00.000Z',
+  )
+  const reviewed1 = applyShotReview(
+    initial[1]!,
+    { status: 'approved', note: 'OK' },
+    1,
+    'user_1',
+    '2026-12-25T00:00:00.000Z',
+  )
+  const reviewed2 = applyShotReview(
+    initial[2]!,
+    { status: 'approved', note: 'OK' },
+    1,
+    'user_1',
+    '2026-12-25T00:00:00.000Z',
+  )
+  const v1 = [reviewed0, reviewed1, reviewed2]
+  const v2 = updatePlanShots(v1, [
+    {
+      index: 1,
+      replacement: {
+        assetId: 'asset_rep',
+        versionId: 'av_rep_v1',
+        objectVersion: 'av_rep_v1',
+        sha256: '2'.repeat(64),
+        contentType: 'image/png',
+        fileName: 'replace.png',
+        kind: 'image',
+      },
+      camera: 'push',
+      amount: 80,
+      transition: 'wipe',
+      transitionFrames: 6,
+      direction: 'right',
+    },
+  ])
+  assert.equal(v2[0]!.replacement, null)
+  assert.equal(v2[2]!.replacement, null)
+  assert.equal(v2[0]!.source.sourceVersionId, 'av_ref_v1')
+  assert.equal(v2[2]!.source.sourceVersionId, 'av_ref_v1')
+  assert.equal(v2[1]!.replacement?.versionId, 'av_rep_v1')
+  assert.equal(v2[0]!.review.status, 'approved')
+  assert.equal(v2[0]!.review.confirmedShotDigest, shotDigestOf(v2[0]!))
+  assert.equal(v2[2]!.review.status, 'approved')
+  assert.equal(v2[1]!.review.status, 'pending')
+  assert.equal(v2[1]!.review.confirmedShotDigest, null)
+})
+
+test('转场帧数按相邻较短镜头钳制，深度轨迹按帧匹配且不覆盖手动运镜', () => {
+  const shortShots = [
+    makeShot(0, { frames: 30 }),
+    makeShot(1, { frames: 10, startFrame: 30, endFrame: 40, transition: 'slide', transitionFrames: 25 }),
+  ]
+  assert.equal(changeoverForShot(shortShots, 0), undefined)
+  const clamped = changeoverForShot(shortShots, 1)
+  assert.deepEqual(clamped, { transition: 'slide', frames: 9, direction: 'left', mode: 'push' })
+
+  const trajectory: DepthTrajectory = {
+    algorithm: 'depth-centroid-v1',
+    sourceFrameCount: 60,
+    trackedFrames: 60,
+    frameIntervalMs: 33,
+    cameraCompensated: true,
+    keys: [
+      { frameIndex: 0, dx: 0, dy: 0, weight: 1, angle: 0 },
+      { frameIndex: 5, dx: 0.05, dy: 0.01, weight: 1, angle: 0 },
+      { frameIndex: 10, dx: 0.1, dy: 0.02, weight: 1, angle: 0 },
+      { frameIndex: 15, dx: 0.12, dy: 0.03, weight: 1, angle: 0 },
+      { frameIndex: 20, dx: 0.15, dy: 0.04, weight: 1, angle: 0 },
+      { frameIndex: 29, dx: 0.2, dy: 0.05, weight: 1, angle: 0 },
+      { frameIndex: 30, dx: 0.0, dy: 0.0, weight: 1, angle: 0 },
+      { frameIndex: 45, dx: 0.1, dy: 0.0, weight: 1, angle: 0 },
+      { frameIndex: 59, dx: 0.2, dy: 0.0, weight: 1, angle: 0 },
+    ],
+  }
+  const applied = applyDepthToShots(
+    [makeShot(0, { camera: 'follow', amount: 100 }), makeShot(1, { camera: 'fixed', amount: 100 })],
+    60,
+    trajectory,
+  )
+  assert.ok(applied[0]!.mediaKeys !== null && applied[0]!.mediaKeys.length === 6)
+  assert.equal(applied[1]!.mediaKeys, null)
+  const sparse = applyDepthToShots(
+    [makeShot(0, { camera: 'follow', amount: 100 }), makeShot(1, { camera: 'follow', amount: 100 })],
+    60,
+    trajectory,
+  )
+  assert.equal(sparse[1]!.mediaKeys, null)
+})
+
+test('严格输入校验拒绝宿主路径、身份篡改、非法转场与越界参数', () => {
+  assert.throws(() =>
+    parseCreatePlanBody({ requestKey: 'k1', referenceId: 'rr_1', name: 'x', localPath: '/etc/passwd' }),
+  )
+  assert.throws(() =>
+    parseCreatePlanBody({ requestKey: 'k1', referenceId: 'rr_1', name: 'x', ownerNamespace: 'ns_bad' }),
+  )
+  assert.throws(() => parsePatchPlanBody({ expectedVersion: 1, shots: [{ index: 0, transitionFrames: 99 }] }))
+  assert.throws(() => parseReviewShotBody({ status: 'invalid' }))
+  const ok = parseCreatePlanBody({
+    requestKey: 'plan-1',
+    referenceId: 'rr_1',
+    name: '合成复刻',
+    cuts: [30, 60],
+  })
+  assert.deepEqual(ok.cuts, [30, 60])
+})

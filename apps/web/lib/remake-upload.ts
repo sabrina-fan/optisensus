@@ -20,7 +20,6 @@ type PreparedFileResult =
   | { readonly ok: true; readonly file: PreparedReferenceFile }
   | { readonly ok: false; readonly error: RemakeFailure }
 
-type UploadTarget = { readonly workspaceId: string; readonly projectId: string }
 type UploadSession = {
   readonly assetsBase: string
   readonly uploadId: string
@@ -166,10 +165,20 @@ async function startReferenceUpload(
   return parseUploadTicket(started.payload, started.status)
 }
 
-async function completeReferenceUpload(
-  target: UploadTarget,
+export type UploadedAssetRef = {
+  readonly assetId: string
+  readonly versionId: string
+  readonly sha256: string
+  readonly contentType: string
+  readonly fileName: string
+  readonly kind: 'image' | 'video'
+}
+
+async function completeAssetUpload(
   session: UploadSession,
-): Promise<RemakeResult<RemakeImportOutcome>> {
+  file: PreparedReferenceFile,
+  category: 'image' | 'video',
+): Promise<RemakeResult<UploadedAssetRef>> {
   const completed = await requestJson(
     `${session.assetsBase}/uploads/${encodeURIComponent(session.uploadId)}/complete`,
     {
@@ -178,7 +187,7 @@ async function completeReferenceUpload(
       body: JSON.stringify({
         sha256: session.sha256,
         name: session.fileName,
-        category: 'video',
+        category,
         purpose: 'reference',
       }),
     },
@@ -191,14 +200,26 @@ async function completeReferenceUpload(
   if (completed.payload.status !== 'ok' || !assetId || !versionId) {
     return invalidResponse(completed.status)
   }
-  return importReference(target.workspaceId, target.projectId, { assetId, versionId })
+  return {
+    ok: true,
+    status: completed.status,
+    value: {
+      assetId,
+      versionId,
+      sha256: session.sha256,
+      contentType: file.contentType,
+      fileName: session.fileName,
+      kind: category,
+    },
+  }
 }
 
-export async function uploadReferenceVideo(
+export async function uploadAssetMedia(
   workspaceId: string,
   projectId: string,
   file: File,
-): Promise<RemakeResult<RemakeImportOutcome>> {
+  category: 'image' | 'video',
+): Promise<RemakeResult<UploadedAssetRef>> {
   const prepared = await prepareReferenceFile(file)
   if (!prepared.ok) return prepared
   const assetsBase = assetsBasePath(workspaceId, projectId)
@@ -206,13 +227,22 @@ export async function uploadReferenceVideo(
   if (!ticket.ok) return ticket
   const uploaded = await putUploadParts(ticket.value, prepared.file.bytes, prepared.file.contentType)
   if (!uploaded.ok) return uploaded
-  return completeReferenceUpload(
-    { workspaceId, projectId },
-    {
-      assetsBase,
-      uploadId: ticket.value.uploadId,
-      fileName: file.name,
-      sha256: prepared.file.sha256,
-    },
+  return completeAssetUpload(
+    { assetsBase, uploadId: ticket.value.uploadId, fileName: file.name, sha256: prepared.file.sha256 },
+    prepared.file,
+    category,
   )
+}
+
+export async function uploadReferenceVideo(
+  workspaceId: string,
+  projectId: string,
+  file: File,
+): Promise<RemakeResult<RemakeImportOutcome>> {
+  const uploaded = await uploadAssetMedia(workspaceId, projectId, file, 'video')
+  if (!uploaded.ok) return uploaded
+  return importReference(workspaceId, projectId, {
+    assetId: uploaded.value.assetId,
+    versionId: uploaded.value.versionId,
+  })
 }

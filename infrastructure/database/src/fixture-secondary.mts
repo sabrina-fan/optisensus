@@ -11,6 +11,9 @@ type SecondaryBusiness = JmFixtureRows & {
   assetDraftRenderRequests: Row[]
   remakeReferences: Row[]
   remakeFrameBases: Row[]
+  remakePlans: Row[]
+  remakePlanVersions: Row[]
+  remakeRuns: Row[]
   depthJobs: Row[]
   depthArtifacts: Row[]
   projectHandoffs: Row[]
@@ -29,6 +32,9 @@ export function secondaryBatchRows(batch: { business: SecondaryBusiness }): Reco
     'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
     'business.remake_references': batch.business.remakeReferences,
     'business.remake_frame_bases': batch.business.remakeFrameBases,
+    'business.remake_plans': batch.business.remakePlans,
+    'business.remake_plan_versions': batch.business.remakePlanVersions,
+    'business.remake_runs': batch.business.remakeRuns,
     'business.depth_jobs': batch.business.depthJobs,
     'business.depth_artifacts': batch.business.depthArtifacts,
     'business.project_handoffs': batch.business.projectHandoffs,

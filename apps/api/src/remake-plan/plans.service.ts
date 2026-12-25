@@ -1,0 +1,383 @@
+import { randomUUID } from 'node:crypto'
+import { Inject, Injectable } from '@nestjs/common'
+import { isUniqueViolation } from '../delivery-failures.js'
+import { RemakeDatabaseService } from '../remake-database.service.js'
+import { validateRemakeProbe } from '../remake-domain.js'
+import { RemakePlanAnalysisService } from './analysis.service.ts'
+import { applyShotReview, updatePlanShots } from './controls.ts'
+import { RemakePlanDatabaseService } from './database.service.ts'
+import { RemakePlanError } from './errors.ts'
+import { buildInitialPlan, reconciledStatusOf } from './plan-builders.ts'
+import { RemakePlanPlatformService } from './platform.service.ts'
+import {
+  parseAnalyzePlanBody,
+  parseCreatePlanBody,
+  parsePatchPlanBody,
+  parseReviewShotBody,
+} from './policy.ts'
+import { RemakePlanRunsService } from './runs.service.ts'
+import { planRequestHash, snapshotDigestOf } from './snapshot.ts'
+import type {
+  RemakePlanHttpScope,
+  RemakePlanRecord,
+  RemakePlanSnapshot,
+  RemakePlanVersionRecord,
+  RemakeShotPatch,
+} from './types.ts'
+import { detailView, planView } from './views.ts'
+import { auditSpeechAnalysis } from './voice-audit.ts'
+
+function optionalAnalysisArgs(input: {
+  cuts?: readonly number[]
+  depthJobId?: string | null
+  speechProfileKey?: string
+  ocrProfileKey?: string
+  speechOptions?: Record<string, unknown>
+}) {
+  return {
+    ...(input.cuts === undefined ? {} : { cuts: input.cuts }),
+    ...(input.depthJobId === undefined ? {} : { depthJobId: input.depthJobId }),
+    ...(input.speechProfileKey === undefined ? {} : { speechProfileKey: input.speechProfileKey }),
+    ...(input.ocrProfileKey === undefined ? {} : { ocrProfileKey: input.ocrProfileKey }),
+    ...(input.speechOptions === undefined ? {} : { speechOptions: input.speechOptions }),
+  }
+}
+
+@Injectable()
+export class RemakePlanService {
+  constructor(
+    @Inject(RemakePlanDatabaseService) private readonly database: RemakePlanDatabaseService,
+    @Inject(RemakeDatabaseService) private readonly references: RemakeDatabaseService,
+    @Inject(RemakePlanAnalysisService) private readonly analyzer: RemakePlanAnalysisService,
+    @Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService,
+    @Inject(RemakePlanRunsService) private readonly runs: RemakePlanRunsService,
+  ) {}
+
+  private scopeOnly(scope: RemakePlanHttpScope) {
+    return {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+      projectId: scope.projectId,
+    }
+  }
+
+  private async detailOf(
+    scope: RemakePlanHttpScope,
+    plan: RemakePlanRecord,
+    chosen?: RemakePlanVersionRecord,
+  ) {
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const versions = await store.listVersions(planScope, plan.id)
+    const version = chosen ?? (await store.findVersion(planScope, plan.id, plan.latestVersion))
+    if (!version) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划版本不存在')
+    const runViews = await this.runs.views(scope, await store.listRuns(planScope, plan.id))
+    return detailView({ plan, version, versions, runs: runViews })
+  }
+
+  private async loadLockedReference(scope: RemakePlanHttpScope, referenceId: string) {
+    const refStore = await this.references.store()
+    const reference = await refStore.findReference(this.scopeOnly(scope), referenceId)
+    if (!reference) throw new RemakePlanError('REMAKE_REFERENCE_NOT_FOUND', '参考片不存在或无权访问')
+    const checked = validateRemakeProbe(reference.probe, {
+      sourceVersionId: reference.sourceVersionId,
+      sourceObjectVersion: reference.sourceObjectVersion,
+    })
+    if (!checked.ok) {
+      throw new RemakePlanError(
+        checked.code === 'REMAKE_SOURCE_INDETERMINATE'
+          ? 'REMAKE_SOURCE_INDETERMINATE'
+          : 'REMAKE_MEDIA_INVALID',
+        '参考片源探测异常，无法生成复刻分镜',
+      )
+    }
+    return reference
+  }
+
+  async list(scope: RemakePlanHttpScope, referenceId?: string) {
+    const store = await this.database.store()
+    const plans = await store.listPlans(this.scopeOnly(scope), referenceId)
+    return { status: 200, body: { status: 'ok', plans: plans.map(planView) } }
+  }
+
+  async detail(scope: RemakePlanHttpScope, planId: string) {
+    const store = await this.database.store()
+    const plan = await store.findPlan(this.scopeOnly(scope), planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, plan)) } }
+  }
+
+  async create(scope: RemakePlanHttpScope, body: unknown) {
+    const input = parseCreatePlanBody(body)
+    const planScope = this.scopeOnly(scope)
+    const store = await this.database.store()
+    const requestHash = planRequestHash({
+      referenceId: input.referenceId,
+      name: input.name,
+      requireDepth: input.requireDepth,
+      ...(input.cuts === undefined ? {} : { cuts: input.cuts }),
+      ...(input.depthJobId === undefined ? {} : { depthJobId: input.depthJobId }),
+    })
+    const existing = await store.findPlanByRequestKey(planScope, input.requestKey)
+    if (existing) {
+      if (existing.requestHash !== requestHash) {
+        throw new RemakePlanError('REMAKE_PLAN_REQUEST_CONFLICT', '请求标识与已有复刻计划冲突')
+      }
+      return { status: 200, body: { status: 'ok', reused: true, ...(await this.detailOf(scope, existing)) } }
+    }
+    const reference = await this.loadLockedReference(scope, input.referenceId)
+    const analyzed = await this.analyzer.analyzeReference({
+      scope,
+      reference,
+      requireDepth: input.requireDepth,
+      ...optionalAnalysisArgs(input),
+    })
+    const { plan, version } = buildInitialPlan({
+      scope,
+      planScope,
+      reference,
+      parsed: input,
+      requestHash,
+      analyzed,
+    })
+    try {
+      await store.createPlanWithVersion(plan, version)
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
+      const raced = await store.findPlanByRequestKey(planScope, input.requestKey)
+      if (!raced) throw error
+      return { status: 200, body: { status: 'ok', reused: true, ...(await this.detailOf(scope, raced)) } }
+    }
+    return {
+      status: 201,
+      body: { status: 'ok', reused: false, ...(await this.detailOf(scope, plan, version)) },
+    }
+  }
+
+  private async resolveShotPatches(
+    scope: RemakePlanHttpScope,
+    patches: readonly RemakeShotPatch[] | undefined,
+  ): Promise<RemakeShotPatch[] | undefined> {
+    if (patches === undefined) return undefined
+    const actor = { ownerNamespace: scope.ownerNamespace, userId: scope.userId }
+    const resolved: RemakeShotPatch[] = []
+    for (const patch of patches) {
+      if (patch.replacement === undefined || patch.replacement === null) {
+        resolved.push(patch)
+        continue
+      }
+      const verified = await this.platform.verifyReplacement(actor, patch.replacement)
+      resolved.push({ ...patch, replacement: verified })
+    }
+    return resolved
+  }
+
+  async update(scope: RemakePlanHttpScope, planId: string, body: unknown) {
+    const input = parsePatchPlanBody(body)
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const plan = await store.findPlan(planScope, planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    if (plan.latestVersion !== input.expectedVersion) {
+      throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再试')
+    }
+    const current = await store.findVersion(planScope, planId, plan.latestVersion)
+    if (!current) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划版本不存在')
+    const resolvedPatches = await this.resolveShotPatches(scope, input.shots)
+    const nextName = input.name ?? plan.name
+    const nextShots =
+      resolvedPatches === undefined
+        ? current.snapshot.shots
+        : updatePlanShots(current.snapshot.shots, resolvedPatches)
+    const nextSnapshot: RemakePlanSnapshot = {
+      ...current.snapshot,
+      name: nextName,
+      ...(input.fontFamily === undefined ? {} : { fontFamily: input.fontFamily }),
+      ...(input.audio === undefined ? {} : { audio: input.audio }),
+      shots: nextShots,
+    }
+    const now = new Date().toISOString()
+    const version: RemakePlanVersionRecord = {
+      id: `rmv_${randomUUID()}`,
+      scope: planScope,
+      planId,
+      version: current.version + 1,
+      name: nextName,
+      snapshot: nextSnapshot,
+      snapshotDigest: snapshotDigestOf(nextSnapshot),
+      createdByUserId: scope.userId,
+      createdAt: now,
+    }
+    const updated = await store.appendVersion({
+      scope: planScope,
+      planId,
+      expectedVersion: input.expectedVersion,
+      name: nextName,
+      version,
+    })
+    if (!updated) throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再试')
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, updated, version)) } }
+  }
+
+  async reviewShot(scope: RemakePlanHttpScope, planId: string, shotIndexRaw: string, body: unknown) {
+    if (!/^\d{1,2}$/u.test(shotIndexRaw)) throw new RemakePlanError('REMAKE_SHOT_NOT_FOUND', '镜头序号无效')
+    const shotIndex = Number(shotIndexRaw)
+    const input = parseReviewShotBody(body)
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const plan = await store.findPlan(planScope, planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    const expectedVersion = input.expectedVersion ?? plan.latestVersion
+    if (plan.latestVersion !== expectedVersion) {
+      throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再复核')
+    }
+    const current = await store.findVersion(planScope, planId, plan.latestVersion)
+    if (!current) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划版本不存在')
+    if (shotIndex < 0 || shotIndex >= current.snapshot.shots.length) {
+      throw new RemakePlanError('REMAKE_SHOT_NOT_FOUND', '指定镜头不存在')
+    }
+    const now = new Date().toISOString()
+    const nextVersionNumber = current.version + 1
+    const nextShots = current.snapshot.shots.map((shot) =>
+      shot.index === shotIndex ? applyShotReview(shot, input, nextVersionNumber, scope.userId, now) : shot,
+    )
+    const nextSnapshot: RemakePlanSnapshot = { ...current.snapshot, shots: nextShots }
+    const version: RemakePlanVersionRecord = {
+      id: `rmv_${randomUUID()}`,
+      scope: planScope,
+      planId,
+      version: nextVersionNumber,
+      name: current.name,
+      snapshot: nextSnapshot,
+      snapshotDigest: snapshotDigestOf(nextSnapshot),
+      createdByUserId: scope.userId,
+      createdAt: now,
+    }
+    const updated = await store.appendVersion({
+      scope: planScope,
+      planId,
+      expectedVersion,
+      name: current.name,
+      version,
+    })
+    if (!updated) throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再复核')
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, updated, version)) } }
+  }
+
+  async reanalyze(scope: RemakePlanHttpScope, planId: string, body: unknown) {
+    const input = parseAnalyzePlanBody(body)
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const plan = await store.findPlan(planScope, planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    const current = await store.findVersion(planScope, planId, plan.latestVersion)
+    if (!current) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划版本不存在')
+    const reference = await this.loadLockedReference(scope, plan.referenceId)
+    const analyzed = await this.analyzer.analyzeReference({
+      scope,
+      reference,
+      requireDepth: input.requireDepth,
+      ...optionalAnalysisArgs(input),
+    })
+    const nextSnapshot: RemakePlanSnapshot = {
+      ...current.snapshot,
+      width: analyzed.width,
+      height: analyzed.height,
+      frames: analyzed.frames,
+      durationSeconds: analyzed.durationSeconds,
+      depth: analyzed.depth,
+      shots: analyzed.shots,
+    }
+    const version: RemakePlanVersionRecord = {
+      id: `rmv_${randomUUID()}`,
+      scope: planScope,
+      planId,
+      version: current.version + 1,
+      name: current.name,
+      snapshot: nextSnapshot,
+      snapshotDigest: snapshotDigestOf(nextSnapshot),
+      createdByUserId: scope.userId,
+      createdAt: new Date().toISOString(),
+    }
+    const updated = await store.appendVersion({
+      scope: planScope,
+      planId,
+      expectedVersion: current.version,
+      name: current.name,
+      version,
+      analysis: analyzed.analysis,
+      analysisStatus: analyzed.analysisStatus,
+      activeAnalysisId: analyzed.activeAnalysisId,
+      analysisError: null,
+      bumpGeneration: true,
+    })
+    if (!updated) throw new RemakePlanError('REMAKE_PLAN_VERSION_CONFLICT', '复刻计划已更新，请刷新后再分析')
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, updated, version)) } }
+  }
+
+  private async applyReconciledSpeech(
+    plan: RemakePlanRecord,
+    speech: Awaited<ReturnType<RemakePlanPlatformService['getSpeechAnalysis']>>,
+  ) {
+    const voiceAudit = speech.status === 'succeeded' ? auditSpeechAnalysis(speech) : null
+    const analysisStatus = reconciledStatusOf(speech.status, voiceAudit?.reviewRequired === true)
+    const nextAnalysis =
+      plan.analysis === null
+        ? null
+        : {
+            ...plan.analysis,
+            sound: { ...plan.analysis.sound, speech, voiceAudit },
+            notes: [...plan.analysis.notes, ...(voiceAudit?.notes ?? [])],
+          }
+    const analysisError =
+      speech.status === 'failed' ? { code: 'SPEECH_ANALYSIS_FAILED', message: '人声区间分析失败' } : null
+    return { analysisStatus, analysis: nextAnalysis, analysisError }
+  }
+
+  async reconcileAnalysis(scope: RemakePlanHttpScope, planId: string) {
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const plan = await store.findPlan(planScope, planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    if (plan.activeAnalysisId === null || plan.analysisStatus !== 'analyzing') {
+      return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, plan)) } }
+    }
+    const speech = await this.platform.getSpeechAnalysis(
+      { ownerNamespace: scope.ownerNamespace, userId: scope.userId },
+      plan.activeAnalysisId,
+    )
+    if (speech.status === 'normalizing' || speech.status === 'analyzing') {
+      return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, plan)) } }
+    }
+    const patch = await this.applyReconciledSpeech(plan, speech)
+    const saved = await store.updateAnalysisGuarded(planScope, planId, plan.analysisGeneration, patch, [
+      'pending',
+      'analyzing',
+    ])
+    const finalPlan = saved ?? (await store.findPlan(planScope, planId)) ?? plan
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, finalPlan)) } }
+  }
+
+  async cancelAnalysis(scope: RemakePlanHttpScope, planId: string) {
+    const store = await this.database.store()
+    const planScope = this.scopeOnly(scope)
+    const plan = await store.findPlan(planScope, planId)
+    if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
+    if (plan.activeAnalysisId !== null && plan.analysisStatus === 'analyzing') {
+      await this.platform
+        .cancelSpeechAnalysis(
+          { ownerNamespace: scope.ownerNamespace, userId: scope.userId },
+          plan.activeAnalysisId,
+        )
+        .catch(() => undefined)
+    }
+    const updated = await store.startNewAnalysis(planScope, planId, {
+      analysisStatus: 'cancelled',
+      activeAnalysisId: null,
+      analysisError: { code: 'ANALYSIS_CANCELLED', message: '人声区间分析已取消' },
+    })
+    const finalPlan = updated ?? (await store.findPlan(planScope, planId)) ?? plan
+    return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, finalPlan)) } }
+  }
+}

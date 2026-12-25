@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { probeMedia, type MediaContext } from '../src/popost/media-run.ts'
+import { resolveTools } from '../src/render/engine-support.ts'
+import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'
+import { cleanupSandboxScratch, createSandboxScratch } from '../src/render/scratch.ts'
+import {
+  analyzeNormalizedVideo,
+  auditRenderedMovie,
+  decodeAnalysisFrames,
+  normalizeWorkingVideo,
+} from '../src/remake-plan/motion.ts'
+import { frameAt } from '../src/remake-plan/motion-math.ts'
+import { renderReplicaMovie } from '../src/remake-plan/render-media.ts'
+import type { RemakePlanSnapshot } from '../src/remake-plan/types.ts'
+import {
+  generateReplacementPng,
+  generateSyntheticMultiShotMp4,
+} from './support/remake-plan-media-fixtures.mts'
+
+function makeCtx(scratch: Awaited<ReturnType<typeof createSandboxScratch>>): MediaContext {
+  const tools = resolveTools(undefined)
+  return {
+    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+    env: buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    }),
+    deadline: Date.now() + 60_000,
+  }
+}
+
+function meanPixelDiff(a: Uint8Array, b: Uint8Array): number {
+  let sum = 0
+  for (let i = 0; i < a.length; i += 1) sum += Math.abs(a[i]! - b[i]!)
+  return sum / a.length
+}
+
+function meanRgb(frame: Uint8Array): [number, number, number] {
+  let r = 0
+  let g = 0
+  let b = 0
+  const n = frame.length / 3
+  for (let i = 0; i < frame.length; i += 3) {
+    r += frame[i]!
+    g += frame[i + 1]!
+    b += frame[i + 2]!
+  }
+  return [r / n, g / n, b / n]
+}
+
+function buildMediaSnapshot(
+  analyzed: Awaited<ReturnType<typeof analyzeNormalizedVideo>>,
+): RemakePlanSnapshot {
+  const shots = analyzed.shots.map((shot) => {
+    if (shot.index === 0) return { ...shot, camera: 'push' as const, amount: 100 }
+    if (shot.index === 1) {
+      return {
+        ...shot,
+        transition: 'dissolve' as const,
+        transitionFrames: 8,
+        camera: 'left' as const,
+        amount: 100,
+        replacement: {
+          assetId: 'asset_rep',
+          versionId: 'av_rep_v1',
+          objectVersion: 'av_rep_v1',
+          sha256: 'b'.repeat(64),
+          contentType: 'image/png',
+          fileName: 'rep.png',
+          kind: 'image' as const,
+        },
+      }
+    }
+    return { ...shot, transition: 'wipe' as const, transitionFrames: 6, direction: 'right' as const }
+  })
+  return {
+    format: 'optisensus.remake-plan@1',
+    name: '媒体测试',
+    referenceId: 'rr_media',
+    sourceVersionId: 'av_ref_v1',
+    sourceObjectVersion: 'av_ref_v1',
+    sourceSha256: 'a'.repeat(64),
+    width: analyzed.width,
+    height: analyzed.height,
+    fps: 30,
+    frames: analyzed.frames,
+    durationSeconds: Number((analyzed.frames / 30).toFixed(3)),
+    fontFamily: 'Noto Sans CJK SC',
+    audio: { sound: 'original', volume: 100 },
+    depth: null,
+    shots,
+  }
+}
+
+async function prepareFixtureSnapshot(workDir: string, ctx: MediaContext) {
+  const rawPath = join(workDir, 'multi-raw.mp4')
+  const workingPath = join(workDir, 'multi-30.mp4')
+  const repPngPath = join(workDir, 'rep.png')
+  const shortMp4Path = join(workDir, 'short.mp4')
+  generateSyntheticMultiShotMp4(ctx.deps.ffmpegPath, rawPath)
+  generateReplacementPng(ctx.deps.ffmpegPath, repPngPath)
+  execFileSync(
+    ctx.deps.ffmpegPath,
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:s=320x180:d=0.4:r=30',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      shortMp4Path,
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], timeout: 15_000 },
+  )
+  const normalized = await normalizeWorkingVideo({ sourcePath: rawPath, outputPath: workingPath, ctx })
+  assert.equal(normalized.frames, 90)
+  assert.equal(normalized.hasAudio, true)
+  const analyzed = await analyzeNormalizedVideo({
+    video: normalized,
+    workDir,
+    ctx,
+    sourceMeta: {
+      referenceId: 'rr_media',
+      assetId: 'asset_ref',
+      sourceVersionId: 'av_ref_v1',
+      sourceObjectVersion: 'av_ref_v1',
+      sha256: 'a'.repeat(64),
+    },
+  })
+  assert.equal(analyzed.shots.length, 3)
+  assert.equal(analyzed.silent, false)
+  const snapshot = buildMediaSnapshot(analyzed)
+  return { normalized, snapshot, shots: snapshot.shots, repPngPath, shortMp4Path }
+}
+
+async function assertMotionAndTransition(input: {
+  snapshot: RemakePlanSnapshot
+  normalizedPath: string
+  repPngPath: string
+  workDir: string
+  ctx: MediaContext
+}) {
+  const { snapshot, normalizedPath, repPngPath, workDir, ctx } = input
+  const encoded = await renderReplicaMovie({
+    snapshot,
+    sourceVideoPath: normalizedPath,
+    hasSourceAudio: true,
+    replacementFiles: new Map([[1, repPngPath]]),
+    workDir,
+    ctx,
+  })
+  assert.equal(encoded.pages.length, 3)
+  const probed = await probeMedia(ctx, encoded.moviePath, true)
+  assert.equal(probed.video?.frameCount, 90)
+  assert.equal(probed.audio?.sampleRate, 48000)
+  assert.equal(probed.audio?.channels, 2)
+  const outRaw = await decodeAnalysisFrames(encoded.moviePath, workDir, ctx, 'verify-out')
+  assert.ok(meanPixelDiff(frameAt(outRaw, 2), frameAt(outRaw, 22)) > 5)
+  const shot1 = snapshot.shots[1]!
+  const midShot1 = frameAt(outRaw, shot1.startFrame + Math.floor(shot1.frames / 2))
+  assert.ok(meanPixelDiff(frameAt(outRaw, shot1.startFrame + 9), frameAt(outRaw, shot1.endFrame - 3)) > 3)
+  const [r, g, b] = meanRgb(midShot1)
+  assert.ok(r > 120 && b > 120 && r > g, `rgb=${r},${g},${b}`)
+  const blendMid = frameAt(outRaw, shot1.startFrame + 4)
+  assert.ok(
+    meanPixelDiff(blendMid, frameAt(outRaw, shot1.startFrame - 2)) > 5 &&
+      meanPixelDiff(blendMid, midShot1) > 5,
+  )
+  const audit = await auditRenderedMovie({
+    referencePath: normalizedPath,
+    moviePath: encoded.moviePath,
+    shots: snapshot.shots,
+    checkAudio: true,
+    workDir,
+    ctx,
+  })
+  assert.ok(audit.timing.length >= 2)
+  assert.ok(audit.audioMatch !== null && audit.audioMatch > 0.8)
+}
+
+async function assertStaticPush(input: {
+  snapshot: RemakePlanSnapshot
+  normalizedPath: string
+  repPngPath: string
+  workDir: string
+  ctx: MediaContext
+}) {
+  const pushShot = input.snapshot.shots[1]!
+  const pushSnapshot: RemakePlanSnapshot = {
+    ...input.snapshot,
+    shots: input.snapshot.shots.map((shot) =>
+      shot.index === 1 ? { ...shot, camera: 'push' as const, amount: 100 } : shot,
+    ),
+  }
+  const pushEncoded = await renderReplicaMovie({
+    snapshot: pushSnapshot,
+    sourceVideoPath: input.normalizedPath,
+    hasSourceAudio: true,
+    replacementFiles: new Map([[1, input.repPngPath]]),
+    workDir: input.workDir,
+    ctx: input.ctx,
+  })
+  const pushRaw = await decodeAnalysisFrames(pushEncoded.moviePath, input.workDir, input.ctx, 'verify-push')
+  assert.ok(
+    meanPixelDiff(frameAt(pushRaw, pushShot.startFrame + 9), frameAt(pushRaw, pushShot.endFrame - 3)) > 2,
+  )
+}
+
+async function assertShortVideoAndCancel(input: {
+  snapshot: RemakePlanSnapshot
+  normalizedPath: string
+  repPngPath: string
+  shortMp4Path: string
+  workDir: string
+  ctx: MediaContext
+}) {
+  const shortSnapshot: RemakePlanSnapshot = {
+    ...input.snapshot,
+    shots: input.snapshot.shots.map((shot) =>
+      shot.index === 1
+        ? {
+            ...shot,
+            replacement: {
+              ...shot.replacement!,
+              kind: 'video',
+              contentType: 'video/mp4',
+              fileName: 'short.mp4',
+            },
+          }
+        : shot,
+    ),
+  }
+  await assert.rejects(
+    () =>
+      renderReplicaMovie({
+        snapshot: shortSnapshot,
+        sourceVideoPath: input.normalizedPath,
+        hasSourceAudio: true,
+        replacementFiles: new Map([[1, input.shortMp4Path]]),
+        workDir: input.workDir,
+        ctx: input.ctx,
+      }),
+    (error: unknown) => error instanceof Error && 'code' in error && error.code === 'REMAKE_MEDIA_TOO_SHORT',
+  )
+  const aborted = new AbortController()
+  aborted.abort()
+  await assert.rejects(
+    () =>
+      renderReplicaMovie({
+        snapshot: input.snapshot,
+        sourceVideoPath: input.normalizedPath,
+        hasSourceAudio: true,
+        replacementFiles: new Map([[1, input.repPngPath]]),
+        workDir: input.workDir,
+        ctx: input.ctx,
+        signal: aborted.signal,
+      }),
+    (error: unknown) => error instanceof Error && 'code' in error && error.code === 'REMAKE_PLAN_CANCELLED',
+  )
+  await writeFile(join(input.workDir, 'copy.png'), await readFile(input.repPngPath))
+}
+
+async function assertStaticPushAndRejections(input: {
+  snapshot: RemakePlanSnapshot
+  normalizedPath: string
+  repPngPath: string
+  shortMp4Path: string
+  workDir: string
+  ctx: MediaContext
+}) {
+  await assertStaticPush(input)
+  await assertShortVideoAndCancel(input)
+}
+
+test('真实 FFmpeg：分镜识别、单镜替换、真实运镜与转场、音轨相关性及取消', async () => {
+  const scratch = await createSandboxScratch()
+  try {
+    const ctx = makeCtx(scratch)
+    const fixture = await prepareFixtureSnapshot(scratch.workDir, ctx)
+    await assertMotionAndTransition({
+      snapshot: fixture.snapshot,
+      normalizedPath: fixture.normalized.path,
+      repPngPath: fixture.repPngPath,
+      workDir: scratch.workDir,
+      ctx,
+    })
+    await assertStaticPushAndRejections({
+      snapshot: fixture.snapshot,
+      normalizedPath: fixture.normalized.path,
+      repPngPath: fixture.repPngPath,
+      shortMp4Path: fixture.shortMp4Path,
+      workDir: scratch.workDir,
+      ctx,
+    })
+  } finally {
+    await cleanupSandboxScratch(scratch)
+  }
+})

@@ -123,13 +123,86 @@ function fixtureFrameRow(seed: RemakeSeed, referenceId: string): Row {
   }
 }
 
+function fixturePlanRow(seed: RemakeSeed, referenceId: string, planId: string): Row {
+  return {
+    id: planId,
+    ...thresholdBase(seed),
+    referenceId,
+    requestKey: `fixture-plan-${seed.label}-1`,
+    requestHash: 'a'.repeat(64),
+    name: '合成复刻计划',
+    latestVersion: 1,
+    analysisStatus: 'ready',
+    analysisGeneration: 1,
+    activeAnalysisId: null,
+    analysisJson: { frames: 30, shots: [], sound: { hasAudio: false }, voiceAudit: null },
+    analysisErrorJson: null,
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+}
+
+function fixturePlanVersionRow(seed: RemakeSeed, planId: string): Row {
+  return {
+    id: `remake-plan-ver-${seed.label}-ic-1`,
+    ...thresholdBase(seed),
+    planId,
+    version: 1,
+    name: '合成复刻计划',
+    snapshotJson: { format: 'optisensus.remake-plan@1', name: '合成复刻计划', shots: [] },
+    snapshotDigest: 'b'.repeat(64),
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+  }
+}
+
+function fixtureRunRow(seed: RemakeSeed, planId: string): Row {
+  return {
+    id: `remake-run-${seed.label}-ic-1`,
+    ...thresholdBase(seed),
+    planId,
+    version: 1,
+    requestKey: `fixture-run-${seed.label}-1`,
+    requestHash: 'c'.repeat(64),
+    kind: 'preview',
+    engine: 'self',
+    status: 'queued',
+    attempt: 1,
+    cancelRequested: false,
+    snapshotDigest: 'b'.repeat(64),
+    planDigest: 'd'.repeat(64),
+    outputVersionId: null,
+    outputSha256: null,
+    outputBytes: null,
+    fileName: null,
+    contentType: null,
+    manifestJson: { format: 'optisensus.remake-preview@1', version: 1, kind: 'preview' },
+    reviewJson: null,
+    errorCode: null,
+    errorMessage: null,
+    startedAt: null,
+    completedAt: null,
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+}
+
 export function remakeFixtureRows(seed: RemakeSeed): {
   remakeReferences: Row[]
   remakeFrameBases: Row[]
+  remakePlans: Row[]
+  remakePlanVersions: Row[]
+  remakeRuns: Row[]
 } {
   const referenceId = `remake-ref-${seed.label}-ic-1`
+  const planId = `remake-plan-${seed.label}-ic-1`
   return {
     remakeReferences: [fixtureReferenceRow(seed, referenceId)],
     remakeFrameBases: [fixtureFrameRow(seed, referenceId)],
+    remakePlans: [fixturePlanRow(seed, referenceId, planId)],
+    remakePlanVersions: [fixturePlanVersionRow(seed, planId)],
+    remakeRuns: [fixtureRunRow(seed, planId)],
   }
 }

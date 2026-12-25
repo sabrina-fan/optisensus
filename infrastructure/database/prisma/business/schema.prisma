@@ -1567,6 +1567,94 @@ model RemakeFrameBase {
   @@schema("business")
 }
 
+model RemakePlan {
+  id                 String              @id
+  workspaceId        String              @map("workspace_id")
+  ownerNamespace     String              @map("owner_namespace")
+  workbench          String
+  projectId          String              @map("project_id")
+  referenceId        String              @map("reference_id")
+  requestKey         String              @map("request_key")
+  requestHash        String              @map("request_hash")
+  name               String
+  latestVersion      Int                 @default(1) @map("latest_version")
+  analysisStatus     String              @default("ready") @map("analysis_status")
+  analysisGeneration Int                 @default(1) @map("analysis_generation")
+  activeAnalysisId   String?             @map("active_analysis_id")
+  analysisJson       Json?               @map("analysis_json")
+  analysisErrorJson  Json?               @map("analysis_error_json")
+  createdByUserId    String              @map("created_by_user_id")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  versions           RemakePlanVersion[]
+  runs               RemakeRun[]
+
+  @@unique([workspaceId, ownerNamespace, projectId, requestKey], map: "remake_plans_scope_request_key")
+  @@index([workspaceId, ownerNamespace, projectId, referenceId, createdAt], map: "remake_plans_scope_reference_idx")
+  @@map("remake_plans")
+  @@schema("business")
+}
+
+model RemakePlanVersion {
+  id              String     @id
+  workspaceId     String     @map("workspace_id")
+  ownerNamespace  String     @map("owner_namespace")
+  workbench       String
+  projectId       String     @map("project_id")
+  planId          String     @map("plan_id")
+  version         Int
+  name            String
+  snapshotJson    Json       @map("snapshot_json")
+  snapshotDigest  String     @map("snapshot_digest")
+  createdByUserId String     @map("created_by_user_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  plan            RemakePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, version], map: "remake_plan_versions_plan_version_key")
+  @@index([workspaceId, ownerNamespace, projectId, planId, version], map: "remake_plan_versions_scope_idx")
+  @@map("remake_plan_versions")
+  @@schema("business")
+}
+
+model RemakeRun {
+  id              String     @id
+  workspaceId     String     @map("workspace_id")
+  ownerNamespace  String     @map("owner_namespace")
+  workbench       String
+  projectId       String     @map("project_id")
+  planId          String     @map("plan_id")
+  version         Int
+  requestKey      String     @map("request_key")
+  requestHash     String     @map("request_hash")
+  kind            String
+  engine          String
+  status          String     @default("queued")
+  attempt         Int        @default(1)
+  cancelRequested Boolean    @default(false) @map("cancel_requested")
+  snapshotDigest  String     @map("snapshot_digest")
+  planDigest      String     @map("plan_digest")
+  outputVersionId String?    @map("output_version_id")
+  outputSha256    String?    @map("output_sha256")
+  outputBytes     BigInt?    @map("output_bytes")
+  fileName        String?    @map("file_name")
+  contentType     String?    @map("content_type")
+  manifestJson    Json       @map("manifest_json")
+  reviewJson      Json?      @map("review_json")
+  errorCode       String?    @map("error_code")
+  errorMessage    String?    @map("error_message")
+  startedAt       DateTime?  @map("started_at")
+  completedAt     DateTime?  @map("completed_at")
+  createdByUserId String     @map("created_by_user_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  plan            RemakePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, requestKey], map: "remake_runs_plan_request_key")
+  @@index([workspaceId, ownerNamespace, projectId, planId, createdAt], map: "remake_runs_scope_plan_idx")
+  @@map("remake_runs")
+  @@schema("business")
+}
+
 model ProjectEditingRevision {
   id              String   @id
   workspaceId     String   @map("workspace_id")

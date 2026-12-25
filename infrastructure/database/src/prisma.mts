@@ -118,6 +118,9 @@ export type BusinessModels = {
   imageWorkflowItem: RecordDelegate
   remakeReference: RecordDelegate
   remakeFrameBase: RecordDelegate
+  remakePlan: RecordDelegate
+  remakePlanVersion: RecordDelegate
+  remakeRun: RecordDelegate
   depthJob: RecordDelegate
   depthArtifact: RecordDelegate
   scriptVideoCopy: RecordDelegate

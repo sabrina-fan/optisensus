@@ -511,3 +511,19 @@
   border: 1px solid #e7c98f;
   border-radius: 6px;
 }
+
+.replicaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.replicaPreview {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+  border-radius: 8px;
+  border: 1px solid #d6e0ea;
+}

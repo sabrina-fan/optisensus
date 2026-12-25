@@ -379,6 +379,27 @@
       "role": "canvas_app"
     },
     {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "remake_plans",
+      "model": "remakePlan",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "remake_plan_versions",
+      "model": "remakePlanVersion",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "remake_runs",
+      "model": "remakeRun",
+      "role": "canvas_app"
+    },
+    {
       "owner": "platform/books",
       "schema": "business",
       "table": "books",
@@ -798,6 +819,7 @@
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
       "apps/api/src/remake-store.ts",
+      "apps/api/src/remake-plan-store.ts",
       "apps/api/src/prompt-store-categories.ts",
       "apps/api/src/prompt-store-entries.ts",
       "apps/api/src/prompt-store-references.ts",

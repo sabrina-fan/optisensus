@@ -1,0 +1,92 @@
+import { randomUUID } from 'node:crypto'
+import type { RemakePlanAnalysisService } from './analysis.service.ts'
+import type { parseCreatePlanBody } from './policy.ts'
+import { REMAKE_PLAN_FORMAT, snapshotDigestOf } from './snapshot.ts'
+import type {
+  RemakePlanHttpScope,
+  RemakePlanRecord,
+  RemakePlanScope,
+  RemakePlanSnapshot,
+  RemakePlanVersionRecord,
+} from './types.ts'
+
+function buildInitialSnapshot(
+  reference: { id: string; sourceVersionId: string; sourceObjectVersion: string; sha256: string },
+  parsed: ReturnType<typeof parseCreatePlanBody>,
+  analyzed: Awaited<ReturnType<RemakePlanAnalysisService['analyzeReference']>>,
+): RemakePlanSnapshot {
+  return {
+    format: REMAKE_PLAN_FORMAT,
+    name: parsed.name,
+    referenceId: reference.id,
+    sourceVersionId: reference.sourceVersionId,
+    sourceObjectVersion: reference.sourceObjectVersion,
+    sourceSha256: reference.sha256,
+    width: analyzed.width,
+    height: analyzed.height,
+    fps: 30,
+    frames: analyzed.frames,
+    durationSeconds: analyzed.durationSeconds,
+    fontFamily: parsed.fontFamily,
+    audio: { sound: analyzed.analysis.sound.hasAudio ? 'original' : 'silent', volume: 100 },
+    depth: analyzed.depth,
+    shots: analyzed.shots,
+  }
+}
+
+export function buildInitialPlan(input: {
+  scope: RemakePlanHttpScope
+  planScope: RemakePlanScope
+  reference: {
+    id: string
+    assetId: string
+    sourceVersionId: string
+    sourceObjectVersion: string
+    sha256: string
+  }
+  parsed: ReturnType<typeof parseCreatePlanBody>
+  requestHash: string
+  analyzed: Awaited<ReturnType<RemakePlanAnalysisService['analyzeReference']>>
+}): { plan: RemakePlanRecord; version: RemakePlanVersionRecord } {
+  const now = new Date().toISOString()
+  const planId = `rmp_${randomUUID()}`
+  const snapshot = buildInitialSnapshot(input.reference, input.parsed, input.analyzed)
+  const plan: RemakePlanRecord = {
+    id: planId,
+    scope: input.planScope,
+    referenceId: input.reference.id,
+    requestKey: input.parsed.requestKey,
+    requestHash: input.requestHash,
+    name: input.parsed.name,
+    latestVersion: 1,
+    analysisStatus: input.analyzed.analysisStatus,
+    analysisGeneration: 1,
+    activeAnalysisId: input.analyzed.activeAnalysisId,
+    analysis: input.analyzed.analysis,
+    analysisError: null,
+    createdByUserId: input.scope.userId,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const version: RemakePlanVersionRecord = {
+    id: `rmv_${randomUUID()}`,
+    scope: input.planScope,
+    planId,
+    version: 1,
+    name: input.parsed.name,
+    snapshot,
+    snapshotDigest: snapshotDigestOf(snapshot),
+    createdByUserId: input.scope.userId,
+    createdAt: now,
+  }
+  return { plan, version }
+}
+
+export function reconciledStatusOf(
+  speechStatus: string,
+  reviewRequired: boolean,
+): 'ready' | 'flagged' | 'failed' | 'cancelled' {
+  if (speechStatus === 'cancelled') return 'cancelled'
+  if (speechStatus === 'failed') return 'failed'
+  return reviewRequired ? 'flagged' : 'ready'
+}

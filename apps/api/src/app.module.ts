@@ -83,6 +83,15 @@ import { PromptService } from './prompt-http.service.js'
 import { RemakeController } from './remake.controller.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { RemakeService } from './remake.service.js'
+import { RemakePlanAnalysisService } from './remake-plan/analysis.service.ts'
+import { RemakePlanContextService } from './remake-plan/context.service.ts'
+import { RemakePlanController } from './remake-plan/controller.ts'
+import { RemakePlanDatabaseService } from './remake-plan/database.service.ts'
+import { RemakePlanHttpService } from './remake-plan/http.service.ts'
+import { RemakePlanPlatformService } from './remake-plan/platform.service.ts'
+import { RemakePlanService } from './remake-plan/plans.service.ts'
+import { RemakePlanRenderer } from './remake-plan/renderer.service.ts'
+import { RemakePlanRunsService } from './remake-plan/runs.service.ts'
 import { DeliveryController } from './delivery.controller.js'
 import { DepthController } from './depth.controller.js'
 import { DepthDatabaseService } from './depth-database.service.js'
@@ -191,6 +200,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     LibraryController,
     TaskController,
     RemakeController,
+    RemakePlanController,
     ExecutorController,
     RenderSandboxController,
     FrameJobController,
@@ -262,6 +272,14 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TaskService,
     RemakeDatabaseService,
     RemakeService,
+    RemakePlanDatabaseService,
+    RemakePlanContextService,
+    RemakePlanPlatformService,
+    RemakePlanAnalysisService,
+    RemakePlanRenderer,
+    RemakePlanRunsService,
+    RemakePlanService,
+    RemakePlanHttpService,
     ExecutorDatabaseService,
     ExecutorService,
     RenderSandboxService,
