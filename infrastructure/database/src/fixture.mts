@@ -26,6 +26,7 @@ import { workflowFixtureRows } from './fixture-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
+import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -45,7 +46,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof workflowFixtureRows> &
   ReturnType<typeof editingFixtureRows> &
   ReturnType<typeof remakeFixtureRows> &
-  ReturnType<typeof animationFixtureRows>
+  ReturnType<typeof animationFixtureRows> &
+  ReturnType<typeof manuscriptFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -283,6 +285,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...editingFixtureRows(seed),
     ...remakeFixtureRows(seed),
     ...animationFixtureRows(seed),
+    ...manuscriptFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -347,6 +350,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,
+    'business.project_manuscript_revisions': batch.business.projectManuscriptRevisions,
     'business.executor_jobs': batch.business.executorJobs,
     ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,

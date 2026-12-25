@@ -36,6 +36,7 @@ export type BusinessModels = {
   projectEditingRevision: RecordDelegate
   projectAnimationSnapshot: RecordDelegate
   projectAnimationRender: RecordDelegate
+  projectManuscriptRevision: RecordDelegate
   asset: RecordDelegate
   assetUploadIntent: RecordDelegate
   assetVersionLink: RecordDelegate
