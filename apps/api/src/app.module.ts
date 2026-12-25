@@ -87,6 +87,9 @@ import { GalleryTemplateService } from './gallery-template.service.js'
 import { ExtensionsService } from './extensions/extensions.service.js'
 import { IdentityController } from './identity.controller.js'
 import { IdentityService } from './identity.service.js'
+import { ImageWorkflowController } from './image-workflow.controller.js'
+import { ImageWorkflowDatabaseService } from './image-workflow-database.service.js'
+import { ImageWorkflowService } from './image-workflow.service.js'
 import { ImportsController } from './imports.controller.js'
 import { ImportsDatabaseService } from './imports-database.service.js'
 import { ImportsService } from './imports.service.js'
@@ -165,6 +168,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ObservabilityController,
     JmController,
     WorkflowController,
+    ImageWorkflowController,
     ModelGatewayController,
     ModelConfigController,
     SpeechGatewayController,
@@ -239,6 +243,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     WorkflowTaskRunner,
     WorkflowAdvancer,
     WorkflowService,
+    ImageWorkflowDatabaseService,
+    ImageWorkflowService,
     ModelGatewayService,
     ModelConfigService,
     SpeechGatewayService,

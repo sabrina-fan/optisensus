@@ -106,6 +106,9 @@ export type BusinessModels = {
   workflowVersion: RecordDelegate
   workflowRun: RecordDelegate
   workflowStepRun: RecordDelegate
+  imageWorkflowBinding: RecordDelegate
+  imageWorkflowRun: RecordDelegate
+  imageWorkflowItem: RecordDelegate
   remakeReference: RecordDelegate
   remakeFrameBase: RecordDelegate
   depthJob: RecordDelegate

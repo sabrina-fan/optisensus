@@ -125,6 +125,15 @@ function ProjectLinks({
           </a>
         </>
       ) : null}
+      {workbench === 'ic' ? (
+        <a
+          className="detail-library-link"
+          href={`/workbench/ic/projects/${projectId}/image-workflows?workspaceId=${query}`}
+          data-testid="detail-image-workflows-link"
+        >
+          图片工作流
+        </a>
+      ) : null}
       {workbench === 'jm' ? (
         <a
           className="detail-library-link"

@@ -610,6 +610,27 @@
       "role": "workflows_app"
     },
     {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "image_workflow_bindings",
+      "model": "imageWorkflowBinding",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "image_workflow_runs",
+      "model": "imageWorkflowRun",
+      "role": "workflows_app"
+    },
+    {
+      "owner": "platform/workflows",
+      "schema": "business",
+      "table": "image_workflow_items",
+      "model": "imageWorkflowItem",
+      "role": "workflows_app"
+    },
+    {
       "owner": "platform/project",
       "schema": "business",
       "table": "project_reference_analyses",
@@ -709,7 +730,8 @@
       "apps/api/src/jm-store-outbox.ts"
     ],
     "platform/workflows": [
-      "apps/api/src/workflow-store.ts"
+      "apps/api/src/workflow-store.ts",
+      "apps/api/src/image-workflow-store.ts"
     ]
   },
   "boundaries": {

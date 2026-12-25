@@ -1869,3 +1869,87 @@ model ProjectManuscriptRevision {
   @@map("project_manuscript_revisions")
   @@schema("business")
 }
+
+model ImageWorkflowBinding {
+  id                   String   @id
+  workspaceId          String   @map("workspace_id")
+  ownerNamespace       String   @map("owner_namespace")
+  workbench            String
+  projectId            String   @map("project_id")
+  canvasId             String   @map("canvas_id")
+  nodeId               String   @map("node_id")
+  templateId           String   @map("template_id")
+  templateVersion      Int      @map("template_version")
+  templateName         String   @map("template_name")
+  templateSnapshotJson Json     @map("template_snapshot_json")
+  templateSnapshotHash String   @map("template_snapshot_hash")
+  configJson           Json     @map("config_json")
+  canvasVersion        Int      @map("canvas_version")
+  createdByUserId      String   @map("created_by_user_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "image_workflow_bindings_scope_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, canvasId, nodeId], map: "image_workflow_bindings_node_idx")
+  @@map("image_workflow_bindings")
+  @@schema("business")
+}
+
+model ImageWorkflowRun {
+  id                   String    @id
+  workspaceId          String    @map("workspace_id")
+  ownerNamespace       String    @map("owner_namespace")
+  workbench            String
+  projectId            String    @map("project_id")
+  bindingId            String    @map("binding_id")
+  canvasId             String    @map("canvas_id")
+  nodeId               String    @map("node_id")
+  templateId           String    @map("template_id")
+  templateVersion      Int       @map("template_version")
+  templateName         String    @map("template_name")
+  templateSnapshotJson Json      @map("template_snapshot_json")
+  templateSnapshotHash String    @map("template_snapshot_hash")
+  configJson           Json      @map("config_json")
+  canvasBaseVersion    Int       @map("canvas_base_version")
+  idempotencyKey       String    @map("idempotency_key")
+  requestHash          String    @map("request_hash")
+  status               String
+  total                Int
+  createdByUserId      String    @map("created_by_user_id")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @map("updated_at")
+  completedAt          DateTime? @map("completed_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, idempotencyKey], map: "image_workflow_runs_scope_idempotency_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "image_workflow_runs_scope_created_idx")
+  @@index([bindingId, createdAt], map: "image_workflow_runs_binding_created_idx")
+  @@map("image_workflow_runs")
+  @@schema("business")
+}
+
+model ImageWorkflowItem {
+  id                 String    @id
+  runId              String    @map("run_id")
+  workspaceId        String    @map("workspace_id")
+  ownerNamespace     String    @map("owner_namespace")
+  workbench          String
+  projectId          String    @map("project_id")
+  position           Int
+  label              String
+  variablesJson      Json      @map("variables_json")
+  prompt             String
+  parametersJson     Json      @map("parameters_json")
+  status             String
+  invocationId       String?   @map("invocation_id")
+  invocationMetaJson Json?     @map("invocation_meta_json")
+  resultJson         Json?     @map("result_json")
+  errorJson          Json?     @map("error_json")
+  submittedAt        DateTime? @map("submitted_at")
+  completedAt        DateTime? @map("completed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @map("updated_at")
+
+  @@unique([runId, position], map: "image_workflow_items_run_position_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, runId], map: "image_workflow_items_scope_run_idx")
+  @@map("image_workflow_items")
+  @@schema("business")
+}

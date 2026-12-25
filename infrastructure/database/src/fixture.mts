@@ -25,6 +25,7 @@ import {
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
+import { imageWorkflowFixtureRows } from './fixture-image-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
@@ -51,6 +52,7 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof jmFixtureRows> &
   ReturnType<typeof draftFixtureRows> &
   ReturnType<typeof workflowFixtureRows> &
+  ReturnType<typeof imageWorkflowFixtureRows> &
   ReturnType<typeof editingFixtureRows> &
   ReturnType<typeof remakeFixtureRows> &
   ReturnType<typeof animationFixtureRows> &
@@ -294,6 +296,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...draftFixtureRows(seed),
     ...jmFixtureRows(seed),
     ...workflowFixtureRows(seed),
+    ...imageWorkflowFixtureRows(seed),
     ...editingFixtureRows(seed),
     ...remakeFixtureRows(seed),
     ...animationFixtureRows(seed),
@@ -357,6 +360,9 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workflow_versions': batch.business.workflowVersions,
     'business.workflow_runs': batch.business.workflowRuns,
     'business.workflow_step_runs': batch.business.workflowStepRuns,
+    'business.image_workflow_bindings': batch.business.imageWorkflowBindings,
+    'business.image_workflow_runs': batch.business.imageWorkflowRuns,
+    'business.image_workflow_items': batch.business.imageWorkflowItems,
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,

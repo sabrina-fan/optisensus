@@ -31,4 +31,28 @@ export const WORKFLOW_OWNED_TABLES = [
     delegate: 'workflowStepRun',
     role: 'workflows_app',
   },
+  {
+    owner: 'platform/workflows',
+    schema: 'business',
+    table: 'image_workflow_bindings',
+    model: 'ImageWorkflowBinding',
+    delegate: 'imageWorkflowBinding',
+    role: 'workflows_app',
+  },
+  {
+    owner: 'platform/workflows',
+    schema: 'business',
+    table: 'image_workflow_runs',
+    model: 'ImageWorkflowRun',
+    delegate: 'imageWorkflowRun',
+    role: 'workflows_app',
+  },
+  {
+    owner: 'platform/workflows',
+    schema: 'business',
+    table: 'image_workflow_items',
+    model: 'ImageWorkflowItem',
+    delegate: 'imageWorkflowItem',
+    role: 'workflows_app',
+  },
 ] as const

@@ -1,0 +1,180 @@
+import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import type {
+  CanvasDetail,
+  CanvasSummary,
+  ImageWorkflowBinding,
+  ImageWorkflowRun,
+  WorkflowTemplateDetail,
+  WorkflowTemplateSummary,
+} from './image-workflow-types.ts'
+
+export class ImageWorkflowClientError extends Error {
+  override readonly name = 'ImageWorkflowClientError'
+  readonly code: string
+  readonly status: number
+
+  constructor(code: string, message: string, status: number) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+export function imageWorkflowBasePath(workspaceId: string, workbench: string, projectId: string): string {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${encodeURIComponent(workbench)}/projects/${encodeURIComponent(projectId)}/image-workflows`
+}
+
+export function workbenchTemplatesBasePath(workspaceId: string, workbench: string): string {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${encodeURIComponent(workbench)}/templates`
+}
+
+export function workbenchCanvasesBasePath(workspaceId: string, workbench: string): string {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${encodeURIComponent(workbench)}/canvases`
+}
+
+function postJson(body: unknown): RequestInit {
+  return {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+}
+
+async function requestObject(
+  path: string,
+  init: RequestInit | undefined,
+  fallback: string,
+): Promise<JsonRecord> {
+  const response = await fetch(path, {
+    ...init,
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+  const payload = await readJsonRecord(response)
+  if (!response.ok) {
+    const code = typeof payload?.code === 'string' ? payload.code : 'IMAGE_WORKFLOW_REQUEST_FAILED'
+    throw new ImageWorkflowClientError(code, safeErrorMessage(payload, fallback), response.status)
+  }
+  if (!payload) {
+    throw new ImageWorkflowClientError('IMAGE_WORKFLOW_RESPONSE_INVALID', fallback, response.status)
+  }
+  return payload
+}
+
+async function requestList(path: string, key: string, fallback: string): Promise<unknown[]> {
+  const payload = await requestObject(path, undefined, fallback)
+  const items = payload[key]
+  if (!Array.isArray(items)) {
+    throw new ImageWorkflowClientError('IMAGE_WORKFLOW_RESPONSE_INVALID', fallback, 200)
+  }
+  return items
+}
+
+function requiredField<T>(payload: JsonRecord, key: string, fallback: string): T {
+  const value = payload[key]
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ImageWorkflowClientError('IMAGE_WORKFLOW_RESPONSE_INVALID', fallback, 200)
+  }
+  return value as T
+}
+
+export async function fetchWorkflowTemplates(templatesBase: string): Promise<WorkflowTemplateSummary[]> {
+  const items = await requestList(`${templatesBase}?kind=workflow`, 'templates', '图片工作流模板列表加载失败')
+  return items as WorkflowTemplateSummary[]
+}
+
+export async function fetchTemplateVersion(
+  templatesBase: string,
+  templateId: string,
+  version: number,
+): Promise<WorkflowTemplateDetail> {
+  const query = `kind=workflow&version=${encodeURIComponent(String(version))}&purpose=historical`
+  const payload = await requestObject(
+    `${templatesBase}/${encodeURIComponent(templateId)}?${query}`,
+    undefined,
+    '图片工作流模板版本加载失败',
+  )
+  return requiredField<WorkflowTemplateDetail>(payload, 'template', '图片工作流模板版本响应异常')
+}
+
+export async function fetchWorkflowCanvases(canvasesBase: string): Promise<CanvasSummary[]> {
+  const items = await requestList(canvasesBase, 'canvases', '画布列表加载失败')
+  return items as CanvasSummary[]
+}
+
+export async function openWorkflowCanvas(canvasesBase: string, canvasId: string): Promise<CanvasDetail> {
+  const payload = await requestObject(
+    `${canvasesBase}/${encodeURIComponent(canvasId)}`,
+    undefined,
+    '画布详情加载失败',
+  )
+  return requiredField<CanvasDetail>(payload, 'canvas', '画布详情响应异常')
+}
+
+export async function fetchImageWorkflowBindings(base: string): Promise<ImageWorkflowBinding[]> {
+  const items = await requestList(`${base}/bindings`, 'bindings', '图片工作流绑定列表加载失败')
+  return items as ImageWorkflowBinding[]
+}
+
+export async function createImageWorkflowBinding(
+  base: string,
+  input: {
+    templateId: string
+    templateVersion: number
+    canvasId: string
+    nodeId: string
+    expectedCanvasVersion: number
+  },
+): Promise<ImageWorkflowBinding> {
+  const payload = await requestObject(`${base}/bindings`, postJson(input), '绑定图片工作流配置节点失败')
+  return requiredField<ImageWorkflowBinding>(payload, 'binding', '图片工作流绑定响应异常')
+}
+
+export async function fetchImageWorkflowRuns(base: string): Promise<ImageWorkflowRun[]> {
+  const items = await requestList(`${base}/runs`, 'runs', '图片工作流运行历史加载失败')
+  return items as ImageWorkflowRun[]
+}
+
+export async function createImageWorkflowRun(
+  base: string,
+  input: {
+    bindingId: string
+    idempotencyKey: string
+    items: { label?: string; variables: Record<string, string> }[]
+  },
+): Promise<{ replayed: boolean; run: ImageWorkflowRun }> {
+  const payload = await requestObject(`${base}/runs`, postJson(input), '批量运行图片工作流失败')
+  return {
+    replayed: payload.replayed === true,
+    run: requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流运行响应异常'),
+  }
+}
+
+export async function refreshImageWorkflowRun(base: string, runId: string): Promise<ImageWorkflowRun> {
+  const payload = await requestObject(
+    `${base}/runs/${encodeURIComponent(runId)}/refresh`,
+    postJson({}),
+    '刷新图片工作流运行失败',
+  )
+  return requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流刷新响应异常')
+}
+
+export async function checkImageWorkflowItem(
+  base: string,
+  runId: string,
+  itemId: string,
+): Promise<ImageWorkflowRun> {
+  const path = `${base}/runs/${encodeURIComponent(runId)}/items/${encodeURIComponent(itemId)}/check`
+  const payload = await requestObject(path, postJson({}), '查单图片工作流运行项失败')
+  return requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流查单响应异常')
+}
+
+export async function cancelImageWorkflowItem(
+  base: string,
+  runId: string,
+  itemId: string,
+): Promise<ImageWorkflowRun> {
+  const path = `${base}/runs/${encodeURIComponent(runId)}/items/${encodeURIComponent(itemId)}/cancel`
+  const payload = await requestObject(path, postJson({}), '取消图片工作流运行项失败')
+  return requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流取消响应异常')
+}
