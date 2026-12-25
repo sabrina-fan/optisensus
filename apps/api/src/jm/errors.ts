@@ -74,6 +74,12 @@ export type JmErrorCode =
   | 'JM_TOUR_PLAN_INVALID'
   | 'JM_TOUR_NOT_ENABLED'
   | 'JM_TOUR_NO_PENDING'
+  | 'JM_WATERMARK_LICENSE_REQUIRED'
+  | 'JM_WATERMARK_ERASE_FORBIDDEN'
+  | 'JM_COMPOSITION_NOT_FOUND'
+  | 'JM_COMPOSITION_MEDIA_INVALID'
+  | 'JM_COMPOSITION_FAILED'
+  | 'JM_COMPOSITION_ARCHIVE_FAILED'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
 
@@ -153,6 +159,12 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_TOUR_PLAN_INVALID: 400,
   JM_TOUR_NOT_ENABLED: 409,
   JM_TOUR_NO_PENDING: 409,
+  JM_WATERMARK_LICENSE_REQUIRED: 403,
+  JM_WATERMARK_ERASE_FORBIDDEN: 403,
+  JM_COMPOSITION_NOT_FOUND: 404,
+  JM_COMPOSITION_MEDIA_INVALID: 422,
+  JM_COMPOSITION_FAILED: 502,
+  JM_COMPOSITION_ARCHIVE_FAILED: 502,
 }
 
 export function jmFailureStatus(code: JmErrorCode): number {
@@ -191,6 +203,7 @@ export type JmStoreConflictReason =
   | 'segment_review_not_found'
   | 'review_conflict'
   | 'state_conflict'
+  | 'composition_conflict'
 
 export class JmStoreConflictError extends Error {
   override readonly name = 'JmStoreConflictError'
@@ -222,6 +235,7 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   segment_review_not_found: ['JM_SEGMENT_REVIEW_NOT_FOUND', '复核记录不存在或无权访问'],
   review_conflict: ['JM_STATE_INCONSISTENT', '片段复核状态异常，请重试'],
   state_conflict: ['JM_STATE_INCONSISTENT', '素材状态异常，请重试'],
+  composition_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
 }
 
 export function storeConflictAsJmError(error: JmStoreConflictError): JmError {

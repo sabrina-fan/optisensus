@@ -136,4 +136,12 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
     delegate: 'jmTourOperation',
     role: 'jm_app',
   },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_final_compositions',
+    model: 'JmFinalComposition',
+    delegate: 'jmFinalComposition',
+    role: 'jm_app',
+  },
 ] as const

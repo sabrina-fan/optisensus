@@ -144,9 +144,12 @@ import { JmController } from './jm.controller.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { JmAccess } from './jm-access.js'
 import { JmBudgetService } from './jm-budget.service.js'
+import { JmFinalCompositionController } from './jm-final-composition.controller.js'
 import { JmNarrationService } from './jm-narration.service.js'
 import { JmPromptService } from './jm-prompt.service.js'
 import { JmSegmentReviewController } from './jm-segment-review.controller.js'
+import { JmFinalCompositionService } from './jm-final-composition.service.js'
+import { JmRuntimeServices } from './jm-runtime-services.js'
 import { JmSegmentReviewService } from './jm-segment-review.service.js'
 import { JmTourService } from './jm-tour.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
@@ -226,6 +229,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ObservabilityController,
     JmController,
     JmBudgetController,
+    JmFinalCompositionController,
     JmSegmentReviewController,
     WorkflowController,
     ImageWorkflowController,
@@ -328,6 +332,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmTranscriptionService,
     JmSegmentReviewService,
     JmTourService,
+    JmFinalCompositionService,
+    JmRuntimeServices,
     WorkflowDatabaseService,
     WorkflowTaskRunner,
     WorkflowAdvancer,

@@ -38,6 +38,7 @@ import type {
   JmSegmentUploadRecord,
   JmSegmentVersionRecord,
 } from './jm/segment-types.js'
+import type { JmCreateFinalCompositionStoreInput, JmFinalCompositionRecord } from './jm/composition-types.js'
 import type { JmTourOperationRecord, JmTourRouteVersionRecord } from './jm/tour-records.js'
 import type { TourSettings } from './jm/tour/types.js'
 import type {
@@ -412,5 +413,7 @@ export type JmStore = {
   }>
   tourRouteVersionsFor(taskId: string, scope: JmProjectScope): Promise<JmTourRouteVersionRecord[]>
   tourOperationsFor(taskId: string, scope: JmProjectScope): Promise<JmTourOperationRecord[]>
+  finalCompositionsForTask(taskId: string, scope: JmProjectScope): Promise<JmFinalCompositionRecord[]>
+  createFinalComposition(input: JmCreateFinalCompositionStoreInput): Promise<JmFinalCompositionRecord>
   disconnect(): Promise<void>
 }

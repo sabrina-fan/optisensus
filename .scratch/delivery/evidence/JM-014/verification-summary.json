@@ -1,0 +1,167 @@
+{
+  "taskId": "jmt_b225fb48-c5ff-4d2f-a2fd-ff7abc1c069e",
+  "first": {
+    "compositionId": "jmc_f033bfb0-950b-4df2-b261-5248797f5051",
+    "versionNumber": 1,
+    "status": "current",
+    "statusLabel": "当前成片",
+    "isCurrent": true,
+    "historicalReason": null,
+    "historicalReasonLabel": null,
+    "staleSegments": [],
+    "sourceSegments": [
+      {
+        "index": 0,
+        "versionId": "jmv_46e419ed-d15b-4105-87a2-06f2d5421377",
+        "versionNumber": 1,
+        "fileName": "首段红4秒.mp4",
+        "contentType": "video/mp4",
+        "byteSize": 56403,
+        "sha256": "1488e3bc482fba56a639c280a3d062e4586433375393e96b63a974742f2faba5",
+        "durationSeconds": 4,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "frameCount": 96,
+        "hasAudio": true
+      },
+      {
+        "index": 1,
+        "versionId": "jmv_d974d691-232d-4093-8b26-649546caa016",
+        "versionNumber": 1,
+        "fileName": "第二段蓝4秒.mp4",
+        "contentType": "video/mp4",
+        "byteSize": 56403,
+        "sha256": "804f2a37c2ca1636d66105543c928628ef68f004a896e0aa0ba369ba7309ddf3",
+        "durationSeconds": 4,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "frameCount": 96,
+        "hasAudio": true
+      }
+    ],
+    "output": {
+      "fileName": "即梦成片-jmt_b225fb48-c5ff-4d2f-a2fd-ff7abc1c069e-v1.mp4",
+      "contentType": "video/mp4",
+      "byteSize": 206037,
+      "sha256": "d207be142331e80bda7ac9ff166b06eacb9166d06ddf3ebe6584e6725523f803",
+      "versionId": "av_79959ebd-94a2-4be2-8351-aec3fac01013",
+      "durationSeconds": 8,
+      "width": 720,
+      "height": 1280,
+      "fps": 24,
+      "frameCount": 192,
+      "videoCodec": "h264",
+      "pixelFormat": "yuv420p",
+      "audioCodec": "aac",
+      "audioChannels": 1,
+      "audioSampleRate": 44100
+    },
+    "asset": {
+      "assetId": "ast_df73a39a-553c-4cef-a7e6-e75489c7b711",
+      "linkId": "alv_38b9e4ae-2d52-4094-bd75-4c28c112b7ad",
+      "name": "即梦成片-JM-014 成片合成主流程-v1",
+      "category": "video",
+      "purpose": "output"
+    },
+    "archive": {
+      "archiveId": "arc_6be1710a-c90e-466b-a8de-b1d5f954eca1",
+      "itemId": "dit_12cff1a8-8e50-4ca6-aaa1-ce41f67c2493",
+      "archiveKey": "jm-final-jmc_f033bfb0-950b-4df2-b261-5248797f5051",
+      "archiveDate": "2026-12-25",
+      "status": "complete",
+      "manifestSha256": "cd3033b8559ab4097fe4b08a1badcced36e5ec659ef0ab697e778b3866b9d60a"
+    },
+    "license": {
+      "provider": "jimeng",
+      "officialWatermarkFree": true,
+      "watermarkErase": false,
+      "confirmedAt": "2026-12-25T10:15:18.359Z"
+    },
+    "createdAt": "2026-12-25T10:15:18.359Z"
+  },
+  "second": {
+    "compositionId": "jmc_78dad915-8f6f-479c-bead-f7cdf520aad7",
+    "versionNumber": 2,
+    "status": "current",
+    "statusLabel": "当前成片",
+    "isCurrent": true,
+    "historicalReason": null,
+    "historicalReasonLabel": null,
+    "staleSegments": [],
+    "sourceSegments": [
+      {
+        "index": 0,
+        "versionId": "jmv_46e419ed-d15b-4105-87a2-06f2d5421377",
+        "versionNumber": 1,
+        "fileName": "首段红4秒.mp4",
+        "contentType": "video/mp4",
+        "byteSize": 56403,
+        "sha256": "1488e3bc482fba56a639c280a3d062e4586433375393e96b63a974742f2faba5",
+        "durationSeconds": 4,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "frameCount": 96,
+        "hasAudio": true
+      },
+      {
+        "index": 1,
+        "versionId": "jmv_9ecbab1d-ac29-4f30-9135-f97d0f32fe68",
+        "versionNumber": 3,
+        "fileName": "第二段绿6秒冲突替换.mp4",
+        "contentType": "video/mp4",
+        "byteSize": 82105,
+        "sha256": "9f97b46e3532516d04344fd96db4ef599ca809d4f3ddbf3d4c269576c3f7992a",
+        "durationSeconds": 6,
+        "width": 720,
+        "height": 1280,
+        "fps": 24,
+        "frameCount": 144,
+        "hasAudio": true
+      }
+    ],
+    "output": {
+      "fileName": "即梦成片-jmt_b225fb48-c5ff-4d2f-a2fd-ff7abc1c069e-v2.mp4",
+      "contentType": "video/mp4",
+      "byteSize": 278426,
+      "sha256": "020dd7bfdf6e33be42ecc99e605d52360d412e662405e73b2bd0b780a4b089e2",
+      "versionId": "av_41392fc2-7400-4389-803e-f3ad9101c786",
+      "durationSeconds": 10,
+      "width": 720,
+      "height": 1280,
+      "fps": 24,
+      "frameCount": 240,
+      "videoCodec": "h264",
+      "pixelFormat": "yuv420p",
+      "audioCodec": "aac",
+      "audioChannels": 1,
+      "audioSampleRate": 44100
+    },
+    "asset": {
+      "assetId": "ast_e7a94b36-b570-497a-be2e-081f089c011e",
+      "linkId": "alv_c20bf711-f97f-41f1-b2f9-19ed5740ea9a",
+      "name": "即梦成片-JM-014 成片合成主流程-v2",
+      "category": "video",
+      "purpose": "output"
+    },
+    "archive": {
+      "archiveId": "arc_9f199314-dfbb-40cd-8ba8-8920611fea1a",
+      "itemId": "dit_e1ee4908-d33c-47d1-8744-ddbbe0bb37ed",
+      "archiveKey": "jm-final-jmc_78dad915-8f6f-479c-bead-f7cdf520aad7",
+      "archiveDate": "2026-12-25",
+      "status": "complete",
+      "manifestSha256": "3cad7ac4060bdf5f92a47de1130ca439e6804d26531e1342549bb3508bcf4078"
+    },
+    "license": {
+      "provider": "jimeng",
+      "officialWatermarkFree": true,
+      "watermarkErase": false,
+      "confirmedAt": "2026-12-25T10:15:21.290Z"
+    },
+    "createdAt": "2026-12-25T10:15:21.290Z"
+  },
+  "browserDownloadSha256": "020dd7bfdf6e33be42ecc99e605d52360d412e662405e73b2bd0b780a4b089e2",
+  "archiveDownloadSha256": "020dd7bfdf6e33be42ecc99e605d52360d412e662405e73b2bd0b780a4b089e2"
+}

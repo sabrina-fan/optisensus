@@ -1,4 +1,5 @@
 import { isIdentifier } from '../access-policy.js'
+import type { AssetStore } from '../asset-store.js'
 import type { ModelGatewayClient } from '../model-gateway.client.js'
 import type { PlatformMediaClient } from '../mp-003-client.js'
 import type { PlatformContext } from '../mp-003-contract.js'
@@ -14,6 +15,33 @@ import { libraryView, type JmLibraryView } from './views.js'
 export type JmScopeContext = { userId: string; scope: JmScope }
 export type JmProjectContext = { userId: string; scope: JmProjectScope }
 
+export type JmFinalArchiveItem = {
+  itemKey: string
+  kind: 'final'
+  fileName: string
+  contentType: string
+  byteSize: number
+  sha256: string
+  versionId: string
+}
+
+export type JmFinalArchiveRequest = {
+  userId: string
+  scope: JmProjectScope
+  archiveKey: string
+  archiveDate: string
+  item: JmFinalArchiveItem
+}
+
+export type JmFinalArchiveResult = {
+  archiveId: string
+  itemId: string
+  archiveKey: string
+  archiveDate: string
+  status: 'archiving' | 'partial_failure' | 'complete'
+  manifestSha256: string | null
+}
+
 export type JmOperationDeps = {
   store: JmStore
   platform: PlatformAssetsClient
@@ -22,6 +50,8 @@ export type JmOperationDeps = {
   tenantId: string
   models: ModelGatewayClient
   speech: SpeechGatewayClient
+  assets: () => Promise<AssetStore>
+  archiveFinal: (input: JmFinalArchiveRequest) => Promise<JmFinalArchiveResult>
   budget: () => Promise<TaskStore>
   traceId: string
   now: () => Date

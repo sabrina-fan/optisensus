@@ -4,6 +4,7 @@ import { AccessGuard } from './access-guard.js'
 import { IdentityConfigError } from './identity-config.js'
 import { IdentityService } from './identity.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
+import { JmRuntimeServices } from './jm-runtime-services.js'
 import { JmError, JmStoreConflictError, jmFailureStatus, storeConflictAsJmError } from './jm/errors.js'
 import type { JmOperationDeps, JmProjectContext, JmScopeContext } from './jm/ops-shared.js'
 import type { JmAllowedProjects } from './jm/types.js'
@@ -15,7 +16,6 @@ import { PlatformAssetsClient } from './platform-assets.client.js'
 import { createServiceToken } from './service-token.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
-import { TaskDatabaseService } from './task-database.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 export type JmLibraryRoute = {
@@ -34,7 +34,7 @@ export class JmAccess {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(AccessDatabaseService) private readonly access: AccessDatabaseService,
     @Inject(JmDatabaseService) private readonly database: JmDatabaseService,
-    @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
+    @Inject(JmRuntimeServices) private readonly runtime: JmRuntimeServices,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
@@ -84,7 +84,9 @@ export class JmAccess {
       tenantId: tokenConfig?.tenantId ?? '',
       models: new ModelGatewayClient(platform, tokenConfig),
       speech: new SpeechGatewayClient(platform, tokenConfig),
-      budget: () => this.tasks.store(),
+      assets: () => this.runtime.assets(),
+      archiveFinal: (input) => this.runtime.archiveFinal(input),
+      budget: () => this.runtime.budget(),
       traceId,
       now: () => new Date(),
     }

@@ -1,0 +1,337 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--os-color-border);
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.panelHead h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  margin: 0 0 3px;
+  color: var(--os-color-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.metaText {
+  margin: 0;
+  color: var(--os-color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.readonlyNote,
+.noticeBox {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.readonlyNote {
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border-color: var(--os-color-warning-border);
+}
+
+.noticeBox {
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+}
+
+.noticeOk,
+.noticeError {
+  margin: 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  border: 1px solid transparent;
+  border-radius: var(--os-radius-sm);
+}
+
+.noticeError {
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border-color: var(--os-color-danger-border);
+}
+
+.noticeOk {
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-color: var(--os-color-success-border);
+}
+
+.policyBox,
+.gateReady,
+.gateBlocked,
+.composeBox {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.policyBox p,
+.composeBox p {
+  margin: 0;
+}
+
+.policyBox ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.gateReady {
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-color: var(--os-color-success-border);
+}
+
+.gateBlocked {
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border-color: var(--os-color-warning-border);
+}
+
+.gateReady p,
+.gateBlocked p,
+.gateReady ul,
+.gateBlocked ul {
+  margin: 0;
+}
+
+.gateBlocked ul {
+  padding-left: 18px;
+}
+
+.gateHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gateHead h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.badge,
+.badgeOk,
+.badgeMuted {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.badge {
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+}
+
+.badgeOk {
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-color: var(--os-color-success-border);
+}
+
+.badgeMuted {
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-raised);
+}
+
+.segmentList {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.segmentRow {
+  margin: 0;
+  color: var(--os-color-text);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.compositionList {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.compositionCard,
+.compositionCardHistorical {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+}
+
+.compositionCardHistorical {
+  border-style: dashed;
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cardHead h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.badgeWarning {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  white-space: nowrap;
+}
+
+.detailLine {
+  margin: 0;
+  color: var(--os-color-text);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.subList {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--os-color-text);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.staleBox {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--os-color-warning);
+  background: var(--os-color-warning-bg);
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: var(--os-radius-sm);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.staleBox ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.primaryButton,
+.ghostButton,
+.smallButton {
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--os-radius-sm);
+  border: 1px solid var(--os-color-border);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.primaryButton {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--os-color-surface-raised);
+  background: var(--os-color-accent);
+  border-color: var(--os-color-accent);
+}
+
+.ghostButton {
+  padding: 7px 12px;
+  font-size: 12.5px;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+}
+
+.smallButton {
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+}
+
+.primaryButton:disabled,
+.ghostButton:disabled,
+.smallButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.licenseRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--os-color-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.player {
+  width: 100%;
+  max-height: 420px;
+  border-radius: var(--os-radius-sm);
+  background: #000;
+}

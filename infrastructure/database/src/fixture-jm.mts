@@ -1,4 +1,5 @@
 import { seedTourOperation, seedTourRouteVersion } from './fixture-jm-tour.mts'
+import { seedFinalComposition } from './fixture-jm-composition.mts'
 
 type Row = Record<string, unknown>
 
@@ -361,6 +362,7 @@ export type JmFixtureRows = {
   jmSegmentConfirmations: Row[]
   jmTourRouteVersions: Row[]
   jmTourOperations: Row[]
+  jmFinalCompositions: Row[]
 }
 
 export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
@@ -388,6 +390,7 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmSegmentConfirmations: [seedSegmentConfirmation(seed, ownerNamespace)],
     jmTourRouteVersions: [seedTourRouteVersion(seed, ownerNamespace)],
     jmTourOperations: [seedTourOperation(seed, ownerNamespace)],
+    jmFinalCompositions: [seedFinalComposition(seed, ownerNamespace)],
   }
 }
 
@@ -409,5 +412,6 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_segment_confirmations': business.jmSegmentConfirmations,
     'business.jm_tour_route_versions': business.jmTourRouteVersions,
     'business.jm_tour_operations': business.jmTourOperations,
+    'business.jm_final_compositions': business.jmFinalCompositions,
   }
 }

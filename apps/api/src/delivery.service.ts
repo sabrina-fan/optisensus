@@ -18,7 +18,16 @@ import {
   type DeliveryScope,
   type DeliveryWorkbench,
 } from './delivery/index.js'
+import { requireArchiveRecord, reusedArchiveResult } from './delivery/archive-support.js'
 import { DELIVERY_FAILURES, isUniqueViolation } from './delivery-failures.js'
+import {
+  existingFinalArchive,
+  finalArchiveCreateInput,
+  finalArchiveRequestHash,
+  finalArchiveResult,
+  type DeliveryFinalArchiveRequest,
+  type DeliveryFinalArchiveResult,
+} from './delivery/final-archive.js'
 import {
   grantTargetItem,
   grantView,
@@ -148,18 +157,6 @@ export class DeliveryService {
     )
   }
 
-  private async requireArchive(
-    store: DeliveryStore,
-    archiveId: string,
-    scope: DeliveryScope,
-  ): Promise<DeliveryArchiveRecord> {
-    const archive = isIdentifier(archiveId) ? await store.archiveById(archiveId, scope) : null
-    if (!archive) {
-      throw new DeliveryError('DELIVERY_ARCHIVE_NOT_FOUND', '交付归档不存在')
-    }
-    return archive
-  }
-
   private uploadDeps(context: DeliveryContext, store: DeliveryStore) {
     return {
       store,
@@ -179,22 +176,6 @@ export class DeliveryService {
     return uploadPendingItems(this.uploadDeps(context, store), archive, items)
   }
 
-  private async reusedResult(
-    store: DeliveryStore,
-    existing: DeliveryArchiveRecord,
-    requestHash: string,
-    scope: DeliveryScope,
-  ): Promise<AccessResult> {
-    if (existing.requestHash !== requestHash) {
-      throw new DeliveryError('DELIVERY_ARCHIVE_CONFLICT', '归档请求与已有归档冲突')
-    }
-    const items = await store.itemsFor(existing.id, scope)
-    return {
-      status: 200,
-      body: { status: 'ok', reused: true, archive: archiveView(existing, items) },
-    }
-  }
-
   async createArchive(route: DeliveryRoute, body: unknown): Promise<AccessResult> {
     const action = 'create_delivery_archive'
     return this.withScope(route, action, true, async (context) => {
@@ -207,7 +188,7 @@ export class DeliveryService {
       const store = await this.database.store()
       if (input.archiveKey !== undefined) {
         const existing = await store.archiveByKey(input.archiveKey, context.scope)
-        if (existing) return this.reusedResult(store, existing, input.requestHash, context.scope)
+        if (existing) return reusedArchiveResult(store, existing, input.requestHash, context.scope)
       }
       const archiveId = `arc_${randomUUID()}`
       let created: { archive: DeliveryArchiveRecord; items: DeliveryItemRecord[] }
@@ -228,7 +209,7 @@ export class DeliveryService {
       } catch (error) {
         if (input.archiveKey !== undefined && isUniqueViolation(error)) {
           const existing = await store.archiveByKey(input.archiveKey, context.scope)
-          if (existing) return this.reusedResult(store, existing, input.requestHash, context.scope)
+          if (existing) return reusedArchiveResult(store, existing, input.requestHash, context.scope)
         }
         throw error
       }
@@ -243,6 +224,34 @@ export class DeliveryService {
         body: { status: 'ok', archive: archiveView(outcome.archive, outcome.items) },
       }
     })
+  }
+
+  async archiveFinalVersion(input: DeliveryFinalArchiveRequest): Promise<DeliveryFinalArchiveResult> {
+    const context: DeliveryContext = { userId: input.userId, scope: input.scope }
+    const store = await this.database.store()
+    const existing = await existingFinalArchive(store, context.scope, input)
+    if (existing) return existing
+    const now = this.clock()
+    const ids = { archiveId: `arc_${randomUUID()}`, itemId: `dit_${randomUUID()}` }
+    const requestHash = finalArchiveRequestHash(input)
+    let created: { archive: DeliveryArchiveRecord; items: DeliveryItemRecord[] }
+    try {
+      created = await store.createArchive(
+        finalArchiveCreateInput(input, context.userId, ids, requestHash, now),
+      )
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new DeliveryError('DELIVERY_ARCHIVE_CONFLICT', '归档请求与已有归档冲突')
+      }
+      throw error
+    }
+    const outcome = await this.runUpload(context, store, created.archive, created.items)
+    this.audit(context, 'archive_jm_final_composition', outcome.archive.id, {
+      status: outcome.archive.status,
+      itemId: ids.itemId,
+      itemKey: input.item.itemKey,
+    })
+    return finalArchiveResult(outcome.archive, ids.itemId, input.archiveKey)
   }
 
   async listArchives(route: DeliveryRoute, query: unknown): Promise<AccessResult> {
@@ -263,7 +272,7 @@ export class DeliveryService {
     const action = 'read_delivery_archive'
     return this.withScope(route, action, false, async (context) => {
       const store = await this.database.store()
-      const archive = await this.requireArchive(store, archiveId, context.scope)
+      const archive = await requireArchiveRecord(store, archiveId, context.scope)
       const items = await store.itemsFor(archive.id, context.scope)
       return { status: 200, body: { status: 'ok', archive: archiveView(archive, items) } }
     })
@@ -273,7 +282,7 @@ export class DeliveryService {
     const action = 'read_delivery_manifest'
     return this.withScope(route, action, false, async (context) => {
       const store = await this.database.store()
-      const archive = await this.requireArchive(store, archiveId, context.scope)
+      const archive = await requireArchiveRecord(store, archiveId, context.scope)
       const items = await store.itemsFor(archive.id, context.scope)
       const view = archiveView(archive, items)
       if (view.manifest === null) {
@@ -291,7 +300,7 @@ export class DeliveryService {
     return this.withScope(route, action, true, async (context) => {
       void this.parse(parseEmptyBody(body), context, action)
       const store = await this.database.store()
-      const archive = await this.requireArchive(store, archiveId, context.scope)
+      const archive = await requireArchiveRecord(store, archiveId, context.scope)
       const items = await store.itemsFor(archive.id, context.scope)
       const outcome = await this.runUpload(context, store, archive, items)
       this.audit(context, action, outcome.archive.id, {
@@ -315,7 +324,7 @@ export class DeliveryService {
     archiveId: string,
     itemId: string,
   ): Promise<{ archive: DeliveryArchiveRecord; item: DeliveryItemRecord; view: DeliveryArchiveView }> {
-    const archive = await this.requireArchive(store, archiveId, context.scope)
+    const archive = await requireArchiveRecord(store, archiveId, context.scope)
     const items = await store.itemsFor(archive.id, context.scope)
     const item = grantTargetItem(items, itemId)
     if (!item) throw new DeliveryError('DELIVERY_ITEM_NOT_FOUND', '交付项不存在')

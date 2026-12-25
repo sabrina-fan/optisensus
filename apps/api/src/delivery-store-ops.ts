@@ -45,7 +45,7 @@ export async function createArchive(
             sha256: item.sha256,
             content: item.content,
             status: 'pending',
-            platformVersionId: null,
+            platformVersionId: item.platformVersionId ?? null,
             attempts: 0,
             lastErrorCode: null,
             createdAt: input.now,

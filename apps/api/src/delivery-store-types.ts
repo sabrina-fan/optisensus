@@ -1,7 +1,7 @@
 import type {
   DeliveryArchiveRecord,
+  DeliveryArchiveItemInput,
   DeliveryGrantRecord,
-  DeliveryItemInput,
   DeliveryItemRecord,
   DeliveryManifest,
   DeliveryScope,
@@ -15,7 +15,7 @@ export type DeliveryStore = {
     archiveKey?: string
     requestHash: string
     createdByUserId: string
-    items: Array<DeliveryItemInput & { id: string }>
+    items: Array<DeliveryArchiveItemInput & { id: string }>
     now: Date
   }): Promise<{ archive: DeliveryArchiveRecord; items: DeliveryItemRecord[] }>
   archiveById(id: string, scope: DeliveryScope): Promise<DeliveryArchiveRecord | null>

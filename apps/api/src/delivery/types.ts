@@ -43,6 +43,11 @@ export type DeliveryItemInput = {
   content: Buffer
 }
 
+export type DeliveryArchiveItemInput = Omit<DeliveryItemInput, 'content'> & {
+  content: Buffer | null
+  platformVersionId?: string
+}
+
 export type DeliveryArchiveRecord = {
   id: string
   workspaceId: string

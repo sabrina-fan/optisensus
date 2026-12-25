@@ -715,6 +715,13 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_final_compositions",
+      "model": "jmFinalComposition",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -990,7 +997,8 @@
       "apps/api/src/jm-store-segment-records.ts",
       "apps/api/src/jm-store-segment-guards.ts",
       "apps/api/src/jm-store-segment-reads.ts",
-      "apps/api/src/jm-store-tour.ts"
+      "apps/api/src/jm-store-tour.ts",
+      "apps/api/src/jm-store-compositions.ts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",

@@ -1,0 +1,148 @@
+import type { Dispatch, SetStateAction } from 'react'
+import { triggerBrowserDownload } from '../../../../../../lib/delivery-download.ts'
+import {
+  composeFinalVersion,
+  finalErrorInfo,
+  issueFinalCompositionReadGrant,
+} from '../../../../../../lib/jm-final-client.ts'
+import type { JmFinalCompositionsState } from '../../../../../../lib/jm-final-types.ts'
+
+export type FinalCompositionNotice = {
+  tone: 'ok' | 'error'
+  text: string
+  hint?: string
+}
+
+export type FinalCompositionPreview = {
+  compositionId: string
+  versionId: string
+  url: string
+}
+
+export type FinalCompositionRuntime = {
+  workspaceId: string
+  projectId: string
+  taskId: string
+  taskVersion: number
+  canWrite: boolean
+  busy: boolean
+  data: JmFinalCompositionsState | null
+  action: string | null
+  onChanged: () => void
+  setData: Dispatch<SetStateAction<JmFinalCompositionsState | null>>
+  setAction: (value: string | null) => void
+  setNotice: (notice: FinalCompositionNotice | null) => void
+  setPreview: Dispatch<SetStateAction<FinalCompositionPreview | null>>
+  setLicenseConfirmed: (value: boolean) => void
+}
+
+function composeBlocked(runtime: FinalCompositionRuntime): boolean {
+  return !runtime.canWrite || runtime.busy || runtime.action !== null
+}
+
+function composeFailureNotice(error: unknown): FinalCompositionNotice {
+  const info = finalErrorInfo(error)
+  const prefix =
+    info.code === 'JM_TASK_CONFLICT'
+      ? '合成前任务或片段已变化，请刷新后重试。'
+      : '失败不会替换当前成片，原有成片与历史版本均已保留。'
+  return {
+    tone: 'error',
+    text: `成片合成失败：${info.message}`,
+    hint: prefix,
+  }
+}
+
+export async function runComposeAction(runtime: FinalCompositionRuntime): Promise<void> {
+  if (composeBlocked(runtime)) return
+  const data = runtime.data
+  if (!data || !data.ready) {
+    runtime.setNotice({
+      tone: 'error',
+      text: '当前分段尚未全部通过复核或人工确认，不能合成成片。',
+    })
+    return
+  }
+  runtime.setAction('compose')
+  runtime.setNotice(null)
+  try {
+    const result = await composeFinalVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, {
+      expectedVersion: runtime.taskVersion,
+      licenseAuthorized: true,
+      watermarkErase: false,
+    })
+    runtime.setData(result.state)
+    runtime.setLicenseConfirmed(false)
+    runtime.setNotice({
+      tone: 'ok',
+      text: `已生成成片 v${result.composition.versionNumber}（${result.composition.output.durationSeconds.toFixed(1)} 秒），已写入项目资产并完成归档。`,
+    })
+    runtime.onChanged()
+  } catch (cause: unknown) {
+    runtime.setNotice(composeFailureNotice(cause))
+  } finally {
+    runtime.setAction(null)
+  }
+}
+
+export async function runPreviewAction(
+  runtime: FinalCompositionRuntime,
+  compositionId: string,
+): Promise<void> {
+  if (runtime.action !== null) return
+  runtime.setAction(`preview-${compositionId}`)
+  runtime.setNotice(null)
+  try {
+    const grant = await issueFinalCompositionReadGrant(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      compositionId,
+      'preview',
+    )
+    runtime.setPreview({ compositionId, versionId: grant.versionId, url: grant.url })
+  } catch (cause: unknown) {
+    runtime.setNotice({
+      tone: 'error',
+      text: `成片预览授权失败：${finalErrorInfo(cause).message}`,
+    })
+  } finally {
+    runtime.setAction(null)
+  }
+}
+
+async function fetchGrantBlobUrl(url: string, method: string): Promise<string> {
+  const response = await fetch(url, { method, cache: 'no-store' })
+  if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
+  return URL.createObjectURL(await response.blob())
+}
+
+export async function runDownloadAction(
+  runtime: FinalCompositionRuntime,
+  compositionId: string,
+  fileName: string,
+): Promise<void> {
+  if (runtime.action !== null) return
+  runtime.setAction(`download-${compositionId}`)
+  runtime.setNotice(null)
+  try {
+    const grant = await issueFinalCompositionReadGrant(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      compositionId,
+      'transfer',
+    )
+    const blobUrl = await fetchGrantBlobUrl(grant.url, 'GET')
+    triggerBrowserDownload(blobUrl, fileName)
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+    runtime.setNotice({ tone: 'ok', text: `已开始下载成片 ${fileName}。` })
+  } catch (cause: unknown) {
+    runtime.setNotice({
+      tone: 'error',
+      text: `成片下载失败：${finalErrorInfo(cause).message}`,
+    })
+  } finally {
+    runtime.setAction(null)
+  }
+}

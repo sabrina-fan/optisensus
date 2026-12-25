@@ -1,5 +1,6 @@
 export { DELIVERY_KINDS, DELIVERY_KIND_LABELS } from './types.ts'
 export type {
+  DeliveryArchiveItemInput,
   DeliveryArchiveRecord,
   DeliveryArchiveSummaryView,
   DeliveryArchiveView,
