@@ -79,6 +79,39 @@ test('从空库迁移、重复迁移不产生重复数据并读回合成记录',
   }
 })
 
+test('非 UTC 服务器时区下数据库会话固定为 UTC', async () => {
+  const assetsUrl = space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL
+  assert.ok(assetsUrl)
+  const client = await connectGeneratedClient('business', assetsUrl)
+  try {
+    const raw = client as unknown as {
+      $queryRaw<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T>
+    }
+    const session = await raw.$queryRaw<{ readonly timezone: string; readonly localOffsetSeconds: number }[]>`
+        SELECT
+          current_setting('TimeZone')::text AS "timezone",
+          EXTRACT(EPOCH FROM (
+            CURRENT_TIMESTAMP::timestamp - (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+          ))::int AS "localOffsetSeconds"
+      `
+    assert.deepEqual(session, [{ timezone: 'UTC', localOffsetSeconds: 0 }])
+
+    const persisted = await client.asset.create({
+      data: {
+        id: 'timezone-regression',
+        workspaceId: 'workspace-timezone-regression',
+        ownerNamespace: 'cy',
+        name: 'timezone-regression',
+      },
+    })
+    assert.ok(persisted.createdAt instanceof Date)
+    assert.ok(Math.abs(Date.now() - persisted.createdAt.getTime()) < 5_000)
+  } finally {
+    await client.asset.deleteMany({ where: { id: 'timezone-regression' } })
+    await client.$disconnect()
+  }
+})
+
 test('启动入口以运行时角色读回合成记录', async () => {
   const output = await runStartScript(space.runtimeEnv)
   assert.equal(output.status, 'ready')

@@ -230,7 +230,7 @@ export async function connectGeneratedClient(
   module: 'auth' | 'business',
   url: string,
 ): Promise<ConnectedAuthClient | ConnectedBusinessClient> {
-  const adapter = new PrismaPg({ connectionString: url })
+  const adapter = new PrismaPg({ connectionString: url, options: '-c timezone=UTC' })
   const generated = await loadGenerated(module)
   const client = new generated.PrismaClient({ adapter })
   return client as unknown as ConnectedAuthClient | ConnectedBusinessClient
