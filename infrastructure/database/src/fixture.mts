@@ -25,6 +25,7 @@ import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
+import { depthFixtureRows } from './fixture-depth.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -43,7 +44,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof draftFixtureRows> &
   ReturnType<typeof workflowFixtureRows> &
   ReturnType<typeof editingFixtureRows> &
-  ReturnType<typeof remakeFixtureRows>
+  ReturnType<typeof remakeFixtureRows> &
+  ReturnType<typeof depthFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -280,6 +282,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...workflowFixtureRows(seed),
     ...editingFixtureRows(seed),
     ...remakeFixtureRows(seed),
+    ...depthFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -367,6 +370,8 @@ function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
     'business.remake_references': batch.business.remakeReferences,
     'business.remake_frame_bases': batch.business.remakeFrameBases,
+    'business.depth_jobs': batch.business.depthJobs,
+    'business.depth_artifacts': batch.business.depthArtifacts,
     ...jmBatchRows(batch.business),
   }
 }
@@ -395,12 +400,14 @@ function seederOf(client: object, name: string): Seeder {
 }
 
 async function seedRow(entry: OwnedTable, data: Row): Promise<Row> {
-  if (entry.schema !== 'business' || entry.table !== 'remake_frame_bases') return data
+  if (entry.schema !== 'business') return data
+  if (entry.table !== 'remake_frame_bases' && entry.table !== 'depth_jobs') return data
   const dbNull = await businessDbNull()
   return {
     ...data,
     ...(data.resultJson === null ? { resultJson: dbNull } : {}),
     ...(data.errorJson === null ? { errorJson: dbNull } : {}),
+    ...(entry.table === 'depth_jobs' && data.writebackJson === null ? { writebackJson: dbNull } : {}),
   }
 }
 

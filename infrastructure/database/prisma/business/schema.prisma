@@ -1407,3 +1407,73 @@ model ProjectEditingRevision {
   @@map("project_editing_revisions")
   @@schema("business")
 }
+
+model DepthJob {
+  id                   String    @id
+  workspaceId          String    @map("workspace_id")
+  ownerNamespace       String    @map("owner_namespace")
+  workbench            String
+  projectId            String    @map("project_id")
+  trigger              String
+  sourceAssetId        String    @map("source_asset_id")
+  sourceVersionId      String    @map("source_version_id")
+  sourceSha256         String    @map("source_sha256")
+  sourceMediaType      String    @map("source_media_type")
+  canvasId             String?   @map("canvas_id")
+  sourceNodeId         String?   @map("source_node_id")
+  canvasBaseVersion    Int?      @map("canvas_base_version")
+  referenceId          String?   @map("reference_id")
+  idempotencyKey       String    @map("idempotency_key")
+  requestHash          String    @map("request_hash")
+  requestJson          Json      @map("request_json")
+  status               String    @default("pending")
+  purpose              String
+  profileKey           String    @map("profile_key")
+  parametersJson       Json      @map("parameters_json")
+  frameCount           Int       @map("frame_count")
+  frameIntervalMs      Int       @map("frame_interval_ms")
+  segmentFrameLimit    Int       @map("segment_frame_limit")
+  segmentOverlapFrames Int       @map("segment_overlap_frames")
+  includeMotionTrack   Boolean   @default(true) @map("include_motion_track")
+  cameraMotionJson     Json      @map("camera_motion_json")
+  invocationsJson      Json      @map("invocations_json")
+  resultJson          Json?     @map("result_json")
+  errorJson           Json?     @map("error_json")
+  writebackJson       Json?     @map("writeback_json")
+  createdByUserId      String    @map("created_by_user_id")
+  deadlineAt           DateTime  @map("deadline_at")
+  submittedAt          DateTime? @map("submitted_at")
+  completedAt          DateTime? @map("completed_at")
+  cancelRequestedAt    DateTime? @map("cancel_requested_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, projectId, idempotencyKey], map: "depth_jobs_idempotency_key")
+  @@index([workspaceId, ownerNamespace, projectId, createdAt], map: "depth_jobs_scope_idx")
+  @@index([workspaceId, ownerNamespace, projectId, status], map: "depth_jobs_scope_status_idx")
+  @@map("depth_jobs")
+  @@schema("business")
+}
+
+model DepthArtifact {
+  id              String   @id
+  jobId           String   @map("job_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  projectId       String   @map("project_id")
+  kind            String
+  contentType     String   @map("content_type")
+  bytes           Int
+  sha256          String
+  frameCount      Int      @map("frame_count")
+  frameIntervalMs Int      @map("frame_interval_ms")
+  width           Int
+  height          Int
+  data            Bytes
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([jobId, kind], map: "depth_artifacts_job_kind_key")
+  @@index([workspaceId, ownerNamespace, projectId, jobId], map: "depth_artifacts_scope_idx")
+  @@map("depth_artifacts")
+  @@schema("business")
+}

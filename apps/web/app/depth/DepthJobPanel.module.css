@@ -1,0 +1,430 @@
+.panel {
+  margin-top: 18px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #d6e0ea;
+  border-radius: 8px;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  color: #17212b;
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.panelHeader h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.tag {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c4f9c;
+  background: #eef5ff;
+  border: 1px solid #b8c6d6;
+  border-radius: 999px;
+}
+
+.hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #44546a;
+}
+
+.targetGrid,
+.detailGrid,
+.resultGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 14px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #f7fafc;
+  border: 1px solid #e1e8f0;
+  border-radius: 6px;
+}
+
+.targetGrid dt,
+.detailGrid dt,
+.resultGrid dt {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: #526477;
+}
+
+.targetGrid dd,
+.detailGrid dd,
+.resultGrid dd {
+  margin: 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.sourceField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #44546a;
+}
+
+.select,
+.input,
+.numberInput,
+.textarea {
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: #17212b;
+  background: #fff;
+  border: 1px solid #b8c6d6;
+  border-radius: 4px;
+}
+
+.input {
+  width: min(280px, 48vw);
+}
+
+.numberInput {
+  width: 120px;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 54px;
+  resize: vertical;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+
+.field,
+.fieldWide {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #44546a;
+}
+
+.fieldWide {
+  grid-column: 1 / -1;
+}
+
+.formActions,
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.actionRow {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e1e8f0;
+}
+
+.button,
+.primaryButton {
+  padding: 6px 11px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.button {
+  color: #17212b;
+  background: #eef3f8;
+  border: 1px solid #b5c4d4;
+}
+
+.primaryButton {
+  color: #fff;
+  background: #1c5fc4;
+  border: 1px solid #164da2;
+}
+
+.button:disabled,
+.primaryButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.status {
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #17212b;
+  background: #f7fafc;
+  border: 1px solid #e1e8f0;
+  border-radius: 4px;
+}
+
+.status[data-state="error"] {
+  color: #9c2418;
+  background: #fff2f0;
+  border-color: #f0b7af;
+}
+
+.warning {
+  font-size: 12px;
+  color: #7a4b00;
+  background: #fff7e6;
+  border: 1px solid #e7c98f;
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.muted {
+  font-size: 13px;
+  color: #526477;
+}
+
+.errorText {
+  font-size: 13px;
+  color: #b12a1b;
+}
+
+.empty {
+  margin: 8px 0;
+  font-size: 13px;
+  color: #526477;
+}
+
+.listBox {
+  margin: 12px 0;
+}
+
+.listHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.listHeader h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.jobList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  font: inherit;
+  background: #f7fafc;
+  border: 1px solid #d6e0ea;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.jobItemActive {
+  background: #eef5ff;
+  border-color: #5b8ed8;
+}
+
+.jobTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jobMeta {
+  font-size: 12px;
+  color: #526477;
+  word-break: break-all;
+}
+
+.detail {
+  margin-top: 12px;
+  padding: 12px;
+  background: #fbfdff;
+  border: 1px solid #d6e0ea;
+  border-radius: 8px;
+}
+
+.detailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detailHeader h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.statusBadge {
+  display: inline-block;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c4f9c;
+  background: #eef5ff;
+  border: 1px solid #b8c6d6;
+  border-radius: 999px;
+}
+
+.statusBadge[data-state="error"] {
+  color: #9c2418;
+  background: #fff2f0;
+  border-color: #f0b7af;
+}
+
+.statusBadge[data-state="cancelled"],
+.statusBadge[data-state="timed_out"] {
+  color: #7a4b00;
+  background: #fff7e6;
+  border-color: #e7c98f;
+}
+
+.writeback {
+  margin: 8px 0;
+  padding: 7px 10px;
+  font-size: 13px;
+  background: #f1f7f2;
+  border: 1px solid #c4dfc9;
+  border-radius: 4px;
+}
+
+.pendingBox {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 13px;
+  color: #7a4b00;
+  background: #fff7e6;
+  border: 1px solid #e7c98f;
+  border-radius: 4px;
+}
+
+.errorBox {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 13px;
+  color: #9c2418;
+  background: #fff2f0;
+  border: 1px solid #f0b7af;
+  border-radius: 4px;
+}
+
+.invocationBlock {
+  margin: 10px 0;
+}
+
+.invocationBlock h5 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.invocationList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invocationItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #f7fafc;
+  border: 1px solid #e1e8f0;
+  border-radius: 4px;
+}
+
+.resultBox {
+  margin-top: 10px;
+}
+
+.resultBox h5 {
+  margin: 10px 0 6px;
+  font-size: 14px;
+}
+
+.tableWrap {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.table th,
+.table td {
+  padding: 5px 8px;
+  text-align: left;
+  border: 1px solid #d6e0ea;
+  white-space: nowrap;
+}
+
+.table th {
+  background: #f1f5f9;
+}
+
+.videoBlock {
+  margin-top: 10px;
+  padding: 10px;
+  background: #f7fafc;
+  border: 1px solid #e1e8f0;
+  border-radius: 6px;
+}
+
+.video {
+  display: block;
+  max-width: min(100%, 420px);
+  max-height: 260px;
+  margin: 8px 0;
+  background: #0f1720;
+  border-radius: 4px;
+}

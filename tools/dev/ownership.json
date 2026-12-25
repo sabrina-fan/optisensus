@@ -248,6 +248,20 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "depth_jobs",
+      "model": "depthJob",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "depth_artifacts",
+      "model": "depthArtifact",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "remake_references",
       "model": "remakeReference",
       "role": "canvas_app"
@@ -539,7 +553,8 @@
       "apps/api/src/prompt-store-categories.ts",
       "apps/api/src/prompt-store-entries.ts",
       "apps/api/src/prompt-store-references.ts",
-      "apps/api/src/prompt-store-sync.ts"
+      "apps/api/src/prompt-store-sync.ts",
+      "apps/api/src/depth-store.ts"
     ],
     "platform/books": [
       "apps/api/src/book-store.ts"
@@ -590,7 +605,8 @@
       "infrastructure/database/src/fixture-jm.mts",
       "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts",
-      "infrastructure/database/src/fixture-editing.mts"
+      "infrastructure/database/src/fixture-editing.mts",
+      "infrastructure/database/src/fixture-depth.mts"
     ],
     "test": [
       "infrastructure/database/support/",

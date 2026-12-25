@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { openCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasWorkspaceOption, BusyState } from './canvas-archive-model.ts'
 import { useCanvasCollection } from './use-canvas-collection.ts'
 import { useCanvasEditor } from './use-canvas-editor.ts'
@@ -34,6 +35,26 @@ async function selectCollection(
 ): Promise<void> {
   if (busy !== null) return
   await collection.selectCanvas(canvasId)
+}
+
+type Collection = ReturnType<typeof useCanvasCollection>
+
+function useCanvasReload(
+  workspaceId: string,
+  canvasId: string | null,
+  collection: Collection,
+): () => Promise<void> {
+  const { applyCanvas, mergeSummary, setActionState } = collection
+  return useCallback(async (): Promise<void> => {
+    if (canvasId === null) return
+    const opened = await openCanvas(workspaceId, canvasId)
+    if (opened.ok) {
+      applyCanvas(opened.value)
+      mergeSummary(opened.value)
+      return
+    }
+    setActionState({ state: 'error', message: `画布刷新失败：${opened.error.message}` })
+  }, [workspaceId, canvasId, applyCanvas, mergeSummary, setActionState])
 }
 
 export function useCanvasWorkspace(options: {
@@ -78,6 +99,7 @@ export function useCanvasWorkspace(options: {
 
   const handleRefresh = (): Promise<void> => refreshCollection(busy, setBusy, collection)
   const handleSelect = (canvasId: string): Promise<void> => selectCollection(busy, collection, canvasId)
+  const reloadCanvas = useCanvasReload(workspaceId, collection.canvas?.id ?? null, collection)
 
   return {
     busy,
@@ -90,6 +112,7 @@ export function useCanvasWorkspace(options: {
     frame,
     handleRefresh,
     handleSelect,
+    reloadCanvas,
   }
 }
 

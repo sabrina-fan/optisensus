@@ -231,7 +231,7 @@ function resultFor(
 function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvocation {
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
-  const outcome = buildModeOutcome(input.input, active.config.modelId)
+  const outcome = buildModeOutcome(input.input, active.config.modelId, parameters)
   const depth = input.input.depth
   const asyncProvider =
     active.config.providerOptions.async === true || active.config.modelId.includes('async')

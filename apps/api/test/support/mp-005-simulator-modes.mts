@@ -422,8 +422,9 @@ function streamOutcome(modelId: string): SimModeOutcome {
 export function buildModeOutcome(
   input: Record<string, unknown>,
   modelId: string,
+  parameters: Record<string, unknown> = {},
 ): SimModeOutcome | undefined {
-  if (input.depth !== undefined) return depthOutcome(modelId, input)
+  if (input.depth !== undefined) return depthOutcome(modelId, input, parameters)
   if (input.ocr !== undefined) return ocrOutcome(modelId, input)
   if (input.responseFormat !== undefined) return formatOutcome(modelId, input)
   if (input.tools !== undefined) return toolOutcome(modelId, input)

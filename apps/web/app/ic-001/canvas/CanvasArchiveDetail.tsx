@@ -5,10 +5,12 @@ import {
   groupsOf,
   type ActionState,
   type BusyState,
+  type CanvasProjectOption,
 } from './canvas-archive-model.ts'
 import type { CanvasEditor } from './use-canvas-editor.ts'
 import type { CanvasExport } from './use-canvas-export.ts'
 import type { CanvasFrame } from './use-canvas-frame.ts'
+import { CanvasDepthPanel } from './CanvasDepthPanel.tsx'
 import { CanvasFramePanel } from './CanvasFramePanel.tsx'
 import { EdgesSection, GroupsSection, MediaSection, NodesSection } from './CanvasArchiveSections.tsx'
 import styles from './CanvasArchive.module.css'
@@ -171,6 +173,9 @@ function CanvasExportRow({ busy, exported }: { busy: BusyState; exported: Canvas
 
 function CanvasDetailPanel(props: {
   canvas: CanvasProject
+  workspaceId: string
+  projects: readonly CanvasProjectOption[]
+  onDepthSettled: () => void | Promise<void>
   canWrite: boolean
   busy: BusyState
   actionState: ActionState
@@ -199,6 +204,13 @@ function CanvasDetailPanel(props: {
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
+      <CanvasDepthPanel
+        workspaceId={props.workspaceId}
+        canvas={canvas}
+        canWrite={canWrite}
+        projects={props.projects}
+        onSettled={props.onDepthSettled}
+      />
       <div className={styles.viewGrid}>
         <GroupsSection groups={groups} />
         <EdgesSection edges={document.edges} />
@@ -212,6 +224,9 @@ function CanvasDetailPanel(props: {
 export function CanvasDetailArea(props: {
   detailLoading: boolean
   canvas: CanvasProject | null
+  workspaceId: string
+  projects: readonly CanvasProjectOption[]
+  onDepthSettled: () => void | Promise<void>
   canWrite: boolean
   busy: BusyState
   actionState: ActionState
@@ -238,6 +253,9 @@ export function CanvasDetailArea(props: {
   return (
     <CanvasDetailPanel
       canvas={canvas}
+      workspaceId={rest.workspaceId}
+      projects={rest.projects}
+      onDepthSettled={rest.onDepthSettled}
       canWrite={rest.canWrite}
       busy={rest.busy}
       actionState={rest.actionState}

@@ -91,6 +91,8 @@ export type BusinessModels = {
   workflowStepRun: RecordDelegate
   remakeReference: RecordDelegate
   remakeFrameBase: RecordDelegate
+  depthJob: RecordDelegate
+  depthArtifact: RecordDelegate
 }
 
 export type GeneratedClient = {

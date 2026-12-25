@@ -42,6 +42,9 @@ export type WebServices = {
   platformUrl: string
   assets: WebPlatformSupport['assets']
   simulator: WebPlatformSupport['simulator']
+  modelSimulator: WebPlatformSupport['modelSimulator']
+  assetsDatabaseUrl: string
+  canvasDatabaseUrl: string
   blocked: string[]
   apiOutput: () => string
   platformOutput?: () => string
@@ -214,6 +217,9 @@ export async function startWebServices(options: WebPlatformOptions = {}): Promis
     platformUrl: platform.url,
     assets: platform.assets,
     simulator: platform.simulator,
+    modelSimulator: platform.modelSimulator,
+    assetsDatabaseUrl: databases.assetsUrl,
+    canvasDatabaseUrl: databases.canvasUrl,
     blocked,
     apiOutput: () => api.process.output(),
     ...(realPlatform ? { platformOutput: () => realPlatform.output() } : {}),

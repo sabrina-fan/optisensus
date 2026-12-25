@@ -52,7 +52,10 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
       (purpose === 'vision.ocr'
         ? { language: { type: 'string', default: 'zh' } }
         : purpose === 'vision.depth'
-          ? {}
+          ? {
+              depthRangeStartFrame: { type: 'integer', min: 0, max: 5399 },
+              depthRangeEndFrame: { type: 'integer', min: 0, max: 5400 },
+            }
           : { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }),
   })
 }
@@ -65,7 +68,37 @@ function depthSeeds(): LProfileSeed[] {
     { profileKey: 'depth-gap', modelId: 'vendor-l-depth-gap-v1', purpose: 'vision.depth' },
     { profileKey: 'depth-order', modelId: 'vendor-l-depth-order-v1', purpose: 'vision.depth' },
     { profileKey: 'depth-values', modelId: 'vendor-l-depth-values-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-flat', modelId: 'vendor-l-depth-flat-v1', purpose: 'vision.depth' },
     { profileKey: 'depth-dims', modelId: 'vendor-l-depth-dims-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-unordered', modelId: 'vendor-l-depth-unordered-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-track', modelId: 'vendor-l-depth-track-v1', purpose: 'vision.depth' },
+    { profileKey: 'depth-track-async', modelId: 'vendor-l-depth-track-async-v1', purpose: 'vision.depth' },
+    {
+      profileKey: 'depth-track-seam-dims',
+      modelId: 'vendor-l-depth-track-seam-dims-v1',
+      purpose: 'vision.depth',
+    },
+    {
+      profileKey: 'depth-track-seam-missing',
+      modelId: 'vendor-l-depth-track-seam-missing-v1',
+      purpose: 'vision.depth',
+    },
+    {
+      profileKey: 'depth-missing-async',
+      modelId: 'vendor-l-depth-missing-async-v1',
+      purpose: 'vision.depth',
+    },
+    {
+      profileKey: 'depth-unordered-async',
+      modelId: 'vendor-l-depth-unordered-async-v1',
+      purpose: 'vision.depth',
+    },
+    { profileKey: 'depth-flat-async', modelId: 'vendor-l-depth-flat-async-v1', purpose: 'vision.depth' },
+    {
+      profileKey: 'depth-track-seam-missing-async',
+      modelId: 'vendor-l-depth-track-seam-missing-async-v1',
+      purpose: 'vision.depth',
+    },
     { profileKey: 'depth-async', modelId: 'vendor-l-depth-async-v1', purpose: 'vision.depth' },
     { profileKey: 'depth-async-text', modelId: 'vendor-l-depth-async-text-v1', purpose: 'vision.depth' },
     {

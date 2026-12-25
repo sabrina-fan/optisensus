@@ -21,6 +21,9 @@ import { RemakeController } from './remake.controller.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { RemakeService } from './remake.service.js'
 import { DeliveryController } from './delivery.controller.js'
+import { DepthController } from './depth.controller.js'
+import { DepthDatabaseService } from './depth-database.service.js'
+import { DepthService } from './depth.service.js'
 import { DraftController } from './draft.controller.js'
 import { DraftService } from './draft.service.js'
 import { DeliveryDatabaseService } from './delivery-database.service.js'
@@ -92,6 +95,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ExtensionsController,
     TemplateController,
     CanvasController,
+    DepthController,
     PromptController,
     BookController,
     ImportsController,
@@ -127,6 +131,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TemplateService,
     CanvasDatabaseService,
     CanvasService,
+    DepthDatabaseService,
+    DepthService,
     PromptDatabaseService,
     PromptService,
     BookDatabaseService,

@@ -1,6 +1,6 @@
 'use client'
 
-import type { BusyState, CanvasWorkspaceOption } from './canvas-archive-model.ts'
+import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
 import type { CanvasEditor } from './use-canvas-editor.ts'
@@ -49,6 +49,9 @@ function CanvasSidebar(props: {
 }
 
 function CanvasMain(props: {
+  workspaceId: string
+  projects: readonly CanvasProjectOption[]
+  onDepthSettled: () => void | Promise<void>
   canWrite: boolean
   busy: BusyState
   collection: CanvasCollection
@@ -62,6 +65,9 @@ function CanvasMain(props: {
       <CanvasDetailArea
         detailLoading={collection.detailLoading}
         canvas={collection.canvas}
+        workspaceId={props.workspaceId}
+        projects={props.projects}
+        onDepthSettled={props.onDepthSettled}
         canWrite={canWrite}
         busy={busy}
         actionState={collection.actionState}
@@ -104,6 +110,9 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
           onSelect={controller.handleSelect}
         />
         <CanvasMain
+          workspaceId={workspaceId}
+          projects={workspaces.find((item) => item.id === workspaceId)?.projects ?? []}
+          onDepthSettled={controller.reloadCanvas}
           canWrite={controller.canWrite}
           busy={controller.busy}
           collection={collection}
