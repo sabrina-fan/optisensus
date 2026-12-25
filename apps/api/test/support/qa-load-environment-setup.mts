@@ -1,4 +1,5 @@
 import { createPublicKey } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { loadBatch, prepareBatch, type BatchContext } from '../../../../tools/dev/integration/prepare-ops.mts'
@@ -21,9 +22,14 @@ export type QaLoadSetup = {
 
 function defaultRuntimeRoot(repoRoot: string): string {
   const configured = process.env.OPTISENSUS_RUNTIME_ROOT
-  return configured !== undefined && configured.length > 0
-    ? resolve(configured)
-    : resolve(repoRoot, '..', '..', '..', 'tc-agent-runtime')
+  if (configured !== undefined && configured.length > 0) return resolve(configured)
+  for (const candidate of [
+    resolve(repoRoot, '..', 'tc-agent-runtime'),
+    resolve(repoRoot, '..', '..', '..', 'tc-agent-runtime'),
+  ]) {
+    if (existsSync(resolve(candidate, 'platform/scripts/integration.mjs'))) return candidate
+  }
+  return resolve(repoRoot, '..', 'tc-agent-runtime')
 }
 
 function newRunId(): string {
