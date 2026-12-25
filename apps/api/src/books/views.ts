@@ -55,7 +55,17 @@ function bookSummaryView(book: BookRecord, now: Date = new Date()): Record<strin
   }
 }
 
-export function bookDetailView(detail: BookDetailRecord, now: Date = new Date()): Record<string, unknown> {
+export type BookStudioDetailView = {
+  ideas: readonly unknown[]
+  drafts: readonly unknown[]
+  activeDraft: string | null
+}
+
+export function bookDetailView(
+  detail: BookDetailRecord,
+  now: Date = new Date(),
+  studio?: BookStudioDetailView,
+): Record<string, unknown> {
   const { book, pages } = detail
   return {
     ...bookSummaryView(book, now),
@@ -66,8 +76,9 @@ export function bookDetailView(detail: BookDetailRecord, now: Date = new Date())
     stage: book.stage,
     references: [],
     runs: [],
-    ideas: [],
-    drafts: [],
+    ideas: studio?.ideas ?? [],
+    drafts: studio?.drafts ?? [],
+    activeDraft: studio?.activeDraft ?? null,
     pages: pages.map((page) => ({
       page: page.page,
       excerpt: page.text.slice(0, 170),

@@ -120,6 +120,12 @@ function projectLinks(workbench: string, projectId: string, query: string): Proj
         testId: 'detail-frame-jobs-link',
         label: '取帧任务',
       },
+      {
+        className: 'detail-library-link',
+        href: href('books'),
+        testId: 'detail-book-studio-link',
+        label: '图书工作室',
+      },
     )
   }
   if (workbench === 'ic') {

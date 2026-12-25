@@ -50,6 +50,10 @@ import { BookAssetGateway } from './book-asset-gateway.js'
 import { BookDatabaseService } from './book-database.service.js'
 import { BookController } from './book-http.controller.js'
 import { BookService } from './book-http.service.js'
+import { BookStudioPlatformService } from './book-studio-platform.service.js'
+import { BookStudioRenderer } from './book-studio-renderer.js'
+import { BookStudioService } from './book-studio.service.js'
+import { BookStudioViewService } from './book-studio-view.service.js'
 import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasAssistantController } from './canvas-assistant-http.controller.js'
@@ -213,6 +217,10 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     BookDatabaseService,
     BookAssetGateway,
     BookService,
+    BookStudioPlatformService,
+    BookStudioRenderer,
+    BookStudioViewService,
+    BookStudioService,
     ImportsDatabaseService,
     ImportsService,
     DeliveryDatabaseService,

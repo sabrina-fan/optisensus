@@ -1,0 +1,363 @@
+import { createHash } from 'node:crypto'
+import { Inject, Injectable } from '@nestjs/common'
+import { AccessError } from './access-policy.js'
+import {
+  completePlatformWrite,
+  issuePlatformWriteGrant,
+  type PlatformWriteGrant,
+} from './asset-preview-write-platform.js'
+import { normalizedContentType } from './book-gateway-support.js'
+import { BookError } from './books/errors.js'
+import { IdentityService } from './identity.service.js'
+import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import { platformTraceId } from './mp-005-contract.js'
+import type { SpeechTranscriptionView } from './mp-006-views.js'
+import { currentTraceId } from './observability-context.js'
+import {
+  PlatformAssetsClient,
+  type PlatformCaller,
+  type PlatformReadGrant,
+  type PlatformVersion,
+} from './platform-assets.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { SpeechGatewayClient, type SpeechGatewayCaller } from './speech-gateway.client.js'
+
+export type BookStudioCaller = PlatformCaller
+
+function safeUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function platformFailure(): never {
+  throw new BookError('BOOK_PLATFORM_FAILED', '中台服务暂不可用，请稍后重试。')
+}
+
+function mapPlatformError(error: unknown, fallback: 'platform' | 'speech' | 'ai'): never {
+  if (error instanceof BookError) throw error
+  if (fallback === 'speech') throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
+  if (fallback === 'ai') throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。')
+  if (error instanceof AccessError) platformFailure()
+  platformFailure()
+}
+
+function writeGrantValid(grant: PlatformWriteGrant, bytes: Buffer, contentType: string): boolean {
+  return (
+    grant.method === 'PUT' &&
+    safeUrl(grant.url) !== undefined &&
+    grant.maxBytes === bytes.length &&
+    normalizedContentType(grant.contentType) === contentType &&
+    grant.expiresAt.length > 0
+  )
+}
+
+function readGrantValid(grant: PlatformReadGrant, versionId: string, purpose: string): boolean {
+  return (
+    grant.versionId === versionId &&
+    grant.purpose === purpose &&
+    grant.method === 'GET' &&
+    grant.expiresAt.length > 0 &&
+    safeUrl(grant.url) !== undefined
+  )
+}
+
+function uploadVersionValid(
+  version: PlatformVersion,
+  expected: { sha256: string; byteSize: number; fileName: string; contentType: string },
+): boolean {
+  return (
+    version.status === 'ready' &&
+    version.sha256 === expected.sha256 &&
+    version.byteSize === expected.byteSize &&
+    version.fileName === expected.fileName &&
+    normalizedContentType(version.contentType) === expected.contentType
+  )
+}
+
+async function putUpload(url: string, bytes: Buffer, contentType: string): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: new Uint8Array(bytes),
+      redirect: 'error',
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    platformFailure()
+  }
+  await response.body?.cancel().catch(() => undefined)
+  if (!response.ok) platformFailure()
+}
+
+async function fetchTransfer(url: string, maxBytes: number): Promise<Buffer> {
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    platformFailure()
+  }
+  const declared = Number(response.headers.get('content-length') ?? '0')
+  const exceeds = Number.isFinite(declared) && declared > maxBytes
+  if (!response.ok || exceeds) {
+    await response.body?.cancel().catch(() => undefined)
+    platformFailure()
+  }
+  let bytes: Buffer
+  try {
+    bytes = Buffer.from(await response.arrayBuffer())
+  } catch {
+    platformFailure()
+  }
+  if (bytes.length > maxBytes) platformFailure()
+  return bytes
+}
+
+async function submitSpeech(
+  speech: SpeechGatewayClient,
+  caller: SpeechGatewayCaller,
+  input: {
+    versionId: string
+    sha256: string
+    byteSize: number
+    idempotencyKey: string
+  },
+  grant: { url: string; expiresAt: string },
+  trace: string,
+): Promise<SpeechTranscriptionView> {
+  return speech.submitTranscription(
+    caller,
+    {
+      idempotencyKey: input.idempotencyKey,
+      source: {
+        readGrant: {
+          url: grant.url,
+          expiresAt: grant.expiresAt,
+          sha256: input.sha256,
+          byteSize: input.byteSize,
+          objectVersion: input.versionId,
+        },
+      },
+      model: {
+        purpose: 'speech.transcribe',
+        profileKey: 'transcription-default',
+        parameters: { language_hints: ['zh'], punctuation: true },
+      },
+    },
+    trace,
+  )
+}
+
+async function waitTranscription(
+  speech: SpeechGatewayClient,
+  caller: SpeechGatewayCaller,
+  submitted: SpeechTranscriptionView,
+  trace: string,
+): Promise<SpeechTranscriptionView> {
+  const deadline = Date.now() + 60_000
+  let current = submitted
+  while (current.status !== 'succeeded') {
+    if (current.status === 'failed' || current.status === 'cancelled') {
+      throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
+    }
+    if (Date.now() >= deadline) {
+      throw new BookError('BOOK_SPEECH_FAILED', '配音对齐超时，请稍后重试。')
+    }
+    await delay(100)
+    current = await speech.getTranscription(caller, current.transcriptionId, trace)
+  }
+  return current
+}
+
+@Injectable()
+export class BookStudioPlatformService {
+  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+
+  private config() {
+    return resolveApiConfig(process.env).platform
+  }
+
+  private platformClient(): PlatformAssetsClient {
+    return new PlatformAssetsClient(this.config(), this.identity.serviceJwtConfig())
+  }
+
+  private trace(): string {
+    return platformTraceId(currentTraceId())
+  }
+
+  private async transferGrant(
+    client: PlatformAssetsClient,
+    caller: PlatformCaller,
+    versionId: string,
+  ): Promise<{ url: string; expiresAt: string }> {
+    const grant = await client.issueReadGrant(caller, versionId, 'transfer')
+    if (!readGrantValid(grant, versionId, 'transfer')) platformFailure()
+    const url = safeUrl(grant.url)
+    if (!url) platformFailure()
+    return { url, expiresAt: grant.expiresAt }
+  }
+
+  async upload(
+    caller: PlatformCaller,
+    input: {
+      bytes: Buffer
+      fileName: string
+      contentType: string
+      retentionClass: 'original' | 'result'
+    },
+  ): Promise<PlatformVersion> {
+    const contentType = normalizedContentType(input.contentType)
+    const sha256 = createHash('sha256').update(input.bytes).digest('hex')
+    try {
+      const client = this.platformClient()
+      const grant = await issuePlatformWriteGrant(client, caller, {
+        contentType,
+        maxBytes: input.bytes.length,
+        retentionClass: input.retentionClass,
+      })
+      if (!writeGrantValid(grant, input.bytes, contentType)) platformFailure()
+      const url = safeUrl(grant.url)
+      if (!url) platformFailure()
+      await putUpload(url, input.bytes, contentType)
+      const completed = await completePlatformWrite(client, caller, grant.writeId, {
+        sha256,
+        fileName: input.fileName,
+      })
+      const expected = {
+        sha256,
+        byteSize: input.bytes.length,
+        fileName: input.fileName,
+        contentType,
+      }
+      if (!uploadVersionValid(completed.version, expected)) platformFailure()
+      return completed.version
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async acquireHold(caller: PlatformCaller, versionId: string, holderId: string): Promise<void> {
+    try {
+      await this.platformClient().acquireHold(caller, versionId, holderId)
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async previewUrl(caller: PlatformCaller, versionId: string): Promise<string> {
+    try {
+      const grant = await this.platformClient().issueReadGrant(caller, versionId, 'preview')
+      if (!readGrantValid(grant, versionId, 'preview')) platformFailure()
+      const url = safeUrl(grant.url)
+      if (!url) platformFailure()
+      return url
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async downloadTransfer(caller: PlatformCaller, versionId: string, maxBytes: number): Promise<Buffer> {
+    try {
+      const client = this.platformClient()
+      const grant = await this.transferGrant(client, caller, versionId)
+      return await fetchTransfer(grant.url, maxBytes)
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async transcribe(
+    caller: BookStudioCaller,
+    input: {
+      versionId: string
+      sha256: string
+      byteSize: number
+      idempotencyKey: string
+    },
+  ): Promise<NonNullable<SpeechTranscriptionView['timeline']>> {
+    try {
+      const client = this.platformClient()
+      const grant = await this.transferGrant(client, caller, input.versionId)
+      const speech = new SpeechGatewayClient(this.config(), this.identity.serviceJwtConfig())
+      const speechCaller: SpeechGatewayCaller = {
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+      }
+      const submitted = await submitSpeech(speech, speechCaller, input, grant, this.trace())
+      const current = await waitTranscription(speech, speechCaller, submitted, this.trace())
+      if (current.timeline === null) {
+        throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
+      }
+      return current.timeline
+    } catch (error) {
+      mapPlatformError(error, 'speech')
+    }
+  }
+
+  async generateIdeasText(
+    caller: BookStudioCaller,
+    input: {
+      profileKey: string
+      idempotencyKey: string
+      parameters: Record<string, unknown>
+      input: Record<string, unknown>
+    },
+  ): Promise<string> {
+    try {
+      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
+      const modelCaller: ModelGatewayCaller = {
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+      }
+      const submitted = await client.submitInvocation(
+        modelCaller,
+        {
+          purpose: 'book.ideas',
+          profileKey: input.profileKey,
+          idempotencyKey: input.idempotencyKey,
+          parameters: input.parameters,
+          input: input.input,
+        },
+        this.trace(),
+      )
+      const deadline = Date.now() + 60_000
+      let invocation = submitted.invocation
+      while (invocation.status === 'pending' || invocation.status === 'running') {
+        if (Date.now() >= deadline) {
+          throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件超时，请稍后重试。')
+        }
+        await delay(100)
+        invocation = await client.getInvocation(modelCaller, invocation.invocationId, this.trace())
+      }
+      if (
+        invocation.status !== 'succeeded' ||
+        typeof invocation.output !== 'object' ||
+        invocation.output === null ||
+        Array.isArray(invocation.output)
+      ) {
+        throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。')
+      }
+      const output = invocation.output as Record<string, unknown>
+      if (typeof output.text !== 'string') {
+        throw new BookError('BOOK_AI_INVALID_OUTPUT', 'AI 返回的稿件格式不符合要求，请重试。')
+      }
+      return output.text
+    } catch (error) {
+      mapPlatformError(error, 'ai')
+    }
+  }
+}

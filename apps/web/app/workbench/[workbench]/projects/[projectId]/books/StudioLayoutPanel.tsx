@@ -1,0 +1,248 @@
+'use client'
+
+import type { StudioDraft, StudioLayout, StudioScene } from '../../../../../../lib/book-studio-client.ts'
+import { layoutLabel, secondsOf } from './book-studio-format.ts'
+import styles from './book-studio.module.css'
+
+function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
+  return (
+    <ol className={styles.sceneList} data-testid="book-studio-scenes">
+      {scenes.map((scene, index) => (
+        <li
+          key={scene.id}
+          data-testid="book-studio-scene"
+          data-index={index}
+          data-motion={scene.motion}
+          data-page={scene.page}
+        >
+          <strong>{scene.title}</strong>
+          <span>
+            {secondsOf(scene.from, fps)}–{secondsOf(scene.to, fps)} · {scene.motion}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function LayoutCard({
+  layout,
+  selected,
+  approved,
+  busy,
+  canWrite,
+  onChoose,
+}: {
+  layout: StudioLayout
+  selected: boolean
+  approved: boolean
+  busy: string | null
+  canWrite: boolean
+  onChoose: (option: number) => void
+}) {
+  return (
+    <article
+      className={styles.layoutCard}
+      data-testid="book-studio-layout"
+      data-option={layout.option}
+      data-selected={String(selected)}
+      data-approved={String(approved)}
+    >
+      {layout.previewUrl ? (
+        <img
+          className={styles.layoutPreview}
+          data-testid="book-studio-layout-preview"
+          data-option={layout.option}
+          src={layout.previewUrl}
+          alt={`${layout.label}预览`}
+        />
+      ) : (
+        <div className={styles.previewFallback}>暂无预览图</div>
+      )}
+      <strong>{layout.label}</strong>
+      <div className={styles.swatches}>
+        <span style={{ background: layout.palette.bg }} title="背景" />
+        <span style={{ background: layout.palette.ink }} title="正文" />
+        <span style={{ background: layout.palette.accent }} title="强调" />
+        <span style={{ background: layout.palette.paper }} title="卡片" />
+      </div>
+      <button
+        type="button"
+        className={selected ? 'os-button os-button--primary' : 'os-button os-button--secondary'}
+        data-testid="book-studio-choose-layout"
+        data-option={layout.option}
+        aria-pressed={selected}
+        disabled={busy !== null || !canWrite}
+        onClick={() => onChoose(layout.option)}
+      >
+        {selected ? '已选择该排版' : '选择此排版'}
+      </button>
+    </article>
+  )
+}
+
+function LayoutsGrid({
+  draft,
+  chosenOption,
+  busy,
+  canWrite,
+  onChoose,
+}: {
+  draft: StudioDraft
+  chosenOption: number | null
+  busy: string | null
+  canWrite: boolean
+  onChoose: (option: number) => void
+}) {
+  return (
+    <div className={styles.layoutGrid} data-testid="book-studio-layouts">
+      {draft.layouts.map((layout) => (
+        <LayoutCard
+          key={`${layout.option}-${draft.layoutVersion ?? ''}`}
+          layout={layout}
+          selected={chosenOption === layout.option}
+          approved={draft.approved?.option === layout.option}
+          busy={busy}
+          canWrite={canWrite}
+          onChoose={onChoose}
+        />
+      ))}
+    </div>
+  )
+}
+
+function LayoutHeader({
+  busy,
+  canGenerate,
+  onGenerate,
+}: {
+  busy: string | null
+  canGenerate: boolean
+  onGenerate: () => void
+}) {
+  return (
+    <div className={styles.cardHead}>
+      <div>
+        <h3>三套排版选一</h3>
+        <p className={styles.hint}>
+          生成三套竖屏排版预览，逐套检查选镜、字幕与配色，确认当前版本的排版后再渲染成片。
+        </p>
+      </div>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        data-testid="book-studio-generate-layouts"
+        disabled={busy !== null || !canGenerate}
+        onClick={onGenerate}
+      >
+        {busy === 'layouts' ? '生成预览中…' : '生成三套排版'}
+      </button>
+    </div>
+  )
+}
+
+function ApproveBar({
+  draft,
+  chosenOption,
+  chosenLayout,
+  busy,
+  canWrite,
+  onApprove,
+}: {
+  draft: StudioDraft
+  chosenOption: number | null
+  chosenLayout: StudioLayout | null
+  busy: string | null
+  canWrite: boolean
+  onApprove: (option: number) => void
+}) {
+  const approve = (): void => {
+    if (chosenOption !== null) onApprove(chosenOption)
+  }
+  return (
+    <>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          data-testid="book-studio-approve"
+          disabled={busy !== null || !canWrite || chosenLayout === null || draft.layouts.length !== 3}
+          onClick={approve}
+        >
+          {busy === 'approve' ? '确认中…' : '确认所选排版'}
+        </button>
+      </div>
+      {draft.approved ? (
+        <p
+          className={styles.approvedNote}
+          data-testid="book-studio-approved"
+          data-option={draft.approved.option}
+          data-revision={draft.approved.revision}
+          data-layout-version={draft.approved.layoutVersion}
+        >
+          已确认：{layoutLabel(draft.approved.option)} · 修订 v{draft.approved.revision}
+        </p>
+      ) : (
+        <p className={styles.note} data-testid="book-studio-not-approved">
+          尚未确认排版，当前版本不能渲染发布。
+        </p>
+      )}
+    </>
+  )
+}
+
+export function LayoutPanel({
+  draft,
+  layoutStale,
+  chosenOption,
+  chosenLayout,
+  busy,
+  canWrite,
+  onChoose,
+  onGenerate,
+  onApprove,
+}: {
+  draft: StudioDraft
+  layoutStale: boolean
+  chosenOption: number | null
+  chosenLayout: StudioLayout | null
+  busy: string | null
+  canWrite: boolean
+  onChoose: (option: number) => void
+  onGenerate: () => void
+  onApprove: (option: number) => void
+}) {
+  const canGenerate = canWrite && draft.locked !== null && !layoutStale
+  return (
+    <div className={styles.subPanel} data-testid="book-studio-layout-panel">
+      <LayoutHeader busy={busy} canGenerate={canGenerate} onGenerate={onGenerate} />
+      {layoutStale ? (
+        <p className={styles.warning} data-testid="book-studio-layout-stale">
+          文案或配音已变化，原排版预览与确认已失效，请重新生成排版。
+        </p>
+      ) : null}
+      {draft.scenes.length > 0 ? <SceneList scenes={draft.scenes} fps={draft.locked?.fps ?? 30} /> : null}
+      {draft.layouts.length > 0 ? (
+        <LayoutsGrid
+          draft={draft}
+          chosenOption={chosenOption}
+          busy={busy}
+          canWrite={canWrite}
+          onChoose={onChoose}
+        />
+      ) : (
+        <p className={styles.note} data-testid="book-studio-no-layouts">
+          尚未生成排版预览。
+        </p>
+      )}
+      <ApproveBar
+        draft={draft}
+        chosenOption={chosenOption}
+        chosenLayout={chosenLayout}
+        busy={busy}
+        canWrite={canWrite}
+        onApprove={onApprove}
+      />
+    </div>
+  )
+}

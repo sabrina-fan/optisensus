@@ -12,8 +12,16 @@ const RESPONSE_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
 }
 const UPSTREAM_TIMEOUT_MS = 5000
 const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
+const BOOK_STUDIO_REQUEST_BODY_LIMIT = 120 * 1024 * 1024
+const BOOK_STUDIO_RESPONSE_BODY_LIMIT = 2 * 1024 * 1024
+const BOOK_STUDIO_TIMEOUT_MS = 360_000
 const MAX_USER_AGENT_LENGTH = 512
+const MAX_FILENAME_HEADER_LENGTH = 1024
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+function isBookStudioPath(pathname: string): boolean {
+  return /\/workbenches\/cy\/books(?:\/|$)/u.test(pathname)
+}
 
 const SAFE_RESPONSE_HEADERS = {
   'Referrer-Policy': 'no-referrer',
@@ -97,6 +105,8 @@ function allowedRequestHeaders(request: Request): Headers {
   if (origin) headers.set('Origin', origin)
   const userAgent = request.headers.get('user-agent')
   if (userAgent && userAgent.length <= MAX_USER_AGENT_LENGTH) headers.set('User-Agent', userAgent)
+  const fileName = request.headers.get('x-filename')
+  if (fileName && fileName.length <= MAX_FILENAME_HEADER_LENGTH) headers.set('X-Filename', fileName)
   return headers
 }
 
@@ -178,11 +188,19 @@ function responseHeaders(kind: ProxyKind, upstream: Response): Headers {
   return headers
 }
 
-async function proxyUpstreamResponse(kind: ProxyKind, upstream: Response): Promise<Response> {
+async function proxyUpstreamResponse(
+  kind: ProxyKind,
+  upstream: Response,
+  pathname: string,
+): Promise<Response> {
   if (upstream.status >= 500) {
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  const text = await safeUpstreamBody(upstream, RESPONSE_BODY_LIMITS[kind])
+  const responseLimit =
+    kind === 'workbench' && isBookStudioPath(pathname)
+      ? BOOK_STUDIO_RESPONSE_BODY_LIMIT
+      : RESPONSE_BODY_LIMITS[kind]
+  const text = await safeUpstreamBody(upstream, responseLimit)
   if (text === undefined) {
     return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
   }
@@ -198,9 +216,17 @@ function tooLarge(kind: ProxyKind): Response {
   return jsonError(413, proxyCode(kind, 'PAYLOAD_TOO_LARGE'), '请求内容过大')
 }
 
-async function readProxyBody(request: Request, kind: ProxyKind, method: string): Promise<BodyResult> {
+async function readProxyBody(
+  request: Request,
+  kind: ProxyKind,
+  method: string,
+  pathname: string,
+): Promise<BodyResult> {
   if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined }
-  const limit = REQUEST_BODY_LIMITS[kind]
+  const limit =
+    kind === 'workbench' && isBookStudioPath(pathname)
+      ? BOOK_STUDIO_REQUEST_BODY_LIMIT
+      : REQUEST_BODY_LIMITS[kind]
   const declared = Number(request.headers.get('content-length') ?? '0')
   if (Number.isFinite(declared) && declared > limit) {
     return { ok: false, response: tooLarge(kind) }
@@ -230,6 +256,9 @@ type ForwardContext = {
 function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
   if (kind === 'workbench' && /\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) {
     return EDITOR_DELIVERY_TIMEOUT_MS
+  }
+  if (kind === 'workbench' && isBookStudioPath(pathname)) {
+    return BOOK_STUDIO_TIMEOUT_MS
   }
   return UPSTREAM_TIMEOUT_MS
 }
@@ -271,7 +300,7 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   if (!baseUrl) {
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  const bodyResult = await readProxyBody(request, kind, method)
+  const bodyResult = await readProxyBody(request, kind, method, url.pathname)
   if (!bodyResult.ok) return bodyResult.response
   const upstream = await forwardToUpstream({
     kind,
@@ -285,5 +314,5 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   if (!upstream) {
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  return proxyUpstreamResponse(kind, upstream)
+  return proxyUpstreamResponse(kind, upstream, url.pathname)
 }

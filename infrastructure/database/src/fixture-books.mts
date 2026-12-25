@@ -84,15 +84,30 @@ function seedBookPageImage(seed: BookSeed, bookId: string): Row {
   }
 }
 
+function seedBookStudioState(seed: BookSeed, bookId: string): Row {
+  return {
+    id: `book-studio-${seed.label}`,
+    bookId,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    version: 1,
+    state: { schemaVersion: 1, ideas: [], drafts: [], activeDraft: null, updatedAt: UPDATED_AT },
+    updatedAt: UPDATED_AT,
+  }
+}
+
 export function bookFixtureRows(seed: BookSeed): {
   books: Row[]
   bookPages: Row[]
   bookPageImages: Row[]
+  bookStudioStates: Row[]
 } {
   const id = fixtureBookId(seed.label)
   return {
     books: [seedBook(seed, id)],
     bookPages: [seedBookPage(seed, id)],
     bookPageImages: [seedBookPageImage(seed, id)],
+    bookStudioStates: [seedBookStudioState(seed, id)],
   }
 }

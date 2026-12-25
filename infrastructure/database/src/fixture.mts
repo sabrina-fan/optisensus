@@ -392,6 +392,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
 function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
     'business.observability_records': batch.business.observabilityRecords,
+    'business.book_studio_states': batch.business.bookStudioStates,
     'business.asset_drafts': batch.business.assetDrafts,
     'business.asset_draft_versions': batch.business.assetDraftVersions,
     'business.asset_draft_references': batch.business.assetDraftReferences,

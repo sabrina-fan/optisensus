@@ -376,6 +376,21 @@ model BookPageImage {
   @@schema("business")
 }
 
+model BookStudioState {
+  id             String   @id
+  bookId         String   @unique @map("book_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  version        Int      @default(1)
+  state          Json
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@map("book_studio_states")
+  @@schema("business")
+}
+
 model ImportPreflight {
   id                 String   @id
   workspaceId        String   @map("workspace_id")

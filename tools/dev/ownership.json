@@ -393,6 +393,13 @@
       "role": "books_app"
     },
     {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_studio_states",
+      "model": "bookStudioState",
+      "role": "books_app"
+    },
+    {
       "owner": "platform/imports",
       "schema": "business",
       "table": "import_preflights",
