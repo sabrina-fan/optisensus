@@ -58,13 +58,17 @@ function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
 }
 
-function apiEnv(
-  port: number,
-  space: TestSpace,
-  platformUrl: string,
-  webPort: number,
-  cacheDir: string,
-): NodeJS.ProcessEnv {
+type ApiEnvInput = {
+  port: number
+  space: TestSpace
+  platformUrl: string
+  webPort: number
+  cacheDir: string
+  extraEnv?: Record<string, string> | undefined
+}
+
+function apiEnv(input: ApiEnvInput): NodeJS.ProcessEnv {
+  const { port, space, platformUrl, webPort, cacheDir, extraEnv } = input
   return {
     ...process.env,
     ...space.runtimeEnv,
@@ -90,6 +94,7 @@ function apiEnv(
     OPTISENSUS_PREVIEW_WAIT_MS: '150',
     OPTISENSUS_PREVIEW_LEASE_TTL_SECONDS: '60',
     OPTISENSUS_PREVIEW_CACHE_TTL_SECONDS: '3600',
+    ...extraEnv,
   }
 }
 
@@ -105,18 +110,23 @@ function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
   }
 }
 
-async function startApi(
-  space: TestSpace,
-  platformUrl: string,
-  webPort: number,
-  cacheDir: string,
-): Promise<Started> {
+type StartApiInput = {
+  space: TestSpace
+  platformUrl: string
+  webPort: number
+  cacheDir: string
+  label: string
+  extraEnv?: Record<string, string> | undefined
+}
+
+async function startApi(input: StartApiInput): Promise<Started> {
+  const { space, platformUrl, webPort, cacheDir, label, extraEnv } = input
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, space, platformUrl, webPort, cacheDir),
+    env: (port) => apiEnv({ port, space, platformUrl, webPort, cacheDir, extraEnv }),
     health: (port) => `http://127.0.0.1:${port}/health`,
-    label: 'CY-001 工程剪辑 API',
+    label,
   })
   return { process: started.running, base: `http://127.0.0.1:${started.port}` }
 }
@@ -304,12 +314,13 @@ type PlatformStack = {
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(): Promise<PlatformStack> {
+async function startPlatformStack(readGrantTtlSeconds?: number): Promise<PlatformStack> {
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
     partSizeBytes: 8,
+    ...(readGrantTtlSeconds === undefined ? {} : { readGrantTtlSeconds }),
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
   const gateway = await startPlatformGateway({
@@ -319,8 +330,15 @@ async function startPlatformStack(): Promise<PlatformStack> {
   return { platform, simulator, gateway }
 }
 
-export async function startEditorRuntime(): Promise<EditorRuntime> {
-  const { platform, simulator, gateway } = await startPlatformStack()
+export type EditorRuntimeOptions = {
+  readGrantTtlSeconds?: number
+  extraEnv?: Record<string, string>
+  apiLabel?: string
+  batchLabel?: string
+}
+
+export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Promise<EditorRuntime> {
+  const { platform, simulator, gateway } = await startPlatformStack(options.readGrantTtlSeconds)
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))
   const container = await startTestPostgres()
   let api: Started | undefined
@@ -331,10 +349,17 @@ export async function startEditorRuntime(): Promise<EditorRuntime> {
       adminUrl: container.adminUrl,
       database: databaseName(),
       passwords,
-      batch: syntheticBatch('cy001web'),
+      batch: syntheticBatch(options.batchLabel ?? 'cy001web'),
     })
     const webPort = await freePort()
-    api = await startApi(space, gateway.url, webPort, cacheDir)
+    api = await startApi({
+      space,
+      platformUrl: gateway.url,
+      webPort,
+      cacheDir,
+      label: options.apiLabel ?? 'CY-001 工程剪辑 API',
+      extraEnv: options.extraEnv,
+    })
     web = await startWeb(webPort, api.base)
     return { api, web, platform, simulator, gateway, container, cacheDir }
   } catch (error) {

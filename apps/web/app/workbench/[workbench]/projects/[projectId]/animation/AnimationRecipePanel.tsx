@@ -1,0 +1,96 @@
+'use client'
+
+import { formatByteSize } from '../../../../../../lib/animation-model.ts'
+import type { AnimationRecipeView } from '../../../../../../lib/animation-types.ts'
+import styles from './animation.module.css'
+
+function RecipeFacts({ recipe }: { recipe: AnimationRecipeView }) {
+  const limits = recipe.limits
+  return (
+    <dl className={styles.inlineMeta}>
+      <div>
+        <dt>引擎</dt>
+        <dd>{recipe.engine}</dd>
+      </div>
+      <div>
+        <dt>渲染模板</dt>
+        <dd>
+          {recipe.renderTemplate.id}@{recipe.renderTemplate.version}
+        </dd>
+      </div>
+      <div>
+        <dt>动效</dt>
+        <dd>
+          {recipe.effect.label}（{recipe.effect.id}）
+        </dd>
+      </div>
+      <div>
+        <dt>字体</dt>
+        <dd>
+          {recipe.font.family} · {recipe.font.license}
+        </dd>
+      </div>
+      <div>
+        <dt>音频</dt>
+        <dd>{recipe.audio.mode}</dd>
+      </div>
+      <div>
+        <dt>图片素材</dt>
+        <dd>
+          {recipe.input.contentTypes.join(' / ')} · ≤ {formatByteSize(limits.maxImageBytes)}
+        </dd>
+      </div>
+      <div>
+        <dt>时间线约束</dt>
+        <dd>
+          {limits.minDimension}–{limits.maxWidth}×{limits.maxHeight} · {limits.minFps}–{limits.maxFps}fps
+          {' · '}
+          {limits.minFrames}–{limits.maxFrames} 帧 · ≤ {limits.maxDurationSeconds}s
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationRecipeView[] }) {
+  return (
+    <section className={styles.panel} data-testid="animation-recipe-panel">
+      <div className={styles.panelHead}>
+        <div>
+          <p className={styles.eyebrow}>授权白名单</p>
+          <h2>声明式动画配方</h2>
+          <p className={styles.note}>
+            仅白名单内的配方可生成快照并进入沙箱渲染；模板声明的配方、动效、字体或音频不在白名单时直接拒绝，不执行渲染。
+          </p>
+        </div>
+        <span className={styles.badge}>{recipes.length} 个已授权</span>
+      </div>
+      <div className={styles.recipeList} data-testid="animation-recipe-list">
+        {recipes.map((recipe) => (
+          <article
+            key={`${recipe.id}@${recipe.version}`}
+            className={styles.recipeItem}
+            data-testid="animation-recipe-item"
+            data-recipe-id={recipe.id}
+            data-recipe-version={recipe.version}
+            data-engine={recipe.engine}
+            data-effect={recipe.effect.id}
+            data-template={`${recipe.renderTemplate.id}@${recipe.renderTemplate.version}`}
+            data-audio={recipe.audio.mode}
+          >
+            <div className={styles.itemHead}>
+              <h3>
+                {recipe.label} <span className={styles.versionTag}>v{recipe.version}</span>
+              </h3>
+              <code className={styles.codeTag}>
+                {recipe.id}@{recipe.version}
+              </code>
+            </div>
+            <p className={styles.note}>{recipe.description}</p>
+            <RecipeFacts recipe={recipe} />
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}

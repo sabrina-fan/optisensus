@@ -1407,3 +1407,43 @@ model ProjectEditingRevision {
   @@map("project_editing_revisions")
   @@schema("business")
 }
+
+model ProjectAnimationSnapshot {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  snapshotDigest  String   @map("snapshot_digest")
+  snapshotJson    Json     @map("snapshot_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_animation_snapshots_scope_created_idx")
+  @@map("project_animation_snapshots")
+  @@schema("business")
+}
+
+model ProjectAnimationRender {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  snapshotId      String   @map("snapshot_id")
+  snapshotDigest  String   @map("snapshot_digest")
+  mode            String
+  recipeDigest    String   @map("recipe_digest")
+  outputVersionId String   @map("output_version_id")
+  outputSha256    String   @map("output_sha256")
+  outputBytes     BigInt   @map("output_bytes")
+  fileName        String   @map("file_name")
+  resultJson      Json     @map("result_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, snapshotId, createdAt], map: "project_animation_renders_snapshot_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_animation_renders_scope_created_idx")
+  @@map("project_animation_renders")
+  @@schema("business")
+}
