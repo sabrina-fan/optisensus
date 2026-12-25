@@ -51,6 +51,8 @@ export type SimParameterField = {
 
 type SimRateLimit = { maxRequests: number; windowMs: number }
 
+export type SimUsageShape = 'full' | 'tokens-only'
+
 export type SimGenerationKind = 'image' | 'video' | 'workflow'
 export type SimGenerationRole =
   | 'reference'
@@ -79,6 +81,7 @@ export type SimProfileConfig = {
   rateLimit: SimRateLimit | null
   providerOptions: Record<string, unknown>
   generation?: SimGenerationConfig
+  usageShape?: SimUsageShape
 }
 
 export type SimProfileInput = {
@@ -93,6 +96,7 @@ export type SimProfileInput = {
   rateLimit?: SimRateLimit | null
   providerOptions?: Record<string, unknown>
   generation?: SimGenerationConfig
+  usageShape?: SimUsageShape
   published?: boolean
 }
 
@@ -167,7 +171,7 @@ export type SimUsage = {
   inputTokens: number
   outputTokens: number
   totalTokens: number
-  providerFeeMicros: number
+  providerFeeMicros?: number
 }
 
 export type SimModeStatus = 'succeeded' | 'failed' | 'interrupted'

@@ -23,6 +23,8 @@ import type { JsonRecord } from './support/agent-evaluation-http.mts'
 import { verifyReviewIdempotency, verifySanitizedExport } from './support/agent-evaluation-export-checks.mts'
 import { verifyAuditAndMetrics, verifyOfflineResend } from './support/agent-evaluation-resilience-checks.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
+import { waitRecord } from './support/agent-evaluation-export-checks.mts'
 
 let harness: ModelHarness
 let langfuse: FakeLangfuse
@@ -210,4 +212,49 @@ test('显式启用后按批次导出脱敏样例、工具证据、版本与评�
   await verifyReviewIdempotency(ctx, sc, batchId, recordId)
   await verifyOfflineResend(ctx, sc)
   await verifyAuditAndMetrics(ctx, sc)
+})
+
+test('评测记录与导出保留百炼三字段 token 用量，缺失费用保持为空而不伪造为零', async () => {
+  await enableExport()
+  langfuse.reset()
+  const sc = await newEvaluationScenario()
+  seedLProfile(harness.simulator, sc.group.namespace, {
+    profileKey: 'canvas-tokens',
+    modelId: 'vendor-l-canvas-chat-v1',
+    usageShape: 'tokens-only',
+  })
+  const batch = await createEvaluationBatch(
+    harness,
+    sc,
+    evaluationBatchBody({
+      profileKey: 'canvas-tokens',
+      allowedTools: [],
+      cases: [toolCase({ caseKey: 'case-tokens', contentApproved: true })],
+    }),
+  )
+  const batchId = String(batch.id)
+  const run = await runEvaluationBatch(harness, sc, batchId)
+  assert.equal(run.status, 200, run.text)
+  const record = (recordOfBatch(run).records as JsonRecord[])[0]!
+  const recordId = String(record.recordId)
+  assert.equal(record.recordStatus, 'completed')
+  assert.deepEqual(record.usage, {
+    inputTokens: 4,
+    outputTokens: 2,
+    totalTokens: 6,
+    providerFeeMicros: null,
+  })
+
+  const exported = await exportEvaluationBatch(harness, sc, batchId)
+  assert.equal(exported.status, 200, exported.text)
+  const ctx = { harness, langfuse }
+  const persisted = await waitRecord(ctx, sc, batchId, recordId, (item) => item.exportStatus === 'exported')
+  assert.deepEqual(persisted.usage, record.usage)
+  const datasetItem = langfuse.requests.find(
+    (item) => item.method === 'POST' && item.path === '/api/public/dataset-items',
+  )
+  assert.ok(datasetItem)
+  const expectedOutput = (datasetItem.body as JsonRecord).expectedOutput as JsonRecord
+  assert.deepEqual(expectedOutput.usage, record.usage)
+  assert.ok(!JSON.stringify(expectedOutput.usage).includes('providerFeeMicros":0'))
 })

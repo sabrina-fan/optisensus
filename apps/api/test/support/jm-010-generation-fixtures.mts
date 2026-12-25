@@ -54,9 +54,11 @@ export {
 export const GENERATION_PROFILE = 'video-generation'
 export const GENERATION_ASYNC_PROFILE = 'video-async'
 export const GENERATION_NO_CANCEL_PROFILE = 'video-no-cancel'
+export const GENERATION_TOKENS_ONLY_PROFILE = 'video-tokens-only'
 export const GENERATION_MODEL_ID = 'vendor-l-seedance-jm-generated-v1'
 export const GENERATION_ASYNC_MODEL_ID = 'vendor-l-seedance-jm-generated-async-v1'
 const GENERATION_NO_CANCEL_MODEL_ID = 'vendor-l-seedance-jm-generated-async-no-cancel-v1'
+export const GENERATION_TOKENS_ONLY_MODEL_ID = 'vendor-l-seedance-jm-generated-tokens-v1'
 
 export const RATE_720 = 100
 export const RATE_480 = 50
@@ -97,10 +99,11 @@ function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): v
     mode: 'encrypted',
     secret: 'synthetic-secret-jm-seedance',
   })
-  for (const [profileKey, modelId] of [
-    [GENERATION_PROFILE, GENERATION_MODEL_ID],
-    [GENERATION_ASYNC_PROFILE, GENERATION_ASYNC_MODEL_ID],
-    [GENERATION_NO_CANCEL_PROFILE, GENERATION_NO_CANCEL_MODEL_ID],
+  for (const [profileKey, modelId, usageShape] of [
+    [GENERATION_PROFILE, GENERATION_MODEL_ID, undefined],
+    [GENERATION_ASYNC_PROFILE, GENERATION_ASYNC_MODEL_ID, undefined],
+    [GENERATION_NO_CANCEL_PROFILE, GENERATION_NO_CANCEL_MODEL_ID, undefined],
+    [GENERATION_TOKENS_ONLY_PROFILE, GENERATION_TOKENS_ONLY_MODEL_ID, 'tokens-only' as const],
   ] as const) {
     simulator.seedProfile(namespace, {
       purpose: 'video.generate',
@@ -112,15 +115,19 @@ function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): v
       capabilities: ['video.generate', 'media.generate', 'generation.video'],
       parameters: SEEDANCE_PARAMETERS,
       generation: SEEDANCE_GENERATION,
+      ...(usageShape === undefined ? {} : { usageShape }),
     })
   }
 }
 
 function seedAllBudgets(base: Pick<NarrationBase, 'ctx' | 'group'>, limit = ACCOUNT_LIMIT): Promise<void[]> {
   return Promise.all(
-    [GENERATION_MODEL_ID, GENERATION_ASYNC_MODEL_ID, GENERATION_NO_CANCEL_MODEL_ID].map((model) =>
-      setBudget(base.ctx, base.group, model, 'provider_fee_micros', limit),
-    ),
+    [
+      GENERATION_MODEL_ID,
+      GENERATION_ASYNC_MODEL_ID,
+      GENERATION_NO_CANCEL_MODEL_ID,
+      GENERATION_TOKENS_ONLY_MODEL_ID,
+    ].map((model) => setBudget(base.ctx, base.group, model, 'provider_fee_micros', limit)),
   )
 }
 
@@ -155,6 +162,7 @@ export type NarrationBaseInput = {
 function modelIdForProfile(profileKey: string): string {
   if (profileKey === GENERATION_ASYNC_PROFILE) return GENERATION_ASYNC_MODEL_ID
   if (profileKey === GENERATION_NO_CANCEL_PROFILE) return GENERATION_NO_CANCEL_MODEL_ID
+  if (profileKey === GENERATION_TOKENS_ONLY_PROFILE) return GENERATION_TOKENS_ONLY_MODEL_ID
   return GENERATION_MODEL_ID
 }
 

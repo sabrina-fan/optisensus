@@ -1,6 +1,7 @@
 import { after, before, test } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { runLostReceiptScenario, runAsyncRefreshScenario } from './support/jm-010-generation-api-async.mts'
+import { runUsageReviewScenario } from './support/jm-010-generation-api-usage.mts'
 import { runNarrationTwoSegmentFlow } from './support/jm-010-generation-api-flow.mts'
 import { runSubmitGuardScenario } from './support/jm-010-generation-api-guards.mts'
 import { runIsolationScenario } from './support/jm-010-generation-api-isolation.mts'
@@ -29,6 +30,10 @@ after(async () => {
 
 test('口播两段链路：首段720p、确认与尾帧、后续480p、预算结算、停止后不派下一段', async () => {
   await runNarrationTwoSegmentFlow(env)
+})
+
+test('百炼三字段用量缺少费用时生成成功但预算保留待核对与执行标识，重复刷新与重放不误结算', async () => {
+  await runUsageReviewScenario(env)
 })
 
 test('提交前守卫：素材、模型授权、模型停用与配置变更、预算、版本冲突均不调用供应商', async () => {

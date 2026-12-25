@@ -77,13 +77,13 @@ export function settleOrRelease(input: {
   reason: string
 }): BudgetAction {
   const usage = input.invocation.usage
-  if (usage !== null && usage !== undefined) {
+  if (input.invocation.status === 'succeeded' || (usage !== null && usage !== undefined)) {
     const providerRequestId = input.invocation.providerRequestId ?? input.record.providerRequestId
     return {
       kind: 'settle',
       executionId: input.invocation.invocationId || input.record.attemptId,
       usageId: input.record.attemptId,
-      measuredFeeMicros: usage.providerFeeMicros,
+      measuredFeeMicros: usage?.providerFeeMicros ?? null,
       ...(providerRequestId === null ? {} : { providerRequestId }),
     }
   }

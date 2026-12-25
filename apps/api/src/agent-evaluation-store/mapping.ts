@@ -125,12 +125,16 @@ function nonNegativeNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
+function nullableNonNegativeNumber(value: unknown): number | null | undefined {
+  return value === null ? null : nonNegativeNumber(value)
+}
+
 function usageOf(value: unknown): EvaluationUsage {
   const record = recordOf(value, 'usage')
-  const inputTokens = nonNegativeNumber(record.inputTokens)
-  const outputTokens = nonNegativeNumber(record.outputTokens)
-  const totalTokens = nonNegativeNumber(record.totalTokens)
-  const providerFeeMicros = nonNegativeNumber(record.providerFeeMicros)
+  const inputTokens = nullableNonNegativeNumber(record.inputTokens)
+  const outputTokens = nullableNonNegativeNumber(record.outputTokens)
+  const totalTokens = nullableNonNegativeNumber(record.totalTokens)
+  const providerFeeMicros = nullableNonNegativeNumber(record.providerFeeMicros)
   if (
     inputTokens === undefined ||
     outputTokens === undefined ||

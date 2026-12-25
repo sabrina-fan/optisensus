@@ -30,11 +30,11 @@ export type ExecuteCaseInput = {
   readonly gateway: ModelGatewayClient
 }
 
-const ZERO_USAGE: EvaluationUsage = {
-  inputTokens: 0,
-  outputTokens: 0,
-  totalTokens: 0,
-  providerFeeMicros: 0,
+const EMPTY_USAGE: EvaluationUsage = {
+  inputTokens: null,
+  outputTokens: null,
+  totalTokens: null,
+  providerFeeMicros: null,
 }
 
 function safeErrorCode(error: unknown): string {
@@ -44,9 +44,14 @@ function safeErrorCode(error: unknown): string {
 }
 
 function usageOf(invocation: ModelInvocationView | undefined): EvaluationUsage {
-  if (invocation?.usage === null || invocation?.usage === undefined) return ZERO_USAGE
-  const { inputTokens, outputTokens, totalTokens, providerFeeMicros } = invocation.usage
-  return { inputTokens, outputTokens, totalTokens, providerFeeMicros }
+  const usage = invocation?.usage
+  if (usage === null || usage === undefined) return EMPTY_USAGE
+  return {
+    inputTokens: usage.inputTokens ?? null,
+    outputTokens: usage.outputTokens ?? null,
+    totalTokens: usage.totalTokens ?? null,
+    providerFeeMicros: usage.providerFeeMicros ?? null,
+  }
 }
 
 function versionsOf(batch: EvaluationBatch, invocation: ModelInvocationView | undefined): EvaluationVersions {

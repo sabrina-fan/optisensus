@@ -1,4 +1,4 @@
-import type { EvaluationBatch, EvaluationRecord } from '../agent-evaluation-store/index.js'
+import type { EvaluationBatch, EvaluationRecord, EvaluationUsage } from '../agent-evaluation-store/index.js'
 import { EVALUATION_DATASET_NAME, langfuseScoreId, langfuseSpanId, langfuseTraceId } from './ids.js'
 
 type JsonRecord = Record<string, unknown>
@@ -82,6 +82,14 @@ function rootSpan(batch: EvaluationBatch, record: EvaluationRecord, ids: TraceSp
   }
 }
 
+function usageDetails(usage: EvaluationUsage): JsonRecord {
+  const details: JsonRecord = {}
+  if (usage.inputTokens !== null) details.input = usage.inputTokens
+  if (usage.outputTokens !== null) details.output = usage.outputTokens
+  if (usage.totalTokens !== null) details.total = usage.totalTokens
+  return details
+}
+
 function generationSpan(record: EvaluationRecord, ids: TraceSpanIds): JsonRecord {
   return {
     traceId: ids.traceId,
@@ -95,11 +103,7 @@ function generationSpan(record: EvaluationRecord, ids: TraceSpanIds): JsonRecord
       attribute('langfuse.observation.type', 'GENERATION'),
       attribute('langfuse.observation.model.name', record.versions.modelId),
       attribute('langfuse.observation.model.provider', record.versions.provider),
-      attribute('langfuse.observation.usage_details', {
-        input: record.usage.inputTokens,
-        output: record.usage.outputTokens,
-        total: record.usage.totalTokens,
-      }),
+      attribute('langfuse.observation.usage_details', usageDetails(record.usage)),
       attribute('langfuse.observation.input', JSON.stringify(record.sample.messages ?? [])),
       attribute('langfuse.observation.output', JSON.stringify({ text: record.reply })),
       attribute('langfuse.observation.metadata.purpose', record.versions.purpose),

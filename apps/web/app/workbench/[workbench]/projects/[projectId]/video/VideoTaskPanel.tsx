@@ -71,8 +71,9 @@ function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
       </p>
       {usage ? (
         <p className={styles.taskDetail} data-testid="video-task-usage">
-          用量：输入 {usage.inputTokens} / 输出 {usage.outputTokens} / 合计 {usage.totalTokens} tokens ·
-          模型费用 {formatMicros(usage.providerFeeMicros)}
+          用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
+          {usage.totalTokens ?? '—'} tokens · 模型费用{' '}
+          {usage.providerFeeMicros === undefined ? '未回传' : formatMicros(usage.providerFeeMicros)}
         </p>
       ) : (
         <p className={styles.taskDetail} data-testid="video-task-usage">

@@ -26,20 +26,22 @@ export function ImageCreationTaskUsage({ task }: { task: ImageCreationTask }) {
       <dl className={styles.usageGrid}>
         <div>
           <dt>输入 token</dt>
-          <dd>{usage.inputTokens}</dd>
+          <dd>{usage.inputTokens ?? '—'}</dd>
         </div>
         <div>
           <dt>输出 token</dt>
-          <dd>{usage.outputTokens}</dd>
+          <dd>{usage.outputTokens ?? '—'}</dd>
         </div>
         <div>
           <dt>合计 token</dt>
-          <dd>{usage.totalTokens}</dd>
+          <dd>{usage.totalTokens ?? '—'}</dd>
         </div>
         <div>
           <dt>服务费</dt>
           <dd data-testid="image-task-fee">
-            {formatFeeMicros(usage.providerFeeMicros)}（{usage.providerFeeMicros} micros）
+            {usage.providerFeeMicros === undefined
+              ? '费用未回传'
+              : `${formatFeeMicros(usage.providerFeeMicros)}（${usage.providerFeeMicros} micros）`}
           </dd>
         </div>
       </dl>

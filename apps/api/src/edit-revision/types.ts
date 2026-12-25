@@ -1,4 +1,5 @@
 import type { AnimationImageType, AnimationScope, AnimationTimeline } from '../animation/types.ts'
+import type { ModelUsageView } from '../mp-005-views.ts'
 
 export type EditRevisionScope = AnimationScope
 export type AnnotationAttachmentKind = 'frame_job' | 'player_capture' | 'static'
@@ -143,7 +144,7 @@ export type PatchModelTrace = {
   parameters: Record<string, unknown>
   inputDigest: string
   providerRequestId: string | null
-  usage: Record<string, unknown> | null
+  usage: ModelUsageView | null
   error: Record<string, unknown> | null
   replayed: boolean
   createdAt: string

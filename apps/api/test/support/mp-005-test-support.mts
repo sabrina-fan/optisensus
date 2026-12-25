@@ -35,10 +35,10 @@ export type InvocationView = {
   output: unknown
   error: { code: string; retryable: boolean } | null
   usage: {
-    inputTokens: number
-    outputTokens: number
-    totalTokens: number
-    providerFeeMicros: number
+    inputTokens?: number
+    outputTokens?: number
+    totalTokens?: number
+    providerFeeMicros?: number
   } | null
   stream: { complete: boolean; chunkCount: number } | null
   createdAt: string

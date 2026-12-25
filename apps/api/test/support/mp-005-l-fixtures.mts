@@ -5,6 +5,7 @@ import type {
   SimGenerationKind,
   SimGenerationRole,
   SimParameterField,
+  SimUsageShape,
 } from './mp-005-simulator-types.mts'
 import { seedCredential } from './mp-005-test-support.mts'
 
@@ -38,6 +39,19 @@ export type LProfileSeed = {
   readonly capabilities?: string[]
   readonly parameters?: Record<string, SimParameterField>
   readonly generation?: SimGenerationConfig
+  readonly usageShape?: SimUsageShape
+}
+
+function defaultParameters(purpose: string): Record<string, SimParameterField> {
+  if (purpose === 'vision.ocr') return { language: { type: 'string', default: 'zh' } }
+  if (purpose === 'vision.depth') {
+    return {
+      depthRangeStartFrame: { type: 'integer', min: 0, max: 5399 },
+      depthRangeEndFrame: { type: 'integer', min: 0, max: 5400 },
+    }
+  }
+  if (purpose === 'media.generate') return {}
+  return { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }
 }
 
 export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProfileSeed): void {
@@ -53,19 +67,9 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
     provider,
     credentialAlias,
     capabilities: input.capabilities ?? [purpose],
-    parameters:
-      input.parameters ??
-      (purpose === 'vision.ocr'
-        ? { language: { type: 'string', default: 'zh' } }
-        : purpose === 'vision.depth'
-          ? {
-              depthRangeStartFrame: { type: 'integer', min: 0, max: 5399 },
-              depthRangeEndFrame: { type: 'integer', min: 0, max: 5400 },
-            }
-          : purpose === 'media.generate'
-            ? {}
-            : { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }),
+    parameters: input.parameters ?? defaultParameters(purpose),
     ...(input.generation === undefined ? {} : { generation: input.generation }),
+    ...(input.usageShape === undefined ? {} : { usageShape: input.usageShape }),
   })
 }
 

@@ -115,7 +115,7 @@ function traceOf(
     parameters,
     inputDigest: invocation.inputDigest,
     providerRequestId: invocation.providerRequestId,
-    usage: (invocation.usage ?? null) as Record<string, unknown> | null,
+    usage: invocation.usage,
     error: (invocation.error ?? null) as Record<string, unknown> | null,
     replayed,
     createdAt: invocation.createdAt,

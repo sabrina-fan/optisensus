@@ -292,3 +292,53 @@ test('MP-005-C 工作台模型选择信封解析并剥离敏感默认参数', ()
   assert.equal(parseSelectionEnvelope({ status: 'failed', selection }), undefined)
   assert.equal(parseSelectionsEnvelope({ status: 'ok', selections: 'bad' }), undefined)
 })
+
+test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段与非法值', () => {
+  const base = {
+    invocationId: 'inv-usage-1',
+    status: 'succeeded',
+    purpose: 'text.generate',
+    profileKey: 'bailian-chat',
+    configVersion: 1,
+    provider: 'bailian',
+    modelId: 'qwen-plus',
+    credentialAlias: 'bailian-primary',
+    parameters: { prompt: '你好' },
+    inputDigest: 'sha256:usage',
+    providerRequestId: 'req-usage-1',
+    cancelRequested: false,
+    output: { text: '结果' },
+    error: null,
+    createdAt: '2026-12-25T00:00:00.000Z',
+    updatedAt: '2026-12-25T00:00:01.000Z',
+    completedAt: '2026-12-25T00:00:01.000Z',
+  }
+  const threeFields = parseModelInvocation({
+    ...base,
+    usage: { inputTokens: 19, outputTokens: 7, totalTokens: 26 },
+  })
+  assert.ok(threeFields)
+  assert.deepEqual(threeFields.usage, { inputTokens: 19, outputTokens: 7, totalTokens: 26 })
+  assert.equal(threeFields.usage !== null && 'providerFeeMicros' in threeFields.usage, false)
+
+  const fourFields = parseModelInvocation({
+    ...base,
+    usage: { inputTokens: 19, outputTokens: 7, totalTokens: 26, providerFeeMicros: 0 },
+  })
+  assert.deepEqual(fourFields?.usage, {
+    inputTokens: 19,
+    outputTokens: 7,
+    totalTokens: 26,
+    providerFeeMicros: 0,
+  })
+
+  for (const usage of [
+    { inputTokens: 19, outputTokens: 7, totalTokens: 26, currency: 'CNY' },
+    { inputTokens: -1, outputTokens: 7, totalTokens: 26 },
+    { inputTokens: 19, outputTokens: 7.5, totalTokens: 26 },
+    { inputTokens: 19, outputTokens: 7, totalTokens: '26' },
+    { inputTokens: 19, outputTokens: 7, totalTokens: 26, providerFeeMicros: null },
+  ]) {
+    assert.equal(parseModelInvocation({ ...base, usage }), undefined)
+  }
+})

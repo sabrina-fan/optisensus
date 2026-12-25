@@ -375,3 +375,45 @@ test('本地历史保留完整请求、归档与用量，畸形状态忽略', ()
   )
   assert.equal(formatFeeMicros(80), '0.00 积分')
 })
+
+test('三字段用量可解析并保留 token，不伪造服务费', () => {
+  const parsed = parseImageGenerationEnvelope(
+    {
+      ...generationEnvelope(1),
+      invocation: invocation({
+        output: { kind: 'image', artifacts: artifacts(1) },
+        usage: { inputTokens: 50, outputTokens: 20, totalTokens: 70 },
+      }),
+    },
+    1,
+  )
+  assert.ok(parsed)
+  assert.deepEqual(parsed.invocation.usage, { inputTokens: 50, outputTokens: 20, totalTokens: 70 })
+  assert.equal(parsed.invocation.usage !== null && 'providerFeeMicros' in parsed.invocation.usage, false)
+
+  const stored = parseImageCreationStoredState(
+    JSON.stringify({
+      version: 1,
+      draft: validDraft(),
+      tasks: [
+        {
+          id: 'local-three-field',
+          idempotencyKey: 'idem-three-field',
+          status: 'pending',
+          createdAt: '2026-12-25T01:00:00.000Z',
+          updatedAt: '2026-12-25T01:00:01.000Z',
+          snapshot: {
+            prompt: '合成晨雾山谷',
+            profileKey: 'ic-image',
+            aspectRatio: '16:9',
+            count: 1,
+            references: [],
+          },
+          registered: [],
+          usage: { inputTokens: 50, outputTokens: 20, totalTokens: 70 },
+        },
+      ],
+    }),
+  )
+  assert.deepEqual(stored?.tasks[0]?.usage, { inputTokens: 50, outputTokens: 20, totalTokens: 70 })
+})

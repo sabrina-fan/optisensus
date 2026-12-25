@@ -1,4 +1,4 @@
-import type { ModelCapability, ModelInvocation } from './model-settings-types.ts'
+import type { ModelCapability, ModelInvocation, ModelUsage } from './model-settings-types.ts'
 
 export type ImageCreationWorkspaceOption = {
   id: string
@@ -38,12 +38,7 @@ export type ImageCreationDraft = {
   references: ImageCreationReference[]
 }
 
-export type ImageCreationUsage = {
-  inputTokens: number
-  outputTokens: number
-  totalTokens: number
-  providerFeeMicros: number
-}
+export type ImageCreationUsage = ModelUsage
 
 export type ImageCreationArtifact = {
   index: number

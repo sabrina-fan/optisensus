@@ -5,6 +5,7 @@ import { FAILURE_CASES, seedRejectionModels } from './support/mp-005-test-fixtur
 import {
   assertApiError,
   invocationOf,
+  seedCredential,
   submitBody,
   type InvocationView,
   type SubmitBody,
@@ -165,4 +166,66 @@ test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态
     harness.simulator.operations.filter((operation) => operation.kind === 'cancel').length,
     cancelOperationsBefore,
   )
+})
+
+test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段与非法用量仍被拒绝', async () => {
+  seedCredential(harness.simulator, ns, 'vendor-bailian', 'bailian')
+  harness.simulator.seedProfile(ns, {
+    purpose: 'text.generate',
+    profileKey: 'bailian-chat',
+    displayName: '合成百炼对话',
+    modelId: 'qwen-plus',
+    provider: 'bailian',
+    credentialAlias: 'vendor-bailian',
+    capabilities: ['text.generate'],
+    parameters: { prompt: { type: 'string', required: true, minLength: 1, maxLength: 50 } },
+    usageShape: 'tokens-only',
+  })
+  const billed = invocationOf(
+    await submit(
+      submitBody('usage-bailian-1', {
+        profileKey: 'bailian-chat',
+        parameters: { prompt: '三字段用量' },
+      }),
+    ),
+    202,
+  )
+  assert.equal(billed.status, 'succeeded')
+  assert.deepEqual(billed.output, {
+    text: 'synthetic:qwen-plus:v1',
+    parameters: { prompt: '三字段用量' },
+  })
+  assert.deepEqual(billed.usage, { inputTokens: 4, outputTokens: 2, totalTokens: 6 })
+  assert.equal(billed.usage !== null && 'providerFeeMicros' in billed.usage, false)
+  const fetched = invocationOf(await getInvocation(billed.invocationId), 200)
+  assert.deepEqual(fetched.usage, { inputTokens: 4, outputTokens: 2, totalTokens: 6 })
+
+  const full = await baselineInvocation('usage-full-1', 'chat-valid')
+  assert.deepEqual(full.usage, {
+    inputTokens: 4,
+    outputTokens: 2,
+    totalTokens: 6,
+    providerFeeMicros: 0,
+  })
+
+  const invalidUsages: Record<string, unknown>[] = [
+    { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: 1, currency: 'CNY' },
+    { inputTokens: -1, outputTokens: 2, totalTokens: 6, providerFeeMicros: 1 },
+    { inputTokens: 4, outputTokens: 2.5, totalTokens: 6, providerFeeMicros: 1 },
+    { inputTokens: 4, outputTokens: 2, totalTokens: '6', providerFeeMicros: 1 },
+    { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: null },
+  ]
+  for (const usage of invalidUsages) {
+    harness.simulator.overrideNext(200, {
+      contractVersion: '0.6.0',
+      traceId: 'trace-override-01',
+      invocation: { ...full, usage },
+    })
+    assertApiError(
+      await getInvocation(full.invocationId),
+      502,
+      'PLATFORM_RESPONSE_INVALID',
+      '中台响应异常，请稍后重试',
+    )
+  }
 })

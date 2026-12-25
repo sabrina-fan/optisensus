@@ -25,10 +25,10 @@ export type EvaluationVersions = {
 }
 
 export type EvaluationUsage = {
-  readonly inputTokens: number
-  readonly outputTokens: number
-  readonly totalTokens: number
-  readonly providerFeeMicros: number
+  readonly inputTokens: number | null
+  readonly outputTokens: number | null
+  readonly totalTokens: number | null
+  readonly providerFeeMicros: number | null
 }
 
 export type EvaluationToolEvidence = {

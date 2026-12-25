@@ -48,6 +48,13 @@ export type ModelAdminProfile = {
   updatedAt: string
 }
 
+export type ModelUsage = {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  providerFeeMicros?: number
+}
+
 export type ModelCapability = {
   profileKey: string
   purpose: string
@@ -78,12 +85,7 @@ export type ModelInvocation = {
   cancelRequested: boolean
   output: unknown
   error: { code: string; retryable: boolean } | null
-  usage: {
-    inputTokens: number
-    outputTokens: number
-    totalTokens: number
-    providerFeeMicros: number
-  } | null
+  usage: ModelUsage | null
   createdAt: string
   updatedAt: string
   completedAt: string | null

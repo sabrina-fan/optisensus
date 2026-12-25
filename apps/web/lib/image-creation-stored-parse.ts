@@ -118,17 +118,27 @@ function parseErrorRecord(value: unknown): ImageCreationError | undefined {
   return fields ? { ...fields } : undefined
 }
 
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
+
+type UsageKey = (typeof USAGE_KEYS)[number]
+
+function isUsageKey(value: string): value is UsageKey {
+  return (USAGE_KEYS as readonly string[]).includes(value)
+}
+
 function parseUsageRecord(value: unknown): ImageCreationUsage | null | undefined {
   if (value === null) return null
   const record = asRecord(value)
   if (!record) return undefined
-  const inputTokens = safeInt(record.inputTokens, 0)
-  const outputTokens = safeInt(record.outputTokens, 0)
-  const totalTokens = safeInt(record.totalTokens, 0)
-  const providerFeeMicros = safeInt(record.providerFeeMicros, 0)
-  if (inputTokens === undefined || outputTokens === undefined || totalTokens === undefined) return undefined
-  if (providerFeeMicros === undefined) return undefined
-  return { inputTokens, outputTokens, totalTokens, providerFeeMicros }
+  if (Object.keys(record).some((key) => !isUsageKey(key))) return undefined
+  const usage: ImageCreationUsage = {}
+  for (const key of USAGE_KEYS) {
+    if (!Object.hasOwn(record, key)) continue
+    const parsed = safeInt(record[key], 0)
+    if (parsed === undefined) return undefined
+    usage[key] = parsed
+  }
+  return usage
 }
 
 type StoredTaskBase = Pick<

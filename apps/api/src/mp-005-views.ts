@@ -51,11 +51,11 @@ type ModelStreamState = { complete: boolean; chunkCount: number }
 
 type ModelInvocationErrorView = { code: string; retryable: boolean }
 
-type ModelUsageView = {
-  inputTokens: number
-  outputTokens: number
-  totalTokens: number
-  providerFeeMicros: number
+export type ModelUsageView = {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  providerFeeMicros?: number
 }
 
 export type ModelInvocationView = {
@@ -306,15 +306,25 @@ function parseErrorView(value: unknown): ModelInvocationErrorView | undefined {
   return defined(fields) ? fields : undefined
 }
 
+const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
+
+type UsageKey = (typeof usageKeys)[number]
+
+function isUsageKey(value: string): value is UsageKey {
+  return (usageKeys as readonly string[]).includes(value)
+}
+
 function parseUsageView(value: unknown): ModelUsageView | undefined {
   if (!isRecord(value)) return undefined
-  const fields = {
-    inputTokens: parseNonNegativeInt(value.inputTokens),
-    outputTokens: parseNonNegativeInt(value.outputTokens),
-    totalTokens: parseNonNegativeInt(value.totalTokens),
-    providerFeeMicros: parseNonNegativeInt(value.providerFeeMicros),
+  if (Object.keys(value).some((key) => !isUsageKey(key))) return undefined
+  const usage: ModelUsageView = {}
+  for (const key of usageKeys) {
+    if (!Object.hasOwn(value, key)) continue
+    const parsed = parseNonNegativeInt(value[key])
+    if (parsed === undefined) return undefined
+    usage[key] = parsed
   }
-  return defined(fields) ? fields : undefined
+  return usage
 }
 
 export function parseInvocationView(value: unknown): ModelInvocationView | undefined {

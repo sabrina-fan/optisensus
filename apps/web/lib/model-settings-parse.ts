@@ -9,6 +9,7 @@ import {
   type ModelParameterField,
   type ModelParameterType,
   type ModelRateLimit,
+  type ModelUsage,
 } from './model-settings-types.ts'
 
 const PARAMETER_TYPES: readonly ModelParameterType[] = ['string', 'number', 'integer', 'boolean', 'enum']
@@ -250,19 +251,26 @@ export function parseModelCapability(value: unknown): ModelCapability | undefine
   }
 }
 
-function parseUsage(value: unknown): ModelInvocation['usage'] | undefined {
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
+
+type UsageKey = (typeof USAGE_KEYS)[number]
+
+function isUsageKey(value: string): value is UsageKey {
+  return (USAGE_KEYS as readonly string[]).includes(value)
+}
+
+function parseUsage(value: unknown): ModelUsage | null | undefined {
   if (value === null) return null
   if (!isRecord(value)) return undefined
-  const keys = ['inputTokens', 'outputTokens', 'totalTokens', 'providerFeeMicros'] as const
-  for (const key of keys) {
-    if (!isSafeInt(value[key], 0)) return undefined
+  if (Object.keys(value).some((key) => !isUsageKey(key))) return undefined
+  const usage: ModelUsage = {}
+  for (const key of USAGE_KEYS) {
+    if (!Object.hasOwn(value, key)) continue
+    const parsed = value[key]
+    if (!isSafeInt(parsed, 0)) return undefined
+    usage[key] = parsed
   }
-  return {
-    inputTokens: value.inputTokens as number,
-    outputTokens: value.outputTokens as number,
-    totalTokens: value.totalTokens as number,
-    providerFeeMicros: value.providerFeeMicros as number,
-  }
+  return usage
 }
 
 function parseInvocationError(value: unknown): ModelInvocation['error'] | undefined {

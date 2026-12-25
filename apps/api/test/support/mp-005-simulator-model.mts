@@ -6,6 +6,7 @@ import {
   type SimProfile,
   type SimProfileConfig,
   type SimRequestClaims,
+  type SimUsage,
   type SimulatorState,
 } from './mp-005-simulator-types.mts'
 import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-modes.mts'
@@ -14,6 +15,15 @@ import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './m
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { catalogKeyOf, getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 import { authorizationOf, capabilityView } from './mp-005-simulator-capability.mts'
+
+function shapedUsage(config: SimProfileConfig, usage: SimUsage | null): SimUsage | null {
+  if (usage === null || config.usageShape !== 'tokens-only') return usage
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.totalTokens,
+  }
+}
 
 export type SimInvocationInput = {
   readonly purpose: string
@@ -241,7 +251,7 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
     cancelRequested: false,
     output: result.output,
     error: result.error,
-    usage: result.usage,
+    usage: shapedUsage(active.config, result.usage),
     stream: result.stream,
     createdAt: now,
     updatedAt: now,
@@ -346,6 +356,7 @@ export function lookupInvocation(
   const context = pinnedContext(state, invocation)
   if (context.credential.status !== 'active') return invocation
   const outcomeStatus = completePendingInvocation(invocation, context.config, context.version)
+  invocation.usage = shapedUsage(context.config, invocation.usage)
   const now = new Date().toISOString()
   state.operations.push({
     kind: 'lookup',

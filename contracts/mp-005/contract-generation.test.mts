@@ -3,6 +3,8 @@ import { compileNamed, doc } from './contract-fixture.mts'
 
 const generationInputSchema = compileNamed('GenerationInput')
 const generationConfigSchema = compileNamed('GenerationConfig')
+const generationOutputSchema = compileNamed('GenerationOutput')
+const invocationSchema = compileNamed('InvocationView')
 
 const generationSubmit = doc.paths['/v1/models/invocations']!.post!.requestBody!.content['application/json']
   .examples.submitGeneration!.value as { input: { generation: Record<string, unknown> } }
@@ -52,4 +54,26 @@ test('生成配置校验分辨率档位列表与去重上限', () => {
   for (const aspectRatios of [['adaptive-x'], ['ADAPTIVE'], ['adaptive', 'adaptive']]) {
     expect(generationConfigSchema({ kinds: ['video'], aspectRatios })).toBe(false)
   }
+})
+
+test('按幂等键查询调用记录路径与样例固定为 GET 且不提交新任务', () => {
+  const lookup = doc.paths['/v1/models/invocations/lookup']!.get!
+  expect(lookup.operationId).toBe('lookupModelInvocation')
+  expect(lookup.parameters).toEqual([
+    {
+      name: 'idempotencyKey',
+      in: 'query',
+      required: true,
+      schema: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' },
+    },
+  ])
+  const found = lookup.responses['200']!.content['application/json'].examples.generationSucceeded!.value as {
+    invocation: Record<string, unknown>
+  }
+  expect(invocationSchema(found.invocation)).toBe(true)
+  expect(generationOutputSchema(found.invocation.output)).toBe(true)
+  expect(found.invocation).toMatchObject({ purpose: 'media.generate', status: 'succeeded' })
+  expect(lookup.responses.default!.content['application/json'].examples.notFound!.value).toMatchObject({
+    code: 'MODEL_INVOCATION_NOT_FOUND',
+  })
 })

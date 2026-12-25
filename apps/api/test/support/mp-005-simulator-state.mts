@@ -111,6 +111,7 @@ function configFromInput(input: SimProfileInput): SimProfileConfig {
     rateLimit: input.rateLimit ?? null,
     providerOptions: clone(input.providerOptions ?? {}),
     ...(generation === undefined ? {} : { generation }),
+    ...(input.usageShape === undefined ? {} : { usageShape: input.usageShape }),
   }
 }
 
