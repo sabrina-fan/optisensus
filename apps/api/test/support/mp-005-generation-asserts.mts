@@ -53,6 +53,7 @@ export function assertSubmitBody(
     profileKey: string
     idempotencyKey: string
     generation: Record<string, unknown>
+    parameters?: Record<string, unknown>
   },
 ): void {
   const body = record.body as Record<string, unknown>
@@ -66,11 +67,11 @@ export function assertSubmitBody(
       input: body.input,
     },
     {
-      contractVersion: '0.4.0',
+      contractVersion: '0.5.0',
       purpose: 'media.generate',
       profileKey: expected.profileKey,
       idempotencyKey: expected.idempotencyKey,
-      parameters: {},
+      parameters: expected.parameters ?? {},
       input: { generation: expected.generation },
     },
   )
@@ -90,7 +91,7 @@ export function assertSubmitEnvelope(
   idempotencyKey: string,
 ): Record<string, unknown> {
   const body = record.body as Record<string, unknown>
-  assert.equal(body.contractVersion, '0.4.0')
+  assert.equal(body.contractVersion, '0.5.0')
   assert.equal(body.purpose, 'media.generate')
   assert.equal(body.profileKey, profileKey)
   assert.equal(body.idempotencyKey, idempotencyKey)

@@ -72,6 +72,7 @@ test('MP-005-I 管理端规范化生成配置并用于能力组合校验', async
   assert.deepEqual(draft.generation, {
     kinds: ['image'],
     aspectRatios: [],
+    resolutions: [],
     maxCount: 2,
     referenceRoles: [],
     maxReferences: 0,
@@ -121,4 +122,56 @@ test('MP-005-I 管理端规范化生成配置并用于能力组合校验', async
     },
   })
   assert.equal(malformed.status, 400)
+})
+
+test('MP-005-I 管理端校验并规范化生成分辨率档位配置', async () => {
+  const created = await fx.harness.api(fx.sc, '/admin/profiles', {
+    method: 'POST',
+    body: {
+      profileKey: 'generation-resolution',
+      purpose: 'media.generate',
+      config: {
+        provider: 'seedance',
+        modelId: 'vendor-l-seedance-v1',
+        credentialAlias: 'vendor-seedance',
+        capabilities: ['media.generate', 'generation.video'],
+        parameters: {},
+        rateLimit: null,
+        providerOptions: {},
+        generation: { kinds: ['video'], resolutions: ['720p', '480p'] },
+      },
+    },
+  })
+  assert.equal(created.status, 201, created.text)
+  const profile = (created.body as Record<string, unknown>).profile as Record<string, unknown>
+  const draft = profile.draft as Record<string, unknown>
+  const generation = draft.generation as Record<string, unknown>
+  assert.deepEqual(generation.resolutions, ['720p', '480p'])
+  const adminRecord = fx.harness.simulator.requests.at(-1)
+  assert.ok(adminRecord)
+  assert.deepEqual((adminRecord.body as Record<string, unknown>).config, draft)
+  for (const resolutions of [
+    ['0p'],
+    ['720p', '720p'],
+    Array.from({ length: 17 }, (_, index) => `${index + 1}p`),
+  ]) {
+    const rejected = await fx.harness.api(fx.sc, '/admin/profiles', {
+      method: 'POST',
+      body: {
+        profileKey: `generation-resolution-bad-${resolutions.length}-${String(resolutions[0])}`,
+        purpose: 'media.generate',
+        config: {
+          provider: 'seedance',
+          modelId: 'vendor-l-seedance-v1',
+          credentialAlias: 'vendor-seedance',
+          capabilities: ['media.generate', 'generation.video'],
+          parameters: {},
+          rateLimit: null,
+          providerOptions: {},
+          generation: { kinds: ['video'], resolutions },
+        },
+      },
+    })
+    assert.equal(rejected.status, 400)
+  }
 })

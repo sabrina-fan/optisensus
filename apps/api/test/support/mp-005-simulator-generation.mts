@@ -1,5 +1,6 @@
-import { invalidRequest, isRecord, validBoundedInt } from './mp-005-simulator-shared.mts'
+import { isRecord, validBoundedInt } from './mp-005-simulator-shared.mts'
 import { sha256 } from './mp-005-simulator-params.mts'
+import { seedancePixelSize, validateSeedanceGeneration } from './mp-005-simulator-seedance.mts'
 import {
   SimHttpError,
   type SimGenerationConfig,
@@ -10,19 +11,8 @@ import {
   type SimUsage,
 } from './mp-005-simulator-types.mts'
 
-const KIND_LIST: readonly SimGenerationKind[] = ['image', 'video', 'workflow']
-const ROLE_LIST: readonly SimGenerationRole[] = [
-  'reference',
-  'first_frame',
-  'last_frame',
-  'video_reference',
-  'audio_reference',
-  'mask',
-]
-const RATIO = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/u
-const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
-const DIGEST = /^[0-9a-f]{64}$/u
-const MEDIA = /^(audio|image|video)\/[a-z0-9][a-z0-9.+-]{0,63}$/u
+export { parseGenerationConfigInput, validateGenerationShape } from './mp-005-simulator-generation-config.mts'
+
 const SINGLETONS: readonly SimGenerationRole[] = ['first_frame', 'last_frame', 'mask']
 
 export const GENERATION_USAGE: SimUsage = {
@@ -30,161 +20,6 @@ export const GENERATION_USAGE: SimUsage = {
   outputTokens: 20,
   totalTokens: 70,
   providerFeeMicros: 80,
-}
-
-function exactKeys(
-  value: Record<string, unknown>,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): boolean {
-  const allowed = new Set([...required, ...optional])
-  return (
-    Object.keys(value).every((key) => allowed.has(key)) && required.every((key) => Object.hasOwn(value, key))
-  )
-}
-
-function parseUniqueStrings(
-  value: unknown,
-  max: number,
-  parse: (item: unknown) => string | undefined,
-  min = 0,
-): string[] | undefined {
-  if (!Array.isArray(value) || value.length < min || value.length > max) return undefined
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const item of value) {
-    const parsed = parse(item)
-    if (parsed === undefined || seen.has(parsed)) return undefined
-    seen.add(parsed)
-    result.push(parsed)
-  }
-  return result
-}
-
-function parseKind(value: unknown): SimGenerationKind | undefined {
-  return (KIND_LIST as readonly unknown[]).includes(value) ? (value as SimGenerationKind) : undefined
-}
-
-function parseRole(value: unknown): SimGenerationRole | undefined {
-  return (ROLE_LIST as readonly unknown[]).includes(value) ? (value as SimGenerationRole) : undefined
-}
-
-function parseRatio(value: unknown): string | undefined {
-  return typeof value === 'string' && RATIO.test(value) ? value : undefined
-}
-
-function parseKey(value: unknown): string | undefined {
-  return typeof value === 'string' && KEY.test(value) ? value : undefined
-}
-
-function parseWorkflows(value: unknown): { key: string; versions: string[] }[] | undefined {
-  if (!Array.isArray(value) || value.length > 16) return undefined
-  const seen = new Set<string>()
-  const workflows: { key: string; versions: string[] }[] = []
-  for (const item of value) {
-    if (!isRecord(item) || !exactKeys(item, ['key', 'versions'])) return undefined
-    const key = parseKey(item.key)
-    const versions = parseUniqueStrings(item.versions, 16, parseKey, 1)
-    if (key === undefined || versions === undefined || seen.has(key)) return undefined
-    seen.add(key)
-    workflows.push({ key, versions })
-  }
-  return workflows
-}
-
-const GENERATION_CONFIG_KEYS = [
-  'kinds',
-  'aspectRatios',
-  'maxCount',
-  'referenceRoles',
-  'maxReferences',
-  'workflows',
-] as const
-
-function validGenerationConfigKeys(value: Record<string, unknown>): boolean {
-  if (!Object.hasOwn(value, 'kinds')) return false
-  return Object.keys(value).every((key) => (GENERATION_CONFIG_KEYS as readonly string[]).includes(key))
-}
-
-function parseOptionalList(
-  value: unknown,
-  max: number,
-  parse: (item: unknown) => string | undefined,
-): string[] | undefined {
-  return value === undefined ? [] : parseUniqueStrings(value, max, parse)
-}
-
-function parseGenerationParts(value: Record<string, unknown>) {
-  return {
-    kinds: parseUniqueStrings(value.kinds, 3, parseKind, 1),
-    aspectRatios: parseOptionalList(value.aspectRatios, 16, parseRatio),
-    maxCount: value.maxCount === undefined ? 1 : value.maxCount,
-    referenceRoles: parseOptionalList(value.referenceRoles, 6, parseRole),
-    maxReferences: value.maxReferences === undefined ? 0 : value.maxReferences,
-    workflows: value.workflows === undefined ? [] : parseWorkflows(value.workflows),
-  }
-}
-
-function validGenerationConfigParts(parts: ReturnType<typeof parseGenerationParts>): boolean {
-  const listsValid =
-    parts.kinds !== undefined &&
-    parts.aspectRatios !== undefined &&
-    parts.referenceRoles !== undefined &&
-    parts.workflows !== undefined
-  if (!listsValid) return false
-  return validBoundedInt(parts.maxCount, 1, 10) && validBoundedInt(parts.maxReferences, 0, 8)
-}
-
-export function parseGenerationConfigInput(value: unknown): SimGenerationConfig | undefined {
-  if (!isRecord(value) || !validGenerationConfigKeys(value)) return undefined
-  const parts = parseGenerationParts(value)
-  if (!validGenerationConfigParts(parts)) return undefined
-  return {
-    kinds: parts.kinds as SimGenerationKind[],
-    aspectRatios: parts.aspectRatios as string[],
-    maxCount: parts.maxCount as number,
-    referenceRoles: parts.referenceRoles as SimGenerationRole[],
-    maxReferences: parts.maxReferences as number,
-    workflows: parts.workflows as { key: string; versions: string[] }[],
-  }
-}
-
-function validateGenerationSample(value: unknown): void {
-  if (!isRecord(value) || !exactKeys(value, ['assetVersionId', 'digest', 'mediaType'])) invalidRequest()
-  if (parseKey(value.assetVersionId) === undefined) invalidRequest()
-  if (typeof value.digest !== 'string' || !DIGEST.test(value.digest)) invalidRequest()
-  if (typeof value.mediaType !== 'string' || !MEDIA.test(value.mediaType)) invalidRequest()
-}
-
-function validateGenerationReference(value: unknown): void {
-  if (!isRecord(value) || !exactKeys(value, ['role', 'sample'])) invalidRequest()
-  if (parseRole(value.role) === undefined) invalidRequest()
-  validateGenerationSample(value.sample)
-}
-
-function validateGenerationWorkflow(value: unknown): void {
-  if (!isRecord(value) || !exactKeys(value, ['key', 'version'])) invalidRequest()
-  if (parseKey(value.key) === undefined || parseKey(value.version) === undefined) invalidRequest()
-}
-
-function validateGenerationReferencesShape(value: unknown): void {
-  if (!Array.isArray(value) || value.length > 8) invalidRequest()
-  for (const reference of value) validateGenerationReference(reference)
-}
-
-function validateGenerationOptions(value: Record<string, unknown>): void {
-  if (value.references !== undefined) validateGenerationReferencesShape(value.references)
-  if (value.aspectRatio !== undefined && parseRatio(value.aspectRatio) === undefined) invalidRequest()
-  if (value.count !== undefined && !validBoundedInt(value.count, 1, 10)) invalidRequest()
-  if (value.workflow !== undefined) validateGenerationWorkflow(value.workflow)
-}
-
-export function validateGenerationShape(value: unknown): void {
-  if (!isRecord(value) || !exactKeys(value, ['kind'], ['references', 'aspectRatio', 'count', 'workflow'])) {
-    invalidRequest()
-  }
-  if (parseKind(value.kind) === undefined) invalidRequest()
-  validateGenerationOptions(value)
 }
 
 function combinationUnsupported(): never {
@@ -202,6 +37,45 @@ function mediaAllowed(role: SimGenerationRole, kind: SimGenerationKind, mediaTyp
   return mediaType.startsWith('image/')
 }
 
+function validateReferenceAuthorization(reference: Record<string, unknown>): void {
+  if (reference.realPerson === true && reference.assetUri === undefined) {
+    throw new SimHttpError(422, 'MODEL_GENERATION_AUTHORIZATION_REQUIRED')
+  }
+}
+
+function validateReferenceRole(
+  config: SimGenerationConfig,
+  kind: SimGenerationKind,
+  role: SimGenerationRole,
+): void {
+  if (!config.referenceRoles.includes(role)) combinationUnsupported()
+  if (kind === 'image' && role !== 'reference' && role !== 'mask') combinationUnsupported()
+}
+
+function validateReferenceMedia(role: SimGenerationRole, kind: SimGenerationKind, mediaType: string): void {
+  if (!mediaAllowed(role, kind, mediaType)) combinationUnsupported()
+}
+
+function validateReferenceSingleton(role: SimGenerationRole, singletons: Set<string>): void {
+  if (!SINGLETONS.includes(role)) return
+  if (singletons.has(role)) combinationUnsupported()
+  singletons.add(role)
+}
+
+function validateReference(
+  config: SimGenerationConfig,
+  kind: SimGenerationKind,
+  reference: Record<string, unknown>,
+  singletons: Set<string>,
+): void {
+  const role = reference.role as SimGenerationRole
+  const sample = reference.sample as Record<string, unknown>
+  validateReferenceAuthorization(reference)
+  validateReferenceRole(config, kind, role)
+  validateReferenceMedia(role, kind, sample.mediaType as string)
+  validateReferenceSingleton(role, singletons)
+}
+
 function validateReferences(
   config: SimGenerationConfig,
   kind: SimGenerationKind,
@@ -209,17 +83,7 @@ function validateReferences(
 ): void {
   if (references.length > config.maxReferences) combinationUnsupported()
   const singletons = new Set<string>()
-  for (const reference of references) {
-    const role = reference.role as SimGenerationRole
-    const sample = reference.sample as Record<string, unknown>
-    if (!config.referenceRoles.includes(role)) combinationUnsupported()
-    if (kind === 'image' && role !== 'reference' && role !== 'mask') combinationUnsupported()
-    if (!mediaAllowed(role, kind, sample.mediaType as string)) combinationUnsupported()
-    if (SINGLETONS.includes(role)) {
-      if (singletons.has(role)) combinationUnsupported()
-      singletons.add(role)
-    }
-  }
+  for (const reference of references) validateReference(config, kind, reference, singletons)
 }
 
 function validateWorkflow(config: SimGenerationConfig, input: Record<string, unknown>): void {
@@ -234,6 +98,16 @@ function validateWorkflow(config: SimGenerationConfig, input: Record<string, unk
   if (allowed === undefined || !allowed.versions.includes(parsed.version as string)) combinationUnsupported()
 }
 
+function validateResolution(config: SimGenerationConfig, input: Record<string, unknown>): void {
+  if (config.resolutions.length === 0) {
+    if (input.resolution !== undefined) combinationUnsupported()
+    return
+  }
+  if (typeof input.resolution !== 'string' || !config.resolutions.includes(input.resolution)) {
+    combinationUnsupported()
+  }
+}
+
 function validateGenerationCombination(config: SimGenerationConfig, input: Record<string, unknown>): void {
   if (!config.kinds.includes(input.kind as SimGenerationKind)) combinationUnsupported()
   const count = typeof input.count === 'number' ? input.count : 1
@@ -241,26 +115,49 @@ function validateGenerationCombination(config: SimGenerationConfig, input: Recor
   if (input.aspectRatio !== undefined && !config.aspectRatios.includes(input.aspectRatio as string)) {
     combinationUnsupported()
   }
+  validateResolution(config, input)
   const references = Array.isArray(input.references) ? input.references.filter(isRecord) : []
   validateReferences(config, input.kind as SimGenerationKind, references)
   validateWorkflow(config, input)
 }
 
+function generationUnsupported(): never {
+  throw new SimHttpError(422, 'MODEL_GENERATION_UNSUPPORTED')
+}
+
 export function validateGenerationRequest(
   config: SimGenerationConfig | undefined,
   provider: SimProfileConfig['provider'],
+  capabilities: readonly string[],
   input: Record<string, unknown>,
+  parameters: Record<string, unknown>,
 ): void {
   const generation = input.generation
   if (!isRecord(generation)) return
   if (config === undefined || !config.kinds.includes(generation.kind as SimGenerationKind)) {
     combinationUnsupported()
   }
-  if (provider === 'bailian') throw new SimHttpError(422, 'MODEL_GENERATION_UNSUPPORTED')
+  if (provider === 'bailian') generationUnsupported()
   validateGenerationCombination(config, generation)
+  if (provider !== 'seedance') return
+  if (
+    !capabilities.includes(`generation.${String(generation.kind)}`) ||
+    !capabilities.includes('generation.video')
+  ) {
+    generationUnsupported()
+  }
+  validateSeedanceGeneration(generation, parameters)
 }
 
-function dimensions(aspectRatio: unknown): { width: number; height: number } {
+function dimensions(
+  aspectRatio: unknown,
+  resolution: unknown,
+  modelId: string,
+): { width: number; height: number } {
+  if (modelId.includes('seedance')) {
+    const size = seedancePixelSize({ resolution, aspectRatio })
+    if (size !== undefined) return size
+  }
   if (typeof aspectRatio !== 'string') return { width: 1024, height: 1024 }
   const [rawWidth, rawHeight] = aspectRatio.split(':')
   const width = Number(rawWidth)
@@ -294,9 +191,10 @@ function baseArtifacts(
 ): Artifact[] {
   const kind = generation.kind as SimGenerationKind
   const count = typeof generation.count === 'number' ? generation.count : 1
-  const size = dimensions(generation.aspectRatio)
+  const size = dimensions(generation.aspectRatio, generation.resolution, modelId)
   const workflowVideo = kind === 'workflow' && modelId.includes('workflow-video')
   const mediaType = kind === 'video' || workflowVideo ? 'video/mp4' : 'image/png'
+  const durationSec = typeof parameters.durationSec === 'number' ? parameters.durationSec : 5
   return Array.from({ length: count }, (_, index) => {
     const digest = sha256({ modelId, generation, parameters, index })
     return {
@@ -307,7 +205,7 @@ function baseArtifacts(
       byteSize: 5000 + index * 11,
       width: size.width,
       height: size.height,
-      ...(mediaType === 'video/mp4' ? { durationMs: 5000 } : {}),
+      ...(mediaType === 'video/mp4' ? { durationMs: durationSec * 1000 } : {}),
     }
   })
 }

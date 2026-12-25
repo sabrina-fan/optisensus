@@ -138,6 +138,7 @@ const allRoles: SimGenerationRole[] = [
 const imageGeneration: SimGenerationConfig = {
   kinds: ['image'],
   aspectRatios: ['1:1', '16:9', '9:16'],
+  resolutions: [],
   maxCount: 4,
   referenceRoles: ['reference', 'mask'],
   maxReferences: 3,
@@ -147,6 +148,7 @@ const imageGeneration: SimGenerationConfig = {
 const videoGeneration: SimGenerationConfig = {
   kinds: ['video'],
   aspectRatios: ['16:9', '9:16'],
+  resolutions: [],
   maxCount: 2,
   referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
   maxReferences: 4,
@@ -156,6 +158,7 @@ const videoGeneration: SimGenerationConfig = {
 const workflowGeneration: SimGenerationConfig = {
   kinds: ['workflow'],
   aspectRatios: ['16:9'],
+  resolutions: [],
   maxCount: 1,
   referenceRoles: ['reference', 'first_frame', 'last_frame', 'mask'],
   maxReferences: 3,
@@ -168,10 +171,62 @@ const workflowGeneration: SimGenerationConfig = {
 const broadGeneration: SimGenerationConfig = {
   kinds: ['image', 'video', 'workflow'] as SimGenerationKind[],
   aspectRatios: ['1:1', '16:9'],
+  resolutions: [],
   maxCount: 10,
   referenceRoles: allRoles,
   maxReferences: 8,
   workflows: [{ key: 'upscale', versions: ['v1'] }],
+}
+
+const seedanceParameters: Record<string, SimParameterField> = {
+  prompt: { type: 'string', required: true, minLength: 1, maxLength: 4000 },
+  durationSec: { type: 'integer', required: true, min: 1, max: 30 },
+  watermark: { type: 'boolean', default: false },
+  generateAudio: { type: 'boolean' },
+}
+
+const seedanceBroadParameters: Record<string, SimParameterField> = {
+  prompt: { type: 'string', required: true, minLength: 1, maxLength: 4000 },
+  durationSec: { type: 'integer', required: true, min: 1, max: 60 },
+  watermark: { type: 'boolean', default: false },
+  generateAudio: { type: 'boolean' },
+  fps: { type: 'integer', min: 1, max: 60 },
+}
+
+const seedanceGeneration: SimGenerationConfig = {
+  kinds: ['video'],
+  aspectRatios: ['9:16', '16:9'],
+  resolutions: ['480p', '720p', '1080p'],
+  maxCount: 1,
+  referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
+  maxReferences: 5,
+  workflows: [],
+}
+
+const seedanceBroadGeneration: SimGenerationConfig = {
+  kinds: ['video'],
+  aspectRatios: ['9:16', '16:9', '2:1'],
+  resolutions: ['480p', '720p', '1080p', '1440p'],
+  maxCount: 2,
+  referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference', 'mask'],
+  maxReferences: 6,
+  workflows: [],
+}
+
+function seedanceSeed(
+  profileKey: string,
+  modelId: string,
+  generation: SimGenerationConfig,
+  parameters: Record<string, SimParameterField>,
+  extra: Partial<LProfileSeed> = {},
+): LProfileSeed {
+  return generationSeed(profileKey, modelId, generation, {
+    provider: 'seedance',
+    credentialAlias: 'vendor-seedance',
+    capabilities: ['media.generate', 'generation.video'],
+    parameters,
+    ...extra,
+  })
 }
 
 function generationSeed(
@@ -213,6 +268,25 @@ function generationSeeds(): LProfileSeed[] {
     generationSeed('generation-gap', 'vendor-l-generation-gap-v1', imageGeneration),
     generationSeed('generation-duration', 'vendor-l-generation-duration-v1', imageGeneration),
     generationSeed('generation-async-invalid', 'vendor-l-generation-text-async-v1', imageGeneration),
+    seedanceSeed('seedance-video', 'vendor-l-seedance-v1', seedanceGeneration, seedanceParameters),
+    seedanceSeed(
+      'seedance-video-async',
+      'vendor-l-seedance-async-v1',
+      seedanceGeneration,
+      seedanceParameters,
+    ),
+    seedanceSeed(
+      'seedance-nocancel',
+      'vendor-l-seedance-no-cancel-async-v1',
+      seedanceGeneration,
+      seedanceParameters,
+    ),
+    seedanceSeed(
+      'seedance-broad',
+      'vendor-l-seedance-broad-v1',
+      seedanceBroadGeneration,
+      seedanceBroadParameters,
+    ),
   ]
 }
 

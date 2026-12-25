@@ -30,6 +30,8 @@ export type ModelGenerationOutput = {
 type PlatformGenerationReference = {
   readonly role: ModelGenerationReferenceRole
   readonly sample: AuthorizedSample
+  readonly realPerson?: boolean
+  readonly assetUri?: string
 }
 
 export type ModelGenerationPlatformInput = {
@@ -37,6 +39,7 @@ export type ModelGenerationPlatformInput = {
     readonly kind: ModelGenerationKind
     readonly references: readonly PlatformGenerationReference[]
     readonly aspectRatio?: string
+    readonly resolution?: string
     readonly count?: number
     readonly workflow?: ModelGenerationWorkflowInput
   }
@@ -50,13 +53,19 @@ export async function resolveGenerationInput(
   const references: PlatformGenerationReference[] = []
   for (const reference of submission.references) {
     const sample = await resolveAuthorizedSample(store, scope, reference.assetId, reference.versionId)
-    references.push({ role: reference.role, sample })
+    references.push({
+      role: reference.role,
+      sample,
+      ...(reference.realPerson === undefined ? {} : { realPerson: reference.realPerson }),
+      ...(reference.assetUri === undefined ? {} : { assetUri: reference.assetUri }),
+    })
   }
   return {
     generation: {
       kind: submission.kind,
       references,
       ...(submission.aspectRatio === undefined ? {} : { aspectRatio: submission.aspectRatio }),
+      ...(submission.resolution === undefined ? {} : { resolution: submission.resolution }),
       ...(submission.count === undefined ? {} : { count: submission.count }),
       ...(submission.workflow === undefined ? {} : { workflow: submission.workflow }),
     },

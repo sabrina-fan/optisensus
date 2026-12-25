@@ -318,11 +318,17 @@ export function submitInvocation(
   if (input.input.depth !== undefined && active.config.provider === 'bailian') {
     throw new SimHttpError(422, 'MODEL_DEPTH_UNSUPPORTED')
   }
-  if (input.input.generation !== undefined) {
-    validateGenerationRequest(active.config.generation, active.config.provider, input.input)
-  }
   const parameters = normalizeParameters(active.config.parameters, input.parameters)
   if (parameters === undefined) throw new SimHttpError(400, 'MODEL_INVALID_PARAMETERS')
+  if (input.input.generation !== undefined) {
+    validateGenerationRequest(
+      active.config.generation,
+      active.config.provider,
+      active.config.capabilities,
+      input.input,
+      parameters,
+    )
+  }
   const credential = requireActiveCredential(state, claims.ownerNamespace, active.config)
   enforceRateLimit(profile, active.config)
   const invocation = buildInvocation(state, {

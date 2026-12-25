@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import {
   MP005_GENERATION_ASPECT_RATIO,
+  MP005_GENERATION_ASSET_URI,
   MP005_GENERATION_KINDS,
   MP005_GENERATION_LIMITS,
+  MP005_GENERATION_RESOLUTION,
   MP005_GENERATION_ROLES,
   MP005_PATTERNS,
   hasExactKeys,
@@ -12,8 +14,10 @@ import {
 
 export {
   MP005_GENERATION_ASPECT_RATIO,
+  MP005_GENERATION_ASSET_URI,
   MP005_GENERATION_KINDS,
   MP005_GENERATION_LIMITS,
+  MP005_GENERATION_RESOLUTION,
   MP005_GENERATION_ROLES,
   MP005_MEDIA_TYPE,
   MP005_PATTERNS,
@@ -40,8 +44,8 @@ export type {
 } from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
-  version: '0.4.0',
-  sha256: '9c2951bea5d3c2f79404a209368fdbe1c3c6cf4a39d47ddf10927cbceec00b4c',
+  version: '0.5.0',
+  sha256: '8664fc2e492ea2c0bf94480b10a8a1f68482303ba0fc2c2306053781174e7767',
 } as const
 
 export const MP005_PATHS = {
@@ -105,6 +109,8 @@ export type ModelGenerationReferenceInput = {
   readonly role: ModelGenerationReferenceRole
   readonly assetId: string
   readonly versionId: string
+  readonly realPerson?: boolean
+  readonly assetUri?: string
 }
 
 export type ModelGenerationWorkflowInput = {
@@ -120,6 +126,7 @@ export type ModelGenerationSubmission = {
   readonly kind: ModelGenerationKind
   readonly references: readonly ModelGenerationReferenceInput[]
   readonly aspectRatio?: string
+  readonly resolution?: string
   readonly count?: number
   readonly workflow?: ModelGenerationWorkflowInput
 }
@@ -259,8 +266,16 @@ export function isEmptyActionBody(body: unknown): boolean {
 }
 
 const GENERATION_REQUIRED = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'kind'] as const
-const GENERATION_ALLOWED = new Set([...GENERATION_REQUIRED, 'references', 'aspectRatio', 'count', 'workflow'])
-const GENERATION_REFERENCE_KEYS = ['role', 'assetId', 'versionId'] as const
+const GENERATION_ALLOWED = new Set([
+  ...GENERATION_REQUIRED,
+  'references',
+  'aspectRatio',
+  'resolution',
+  'count',
+  'workflow',
+])
+const GENERATION_REFERENCE_REQUIRED = ['role', 'assetId', 'versionId'] as const
+const GENERATION_REFERENCE_ALLOWED = new Set([...GENERATION_REFERENCE_REQUIRED, 'realPerson', 'assetUri'])
 
 function isGenerationKind(value: unknown): value is ModelGenerationKind {
   return (MP005_GENERATION_KINDS as readonly unknown[]).includes(value)
@@ -270,13 +285,38 @@ function isGenerationRole(value: unknown): value is ModelGenerationReferenceRole
   return (MP005_GENERATION_ROLES as readonly unknown[]).includes(value)
 }
 
+function parseGenerationReferenceMeta(
+  value: Record<string, unknown>,
+): Pick<ModelGenerationReferenceInput, 'realPerson' | 'assetUri'> | undefined {
+  if (value.realPerson !== undefined && typeof value.realPerson !== 'boolean') return undefined
+  if (value.assetUri !== undefined && !matchesPattern(value.assetUri, MP005_GENERATION_ASSET_URI)) {
+    return undefined
+  }
+  return {
+    ...(typeof value.realPerson === 'boolean' ? { realPerson: value.realPerson } : {}),
+    ...(value.assetUri === undefined ? {} : { assetUri: value.assetUri }),
+  }
+}
+
 function parseGenerationReference(value: unknown): ModelGenerationReferenceInput | undefined {
-  if (!isRecord(value) || !hasExactKeys(value, GENERATION_REFERENCE_KEYS)) return undefined
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some((key) => !GENERATION_REFERENCE_ALLOWED.has(key)) ||
+    GENERATION_REFERENCE_REQUIRED.some((key) => !Object.hasOwn(value, key))
+  ) {
+    return undefined
+  }
   const { role, assetId, versionId } = value
-  if (!isGenerationRole(role)) return undefined
-  if (!matchesPattern(assetId, MP005_PATTERNS.profileKey)) return undefined
-  if (!matchesPattern(versionId, MP005_PATTERNS.profileKey)) return undefined
-  return { role, assetId, versionId }
+  if (
+    !isGenerationRole(role) ||
+    !matchesPattern(assetId, MP005_PATTERNS.profileKey) ||
+    !matchesPattern(versionId, MP005_PATTERNS.profileKey)
+  ) {
+    return undefined
+  }
+  const meta = parseGenerationReferenceMeta(value)
+  if (meta === undefined) return undefined
+  return { role, assetId, versionId, ...meta }
 }
 
 function parseGenerationReferences(value: unknown): ModelGenerationReferenceInput[] | undefined {
@@ -318,33 +358,44 @@ function parseGenerationIdentity(body: Record<string, unknown>): GenerationIdent
   return { purpose, profileKey, idempotencyKey, parameters }
 }
 
-function parseOptionalWorkflow(value: unknown): ModelGenerationWorkflowInput | null | undefined {
-  if (value === undefined) return null
-  return parseGenerationWorkflow(value)
+function parseOptionalOption<T>(
+  value: unknown,
+  parse: (raw: unknown) => T | undefined,
+): T | null | undefined {
+  return value === undefined ? null : parse(value)
 }
 
-function parseAspectRatioOption(value: unknown): string | null | undefined {
-  if (value === undefined) return null
+function parseAspectRatio(value: unknown): string | undefined {
   return typeof value === 'string' && MP005_GENERATION_ASPECT_RATIO.test(value) ? value : undefined
 }
 
-function parseCountOption(value: unknown): number | null | undefined {
-  if (value === undefined) return null
+function parseResolution(value: unknown): string | undefined {
+  return typeof value === 'string' && MP005_GENERATION_RESOLUTION.test(value) ? value : undefined
+}
+
+function parseCount(value: unknown): number | undefined {
   return validBoundedInteger(value, 1, MP005_GENERATION_LIMITS.maxCount) ? value : undefined
 }
 
-function parseGenerationOptions(body: Record<string, unknown>) {
+function parseGenerationCore(body: Record<string, unknown>) {
   const references = body.references === undefined ? [] : parseGenerationReferences(body.references)
-  if (references === undefined) return undefined
-  const aspectRatio = parseAspectRatioOption(body.aspectRatio)
-  if (aspectRatio === undefined) return undefined
-  const count = parseCountOption(body.count)
-  if (count === undefined) return undefined
-  const workflow = parseOptionalWorkflow(body.workflow)
-  if (workflow === undefined) return undefined
+  const aspectRatio = parseOptionalOption(body.aspectRatio, parseAspectRatio)
+  const resolution = parseOptionalOption(body.resolution, parseResolution)
+  if (references === undefined || aspectRatio === undefined || resolution === undefined) return undefined
   return {
     references,
     ...(aspectRatio === null ? {} : { aspectRatio }),
+    ...(resolution === null ? {} : { resolution }),
+  }
+}
+
+function parseGenerationOptions(body: Record<string, unknown>) {
+  const core = parseGenerationCore(body)
+  const count = parseOptionalOption(body.count, parseCount)
+  const workflow = parseOptionalOption(body.workflow, parseGenerationWorkflow)
+  if (core === undefined || count === undefined || workflow === undefined) return undefined
+  return {
+    ...core,
     ...(count === null ? {} : { count }),
     ...(workflow === null ? {} : { workflow }),
   }
