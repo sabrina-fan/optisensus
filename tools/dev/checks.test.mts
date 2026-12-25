@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
 import { playwrightReporter, testReporter } from './test-reporter.mts'
 
@@ -44,7 +44,8 @@ function placeholderEvidenceLinks(root: string): void {
         const target = match[1]!
         if (target.includes('://')) continue
         const destination = resolve(dirname(path), target)
-        if (!destination.startsWith(evidence) || existsSync(destination)) continue
+        const fromRoot = relative(root, destination)
+        if (fromRoot.startsWith('..') || isAbsolute(fromRoot) || existsSync(destination)) continue
         mkdirSync(dirname(destination), { recursive: true })
         writeFileSync(destination, '')
       }
