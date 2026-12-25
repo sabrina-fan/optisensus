@@ -58,6 +58,10 @@ type StartedService = {
   base: string
 }
 
+export type WebServicesOptions = WebPlatformOptions & {
+  readonly apiEnv?: Record<string, string | undefined>
+}
+
 type DatabaseUrls = {
   authUrl: string
   identityUrl: string
@@ -74,6 +78,7 @@ function apiEnv(
   databases: DatabaseUrls,
   platformUrl: string,
   webPort: number,
+  extraEnv: Record<string, string | undefined> = {},
 ): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -107,6 +112,7 @@ function apiEnv(
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identity.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identity.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    ...extraEnv,
   }
 }
 
@@ -126,11 +132,12 @@ async function startApi(
   databases: DatabaseUrls,
   platformUrl: string,
   webPort: number,
+  extraEnv: Record<string, string | undefined> = {},
 ): Promise<StartedService> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, databases, platformUrl, webPort),
+    env: (port) => apiEnv(port, databases, platformUrl, webPort, extraEnv),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: '业务 API',
   })
@@ -191,7 +198,7 @@ async function cleanupStarted(
   await container.stop().catch(() => undefined)
 }
 
-export async function startWebServices(options: WebPlatformOptions = {}): Promise<WebServices> {
+export async function startWebServices(options: WebServicesOptions = {}): Promise<WebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const platform = await startWebPlatformCombined(options)
   const container = await startTestPostgres()
@@ -200,7 +207,7 @@ export async function startWebServices(options: WebPlatformOptions = {}): Promis
   let api: StartedService | undefined
   let web: StartedService | undefined
   try {
-    api = await startApi(databases, platform.url, webPort)
+    api = await startApi(databases, platform.url, webPort, options.apiEnv)
     web = await startWeb(webPort, api.base)
   } catch (error) {
     await cleanupStarted(web, api, platform, container)

@@ -30,6 +30,7 @@ import { animationFixtureRows } from './fixture-animation.mts'
 import { depthFixtureRows } from './fixture-depth.mts'
 import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
+import { scriptVideoFixtureRows } from './fixture-script-video.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -52,7 +53,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof animationFixtureRows> &
   ReturnType<typeof depthFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
-  ReturnType<typeof referenceFixtureRows>
+  ReturnType<typeof referenceFixtureRows> &
+  ReturnType<typeof scriptVideoFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -293,6 +295,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...depthFixtureRows(seed),
     ...soundFixtureRows(seed),
     ...referenceFixtureRows(seed),
+    ...scriptVideoFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -366,6 +369,10 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.personal_asset_versions': batch.business.personalAssetVersions,
     'business.personal_asset_references': batch.business.personalAssetReferences,
     'business.personal_asset_sync_states': batch.business.personalAssetSyncStates,
+    'business.script_video_copies': batch.business.scriptVideoCopies,
+    'business.script_video_versions': batch.business.scriptVideoVersions,
+    'business.script_video_tasks': batch.business.scriptVideoTasks,
+    'business.script_video_renders': batch.business.scriptVideoRenders,
   }
 }
 

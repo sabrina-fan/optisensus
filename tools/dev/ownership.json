@@ -559,6 +559,34 @@
       "table": "project_reference_states",
       "model": "projectReferenceState",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_copies",
+      "model": "scriptVideoCopy",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_versions",
+      "model": "scriptVideoVersion",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_tasks",
+      "model": "scriptVideoTask",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_renders",
+      "model": "scriptVideoRender",
+      "role": "project_app"
     }
   ],
   "sources": {
@@ -579,7 +607,8 @@
       "apps/api/src/editor-store.ts",
       "apps/api/src/animation-store.ts",
       "apps/api/src/sound-store.ts",
-      "apps/api/src/reference-store.ts"
+      "apps/api/src/reference-store.ts",
+      "apps/api/src/script-video/store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -663,7 +692,8 @@
       "infrastructure/database/src/fixture-depth.mts",
       "infrastructure/database/src/fixture-seeder.mts",
       "infrastructure/database/src/fixture-sound.mts",
-      "infrastructure/database/src/fixture-reference.mts"
+      "infrastructure/database/src/fixture-reference.mts",
+      "infrastructure/database/src/fixture-script-video.mts"
     ],
     "test": [
       "infrastructure/database/support/",

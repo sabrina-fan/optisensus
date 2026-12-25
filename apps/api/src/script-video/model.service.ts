@@ -1,0 +1,197 @@
+import { Inject, Injectable } from '@nestjs/common'
+import type { AccessResult } from '../access-policy.js'
+import { AccessError } from '../access-policy.js'
+import { ModelGatewayService } from '../model-gateway.service.js'
+import type { ModelCapabilityView, ModelInvocationView } from '../mp-005-views.js'
+import type { ScriptVideoRoute } from './http-support.ts'
+import { storyboardMessages } from './prompts.ts'
+import type { ScriptRow, ScriptSettings, TaskResult } from './types.ts'
+
+const TERMINAL_WAIT_MS = 15_000
+const POLL_MS = 40
+const STORYBOARD_PURPOSE = 'script.storyboard'
+const VIDEO_PURPOSE = 'media.generate'
+
+export class ModelTaskError extends Error {
+  readonly code: string
+  readonly invocationId: string | undefined
+
+  constructor(code: string, message: string, invocationId?: string) {
+    super(message)
+    this.name = 'ModelTaskError'
+    this.code = code
+    this.invocationId = invocationId
+  }
+}
+
+type InvocationBody = { invocation: ModelInvocationView }
+type GenerationBody = InvocationBody & {
+  generation: { artifacts: unknown[] } | null
+  registered: GenerationRegistration[]
+}
+type GenerationRegistration = {
+  index: number
+  assetId: string
+  assetName: string
+  version: { versionId: string; sha256: string; byteSize: number; contentType: string; fileName: string }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function isTerminal(invocation: ModelInvocationView): boolean {
+  return invocation.status !== 'pending' && invocation.status !== 'running'
+}
+
+function asModelError(error: unknown, invocationId?: string): ModelTaskError {
+  if (error instanceof ModelTaskError) return error
+  if (error instanceof AccessError) return new ModelTaskError(error.code, error.message, invocationId)
+  return new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用失败', invocationId)
+}
+
+function outputTextOf(invocation: ModelInvocationView): string {
+  if (invocation.status !== 'succeeded') {
+    const reason = invocation.error?.code ?? invocation.status
+    throw new ModelTaskError(
+      'SCRIPT_VIDEO_TASK_FAILED',
+      `文本模型调用失败：${reason}`,
+      invocation.invocationId,
+    )
+  }
+  const output = invocation.output
+  if (typeof output !== 'object' || output === null || Array.isArray(output)) {
+    throw new ModelTaskError('SCRIPT_VIDEO_EMPTY_STORYBOARD', '没有收到拍摄提示词', invocation.invocationId)
+  }
+  const text = (output as Record<string, unknown>).text
+  if (typeof text !== 'string' || text.trim().length === 0) {
+    throw new ModelTaskError('SCRIPT_VIDEO_EMPTY_STORYBOARD', '没有收到拍摄提示词', invocation.invocationId)
+  }
+  return text.trim()
+}
+
+function successResult(invocation: ModelInvocationView, extra: Partial<TaskResult>): TaskResult {
+  return {
+    invocationId: invocation.invocationId,
+    modelId: invocation.modelId,
+    provider: invocation.provider,
+    configVersion: invocation.configVersion,
+    ...extra,
+  }
+}
+
+function videoResult(invocation: ModelInvocationView, body: GenerationBody): TaskResult {
+  const registration = body.registered[0]
+  const artifact = body.generation?.artifacts[0] as Record<string, unknown> | undefined
+  if (!registration) {
+    throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频生成未返回可用素材', invocation.invocationId)
+  }
+  return successResult(invocation, {
+    assetId: registration.assetId,
+    assetName: registration.assetName,
+    assetVersionId: registration.version.versionId,
+    digest: registration.version.sha256,
+    byteSize: registration.version.byteSize,
+    mediaType: registration.version.contentType,
+    fileName: registration.version.fileName,
+    ...(typeof artifact?.width === 'number' ? { width: artifact.width } : {}),
+    ...(typeof artifact?.height === 'number' ? { height: artifact.height } : {}),
+    ...(typeof artifact?.durationMs === 'number' ? { durationMs: artifact.durationMs } : {}),
+  })
+}
+
+@Injectable()
+export class ScriptVideoModelService {
+  constructor(@Inject(ModelGatewayService) private readonly models: ModelGatewayService) {}
+
+  async listProfiles(route: ScriptVideoRoute, purpose?: string): Promise<ModelCapabilityView[]> {
+    const query = purpose === undefined ? {} : { purpose }
+    const result: AccessResult = await this.models.capabilities(route, query)
+    const body = result.body as { profiles?: ModelCapabilityView[] }
+    return body.profiles ?? []
+  }
+
+  private async waitInvocation(
+    route: ScriptVideoRoute,
+    invocation: ModelInvocationView,
+  ): Promise<ModelInvocationView> {
+    let current = invocation
+    const deadline = Date.now() + TERMINAL_WAIT_MS
+    while (!isTerminal(current)) {
+      if (Date.now() >= deadline) {
+        throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用超时', current.invocationId)
+      }
+      await sleep(POLL_MS)
+      try {
+        const polled = (await this.models.getInvocation(route, current.invocationId)) as AccessResult
+        current = (polled.body as InvocationBody).invocation
+      } catch (error) {
+        if (Date.now() >= deadline) throw asModelError(error, current.invocationId)
+      }
+    }
+    return current
+  }
+
+  async runStoryboard(input: {
+    route: ScriptVideoRoute
+    profileKey: string
+    idempotencyKey: string
+    row: ScriptRow
+    settings: ScriptSettings
+  }): Promise<TaskResult> {
+    try {
+      const result = (await this.models.submitInvocation(input.route, {
+        purpose: STORYBOARD_PURPOSE,
+        profileKey: input.profileKey,
+        idempotencyKey: input.idempotencyKey,
+        parameters: {},
+        input: { messages: storyboardMessages(input.row, input.settings) },
+      })) as AccessResult
+      const submitted = (result.body as InvocationBody).invocation
+      const invocation = await this.waitInvocation(input.route, submitted)
+      return successResult(invocation, { promptText: outputTextOf(invocation) })
+    } catch (error) {
+      throw asModelError(error)
+    }
+  }
+
+  async runVideo(input: {
+    route: ScriptVideoRoute
+    profileKey: string
+    idempotencyKey: string
+    row: ScriptRow
+  }): Promise<TaskResult> {
+    try {
+      const result = (await this.models.generateProjectArtifacts(input.route, {
+        purpose: VIDEO_PURPOSE,
+        profileKey: input.profileKey,
+        idempotencyKey: input.idempotencyKey,
+        parameters: {},
+        kind: 'video',
+        aspectRatio: input.row.ratio,
+        count: 1,
+      })) as AccessResult
+      let body = result.body as GenerationBody
+      let invocation = await this.waitInvocation(input.route, body.invocation)
+      if (!isTerminal(body.invocation) || invocation.status !== body.invocation.status) {
+        const collected = (await this.models.collectGeneratedArtifacts(
+          input.route,
+          invocation.invocationId,
+        )) as AccessResult
+        body = collected.body as GenerationBody
+        invocation = body.invocation
+      }
+      if (invocation.status !== 'succeeded') {
+        const reason = invocation.error?.code ?? invocation.status
+        throw new ModelTaskError(
+          'SCRIPT_VIDEO_TASK_FAILED',
+          `视频生成失败：${reason}`,
+          invocation.invocationId,
+        )
+      }
+      return videoResult(invocation, body)
+    } catch (error) {
+      throw asModelError(error)
+    }
+  }
+}

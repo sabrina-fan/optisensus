@@ -15,6 +15,17 @@ import { ReferenceDatabaseService } from './reference-database.service.js'
 import { ReferenceHttpService } from './reference-http.service.js'
 import { ReferenceModelService } from './reference-model.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
+import { ScriptVideoController } from './script-video/controller.js'
+import { ScriptVideoArchivesService } from './script-video/archives.service.js'
+import { ScriptVideoContextService } from './script-video/context.service.js'
+import { ScriptVideoCopiesService } from './script-video/copies.service.js'
+import { ScriptVideoDatabaseService } from './script-video/database.service.js'
+import { ScriptVideoHttpService } from './script-video/http.service.js'
+import { ScriptVideoModelService } from './script-video/model.service.js'
+import { ScriptVideoPlatformService } from './script-video/platform.service.js'
+import { ScriptVideoRenderer } from './script-video/renderer.service.js'
+import { ScriptVideoRendersService } from './script-video/renders.service.js'
+import { ScriptVideoTasksService } from './script-video/tasks.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -148,6 +159,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     AnimationController,
     SoundController,
     ReferenceController,
+    ScriptVideoController,
   ],
   providers: [
     IdentityService,
@@ -226,6 +238,16 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ReferencePlatformService,
     ReferenceModelService,
     ReferenceHttpService,
+    ScriptVideoDatabaseService,
+    ScriptVideoContextService,
+    ScriptVideoModelService,
+    ScriptVideoTasksService,
+    ScriptVideoPlatformService,
+    ScriptVideoRenderer,
+    ScriptVideoRendersService,
+    ScriptVideoArchivesService,
+    ScriptVideoCopiesService,
+    ScriptVideoHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

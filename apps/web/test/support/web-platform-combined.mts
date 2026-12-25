@@ -129,7 +129,9 @@ export async function startWebPlatformCombined(
     const target =
       pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
         ? simulator.url
-        : pathname.startsWith('/v1/models/') || pathname.startsWith('/v1/speech/')
+        : pathname.startsWith('/v1/models/') ||
+            pathname.startsWith('/v1/speech/') ||
+            pathname.startsWith('/v1/storage/assets/av_sim_')
           ? modelSimulator.url
           : pathname === '/v1/identity/probe' || pathname === '/ready'
             ? identitySupport.url
