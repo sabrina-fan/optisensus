@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { serveFrameJobStream } from './frame-job-stream.js'
-import { FrameJobService, type FrameJobRoute } from './frame-job.service.js'
+import type { FrameJobRoute } from './frame-job-route.js'
+import { FrameJobService } from './frame-job.service.js'
 import { executeHttpResult, requestHeader, routeParam, sendHttpFailure } from './http-result.js'
 import { noteTrace, withRequestTrace } from './observability-context.js'
 

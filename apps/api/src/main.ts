@@ -57,7 +57,7 @@ function installShutdown(app: NestFastifyApplication): void {
 
 async function bootstrap() {
   const config = resolveApiConfig(process.env)
-  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024 })
+  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024, maxParamLength: 2048 })
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
     logger: ['error', 'warn'],
   })

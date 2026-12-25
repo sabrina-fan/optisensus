@@ -10,6 +10,7 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { FrameJobsWorkspace } from './FrameJobsWorkspace.tsx'
+import { FrameStudioWorkspace } from './FrameStudioWorkspace.tsx'
 
 export const metadata: Metadata = {
   title: '提交、断线查单与幂等恢复 · Optisensus',
@@ -24,6 +25,7 @@ type PageProps = {
     workspaceId?: string | string[]
     jobId?: string | string[]
     version?: string | string[]
+    studio?: string | string[]
   }>
 }
 
@@ -42,6 +44,7 @@ type LoadedFrameJobsPage =
       navigation: ReturnType<typeof buildShellNavigation>
       initialJobId: string
       initialVersion: FrameVersionKey
+      studio: boolean
     }
 
 function queryString(value: string | string[] | undefined): string | undefined {
@@ -95,6 +98,7 @@ async function resolveFrameJobsPage(
     navigation,
     initialJobId: initialJobIdOf(query),
     initialVersion: initialVersionOf(query),
+    studio: queryString(query.studio) === '1',
   }
 }
 
@@ -113,6 +117,7 @@ export default async function FrameJobsPage({ params, searchParams }: PageProps)
       navigation={loaded.navigation}
       initialJobId={loaded.initialJobId}
       initialVersion={loaded.initialVersion}
+      studio={loaded.studio}
     />
   )
 }
@@ -178,21 +183,68 @@ function FrameJobsMeta({ detail, project }: { detail: WorkbenchDetail; project: 
   )
 }
 
+function FrameJobsHeader({
+  detail,
+  project,
+  studio,
+}: {
+  detail: WorkbenchDetail
+  project: FrameProject
+  studio: boolean
+}) {
+  const workspace = encodeURIComponent(detail.workspace.id)
+  const workbenchHref = `/workbench/cy?workspaceId=${workspace}`
+  const pageHref = `/workbench/cy/projects/${encodeURIComponent(project.id)}/frame-jobs?workspaceId=${workspace}`
+  const studioHref = `${pageHref}&studio=1`
+  return (
+    <div className="head">
+      <div>
+        <p className="eyebrow">
+          {studio ? 'CY · Studio · 版本探测、精确取帧与附图' : 'CY · 提交、断线查单与幂等恢复'}
+        </p>
+        <h1>{studio ? '按真实 PTS 取帧、附当前帧与历史重鉴权' : '附上当前帧并恢复原单'}</h1>
+        <p className="lede">
+          {studio
+            ? `项目「${project.name}」：核对样片/预览/成片/输出就绪、浏览器显示帧、服务端精确取帧、附图校验、COS 上传与用量对账；历史结果按原单重新鉴权，不串当前版本。`
+            : `项目「${project.name}」：按业务号提交取帧、核对素材版本与映射、断线后按 Last-Event-ID 补齐事件，连点、断网或重启后找回原单；无法确认时显示待核对，不重复扣费。`}
+        </p>
+      </div>
+      <div className="actionsRow" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <a
+          className="os-button os-button--ghost"
+          href={studio ? pageHref : studioHref}
+          data-testid="frame-studio-mode-toggle"
+        >
+          {studio ? '返回任务链 / 断线查单' : '进入 Frame Studio（精确取帧）'}
+        </a>
+        <a
+          className="os-button os-button--ghost back-link"
+          href={workbenchHref}
+          data-testid="back-to-workbench"
+        >
+          返回工作台
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function FrameJobsPageView({
   detail,
   project,
   navigation,
   initialJobId,
   initialVersion,
+  studio,
 }: {
   detail: WorkbenchDetail
   project: FrameProject
   navigation: ReturnType<typeof buildShellNavigation>
   initialJobId: string
   initialVersion: FrameVersionKey
+  studio: boolean
 }) {
   const base = frameJobsBasePath(detail.workspace.id, project.id)
-  const workbenchHref = `/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
       <section
@@ -203,32 +255,26 @@ function FrameJobsPageView({
         data-project-revision={project.version}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 提交、断线查单与幂等恢复</p>
-            <h1>附上当前帧并恢复原单</h1>
-            <p className="lede">
-              项目「{project.name}」：按业务号提交取帧、核对素材版本与映射、断线后按 Last-Event-ID 补齐事件，
-              连点、断网或重启后找回原单；无法确认时显示待核对，不重复扣费。
-            </p>
-          </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href={workbenchHref}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
-        </div>
+        <FrameJobsHeader detail={detail} project={project} studio={studio} />
         <FrameJobsMeta detail={detail} project={project} />
-        <FrameJobsWorkspace
-          base={base}
-          projectId={project.id}
-          projectRevision={project.version}
-          canWrite={project.canWrite}
-          initialJobId={initialJobId}
-          initialVersion={initialVersion}
-        />
+        {studio ? (
+          <FrameStudioWorkspace
+            base={base}
+            workspaceId={detail.workspace.id}
+            projectId={project.id}
+            projectRevision={project.version}
+            canWrite={project.canWrite}
+          />
+        ) : (
+          <FrameJobsWorkspace
+            base={base}
+            projectId={project.id}
+            projectRevision={project.version}
+            canWrite={project.canWrite}
+            initialJobId={initialJobId}
+            initialVersion={initialVersion}
+          />
+        )}
       </section>
     </WorkbenchShell>
   )

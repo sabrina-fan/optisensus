@@ -6,6 +6,8 @@ import {
   type LookupOutcome,
   type LookupRequestV2,
   type PlatformContext,
+  type ProbeRequestV3,
+  type ReadGrantV3,
 } from './mp-003-contract.js'
 import {
   type CancelOutcome,
@@ -14,6 +16,7 @@ import {
   type RenewOutcome,
   type SubmitOutcome,
   type UsageOutcome,
+  type ProbeOutcomeV3,
   type MediaCaller,
 } from './mp-003-client-support.js'
 import { PlatformMediaClient } from './mp-003-client.js'
@@ -147,11 +150,16 @@ export class TaskMediaGateway {
     private readonly observability?: ObservabilityRecorder,
   ) {}
 
-  private client(task: TaskRecord): PlatformMediaClient {
+  private config() {
     const config = this.identity.serviceJwtConfig()
     if (!config) {
       throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
     }
+    return config
+  }
+
+  private client(task: TaskRecord): PlatformMediaClient {
+    const config = this.config()
     const platform = resolveApiConfig(process.env).platform
     const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
       (scope) => scope.length > 0,
@@ -169,10 +177,7 @@ export class TaskMediaGateway {
   }
 
   private contextOf(task: TaskRecord, traceId: string): PlatformContext {
-    const config = this.identity.serviceJwtConfig()
-    if (!config) {
-      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
-    }
+    const config = this.config()
     return {
       clientId: config.clientId,
       environment: config.environment ?? '',
@@ -221,6 +226,44 @@ export class TaskMediaGateway {
       selection: request.selection,
       output: request.output,
     }
+  }
+
+  async probeSource(input: {
+    readonly ownerNamespace: string
+    readonly userId: string
+    readonly traceId: string
+    readonly assetVersionId: string
+    readonly source: ReadGrantV3
+  }): Promise<ProbeOutcomeV3> {
+    const config = this.config()
+    const platform = resolveApiConfig(process.env).platform
+    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
+      (scope) => scope.length > 0,
+    )
+    const client = new PlatformMediaClient({
+      baseUrl: platform.baseUrl,
+      timeoutMs: platform.timeoutMs,
+      authorization: () =>
+        createServiceToken(config, {
+          ownerNamespace: input.ownerNamespace,
+          actorId: input.userId,
+          scope: scopes.join(' '),
+        }).token,
+    })
+    const request: ProbeRequestV3 = {
+      contractVersion: '0.3.0',
+      context: {
+        clientId: config.clientId,
+        environment: config.environment ?? '',
+        tenantId: config.tenantId,
+        namespace: input.ownerNamespace,
+        actorId: input.userId,
+        traceId: input.traceId,
+      },
+      assetVersionId: input.assetVersionId,
+      source: input.source,
+    }
+    return client.probeMediaV3(request)
   }
 
   private async observeExternal<T>(
@@ -378,10 +421,6 @@ export class TaskMediaGateway {
   }
 
   private tenantId(): string {
-    const config = this.identity.serviceJwtConfig()
-    if (!config) {
-      throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
-    }
-    return config.tenantId
+    return this.config().tenantId
   }
 }

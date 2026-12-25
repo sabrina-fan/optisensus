@@ -310,6 +310,37 @@ async function commitRunningExecution(
   })
 }
 
+async function applyTerminalGate(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  execution: ExecutionValue,
+  collected: CollectedEvents,
+  now: Date,
+): Promise<ExecutionValue> {
+  if (execution.status !== 'succeeded' || runtime.verifyOutput === undefined) return execution
+  const decision = await runtime.verifyOutput(task, execution, now)
+  if (!decision.ok) {
+    collected.appended.push({
+      type: 'frame.output_rejected',
+      payload: {
+        code: decision.code,
+        executionId: execution.executionId,
+        ...(decision.message === undefined ? {} : { message: decision.message }),
+        ...(decision.detail === undefined ? {} : { detail: decision.detail }),
+      },
+    })
+    return {
+      executionId: execution.executionId,
+      status: 'failed',
+      progress: execution.progress,
+      usageId: execution.usageId,
+      error: { code: decision.code, retryable: false },
+    }
+  }
+  for (const event of decision.events ?? []) collected.appended.push(event)
+  return { ...execution, output: decision.output }
+}
+
 export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   if (task.executionId === null || isTerminalTaskStatus(task.status)) return
   const got = await runtime.gateway.get(task)
@@ -325,8 +356,9 @@ export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now:
   const eventsOutcome = await runtime.gateway.events(task, task.lastPlatformSeq)
   const collected = collectPlatformEvents(task, eventsOutcome)
   if (isTerminalExecution(execution.status)) {
-    await commitTerminalExecution(runtime, task, execution, collected, now)
-    if (execution.status === 'succeeded') {
+    const effective = await applyTerminalGate(runtime, task, execution, collected, now)
+    await commitTerminalExecution(runtime, task, effective, collected, now)
+    if (effective.status === 'succeeded') {
       const settled = await runtime.store.findTask(runtime.scope, task.id)
       if (settled !== null) await settleTaskUsage(runtime, settled, now)
     }

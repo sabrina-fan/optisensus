@@ -1,0 +1,323 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
+import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
+import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
+import type { ApiResponse } from './identity-http-client.mts'
+import { createApiClient } from './identity-http-client.mts'
+import {
+  adminToken,
+  identityConfig,
+  privatePem,
+  sessionSecret,
+  syntheticDatabaseName,
+} from './identity-http-fixtures.mts'
+import type { PermissionContext } from './permissions-http-flow.mts'
+import { createSyntheticGroup, type ProjectIdentity } from './projects-http-flow.mts'
+import {
+  completeAssetUpload,
+  createGroupProject,
+  startAssetUpload,
+  uploadAllParts,
+  type AssetReferenceView,
+  type AssetVersionView,
+  type UploadTicket,
+} from './assets-http-flow.mts'
+import { generateSyntheticClip, type SyntheticClip } from './frame-studio-ffmpeg.mts'
+import { startFrameStudioPlatform, type FrameStudioPlatform } from './frame-studio-platform.mts'
+import type { TaskScenario } from './tasks-http-harness.mts'
+
+export type StudioScenario = TaskScenario
+
+export type UploadedVideo = {
+  readonly ticket: UploadTicket
+  readonly assetId: string
+  readonly version: AssetVersionView
+  readonly reference: AssetReferenceView
+  readonly bytes: Buffer
+  readonly sha256: string
+  readonly byteSize: number
+}
+
+export type FrameStudioHarness = {
+  readonly base: string
+  readonly platform: FrameStudioPlatform
+  readonly clip: SyntheticClip
+  readonly space: TestSpace
+  scenario(label?: string): Promise<StudioScenario>
+  jobPath(sc: StudioScenario): string
+  uploadSource(
+    sc: StudioScenario,
+    clip?: SyntheticClip,
+    overrides?: { fileName?: string; contentType?: string },
+  ): Promise<UploadedVideo>
+  uploadSourceBytes(
+    sc: StudioScenario,
+    bytes: Buffer,
+    input: { fileName: string; contentType: string },
+  ): Promise<UploadedVideo>
+  registerBytes(versionId: string, bytes: Buffer): Promise<string>
+  rawGet(
+    sc: StudioScenario,
+    path: string,
+    headers?: Record<string, string>,
+    cookie?: string,
+  ): Promise<{
+    status: number
+    bytes: Buffer
+    headers: Headers
+    contentType: string
+  }>
+  usage(
+    sc: StudioScenario,
+    method: 'GET' | 'PUT' | 'POST',
+    suffix: string,
+    body?: unknown,
+  ): Promise<ApiResponse>
+  output(): string
+  close(): Promise<void>
+}
+
+type HarnessContext = {
+  readonly platform: FrameStudioPlatform
+  readonly clip: SyntheticClip
+  readonly container: TestPostgres
+  readonly space: TestSpace
+  readonly extraEnv: Readonly<Record<string, string>>
+  running: RunningProcess | undefined
+  base: string
+  readonly scenarios: Map<string, StudioScenario>
+}
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
+const apiEntry = resolve(root, 'apps/api/dist/main.js')
+let ctx: HarnessContext
+
+function permissionContext(): PermissionContext {
+  return {
+    client: createApiClient(ctx.base),
+    authUrl: ctx.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
+    identityUrl: ctx.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    identity: { ...identityConfig, environment: 'test' },
+    probes: [],
+    output: () => ctx.running?.output() ?? '',
+    adminToken,
+    sessionSecret,
+    privatePem,
+  }
+}
+
+function apiEnv(port: number): Record<string, string> {
+  const env = ctx.space.runtimeEnv
+  return {
+    NODE_ENV: 'production',
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(port),
+    TC_PLATFORM_BASE_URL: ctx.platform.url,
+    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
+    OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL!,
+    OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL!,
+    OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL!,
+    OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL!,
+    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL!,
+    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
+    OPTISENSUS_SESSION_SECRET: sessionSecret,
+    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
+    OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: identityConfig.tenantId,
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
+    OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_FRAME_PREVIEW_TTL_SECONDS: '2',
+    ...ctx.extraEnv,
+  }
+}
+
+async function startApi(): Promise<void> {
+  const started = await startOnFreePort({
+    args: [apiEntry],
+    cwd: root,
+    env: (port) => ({ ...process.env, ...apiEnv(port) }),
+    health: (port) => `http://127.0.0.1:${port}/health`,
+    label: 'FRAME-03 API',
+  })
+  ctx.running = started.running
+  ctx.base = `http://127.0.0.1:${started.port}`
+}
+
+function jobPathOf(sc: StudioScenario): string {
+  return `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects/${sc.project.id}/frame-jobs`
+}
+
+function assetsPathOf(sc: StudioScenario): string {
+  return `${jobPathOf(sc).replace(/\/frame-jobs$/u, '')}/assets`
+}
+
+async function uploadWith(
+  sc: StudioScenario,
+  bytes: Buffer,
+  input: { fileName: string; contentType: string },
+): Promise<UploadedVideo> {
+  const context = permissionContext()
+  const { ticket } = await startAssetUpload(context, sc.group, sc.project, {
+    fileName: input.fileName,
+    contentType: input.contentType,
+    byteSize: bytes.length,
+  })
+  await uploadAllParts(ticket, bytes, input.contentType)
+  const { createHash } = await import('node:crypto')
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  const response = await completeAssetUpload(context, sc.group, sc.project, {
+    uploadId: ticket.uploadId,
+    body: {
+      sha256,
+      name: `${input.fileName} 素材`,
+      category: 'video',
+      purpose: 'source',
+    },
+  })
+  const body = response.body as {
+    asset: { id: string }
+    version: AssetVersionView
+    reference: AssetReferenceView
+  }
+  return {
+    ticket,
+    assetId: body.asset.id,
+    version: body.version,
+    reference: body.reference,
+    bytes,
+    sha256,
+    byteSize: bytes.length,
+  }
+}
+
+async function registerBytes(versionId: string, bytes: Buffer): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'frame-studio-bad-'))
+  const path = join(dir, `${versionId}.bin`)
+  await writeFile(path, bytes)
+  ctx.platform.registerSource(versionId, path)
+  return path
+}
+
+function scenarioCreator(scenarios: Map<string, StudioScenario>): FrameStudioHarness['scenario'] {
+  return async (label = 'studio'): Promise<StudioScenario> => {
+    const existing = scenarios.get(label)
+    if (existing !== undefined) return existing
+    const context = permissionContext()
+    const group = await createSyntheticGroup(context, `frame03-${label}`, 'cy')
+    const project: ProjectIdentity = await createGroupProject(context, group, `取帧工作室-${label}`)
+    const created: StudioScenario = { group, project }
+    scenarios.set(label, created)
+    return created
+  }
+}
+
+function createHarness(
+  platform: FrameStudioPlatform,
+  clip: SyntheticClip,
+  space: TestSpace,
+): FrameStudioHarness {
+  const scenarios = new Map<string, StudioScenario>()
+  return {
+    get base() {
+      return ctx.base
+    },
+    platform,
+    clip,
+    space,
+    scenario: scenarioCreator(scenarios),
+    jobPath: jobPathOf,
+    async uploadSource(sc, sourceClip = clip, overrides = {}) {
+      const bytes = await readFile(sourceClip.path)
+      const uploaded = await uploadWith(sc, bytes, {
+        fileName: overrides.fileName ?? 'frame-studio-synthetic-1920x1080.mp4',
+        contentType: overrides.contentType ?? 'video/mp4',
+      })
+      ctx.platform.registerSource(uploaded.version.versionId, sourceClip.path)
+      return uploaded
+    },
+    uploadSourceBytes(sc, bytes, input) {
+      return uploadWith(sc, bytes, input)
+    },
+    registerBytes,
+    async rawGet(sc, path, headers = {}, cookie = sc.group.account.cookie) {
+      const response = await fetch(`${ctx.base}${path}`, {
+        headers: { ...(cookie.length === 0 ? {} : { Cookie: cookie }), ...headers },
+      })
+      const bytes = Buffer.from(await response.arrayBuffer())
+      return {
+        status: response.status,
+        bytes,
+        headers: response.headers,
+        contentType: response.headers.get('content-type') ?? '',
+      }
+    },
+    usage(sc, method, suffix, body) {
+      const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/usage${suffix}`
+      return createApiClient(ctx.base).request(path, {
+        method,
+        cookie: sc.group.account.cookie,
+        ...(body === undefined ? {} : { body }),
+      })
+    },
+    output: () => ctx.running?.output() ?? '',
+    async close() {
+      await ctx.running?.stop().catch(() => undefined)
+      await ctx.container.stop().catch(() => undefined)
+      await ctx.platform.close().catch(() => undefined)
+      await ctx.clip.cleanup().catch(() => undefined)
+    },
+  }
+}
+
+export async function startFrameStudioHarness(
+  options: { extraEnv?: Readonly<Record<string, string>>; partSizeBytes?: number } = {},
+): Promise<FrameStudioHarness> {
+  const platform = await startFrameStudioPlatform(
+    options.partSizeBytes === undefined ? {} : { partSizeBytes: options.partSizeBytes },
+  )
+  const clip = await generateSyntheticClip()
+  const container = await startTestPostgres()
+  let space: TestSpace
+  try {
+    space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('studio'),
+    })
+    ctx = {
+      platform,
+      clip,
+      container,
+      space,
+      extraEnv: options.extraEnv ?? {},
+      running: undefined,
+      base: '',
+      scenarios: new Map(),
+    }
+    await startApi()
+  } catch (error) {
+    await ctx?.running?.stop().catch(() => undefined)
+    await container.stop().catch(() => undefined)
+    await platform.close().catch(() => undefined)
+    await clip.cleanup().catch(() => undefined)
+    throw error
+  }
+  return createHarness(platform, clip, space)
+}
+
+export { assetsPathOf, jobPathOf }

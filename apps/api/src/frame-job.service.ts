@@ -4,7 +4,9 @@ import { AccessGuard } from './access-guard.js'
 import type { AccessResult } from './access-policy.js'
 import { parseEventCursor } from './event-cursor.js'
 import { MAX_FRAME_ATTACHMENTS, frameIntentDigest, parseFrameJobInput } from './frame-job-policy.js'
+import type { FrameJobRoute } from './frame-job-route.js'
 import { frameJobView, isFrameJobTask, type FrameJobView } from './frame-job-view.js'
+import { FrameStudioService } from './frame-studio.service.js'
 import { IdentityService } from './identity.service.js'
 import { currentTraceId } from './observability-context.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
@@ -16,13 +18,6 @@ import { TaskMediaGateway } from './task-media.gateway.js'
 import { TASK_FAILURES, failure, requireTask, type TaskRuntime } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
-
-export type FrameJobRoute = {
-  readonly workspaceId: string
-  readonly workbench: string
-  readonly projectId: string
-  readonly cookieHeader: string | undefined
-}
 
 type FrameJobContext = {
   readonly scope: TaskScope
@@ -53,6 +48,7 @@ export class FrameJobService {
     @Inject(TaskDatabaseService) private readonly database: TaskDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
+    @Inject(FrameStudioService) private readonly studio: FrameStudioService,
   ) {}
 
   private async authorizeContext(
@@ -135,7 +131,12 @@ export class FrameJobService {
   }
 
   private runtimeOf(store: TaskStore, scope: TaskScope): TaskRuntime {
-    return { store, scope, gateway: new TaskMediaGateway(this.identity, this.observability) }
+    return {
+      store,
+      scope,
+      gateway: new TaskMediaGateway(this.identity, this.observability),
+      verifyOutput: (task, execution, now) => this.studio.verifyAndRegisterOutput(task, execution, now),
+    }
   }
 
   private jobSummary(job: FrameJobView): Record<string, unknown> {
@@ -235,6 +236,7 @@ export class FrameJobService {
       if (Date.parse(parsed.request.source.authorizationExpiresAt) <= Date.now()) {
         failure('SOURCE_AUTHORIZATION_INVALID')
       }
+      await this.studio.verifyFrameCreate(context.scope, context.userId, parsed)
       const result = await store.createOrGet({
         taskId: `tsk_${randomUUID()}`,
         scope: context.scope,

@@ -24,12 +24,31 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   ATTACHMENT_LIMIT_REACHED: { status: 409, message: '图片已满 3 张，不能附上当前帧' },
   PROJECT_REVISION_STALE: { status: 409, message: '工程修订已变化，请核对当前版本' },
   SOURCE_AUTHORIZATION_INVALID: { status: 409, message: '素材版本授权已失效，请重新授权' },
+  SOURCE_NOT_READY: { status: 409, message: '素材版本未就绪或无法确认映射帧，请先核对源对象与映射' },
 }
+
+export type TerminalOutputDecision =
+  | {
+      readonly ok: true
+      readonly output: unknown
+      readonly events?: readonly { readonly type: string; readonly payload: unknown }[]
+    }
+  | {
+      readonly ok: false
+      readonly code: string
+      readonly message?: string
+      readonly detail?: Record<string, unknown>
+    }
 
 export type TaskRuntime = {
   readonly store: TaskStore
   readonly gateway: TaskMediaGateway
   readonly scope: TaskScope
+  readonly verifyOutput?: (
+    task: TaskRecord,
+    execution: ExecutionValue,
+    now: Date,
+  ) => Promise<TerminalOutputDecision>
 }
 
 export type ExecutionValue = {

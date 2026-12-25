@@ -1,4 +1,6 @@
 import { isIdentifier } from './access-policy.js'
+import type { FrameAttachmentEvidence } from './frame-attachments.js'
+import { parseStoredAttachments } from './frame-stored-attachments.js'
 import { parseFrameContext, type TaskFrameContext } from './frame-context.js'
 import {
   canonicalJson,
@@ -225,9 +227,13 @@ function parseOptionalFrameContext(input: Record<string, unknown>): TaskFrameCon
   return input.frameContext === undefined ? undefined : (parseFrameContext(input.frameContext) ?? null)
 }
 
-function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractVersion'> | undefined {
-  const header = parseHeader(input)
-  if (header === undefined) return undefined
+function parseOptionalAttachments(
+  input: Record<string, unknown>,
+): readonly FrameAttachmentEvidence[] | null | undefined {
+  return input.attachments === undefined ? undefined : (parseStoredAttachments(input.attachments) ?? null)
+}
+
+function parseMediaParts(input: Record<string, unknown>) {
   const selection = parseSelection(input.selection)
   if (selection === undefined) return undefined
   const output = parseOutput(input.output)
@@ -236,25 +242,46 @@ function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractV
   if (source === undefined) return undefined
   const write = parseWrite(input.write, output)
   if (write === undefined) return undefined
+  return { selection, output, source, write }
+}
+
+function parseOptionalParts(input: Record<string, unknown>) {
   const frameContext = parseOptionalFrameContext(input)
   if (frameContext === null) return undefined
+  const attachments = parseOptionalAttachments(input)
+  if (attachments === null) return undefined
   const retryPolicy = parseRetryPolicy(input.retryPolicy)
   if (retryPolicy === undefined) return undefined
+  return { frameContext, attachments, retryPolicy }
+}
+
+function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractVersion'> | undefined {
+  const header = parseHeader(input)
+  if (header === undefined) return undefined
+  const media = parseMediaParts(input)
+  if (media === undefined) return undefined
+  const optional = parseOptionalParts(input)
+  if (optional === undefined) return undefined
+  const { frameContext, attachments, retryPolicy } = optional
   return {
     taskKind: header.taskKind,
     operation: 'media.frame',
-    source,
-    selection,
-    output: output.output,
-    write,
+    source: media.source,
+    selection: media.selection,
+    output: media.output.output,
+    write: media.write,
     retryPolicy,
     requiresApproval: header.requiresApproval,
     ...(frameContext === undefined ? {} : { frameContext }),
+    ...(attachments === undefined ? {} : { attachments }),
   }
 }
 
 export function parseTaskRequest(input: unknown): { request: TaskRequest; digest: string } {
-  if (!isRecord(input) || !exactKeys(input, ENVELOPE_KEYS, ['requiresApproval', 'frameContext'])) {
+  if (
+    !isRecord(input) ||
+    !exactKeys(input, ENVELOPE_KEYS, ['requiresApproval', 'frameContext', 'attachments'])
+  ) {
     invalid()
   }
   if (input.contractVersion !== MP003_CONTRACT.version) invalid()

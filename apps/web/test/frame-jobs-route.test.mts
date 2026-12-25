@@ -2,23 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GET, POST } from '../app/api/cy/frame-jobs/[...path]/route.ts'
 import { proxyFrameJobsToBusinessApi } from '../lib/frame-jobs-proxy.ts'
+import {
+  FRAME_JOBS_BASE_PATH as BASE_PATH,
+  sameOriginHeaders,
+  statusAndCode,
+} from './support/frame-jobs-route-shared.mts'
+import { runSourceAndPreviewFlow, runStudioRoutesFlow } from './support/frame-jobs-route-studio.mts'
+import { runUploadGrantFlow } from './support/frame-jobs-route-upload.mts'
 import { jsonRequest, withUpstream, type Observation } from './support/route-upstream.mts'
-
-const BASE_PATH = '/api/cy/frame-jobs/ws-1/workbenches/cy/projects/prj-1/frame-jobs'
-
-async function statusAndCode(response: Response): Promise<{ status: number; code?: string }> {
-  const body = (await response.json()) as { code?: string }
-  return { status: response.status, ...(body.code === undefined ? {} : { code: body.code }) }
-}
-
-function sameOriginHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return {
-    'Content-Type': 'application/json',
-    Origin: 'http://127.0.0.1',
-    'Sec-Fetch-Site': 'same-origin',
-    ...extra,
-  }
-}
 
 type ForwardRun = {
   readonly observations: Observation[]
@@ -205,4 +196,16 @@ test('取帧 BFF 将上游故障与非法响应归一为 503/502', async () => {
       })
     },
   )
+})
+
+test('Studio BFF 将素材、就绪与预览路由映射到项目级业务接口并去除上传授权链接', async () => {
+  await runStudioRoutesFlow()
+})
+
+test('Studio BFF 转发源视频 Range/416 与预览二进制，拒绝危险类型并保留安全头', async () => {
+  await runSourceAndPreviewFlow()
+})
+
+test('Studio BFF 上传分片服务端续签授权并转发 COS PUT，浏览器不接触授权链接', async () => {
+  await runUploadGrantFlow()
 })

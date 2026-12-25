@@ -1,0 +1,336 @@
+'use client'
+
+import { useEffect } from 'react'
+import {
+  evaluateSourceReadiness,
+  type StudioProbe,
+  type StudioReadinessResponse,
+} from '../../../../../../lib/frame-studio-api.ts'
+import { resolveProbePoint } from '../../../../../../lib/frame-studio-frame-table.ts'
+import {
+  pointToExactSeconds,
+  proveBrowserDisplayedFrame,
+  savedSecondsOfPoint,
+  secondsToPoint,
+  type FrameMapping,
+  type FrameMediaTime,
+} from '../../../../../../lib/frame-studio-rational.ts'
+import type { StudioAttachmentActions } from './frame-studio-attachment-actions.ts'
+import {
+  waitSeeked,
+  waitVideoReady,
+  type FrameObservation,
+  type FrameProofState,
+  type SourceSelection,
+} from './frame-studio-workspace-model.ts'
+import type {
+  StudioNoticeState,
+  StudioPlayerState,
+  StudioSourceState,
+} from './frame-studio-workspace-state.ts'
+
+export type LocateActionDeps = {
+  readonly base: string
+  readonly source: StudioSourceState
+  readonly player: StudioPlayerState
+  readonly attachments: StudioAttachmentActions
+  readonly notice: StudioNoticeState
+}
+
+function probeOf(readiness: StudioReadinessResponse | null): StudioProbe | null {
+  if (readiness === null) return null
+  return readiness.probe ?? readiness.readiness.probe ?? null
+}
+
+function failPoint(deps: LocateActionDeps, code: string, message: string): void {
+  deps.player.setLocatingBusy(false)
+  deps.player.setMapping(null)
+  deps.player.setPoint(null)
+  deps.player.setMappingError(message)
+  deps.attachments.dropCurrentAttachment()
+  deps.source.setReadiness((previous) =>
+    previous ? { ...previous, readiness: { state: 'failed', reason: code, message } } : previous,
+  )
+}
+
+function currentAttachmentUnchanged(
+  existingId: string,
+  associated: { id: string; versionId: string; pts: number } | null,
+  selectedSource: SourceSelection,
+  pts: number,
+): boolean {
+  if (associated === null) return false
+  if (associated.id !== existingId) return false
+  if (associated.versionId !== selectedSource.versionId) return false
+  return associated.pts === pts
+}
+
+function reconcileCurrentAttachment(
+  deps: LocateActionDeps,
+  selectedSource: SourceSelection,
+  pts: number,
+): void {
+  const existingCurrent = deps.attachments.attachmentState.items.find((entry) => entry.kind === 'current')
+  if (!existingCurrent) return
+  const associated = deps.attachments.currentAttachmentPointRef.current
+  const unchanged = currentAttachmentUnchanged(existingCurrent.id, associated, selectedSource, pts)
+  if (!unchanged) {
+    deps.attachments.dropCurrentAttachment('定位已变化，已移除旧当前帧截图并释放名额，请重新附当前帧')
+  }
+}
+
+async function confirmPointReadiness(
+  deps: LocateActionDeps,
+  token: number,
+  selectedSource: SourceSelection,
+  mapping: FrameMapping,
+  point: FrameMediaTime,
+): Promise<'ok' | 'stale' | 'failed'> {
+  const verified = await evaluateSourceReadiness(deps.base, {
+    kind: 'version',
+    assetId: selectedSource.assetId,
+    versionId: selectedSource.versionId,
+    mapping,
+    requestPoint: point,
+  })
+  if (deps.player.locateTokenRef.current !== token) return 'stale'
+  if (!verified.ok) {
+    deps.player.setLocatingBusy(false)
+    deps.source.setReadinessError(verified.error)
+    deps.notice.setActionError(verified.error)
+    return 'failed'
+  }
+  deps.source.setReadiness(verified.data)
+  deps.source.setSourceBusy(false)
+  return 'ok'
+}
+
+export async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<void> {
+  const token = deps.player.locateTokenRef.current + 1
+  deps.player.locateTokenRef.current = token
+  const selectedSource = deps.source.selectedSource
+  if (!selectedSource) return
+  const currentProbe = probeOf(deps.source.readiness)
+  if (!currentProbe) {
+    deps.player.setMappingError('尚未取得视频探测结果，无法确定显示帧')
+    return
+  }
+  deps.player.setMappingError('')
+  deps.notice.setActionError(null)
+  deps.player.setLocatingBusy(true)
+  deps.player.setProof(null)
+  const parsed = secondsToPoint(secondsText, currentProbe)
+  if (!parsed.ok) {
+    failPoint(deps, parsed.code, parsed.message)
+    return
+  }
+  const resolved = resolveProbePoint(currentProbe, parsed.point)
+  if (!resolved.ok) {
+    failPoint(deps, resolved.code, resolved.message)
+    return
+  }
+  deps.player.setMapping(resolved.mapping)
+  deps.player.setPoint(parsed.point)
+  const status = await confirmPointReadiness(deps, token, selectedSource, resolved.mapping, parsed.point)
+  if (status !== 'ok') return
+  reconcileCurrentAttachment(deps, selectedSource, parsed.point.pts)
+  deps.player.setLocatingBusy(false)
+  deps.notice.setNoticeSafe(
+    `已定位到 ${parsed.point.pts} ticks（${savedSecondsOfPoint(parsed.point)} 秒），等待浏览器实际显示帧核对`,
+  )
+}
+
+export function handlePointInput(deps: LocateActionDeps, value: string): void {
+  deps.player.setPointInput(value)
+  deps.player.setMappingError('')
+  deps.player.setProof(null)
+  deps.player.setMapping(null)
+  deps.player.setPoint(null)
+  deps.attachments.dropCurrentAttachment()
+}
+
+type ProofOutcome = { readonly proof: FrameProofState; readonly videoError?: string }
+
+function observationPromise(deps: LocateActionDeps): {
+  promise: Promise<FrameObservation>
+  cancelStale: () => void
+} {
+  let timer!: ReturnType<typeof setTimeout>
+  const promise = new Promise<FrameObservation>((resolve, reject) => {
+    timer = setTimeout(() => {
+      deps.player.observationWaitersRef.current = deps.player.observationWaitersRef.current.filter(
+        (entry) => entry.timer !== timer,
+      )
+      reject(new Error('浏览器未在超时内报告实际显示帧时间，无法确认所见帧'))
+    }, 5_000)
+    deps.player.observationWaitersRef.current.push({ resolve, reject, timer })
+  })
+  const cancelStale = (): void => {
+    clearTimeout(timer)
+    deps.player.observationWaitersRef.current = deps.player.observationWaitersRef.current.filter(
+      (entry) => entry.timer !== timer,
+    )
+  }
+  return { promise, cancelStale }
+}
+
+async function observeForPoint(
+  deps: LocateActionDeps,
+  video: HTMLVideoElement,
+  point: FrameMediaTime,
+  isStale: () => boolean,
+): Promise<FrameObservation | undefined> {
+  const targetSeconds = pointToExactSeconds(point)
+  const pending = observationPromise(deps)
+  const last = deps.player.lastObservationRef.current
+  if (Math.abs(video.currentTime - targetSeconds) < 1e-9 && last !== null) {
+    const waiter = deps.player.observationWaitersRef.current.pop()
+    if (waiter) clearTimeout(waiter.timer)
+    return last
+  }
+  const seekPromise = waitSeeked(video)
+  video.currentTime = targetSeconds
+  await seekPromise
+  if (isStale()) {
+    pending.cancelStale()
+    return undefined
+  }
+  return pending.promise
+}
+
+type ProofInput = {
+  readonly video: HTMLVideoElement
+  readonly probe: StudioProbe
+  readonly mapping: FrameMapping
+  readonly point: FrameMediaTime
+  readonly isStale: () => boolean
+}
+
+async function proveDisplayedFrame(
+  deps: LocateActionDeps,
+  input: ProofInput,
+): Promise<ProofOutcome | undefined> {
+  const { video, probe, mapping, point, isStale } = input
+  const timeBase = {
+    timeBaseNumerator: probe.timeBaseNumerator,
+    timeBaseDenominator: probe.timeBaseDenominator,
+  }
+  if (typeof video.requestVideoFrameCallback !== 'function') {
+    const result = proveBrowserDisplayedFrame({
+      mediaTimeSeconds: null,
+      hasFrameCallback: false,
+      timeBase,
+      mapping,
+    })
+    if (result.ok || isStale()) return undefined
+    return { proof: { ok: false, code: result.code, message: result.message } }
+  }
+  await waitVideoReady(video)
+  if (isStale()) return undefined
+  video.pause()
+  const observed = await observeForPoint(deps, video, point, isStale)
+  if (observed === undefined || isStale()) return undefined
+  const result = proveBrowserDisplayedFrame({
+    mediaTimeSeconds: observed.mediaTime,
+    hasFrameCallback: typeof video.requestVideoFrameCallback === 'function',
+    timeBase,
+    mapping,
+  })
+  const proof: FrameProofState = result.ok
+    ? { ok: true, actualPts: result.actualPts, mediaTime: observed.mediaTime }
+    : { ok: false, code: result.code, message: result.message }
+  return { proof }
+}
+
+async function runProof(deps: LocateActionDeps, input: ProofInput): Promise<ProofOutcome | undefined> {
+  try {
+    return await proveDisplayedFrame(deps, input)
+  } catch (error) {
+    if (input.isStale()) return undefined
+    const message = error instanceof Error ? error.message : '浏览器定位失败'
+    return { proof: { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message }, videoError: message }
+  }
+}
+
+export function useStudioLocateActions(deps: LocateActionDeps) {
+  return {
+    locateAt: (secondsText: string) => locateAt(deps, secondsText),
+    handlePointInput: (value: string) => handlePointInput(deps, value),
+  }
+}
+
+export type StudioLocateActions = ReturnType<typeof useStudioLocateActions>
+
+export function useStudioObservationEffect(player: StudioPlayerState, versionId: string | undefined): void {
+  useEffect(() => {
+    const video = player.videoRef.current
+    player.lastObservationRef.current = null
+    player.observationCounterRef.current = 0
+    player.setObservation(null)
+    if (!video) return
+    if (typeof video.requestVideoFrameCallback !== 'function') {
+      player.setCallbackSupported(false)
+      return
+    }
+    player.setCallbackSupported(true)
+    let cancelled = false
+    let handle = 0
+    const loop = (_now: number, metadata: VideoFrameCallbackMetadata): void => {
+      if (cancelled) return
+      const next: FrameObservation = {
+        mediaTime: metadata.mediaTime,
+        ...(typeof metadata.presentedFrames === 'number'
+          ? { presentedFrames: metadata.presentedFrames }
+          : {}),
+      }
+      player.observationCounterRef.current += 1
+      player.lastObservationRef.current = next
+      player.setObservation(next)
+      const waiters = player.observationWaitersRef.current
+      player.observationWaitersRef.current = []
+      for (const waiter of waiters) {
+        clearTimeout(waiter.timer)
+        waiter.resolve(next)
+      }
+      handle = video.requestVideoFrameCallback(loop)
+    }
+    handle = video.requestVideoFrameCallback(loop)
+    return () => {
+      cancelled = true
+      if (typeof video.cancelVideoFrameCallback === 'function') video.cancelVideoFrameCallback(handle)
+      const waiters = player.observationWaitersRef.current
+      player.observationWaitersRef.current = []
+      for (const waiter of waiters) {
+        clearTimeout(waiter.timer)
+        waiter.reject(new Error('视频源已切换'))
+      }
+    }
+  }, [versionId])
+}
+
+export function useStudioProofEffect(args: {
+  readonly deps: LocateActionDeps
+  readonly videoReadyVersionId: string | undefined
+  readonly mapping: FrameMapping | null
+  readonly point: FrameMediaTime | null
+  readonly probe: StudioProbe | null
+  readonly readinessState: string | undefined
+}): void {
+  useEffect(() => {
+    const { deps, mapping, point, probe, readinessState } = args
+    const video = deps.player.videoRef.current
+    if (!video || !mapping || !point || !probe || readinessState !== 'locatable') return
+    let cancelled = false
+    const token = deps.player.locateTokenRef.current
+    deps.player.setProof(null)
+    const isStale = (): boolean => cancelled || token !== deps.player.locateTokenRef.current
+    void runProof(deps, { video, probe, mapping, point, isStale }).then((outcome) => {
+      if (!outcome || isStale()) return
+      if (outcome.videoError !== undefined) deps.player.setVideoError(outcome.videoError)
+      deps.player.setProof(outcome.proof)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [args.mapping, args.point, args.probe, args.readinessState, args.videoReadyVersionId])
+}
