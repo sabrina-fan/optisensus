@@ -5,7 +5,14 @@ import type {
   JmGenerationAttemptStatus,
   JmGenerationContinuity,
   JmGenerationMode,
+  JmRemakeCompositionRelation,
+  JmRemakeCost,
+  JmRemakeHistoricalReason,
+  JmRemakeModel,
+  JmRemakePlan,
+  JmRemakeStaleSegment,
 } from './jm-generation-types.ts'
+import { formatAmount, unitLabel } from './narration-format.ts'
 
 export function generationStatusLabel(status: JmGenerationAttemptStatus | 'none'): string {
   switch (status) {
@@ -111,4 +118,73 @@ export function providerSummaryOf(attempt: JmGenerationAttempt): string {
 
 export function attemptMetaOf(attempt: JmGenerationAttempt): string {
   return `${generationModeLabel(attempt.mode)} · ${attempt.resolution} · ${attempt.aspectRatio} · ${attempt.durationSec} 秒 · ${attempt.profileKey} v${attempt.configVersion}（${attempt.modelId}）`
+}
+
+export function remakeCostText(cost: JmRemakeCost): string {
+  if (cost.additionalEstimatedAmount === null) return '新增预计消耗：待核价'
+  return `新增预计消耗：${formatAmount(cost.additionalEstimatedAmount)} ${unitLabel(cost.unit)}`
+}
+
+export function remakeBudgetText(cost: JmRemakeCost): string {
+  const after = cost.remainingAfter === null ? '待核价' : formatAmount(cost.remainingAfter)
+  const account =
+    cost.accountAvailableBefore === null
+      ? ''
+      : ` · 平台账户可用 ${formatAmount(cost.accountAvailableBefore)} → ${
+          cost.accountAvailableAfter === null ? '待核价' : formatAmount(cost.accountAvailableAfter)
+        }`
+  const budgetShortfall = cost.shortfall > 0 ? ` · 预算差额 ${formatAmount(cost.shortfall)}` : ''
+  const accountShortfall =
+    cost.accountShortfall > 0 ? ` · 账户差额 ${formatAmount(cost.accountShortfall)}` : ''
+  return `任务预算 ${formatAmount(cost.taskBudget)} · 已占用 ${formatAmount(cost.committedAmount)} · 重做前剩余 ${formatAmount(cost.remainingBefore)} · 重做后剩余 ${after}${account}${budgetShortfall}${accountShortfall}`
+}
+
+export function remakeStaleSegmentLine(stale: JmRemakeStaleSegment): string {
+  const active = stale.activeVersionNumber === null ? '无' : `v${stale.activeVersionNumber}`
+  return `第${stale.segmentIndex}段：成片使用 v${stale.composedVersionNumber}（当前 ${active}）`
+}
+
+export function remakeStaleSegmentsAttr(staleSegments: readonly JmRemakeStaleSegment[]): string {
+  return staleSegments
+    .map(
+      (stale) =>
+        `${stale.segmentIndex}:${stale.composedVersionNumber}->${stale.activeVersionNumber ?? 'none'}`,
+    )
+    .join(',')
+}
+
+export function remakeCompositionStatusLabel(status: 'current' | 'historical' | null): string {
+  if (status === 'current') return '当前版本'
+  if (status === 'historical') return '历史版本'
+  return '尚无成片'
+}
+
+export function remakeHistoricalReasonLabel(reason: JmRemakeHistoricalReason | null): string {
+  if (reason === 'segment_changed') return '片段已更换'
+  if (reason === 'superseded') return '已被新成片取代'
+  return ''
+}
+
+export function remakeCompositionRelationText(relation: JmRemakeCompositionRelation | null): string {
+  if (relation === null || relation.latestStatus === null || relation.latestVersionNumber === null) {
+    return '尚无成片，重做不会影响历史成片。'
+  }
+  const version = `v${relation.latestVersionNumber}`
+  if (relation.latestStatus === 'historical') {
+    const reason = remakeHistoricalReasonLabel(relation.latestHistoricalReason)
+    const detail = reason.length > 0 ? `（${reason}）` : ''
+    return `旧成片 ${version} 已是历史版本${detail}；重做当前段后仍为历史版本，不会标为当前版本，需重新合成。`
+  }
+  if (relation.becomesHistorical) {
+    return `旧成片 ${version} 当前为当前版本；重做成功后将成为历史版本（片段已更换），需重新合成。`
+  }
+  return `旧成片 ${version} 当前为当前版本；重做后仍为当前版本。`
+}
+
+export function remakePlanText(plan: JmRemakePlan | null, model: JmRemakeModel | null): string {
+  if (plan === null) return '生成计划：待补齐素材或模型后刷新预览'
+  const meta = `${plan.resolution} · ${plan.aspectRatio} · ${plan.durationSec} 秒 · ${plan.mode}`
+  return model === null
+    ? `生成计划：${meta}`
+    : `生成计划：${meta} · ${model.profileKey} v${model.configVersion}（${model.modelId}）`
 }

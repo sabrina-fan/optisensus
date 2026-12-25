@@ -50,7 +50,13 @@ function sourceErrorCode(invocation: ModelInvocationView, fallback: string): str
 }
 
 async function applyPending(ctx: ApplyContext, status: 'pending' | 'running'): Promise<ApplyResult> {
-  const updated: JmGenerationRecord = { ...ctx.base, status }
+  const updated: JmGenerationRecord = {
+    ...ctx.base,
+    status,
+    errorCode: null,
+    errorMessage: null,
+    completedAt: null,
+  }
   return saveRecord(ctx, updated)
 }
 
@@ -138,6 +144,9 @@ async function applyStoppedSuccess(ctx: ApplyContext, artifact: JmGenerationArti
   const updated: JmGenerationRecord = {
     ...ctx.base,
     status: 'stopped',
+    stopRequested: true,
+    errorCode: null,
+    errorMessage: null,
     artifact,
     completedAt: ctx.nowIso,
   }
@@ -258,6 +267,8 @@ async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
   const activating: JmGenerationRecord = {
     ...ctx.base,
     status: 'succeeded',
+    errorCode: null,
+    errorMessage: null,
     artifact,
     versionId,
     versionNumber: 0,

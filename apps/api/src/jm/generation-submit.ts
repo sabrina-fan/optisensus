@@ -3,12 +3,13 @@ import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
 import type { ModelInvocationInput } from '../mp-005-contract.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
 import { reserveSegmentBudget } from './budget.ops.ts'
-import { JmError } from './errors.ts'
+import { JmError, type JmErrorCode } from './errors.ts'
 import type { GenerationSubmitBodyInput } from './generation-policy.ts'
 import { applyInvocationResult } from './generation-apply.ts'
 import { errorInfo, isUncertainError, runBudgetAction } from './generation-budget.ts'
-import { markRecordFailed, markRecordUncertain } from './generation-marks.ts'
+import { markRecordFailed, markRecordReserved, markRecordUncertain } from './generation-marks.ts'
 import { activeVersionFor, buildPlan, segmentPosition } from './generation-plan.ts'
+import { buildRemakePreview } from './generation-remake.ts'
 import { activeGenerationRecord, appendGenerationRecord } from './generation-types.ts'
 import type { JmGenerationMode, JmGenerationRecord, JmGenerationState } from './generation-types.ts'
 import { attemptView, generationView, requestDigest, responseFor, stateOf } from './generation-view.ts'
@@ -120,9 +121,10 @@ function newAttemptRecord(input: {
   body: GenerationSubmitBodyInput
   digest: string
   prepared: PreparedSubmit
+  origin: NonNullable<JmGenerationRecord['origin']>
   nowIso: string
 }): JmGenerationRecord {
-  const { mode, body, digest, prepared, nowIso } = input
+  const { mode, body, digest, prepared, origin, nowIso } = input
   const { model, position, baseVersionId, plan, parameters } = prepared
   return {
     attemptId: `jmg_${randomUUID()}`,
@@ -131,6 +133,8 @@ function newAttemptRecord(input: {
     mode,
     idempotencyKey: body.idempotencyKey,
     requestDigest: digest,
+    origin,
+    reservedAmount: null,
     status: 'submitting',
     baseVersionId,
     profileKey: model.profileKey,
@@ -188,6 +192,11 @@ async function createAttempt(
       body: input,
       digest,
       prepared,
+      origin: {
+        ownerNamespace: context.scope.ownerNamespace,
+        actorId: context.userId,
+        projectId: context.scope.projectId,
+      },
       nowIso: now.toISOString(),
     })
     await tx.saveGenerationState(appendGenerationRecord(state, record), now)
@@ -202,10 +211,20 @@ async function reserveAttemptBudget(
   record: JmGenerationRecord,
 ): Promise<void> {
   try {
-    await reserveSegmentBudget(deps, context, taskId, {
+    const outcome = await reserveSegmentBudget(deps, context, taskId, {
       segmentIndex: record.segmentIndex,
       idempotencyKey: record.budgetRequestKey,
     })
+    const amount = outcome.request?.estimated_amount
+    if (typeof amount === 'number') {
+      await markRecordReserved({
+        deps,
+        context,
+        taskId,
+        attemptId: record.attemptId,
+        amount,
+      })
+    }
   } catch (error) {
     const info = errorInfo(error)
     await markRecordFailed({
@@ -220,7 +239,7 @@ async function reserveAttemptBudget(
   }
 }
 
-function invocationInputOf(record: JmGenerationRecord): ModelInvocationInput {
+export function invocationInputOf(record: JmGenerationRecord): ModelInvocationInput {
   return {
     purpose: JM_MODEL_PURPOSE,
     profileKey: record.profileKey,
@@ -325,13 +344,19 @@ async function runSubmittedInvocation(
   return { generation: response.generation, attempt: response.attempt }
 }
 
+export type SubmitGenerationRequest = {
+  mode: JmGenerationMode
+  input: GenerationSubmitBodyInput
+  previewSignature?: string
+}
+
 export async function submitGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
-  mode: JmGenerationMode,
-  input: GenerationSubmitBodyInput,
+  request: SubmitGenerationRequest,
 ): Promise<GenerationSubmitResult> {
+  const { mode, input, previewSignature } = request
   const initialTask = await requireTask(deps.store, taskId, context.scope)
   const digest = requestDigest(taskId, input.segmentIndex, mode)
   const initialState = stateOf(initialTask)
@@ -344,6 +369,9 @@ export async function submitGeneration(
     }
   }
   assertSubmitAllowed(initialTask, initialState, input)
+  if (previewSignature !== undefined) {
+    await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
+  }
   const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
   if (created.kind === 'replayed') {
@@ -358,4 +386,20 @@ export async function submitGeneration(
   await reserveAttemptBudget(deps, context, taskId, record)
   const response = await runSubmittedInvocation(deps, context, taskId, record)
   return { replayed: false, generation: response.generation, attempt: response.attempt }
+}
+
+async function assertRemakePreview(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  segmentIndex: number,
+  previewSignature: string,
+): Promise<void> {
+  const preview = await buildRemakePreview(deps, context, task, segmentIndex)
+  if (preview.previewSignature !== previewSignature) {
+    throw new JmError('JM_REMAKE_PREVIEW_STALE', '分段重做预览已过期，请重新预览后再确认')
+  }
+  if (preview.eligible) return
+  const blocker = preview.blockers[0]
+  if (blocker) throw new JmError(blocker.code as JmErrorCode, blocker.message)
 }

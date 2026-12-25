@@ -306,6 +306,7 @@ export type JmStore = JmRecycleStore & {
   createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord>
   taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null>
   tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]>
+  tasksWithGenerationState(): Promise<JmTaskRecord[]>
   taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   taskMediaForProject(scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord>

@@ -1,13 +1,13 @@
 import { AccessError } from '../access-policy.ts'
-import type { ModelInvocationView } from '../mp-005-views.ts'
 import { applyInvocationResult } from './generation-apply.ts'
 import type { GenerationRefreshBodyInput, GenerationStopBodyInput } from './generation-policy.ts'
+import { originalCallerOf, originalContextOf, reconcileGenerationRecord } from './generation-reconcile.ts'
 import { activeGenerationRecord, isGenerationActive, replaceGenerationRecord } from './generation-types.ts'
 import type { JmGenerationRecord, JmGenerationState } from './generation-types.ts'
 import { attemptView, generationView, recordOfAttempt, responseFor, stateOf } from './generation-view.ts'
 import type { JmGenerationAttemptView, JmGenerationView } from './generation-view.ts'
 import { JmError } from './errors.ts'
-import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import { requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmTaskRecord } from './types.ts'
 
 export type { JmGenerationAttemptView, JmGenerationView } from './generation-view.ts'
@@ -44,22 +44,6 @@ function refreshRecordOf(state: JmGenerationState, input: GenerationRefreshBodyI
   return active
 }
 
-async function lookupForRefresh(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  record: JmGenerationRecord,
-): Promise<ModelInvocationView | null> {
-  const caller = callerOf(context)
-  try {
-    return record.invocationId === null
-      ? await deps.models.lookupInvocation(caller, record.modelIdempotencyKey, deps.traceId)
-      : await deps.models.getInvocation(caller, record.invocationId, deps.traceId)
-  } catch (error) {
-    if (error instanceof AccessError) return null
-    throw error
-  }
-}
-
 export async function refreshGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -75,19 +59,11 @@ export async function refreshGeneration(
   if (!isGenerationActive(record.status)) {
     return { generation: generationView(task, state), attempt: attemptView(record) }
   }
-  const invocation = await lookupForRefresh(deps, context, record)
-  if (!invocation) {
-    const fresh = await requireTask(deps.store, taskId, context.scope)
-    const freshState = stateOf(fresh)
-    const freshRecord = recordOfAttempt(freshState, record.attemptId) ?? record
-    return { generation: generationView(fresh, freshState), attempt: attemptView(freshRecord) }
-  }
-  await applyInvocationResult({
+  await reconcileGenerationRecord({
     deps,
-    context,
-    taskId,
+    task,
     attemptId: record.attemptId,
-    invocation,
+    context,
   })
   const response = await responseFor(deps, context, taskId, record.attemptId)
   return { generation: response.generation, attempt: response.attempt }
@@ -167,19 +143,21 @@ async function cancelStoppedInvocation(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
+  task: JmTaskRecord,
   record: JmGenerationRecord,
 ): Promise<void> {
   if (record.invocationId === null) return
   if (record.status !== 'pending' && record.status !== 'running') return
+  const original = originalContextOf(task, record, context)
   try {
     const invocation = await deps.models.cancelInvocation(
-      callerOf(context),
+      originalCallerOf(record, original),
       record.invocationId,
       deps.traceId,
     )
     await applyInvocationResult({
       deps,
-      context,
+      context: original,
       taskId,
       attemptId: record.attemptId,
       invocation,
@@ -201,7 +179,7 @@ export async function stopGeneration(
   }
   const stopped = await stopTaskInLock(deps, context, taskId, input)
   for (const record of stopped.pendingCancel) {
-    await cancelStoppedInvocation(deps, context, taskId, record)
+    await cancelStoppedInvocation(deps, context, taskId, stopped.task, record)
   }
   const fresh = await requireTask(deps.store, taskId, context.scope)
   const freshState = stateOf(fresh)

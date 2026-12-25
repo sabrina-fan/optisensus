@@ -19,6 +19,8 @@ import type {
   JmGenerationView,
 } from './jm-generation-types.ts'
 
+export { parseRemakePreviewEnvelope } from './jm-generation-remake-parse.ts'
+
 const MODES: readonly JmGenerationMode[] = ['generate', 'replace']
 const STATUSES: readonly JmGenerationAttemptStatus[] = [
   'submitting',
@@ -221,23 +223,58 @@ function attemptFields(record: JsonRecord): AttemptFields | undefined {
   }
 }
 
+function parseReservedAmount(
+  record: JsonRecord,
+): { present: false } | { present: true; value: number | null } | undefined {
+  if (!Object.prototype.hasOwnProperty.call(record, 'reservedAmount')) return { present: false }
+  if (record.reservedAmount === null) return { present: true, value: null }
+  if (isNonNegativeInt(record.reservedAmount)) {
+    return { present: true, value: record.reservedAmount }
+  }
+  return undefined
+}
+
+type AttemptParts = {
+  kind: AttemptKind
+  links: AttemptLinks
+  fields: AttemptFields
+  reserved: { present: false } | { present: true; value: number | null }
+  parameters: Record<string, unknown>
+  references: NonNullable<ReturnType<typeof parseReferences>>
+  continuity: JmGenerationContinuity | null
+  artifact: JmGenerationArtifact | null
+}
+
+function parseAttemptParts(record: JsonRecord): AttemptParts | undefined {
+  const kind = parseAttemptKind(record)
+  const links = attemptLinks(record)
+  const fields = attemptFields(record)
+  const reserved = parseReservedAmount(record)
+  const parameters = parseParameters(record.parameters)
+  const references = parseReferences(record.references)
+  const continuity = parseContinuity(record.continuity)
+  const artifact = parseArtifact(record.artifact)
+  if (
+    !kind ||
+    !links ||
+    !fields ||
+    reserved === undefined ||
+    !parameters ||
+    !references ||
+    continuity === undefined ||
+    artifact === undefined
+  ) {
+    return undefined
+  }
+  return { kind, links, fields, reserved, parameters, references, continuity, artifact }
+}
+
 function parseAttempt(value: unknown): JmGenerationAttempt | undefined {
   const record = asRecord(value)
   if (!record) return undefined
-  const kind = parseAttemptKind(record)
-  if (!kind) return undefined
-  const links = attemptLinks(record)
-  if (!links) return undefined
-  const fields = attemptFields(record)
-  if (!fields) return undefined
-  const parameters = parseParameters(record.parameters)
-  if (!parameters) return undefined
-  const references = parseReferences(record.references)
-  if (!references) return undefined
-  const continuity = parseContinuity(record.continuity)
-  if (continuity === undefined) return undefined
-  const artifact = parseArtifact(record.artifact)
-  if (artifact === undefined) return undefined
+  const parts = parseAttemptParts(record)
+  if (!parts) return undefined
+  const { kind, links, fields, reserved, parameters, references, continuity, artifact } = parts
   return {
     attemptId: fields.attemptId,
     segmentIndex: fields.segmentIndex,
@@ -253,6 +290,7 @@ function parseAttempt(value: unknown): JmGenerationAttempt | undefined {
     continuity,
     ...links,
     idempotencyKey: fields.idempotencyKey,
+    ...(reserved.present ? { reservedAmount: reserved.value } : {}),
     stopRequested: fields.stopRequested,
     versionNumber: fields.versionNumber,
     artifact,

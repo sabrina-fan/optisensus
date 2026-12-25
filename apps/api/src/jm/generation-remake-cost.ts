@@ -1,0 +1,96 @@
+import { taskCommittedAmount } from './budget-estimate.js'
+import { loadBudgetDetail } from './budget-ops-helpers.js'
+import { pushBlocker } from './generation-remake-blockers.js'
+import type { RemakeBlockerView, RemakeCostView } from './generation-remake-types.js'
+import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
+import type { JmTaskRecord } from './types.js'
+
+type BudgetDetail = Awaited<ReturnType<typeof loadBudgetDetail>>
+type BudgetRow = BudgetDetail['rows'][number]
+
+function budgetFigures(
+  task: JmTaskRecord,
+  additional: number | null,
+): Pick<RemakeCostView, 'committedAmount' | 'remainingBefore' | 'remainingAfter' | 'shortfall'> {
+  const committedAmount = taskCommittedAmount(task.budgetRequests)
+  const remainingBefore = task.budget - committedAmount
+  if (additional === null) {
+    return { committedAmount, remainingBefore, remainingAfter: null, shortfall: 0 }
+  }
+  return {
+    committedAmount,
+    remainingBefore,
+    remainingAfter: remainingBefore - additional,
+    shortfall: Math.max(0, committedAmount + additional - task.budget),
+  }
+}
+
+function accountFigures(
+  additional: number | null,
+  available: number | null,
+): Pick<RemakeCostView, 'accountAvailableBefore' | 'accountAvailableAfter' | 'accountShortfall'> {
+  if (additional === null) {
+    return { accountAvailableBefore: available, accountAvailableAfter: null, accountShortfall: 0 }
+  }
+  if (available === null) {
+    return { accountAvailableBefore: null, accountAvailableAfter: null, accountShortfall: additional }
+  }
+  return {
+    accountAvailableBefore: available,
+    accountAvailableAfter: available - additional,
+    accountShortfall: Math.max(0, additional - available),
+  }
+}
+
+function costOf(task: JmTaskRecord, row: BudgetRow | null, budget: BudgetDetail): RemakeCostView {
+  const additional = row === null ? null : row.estimated_amount
+  const available = budget.account === null ? null : budget.account.available_amount
+  return {
+    unit: budget.unit,
+    additionalEstimatedAmount: additional,
+    pricingStatus: row === null ? 'unverified' : row.pricing_status,
+    pricingRuleId: row === null ? null : row.pricing_rule_id,
+    pricingRuleVersion: row === null ? null : row.pricing_rule_version,
+    ratePerSecond: row === null ? null : row.rate_per_second,
+    taskBudget: task.budget,
+    ...budgetFigures(task, additional),
+    ...accountFigures(additional, available),
+  }
+}
+
+function pushBudgetBlockers(
+  blockers: RemakeBlockerView[],
+  cost: RemakeCostView,
+  accountExists: boolean,
+): void {
+  if (cost.pricingStatus !== 'configured' || cost.additionalEstimatedAmount === null) {
+    pushBlocker(blockers, 'JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')
+    return
+  }
+  const additional = cost.additionalEstimatedAmount
+  if (cost.committedAmount + additional > cost.taskBudget) {
+    const gap = cost.committedAmount + additional - cost.taskBudget
+    pushBlocker(blockers, 'JM_TASK_BUDGET_EXCEEDED', `任务预算不足（差额 ${gap}），已暂停下一次付费提交`)
+  }
+  if (!accountExists) {
+    pushBlocker(blockers, 'JM_BUDGET_ACCOUNT_MISSING', '当前用户尚未配置平台预算账户，已暂停下一次付费提交')
+    return
+  }
+  const available = cost.accountAvailableBefore === null ? 0 : cost.accountAvailableBefore
+  if (additional > available) {
+    pushBlocker(blockers, 'JM_BUDGET_EXCEEDED', '平台账户可用额度不足，已暂停下一次付费提交')
+  }
+}
+
+export async function resolveRemakeCost(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: { segmentIndex: number; modelId: string | null; blockers: RemakeBlockerView[] },
+): Promise<RemakeCostView> {
+  const budget = await loadBudgetDetail(deps, context, task, input.modelId)
+  const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
+  const cost = costOf(task, row, budget)
+  pushBudgetBlockers(input.blockers, cost, budget.account !== null)
+  return cost
+}

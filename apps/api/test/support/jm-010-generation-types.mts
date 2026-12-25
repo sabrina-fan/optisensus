@@ -94,6 +94,7 @@ export type GenerationAttemptView = {
   stopRequested: boolean
   versionId: string | null
   versionNumber: number | null
+  reservedAmount?: number | null
   artifact: GenerationArtifactView | null
   createdAt: string
   updatedAt: string

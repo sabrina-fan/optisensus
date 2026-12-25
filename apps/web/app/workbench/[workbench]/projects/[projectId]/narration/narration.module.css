@@ -213,10 +213,12 @@
 .segmentRow {
   display: grid;
   gap: 7px;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-xs);
   background: var(--os-color-surface-raised);
+  overflow-wrap: anywhere;
 }
 
 .segmentHead {
@@ -453,6 +455,43 @@
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-sm);
   background: var(--os-color-surface);
+}
+
+.remakeBox {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.remakeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.remakeSection {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.remakeBox p,
+.remakeBox li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .actions {

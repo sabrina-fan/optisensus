@@ -6,12 +6,14 @@ import {
   parseGenerationRefreshEnvelope,
   parseGenerationStopEnvelope,
   parseGenerationSubmitEnvelope,
+  parseRemakePreviewEnvelope,
 } from './jm-generation-parse.ts'
 import type {
   JmGenerationRefreshResult,
   JmGenerationStopResult,
   JmGenerationSubmitResult,
   JmGenerationView,
+  JmRemakePreview,
 } from './jm-generation-types.ts'
 
 const GENERATION_TIMEOUT_MS = 60_000
@@ -46,6 +48,19 @@ type Parser<T> = (payload: unknown) => T | undefined
 
 export function jmGenerationPath(workspaceId: string, projectId: string, taskId: string): string {
   return `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/generation`
+}
+
+export function jmRemakePreviewPath(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  segmentIndex: number,
+): string {
+  return `${jmGenerationPath(workspaceId, projectId, taskId)}/remake-preview?segmentIndex=${segmentIndex}`
+}
+
+export function jmRemakePath(workspaceId: string, projectId: string, taskId: string): string {
+  return `${jmGenerationPath(workspaceId, projectId, taskId)}/remake`
 }
 
 function requestInit(method: string, body: unknown): RequestInit {
@@ -182,5 +197,39 @@ export function stopJmGeneration(
     body,
     parseGenerationStopEnvelope,
     '停止生成响应异常',
+  )
+}
+
+export function fetchJmRemakePreview(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  segmentIndex: number,
+): Promise<JmRemakePreview> {
+  return request(
+    jmRemakePreviewPath(workspaceId, projectId, taskId, segmentIndex),
+    'GET',
+    undefined,
+    parseRemakePreviewEnvelope,
+    '单段重做预览响应异常',
+  )
+}
+
+export type GenerationRemakeInput = GenerationSubmitInput & {
+  previewSignature: string
+}
+
+export function remakeJmGeneration(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: GenerationRemakeInput,
+): Promise<JmGenerationSubmitResult> {
+  return request(
+    jmRemakePath(workspaceId, projectId, taskId),
+    'POST',
+    input,
+    parseGenerationSubmitEnvelope,
+    '单段重做响应异常',
   )
 }

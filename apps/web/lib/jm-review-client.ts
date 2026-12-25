@@ -302,6 +302,24 @@ export function restoreSegmentVersion(
   )
 }
 
+function issueSegmentReadGrant(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  index: number,
+  options: { purpose: 'preview' | 'transfer'; versionId?: string },
+): Promise<JmSegmentReadGrant> {
+  return request(
+    `${segmentBase(workspaceId, projectId, taskId, index)}/read-grants`,
+    'POST',
+    options.versionId === undefined
+      ? { purpose: options.purpose }
+      : { purpose: options.purpose, versionId: options.versionId },
+    parseReadGrantEnvelope,
+    options.purpose === 'transfer' ? '片段下载授权响应异常' : '片段试听授权响应异常',
+  )
+}
+
 export function issueSegmentPreviewGrant(
   workspaceId: string,
   projectId: string,
@@ -309,11 +327,27 @@ export function issueSegmentPreviewGrant(
   index: number,
   versionId?: string,
 ): Promise<JmSegmentReadGrant> {
-  return request(
-    `${segmentBase(workspaceId, projectId, taskId, index)}/read-grants`,
-    'POST',
+  return issueSegmentReadGrant(
+    workspaceId,
+    projectId,
+    taskId,
+    index,
     versionId === undefined ? { purpose: 'preview' } : { purpose: 'preview', versionId },
-    parseReadGrantEnvelope,
-    '片段试听授权响应异常',
+  )
+}
+
+export function issueSegmentTransferGrant(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  index: number,
+  versionId?: string,
+): Promise<JmSegmentReadGrant> {
+  return issueSegmentReadGrant(
+    workspaceId,
+    projectId,
+    taskId,
+    index,
+    versionId === undefined ? { purpose: 'transfer' } : { purpose: 'transfer', versionId },
   )
 }
