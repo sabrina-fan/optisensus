@@ -90,9 +90,10 @@ def check_items(key: str, ticket: Ticket) -> None:
             require(f"**{item}**" in criteria or f"[{item}]" in criteria, f"{key} 缺验收明细 {item}")
 
 
-def inventory() -> tuple[dict[str, Ticket], dict[str, str], dict[str, str]]:
+def inventory() -> tuple[dict[str, Ticket], dict[str, str], dict[str, str], dict[str, str]]:
     tickets: dict[str, Ticket] = {}
     pending: dict[str, str] = {}
+    rejected: dict[str, str] = {}
     owners: dict[str, str] = {}
     claimed: dict[str, str] = {}
     for path in sorted((ROOT / "issues").glob("*.md")):
@@ -101,6 +102,9 @@ def inventory() -> tuple[dict[str, Ticket], dict[str, str], dict[str, str]]:
         status = field(text, "**Status:**")
         if status == "needs-info":
             pending[key] = title
+            continue
+        if status == "wontfix":
+            rejected[key] = title
             continue
         ticket = Ticket(
             title,
@@ -120,12 +124,13 @@ def inventory() -> tuple[dict[str, Ticket], dict[str, str], dict[str, str]]:
     baseline = [s for s in read(ROOT / "baseline.txt").splitlines() if s and not s.startswith("#")]
     require(len(set(baseline)) == len(baseline), "原任务基准重复")
     waiting = {s[1:] for s in baseline if s.startswith("?")}
-    require(set(pending) == waiting, f"待确认差异 {waiting ^ set(pending)}")
+    unresolved = set(pending) | set(rejected)
+    require(unresolved == waiting, f"待确认差异 {waiting ^ unresolved}")
     expected = {s for s in baseline if not s.startswith("?")}
     require(set(owners) == expected, f"原任务差异 {expected ^ set(owners)}")
     for key, ticket in tickets.items():
         check_items(key, ticket)
-    return tickets, owners, pending
+    return tickets, owners, pending, rejected
 
 
 def validate_edge(key: str, ref: str, tickets: dict[str, Ticket]) -> None:
@@ -182,7 +187,12 @@ def join(items: list[str]) -> str:
     return "、".join(items) or "无"
 
 
-def coverage(owners: dict[str, str], pending: dict[str, str], ancestors: dict[str, set[str]]) -> str:
+def coverage(
+    owners: dict[str, str],
+    pending: dict[str, str],
+    rejected: dict[str, str],
+    ancestors: dict[str, set[str]],
+) -> str:
     lines = [
         HEADER,
         "# 功能覆盖与验收归属",
@@ -195,6 +205,9 @@ def coverage(owners: dict[str, str], pending: dict[str, str], ancestors: dict[st
     for code, name in features().items():
         if code in pending:
             lines.append(f"| {code} | {name} | {link(code)} | 待定 |")
+            continue
+        if code in rejected:
+            lines.append(f"| {code} | {name} | {link(code)} | 暂不纳入当前交付 |")
             continue
         tasks = sorted({k for item, k in owners.items() if item[:6] == code and not k.startswith("QA-")})
         group = code[:2]
@@ -226,16 +239,26 @@ def ownership(tickets: dict[str, Ticket], order: list[str], first: set[str]) -> 
 
 
 def schedule(
-    tickets: dict[str, Ticket], pending: dict[str, str], levels: dict[str, int], order: list[str]
+    tickets: dict[str, Ticket],
+    pending: dict[str, str],
+    rejected: dict[str, str],
+    levels: dict[str, int],
+    order: list[str],
 ) -> str:
     reviews = [k for k in order if k.startswith("QA-")]
+    scope = []
+    if pending:
+        scope.append(f"{len(pending)} 项待确认")
+    if rejected:
+        scope.append(f"{len(rejected)} 项暂不纳入当前交付")
+    scope_note = f"另有 {'、'.join(scope)}。" if scope else ""
     lines = [
         HEADER,
         "# 全量开发顺序",
         "",
         "[执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)",
         "",
-        f"{len(order)} 张执行票，其中开发与准备 {len(order) - len(reviews)} 张、验收 {len(reviews)} 张。另有 {len(pending)} 项待确认。按最早开工批次排列，实际以各票前置及签收条件为准。",
+        f"{len(order)} 张执行票，其中开发与准备 {len(order) - len(reviews)} 张、验收 {len(reviews)} 张。{scope_note}按最早开工批次排列，实际以各票前置及签收条件为准。",
         "",
         "## 开发顺序",
         "",
@@ -250,18 +273,11 @@ def schedule(
                     link(key)
                 )
         lines.append(f"| {n} | " + " | ".join("、".join(c) or "—" for c in cells) + " |")
-    lines.extend(
-        [
-            "",
-            "## 验收工单",
-            "",
-            *(f"- {link(k)}　{tickets[k].title}" for k in reviews),
-            "",
-            "## 待确认",
-            "",
-            *(f"- {link(k)}　{v}" for k, v in pending.items()),
-        ]
-    )
+    lines.extend(["", "## 验收工单", "", *(f"- {link(k)}　{tickets[k].title}" for k in reviews)])
+    if pending:
+        lines.extend(["", "## 待确认", "", *(f"- {link(k)}　{v}" for k, v in pending.items())])
+    if rejected:
+        lines.extend(["", "## 暂不纳入当前交付", "", *(f"- {link(k)}　{v}" for k, v in rejected.items())])
     return "\n".join(lines) + "\n"
 
 
@@ -275,13 +291,13 @@ def check_commands() -> None:
 
 def main() -> None:
     require(sys.argv[1:] in ([], ["--write"]), "仅支持 --write")
-    tickets, owners, pending = inventory()
+    tickets, owners, pending, rejected = inventory()
     levels, ancestors = check_order(tickets)
     order = sorted(tickets, key=lambda k: (levels[k], k))
     outputs = {
-        "coverage.md": coverage(owners, pending, ancestors),
+        "coverage.md": coverage(owners, pending, rejected, ancestors),
         "ownership.md": ownership(tickets, order, ancestors["QA-FRAME"]),
-        "ticket-plan.md": schedule(tickets, pending, levels, order),
+        "ticket-plan.md": schedule(tickets, pending, rejected, levels, order),
     }
     check_commands()
     for name, result in outputs.items():
@@ -298,7 +314,8 @@ def main() -> None:
             if "://" not in target:
                 require((path.parent / target).exists(), f"失效链接 {path.name} → {target}")
     print(
-        f"{len(owners)} 项归属唯一，{len(tickets)} 张工单，{max(levels.values())} 批，{len(features())} 个编号，{len(pending)} 项待确认。"
+        f"{len(owners)} 项归属唯一，{len(tickets)} 张工单，{max(levels.values())} 批，{len(features())} 个编号，"
+        f"{len(pending)} 项待确认，{len(rejected)} 项暂不纳入当前交付。"
     )
 
 
