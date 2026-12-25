@@ -12,9 +12,13 @@
 
 **负责人**　Claude Code（DeepSeek V4.1 Flash，`work/qa-ai` 工作树）
 
+**本轮收口**　Claude Code（DeepSeek V4.1 Flash，`work/qa-ai-r2` 工作树，基线 `c42521dc`；红测 `48a460e3`、`a5ffc55`，实现 `58eb1687`）
+
 **复用核对**　已核对 `.scratch/delivery/issues/` 与 `evidence/` 下 ENG-ENV、MP-005-I、MP-005-S、MP-006-R、CY-004、IC-015-B、IC-016、JM-013 的既有记录、当前 `work/qa-ai` 语音/模型/OCR/转写测试与真实公开入口；复用 ENG-ENV 留存的合成 TTS/OCR 样片、仓库合成波形与既有离线用例，未重复购买资源或修改中台共享配置。验收约定与缺口见 `evidence/QA-AI.md`。
 
 **写入文件**　Optisensus/.scratch/delivery/issues/QA-AI.md、Optisensus/.scratch/delivery/evidence/QA-AI.md、Optisensus/.scratch/delivery/evidence/QA-AI/real-spotcheck-20261225.json、Optisensus/.scratch/delivery/evidence/QA-AI/speech-matrix-20261225.json、Optisensus/.scratch/delivery/evidence/QA-AI/tts-synthetic-eng-env.mp3、Optisensus/.scratch/delivery/evidence/QA-AI/ocr-synthetic-eng-env.png
+
+**本轮代码与测试**　`apps/api/src/policy-fingerprint.ts`、`asset-preview-cache-policy.ts`、`book-studio-cache-policy.ts`、`book-studio-capability.ts`、`jm/pace-policy.ts`、`jm/tail-frame-types.ts`、相关业务缓存/调用入口、`apps/api/test/qa-policy-*.test.mts`、`jm-005-segmentation-http.test.mts` 及模拟器测试支持（实现提交 `58eb1687`，清单见 `evidence/QA-AI.md` §10）。
 
 **验收证据**　evidence/QA-AI.md
 
@@ -22,7 +26,7 @@
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
-**当前阻塞（2026-12-25）**　本票保持 `in-progress`，未勾选验收项，不能改 `done`：首次真实 TTS 暴露的平台档案配置缺陷 QA-AI-DEFECT-1 已修复，配置版本 2 的真实合成与归档校验通过；仍缺原版授权样片/原版回放、预固定容差、人工听感评分与具名复核人；缺真实 COS 与 Seedance 授权/档案；费用口径与留存期限未完整暴露；`policyFingerprint` 未接入业务缓存链路且远端未完整执行模型/音色/授权切换；未做三工作台逐台人工复核。已取得的真实文本、TTS 修复复测、OCR、MP3/WAV 文件转写、WebSocket 实时转写与离线回归证据见 `evidence/QA-AI.md`。
+**当前阻塞（2026-12-25）**　本票保持 `in-progress`，未勾选验收项，不能改 `done`：首次真实 TTS 暴露的平台档案配置缺陷 QA-AI-DEFECT-1 已修复，配置版本 2 的真实合成与归档校验通过；仍缺原版授权样片/原版回放、预固定容差、人工听感评分与具名复核人；缺真实 COS 与 Seedance 授权/档案；费用口径与留存期限未完整暴露；业务结果缓存 `policyFingerprint` 代码缺口已在本分支 `work/qa-ai-r2` 本地接入并完成模拟/离线验证（见 `evidence/QA-AI.md` §10），但真实远端模型目录/音色/授权切换仍未执行；未做三工作台逐台人工复核。已取得的真实文本、TTS 修复复测、OCR、MP3/WAV 文件转写、WebSocket 实时转写、离线回归与本轮缓存策略验证证据见 `evidence/QA-AI.md`。
 
 ## 验收标准
 

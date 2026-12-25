@@ -148,3 +148,72 @@
 - `evidence/QA-AI/tts-synthetic-eng-env.mp3`、`evidence/QA-AI/ocr-synthetic-eng-env.png`：ENG-ENV 留存合成样本副本（非真人/非私人素材）。
 
 本轮未修改任何源码、共享文档、其他票或 `references/`；仅本票证据与工单记录待本地提交，不 push。
+
+## 10. 本轮增量：业务结果缓存 policyFingerprint 接入（`work/qa-ai-r2`，2026-12-25）
+
+> §1–§9 为历史基线与真实抽检记录，原样保留。§5、§8 中“`policyFingerprint` 未接入业务 API / 业务缓存链路”的代码边界是本轮之前的状态；本轮在独立工作树 `work/qa-ai-r2`（分支 `work/qa-ai-r2`，基线 `c42521dc`）完成本地接入与模拟/离线验证，未执行真实远端模型/音色/授权切换，真实 COS、Seedance、人工听感与费用留存等外部缺口仍未闭合。本票继续 `in-progress`，6 条验收项均未勾选。
+
+### 10.1 分支、提交与边界
+
+- 工作树：`/Users/tongchong/Desktop/worktrees/optisensus/qa-ai-r2`；分支 `work/qa-ai-r2`；基线 `c42521dc`。
+- 失败测试证据：`48a460e3`（业务缓存策略指纹失败测试）、`a5ffc55`（JM 语速分析模型配置/授权预检失败测试）。
+- 最小实现：`58eb1687`（业务缓存 `policyFingerprint` 接入与 JM pace 语速分析策略预检；含测试基座默认语音能力 profile 种子）。
+- 仅写当前工作树；未 push、未部署、未改远端、未改 `references/`、未改供应商适配器/中台源码/契约版本；未使用真实 COS、生产凭据、私人素材或付费任务。
+- 本轮为离线/本地模拟器验证，无 UI 改动，未产生可截图页面。
+
+### 10.2 只读审计与缓存接入关系
+
+| 业务链路 | 既有权威键/缓存 | 实际影响结果的策略 | 本轮接入与复用 |
+| --- | --- | --- | --- |
+| 图书语音时间轴 CAS | `book-creation-cas.ts` 的 `casKeyOf('timeline:v2', parts)` 与原子 CAS；原键含 bookId/draftId/audio 版本、sha256、byteSize | 作用域（用户/工作台/命名空间/项目/角色/写权限）、book/draft、音频版本与摘要、`speech.transcribe` 档案 key/configVersion/modelId/参数 schema、请求参数、MP-006 0.4.0 时间粒度、时间轴 schema 1.0、授权状态/到期与配方 | 复用 `casKeyOf`/原子 CAS 与损坏回源逻辑，key 追加 `bookTimelinePolicyFingerprint`；每次锁定前先查 capability 并校验 available/authorized/有效期，撤销或过期不读旧缓存，不转自托管；损坏时间轴回源重建且保留正式文件 |
+| 图书成片 CAS | `book-studio-film-cache.ts` 复用 `casKeyOf('film:v2', parts)`，原键含 `contentDigest` | 作用域、audio 版本/摘要/字节/类型、脚本与配音 `contentDigest`、渲染尺寸/帧率、配色与配方、写权限边界 | 复用原 `contentDigest` 与 CAS，key 追加 `bookFilmPolicyFingerprint`；缓存命中前校验摘要/策略，损坏回源重建；不删除缓存根目录其他正式对象 |
+| 素材预览缓存 | `asset-preview-cache.ts` 的 `PreviewCacheStore`、`previewScopeHash`、`previewIdempotencyKey` | 作用域（工作台/projectId 纳入 v2 scope hash）、源素材版本与 sha256/byteSize、预览配方（box 1280x720/max fps30/`sourceProbe` 推导 recipeId）、MP-003 V3 契约时间粒度、授权边界与成员写权限 | 复用 `PreviewCacheStore` 路径与幂等键机制；entry 增加 `sourceVersionId`/`policyFingerprint`/`idempotencyGeneration`；命中前重算配方与策略，篡改/损坏/策略变化回源重建，清理只作用于对应作用域；跨项目同摘要不串缓存 |
+| JM 尾帧缓存 | `JmTailFrameCache`、`isTailCacheValid`、`tailFrameIdempotencyKey`（`jm-tail-<32hex>`） | 作用域（用户/命名空间/工作台/项目）、首段版本/sha/字节/尺寸/类型、MP-003 契约帧选择/PNG 输出/最大字节、时间粒度、授权边界、缓存 schema | 复用原缓存校验与幂等键格式；cache 增可选 `policyFingerprint`，新提取写入并由 `isTailCacheValid` 严格匹配；旧缓存无指纹按失效处理，幂等键纳入策略避免跨策略撞旧 execution；读取授权继续由平台授权与成员角色校验 |
+| JM 服装提取缓存 | `reference-policy-base.ts` 的 `wardrobeCacheKey`（保持 `wardrobe-v1-<64hex>`） | 作用域（含 workbench）、源 sha/尺寸、裁剪版本、输出尺寸、MP-003 契约、授权边界与配方 | 复用 `wardrobeCacheKey`，将 workbench 与 `wardrobePolicyFingerprint` 纳入哈希材料，保持版本前缀与同摘要新版本命中语义；缓存校验继续验证归属/授权 |
+| JM 语速分析（`speech.analyze`） | `pace.ops.ts` 复用 `paceIdempotencyKey` 与平台幂等回放 | 作用域、音色版本/sha/字节/类型、`speech.analyze` 档案 key/configVersion/modelId/参数 schema/请求参数、静音与归一化参数、MP-006 0.4.0 时间粒度、授权状态/有效期、配方 | 新增 `jm/pace-policy.ts`；提交/读取授权前先查 `analysis-default` capability 并校验授权，策略指纹追加到幂等键（截 16 hex 保证 ≤128）；模型配置变化产生新键和新分析，授权撤销返回 403 且不提交，恢复后重新校验 |
+| Popost 语音合成 | 平台 `speech.synthesize` 幂等键 | 作用域、文本摘要/长度、`speech.synthesize` 档案 key/configVersion/modelId/参数 schema/请求参数、音色、MP-006 0.4.0 时间粒度、授权状态、配方 | 复用平台幂等键并追加策略摘要（32 hex）；合成前预检 capability、授权有效期与 `voice` enum，音色/参数变化产生新键，撤销直接 403 `POPOST_VOICE_UNAVAILABLE` 且不提交旧结果、不替换系统语音 |
+
+敏感字段边界：`policyFingerprintOf` 使用递归排序键的 canonical JSON 与 SHA-256 域分离前缀，明确拒绝 `secret/credential/password/token/apiKey/authorization/signed/signature/privateKey/cookie` 等敏感键（仅允许显式 `authorizationBoundary`）；指纹与错误不输出明文凭据；所有策略只纳入摘要、版本、参数与授权状态，不纳入 URL、JWT、密钥或签名。测试断言响应不含敏感标记。
+
+其他模型/语音入口只读核对结果：JM 转写（`jm/transcription.ops.ts`）与 JM 分段复核（`jm/segment-review-evaluate.ts`）已有 capability/授权预检并使用随机 UUID 幂等键，非确定性结果回放；编辑停顿（`editor-pause-platform.service.ts`）与重制计划（`remake-plan/analysis.service.ts`、`platform.service.ts`）使用随机 UUID 幂等键、无本地结果缓存，本轮为保持其他工作台行为未改；`script-video` 以任务表状态与确定性幂等键持久化任务（键含作用域/稿本/版本/类型/条目/attempt/profileKey），无应用级结果缓存，本轮未改其行为；`depth`/`image-workflows`/`book-creation-free` 为持久化任务/执行幂等记录，不是本轮结果缓存接入范围。`packages/storage-driver` 仅有作用域 `policyFingerprint` 字段与 `projectScopeDigest`（Worker 只读磁盘缓存），不计算业务策略且 API 不依赖该包，本轮保留 API 各自权威缓存键。
+
+### 10.3 本机测试与门禁结果
+
+失败测试证据（先红）：
+
+- `48a460e3` 时 `qa-policy-book-timeline-http`：2 失败（模型配置变化、授权撤销）、1 通过（损坏回源）；`qa-policy-preview`：2 失败（跨项目隔离、配方篡改/损坏）、1 通过（成员降级回归）；`qa-policy-jm-http`：1 失败（尾帧隔离/降权）、1 通过（服装基线）；`qa-policy-popost-http`：2 失败（模型配置变化、授权撤销）、1 通过（音色/参数变化）；领域策略/键测试在实现前因 API/行为缺失失败。
+- `a5ffc55` 时 `jm-005-segmentation-http`：6 通过、2 失败（语速分析模型配置变化后复用旧幂等键；授权撤销返回 200 而非 403）。
+
+实现后（最终构建 `pnpm --filter @optisensus/api build` 通过）：
+
+| 命令/测试集 | 结果 |
+| --- | --- |
+| `qa-policy-fingerprint` + `qa-policy-keys` + `qa-policy-book-film` | 10/10 通过，179 ms |
+| `qa-policy-book-timeline-http` + `qa-policy-preview` + `qa-policy-jm-http` + `qa-policy-popost-http` | 11/11 通过，49.7 s |
+| `jm-005-segmentation-http`（含新增模型配置变化/授权撤销 2 项） | 8/8 通过，10.5 s |
+| 图书/批量回归 16 文件（book-studio-domain/creation/creation-free/book-http/pdft/http、creation-*、batch-*、render） | 37/37 通过，500.2 s |
+| 预览/画框/波普回归 8 文件（preview-domain/policy/preview-http、canvas-frame-domain/http、popost-domain/http/license-http） | 40/40 通过，70.7 s |
+| JM 回归 7 文件（jm-006、jm-007、jm-008 领域与 HTTP、jm-010-generation-http） | 56/56 通过，56.1 s |
+| JM 领域回归（jm-005-pace-domain、jm-005-segmentation-domain、jm-narration-domain） | 20/20 通过，155 ms |
+| `pnpm check` | 通过：JS/TS 3399、Python 10、TS 7.0.2；格式/Lint/类型/契约/边界检查通过 |
+| `pnpm architecture --fitness` | 退出码 1：架构测试 28/28 通过，但 `newDebt=1`，唯一问题为基线已存在的 `contracts/mp-005/contract.test.mts` `max-lines`（401 行）；该文件与基线 `c42521dc` 内容一致（SHA-256 相同），本轮未修改，也未放宽基线或配置；重复片段对 1974、新增重复率 2.28%、可维护性提醒 1 |
+| `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform` | 通过：MP-002 0.1.0、MP-003 0.1.0、MP-003-V2 0.2.0、MP-003-V3 0.3.0、MP-005 0.6.0、MP-006 0.4.0 两仓一致 |
+| `git diff --check` | 通过（提交前执行，退出码 0） |
+
+### 10.4 本轮首败与修复补充
+
+1. 预览损坏缓存重建首跑返回 502 `PLATFORM_REQUEST_FAILED`：新建 entry 重置 attempt 后用同策略旧幂等键，与平台已存 execution 请求摘要冲突；增加随机 `idempotencyGeneration` 并纳入 `previewIdempotencyKey`，仅新尝试使用新键，旧发现重试语义保留。
+2. JM 尾帧成员提取首跑 `IDEMPOTENCY_CONFLICT`：新成员策略变化但旧尾帧幂等键仅含任务/版本/源摘要；将策略指纹纳入 `tailFrameIdempotencyKey`（保持 `jm-tail-*` 格式）后通过。
+3. 初版 JM 语速模型变化测试因“先成功后重试”自然触发测量锚点/任务版本变化而误绿，不能暴露旧幂等键回放；在模拟器增加“语音分析提交已落库后断开响应”测试支持，保持同一任务版本制造 `analysisId=null` 失败测量，再发布模型配置验证重试键必须变化；加强后两测试在实现前均为红，再转绿。
+4. 架构可维护性初跑引入 7 项新债（`jm/types.ts` 超行、`policy-fingerprint` 复杂度、`book-studio-http-setup` 函数行数、`book-studio-platform.service` 行数/复杂度、`popost/speech.service` 复杂度、`tail-frame.ops` 复杂度），已通过拆分 `jm/tail-frame-types.ts`、`book-studio-capability.ts`、`jm/pace-policy.ts` 与局部函数降复杂度消除；剩余唯一基线 `contracts/mp-005/contract.test.mts` 问题未动。
+
+### 10.5 仍阻断的外部项与 QA-FINAL 判断
+
+代码层面的四类业务结果缓存（图书时间轴/成片、素材预览、JM 尾帧/服装）及 JM 语速分析/ Popost 语音确定性幂等入口已在本机模拟/离线测试中接入并验证；但以下外部证据仍缺，**不能进入 QA-FINAL**，本票保持 `in-progress`、6 条验收项不勾选：
+
+1. 人工听感评分、预先固定质量指标/容差、具名复核人缺失；无原版授权样片与原版回放对照。
+2. 真实远端模型目录切换、音色切换、授权撤销/过期后的业务缓存重新校验未执行（本轮仅本地模拟器；历史真实抽检的 TTS 配置版本 1→2 修复记录保留在 §3.2）。
+3. 真实 COS 未联调（平台为本地模拟存储）；Seedance 及真实付费生成授权/档案缺失，未调用。
+4. 真实费用口径、计量与留存期限未完整暴露，无法核对账单与留存。
+5. 三工作台逐台人工交互/漏报误报复核缺失；OCR 前 3 轮空结果差异、实时转写 `unconfirmedRanges`/`finalPackage` 语义仍待后续确认。
+6. 本轮无 UI 改动，无截图；上述外部项需主线程另行取得授权并留存证据后再更新验收结论。
