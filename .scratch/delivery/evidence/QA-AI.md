@@ -4,7 +4,7 @@
 
 复跑　`QA_ONLY_FILE_REALTIME=1 node /tmp/qa-ai-spotcheck.mjs`（本轮真实抽检脚本，只写脱敏结果到 `evidence/QA-AI/real-spotcheck-20261225.json`）；`node /tmp/qa-ai-speech-matrix.mts`（离线合成矩阵，写 `evidence/QA-AI/speech-matrix-20261225.json`）；`node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/speech-http.test.mts apps/api/test/speech-boundary.test.mts apps/api/test/speech-synthesis-http.test.mts apps/api/test/speech-synthesis-boundary.test.mts apps/api/test/speech-analysis-http.test.mts apps/api/test/speech-analysis-faults-http.test.mts apps/api/test/speech-analysis-boundary.test.mts apps/api/test/models-http.test.mts apps/api/test/models-stream.test.mts apps/api/test/models-ocr.test.mts apps/api/test/models-rejection.test.mts apps/api/test/models-fault.test.mts apps/api/test/models-modes.test.mts`；`node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/jm-transcription-policy.test.mts apps/api/test/jm-transcription-http.test.mts apps/api/test/jm-segment-review-http.test.mts apps/api/test/jm-005-segmentation-http.test.mts apps/api/test/script-pairing-http.test.mts apps/api/test/script-pairing-draft-http.test.mts apps/api/test/remake-plan-media.test.mts`；`node --test --test-concurrency=1 --test-timeout=180000 apps/api/test/models-publish.test.mts apps/api/test/models-admin-lifecycle.test.mts`；`node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/jm-transcription-domain.test.mts apps/api/test/jm-segment-review-domain.test.mts apps/api/test/jm-005-pace-domain.test.mts apps/api/test/script-pairing-domain.test.mts`；`node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/remake-plan-domain.test.mts`；`node --test --test-concurrency=1 --test-timeout=120000 apps/api/test/jm-005-segmentation-domain.test.mts apps/api/test/jm-narration-domain.test.mts`；`pnpm --filter @optisensus/storage-driver test`；`pnpm exec vitest run contracts/mp-005/contract.test.mts contracts/mp-006/contract.test.mts contracts/mp-006/synthesis-contract.test.mts`；`pnpm check`；`pnpm architecture --fitness`；`git diff --check`。
 
-结果　本票保持 `in-progress`，6 条验收项均未勾选。门禁与定向回归通过，并完成最小真实抽检（普通文本成功、OCR 1 次成功、文件转写 MP3/WAV 成功、实时转写 WebSocket 成功）；TTS 默认音色真实调用被平台 403 `SPEECH_VOICE_UNAVAILABLE` 阻断，且缺原版回放、人工预固定容差/评分、具名复核人、原始授权样片、真实 COS、Seedance 授权、真实费用/留存核对及业务缓存失效链路，不能判定验收通过。
+结果　本票保持 `in-progress`，6 条验收项均未勾选。门禁与定向回归通过，并完成最小真实抽检（普通文本成功、OCR 1 次成功、文件转写 MP3/WAV 成功、实时转写 WebSocket 成功）。首次真实 TTS 调用暴露平台配置缺陷 `QA-AI-DEFECT-1`：已发布档案的 `voice` 为普通字符串，平台按契约拒绝（403 `SPEECH_VOICE_UNAVAILABLE`）；修正档案为显式 `enum` 并发布配置版本 2 后，真实 TTS 复测成功（MP3 归档、哈希与字节数一致、24 kHz 单声道、字符计量 15/29，900 ms），同键改音色 409，未授权音色 403。仍缺原版回放、人工预固定容差/评分、具名复核人、原始授权样片、真实 COS、Seedance 授权、真实费用/留存核对及业务缓存失效链路，不能判定验收通过。
 
 ## 1. 环境、边界与脱敏
 
@@ -41,9 +41,9 @@
 
 - 输入：`text=这是一次合成语音抽检。`（11 字符，sha256 `242ea3c8…`），`voice=longanlingxin_v3.1`（与 capabilities 默认值一致），`rate=1`，`profileKey=bailian-tts-default`，contract 0.4.0。
 - 实际输出：`POST /v1/speech/syntheses` 返回 403 `SPEECH_VOICE_UNAVAILABLE`，retryable=false，24 ms，未产生供应商调用/音频，也未进入轮询和幂等换参校验。
-- 根因（只读核对）：`tc-agent-runtime/platform/api/src/models/service.ts` 的 `parameterEnum` 对非 enum 字段（当前 `voice` 为 `type=string`）返回 `[]`；`speech/synthesis-service.ts` 将空数组合法音色集合视为没有可用音色，提交阶段 403。
-- 最小复现与建议：见 JSON `defects[0]`；建议在 `tc-agent-runtime` 中对“已声明默认音色且非 enum 限制”的档案不把空枚举视为未授权音色，或发布时要求 `voice` 显式 enum 并在 capabilities 暴露，并补默认音色提交/未授权音色拒绝回归。按边界未修改 `tc-agent-runtime` 或远端档案。
-- 边界：因现场 TTS 403，本票无法重新生成合成语音；真实 ASR 语音样本复用 ENG-ENV 此前已保存的合成 TTS 样本，非真人、非私人素材。
+- 根因（只读核对）：`tc-agent-runtime/platform/api/src/models/service.ts` 的 `parameterEnum` 对非 enum 字段（当前 `voice` 为 `type=string`）返回 `[]`；`speech/synthesis-service.ts` 将空数组合法音色集合视为没有可用音色，提交阶段 403。平台实现与 MP-006 契约“只允许 `parameters.voice` 枚举中已授权音色”一致，缺陷在已发布档案配置。
+- 修复与复测（2026-12-25 17:33 UTC）：将测试中台 `bailian-tts-default` 的 `voice` 修正为 `type=enum`、`enum=[longanlingxin_v3.1]`、默认同值并发布配置版本 2。真实调用 `POST /v1/speech/syntheses` 返回 202，任务 `succeeded`，总延迟 900 ms，输出 MP3 57,211 B，下载 200，sha256 `bd0c17b1…` 与平台一致，`ffprobe` 确认 24 kHz 单声道 MP3；`metering={characters:15, providerCharacters:29}`。同幂等键改音色返回 409 `SPEECH_IDEMPOTENCY_CONFLICT`，独立请求未授权音色返回 403 `SPEECH_VOICE_UNAVAILABLE`。脱敏记录见 `evidence/QA-AI/tts-recheck-20261225.json`。
+- 边界：首轮 403 记录保留在 `real-spotcheck-20261225.json` 的 `defects[0]`；真实 ASR 语音样本复用 ENG-ENV 此前已保存的合成 TTS 样本，非真人、非私人素材。
 
 ### 3.3 OCR `vision.ocr`
 
@@ -131,19 +131,19 @@
 
 ## 8. 阻断与缺口（本票不能标记 done 的原因）
 
-1. **TTS 缺陷未解除**：`bailian-tts-default` 默认音色 `longanlingxin_v3.1` 真实合成被平台 403 `SPEECH_VOICE_UNAVAILABLE` 拒绝（`QA-AI-DEFECT-1`）；本票无现场合成语音，仅复用 ENG-ENV 合成 TTS 样本，不能完成本票 TTS 音色/时长/格式独立抽检。
-2. **人工复核缺失**：无预先固定的质量指标/容差、无人工听感评分、无具名复核人、无原版授权样片与 `references/` 原版回放结果；自动指标、合成样本和真实 ASR 文本不能替代人工质量通过。
-3. **原始授权样片与原版对照缺失**：仅有合成样片和仓库波形；未取得与原版同一授权无损/压缩样片及原版输出，无法核对词、标点、重复句、字幕、繁简、末字、静音、音高、旁白时长的原版一致性。
-4. **真实 COS 与 Seedance 缺失**：平台存储由本地 COS 模拟承接，未验证真实 COS 联调；无 Seedance 档案/授权，未调用，且 capabilities 无 `speech.analyze`、`depth.frame-sequence`、生成类模型可用于真实付费抽检。
-5. **费用与留存无法核对**：capabilities 未返回单价/计费/留存策略；文本与 OCR 仅返回 tokens，语音三端点 usage=null；未获取账单或留存配置，不能确认费用口径与留存期限。
-6. **缓存失效与模型切换未在真实目录验证**：`policyFingerprint` 未接入业务 API，远端未执行真实模型发布/回退/授权撤销/音色切换；仅有幂等 409 与离线生命周期/包级测试。
-7. **三工作台分台证据不足**：本票仅在单一远端测试命名空间做接口级抽检；未对三个工作台逐台页面、人工交互和分台漏报/误报做浏览器/人工复核；本票无 UI 改动，故无页面截图。
-8. **OCR 与前 3 轮空结果差异待核**：现场 canvas 图 3 次 `lines=[]` 与 ENG-ENV 样片成功并存，需后续固定字体/尺寸样片复核，不能据此给一般 OCR 质量结论；`unconfirmedRanges`/`finalPackage` 语义需上游确认。
+1. **人工复核缺失**：无预先固定的质量指标/容差、无人工听感评分、无具名复核人、无原版授权样片与 `references/` 原版回放结果；自动指标、合成样本和真实 ASR 文本不能替代人工质量通过。
+2. **原始授权样片与原版对照缺失**：仅有合成样片和仓库波形；未取得与原版同一授权无损/压缩样片及原版输出，无法核对词、标点、重复句、字幕、繁简、末字、静音、音高、旁白时长的原版一致性。
+3. **真实 COS 与 Seedance 缺失**：平台存储由本地 COS 模拟承接，未验证真实 COS 联调；无 Seedance 档案/授权，未调用，且 capabilities 无 `speech.analyze`、`depth.frame-sequence`、生成类模型可用于真实付费抽检。
+4. **费用与留存无法核对**：capabilities 未返回单价/计费/留存策略；TTS 已返回字符计量（15/29），文本与 OCR 返回 tokens，但文件/实时转写 `usage=null`；未获取账单或留存配置，不能确认费用口径与留存期限。
+5. **缓存失效与模型切换未在真实目录验证**：`policyFingerprint` 未接入业务 API，远端仅验证 TTS 配置版本从 1 修正到 2 后新任务使用新配置，未执行完整回退、授权撤销或音色切换；仅有幂等 409 与离线生命周期/包级测试。
+6. **三工作台分台证据不足**：本票仅在单一远端测试命名空间做接口级抽检；未对三个工作台逐台页面、人工交互和分台漏报/误报做浏览器/人工复核；本票无 UI 改动，故无页面截图。
+7. **OCR 与前 3 轮空结果差异待核**：现场 canvas 图 3 次 `lines=[]` 与 ENG-ENV 样片成功并存，需后续固定字体/尺寸样片复核，不能据此给一般 OCR 质量结论；`unconfirmedRanges`/`finalPackage` 语义需上游确认。
 
 ## 9. 证据文件
 
 - `evidence/QA-AI.md`：本文件。
 - `evidence/QA-AI/real-spotcheck-20261225.json`：真实中台 capabilities/文本/TTS 缺陷/OCR/文件转写/实时转写及前置尝试；已脱敏，无密钥、JWT、签名 URL。
+- `evidence/QA-AI/tts-recheck-20261225.json`：TTS 档案修正并发布配置版本 2 后的真实复测（成功合成、归档下载校验、幂等冲突与未授权音色拒绝）；已脱敏，无密钥、JWT、签名 URL。
 - `evidence/QA-AI/speech-matrix-20261225.json`：本地离线合成矩阵（实际输出与本地函数延迟）；不冒充人工复核或网络延迟。
 - `evidence/QA-AI/tts-synthetic-eng-env.mp3`、`evidence/QA-AI/ocr-synthetic-eng-env.png`：ENG-ENV 留存合成样本副本（非真人/非私人素材）。
 

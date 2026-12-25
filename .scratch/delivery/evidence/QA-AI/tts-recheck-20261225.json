@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-12-25T17:33:40.737Z",
+  "baseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "version": {
+    "status": 200,
+    "body": {
+      "service": "platform-api",
+      "version": "0.1.0",
+      "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+      "releaseId": "ff502db5c94e",
+      "dirty": false,
+      "builtAt": "2026-12-25T15:25:23.136Z"
+    }
+  },
+  "capabilities": {
+    "status": 200,
+    "profile": {
+      "profileKey": "bailian-tts-default",
+      "configVersion": 2,
+      "modelId": "qwen-audio-3.1-tts-flash",
+      "voiceField": {
+        "type": "enum",
+        "required": false,
+        "enum": [
+          "longanlingxin_v3.1"
+        ],
+        "default": "longanlingxin_v3.1"
+      },
+      "authorization": {
+        "state": "active",
+        "authorized": true,
+        "expiresAt": null
+      },
+      "available": true
+    }
+  },
+  "synthesis": {
+    "submitStatus": 202,
+    "submitLatencyMs": 900,
+    "totalLatencyMs": 900,
+    "status": "succeeded",
+    "voice": "longanlingxin_v3.1",
+    "rate": 1,
+    "audio": {
+      "versionId": "av_b5252932-1250-4a19-b91f-724f06614679",
+      "format": "mp3",
+      "contentType": "audio/mpeg",
+      "sha256": "bd0c17b101af1575a2a6a398225e87b95b6dc7926428e62a11e14147bb7ab3f3",
+      "byteSize": 57211,
+      "durationPts": 40303872,
+      "timeBaseNumerator": 1,
+      "timeBaseDenominator": 14112000,
+      "sampleRate": 24000,
+      "channels": 1,
+      "codec": "mp3"
+    },
+    "metering": {
+      "characters": 15,
+      "providerCharacters": 29
+    },
+    "error": null,
+    "modelInvocationId": "725c77ed-92c0-4cfe-a8dd-3d0801f51398"
+  },
+  "downloadedAudio": {
+    "downloadStatus": 200,
+    "bytes": 57211,
+    "sha256": "bd0c17b101af1575a2a6a398225e87b95b6dc7926428e62a11e14147bb7ab3f3",
+    "platformSha256Matched": true,
+    "platformByteSizeMatched": true,
+    "probe": {
+      "streams": [
+        {
+          "codec_name": "mp3",
+          "sample_rate": "24000",
+          "channels": 1
+        }
+      ],
+      "format": {
+        "format_name": "mp3",
+        "bit_rate": "160000"
+      }
+    }
+  },
+  "sameKeyChangedVoice": {
+    "status": 409,
+    "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+    "latencyMs": 20
+  },
+  "unauthorizedVoice": {
+    "status": 403,
+    "code": "SPEECH_VOICE_UNAVAILABLE",
+    "latencyMs": 22
+  },
+  "notes": [
+    "未保存 JWT、服务密钥、签名上传或读取 URL。",
+    "本记录为远端测试中台修复后真实 TTS 复测。"
+  ]
+}
