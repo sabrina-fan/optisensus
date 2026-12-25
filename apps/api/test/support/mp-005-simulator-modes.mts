@@ -4,6 +4,7 @@ import { depthOutcome, validateDepthShape } from './mp-005-simulator-depth.mts'
 import { generationOutcome, validateGenerationShape } from './mp-005-simulator-generation.mts'
 import { outcome } from './mp-005-simulator-outcome.mts'
 import { matchesSchema, parseJsonText } from './mp-005-simulator-schema.mts'
+import { recipePatchText } from './mp-005-simulator-patch.mts'
 import { toolOutcome } from './mp-005-simulator-tools.mts'
 
 const STRUCTURED_USAGE: SimUsage = {
@@ -127,7 +128,13 @@ function styleProposalText(): string {
   })
 }
 
-function structuredText(modelId: string, format: Record<string, unknown>): string {
+function structuredText(
+  modelId: string,
+  format: Record<string, unknown>,
+  input: Record<string, unknown>,
+): string {
+  const patch = recipePatchText(modelId, input)
+  if (patch !== undefined) return patch
   if (modelId.includes('structured-badjson')) return 'not-json'
   if (modelId.includes('structured-invalid')) return invalidStructuredText(format)
   if (modelId.includes('style-proposal')) return styleProposalText()
@@ -146,9 +153,9 @@ function validStructured(parsed: unknown, format: Record<string, unknown>): bool
 
 function formatOutcome(modelId: string, input: Record<string, unknown>): SimModeOutcome {
   const format = isRecord(input.responseFormat) ? input.responseFormat : {}
-  const text = structuredText(modelId, format)
+  const text = structuredText(modelId, format, input)
   const parsed = parseJsonText(text)
-  if (!validStructured(parsed, format)) {
+  if (!modelId.includes('recipe-patch-bad-op') && !validStructured(parsed, format)) {
     return outcome('failed', { text }, STRUCTURED_USAGE, {
       code: 'MODEL_STRUCTURED_OUTPUT_INVALID',
       retryable: false,

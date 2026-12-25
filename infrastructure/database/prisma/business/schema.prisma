@@ -2275,6 +2275,9 @@ model ProjectEditApprovalFlow {
   updatedByUserId         String   @map("updated_by_user_id")
   updatedAt               DateTime @updatedAt @map("updated_at")
   events                  ProjectEditApprovalEvent[]
+  annotations             ProjectEditAnnotation[]
+  revisions               ProjectEditRevision[]
+  patches                 ProjectEditPatch[]
 
   @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_approval_flows_scope_created_idx")
   @@map("project_edit_approval_flows")
@@ -2500,5 +2503,109 @@ model JmSegmentConfirmation {
   @@index([taskId, segmentIndex, confirmedAt])
   @@index([workspaceId, ownerNamespace, workbench, projectId])
   @@map("jm_segment_confirmations")
+  @@schema("business")
+}
+
+model ProjectEditAnnotation {
+  id                   String   @id
+  workspaceId          String   @map("workspace_id")
+  ownerNamespace       String   @map("owner_namespace")
+  workbench            String
+  projectId            String   @map("project_id")
+  editFlowId           String   @map("edit_flow_id")
+  targetRevision       Int      @map("target_revision")
+  targetFlowVersion    Int      @map("target_flow_version")
+  targetSnapshotId     String   @map("target_snapshot_id")
+  targetSnapshotDigest String   @map("target_snapshot_digest")
+  body                 String
+  attachmentsJson      Json     @map("attachments_json")
+  historicalOnly       Boolean  @default(false) @map("historical_only")
+  conflictResolution   String?  @map("conflict_resolution")
+  status               String   @default("active")
+  createdByUserId      String   @map("created_by_user_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedByUserId      String   @map("updated_by_user_id")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  editFlow             ProjectEditApprovalFlow @relation(fields: [editFlowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([editFlowId, createdAt, id], map: "project_edit_annotations_flow_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_annotations_scope_created_idx")
+  @@map("project_edit_annotations")
+  @@schema("business")
+}
+
+model ProjectEditRevision {
+  id                      String   @id
+  workspaceId             String   @map("workspace_id")
+  ownerNamespace          String   @map("owner_namespace")
+  workbench               String
+  projectId               String   @map("project_id")
+  editFlowId              String   @map("edit_flow_id")
+  revision                Int
+  parentRevision          Int?     @map("parent_revision")
+  action                  String
+  sourcePatchId           String?  @map("source_patch_id")
+  restoredFromRevision    Int?     @map("restored_from_revision")
+  flowVersion             Int      @map("flow_version")
+  animationSnapshotId     String   @map("animation_snapshot_id")
+  animationSnapshotDigest String   @map("animation_snapshot_digest")
+  templateId              String   @map("template_id")
+  templateVersion         Int      @map("template_version")
+  templateSnapshotHash    String   @map("template_snapshot_hash")
+  assetId                 String   @map("asset_id")
+  assetVersionId          String   @map("asset_version_id")
+  assetSha256             String   @map("asset_sha256")
+  assetFileName           String   @map("asset_file_name")
+  recipeJson              Json     @map("recipe_json")
+  summary                 String
+  createdByUserId         String   @map("created_by_user_id")
+  createdAt               DateTime @default(now()) @map("created_at")
+  editFlow                ProjectEditApprovalFlow @relation(fields: [editFlowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([editFlowId, revision], map: "project_edit_revisions_flow_revision_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_revisions_scope_created_idx")
+  @@map("project_edit_revisions")
+  @@schema("business")
+}
+
+model ProjectEditPatch {
+  id                   String    @id
+  workspaceId          String    @map("workspace_id")
+  ownerNamespace       String    @map("owner_namespace")
+  workbench            String
+  projectId            String    @map("project_id")
+  editFlowId           String    @map("edit_flow_id")
+  baseRevision         Int       @map("base_revision")
+  baseFlowVersion      Int       @map("base_flow_version")
+  baseSnapshotId       String    @map("base_snapshot_id")
+  baseSnapshotDigest   String    @map("base_snapshot_digest")
+  templateId           String    @map("template_id")
+  templateVersion      Int       @map("template_version")
+  templateSnapshotHash String    @map("template_snapshot_hash")
+  prompt               String
+  annotationIdsJson    Json      @map("annotation_ids_json")
+  idempotencyKey       String    @map("idempotency_key")
+  modelProfileKey      String    @map("model_profile_key")
+  modelInvocationJson  Json      @map("model_invocation_json")
+  operationsJson       Json      @map("operations_json")
+  diffJson             Json      @map("diff_json")
+  previewSnapshotJson  Json      @map("preview_snapshot_json")
+  summary              String
+  status               String    @default("preview")
+  decisionReason       String?   @map("decision_reason")
+  appliedRevision      Int?      @map("applied_revision")
+  appliedFlowVersion   Int?      @map("applied_flow_version")
+  appliedSnapshotId    String?   @map("applied_snapshot_id")
+  createdByUserId      String    @map("created_by_user_id")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  decidedByUserId      String?   @map("decided_by_user_id")
+  decidedAt            DateTime? @map("decided_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+  editFlow             ProjectEditApprovalFlow @relation(fields: [editFlowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([editFlowId, idempotencyKey], map: "project_edit_patches_flow_idempotency_key")
+  @@index([editFlowId, createdAt, id], map: "project_edit_patches_flow_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_patches_scope_created_idx")
+  @@map("project_edit_patches")
   @@schema("business")
 }

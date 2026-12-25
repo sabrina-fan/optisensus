@@ -32,6 +32,7 @@ import { depthFixtureRows } from './fixture-depth.mts'
 import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
 import { editApprovalFixtureRows } from './fixture-edit-approval.mts'
+import { editRevisionFixtureRows } from './fixture-edit-revision.mts'
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
 import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 import { scriptVideoBatchRows, scriptVideoFixtureRows } from './fixture-script-video.mts'
@@ -64,6 +65,7 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
   ReturnType<typeof editApprovalFixtureRows> &
+  ReturnType<typeof editRevisionFixtureRows> &
   ReturnType<typeof scriptPairingFixtureRows> &
   ReturnType<typeof manuscriptFixtureRows> &
   ReturnType<typeof scriptVideoFixtureRows> &
@@ -285,6 +287,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...soundFixtureRows(seed),
     ...referenceFixtureRows(seed),
     ...editApprovalFixtureRows(seed),
+    ...editRevisionFixtureRows(seed),
     ...scriptPairingFixtureRows(seed),
     ...manuscriptFixtureRows(seed),
     ...scriptVideoFixtureRows(seed),

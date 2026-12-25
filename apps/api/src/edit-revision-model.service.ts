@@ -1,0 +1,184 @@
+import { createHash } from 'node:crypto'
+import { Inject, Injectable } from '@nestjs/common'
+import { IdentityService } from './identity.service.js'
+import { submitGenerationWithLookup } from './model-gateway-generation.js'
+import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelInvocationInput } from './mp-005-contract.js'
+import { platformTraceId } from './mp-005-contract.js'
+import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
+import { currentTraceId } from './observability-context.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { RECIPE_PATCH_SCHEMA, parseRecipePatchOutput } from './edit-revision/patches.js'
+import { EditRevisionError } from './edit-revision/errors.js'
+import type {
+  EditAnnotationRecord,
+  EditRevisionRecord,
+  EditRevisionScope,
+  PatchModelTrace,
+  RecipePatchOutput,
+} from './edit-revision/types.js'
+
+export const RECIPE_PATCH_PURPOSE = 'recipe.patch'
+const TERMINAL_WAIT_MS = 20_000
+const POLL_MS = 50
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function modelIdempotencyKey(scope: EditRevisionScope, editFlowId: string, requestKey: string): string {
+  const payload = [scope.workspaceId, scope.ownerNamespace, scope.projectId, editFlowId, requestKey].join('|')
+  return `cyrev-${createHash('sha256').update(payload).digest('hex').slice(0, 56)}`
+}
+
+function patchMessages(input: {
+  revision: EditRevisionRecord
+  template: { templateId: string; version: number; snapshotHash: string; name: string }
+  annotations: readonly EditAnnotationRecord[]
+  prompt: string
+  replacementAsset: { assetId: string; versionId: string; fileName: string } | null
+}): Record<string, unknown>[] {
+  const context = {
+    currentRevision: input.revision.revision,
+    template: input.template,
+    recipe: input.revision.recipe,
+    annotations: input.annotations.map((ann) => ({
+      id: ann.id,
+      targetRevision: ann.targetRevision,
+      historicalOnly: ann.historicalOnly,
+      body: ann.body,
+      attachments: ann.attachments.map((att) => ({
+        sequence: att.sequence,
+        savedSeconds: att.savedSeconds,
+        versionId: att.versionId,
+        marker: att.marker,
+        isHistorical: att.isHistorical,
+      })),
+    })),
+    replacementAsset: input.replacementAsset,
+  }
+  return [
+    {
+      role: 'system',
+      content:
+        '你是 CY·Studio 结构化改片配方助手。仅允许输出符合 JSON Schema 的声明式补丁（set_title、set_timeline、replace_asset），严禁输出任何 Shell 命令、脚本或文件路径。',
+    },
+    {
+      role: 'user',
+      content: `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${input.prompt}\n上下文：${JSON.stringify(context)}`,
+    },
+  ]
+}
+
+function isTerminal(invocation: ModelInvocationView): boolean {
+  return invocation.status !== 'pending' && invocation.status !== 'running'
+}
+
+async function waitTerminal(
+  client: ModelGatewayClient,
+  caller: ModelGatewayCaller,
+  key: string,
+  traceId: string,
+  initial: ModelInvocationView,
+): Promise<ModelInvocationView> {
+  let current = initial
+  const deadline = Date.now() + TERMINAL_WAIT_MS
+  while (!isTerminal(current)) {
+    if (Date.now() >= deadline) {
+      throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', '配方补丁模型调用超时')
+    }
+    await sleep(POLL_MS)
+    try {
+      current = await client.lookupInvocation(caller, key, traceId)
+    } catch {
+      if (Date.now() >= deadline) {
+        throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', '配方补丁模型状态不可用')
+      }
+    }
+  }
+  return current
+}
+
+function traceOf(
+  invocation: ModelInvocationView,
+  parameters: Record<string, unknown>,
+  replayed: boolean,
+): PatchModelTrace {
+  return {
+    status: invocation.status,
+    invocationId: invocation.invocationId,
+    purpose: invocation.purpose,
+    profileKey: invocation.profileKey,
+    configVersion: invocation.configVersion,
+    provider: invocation.provider,
+    modelId: invocation.modelId,
+    parameters,
+    inputDigest: invocation.inputDigest,
+    providerRequestId: invocation.providerRequestId,
+    usage: (invocation.usage ?? null) as Record<string, unknown> | null,
+    error: (invocation.error ?? null) as Record<string, unknown> | null,
+    replayed,
+    createdAt: invocation.createdAt,
+    updatedAt: invocation.updatedAt,
+    completedAt: invocation.completedAt,
+  }
+}
+
+@Injectable()
+export class EditRevisionModelService {
+  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+
+  private client(): ModelGatewayClient {
+    return new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
+
+  async listProfiles(scope: EditRevisionScope, userId: string): Promise<ModelCapabilityView[]> {
+    const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
+    try {
+      return await this.client().listCapabilities(
+        caller,
+        { purpose: RECIPE_PATCH_PURPOSE },
+        platformTraceId(currentTraceId()),
+      )
+    } catch {
+      return []
+    }
+  }
+
+  async generatePatch(input: {
+    scope: EditRevisionScope
+    editFlowId: string
+    userId: string
+    profileKey: string
+    parameters: Record<string, unknown>
+    requestKey: string
+    prompt: string
+    revision: EditRevisionRecord
+    template: { templateId: string; version: number; snapshotHash: string; name: string }
+    annotations: readonly EditAnnotationRecord[]
+    replacementAsset: { assetId: string; versionId: string; fileName: string } | null
+  }): Promise<{ invocation: PatchModelTrace; patch: RecipePatchOutput }> {
+    const client = this.client()
+    const caller: ModelGatewayCaller = { ownerNamespace: input.scope.ownerNamespace, actorId: input.userId }
+    const key = modelIdempotencyKey(input.scope, input.editFlowId, input.requestKey)
+    const traceId = platformTraceId(currentTraceId())
+    const request: ModelInvocationInput = {
+      purpose: RECIPE_PATCH_PURPOSE,
+      profileKey: input.profileKey,
+      idempotencyKey: key,
+      parameters: input.parameters,
+      input: {
+        messages: patchMessages(input),
+        responseFormat: { type: 'json_schema', name: 'cy_recipe_patch', schema: RECIPE_PATCH_SCHEMA },
+      },
+    }
+    const submitted = await submitGenerationWithLookup(client, caller, request, traceId)
+    const invocation = await waitTerminal(client, caller, key, traceId, submitted.invocation)
+    if (invocation.status !== 'succeeded') {
+      const code = invocation.error?.code ?? invocation.status
+      throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', `配方补丁模型调用失败：${code}`)
+    }
+    const patch = parseRecipePatchOutput(invocation.output)
+    return { invocation: traceOf(invocation, input.parameters, submitted.replayed), patch }
+  }
+}

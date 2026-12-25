@@ -50,6 +50,7 @@ export type EditorRuntime = {
   modelsSimulator?: Mp005Simulator
   gateway: PlatformGateway
   container: TestPostgres
+  space: TestSpace
   cacheDir: string
 }
 
@@ -387,6 +388,7 @@ export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Pr
       gateway,
       ...(modelsSimulator === undefined ? {} : { modelsSimulator }),
       container,
+      space,
       cacheDir,
     }
   } catch (error) {

@@ -18,6 +18,14 @@ import { EditApprovalContextService } from './edit-approval-context.service.js'
 import { EditApprovalDatabaseService } from './edit-approval-database.service.js'
 import { EditApprovalHttpService } from './edit-approval-http.service.js'
 import { EditApprovalRenderService } from './edit-approval-render.service.js'
+import { EditRevisionController } from './edit-revision.controller.js'
+import { EditRevisionDatabaseService } from './edit-revision-database.service.js'
+import { EditRevisionContextService } from './edit-revision-context.service.js'
+import { EditRevisionModelService } from './edit-revision-model.service.js'
+import { EditRevisionAnnotationsService } from './edit-revision-annotations.service.js'
+import { EditRevisionPatchesService } from './edit-revision-patches.service.js'
+import { EditRevisionResourcesService } from './edit-revision-resources.service.js'
+import { EditRevisionHttpService } from './edit-revision-http.service.js'
 import { ReferenceHttpService } from './reference-http.service.js'
 import { ReferenceModelService } from './reference-model.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
@@ -226,6 +234,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SoundController,
     ReferenceController,
     EditApprovalController,
+    EditRevisionController,
     ScriptPairingController,
     ScriptVideoController,
     PopostController,
@@ -323,6 +332,13 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     EditApprovalBindingService,
     EditApprovalRenderService,
     EditApprovalHttpService,
+    EditRevisionDatabaseService,
+    EditRevisionContextService,
+    EditRevisionModelService,
+    EditRevisionResourcesService,
+    EditRevisionAnnotationsService,
+    EditRevisionPatchesService,
+    EditRevisionHttpService,
     AnimationContextService,
     AnimationPlatformService,
     SandboxAnimationRenderer,

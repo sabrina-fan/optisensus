@@ -1,0 +1,262 @@
+import { isIdentifier } from '../access-policy.ts'
+import { EditRevisionError } from './errors.ts'
+import { assertNoForbiddenShellInPrompt } from './shell-guard.ts'
+import type { AnnotationAttachmentKind, ConflictResolution } from './types.ts'
+
+type RecordValue = Record<string, unknown>
+
+export type AttachmentRequestInput = {
+  id: string
+  kind: AnnotationAttachmentKind
+  frameJobId?: string
+  assetId?: string
+  versionId?: string
+  sourceVersionId?: string
+  seconds?: string
+  width?: number
+  height?: number
+}
+
+export type CreateAnnotationBody = {
+  body: string
+  targetRevision: number
+  targetFlowVersion: number
+  conflictResolution: ConflictResolution | null
+  attachments: AttachmentRequestInput[]
+}
+
+export type GeneratePatchBody = {
+  templateId: string
+  templateVersion: number
+  profileKey: string
+  parameters: Record<string, unknown>
+  prompt: string
+  annotationIds: string[]
+  expectedRevision: number
+  expectedFlowVersion: number
+  idempotencyKey: string
+  replacementAsset: { assetId: string; versionId: string } | null
+}
+
+export type ApplyPatchBody = {
+  expectedRevision: number
+  expectedFlowVersion: number
+  note: string | null
+}
+
+export type RejectPatchBody = { reason: string }
+
+export type UndoRevisionBody = {
+  expectedRevision: number
+  expectedFlowVersion: number
+  reason: string
+}
+
+function isObject(value: unknown): value is RecordValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function invalid(message = '请求参数不合法'): never {
+  throw new EditRevisionError('EDIT_REVISION_INVALID_INPUT', message)
+}
+
+function checkKeys(record: RecordValue, allowed: readonly string[]): void {
+  const extra = Object.keys(record).filter((key) => !allowed.includes(key))
+  if (extra.length > 0) invalid(`请求包含未允许字段：${extra.join(',')}`)
+}
+
+function positiveInt(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) invalid(`${label}无效`)
+  return value
+}
+
+function requiredId(value: unknown, label: string): string {
+  if (!isIdentifier(value)) invalid(`${label}无效`)
+  return value
+}
+
+function optionalId(value: unknown, label: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  return requiredId(value, label)
+}
+
+function conflictValue(value: unknown): ConflictResolution | null {
+  if (value === undefined || value === null) return null
+  if (value === 'switch_to_current' || value === 'keep_historical') return value
+  invalid('conflictResolution 无效')
+}
+
+function parseAttachmentKind(value: unknown): AnnotationAttachmentKind {
+  if (value === 'frame_job' || value === 'player_capture' || value === 'static') return value
+  invalid('批注附件类型无效')
+}
+
+function parseOptionalSeconds(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value === 'string' && value.length <= 20) return value
+  invalid('批注附件时间码无效')
+}
+
+function parseOptionalDimension(value: unknown, label: string): number | undefined {
+  if (value === undefined) return undefined
+  return positiveInt(value, label)
+}
+
+function parseAttachmentDimensions(
+  raw: RecordValue,
+  kind: AnnotationAttachmentKind,
+): { width?: number; height?: number } {
+  const width = parseOptionalDimension(raw.width, 'attachment.width')
+  const height = parseOptionalDimension(raw.height, 'attachment.height')
+  if (kind !== 'frame_job' && (width === undefined || height === undefined)) {
+    invalid('图片附件必须包含 width 与 height')
+  }
+  return {
+    ...(width === undefined ? {} : { width }),
+    ...(height === undefined ? {} : { height }),
+  }
+}
+
+function parseAttachmentItem(raw: unknown): AttachmentRequestInput {
+  if (!isObject(raw)) invalid('批注附件格式无效')
+  checkKeys(raw, [
+    'id',
+    'kind',
+    'frameJobId',
+    'assetId',
+    'versionId',
+    'sourceVersionId',
+    'seconds',
+    'width',
+    'height',
+  ])
+  const kind = parseAttachmentKind(raw.kind)
+  const frameJobId = optionalId(raw.frameJobId, 'frameJobId')
+  const assetId = optionalId(raw.assetId, 'assetId')
+  const versionId = optionalId(raw.versionId, 'versionId')
+  const sourceVersionId = optionalId(raw.sourceVersionId, 'sourceVersionId')
+  const seconds = parseOptionalSeconds(raw.seconds)
+  return {
+    id: requiredId(raw.id, 'attachment.id'),
+    kind,
+    ...(frameJobId === undefined ? {} : { frameJobId }),
+    ...(assetId === undefined ? {} : { assetId }),
+    ...(versionId === undefined ? {} : { versionId }),
+    ...(sourceVersionId === undefined ? {} : { sourceVersionId }),
+    ...(seconds === undefined ? {} : { seconds }),
+    ...parseAttachmentDimensions(raw, kind),
+  }
+}
+
+export function parseCreateAnnotationBody(body: unknown): CreateAnnotationBody {
+  if (!isObject(body)) invalid()
+  checkKeys(body, ['body', 'targetRevision', 'targetFlowVersion', 'conflictResolution', 'attachments'])
+  if (typeof body.body !== 'string' || body.body.trim().length === 0 || body.body.length > 14_000) {
+    invalid('批注内容须在 1～14000 个字符之间')
+  }
+  if (!Array.isArray(body.attachments)) invalid('attachments 必须为数组')
+  if (body.attachments.length > 3) {
+    throw new EditRevisionError('EDIT_REVISION_ATTACHMENT_LIMIT', '每条批注最多绑定 3 张附件')
+  }
+  return {
+    body: body.body.trim(),
+    targetRevision: positiveInt(body.targetRevision, 'targetRevision'),
+    targetFlowVersion: positiveInt(body.targetFlowVersion, 'targetFlowVersion'),
+    conflictResolution: conflictValue(body.conflictResolution),
+    attachments: body.attachments.map(parseAttachmentItem),
+  }
+}
+
+function parseReplacementAsset(value: unknown): { assetId: string; versionId: string } | null {
+  if (value === undefined || value === null) return null
+  if (!isObject(value)) invalid('replacementAsset 格式无效')
+  checkKeys(value, ['assetId', 'versionId'])
+  return {
+    assetId: requiredId(value.assetId, 'replacementAsset.assetId'),
+    versionId: requiredId(value.versionId, 'replacementAsset.versionId'),
+  }
+}
+
+function parseAnnotationIds(value: unknown): string[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || value.length > 20) invalid('annotationIds 格式无效')
+  return value.map((item) => requiredId(item, 'annotationId'))
+}
+
+function parseParameters(value: unknown): Record<string, unknown> {
+  if (value === undefined) return {}
+  if (!isObject(value)) invalid('parameters 必须为对象')
+  return value
+}
+
+export function parseGeneratePatchBody(body: unknown): GeneratePatchBody {
+  if (!isObject(body)) invalid()
+  checkKeys(body, [
+    'templateId',
+    'templateVersion',
+    'profileKey',
+    'parameters',
+    'prompt',
+    'annotationIds',
+    'expectedRevision',
+    'expectedFlowVersion',
+    'idempotencyKey',
+    'replacementAsset',
+  ])
+  if (typeof body.prompt !== 'string' || body.prompt.trim().length === 0 || body.prompt.length > 4000) {
+    invalid('改片说明须在 1～4000 个字符之间')
+  }
+  const prompt = body.prompt.trim()
+  assertNoForbiddenShellInPrompt(prompt)
+  return {
+    templateId: requiredId(body.templateId, 'templateId'),
+    templateVersion: positiveInt(body.templateVersion, 'templateVersion'),
+    profileKey: requiredId(body.profileKey, 'profileKey'),
+    parameters: parseParameters(body.parameters),
+    prompt,
+    annotationIds: parseAnnotationIds(body.annotationIds),
+    expectedRevision: positiveInt(body.expectedRevision, 'expectedRevision'),
+    expectedFlowVersion: positiveInt(body.expectedFlowVersion, 'expectedFlowVersion'),
+    idempotencyKey: requiredId(body.idempotencyKey, 'idempotencyKey'),
+    replacementAsset: parseReplacementAsset(body.replacementAsset),
+  }
+}
+
+function requiredReason(value: unknown): string {
+  if (typeof value !== 'string' || value.trim().length === 0 || value.length > 500) {
+    throw new EditRevisionError('EDIT_REVISION_REASON_REQUIRED', '驳回补丁或撤销修订必须填写原因')
+  }
+  return value.trim()
+}
+
+export function parseApplyPatchBody(body: unknown): ApplyPatchBody {
+  if (!isObject(body)) invalid()
+  checkKeys(body, ['expectedRevision', 'expectedFlowVersion', 'note'])
+  const note =
+    body.note === undefined || body.note === null
+      ? null
+      : typeof body.note === 'string' && body.note.length <= 500
+        ? body.note.trim() || null
+        : invalid('note 无效')
+  return {
+    expectedRevision: positiveInt(body.expectedRevision, 'expectedRevision'),
+    expectedFlowVersion: positiveInt(body.expectedFlowVersion, 'expectedFlowVersion'),
+    note,
+  }
+}
+
+export function parseRejectPatchBody(body: unknown): RejectPatchBody {
+  if (!isObject(body)) invalid()
+  checkKeys(body, ['reason'])
+  return { reason: requiredReason(body.reason) }
+}
+
+export function parseUndoRevisionBody(body: unknown): UndoRevisionBody {
+  if (!isObject(body)) invalid()
+  checkKeys(body, ['expectedRevision', 'expectedFlowVersion', 'reason'])
+  return {
+    expectedRevision: positiveInt(body.expectedRevision, 'expectedRevision'),
+    expectedFlowVersion: positiveInt(body.expectedFlowVersion, 'expectedFlowVersion'),
+    reason: requiredReason(body.reason),
+  }
+}

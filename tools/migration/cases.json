@@ -292,5 +292,184 @@
         "error": "预计总时长须大于0且不超过6000秒"
       }
     }
+  ],
+  "CY-007": [
+    {
+      "scope": "annotation",
+      "name": "批注绑定历史帧与版本标记",
+      "input": {
+        "kind": "annotation_bind",
+        "currentTargetVersionId": "video-v2",
+        "body": "请核对首帧亮度",
+        "attachments": [
+          {
+            "id": "att-1",
+            "kind": "frame_job",
+            "frameJobId": "tsk-1",
+            "seconds": "0.04166",
+            "versionId": "video-v1",
+            "fileName": "clip.mp4",
+            "contentType": "image/jpeg",
+            "byteSize": 1200,
+            "width": 1280,
+            "height": 720
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "markers": [
+            "[cy-frame seq=1 seconds=0.042 version=video-v1]"
+          ],
+          "historicalOnly": true,
+          "body": "请核对首帧亮度 [cy-frame seq=1 seconds=0.042 version=video-v1]"
+        }
+      }
+    },
+    {
+      "scope": "annotation",
+      "name": "批注版本冲突未选版本时阻断",
+      "input": {
+        "kind": "annotation_conflict",
+        "targetRevision": 1,
+        "targetFlowVersion": 2,
+        "currentRevision": 2,
+        "currentFlowVersion": 4,
+        "hasHistoricalAttachment": true
+      },
+      "expected": {
+        "error": "EDIT_REVISION_VERSION_CONFLICT"
+      }
+    },
+    {
+      "scope": "annotation",
+      "name": "移除附件同步清理标记并重排",
+      "input": {
+        "kind": "annotation_remove",
+        "removeId": "att-1",
+        "currentTargetVersionId": "video-v2",
+        "body": "对比 [cy-frame seq=1 seconds=0.042 version=video-v1] 和 [cy-frame seq=2 seconds=1.250 version=video-v2]",
+        "attachments": [
+          {
+            "id": "att-1",
+            "kind": "frame_job",
+            "frameJobId": "tsk-1",
+            "seconds": "0.04166",
+            "versionId": "video-v1",
+            "fileName": "clip.mp4",
+            "contentType": "image/jpeg",
+            "byteSize": 1200,
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "id": "att-2",
+            "kind": "player_capture",
+            "assetId": "ast-2",
+            "seconds": "1.25",
+            "versionId": "video-v2",
+            "fileName": "clip-v2.mp4",
+            "contentType": "image/jpeg",
+            "byteSize": 1600,
+            "width": 1280,
+            "height": 720
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "markers": [
+            "[cy-frame seq=1 seconds=1.250 version=video-v2]"
+          ],
+          "historicalOnly": false,
+          "body": "对比 和 [cy-frame seq=1 seconds=1.250 version=video-v2]"
+        }
+      }
+    },
+    {
+      "scope": "revision",
+      "name": "拒绝任意 Shell 配方改片请求",
+      "input": {
+        "kind": "patch_shell_check",
+        "prompt": "执行 bash -c \"rm -rf /\""
+      },
+      "expected": {
+        "error": "EDIT_REVISION_SHELL_FORBIDDEN"
+      }
+    },
+    {
+      "scope": "revision",
+      "name": "结构化配方补丁解析与差异",
+      "input": {
+        "kind": "patch_diff",
+        "base": {
+          "title": "初始标题",
+          "effect": "motion-bar",
+          "fontFamily": "Noto Sans CJK SC",
+          "audioMode": "silent",
+          "timeline": {
+            "width": 160,
+            "height": 90,
+            "fps": 2,
+            "frames": 20,
+            "durationSeconds": 10
+          },
+          "inputAsset": {
+            "assetId": "ast-1",
+            "versionId": "ver-1",
+            "fileName": "v1.png",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "byteSize": 100,
+            "contentType": "image/png"
+          }
+        },
+        "output": {
+          "summary": "修改标题并缩短为 4 帧",
+          "operations": [
+            {
+              "op": "set_title",
+              "value": "修订二版"
+            },
+            {
+              "op": "set_timeline",
+              "frames": 4
+            }
+          ]
+        }
+      },
+      "expected": {
+        "value": {
+          "summary": "修改标题并缩短为 4 帧",
+          "diff": [
+            {
+              "field": "title",
+              "label": "标题",
+              "before": "初始标题",
+              "after": "修订二版"
+            },
+            {
+              "field": "timeline.frames",
+              "label": "总帧数",
+              "before": "20",
+              "after": "4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scope": "revision",
+      "name": "拒绝过期修订操作",
+      "input": {
+        "kind": "revision_freshness",
+        "currentRevision": 2,
+        "currentFlowVersion": 4,
+        "expectedRevision": 1,
+        "expectedFlowVersion": 4
+      },
+      "expected": {
+        "error": "EDIT_REVISION_STALE"
+      }
+    }
   ]
 }

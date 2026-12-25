@@ -70,14 +70,24 @@ function DetailBody({
   state,
   detail,
   canWrite,
+  workspaceId,
+  projectId,
 }: {
   state: ReturnType<typeof useEditApprovalWorkspace>
   detail: EditApprovalDetail
   canWrite: boolean
+  workspaceId: string
+  projectId: string
 }) {
+  const revisionsHref = `/workbench/cy/projects/${encodeURIComponent(projectId)}/revisions?workspaceId=${encodeURIComponent(workspaceId)}&editId=${encodeURIComponent(detail.editId)}`
   return (
     <>
       <DetailHeader detail={detail} />
+      <p className={styles.note}>
+        <a className="os-button os-button--ghost" href={revisionsHref} data-testid="edit-open-revisions-link">
+          取帧批注与改片
+        </a>
+      </p>
       <div className={styles.detailColumns}>
         <div className={styles.stack}>
           <EditCandidatesPanel
@@ -111,9 +121,13 @@ function DetailBody({
 function DetailSection({
   state,
   canWrite,
+  workspaceId,
+  projectId,
 }: {
   state: ReturnType<typeof useEditApprovalWorkspace>
   canWrite: boolean
+  workspaceId: string
+  projectId: string
 }) {
   return (
     <section
@@ -125,7 +139,13 @@ function DetailSection({
       data-mode={state.detail?.screenshotMode ?? ''}
     >
       {state.detail ? (
-        <DetailBody state={state} detail={state.detail} canWrite={canWrite} />
+        <DetailBody
+          state={state}
+          detail={state.detail}
+          canWrite={canWrite}
+          workspaceId={workspaceId}
+          projectId={projectId}
+        />
       ) : state.detailLoading ? (
         <p className={styles.note} data-testid="edit-detail-loading">
           正在加载审批详情、候选画面与播放授权…
@@ -187,7 +207,7 @@ export function EditApprovalWorkspace({
       ) : (
         <>
           <WorkspaceTop state={state} canWrite={canWrite} />
-          <DetailSection state={state} canWrite={canWrite} />
+          <DetailSection state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
         </>
       )}
     </div>

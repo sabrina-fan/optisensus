@@ -1,0 +1,235 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { uploadProjectImage } from '../../../../../../lib/edit-revision-client.ts'
+import {
+  resolvePatchTemplateSelection,
+  type PatchTemplateSelection,
+} from '../../../../../../lib/edit-revision-model.ts'
+import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import {
+  AnnotationCheckboxes,
+  PatchCard,
+  PatchConfigSelectors,
+  ReplacementAssetPicker,
+} from './RevisionPatchSections.tsx'
+import styles from './edit-revision.module.css'
+
+type Props = {
+  workspaceId: string
+  projectId: string
+  data: RevisionWorkspaceData
+  canWrite: boolean
+  busy: string | null
+  onGenerate: (input: {
+    templateId: string
+    templateVersion: number
+    profileKey: string
+    prompt: string
+    annotationIds: string[]
+    replacementAsset: { assetId: string; versionId: string } | null
+  }) => Promise<boolean>
+  onApply: (patchId: string, note: string) => void
+  onReject: (patchId: string, reason: string) => void
+  onNotice: (message: string) => void
+  onError: (message: string) => void
+}
+
+function parseReplacementKey(value: string): { assetId: string; versionId: string } | null {
+  const [assetId, versionId] = value.split(':')
+  return assetId && versionId ? { assetId, versionId } : null
+}
+
+function useReplacementUploader(
+  workspaceId: string,
+  projectId: string,
+  onNotice: (m: string) => void,
+  onError: (m: string) => void,
+) {
+  const [replacementKey, setReplacementKey] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [uploadedAsset, setUploadedAsset] = useState<{
+    assetId: string
+    versionId: string
+    fileName: string
+  } | null>(null)
+  const handleUpload = async (file: File | undefined) => {
+    if (!file) return
+    if (file.type !== 'image/png' && file.type !== 'image/jpeg')
+      return onError('替换素材仅支持 PNG 或 JPEG 图片')
+    setUploading(true)
+    try {
+      const up = await uploadProjectImage(workspaceId, projectId, {
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        fileName: file.name,
+        contentType: file.type,
+        name: `替换素材 ${file.name}`,
+      })
+      setUploadedAsset({ assetId: up.assetId, versionId: up.versionId, fileName: up.fileName })
+      setReplacementKey(`${up.assetId}:${up.versionId}`)
+      onNotice(`已上传替换素材：${up.fileName}`)
+    } catch (error) {
+      onError(error instanceof Error ? error.message : '替换素材上传失败')
+    } finally {
+      setUploading(false)
+    }
+  }
+  const reset = () => {
+    setUploadedAsset(null)
+    setReplacementKey('')
+  }
+  return { replacementKey, setReplacementKey, uploading, uploadedAsset, handleUpload, reset }
+}
+
+function usePatchDraft(props: Props) {
+  const { workspaceId, projectId, data, onGenerate, onNotice, onError } = props
+  const defaultModel = data.modelProfiles.find((item) => item.available) ?? data.modelProfiles[0]
+  const [templateSelection, setTemplateSelection] = useState<PatchTemplateSelection | null>(null)
+  useEffect(() => {
+    setTemplateSelection(null)
+  }, [data.currentRevision.revision])
+  const { templateId, templateVersion } = resolvePatchTemplateSelection(data, templateSelection)
+  const [profileKey, setProfileKey] = useState(defaultModel?.profileKey ?? '')
+  const [prompt, setPrompt] = useState('')
+  const [selectedAnnotations, setSelectedAnnotations] = useState<string[]>([])
+  const uploader = useReplacementUploader(workspaceId, projectId, onNotice, onError)
+  const submit = async () => {
+    const ok = await onGenerate({
+      templateId,
+      templateVersion,
+      profileKey,
+      prompt,
+      annotationIds: selectedAnnotations,
+      replacementAsset: parseReplacementKey(uploader.replacementKey),
+    })
+    if (!ok) return
+    setPrompt('')
+    uploader.reset()
+  }
+  const toggleAnnotation = (id: string, checked: boolean) =>
+    setSelectedAnnotations((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)))
+  const changeTemplate = (id: string, ver?: number) => {
+    const latest = data.templates.find((item) => item.templateId === id)?.latestVersion
+    setTemplateSelection({
+      templateId: id,
+      templateVersion: ver ?? latest ?? data.currentRevision.templateVersion,
+    })
+  }
+  return {
+    templateId,
+    templateVersion,
+    profileKey,
+    setProfileKey,
+    prompt,
+    setPrompt,
+    selectedAnnotations,
+    uploader,
+    submit,
+    toggleAnnotation,
+    changeTemplate,
+  }
+}
+
+function PatchPromptControls({
+  canWrite,
+  busy,
+  uploading,
+  prompt,
+  profileKey,
+  onPrompt,
+  onSubmit,
+}: {
+  canWrite: boolean
+  busy: string | null
+  uploading: boolean
+  prompt: string
+  profileKey: string
+  onPrompt: (v: string) => void
+  onSubmit: () => void
+}) {
+  const disabled =
+    !canWrite || busy !== null || uploading || prompt.trim().length === 0 || profileKey.length === 0
+  return (
+    <>
+      <label className={styles.field}>
+        <span>改片说明</span>
+        <textarea
+          rows={3}
+          value={prompt}
+          disabled={!canWrite}
+          onChange={(e) => onPrompt(e.target.value)}
+          placeholder="例如：根据批注修改标题并缩短时长至 4 帧，或替换已上传的新素材"
+          data-testid="rev-patch-prompt-input"
+        />
+      </label>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          disabled={disabled}
+          onClick={onSubmit}
+          data-testid="rev-generate-patch-button"
+        >
+          {busy === 'generate' ? '正在生成补丁预览…' : '生成补丁预览'}
+        </button>
+      </div>
+    </>
+  )
+}
+
+export function RevisionPatchPanel(props: Props) {
+  const { data, canWrite, busy, onApply, onReject } = props
+  const s = usePatchDraft(props)
+  return (
+    <section className={styles.panel} data-testid="rev-patch-panel">
+      <div className={styles.panelHead}>
+        <div>
+          <p className={styles.eyebrow}>CY-007-B · 结构化配方补丁</p>
+          <h2>模板与模型生成补丁（禁止任意 Shell）</h2>
+        </div>
+        <span className={styles.badge} data-testid="rev-patch-count">
+          {data.patches.length} 个补丁
+        </span>
+      </div>
+      <PatchConfigSelectors
+        data={data}
+        templateId={s.templateId}
+        templateVersion={s.templateVersion}
+        profileKey={s.profileKey}
+        onTemplateChange={s.changeTemplate}
+        onProfileChange={s.setProfileKey}
+      />
+      <ReplacementAssetPicker
+        data={data}
+        canWrite={canWrite}
+        uploading={s.uploader.uploading}
+        replacementKey={s.uploader.replacementKey}
+        uploadedAsset={s.uploader.uploadedAsset}
+        onUpload={(file) => void s.uploader.handleUpload(file)}
+        onSelect={s.uploader.setReplacementKey}
+      />
+      <AnnotationCheckboxes data={data} selected={s.selectedAnnotations} onToggle={s.toggleAnnotation} />
+      <PatchPromptControls
+        canWrite={canWrite}
+        busy={busy}
+        uploading={s.uploader.uploading}
+        prompt={s.prompt}
+        profileKey={s.profileKey}
+        onPrompt={s.setPrompt}
+        onSubmit={() => void s.submit()}
+      />
+      <ul className={styles.list} data-testid="rev-patches-list">
+        {data.patches.map((patch) => (
+          <PatchCard
+            key={patch.id}
+            patch={patch}
+            canWrite={canWrite}
+            busy={busy}
+            onApply={onApply}
+            onReject={onReject}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}

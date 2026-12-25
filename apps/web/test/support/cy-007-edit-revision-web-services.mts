@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { seedCompletedFrameJob } from '../../../api/test/support/edit-revision-frame-seed.mts'
+import { seedLProfile } from '../../../api/test/support/mp-005-l-fixtures.mts'
+import {
+  chromiumPathForTests,
+  ffmpegPathForTests,
+  ffprobePathForTests,
+} from '../../../api/test/support/hypit-fixtures.mts'
+import {
+  animationsUrl,
+  animationTemplateSnapshot,
+  createExternalTemplate,
+} from './animation-web-services.mts'
+import { root } from './identity-fixtures.mts'
+import { closeParts, startEditorRuntime, uploadCyAsset, type EditorRuntime } from './editor-web-infra.mts'
+import {
+  createProject,
+  createSessionAccount,
+  createWorkspace,
+  grantEntitlement,
+} from './permissions-web-api.mts'
+import { permissionPasswords } from './permissions-web-fixtures.mts'
+
+export { chromiumPathForTests }
+export const editRevisionScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-007')
+
+export type EditRevisionWebServices = {
+  apiBase: string
+  webBase: string
+  platformOrigin: string
+  email: string
+  password: string
+  workspaceId: string
+  projectId: string
+  editId: string
+  frameJobId: string
+  replacementPngPath: string
+  close: () => Promise<void>
+}
+
+async function apiJson(
+  url: string,
+  cookie: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<Record<string, unknown>> {
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      Cookie: cookie,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const text = await response.text()
+  assert.ok(response.ok, `请求失败 ${response.status} ${url}: ${text}`)
+  return JSON.parse(text) as Record<string, unknown>
+}
+
+export async function editRevisionScreenshot(
+  page: { screenshot: (options: { path: string; fullPage: boolean }) => Promise<unknown> },
+  name: string,
+): Promise<void> {
+  await mkdir(editRevisionScreenshotDir, { recursive: true })
+  await page.screenshot({ path: resolve(editRevisionScreenshotDir, name), fullPage: true })
+}
+
+async function createApprovedEditFlow(
+  apiBase: string,
+  cookie: string,
+  workspaceId: string,
+  projectId: string,
+  snapshotId: string,
+): Promise<string> {
+  const refBase = `${apiBase}/v1/workbench/workspaces/${workspaceId}/workbenches/cy/projects/${projectId}/reference-proposals`
+  const propRes = await apiJson(`${refBase}/layout-proposals`, cookie, 'POST', {
+    layoutKey: 'index-board',
+    requestKey: 'cy007-web-layout',
+  })
+  const proposalId = String((propRes.proposal as { proposalId: string }).proposalId)
+  await apiJson(`${refBase}/proposals/${proposalId}/activate`, cookie, 'POST', {})
+  const editsBase = `${apiBase}/v1/workbench/workspaces/${workspaceId}/workbenches/cy/projects/${projectId}/edits`
+  const createdFlow = await apiJson(editsBase, cookie, 'POST', {
+    animationSnapshotId: snapshotId,
+    proposalId,
+  })
+  const editId = String((createdFlow.edit as { editId: string }).editId)
+  const shots = await apiJson(`${editsBase}/${editId}/approvals`, cookie, 'POST', {
+    stage: 'screenshots',
+    version: 1,
+    slot: 'B',
+  })
+  await apiJson(`${editsBase}/${editId}/approvals`, cookie, 'POST', {
+    stage: 'sample',
+    version: Number((shots.edit as { version: number }).version),
+  })
+  return editId
+}
+
+async function prepareReplacementPng(): Promise<{ imageBytes: Buffer; replacementPngPath: string }> {
+  const imageBytes = await readFile(resolve(root, 'apps/web/public/ic-013/fixtures/project/rounded.png'))
+  const replacementPngPath = join(tmpdir(), `cy007-replace-${randomUUID()}.png`)
+  await writeFile(replacementPngPath, Buffer.concat([Buffer.from(imageBytes), Buffer.from('cy007-r2')]))
+  return { imageBytes, replacementPngPath }
+}
+
+async function seedFlowAndAssets(
+  runtime: EditorRuntime,
+  account: { cookie: string; userId: string },
+  workspaceId: string,
+  ownerNamespace: string,
+  projectId: string,
+) {
+  assert.ok(runtime.modelsSimulator)
+  seedLProfile(runtime.modelsSimulator, ownerNamespace, {
+    profileKey: 'recipe-patch-default',
+    modelId: 'vendor-recipe-patch-v1',
+    purpose: 'recipe.patch',
+    parameters: {},
+    capabilities: ['recipe.patch'],
+  })
+  const { imageBytes, replacementPngPath } = await prepareReplacementPng()
+  const asset = await uploadCyAsset(runtime.api.base, account.cookie, workspaceId, projectId, {
+    bytes: imageBytes,
+    fileName: 'initial-v1.png',
+    contentType: 'image/png',
+    name: '初始合成素材',
+    category: 'image',
+    purpose: 'reference',
+  })
+  const target = { apiBase: runtime.api.base, cookie: account.cookie, workspaceId, projectId }
+  const template = await createExternalTemplate(target, {
+    name: '改片模板 v1',
+    snapshot: animationTemplateSnapshot('改片初始标题'),
+  })
+  const snapRes = await apiJson(animationsUrl(target, projectId, '/snapshots'), account.cookie, 'POST', {
+    template: { templateId: template.templateId, version: template.version },
+    asset: { assetId: asset.assetId, versionId: asset.versionId },
+    output: { width: 160, height: 90, fps: 2, frames: 20 },
+  })
+  const editId = await createApprovedEditFlow(
+    runtime.api.base,
+    account.cookie,
+    workspaceId,
+    projectId,
+    String((snapRes.snapshot as { snapshotId: string }).snapshotId),
+  )
+  const frameJobId = await seedCompletedFrameJob(runtime.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!, {
+    workspaceId,
+    ownerNamespace,
+    projectId,
+    userId: account.userId,
+    assetId: 'ast-web-video-seed',
+    versionId: 'video-hist-v1',
+    fileName: 'hist-v1.mp4',
+    marker: 'HIST-V1',
+    mappingVersion: 'hist-mapping-v1',
+    intentPrefix: 'web-seed-fj',
+  })
+  return { editId, frameJobId, replacementPngPath }
+}
+
+export async function startEditRevisionWebServices(): Promise<EditRevisionWebServices> {
+  await mkdir(editRevisionScreenshotDir, { recursive: true })
+  const runtime: EditorRuntime = await startEditorRuntime({
+    readGrantTtlSeconds: 600,
+    apiLabel: 'CY-007 批注改片 API',
+    batchLabel: 'cy007web',
+    models: true,
+    extraEnv: {
+      HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
+      OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
+      OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
+    },
+  })
+  try {
+    const email = 'web-cy-007-owner@example.test'
+    const account = await createSessionAccount(runtime.api.base, email, 'CY-007 批注改片用户')
+    const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-007 批注改片空间')
+    const ownerNamespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+    const project = await createProject(
+      runtime.api.base,
+      account.cookie,
+      workspaceId,
+      'cy',
+      'CY-007 批注改片项目',
+    )
+    const seeded = await seedFlowAndAssets(runtime, account, workspaceId, ownerNamespace, project.id)
+    let closed = false
+    return {
+      apiBase: runtime.api.base,
+      webBase: runtime.web.base,
+      platformOrigin: new URL(runtime.platform.url).origin,
+      email,
+      password: permissionPasswords.changed,
+      workspaceId,
+      projectId: project.id,
+      editId: seeded.editId,
+      frameJobId: seeded.frameJobId,
+      replacementPngPath: seeded.replacementPngPath,
+      close: async () => {
+        if (closed) return
+        closed = true
+        await closeParts(runtime)
+      },
+    }
+  } catch (error) {
+    await closeParts(runtime)
+    throw error
+  }
+}
