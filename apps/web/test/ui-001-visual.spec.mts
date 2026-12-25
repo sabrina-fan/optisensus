@@ -151,6 +151,13 @@ test('UI-001 视觉基线：工作区总览、工作台详情、空状态与无�
       { waitUntil: 'networkidle' },
     )
     await expect(page.getByTestId('workbench-detail')).toBeVisible()
+    const dateInput = page.getByTestId('delivery-date-input')
+    await dateInput.evaluate((element) => {
+      const input = element as HTMLInputElement
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '2026-12-24')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await expect(dateInput).toHaveValue('2026-12-24')
     await captureUi001Baseline(page, testInfo, current)
   }
   for (const [index, combo] of FULL.entries()) {
