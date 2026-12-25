@@ -1184,6 +1184,8 @@ model JmTask {
   modelParameters    Json     @map("model_parameters")
   createdByUserId    String   @map("created_by_user_id")
   version          Int      @default(1)
+  roundNumber      Int      @default(1) @map("round_number")
+  roundKey         String   @default("r1") @map("round_key")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
@@ -3112,5 +3114,61 @@ model JmAppearanceCopy {
   @@index([sourceTaskId, createdAt])
   @@index([workspaceId, ownerNamespace, workbench, projectId])
   @@map("jm_appearance_copies")
+  @@schema("business")
+}
+
+model JmTaskRound {
+  id              String   @id
+  taskId          String   @map("task_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  roundNumber     Int      @map("round_number")
+  roundKey        String   @map("round_key")
+  name            String
+  status          String
+  archivedAt      DateTime @map("archived_at")
+  budget          Float
+  spent           Float    @default(0)
+  authorized      Boolean  @default(false)
+  output          Json?
+  snapshot        Json
+  requestKey      String?  @map("request_key")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([taskId, roundNumber], map: "jm_task_rounds_task_round_unique")
+  @@unique([taskId, requestKey], map: "jm_task_rounds_task_request_key_unique")
+  @@index([taskId, roundNumber], map: "jm_task_rounds_task_round_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId], map: "jm_task_rounds_scope_idx")
+  @@map("jm_task_rounds")
+  @@schema("business")
+}
+
+model JmEditorDraft {
+  id              String   @id
+  taskId          String   @map("task_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  roundKey        String   @map("round_key")
+  version         Int      @default(1)
+  baseline        String
+  snapshot        Json
+  pending         Boolean  @default(true)
+  editedAt        BigInt   @map("edited_at")
+  checkpoint      String
+  savedAt         DateTime @map("saved_at")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([taskId, checkpoint], map: "jm_editor_drafts_task_checkpoint_unique")
+  @@index([taskId, roundKey, editedAt], map: "jm_editor_drafts_task_round_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId], map: "jm_editor_drafts_scope_idx")
+  @@map("jm_editor_drafts")
   @@schema("business")
 }

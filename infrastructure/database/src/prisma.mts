@@ -133,6 +133,8 @@ export type BusinessModels = {
   jmReferenceUpload: RecordDelegate
   jmWardrobeExtraction: RecordDelegate
   jmAppearanceCopy: RecordDelegate
+  jmTaskRound: RecordDelegate
+  jmEditorDraft: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

@@ -269,6 +269,8 @@ export type JmTaskRecord = {
   modelParameters: JmJsonObject
   createdByUserId: string
   version: number
+  roundNumber: number
+  roundKey: string
   createdAt: string
   updatedAt: string
   deletedAt?: string | null

@@ -3,27 +3,14 @@ import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmLibraryRoute, type JmProjectRoute } from './jm-access.js'
 import { JmError } from './jm/errors.js'
 import { issueTaskReadGrant as issueTaskReadGrantOp } from './jm/media.ops.js'
-import {
-  checkGenerationReady,
-  listJmModels,
-  resolveTaskModel,
-  type ResolvedTaskModel,
-} from './jm/model.ops.js'
-import {
-  activeLibrary,
-  requireMediaRole,
-  requireTask,
-  type JmOperationDeps,
-  type JmProjectContext,
-} from './jm/ops-shared.js'
+import { checkGenerationReady, listJmModels, resolveTaskModel } from './jm/model.ops.js'
+import { activeLibrary, requireMediaRole, requireTask } from './jm/ops-shared.js'
 import { calibrateTaskPace } from './jm/pace.ops.js'
 import {
   assertVersion,
   baseUpdateInput,
   createTiming,
   selectionForUpdate,
-  tourUpdateInput,
-  updateTimingFields,
   withRefreshedPrompts,
 } from './jm/narration-plan-fields.js'
 import { parseManualSegmentsBody, parseVersionBody } from './jm/planning-policy.js'
@@ -47,7 +34,7 @@ import {
   parseGenerateTaskBody,
   parseUpdateTaskBody,
 } from './jm/task-policy.js'
-import type { UpdateTaskInput } from './jm/task-policy.js'
+import { updatedTaskInput } from './jm/narration-update-input.js'
 import {
   applyDefaultLibrary,
   applyLibraryCore,
@@ -62,55 +49,6 @@ import { paceMeasurementView, taskView } from './jm/views.js'
 
 function updateLockedMessage(task: JmTaskRecord): string {
   return task.kind === 'tour' ? JM_TOUR_LOCKED_MESSAGE : JM_LOCKED_MESSAGE
-}
-
-function updatedTaskStyle(input: UpdateTaskInput) {
-  return {
-    ...(input.shootingMode === undefined ? {} : { shootingMode: input.shootingMode }),
-    ...(input.wardrobe === undefined ? {} : { wardrobe: input.wardrobe }),
-  }
-}
-
-function tourPatch(tour: Awaited<ReturnType<typeof buildTourTaskUpdate>> | null) {
-  if (tour === null) return {}
-  return { tourSettings: tour.tourSettings, ...(tour.tour === undefined ? {} : { tour: tour.tour }) }
-}
-
-async function updatedTaskInput(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  task: JmTaskRecord,
-  input: UpdateTaskInput,
-  selection: ResolvedTaskModel,
-) {
-  const timing = updateTimingFields(task, input)
-  const tour =
-    task.kind === 'tour'
-      ? await buildTourTaskUpdate(
-          deps,
-          context,
-          {
-            ...task,
-            shootingMode: input.shootingMode ?? task.shootingMode,
-            wardrobe: input.wardrobe ?? task.wardrobe,
-            scene: input.scene,
-          },
-          tourUpdateInput(input, timing, task),
-        )
-      : null
-  const segments = tour?.segments ?? timing.segments
-  return {
-    ...baseUpdateInput(task, input.expectedVersion),
-    ...timing,
-    ...(segments === undefined ? {} : { segments }),
-    name: input.name,
-    scene: input.scene,
-    speed: input.speed,
-    budget: input.budget,
-    ...updatedTaskStyle(input),
-    ...selection,
-    ...tourPatch(tour),
-  }
 }
 
 @Injectable()

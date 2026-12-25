@@ -191,12 +191,13 @@ export class JmReferenceService {
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseAppearanceCopyBody(body))
       const task = await copyAppearanceOp(deps, context, taskId, input)
+      const media = await deps.store.taskMediaFor(task.id, context.scope)
       this.access.audit(action, context, {
         taskId,
         copyTaskId: task.id,
         segmentOutfits: input.segmentOutfits.map((entry) => entry.index),
       })
-      return { status: 201, body: { status: 'ok', task: taskView(task, []) } }
+      return { status: 201, body: { status: 'ok', task: taskView(task, media) } }
     })
   }
 }

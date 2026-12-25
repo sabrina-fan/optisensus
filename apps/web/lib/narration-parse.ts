@@ -265,6 +265,13 @@ function isTaskCoreMeta(record: JsonRecord): boolean {
   )
 }
 
+function parseTaskRoundFields(record: JsonRecord): Pick<JmTask, 'round_number' | 'round_key'> | undefined {
+  const roundNumber = record.round_number === undefined ? 1 : parsePositiveIntValue(record.round_number)
+  const roundKey = record.round_key === undefined ? 'r1' : parseNonEmptyTextValue(record.round_key, 128)
+  if (roundNumber === undefined || roundKey === undefined) return undefined
+  return { round_number: roundNumber, round_key: roundKey }
+}
+
 function parseTaskCoreOptional(record: JsonRecord) {
   const libraryId = parseOptionalText(record.libraryId, 128)
   const libraryName = parseOptionalText(record.libraryName, 200)
@@ -272,17 +279,35 @@ function parseTaskCoreOptional(record: JsonRecord) {
   const modelProfileKey = parseOptionalText(record.modelProfileKey, 128)
   const modelConfigVersion = parseOptionalVersion(record.modelConfigVersion)
   const modelParameters = asRecord(record.modelParameters)
+  const round = parseTaskRoundFields(record)
   if (
     libraryId === undefined ||
     libraryName === undefined ||
     materialRevision === undefined ||
     modelProfileKey === undefined ||
     modelConfigVersion === undefined ||
-    !modelParameters
+    !modelParameters ||
+    !round
   ) {
     return undefined
   }
-  return { libraryId, libraryName, materialRevision, modelProfileKey, modelConfigVersion, modelParameters }
+  return {
+    libraryId,
+    libraryName,
+    materialRevision,
+    modelProfileKey,
+    modelConfigVersion,
+    modelParameters,
+    ...round,
+  }
+}
+
+function parsePositiveIntValue(value: unknown): number | undefined {
+  return isPositiveInt(value) ? value : undefined
+}
+
+function parseNonEmptyTextValue(value: unknown, max: number): string | undefined {
+  return isNonEmptyText(value, max) ? value : undefined
 }
 
 function parseTaskCore(record: JsonRecord) {

@@ -59,6 +59,6 @@ test('JM-008-B 首段上衣提取按来源摘要与裁切版本缓存、同服�
   await wardrobeExtractionScenario(await baseOf('wardrobe'))
 })
 
-test('JM-008 复制换装保留素材、提示词、历史、预算与费用关系且不改动源任务', async () => {
+test('JM-008/JM-015 复制换装复制素材与引用关系、重置生成状态与提示词历史且不改动源任务', async () => {
   await copyAppearanceScenario(await baseOf('copy'))
 })

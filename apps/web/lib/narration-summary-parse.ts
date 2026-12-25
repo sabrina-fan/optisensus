@@ -52,7 +52,28 @@ function parseTaskSummaryOptional(record: JsonRecord) {
   ) {
     return undefined
   }
-  return { libraryId, libraryName, modelProfileKey, modelConfigVersion }
+  const round = parseSummaryRound(record)
+  if (!round) return undefined
+  return { libraryId, libraryName, modelProfileKey, modelConfigVersion, ...round }
+}
+
+function parseSummaryRound(
+  record: JsonRecord,
+): Pick<JmTaskSummary, 'round_number' | 'round_key'> | undefined {
+  const roundNumber =
+    record.round_number === undefined
+      ? 1
+      : isPositiveInt(record.round_number)
+        ? record.round_number
+        : undefined
+  const roundKey =
+    record.round_key === undefined
+      ? 'r1'
+      : isNonEmptyText(record.round_key, 128)
+        ? record.round_key
+        : undefined
+  if (roundNumber === undefined || roundKey === undefined) return undefined
+  return { round_number: roundNumber, round_key: roundKey }
 }
 
 export function parseTaskSummary(value: unknown): JmTaskSummary | undefined {

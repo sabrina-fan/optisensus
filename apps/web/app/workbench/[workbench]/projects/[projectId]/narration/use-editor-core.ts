@@ -1,0 +1,78 @@
+import { useRef, useState } from 'react'
+import { emptyNarrationForm, type NarrationForm } from '../../../../../../lib/narration-form.ts'
+import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import type { NarrationEditorOptions } from './narration-editor-actions.ts'
+import { useNarrationDraft, type NarrationDraftController } from './use-narration-draft.ts'
+import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
+import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
+
+export type EditorCoreState = {
+  form: NarrationForm
+  setForm: (update: NarrationForm | ((previous: NarrationForm) => NarrationForm)) => void
+  currentTask: JmTask | null
+  setCurrentTask: (task: JmTask | null) => void
+  busy: boolean
+  setBusy: (busy: boolean) => void
+  formError: string | null
+  setFormError: (message: string | null) => void
+  segmentation: NarrationSegmentationState
+  promptsState: NarrationPromptsState
+  draft: NarrationDraftController
+}
+
+export function useEditorCore(options: NarrationEditorOptions): EditorCoreState {
+  const [form, setForm] = useState<NarrationForm>(emptyNarrationForm)
+  const [currentTask, setCurrentTask] = useState<JmTask | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const draftRef = useRef<NarrationDraftController | null>(null)
+  const onPersisted = (task: JmTask): void => {
+    const activeDraft = draftRef.current
+    if (activeDraft?.hasDraft()) void activeDraft.afterExplicitSave(task, true)
+  }
+  const segmentation = useNarrationSegmentation({
+    ...options,
+    currentTask,
+    setBusy,
+    setForm,
+    setCurrentTask,
+    onPersisted,
+  })
+  const promptsState = useNarrationPrompts({
+    ...options,
+    currentTask,
+    setCurrentTask,
+    setBusy,
+    onPersisted,
+  })
+  const draft = useNarrationDraft({
+    workspaceId: options.workspaceId,
+    projectId: options.projectId,
+    models: options.models,
+    canWrite: options.canWrite,
+    currentTask,
+    form,
+    segmentDrafts: segmentation.segmentDrafts,
+    promptsState,
+    segmentation: { applyDraft: segmentation.applyDraft },
+    setCurrentTask,
+    setForm,
+    setBusy,
+    setFormError,
+    setNotice: options.setNotice,
+  })
+  draftRef.current = draft
+  return {
+    form,
+    setForm,
+    currentTask,
+    setCurrentTask,
+    busy,
+    setBusy,
+    formError,
+    setFormError,
+    segmentation,
+    promptsState,
+    draft,
+  }
+}

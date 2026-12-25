@@ -184,4 +184,20 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
     delegate: 'jmAppearanceCopy',
     role: 'jm_app',
   },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_task_rounds',
+    model: 'JmTaskRound',
+    delegate: 'jmTaskRound',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_editor_drafts',
+    model: 'JmEditorDraft',
+    delegate: 'jmEditorDraft',
+    role: 'jm_app',
+  },
 ] as const

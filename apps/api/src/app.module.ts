@@ -114,6 +114,7 @@ import { JmBudgetService } from './jm-budget.service.js'
 import { JmNarrationService } from './jm-narration.service.js'
 import { JmPromptService } from './jm-prompt.service.js'
 import { JmReferenceService } from './jm-reference.service.js'
+import { JmRoundService } from './jm-round.service.js'
 import { JmFinalCompositionService } from './jm-final-composition.service.js'
 import { JM_GENERATION_PROVIDERS } from './jm-generation-registration.js'
 import { JmRuntimeServices } from './jm-runtime-services.js'
@@ -233,6 +234,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmPromptService,
     JmTranscriptionService,
     JmReferenceService,
+    JmRoundService,
     JmSegmentReviewService,
     ...JM_GENERATION_PROVIDERS,
     JmTourService,

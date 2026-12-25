@@ -89,6 +89,8 @@ export type JmTaskView = {
   timing: JmTimingView | null
   pace_profile: JmPaceProfileView | null
   pace_analysis: JmPaceAnalysisView | null
+  shooting_mode: string
+  wardrobe: string
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
@@ -97,6 +99,8 @@ export type JmTaskView = {
   modelParameters: Record<string, unknown>
   media: { person: JmTaskMediaView | null; voice: JmTaskMediaView | null }
   version: number
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }

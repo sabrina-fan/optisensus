@@ -103,12 +103,13 @@ async function executeCopyAppearance(base: ReferenceBase, setup: CopySetup): Pro
   const copySegments = copyTask.segments as Record<string, unknown>[]
   assert.equal(copySegments.length, 3)
   for (const segment of copySegments) {
-    assert.ok(!segment.file, '复制换装不应携带已生成视频')
-    assert.ok(!segment.status, '复制换装不应携带生成状态')
-    assert.ok(!segment.cost, '复制换装不应携带已发生费用')
+    assert.equal(segment.file, null, '复制换装不应携带已生成视频')
+    assert.equal(segment.status, 'draft', '复制换装应重置为草稿状态')
+    assert.equal(segment.cost, 0, '复制换装不应携带已发生费用')
+    assert.equal('prompt_override' in segment, false, '复制换装不继承手改提示词')
   }
-  assert.equal(copySegments[0]!.prompt_override, setup.overrideText)
-  assert.equal(copySegments[0]!.prompt, setup.overrideText)
+  assert.equal(copySegments[0]!.prompt_override, undefined)
+  assert.notEqual(copySegments[0]!.prompt, setup.overrideText)
   const seg1Tour = copySegments[1]!.tour as Record<string, unknown>
   assert.equal(seg1Tour.outfit_mode, 'custom')
   assert.equal(seg1Tour.outfit_custom, '白色毛衣')
@@ -134,12 +135,11 @@ async function assertCopyPrompts(
     segments: Record<string, unknown>[]
     prompt_history: Record<string, unknown>[]
   }
-  assert.equal(copyPromptBody.segments[0]!.prompt, setup.overrideText)
-  assert.equal(copyPromptBody.segments[0]!.is_custom, true)
+  assert.notEqual(copyPromptBody.segments[0]!.prompt, setup.overrideText)
+  assert.equal(copyPromptBody.segments[0]!.is_custom, false)
+  assert.equal(copyPromptBody.segments[0]!.prompt_override, null)
   assert.equal(copyPromptBody.segments[1]!.is_custom, false)
-  assert.equal(copyPromptBody.prompt_history.length, 1)
-  assert.equal(copyPromptBody.prompt_history[0]!.nextOverride, setup.overrideText)
-  assert.equal(copyPromptBody.prompt_history[0]!.segmentIndex, 1)
+  assert.equal(copyPromptBody.prompt_history.length, 0)
 }
 
 async function assertCopyReferences(
@@ -185,9 +185,7 @@ async function assertCopyReferences(
     ],
   )
   const copyPromptHistory = copyRecord.prompt_history as Record<string, unknown>[]
-  assert.equal(copyPromptHistory.length, 1)
-  assert.equal(copyPromptHistory[0]!.nextOverride, setup.overrideText)
-  assert.equal('actorUserId' in copyPromptHistory[0]!, false)
+  assert.equal(copyPromptHistory.length, 0)
   assert.equal((copyRecord.source_references as unknown[]).length, 2)
   assert.equal((copyRecord.target_references as unknown[]).length, 2)
 }

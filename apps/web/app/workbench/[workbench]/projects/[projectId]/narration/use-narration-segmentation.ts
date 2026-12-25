@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
   calibrateNarrationPace,
@@ -24,11 +24,13 @@ export type SegmentationOptions = {
   setForm: Dispatch<SetStateAction<NarrationForm>>
   setCurrentTask: (task: JmTask | null) => void
   reloadTasks: () => Promise<void>
+  onPersisted?: (task: JmTask) => void
 }
 
 export type NarrationSegmentationState = {
   segmentDrafts: SegmentDraft[]
   setSegmentField: (index: number, field: keyof SegmentDraft, value: string) => void
+  applyDraft: (taskId: string, drafts: readonly { text: string; duration: string }[]) => void
   plan: () => void
   calibrate: () => void
   saveSegments: () => void
@@ -52,6 +54,7 @@ function segmentInputsOf(drafts: readonly SegmentDraft[]): NarrationSegmentInput
 async function applyTask(options: SegmentationOptions, task: JmTask, successText: string): Promise<void> {
   options.setCurrentTask(task)
   options.setForm(formFromTask(task, options.models))
+  options.onPersisted?.(task)
   await options.reloadTasks().catch(() => undefined)
   options.setNotice({ tone: 'ok', text: `${successText}（v${task.version}）` })
 }
@@ -78,10 +81,23 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
   const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>(() =>
     draftsFromTask(options.currentTask),
   )
+  const draftOverrideRef = useRef<{ taskId: string; drafts: SegmentDraft[] } | null>(null)
   const task = options.currentTask
   useEffect(() => {
+    const override = draftOverrideRef.current
+    draftOverrideRef.current = null
+    if (override && task && override.taskId === task.id) {
+      setSegmentDrafts(override.drafts)
+      return
+    }
     setSegmentDrafts(draftsFromTask(task))
   }, [task])
+
+  function applyDraft(taskId: string, drafts: readonly { text: string; duration: string }[]): void {
+    const next = drafts.map((row) => ({ text: row.text, duration: row.duration }))
+    draftOverrideRef.current = { taskId, drafts: next }
+    setSegmentDrafts(next)
+  }
 
   function setSegmentField(index: number, field: keyof SegmentDraft, value: string): void {
     setSegmentDrafts((previous) =>
@@ -92,6 +108,7 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
   return {
     segmentDrafts,
     setSegmentField,
+    applyDraft,
     plan: () => {
       void runAction(
         options,

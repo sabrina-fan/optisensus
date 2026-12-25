@@ -55,6 +55,8 @@ function sampleTask(overrides: Partial<JmTaskRecord> = {}): JmTaskRecord {
     modelParameters: { prompt: '合成提示', ratio: '720p' },
     createdByUserId: 'usr_1',
     version: 1,
+    roundNumber: 1,
+    roundKey: 'r1',
     createdAt: '2026-12-25T00:00:00.000Z',
     updatedAt: '2026-12-25T00:00:00.000Z',
     ...overrides,
