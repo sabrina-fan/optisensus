@@ -1,8 +1,9 @@
-import { generationStatusLabel } from '../../../../../../lib/jm-generation-format.ts'
+import { generationStatusLabel, remakeCostText } from '../../../../../../lib/jm-generation-format.ts'
 import type {
   JmGenerationAttempt,
   JmGenerationAttemptStatus,
   JmGenerationMode,
+  JmRemakePreview,
 } from '../../../../../../lib/jm-generation-types.ts'
 
 export type NarrationGenerationNotice = {
@@ -146,4 +147,61 @@ export function stopNotice(stopReason: string | null): NarrationGenerationNotice
     tone: 'ok',
     text: stopReason ? `已停止生成（${stopReason}），后续段不会再派发` : '已停止生成，后续段不会再派发',
   }
+}
+
+export function remakePreviewNotice(preview: JmRemakePreview): NarrationGenerationNotice {
+  if (!preview.eligible) {
+    const detail =
+      preview.blockers.length > 0
+        ? preview.blockers.map((blocker) => blocker.message).join('；')
+        : '存在阻止项'
+    return { tone: 'error', text: `第${preview.segmentIndex}段重做暂不可执行：${detail}` }
+  }
+  const current =
+    preview.currentVersion === null ? '当前无成片' : `当前 v${preview.currentVersion.versionNumber}`
+  return {
+    tone: 'ok',
+    text: `第${preview.segmentIndex}段重做预览：${current} → 新版本 v${preview.nextVersionNumber}，${remakeCostText(preview.cost)}；确认后才会提交扣费，其他分段保持不变`,
+  }
+}
+
+export function remakeSuccessNotice(attempt: JmGenerationAttempt): NarrationGenerationNotice {
+  if (attempt.status === 'succeeded') {
+    return {
+      tone: 'ok',
+      text: `第${attempt.segmentIndex}段重做完成，已创建成片版本 v${attempt.versionNumber ?? '?'}；旧版本保留，其他分段未改动，历史成片不会标为当前，请重新合成`,
+    }
+  }
+  if (attempt.status === 'submitting' || attempt.status === 'pending' || attempt.status === 'running') {
+    return {
+      tone: 'ok',
+      text: `第${attempt.segmentIndex}段重做已提交，供应商任务号与调用记录已保存，请稍后查单`,
+    }
+  }
+  return attemptNotice(attempt, false, 'replace')
+}
+
+export function remakeFailureNotice(
+  segmentIndex: number,
+  info: { code: string | null; message: string },
+): NarrationGenerationNotice {
+  if (info.code === 'JM_REMAKE_PREVIEW_STALE') {
+    return {
+      tone: 'error',
+      text: `第${segmentIndex}段重做预览已失效，请重新预览后再确认；旧版本与历史成片已保留`,
+    }
+  }
+  const code = info.code === null ? '' : `${info.code}：`
+  return {
+    tone: 'error',
+    text: `第${segmentIndex}段重做失败：${code}${info.message}；旧版本与历史成片已保留，不会覆盖当前成片或把历史片标为当前版本`,
+  }
+}
+
+export function downloadNotice(segmentIndex: number, fileName: string): NarrationGenerationNotice {
+  return { tone: 'ok', text: `已开始下载第${segmentIndex}段当前成片（${fileName}）` }
+}
+
+export function downloadFailureNotice(segmentIndex: number, message: string): NarrationGenerationNotice {
+  return { tone: 'error', text: `第${segmentIndex}段成片下载失败：${message}` }
 }

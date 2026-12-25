@@ -7,6 +7,8 @@ import { JmDatabaseService } from './jm-database.service.js'
 import { JmRuntimeServices } from './jm-runtime-services.js'
 import { JmError, JmStoreConflictError, jmFailureStatus, storeConflictAsJmError } from './jm/errors.js'
 import type { JmOperationDeps, JmProjectContext, JmScopeContext } from './jm/ops-shared.js'
+import { recoverTaskGenerations } from './jm/generation-reconcile.js'
+import { logStructured } from './observability-log.js'
 import type { JmAllowedProjects } from './jm/types.js'
 import { PlatformMediaClient } from './mp-003-client.js'
 import { ModelGatewayClient } from './model-gateway.client.js'
@@ -39,6 +41,33 @@ export class JmAccess {
   ) {}
 
   private async deps(scopeContext: JmScopeContext): Promise<JmOperationDeps> {
+    return this.buildDeps(scopeContext.scope.ownerNamespace, scopeContext.userId)
+  }
+
+  async recoveryDeps(identity: { ownerNamespace: string; actorId: string }): Promise<JmOperationDeps> {
+    return this.buildDeps(identity.ownerNamespace, identity.actorId)
+  }
+
+  async recoverInFlightGenerations(): Promise<void> {
+    const store = await this.database.store()
+    const tasks = await store.tasksWithGenerationState()
+    for (const task of tasks) {
+      try {
+        const deps = await this.recoveryDeps({
+          ownerNamespace: task.ownerNamespace,
+          actorId: task.createdByUserId,
+        })
+        await recoverTaskGenerations(deps, task)
+      } catch (error) {
+        logStructured('warn', 'jm.generation_recovery_failed', {
+          taskId: task.id,
+          reason: error instanceof Error ? error.message : 'unknown',
+        })
+      }
+    }
+  }
+
+  private async buildDeps(ownerNamespace: string, actorId: string): Promise<JmOperationDeps> {
     const platform = resolveApiConfig(process.env).platform
     const tokenConfig = this.identity.serviceJwtConfig()
     const traceId = platformTraceId(currentTraceId())
@@ -63,8 +92,8 @@ export class JmAccess {
           throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
         }
         return createServiceToken(tokenConfig, {
-          ownerNamespace: scopeContext.scope.ownerNamespace,
-          actorId: scopeContext.userId,
+          ownerNamespace,
+          actorId,
           scope: mediaScopes,
         }).token
       },

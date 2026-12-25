@@ -37,6 +37,24 @@ export class JmGenerationController {
     )
   }
 
+  @Get(`${jmTaskBase}/:taskId/generation/remake-preview`)
+  previewRemake(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.generation.previewRemake(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.query),
+    )
+  }
+
+  @Post(`${jmTaskBase}/:taskId/generation/remake`)
+  remakeGeneration(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.generation.remakeGeneration(
+        jmProjectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
   @Post(`${jmTaskBase}/:taskId/generation/refresh`)
   refreshGeneration(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>

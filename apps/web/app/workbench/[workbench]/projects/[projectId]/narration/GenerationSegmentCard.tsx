@@ -19,6 +19,12 @@ import {
   referencesTraceOf,
 } from '../../../../../../lib/jm-generation-format.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import {
+  SegmentActions,
+  SegmentRemakePreview,
+  UncertainHint,
+  type SegmentActionState,
+} from './GenerationSegmentActions.tsx'
 import styles from './narration.module.css'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
@@ -40,12 +46,8 @@ type SegmentCardProps = {
   working: boolean
 }
 
-type SegmentCardState = {
+type SegmentCardState = SegmentActionState & {
   attempts: JmGenerationAttempt[]
-  latest: JmGenerationAttempt | null
-  hasVersion: boolean
-  activeAttempt: boolean
-  blocked: boolean
   artifact: JmGenerationArtifact | null
 }
 
@@ -92,11 +94,22 @@ function SegmentHistory({
 function cardState(props: SegmentCardProps): SegmentCardState {
   const attempts = props.data.attempts.filter((attempt) => attempt.segmentIndex === props.segmentIndex)
   const latest = attempts.at(-1) ?? null
-  const hasVersion = attempts.some((attempt) => attempt.status === 'succeeded' && attempt.versionId !== null)
+  const lastSucceeded =
+    [...attempts].reverse().find((attempt) => attempt.status === 'succeeded' && attempt.versionId !== null) ??
+    null
+  const hasVersion = lastSucceeded !== null
   const activeAttempt = latest !== null && ACTIVE_STATUSES.includes(latest.status)
   const blocked =
     props.working || !props.canWrite || props.data.stopped || props.data.activeAttemptId !== null
-  return { attempts, latest, hasVersion, activeAttempt, blocked, artifact: latest?.artifact ?? null }
+  return {
+    attempts,
+    latest,
+    lastSucceeded,
+    hasVersion,
+    activeAttempt,
+    blocked,
+    artifact: latest?.artifact ?? null,
+  }
 }
 
 function SegmentHead({
@@ -263,45 +276,15 @@ function SegmentContinuityAndError({
   )
 }
 
-function SegmentActions(props: SegmentCardProps & { state: SegmentCardState }) {
-  const { generation, segmentIndex, canWrite, working, state } = props
-  const latest = state.latest
-  const blocked = state.blocked
+function SegmentActionsSection(props: SegmentCardProps & { state: SegmentCardState }) {
   return (
-    <div className={styles.actions}>
-      {state.hasVersion ? (
-        <button
-          className={styles.ghostButton}
-          type="button"
-          data-testid={`narration-generation-replace-${segmentIndex}`}
-          disabled={blocked}
-          onClick={() => generation.replace(segmentIndex)}
-        >
-          单段替换
-        </button>
-      ) : (
-        <button
-          className={styles.primaryButton}
-          type="button"
-          data-testid={`narration-generation-submit-${segmentIndex}`}
-          disabled={blocked}
-          onClick={() => generation.submit(segmentIndex)}
-        >
-          提交生成
-        </button>
-      )}
-      {state.activeAttempt ? (
-        <button
-          className={styles.ghostButton}
-          type="button"
-          data-testid={`narration-generation-refresh-${segmentIndex}`}
-          disabled={working || !canWrite}
-          onClick={() => generation.refresh(latest?.attemptId)}
-        >
-          查单
-        </button>
-      ) : null}
-    </div>
+    <SegmentActions
+      generation={props.generation}
+      segmentIndex={props.segmentIndex}
+      working={props.working}
+      canWrite={props.canWrite}
+      state={props.state}
+    />
   )
 }
 
@@ -329,9 +312,17 @@ export function SegmentGenerationCard(props: SegmentCardProps) {
         latest={latest}
         hasVersion={state.hasVersion}
       />
+      <UncertainHint segmentIndex={segmentIndex} latest={latest} />
       <SegmentArtifactSummary segmentIndex={segmentIndex} latest={latest} artifact={state.artifact} />
       <SegmentContinuityAndError segmentIndex={segmentIndex} latest={latest} />
-      <SegmentActions {...props} state={state} />
+      <SegmentActionsSection {...props} state={state} />
+      <SegmentRemakePreview
+        generation={props.generation}
+        segmentIndex={segmentIndex}
+        taskVersion={props.data.taskVersion}
+        working={props.working}
+        canWrite={props.canWrite}
+      />
       <SegmentHistory segmentIndex={segmentIndex} attempts={state.attempts} />
     </li>
   )

@@ -39,6 +39,59 @@ export function parseGenerationSubmitBody(body: unknown): JmParsed<GenerationSub
   }
 }
 
+export type RemakePreviewQueryInput = {
+  segmentIndex: number
+}
+
+export function parseRemakePreviewQuery(query: unknown): JmParsed<RemakePreviewQueryInput> {
+  const record = recordOf(query)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['segmentIndex'])
+  if (!shape.ok) return failure(shape.tampered)
+  const raw = record.segmentIndex
+  if (typeof raw !== 'string' || !/^[1-9]\d*$/u.test(raw)) return failure()
+  const value = Number(raw)
+  if (!validPositiveInteger(value)) return failure()
+  return { ok: true, value: { segmentIndex: value } }
+}
+
+export const REMAKE_PREVIEW_SIGNATURE_PATTERN = /^[a-f0-9]{64}$/u
+
+export type GenerationRemakeBodyInput = GenerationSubmitBodyInput & {
+  previewSignature: string
+}
+
+export function parseGenerationRemakeBody(body: unknown): JmParsed<GenerationRemakeBodyInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, [
+    'segmentIndex',
+    'expectedVersion',
+    'idempotencyKey',
+    'previewSignature',
+  ])
+  if (!shape.ok) return failure(shape.tampered)
+  if (!validPositiveInteger(record.segmentIndex)) return failure()
+  if (!isIdentifier(record.idempotencyKey)) return failure()
+  if (
+    typeof record.previewSignature !== 'string' ||
+    !REMAKE_PREVIEW_SIGNATURE_PATTERN.test(record.previewSignature)
+  ) {
+    return failure()
+  }
+  const expectedVersion = optionalExpectedVersion(record.expectedVersion)
+  if (!expectedVersion.ok) return expectedVersion
+  return {
+    ok: true,
+    value: {
+      segmentIndex: record.segmentIndex,
+      idempotencyKey: record.idempotencyKey,
+      previewSignature: record.previewSignature,
+      ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
+    },
+  }
+}
+
 export type GenerationRefreshBodyInput = {
   attemptId?: string
   expectedVersion?: number

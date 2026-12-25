@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchJmGeneration, jmGenerationErrorInfo } from '../../../../../../lib/jm-generation-client.ts'
-import type { JmGenerationView } from '../../../../../../lib/jm-generation-types.ts'
+import type { JmGenerationView, JmRemakePreview } from '../../../../../../lib/jm-generation-types.ts'
 import {
+  runCancelRemake,
+  runConfirmRemake,
+  runDownloadSegment,
+  runPreviewRemake,
   runRefresh,
   runStop,
   runSubmit,
@@ -19,12 +23,17 @@ export type NarrationGenerationState = {
   notice: NarrationGenerationNotice | null
   action: string | null
   stopReason: string
+  remakePreview: JmRemakePreview | null
   setStopReason: (value: string) => void
   reload: () => void
   submit: (segmentIndex: number) => void
   replace: (segmentIndex: number) => void
   refresh: (attemptId?: string) => void
   stop: () => void
+  previewRemake: (segmentIndex: number) => void
+  confirmRemake: (preview: JmRemakePreview) => void
+  cancelRemake: (segmentIndex: number) => void
+  downloadSegment: (segmentIndex: number, versionNumber: number | null) => void
 }
 
 function useGenerationData(workspaceId: string, projectId: string, taskId: string, taskVersion: number) {
@@ -74,13 +83,23 @@ function useGenerationActions(
   const [notice, setNotice] = useState<NarrationGenerationNotice | null>(null)
   const [action, setAction] = useState<string | null>(null)
   const [stopReason, setStopReason] = useState('')
+  const [remakePreview, setRemakePreview] = useState<JmRemakePreview | null>(null)
   const keysRef = useRef(new Map<string, string>())
 
   useEffect(() => {
     setNotice(null)
     setAction(null)
     setStopReason('')
+    setRemakePreview(null)
   }, [taskId])
+
+  useEffect(() => {
+    setRemakePreview((current) => {
+      if (current === null) return null
+      const version = dataState.data?.taskVersion
+      return version !== undefined && current.taskVersion !== version ? null : current
+    })
+  }, [dataState.data?.taskVersion])
 
   const deps: GenerationActionDeps = {
     options,
@@ -96,17 +115,24 @@ function useGenerationActions(
     setNotice,
     setAction,
     setStopReason,
+    setRemakePreview,
   }
 
   return {
     notice,
     action,
     stopReason,
+    remakePreview,
     setStopReason,
     submit: (segmentIndex: number) => runSubmit(deps, 'generate', segmentIndex),
     replace: (segmentIndex: number) => runSubmit(deps, 'replace', segmentIndex),
     refresh: (attemptId?: string) => runRefresh(deps, attemptId),
     stop: () => runStop(deps),
+    previewRemake: (segmentIndex: number) => runPreviewRemake(deps, segmentIndex),
+    confirmRemake: (preview: JmRemakePreview) => runConfirmRemake(deps, preview),
+    cancelRemake: (segmentIndex: number) => runCancelRemake(deps, segmentIndex),
+    downloadSegment: (segmentIndex: number, versionNumber: number | null) =>
+      runDownloadSegment(deps, segmentIndex, versionNumber),
   }
 }
 

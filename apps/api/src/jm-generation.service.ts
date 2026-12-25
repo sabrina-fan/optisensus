@@ -3,8 +3,10 @@ import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmProjectRoute } from './jm-access.js'
 import {
   parseGenerationRefreshBody,
+  parseGenerationRemakeBody,
   parseGenerationStopBody,
   parseGenerationSubmitBody,
+  parseRemakePreviewQuery,
 } from './jm/generation-policy.js'
 import {
   readGeneration as readGenerationOp,
@@ -12,6 +14,7 @@ import {
   stopGeneration as stopGenerationOp,
   submitGeneration as submitGenerationOp,
 } from './jm/generation.ops.js'
+import { previewRemake as previewRemakeOp } from './jm/generation-remake.js'
 import { parseJm } from './jm/policy.js'
 
 @Injectable()
@@ -29,7 +32,7 @@ export class JmGenerationService {
     const action = 'submit_jm_generation'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseGenerationSubmitBody(body))
-      const result = await submitGenerationOp(deps, context, taskId, 'generate', input)
+      const result = await submitGenerationOp(deps, context, taskId, { mode: 'generate', input })
       this.access.audit(action, context, {
         taskId,
         segmentIndex: input.segmentIndex,
@@ -45,7 +48,41 @@ export class JmGenerationService {
     const action = 'replace_jm_generation'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseGenerationSubmitBody(body))
-      const result = await submitGenerationOp(deps, context, taskId, 'replace', input)
+      const result = await submitGenerationOp(deps, context, taskId, { mode: 'replace', input })
+      this.access.audit(action, context, {
+        taskId,
+        segmentIndex: input.segmentIndex,
+        attemptId: result.attempt.attemptId,
+        replayed: result.replayed,
+        status: result.attempt.status,
+      })
+      return { status: 200, body: { status: 'ok', ...result } }
+    })
+  }
+
+  async previewRemake(route: JmProjectRoute, taskId: string, query: unknown): Promise<AccessResult> {
+    const action = 'preview_jm_remake'
+    return this.access.withProjectScope(route, action, false, async (context, deps) => {
+      const input = parseJm(parseRemakePreviewQuery(query))
+      const result = await previewRemakeOp(deps, context, taskId, input.segmentIndex)
+      this.access.audit(action, context, {
+        taskId,
+        segmentIndex: input.segmentIndex,
+        eligible: result.preview.eligible,
+      })
+      return { status: 200, body: { status: 'ok', ...result } }
+    })
+  }
+
+  async remakeGeneration(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+    const action = 'remake_jm_generation'
+    return this.access.withProjectScope(route, action, true, async (context, deps) => {
+      const input = parseJm(parseGenerationRemakeBody(body))
+      const result = await submitGenerationOp(deps, context, taskId, {
+        mode: 'replace',
+        input,
+        previewSignature: input.previewSignature,
+      })
       this.access.audit(action, context, {
         taskId,
         segmentIndex: input.segmentIndex,

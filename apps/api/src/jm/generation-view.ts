@@ -31,6 +31,7 @@ export type JmGenerationAttemptView = {
   invocationId: string | null
   providerRequestId: string | null
   idempotencyKey: string
+  reservedAmount: number | null
   errorCode: string | null
   errorMessage: string | null
   stopRequested: boolean
@@ -108,6 +109,7 @@ export function attemptView(record: JmGenerationRecord): JmGenerationAttemptView
     invocationId: record.invocationId,
     providerRequestId: record.providerRequestId,
     idempotencyKey: record.idempotencyKey,
+    reservedAmount: record.reservedAmount,
     errorCode: record.errorCode,
     errorMessage: record.errorMessage,
     stopRequested: record.stopRequested,

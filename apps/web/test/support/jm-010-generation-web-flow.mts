@@ -164,7 +164,13 @@ export type BudgetSummary = {
   actual_spent_total: number
   reserved_total: number
   account: { settled_amount: number; reserved_amount: number } | null
-  requests: { status: string; segment_index: number; measured_quantity: number; settled_amount: number }[]
+  requests: {
+    status: string
+    segment_index: number
+    measured_quantity: number
+    settled_amount: number
+    reserved_amount: number
+  }[]
   reconciliation: { balanced: boolean }
 }
 
@@ -183,6 +189,9 @@ export type SegmentVersionSummary = {
   versionId: string
   segmentIndex: number
   versionNumber: number
+  fileName: string
+  sha256: string
+  byteSize: number
   isActive: boolean
   confirmation: { versionId: string } | null
 }

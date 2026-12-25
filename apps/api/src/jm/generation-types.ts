@@ -70,6 +70,12 @@ export type JmGenerationArtifact = {
   durationMs: number | null
 }
 
+export type JmGenerationOrigin = {
+  ownerNamespace: string
+  actorId: string
+  projectId: string
+}
+
 export type JmGenerationRecord = {
   attemptId: string
   segmentIndex: number
@@ -77,6 +83,8 @@ export type JmGenerationRecord = {
   mode: JmGenerationMode
   idempotencyKey: string
   requestDigest: string
+  origin: JmGenerationOrigin | null
+  reservedAmount: number | null
   status: JmGenerationAttemptStatus
   baseVersionId: string | null
   profileKey: string
@@ -230,6 +238,42 @@ function stoppedField(value: unknown, label: string): string | null {
   return value
 }
 
+function validGenerationOrigin(value: unknown): value is JmGenerationOrigin {
+  return (
+    isObject(value) &&
+    validString(value.ownerNamespace) &&
+    validString(value.actorId) &&
+    validString(value.projectId)
+  )
+}
+
+function storedOrigin(originRaw: unknown): JmGenerationOrigin | null {
+  if (originRaw === undefined || originRaw === null) return null
+  if (!validGenerationOrigin(originRaw)) throw new Error('JM 生成记录来源损坏')
+  return {
+    ownerNamespace: originRaw.ownerNamespace,
+    actorId: originRaw.actorId,
+    projectId: originRaw.projectId,
+  }
+}
+
+function storedReservedAmount(reserved: unknown): number | null {
+  if (reserved === undefined || reserved === null) return null
+  if (typeof reserved !== 'number' || !Number.isSafeInteger(reserved) || reserved < 0) {
+    throw new Error('JM 生成预留金额损坏')
+  }
+  return reserved
+}
+
+function normalizeStoredRecord(record: JmGenerationRecord): JmGenerationRecord {
+  const raw = record as JmGenerationRecord & { origin?: unknown; reservedAmount?: unknown }
+  return {
+    ...record,
+    origin: storedOrigin(raw.origin),
+    reservedAmount: storedReservedAmount(raw.reservedAmount),
+  }
+}
+
 export function storedGenerationState(raw: unknown): JmGenerationState | null {
   if (raw === null || raw === undefined) return null
   if (!isObject(raw)) throw new Error('JM 生成状态损坏')
@@ -238,6 +282,6 @@ export function storedGenerationState(raw: unknown): JmGenerationState | null {
   return {
     stoppedAt: stoppedField(raw.stoppedAt, '停止状态'),
     stopReason: stoppedField(raw.stopReason, '停止原因'),
-    records: records as JmGenerationRecord[],
+    records: records.map(normalizeStoredRecord),
   }
 }

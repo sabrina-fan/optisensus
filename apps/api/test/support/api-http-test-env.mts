@@ -34,6 +34,7 @@ export type ApiHttpTestEnvironment = {
   space: TestSpace
   running: RunningProcess
   base: string
+  restart(): Promise<void>
   stop(): Promise<void>
 }
 
@@ -183,6 +184,87 @@ async function stopEnvironment(parts: EnvironmentParts): Promise<void> {
   }
 }
 
+type ApiResources = {
+  running: RunningProcess
+  base: string
+}
+
+type ApiStarter = (label: string) => Promise<ApiResources>
+
+function apiStarter(
+  space: TestSpace,
+  options: ApiHttpTestOptions,
+  platformUrl: string,
+  previewEnv: ReturnType<typeof previewEnvOf>,
+): ApiStarter {
+  return async (label: string) => {
+    const started = await startOnFreePort({
+      args: [apiEntry],
+      cwd: root,
+      env: (port) =>
+        apiEnv(port, {
+          env: space.runtimeEnv,
+          platformUrl,
+          draftAuthorizationTtlSeconds: options.draftAuthorizationTtlSeconds,
+          previewEnv,
+          extraEnv: options.extraEnv,
+        }),
+      health: (port) => `http://127.0.0.1:${port}/health`,
+      label,
+    })
+    return { running: started.running, base: `http://127.0.0.1:${started.port}` }
+  }
+}
+
+type EnvironmentAssembly = {
+  platform: AssetsPlatformStub
+  simulator: Mp003Simulator | undefined
+  modelsSimulator: Mp005Simulator | undefined
+  previewCacheDir: string | undefined
+  container: TestPostgres
+  space: TestSpace
+  resources: ApiResources
+  startApi: ApiStarter
+  gateway: PlatformGateway | undefined
+  label: string
+}
+
+function assembleEnvironment(input: EnvironmentAssembly): ApiHttpTestEnvironment {
+  const { platform, simulator, modelsSimulator, previewCacheDir, container, space, resources, startApi } =
+    input
+  return {
+    platform,
+    ...(simulator === undefined ? {} : { simulator }),
+    ...(modelsSimulator === undefined ? {} : { modelsSimulator }),
+    ...(previewCacheDir === undefined ? {} : { previewCacheDir }),
+    container,
+    space,
+    get running() {
+      return resources.running
+    },
+    get base() {
+      return resources.base
+    },
+    async restart() {
+      const previous = resources.running
+      await previous.stop()
+      const next = await startApi(`${input.label} 重启`)
+      resources.running = next.running
+      resources.base = next.base
+    },
+    stop: () =>
+      stopEnvironment({
+        started: resources.running,
+        gateway: input.gateway,
+        container,
+        simulator,
+        modelsSimulator,
+        platform,
+        previewCacheDir,
+      }),
+  }
+}
+
 export async function startApiHttpTestEnvironment(
   options: ApiHttpTestOptions,
 ): Promise<ApiHttpTestEnvironment> {
@@ -208,38 +290,19 @@ export async function startApiHttpTestEnvironment(
     batch: syntheticBatch(options.batch),
   })
   const previewEnv = previewEnvOf(options, previewCacheDir)
-  const started = await startOnFreePort({
-    args: [apiEntry],
-    cwd: root,
-    env: (port) =>
-      apiEnv(port, {
-        env: space.runtimeEnv,
-        platformUrl: gateway?.url ?? platform.url,
-        draftAuthorizationTtlSeconds: options.draftAuthorizationTtlSeconds,
-        previewEnv,
-        extraEnv: options.extraEnv,
-      }),
-    health: (port) => `http://127.0.0.1:${port}/health`,
-    label: options.label,
-  })
-  return {
+  const platformUrl = gateway?.url ?? platform.url
+  const startApi = apiStarter(space, options, platformUrl, previewEnv)
+  const resources = { ...(await startApi(options.label)) }
+  return assembleEnvironment({
     platform,
-    ...(simulator === undefined ? {} : { simulator }),
-    ...(modelsSimulator === undefined ? {} : { modelsSimulator }),
-    ...(previewCacheDir === undefined ? {} : { previewCacheDir }),
+    simulator,
+    modelsSimulator,
+    previewCacheDir,
     container,
     space,
-    running: started.running,
-    base: `http://127.0.0.1:${started.port}`,
-    stop: () =>
-      stopEnvironment({
-        started: started.running,
-        gateway,
-        container,
-        simulator,
-        modelsSimulator,
-        platform,
-        previewCacheDir,
-      }),
-  }
+    resources,
+    startApi,
+    gateway,
+    label: options.label,
+  })
 }
