@@ -10,6 +10,7 @@ import {
   type ObservabilityScope,
 } from './observability-records.js'
 import { ObservabilityDatabaseService } from './observability-database.service.js'
+import { AgentEvaluationDatabaseService } from './agent-evaluation/database.service.js'
 import type { ObservabilityStore } from './observability-store.js'
 import { isTerminalTaskStatus } from './task-records.js'
 import { TaskDatabaseService } from './task-database.service.js'
@@ -151,6 +152,7 @@ export class ObservabilityService {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(ObservabilityDatabaseService) private readonly database: ObservabilityDatabaseService,
     @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
+    @Inject(AgentEvaluationDatabaseService) private readonly evaluations: AgentEvaluationDatabaseService,
   ) {}
 
   private async authorize(
@@ -326,6 +328,11 @@ export class ObservabilityService {
         requests: summarize(requestRows),
         externalRequests: summarize(externalRows),
         taskQueue: await this.taskQueue(scope, parsed.projectId),
+        agentEvaluation: await this.evaluations.metrics({
+          workspaceId: scope.workspaceId,
+          ownerNamespace: scope.ownerNamespace,
+          workbench: scope.workbench,
+        }),
       },
     }
   }

@@ -80,6 +80,9 @@ export type BusinessModels = {
   canvasAssistantGrant: RecordDelegate
   canvasAssistantChange: RecordDelegate
   canvasAssistantAudit: RecordDelegate
+  agentEvaluationBatch: RecordDelegate
+  agentEvaluationCase: RecordDelegate
+  agentEvaluationRecord: RecordDelegate
   promptCategory: RecordDelegate
   promptEntry: RecordDelegate
   promptGenerationSnapshot: RecordDelegate

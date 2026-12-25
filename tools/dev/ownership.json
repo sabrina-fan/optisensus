@@ -575,6 +575,27 @@
       "role": "observability_app"
     },
     {
+      "owner": "platform/observability",
+      "schema": "business",
+      "table": "agent_evaluation_batches",
+      "model": "agentEvaluationBatch",
+      "role": "observability_app"
+    },
+    {
+      "owner": "platform/observability",
+      "schema": "business",
+      "table": "agent_evaluation_cases",
+      "model": "agentEvaluationCase",
+      "role": "observability_app"
+    },
+    {
+      "owner": "platform/observability",
+      "schema": "business",
+      "table": "agent_evaluation_records",
+      "model": "agentEvaluationRecord",
+      "role": "observability_app"
+    },
+    {
       "owner": "platform/jm",
       "schema": "business",
       "table": "jm_libraries",
@@ -902,7 +923,8 @@
       "apps/api/src/gallery-store.ts"
     ],
     "platform/observability": [
-      "apps/api/src/observability-store.ts"
+      "apps/api/src/observability-store.ts",
+      "apps/api/src/agent-evaluation-store/"
     ],
     "platform/jm": [
       "apps/api/src/jm-store.ts",
@@ -955,7 +977,8 @@
       "infrastructure/database/src/fixture-edit-approval.mts",
       "infrastructure/database/src/fixture-edit-revision.mts",
       "infrastructure/database/src/fixture-workspace.mts",
-      "infrastructure/database/src/fixture-popost.mts"
+      "infrastructure/database/src/fixture-popost.mts",
+      "infrastructure/database/src/fixture-agent-evaluation.mts"
     ],
     "test": [
       "infrastructure/database/support/",

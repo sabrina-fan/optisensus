@@ -46,6 +46,8 @@ export type ModelHarness = {
   addViewer(sc: ModelScenario): Promise<ActiveAccount>
   addMember(sc: ModelScenario): Promise<ActiveAccount>
   output(): string
+  setEnv(updates: Record<string, string | undefined>): void
+  restart(): Promise<void>
   request(path: string, options?: RequestOptions): Promise<ApiResponse>
   api(sc: ModelScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>
   close(): Promise<void>
@@ -64,10 +66,29 @@ function projectModelsPath(sc: ModelScenario, projectId: string, suffix = ''): s
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/projects/${projectId}/models${suffix}`
 }
 
-function apiEnv(space: TestSpace, port: number, platformUrl: string): NodeJS.ProcessEnv {
+type ExtraEnv = Record<string, string | undefined>
+
+function extraEnvOf(extraEnv: ExtraEnv): Record<string, string | undefined> {
+  const result: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(extraEnv)) {
+    if (value !== undefined) result[key] = value
+  }
+  return result
+}
+
+function apiEnv(
+  space: TestSpace,
+  port: number,
+  platformUrl: string,
+  extraEnv: ExtraEnv = {},
+): NodeJS.ProcessEnv {
   const env = space.runtimeEnv
+  const inherited: Record<string, string | undefined> = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('OPTISENSUS_AGENT_EVALUATION_')),
+  )
   return {
-    ...process.env,
+    ...inherited,
+    ...extraEnvOf(extraEnv),
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
@@ -126,18 +147,42 @@ type HarnessResources = {
   readonly simulator: Mp005Simulator
   readonly container: TestPostgres
   readonly space: TestSpace
+  readonly extraEnv: ExtraEnv
+  readonly outputs: string[]
   running: RunningProcess | undefined
   base: string
 }
 
+function outputOf(resources: HarnessResources): string {
+  return [...resources.outputs, resources.running?.output() ?? ''].join('\n')
+}
+
+async function startApi(
+  space: TestSpace,
+  simulator: Mp005Simulator,
+  extraEnv: ExtraEnv,
+): Promise<{ running: RunningProcess; base: string }> {
+  const started = await startOnFreePort({
+    args: [apiEntry],
+    cwd: root,
+    env: (port) => apiEnv(space, port, simulator.url, extraEnv),
+    health: (port) => `http://127.0.0.1:${port}/health`,
+    label: '模型 API',
+  })
+  return { running: started.running, base: `http://127.0.0.1:${started.port}` }
+}
+
 function harnessContext(resources: HarnessResources): PermissionContext {
   return {
-    client: createApiClient(resources.base),
+    client: {
+      request: (path, options) => createApiClient(resources.base).request(path, options),
+      sessionFrom: (response, name) => createApiClient(resources.base).sessionFrom(response, name),
+    },
     authUrl: resources.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
     identityUrl: resources.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
     identity: { ...identityConfig, environment: 'test' },
     probes: [],
-    output: () => resources.running?.output() ?? '',
+    output: () => outputOf(resources),
     adminToken,
     sessionSecret,
     privatePem,
@@ -165,7 +210,7 @@ async function addScenarioAccount(
   return account
 }
 
-async function bootHarnessResources(): Promise<HarnessResources> {
+async function bootHarnessResources(extraEnv: ExtraEnv = {}): Promise<HarnessResources> {
   const simulator = await startMp005Simulator({
     clientId: identityConfig.clientId,
     tenantId: identityConfig.tenantId,
@@ -188,19 +233,15 @@ async function bootHarnessResources(): Promise<HarnessResources> {
       passwords: createRolePasswords(),
       batch: syntheticBatch('models'),
     })
-    const started = await startOnFreePort({
-      args: [apiEntry],
-      cwd: root,
-      env: (port) => apiEnv(space, port, simulator.url),
-      health: (port) => `http://127.0.0.1:${port}/health`,
-      label: '模型 API',
-    })
+    const started = await startApi(space, simulator, extraEnv)
     return {
       simulator,
       container,
       space,
+      extraEnv: { ...extraEnv },
+      outputs: [],
       running: started.running,
-      base: `http://127.0.0.1:${started.port}`,
+      base: started.base,
     }
   } catch (error) {
     await container.stop().catch(() => undefined)
@@ -223,7 +264,22 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
     createProject: (sc, name = '模型测试项目') => createNamedProject(context, sc.group, name),
     addViewer: (sc) => addScenarioAccount(context, sc, 'viewer'),
     addMember: (sc) => addScenarioAccount(context, sc, 'member'),
-    output: () => resources.running?.output() ?? '',
+    output: () => outputOf(resources),
+    setEnv(updates) {
+      Object.assign(resources.extraEnv, updates)
+    },
+    async restart() {
+      const previous = resources.running
+      if (previous !== undefined) {
+        const text = previous.output()
+        if (text.length > 0) resources.outputs.push(text)
+        await previous.stop()
+        resources.running = undefined
+      }
+      const started = await startApi(resources.space, resources.simulator, resources.extraEnv)
+      resources.running = started.running
+      resources.base = started.base
+    },
     request: (path, options) => client().request(path, options),
     api: (sc, suffix, options = {}) =>
       client().request(modelsPath(sc, suffix), {
@@ -238,8 +294,8 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
   }
 }
 
-export async function startModelHarness(): Promise<ModelHarness> {
-  return harnessFrom(await bootHarnessResources())
+export async function startModelHarness(options: { extraEnv?: ExtraEnv } = {}): Promise<ModelHarness> {
+  return harnessFrom(await bootHarnessResources(options.extraEnv))
 }
 
 export { modelsPath, projectModelsPath }

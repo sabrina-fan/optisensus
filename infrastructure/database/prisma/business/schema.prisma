@@ -2630,3 +2630,85 @@ model ProjectEditPatch {
   @@map("project_edit_patches")
   @@schema("business")
 }
+
+model AgentEvaluationBatch {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  userId          String   @map("user_id")
+  name            String
+  purpose         String
+  profileKey      String   @map("profile_key")
+  parameters      Json
+  allowedTools    Json     @map("allowed_tools")
+  allowedNodeIds  Json     @map("allowed_node_ids")
+  exportApproved  Boolean  @map("export_approved")
+  caseCount       Int      @map("case_count")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, userId, createdAt], map: "agent_evaluation_batches_scope_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, createdAt], map: "agent_evaluation_batches_metrics_idx")
+  @@map("agent_evaluation_batches")
+  @@schema("business")
+}
+
+model AgentEvaluationCase {
+  id              String   @id
+  batchId         String   @map("batch_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  userId          String   @map("user_id")
+  caseKey         String   @map("case_key")
+  messages        Json
+  criteria        String?
+  document        Json?
+  contentApproved Boolean  @map("content_approved")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([batchId, caseKey])
+  @@index([workspaceId, ownerNamespace, workbench, userId, batchId], map: "agent_evaluation_cases_scope_batch_idx")
+  @@map("agent_evaluation_cases")
+  @@schema("business")
+}
+
+model AgentEvaluationRecord {
+  id                     String    @id
+  batchId                String    @map("batch_id")
+  caseKey                String    @map("case_key")
+  workspaceId            String    @map("workspace_id")
+  ownerNamespace         String    @map("owner_namespace")
+  workbench              String
+  userId                 String    @map("user_id")
+  traceId                String    @map("trace_id")
+  invocationId           String?   @map("invocation_id")
+  recordStatus           String    @map("record_status")
+  errorCode              String?   @map("error_code")
+  sample                 Json
+  criteria               String?
+  reply                  String
+  toolEvidence           Json      @map("tool_evidence")
+  versions               Json
+  usage                  Json
+  reviewVerdict          String?   @map("review_verdict")
+  reviewScore            Int?      @map("review_score")
+  reviewComment          String?   @map("review_comment")
+  reviewedAt             DateTime? @map("reviewed_at")
+  reviewRevision         Int       @default(0) @map("review_revision")
+  exportStatus           String    @default("pending") @map("export_status")
+  exportAttempts         Int       @default(0) @map("export_attempts")
+  lastExportError        String?   @map("last_export_error")
+  exportedAt             DateTime? @map("exported_at")
+  baseExported           Boolean   @default(false) @map("base_exported")
+  exportedReviewRevision Int       @default(0) @map("exported_review_revision")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  @@unique([batchId, caseKey])
+  @@index([workspaceId, ownerNamespace, workbench, userId, batchId], map: "agent_evaluation_records_scope_batch_idx")
+  @@index([workspaceId, ownerNamespace, workbench, exportStatus], map: "agent_evaluation_records_metrics_idx")
+  @@map("agent_evaluation_records")
+  @@schema("business")
+}

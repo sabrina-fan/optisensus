@@ -55,8 +55,8 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
   assert.doesNotThrow(() => validateRealTableRegistry(current, evidence()))
-  assert.equal(current.tables.length, 118)
-  assert.equal(OWNERSHIP.length, 118)
+  assert.equal(current.tables.length, 121)
+  assert.equal(OWNERSHIP.length, 121)
   const owners = [...new Set(current.tables.map((row) => row.owner))].sort()
   assert.deepEqual(owners, [
     'platform/assets',

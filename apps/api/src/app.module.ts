@@ -170,6 +170,9 @@ import { ObservabilityDatabaseService } from './observability-database.service.j
 import { ObservabilityInterceptor } from './observability.interceptor.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { ObservabilityService } from './observability.service.js'
+import { AgentEvaluationController } from './agent-evaluation/controller.js'
+import { AgentEvaluationDatabaseService } from './agent-evaluation/database.service.js'
+import { AgentEvaluationService } from './agent-evaluation/http.service.js'
 import { RenderSandboxController } from './render-sandbox.controller.js'
 import { RenderSandboxService } from './render-sandbox.service.js'
 import { PersonalAssetsController } from './personal-assets/controller.js'
@@ -240,6 +243,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ScriptPairingController,
     ScriptVideoController,
     PopostController,
+    AgentEvaluationController,
   ],
   providers: [
     IdentityService,
@@ -312,6 +316,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     UsageService,
     ObservabilityDatabaseService,
     ObservabilityRecorder,
+    AgentEvaluationDatabaseService,
+    AgentEvaluationService,
     ObservabilityService,
     JmDatabaseService,
     JmAccess,

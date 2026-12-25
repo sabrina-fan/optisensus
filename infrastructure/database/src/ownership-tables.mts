@@ -18,6 +18,7 @@ import { DEPTH_OWNERSHIP } from './depth-ownership.mts'
 import { JM_OWNERSHIP } from './roles-jm.mts'
 import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
+import { AGENT_EVALUATION_OWNERSHIP } from './agent-evaluation-ownership.mts'
 
 export const OWNERSHIP: readonly OwnedTable[] = [
   ...AUTH_OWNERSHIP,
@@ -343,4 +344,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...MANUSCRIPT_OWNERSHIP,
   ...SCRIPT_VIDEO_OWNERSHIP,
   ...POPOST_OWNERSHIP,
+  ...AGENT_EVALUATION_OWNERSHIP,
 ]

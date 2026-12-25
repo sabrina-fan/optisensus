@@ -45,7 +45,7 @@ export type AssistantRunDeps = {
   readonly auditSafe: (entry: AssistantAuditInput) => Promise<void>
 }
 
-type ParsedOutput = { text: string; toolCalls: AssistantToolCall[] }
+export type ParsedOutput = { text: string; toolCalls: AssistantToolCall[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -65,7 +65,7 @@ function parseToolCall(value: unknown): AssistantToolCall | undefined {
   return { id: value.id, name: value.name, arguments: value.arguments }
 }
 
-function parseInvocationOutput(output: unknown): ParsedOutput | undefined {
+export function parseInvocationOutput(output: unknown): ParsedOutput | undefined {
   if (!isRecord(output)) return undefined
   if (typeof output.text !== 'string' || output.text.length > 20_000) return undefined
   if (output.toolCalls === undefined) return { text: output.text, toolCalls: [] }
