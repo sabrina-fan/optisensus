@@ -916,7 +916,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 **已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://<中台内网IP>:4000`，`PLATFORM_API_HOST` 不得设为 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 `TC_PLATFORM_BASE_URL` 写为 `https://airesp.tongchongpet.cn/platform-api`。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://<中台内网IP>:4000`，`PLATFORM_API_HOST` 不得设为 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 `TC_PLATFORM_BASE_URL` 写为 `https://airesp.tongchongpet.cn/platform-api`。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
 
 HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。接入前，`platform-api` 必须支持公开基础地址 `https://airesp.tongchongpet.cn/platform-api`，或可信的 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix`。当前绝对地址生成逻辑返回 `http://${Host}`，只增加 Nginx 路径重写会产生错误协议或丢失前缀；实时语音 WebSocket 也必须按该前缀生成 `wss://` 地址。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
 
@@ -929,7 +929,7 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 
 ### 本地怎么启动与切换
 
-1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 `127.0.0.1:4000`。正式联调前按本章改为中台内网 IP 或受控 `0.0.0.0:4000`，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。
+1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 `127.0.0.1:4000`。正式联调前按本章改为 `tc-agent-runtime` 服务器内网 IP，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。
 2. 两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 `TC_PLATFORM_BASE_URL=http://127.0.0.1:4000` 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 `127.0.0.1` 作为跨机入口。
 3. 调远端时，本地无需启动中台。业务端改为 `https://airesp.tongchongpet.cn/platform-api` 和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
 4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务版本、就绪、授权、测试存储与无付费样片联调由 `pnpm test:integration run` 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 `pnpm test:integration --help`。
@@ -940,7 +940,7 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 |---|---|
 | 1　域名与证书 | 复用 `airesp.tongchongpet.cn` 的现有 DNS、443 端口和有效 TLS 证书。BoomAI 的 `/api/agents/...` 与其他既有路由保持不变，不新增子域名或证书 |
 | 2　路径前缀与 Nginx | 在既有 443 站点增加独立的 `/platform-api/` 路由，去掉前缀后代理到 `http://<中台内网IP>:4000`，不得占用 `/api/` 等既有路径。保留 `Host` 与 `X-Forwarded-*`，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径 |
-| 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为中台服务器内网 IP。若使用 `0.0.0.0`，云安全组和宿主防火墙必须只允许公司内网访问 4000。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
+| 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为 `tc-agent-runtime` 服务器内网 IP，不使用 `127.0.0.1`。4000 端口仅允许公司内网访问。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
 | 4　请求与执行超时 | 不设置过短超时。当前 `PLATFORM_EXECUTION_TIMEOUT_MS` 上限为 600000 毫秒，远端联调设为 600000。Nginx `proxy_connect_timeout` 设为 10 秒，只控制建连，`proxy_read_timeout` 与 `proxy_send_timeout` 至少设为 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单 |
 | 5　鉴权与验证 | 从开发机和 Optisensus 服务器验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、`/ready`、无凭据请求返回 401 或 403、带前缀的绝对地址和 `wss://` 地址、授权范围与命名空间隔离。确认 BoomAI 原有接口和 SCRM 未受影响，且公网无法访问 4000。记录两仓版本与 `traceId` |
 | 6　临时通道 | 正式入口尚未就绪时，可临时使用已授权的 SSH 隧道访问中台内网监听地址。该方式只用于排错，不作为 ENG-ENV、跨机取帧或正式验收入口 |

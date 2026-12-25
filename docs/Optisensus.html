@@ -2046,7 +2046,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </ol>
 <p><strong>实例 · 即梦单段重做 JM-012</strong>　Optisensus 在一个业务事务中登记新尝试、额度预留、素材引用与 Outbox。业务 Worker 经 MP-005 按幂等键提交，核对项目授权、参考版本和当段预算。记录可核验的供应商任务号或生成记录及用量，无法定位时转待核对。业务 Worker 主动核对结果，校验 COS 产物后登记新版本并结算。是否替换原段、人工复核和继续拼接由即梦工作台决定。结果不明只查原单。</p>
 </section><section id="s17"><h2><small>17</small>两仓联调与单台中台部署</h2><p><strong>已确认使用 <code>tc-agent-runtime</code> 现有中台服务器。</strong> 在本机 <code>.env</code> 的 <code>TC_PLATFORM_SERVER_IP</code> 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。</p>
-<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。2026-12-25 负责人确认，<strong>本次 Optisensus 不使用 Tailscale</strong>，复用 BoomAI 调用 <code>tc-agent-runtime</code> 的同一 HTTPS 域名 <code>https://airesp.tongchongpet.cn</code>、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 <code>ASSISTANT_TC_BASE_URL</code> 为 <code>https://airesp.tongchongpet.cn</code>，实际路径是 <code>/api/agents/commerce-seller/stream</code> 与 <code>/api/agents/followup-suggester/generate</code>，继续转发到既有服务。独立 <code>platform-api</code> 使用不冲突的 <code>/platform-api/</code> 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 <code>http://&lt;中台内网IP&gt;:4000</code>，<code>PLATFORM_API_HOST</code> 不得设为 <code>127.0.0.1</code>。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 <code>TC_PLATFORM_BASE_URL</code> 写为 <code>https://airesp.tongchongpet.cn/platform-api</code>。</p>
+<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。2026-12-25 负责人确认，<strong>本次 Optisensus 不使用 Tailscale</strong>，复用 BoomAI 调用 <code>tc-agent-runtime</code> 的同一 HTTPS 域名 <code>https://airesp.tongchongpet.cn</code>、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 <code>ASSISTANT_TC_BASE_URL</code> 为 <code>https://airesp.tongchongpet.cn</code>，实际路径是 <code>/api/agents/commerce-seller/stream</code> 与 <code>/api/agents/followup-suggester/generate</code>，继续转发到既有服务。独立 <code>platform-api</code> 使用不冲突的 <code>/platform-api/</code> 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 <code>http://&lt;中台内网IP&gt;:4000</code>，<code>PLATFORM_API_HOST</code> 不得设为 <code>127.0.0.1</code>。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 <code>TC_PLATFORM_BASE_URL</code> 写为 <code>https://airesp.tongchongpet.cn/platform-api</code>。完整决策、两台服务器内网 IP 用途和后续复核条件见 <a href="adr/0005-platform-network.md">ADR 0005</a>。</p>
 <p>HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 <code>issuer</code>、<code>audience</code>、<code>clientId</code>、<code>tenantId</code>、<code>ownerNamespace</code>、<code>scope</code> 和有效期。Nginx 只开放 <code>/platform-api/</code> 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。接入前，<code>platform-api</code> 必须支持公开基础地址 <code>https://airesp.tongchongpet.cn/platform-api</code>，或可信的 <code>X-Forwarded-Proto</code>、<code>X-Forwarded-Host</code>、<code>X-Forwarded-Prefix</code>。当前绝对地址生成逻辑返回 <code>http://${Host}</code>，只增加 Nginx 路径重写会产生错误协议或丢失前缀；实时语音 WebSocket 也必须按该前缀生成 <code>wss://</code> 地址。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。</p>
 <table>
 <thead>
@@ -2086,7 +2086,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </table>
 <h3>本地怎么启动与切换</h3>
 <ol>
-<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 <code>127.0.0.1:4000</code>。正式联调前按本章改为中台内网 IP 或受控 <code>0.0.0.0:4000</code>，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。</li>
+<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 <code>127.0.0.1:4000</code>。正式联调前按本章改为 <code>tc-agent-runtime</code> 服务器内网 IP，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。</li>
 <li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 <code>127.0.0.1</code> 作为跨机入口。</li>
 <li>调远端时，本地无需启动中台。业务端改为 <code>https://airesp.tongchongpet.cn/platform-api</code> 和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
 <li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务版本、就绪、授权、测试存储与无付费样片联调由 <code>pnpm test:integration run</code> 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 <code>pnpm test:integration --help</code>。</li>
@@ -2110,7 +2110,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </tr>
 <tr>
 <td>3　非回环监听与网络</td>
-<td>将 <code>PLATFORM_API_HOST</code> 设置为中台服务器内网 IP。若使用 <code>0.0.0.0</code>，云安全组和宿主防火墙必须只允许公司内网访问 4000。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单</td>
+<td>将 <code>PLATFORM_API_HOST</code> 设置为 <code>tc-agent-runtime</code> 服务器内网 IP，不使用 <code>127.0.0.1</code>。4000 端口仅允许公司内网访问。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单</td>
 </tr>
 <tr>
 <td>4　请求与执行超时</td>
