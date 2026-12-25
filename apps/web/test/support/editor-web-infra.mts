@@ -27,7 +27,12 @@ import {
   type AssetsPlatformStub,
 } from '../../../api/test/support/assets-platform-stub.mts'
 import { startMp003Simulator, type Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
-import { startPlatformGateway, type PlatformGateway } from '../../../api/test/support/platform-gateway.mts'
+import { startMp005Simulator, type Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
+import {
+  startPlatformGateway,
+  type PlatformGateway,
+  type PlatformGatewayRoute,
+} from '../../../api/test/support/platform-gateway.mts'
 import {
   adminToken,
   apiEntry,
@@ -49,6 +54,7 @@ export type EditorRuntime = {
   web: Started
   platform: AssetsPlatformStub
   simulator: Mp003Simulator
+  speechSimulator?: Mp005Simulator
   gateway: PlatformGateway
   container: TestPostgres
   cacheDir: string
@@ -291,6 +297,7 @@ type CloseParts = {
   api?: Started | undefined
   gateway?: PlatformGateway | undefined
   simulator?: Mp003Simulator | undefined
+  speechSimulator?: Mp005Simulator | undefined
   platform?: AssetsPlatformStub | undefined
   container?: TestPostgres | undefined
   cacheDir?: string | undefined
@@ -301,6 +308,7 @@ export async function closeParts(parts: CloseParts): Promise<void> {
   await parts.api?.process.stop().catch(() => undefined)
   await parts.gateway?.close().catch(() => undefined)
   await parts.simulator?.close().catch(() => undefined)
+  await parts.speechSimulator?.close().catch(() => undefined)
   await parts.platform?.close().catch(() => undefined)
   await parts.container?.stop().catch(() => undefined)
   if (parts.cacheDir !== undefined) {
@@ -311,23 +319,52 @@ export async function closeParts(parts: CloseParts): Promise<void> {
 type PlatformStack = {
   platform: AssetsPlatformStub
   simulator: Mp003Simulator
+  speechSimulator?: Mp005Simulator
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(readGrantTtlSeconds?: number): Promise<PlatformStack> {
+type PlatformStackOptions = {
+  readGrantTtlSeconds?: number | undefined
+  speech?: boolean | undefined
+  extraRoutes?: readonly PlatformGatewayRoute[] | undefined
+}
+
+async function startPlatformStack(options: PlatformStackOptions): Promise<PlatformStack> {
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
+    cors: true,
     partSizeBytes: 8,
-    ...(readGrantTtlSeconds === undefined ? {} : { readGrantTtlSeconds }),
+    ...(options.readGrantTtlSeconds === undefined
+      ? {}
+      : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-  const gateway = await startPlatformGateway({
-    routes: [{ prefix: '/v3/', target: simulator.url }],
-    fallback: platform.url,
-  })
-  return { platform, simulator, gateway }
+  const speechSimulator = options.speech
+    ? await startMp005Simulator({
+        clientId: identity.clientId,
+        tenantId: identity.tenantId,
+        environment: identity.environment ?? 'test',
+        keyId: identity.keyId,
+        issuer: identity.issuer,
+        audience: identity.audience,
+        publicKey: keyPair.publicKey,
+        baseScope: identity.scope,
+      })
+    : undefined
+  const routes: PlatformGatewayRoute[] = [{ prefix: '/v3/', target: simulator.url }]
+  if (speechSimulator) {
+    routes.push(
+      { prefix: '/v1/speech/', target: speechSimulator.url },
+      { prefix: '/v1/models', target: speechSimulator.url },
+    )
+  }
+  if (options.extraRoutes) routes.push(...options.extraRoutes)
+  const gateway = await startPlatformGateway({ routes, fallback: platform.url })
+  return speechSimulator === undefined
+    ? { platform, simulator, gateway }
+    : { platform, simulator, speechSimulator, gateway }
 }
 
 export type EditorRuntimeOptions = {
@@ -335,10 +372,16 @@ export type EditorRuntimeOptions = {
   extraEnv?: Record<string, string>
   apiLabel?: string
   batchLabel?: string
+  speech?: boolean
+  extraRoutes?: readonly PlatformGatewayRoute[]
 }
 
 export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Promise<EditorRuntime> {
-  const { platform, simulator, gateway } = await startPlatformStack(options.readGrantTtlSeconds)
+  const { platform, simulator, gateway, speechSimulator } = await startPlatformStack({
+    readGrantTtlSeconds: options.readGrantTtlSeconds,
+    speech: options.speech,
+    extraRoutes: options.extraRoutes,
+  })
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))
   const container = await startTestPostgres()
   let api: Started | undefined
@@ -361,9 +404,10 @@ export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Pr
       extraEnv: options.extraEnv,
     })
     web = await startWeb(webPort, api.base)
-    return { api, web, platform, simulator, gateway, container, cacheDir }
+    const base = { api, web, platform, simulator, gateway, container, cacheDir }
+    return speechSimulator === undefined ? base : { ...base, speechSimulator }
   } catch (error) {
-    await closeParts({ web, api, gateway, simulator, platform, container, cacheDir })
+    await closeParts({ web, api, gateway, simulator, speechSimulator, platform, container, cacheDir })
     throw error
   }
 }

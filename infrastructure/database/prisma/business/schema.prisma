@@ -1447,3 +1447,79 @@ model ProjectAnimationRender {
   @@map("project_animation_renders")
   @@schema("business")
 }
+
+model ProjectScriptVideo {
+  id               String    @id
+  workspaceId      String    @map("workspace_id")
+  ownerNamespace   String    @map("owner_namespace")
+  workbench        String
+  projectId        String    @map("project_id")
+  assetId          String    @map("asset_id")
+  versionId        String    @map("version_id")
+  fileName         String    @map("file_name")
+  stem             String
+  sha256           String
+  byteSize         BigInt    @map("byte_size")
+  contentType      String    @map("content_type")
+  choice           String    @default("auto")
+  scriptId         String?   @map("script_id")
+  manuscriptText   String?   @map("manuscript_text")
+  createdByUserId  String    @map("created_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  script           ProjectScriptDocument? @relation(fields: [scriptId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  drafts           ProjectScriptDraft[]
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, fileName], map: "project_script_videos_file_name_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_script_videos_scope_created_idx")
+  @@map("project_script_videos")
+  @@schema("business")
+}
+
+model ProjectScriptDocument {
+  id              String    @id
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  fileName        String    @map("file_name")
+  stem            String
+  format          String
+  content         String
+  sha256          String
+  byteSize        BigInt    @map("byte_size")
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  videos          ProjectScriptVideo[]
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, fileName], map: "project_script_documents_file_name_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_script_documents_scope_created_idx")
+  @@map("project_script_documents")
+  @@schema("business")
+}
+
+model ProjectScriptDraft {
+  id              String    @id
+  workspaceId     String    @map("workspace_id")
+  ownerNamespace  String    @map("owner_namespace")
+  workbench       String
+  projectId       String    @map("project_id")
+  videoId         String    @map("video_id")
+  transcriptionId String?   @map("transcription_id")
+  status          String    @default("generating")
+  modelJson       Json      @map("model_json")
+  originalJson    Json?     @map("original_json")
+  correctedJson   Json?     @map("corrected_json")
+  revision        Int       @default(0)
+  errorJson       Json?     @map("error_json")
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  video           ProjectScriptVideo @relation(fields: [videoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, videoId], map: "project_script_drafts_video_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_script_drafts_scope_created_idx")
+  @@map("project_script_drafts")
+  @@schema("business")
+}

@@ -1,5 +1,5 @@
-import { businessDbNull, clientForRole, type RuntimeDatabase } from './prisma.mts'
-import { OWNERSHIP, type OwnedTable } from './roles.mts'
+import { clientForRole, type RuntimeDatabase } from './prisma.mts'
+import { OWNERSHIP } from './roles.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
 import { bookFixtureRows } from './fixture-books.mts'
@@ -26,6 +26,8 @@ import { workflowFixtureRows } from './fixture-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
+import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
+import { seedRow } from './fixture-seed-row.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -45,7 +47,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof workflowFixtureRows> &
   ReturnType<typeof editingFixtureRows> &
   ReturnType<typeof remakeFixtureRows> &
-  ReturnType<typeof animationFixtureRows>
+  ReturnType<typeof animationFixtureRows> &
+  ReturnType<typeof scriptPairingFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -283,6 +286,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...editingFixtureRows(seed),
     ...remakeFixtureRows(seed),
     ...animationFixtureRows(seed),
+    ...scriptPairingFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -347,6 +351,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,
+    ...scriptPairingBatchRows(batch.business),
     'business.executor_jobs': batch.business.executorJobs,
     ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,
@@ -397,16 +402,6 @@ function seederOf(client: object, name: string): Seeder {
     throw new Error(`Prisma 客户端缺少模型委托 ${name}`)
   }
   return candidate as Seeder
-}
-
-async function seedRow(entry: OwnedTable, data: Row): Promise<Row> {
-  if (entry.schema !== 'business' || entry.table !== 'remake_frame_bases') return data
-  const dbNull = await businessDbNull()
-  return {
-    ...data,
-    ...(data.resultJson === null ? { resultJson: dbNull } : {}),
-    ...(data.errorJson === null ? { errorJson: dbNull } : {}),
-  }
 }
 
 export async function seedSyntheticBatch(db: RuntimeDatabase, batch: SyntheticBatch): Promise<void> {

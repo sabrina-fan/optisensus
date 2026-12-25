@@ -19,6 +19,7 @@ import {
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
 import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
+import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
 import { startPlatformGateway, type PlatformGateway } from './platform-gateway.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -27,6 +28,7 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 export type ApiHttpTestEnvironment = {
   platform: AssetsPlatformStub
   simulator?: Mp003Simulator
+  speech?: Mp005Simulator
   previewCacheDir?: string
   container: TestPostgres
   space: TestSpace
@@ -41,6 +43,7 @@ export type ApiHttpTestOptions = {
   readGrantTtlSeconds?: number
   draftAuthorizationTtlSeconds?: number
   media?: boolean
+  speech?: boolean
   previewWaitMs?: number
   previewLeaseTtlSeconds?: number
   previewCacheTtlSeconds?: number
@@ -111,22 +114,50 @@ function apiEnv(
 
 type MediaParts = {
   simulator: Mp003Simulator | undefined
+  speech: Mp005Simulator | undefined
   gateway: PlatformGateway | undefined
   previewCacheDir: string | undefined
 }
 
-async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string): Promise<MediaParts> {
-  if (!options.media) return { simulator: undefined, gateway: undefined, previewCacheDir: undefined }
-  const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-  const gateway = await startPlatformGateway({
-    routes: [
-      { prefix: '/v3/', target: simulator.url },
-      { prefix: '/v2/', target: simulator.url },
-    ],
-    fallback: platformUrl,
+async function startSpeechSimulator(options: ApiHttpTestOptions): Promise<Mp005Simulator | undefined> {
+  if (!options.speech) return undefined
+  return startMp005Simulator({
+    clientId: identityConfig.clientId,
+    tenantId: identityConfig.tenantId,
+    environment: 'test',
+    keyId: identityConfig.keyId,
+    issuer: identityConfig.issuer,
+    audience: identityConfig.audience,
+    publicKey,
+    baseScope: identityConfig.scope,
   })
-  const previewCacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
-  return { simulator, gateway, previewCacheDir }
+}
+
+async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string): Promise<MediaParts> {
+  if (!options.media && !options.speech) {
+    return { simulator: undefined, speech: undefined, gateway: undefined, previewCacheDir: undefined }
+  }
+  const simulator = options.media ? await startMp003Simulator({ allowLoopbackHttpGrants: true }) : undefined
+  const speech = await startSpeechSimulator(options)
+  const routes = [
+    ...(simulator === undefined
+      ? []
+      : [
+          { prefix: '/v3/', target: simulator.url },
+          { prefix: '/v2/', target: simulator.url },
+        ]),
+    ...(speech === undefined
+      ? []
+      : [
+          { prefix: '/v1/speech/', target: speech.url },
+          { prefix: '/v1/models', target: speech.url },
+        ]),
+  ]
+  const gateway = await startPlatformGateway({ routes, fallback: platformUrl })
+  const previewCacheDir = options.media
+    ? await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
+    : undefined
+  return { simulator, speech, gateway, previewCacheDir }
 }
 
 export async function startApiHttpTestEnvironment(
@@ -141,7 +172,7 @@ export async function startApiHttpTestEnvironment(
       ? {}
       : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
-  const { simulator, gateway, previewCacheDir } = await startMediaParts(options, platform.url)
+  const { simulator, speech, gateway, previewCacheDir } = await startMediaParts(options, platform.url)
   const container = await startTestPostgres()
   const passwords: RolePasswords = createRolePasswords()
   const space = await provisionTestSpace({
@@ -168,6 +199,7 @@ export async function startApiHttpTestEnvironment(
   return {
     platform,
     ...(simulator === undefined ? {} : { simulator }),
+    ...(speech === undefined ? {} : { speech }),
     ...(previewCacheDir === undefined ? {} : { previewCacheDir }),
     container,
     space,
@@ -178,6 +210,7 @@ export async function startApiHttpTestEnvironment(
       await gateway?.close().catch(() => undefined)
       await container.stop().catch(() => undefined)
       await simulator?.close().catch(() => undefined)
+      await speech?.close().catch(() => undefined)
       await platform.close().catch(() => undefined)
       if (previewCacheDir !== undefined) {
         await rm(previewCacheDir, { recursive: true, force: true }).catch(() => undefined)
