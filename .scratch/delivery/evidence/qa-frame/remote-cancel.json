@@ -1,0 +1,459 @@
+{
+  "generatedAt": "2026-12-25T19:07:55.419Z",
+  "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "storageBoundary": "remote platform-api with local COS filesystem simulator directory (not real COS)",
+  "namespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+  "scopeHash": "6d90c7a92df7515aee07b6bd9c5c7793",
+  "upload": {
+    "assetId": "ast_05716a38-d085-41d1-9a9b-a315df16b583",
+    "versionId": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+    "byteSize": 126117,
+    "uploadId": "upl_7d45bc7d-68c7-4e31-b0ea-b9ef6dd454ec"
+  },
+  "create": {
+    "status": 201,
+    "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+    "statusField": "ready",
+    "attachmentCount": null
+  },
+  "cancel": {
+    "status": 200,
+    "jobStatus": "cancelled",
+    "cancelRequested": true,
+    "cancelState": "completed",
+    "errorCode": "CANCELLED_BEFORE_DISPATCH",
+    "output": null
+  },
+  "detail": {
+    "status": "cancelled",
+    "cancelRequested": true,
+    "cancelState": "completed",
+    "errorCode": "CANCELLED_BEFORE_DISPATCH",
+    "output": null,
+    "reservations": []
+  },
+  "events": [
+    {
+      "type": "task.created",
+      "payload": {
+        "taskKind": "clip_frame",
+        "intentKey": "cy-cancel-1798225675305",
+        "operation": "media.frame",
+        "requiresApproval": false
+      }
+    },
+    {
+      "type": "task.budget_reserved",
+      "payload": {
+        "model": "frame-model-studio",
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+            "estimatedAmount": 1000,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          },
+          {
+            "unit": "provider_fee_micros",
+            "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+            "estimatedAmount": 300,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "task.cancel_requested",
+      "payload": {
+        "stage": "before_dispatch"
+      }
+    },
+    {
+      "type": "task.cancelled",
+      "payload": {
+        "reason": "before_dispatch"
+      }
+    },
+    {
+      "type": "task.budget_released",
+      "payload": {
+        "reason": "cancelled_before_dispatch",
+        "reservations": [
+          {
+            "unit": "provider_fee_micros",
+            "model": "frame-model-studio",
+            "status": "released",
+            "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+            "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "estimatedAmount": 300,
+            "measuredQuantity": null,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          },
+          {
+            "unit": "compute_ms",
+            "model": "frame-model-studio",
+            "status": "released",
+            "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+            "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "estimatedAmount": 1000,
+            "measuredQuantity": null,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "frame.cleanup_recorded",
+      "payload": {
+        "after": [
+          {
+            "held": false,
+            "role": "source_original",
+            "reason": "source_original",
+            "retain": true,
+            "decision": "retain",
+            "registered": false,
+            "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+            "platformKnown": true,
+            "cleanupEligible": false
+          }
+        ],
+        "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "before": [
+          {
+            "held": false,
+            "role": "source_original",
+            "reason": "source_original",
+            "retain": true,
+            "decision": "retain",
+            "registered": false,
+            "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+            "platformKnown": true,
+            "cleanupEligible": false
+          }
+        ],
+        "cleanup": {
+          "mode": "manifest_only",
+          "deleted": [],
+          "delegate": "platform_retention",
+          "eligible": [],
+          "isolated": [],
+          "retained": [
+            "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e"
+          ],
+          "platformDeleteSupported": false
+        },
+        "revision": 1,
+        "recordedAt": "2026-12-25T19:07:55.386Z",
+        "executionId": null
+      }
+    }
+  ],
+  "cleanup": {
+    "after": [
+      {
+        "held": false,
+        "role": "source_original",
+        "reason": "source_original",
+        "retain": true,
+        "decision": "retain",
+        "registered": false,
+        "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+        "platformKnown": true,
+        "cleanupEligible": false
+      }
+    ],
+    "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+    "before": [
+      {
+        "held": false,
+        "role": "source_original",
+        "reason": "source_original",
+        "retain": true,
+        "decision": "retain",
+        "registered": false,
+        "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+        "platformKnown": true,
+        "cleanupEligible": false
+      }
+    ],
+    "cleanup": {
+      "mode": "manifest_only",
+      "deleted": [],
+      "delegate": "platform_retention",
+      "eligible": [],
+      "isolated": [],
+      "retained": [
+        "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e"
+      ],
+      "platformDeleteSupported": false
+    },
+    "revision": 1,
+    "recordedAt": "2026-12-25T19:07:55.386Z",
+    "executionId": null
+  },
+  "usageBefore": {
+    "status": "ok",
+    "scope": {
+      "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+      "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+      "workbench": "cy"
+    },
+    "filters": {},
+    "totals": {
+      "limitAmount": 20000000,
+      "reservedAmount": 0,
+      "settledAmount": 0,
+      "reversedAmount": 0,
+      "availableAmount": 20000000
+    },
+    "counts": {
+      "accounts": 2,
+      "reservations": 0,
+      "ledgerEntries": 0
+    },
+    "accounts": [
+      {
+        "id": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "compute_ms",
+        "limitAmount": 10000000,
+        "reservedAmount": 0,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 10000000,
+        "version": 1,
+        "createdAt": "2026-12-25T19:07:54.895Z",
+        "updatedAt": "2026-12-25T19:07:54.895Z"
+      },
+      {
+        "id": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "limitAmount": 10000000,
+        "reservedAmount": 0,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 10000000,
+        "version": 1,
+        "createdAt": "2026-12-25T19:07:54.879Z",
+        "updatedAt": "2026-12-25T19:07:54.879Z"
+      }
+    ],
+    "reservations": [],
+    "ledgerEntries": []
+  },
+  "usageAfter": {
+    "status": "ok",
+    "scope": {
+      "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+      "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+      "workbench": "cy"
+    },
+    "filters": {},
+    "totals": {
+      "limitAmount": 20000000,
+      "reservedAmount": 0,
+      "settledAmount": 0,
+      "reversedAmount": 0,
+      "availableAmount": 20000000
+    },
+    "counts": {
+      "accounts": 2,
+      "reservations": 2,
+      "ledgerEntries": 4
+    },
+    "accounts": [
+      {
+        "id": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "compute_ms",
+        "limitAmount": 10000000,
+        "reservedAmount": 0,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 10000000,
+        "version": 3,
+        "createdAt": "2026-12-25T19:07:54.895Z",
+        "updatedAt": "2026-12-25T19:07:55.362Z"
+      },
+      {
+        "id": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "limitAmount": 10000000,
+        "reservedAmount": 0,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 10000000,
+        "version": 3,
+        "createdAt": "2026-12-25T19:07:54.879Z",
+        "updatedAt": "2026-12-25T19:07:55.362Z"
+      }
+    ],
+    "reservations": [
+      {
+        "id": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "pricingRuleId": "prul_f6799867-01ac-42bb-9e53-6852cd07aa6d",
+        "status": "released",
+        "estimatedAmount": 300,
+        "multiplierNumerator": 1,
+        "multiplierDenominator": 1,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "measuredQuantity": null,
+        "executionId": null,
+        "usageId": null,
+        "releaseReason": "cancelled_before_dispatch",
+        "version": 2,
+        "createdAt": "2026-12-25T19:07:55.314Z",
+        "updatedAt": "2026-12-25T19:07:55.362Z",
+        "settledAt": null,
+        "releasedAt": "2026-12-25T19:07:55.362Z"
+      },
+      {
+        "id": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "compute_ms",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "pricingRuleId": "prul_f6799867-01ac-42bb-9e53-6852cd07aa6d",
+        "status": "released",
+        "estimatedAmount": 1000,
+        "multiplierNumerator": 1,
+        "multiplierDenominator": 1,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "measuredQuantity": null,
+        "executionId": null,
+        "usageId": null,
+        "releaseReason": "cancelled_before_dispatch",
+        "version": 2,
+        "createdAt": "2026-12-25T19:07:55.314Z",
+        "updatedAt": "2026-12-25T19:07:55.362Z",
+        "settledAt": null,
+        "releasedAt": "2026-12-25T19:07:55.362Z"
+      }
+    ],
+    "ledgerEntries": [
+      {
+        "id": "bldg_7bdbb0f2-8724-42f4-b89a-6438c4080180",
+        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "compute_ms",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "kind": "reserve",
+        "reservedDelta": 1000,
+        "settledDelta": 0,
+        "reversedDelta": 0,
+        "idempotencyKey": "reserve:brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "reason": null,
+        "createdAt": "2026-12-25T19:07:55.314Z"
+      },
+      {
+        "id": "bldg_cd758274-071f-4781-a8a3-83f4d9789d83",
+        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "kind": "reserve",
+        "reservedDelta": 300,
+        "settledDelta": 0,
+        "reversedDelta": 0,
+        "idempotencyKey": "reserve:brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "reason": null,
+        "createdAt": "2026-12-25T19:07:55.314Z"
+      },
+      {
+        "id": "bldg_64e40ae5-4b68-4a3c-aa5b-12a841cdd140",
+        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "compute_ms",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "kind": "release",
+        "reservedDelta": -1000,
+        "settledDelta": 0,
+        "reversedDelta": 0,
+        "idempotencyKey": "release:brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "reason": "cancelled_before_dispatch",
+        "createdAt": "2026-12-25T19:07:55.362Z"
+      },
+      {
+        "id": "bldg_9b9bfa2f-fa3a-44b5-9430-58e8319ed8c1",
+        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
+        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
+        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "workbench": "cy",
+        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "kind": "release",
+        "reservedDelta": -300,
+        "settledDelta": 0,
+        "reversedDelta": 0,
+        "idempotencyKey": "release:brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "reason": "cancelled_before_dispatch",
+        "createdAt": "2026-12-25T19:07:55.362Z"
+      }
+    ]
+  }
+}

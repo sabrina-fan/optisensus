@@ -170,7 +170,7 @@ async function handleWriteGrant(
     return
   }
   write.bytes = body
-  sendJson(response, 200, { byteSize: body.length, sha256: sha256(body) })
+  sendJson(response, 200, { writeId: write.writeId, byteSize: body.length, sha256: sha256(body) })
 }
 
 function handleReadGrant(state: StubState, io: CosIo, grant: Extract<StubGrant, { kind: 'read' }>): void {

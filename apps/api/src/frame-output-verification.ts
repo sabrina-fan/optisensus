@@ -237,8 +237,7 @@ export function expectedScreenshotForProbe(probe: {
   readonly height: number
   readonly rotation: 0 | 90 | 180 | 270
 }): { width: number; height: number } {
-  const swap = probe.rotation === 90 || probe.rotation === 270
-  return screenshotDimensions(swap ? probe.height : probe.width, swap ? probe.width : probe.height)
+  return screenshotDimensions(probe.width, probe.height)
 }
 
 export function sourceObjectMatches(

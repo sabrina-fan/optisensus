@@ -9,6 +9,7 @@ import {
   handleUsageDetail,
 } from './mp-003-simulator-executions.mts'
 import { rejectHttp, type SimulatorHttp } from './mp-003-simulator-http.mts'
+import { routeStorageGrants } from './mp-003-simulator-storage.mts'
 import { handleLookup, handleSubmit } from './mp-003-simulator-submit.mts'
 
 type SimulatorVersion = 'v1' | 'v2' | 'v3'
@@ -106,6 +107,13 @@ function routeExecution(ctx: SimulatorHttp): boolean {
 }
 
 export async function routeRequest(ctx: SimulatorHttp): Promise<void> {
-  if ((await routeSubmitLookup(ctx)) || routeProbe(ctx) || routeUsage(ctx) || routeExecution(ctx)) return
+  if (
+    (await routeSubmitLookup(ctx)) ||
+    routeProbe(ctx) ||
+    routeUsage(ctx) ||
+    routeExecution(ctx) ||
+    routeStorageGrants(ctx)
+  )
+    return
   rejectHttp(ctx, 404, 'NOT_FOUND')
 }

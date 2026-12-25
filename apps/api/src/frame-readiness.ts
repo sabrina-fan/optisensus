@@ -187,13 +187,10 @@ export function displayOf(probe: {
   readonly height: number
   readonly rotation: 0 | 90 | 180 | 270
 }): FrameDisplay {
-  const swap = probe.rotation === 90 || probe.rotation === 270
-  const displayWidth = swap ? probe.height : probe.width
-  const displayHeight = swap ? probe.width : probe.height
-  const screenshot = screenshotDimensions(displayWidth, displayHeight)
+  const screenshot = screenshotDimensions(probe.width, probe.height)
   return {
-    displayWidth,
-    displayHeight,
+    displayWidth: probe.width,
+    displayHeight: probe.height,
     rotation: probe.rotation,
     screenshotWidth: screenshot.width,
     screenshotHeight: screenshot.height,

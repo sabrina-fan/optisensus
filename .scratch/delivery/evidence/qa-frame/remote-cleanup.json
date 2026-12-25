@@ -1,0 +1,382 @@
+{
+  "generatedAt": "2026-12-25T19:12:57.972Z",
+  "storageRoot": "/data/tc-ai/platform-api/storage",
+  "boundary": "远端中台 platform-api 本地 COS 文件系统模拟目录（非真实 COS）；仅清理本次测试命名空间对象，未改配置/Nginx/服务；平台数据库执行元数据按中台留存未删除。",
+  "namespaceMap": [
+    [
+      "ns_qa_frame_probe_1798222446959",
+      "4f4fd06dc4022682bf6141562a01bb35",
+      "probe 探测"
+    ],
+    [
+      "early-failed-web-runs",
+      "d47cd79b28453c1c2ca1451cfbaf80b7",
+      "早期失败 web 运行"
+    ],
+    [
+      "early-failed-web-runs",
+      "a466f481226917e71e7c1d7b86d166a8",
+      "早期失败 web 运行"
+    ],
+    [
+      "early-failed-web-runs",
+      "b8f293e474b5ac9178b2d40a733ebc1b",
+      "非零首 PTS 失败初跑"
+    ],
+    [
+      "debug-web-run",
+      "3936edf37b7e4d9118c3b48651654532",
+      "调试通过 web 运行"
+    ],
+    [
+      "debug-hold-web-run",
+      "10b2aec42878acee8a05b7c1e8869549",
+      "持有等待调试 web 运行"
+    ],
+    [
+      "ns_qa_frame_41_1798224356551",
+      "7a01cc2f59107fe5067215fafbf49c04",
+      "41 点初跑"
+    ],
+    [
+      "ns_qa_frame_41_1798224390909",
+      "a565e7564a0cc7096c0a305177dee6af",
+      "41 点复跑"
+    ],
+    [
+      "ns_qa_frame_41_1798224426173",
+      "e0cb48b48c984abfb96b8130b79304a2",
+      "41 点最终实跑"
+    ],
+    [
+      "ns_qa_frame_joint_1798224598309",
+      "ccb85a96dcf222926a8d019f2255610a",
+      "联合验证初跑"
+    ],
+    [
+      "ns_qa_frame_joint_1798224641737",
+      "06282a5b736720a43967c6f74399c270",
+      "联合验证最终实跑"
+    ],
+    [
+      "ns_57be... (中间取消运行)",
+      "b3a2e1c51afb48a8e2f1565840a0838a",
+      "业务取消中间失败运行"
+    ],
+    [
+      "ns_f73e9e638c6f451486a787caec06f983",
+      "f931a89900c7fb42d874cb5317ca2e75",
+      "业务取消最终实跑"
+    ],
+    [
+      "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+      "45d69ef5174814c3e8d7c2d3cf644c24",
+      "官方 60s TTL + Windows 主验运行"
+    ],
+    [
+      "ns_d2d150594fb44586a7e1b2a5541dac7d",
+      "6d90c7a92df7515aee07b6bd9c5c7793",
+      "业务取消重构后复跑"
+    ],
+    [
+      "ns_qa_frame_joint_1798225678447",
+      "3a317fecb5cd481f23a03449035ddb32",
+      "联合验证重构后复跑"
+    ],
+    [
+      "ns_qa_frame_41_1798225712555",
+      "6ba0972dd8c8050fd73fd103202d644b",
+      "41 点重构后复跑"
+    ],
+    [
+      "ns_qa_frame_joint_1798225799913",
+      "386f19da7d82d8e6a9c50610f74459f3",
+      "联合验证脱敏后最终复跑"
+    ],
+    [
+      "(2s TTL 网页流程冒烟，未落证据)",
+      "08236f810d33c5de07327d64a2017d37",
+      "重构后远端网页流程冒烟"
+    ],
+    [
+      "ns_qa_frame_41_1798225889561",
+      "6bed852e9f39c8ba4542d1a401dff057",
+      "41 点时间基准修正后最终复跑"
+    ],
+    [
+      "ns_qa_frame_41_1798225951008",
+      "846e75b33610e524de5374c0b8b3514e",
+      "41 点保存帧空值解析修正后最终复跑"
+    ]
+  ],
+  "deletedScopeHashes": [
+    "4f4fd06dc4022682bf6141562a01bb35",
+    "d47cd79b28453c1c2ca1451cfbaf80b7",
+    "a466f481226917e71e7c1d7b86d166a8",
+    "b8f293e474b5ac9178b2d40a733ebc1b",
+    "3936edf37b7e4d9118c3b48651654532",
+    "10b2aec42878acee8a05b7c1e8869549",
+    "7a01cc2f59107fe5067215fafbf49c04",
+    "a565e7564a0cc7096c0a305177dee6af",
+    "e0cb48b48c984abfb96b8130b79304a2",
+    "ccb85a96dcf222926a8d019f2255610a",
+    "06282a5b736720a43967c6f74399c270",
+    "b3a2e1c51afb48a8e2f1565840a0838a",
+    "f931a89900c7fb42d874cb5317ca2e75",
+    "45d69ef5174814c3e8d7c2d3cf644c24",
+    "6d90c7a92df7515aee07b6bd9c5c7793",
+    "3a317fecb5cd481f23a03449035ddb32",
+    "6ba0972dd8c8050fd73fd103202d644b",
+    "386f19da7d82d8e6a9c50610f74459f3",
+    "08236f810d33c5de07327d64a2017d37",
+    "6bed852e9f39c8ba4542d1a401dff057",
+    "846e75b33610e524de5374c0b8b3514e"
+  ],
+  "deletedDirs": [
+    "final/4f4fd06dc4022682bf6141562a01bb35",
+    "parts/4f4fd06dc4022682bf6141562a01bb35",
+    "writes/4f4fd06dc4022682bf6141562a01bb35",
+    "final/d47cd79b28453c1c2ca1451cfbaf80b7",
+    "parts/d47cd79b28453c1c2ca1451cfbaf80b7",
+    "writes/d47cd79b28453c1c2ca1451cfbaf80b7",
+    "final/a466f481226917e71e7c1d7b86d166a8",
+    "parts/a466f481226917e71e7c1d7b86d166a8",
+    "writes/a466f481226917e71e7c1d7b86d166a8",
+    "final/b8f293e474b5ac9178b2d40a733ebc1b",
+    "parts/b8f293e474b5ac9178b2d40a733ebc1b",
+    "writes/b8f293e474b5ac9178b2d40a733ebc1b",
+    "final/3936edf37b7e4d9118c3b48651654532",
+    "parts/3936edf37b7e4d9118c3b48651654532",
+    "writes/3936edf37b7e4d9118c3b48651654532",
+    "final/10b2aec42878acee8a05b7c1e8869549",
+    "parts/10b2aec42878acee8a05b7c1e8869549",
+    "writes/10b2aec42878acee8a05b7c1e8869549",
+    "final/7a01cc2f59107fe5067215fafbf49c04",
+    "parts/7a01cc2f59107fe5067215fafbf49c04",
+    "writes/7a01cc2f59107fe5067215fafbf49c04",
+    "final/a565e7564a0cc7096c0a305177dee6af",
+    "parts/a565e7564a0cc7096c0a305177dee6af",
+    "writes/a565e7564a0cc7096c0a305177dee6af",
+    "final/e0cb48b48c984abfb96b8130b79304a2",
+    "parts/e0cb48b48c984abfb96b8130b79304a2",
+    "writes/e0cb48b48c984abfb96b8130b79304a2",
+    "final/ccb85a96dcf222926a8d019f2255610a",
+    "parts/ccb85a96dcf222926a8d019f2255610a",
+    "writes/ccb85a96dcf222926a8d019f2255610a",
+    "final/06282a5b736720a43967c6f74399c270",
+    "parts/06282a5b736720a43967c6f74399c270",
+    "writes/06282a5b736720a43967c6f74399c270",
+    "final/b3a2e1c51afb48a8e2f1565840a0838a",
+    "parts/b3a2e1c51afb48a8e2f1565840a0838a",
+    "writes/b3a2e1c51afb48a8e2f1565840a0838a",
+    "final/f931a89900c7fb42d874cb5317ca2e75",
+    "parts/f931a89900c7fb42d874cb5317ca2e75",
+    "writes/f931a89900c7fb42d874cb5317ca2e75",
+    "final/45d69ef5174814c3e8d7c2d3cf644c24",
+    "parts/45d69ef5174814c3e8d7c2d3cf644c24",
+    "writes/45d69ef5174814c3e8d7c2d3cf644c24",
+    "final/6d90c7a92df7515aee07b6bd9c5c7793",
+    "parts/6d90c7a92df7515aee07b6bd9c5c7793",
+    "writes/6d90c7a92df7515aee07b6bd9c5c7793",
+    "final/3a317fecb5cd481f23a03449035ddb32",
+    "parts/3a317fecb5cd481f23a03449035ddb32",
+    "writes/3a317fecb5cd481f23a03449035ddb32",
+    "final/6ba0972dd8c8050fd73fd103202d644b",
+    "parts/6ba0972dd8c8050fd73fd103202d644b",
+    "writes/6ba0972dd8c8050fd73fd103202d644b",
+    "final/386f19da7d82d8e6a9c50610f74459f3",
+    "parts/386f19da7d82d8e6a9c50610f74459f3",
+    "writes/386f19da7d82d8e6a9c50610f74459f3",
+    "final/08236f810d33c5de07327d64a2017d37",
+    "parts/08236f810d33c5de07327d64a2017d37",
+    "writes/08236f810d33c5de07327d64a2017d37",
+    "final/6bed852e9f39c8ba4542d1a401dff057",
+    "parts/6bed852e9f39c8ba4542d1a401dff057",
+    "writes/6bed852e9f39c8ba4542d1a401dff057",
+    "final/846e75b33610e524de5374c0b8b3514e",
+    "parts/846e75b33610e524de5374c0b8b3514e",
+    "writes/846e75b33610e524de5374c0b8b3514e"
+  ],
+  "remainingAfter": [
+    {
+      "key": "final/8c37f524ef0b465c2811fe46752e4eb3",
+      "files": 12,
+      "bytes": 784571
+    },
+    {
+      "key": "final/ca51faece3787f2ff795d794002ecb78",
+      "files": 2,
+      "bytes": 68872
+    },
+    {
+      "key": "final/cd1a60af05de8555b098d34df19a609d",
+      "files": 3,
+      "bytes": 12229884
+    },
+    {
+      "key": "final/e518282fd4f0f5ae5cfeb90f1ec1a07d",
+      "files": 1,
+      "bytes": 57211
+    },
+    {
+      "key": "parts/8c37f524ef0b465c2811fe46752e4eb3",
+      "files": 0,
+      "bytes": 0
+    },
+    {
+      "key": "parts/ca51faece3787f2ff795d794002ecb78",
+      "files": 0,
+      "bytes": 0
+    },
+    {
+      "key": "parts/cd1a60af05de8555b098d34df19a609d",
+      "files": 1,
+      "bytes": 5242880
+    },
+    {
+      "key": "writes/8c37f524ef0b465c2811fe46752e4eb3",
+      "files": 0,
+      "bytes": 0
+    },
+    {
+      "key": "writes/e518282fd4f0f5ae5cfeb90f1ec1a07d",
+      "files": 0,
+      "bytes": 0
+    }
+  ],
+  "preservedOtherSessions": [
+    {
+      "scopeHash": "8c37f524ef0b465c2811fe46752e4eb3",
+      "states": {
+        "files": 12,
+        "bytes": 784571
+      },
+      "note": "非本票（早于本票首启或他会话），保留未动"
+    },
+    {
+      "scopeHash": "ca51faece3787f2ff795d794002ecb78",
+      "states": {
+        "files": 2,
+        "bytes": 68872
+      },
+      "note": "非本票（早于本票首启或他会话），保留未动"
+    },
+    {
+      "scopeHash": "cd1a60af05de8555b098d34df19a609d",
+      "states": {
+        "files": 3,
+        "bytes": 12229884
+      },
+      "note": "非本票创建（18:57Z 首次出现且随后仍有写入），保留未动"
+    },
+    {
+      "scopeHash": "e518282fd4f0f5ae5cfeb90f1ec1a07d",
+      "states": {
+        "files": 1,
+        "bytes": 57211
+      },
+      "note": "非本票（早于本票首启或他会话），保留未动"
+    }
+  ],
+  "checks": {
+    "ourDirectoriesRemain": [],
+    "ourObjectsRemoved": true,
+    "preservedNonTicketDirs": [
+      "8c37f524ef0b465c2811fe46752e4eb3",
+      "ca51faece3787f2ff795d794002ecb78",
+      "cd1a60af05de8555b098d34df19a609d",
+      "e518282fd4f0f5ae5cfeb90f1ec1a07d"
+    ]
+  },
+  "local": {
+    "windowsTempDirRemoved": true,
+    "windowsPortProxyRulesAfter": [],
+    "dockerQaFrameContainersAfter": []
+  },
+  "deletedScopeHashDetails": [
+    {
+      "scopeHash": "4f4fd06dc4022682bf6141562a01bb35",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "d47cd79b28453c1c2ca1451cfbaf80b7",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "a466f481226917e71e7c1d7b86d166a8",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "b8f293e474b5ac9178b2d40a733ebc1b",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "3936edf37b7e4d9118c3b48651654532",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "10b2aec42878acee8a05b7c1e8869549",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "7a01cc2f59107fe5067215fafbf49c04",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "a565e7564a0cc7096c0a305177dee6af",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "e0cb48b48c984abfb96b8130b79304a2",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "ccb85a96dcf222926a8d019f2255610a",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "06282a5b736720a43967c6f74399c270",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "b3a2e1c51afb48a8e2f1565840a0838a",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "f931a89900c7fb42d874cb5317ca2e75",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "45d69ef5174814c3e8d7c2d3cf644c24",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "6d90c7a92df7515aee07b6bd9c5c7793",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "3a317fecb5cd481f23a03449035ddb32",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "6ba0972dd8c8050fd73fd103202d644b",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "386f19da7d82d8e6a9c50610f74459f3",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "08236f810d33c5de07327d64a2017d37",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "6bed852e9f39c8ba4542d1a401dff057",
+      "remainingDirs": []
+    },
+    {
+      "scopeHash": "846e75b33610e524de5374c0b8b3514e",
+      "remainingDirs": []
+    }
+  ]
+}

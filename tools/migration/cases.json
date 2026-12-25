@@ -426,13 +426,13 @@
         "kind": "frame_displays",
         "probes": [
           {
-            "width": 1920,
-            "height": 1080,
+            "width": 1080,
+            "height": 1920,
             "rotation": 90
           },
           {
-            "width": 1080,
-            "height": 1920,
+            "width": 1920,
+            "height": 1080,
             "rotation": 270
           },
           {

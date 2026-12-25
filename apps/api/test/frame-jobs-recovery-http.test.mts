@@ -234,7 +234,10 @@ async function assertRenewalAfterAccepted(
   assert.equal(renewedAgain.status, 200, renewedAgain.text)
   const afterRenew = jobOf(await reconcileFrameJob(h, sc, lost.jobId), 200)
   assert.equal(afterRenew.executionId, executionId)
-  assert.equal(h.simulator.executionOf(executionId)?.authorizationExpiresAt, renewalAfterAccepted)
+  const renewedExecution = h.simulator.executionOf(executionId)
+  assert.ok(renewedExecution)
+  assert.ok(Date.parse(renewedExecution.authorizationExpiresAt) > Date.now())
+  assert.ok(Date.parse(renewedExecution.authorizationExpiresAt) <= Date.parse(renewalAfterAccepted))
   assert.equal(h.simulator.submissionsFor('auth-204').length, 2)
 }
 

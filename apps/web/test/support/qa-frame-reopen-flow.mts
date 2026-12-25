@@ -44,7 +44,7 @@ async function verifyRotatedSource(page: Page): Promise<void> {
   await expect(page.getByTestId('studio-readiness')).toHaveAttribute('data-state', 'locatable', {
     timeout: 25_000,
   })
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('1920×1080')
+  await expect(page.getByTestId('studio-probe-detail')).toContainText('1080×1920')
   await expect(page.getByTestId('studio-probe-detail')).toContainText('旋转 90°')
   await expect(page.getByTestId('studio-probe-detail')).toContainText('首 PTS 0')
   await expect(page.getByTestId('studio-display-meta')).toContainText('展示尺寸 1080×1920')

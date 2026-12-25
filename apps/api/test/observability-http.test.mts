@@ -136,8 +136,11 @@ async function prepareTrace(client: ApiClient, sc: TaskScenario): Promise<TraceS
   assert.equal(updated.headers.get('x-trace-id'), traceId)
   assert.equal((updated.body as { template: { version: number } }).template.version, 2)
   const task = await runTaskTrace(client, sc, traceId)
-  assert.ok(h.simulator.requests.length > 0)
-  for (const request of h.simulator.requests) assert.equal(request.traceId, traceId)
+  const mediaRequests = h.simulator.requests.filter(
+    (request) => request.path.startsWith('/v2/') || request.path.startsWith('/v3/'),
+  )
+  assert.ok(mediaRequests.length > 0)
+  for (const request of mediaRequests) assert.equal(request.traceId, traceId)
   return {
     traceId,
     templateId,
@@ -346,6 +349,7 @@ function assertSanitizedLogs(setup: TraceSetup, errorTrace: string): void {
   for (const marker of [
     'Bearer ',
     'media-grants.optisensus.invalid',
+    'media-grants.simulator.invalid',
     'SIG_SECRET_7b1e',
     'QUERY_SECRET_4c9d',
     'HEADER_SECRET_8e2a',

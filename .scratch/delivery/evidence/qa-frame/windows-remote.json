@@ -1,0 +1,16 @@
+{
+  "os": "win32",
+  "node": "v26.14.0",
+  "webBase": "http://127.0.0.1:49702",
+  "blocked": [],
+  "checks": [
+    "windows-login",
+    "windows-history-rows",
+    "windows-rotated-history-preview",
+    "windows-nonzero-history-preview",
+    "windows-failed-history",
+    "windows-source-versions"
+  ],
+  "ok": true,
+  "finishedAt": "2026-12-25T18:55:33.841Z"
+}

@@ -1,9 +1,9 @@
-import { AccessError } from './access-policy.js'
 import { assetLibraryHolderId, referenceHolderId } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { AssetStoreConflictError } from './asset-store-tx.js'
 import type { FrameAttachmentEvidence } from './frame-attachments.js'
 import { parseImageInfo } from './frame-image-info.js'
+import { resolveOutputObject } from './frame-output-write.js'
 import {
   OUTPUT_FAILURE_MESSAGES,
   verifyFrameOutput,
@@ -74,20 +74,17 @@ type LoadInput = {
 async function loadOutput(deps: OutputDeps, task: TaskRecord, load: LoadInput): Promise<LoadedOutput> {
   const { execution, request, attachment, now } = load
   if (!isRecord(execution.output)) return { ok: false, decision: failure('OUTPUT_MISSING') }
-  const output = execution.output
-  const objectVersion = output.objectVersion
+  const rawOutput = execution.output
+  const objectVersion = rawOutput.objectVersion
   if (typeof objectVersion !== 'string' || objectVersion.length === 0) {
     return { ok: false, decision: failure('OUTPUT_MISSING') }
   }
   const caller = callerOf(task)
-  let version: PlatformVersion
-  try {
-    version = await deps.platform.getVersion(caller, objectVersion)
-  } catch (error) {
-    if (error instanceof AccessError) return { ok: false, decision: failure('EVIDENCE_MISSING') }
-    throw error
-  }
-  const bytes = await fetchGrantBytes(deps.platform, caller, objectVersion)
+  const fileName = `frame-${attachment.savedSeconds.replace('.', '_')}s-${task.sourceVersionId}.jpg`
+  const resolved = await resolveOutputObject(deps, task, rawOutput, objectVersion, fileName)
+  if (!resolved.ok) return resolved
+  const { output, version } = resolved
+  const bytes = await fetchGrantBytes(deps.platform, caller, version.versionId)
   if (bytes === undefined) return { ok: false, decision: failure('EVIDENCE_MISSING') }
   const decoded = parseImageInfo(bytes)
   const verificationInput: OutputVerificationInput = {

@@ -38,7 +38,11 @@ function assertUploadAndBaseReadiness(): void {
     })
   }
 
-  const rotated = evaluateSourceReadiness(readinessInput({ probe: { ...probeBase, rotation: 90 } }))
+  const rotated = evaluateSourceReadiness(
+    readinessInput({
+      probe: { ...probeBase, width: 1080, height: 1920, codedWidth: 1920, codedHeight: 1080, rotation: 90 },
+    }),
+  )
   assert.equal(rotated.state, 'locatable')
   if (rotated.state === 'locatable') {
     assert.deepEqual(rotated.display, {
@@ -49,7 +53,7 @@ function assertUploadAndBaseReadiness(): void {
       screenshotHeight: 1280,
     })
   }
-  assert.deepEqual(displayOf({ width: 1920, height: 1080, rotation: 270 }), {
+  assert.deepEqual(displayOf({ width: 1080, height: 1920, rotation: 270 }), {
     displayWidth: 1080,
     displayHeight: 1920,
     rotation: 270,

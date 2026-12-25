@@ -1,0 +1,2843 @@
+{
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v26.14.0",
+    "webBase": "http://127.0.0.1:49702",
+    "apiBase": "http://127.0.0.1:49703",
+    "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
+    "remotePlatformVersion": {
+      "service": "platform-api",
+      "version": "0.1.0",
+      "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+      "releaseId": "ff502db5c94e",
+      "dirty": false,
+      "builtAt": "2026-12-25T15:25:23.136Z"
+    },
+    "storageBoundary": "remote platform-api with local COS filesystem simulator directory (not real COS)",
+    "namespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+    "previewTtlSeconds": 60,
+    "proxyTamper": "only enabled for the wrong digest scenario; all other traffic forwarded unchanged",
+    "remoteContractVersion": "0.2.0",
+    "serviceIdentityClientId": "optisensus-business-api",
+    "serviceIdentityKeyId": "optisensus-20261225",
+    "serviceIdentityEnvironment": "test"
+  },
+  "jobs": {
+    "rotated": {
+      "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+      "traceId": "f50616dd-80df-469a-90e3-969da6fb2afd",
+      "jobHttpStatus": 200,
+      "eventsHttpStatus": 200,
+      "job": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "intentKey": "cy-studio-80fba237-9ece-4329-938a-1e4a3936d468",
+          "taskKind": "clip_frame",
+          "operation": "media.frame",
+          "status": "succeeded",
+          "progress": 100,
+          "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+          "executionStatus": "succeeded",
+          "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+          "output": {
+            "usage": {
+              "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+              "settlement": "pending",
+              "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03"
+            },
+            "width": 720,
+            "actual": {
+              "pts": 0,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            },
+            "height": 1280,
+            "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+            "byteSize": 5606,
+            "contentType": "image/jpeg",
+            "registration": {
+              "linkId": "alv_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "assetId": "ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "purpose": "output",
+              "category": "image",
+              "fileName": "frame-0_042s-av_8ac2b04b-c981-4add-ab99-adc2dee76977.jpg",
+              "uploadId": "upl_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "registered": true,
+              "referenceId": "ref_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "registeredAt": "2026-12-25T18:54:11.398Z",
+              "versionNumber": 1,
+              "libraryHolderId": "asset:ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "platformVersionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+              "referenceHolderId": "ref:ref_tsk_4a90c5b5-8703-4981-8080-2016b1e92543"
+            },
+            "verification": {
+              "label": "0.04s · rotated-90.mp4",
+              "width": 720,
+              "actual": {
+                "pts": 0,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "format": "jpeg",
+              "height": 1280,
+              "marker": "[cy-frame seq=1 seconds=0.042 version=av_8ac2b04b-c981-4add-ab99-adc2dee76977]",
+              "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+              "mapping": {
+                "version": "probe-cfr-1_300000-24_1",
+                "frameIndex": 0,
+                "frameEndPts": 12500,
+                "frameStartPts": 0,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+              "byteSize": 5606,
+              "verified": true,
+              "verifiedAt": "2026-12-25T18:54:11.398Z",
+              "attachments": [
+                {
+                  "label": "0.04s · rotated-90.mp4",
+                  "width": 720,
+                  "height": 1280,
+                  "marker": "[cy-frame seq=1 seconds=0.042 version=av_8ac2b04b-c981-4add-ab99-adc2dee76977]",
+                  "sha256": "7f55c685f3cb259788f8164dc4c03c0cc14dac720c09291a7a02aae2e7adaa37",
+                  "seconds": "0.042",
+                  "byteSize": 6162,
+                  "sequence": 1,
+                  "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                  "contentType": "image/jpeg",
+                  "savedSeconds": "0.042"
+                }
+              ],
+              "contentType": "image/jpeg",
+              "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+              "requestPoint": {
+                "pts": 12498,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "savedSeconds": "0.042",
+              "qualityPercent": 88,
+              "screenshotWidth": 720,
+              "sourceVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "screenshotHeight": 1280,
+              "sourceObjectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977"
+            },
+            "objectVersion": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+            "sourceObjectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977"
+          },
+          "error": null,
+          "cancelRequested": false,
+          "cancelState": null,
+          "intentContext": {
+            "projectRevision": 1,
+            "playerVersion": {
+              "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "fileName": "rotated-90.mp4",
+              "kind": "material",
+              "marker": "STUDIO-av_8ac2b04b-c981-4add-ab99-adc2dee76977"
+            },
+            "mapping": {
+              "version": "probe-cfr-1_300000-24_1",
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000,
+              "frameIndex": 0,
+              "frameStartPts": 0,
+              "frameEndPts": 12500
+            },
+            "requestPoint": {
+              "pts": 12498,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            },
+            "attachmentsBefore": 0,
+            "attachmentCount": 1,
+            "attachments": [
+              {
+                "sequence": 1,
+                "seconds": "0.042",
+                "savedSeconds": "0.042",
+                "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                "marker": "[cy-frame seq=1 seconds=0.042 version=av_8ac2b04b-c981-4add-ab99-adc2dee76977]",
+                "label": "0.04s · rotated-90.mp4",
+                "contentType": "image/jpeg",
+                "byteSize": 6162,
+                "width": 720,
+                "height": 1280,
+                "sha256": "7f55c685f3cb259788f8164dc4c03c0cc14dac720c09291a7a02aae2e7adaa37"
+              }
+            ]
+          },
+          "source": {
+            "assetId": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
+            "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+            "sha256": "d7ac7dc420ddc43821ff2a5cc1f724ea6a1b188836c1d617f55e7488f538a6a1",
+            "byteSize": 75507,
+            "objectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+            "width": 1080,
+            "height": 1920
+          },
+          "selection": {
+            "strategy": "timestamp",
+            "point": {
+              "pts": 12498,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            }
+          },
+          "outputPolicy": {
+            "format": "jpeg",
+            "sizing": {
+              "mode": "long-edge",
+              "maxLongEdge": 1280
+            },
+            "quality": 88
+          },
+          "writePolicy": {
+            "contentType": "image/jpeg",
+            "maxBytes": 8388608
+          },
+          "retryPolicy": {
+            "maxAttempts": 4,
+            "baseDelayMs": 100,
+            "maxDelayMs": 1000,
+            "retryOn": [
+              "RATE_LIMITED",
+              "UNAVAILABLE",
+              "TIMEOUT"
+            ]
+          },
+          "attempts": 1,
+          "createdAt": "2026-12-25T18:54:10.782Z",
+          "updatedAt": "2026-12-25T18:54:11.262Z",
+          "terminalAt": "2026-12-25T18:54:11.262Z",
+          "outbox": [
+            {
+              "id": "tout_0d7e1cd8-4f8f-40f7-bedd-decd8ed3073c",
+              "operation": "submit",
+              "status": "done",
+              "attempts": 1,
+              "maxAttempts": 4,
+              "nextAttemptAt": null,
+              "lastErrorCode": null
+            }
+          ],
+          "budget": {
+            "reservations": [
+              {
+                "reservationId": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+                "model": "frame-model-studio",
+                "unit": "compute_ms",
+                "status": "reserved",
+                "estimatedAmount": 1000,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": null,
+                "executionId": null,
+                "usageId": null
+              },
+              {
+                "reservationId": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+                "model": "frame-model-studio",
+                "unit": "provider_fee_micros",
+                "status": "reserved",
+                "estimatedAmount": 300,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": null,
+                "executionId": null,
+                "usageId": null
+              }
+            ]
+          },
+          "reconciliation": {
+            "businessTask": "recorded",
+            "businessAttempts": 1,
+            "platformExecution": "recorded",
+            "platformAttempts": "unknown",
+            "attachments": {
+              "before": 0,
+              "attached": 1,
+              "total": 1,
+              "limit": 3
+            },
+            "registration": "recorded",
+            "settlement": "reserved"
+          }
+        }
+      },
+      "events": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "status": "succeeded",
+          "progress": 100,
+          "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+          "executionStatus": "succeeded",
+          "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+          "errorJson": null,
+          "terminalAt": "2026-12-25T18:54:11.262Z",
+          "updatedAt": "2026-12-25T18:54:11.262Z"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "task.created",
+            "payload": {
+              "taskKind": "clip_frame",
+              "intentKey": "cy-studio-80fba237-9ece-4329-938a-1e4a3936d468",
+              "operation": "media.frame",
+              "requiresApproval": false
+            },
+            "createdAt": "2026-12-25T18:54:10.782Z"
+          },
+          {
+            "seq": 2,
+            "type": "task.budget_reserved",
+            "payload": {
+              "model": "frame-model-studio",
+              "reservations": [
+                {
+                  "unit": "compute_ms",
+                  "reservationId": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+                  "estimatedAmount": 1000,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                },
+                {
+                  "unit": "provider_fee_micros",
+                  "reservationId": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+                  "estimatedAmount": 300,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T18:54:10.782Z"
+          },
+          {
+            "seq": 3,
+            "type": "task.dispatch_started",
+            "payload": {
+              "attempt": 1,
+              "idempotencyKey": "cy-studio-80fba237-9ece-4329-938a-1e4a3936d468"
+            },
+            "createdAt": "2026-12-25T18:54:10.822Z"
+          },
+          {
+            "seq": 4,
+            "type": "task.submitted",
+            "payload": {
+              "attempt": 1,
+              "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+              "idempotencyKey": "cy-studio-80fba237-9ece-4329-938a-1e4a3936d468"
+            },
+            "createdAt": "2026-12-25T18:54:11.044Z"
+          },
+          {
+            "seq": 5,
+            "type": "frame.output_verified",
+            "payload": {
+              "width": 720,
+              "actual": {
+                "pts": 0,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "height": 1280,
+              "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+              "byteSize": 5606,
+              "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+              "sourceVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "outputObjectVersion": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+              "sourceObjectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977"
+            },
+            "createdAt": "2026-12-25T18:54:11.262Z"
+          },
+          {
+            "seq": 6,
+            "type": "frame.output_registered",
+            "payload": {
+              "holds": [
+                "asset:ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+                "ref:ref_tsk_4a90c5b5-8703-4981-8080-2016b1e92543"
+              ],
+              "linkId": "alv_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "assetId": "ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "verifiedAt": "2026-12-25T18:54:11.398Z",
+              "referenceId": "ref_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "platformVersionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1"
+            },
+            "createdAt": "2026-12-25T18:54:11.262Z"
+          },
+          {
+            "seq": 7,
+            "type": "task.terminal",
+            "payload": {
+              "status": "succeeded",
+              "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+              "progress": 100,
+              "executionStatus": "succeeded"
+            },
+            "createdAt": "2026-12-25T18:54:11.262Z"
+          },
+          {
+            "seq": 8,
+            "type": "task.budget_review_required",
+            "payload": {
+              "reason": "measured_usage_missing:compute_ms",
+              "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+              "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03"
+            },
+            "createdAt": "2026-12-25T18:54:11.262Z"
+          },
+          {
+            "seq": 9,
+            "type": "frame.preview_link_issued",
+            "payload": {
+              "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "actorId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+              "issuedAt": "2026-12-25T18:54:11.778Z",
+              "expiresAt": "2026-12-25T18:55:11.778Z",
+              "reexecuted": false,
+              "ttlSeconds": 60,
+              "assetVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "outputObjectVersion": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1"
+            },
+            "createdAt": "2026-12-25T18:54:11.778Z"
+          }
+        ],
+        "nextAfter": 9
+      },
+      "assets": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "assets": [
+            {
+              "id": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "rotated-90.mp4 素材",
+              "category": "video",
+              "purpose": "source",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                "sha256": "d7ac7dc420ddc43821ff2a5cc1f724ea6a1b188836c1d617f55e7488f538a6a1",
+                "byteSize": 75507,
+                "contentType": "video/mp4",
+                "fileName": "rotated-90.mp4",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:09.552Z"
+              }
+            },
+            {
+              "id": "ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "取帧输出 tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "category": "image",
+              "purpose": "output",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+                "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+                "byteSize": 5606,
+                "contentType": "image/jpeg",
+                "fileName": "frame-0_042s-av_8ac2b04b-c981-4add-ab99-adc2dee76977.jpg",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:11.457Z"
+              }
+            }
+          ]
+        }
+      },
+      "usageSummary": {
+        "status": "ok",
+        "scope": {
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "workbench": "cy"
+        },
+        "filters": {
+          "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543"
+        },
+        "totals": {
+          "limitAmount": 20000000,
+          "reservedAmount": 1300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 19998700
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 2
+        },
+        "accounts": [
+          {
+            "id": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "limitAmount": 10000000,
+            "reservedAmount": 1000,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9999000,
+            "version": 2,
+            "createdAt": "2026-12-25T18:54:08.046Z",
+            "updatedAt": "2026-12-25T18:54:10.782Z"
+          },
+          {
+            "id": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "limitAmount": 10000000,
+            "reservedAmount": 300,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9999700,
+            "version": 2,
+            "createdAt": "2026-12-25T18:54:08.019Z",
+            "updatedAt": "2026-12-25T18:54:10.782Z"
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "reserved",
+            "estimatedAmount": 300,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": null,
+            "version": 1,
+            "createdAt": "2026-12-25T18:54:10.782Z",
+            "updatedAt": "2026-12-25T18:54:10.782Z",
+            "settledAt": null,
+            "releasedAt": null
+          },
+          {
+            "id": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "reserved",
+            "estimatedAmount": 1000,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": null,
+            "version": 1,
+            "createdAt": "2026-12-25T18:54:10.782Z",
+            "updatedAt": "2026-12-25T18:54:10.782Z",
+            "settledAt": null,
+            "releasedAt": null
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_027660df-4f62-486d-9ded-d3ca3a55f1c4",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+            "reservationId": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+            "kind": "reserve",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:10.782Z"
+          },
+          {
+            "id": "bldg_6ccb099d-4a62-44f9-905b-996e09164b70",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+            "reservationId": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+            "kind": "reserve",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:10.782Z"
+          }
+        ]
+      },
+      "platform": {
+        "execution": {
+          "httpStatus": 200,
+          "body": {
+            "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+            "status": "succeeded",
+            "progress": 100,
+            "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+            "assetVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+            "output": {
+              "byteSize": 5606,
+              "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+              "contentType": "image/jpeg",
+              "actual": {
+                "pts": 0,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "sourceObjectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "objectVersion": "wrt_5cea7f91-8da5-49a2-8bee-dc1d0f01c7ba",
+              "width": 720,
+              "height": 1280
+            }
+          }
+        },
+        "events": {
+          "httpStatus": 200,
+          "attemptIds": [
+            "att_17d09437-4496-49c7-8ec5-86a626b313b9"
+          ],
+          "attemptCount": 1,
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "type": "accepted",
+                "attemptId": null,
+                "payload": {
+                  "status": "queued",
+                  "traceId": "f50616dd-80df-469a-90e3-969da6fb2afd"
+                },
+                "createdAt": "2026-12-25T18:54:11.015Z"
+              },
+              {
+                "seq": 2,
+                "type": "attempt_started",
+                "attemptId": "att_17d09437-4496-49c7-8ec5-86a626b313b9",
+                "payload": {
+                  "attemptId": "att_17d09437-4496-49c7-8ec5-86a626b313b9",
+                  "attemptNumber": 1,
+                  "leaseOwner": "platform-api-1151303",
+                  "leaseExpiresAt": "2026-12-25T18:54:16.030Z"
+                },
+                "createdAt": "2026-12-25T18:54:11.030Z"
+              },
+              {
+                "seq": 3,
+                "type": "succeeded",
+                "attemptId": "att_17d09437-4496-49c7-8ec5-86a626b313b9",
+                "payload": {
+                  "progress": 100,
+                  "output": {
+                    "byteSize": 5606,
+                    "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+                    "contentType": "image/jpeg",
+                    "actual": {
+                      "pts": 0,
+                      "timeBaseNumerator": 1,
+                      "timeBaseDenominator": 300000
+                    },
+                    "sourceObjectVersion": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                    "objectVersion": "wrt_5cea7f91-8da5-49a2-8bee-dc1d0f01c7ba",
+                    "width": 720,
+                    "height": 1280
+                  }
+                },
+                "createdAt": "2026-12-25T18:54:11.239Z"
+              }
+            ]
+          }
+        },
+        "usage": {
+          "httpStatus": 200,
+          "body": {
+            "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+            "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+            "assetVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+            "state": "settled",
+            "quantity": 1,
+            "receipts": [],
+            "totals": [
+              {
+                "unit": "provider_fee_micros",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              },
+              {
+                "unit": "compute_ms",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              }
+            ]
+          }
+        }
+      },
+      "versions": [
+        {
+          "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+          "httpStatus": 200,
+          "body": {
+            "version": {
+              "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+              "status": "ready",
+              "sha256": "d7ac7dc420ddc43821ff2a5cc1f724ea6a1b188836c1d617f55e7488f538a6a1",
+              "byteSize": 75507,
+              "contentType": "video/mp4",
+              "fileName": "rotated-90.mp4",
+              "retentionClass": "original",
+              "createdAt": "2026-12-25T18:54:09.488Z",
+              "graceUntil": "2026-12-25T18:59:09.488Z",
+              "retentionUntil": "2026-12-26T18:54:09.488Z"
+            }
+          }
+        },
+        {
+          "versionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+          "httpStatus": 200,
+          "body": {
+            "version": {
+              "versionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+              "status": "ready",
+              "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+              "byteSize": 5606,
+              "contentType": "image/jpeg",
+              "fileName": "frame-0_042s-av_8ac2b04b-c981-4add-ab99-adc2dee76977.jpg",
+              "retentionClass": "result",
+              "createdAt": "2026-12-25T18:54:11.337Z",
+              "graceUntil": "2026-12-25T18:59:11.337Z",
+              "retentionUntil": "2026-12-26T18:54:11.337Z"
+            }
+          }
+        },
+        {
+          "versionId": "wrt_5cea7f91-8da5-49a2-8bee-dc1d0f01c7ba",
+          "httpStatus": 403,
+          "body": {
+            "code": "RESOURCE_ACCESS_DENIED",
+            "message": "资源不存在或无权访问",
+            "retryable": false
+          }
+        }
+      ]
+    },
+    "nonzero": {
+      "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+      "traceId": "9ee88b16-d0af-4e7c-ae32-41ad725fe45a",
+      "jobHttpStatus": 200,
+      "eventsHttpStatus": 200,
+      "job": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "intentKey": "cy-studio-c5cef7fe-107e-4a3a-a336-b0778516ae99",
+          "taskKind": "clip_frame",
+          "operation": "media.frame",
+          "status": "succeeded",
+          "progress": 100,
+          "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+          "executionStatus": "succeeded",
+          "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+          "output": {
+            "usage": {
+              "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+              "settlement": "pending",
+              "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41"
+            },
+            "width": 1280,
+            "actual": {
+              "pts": 237500,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            },
+            "height": 720,
+            "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+            "byteSize": 5605,
+            "contentType": "image/jpeg",
+            "registration": {
+              "linkId": "alv_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "assetId": "ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "purpose": "output",
+              "category": "image",
+              "fileName": "frame-0_792s-av_924a841e-6e41-4531-b7df-a616070420ae.jpg",
+              "uploadId": "upl_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "registered": true,
+              "referenceId": "ref_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "registeredAt": "2026-12-25T18:54:14.691Z",
+              "versionNumber": 1,
+              "libraryHolderId": "asset:ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "platformVersionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+              "referenceHolderId": "ref:ref_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a"
+            },
+            "verification": {
+              "label": "0.79s · nonzero-start.mp4",
+              "width": 1280,
+              "actual": {
+                "pts": 237500,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "format": "jpeg",
+              "height": 720,
+              "marker": "[cy-frame seq=1 seconds=0.792 version=av_924a841e-6e41-4531-b7df-a616070420ae]",
+              "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+              "mapping": {
+                "version": "probe-cfr-1_300000-24_1",
+                "frameIndex": 1,
+                "frameEndPts": 250000,
+                "frameStartPts": 237500,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+              "byteSize": 5605,
+              "verified": true,
+              "verifiedAt": "2026-12-25T18:54:14.691Z",
+              "attachments": [
+                {
+                  "label": "0.79s · nonzero-start.mp4",
+                  "width": 1280,
+                  "height": 720,
+                  "marker": "[cy-frame seq=1 seconds=0.792 version=av_924a841e-6e41-4531-b7df-a616070420ae]",
+                  "sha256": "1b627d460f3a65ca16823a59b1169899a667a34326562579203dbedc1fe17e7a",
+                  "seconds": "0.792",
+                  "byteSize": 6160,
+                  "sequence": 1,
+                  "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                  "contentType": "image/jpeg",
+                  "savedSeconds": "0.792"
+                }
+              ],
+              "contentType": "image/jpeg",
+              "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+              "requestPoint": {
+                "pts": 237501,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "savedSeconds": "0.792",
+              "qualityPercent": 88,
+              "screenshotWidth": 1280,
+              "sourceVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "screenshotHeight": 720,
+              "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae"
+            },
+            "objectVersion": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+            "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae"
+          },
+          "error": null,
+          "cancelRequested": false,
+          "cancelState": null,
+          "intentContext": {
+            "projectRevision": 1,
+            "playerVersion": {
+              "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "fileName": "nonzero-start.mp4",
+              "kind": "output",
+              "marker": "STUDIO-av_924a841e-6e41-4531-b7df-a616070420ae"
+            },
+            "mapping": {
+              "version": "probe-cfr-1_300000-24_1",
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000,
+              "frameIndex": 1,
+              "frameStartPts": 237500,
+              "frameEndPts": 250000
+            },
+            "requestPoint": {
+              "pts": 237501,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            },
+            "attachmentsBefore": 0,
+            "attachmentCount": 1,
+            "attachments": [
+              {
+                "sequence": 1,
+                "seconds": "0.792",
+                "savedSeconds": "0.792",
+                "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                "marker": "[cy-frame seq=1 seconds=0.792 version=av_924a841e-6e41-4531-b7df-a616070420ae]",
+                "label": "0.79s · nonzero-start.mp4",
+                "contentType": "image/jpeg",
+                "byteSize": 6160,
+                "width": 1280,
+                "height": 720,
+                "sha256": "1b627d460f3a65ca16823a59b1169899a667a34326562579203dbedc1fe17e7a"
+              }
+            ]
+          },
+          "source": {
+            "assetId": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54",
+            "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+            "byteSize": 75547,
+            "objectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "width": 1920,
+            "height": 1080
+          },
+          "selection": {
+            "strategy": "timestamp",
+            "point": {
+              "pts": 237501,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            }
+          },
+          "outputPolicy": {
+            "format": "jpeg",
+            "sizing": {
+              "mode": "long-edge",
+              "maxLongEdge": 1280
+            },
+            "quality": 88
+          },
+          "writePolicy": {
+            "contentType": "image/jpeg",
+            "maxBytes": 8388608
+          },
+          "retryPolicy": {
+            "maxAttempts": 4,
+            "baseDelayMs": 100,
+            "maxDelayMs": 1000,
+            "retryOn": [
+              "RATE_LIMITED",
+              "UNAVAILABLE",
+              "TIMEOUT"
+            ]
+          },
+          "attempts": 1,
+          "createdAt": "2026-12-25T18:54:14.104Z",
+          "updatedAt": "2026-12-25T18:54:14.568Z",
+          "terminalAt": "2026-12-25T18:54:14.568Z",
+          "outbox": [
+            {
+              "id": "tout_c9a1aaa2-60a3-4d58-b7aa-8560e0459d66",
+              "operation": "submit",
+              "status": "done",
+              "attempts": 1,
+              "maxAttempts": 4,
+              "nextAttemptAt": null,
+              "lastErrorCode": null
+            }
+          ],
+          "budget": {
+            "reservations": [
+              {
+                "reservationId": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+                "model": "frame-model-studio",
+                "unit": "compute_ms",
+                "status": "reserved",
+                "estimatedAmount": 1000,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": null,
+                "executionId": null,
+                "usageId": null
+              },
+              {
+                "reservationId": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+                "model": "frame-model-studio",
+                "unit": "provider_fee_micros",
+                "status": "reserved",
+                "estimatedAmount": 300,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": null,
+                "executionId": null,
+                "usageId": null
+              }
+            ]
+          },
+          "reconciliation": {
+            "businessTask": "recorded",
+            "businessAttempts": 1,
+            "platformExecution": "recorded",
+            "platformAttempts": "unknown",
+            "attachments": {
+              "before": 0,
+              "attached": 1,
+              "total": 1,
+              "limit": 3
+            },
+            "registration": "recorded",
+            "settlement": "reserved"
+          }
+        }
+      },
+      "events": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "status": "succeeded",
+          "progress": 100,
+          "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+          "executionStatus": "succeeded",
+          "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+          "errorJson": null,
+          "terminalAt": "2026-12-25T18:54:14.568Z",
+          "updatedAt": "2026-12-25T18:54:14.568Z"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "task.created",
+            "payload": {
+              "taskKind": "clip_frame",
+              "intentKey": "cy-studio-c5cef7fe-107e-4a3a-a336-b0778516ae99",
+              "operation": "media.frame",
+              "requiresApproval": false
+            },
+            "createdAt": "2026-12-25T18:54:14.104Z"
+          },
+          {
+            "seq": 2,
+            "type": "task.budget_reserved",
+            "payload": {
+              "model": "frame-model-studio",
+              "reservations": [
+                {
+                  "unit": "compute_ms",
+                  "reservationId": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+                  "estimatedAmount": 1000,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                },
+                {
+                  "unit": "provider_fee_micros",
+                  "reservationId": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+                  "estimatedAmount": 300,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T18:54:14.104Z"
+          },
+          {
+            "seq": 3,
+            "type": "task.dispatch_started",
+            "payload": {
+              "attempt": 1,
+              "idempotencyKey": "cy-studio-c5cef7fe-107e-4a3a-a336-b0778516ae99"
+            },
+            "createdAt": "2026-12-25T18:54:14.154Z"
+          },
+          {
+            "seq": 4,
+            "type": "task.submitted",
+            "payload": {
+              "attempt": 1,
+              "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+              "idempotencyKey": "cy-studio-c5cef7fe-107e-4a3a-a336-b0778516ae99"
+            },
+            "createdAt": "2026-12-25T18:54:14.365Z"
+          },
+          {
+            "seq": 5,
+            "type": "frame.output_verified",
+            "payload": {
+              "width": 1280,
+              "actual": {
+                "pts": 237500,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "height": 720,
+              "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+              "byteSize": 5605,
+              "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+              "sourceVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "outputObjectVersion": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+              "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae"
+            },
+            "createdAt": "2026-12-25T18:54:14.568Z"
+          },
+          {
+            "seq": 6,
+            "type": "frame.output_registered",
+            "payload": {
+              "holds": [
+                "asset:ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+                "ref:ref_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a"
+              ],
+              "linkId": "alv_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "assetId": "ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "verifiedAt": "2026-12-25T18:54:14.691Z",
+              "referenceId": "ref_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "platformVersionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb"
+            },
+            "createdAt": "2026-12-25T18:54:14.568Z"
+          },
+          {
+            "seq": 7,
+            "type": "task.terminal",
+            "payload": {
+              "status": "succeeded",
+              "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+              "progress": 100,
+              "executionStatus": "succeeded"
+            },
+            "createdAt": "2026-12-25T18:54:14.568Z"
+          },
+          {
+            "seq": 8,
+            "type": "task.budget_review_required",
+            "payload": {
+              "reason": "measured_usage_missing:compute_ms",
+              "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+              "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41"
+            },
+            "createdAt": "2026-12-25T18:54:14.568Z"
+          },
+          {
+            "seq": 9,
+            "type": "frame.preview_link_issued",
+            "payload": {
+              "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "actorId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+              "issuedAt": "2026-12-25T18:54:15.134Z",
+              "expiresAt": "2026-12-25T18:55:15.134Z",
+              "reexecuted": false,
+              "ttlSeconds": 60,
+              "assetVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "outputObjectVersion": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb"
+            },
+            "createdAt": "2026-12-25T18:54:15.134Z"
+          }
+        ],
+        "nextAfter": 9
+      },
+      "assets": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "assets": [
+            {
+              "id": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "rotated-90.mp4 素材",
+              "category": "video",
+              "purpose": "source",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                "sha256": "d7ac7dc420ddc43821ff2a5cc1f724ea6a1b188836c1d617f55e7488f538a6a1",
+                "byteSize": 75507,
+                "contentType": "video/mp4",
+                "fileName": "rotated-90.mp4",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:09.552Z"
+              }
+            },
+            {
+              "id": "ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "取帧输出 tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "category": "image",
+              "purpose": "output",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+                "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+                "byteSize": 5606,
+                "contentType": "image/jpeg",
+                "fileName": "frame-0_042s-av_8ac2b04b-c981-4add-ab99-adc2dee76977.jpg",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:11.457Z"
+              }
+            },
+            {
+              "id": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "nonzero-start.mp4 素材",
+              "category": "video",
+              "purpose": "source",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+                "byteSize": 75547,
+                "contentType": "video/mp4",
+                "fileName": "nonzero-start.mp4",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:12.546Z"
+              }
+            },
+            {
+              "id": "ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "取帧输出 tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "category": "image",
+              "purpose": "output",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+                "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+                "byteSize": 5605,
+                "contentType": "image/jpeg",
+                "fileName": "frame-0_792s-av_924a841e-6e41-4531-b7df-a616070420ae.jpg",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:14.739Z"
+              }
+            }
+          ]
+        }
+      },
+      "usageSummary": {
+        "status": "ok",
+        "scope": {
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "workbench": "cy"
+        },
+        "filters": {
+          "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a"
+        },
+        "totals": {
+          "limitAmount": 20000000,
+          "reservedAmount": 2600,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 19997400
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 2
+        },
+        "accounts": [
+          {
+            "id": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "limitAmount": 10000000,
+            "reservedAmount": 2000,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9998000,
+            "version": 3,
+            "createdAt": "2026-12-25T18:54:08.046Z",
+            "updatedAt": "2026-12-25T18:54:14.104Z"
+          },
+          {
+            "id": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "limitAmount": 10000000,
+            "reservedAmount": 600,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9999400,
+            "version": 3,
+            "createdAt": "2026-12-25T18:54:08.019Z",
+            "updatedAt": "2026-12-25T18:54:14.104Z"
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "reserved",
+            "estimatedAmount": 1000,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": null,
+            "version": 1,
+            "createdAt": "2026-12-25T18:54:14.104Z",
+            "updatedAt": "2026-12-25T18:54:14.104Z",
+            "settledAt": null,
+            "releasedAt": null
+          },
+          {
+            "id": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "reserved",
+            "estimatedAmount": 300,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": null,
+            "version": 1,
+            "createdAt": "2026-12-25T18:54:14.104Z",
+            "updatedAt": "2026-12-25T18:54:14.104Z",
+            "settledAt": null,
+            "releasedAt": null
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_ba53b3bf-b2c3-49c8-8b90-6fc80c0cfdd2",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+            "reservationId": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+            "kind": "reserve",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:14.104Z"
+          },
+          {
+            "id": "bldg_e443b80e-c79d-40d0-9621-17c4cc66d376",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+            "reservationId": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+            "kind": "reserve",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:14.104Z"
+          }
+        ]
+      },
+      "platform": {
+        "execution": {
+          "httpStatus": 200,
+          "body": {
+            "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+            "status": "succeeded",
+            "progress": 100,
+            "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+            "assetVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "output": {
+              "byteSize": 5605,
+              "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+              "contentType": "image/jpeg",
+              "actual": {
+                "pts": 237500,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "objectVersion": "wrt_df63dd90-12e7-4d80-8c30-297cff447c6d",
+              "width": 1280,
+              "height": 720
+            }
+          }
+        },
+        "events": {
+          "httpStatus": 200,
+          "attemptIds": [
+            "att_792d6924-8493-4e84-b2e0-59d0bcb891f1"
+          ],
+          "attemptCount": 1,
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "type": "accepted",
+                "attemptId": null,
+                "payload": {
+                  "status": "queued",
+                  "traceId": "9ee88b16-d0af-4e7c-ae32-41ad725fe45a"
+                },
+                "createdAt": "2026-12-25T18:54:14.340Z"
+              },
+              {
+                "seq": 2,
+                "type": "attempt_started",
+                "attemptId": "att_792d6924-8493-4e84-b2e0-59d0bcb891f1",
+                "payload": {
+                  "attemptId": "att_792d6924-8493-4e84-b2e0-59d0bcb891f1",
+                  "attemptNumber": 1,
+                  "leaseOwner": "platform-api-1151303",
+                  "leaseExpiresAt": "2026-12-25T18:54:19.347Z"
+                },
+                "createdAt": "2026-12-25T18:54:14.347Z"
+              },
+              {
+                "seq": 3,
+                "type": "succeeded",
+                "attemptId": "att_792d6924-8493-4e84-b2e0-59d0bcb891f1",
+                "payload": {
+                  "progress": 100,
+                  "output": {
+                    "byteSize": 5605,
+                    "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+                    "contentType": "image/jpeg",
+                    "actual": {
+                      "pts": 237500,
+                      "timeBaseNumerator": 1,
+                      "timeBaseDenominator": 300000
+                    },
+                    "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                    "objectVersion": "wrt_df63dd90-12e7-4d80-8c30-297cff447c6d",
+                    "width": 1280,
+                    "height": 720
+                  }
+                },
+                "createdAt": "2026-12-25T18:54:14.549Z"
+              }
+            ]
+          }
+        },
+        "usage": {
+          "httpStatus": 200,
+          "body": {
+            "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+            "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+            "assetVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "state": "settled",
+            "quantity": 1,
+            "receipts": [],
+            "totals": [
+              {
+                "unit": "provider_fee_micros",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              },
+              {
+                "unit": "compute_ms",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              }
+            ]
+          }
+        }
+      },
+      "versions": [
+        {
+          "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+          "httpStatus": 200,
+          "body": {
+            "version": {
+              "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "status": "ready",
+              "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+              "byteSize": 75547,
+              "contentType": "video/mp4",
+              "fileName": "nonzero-start.mp4",
+              "retentionClass": "original",
+              "createdAt": "2026-12-25T18:54:12.487Z",
+              "graceUntil": "2026-12-25T18:59:12.487Z",
+              "retentionUntil": "2026-12-26T18:54:12.487Z"
+            }
+          }
+        },
+        {
+          "versionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+          "httpStatus": 200,
+          "body": {
+            "version": {
+              "versionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+              "status": "ready",
+              "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+              "byteSize": 5605,
+              "contentType": "image/jpeg",
+              "fileName": "frame-0_792s-av_924a841e-6e41-4531-b7df-a616070420ae.jpg",
+              "retentionClass": "result",
+              "createdAt": "2026-12-25T18:54:14.633Z",
+              "graceUntil": "2026-12-25T18:59:14.633Z",
+              "retentionUntil": "2026-12-26T18:54:14.633Z"
+            }
+          }
+        },
+        {
+          "versionId": "wrt_df63dd90-12e7-4d80-8c30-297cff447c6d",
+          "httpStatus": 403,
+          "body": {
+            "code": "RESOURCE_ACCESS_DENIED",
+            "message": "资源不存在或无权访问",
+            "retryable": false
+          }
+        }
+      ]
+    },
+    "reopen": {
+      "rotatedAssetId": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
+      "nonzeroAssetId": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54",
+      "usageBefore": {
+        "compute_ms": 0,
+        "provider_fee_micros": 0
+      },
+      "usageAfter": {
+        "compute_ms": 0,
+        "provider_fee_micros": 0
+      },
+      "reexecuted": false
+    },
+    "wrongDigest": {
+      "jobId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+      "traceId": "66006f72-572b-4b31-ba83-57e542d73f52",
+      "jobHttpStatus": 200,
+      "eventsHttpStatus": 200,
+      "job": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "intentKey": "cy-studio-13af23e1-eea1-458c-9831-e03cefedb14d",
+          "taskKind": "clip_frame",
+          "operation": "media.frame",
+          "status": "failed",
+          "progress": 100,
+          "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+          "executionStatus": "failed",
+          "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+          "output": null,
+          "error": {
+            "code": "DIGEST_MISMATCH",
+            "retryable": false
+          },
+          "cancelRequested": false,
+          "cancelState": null,
+          "intentContext": {
+            "projectRevision": 1,
+            "playerVersion": {
+              "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "fileName": "nonzero-start.mp4",
+              "kind": "output",
+              "marker": "STUDIO-av_924a841e-6e41-4531-b7df-a616070420ae"
+            },
+            "mapping": {
+              "version": "probe-cfr-1_300000-24_1",
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000,
+              "frameIndex": 0,
+              "frameStartPts": 225000,
+              "frameEndPts": 237500
+            },
+            "requestPoint": {
+              "pts": 225000,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            },
+            "attachmentsBefore": 0,
+            "attachmentCount": 1,
+            "attachments": [
+              {
+                "sequence": 1,
+                "seconds": "0.750",
+                "savedSeconds": "0.750",
+                "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                "marker": "[cy-frame seq=1 seconds=0.750 version=av_924a841e-6e41-4531-b7df-a616070420ae]",
+                "label": "0.75s · nonzero-start.mp4",
+                "contentType": "image/jpeg",
+                "byteSize": 6162,
+                "width": 1280,
+                "height": 720,
+                "sha256": "cbaeda161b30b69de77736ad1cae80df50ff1838ba51a190f2fef6a89961d8d9"
+              }
+            ]
+          },
+          "source": {
+            "assetId": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54",
+            "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+            "byteSize": 75547,
+            "objectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "width": 1920,
+            "height": 1080
+          },
+          "selection": {
+            "strategy": "timestamp",
+            "point": {
+              "pts": 225000,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 300000
+            }
+          },
+          "outputPolicy": {
+            "format": "jpeg",
+            "sizing": {
+              "mode": "long-edge",
+              "maxLongEdge": 1280
+            },
+            "quality": 88
+          },
+          "writePolicy": {
+            "contentType": "image/jpeg",
+            "maxBytes": 8388608
+          },
+          "retryPolicy": {
+            "maxAttempts": 4,
+            "baseDelayMs": 100,
+            "maxDelayMs": 1000,
+            "retryOn": [
+              "RATE_LIMITED",
+              "UNAVAILABLE",
+              "TIMEOUT"
+            ]
+          },
+          "attempts": 1,
+          "createdAt": "2026-12-25T18:54:17.944Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z",
+          "terminalAt": "2026-12-25T18:54:18.421Z",
+          "outbox": [
+            {
+              "id": "tout_200f76e3-bef5-4aa8-a995-a5e24ecb0d7c",
+              "operation": "submit",
+              "status": "done",
+              "attempts": 1,
+              "maxAttempts": 4,
+              "nextAttemptAt": null,
+              "lastErrorCode": null
+            }
+          ],
+          "budget": {
+            "reservations": [
+              {
+                "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+                "model": "frame-model-studio",
+                "unit": "compute_ms",
+                "status": "released",
+                "estimatedAmount": 1000,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": "execution_failed",
+                "executionId": null,
+                "usageId": null
+              },
+              {
+                "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+                "model": "frame-model-studio",
+                "unit": "provider_fee_micros",
+                "status": "released",
+                "estimatedAmount": 300,
+                "measuredQuantity": null,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "releaseReason": "execution_failed",
+                "executionId": null,
+                "usageId": null
+              }
+            ]
+          },
+          "reconciliation": {
+            "businessTask": "recorded",
+            "businessAttempts": 1,
+            "platformExecution": "recorded",
+            "platformAttempts": "unknown",
+            "attachments": {
+              "before": 0,
+              "attached": 1,
+              "total": 1,
+              "limit": 3
+            },
+            "registration": "not_executed",
+            "settlement": "released"
+          }
+        }
+      },
+      "events": {
+        "status": "ok",
+        "job": {
+          "jobId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "status": "failed",
+          "progress": 100,
+          "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+          "executionStatus": "failed",
+          "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+          "errorJson": {
+            "code": "DIGEST_MISMATCH",
+            "retryable": false
+          },
+          "terminalAt": "2026-12-25T18:54:18.421Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "type": "task.created",
+            "payload": {
+              "taskKind": "clip_frame",
+              "intentKey": "cy-studio-13af23e1-eea1-458c-9831-e03cefedb14d",
+              "operation": "media.frame",
+              "requiresApproval": false
+            },
+            "createdAt": "2026-12-25T18:54:17.944Z"
+          },
+          {
+            "seq": 2,
+            "type": "task.budget_reserved",
+            "payload": {
+              "model": "frame-model-studio",
+              "reservations": [
+                {
+                  "unit": "compute_ms",
+                  "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+                  "estimatedAmount": 1000,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                },
+                {
+                  "unit": "provider_fee_micros",
+                  "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+                  "estimatedAmount": 300,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T18:54:17.944Z"
+          },
+          {
+            "seq": 3,
+            "type": "task.dispatch_started",
+            "payload": {
+              "attempt": 1,
+              "idempotencyKey": "cy-studio-13af23e1-eea1-458c-9831-e03cefedb14d"
+            },
+            "createdAt": "2026-12-25T18:54:17.992Z"
+          },
+          {
+            "seq": 4,
+            "type": "task.submitted",
+            "payload": {
+              "attempt": 1,
+              "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+              "idempotencyKey": "cy-studio-13af23e1-eea1-458c-9831-e03cefedb14d"
+            },
+            "createdAt": "2026-12-25T18:54:18.215Z"
+          },
+          {
+            "seq": 5,
+            "type": "frame.output_rejected",
+            "payload": {
+              "code": "DIGEST_MISMATCH",
+              "message": "输出对象 SHA-256 不一致，未登记",
+              "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76"
+            },
+            "createdAt": "2026-12-25T18:54:18.421Z"
+          },
+          {
+            "seq": 6,
+            "type": "task.terminal",
+            "payload": {
+              "status": "failed",
+              "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+              "progress": 100,
+              "errorCode": "DIGEST_MISMATCH",
+              "executionStatus": "failed"
+            },
+            "createdAt": "2026-12-25T18:54:18.421Z"
+          },
+          {
+            "seq": 7,
+            "type": "task.budget_released",
+            "payload": {
+              "reason": "execution_failed",
+              "reservations": [
+                {
+                  "unit": "compute_ms",
+                  "model": "frame-model-studio",
+                  "status": "released",
+                  "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+                  "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+                  "settledAmount": 0,
+                  "reversedAmount": 0,
+                  "estimatedAmount": 1000,
+                  "measuredQuantity": null,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                },
+                {
+                  "unit": "provider_fee_micros",
+                  "model": "frame-model-studio",
+                  "status": "released",
+                  "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+                  "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+                  "settledAmount": 0,
+                  "reversedAmount": 0,
+                  "estimatedAmount": 300,
+                  "measuredQuantity": null,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T18:54:18.421Z"
+          }
+        ],
+        "nextAfter": 7
+      },
+      "assets": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "assets": [
+            {
+              "id": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "rotated-90.mp4 素材",
+              "category": "video",
+              "purpose": "source",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+                "sha256": "d7ac7dc420ddc43821ff2a5cc1f724ea6a1b188836c1d617f55e7488f538a6a1",
+                "byteSize": 75507,
+                "contentType": "video/mp4",
+                "fileName": "rotated-90.mp4",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:09.552Z"
+              }
+            },
+            {
+              "id": "ast_tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "取帧输出 tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+              "category": "image",
+              "purpose": "output",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+                "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+                "byteSize": 5606,
+                "contentType": "image/jpeg",
+                "fileName": "frame-0_042s-av_8ac2b04b-c981-4add-ab99-adc2dee76977.jpg",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:11.457Z"
+              }
+            },
+            {
+              "id": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "nonzero-start.mp4 素材",
+              "category": "video",
+              "purpose": "source",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+                "byteSize": 75547,
+                "contentType": "video/mp4",
+                "fileName": "nonzero-start.mp4",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:12.546Z"
+              }
+            },
+            {
+              "id": "ast_tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+              "name": "取帧输出 tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+              "category": "image",
+              "purpose": "output",
+              "status": "active",
+              "versionCount": 1,
+              "canWrite": true,
+              "currentVersion": {
+                "versionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
+                "sha256": "03900556f2b2f219cc3422d6ef90b2e38cdb3afaff650964f86f23cd450d90f7",
+                "byteSize": 5605,
+                "contentType": "image/jpeg",
+                "fileName": "frame-0_792s-av_924a841e-6e41-4531-b7df-a616070420ae.jpg",
+                "versionNumber": 1,
+                "createdAt": "2026-12-25T18:54:14.739Z"
+              }
+            }
+          ]
+        }
+      },
+      "usageSummary": {
+        "status": "ok",
+        "scope": {
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "workbench": "cy"
+        },
+        "filters": {
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b"
+        },
+        "totals": {
+          "limitAmount": 20000000,
+          "reservedAmount": 2600,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 19997400
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "limitAmount": 10000000,
+            "reservedAmount": 2000,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9998000,
+            "version": 5,
+            "createdAt": "2026-12-25T18:54:08.046Z",
+            "updatedAt": "2026-12-25T18:54:18.421Z"
+          },
+          {
+            "id": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "limitAmount": 10000000,
+            "reservedAmount": 600,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 9999400,
+            "version": 5,
+            "createdAt": "2026-12-25T18:54:08.019Z",
+            "updatedAt": "2026-12-25T18:54:18.421Z"
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "released",
+            "estimatedAmount": 300,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": "execution_failed",
+            "version": 2,
+            "createdAt": "2026-12-25T18:54:17.944Z",
+            "updatedAt": "2026-12-25T18:54:18.421Z",
+            "settledAt": null,
+            "releasedAt": "2026-12-25T18:54:18.421Z"
+          },
+          {
+            "id": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+            "status": "released",
+            "estimatedAmount": 1000,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "measuredQuantity": null,
+            "executionId": null,
+            "usageId": null,
+            "releaseReason": "execution_failed",
+            "version": 2,
+            "createdAt": "2026-12-25T18:54:17.944Z",
+            "updatedAt": "2026-12-25T18:54:18.421Z",
+            "settledAt": null,
+            "releasedAt": "2026-12-25T18:54:18.421Z"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_b5c3207b-9932-4270-bc3b-aa4c4a73c3a6",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+            "kind": "reserve",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:17.944Z"
+          },
+          {
+            "id": "bldg_d51d5f2c-9ddf-43ef-9b4c-0e6480fb52e9",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+            "kind": "reserve",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "reserve:brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+            "reason": null,
+            "createdAt": "2026-12-25T18:54:17.944Z"
+          },
+          {
+            "id": "bldg_b4aa15db-8f6f-4886-9a95-dc9559eb8a54",
+            "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "compute_ms",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+            "kind": "release",
+            "reservedDelta": -1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "release:brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+            "reason": "execution_failed",
+            "createdAt": "2026-12-25T18:54:18.421Z"
+          },
+          {
+            "id": "bldg_fbce0198-0355-466e-aca1-351381a7899a",
+            "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+            "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+            "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+            "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+            "workbench": "cy",
+            "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+            "model": "frame-model-studio",
+            "unit": "provider_fee_micros",
+            "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+            "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+            "kind": "release",
+            "reservedDelta": -300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "idempotencyKey": "release:brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+            "reason": "execution_failed",
+            "createdAt": "2026-12-25T18:54:18.421Z"
+          }
+        ]
+      },
+      "platform": {
+        "execution": {
+          "httpStatus": 200,
+          "body": {
+            "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+            "status": "succeeded",
+            "progress": 100,
+            "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+            "assetVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "output": {
+              "byteSize": 5606,
+              "sha256": "4410f24e4f7d2be8c9b0269315f3610000c15ebcaa8250b0d7228e697af97fb0",
+              "contentType": "image/jpeg",
+              "actual": {
+                "pts": 225000,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 300000
+              },
+              "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "objectVersion": "wrt_e5586215-f91e-4c96-a39b-767e09490c26",
+              "width": 1280,
+              "height": 720
+            }
+          }
+        },
+        "events": {
+          "httpStatus": 200,
+          "attemptIds": [
+            "att_4380039c-dc96-49d8-a11e-e961f6541abb"
+          ],
+          "attemptCount": 1,
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "type": "accepted",
+                "attemptId": null,
+                "payload": {
+                  "status": "queued",
+                  "traceId": "66006f72-572b-4b31-ba83-57e542d73f52"
+                },
+                "createdAt": "2026-12-25T18:54:18.189Z"
+              },
+              {
+                "seq": 2,
+                "type": "attempt_started",
+                "attemptId": "att_4380039c-dc96-49d8-a11e-e961f6541abb",
+                "payload": {
+                  "attemptId": "att_4380039c-dc96-49d8-a11e-e961f6541abb",
+                  "attemptNumber": 1,
+                  "leaseOwner": "platform-api-1151303",
+                  "leaseExpiresAt": "2026-12-25T18:54:23.197Z"
+                },
+                "createdAt": "2026-12-25T18:54:18.197Z"
+              },
+              {
+                "seq": 3,
+                "type": "succeeded",
+                "attemptId": "att_4380039c-dc96-49d8-a11e-e961f6541abb",
+                "payload": {
+                  "progress": 100,
+                  "output": {
+                    "byteSize": 5606,
+                    "sha256": "4410f24e4f7d2be8c9b0269315f3610000c15ebcaa8250b0d7228e697af97fb0",
+                    "contentType": "image/jpeg",
+                    "actual": {
+                      "pts": 225000,
+                      "timeBaseNumerator": 1,
+                      "timeBaseDenominator": 300000
+                    },
+                    "sourceObjectVersion": "av_924a841e-6e41-4531-b7df-a616070420ae",
+                    "objectVersion": "wrt_e5586215-f91e-4c96-a39b-767e09490c26",
+                    "width": 1280,
+                    "height": 720
+                  }
+                },
+                "createdAt": "2026-12-25T18:54:18.398Z"
+              }
+            ]
+          }
+        },
+        "usage": {
+          "httpStatus": 200,
+          "body": {
+            "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+            "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+            "assetVersionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+            "state": "settled",
+            "quantity": 1,
+            "receipts": [],
+            "totals": [
+              {
+                "unit": "provider_fee_micros",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              },
+              {
+                "unit": "compute_ms",
+                "measured": null,
+                "estimated": null,
+                "unknownCount": 0
+              }
+            ]
+          }
+        }
+      },
+      "versions": [
+        {
+          "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+          "httpStatus": 200,
+          "body": {
+            "version": {
+              "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
+              "status": "ready",
+              "sha256": "7147486f404df54c4b1a16ea1490192246af0497f0590749a469f52947ee8b4a",
+              "byteSize": 75547,
+              "contentType": "video/mp4",
+              "fileName": "nonzero-start.mp4",
+              "retentionClass": "original",
+              "createdAt": "2026-12-25T18:54:12.487Z",
+              "graceUntil": "2026-12-25T18:59:12.487Z",
+              "retentionUntil": "2026-12-26T18:54:12.487Z"
+            }
+          }
+        },
+        {
+          "versionId": "wrt_e5586215-f91e-4c96-a39b-767e09490c26",
+          "httpStatus": 403,
+          "body": {
+            "code": "RESOURCE_ACCESS_DENIED",
+            "message": "资源不存在或无权访问",
+            "retryable": false
+          }
+        }
+      ],
+      "tamper": {
+        "layer": "local_forwarding_proxy_between_business_api_and_remote_platform",
+        "action": "GET /v2/executions/{id} response output.sha256 replaced with 64 zeros",
+        "remoteCompleteWrite": "real remote platform rejects with 422 ASSET_DIGEST_MISMATCH; no version registered"
+      }
+    }
+  },
+  "previewExpiry": {
+    "issued": {
+      "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+      "assetVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+      "outputObjectVersion": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+      "issuedAt": "2026-12-25T18:54:19.212Z",
+      "expiresAt": "2026-12-25T18:55:19.212Z",
+      "ttlSeconds": 60,
+      "reexecuted": false
+    },
+    "readBeforeExpiry": {
+      "status": 200,
+      "rangeStatus": 206,
+      "bytes": 5606,
+      "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9"
+    },
+    "expiredAt": "2026-12-25T18:55:19.699Z",
+    "readAfterExpiry": {
+      "fullStatus": 410,
+      "fullCode": "PREVIEW_LINK_EXPIRED",
+      "rangeStatus": 410,
+      "rangeCode": "PREVIEW_LINK_EXPIRED"
+    },
+    "refreshed": {
+      "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+      "assetVersionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
+      "outputObjectVersion": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
+      "issuedAt": "2026-12-25T18:55:19.432Z",
+      "expiresAt": "2026-12-25T18:56:19.432Z",
+      "ttlSeconds": 60,
+      "reexecuted": false
+    },
+    "cacheReuse": {
+      "fullStatus": 200,
+      "rangeStatus": 206,
+      "bytes": 5606,
+      "sha256": "3f5743f2b0774ef1fa2a0a74d3cdee6169d1b4a39d13ca79eff83c20c78f07d9",
+      "reexecuted": false
+    },
+    "noReexecution": {
+      "before": {
+        "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+        "submitted": 1,
+        "dispatched": 1,
+        "verified": 1
+      },
+      "after": {
+        "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+        "submitted": 1,
+        "dispatched": 1,
+        "verified": 1
+      }
+    }
+  },
+  "windowsHold": {
+    "held": true,
+    "startedAt": "2026-12-25T18:55:19.702Z",
+    "releasedAt": "2026-12-25T18:55:43.284Z",
+    "released": true,
+    "windowsGateway": {
+      "host": "100.115.9.71",
+      "port": 49977
+    }
+  },
+  "previewRevoke": {
+    "revoked": true,
+    "revokedAt": "2026-12-25T18:55:43.469Z",
+    "liveBeforeRevoke": 200,
+    "afterRevoke": {
+      "fullStatus": 410,
+      "fullCode": "PREVIEW_LINK_REVOKED",
+      "rangeStatus": 410,
+      "rangeCode": "PREVIEW_LINK_REVOKED"
+    },
+    "refreshAfterRevoke": {
+      "status": 410,
+      "code": "PREVIEW_LINK_REVOKED"
+    },
+    "issueAfterRevoke": {
+      "status": 410,
+      "code": "PREVIEW_LINK_REVOKED"
+    }
+  },
+  "backend": {
+    "jobs": [
+      {
+        "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+        "status": "succeeded",
+        "executionId": "run_d5946aec-4dd4-49cc-b4c5-5987f9df4d03",
+        "usageId": "usage_45b71c4a-d348-47f3-af5d-3120d3ceb109",
+        "attempts": 1,
+        "terminalAt": "2026-12-25T18:54:11.262Z",
+        "reconciliation": {
+          "businessTask": "recorded",
+          "businessAttempts": 1,
+          "platformExecution": "recorded",
+          "platformAttempts": "unknown",
+          "attachments": {
+            "before": 0,
+            "attached": 1,
+            "total": 1,
+            "limit": 3
+          },
+          "registration": "recorded",
+          "settlement": "reserved"
+        }
+      },
+      {
+        "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+        "status": "succeeded",
+        "executionId": "run_b0214bba-9861-4216-ba58-2669e8222f41",
+        "usageId": "usage_43b3be08-b818-4620-9695-59a135dd858a",
+        "attempts": 1,
+        "terminalAt": "2026-12-25T18:54:14.568Z",
+        "reconciliation": {
+          "businessTask": "recorded",
+          "businessAttempts": 1,
+          "platformExecution": "recorded",
+          "platformAttempts": "unknown",
+          "attachments": {
+            "before": 0,
+            "attached": 1,
+            "total": 1,
+            "limit": 3
+          },
+          "registration": "recorded",
+          "settlement": "reserved"
+        }
+      },
+      {
+        "jobId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+        "status": "failed",
+        "executionId": "run_981fdfcf-8854-462d-a3c9-1e4df16b1a76",
+        "usageId": "usage_8ae5f61a-e074-4a0e-bb13-93236dd09f67",
+        "attempts": 1,
+        "terminalAt": "2026-12-25T18:54:18.421Z",
+        "reconciliation": {
+          "businessTask": "recorded",
+          "businessAttempts": 1,
+          "platformExecution": "recorded",
+          "platformAttempts": "unknown",
+          "attachments": {
+            "before": 0,
+            "attached": 1,
+            "total": 1,
+            "limit": 3
+          },
+          "registration": "not_executed",
+          "settlement": "released"
+        }
+      }
+    ],
+    "usageSummary": {
+      "status": "ok",
+      "scope": {
+        "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+        "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+        "workbench": "cy"
+      },
+      "filters": {},
+      "totals": {
+        "limitAmount": 20000000,
+        "reservedAmount": 2600,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 19997400
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 6,
+        "ledgerEntries": 8
+      },
+      "accounts": [
+        {
+          "id": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "limitAmount": 10000000,
+          "reservedAmount": 2000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 9998000,
+          "version": 5,
+          "createdAt": "2026-12-25T18:54:08.046Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z"
+        },
+        {
+          "id": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "limitAmount": 10000000,
+          "reservedAmount": 600,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 9999400,
+          "version": 5,
+          "createdAt": "2026-12-25T18:54:08.019Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z"
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "reserved",
+          "estimatedAmount": 300,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": null,
+          "version": 1,
+          "createdAt": "2026-12-25T18:54:10.782Z",
+          "updatedAt": "2026-12-25T18:54:10.782Z",
+          "settledAt": null,
+          "releasedAt": null
+        },
+        {
+          "id": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "reserved",
+          "estimatedAmount": 1000,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": null,
+          "version": 1,
+          "createdAt": "2026-12-25T18:54:10.782Z",
+          "updatedAt": "2026-12-25T18:54:10.782Z",
+          "settledAt": null,
+          "releasedAt": null
+        },
+        {
+          "id": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "reserved",
+          "estimatedAmount": 1000,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": null,
+          "version": 1,
+          "createdAt": "2026-12-25T18:54:14.104Z",
+          "updatedAt": "2026-12-25T18:54:14.104Z",
+          "settledAt": null,
+          "releasedAt": null
+        },
+        {
+          "id": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "reserved",
+          "estimatedAmount": 300,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": null,
+          "version": 1,
+          "createdAt": "2026-12-25T18:54:14.104Z",
+          "updatedAt": "2026-12-25T18:54:14.104Z",
+          "settledAt": null,
+          "releasedAt": null
+        },
+        {
+          "id": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "released",
+          "estimatedAmount": 300,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": "execution_failed",
+          "version": 2,
+          "createdAt": "2026-12-25T18:54:17.944Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z",
+          "settledAt": null,
+          "releasedAt": "2026-12-25T18:54:18.421Z"
+        },
+        {
+          "id": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "pricingRuleId": "prul_837b32e8-b8f3-4523-b28a-bd519bcee8fc",
+          "status": "released",
+          "estimatedAmount": 1000,
+          "multiplierNumerator": 1,
+          "multiplierDenominator": 1,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null,
+          "releaseReason": "execution_failed",
+          "version": 2,
+          "createdAt": "2026-12-25T18:54:17.944Z",
+          "updatedAt": "2026-12-25T18:54:18.421Z",
+          "settledAt": null,
+          "releasedAt": "2026-12-25T18:54:18.421Z"
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_027660df-4f62-486d-9ded-d3ca3a55f1c4",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "reservationId": "brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+          "kind": "reserve",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_d294e44a-046a-4352-ac2c-ca726ef34a14",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:10.782Z"
+        },
+        {
+          "id": "bldg_6ccb099d-4a62-44f9-905b-996e09164b70",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
+          "reservationId": "brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+          "kind": "reserve",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_a984c046-a3a8-4acb-bcdd-f86831079811",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:10.782Z"
+        },
+        {
+          "id": "bldg_ba53b3bf-b2c3-49c8-8b90-6fc80c0cfdd2",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "reservationId": "brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+          "kind": "reserve",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_8608670d-998e-4864-b7b8-68cbf13220c5",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:14.104Z"
+        },
+        {
+          "id": "bldg_e443b80e-c79d-40d0-9621-17c4cc66d376",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
+          "reservationId": "brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+          "kind": "reserve",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_7e495a90-3f28-4fe4-b4a9-de43f4c3920e",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:14.104Z"
+        },
+        {
+          "id": "bldg_b5c3207b-9932-4270-bc3b-aa4c4a73c3a6",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+          "kind": "reserve",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:17.944Z"
+        },
+        {
+          "id": "bldg_d51d5f2c-9ddf-43ef-9b4c-0e6480fb52e9",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+          "kind": "reserve",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "reserve:brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+          "reason": null,
+          "createdAt": "2026-12-25T18:54:17.944Z"
+        },
+        {
+          "id": "bldg_b4aa15db-8f6f-4886-9a95-dc9559eb8a54",
+          "accountId": "bacct_75c7f789-670b-4d57-adaa-88da1a77c5af",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "compute_ms",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "reservationId": "brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+          "kind": "release",
+          "reservedDelta": -1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "release:brsv_40a6171e-95cc-49d0-8e29-35b28363dcd5",
+          "reason": "execution_failed",
+          "createdAt": "2026-12-25T18:54:18.421Z"
+        },
+        {
+          "id": "bldg_fbce0198-0355-466e-aca1-351381a7899a",
+          "accountId": "bacct_e7fa25ff-4f28-4087-8a76-405997368196",
+          "workspaceId": "ws_e63dea90-ecf5-4e3c-a31d-f5e6c8735c4e",
+          "ownerNamespace": "ns_d7ef3f0e95004fbcb8c7d87c304c10ed",
+          "projectId": "prj_060b566e-7dbd-4e2b-8413-5ae16a3f7265",
+          "workbench": "cy",
+          "userId": "3lr1fcIgIkXbpj3riiUC0Xni829oYb9Q",
+          "model": "frame-model-studio",
+          "unit": "provider_fee_micros",
+          "taskId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+          "reservationId": "brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+          "kind": "release",
+          "reservedDelta": -300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "idempotencyKey": "release:brsv_2cb6692f-412d-4368-ad38-80e65d8132c7",
+          "reason": "execution_failed",
+          "createdAt": "2026-12-25T18:54:18.421Z"
+        }
+      ]
+    }
+  },
+  "browser": {
+    "externalRequests": 0,
+    "grantLeakChecked": true
+  }
+}

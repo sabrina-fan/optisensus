@@ -56,11 +56,14 @@ function probePayload(
   body: Record<string, unknown>,
   data: VideoProbeData,
 ): Record<string, unknown> {
+  const swap = data.rotation === 90 || data.rotation === 270
+  const displayWidth = swap ? data.height : data.width
+  const displayHeight = swap ? data.width : data.height
   const base: Record<string, unknown> = {
     assetVersionId: body.assetVersionId,
     sourceObjectVersion: (body.source as Record<string, unknown>).objectVersion,
-    width: data.width,
-    height: data.height,
+    width: displayWidth,
+    height: displayHeight,
     codedWidth: data.codedWidth,
     codedHeight: data.codedHeight,
     rotation: data.rotation,
