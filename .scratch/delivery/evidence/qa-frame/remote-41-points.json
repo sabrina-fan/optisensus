@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T19:12:31.009Z",
+  "generatedAt": "2026-12-25T20:44:12.780Z",
   "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
   "identity": {
     "clientId": "optisensus-business-api",
@@ -7,13 +7,13 @@
     "tenantId": "tc-internal",
     "keyId": "optisensus-20261225"
   },
-  "namespace": "ns_qa_frame_41_1798225951008",
+  "namespace": "ns_qa_frame_41_1798231452779",
   "actorId": "qa-frame-41-probe",
-  "scopeHash": "846e75b33610e524de5374c0b8b3514e",
+  "scopeHash": "a71cb1fb1844ddf3e1e45d221c40a425",
   "storageBoundary": "remote platform-api with local COS filesystem simulator directory (not real COS)",
   "sources": {
     "CFR24": {
-      "versionId": "av_de9c5a83-5040-4dcf-a4ba-5ab25cc9319c",
+      "versionId": "av_ab22d88c-6fa8-4883-99cf-823f6d9e40a8",
       "inputSha256": "f623669c697a8b29f96b1d42666366181c4c831d26f00156bafb1125c828dc03",
       "byteSize": 126117,
       "probe": {
@@ -31,7 +31,7 @@
       }
     },
     "CFR25": {
-      "versionId": "av_a56e6bba-e611-431b-8156-8ab48c16d1b7",
+      "versionId": "av_e807cc4c-9d1c-43dc-b79d-bd3aee617da3",
       "inputSha256": "d576dc3a3df7da4b7811a26e7acde1b9be5ee6c1f46e45a3aca662bf04e11767",
       "byteSize": 2087108,
       "probe": {
@@ -49,7 +49,7 @@
       }
     },
     "CFR30": {
-      "versionId": "av_274a9b8b-cbff-4172-977d-0de7076257da",
+      "versionId": "av_43ca0823-20e3-480a-8b51-e8193929d019",
       "inputSha256": "187b7c9a1e16a0198d3379c421deefad266cf4ffcdfab4125ddc10de2c63ebf8",
       "byteSize": 179016,
       "probe": {
@@ -67,7 +67,7 @@
       }
     },
     "VFR": {
-      "versionId": "av_7a27c58d-3f1c-4ea6-99fd-fb5f832af685",
+      "versionId": "av_f6fafb83-78d7-4d89-a3ab-424bc0f50c0d",
       "inputSha256": "9d404479594546fa92ac2d262d5f22604e7613ace47825befb966228cae46cd6",
       "byteSize": 37962,
       "probe": {
@@ -85,7 +85,7 @@
       }
     },
     "VFR-offset": {
-      "versionId": "av_d6790a8a-62f3-4cdc-8449-82b0ce3386ad",
+      "versionId": "av_4860a2ae-764c-4fef-aba0-f01ed6ca5bc8",
       "inputSha256": "efdd6e665510d7c0ed8e417450263b22cc08ea3fb4acd26e476eed2e4e5d0d40",
       "byteSize": 217557,
       "probe": {
@@ -103,7 +103,7 @@
       }
     },
     "VFR-turn": {
-      "versionId": "av_a9d7050f-7463-4eff-91d9-71e0911ef438",
+      "versionId": "av_a8ceb470-6643-4e2c-8b9c-d34d1825883e",
       "inputSha256": "5fd852552d6bcdf1633d6a6601d61afceed091b56e4e78bd3a9b511f38066fae",
       "byteSize": 217545,
       "probe": {
@@ -154,10 +154,10 @@
       "requestPts": 12,
       "platformSelectionPts": 12,
       "savedSecondsNew": "0.001",
-      "executionId": "run_5a3df4f4-b3a6-4afb-b952-702c3df4ab31",
-      "traceId": "qa41-CFR24-0-1798225954587",
+      "executionId": "run_a35213be-43ab-4e04-a3f6-262b61988016",
+      "traceId": "qa41-CFR24-0-1798231456151",
       "status": "succeeded",
-      "usageId": "usage_faf4fb40-6eb0-400a-9887-aa8da5d455b0",
+      "usageId": "usage_0721f027-32f1-4828-8366-dc3dc8cfbcfa",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -165,7 +165,7 @@
         "height": 360,
         "byteSize": 12610,
         "sha256": "9f0a0dce04b54b0b2884792d7a50cab7cc82ab166c90d303e36bd4678eddaecf",
-        "writeId": "wrt_7f34b079-ef13-4a9c-8b17-3402e5c551a3"
+        "writeId": "wrt_9173fd56-eeaa-4c21-bd43-5f3e2dbffac2"
       },
       "expected": {
         "requestFramePts": 0,
@@ -176,7 +176,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_a86e2f32-543d-4a71-b328-b1f953e81bfa",
+      "completedVersionId": "av_555225ea-d02a-471e-94e2-3ade729cf56a",
       "downloaded": {
         "status": 200,
         "bytes": 12610,
@@ -219,10 +219,10 @@
       "requestPts": 6000,
       "platformSelectionPts": 6000,
       "savedSecondsNew": "0.500",
-      "executionId": "run_0fb4985a-e7b3-4e6b-ad6a-c7295d72931d",
-      "traceId": "qa41-CFR24-1-1798225954921",
+      "executionId": "run_ec11815d-e9a0-4f48-8f90-d8372c757f90",
+      "traceId": "qa41-CFR24-1-1798231456648",
       "status": "succeeded",
-      "usageId": "usage_1b1aae21-5fa9-458b-a119-05656d420b77",
+      "usageId": "usage_b19d573b-485e-4d9d-b68a-61911de3f651",
       "output": {
         "actualPts": 6000,
         "actualTimeBase": "1/12000",
@@ -230,7 +230,7 @@
         "height": 360,
         "byteSize": 14534,
         "sha256": "636a11bf92e07d1428cecb46711504f7ce6264d54627236ef9e40f3e805be59d",
-        "writeId": "wrt_a706f439-7558-4650-8ff9-8264cfd79b33"
+        "writeId": "wrt_586cfa3b-20c4-4f45-a0be-2bcf4e8de6bc"
       },
       "expected": {
         "requestFramePts": 6000,
@@ -241,7 +241,7 @@
       "derivedFrameIndex": 12,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_981fa613-e309-4829-beca-e347c5b31e05",
+      "completedVersionId": "av_7633bdaa-88ef-4aed-9d0d-35a276477224",
       "downloaded": {
         "status": 200,
         "bytes": 14534,
@@ -284,10 +284,10 @@
       "requestPts": 9000,
       "platformSelectionPts": 9000,
       "savedSecondsNew": "0.750",
-      "executionId": "run_ebd1955a-2873-492a-9732-4391237221de",
-      "traceId": "qa41-CFR24-2-1798225955273",
+      "executionId": "run_5834325d-19b1-4e48-9713-53df012cae90",
+      "traceId": "qa41-CFR24-2-1798231456990",
       "status": "succeeded",
-      "usageId": "usage_366ac7f2-8a2d-40a8-9059-db31126db2a7",
+      "usageId": "usage_e67fa5dd-4ebc-4ae8-ba3b-b86efa6f11f1",
       "output": {
         "actualPts": 9000,
         "actualTimeBase": "1/12000",
@@ -295,7 +295,7 @@
         "height": 360,
         "byteSize": 13828,
         "sha256": "502115d5a30149ce6f051d5fc9e7f617d71e8d3a41d005443ebede165feb39c1",
-        "writeId": "wrt_7590e8cb-f238-4ec2-bb27-74ad3b08467f"
+        "writeId": "wrt_831db984-801e-4643-a59d-ecb1e47d20a2"
       },
       "expected": {
         "requestFramePts": 9000,
@@ -306,7 +306,7 @@
       "derivedFrameIndex": 18,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_fdc986ce-dbc1-401d-a8a0-751e0df502bf",
+      "completedVersionId": "av_aeb001ff-bf07-4276-8a00-fe9bfe07f747",
       "downloaded": {
         "status": 200,
         "bytes": 13828,
@@ -349,10 +349,10 @@
       "requestPts": 9000,
       "platformSelectionPts": 9000,
       "savedSecondsNew": "0.750",
-      "executionId": "run_2a8f8053-659c-4493-84ce-30cae2648fe2",
-      "traceId": "qa41-CFR25-3-1798225955621",
+      "executionId": "run_38980894-f2e3-414f-8069-fbe615482133",
+      "traceId": "qa41-CFR25-3-1798231457493",
       "status": "succeeded",
-      "usageId": "usage_9fa79f69-0069-418e-87cf-48882299bec0",
+      "usageId": "usage_5c03fa67-1cfb-4a94-a54c-b9058a29a99d",
       "output": {
         "actualPts": 8640,
         "actualTimeBase": "1/12000",
@@ -360,7 +360,7 @@
         "height": 720,
         "byteSize": 36312,
         "sha256": "c677bfec342b21275c7c65243f3fe78d79a8dc5072f7162976d97c3931f01b01",
-        "writeId": "wrt_dbf04c7f-ef33-4fd2-b67f-767730bc8d38"
+        "writeId": "wrt_118bcbc6-a604-4332-8b80-8d0df78a15bf"
       },
       "expected": {
         "requestFramePts": 8640,
@@ -371,7 +371,7 @@
       "derivedFrameIndex": 18,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_61012adc-5033-4438-a920-98294fec30e9",
+      "completedVersionId": "av_f3e67664-0104-4700-9185-5d5ab6e3a2ef",
       "downloaded": {
         "status": 200,
         "bytes": 36312,
@@ -414,10 +414,10 @@
       "requestPts": 9108,
       "platformSelectionPts": 9108,
       "savedSecondsNew": "0.759",
-      "executionId": "run_edab64e2-09b0-4be7-987a-93ae4fd08467",
-      "traceId": "qa41-CFR25-4-1798225956346",
+      "executionId": "run_55874e66-2266-433d-8479-00b29e0b58a2",
+      "traceId": "qa41-CFR25-4-1798231458180",
       "status": "succeeded",
-      "usageId": "usage_91755951-b46b-4e3b-8da5-b955a4e42946",
+      "usageId": "usage_ce109d66-2185-4ddf-b7ff-bc6ef380fff1",
       "output": {
         "actualPts": 8640,
         "actualTimeBase": "1/12000",
@@ -425,7 +425,7 @@
         "height": 720,
         "byteSize": 36312,
         "sha256": "c677bfec342b21275c7c65243f3fe78d79a8dc5072f7162976d97c3931f01b01",
-        "writeId": "wrt_48420dd5-a7dd-4a63-8375-0bd09c231a2f"
+        "writeId": "wrt_c5e9aab2-d1b5-4255-970a-000b37760900"
       },
       "expected": {
         "requestFramePts": 8640,
@@ -436,7 +436,7 @@
       "derivedFrameIndex": 18,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_051ae707-37ce-42ea-a3bd-64552e5fbd69",
+      "completedVersionId": "av_95312d53-d330-41b1-b63d-e866047d195d",
       "downloaded": {
         "status": 200,
         "bytes": 36312,
@@ -479,10 +479,10 @@
       "requestPts": 9120,
       "platformSelectionPts": 9120,
       "savedSecondsNew": "0.760",
-      "executionId": "run_6f81b4dd-d706-4efc-8f2b-b94ef0c110f6",
-      "traceId": "qa41-CFR25-5-1798225957045",
+      "executionId": "run_6b2492f3-be0e-4cff-879c-440e93984093",
+      "traceId": "qa41-CFR25-5-1798231458851",
       "status": "succeeded",
-      "usageId": "usage_53f48e89-f021-439d-be04-a1b909531fa6",
+      "usageId": "usage_5cb4be1f-6a78-4867-9d51-af9fd374b5c1",
       "output": {
         "actualPts": 9120,
         "actualTimeBase": "1/12000",
@@ -490,7 +490,7 @@
         "height": 720,
         "byteSize": 37062,
         "sha256": "e2b806f62a7e568639f9f4d9c2b1ef852573c20bfb2a29c4e5cff4f1fe19a7d8",
-        "writeId": "wrt_46c6b58d-fc32-4788-b250-3edca47c9e71"
+        "writeId": "wrt_99c6c707-6e8c-42ad-8d26-4b8586f033e7"
       },
       "expected": {
         "requestFramePts": 9120,
@@ -501,7 +501,7 @@
       "derivedFrameIndex": 19,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_0adef06c-a26c-479c-8ac5-d3ce985b98fd",
+      "completedVersionId": "av_237c4822-c7e7-4480-b5aa-d20c90b3d611",
       "downloaded": {
         "status": 200,
         "bytes": 37062,
@@ -544,10 +544,10 @@
       "requestPts": 9132,
       "platformSelectionPts": 9132,
       "savedSecondsNew": "0.761",
-      "executionId": "run_617cc868-361b-4d3e-bf9f-3e056c3f29f6",
-      "traceId": "qa41-CFR25-6-1798225957742",
+      "executionId": "run_91a7d2b9-bf6c-44f3-b89b-438d3274f823",
+      "traceId": "qa41-CFR25-6-1798231459512",
       "status": "succeeded",
-      "usageId": "usage_96e390b4-8690-46cc-a43f-02f6b911b443",
+      "usageId": "usage_da3f4a1a-3fdc-4a48-ad59-f4c7d4669fd0",
       "output": {
         "actualPts": 9120,
         "actualTimeBase": "1/12000",
@@ -555,7 +555,7 @@
         "height": 720,
         "byteSize": 37062,
         "sha256": "e2b806f62a7e568639f9f4d9c2b1ef852573c20bfb2a29c4e5cff4f1fe19a7d8",
-        "writeId": "wrt_aae28fb0-2c46-4073-b13f-646e02d40a18"
+        "writeId": "wrt_a51de39f-eced-471b-9173-986b9e34d807"
       },
       "expected": {
         "requestFramePts": 9120,
@@ -566,7 +566,7 @@
       "derivedFrameIndex": 19,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_a0170cc5-b3ef-499c-b364-680422777950",
+      "completedVersionId": "av_3bdd9ef4-91fd-4dbd-a079-97e5a3c41706",
       "downloaded": {
         "status": 200,
         "bytes": 37062,
@@ -609,10 +609,10 @@
       "requestPts": 12,
       "platformSelectionPts": 12,
       "savedSecondsNew": "0.001",
-      "executionId": "run_4265725b-d30d-46fa-889e-a4ee466a7ca2",
-      "traceId": "qa41-CFR30-7-1798225958424",
+      "executionId": "run_9d897bd2-5d88-4ecb-a39e-a13a9876817e",
+      "traceId": "qa41-CFR30-7-1798231460177",
       "status": "succeeded",
-      "usageId": "usage_810254d3-fab2-4d25-8284-9f467fbe18d1",
+      "usageId": "usage_889c5d4a-5d25-48c7-9c39-91d8c24ff267",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -620,7 +620,7 @@
         "height": 270,
         "byteSize": 7825,
         "sha256": "36fd0482e9d05ff96ed4ca39047c0f399b7372753d3353dfa2958e5b46f11c1f",
-        "writeId": "wrt_a3ecd736-e35a-4169-ae9e-987fe067b5a1"
+        "writeId": "wrt_dc449e75-d1f5-47f0-a0e8-63c66e685484"
       },
       "expected": {
         "requestFramePts": 0,
@@ -631,7 +631,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_a2e79db8-2ab7-4fe3-8319-bb22b69e48d6",
+      "completedVersionId": "av_e639f48a-0983-4555-97f5-e2b2d8f437f0",
       "downloaded": {
         "status": 200,
         "bytes": 7825,
@@ -674,10 +674,10 @@
       "requestPts": 6000,
       "platformSelectionPts": 6000,
       "savedSecondsNew": "0.500",
-      "executionId": "run_79801155-a1dd-4620-a72b-920741ab75cb",
-      "traceId": "qa41-CFR30-8-1798225958758",
+      "executionId": "run_2c7f37d8-46ae-4d51-880c-77d71fb8bab7",
+      "traceId": "qa41-CFR30-8-1798231460496",
       "status": "succeeded",
-      "usageId": "usage_b306fff7-a07d-4d54-b24d-bb4195a8e1c5",
+      "usageId": "usage_62a4f00e-8f5b-459b-a1ee-10d7888a53d6",
       "output": {
         "actualPts": 6000,
         "actualTimeBase": "1/12000",
@@ -685,7 +685,7 @@
         "height": 270,
         "byteSize": 9664,
         "sha256": "17e51627f477b3d234ceb495d8299256dec323697147afd394a62a03ca7a33b7",
-        "writeId": "wrt_8b459668-a14c-404f-a204-702f464b6248"
+        "writeId": "wrt_092dc8ce-c7c9-43ee-9a82-43f9138a914e"
       },
       "expected": {
         "requestFramePts": 6000,
@@ -696,7 +696,7 @@
       "derivedFrameIndex": 15,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_50cdc4c3-a036-415a-b7c2-e7b69a675d1c",
+      "completedVersionId": "av_c7eae589-c07c-44ba-b56b-afbb4ca2bf97",
       "downloaded": {
         "status": 200,
         "bytes": 9664,
@@ -739,10 +739,10 @@
       "requestPts": 9000,
       "platformSelectionPts": 9000,
       "savedSecondsNew": "0.750",
-      "executionId": "run_9e4de461-b2d1-4f8c-8573-37564a8e843a",
-      "traceId": "qa41-CFR30-9-1798225959094",
+      "executionId": "run_c91ed0d5-3392-4293-b74d-e5d38f36a7e2",
+      "traceId": "qa41-CFR30-9-1798231460984",
       "status": "succeeded",
-      "usageId": "usage_87266a06-41ca-4229-8a14-2dabb20bbae6",
+      "usageId": "usage_522c6c2a-a9c4-4635-a5d1-fe4378bb274f",
       "output": {
         "actualPts": 8800,
         "actualTimeBase": "1/12000",
@@ -750,7 +750,7 @@
         "height": 270,
         "byteSize": 9143,
         "sha256": "04ec20726177a97a6aeaf269c8ae33f59ff2aaaadafa4fd95e8356ca1797a3d8",
-        "writeId": "wrt_ad48323a-8bbf-4207-a902-073251884682"
+        "writeId": "wrt_453eab56-c402-4a14-8728-1311596a2b6e"
       },
       "expected": {
         "requestFramePts": 8800,
@@ -761,7 +761,7 @@
       "derivedFrameIndex": 22,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_a89cd066-6fa2-48ca-9bc9-281bdf9d6fc8",
+      "completedVersionId": "av_b80931ac-3c2f-457c-90e5-df3f5a99d3d2",
       "downloaded": {
         "status": 200,
         "bytes": 9143,
@@ -804,10 +804,10 @@
       "requestPts": 0,
       "platformSelectionPts": 0,
       "savedSecondsNew": "0.000",
-      "executionId": "run_970dd40c-f539-491c-b1c6-f5a7416518fe",
-      "traceId": "qa41-VFR-10-1798225959427",
+      "executionId": "run_f4348f72-86fb-4e4e-9d83-9b05e8b6755c",
+      "traceId": "qa41-VFR-10-1798231461470",
       "status": "succeeded",
-      "usageId": "usage_67b05782-5cdf-4d34-a195-dbaa0039c702",
+      "usageId": "usage_a7c5914b-03c7-492c-92c4-f4a5a329ed75",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -815,7 +815,7 @@
         "height": 360,
         "byteSize": 12622,
         "sha256": "849bdedc4e4948620c854c9ef56bf18d354b8789ccec433ecb8aa257f3cff346",
-        "writeId": "wrt_7f742bbc-c406-4a18-819c-3bc745cd7f1d"
+        "writeId": "wrt_eefbc7b6-872d-4b1f-aac7-24a7f8d60a02"
       },
       "expected": {
         "requestFramePts": 0,
@@ -826,7 +826,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_dd95e4e7-a6c8-46f0-8d35-ce8e286c5ac1",
+      "completedVersionId": "av_cb2e7352-a4c6-47e0-afd9-4bbadd968284",
       "downloaded": {
         "status": 200,
         "bytes": 12622,
@@ -869,10 +869,10 @@
       "requestPts": 468,
       "platformSelectionPts": 468,
       "savedSecondsNew": "0.039",
-      "executionId": "run_ac730e2f-6ef7-452c-80e7-ee4bd5c1c914",
-      "traceId": "qa41-VFR-11-1798225959753",
+      "executionId": "run_a7830d52-e6a1-4dbd-b11b-13c73e7ffca1",
+      "traceId": "qa41-VFR-11-1798231461791",
       "status": "succeeded",
-      "usageId": "usage_75bbf34d-af0c-45be-bff4-dd4b5ca839a7",
+      "usageId": "usage_59146eba-71c4-4269-9845-6ba22508c25b",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -880,7 +880,7 @@
         "height": 360,
         "byteSize": 12622,
         "sha256": "849bdedc4e4948620c854c9ef56bf18d354b8789ccec433ecb8aa257f3cff346",
-        "writeId": "wrt_541d22a2-8fab-4bca-871e-e113fa27784a"
+        "writeId": "wrt_5b7165e6-1616-4820-895f-35edb00bb06b"
       },
       "expected": {
         "requestFramePts": 0,
@@ -891,7 +891,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_b18e076c-3974-4a39-a2e9-e93eae67ed9f",
+      "completedVersionId": "av_5c1d3c34-7ee2-4514-81da-1b41782725dc",
       "downloaded": {
         "status": 200,
         "bytes": 12622,
@@ -934,10 +934,10 @@
       "requestPts": 480,
       "platformSelectionPts": 480,
       "savedSecondsNew": "0.040",
-      "executionId": "run_e3f47d17-2720-4224-94df-6ba5db959fc0",
-      "traceId": "qa41-VFR-12-1798225960083",
+      "executionId": "run_5cb3e286-be76-41eb-ada2-3a101098126a",
+      "traceId": "qa41-VFR-12-1798231462101",
       "status": "succeeded",
-      "usageId": "usage_256a1c7c-4555-4951-b7f0-ce5b0c313ce4",
+      "usageId": "usage_6a7d8cd1-bd7e-4abd-8a63-9e3f8314ecb9",
       "output": {
         "actualPts": 480,
         "actualTimeBase": "1/12000",
@@ -945,7 +945,7 @@
         "height": 360,
         "byteSize": 12873,
         "sha256": "98cae440e5ab84e9294fd7a01b564ca932902d4aebfe40fa20a48008dc7f52a8",
-        "writeId": "wrt_dab8e5e2-06dc-4151-bc23-3e2808f8dd94"
+        "writeId": "wrt_b5f84f17-db16-475e-9e57-6bea86036320"
       },
       "expected": {
         "requestFramePts": 480,
@@ -956,7 +956,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_02e68c63-c6a9-4916-b9d6-c0ad958c9481",
+      "completedVersionId": "av_e5c491d0-d0be-401c-a90c-4b87abbc2dbd",
       "downloaded": {
         "status": 200,
         "bytes": 12873,
@@ -999,10 +999,10 @@
       "requestPts": 1428,
       "platformSelectionPts": 1428,
       "savedSecondsNew": "0.119",
-      "executionId": "run_5321d7af-54ca-4549-9cfb-9edd02d9e263",
-      "traceId": "qa41-VFR-13-1798225960416",
+      "executionId": "run_0a6ec6c5-1daa-4d40-b6c6-2e338848547a",
+      "traceId": "qa41-VFR-13-1798231462414",
       "status": "succeeded",
-      "usageId": "usage_2c3674f8-9c2a-43ae-b655-48cc11f10349",
+      "usageId": "usage_803994a9-17d5-450b-9687-98b33c23157c",
       "output": {
         "actualPts": 480,
         "actualTimeBase": "1/12000",
@@ -1010,7 +1010,7 @@
         "height": 360,
         "byteSize": 12873,
         "sha256": "98cae440e5ab84e9294fd7a01b564ca932902d4aebfe40fa20a48008dc7f52a8",
-        "writeId": "wrt_91018580-d706-478d-8c5f-6bd0a96a0fab"
+        "writeId": "wrt_8e539ea5-226c-403d-ac20-6e47d2ed9df5"
       },
       "expected": {
         "requestFramePts": 480,
@@ -1021,7 +1021,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_7374d247-c347-4a54-86d1-4bdc23d5a237",
+      "completedVersionId": "av_156e2b96-9f33-4200-946c-23138105653c",
       "downloaded": {
         "status": 200,
         "bytes": 12873,
@@ -1064,10 +1064,10 @@
       "requestPts": 1440,
       "platformSelectionPts": 1440,
       "savedSecondsNew": "0.120",
-      "executionId": "run_6402e670-cf09-4130-bda0-8b4b37ad7ce6",
-      "traceId": "qa41-VFR-14-1798225960746",
+      "executionId": "run_e1e0fe9c-c0a5-4b7c-94b4-df500edd6f8e",
+      "traceId": "qa41-VFR-14-1798231462731",
       "status": "succeeded",
-      "usageId": "usage_0a52ba08-f83d-48ed-8e6d-f8c470463c29",
+      "usageId": "usage_990cd8ce-6bb7-4d2c-90d9-32ce7f2b008a",
       "output": {
         "actualPts": 1440,
         "actualTimeBase": "1/12000",
@@ -1075,7 +1075,7 @@
         "height": 360,
         "byteSize": 13031,
         "sha256": "c23ed24f281ad49eacaf8a7f4e69d8485c239bfcc1c901a27c3ad83108d45c7f",
-        "writeId": "wrt_d1844f82-d6a4-4d48-b91d-c00bc9f08423"
+        "writeId": "wrt_672ee4bc-91d8-4b33-a74e-5c5ca8943193"
       },
       "expected": {
         "requestFramePts": 1440,
@@ -1086,7 +1086,7 @@
       "derivedFrameIndex": 2,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_67aebe52-da9b-45ec-8318-34e8ce6c112c",
+      "completedVersionId": "av_55ad083c-17ba-4b7d-be01-dd1af40505de",
       "downloaded": {
         "status": 200,
         "bytes": 13031,
@@ -1129,10 +1129,10 @@
       "requestPts": 2496,
       "platformSelectionPts": 2496,
       "savedSecondsNew": "0.208",
-      "executionId": "run_8140bf09-771b-45d7-9921-50b4cb72a909",
-      "traceId": "qa41-VFR-15-1798225961077",
+      "executionId": "run_d810c1c4-7820-45ed-903c-65ef8c82a669",
+      "traceId": "qa41-VFR-15-1798231463041",
       "status": "succeeded",
-      "usageId": "usage_dc5e1839-2e2c-4a0d-8a71-8a0f1fc41679",
+      "usageId": "usage_608e0724-7149-4cd0-9bed-bff2580440f8",
       "output": {
         "actualPts": 1440,
         "actualTimeBase": "1/12000",
@@ -1140,7 +1140,7 @@
         "height": 360,
         "byteSize": 13031,
         "sha256": "c23ed24f281ad49eacaf8a7f4e69d8485c239bfcc1c901a27c3ad83108d45c7f",
-        "writeId": "wrt_ef08d133-3151-4b96-a658-ba455e769d73"
+        "writeId": "wrt_c8d8b7cf-d453-47b7-a90a-e080ea109a60"
       },
       "expected": {
         "requestFramePts": 1440,
@@ -1151,7 +1151,7 @@
       "derivedFrameIndex": 2,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_c98b113f-04d2-438a-a562-699fa0243558",
+      "completedVersionId": "av_e3a83a23-96cd-4052-bf9e-3b9b5cca27fe",
       "downloaded": {
         "status": 200,
         "bytes": 13031,
@@ -1194,10 +1194,10 @@
       "requestPts": 2508,
       "platformSelectionPts": 2508,
       "savedSecondsNew": "0.209",
-      "executionId": "run_0145fca1-cc3f-4dbd-8ed8-f36f00aa6d5a",
-      "traceId": "qa41-VFR-16-1798225961410",
+      "executionId": "run_2f83ff70-7e2c-4e2d-b1ce-a8f575a675e6",
+      "traceId": "qa41-VFR-16-1798231463357",
       "status": "succeeded",
-      "usageId": "usage_7475002a-9e90-4a4c-aafe-99ee12fb3aef",
+      "usageId": "usage_2787c142-9cf6-4244-a9c7-3a019b21be7c",
       "output": {
         "actualPts": 2508,
         "actualTimeBase": "1/12000",
@@ -1205,7 +1205,7 @@
         "height": 360,
         "byteSize": 13469,
         "sha256": "56f9438af64d90752636e6d6b704ded0ce37876bdd95031bad7439ace1c4c725",
-        "writeId": "wrt_9028c229-2741-40b9-afae-bc17524919e8"
+        "writeId": "wrt_e360f5bb-354f-4253-960d-ede50354f547"
       },
       "expected": {
         "requestFramePts": 2508,
@@ -1216,7 +1216,7 @@
       "derivedFrameIndex": 3,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_55693d69-f863-4a2f-bd4e-59b04ac2c861",
+      "completedVersionId": "av_04fb80a5-7b0a-4932-930c-1f84cfe5f7ee",
       "downloaded": {
         "status": 200,
         "bytes": 13469,
@@ -1259,10 +1259,10 @@
       "requestPts": 2520,
       "platformSelectionPts": 2520,
       "savedSecondsNew": "0.210",
-      "executionId": "run_73ba5795-60af-407d-8114-4517d9b42356",
-      "traceId": "qa41-VFR-17-1798225961744",
+      "executionId": "run_d30a376f-737c-4e6b-a2f9-927530b724e4",
+      "traceId": "qa41-VFR-17-1798231463682",
       "status": "succeeded",
-      "usageId": "usage_06395af4-291c-430d-ad87-f51a50fc60c7",
+      "usageId": "usage_02cc9e6a-f2f0-45bb-8d72-91f3c6a99476",
       "output": {
         "actualPts": 2508,
         "actualTimeBase": "1/12000",
@@ -1270,7 +1270,7 @@
         "height": 360,
         "byteSize": 13469,
         "sha256": "56f9438af64d90752636e6d6b704ded0ce37876bdd95031bad7439ace1c4c725",
-        "writeId": "wrt_748c72b6-1685-47fa-8fbf-361ff23b1d14"
+        "writeId": "wrt_517487af-c046-44c4-af72-e1d97062b05f"
       },
       "expected": {
         "requestFramePts": 2508,
@@ -1281,7 +1281,7 @@
       "derivedFrameIndex": 3,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_a03382dc-b59a-4e40-a2a3-1424714903ff",
+      "completedVersionId": "av_d8994548-a1bb-4f30-9d01-e3dae2a9ee33",
       "downloaded": {
         "status": 200,
         "bytes": 13469,
@@ -1324,10 +1324,10 @@
       "requestPts": 3384,
       "platformSelectionPts": 3384,
       "savedSecondsNew": "0.282",
-      "executionId": "run_dc010ef0-44d6-4552-b573-8577d904fcc4",
-      "traceId": "qa41-VFR-18-1798225962075",
+      "executionId": "run_bef02c2d-e79a-4d71-868a-ceae161966ad",
+      "traceId": "qa41-VFR-18-1798231464007",
       "status": "succeeded",
-      "usageId": "usage_e9119773-a7ee-4fa5-b7bd-e6f9ac1f5e68",
+      "usageId": "usage_b0b62e31-0637-472a-ad50-07aabace7b7f",
       "output": {
         "actualPts": 2508,
         "actualTimeBase": "1/12000",
@@ -1335,7 +1335,7 @@
         "height": 360,
         "byteSize": 13469,
         "sha256": "56f9438af64d90752636e6d6b704ded0ce37876bdd95031bad7439ace1c4c725",
-        "writeId": "wrt_8e2453c0-0f37-4800-ac8b-1a538b6a90fe"
+        "writeId": "wrt_ea91498a-ce1c-47a7-9444-de13cf3f61a7"
       },
       "expected": {
         "requestFramePts": 2508,
@@ -1346,7 +1346,7 @@
       "derivedFrameIndex": 3,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_034f917e-4926-4e7d-9d17-0d5b1530144f",
+      "completedVersionId": "av_9d5a703f-8e3d-487e-bac5-cda8ed4eb70c",
       "downloaded": {
         "status": 200,
         "bytes": 13469,
@@ -1389,10 +1389,10 @@
       "requestPts": 3396,
       "platformSelectionPts": 3396,
       "savedSecondsNew": "0.283",
-      "executionId": "run_c0c61ab0-9f75-4cd2-a4ca-b1b477e222b9",
-      "traceId": "qa41-VFR-19-1798225962411",
+      "executionId": "run_c4df8478-23c1-4d9d-a32d-0e4dd286624f",
+      "traceId": "qa41-VFR-19-1798231464328",
       "status": "succeeded",
-      "usageId": "usage_de366892-8156-45fd-bbae-b8099112ecc7",
+      "usageId": "usage_f72669b0-87a4-4620-aa28-1f78faa2755a",
       "output": {
         "actualPts": 3396,
         "actualTimeBase": "1/12000",
@@ -1400,7 +1400,7 @@
         "height": 360,
         "byteSize": 13277,
         "sha256": "6d9b7bdd02f52b51b7e8609f7c0675545bf5a58f624078508faf4db0249a7e7e",
-        "writeId": "wrt_ed16bfbc-367e-43ca-a320-f091db91762d"
+        "writeId": "wrt_7f5d9f8c-bdee-49d6-baad-f33bae545c81"
       },
       "expected": {
         "requestFramePts": 3396,
@@ -1411,7 +1411,7 @@
       "derivedFrameIndex": 4,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_07f307bf-ce6c-4178-a883-53e7d4acc5b1",
+      "completedVersionId": "av_bc1e0ca2-5bc8-441d-9363-75717d34dc9c",
       "downloaded": {
         "status": 200,
         "bytes": 13277,
@@ -1454,10 +1454,10 @@
       "requestPts": 4416,
       "platformSelectionPts": 4416,
       "savedSecondsNew": "0.368",
-      "executionId": "run_fd3827b1-4bb6-4cc7-ada4-b500c9026c79",
-      "traceId": "qa41-VFR-20-1798225962745",
+      "executionId": "run_cfa2e754-ad89-4e80-a5e7-66eb6676cd2f",
+      "traceId": "qa41-VFR-20-1798231464651",
       "status": "succeeded",
-      "usageId": "usage_d4f1973e-e574-4ddf-ab51-c25ea5e8d454",
+      "usageId": "usage_7b19e834-d22c-4b16-9ef3-a0789837269c",
       "output": {
         "actualPts": 3396,
         "actualTimeBase": "1/12000",
@@ -1465,7 +1465,7 @@
         "height": 360,
         "byteSize": 13277,
         "sha256": "6d9b7bdd02f52b51b7e8609f7c0675545bf5a58f624078508faf4db0249a7e7e",
-        "writeId": "wrt_890a04b6-d225-4ad3-84df-6ebbc1a9f8f3"
+        "writeId": "wrt_ce8e8f04-bf10-423c-b084-d1bbbe2dccfe"
       },
       "expected": {
         "requestFramePts": 3396,
@@ -1476,7 +1476,7 @@
       "derivedFrameIndex": 4,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_975c6e83-4342-439f-a889-82440f5ef0fc",
+      "completedVersionId": "av_9ed4de3a-bcef-47f3-813a-08e5325617f1",
       "downloaded": {
         "status": 200,
         "bytes": 13277,
@@ -1519,10 +1519,10 @@
       "requestPts": 492,
       "platformSelectionPts": 492,
       "savedSecondsNew": "0.041",
-      "executionId": "run_06b1584d-80ba-4e9e-b21c-83ae54f216f7",
-      "traceId": "qa41-CFR24-21-1798225963074",
+      "executionId": "run_f13938db-aaa8-44ac-81c6-22312ef1c033",
+      "traceId": "qa41-CFR24-21-1798231464981",
       "status": "succeeded",
-      "usageId": "usage_0a69646f-109d-4e8d-ab90-e23af379bdd2",
+      "usageId": "usage_29966519-1f2d-48fc-88d3-3d768344c19a",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -1530,7 +1530,7 @@
         "height": 360,
         "byteSize": 12610,
         "sha256": "9f0a0dce04b54b0b2884792d7a50cab7cc82ab166c90d303e36bd4678eddaecf",
-        "writeId": "wrt_c48fcca4-13fa-4fe0-bb8b-c532bc404952"
+        "writeId": "wrt_15e425b3-5017-4771-9616-279593b1c1bd"
       },
       "expected": {
         "requestFramePts": 0,
@@ -1541,7 +1541,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_8367a3ab-62b5-4e56-94b4-a9fa0941511a",
+      "completedVersionId": "av_33e90315-c693-4740-8dbe-c794cc2c0fd8",
       "downloaded": {
         "status": 200,
         "bytes": 12610,
@@ -1615,10 +1615,10 @@
       "requestPts": 500,
       "platformSelectionPts": 500,
       "savedSecondsNew": "0.042",
-      "executionId": "run_e6e605f8-f526-4344-94b8-a027a17348be",
-      "traceId": "qa41-CFR24-23-1798225963406",
+      "executionId": "run_964af656-38cc-4915-bb04-307d65a0e9ba",
+      "traceId": "qa41-CFR24-23-1798231465475",
       "status": "succeeded",
-      "usageId": "usage_83e911f9-cfb6-4aab-8ed9-8ee1c54e7de7",
+      "usageId": "usage_f9ad74a9-d7d8-49c5-bec9-f4562c2bb3a5",
       "output": {
         "actualPts": 500,
         "actualTimeBase": "1/12000",
@@ -1626,7 +1626,7 @@
         "height": 360,
         "byteSize": 12874,
         "sha256": "17c670e26500d8eac0d734da9ca70f3be7af4cc1c6fa04b181cc032e8bf9774b",
-        "writeId": "wrt_910649a5-6256-4900-94e5-8d3281bb3332"
+        "writeId": "wrt_5031cdab-8594-439c-bb40-5509e69845bd"
       },
       "expected": {
         "requestFramePts": 500,
@@ -1637,7 +1637,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": false,
-      "completedVersionId": "av_b5d8cdd1-c76d-499b-8282-60d94fd1296d",
+      "completedVersionId": "av_d05a4ee3-8821-4eb6-82c5-221c8f5e3840",
       "downloaded": {
         "status": 200,
         "bytes": 12874,
@@ -1711,10 +1711,10 @@
       "requestPts": 504,
       "platformSelectionPts": 504,
       "savedSecondsNew": "0.042",
-      "executionId": "run_b3f47a75-c532-4638-81e5-70827fba0a1b",
-      "traceId": "qa41-CFR24-25-1798225963741",
+      "executionId": "run_352de140-df85-4612-b132-504d87b28629",
+      "traceId": "qa41-CFR24-25-1798231465798",
       "status": "succeeded",
-      "usageId": "usage_fd777021-cdec-4d6c-85f1-ba93ed217294",
+      "usageId": "usage_029accd7-5374-4543-89c8-e08093008fb0",
       "output": {
         "actualPts": 500,
         "actualTimeBase": "1/12000",
@@ -1722,7 +1722,7 @@
         "height": 360,
         "byteSize": 12874,
         "sha256": "17c670e26500d8eac0d734da9ca70f3be7af4cc1c6fa04b181cc032e8bf9774b",
-        "writeId": "wrt_164aa255-ef9d-4950-87b9-4fd8528fc857"
+        "writeId": "wrt_c5bb578f-ce22-4995-81bd-d83a52d8b7df"
       },
       "expected": {
         "requestFramePts": 500,
@@ -1733,7 +1733,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_46943296-70ae-4ce9-9ab9-5f1008cdc260",
+      "completedVersionId": "av_a63d7219-5b0a-4836-bc92-e683a1758ebc",
       "downloaded": {
         "status": 200,
         "bytes": 12874,
@@ -1776,10 +1776,10 @@
       "requestPts": 468,
       "platformSelectionPts": 468,
       "savedSecondsNew": "0.039",
-      "executionId": "run_144d6487-0ff1-405c-84d6-2be5bcccd532",
-      "traceId": "qa41-CFR25-26-1798225964070",
+      "executionId": "run_cc2d586e-0354-4596-a37d-c828393938e1",
+      "traceId": "qa41-CFR25-26-1798231466118",
       "status": "succeeded",
-      "usageId": "usage_52f07c6b-80bc-4f68-880e-5ebe795f6790",
+      "usageId": "usage_6d5ddd13-ebae-4009-92fc-31f7a14b1ff0",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -1787,7 +1787,7 @@
         "height": 720,
         "byteSize": 33689,
         "sha256": "44e884e8a1f72a84390a8c77208ab6b46de7b9bbc90521ed761df3dc2b1ed632",
-        "writeId": "wrt_bf0fd448-e50d-4d6b-b968-cb28dd2677c9"
+        "writeId": "wrt_d93b1666-5103-48b1-95db-d02b7d44c78f"
       },
       "expected": {
         "requestFramePts": 0,
@@ -1798,7 +1798,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_8706a265-9499-4723-97ec-7cbe3e4c9561",
+      "completedVersionId": "av_244b047b-a460-464b-bcd1-9b6c5dc558fc",
       "downloaded": {
         "status": 200,
         "bytes": 33689,
@@ -1841,10 +1841,10 @@
       "requestPts": 480,
       "platformSelectionPts": 480,
       "savedSecondsNew": "0.040",
-      "executionId": "run_db55096f-089c-4a6d-bcaf-9266f2433a4d",
-      "traceId": "qa41-CFR25-27-1798225964749",
+      "executionId": "run_7f876ead-fbd7-47f2-ba33-949c44c6221c",
+      "traceId": "qa41-CFR25-27-1798231466789",
       "status": "succeeded",
-      "usageId": "usage_02b7de20-76de-4a03-8e83-41081f0e45b2",
+      "usageId": "usage_42fcf28c-9acd-4c7c-b386-88e0a8d8d7fe",
       "output": {
         "actualPts": 480,
         "actualTimeBase": "1/12000",
@@ -1852,7 +1852,7 @@
         "height": 720,
         "byteSize": 34316,
         "sha256": "54e208b6dbc049e040a276d9a85452c5298f88b6b9f91466c2f21245c1124124",
-        "writeId": "wrt_8ee85ae3-a52e-48a2-a9f1-0827eb72dc6c"
+        "writeId": "wrt_c7e6feca-bca2-4895-8abb-fb50a3f5ea53"
       },
       "expected": {
         "requestFramePts": 480,
@@ -1863,7 +1863,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_136ac73d-31d8-486b-8e11-8fd981a4e9ee",
+      "completedVersionId": "av_130ea3ee-0211-43cf-975e-9af498786671",
       "downloaded": {
         "status": 200,
         "bytes": 34316,
@@ -1906,10 +1906,10 @@
       "requestPts": 0,
       "platformSelectionPts": 0,
       "savedSecondsNew": "0.000",
-      "executionId": "run_4c1f581a-7a0f-4508-87ea-9923be8a8177",
-      "traceId": "qa41-CFR25-28-1798225965440",
+      "executionId": "run_4c473aa3-a802-4fc4-9b99-89e0d936ccc5",
+      "traceId": "qa41-CFR25-28-1798231467461",
       "status": "succeeded",
-      "usageId": "usage_5bfb8028-2083-42bc-8821-d148cfeee5a6",
+      "usageId": "usage_a132ec2f-10f9-403c-a2ec-7c3f058664d9",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/12000",
@@ -1917,7 +1917,7 @@
         "height": 720,
         "byteSize": 33689,
         "sha256": "44e884e8a1f72a84390a8c77208ab6b46de7b9bbc90521ed761df3dc2b1ed632",
-        "writeId": "wrt_8380cb96-5370-4e96-a76c-cd8184be4987"
+        "writeId": "wrt_ff99caba-e0a0-461a-839b-45cc5455583e"
       },
       "expected": {
         "requestFramePts": 0,
@@ -1928,7 +1928,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_fabaaa8d-aed1-499b-ad66-e0107df6956f",
+      "completedVersionId": "av_ad2a3e10-46d5-400a-a056-487b64893dba",
       "downloaded": {
         "status": 200,
         "bytes": 33689,
@@ -1971,10 +1971,10 @@
       "requestPts": 23988,
       "platformSelectionPts": 23988,
       "savedSecondsNew": "1.999",
-      "executionId": "run_97b46f04-c352-4c4c-a3ef-99ace5fbfd1b",
-      "traceId": "qa41-CFR25-29-1798225966124",
+      "executionId": "run_9759a91a-040f-4867-96f3-6300d868b773",
+      "traceId": "qa41-CFR25-29-1798231468122",
       "status": "succeeded",
-      "usageId": "usage_46b6383d-5ba2-4dc7-8427-5d8a5309ce27",
+      "usageId": "usage_581d455e-161f-4f9b-9932-70b1a5c04f9c",
       "output": {
         "actualPts": 23520,
         "actualTimeBase": "1/12000",
@@ -1982,7 +1982,7 @@
         "height": 720,
         "byteSize": 37471,
         "sha256": "bbff328c30c02c84858dd032ae4b0e3c8fbcc3f904f4211a1d65433a1d9237c3",
-        "writeId": "wrt_4cd9a410-76dc-4ddc-b710-ad2e9befab95"
+        "writeId": "wrt_207f80ae-f57a-416d-b2e2-fd00be118755"
       },
       "expected": {
         "requestFramePts": 23520,
@@ -1993,7 +1993,7 @@
       "derivedFrameIndex": 49,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_bf3533d9-a1ff-4662-82da-7804ba2dfdf0",
+      "completedVersionId": "av_5dc5cbb5-b992-4acc-9728-c630a900721e",
       "downloaded": {
         "status": 200,
         "bytes": 37471,
@@ -2036,10 +2036,10 @@
       "requestPts": 619,
       "platformSelectionPts": 119,
       "savedSecondsNew": "0.619",
-      "executionId": "run_7d0d0062-e3fc-4b82-89de-128aa247ebed",
-      "traceId": "qa41-VFR-offset-30-1798225966800",
+      "executionId": "run_bf96ae51-31e6-4292-bebb-fb8bb0f3c8b3",
+      "traceId": "qa41-VFR-offset-30-1798231468788",
       "status": "succeeded",
-      "usageId": "usage_35369fad-2431-4183-82b4-f0e3158c8146",
+      "usageId": "usage_bd0fd031-8be0-4a40-b7b9-8b82f03c292f",
       "output": {
         "actualPts": 540,
         "actualTimeBase": "1/1000",
@@ -2047,7 +2047,7 @@
         "height": 1280,
         "byteSize": 35359,
         "sha256": "45cfaaf1d6ec6b170538ecf05bf4fd2640f4484335078eab87dbcb4761515c7a",
-        "writeId": "wrt_264dbc9d-bb4c-4d2d-bcec-1f2e6d436c19"
+        "writeId": "wrt_24efd98d-753b-4385-ab65-68e96d9c3d06"
       },
       "expected": {
         "requestFramePts": 540,
@@ -2058,7 +2058,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_6a7431c1-c879-475b-8e8f-9dcb3440bce5",
+      "completedVersionId": "av_6e879865-d7cf-424d-bd5d-b193d999e50b",
       "downloaded": {
         "status": 200,
         "bytes": 35359,
@@ -2101,10 +2101,10 @@
       "requestPts": 620,
       "platformSelectionPts": 120,
       "savedSecondsNew": "0.620",
-      "executionId": "run_c6a2ae8c-fd6f-4343-9f4e-fe8b89c41b62",
-      "traceId": "qa41-VFR-offset-31-1798225967309",
+      "executionId": "run_7f7672b1-2214-4b59-a257-68d214710dde",
+      "traceId": "qa41-VFR-offset-31-1798231469278",
       "status": "succeeded",
-      "usageId": "usage_16fb642d-fa9f-41f9-b323-946fc31b7046",
+      "usageId": "usage_b7ef963e-21df-4dd0-8212-b74ceeb94003",
       "output": {
         "actualPts": 620,
         "actualTimeBase": "1/1000",
@@ -2112,7 +2112,7 @@
         "height": 1280,
         "byteSize": 35741,
         "sha256": "53cb8c9cac375b177aeed58f1e726a273abb2126764cf92f13191dabf0175d86",
-        "writeId": "wrt_73a11e29-5775-4190-9e03-fa344723fce9"
+        "writeId": "wrt_583d058e-8bc2-460f-921f-2fdcde9d3421"
       },
       "expected": {
         "requestFramePts": 620,
@@ -2123,7 +2123,7 @@
       "derivedFrameIndex": 2,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_b1ecb2c7-30c1-43d7-b5a4-37e2b0ee4542",
+      "completedVersionId": "av_a23a871a-58c7-43fc-91cc-d44dde607417",
       "downloaded": {
         "status": 200,
         "bytes": 35741,
@@ -2166,10 +2166,10 @@
       "requestPts": 709,
       "platformSelectionPts": 209,
       "savedSecondsNew": "0.709",
-      "executionId": "run_2a0d8025-1d35-46b5-8b81-92434df546df",
-      "traceId": "qa41-VFR-offset-32-1798225967822",
+      "executionId": "run_b0a2c2a8-ad47-49a8-8ff5-c6467844561c",
+      "traceId": "qa41-VFR-offset-32-1798231469773",
       "status": "failed",
-      "usageId": "usage_18a6917f-dd23-455b-b683-e97373ec2f0e",
+      "usageId": "usage_3b4293dd-b89f-4806-9fa9-7fe3870a14d5",
       "output": {
         "actualPts": null,
         "actualTimeBase": null,
@@ -2190,7 +2190,7 @@
       "originalActualFrameMatch": false,
       "error": {
         "code": "POINT_UNDECIDABLE",
-        "traceId": "qa41-VFR-offset-32-1798225967822",
+        "traceId": "qa41-VFR-offset-32-1798231469773",
         "retryable": false
       }
     },
@@ -2226,10 +2226,10 @@
       "requestPts": 39,
       "platformSelectionPts": 39,
       "savedSecondsNew": "0.039",
-      "executionId": "run_fe2ff01e-f288-4b76-beba-2086343626e6",
-      "traceId": "qa41-VFR-turn-33-1798225968084",
+      "executionId": "run_5de923bf-19ec-4d2e-aad1-c52b44fb71ee",
+      "traceId": "qa41-VFR-turn-33-1798231470031",
       "status": "succeeded",
-      "usageId": "usage_c0cae0b9-9fd1-46fe-b78e-a4980dd6d509",
+      "usageId": "usage_46e31a26-5e66-406e-a36f-fbcf8735a65c",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/1000",
@@ -2237,7 +2237,7 @@
         "height": 1280,
         "byteSize": 34546,
         "sha256": "b88420f13aade9fc21ff7b5e532e3fd29368a6c0ee9ba33e098c5d5a83e33fc2",
-        "writeId": "wrt_665f6a4f-4631-49e3-b8db-42f5ba7847f6"
+        "writeId": "wrt_f23427e7-201d-428b-9568-879daa9a4420"
       },
       "expected": {
         "requestFramePts": 0,
@@ -2248,7 +2248,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_4c107eb3-9b30-48f2-aa15-fe31b258c2f1",
+      "completedVersionId": "av_41d43e4c-61e3-4eac-9ced-1d022321d0eb",
       "downloaded": {
         "status": 200,
         "bytes": 34546,
@@ -2291,10 +2291,10 @@
       "requestPts": 40,
       "platformSelectionPts": 40,
       "savedSecondsNew": "0.040",
-      "executionId": "run_db64e84f-6a6a-4055-a335-f3c017d525bb",
-      "traceId": "qa41-VFR-turn-34-1798225968586",
+      "executionId": "run_df7a0060-9ba4-42cd-b490-fd94d5a4bf8c",
+      "traceId": "qa41-VFR-turn-34-1798231470538",
       "status": "succeeded",
-      "usageId": "usage_e9f2ca7c-ead7-4837-845f-ee99b7cff8ea",
+      "usageId": "usage_10c52db1-37c7-466b-80e3-7b6883aed412",
       "output": {
         "actualPts": 40,
         "actualTimeBase": "1/1000",
@@ -2302,7 +2302,7 @@
         "height": 1280,
         "byteSize": 35359,
         "sha256": "45cfaaf1d6ec6b170538ecf05bf4fd2640f4484335078eab87dbcb4761515c7a",
-        "writeId": "wrt_88e31eca-bcc9-40bd-b75e-eab3ca83198e"
+        "writeId": "wrt_45e65fa8-6233-4dbf-a5cd-ed8b1da6c6a1"
       },
       "expected": {
         "requestFramePts": 40,
@@ -2313,7 +2313,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_80bf0966-2d98-4cd0-9e8e-d70a472f701c",
+      "completedVersionId": "av_fc2a7737-6d67-4981-b81f-a00a9011fe46",
       "downloaded": {
         "status": 200,
         "bytes": 35359,
@@ -2356,10 +2356,10 @@
       "requestPts": 119,
       "platformSelectionPts": 119,
       "savedSecondsNew": "0.119",
-      "executionId": "run_588d6fa3-7720-48d0-8db0-adee0602f2b6",
-      "traceId": "qa41-VFR-turn-35-1798225969090",
+      "executionId": "run_68b1478a-716c-49f3-bb52-a9498dbb9ee6",
+      "traceId": "qa41-VFR-turn-35-1798231471048",
       "status": "succeeded",
-      "usageId": "usage_dab816fb-1d4a-4556-ad9c-cfd6952747cb",
+      "usageId": "usage_90c76016-f4f3-42b6-a8b3-a74de8c1e5f6",
       "output": {
         "actualPts": 40,
         "actualTimeBase": "1/1000",
@@ -2367,7 +2367,7 @@
         "height": 1280,
         "byteSize": 35359,
         "sha256": "45cfaaf1d6ec6b170538ecf05bf4fd2640f4484335078eab87dbcb4761515c7a",
-        "writeId": "wrt_c08bf731-d48d-4cfb-8ebf-98a318cd0ef6"
+        "writeId": "wrt_58270373-d6f6-431b-b623-49537ba8f760"
       },
       "expected": {
         "requestFramePts": 40,
@@ -2378,7 +2378,7 @@
       "derivedFrameIndex": 1,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_8f224bd6-80b9-4f5a-8a1d-6916bbe83a36",
+      "completedVersionId": "av_bb295329-6c7e-4f4f-8924-fdb30523b465",
       "downloaded": {
         "status": 200,
         "bytes": 35359,
@@ -2421,10 +2421,10 @@
       "requestPts": 120,
       "platformSelectionPts": 120,
       "savedSecondsNew": "0.120",
-      "executionId": "run_e560aa70-f0e9-4ab1-b11e-fb9a744850cb",
-      "traceId": "qa41-VFR-turn-36-1798225969601",
+      "executionId": "run_5a6243f5-15a2-4d44-a1e7-2744087658b6",
+      "traceId": "qa41-VFR-turn-36-1798231471547",
       "status": "succeeded",
-      "usageId": "usage_c923ff29-dff4-43ca-9618-6e5ad5d413bc",
+      "usageId": "usage_c4a9fa10-e0e1-42b3-a17f-9e8081f86331",
       "output": {
         "actualPts": 120,
         "actualTimeBase": "1/1000",
@@ -2432,7 +2432,7 @@
         "height": 1280,
         "byteSize": 35741,
         "sha256": "53cb8c9cac375b177aeed58f1e726a273abb2126764cf92f13191dabf0175d86",
-        "writeId": "wrt_67ee1f83-4efc-4678-b773-eaa65bbd80f5"
+        "writeId": "wrt_718134be-d850-4c6d-8fd1-d21d2a2e466e"
       },
       "expected": {
         "requestFramePts": 120,
@@ -2443,7 +2443,7 @@
       "derivedFrameIndex": 2,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_6c9f13c0-913c-40d0-90b0-b11d1cd6737e",
+      "completedVersionId": "av_a8ff4c10-b7f5-47d7-aa5d-35a4a08779d1",
       "downloaded": {
         "status": 200,
         "bytes": 35741,
@@ -2486,10 +2486,10 @@
       "requestPts": 149,
       "platformSelectionPts": 149,
       "savedSecondsNew": "0.149",
-      "executionId": "run_84c8aa97-7d29-450a-97fe-1743664c172e",
-      "traceId": "qa41-VFR-turn-37-1798225970110",
+      "executionId": "run_3be60c64-cc15-4411-947d-ea5e1bd7032d",
+      "traceId": "qa41-VFR-turn-37-1798231472040",
       "status": "succeeded",
-      "usageId": "usage_76daac31-d357-4508-b9ac-a4f52bac630a",
+      "usageId": "usage_a79e4673-106b-42bd-a942-01ea24fb3af3",
       "output": {
         "actualPts": 120,
         "actualTimeBase": "1/1000",
@@ -2497,7 +2497,7 @@
         "height": 1280,
         "byteSize": 35741,
         "sha256": "53cb8c9cac375b177aeed58f1e726a273abb2126764cf92f13191dabf0175d86",
-        "writeId": "wrt_ef05f32b-a6c0-4fe1-a6e5-90600cb5e8e5"
+        "writeId": "wrt_d11d9ea4-2f78-4b2d-9898-35073cda8419"
       },
       "expected": {
         "requestFramePts": 120,
@@ -2508,7 +2508,7 @@
       "derivedFrameIndex": 2,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_f47b5bd3-7543-4188-a732-207862c11dca",
+      "completedVersionId": "av_eead7ccb-7c5e-420e-af02-e5aecab18ca6",
       "downloaded": {
         "status": 200,
         "bytes": 35741,
@@ -2551,10 +2551,10 @@
       "requestPts": 150,
       "platformSelectionPts": 150,
       "savedSecondsNew": "0.150",
-      "executionId": "run_590d536a-ceb2-4f50-a8c3-f056e43a9215",
-      "traceId": "qa41-VFR-turn-38-1798225970618",
+      "executionId": "run_9d2bc7cd-c515-4114-aa2b-2a3f345e0d9f",
+      "traceId": "qa41-VFR-turn-38-1798231472535",
       "status": "succeeded",
-      "usageId": "usage_cad6fdb7-fb25-490f-a5a6-1cc5f5f77302",
+      "usageId": "usage_0044350e-1219-4271-a464-f059b1ffa6dd",
       "output": {
         "actualPts": 150,
         "actualTimeBase": "1/1000",
@@ -2562,7 +2562,7 @@
         "height": 1280,
         "byteSize": 36624,
         "sha256": "29ffd662889ca8dfc49c884a69a3d5aa6f42466628bd99cb75c0e109820a13be",
-        "writeId": "wrt_dd0c7bc9-3374-4a8e-b57a-86d96ed34f3a"
+        "writeId": "wrt_0bdb7dc5-c6a8-4f07-be89-fa2805835ca3"
       },
       "expected": {
         "requestFramePts": 150,
@@ -2573,7 +2573,7 @@
       "derivedFrameIndex": 3,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_979e4db6-39dc-48ca-9596-35facf7e360f",
+      "completedVersionId": "av_d6f423da-a121-4141-8414-a9fbfc7f3f13",
       "downloaded": {
         "status": 200,
         "bytes": 36624,
@@ -2616,10 +2616,10 @@
       "requestPts": 209,
       "platformSelectionPts": 209,
       "savedSecondsNew": "0.209",
-      "executionId": "run_13b9b449-50b3-4f3d-b289-139023fb2914",
-      "traceId": "qa41-VFR-turn-39-1798225971142",
+      "executionId": "run_7043bd50-3a2d-4f51-86e2-13d71758b989",
+      "traceId": "qa41-VFR-turn-39-1798231473025",
       "status": "succeeded",
-      "usageId": "usage_f02eee52-9a91-4ca1-9721-fb66c3581cfb",
+      "usageId": "usage_2ebb82c8-3d6f-468f-abf1-a6f4e0bce78a",
       "output": {
         "actualPts": 150,
         "actualTimeBase": "1/1000",
@@ -2627,7 +2627,7 @@
         "height": 1280,
         "byteSize": 36624,
         "sha256": "29ffd662889ca8dfc49c884a69a3d5aa6f42466628bd99cb75c0e109820a13be",
-        "writeId": "wrt_ea5313c2-fcb2-40aa-8fba-c7df1f613ad5"
+        "writeId": "wrt_20eddbdc-6ec3-447c-ad33-db598f7c1d30"
       },
       "expected": {
         "requestFramePts": 150,
@@ -2638,7 +2638,7 @@
       "derivedFrameIndex": 3,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_4529e250-40b4-4f77-8a3e-c62917ffb690",
+      "completedVersionId": "av_104bbfeb-5918-472f-b466-52424fd9842c",
       "downloaded": {
         "status": 200,
         "bytes": 36624,
@@ -2681,10 +2681,10 @@
       "requestPts": 0,
       "platformSelectionPts": 0,
       "savedSecondsNew": "0.000",
-      "executionId": "run_f2508691-7c69-435e-92d0-6ec4c1d93220",
-      "traceId": "qa41-VFR-turn-40-1798225971653",
+      "executionId": "run_45ed3d35-f523-4441-b0fb-73346414f180",
+      "traceId": "qa41-VFR-turn-40-1798231473516",
       "status": "succeeded",
-      "usageId": "usage_03c6bc6f-21a8-40e3-a311-23dbacda17c6",
+      "usageId": "usage_c5818dbd-c7db-45f0-8203-267e9021b9e8",
       "output": {
         "actualPts": 0,
         "actualTimeBase": "1/1000",
@@ -2692,7 +2692,7 @@
         "height": 1280,
         "byteSize": 34546,
         "sha256": "b88420f13aade9fc21ff7b5e532e3fd29368a6c0ee9ba33e098c5d5a83e33fc2",
-        "writeId": "wrt_bd641c25-0e6b-48c5-97ab-bc6c6f1759c6"
+        "writeId": "wrt_bd44ecd8-74ed-4b5b-b920-95f4d121e7df"
       },
       "expected": {
         "requestFramePts": 0,
@@ -2703,7 +2703,7 @@
       "derivedFrameIndex": 0,
       "frameMatch": true,
       "originalActualFrameMatch": true,
-      "completedVersionId": "av_47a005b4-3632-4e6d-9397-0b4c8e0775db",
+      "completedVersionId": "av_0be251e8-b579-40e4-b59f-2cb5ea498c7d",
       "downloaded": {
         "status": 200,
         "bytes": 34546,

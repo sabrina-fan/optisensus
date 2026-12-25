@@ -1,20 +1,20 @@
 {
   "ok": true,
   "rotated": {
-    "jobId": "tsk_4a90c5b5-8703-4981-8080-2016b1e92543",
-    "versionId": "av_8ac2b04b-c981-4add-ab99-adc2dee76977",
-    "outputVersionId": "av_309e8d1c-6f6e-431b-84a3-59fa002d40f1",
-    "marker": "[cy-frame seq=1 seconds=0.042 version=av_8ac2b04b-c981-4add-ab99-adc2dee76977]"
+    "jobId": "tsk_b28ece7f-f36e-4793-936b-6c275225e8b1",
+    "versionId": "av_3cb21628-dc67-4f8b-9186-ce8c873f2a22",
+    "outputVersionId": "av_df79a735-176f-490c-ab83-e1e1835a8150",
+    "marker": "[cy-frame seq=1 seconds=0.042 version=av_3cb21628-dc67-4f8b-9186-ce8c873f2a22]"
   },
   "nonzero": {
-    "jobId": "tsk_87a97503-a8b4-44db-a7b5-ccee19c68a6a",
-    "versionId": "av_924a841e-6e41-4531-b7df-a616070420ae",
-    "outputVersionId": "av_f6104155-e5bd-49ae-8cec-ebb8e0e2aceb",
-    "marker": "[cy-frame seq=1 seconds=0.792 version=av_924a841e-6e41-4531-b7df-a616070420ae]"
+    "jobId": "tsk_0505a311-1f62-4119-a635-67322a41748d",
+    "versionId": "av_2260c565-e37b-4bba-81c3-3d32a835484c",
+    "outputVersionId": "av_0442896a-71da-42fd-bace-1591a349fb0d",
+    "marker": "[cy-frame seq=1 seconds=0.792 version=av_2260c565-e37b-4bba-81c3-3d32a835484c]"
   },
-  "failedJobId": "tsk_27856d45-e92b-4949-8238-e2ed3a99da7b",
+  "failedJobId": "tsk_e5bfd860-5616-4f32-ab80-2ccf213bbe2d",
   "assets": {
-    "rotatedAssetId": "ast_96c17b1f-5368-41cb-b3c4-c3ae52de0971",
-    "nonzeroAssetId": "ast_0ccee79b-57b7-4cbd-8539-47d31f99ea54"
+    "rotatedAssetId": "ast_9aaeb612-25dd-4924-b836-3e7129198fdf",
+    "nonzeroAssetId": "ast_38aab180-caf6-450a-8e57-1ff161e19008"
   }
 }

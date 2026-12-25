@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-25T19:09:59.914Z",
+  "generatedAt": "2026-12-25T20:43:39.169Z",
   "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
-  "namespace": "ns_qa_frame_joint_1798225799913",
+  "namespace": "ns_qa_frame_joint_1798231419168",
   "actorId": "qa-frame-joint",
-  "scopeHash": "386f19da7d82d8e6a9c50610f74459f3",
+  "scopeHash": "d82fc5763a554627c42c31dd1ca6cb34",
   "identity": {
     "clientId": "optisensus-business-api",
     "environment": "test",
@@ -102,10 +102,10 @@
         "status": 201,
         "body": {
           "hold": {
-            "versionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+            "versionId": "av_a9b58193-53f4-4b17-bd20-46265290ede2",
             "holderId": "qa-joint-hold-1",
             "state": "active",
-            "createdAt": "2026-12-25T19:10:00.572Z"
+            "createdAt": "2026-12-25T20:43:39.771Z"
           }
         }
       }
@@ -213,7 +213,7 @@
       "detail": {
         "status": 202,
         "body": {
-          "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24"
+          "executionId": "run_d2261aeb-3dfc-452e-bbf8-3b3ca6cd501e"
         }
       }
     },
@@ -258,7 +258,7 @@
       "ok": true,
       "detail": {
         "status": 200,
-        "count": 3,
+        "count": 4,
         "attemptIds": 1
       }
     },
@@ -268,22 +268,48 @@
       "detail": {
         "status": 200,
         "body": {
-          "usageId": "usage_70000178-32a4-46d2-9e23-980c494ba868",
-          "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24",
-          "assetVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+          "usageId": "usage_5202eb8d-3342-442e-8152-4f000f028074",
+          "executionId": "run_d2261aeb-3dfc-452e-bbf8-3b3ca6cd501e",
+          "assetVersionId": "av_a9b58193-53f4-4b17-bd20-46265290ede2",
           "state": "settled",
           "quantity": 1,
-          "receipts": [],
+          "receipts": [
+            {
+              "receiptId": "urcpt_595df829-f502-4d86-a10a-123a79196ed3",
+              "executionId": "run_d2261aeb-3dfc-452e-bbf8-3b3ca6cd501e",
+              "usageId": "usage_5202eb8d-3342-442e-8152-4f000f028074",
+              "attemptId": "att_4c542948-210a-49f4-8e95-483176a30218",
+              "provider": "platform-media-worker",
+              "providerRequestId": "att_4c542948-210a-49f4-8e95-483176a30218",
+              "receiptKey": "platform-media-worker:att_4c542948-210a-49f4-8e95-483176a30218",
+              "sequence": 0,
+              "outcome": "succeeded",
+              "contentDigest": "a03af8f5fee877d8073233d1d9cb17e26c40838165f8ee87669ff948512d34b3",
+              "receivedAt": "2026-12-25T20:43:40.266Z",
+              "meters": [
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 192
+                },
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "measured",
+                  "quantity": 0
+                }
+              ]
+            }
+          ],
           "totals": [
             {
               "unit": "provider_fee_micros",
-              "measured": null,
+              "measured": 0,
               "estimated": null,
               "unknownCount": 0
             },
             {
               "unit": "compute_ms",
-              "measured": null,
+              "measured": 192,
               "estimated": null,
               "unknownCount": 0
             }
@@ -296,7 +322,7 @@
       "ok": true,
       "detail": {
         "status": 201,
-        "versionId": "av_37dc8c62-2bb8-40f3-8fa6-80791da3d213"
+        "versionId": "av_6dacaf22-c141-4956-aa3d-c1ccae20b709"
       }
     },
     {
@@ -321,7 +347,7 @@
         "status": "failed",
         "error": {
           "code": "OUTPUT_EXCEEDS_MAX_BYTES",
-          "traceId": "qa-joint-qa-joint-limit-1798225801472",
+          "traceId": "qa-joint-qa-joint-limit-1798231420623",
           "retryable": false
         },
         "output": null
@@ -332,14 +358,14 @@
       "ok": true,
       "detail": {
         "outcome": {
-          "executionId": "run_f1949496-a2c5-4338-81f9-1ba2da6593d8",
+          "executionId": "run_8e3c1b24-b173-445f-aee2-433e69280e45",
           "status": "failed",
           "progress": 0,
-          "usageId": "usage_92fe9846-0a55-42d4-8962-4b80eb5008a1",
-          "assetVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+          "usageId": "usage_27c5e5e7-9e2e-42b3-8218-5c634dbfee7e",
+          "assetVersionId": "av_a9b58193-53f4-4b17-bd20-46265290ede2",
           "error": {
             "code": "GRANT_DIGEST_MISMATCH",
-            "traceId": "qa-joint-qa-joint-digest-1798225801752",
+            "traceId": "qa-joint-qa-joint-digest-1798231420892",
             "retryable": false
           }
         },
@@ -366,41 +392,41 @@
   ],
   "sections": {
     "upload": {
-      "sourceVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+      "sourceVersionId": "av_a9b58193-53f4-4b17-bd20-46265290ede2",
       "sourceCompleteStatus": 201,
       "corruptCompleteStatus": 201,
-      "corruptVersionId": "av_93c7409b-1f45-493b-941f-8878b8eb5f48"
+      "corruptVersionId": "av_41fb94e0-e4e2-4771-8168-ef3f81786bc3"
     },
     "mp001": {
-      "otherNamespace": "ns_qa_frame_joint_other_1798225800788"
+      "otherNamespace": "ns_qa_frame_joint_other_1798231419961"
     },
     "mp002": {
       "expiringReadGrant": {
-        "grantId": "grt_6d9529d8-0ad8-4acf-ab8b-69dfcf8076d4",
-        "expiresAt": "2026-12-25T19:10:30.667Z",
-        "versionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+        "grantId": "grt_a2be1d0a-4fb3-40fb-b220-41ec9de7e8a4",
+        "expiresAt": "2026-12-25T20:44:09.865Z",
+        "versionId": "av_a9b58193-53f4-4b17-bd20-46265290ede2",
         "purpose": "transfer",
         "urlRedacted": true
       }
     },
     "mp003": {
-      "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24",
-      "usageId": "usage_70000178-32a4-46d2-9e23-980c494ba868",
+      "executionId": "run_d2261aeb-3dfc-452e-bbf8-3b3ca6cd501e",
+      "usageId": "usage_5202eb8d-3342-442e-8152-4f000f028074",
       "events": {
-        "count": 3,
+        "count": 4,
         "attemptIds": 1
       },
-      "limitExecutionId": "run_da77d0c2-d820-4639-a130-aa781e5dc79a",
+      "limitExecutionId": "run_4d62f8f3-98d0-4840-bc0f-c7cc166cf887",
       "corruptProbeStatus": 422,
       "corruptProbeCode": "MEDIA_CORRUPT"
     },
     "mp004": {
       "cancelAttempts": [
         {
-          "executionId": "run_648ea4f3-397a-480c-a8e0-30d236d19efc",
+          "executionId": "run_f440dd9b-d129-44c6-acee-69757b266c3f",
           "cancelStatus": 202,
           "cancelBody": {
-            "executionId": "run_648ea4f3-397a-480c-a8e0-30d236d19efc"
+            "executionId": "run_f440dd9b-d129-44c6-acee-69757b266c3f"
           },
           "finalStatus": "cancelled",
           "progress": 0,
@@ -409,7 +435,7 @@
         }
       ],
       "renewed": {
-        "executionId": "run_d3932f54-b84f-4d02-9f82-79bea033c721",
+        "executionId": "run_65f515b8-f1b7-40a4-8e62-f01ed7dafbc2",
         "renewStatus": 200,
         "renewCode": null,
         "finalStatus": "succeeded"

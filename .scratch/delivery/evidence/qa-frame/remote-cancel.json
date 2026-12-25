@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-25T19:07:55.419Z",
+  "generatedAt": "2026-12-25T20:44:42.116Z",
   "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
   "storageBoundary": "remote platform-api with local COS filesystem simulator directory (not real COS)",
-  "namespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-  "scopeHash": "6d90c7a92df7515aee07b6bd9c5c7793",
+  "namespace": "ns_7f19d8037fd845078b8591176de88fdc",
+  "scopeHash": "1a84e3aa70296c36f3bb0e9db4fb52b6",
   "upload": {
-    "assetId": "ast_05716a38-d085-41d1-9a9b-a315df16b583",
-    "versionId": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+    "assetId": "ast_47171e3e-c249-4c2f-828d-bb152d9bf95b",
+    "versionId": "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22",
     "byteSize": 126117,
-    "uploadId": "upl_7d45bc7d-68c7-4e31-b0ea-b9ef6dd454ec"
+    "uploadId": "upl_34cc11ec-a247-4b48-af8c-f40132b8f8e2"
   },
   "create": {
     "status": 201,
-    "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+    "jobId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
     "statusField": "ready",
     "attachmentCount": null
   },
@@ -37,7 +37,7 @@
       "type": "task.created",
       "payload": {
         "taskKind": "clip_frame",
-        "intentKey": "cy-cancel-1798225675305",
+        "intentKey": "cy-cancel-1798231482002",
         "operation": "media.frame",
         "requiresApproval": false
       }
@@ -49,14 +49,14 @@
         "reservations": [
           {
             "unit": "compute_ms",
-            "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+            "reservationId": "brsv_73792365-32e9-4610-816a-08577df66508",
             "estimatedAmount": 1000,
             "multiplierNumerator": 1,
             "multiplierDenominator": 1
           },
           {
             "unit": "provider_fee_micros",
-            "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+            "reservationId": "brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
             "estimatedAmount": 300,
             "multiplierNumerator": 1,
             "multiplierDenominator": 1
@@ -85,8 +85,8 @@
             "unit": "provider_fee_micros",
             "model": "frame-model-studio",
             "status": "released",
-            "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
-            "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+            "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
+            "reservationId": "brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
             "settledAmount": 0,
             "reversedAmount": 0,
             "estimatedAmount": 300,
@@ -98,8 +98,8 @@
             "unit": "compute_ms",
             "model": "frame-model-studio",
             "status": "released",
-            "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
-            "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+            "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
+            "reservationId": "brsv_73792365-32e9-4610-816a-08577df66508",
             "settledAmount": 0,
             "reversedAmount": 0,
             "estimatedAmount": 1000,
@@ -121,12 +121,12 @@
             "retain": true,
             "decision": "retain",
             "registered": false,
-            "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+            "objectVersion": "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22",
             "platformKnown": true,
             "cleanupEligible": false
           }
         ],
-        "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+        "jobId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
         "before": [
           {
             "held": false,
@@ -135,7 +135,7 @@
             "retain": true,
             "decision": "retain",
             "registered": false,
-            "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+            "objectVersion": "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22",
             "platformKnown": true,
             "cleanupEligible": false
           }
@@ -147,12 +147,12 @@
           "eligible": [],
           "isolated": [],
           "retained": [
-            "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e"
+            "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22"
           ],
           "platformDeleteSupported": false
         },
         "revision": 1,
-        "recordedAt": "2026-12-25T19:07:55.386Z",
+        "recordedAt": "2026-12-25T20:44:42.095Z",
         "executionId": null
       }
     }
@@ -166,12 +166,12 @@
         "retain": true,
         "decision": "retain",
         "registered": false,
-        "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+        "objectVersion": "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22",
         "platformKnown": true,
         "cleanupEligible": false
       }
     ],
-    "jobId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
+    "jobId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
     "before": [
       {
         "held": false,
@@ -180,7 +180,7 @@
         "retain": true,
         "decision": "retain",
         "registered": false,
-        "objectVersion": "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e",
+        "objectVersion": "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22",
         "platformKnown": true,
         "cleanupEligible": false
       }
@@ -192,19 +192,19 @@
       "eligible": [],
       "isolated": [],
       "retained": [
-        "av_861873a1-1c5c-4253-ba9f-4314bcaecd2e"
+        "av_b9c70ac7-c5b8-4276-9c1d-d48273f68c22"
       ],
       "platformDeleteSupported": false
     },
     "revision": 1,
-    "recordedAt": "2026-12-25T19:07:55.386Z",
+    "recordedAt": "2026-12-25T20:44:42.095Z",
     "executionId": null
   },
   "usageBefore": {
     "status": "ok",
     "scope": {
-      "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-      "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+      "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+      "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
       "workbench": "cy"
     },
     "filters": {},
@@ -222,11 +222,11 @@
     },
     "accounts": [
       {
-        "id": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "id": "bacct_86f29388-bea1-4a7e-b0a3-e448f5367407",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "compute_ms",
         "limitAmount": 10000000,
@@ -235,15 +235,15 @@
         "reversedAmount": 0,
         "availableAmount": 10000000,
         "version": 1,
-        "createdAt": "2026-12-25T19:07:54.895Z",
-        "updatedAt": "2026-12-25T19:07:54.895Z"
+        "createdAt": "2026-12-25T20:44:41.610Z",
+        "updatedAt": "2026-12-25T20:44:41.610Z"
       },
       {
-        "id": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "id": "bacct_19ca4936-0989-4c01-88e9-7488e3e2d07e",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "provider_fee_micros",
         "limitAmount": 10000000,
@@ -252,8 +252,8 @@
         "reversedAmount": 0,
         "availableAmount": 10000000,
         "version": 1,
-        "createdAt": "2026-12-25T19:07:54.879Z",
-        "updatedAt": "2026-12-25T19:07:54.879Z"
+        "createdAt": "2026-12-25T20:44:41.587Z",
+        "updatedAt": "2026-12-25T20:44:41.587Z"
       }
     ],
     "reservations": [],
@@ -262,8 +262,8 @@
   "usageAfter": {
     "status": "ok",
     "scope": {
-      "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-      "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+      "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+      "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
       "workbench": "cy"
     },
     "filters": {},
@@ -281,11 +281,11 @@
     },
     "accounts": [
       {
-        "id": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "id": "bacct_86f29388-bea1-4a7e-b0a3-e448f5367407",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "compute_ms",
         "limitAmount": 10000000,
@@ -294,15 +294,15 @@
         "reversedAmount": 0,
         "availableAmount": 10000000,
         "version": 3,
-        "createdAt": "2026-12-25T19:07:54.895Z",
-        "updatedAt": "2026-12-25T19:07:55.362Z"
+        "createdAt": "2026-12-25T20:44:41.610Z",
+        "updatedAt": "2026-12-25T20:44:42.075Z"
       },
       {
-        "id": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
+        "id": "bacct_19ca4936-0989-4c01-88e9-7488e3e2d07e",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "provider_fee_micros",
         "limitAmount": 10000000,
@@ -311,51 +311,23 @@
         "reversedAmount": 0,
         "availableAmount": 10000000,
         "version": 3,
-        "createdAt": "2026-12-25T19:07:54.879Z",
-        "updatedAt": "2026-12-25T19:07:55.362Z"
+        "createdAt": "2026-12-25T20:44:41.587Z",
+        "updatedAt": "2026-12-25T20:44:42.075Z"
       }
     ],
     "reservations": [
       {
-        "id": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
-        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "id": "brsv_73792365-32e9-4610-816a-08577df66508",
+        "accountId": "bacct_86f29388-bea1-4a7e-b0a3-e448f5367407",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
-        "model": "frame-model-studio",
-        "unit": "provider_fee_micros",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "pricingRuleId": "prul_f6799867-01ac-42bb-9e53-6852cd07aa6d",
-        "status": "released",
-        "estimatedAmount": 300,
-        "multiplierNumerator": 1,
-        "multiplierDenominator": 1,
-        "settledAmount": 0,
-        "reversedAmount": 0,
-        "measuredQuantity": null,
-        "executionId": null,
-        "usageId": null,
-        "releaseReason": "cancelled_before_dispatch",
-        "version": 2,
-        "createdAt": "2026-12-25T19:07:55.314Z",
-        "updatedAt": "2026-12-25T19:07:55.362Z",
-        "settledAt": null,
-        "releasedAt": "2026-12-25T19:07:55.362Z"
-      },
-      {
-        "id": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
-        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
-        "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "compute_ms",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "pricingRuleId": "prul_f6799867-01ac-42bb-9e53-6852cd07aa6d",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "pricingRuleId": "prul_61a967a3-d7bf-41e9-8964-cefd12803cdc",
         "status": "released",
         "estimatedAmount": 1000,
         "multiplierNumerator": 1,
@@ -367,92 +339,120 @@
         "usageId": null,
         "releaseReason": "cancelled_before_dispatch",
         "version": 2,
-        "createdAt": "2026-12-25T19:07:55.314Z",
-        "updatedAt": "2026-12-25T19:07:55.362Z",
+        "createdAt": "2026-12-25T20:44:42.011Z",
+        "updatedAt": "2026-12-25T20:44:42.075Z",
         "settledAt": null,
-        "releasedAt": "2026-12-25T19:07:55.362Z"
+        "releasedAt": "2026-12-25T20:44:42.075Z"
+      },
+      {
+        "id": "brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
+        "accountId": "bacct_19ca4936-0989-4c01-88e9-7488e3e2d07e",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
+        "workbench": "cy",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
+        "model": "frame-model-studio",
+        "unit": "provider_fee_micros",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "pricingRuleId": "prul_61a967a3-d7bf-41e9-8964-cefd12803cdc",
+        "status": "released",
+        "estimatedAmount": 300,
+        "multiplierNumerator": 1,
+        "multiplierDenominator": 1,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "measuredQuantity": null,
+        "executionId": null,
+        "usageId": null,
+        "releaseReason": "cancelled_before_dispatch",
+        "version": 2,
+        "createdAt": "2026-12-25T20:44:42.011Z",
+        "updatedAt": "2026-12-25T20:44:42.075Z",
+        "settledAt": null,
+        "releasedAt": "2026-12-25T20:44:42.075Z"
       }
     ],
     "ledgerEntries": [
       {
-        "id": "bldg_7bdbb0f2-8724-42f4-b89a-6438c4080180",
-        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "id": "bldg_5a5c45a9-32e7-4401-b1c7-8c133d52b641",
+        "accountId": "bacct_86f29388-bea1-4a7e-b0a3-e448f5367407",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "compute_ms",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "reservationId": "brsv_73792365-32e9-4610-816a-08577df66508",
         "kind": "reserve",
         "reservedDelta": 1000,
         "settledDelta": 0,
         "reversedDelta": 0,
-        "idempotencyKey": "reserve:brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "idempotencyKey": "reserve:brsv_73792365-32e9-4610-816a-08577df66508",
         "reason": null,
-        "createdAt": "2026-12-25T19:07:55.314Z"
+        "createdAt": "2026-12-25T20:44:42.011Z"
       },
       {
-        "id": "bldg_cd758274-071f-4781-a8a3-83f4d9789d83",
-        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "id": "bldg_be788942-17e2-41ca-a61a-ce884e0b1ad7",
+        "accountId": "bacct_19ca4936-0989-4c01-88e9-7488e3e2d07e",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "provider_fee_micros",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "reservationId": "brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
         "kind": "reserve",
         "reservedDelta": 300,
         "settledDelta": 0,
         "reversedDelta": 0,
-        "idempotencyKey": "reserve:brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "idempotencyKey": "reserve:brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
         "reason": null,
-        "createdAt": "2026-12-25T19:07:55.314Z"
+        "createdAt": "2026-12-25T20:44:42.011Z"
       },
       {
-        "id": "bldg_64e40ae5-4b68-4a3c-aa5b-12a841cdd140",
-        "accountId": "bacct_41200900-759b-4912-83ff-ec0812f156f8",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "id": "bldg_e53a15b5-aab3-42b3-b56f-c1660b0ce314",
+        "accountId": "bacct_86f29388-bea1-4a7e-b0a3-e448f5367407",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "compute_ms",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "reservationId": "brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "reservationId": "brsv_73792365-32e9-4610-816a-08577df66508",
         "kind": "release",
         "reservedDelta": -1000,
         "settledDelta": 0,
         "reversedDelta": 0,
-        "idempotencyKey": "release:brsv_e187a9fd-265c-4859-aaf4-c57dc860bd22",
+        "idempotencyKey": "release:brsv_73792365-32e9-4610-816a-08577df66508",
         "reason": "cancelled_before_dispatch",
-        "createdAt": "2026-12-25T19:07:55.362Z"
+        "createdAt": "2026-12-25T20:44:42.075Z"
       },
       {
-        "id": "bldg_9b9bfa2f-fa3a-44b5-9430-58e8319ed8c1",
-        "accountId": "bacct_1652e4e0-eb59-4b3a-99a8-6ed361fd1d11",
-        "workspaceId": "ws_e18dad68-7a32-4a40-9561-5b0fc21f6188",
-        "ownerNamespace": "ns_d2d150594fb44586a7e1b2a5541dac7d",
-        "projectId": "prj_db99e7d3-3049-42b4-93c4-4759e3740074",
+        "id": "bldg_e84811e1-a6f2-48b9-b5bb-095e2d7c9be3",
+        "accountId": "bacct_19ca4936-0989-4c01-88e9-7488e3e2d07e",
+        "workspaceId": "ws_3c71a093-6e61-4a53-a2ec-f2863e6b721f",
+        "ownerNamespace": "ns_7f19d8037fd845078b8591176de88fdc",
+        "projectId": "prj_d24a0cea-36fc-4224-ae54-7efca5c2983f",
         "workbench": "cy",
-        "userId": "JYPkf1HeE8fmIAzEG3da6bRYvJQ4a9w1",
+        "userId": "94vikyGlNLSKxL9hgEgokn9WGukkMNht",
         "model": "frame-model-studio",
         "unit": "provider_fee_micros",
-        "taskId": "tsk_a58cf56e-a232-4fbb-b827-8a09e499519d",
-        "reservationId": "brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "taskId": "tsk_61e23d55-9366-454d-85a1-9dfd782e7f87",
+        "reservationId": "brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
         "kind": "release",
         "reservedDelta": -300,
         "settledDelta": 0,
         "reversedDelta": 0,
-        "idempotencyKey": "release:brsv_7c5ffa0a-e4e2-495b-b385-3e5853efb9f9",
+        "idempotencyKey": "release:brsv_9c1a0f2f-dece-4888-bd2a-e11dadb12959",
         "reason": "cancelled_before_dispatch",
-        "createdAt": "2026-12-25T19:07:55.362Z"
+        "createdAt": "2026-12-25T20:44:42.075Z"
       }
     ]
   }
