@@ -187,6 +187,9 @@ test('UI-001 响应式审计：工作区总览、详情、空状态、无权限�
     { waitUntil: 'networkidle' },
   )
   await expect(page.getByTestId('workbench-detail')).toBeVisible()
+  const projectName = page.getByTestId('detail-project-item').first().locator('span').first()
+  await expect(projectName).toHaveText(permissionProjectNames.multiCy)
+  expect(await projectName.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(60)
   await auditUi001ViewportsAndThemes(page, '工作台详情')
 
   await resetUi001Viewport(page)
