@@ -1521,3 +1521,47 @@ model DepthArtifact {
   @@map("depth_artifacts")
   @@schema("business")
 }
+
+model ProjectSoundRevision {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  revision         Int
+  editorRevision   Int      @map("editor_revision")
+  planDigest       String   @map("plan_digest")
+  snapshotJson     Json     @map("snapshot_json")
+  summaryJson      Json     @map("summary_json")
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, revision], map: "project_sound_revisions_scope_revision_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_sound_revisions_scope_created_idx")
+  @@map("project_sound_revisions")
+  @@schema("business")
+}
+
+model ProjectSoundExport {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  revisionId      String   @map("revision_id")
+  revision        Int
+  editorRevision  Int      @map("editor_revision")
+  planDigest      String   @map("plan_digest")
+  outputVersionId String   @map("output_version_id")
+  outputSha256    String   @map("output_sha256")
+  outputBytes     BigInt   @map("output_bytes")
+  fileName        String   @map("file_name")
+  resultJson      Json     @map("result_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, revision, createdAt], map: "project_sound_exports_revision_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_sound_exports_scope_created_idx")
+  @@map("project_sound_exports")
+  @@schema("business")
+}

@@ -9,6 +9,7 @@ import { EditorDraftPanel } from './EditorDraftPanel.tsx'
 import { EditorHistoryPanel } from './EditorHistoryPanel.tsx'
 import { EditorPreviewPanel } from './EditorPreviewPanel.tsx'
 import { EditorSetupPanel } from './EditorSetupPanel.tsx'
+import { EditorSoundPanel } from './EditorSoundPanel.tsx'
 import { useEditorWorkspace } from './use-editor-workspace.ts'
 import styles from './editor.module.css'
 
@@ -78,15 +79,81 @@ function EditorStatusBar({ revision, description }: { revision: number | null; d
   )
 }
 
+type EditorState = ReturnType<typeof useEditorWorkspace>
+type EditorDetail = NonNullable<NonNullable<EditorState['editor']>['active']>
+
+function EditorReadyContent({
+  state,
+  latest,
+  assetOptions,
+  assetsBase,
+  workspaceId,
+  projectId,
+  canWrite,
+}: {
+  state: EditorState
+  latest: EditorDetail
+  assetOptions: ReturnType<typeof editorAssetOptions>
+  assetsBase: string
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}) {
+  const viewed = state.viewDetail ?? latest
+  return (
+    <>
+      <EditorStatusBar
+        revision={state.editor?.currentRevision ?? null}
+        description={latest.summary.description}
+      />
+      <div className={styles.layout}>
+        <EditorPreviewPanel
+          assetsBase={assetsBase}
+          detail={viewed}
+          latestRevision={state.editor?.currentRevision ?? null}
+          canWrite={canWrite}
+          busy={state.busy}
+          onViewLatest={state.viewLatest}
+        />
+        <EditorHistoryPanel
+          revisions={state.editor?.revisions ?? []}
+          activeRevision={viewed.revision}
+          busy={state.busy}
+          onSelect={state.selectRevision}
+        />
+      </div>
+      <EditorDraftPanel
+        state={state}
+        assets={assetOptions}
+        latestRevision={state.editor?.currentRevision ?? null}
+        fps={latest.snapshot.source.fps}
+        frameCount={latest.snapshot.source.frameCount}
+        canWrite={canWrite}
+      />
+      <EditorSoundPanel
+        workspaceId={workspaceId}
+        projectId={projectId}
+        canWrite={canWrite}
+        editorRevision={latest.revision}
+        assets={state.assets}
+      />
+    </>
+  )
+}
+
 function EditorContent({
   state,
   assetOptions,
   assetsBase,
+  workspaceId,
+  projectId,
   canWrite,
 }: {
-  state: ReturnType<typeof useEditorWorkspace>
+  state: EditorState
   assetOptions: ReturnType<typeof editorAssetOptions>
   assetsBase: string
+  workspaceId: string
+  projectId: string
   canWrite: boolean
 }) {
   const editor = state.editor
@@ -102,36 +169,17 @@ function EditorContent({
     return <EditorSetupPanel assets={assetOptions} busy={state.busy} onInitialize={state.initialize} />
   }
   const latest = editor.active
-  const viewed = state.viewDetail ?? latest
-  if (!latest || !viewed) return null
+  if (!latest || !(state.viewDetail ?? latest)) return null
   return (
-    <>
-      <EditorStatusBar revision={editor.currentRevision} description={latest.summary.description} />
-      <div className={styles.layout}>
-        <EditorPreviewPanel
-          assetsBase={assetsBase}
-          detail={viewed}
-          latestRevision={editor.currentRevision}
-          canWrite={canWrite}
-          busy={state.busy}
-          onViewLatest={state.viewLatest}
-        />
-        <EditorHistoryPanel
-          revisions={editor.revisions}
-          activeRevision={viewed.revision}
-          busy={state.busy}
-          onSelect={state.selectRevision}
-        />
-      </div>
-      <EditorDraftPanel
-        state={state}
-        assets={assetOptions}
-        latestRevision={editor.currentRevision}
-        fps={latest.snapshot.source.fps}
-        frameCount={latest.snapshot.source.frameCount}
-        canWrite={canWrite}
-      />
-    </>
+    <EditorReadyContent
+      state={state}
+      latest={latest}
+      assetOptions={assetOptions}
+      assetsBase={assetsBase}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      canWrite={canWrite}
+    />
   )
 }
 
@@ -156,7 +204,14 @@ export function EditorWorkspace({
           正在加载工程修订与素材…
         </p>
       ) : null}
-      <EditorContent state={state} assetOptions={assetOptions} assetsBase={assetsBase} canWrite={canWrite} />
+      <EditorContent
+        state={state}
+        assetOptions={assetOptions}
+        assetsBase={assetsBase}
+        workspaceId={workspaceId}
+        projectId={projectId}
+        canWrite={canWrite}
+      />
     </div>
   )
 }

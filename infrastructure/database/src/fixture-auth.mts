@@ -134,3 +134,16 @@ export function authFixtureRows(label: string, names: FixtureNames): AuthFixture
     ...organizationRows(label, names),
   }
 }
+
+export function authBatchRows(auth: AuthFixtureRows): Record<string, Row[]> {
+  return {
+    'auth.user': [auth.user],
+    'auth.session': [auth.session],
+    'auth.account': [auth.account],
+    'auth.verification': [auth.verification],
+    'auth.organization': [auth.organization],
+    'auth.member': [auth.member],
+    'auth.invitation': [auth.invitation],
+    'auth.password_reset_request': [auth.passwordResetRequest],
+  }
+}

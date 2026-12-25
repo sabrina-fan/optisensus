@@ -17,6 +17,7 @@ import {
   CREATED_AT,
   INVITEE_EMAIL,
   UPDATED_AT,
+  authBatchRows,
   authFixtureRows,
   type AuthFixtureRows,
   type FixtureNames,
@@ -27,6 +28,7 @@ import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
 import { depthFixtureRows } from './fixture-depth.mts'
+import { soundFixtureRows } from './fixture-sound.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -47,7 +49,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof editingFixtureRows> &
   ReturnType<typeof remakeFixtureRows> &
   ReturnType<typeof animationFixtureRows> &
-  ReturnType<typeof depthFixtureRows>
+  ReturnType<typeof depthFixtureRows> &
+  ReturnType<typeof soundFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -286,6 +289,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...remakeFixtureRows(seed),
     ...animationFixtureRows(seed),
     ...depthFixtureRows(seed),
+    ...soundFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -308,14 +312,7 @@ export function syntheticBatch(label: string): SyntheticBatch {
 
 function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
-    'auth.user': [batch.auth.user],
-    'auth.session': [batch.auth.session],
-    'auth.account': [batch.auth.account],
-    'auth.verification': [batch.auth.verification],
-    'auth.organization': [batch.auth.organization],
-    'auth.member': [batch.auth.member],
-    'auth.invitation': [batch.auth.invitation],
-    'auth.password_reset_request': [batch.auth.passwordResetRequest],
+    ...authBatchRows(batch.auth),
     'business.workspaces': [batch.business.workspace],
     'business.memberships': [batch.business.membership],
     'business.invitations': [batch.business.invitation],
@@ -350,6 +347,8 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,
+    'business.project_sound_revisions': batch.business.projectSoundRevisions,
+    'business.project_sound_exports': batch.business.projectSoundExports,
     'business.executor_jobs': batch.business.executorJobs,
     ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,

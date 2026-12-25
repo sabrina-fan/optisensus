@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import { readExternalState, type EditorWebServices } from './editor-web-services.mts'
 
-async function login(page: Page, services: EditorWebServices): Promise<void> {
+type EditorOpenTarget = Pick<
+  EditorWebServices,
+  'webBase' | 'email' | 'password' | 'workspaceId' | 'projectId' | 'sourceAssetId'
+>
+
+async function login(page: Page, services: EditorOpenTarget): Promise<void> {
   await page.goto(`${services.webBase}/login`, { waitUntil: 'networkidle' })
   await page.getByTestId('login-email').fill(services.email)
   await page.getByTestId('login-password').fill(services.password)
@@ -10,7 +15,7 @@ async function login(page: Page, services: EditorWebServices): Promise<void> {
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 
-export async function openEditor(page: Page, services: EditorWebServices): Promise<void> {
+export async function openEditor(page: Page, services: EditorOpenTarget): Promise<void> {
   await login(page, services)
   const query = new URLSearchParams({ workspaceId: services.workspaceId })
   await page.goto(`${services.webBase}/workbench/cy/projects/${services.projectId}/editor?${query}`, {
