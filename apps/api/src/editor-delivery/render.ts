@@ -7,6 +7,7 @@ import { resolveTools } from '../render/engine-support.ts'
 import { probeMediaFile } from '../render/media.ts'
 import { runSandboxCommand } from '../render/process.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
+import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
 import { buildRenderArgs } from './render-plan.ts'
 
@@ -80,9 +81,11 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   const { snapshot } = input
   const env = sandboxEnv(scratch)
   const tools = resolveTools(undefined)
+  const job = createSandboxJob(scratch)
   const { sourcePath, replacementPaths } = await writeInputFiles(scratch, snapshot, input.assets)
   const sourceProbe = await probeMediaFile({
     path: sourcePath,
+    job,
     deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     timeoutMs: RENDER_TIMEOUT_MS,
@@ -99,6 +102,8 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   })
   await runSandboxCommand({
     command: tools.ffmpegPath,
+    toolRole: 'ffmpeg',
+    job,
     args,
     env,
     timeoutMs: RENDER_TIMEOUT_MS,
@@ -110,6 +115,7 @@ async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRende
   })
   const outputProbe = await probeMediaFile({
     path: outputPath,
+    job,
     deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
     timeoutMs: RENDER_TIMEOUT_MS,

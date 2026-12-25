@@ -6,6 +6,7 @@ import { isRenderError, type RenderError } from '../render/errors.ts'
 import { readToolVersions } from '../render/media.ts'
 import { buildSandboxEnv, buildSandboxPlan, SANDBOX_PROFILE } from '../render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
+import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { resolveTools } from '../render/engine-support.ts'
 import { sha256Hex } from './canonical.ts'
 import { PopostError } from './errors.ts'
@@ -144,12 +145,14 @@ export class PopostRenderer {
       configDir: scratch.configDir,
       cacheDir: scratch.cacheDir,
     })
+    const job = createSandboxJob(scratch)
     const ctx = {
       deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
       env,
       deadline: Date.now() + RENDER_BUDGET_MS,
+      job,
     }
-    return { tools, env, ctx }
+    return { tools, env, ctx, job }
   }
 
   private async planSceneMedia(
@@ -219,7 +222,12 @@ export class PopostRenderer {
     scratch: SandboxScratch,
   ): Promise<WorkingSet> {
     const runtime = this.runtimeOf(scratch)
-    const toolVersions = await readToolVersions(runtime.ctx.deps, runtime.env, TOOL_VERSION_TIMEOUT_MS)
+    const toolVersions = await readToolVersions(
+      runtime.ctx.deps,
+      runtime.env,
+      TOOL_VERSION_TIMEOUT_MS,
+      runtime.job,
+    )
     const projectRoot = join(scratch.stageDir, 'project')
     const assetsDir = join(projectRoot, 'assets')
     await mkdir(assetsDir, { recursive: true })

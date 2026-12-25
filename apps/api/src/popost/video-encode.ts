@@ -158,7 +158,8 @@ async function concatSegments(
 ): Promise<string> {
   const listPath = join(workDir, 'segments.txt')
   const output = join(workDir, 'video-only.mp4')
-  await writeFile(listPath, `${segments.map(concatLine).join('\n')}\n`, 'utf8')
+  const mapped = segments.map((path) => concatLine(ctx.job.mapPath(path, 'concatSegment')))
+  await writeFile(listPath, `${mapped.join('\n')}\n`, 'utf8')
   await ffmpegRun(
     ctx,
     [

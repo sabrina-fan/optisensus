@@ -7,6 +7,7 @@ import { probeMedia, type MediaContext } from '../src/popost/media-run.ts'
 import { resolveTools } from '../src/render/engine-support.ts'
 import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch } from '../src/render/scratch.ts'
+import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import {
   analyzeNormalizedVideo,
   auditRenderedMovie,
@@ -32,6 +33,7 @@ function makeCtx(scratch: Awaited<ReturnType<typeof createSandboxScratch>>): Med
       cacheDir: scratch.cacheDir,
     }),
     deadline: Date.now() + 60_000,
+    job: createSandboxJob(scratch),
   }
 }
 

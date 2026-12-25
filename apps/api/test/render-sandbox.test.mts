@@ -127,7 +127,7 @@ test('Docker 沙箱参数固定无网只读与最小挂载并拒绝可疑路径'
     '--cap-drop=ALL',
     'no-new-privileges',
     '--pids-limit',
-    '64',
+    '256',
     '--memory',
     '1024m',
     '--cpus',

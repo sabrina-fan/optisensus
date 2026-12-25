@@ -11,9 +11,10 @@ import { buildPreviewSheet } from '../popost/preview-sheet.ts'
 import type { PopostEngineId, PopostSpec } from '../popost/types.ts'
 import { isRenderError } from '../render/errors.ts'
 import { resolveTools } from '../render/engine-support.ts'
-import { readToolVersions } from '../render/media.ts'
+import { readToolVersions, type ProbedMedia } from '../render/media.ts'
 import { buildSandboxEnv, buildSandboxPlan, SANDBOX_PROFILE } from '../render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
+import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { auditRenderedMovie, normalizeWorkingVideo } from './motion.ts'
 import { RemakePlanError } from './errors.ts'
 import { RemakePlanPlatformService } from './platform.service.ts'
@@ -268,6 +269,15 @@ async function cleanupAndCheck(scratch: SandboxScratch): Promise<void> {
   }
 }
 
+function assertRenderedFrames(job: ReplicaRenderJob, probed: ProbedMedia): number {
+  const frames = probed.video?.frameCount ?? 0
+  if (frames === job.snapshot.frames) return frames
+  throw new RemakePlanError(
+    'REMAKE_PLAN_RENDER_FAILED',
+    `输出帧数 ${frames} 与参考片 ${job.snapshot.frames} 不一致`,
+  )
+}
+
 @Injectable()
 export class RemakePlanRenderer {
   constructor(@Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService) {}
@@ -284,6 +294,7 @@ export class RemakePlanRenderer {
       deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
       env,
       deadline: Date.now() + RENDER_BUDGET_MS,
+      job: createSandboxJob(scratch),
     }
     return { ctx, env }
   }
@@ -332,7 +343,12 @@ export class RemakePlanRenderer {
     scratch: SandboxScratch,
   ): Promise<ReplicaRenderOutcome> {
     const runtime = this.runtimeOf(scratch)
-    const toolVersions = await readToolVersions(runtime.ctx.deps, runtime.env, TOOL_VERSION_TIMEOUT_MS)
+    const toolVersions = await readToolVersions(
+      runtime.ctx.deps,
+      runtime.env,
+      TOOL_VERSION_TIMEOUT_MS,
+      runtime.ctx.job,
+    )
     const prepared = await this.prepareInputs(job, scratch, runtime.ctx)
     const encoded = await renderReplicaMovie({
       snapshot: job.snapshot,
@@ -344,13 +360,7 @@ export class RemakePlanRenderer {
       ...(job.signal === undefined ? {} : { signal: job.signal }),
     })
     const probed = await probeMedia(runtime.ctx, encoded.moviePath, true)
-    const outputFrames = probed.video?.frameCount ?? 0
-    if (outputFrames !== job.snapshot.frames) {
-      throw new RemakePlanError(
-        'REMAKE_PLAN_RENDER_FAILED',
-        `输出帧数 ${outputFrames} 与参考片 ${job.snapshot.frames} 不一致`,
-      )
-    }
+    const outputFrames = assertRenderedFrames(job, probed)
     const checkAudio =
       job.snapshot.audio.sound === 'original' && prepared.normalized.hasAudio && job.snapshot.audio.volume > 0
     const audit = await auditRenderedMovie({

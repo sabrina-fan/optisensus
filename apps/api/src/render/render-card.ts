@@ -6,17 +6,12 @@ import {
   verifyRenderedFonts,
   type FontCheckResult,
 } from './card-template.ts'
-import {
-  captureSandboxFrames,
-  launchSandboxChromium,
-  openSandboxPage,
-  readRenderedFonts,
-  type SandboxChromium,
-} from './chromium.ts'
+import { captureSandboxFrames, openSandboxPage, readRenderedFonts, type SandboxChromium } from './chromium.ts'
 import { renderFail } from './errors.ts'
 import type { MediaToolDeps } from './media.ts'
 import { runSandboxCommand } from './process.ts'
 import type { RenderRecipe } from './recipe.ts'
+import type { SandboxJob } from './sandbox-types.ts'
 import type { SandboxScratch } from './scratch.ts'
 
 type CardTools = MediaToolDeps & { chromiumPath: string }
@@ -31,6 +26,7 @@ export type CardRenderInput = {
   env: NodeJS.ProcessEnv
   tools: CardTools
   deadline: number
+  job: SandboxJob
 }
 
 export type CardRenderOutput = {
@@ -100,7 +96,7 @@ type CaptureResult = {
 async function captureCardPage(input: CardRenderInput, html: string): Promise<CaptureResult> {
   let chromium: SandboxChromium | undefined
   try {
-    chromium = await launchSandboxChromium({
+    chromium = await input.job.launchChromium({
       chromiumPath: input.tools.chromiumPath,
       profileDir: input.scratch.profileDir,
       env: input.env,
@@ -148,10 +144,12 @@ export async function renderCard(input: CardRenderInput): Promise<CardRenderOutp
   const stagePath = input.stagePath
   await runSandboxCommand({
     command: input.tools.ffmpegPath,
+    toolRole: 'ffmpeg',
     args: cardEncodeArgs(input.recipe, input.scratch.framesDir, stagePath),
     env: input.env,
     timeoutMs: remainingMs(input.deadline),
     label: 'ffmpeg 静态配方编码',
+    job: input.job,
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: 'RENDER_FAILED',

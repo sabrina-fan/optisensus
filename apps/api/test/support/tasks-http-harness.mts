@@ -192,7 +192,8 @@ function taskContext(): PermissionContext {
 function apiEnv(port: number): Record<string, string> {
   const env = ctx.space.runtimeEnv
   return {
-    NODE_ENV: 'production',
+    // 测试 API 使用受控本机沙箱；生产 NODE_ENV 的 fail-closed 由 render-runtime 测试覆盖。
+    NODE_ENV: 'test',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: ctx.simulator.url,

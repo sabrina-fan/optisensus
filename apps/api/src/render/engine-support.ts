@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { checkRenderFragment } from './ast.ts'
 import type {
@@ -26,7 +25,14 @@ import { parseRecipe, recipeDigest, type RenderRecipe } from './recipe.ts'
 import { renderCard } from './render-card.ts'
 import { renderFfmpeg } from './render-ffmpeg.ts'
 import { buildSandboxEnv } from './sandbox-policy.ts'
-import type { SandboxScratch, StageTarget } from './scratch.ts'
+import { createSandboxJob } from './sandbox-runtime.ts'
+import type { SandboxJob } from './sandbox-types.ts'
+import {
+  cleanupSandboxScratch,
+  createSandboxScratch,
+  type SandboxScratch,
+  type StageTarget,
+} from './scratch.ts'
 import { findRenderTemplate, fontManifestEntry } from './templates.ts'
 
 function round3(value: number): number {
@@ -143,38 +149,48 @@ export function fontView(prepared: PreparedRecipe): PreflightResult['font'] {
   return { family: entry.family, license: entry.license, approved: true }
 }
 
-function preflightSandboxEnv(): NodeJS.ProcessEnv {
-  const tmp = tmpdir()
-  return buildSandboxEnv({ tmpDir: tmp, homeDir: tmp, configDir: tmp, cacheDir: tmp })
-}
-
 export async function probeTranscodeInput(
   recipe: RenderRecipe,
   verified: VerifiedInput,
   tools: ResolvedTools,
 ): Promise<ProbedMedia> {
-  const probe = await probeMediaFile({
-    path: verified.absolutePath,
-    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
-    env: preflightSandboxEnv(),
-    timeoutMs: Math.min(15_000, Math.max(1_000, recipe.timeoutMs)),
-    countFrames: false,
-    invalidCode: 'RENDER_INPUT_MISMATCH',
-  })
-  assertVideoInputUsable(probe, recipe)
-  return probe
+  const scratch = await createSandboxScratch()
+  try {
+    const job = createSandboxJob(scratch)
+    const materialized = await materializeInput(verified, scratch.inputDir)
+    const env = buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    })
+    const probe = await probeMediaFile({
+      path: materialized.path,
+      job,
+      deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+      env,
+      timeoutMs: Math.min(15_000, Math.max(1_000, recipe.timeoutMs)),
+      countFrames: false,
+      invalidCode: 'RENDER_INPUT_MISMATCH',
+    })
+    assertVideoInputUsable(probe, recipe)
+    return probe
+  } finally {
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
+  }
 }
 
 export async function executeEngine(input: {
   prepared: PreparedRecipe
   verified: VerifiedInput
   scratch: SandboxScratch
+  job: SandboxJob
   stagePath: string
   env: NodeJS.ProcessEnv
   tools: ResolvedTools
   deadline: number
 }): Promise<EngineResult> {
-  const { prepared, scratch, env, tools, deadline, stagePath } = input
+  const { prepared, scratch, job, env, tools, deadline, stagePath } = input
   const recipe = prepared.recipe
   if (recipe.engine === 'chromium-static') {
     const title = recipe.title ?? renderFail('RENDER_RECIPE_INVALID', '模板要求标题')
@@ -186,6 +202,7 @@ export async function executeEngine(input: {
       fontFamily: family,
       inputDataUrl: materialized.dataUrl,
       scratch,
+      job,
       stagePath,
       env,
       tools,
@@ -204,6 +221,7 @@ export async function executeEngine(input: {
       recipe,
       inputPath: materialized.path,
       scratch,
+      job,
       stagePath,
       env,
       tools,
@@ -221,6 +239,7 @@ export async function executeEngine(input: {
 export async function verifyOutputFile(input: {
   stagePath: string
   recipe: RenderRecipe
+  job: SandboxJob
   tools: MediaToolDeps
   env: NodeJS.ProcessEnv
   deadline: number
@@ -228,6 +247,7 @@ export async function verifyOutputFile(input: {
   const timeoutMs = remainingMs(input.deadline, '输出校验')
   const probe = await probeMediaFile({
     path: input.stagePath,
+    job: input.job,
     deps: input.tools,
     env: input.env,
     timeoutMs,

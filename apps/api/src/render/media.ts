@@ -1,6 +1,7 @@
 import { renderFail, type RenderErrorCode } from './errors.ts'
 import { runSandboxCommand } from './process.ts'
 import type { RenderRecipe } from './recipe.ts'
+import type { SandboxJob } from './sandbox-types.ts'
 
 export type MediaToolDeps = {
   ffmpegPath: string
@@ -64,6 +65,7 @@ type ProbeOptions = {
   timeoutMs: number
   countFrames?: boolean
   invalidCode?: RenderErrorCode
+  job?: SandboxJob
 }
 
 type RawRecord = Record<string, unknown>
@@ -172,6 +174,7 @@ export async function probeMediaFile(options: ProbeOptions): Promise<ProbedMedia
   ]
   const result = await runSandboxCommand({
     command: options.deps.ffprobePath,
+    toolRole: 'ffprobe',
     args,
     env: options.env,
     timeoutMs: options.timeoutMs,
@@ -179,6 +182,7 @@ export async function probeMediaFile(options: ProbeOptions): Promise<ProbedMedia
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: options.invalidCode ?? 'RENDER_INPUT_MISMATCH',
+    ...(options.job === undefined ? {} : { job: options.job }),
   })
   let parsed: unknown
   try {
@@ -189,21 +193,27 @@ export async function probeMediaFile(options: ProbeOptions): Promise<ProbedMedia
   return parseProbe(parsed, options.invalidCode ?? 'RENDER_INPUT_MISMATCH')
 }
 
-async function versionLine(
-  toolPath: string,
-  env: NodeJS.ProcessEnv,
-  timeoutMs: number,
-  label: string,
-): Promise<string> {
+type VersionLineOptions = {
+  toolPath: string
+  env: NodeJS.ProcessEnv
+  timeoutMs: number
+  label: string
+  role: 'ffmpeg' | 'ffprobe'
+  job?: SandboxJob
+}
+
+async function versionLine(options: VersionLineOptions): Promise<string> {
   const result = await runSandboxCommand({
-    command: toolPath,
+    command: options.toolPath,
+    toolRole: options.role,
     args: ['-version'],
-    env,
-    timeoutMs,
-    label,
+    env: options.env,
+    timeoutMs: options.timeoutMs,
+    label: options.label,
     missingCode: 'RENDER_DEPENDENCY_MISSING',
     timeoutCode: 'RENDER_TIMEOUT',
     failureCode: 'RENDER_FAILED',
+    ...(options.job === undefined ? {} : { job: options.job }),
   })
   const line = result.stdout.toString('utf8').split('\n')[0]?.trim() ?? ''
   return line.length > 0 ? line.slice(0, 160) : 'unknown'
@@ -213,10 +223,26 @@ export async function readToolVersions(
   deps: MediaToolDeps,
   env: NodeJS.ProcessEnv,
   timeoutMs: number,
+  job?: SandboxJob,
 ): Promise<ToolVersions> {
   const budget = Math.min(timeoutMs, 15_000)
-  const ffmpeg = await versionLine(deps.ffmpegPath, env, budget, 'ffmpeg 版本')
-  const ffprobe = await versionLine(deps.ffprobePath, env, budget, 'ffprobe 版本')
+  const shared = {
+    env,
+    timeoutMs: budget,
+    ...(job === undefined ? {} : { job }),
+  }
+  const ffmpeg = await versionLine({
+    ...shared,
+    toolPath: deps.ffmpegPath,
+    label: 'ffmpeg 版本',
+    role: 'ffmpeg',
+  })
+  const ffprobe = await versionLine({
+    ...shared,
+    toolPath: deps.ffprobePath,
+    label: 'ffprobe 版本',
+    role: 'ffprobe',
+  })
   return { ffmpeg, ffprobe }
 }
 
