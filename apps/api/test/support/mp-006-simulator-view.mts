@@ -92,7 +92,10 @@ function simulatedTimeline(): Record<string, unknown> {
   }
 }
 
-function normalizedAudio(record: SimSpeechRecord): Record<string, unknown> | null {
+export function normalizedAudio(
+  record: { readonly status: string; readonly source: SimSpeechRecord['source'] },
+  durationPts = 8400,
+): Record<string, unknown> | null {
   if (record.status === 'cancelled' || record.status === 'failed') return null
   return {
     versionId: 'av_sim_0001',
@@ -100,7 +103,7 @@ function normalizedAudio(record: SimSpeechRecord): Record<string, unknown> | nul
     contentType: 'audio/wav',
     sha256: record.source.sha256,
     byteSize: Math.max(1, record.source.byteSize),
-    durationPts: 8400,
+    durationPts,
     timeBaseNumerator: 1,
     timeBaseDenominator: 16000,
   }

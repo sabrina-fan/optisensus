@@ -4,6 +4,7 @@ import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { SpeechGatewayService, type SpeechGatewayRoute } from './speech-gateway.service.js'
 
 const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/speech/transcriptions'
+const analysesBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/speech/analyses'
 
 function routeOf(request: FastifyRequest): SpeechGatewayRoute {
   return {
@@ -35,6 +36,27 @@ export class SpeechGatewayController {
   cancelTranscription(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'speech.request_failed', () =>
       this.speech.cancelTranscription(routeOf(request), routeParam(request, 'transcriptionId'), request.body),
+    )
+  }
+
+  @Post(analysesBase)
+  submitAnalysis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.submitAnalysis(routeOf(request), request.body),
+    )
+  }
+
+  @Get(`${analysesBase}/:analysisId`)
+  getAnalysis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.getAnalysis(routeOf(request), routeParam(request, 'analysisId')),
+    )
+  }
+
+  @Post(`${analysesBase}/:analysisId/cancel`)
+  cancelAnalysis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.cancelAnalysis(routeOf(request), routeParam(request, 'analysisId'), request.body),
     )
   }
 }

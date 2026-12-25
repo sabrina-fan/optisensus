@@ -6,154 +6,25 @@ import {
   type SimulatorState,
 } from './mp-005-simulator-types.mts'
 import { readJson, sendJson, sendProblem, traceOf } from './mp-005-simulator-http.mts'
-import { assertIdentityHeaders, authenticate, forbidden } from './mp-005-simulator-auth.mts'
-import type { SimSpeechNormalization, SimSpeechRecord, SimSpeechSource } from './mp-006-simulator-types.mts'
+import { assertIdentityHeaders, authenticate } from './mp-005-simulator-auth.mts'
+import type { SimSpeechRecord } from './mp-006-simulator-types.mts'
 import { speechView } from './mp-006-simulator-view.mts'
-
-const VERSION = '0.1.0'
-const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
-const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
-const SHA256 = /^[0-9a-f]{64}$/u
-const CONTEXT_KEYS = ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']
-const GRANT_KEYS = ['url', 'expiresAt', 'sha256', 'byteSize', 'objectVersion']
-
-type ParsedSubmit = {
-  readonly context: Record<string, string>
-  readonly idempotencyKey: string
-  readonly source: SimSpeechSource
-  readonly normalization: SimSpeechNormalization
-  readonly purpose: string
-  readonly profileKey: string
-  readonly parameters: Record<string, unknown>
-}
-
-function invalid(): never {
-  throw new SimHttpError(400, 'INVALID_REQUEST')
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function exactKeys(
-  record: Record<string, unknown>,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): boolean {
-  const allowed = new Set([...required, ...optional])
-  return (
-    required.every((key) => Object.hasOwn(record, key)) &&
-    Object.keys(record).every((key) => allowed.has(key))
-  )
-}
-
-function text(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0) invalid()
-  return value
-}
-
-function pattern(value: unknown, regex: RegExp): string {
-  if (typeof value !== 'string' || !regex.test(value)) invalid()
-  return value
-}
-
-function parseContext(value: unknown): Record<string, string> {
-  if (!isRecord(value) || !exactKeys(value, CONTEXT_KEYS)) invalid()
-  const context: Record<string, string> = {}
-  for (const key of CONTEXT_KEYS) context[key] = text(value[key])
-  return context
-}
-
-function parseSampleRate(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) invalid()
-  if (value < 8000 || value > 96000) invalid()
-  return value
-}
-
-function parseChannels(value: unknown): 1 | 2 {
-  if (value !== 1 && value !== 2) invalid()
-  return value
-}
-
-function parseNormalization(value: unknown): SimSpeechNormalization {
-  if (value === undefined) return { sampleRate: 16000, channels: 1 }
-  if (!isRecord(value) || !exactKeys(value, [], ['sampleRate', 'channels'])) invalid()
-  const sampleRate = Object.hasOwn(value, 'sampleRate') ? parseSampleRate(value.sampleRate) : 16000
-  const channels = Object.hasOwn(value, 'channels') ? parseChannels(value.channels) : 1
-  return { sampleRate, channels }
-}
-
-function parseGrant(value: unknown): SimSpeechSource {
-  if (!isRecord(value) || !exactKeys(value, GRANT_KEYS)) invalid()
-  const url = text(value.url)
-  const expiresAt = text(value.expiresAt)
-  if (Number.isNaN(Date.parse(expiresAt))) invalid()
-  const sha256 = pattern(value.sha256, SHA256)
-  const byteSize = value.byteSize
-  if (typeof byteSize !== 'number' || !Number.isSafeInteger(byteSize) || byteSize < 1) invalid()
-  const objectVersion = text(value.objectVersion)
-  return { url, expiresAt, sha256, byteSize, objectVersion }
-}
-
-function parseSubmit(body: unknown): ParsedSubmit {
-  if (
-    !isRecord(body) ||
-    !exactKeys(
-      body,
-      ['contractVersion', 'context', 'idempotencyKey', 'source', 'model'],
-      ['normalization'],
-    ) ||
-    body.contractVersion !== VERSION
-  ) {
-    invalid()
-  }
-  const context = parseContext(body.context)
-  const idempotencyKey = pattern(body.idempotencyKey, KEY)
-  if (!isRecord(body.source) || !exactKeys(body.source, ['readGrant'])) invalid()
-  const source = parseGrant(body.source.readGrant)
-  const normalization = parseNormalization(body.normalization)
-  if (!isRecord(body.model) || !exactKeys(body.model, ['purpose', 'profileKey', 'parameters'])) {
-    invalid()
-  }
-  const purpose = pattern(body.model.purpose, PURPOSE)
-  const profileKey = pattern(body.model.profileKey, KEY)
-  if (!isRecord(body.model.parameters)) invalid()
-  return {
-    context,
-    idempotencyKey,
-    source,
-    normalization,
-    purpose,
-    profileKey,
-    parameters: body.model.parameters,
-  }
-}
-
-function assertContextMatches(
-  context: Record<string, string>,
-  claims: SimRequestClaims,
-  traceId: string,
-): void {
-  if (
-    context.clientId !== claims.clientId ||
-    context.environment !== claims.environment ||
-    context.tenantId !== claims.tenantId ||
-    context.namespace !== claims.ownerNamespace ||
-    context.actorId !== claims.actorId ||
-    context.traceId !== traceId
-  ) {
-    forbidden()
-  }
-}
-
-function recordKey(claims: SimRequestClaims, idempotencyKey: string): string {
-  return `${claims.ownerNamespace}:${idempotencyKey}`
-}
+import { handleAnalysisSimulatorRequest } from './mp-006-simulator-analysis-routes.mts'
+import {
+  VERSION,
+  assertContextMatches,
+  decodeId,
+  invalid,
+  isRecord,
+  parseSubmitBase,
+  recordKey,
+  type ParsedSubmitBase,
+} from './mp-006-simulator-shared.mts'
 
 function newRecord(
   state: SimulatorState,
   claims: SimRequestClaims,
-  parsed: ParsedSubmit,
+  parsed: ParsedSubmitBase,
   now: string,
 ): SimSpeechRecord {
   state.speech.sequence += 1
@@ -187,7 +58,7 @@ async function handleSubmit(
   const traceId = traceOf(record)
   const body = await readJson(request)
   record.body = body
-  const parsed = parseSubmit(body)
+  const parsed = parseSubmitBase(body, ['normalization'])
   assertContextMatches(parsed.context, claims, traceId)
   const key = recordKey(claims, parsed.idempotencyKey)
   const existingId = state.speech.idempotency.get(key)
@@ -273,14 +144,6 @@ async function handleCancel(
   })
 }
 
-function decodeId(raw: string): string {
-  try {
-    return decodeURIComponent(raw)
-  } catch {
-    throw new SimHttpError(400, 'INVALID_REQUEST')
-  }
-}
-
 export async function handleSpeechSimulatorRequest(
   state: SimulatorState,
   request: IncomingMessage,
@@ -316,6 +179,10 @@ type SpeechRouteInput = {
 
 async function routeSpeech(ctx: SpeechRouteInput): Promise<void> {
   const { state, request, response, url, record, method } = ctx
+  if (url.pathname === '/v1/speech/analyses' || url.pathname.startsWith('/v1/speech/analyses/')) {
+    await handleAnalysisSimulatorRequest(state, request, response, url, record)
+    return
+  }
   if (url.pathname === '/v1/speech/transcriptions') {
     requireMethod(method, 'POST')
     await handleSubmit(state, request, response, record)

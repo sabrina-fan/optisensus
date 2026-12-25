@@ -1,8 +1,8 @@
 import { isJsonValue, isRecord, platformTraceId } from './mp-005-contract.ts'
 
 export const MP006_CONTRACT = {
-  version: '0.1.0',
-  sha256: '96a500986cd4419d2be3a27fb23cafb8f79420a909c35c50de2307c55019d5dc',
+  version: '0.2.0',
+  sha256: '22dee3a5a1988f07efad7b156817755ed1a27a39067a723964aaaca25f0491d5',
 } as const
 
 export const MP006_PATHS = {
@@ -11,6 +11,9 @@ export const MP006_PATHS = {
     `/v1/speech/transcriptions/${encodeURIComponent(transcriptionId)}`,
   cancel: (transcriptionId: string) =>
     `/v1/speech/transcriptions/${encodeURIComponent(transcriptionId)}/cancel`,
+  analyses: '/v1/speech/analyses',
+  analysis: (analysisId: string) => `/v1/speech/analyses/${encodeURIComponent(analysisId)}`,
+  analysisCancel: (analysisId: string) => `/v1/speech/analyses/${encodeURIComponent(analysisId)}/cancel`,
 } as const
 
 export const MP006_PATTERNS = {
@@ -18,6 +21,7 @@ export const MP006_PATTERNS = {
   profileKey: /^[A-Za-z0-9._:-]{1,128}$/u,
   idempotencyKey: /^[A-Za-z0-9._:-]{1,128}$/u,
   transcriptionId: /^spc_[A-Za-z0-9._:-]{1,124}$/u,
+  analysisId: /^spa_[A-Za-z0-9._:-]{1,124}$/u,
   sha256: /^[0-9a-f]{64}$/u,
   traceId: /^[A-Za-z0-9._:-]{1,64}$/u,
 } as const
@@ -50,10 +54,32 @@ export type SpeechSubmitInput = {
   readonly model: SpeechModelSelection
 }
 
+type SpeechAnalysisSilenceOptions = {
+  readonly noiseDb?: number
+  readonly minDurationMs?: number
+}
+
+type SpeechAnalysisVoiceOptions = {
+  readonly frameMs?: number
+  readonly energyDb?: number
+  readonly minVoiceMs?: number
+  readonly minSilenceMs?: number
+  readonly padMs?: number
+}
+
+export type SpeechAnalysisOptions = {
+  readonly silence?: SpeechAnalysisSilenceOptions
+  readonly voice?: SpeechAnalysisVoiceOptions
+}
+
+export type SpeechAnalysisSubmitInput = SpeechSubmitInput & {
+  readonly analysis?: SpeechAnalysisOptions
+}
+
 const SUBMIT_KEYS = ['idempotencyKey', 'source', 'model'] as const
 const GRANT_KEYS = ['url', 'expiresAt', 'sha256', 'byteSize', 'objectVersion'] as const
 
-function hasExactKeys(
+export function hasExactKeys(
   record: Record<string, unknown>,
   required: readonly string[],
   optional: readonly string[] = [],
@@ -116,6 +142,11 @@ function parseOptionalField<T>(
   return parsed === undefined ? { ok: false } : { ok: true, value: parsed }
 }
 
+function optionalEntry<K extends string, T>(key: K, field: OptionalField<T>): Partial<Record<K, T>> {
+  if (!field.ok || field.value === undefined) return {}
+  return { [key]: field.value } as Partial<Record<K, T>>
+}
+
 function parseSampleRate(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) return undefined
   return value >= 8000 && value <= 96000 ? value : undefined
@@ -170,8 +201,8 @@ function parseModel(value: unknown): SpeechModelSelection | undefined {
   return { purpose, profileKey, parameters: value.parameters }
 }
 
-export function parseSpeechSubmitBody(body: unknown): SpeechSubmitInput | undefined {
-  if (!isRecord(body) || !hasExactKeys(body, SUBMIT_KEYS, ['normalization'])) return undefined
+function parseSubmitBase(body: unknown, optional: readonly string[]): SpeechSubmitInput | undefined {
+  if (!isRecord(body) || !hasExactKeys(body, SUBMIT_KEYS, optional)) return undefined
   const idempotencyKey = matches(body.idempotencyKey, MP006_PATTERNS.idempotencyKey)
   const source = parseSource(body.source)
   const model = parseModel(body.model)
@@ -184,8 +215,81 @@ export function parseSpeechSubmitBody(body: unknown): SpeechSubmitInput | undefi
   return { idempotencyKey, source, normalization, model }
 }
 
+function parseNumberRange(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+    ? value
+    : undefined
+}
+
+function parseIntegerRange(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
+    ? value
+    : undefined
+}
+
+function parseSilenceOptions(value: unknown): SpeechAnalysisSilenceOptions | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, [], ['noiseDb', 'minDurationMs'])) return undefined
+  const noiseDb = parseOptionalField(value, 'noiseDb', (raw) => parseNumberRange(raw, -80, -10))
+  const minDurationMs = parseOptionalField(value, 'minDurationMs', (raw) => parseIntegerRange(raw, 50, 60000))
+  if (!noiseDb.ok || !minDurationMs.ok) return undefined
+  return {
+    ...(noiseDb.value === undefined ? {} : { noiseDb: noiseDb.value }),
+    ...(minDurationMs.value === undefined ? {} : { minDurationMs: minDurationMs.value }),
+  }
+}
+
+function parseVoiceOptions(value: unknown): SpeechAnalysisVoiceOptions | undefined {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, [], ['frameMs', 'energyDb', 'minVoiceMs', 'minSilenceMs', 'padMs'])
+  ) {
+    return undefined
+  }
+  const frameMs = parseOptionalField(value, 'frameMs', (raw) => parseIntegerRange(raw, 10, 100))
+  const energyDb = parseOptionalField(value, 'energyDb', (raw) => parseNumberRange(raw, -80, -10))
+  const minVoiceMs = parseOptionalField(value, 'minVoiceMs', (raw) => parseIntegerRange(raw, 20, 5000))
+  const minSilenceMs = parseOptionalField(value, 'minSilenceMs', (raw) => parseIntegerRange(raw, 20, 5000))
+  const padMs = parseOptionalField(value, 'padMs', (raw) => parseIntegerRange(raw, 0, 1000))
+  const fields = [frameMs, energyDb, minVoiceMs, minSilenceMs, padMs]
+  if (!fields.every((field) => field.ok)) return undefined
+  return {
+    ...optionalEntry('frameMs', frameMs),
+    ...optionalEntry('energyDb', energyDb),
+    ...optionalEntry('minVoiceMs', minVoiceMs),
+    ...optionalEntry('minSilenceMs', minSilenceMs),
+    ...optionalEntry('padMs', padMs),
+  }
+}
+
+export function parseAnalysisOptions(value: unknown): SpeechAnalysisOptions | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, [], ['silence', 'voice'])) return undefined
+  const silence = parseOptionalField(value, 'silence', parseSilenceOptions)
+  const voice = parseOptionalField(value, 'voice', parseVoiceOptions)
+  if (!silence.ok || !voice.ok) return undefined
+  return {
+    ...(silence.value === undefined ? {} : { silence: silence.value }),
+    ...(voice.value === undefined ? {} : { voice: voice.value }),
+  }
+}
+
+export function parseSpeechSubmitBody(body: unknown): SpeechSubmitInput | undefined {
+  return parseSubmitBase(body, ['normalization'])
+}
+
+export function parseSpeechAnalysisBody(body: unknown): SpeechAnalysisSubmitInput | undefined {
+  const base = parseSubmitBase(body, ['normalization', 'analysis'])
+  if (base === undefined || !isRecord(body) || !Object.hasOwn(body, 'analysis')) return base
+  const analysis = parseAnalysisOptions(body.analysis)
+  if (analysis === undefined) return undefined
+  return { ...base, analysis }
+}
+
 export function parseTranscriptionId(value: unknown): string | undefined {
   return matches(value, MP006_PATTERNS.transcriptionId)
+}
+
+export function parseAnalysisId(value: unknown): string | undefined {
+  return matches(value, MP006_PATTERNS.analysisId)
 }
 
 export function isEmptySpeechActionBody(body: unknown): boolean {

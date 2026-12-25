@@ -1,3 +1,5 @@
+import { speechAnalysisEvidence } from './mp-006-analysis-fixtures.mts'
+
 export const sha = 'a'.repeat(64)
 
 type WordTuple = readonly [
@@ -111,5 +113,43 @@ export function validTranscription(): Record<string, unknown> {
 }
 
 export function responseWith(transcription: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.1.0', traceId: 'trace-boundary-1', transcription }
+  return { contractVersion: '0.2.0', traceId: 'trace-boundary-1', transcription }
+}
+
+export function validAnalysis(): Record<string, unknown> {
+  return {
+    analysisId: 'spa_test_001',
+    status: 'succeeded',
+    cancelRequested: false,
+    purpose: 'speech.analyze',
+    profileKey: 'analysis-default',
+    parameters: { language_hints: ['zh'] },
+    source: { objectVersion: 'src-1', sha256: sha, byteSize: 32078 },
+    normalization: { format: 'wav', sampleRate: 16000, channels: 1 },
+    analysisOptions: {
+      silence: { noiseDb: -45, minDurationMs: 620 },
+      voice: { frameMs: 20, energyDb: -40, minVoiceMs: 160, minSilenceMs: 250, padMs: 60 },
+    },
+    normalizedAudio: {
+      versionId: 'av_1',
+      format: 'wav',
+      contentType: 'audio/wav',
+      sha256: sha,
+      byteSize: 192044,
+      durationPts: 96000,
+      timeBaseNumerator: 1,
+      timeBaseDenominator: 16000,
+    },
+    normalizationExecutionId: 'run_1',
+    modelInvocationId: 'inv_1',
+    analysis: speechAnalysisEvidence(),
+    error: null,
+    createdAt: '2026-12-24T10:00:00.000Z',
+    updatedAt: '2026-12-24T10:00:05.000Z',
+    completedAt: '2026-12-24T10:00:05.000Z',
+  }
+}
+
+export function analysisResponseWith(analysis: Record<string, unknown>): Record<string, unknown> {
+  return { contractVersion: '0.2.0', traceId: 'trace-boundary-1', analysis }
 }
