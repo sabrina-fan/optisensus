@@ -22,6 +22,25 @@ def invoke(tmp: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def seed_excluded_links(tmp: Path) -> None:
+    root = tmp.resolve()
+    for path in (root / ".scratch").rglob("*.md"):
+        for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", path.read_text()):
+            if "://" in target:
+                continue
+            destination = (path.parent / target).resolve()
+            if destination.exists() or not destination.is_relative_to(root):
+                continue
+            source = ROOT / destination.relative_to(root)
+            if not source.exists():
+                continue
+            if source.is_dir():
+                destination.mkdir(parents=True, exist_ok=True)
+            else:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.touch()
+
+
 @pytest.fixture
 def work(tmp_path: Path) -> Path:
     for area in ("foundation", "cy-007-frame", "delivery"):
@@ -41,12 +60,14 @@ def work(tmp_path: Path) -> Path:
         )
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/baseline").mkdir()
+    shutil.copytree(ROOT / "docs/adr", tmp_path / "docs/adr")
     (tmp_path / "docs/baseline/original-behavior.md").touch()
     (tmp_path / "docs/baseline/usage-issues.md").touch()
     for name in ["check_tickets.py", "features.csv", "Optisensus.md", "to-do-list.md"]:
         shutil.copyfile(ROOT / "docs" / name, tmp_path / "docs" / name)
     shutil.copyfile(ROOT / "package.json", tmp_path / "package.json")
     shutil.copytree(ROOT / "contracts", tmp_path / "contracts")
+    seed_excluded_links(tmp_path)
     return tmp_path
 
 

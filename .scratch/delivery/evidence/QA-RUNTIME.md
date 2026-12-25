@@ -22,7 +22,7 @@
 | MP-010 用量计量 | 中台；业务预算/结算 | 任务用量预留、结算、冲正、账本；JM 预算；联调浏览器任务计量 | 平台 usage API；`mp-005`/`mp-003` 执行关联 | `tasks-usage-http.test.mts tasks-usage-ledger-http.test.mts jm-009-budget-http.test.mts`（在 35/35 与 48/48 组）；平台 `platform/api` 全套（usage 测试）；联调 `preProviderUsage`/`settled`/`repeated` | 业务两组通过；平台 API 298/298；联调预留 1300→结算 1560（compute_ms 1200 + provider_fee_micros 360），重放账本保持 4 条且同一 `usageId` | 真实供应商账单/计费未验；仅合成用量 |
 | MP-011 即梦分段编排 | 业务仓（即梦自动生成工作台） | JM 分段依赖、预算确认、查单、单段重做、恢复；复用 MP-005 模型接口与 MP-010 计量 | 业务 JM API；模型复用 `mp-005` `0.6.0` | `jm-009-budget-http.test.mts jm-010-generation-http.test.mts jm-011-recovery-http.test.mts jm-011-remake-http.test.mts`（在 48/48 组）；`models-generation-*` 在 `models-*` 组 | 业务组 48/48 通过；模型生成/Seedance 守卫与回执组在 114/114 内通过 | 真实 Seedance/即梦接口未调用（ENG-RIGHTS「未放行」且凭据待定） |
 | MP-012 日志与监控 | 双仓（中台观测 + 业务审计/日志） | 业务 `X-Trace-Id` 入请求上下文并回传；任务持久化 traceId 复用至平台提交/查单/取消/事件/用量；双仓观测记录、审计导出、指标与日志脱敏 | 平台观测 HTTP；业务观测 HTTP；`mp-005`/`mp-003` | `observability-http.test.mts`（在 35/35 组）；平台 `platform/api` 全套（含 `observability.test.ts`、`server.test.ts`）；`node platform/scripts/verify.mjs`；联调 `services.verification.platformApi.ready.traceEcho` | 业务与平台测试通过；`verify.mjs` 10/10（含 `/ready` 回显 traceId、错误令牌 503、日志不含 token）；联调 `traceEcho: true` | 未接真实 Langfuse/OTLP 外部服务（仅本地模拟/断言零出站） |
-| QA-RUNTIME | 双仓验收（只读执行） | 上述 MP-001～012 提供方/调用方；本票跨仓联调、契约、容器隔离与缺陷记录 | 六份契约全部一致；平台 SDK；`platform/scripts/verify.mjs` | 见顶部「复跑」与第 2～5、7 节 | `contract:compare` 6/6 一致；`pnpm test:contract` 201/201；`pnpm check` 通过；`pnpm architecture --fitness` 通过（`newDebt=0`，但输出 38 条既有「出向依赖增长」提示）；`pnpm test:containers` 通过；联调 run 0 失败、两批最终清理残余 0；平台 DB 48/48、API 298/298、SDK 13/13、脚本 14/14、verify 10/10、类型检查 4 项通过 | 平台 media worker 超时/取消竞态缺陷；`pnpm test` 的 2 项 pytest 既有夹具失败；平台预构建 dist 与 HEAD 差 1 个纯文档提交；无真实 COS/供应商 |
+| QA-RUNTIME | 双仓验收（只读执行） | 上述 MP-001～012 提供方/调用方；本票跨仓联调、契约、容器隔离与缺陷记录 | 六份契约全部一致；平台 SDK；`platform/scripts/verify.mjs` | 见顶部「复跑」与第 2～5、7 节 | `contract:compare` 6/6 一致；`pnpm test:contract` 201/201；`pnpm check` 通过；`pnpm architecture --fitness` 通过（`newDebt=0`，但输出 38 条既有「出向依赖增长」提示）；`pnpm test:containers` 通过；联调 run 0 失败、两批最终清理残余 0；平台 DB 48/48、API 298/298、SDK 13/13、脚本 14/14、verify 10/10、类型检查 4 项通过；发现的媒体 Worker 竞态与 pytest 夹具缺陷已由主线程修复并复测 | 平台预构建 dist 与 HEAD 差 1 个纯文档提交；无真实 COS/供应商 |
 | QA-RENDER | 业务仓（CY·Studio、无限画布） | 干净 Linux 逐引擎、中文字体、帧数/时长/音轨/整片重渲染/审批快照；旧审批拒绝、非法配方、无网无凭据、超时清理、同轨构建差异；Player/自动渲染许可；Hypit 双片段同轨/单片段/分轨 | 业务渲染配方/许可门禁；`ENG-RIGHTS` 登记 | `apps/api/test/render-*.test.mts`（13 文件，macOS 离线本机）；未执行干净 Linux 逐引擎命令 | macOS 离线 64/64 通过（含默认许可门禁阻断 Remotion、坏批准/非法配方拒绝、沙箱无网/零凭据/超时清理）；**干净 Linux 逐引擎、中文字体实际渲染、Hypit/Popost/Remotion/Player 许可验收均未执行** | 明确阻塞：`evidence/ENG-RIGHTS.md` 七类项目「当前放行」全部为「未放行」，无书面授权/放行记录；不得伪造通过 |
 
 ## 2. 两仓契约与 SDK 核对
@@ -73,20 +73,20 @@
 
 ## 7. 平台缺陷、既有失败与环境限制
 
-1. **平台媒体 Worker 超时/取消竞态（需主线程处理；本票未修改 `tc-agent-runtime`）**
+1. **平台媒体 Worker 超时/取消竞态（主线程已修复；本票验收时只读记录）**
    - 失败命令：`cd /Users/tongchong/Desktop/tc-agent-runtime/platform/workers/media && pnpm exec vitest run`
    - 首次结果：64 通过 / 1 失败。失败用例：`src/engine/engine.test.ts > MP-003 真实探测与精确取帧 > 临时盘不足、取消与超时均不写回，并清理临时目录`，`AssertionError: expected 'CANCELLED' to be 'EXECUTION_TIMEOUT'`（`engine.test.ts:698:27`，实际 `Received: "CANCELLED"`）。
    - 单文件重跑：`pnpm exec vitest run src/engine/engine.test.ts` → **13/13 通过**（2.44s），确认是时序竞态而非稳定失败。
    - 根因定位：`src/engine/engine.test.ts:684` 对超时用例设置 `jobTimeoutMs: 1`；`src/engine/execute.ts:153-158` 超时时以 `new MediaError('EXECUTION_TIMEOUT', 408, ...)` 中止组合信号；但 `src/engine/read-cache.ts:528` 在 `materialize` 入口对任意 `input.signal.aborted` 直接 `throw new MediaError('CANCELLED', 499, false)`，忽略了 `signal.reason` 已携带的 `EXECUTION_TIMEOUT`。同文件 `src/engine/grants.ts:84-89` 的 `abortReason(signal)` 已正确优先返回 `signal.reason instanceof MediaError`。
-   - 最小修复建议：在 `read-cache.ts:528` 复用与 `grants.ts abortReason` 相同的逻辑（优先抛出 `signal.reason instanceof MediaError` 的实例，仅未知原因回退 `CANCELLED`），并检查其他把 `signal.aborted` 固定映射为 `CANCELLED` 的入口；同时可将 `engine.test.ts` 的超时夹具从 `1ms` 改为不依赖调度顺序的确定性控制。该修改需主线程在 `tc-agent-runtime` 处理并复跑该测试。
+   - 主线程修复：`tc-agent-runtime` 本地提交 `ab3aa290` 将中止原因映射统一为 `platform/workers/media/src/engine/errors.ts:55` 的 `abortMediaError`，`read-cache.ts`、`grants.ts`、`process.ts` 共用同一逻辑；新增确定性回归 `read-cache.test.ts`（先复现 `CANCELLED` 失败，再验证保留 `EXECUTION_TIMEOUT`）。复跑结果：媒体 Worker 全套 **66/66**、`tsc --noEmit` 通过、`boundary.mjs` 与 `verify.mjs` **10/10** 通过。
 
 2. **平台 API 并行测试内存不足（环境限制，串行重跑通过）**
    - 首次命令：`cd /Users/tongchong/Desktop/tc-agent-runtime/platform/api && pnpm exec vitest run` → 14 个文件失败 / 24 通过；`Tests 185 passed | 113 skipped`；日志显示临时 Postgres 容器进程被 `signal 9` 终止（`initdb: removing contents of data directory`），与 `colima-optisensus` 仅 4 GiB 内存下并行启动大量容器相符。
    - 复跑命令：`pnpm exec vitest run --maxWorkers=1` → **38 个文件 298/298 全部通过**（58.51s）。未修改测试或降低断言。
 
-3. **根 `pnpm test` 的 Python 文档夹具既有失败（不在本票修改范围）**
+3. **根 `pnpm test` 的 Python 文档夹具既有失败（主线程已修复）**
    - 命令：`pnpm test` → 退出码 1：`test:contract` 27 文件 201/201 通过；`test:python` 中 2 失败 / 20 通过（2.81s）：`tools/migration/tests/test_ticket_docs.py::test_rebuild_is_deterministic`、`::test_close_with_evidence`，均因临时夹具报 `失效链接 ENG-ENV.md → ../../../docs/adr/0005-platform-network.md`。
-   - 实际工作树命令：`python3 -B docs/check_tickets.py` → 退出码 0（144 项归属唯一、105 张工单、18 批、78 编号、0 项待确认、8 项暂不纳入）；`python3 -B docs/check.py` → 退出码 0（文档检查通过，66 个功能编号、12 项后端能力、193 个待办、6 条目标命令）。根因是 `tools/migration/tests/test_ticket_docs.py` 的 `work` 夹具只复制部分 `docs/` 文件，没有复制 `docs/adr/0005-platform-network.md`；建议主线程在夹具中补复制 `docs/adr` 或校验其链接目标。本票未修改共享文档或该测试。
+   - 实际工作树命令：`python3 -B docs/check_tickets.py` → 退出码 0（144 项归属唯一、105 张工单、18 批、78 编号、0 项待确认、8 项暂不纳入）；`python3 -B docs/check.py` → 退出码 0（文档检查通过，66 个功能编号、12 项后端能力、193 个待办、6 条目标命令）。根因是 `tools/migration/tests/test_ticket_docs.py` 的 `work` 夹具只复制部分 `docs/` 文件，没有复制 `docs/adr/0005-platform-network.md`，且排除 `evidence` 后仍保留了已存在证据链接。主线程已补复制 `docs/adr`，并为真实仓库中存在的排除路径生成最小链接占位；复跑 `pnpm test`：Python **22/22**、契约 **201/201**，全部通过。
 
 4. **其他环境与证据边界**
    - Docker 默认上下文不可用，使用 `colima-optisensus`；未删除其他会话遗留容器。
@@ -98,8 +98,8 @@
 
 1. **QA-RENDER 阻塞**：`ENG-RIGHTS` 七类许可/授权全部「未放行」，无书面授权；干净 Linux 逐引擎、中文字体、Hypit/Popost/Remotion/Player 许可与离线渲染验收未执行，不能标记通过。
 2. **真实外部联调未执行**：本轮没有真实腾讯云 COS、真实模型供应商、支付宝/付费任务、真实 Langfuse/OTLP、真实深度模型/独立 VAD；只验证本地模拟器与临时容器链路，不得把本地模拟结果写成真实 COS 或真实供应商已验证。
-3. **平台缺陷待主线程处理**：`platform/workers/media/src/engine/read-cache.ts:528` 超时信号映射为 `CANCELLED` 的竞态；`platform/api` 在 4 GiB colima 下需串行执行。
+3. **平台缺陷已修复**：`tc-agent-runtime` 本地提交 `ab3aa290` 修复超时信号被映射为 `CANCELLED` 的竞态；`platform/api` 在 4 GiB colima 下仍需串行执行。
 4. **平台 dist 版本差**：联调使用的预构建 dist 为 `ff502db5`，当前只读 HEAD 为 `9a150439`（1 个纯文档提交）；正式发布前需基于最新提交重建并复跑联调。
-5. **既有夹具失败**：根 `pnpm test` 的 2 项 `test_ticket_docs.py` 失败由夹具未复制 ADR 链接目标导致，实际工作树文档检查通过；需主线程修复夹具。
+5. **既有夹具失败已修复**：根 `pnpm test` 的 2 项 `test_ticket_docs.py` 失败已通过补齐 ADR 与排除路径链接夹具修复，`pnpm test:python` 22/22 通过。
 
-**结论**　MP-001～012 的本机跨仓契约、HTTP 联调、临时数据库/存储模拟、隔离、旧版本查单/失配、IC-015/CY-007/JM-012 合成样片链路已实际复跑并有通过证据；但 QA-RENDER 受 `ENG-RIGHTS` 未放行阻塞，且存在平台缺陷与环境/夹具缺口，验收未全部完成。本票保持 `in-progress`，不勾选全部验收项，等待主线程处理平台缺陷、补齐授权后复测。
+**结论**　MP-001～012 的本机跨仓契约、HTTP 联调、临时数据库/存储模拟、隔离、旧版本查单/失配、IC-015/CY-007/JM-012 合成样片链路已实际复跑并有通过证据；本轮发现的两项代码/夹具缺陷已由主线程修复并复测。但 QA-RENDER 受 `ENG-RIGHTS` 未放行阻塞，且无真实 COS/供应商，验收未全部完成。本票保持 `in-progress`，不勾选全部验收项，等待授权后复测。
