@@ -341,7 +341,8 @@ UI-001 只使用截至 BASE-004 已存在的真实页面和状态建立基础壳
 | 工作流 | `workflows`、`workflow_versions`、`runs`、`step_runs` | 运行固定定义版本及具体输入，运行期间编辑不影响已开始的实例 |
 | 生成与剪辑 | `scripts`、`segments`、`shots`、`timelines`、`approvals` | 校对与审批绑定输入版本，保存时间基准、帧率和音频采样率 |
 | 执行与路由 | `jobs`、`attempts`、`job_events`、`outbox` | 单次提交写前落库 `owner_namespace`、`provider_id`、`contract_version`、`idempotency_key`、`dispatch_state` 与 `outbox`；受理后回填 `remote_ref` |
-| 模型与用量 | 中台 `providers`、`model_profiles`，业务 `reservations`、`ledger_entries` | 强制带 `tenant_id + owner_namespace + provider_id`；供应商请求号可追溯，预估/预留/实耗分开，冲正保留原记录 |
+| 模型目录（中台库） | `model_credentials`、`model_profiles`、`model_profile_versions` | 按 `(client_id, environment, tenant_id)` 共享；写入口仅平台管理员，冲突迁移显式阻断，不删除历史版本 |
+| 模型调用与用量 | 中台 `model_invocations`，业务 `reservations`、`ledger_entries` | 按 `(client_id, environment, tenant_id, owner_namespace)` 隔离；供应商请求号可追溯，预估/预留/实耗分开，冲正保留原记录 |
 
 **COS 文件链路**　浏览器申请上传 → 业务 API 校验 `(tenantId, namespace)` 权限，再由中台 MP-002 分配 COS 临时前缀键并签发限定大小与类型的短时 COS 预签名上传 Grant → 浏览器直传腾讯云 COS → 上传完成回调/确认接口校验 COS 对象大小、魔数格式、摘要与媒体参数 → MP-002 将对象复制到不可变正式前缀，校验成功后在中台库登记版本和初始持有记录，再标记就绪并触发代理预览。复制成功但登记失败时按上传编号补偿核对。所有任务只接收已就绪且有权访问的 `assetVersionId`；下载、渲染与远端中台处理统一申请短时 COS `ReadGrant`（支持 HTTP Range）与 `WriteGrant`，过期重新签发。
 
@@ -436,9 +437,11 @@ interface NodeDefinition<I, O> {
 
 ### 统一模型网关与网页配置（SH-004、MP-005）
 
-**管理员操作**　Optisensus「系统设置 → 模型配置」按工作空间、工作台和用途列出配置。管理员从已接入的渠道中选择供应商，填写显示名、模型 ID 或接入点 ID，设置默认模型、参数范围和启用状态。页面只展示凭据别名与配置状态。普通成员可在工作台选择获准模型、调整允许的参数。已有接口兼容的新模型可直接在页面发布，无须改代码或重新部署。
+**管理员操作**　Optisensus「系统设置 → 模型配置」按租户、调用方和用途展示已发布模型目录。只有独立平台管理员可以新增、修改、发布、回滚和轮换共享模型与凭据别名。工作空间所有者和管理员只能查看已授权模型，并维护本工作台的选择和允许参数，不能写共享目录。页面只展示凭据别名与配置状态，普通成员在工作台选择获准模型、调整允许参数。已有接口兼容的新模型可直接在页面发布，无须改代码或重新部署。
 
-**调用路径**　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验管理权限、素材归属和预算。MP-005 在中台 PostgreSQL 的 `model_profiles` 保存版本，按调用应用、环境、租户和命名空间隔离。工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流、调用记录和 MP-010 计量。MP-006 通过网关调用实时转写、文件转写和语音合成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。
+**调用路径**　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验用户权限、素材归属和预算。MP-005 在 `model_credentials` 与 `model_profiles` 保存共享目录及版本，工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流、调用记录和 MP-010 计量。MP-006 通过网关调用实时转写、文件转写和语音合成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。
+
+**目录与隔离（MP-005-C）**　模型凭据、模型档案及配置版本按 `(clientId, environment, tenantId)` 共享。`model_invocations`、幂等键、输入输出、媒体、资产和用量继续按 `(clientId, environment, tenantId, ownerNamespace)` 隔离。平台管理身份使用独立 `clientId`、Ed25519 密钥和 `model.admin` scope，Optisensus 业务身份只允许 `model.read`、`model.execute`，中台验证器用 scope 白名单拒绝越权。限流窗口按共享档案计数以保护供应商渠道额度，工作空间和项目预算仍由 MP-010 预留、结算和冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。
 
 **发布与恢复**　保存前检查配置，发布时记录操作者、变更内容和版本。新任务使用当前发布版本。任务受理时固定配置版本、实际模型、参数和供应商账号引用，查单、取消与恢复沿用原记录。回滚只影响新任务。配置缺失、停用或授权失效时阻止新调用并提示原因，禁止自动切换模型或重复扣费。新协议需先开发适配器。
 

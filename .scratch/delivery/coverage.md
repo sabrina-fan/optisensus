@@ -75,7 +75,7 @@
 | MP-002 | 【平台新增】文件存储 | [BASE-005](issues/BASE-005.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-003 | 【平台新增】媒体处理 | [MP-003](issues/MP-003.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-004 | 【平台新增】任务调度 | [BASE-006](issues/BASE-006.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
-| MP-005 | 【平台新增】AI 模型 | [MP-005](issues/MP-005.md)、[MP-005-D](issues/MP-005-D.md)、[MP-005-I](issues/MP-005-I.md)、[MP-005-L](issues/MP-005-L.md)、[MP-005-S](issues/MP-005-S.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
+| MP-005 | 【平台新增】AI 模型 | [MP-005](issues/MP-005.md)、[MP-005-C](issues/MP-005-C.md)、[MP-005-D](issues/MP-005-D.md)、[MP-005-I](issues/MP-005-I.md)、[MP-005-L](issues/MP-005-L.md)、[MP-005-S](issues/MP-005-S.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-006 | 【平台新增】语音处理 | [MP-006](issues/MP-006.md)、[MP-006-R](issues/MP-006-R.md)、[MP-006-T](issues/MP-006-T.md)、[MP-006-V](issues/MP-006-V.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-007 | 【CY·Studio＋无限画布】视频渲染 | [IC-014](issues/IC-014.md)、[MP-007](issues/MP-007.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-008 | 【无限画布】视觉算法 | [IC-016](issues/IC-016.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |

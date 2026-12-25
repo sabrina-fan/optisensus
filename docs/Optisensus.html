@@ -856,9 +856,14 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <td>单次提交写前落库 <code>owner_namespace</code>、<code>provider_id</code>、<code>contract_version</code>、<code>idempotency_key</code>、<code>dispatch_state</code> 与 <code>outbox</code>；受理后回填 <code>remote_ref</code></td>
 </tr>
 <tr>
-<td>模型与用量</td>
-<td>中台 <code>providers</code>、<code>model_profiles</code>，业务 <code>reservations</code>、<code>ledger_entries</code></td>
-<td>强制带 <code>tenant_id + owner_namespace + provider_id</code>；供应商请求号可追溯，预估/预留/实耗分开，冲正保留原记录</td>
+<td>模型目录（中台库）</td>
+<td><code>model_credentials</code>、<code>model_profiles</code>、<code>model_profile_versions</code></td>
+<td>按 <code>(client_id, environment, tenant_id)</code> 共享；写入口仅平台管理员，冲突迁移显式阻断，不删除历史版本</td>
+</tr>
+<tr>
+<td>模型调用与用量</td>
+<td>中台 <code>model_invocations</code>，业务 <code>reservations</code>、<code>ledger_entries</code></td>
+<td>按 <code>(client_id, environment, tenant_id, owner_namespace)</code> 隔离；供应商请求号可追溯，预估/预留/实耗分开，冲正保留原记录</td>
 </tr>
 </tbody>
 </table>
@@ -1020,8 +1025,9 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <p><strong>【即梦自动生成工作台】JM-011</strong>　任务持久化服务端供应商配置引用、项目标识、预留金额和请求编号。凭据归 KMS。切换供应商项目或身份后禁止用新配置重投在途任务，按原配置核对，权限失效时转人工处理。</p>
 <p><strong>重试</strong>　无副作用的读取允许有上限的退避重试。创建外部或远端任务前必须持久化请求标识与 <code>provider_id</code>，收到结果后回填供应商/远端任务号。只有对方明确支持幂等或查单确认未接收时才允许重新提交。账本按业务请求去重，实际费用核对后再释放余额。</p>
 <h3>统一模型网关与网页配置（SH-004、MP-005）</h3>
-<p><strong>管理员操作</strong>　Optisensus「系统设置 → 模型配置」按工作空间、工作台和用途列出配置。管理员从已接入的渠道中选择供应商，填写显示名、模型 ID 或接入点 ID，设置默认模型、参数范围和启用状态。页面只展示凭据别名与配置状态。普通成员可在工作台选择获准模型、调整允许的参数。已有接口兼容的新模型可直接在页面发布，无须改代码或重新部署。</p>
-<p><strong>调用路径</strong>　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验管理权限、素材归属和预算。MP-005 在中台 PostgreSQL 的 <code>model_profiles</code> 保存版本，按调用应用、环境、租户和命名空间隔离。工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流、调用记录和 MP-010 计量。MP-006 通过网关调用实时转写、文件转写和语音合成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。</p>
+<p><strong>管理员操作</strong>　Optisensus「系统设置 → 模型配置」按租户、调用方和用途展示已发布模型目录。只有独立平台管理员可以新增、修改、发布、回滚和轮换共享模型与凭据别名。工作空间所有者和管理员只能查看已授权模型，并维护本工作台的选择和允许参数，不能写共享目录。页面只展示凭据别名与配置状态，普通成员在工作台选择获准模型、调整允许参数。已有接口兼容的新模型可直接在页面发布，无须改代码或重新部署。</p>
+<p><strong>调用路径</strong>　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验用户权限、素材归属和预算。MP-005 在 <code>model_credentials</code> 与 <code>model_profiles</code> 保存共享目录及版本，工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流、调用记录和 MP-010 计量。MP-006 通过网关调用实时转写、文件转写和语音合成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。</p>
+<p><strong>目录与隔离（MP-005-C）</strong>　模型凭据、模型档案及配置版本按 <code>(clientId, environment, tenantId)</code> 共享。<code>model_invocations</code>、幂等键、输入输出、媒体、资产和用量继续按 <code>(clientId, environment, tenantId, ownerNamespace)</code> 隔离。平台管理身份使用独立 <code>clientId</code>、Ed25519 密钥和 <code>model.admin</code> scope，Optisensus 业务身份只允许 <code>model.read</code>、<code>model.execute</code>，中台验证器用 scope 白名单拒绝越权。限流窗口按共享档案计数以保护供应商渠道额度，工作空间和项目预算仍由 MP-010 预留、结算和冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。</p>
 <p><strong>发布与恢复</strong>　保存前检查配置，发布时记录操作者、变更内容和版本。新任务使用当前发布版本。任务受理时固定配置版本、实际模型、参数和供应商账号引用，查单、取消与恢复沿用原记录。回滚只影响新任务。配置缺失、停用或授权失效时阻止新调用并提示原因，禁止自动切换模型或重复扣费。新协议需先开发适配器。</p>
 <h3>如何增加一个供应商或算法</h3>
 <ol>
