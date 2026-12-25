@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { EditApprovalBindingService } from './edit-approval-binding.service.js'
 import { EditApprovalContextService } from './edit-approval-context.service.js'
+import { EditApprovalPauseService } from './edit-approval-pause.service.js'
 import { EditApprovalRenderService } from './edit-approval-render.service.js'
+import { ProjectHistoryArchiveService } from './project-history-archive.service.js'
 import { flowSummaryView, flowDetailView } from './edit-approval-views.js'
 import { EditApprovalError } from './edit-approval/errors.js'
 import {
@@ -20,43 +21,29 @@ import {
 import {
   parseApprovalBody,
   parseCreateFlowBody,
+  parsePauseBody,
+  parseResumeBody,
   parseReviseBody,
   parseRevokeBody,
   parseVersionBody,
   type ApprovalBody,
 } from './edit-approval/input.js'
-import type {
-  EditActionResult,
-  EditApprovalFlowRecord,
-  LockedScreenshotSnapshot,
-  RenderArtifact,
-} from './edit-approval/types.js'
+import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import {
   type EditApprovalHttpScope,
   type EditApprovalRoute,
   editApprovalScopeOf,
 } from './edit-approval-http-support.js'
-import { flowSnapshotOf, loadFlow, persistResult, verificationFacts } from './edit-approval-http-helpers.js'
+import { flowSnapshotOf, loadFlow, persistResult } from './edit-approval-http-helpers.js'
+import {
+  approvalActionName,
+  auditApprovalOutcome,
+  createdFlowRecord,
+  invalidApprovalInput,
+  lockInputOf,
+  type SavedOutcome,
+} from './edit-approval-http-outcomes.js'
 import { requestDigestOf } from './observability-records.js'
-
-type SavedOutcome = {
-  record: EditApprovalFlowRecord
-  result: EditActionResult
-  snapshot: LockedScreenshotSnapshot | null
-  artifact: RenderArtifact | null
-}
-
-function invalidInput(): EditApprovalError {
-  return new EditApprovalError('EDIT_APPROVAL_INVALID_INPUT', '请求参数不合法')
-}
-
-function lockInputOf(body: ApprovalBody) {
-  return {
-    version: body.version,
-    ...(body.slot === null ? {} : { slot: body.slot }),
-    ...(body.frameIndices === null ? {} : { frameIndices: body.frameIndices }),
-  }
-}
 
 @Injectable()
 export class EditApprovalHttpService {
@@ -64,6 +51,8 @@ export class EditApprovalHttpService {
     @Inject(EditApprovalContextService) private readonly context: EditApprovalContextService,
     @Inject(EditApprovalBindingService) private readonly binding: EditApprovalBindingService,
     @Inject(EditApprovalRenderService) private readonly render: EditApprovalRenderService,
+    @Inject(EditApprovalPauseService) private readonly pauses: EditApprovalPauseService,
+    @Inject(ProjectHistoryArchiveService) private readonly archive: ProjectHistoryArchiveService,
   ) {}
 
   private async detailBody(
@@ -72,8 +61,17 @@ export class EditApprovalHttpService {
   ): Promise<Record<string, unknown>> {
     const store = await this.context.store()
     const events = await store.listEvents(editApprovalScopeOf(scope), record.id)
+    const activeCheckpoint = await store.findActiveCheckpoint(record.scope, record.id)
     const playbacks = await this.render.playbacks(scope, flowSnapshotOf(record))
-    return { status: 'ok', edit: flowDetailView(record, events, playbacks) }
+    return { status: 'ok', edit: flowDetailView(record, events, playbacks, activeCheckpoint) }
+  }
+
+  private async assertNotPaused(scope: EditApprovalHttpScope, record: EditApprovalFlowRecord): Promise<void> {
+    const store = await this.context.store()
+    const active = await store.findActiveCheckpoint(record.scope, record.id)
+    if (active) {
+      throw new EditApprovalError('EDIT_APPROVAL_PAUSED', '任务已暂停，请先继续执行，再提交新的确认或修改。')
+    }
   }
 
   private async detailStatus(
@@ -114,27 +112,11 @@ export class EditApprovalHttpService {
     return this.context.run(route, 'create_edit_approval', true, async (scope) => {
       const started = Date.now()
       const parsed = parseCreateFlowBody(body)
-      if (!parsed) throw invalidInput()
+      if (!parsed) throw invalidApprovalInput()
       const resolved = await this.binding.resolve(scope, parsed)
       const now = new Date().toISOString()
       const outcome = initialEditFlow(resolved, scope.userId, now)
-      const record: EditApprovalFlowRecord = {
-        id: `eda_${randomUUID()}`,
-        scope: editApprovalScopeOf(scope),
-        animationSnapshotId: resolved.binding.animationSnapshotId,
-        animationSnapshotDigest: resolved.binding.animationSnapshotDigest,
-        proposalId: resolved.binding.proposalId,
-        proposalRevision: resolved.binding.proposalRevision,
-        proposalBindingKey: resolved.binding.proposalBindingKey,
-        screenshotMode: outcome.flow.state.screenshotMode,
-        stage: outcome.flow.stage,
-        version: outcome.flow.version,
-        state: outcome.flow.state,
-        createdByUserId: scope.userId,
-        createdAt: now,
-        updatedByUserId: scope.userId,
-        updatedAt: now,
-      }
+      const record = createdFlowRecord(scope, resolved, outcome, now)
       const store = await this.context.store()
       const stored = await store.createFlow({ record, event: outcome.event })
       await this.context.audit(scope, 'create_edit_approval', {
@@ -187,7 +169,7 @@ export class EditApprovalHttpService {
     const flow = flowSnapshotOf(record)
     const approval = prepareSampleApproval(flow, { version: body.version }, scope.userId, now)
     const snapshot = flow.state.screenshotSnapshot
-    if (!snapshot) throw invalidInput()
+    if (!snapshot) throw invalidApprovalInput()
     const artifact = await this.render.renderArtifact(scope, flow, snapshot, 'final', {
       userId: scope.userId,
       approval: { approvalId: approval.id, approvedByUserId: scope.userId },
@@ -197,6 +179,12 @@ export class EditApprovalHttpService {
     const saved = await persistResult(store, editApprovalScopeOf(scope), record, result, {
       actorUserId: scope.userId,
       now,
+    })
+    await this.archive.archiveFinal({
+      scope: editApprovalScopeOf(scope),
+      record: saved,
+      artifact,
+      archivedAt: now,
     })
     return { record: saved, result, snapshot, artifact }
   }
@@ -227,48 +215,17 @@ export class EditApprovalHttpService {
       : this.approveSample(scope, record, body, now)
   }
 
-  private async auditOutcome(
-    scope: EditApprovalHttpScope,
-    input: {
-      action: string
-      body: unknown
-      started: number
-      outcome: SavedOutcome
-      extra: Record<string, unknown>
-    },
-  ): Promise<void> {
-    const { action, body, started, outcome, extra } = input
-    await this.context.audit(scope, action, {
-      resourceType: 'edit_approval',
-      resourceId: outcome.record.id,
-      requestDigest: requestDigestOf(body),
-      durationMs: Date.now() - started,
-      resultSummary: {
-        editId: outcome.record.id,
-        stage: outcome.result.flow.stage,
-        version: outcome.result.flow.version,
-        snapshotDigest: outcome.snapshot?.digest ?? outcome.result.event.snapshotDigest,
-        ...verificationFacts(outcome.result),
-        ...extra,
-      },
-    })
-  }
-
   approvals(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
     return this.context.run(route, 'approve_edit_stage', true, async (scope) => {
       const started = Date.now()
       const parsed = parseApprovalBody(body)
-      if (!parsed) throw invalidInput()
+      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      await this.assertNotPaused(scope, record)
       const outcome = await this.approveOutcome(scope, record, parsed)
-      const action =
-        parsed.decision === 'reject'
-          ? 'reject_edit_stage'
-          : parsed.stage === 'screenshots'
-            ? 'approve_edit_screenshots'
-            : 'approve_edit_sample'
-      await this.auditOutcome(scope, {
+      const action = approvalActionName(parsed)
+      await auditApprovalOutcome(this.context, scope, {
         action,
         body,
         started,
@@ -288,16 +245,17 @@ export class EditApprovalHttpService {
     return this.context.run(route, 'rechoose_edit_candidates', true, async (scope) => {
       const started = Date.now()
       const parsed = parseVersionBody(body)
-      if (!parsed) throw invalidInput()
+      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      await this.assertNotPaused(scope, record)
       const now = new Date().toISOString()
       const result = rechooseCandidates(flowSnapshotOf(record), parsed, scope.userId, now)
       const saved = await persistResult(store, editApprovalScopeOf(scope), record, result, {
         actorUserId: scope.userId,
         now,
       })
-      await this.auditOutcome(scope, {
+      await auditApprovalOutcome(this.context, scope, {
         action: 'rechoose_edit_candidates',
         body,
         started,
@@ -312,16 +270,17 @@ export class EditApprovalHttpService {
     return this.context.run(route, 'revoke_edit_approval', true, async (scope) => {
       const started = Date.now()
       const parsed = parseRevokeBody(body)
-      if (!parsed) throw invalidInput()
+      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      await this.assertNotPaused(scope, record)
       const now = new Date().toISOString()
       const result = revokeApprovals(flowSnapshotOf(record), parsed, scope.userId, now)
       const saved = await persistResult(store, editApprovalScopeOf(scope), record, result, {
         actorUserId: scope.userId,
         now,
       })
-      await this.auditOutcome(scope, {
+      await auditApprovalOutcome(this.context, scope, {
         action: 'revoke_edit_approval',
         body,
         started,
@@ -336,9 +295,10 @@ export class EditApprovalHttpService {
     return this.context.run(route, 'revise_edit_version', true, async (scope) => {
       const started = Date.now()
       const parsed = parseReviseBody(body)
-      if (!parsed) throw invalidInput()
+      if (!parsed) throw invalidApprovalInput()
       const store = await this.context.store()
       const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      await this.assertNotPaused(scope, record)
       const resolved = await this.binding.resolve(scope, {
         animationSnapshotId: parsed.animationSnapshotId ?? record.animationSnapshotId,
         proposalId: parsed.proposalId ?? record.proposalId,
@@ -354,7 +314,7 @@ export class EditApprovalHttpService {
         actorUserId: scope.userId,
         now,
       })
-      await this.auditOutcome(scope, {
+      await auditApprovalOutcome(this.context, scope, {
         action: 'revise_edit_version',
         body,
         started,
@@ -366,6 +326,64 @@ export class EditApprovalHttpService {
         },
       })
       return this.detailStatus(scope, saved)
+    })
+  }
+
+  pause(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
+    return this.context.run(route, 'pause_edit_approval', true, async (scope) => {
+      const started = Date.now()
+      const parsed = parsePauseBody(body)
+      if (!parsed) throw invalidApprovalInput()
+      const store = await this.context.store()
+      const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const outcome = await this.pauses.pause(scope, record, parsed)
+      await this.context.audit(scope, 'pause_edit_approval', {
+        resourceType: 'edit_approval',
+        resourceId: record.id,
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          operation: 'pause',
+          editId: record.id,
+          stage: record.stage,
+          version: record.version,
+          checkpointId: outcome.checkpoint.id,
+          targetStage: outcome.checkpoint.targetStage,
+          selection: outcome.checkpoint.selection,
+          idempotent: !outcome.created,
+        },
+      })
+      return this.detailStatus(scope, outcome.record)
+    })
+  }
+
+  resume(route: EditApprovalRoute, editId: string, body: unknown): Promise<AccessResult> {
+    return this.context.run(route, 'resume_edit_approval', true, async (scope) => {
+      const started = Date.now()
+      const parsed = parseResumeBody(body)
+      if (!parsed) throw invalidApprovalInput()
+      const store = await this.context.store()
+      const record = await loadFlow(store, editApprovalScopeOf(scope), editId)
+      const outcome = await this.pauses.resume(scope, record, parsed)
+      await this.context.audit(scope, 'resume_edit_approval', {
+        resourceType: 'edit_approval',
+        resourceId: record.id,
+        requestDigest: requestDigestOf(body),
+        durationMs: Date.now() - started,
+        resultSummary: {
+          operation: 'resume',
+          editId: record.id,
+          checkpointId: outcome.resume.checkpointId,
+          targetStage: outcome.resume.targetStage,
+          performedSteps: outcome.resume.performedSteps,
+          renderedCount: outcome.resume.renderedCount,
+          idempotent: outcome.resume.idempotent,
+          flowVersion: outcome.resume.flowVersion,
+          stage: outcome.record.stage,
+        },
+      })
+      const detail = await this.detailBody(scope, outcome.record)
+      return { status: 200, body: { ...detail, resume: outcome.resume } }
     })
   }
 }

@@ -150,22 +150,47 @@ function eventRow(seed: EditApprovalSeed): Row {
   }
 }
 
+function checkpointRow(seed: EditApprovalSeed): Row {
+  return {
+    id: `project-edit-approval-${seed.label}-cy-checkpoint-0`,
+    ...scopeColumns(seed),
+    flowId: flowId(seed),
+    flowVersion: 1,
+    stage: 'screenshots',
+    targetStage: 'sample',
+    selectionJson: { slot: 'B' },
+    stateDigest: '7'.repeat(64),
+    status: 'active',
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    consumedByUserId: null,
+    consumedAt: null,
+    consumedFlowVersion: null,
+    resumeCount: 0,
+    updatedAt: CREATED_AT,
+  }
+}
+
 export function editApprovalFixtureRows(seed: EditApprovalSeed): {
   projectEditApprovalFlows: Row[]
   projectEditApprovalEvents: Row[]
+  projectEditApprovalCheckpoints: Row[]
 } {
   return {
     projectEditApprovalFlows: [flowRow(seed)],
     projectEditApprovalEvents: [eventRow(seed)],
+    projectEditApprovalCheckpoints: [checkpointRow(seed)],
   }
 }
 
 export function editApprovalBatchRows(business: {
   projectEditApprovalFlows: Row[]
   projectEditApprovalEvents: Row[]
+  projectEditApprovalCheckpoints: Row[]
 }): Record<string, Row[]> {
   return {
     'business.project_edit_approval_flows': business.projectEditApprovalFlows,
     'business.project_edit_approval_events': business.projectEditApprovalEvents,
+    'business.project_edit_approval_checkpoints': business.projectEditApprovalCheckpoints,
   }
 }

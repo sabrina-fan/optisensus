@@ -12,6 +12,7 @@ import type {
   EditApprovalDetail,
   EditApprovalOptions,
   EditApprovalSummary,
+  EditResumeSummary,
 } from '../../../../../../lib/edit-approval-types.ts'
 
 export type EditApprovalDocuments = {
@@ -19,6 +20,7 @@ export type EditApprovalDocuments = {
   flows: EditApprovalSummary[]
   selectedId: string | null
   detail: EditApprovalDetail | null
+  resume: EditResumeSummary | null
   loading: boolean
   detailLoading: boolean
   busy: string | null
@@ -28,6 +30,7 @@ export type EditApprovalDocuments = {
   setBusy: Dispatch<SetStateAction<string | null>>
   setError: Dispatch<SetStateAction<string | null>>
   setNotice: Dispatch<SetStateAction<string | null>>
+  setResume: Dispatch<SetStateAction<EditResumeSummary | null>>
   select: (editId: string) => void
   refresh: () => void
   applyDetail: (detail: EditApprovalDetail) => void
@@ -61,6 +64,7 @@ type DocumentState = {
   flows: EditApprovalSummary[]
   selectedId: string | null
   detail: EditApprovalDetail | null
+  resume: EditResumeSummary | null
   loading: boolean
   detailLoading: boolean
   busy: string | null
@@ -71,6 +75,7 @@ type DocumentState = {
   setFlows: Dispatch<SetStateAction<EditApprovalSummary[]>>
   setSelectedId: Dispatch<SetStateAction<string | null>>
   setDetail: Dispatch<SetStateAction<EditApprovalDetail | null>>
+  setResume: Dispatch<SetStateAction<EditResumeSummary | null>>
   setLoading: Dispatch<SetStateAction<boolean>>
   setDetailLoading: Dispatch<SetStateAction<boolean>>
   setBusy: Dispatch<SetStateAction<string | null>>
@@ -135,6 +140,7 @@ function useDocumentState(): DocumentState {
   const [flows, setFlows] = useState<EditApprovalSummary[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<EditApprovalDetail | null>(null)
+  const [resume, setResume] = useState<EditResumeSummary | null>(null)
   const [loading, setLoading] = useState(false)
   const [detailLoading, setDetailLoading] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -146,6 +152,7 @@ function useDocumentState(): DocumentState {
     flows,
     selectedId,
     detail,
+    resume,
     loading,
     detailLoading,
     busy,
@@ -156,6 +163,7 @@ function useDocumentState(): DocumentState {
     setFlows,
     setSelectedId,
     setDetail,
+    setResume,
     setLoading,
     setDetailLoading,
     setBusy,
@@ -166,11 +174,12 @@ function useDocumentState(): DocumentState {
 }
 
 function useDetailLoader(state: DocumentState) {
-  const { setDetail, setSelectedId, setDetailLoading, setError } = state
+  const { setDetail, setSelectedId, setDetailLoading, setError, setResume } = state
   return useCallback(
     async (targetBase: string, editId: string) => {
       setDetailLoading(true)
       setError(null)
+      setResume(null)
       try {
         const loaded = await fetchEditApprovalDetail(targetBase, editId)
         setDetail(loaded)
@@ -181,7 +190,7 @@ function useDetailLoader(state: DocumentState) {
         setDetailLoading(false)
       }
     },
-    [setDetail, setSelectedId, setDetailLoading, setError],
+    [setDetail, setSelectedId, setDetailLoading, setError, setResume],
   )
 }
 
@@ -207,17 +216,18 @@ function useSelectAction(
   state: DocumentState,
   loadDetail: (targetBase: string, editId: string) => Promise<void>,
 ) {
-  const { selectedId, detail, setError, setNotice, setSelectedId, setDetail } = state
+  const { selectedId, detail, setError, setNotice, setSelectedId, setDetail, setResume } = state
   return useCallback(
     (editId: string) => {
       if (editId === selectedId && detail) return
       setError(null)
       setNotice(null)
+      setResume(null)
       setSelectedId(editId)
       setDetail(null)
       void loadDetail(base, editId)
     },
-    [base, selectedId, detail, setError, setNotice, setSelectedId, setDetail, loadDetail],
+    [base, selectedId, detail, setError, setNotice, setSelectedId, setDetail, setResume, loadDetail],
   )
 }
 
@@ -249,6 +259,7 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
     flows: state.flows,
     selectedId: state.selectedId,
     detail: state.detail,
+    resume: state.resume,
     loading: state.loading,
     detailLoading: state.detailLoading,
     busy: state.busy,
@@ -258,6 +269,7 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
     setBusy: state.setBusy,
     setError: state.setError,
     setNotice: state.setNotice,
+    setResume: state.setResume,
     select,
     refresh,
     applyDetail,

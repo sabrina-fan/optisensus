@@ -16,6 +16,14 @@ export function isRecord(value: unknown): value is Rec {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export type RequiredFields<T> = { [K in keyof T]: Exclude<T[K], undefined> }
+
+export function completeFields<T extends Record<string, unknown>>(fields: T): RequiredFields<T> | undefined {
+  return Object.values(fields).some((value) => value === undefined)
+    ? undefined
+    : (fields as RequiredFields<T>)
+}
+
 export function str(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }

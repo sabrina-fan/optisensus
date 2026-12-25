@@ -5,14 +5,18 @@ import {
   approveEditScreenshots,
   createEditApprovalFlow,
   editApprovalErrorText,
+  pauseEditApproval,
   rechooseEditCandidates,
   rejectEditStage,
+  resumeEditApproval,
   reviseEditFlow,
   revokeEditApproval,
 } from '../../../../../../lib/edit-approval-client.ts'
 import {
+  checkpointSummaryText,
   editStageLabel,
   editStageNameLabel,
+  resumeSummaryText,
   verificationLabel,
 } from '../../../../../../lib/edit-approval-model.ts'
 import type {
@@ -20,6 +24,7 @@ import type {
   EditApprovalDetail,
   EditApprovalStageName,
   EditLayoutSlot,
+  PauseEditApprovalInput,
 } from '../../../../../../lib/edit-approval-types.ts'
 import type { EditApprovalDocuments } from './use-edit-approval-documents.ts'
 
@@ -37,6 +42,7 @@ async function executeTask(docs: EditApprovalDocuments, task: DetailTask): Promi
   docs.setBusy(task.busy)
   docs.setError(null)
   docs.setNotice(null)
+  docs.setResume(null)
   try {
     const detail = await task.run()
     docs.applyDetail(detail)
@@ -85,7 +91,47 @@ function useEditApprovalCreateActions(base: string, docs: EditApprovalDocuments)
     })
   }
 
-  return { create, confirmScreenshots }
+  const pause = (choice: Omit<PauseEditApprovalInput, 'version'>): Promise<void> => {
+    const detail = detailOrError(docs)
+    if (!detail) return Promise.resolve()
+    return executeTask(docs, {
+      busy: 'pause',
+      fallback: '暂停失败',
+      run: () => pauseEditApproval(base, detail.editId, { version: detail.version, ...choice }),
+      notice: (next) => `已保存暂停检查点：${checkpointSummaryText(next)}`,
+    })
+  }
+
+  const resumeFlow = async (): Promise<void> => {
+    const detail = detailOrError(docs)
+    if (!detail) return
+    docs.setBusy('resume')
+    docs.setError(null)
+    docs.setNotice(null)
+    docs.setResume(null)
+    try {
+      const checkpointId = detail.checkpoint?.status === 'active' ? detail.checkpoint.checkpointId : undefined
+      const outcome = await resumeEditApproval(base, detail.editId, {
+        version: detail.version,
+        ...(checkpointId === undefined ? {} : { checkpointId }),
+      })
+      docs.applyDetail(outcome.detail)
+      docs.setResume(outcome.resume)
+      docs.setNotice(
+        resumeSummaryText(
+          outcome.resume.targetStage,
+          outcome.resume.performedSteps,
+          outcome.resume.idempotent,
+        ),
+      )
+    } catch (cause) {
+      docs.setError(editApprovalErrorText(cause, '继续执行失败'))
+    } finally {
+      docs.setBusy(null)
+    }
+  }
+
+  return { create, confirmScreenshots, pause, resumeFlow }
 }
 
 function useEditApprovalSampleActions(base: string, docs: EditApprovalDocuments) {

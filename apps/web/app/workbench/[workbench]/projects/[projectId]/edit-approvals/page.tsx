@@ -165,13 +165,22 @@ function EditPageView({
               个关键帧并锁定快照生成样片，再确认样片生成成片；换版或撤销后旧确认不能放行。
             </p>
           </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
+          <div className={styles.actions}>
+            <a
+              className="os-button os-button--ghost back-link"
+              href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+              data-testid="back-to-workbench"
+            >
+              返回工作台
+            </a>
+            <a
+              className="os-button os-button--ghost"
+              href={`/workbench/cy/projects/${encodeURIComponent(project.id)}/history?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+              data-testid="edit-history-link"
+            >
+              版本历史与回收
+            </a>
+          </div>
         </div>
         <EditPageMeta detail={detail} project={project} />
         <EditApprovalWorkspace

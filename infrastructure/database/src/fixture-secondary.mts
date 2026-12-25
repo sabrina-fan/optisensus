@@ -1,5 +1,6 @@
 import { editApprovalBatchRows } from './fixture-edit-approval.mts'
 import { editRevisionBatchRows } from './fixture-edit-revision.mts'
+import { projectHistoryBatchRows } from './fixture-project-history.mts'
 import { jmBatchRows, type JmFixtureRows } from './fixture-jm.mts'
 
 type Row = Record<string, unknown>
@@ -25,6 +26,10 @@ type SecondaryBusiness = JmFixtureRows & {
   projectEditAnnotations: Row[]
   projectEditRevisions: Row[]
   projectEditPatches: Row[]
+  projectEditApprovalCheckpoints: Row[]
+  projectHistoryVersions: Row[]
+  projectHistoryReferences: Row[]
+  projectHistoryAccessGrants: Row[]
 }
 
 export function secondaryBatchRows(batch: { business: SecondaryBusiness }): Record<string, Row[]> {
@@ -47,5 +52,6 @@ export function secondaryBatchRows(batch: { business: SecondaryBusiness }): Reco
     ...jmBatchRows(batch.business),
     ...editApprovalBatchRows(batch.business),
     ...editRevisionBatchRows(batch.business),
+    ...projectHistoryBatchRows(batch.business),
   }
 }

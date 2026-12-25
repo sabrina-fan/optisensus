@@ -21,6 +21,15 @@ export type ApprovalBody = {
 
 export type VersionBody = { version: number }
 
+export type PauseBody = {
+  version: number
+  targetStage: 'screenshots' | 'sample' | 'final'
+  slot: 'A' | 'B' | 'C' | null
+  frameIndices: number[] | null
+}
+
+export type ResumeBody = { version: number; checkpointId: string | null }
+
 export type RevokeBody = { version: number; reason: string }
 
 export type ReviseBody = {
@@ -155,4 +164,35 @@ export function parseReviseBody(body: unknown): ReviseBody | null {
     return null
   }
   return { version, animationSnapshotId, proposalId }
+}
+
+function pauseTargetValue(value: unknown): PauseBody['targetStage'] | undefined {
+  if (value === 'screenshots' || value === 'sample' || value === 'final') return value
+  return undefined
+}
+
+export function parsePauseBody(body: unknown): PauseBody | null {
+  if (!isObject(body) || !allowedKeys(body, ['version', 'targetStage', 'slot', 'frameIndices'])) {
+    return null
+  }
+  const version = positiveInteger(body.version)
+  const targetStage = pauseTargetValue(body.targetStage)
+  const slot = slotValue(body.slot)
+  const frameIndices = frameIndicesValue(body.frameIndices)
+  if (version === null || targetStage === undefined || slot === undefined || frameIndices === undefined) {
+    return null
+  }
+  return { version, targetStage, slot, frameIndices }
+}
+
+export function parseResumeBody(body: unknown): ResumeBody | null {
+  if (!isObject(body) || !allowedKeys(body, ['version', 'checkpointId'])) return null
+  const version = positiveInteger(body.version)
+  if (version === null) return null
+  if (body.checkpointId === undefined || body.checkpointId === null) {
+    return { version, checkpointId: null }
+  }
+  const checkpointId = idText(body.checkpointId)
+  if (!checkpointId) return null
+  return { version, checkpointId }
 }

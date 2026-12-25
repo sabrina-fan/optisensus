@@ -2,13 +2,19 @@
 
 import { FormMessage } from '@optisensus/ui'
 import { editApprovalBasePath } from '../../../../../../lib/edit-approval-client.ts'
-import { editModeLabel, editStageLabel, shortEditDigest } from '../../../../../../lib/edit-approval-model.ts'
+import {
+  editModeLabel,
+  editStageLabel,
+  resumeSummaryText,
+  shortEditDigest,
+} from '../../../../../../lib/edit-approval-model.ts'
 import type { EditApprovalDetail } from '../../../../../../lib/edit-approval-types.ts'
 import { EditApprovalControls } from './EditApprovalControls.tsx'
 import { EditArtifactsPanel } from './EditArtifactsPanel.tsx'
 import { EditCandidatesPanel } from './EditCandidatesPanel.tsx'
 import { EditCreatePanel } from './EditCreatePanel.tsx'
 import { EditFlowList } from './EditFlowList.tsx'
+import { EditPausePanel } from './EditPausePanel.tsx'
 import { EditTracePanel } from './EditTracePanel.tsx'
 import { useEditApprovalWorkspace } from './use-edit-approval-workspace.ts'
 import styles from './edit-approval.module.css'
@@ -35,6 +41,12 @@ function WorkspaceMessages({
       {state.notice ? (
         <FormMessage kind="success" testId="edit-notice">
           {state.notice}
+        </FormMessage>
+      ) : null}
+      {state.resume ? (
+        <FormMessage kind="success" testId="edit-resume-summary">
+          {resumeSummaryText(state.resume.targetStage, state.resume.performedSteps, state.resume.idempotent)}{' '}
+          本次渲染 {state.resume.renderedCount} 次，流程版本 v{state.resume.flowVersion}。
         </FormMessage>
       ) : null}
       {!canWrite ? (
@@ -80,6 +92,7 @@ function DetailBody({
   projectId: string
 }) {
   const revisionsHref = `/workbench/cy/projects/${encodeURIComponent(projectId)}/revisions?workspaceId=${encodeURIComponent(workspaceId)}&editId=${encodeURIComponent(detail.editId)}`
+  const writable = canWrite && detail.paused !== true
   return (
     <>
       <DetailHeader detail={detail} />
@@ -93,18 +106,25 @@ function DetailBody({
           <EditCandidatesPanel
             detail={detail}
             busy={state.busy}
-            canWrite={canWrite}
+            canWrite={writable}
             onChooseLayout={(slot) => void state.confirmScreenshots({ slot })}
             onConfirmFrames={(frameIndices) => void state.confirmScreenshots({ frameIndices })}
           />
           <EditArtifactsPanel sample={detail.sample} final={detail.final} />
         </div>
         <div className={styles.stack}>
+          <EditPausePanel
+            detail={detail}
+            busy={state.busy}
+            canWrite={canWrite}
+            onPause={(choice) => void state.pause(choice)}
+            onResume={() => void state.resumeFlow()}
+          />
           <EditApprovalControls
             detail={detail}
             options={state.options}
             busy={state.busy}
-            canWrite={canWrite}
+            canWrite={writable}
             onConfirmSample={() => void state.confirmSample()}
             onReject={(reason) => void state.reject(reason)}
             onRechoose={() => void state.rechoose()}
@@ -115,6 +135,39 @@ function DetailBody({
         </div>
       </div>
     </>
+  )
+}
+
+type DetailContentProps = {
+  state: ReturnType<typeof useEditApprovalWorkspace>
+  canWrite: boolean
+  workspaceId: string
+  projectId: string
+}
+
+function DetailContent({ state, canWrite, workspaceId, projectId }: DetailContentProps) {
+  if (state.detail) {
+    return (
+      <DetailBody
+        state={state}
+        detail={state.detail}
+        canWrite={canWrite}
+        workspaceId={workspaceId}
+        projectId={projectId}
+      />
+    )
+  }
+  if (state.detailLoading) {
+    return (
+      <p className={styles.note} data-testid="edit-detail-loading">
+        正在加载审批详情、候选画面与播放授权…
+      </p>
+    )
+  }
+  return (
+    <p className={styles.note} data-testid="edit-detail-empty">
+      选择左侧审批流程或创建一个新流程，查看候选画面、锁定快照、样片、成片与确认追溯。
+    </p>
   )
 }
 
@@ -137,24 +190,9 @@ function DetailSection({
       data-stage={state.detail?.stage ?? ''}
       data-version={state.detail ? String(state.detail.version) : ''}
       data-mode={state.detail?.screenshotMode ?? ''}
+      data-paused={String(state.detail?.paused === true)}
     >
-      {state.detail ? (
-        <DetailBody
-          state={state}
-          detail={state.detail}
-          canWrite={canWrite}
-          workspaceId={workspaceId}
-          projectId={projectId}
-        />
-      ) : state.detailLoading ? (
-        <p className={styles.note} data-testid="edit-detail-loading">
-          正在加载审批详情、候选画面与播放授权…
-        </p>
-      ) : (
-        <p className={styles.note} data-testid="edit-detail-empty">
-          选择左侧审批流程或创建一个新流程，查看候选画面、锁定快照、样片、成片与确认追溯。
-        </p>
-      )}
+      <DetailContent state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
     </section>
   )
 }

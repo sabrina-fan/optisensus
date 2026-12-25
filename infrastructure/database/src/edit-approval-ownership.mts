@@ -17,4 +17,12 @@ export const EDIT_APPROVAL_OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'projectEditApprovalEvent',
     role: 'project_app',
   },
+  {
+    owner: 'platform/project',
+    schema: 'business',
+    table: 'project_edit_approval_checkpoints',
+    model: 'ProjectEditApprovalCheckpoint',
+    delegate: 'projectEditApprovalCheckpoint',
+    role: 'project_app',
+  },
 ]

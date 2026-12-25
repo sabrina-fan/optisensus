@@ -20,6 +20,11 @@ export type EditApprovalErrorCode =
   | 'EDIT_APPROVAL_RENDER_FAILED'
   | 'EDIT_APPROVAL_PLAYBACK_UNAVAILABLE'
   | 'EDIT_APPROVAL_CONFLICT'
+  | 'EDIT_APPROVAL_PAUSED'
+  | 'EDIT_APPROVAL_ALREADY_PAUSED'
+  | 'EDIT_APPROVAL_CHECKPOINT_NOT_FOUND'
+  | 'EDIT_APPROVAL_CHECKPOINT_STALE'
+  | 'EDIT_APPROVAL_TARGET_INVALID'
   | 'EDIT_APPROVAL_DATABASE_NOT_CONFIGURED'
 
 export class EditApprovalError extends Error {
@@ -65,5 +70,19 @@ export const EDIT_APPROVAL_FAILURES: Readonly<Record<EditApprovalErrorCode, Edit
   EDIT_APPROVAL_RENDER_FAILED: { status: 502, message: '样片或成片渲染未通过核对。' },
   EDIT_APPROVAL_PLAYBACK_UNAVAILABLE: { status: 502, message: '播放授权暂不可用，请刷新后重试。' },
   EDIT_APPROVAL_CONFLICT: { status: 409, message: '审批流程已被更新，请刷新后重试。' },
+  EDIT_APPROVAL_PAUSED: {
+    status: 409,
+    message: '任务已暂停，请先继续执行，再提交新的确认或修改。',
+  },
+  EDIT_APPROVAL_ALREADY_PAUSED: { status: 409, message: '任务已暂停，请先继续执行。' },
+  EDIT_APPROVAL_CHECKPOINT_NOT_FOUND: {
+    status: 404,
+    message: '暂停检查点不存在或无权访问。',
+  },
+  EDIT_APPROVAL_CHECKPOINT_STALE: {
+    status: 409,
+    message: '暂停检查点已失效，请重新暂停保存最新检查点。',
+  },
+  EDIT_APPROVAL_TARGET_INVALID: { status: 422, message: '暂停目标阶段不合法。' },
   EDIT_APPROVAL_DATABASE_NOT_CONFIGURED: { status: 503, message: '截图与样片审批未配置数据库连接。' },
 }

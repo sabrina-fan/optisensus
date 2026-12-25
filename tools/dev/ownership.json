@@ -843,6 +843,13 @@
     {
       "owner": "platform/project",
       "schema": "business",
+      "table": "project_edit_approval_checkpoints",
+      "model": "projectEditApprovalCheckpoint",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
       "table": "project_edit_revisions",
       "model": "projectEditRevision",
       "role": "project_app"
@@ -850,8 +857,29 @@
     {
       "owner": "platform/project",
       "schema": "business",
+      "table": "project_history_versions",
+      "model": "projectHistoryVersion",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
       "table": "project_edit_patches",
       "model": "projectEditPatch",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_history_references",
+      "model": "projectHistoryReference",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_history_access_grants",
+      "model": "projectHistoryAccessGrant",
       "role": "project_app"
     }
   ],
@@ -880,6 +908,7 @@
       "apps/api/src/script-video/store.ts",
       "apps/api/src/edit-approval-store.ts",
       "apps/api/src/edit-revision-store.ts",
+      "apps/api/src/project-history-store.ts",
       "apps/api/src/popost/store.ts"
     ],
     "platform/assets": [
@@ -984,6 +1013,7 @@
       "infrastructure/database/src/fixture-script-video.mts",
       "infrastructure/database/src/fixture-edit-approval.mts",
       "infrastructure/database/src/fixture-edit-revision.mts",
+      "infrastructure/database/src/fixture-project-history.mts",
       "infrastructure/database/src/fixture-workspace.mts",
       "infrastructure/database/src/fixture-popost.mts",
       "infrastructure/database/src/fixture-agent-evaluation.mts"

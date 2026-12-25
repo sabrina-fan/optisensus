@@ -243,3 +243,38 @@ export type VersionReasonInput = {
 }
 
 export type VersionInput = { version: number }
+
+export type CheckpointSelection = {
+  slot?: 'A' | 'B' | 'C'
+  frameIndices?: number[]
+}
+
+export type EditApprovalCheckpointStatus = 'active' | 'consumed' | 'superseded'
+
+export type EditApprovalCheckpointRecord = {
+  id: string
+  scope: EditApprovalScope
+  flowId: string
+  flowVersion: number
+  stage: EditApprovalStage
+  targetStage: EditApprovalStage
+  selection: CheckpointSelection | null
+  stateDigest: string
+  status: EditApprovalCheckpointStatus
+  createdByUserId: string
+  createdAt: string
+  consumedByUserId: string | null
+  consumedAt: string | null
+  consumedFlowVersion: number | null
+  resumeCount: number
+  updatedAt: string
+}
+
+export type ResumeSummary = {
+  checkpointId: string
+  targetStage: EditApprovalStage
+  performedSteps: EditApprovalStage[]
+  idempotent: boolean
+  renderedCount: number
+  flowVersion: number
+}

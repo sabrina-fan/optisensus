@@ -184,6 +184,37 @@ export type EditApprovalSummary = {
   updatedByUserId: string
 }
 
+export type EditCheckpointSelection = {
+  slot?: EditLayoutSlot
+  frameIndices?: number[]
+}
+
+type EditApprovalCheckpointStatus = 'active' | 'consumed' | 'superseded'
+
+export type EditApprovalCheckpoint = {
+  checkpointId: string
+  flowVersion: number
+  stage: EditApprovalStage
+  targetStage: EditApprovalStage
+  selection: EditCheckpointSelection | null
+  status: EditApprovalCheckpointStatus
+  createdByUserId: string
+  createdAt: string
+  consumedByUserId: string | null
+  consumedAt: string | null
+  consumedFlowVersion: number | null
+  resumeCount: number
+}
+
+export type EditResumeSummary = {
+  checkpointId: string
+  targetStage: EditApprovalStage
+  performedSteps: EditApprovalStage[]
+  idempotent: boolean
+  renderedCount: number
+  flowVersion: number
+}
+
 export type EditApprovalDetail = EditApprovalSummary & {
   binding: EditBinding
   timeline: EditTimeline
@@ -198,6 +229,8 @@ export type EditApprovalDetail = EditApprovalSummary & {
   sample: EditRenderArtifact | null
   final: EditRenderArtifact | null
   events: EditApprovalEvent[]
+  paused?: boolean
+  checkpoint?: EditApprovalCheckpoint | null
 }
 
 export type EditSnapshotOption = {
@@ -251,4 +284,21 @@ export type ReviseEditFlowInput = {
   version: number
   animationSnapshotId?: string
   proposalId?: string
+}
+
+export type PauseEditApprovalInput = {
+  version: number
+  targetStage: EditApprovalStage
+  slot?: EditLayoutSlot
+  frameIndices?: number[]
+}
+
+export type ResumeEditApprovalInput = {
+  version: number
+  checkpointId?: string
+}
+
+export type ResumeEditApprovalOutcome = {
+  detail: EditApprovalDetail
+  resume: EditResumeSummary | null
 }

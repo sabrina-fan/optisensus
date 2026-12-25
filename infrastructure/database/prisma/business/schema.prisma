@@ -2334,6 +2334,7 @@ model ProjectEditApprovalFlow {
   annotations             ProjectEditAnnotation[]
   revisions               ProjectEditRevision[]
   patches                 ProjectEditPatch[]
+  checkpoints             ProjectEditApprovalCheckpoint[]
 
   @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_approval_flows_scope_created_idx")
   @@map("project_edit_approval_flows")
@@ -2363,6 +2364,121 @@ model ProjectEditApprovalEvent {
   @@index([flowId, createdAt, id], map: "project_edit_approval_events_flow_created_idx")
   @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_approval_events_scope_created_idx")
   @@map("project_edit_approval_events")
+  @@schema("business")
+}
+
+model ProjectEditApprovalCheckpoint {
+  id                  String   @id
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  projectId           String   @map("project_id")
+  flowId              String   @map("flow_id")
+  flowVersion         Int      @map("flow_version")
+  stage               String
+  targetStage         String   @map("target_stage")
+  selectionJson       Json?    @map("selection_json")
+  stateDigest         String   @map("state_digest")
+  status              String
+  createdByUserId     String   @map("created_by_user_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  consumedByUserId    String?  @map("consumed_by_user_id")
+  consumedAt          DateTime? @map("consumed_at")
+  consumedFlowVersion Int?     @map("consumed_flow_version")
+  resumeCount         Int      @default(0) @map("resume_count")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  flow                ProjectEditApprovalFlow @relation(fields: [flowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([flowId, createdAt, id], map: "project_edit_approval_checkpoints_flow_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, flowId, status], map: "project_edit_approval_checkpoints_scope_status_idx")
+  @@map("project_edit_approval_checkpoints")
+  @@schema("business")
+}
+
+model ProjectHistoryVersion {
+  id                  String   @id
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  projectId           String   @map("project_id")
+  versionNo           Int      @map("version_no")
+  title               String
+  styleName           String   @map("style_name")
+  category            String
+  fileName            String   @map("file_name")
+  sourceEditId        String   @map("source_edit_id")
+  sourceFlowVersion   Int      @map("source_flow_version")
+  sourceApprovalId    String?  @map("source_approval_id")
+  renderId            String   @map("render_id")
+  outputVersionId     String   @map("output_version_id")
+  outputSha256        String   @map("output_sha256")
+  outputBytes         BigInt   @map("output_bytes")
+  width               Int
+  height              Int
+  fps                 Int
+  frames              Int
+  durationSeconds     Float    @map("duration_seconds")
+  deletedAt           DateTime? @map("deleted_at")
+  deletedByUserId     String?  @map("deleted_by_user_id")
+  expiresAt           DateTime? @map("expires_at")
+  restoredAt          DateTime? @map("restored_at")
+  restoredByUserId    String?  @map("restored_by_user_id")
+  purgedAt            DateTime? @map("purged_at")
+  purgedByUserId      String?  @map("purged_by_user_id")
+  createdByUserId     String   @map("created_by_user_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  references          ProjectHistoryReference[]
+  accessGrants        ProjectHistoryAccessGrant[]
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, sourceEditId, renderId], map: "project_history_versions_source_key")
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, versionNo], map: "project_history_versions_version_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, deletedAt, createdAt], map: "project_history_versions_scope_deleted_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, expiresAt], map: "project_history_versions_scope_expires_idx")
+  @@map("project_history_versions")
+  @@schema("business")
+}
+
+model ProjectHistoryReference {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  historyId        String   @map("history_id")
+  holderId         String   @map("holder_id")
+  state            String
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  releasedByUserId String?  @map("released_by_user_id")
+  releasedAt       DateTime? @map("released_at")
+  history          ProjectHistoryVersion @relation(fields: [historyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([historyId, state], map: "project_history_references_history_state_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, historyId], map: "project_history_references_scope_history_idx")
+  @@map("project_history_references")
+  @@schema("business")
+}
+
+model ProjectHistoryAccessGrant {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  historyId        String   @map("history_id")
+  purpose          String
+  expiresAt        DateTime @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  revokedByUserId  String?  @map("revoked_by_user_id")
+  revokeReason     String?  @map("revoke_reason")
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  history          ProjectHistoryVersion @relation(fields: [historyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([historyId, revokedAt], map: "project_history_access_grants_history_revoked_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, historyId], map: "project_history_access_grants_scope_history_idx")
+  @@map("project_history_access_grants")
   @@schema("business")
 }
 

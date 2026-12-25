@@ -1,4 +1,7 @@
 import type {
+  CheckpointSelection,
+  EditApprovalCheckpointRecord,
+  EditApprovalCheckpointStatus,
   EditApprovalEventDraft,
   EditApprovalEventRecord,
   EditApprovalFlowRecord,
@@ -40,6 +43,12 @@ function isoValue(value: unknown, field: string): string {
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'string') return value
   throw new Error(`审批记录缺少 ${field}`)
+}
+
+function optionalIso(row: Row, field: string): string | null {
+  const value = row[field]
+  if (value === null || value === undefined) return null
+  return isoValue(value, field)
 }
 
 function integerValue(row: Row, field: string): number {
@@ -159,5 +168,78 @@ export function editApprovalEventRow(
     finalRenderId: draft.finalRenderId,
     detailJson: draft.detail,
     createdAt: new Date(draft.createdAt),
+  }
+}
+
+const CHECKPOINT_STATUSES: readonly EditApprovalCheckpointStatus[] = ['active', 'consumed', 'superseded']
+
+function checkpointSelectionOf(value: unknown): CheckpointSelection | null {
+  if (value === null || value === undefined) return null
+  const row = objectValue(value, 'selectionJson')
+  const result: CheckpointSelection = {}
+  if (row.slot !== undefined) {
+    result.slot = enumValue(row.slot, ['A', 'B', 'C'] as const, '检查点排版选择无效')
+  }
+  if (row.frameIndices !== undefined) {
+    if (!Array.isArray(row.frameIndices)) throw new Error('检查点关键帧选择无效')
+    const indices = row.frameIndices.map((entry) => {
+      if (typeof entry !== 'number' || !Number.isSafeInteger(entry) || entry < 0) {
+        throw new Error('检查点关键帧选择无效')
+      }
+      return entry
+    })
+    result.frameIndices = indices
+  }
+  return result
+}
+
+export function editApprovalCheckpointRecord(row: Row): EditApprovalCheckpointRecord {
+  return {
+    id: textValue(row, 'id'),
+    scope: scopeOf(row),
+    flowId: textValue(row, 'flowId'),
+    flowVersion: integerValue(row, 'flowVersion'),
+    stage: enumValue(row.stage, STAGES, '检查点阶段无效'),
+    targetStage: enumValue(row.targetStage, STAGES, '检查点目标阶段无效'),
+    selection: checkpointSelectionOf(row.selectionJson),
+    stateDigest: textValue(row, 'stateDigest'),
+    status: enumValue(row.status, CHECKPOINT_STATUSES, '检查点状态无效'),
+    createdByUserId: textValue(row, 'createdByUserId'),
+    createdAt: isoValue(row.createdAt, 'createdAt'),
+    consumedByUserId: optionalText(row, 'consumedByUserId'),
+    consumedAt: optionalIso(row, 'consumedAt'),
+    consumedFlowVersion: optionalInteger(row, 'consumedFlowVersion'),
+    resumeCount: integerValue(row, 'resumeCount'),
+    updatedAt: isoValue(row.updatedAt, 'updatedAt'),
+  }
+}
+
+function optionalInteger(row: Row, field: string): number | null {
+  const value = row[field]
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new Error(`审批记录缺少 ${field}`)
+  }
+  return value
+}
+
+export function editApprovalCheckpointCreateRow(record: EditApprovalCheckpointRecord): Row {
+  return {
+    id: record.id,
+    ...scopeColumns(record.scope),
+    flowId: record.flowId,
+    flowVersion: record.flowVersion,
+    stage: record.stage,
+    targetStage: record.targetStage,
+    selectionJson: record.selection,
+    stateDigest: record.stateDigest,
+    status: record.status,
+    createdByUserId: record.createdByUserId,
+    createdAt: new Date(record.createdAt),
+    consumedByUserId: record.consumedByUserId,
+    consumedAt: record.consumedAt === null ? null : new Date(record.consumedAt),
+    consumedFlowVersion: record.consumedFlowVersion,
+    resumeCount: record.resumeCount,
+    updatedAt: new Date(record.updatedAt),
   }
 }

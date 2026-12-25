@@ -1,4 +1,5 @@
 import type {
+  EditApprovalCheckpoint,
   EditApprovalDetail,
   EditApprovalEvent,
   EditApprovalOptions,
@@ -119,6 +120,59 @@ export function canSubmitSample(detail: EditApprovalDetail): boolean {
 
 export function canRevoke(detail: EditApprovalDetail): boolean {
   return detail.approvals.some((entry) => entry.status === 'active')
+}
+
+type PauseStateView = {
+  paused?: boolean
+  checkpoint?: Pick<EditApprovalCheckpoint, 'status'> | null
+}
+
+export function canPauseDetail(detail: PauseStateView): boolean {
+  return detail.paused !== true
+}
+
+export function canResumeDetail(detail: PauseStateView): boolean {
+  return detail.paused === true && detail.checkpoint?.status === 'active'
+}
+
+export function pauseTargetOptions(stage: EditApprovalStage): EditApprovalStage[] {
+  if (stage === 'screenshots') return ['screenshots', 'sample', 'final']
+  if (stage === 'sample') return ['sample', 'final']
+  return ['final']
+}
+
+export function resumeSummaryText(
+  targetStage: EditApprovalStage,
+  performedSteps: EditApprovalStage[],
+  idempotent: boolean,
+): string {
+  if (performedSteps.length === 0) {
+    return idempotent
+      ? `检查点已恢复，当前到${editStageLabel(targetStage)}，无需重复渲染或计费。`
+      : `检查点已恢复，当前到${editStageLabel(targetStage)}，没有未完成的步骤。`
+  }
+  const labels: Record<EditApprovalStage, string> = {
+    screenshots: '重新确认截图并生成样片',
+    sample: '确认样片并生成成片',
+    final: '完成成片',
+  }
+  const steps = performedSteps.map((step) => labels[step]).join('、')
+  return `已从检查点继续执行：${steps}，当前到${editStageLabel(targetStage)}。`
+}
+
+function checkpointSelectionLabel(selection: EditApprovalCheckpoint['selection']): string {
+  if (!selection) return '无额外选择'
+  if (selection.slot) return `排版 ${selection.slot}`
+  if (selection.frameIndices && selection.frameIndices.length > 0) {
+    return `关键帧 ${selection.frameIndices.map((index) => index + 1).join('、')}`
+  }
+  return '无额外选择'
+}
+
+export function checkpointSummaryText(detail: EditApprovalDetail): string {
+  const checkpoint = detail.checkpoint
+  if (!checkpoint) return '当前没有保存的暂停检查点。'
+  return `检查点已保存：v${checkpoint.flowVersion} · ${editStageLabel(checkpoint.stage)} → 目标${editStageLabel(checkpoint.targetStage)} · ${checkpointSelectionLabel(checkpoint.selection)}`
 }
 
 export function defaultCreateSelection(options: EditApprovalOptions): {

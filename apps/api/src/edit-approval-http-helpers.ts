@@ -11,9 +11,9 @@ export function flowSnapshotOf(record: EditApprovalFlowRecord): EditFlowSnapshot
   return { stage: record.stage, version: record.version, state: record.state }
 }
 
-function editedRecord(
+export function editedRecord(
   record: EditApprovalFlowRecord,
-  result: EditActionResult,
+  result: Pick<EditActionResult, 'flow'>,
   actorUserId: string,
   now: string,
 ): EditApprovalFlowRecord {

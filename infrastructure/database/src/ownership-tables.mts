@@ -7,6 +7,7 @@ import { SOUND_OWNERSHIP } from './sound-ownership.mts'
 import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { EDIT_APPROVAL_OWNERSHIP } from './edit-approval-ownership.mts'
 import { EDIT_REVISION_OWNERSHIP } from './edit-revision-ownership.mts'
+import { PROJECT_HISTORY_OWNERSHIP } from './project-history-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
 import { MANUSCRIPT_OWNERSHIP } from './manuscript-ownership.mts'
 import { SCRIPT_VIDEO_OWNERSHIP } from './script-video-ownership.mts'
@@ -341,6 +342,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...REFERENCE_OWNERSHIP,
   ...EDIT_APPROVAL_OWNERSHIP,
   ...EDIT_REVISION_OWNERSHIP,
+  ...PROJECT_HISTORY_OWNERSHIP,
   ...SCRIPT_PAIRING_OWNERSHIP,
   ...MANUSCRIPT_OWNERSHIP,
   ...SCRIPT_VIDEO_OWNERSHIP,

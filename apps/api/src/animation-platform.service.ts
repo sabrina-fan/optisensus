@@ -213,6 +213,10 @@ export class AnimationPlatformService {
     await this.client().acquireHold(caller, versionId, holderId)
   }
 
+  async releaseOutputHold(caller: PlatformCaller, versionId: string, holderId: string): Promise<void> {
+    await this.client().releaseHold(caller, versionId, holderId)
+  }
+
   async playback(caller: PlatformCaller, versionId: string): Promise<AnimationPlayback> {
     const grant = await this.client().issueReadGrant(caller, versionId, 'preview')
     if (!validReadGrant(grant, versionId, 'preview')) invalidPlatformResponse()

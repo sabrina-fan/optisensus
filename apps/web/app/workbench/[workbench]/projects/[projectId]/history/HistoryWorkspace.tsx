@@ -1,0 +1,213 @@
+'use client'
+
+import { FormMessage } from '@optisensus/ui'
+import { projectHistoryBasePath } from '../../../../../../lib/project-history-client.ts'
+import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
+import { HistoryDeleteDialog } from './HistoryDeleteDialog.tsx'
+import { HistoryDetailPanel } from './HistoryDetailPanel.tsx'
+import { HistoryEntryCard, type HistoryEntryHandlers } from './HistoryEntryCard.tsx'
+import { HistorySearchBar } from './HistorySearchBar.tsx'
+import { useHistoryWorkspace, type HistoryWorkspaceState } from './use-history-workspace.ts'
+import styles from './history.module.css'
+
+function WorkspaceMessages({ state, canWrite }: { state: HistoryWorkspaceState; canWrite: boolean }) {
+  return (
+    <>
+      {state.error ? (
+        <FormMessage kind="error" testId="history-error">
+          {state.error}
+        </FormMessage>
+      ) : null}
+      {state.notice ? (
+        <FormMessage kind="success" testId="history-notice">
+          {state.notice}
+        </FormMessage>
+      ) : null}
+      {state.restoreSummary ? (
+        <FormMessage kind="success" testId="history-restore-summary">
+          {state.restoreSummary.text}
+        </FormMessage>
+      ) : null}
+      {!canWrite ? (
+        <p className={styles.readonlyNote} data-testid="history-readonly-note">
+          当前账号为只读成员：可查看历史版本、预览和下载链接，不能设为参考、删除、恢复或释放引用。
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function Pagination({
+  list,
+  loading,
+  onPrev,
+  onNext,
+}: {
+  list: ProjectHistoryList | null
+  loading: boolean
+  onPrev: () => void
+  onNext: () => void
+}) {
+  if (!list || (list.offset === 0 && list.nextOffset === null)) return null
+  return (
+    <div className={styles.actions} data-testid="history-pagination">
+      <button
+        type="button"
+        className="os-button os-button--ghost"
+        data-testid="history-prev-page"
+        disabled={loading || list.offset === 0}
+        onClick={onPrev}
+      >
+        上一页
+      </button>
+      <span className={styles.hint}>
+        当前显示第 {list.offset + 1}–{list.offset + list.entries.length} 条，共 {list.total} 条
+      </span>
+      <button
+        type="button"
+        className="os-button os-button--ghost"
+        data-testid="history-next-page"
+        disabled={loading || list.nextOffset === null}
+        onClick={onNext}
+      >
+        下一页
+      </button>
+    </div>
+  )
+}
+
+function HistoryListBody({
+  state,
+  now,
+  canWrite,
+  handlers,
+}: {
+  state: HistoryWorkspaceState
+  now: Date
+  canWrite: boolean
+  handlers: HistoryEntryHandlers
+}) {
+  if (state.loadingList && !state.list) {
+    return (
+      <p className={styles.note} data-testid="history-loading">
+        正在加载历史成片版本…
+      </p>
+    )
+  }
+  if (!state.list || state.list.entries.length === 0) {
+    return (
+      <p className={styles.note} data-testid="history-empty">
+        {state.query.deleted
+          ? '回收区暂无已删除的历史成片。'
+          : '暂无匹配的历史成片。成片确认后会按版本归档到历史列表。'}
+      </p>
+    )
+  }
+  return (
+    <div className={styles.list}>
+      {state.list.entries.map((entry) => (
+        <HistoryEntryCard
+          key={entry.historyId}
+          entry={entry}
+          now={now}
+          access={state.accessByHistory[entry.historyId]}
+          busy={state.busy}
+          canWrite={canWrite}
+          selected={state.selectedId === entry.historyId}
+          handlers={handlers}
+        />
+      ))}
+      <Pagination
+        list={state.list}
+        loading={state.loadingList}
+        onPrev={state.goPrevPage}
+        onNext={state.goNextPage}
+      />
+    </div>
+  )
+}
+
+function HistoryListPanel({
+  state,
+  now,
+  canWrite,
+  handlers,
+}: {
+  state: HistoryWorkspaceState
+  now: Date
+  canWrite: boolean
+  handlers: HistoryEntryHandlers
+}) {
+  return (
+    <section className={styles.panel} data-testid="history-list-panel">
+      <div className={styles.panelHead}>
+        <div>
+          <p className={styles.eyebrow}>{state.query.deleted ? '已删除回收区' : '历史成片版本'}</p>
+          <h2>版本列表</h2>
+        </div>
+        <span className={styles.badge} data-testid="history-total">
+          {state.list?.total ?? 0} 个版本
+        </span>
+      </div>
+      <HistoryListBody state={state} now={now} canWrite={canWrite} handlers={handlers} />
+    </section>
+  )
+}
+
+function buildHandlers(state: HistoryWorkspaceState): HistoryEntryHandlers {
+  return {
+    onSelect: (historyId) => void state.select(historyId),
+    onCreateAccess: (historyId, purpose) => void state.createAccess(historyId, purpose),
+    onAddReference: (historyId) => void state.addReference(historyId),
+    onRequestDelete: state.requestDelete,
+    onRestore: (historyId) => void state.restore(historyId),
+  }
+}
+
+export function HistoryWorkspace({
+  workspaceId,
+  projectId,
+  canWrite,
+}: {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}) {
+  const base = projectHistoryBasePath(workspaceId, projectId)
+  const state = useHistoryWorkspace(base)
+  const now = new Date()
+  const handlers = buildHandlers(state)
+  return (
+    <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
+      <WorkspaceMessages state={state} canWrite={canWrite} />
+      <HistorySearchBar
+        list={state.list}
+        applied={{ query: state.query.query, version: state.query.version, deleted: state.query.deleted }}
+        busy={state.busy !== null}
+        onSearch={state.search}
+        onDeleted={state.setDeleted}
+      />
+      <div className={styles.columns}>
+        <HistoryListPanel state={state} now={now} canWrite={canWrite} handlers={handlers} />
+        <HistoryDetailPanel
+          detail={state.detail}
+          loading={state.loadingDetail}
+          now={now}
+          busy={state.busy}
+          canWrite={canWrite}
+          onRelease={(referenceId) => {
+            if (state.detail) void state.releaseReference(state.detail.historyId, referenceId)
+          }}
+        />
+      </div>
+      {state.deleteTarget ? (
+        <HistoryDeleteDialog
+          target={state.deleteTarget}
+          busy={state.busy}
+          onCancel={state.cancelDelete}
+          onConfirm={() => void state.confirmDelete()}
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import {
+  editApprovalCheckpointCreateRow,
+  editApprovalCheckpointRecord,
   editApprovalEventRecord,
   editApprovalEventRow,
   editApprovalFlowRecord,
   editApprovalFlowRow,
 } from './edit-approval/records.js'
 import type {
+  CheckpointSelection,
+  EditApprovalCheckpointRecord,
   EditApprovalEventDraft,
   EditApprovalEventRecord,
   EditApprovalFlowRecord,
@@ -32,6 +36,34 @@ type EditApprovalSaveResult =
   | { kind: 'stale'; currentVersion: number }
   | { kind: 'not_found' }
 
+type EditApprovalResumeInput = {
+  scope: EditApprovalScope
+  expectedVersion: number
+  record: EditApprovalFlowRecord
+  events: EditApprovalEventDraft[]
+  checkpoint: {
+    id: string
+    consumedByUserId: string
+    consumedAt: string
+    updatedAt: string
+  }
+}
+
+type EditApprovalResumeResult =
+  | { kind: 'saved'; record: EditApprovalFlowRecord; events: EditApprovalEventRecord[] }
+  | { kind: 'stale'; currentVersion: number }
+  | { kind: 'not_found' }
+  | { kind: 'checkpoint_conflict' }
+
+type EditApprovalCheckpointUpdate = {
+  scope: EditApprovalScope
+  id: string
+  targetStage: EditApprovalFlowRecord['stage']
+  selection: CheckpointSelection | null
+  stateDigest: string
+  updatedAt: string
+}
+
 export type EditApprovalStore = {
   createFlow(input: EditApprovalCreateInput): Promise<{
     record: EditApprovalFlowRecord
@@ -41,6 +73,19 @@ export type EditApprovalStore = {
   findFlow(scope: EditApprovalScope, id: string): Promise<EditApprovalFlowRecord | null>
   listEvents(scope: EditApprovalScope, flowId: string): Promise<EditApprovalEventRecord[]>
   saveFlow(input: EditApprovalSaveInput): Promise<EditApprovalSaveResult>
+  findActiveCheckpoint(scope: EditApprovalScope, flowId: string): Promise<EditApprovalCheckpointRecord | null>
+  findCheckpoint(
+    scope: EditApprovalScope,
+    flowId: string,
+    checkpointId: string,
+  ): Promise<EditApprovalCheckpointRecord | null>
+  findLatestConsumedCheckpoint(
+    scope: EditApprovalScope,
+    flowId: string,
+  ): Promise<EditApprovalCheckpointRecord | null>
+  createCheckpoint(record: EditApprovalCheckpointRecord): Promise<EditApprovalCheckpointRecord>
+  updateActiveCheckpoint(input: EditApprovalCheckpointUpdate): Promise<EditApprovalCheckpointRecord | null>
+  resumeFlow(input: EditApprovalResumeInput): Promise<EditApprovalResumeResult>
   disconnect(): Promise<void>
 }
 
@@ -134,6 +179,89 @@ async function saveFlow(
   return outcome
 }
 
+class CheckpointConflictError extends Error {
+  override readonly name = 'CheckpointConflictError'
+}
+
+async function resumeFlow(
+  client: ConnectedBusinessClient,
+  input: EditApprovalResumeInput,
+): Promise<EditApprovalResumeResult> {
+  const scope = checkedScope(input.scope)
+  if (input.record.scope.workbench !== scope.workbench) throw new Error('审批数据范围无效')
+  const record = { ...input.record, scope }
+  try {
+    const outcome = await client.$transaction(async (tx) => {
+      const updated = await tx.projectEditApprovalFlow.updateMany({
+        where: { ...scopeWhere(scope), id: record.id, version: input.expectedVersion },
+        data: flowUpdateData(record),
+      })
+      if (updated.count !== 1) {
+        const existing = await tx.projectEditApprovalFlow.findFirst({
+          where: { ...scopeWhere(scope), id: record.id },
+        })
+        return existing
+          ? ({ kind: 'stale', currentVersion: oldVersionOf(existing) } as const)
+          : ({ kind: 'not_found' } as const)
+      }
+      const eventRows: EditApprovalEventRecord[] = []
+      for (const draft of input.events) {
+        const row = await tx.projectEditApprovalEvent.create({
+          data: eventRowFor(scope, record.id, draft),
+        })
+        eventRows.push(editApprovalEventRecord(row))
+      }
+      const checkpointRows = await tx.projectEditApprovalCheckpoint.updateMany({
+        where: {
+          ...scopeWhere(scope),
+          id: input.checkpoint.id,
+          flowId: record.id,
+          status: 'active',
+        },
+        data: {
+          status: 'consumed',
+          consumedByUserId: input.checkpoint.consumedByUserId,
+          consumedAt: new Date(input.checkpoint.consumedAt),
+          consumedFlowVersion: record.version,
+          resumeCount: { increment: 1 },
+          updatedAt: new Date(input.checkpoint.updatedAt),
+        },
+      })
+      if (checkpointRows.count !== 1) throw new CheckpointConflictError()
+      return { kind: 'saved', record, events: eventRows } as const
+    })
+    return outcome
+  } catch (error) {
+    if (error instanceof CheckpointConflictError) return { kind: 'checkpoint_conflict' }
+    throw error
+  }
+}
+
+function checkpointScopeWhere(scope: EditApprovalScope, flowId: string): Row {
+  return { ...scopeWhere(checkedScope(scope)), flowId }
+}
+
+async function updateActiveCheckpoint(
+  client: ConnectedBusinessClient,
+  input: EditApprovalCheckpointUpdate,
+): Promise<EditApprovalCheckpointRecord | null> {
+  const scope = checkedScope(input.scope)
+  const updated = await client.projectEditApprovalCheckpoint.updateMany({
+    where: { ...scopeWhere(scope), id: input.id, status: 'active' },
+    data: {
+      targetStage: input.targetStage,
+      selectionJson: input.selection,
+      stateDigest: input.stateDigest,
+      updatedAt: new Date(input.updatedAt),
+    },
+  })
+  if (updated.count !== 1) return null
+  const row = await client.projectEditApprovalCheckpoint.findFirst({
+    where: { ...scopeWhere(scope), id: input.id },
+  })
+  return row ? editApprovalCheckpointRecord(row) : null
+}
+
 export async function connectEditApprovalStore(projectUrl: string): Promise<EditApprovalStore> {
   const client = await connectGeneratedClient('business', projectUrl)
   return {
@@ -159,6 +287,35 @@ export async function connectEditApprovalStore(projectUrl: string): Promise<Edit
       return rows.map(editApprovalEventRecord)
     },
     saveFlow: (input) => saveFlow(client, input),
+    async findActiveCheckpoint(scope, flowId) {
+      const row = await client.projectEditApprovalCheckpoint.findFirst({
+        where: { ...checkpointScopeWhere(scope, flowId), status: 'active' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })
+      return row ? editApprovalCheckpointRecord(row) : null
+    },
+    async findCheckpoint(scope, flowId, checkpointId) {
+      const row = await client.projectEditApprovalCheckpoint.findFirst({
+        where: { ...checkpointScopeWhere(scope, flowId), id: checkpointId },
+      })
+      return row ? editApprovalCheckpointRecord(row) : null
+    },
+    async findLatestConsumedCheckpoint(scope, flowId) {
+      const row = await client.projectEditApprovalCheckpoint.findFirst({
+        where: { ...checkpointScopeWhere(scope, flowId), status: 'consumed' },
+        orderBy: [{ consumedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      })
+      return row ? editApprovalCheckpointRecord(row) : null
+    },
+    async createCheckpoint(record) {
+      const scoped = { ...record, scope: checkedScope(record.scope) }
+      const row = await client.projectEditApprovalCheckpoint.create({
+        data: editApprovalCheckpointCreateRow(scoped),
+      })
+      return editApprovalCheckpointRecord(row)
+    },
+    updateActiveCheckpoint: (input) => updateActiveCheckpoint(client, input),
+    resumeFlow: (input) => resumeFlow(client, input),
     async disconnect() {
       await client.$disconnect()
     },

@@ -3,6 +3,7 @@ import {
   parseEditApprovalDetailPayload,
   parseEditApprovalFlowListPayload,
   parseEditApprovalOptionsPayload,
+  parseEditApprovalResumeSummary,
 } from './edit-approval-parsers.ts'
 import type {
   ApproveScreenshotsInput,
@@ -10,7 +11,11 @@ import type {
   EditApprovalDetail,
   EditApprovalOptions,
   EditApprovalSummary,
+  EditResumeSummary,
+  PauseEditApprovalInput,
   RejectEditStageInput,
+  ResumeEditApprovalInput,
+  ResumeEditApprovalOutcome,
   ReviseEditFlowInput,
   RevokeEditApprovalInput,
 } from './edit-approval-types.ts'
@@ -206,6 +211,50 @@ export function reviseEditFlow(
     ...(input.proposalId === undefined ? {} : { proposalId: input.proposalId }),
   }
   return actionOf(base, editId, 'revise', body, '更换版本失败')
+}
+
+export function pauseEditApproval(
+  base: string,
+  editId: string,
+  input: PauseEditApprovalInput,
+): Promise<EditApprovalDetail> {
+  const body = {
+    version: input.version,
+    targetStage: input.targetStage,
+    ...(input.slot === undefined ? {} : { slot: input.slot }),
+    ...(input.frameIndices === undefined ? {} : { frameIndices: input.frameIndices }),
+  }
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(editId)}/pause`,
+      jsonInit('POST', body),
+      '保存暂停检查点失败',
+    ),
+    parseEditApprovalDetailPayload,
+    '审批流程响应异常',
+  )
+}
+
+export async function resumeEditApproval(
+  base: string,
+  editId: string,
+  input: ResumeEditApprovalInput,
+): Promise<ResumeEditApprovalOutcome & { resume: EditResumeSummary }> {
+  const body = {
+    version: input.version,
+    ...(input.checkpointId === undefined ? {} : { checkpointId: input.checkpointId }),
+  }
+  const payload = await requestObject(
+    `${base}/${encodeURIComponent(editId)}/resume`,
+    jsonInit('POST', body),
+    '继续执行失败',
+  )
+  const detail = parseEditApprovalDetailPayload(payload)
+  const resume = parseEditApprovalResumeSummary(payload.resume)
+  if (!detail || !resume) {
+    throw new EditApprovalApiError('EDIT_APPROVAL_RESPONSE_INVALID', '审批流程响应异常', 200)
+  }
+  return { detail, resume }
 }
 
 export function editApprovalErrorText(cause: unknown, fallback: string): string {

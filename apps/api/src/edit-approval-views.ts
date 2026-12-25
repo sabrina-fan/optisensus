@@ -3,6 +3,7 @@ import { frameCandidateOf } from './edit-approval/candidates.js'
 import type { EditPlaybackBundle } from './edit-approval-render.service.js'
 import type {
   ApprovalRecord,
+  EditApprovalCheckpointRecord,
   EditApprovalEventRecord,
   EditApprovalFlowRecord,
   EditCandidate,
@@ -165,10 +166,29 @@ export function flowSummaryView(record: EditApprovalFlowRecord): Record<string, 
   }
 }
 
+function checkpointView(checkpoint: EditApprovalCheckpointRecord | null): Record<string, unknown> | null {
+  if (!checkpoint) return null
+  return {
+    checkpointId: checkpoint.id,
+    flowVersion: checkpoint.flowVersion,
+    stage: checkpoint.stage,
+    targetStage: checkpoint.targetStage,
+    selection: checkpoint.selection,
+    status: checkpoint.status,
+    createdByUserId: checkpoint.createdByUserId,
+    createdAt: checkpoint.createdAt,
+    consumedByUserId: checkpoint.consumedByUserId,
+    consumedAt: checkpoint.consumedAt,
+    consumedFlowVersion: checkpoint.consumedFlowVersion,
+    resumeCount: checkpoint.resumeCount,
+  }
+}
+
 export function flowDetailView(
   record: EditApprovalFlowRecord,
   events: EditApprovalEventRecord[],
   playbacks: EditPlaybackBundle,
+  activeCheckpoint: EditApprovalCheckpointRecord | null = null,
 ): Record<string, unknown> {
   const state = record.state
   return {
@@ -195,6 +215,8 @@ export function flowDetailView(
     approvals: state.approvals.map(approvalView),
     sample: state.sample ? artifactView(state.sample, playbacks.sample) : null,
     final: state.final ? artifactView(state.final, playbacks.final) : null,
+    paused: activeCheckpoint?.status === 'active',
+    checkpoint: checkpointView(activeCheckpoint),
     events: events.map(eventView),
   }
 }

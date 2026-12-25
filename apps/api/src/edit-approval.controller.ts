@@ -72,4 +72,18 @@ export class EditApprovalController {
       this.edits.revoke(routeOf(request), routeParam(request, 'editId'), request.body),
     )
   }
+
+  @Post(`${base}/:editId/pause`)
+  pause(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'edit_approval.request_failed', () =>
+      this.edits.pause(routeOf(request), routeParam(request, 'editId'), request.body),
+    )
+  }
+
+  @Post(`${base}/:editId/resume`)
+  resume(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'edit_approval.request_failed', () =>
+      this.edits.resume(routeOf(request), routeParam(request, 'editId'), request.body),
+    )
+  }
 }
