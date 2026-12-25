@@ -8,6 +8,7 @@ const JM_TAIL_FRAME_MIN_WIDTH = 720
 const JM_TAIL_FRAME_MIN_HEIGHT = 1280
 export const JM_TAIL_FRAME_MAX_BYTES = 32 * 1024 * 1024
 export const JM_TAIL_FRAME_CONTENT_TYPE = 'image/png' as const
+export const JM_TAIL_FRAME_POLICY_VERSION = 1 as const
 const MAX_TAIL_EVENTS = 20
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -101,8 +102,16 @@ export function tailFramePolicyFingerprint(input: {
       state: 'active',
       authorized: true,
     },
-    recipe: { id: 'tail-frame-v1', contentType: JM_TAIL_FRAME_CONTENT_TYPE },
+    recipe: {
+      id: 'tail-frame-v1',
+      version: JM_TAIL_FRAME_POLICY_VERSION,
+      contentType: JM_TAIL_FRAME_CONTENT_TYPE,
+    },
   })
+}
+
+function hasPolicyFingerprint(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 }
 
 export function isTailCacheValid(
@@ -112,7 +121,10 @@ export function isTailCacheValid(
 ): boolean {
   const cache = state?.cache
   if (!cache || !source) return false
-  const policyMatches = policyFingerprint === undefined || cache.policyFingerprint === policyFingerprint
+  const policyMatches =
+    cache.policyVersion === JM_TAIL_FRAME_POLICY_VERSION &&
+    hasPolicyFingerprint(cache.policyFingerprint) &&
+    (policyFingerprint === undefined || cache.policyFingerprint === policyFingerprint)
   return (
     matchesTailSource(cache, source) &&
     hasValidTailDimensions(cache, source) &&

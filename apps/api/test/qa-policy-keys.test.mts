@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { previewScopeHash } from '../src/asset-preview-cache.ts'
 import { wardrobeCacheKey } from '../src/jm/reference-policy-base.ts'
-import { isTailCacheValid } from '../src/jm/tail-frame.ts'
+import { isTailCacheValid, tailFrameView } from '../src/jm/tail-frame.ts'
 import type { JmFirstSegmentSource, JmTailFrameState } from '../src/jm/types.ts'
 
 test('预览缓存范围纳入工作台与项目，任一变化产生不同范围哈希', () => {
@@ -33,7 +33,10 @@ test('服装提取缓存键纳入工作台与策略指纹并保持版本前缀',
   assert.notEqual(key, wardrobeCacheKey({ ...base, scope }))
 })
 
-function tailFixture(policyFingerprint?: string): {
+function tailFixture(
+  policyFingerprint?: string,
+  policyVersion?: number,
+): {
   source: JmFirstSegmentSource
   state: JmTailFrameState
 } {
@@ -64,6 +67,7 @@ function tailFixture(policyFingerprint?: string): {
     actualTimeBaseNumerator: 1,
     actualTimeBaseDenominator: 25,
     ...(policyFingerprint === undefined ? {} : { policyFingerprint }),
+    ...(policyVersion === undefined ? {} : { policyVersion }),
   }
   const state = {
     source,
@@ -76,10 +80,16 @@ function tailFixture(policyFingerprint?: string): {
 }
 
 test('尾帧缓存要求策略指纹一致，旧缓存缺少指纹时按失效处理', () => {
-  const valid = tailFixture('f'.repeat(64))
+  const valid = tailFixture('f'.repeat(64), 1)
   const legacy = tailFixture()
+  const oldPolicy = tailFixture('f'.repeat(64), 0)
+  assert.equal(tailFrameView(valid.state).cache_ready, true)
+  assert.equal(tailFrameView(legacy.state).cache_ready, false)
+  assert.equal(tailFrameView(oldPolicy.state).cache_ready, false)
   assert.equal(isTailCacheValid(valid.state, valid.source, 'f'.repeat(64)), true)
+  assert.equal(isTailCacheValid(valid.state, valid.source), true)
   assert.equal(isTailCacheValid(valid.state, valid.source, 'e'.repeat(64)), false)
   assert.equal(isTailCacheValid(legacy.state, valid.source, 'f'.repeat(64)), false)
-  assert.equal(isTailCacheValid(legacy.state, valid.source), true)
+  assert.equal(isTailCacheValid(legacy.state, valid.source), false)
+  assert.equal(isTailCacheValid(oldPolicy.state, valid.source), false)
 })

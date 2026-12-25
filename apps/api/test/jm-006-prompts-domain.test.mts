@@ -339,6 +339,8 @@ function sampleTailFrameFixture(): {
       actualPts: 149,
       actualTimeBaseNumerator: 1,
       actualTimeBaseDenominator: 25,
+      policyVersion: 1,
+      policyFingerprint: 'f'.repeat(64),
     },
     invalidatedAt: null,
     invalidationReason: null,

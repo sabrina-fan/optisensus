@@ -13,5 +13,6 @@ export type JmTailFrameCache = {
   actualPts: number
   actualTimeBaseNumerator: number
   actualTimeBaseDenominator: number
+  policyVersion: number
   policyFingerprint?: string
 }

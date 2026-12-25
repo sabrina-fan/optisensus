@@ -21,6 +21,7 @@ import {
   tailFramePolicyFingerprint,
   JM_TAIL_FRAME_CONTENT_TYPE,
   JM_TAIL_FRAME_MAX_BYTES,
+  JM_TAIL_FRAME_POLICY_VERSION,
   tailFrameView,
   validatePngHeader,
   type JmTailFrameView,
@@ -212,6 +213,7 @@ function buildNextTailState(
     actualPts: result.output.actual.pts,
     actualTimeBaseNumerator: result.output.actual.timeBaseNumerator,
     actualTimeBaseDenominator: result.output.actual.timeBaseDenominator,
+    policyVersion: JM_TAIL_FRAME_POLICY_VERSION,
     policyFingerprint,
   }
   return {

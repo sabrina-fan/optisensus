@@ -217,3 +217,10 @@
 4. 真实费用口径、计量与留存期限未完整暴露，无法核对账单与留存。
 5. 三工作台逐台人工交互/漏报误报复核缺失；OCR 前 3 轮空结果差异、实时转写 `unconfirmedRanges`/`finalPackage` 语义仍待后续确认。
 6. 本轮无 UI 改动，无截图；上述外部项需主线程另行取得授权并留存证据后再更新验收结论。
+
+### 10.6 主仓合并后补强：尾帧视图策略版本
+
+- **背景**：合并复核发现 `tailFrameView` 在未传期望指纹时仍会把缺少 `policyFingerprint` 的旧尾帧缓存标成 `cache_ready=true`，与提取、生成和读取授权路径的严格校验不一致。
+- **修复**：尾帧缓存写入 `policyVersion=1`，`isTailCacheValid` 统一要求当前版本与有效 64 位策略指纹；`tailFrameView` 及所有严格提取路径因此不会把旧缓存展示为可用。
+- **复跑**：`qa-policy-keys` 与 `jm-006-prompts-domain` 15/15 通过；`qa-policy-jm-http` 与 `jm-010-generation-http` 16/16 通过；`pnpm --filter @optisensus/api build` 通过。
+- **结果**：本地代码缺口进一步收窄；§10.5 所列外部阻断项保持不变，QA-AI 仍为 `in-progress`。
