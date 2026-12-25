@@ -12,6 +12,12 @@ import { SoundRenderService } from './sound-render.service.js'
 import { ReferenceController } from './reference.controller.js'
 import { ReferenceContextService } from './reference-context.service.js'
 import { ReferenceDatabaseService } from './reference-database.service.js'
+import { EditApprovalController } from './edit-approval.controller.js'
+import { EditApprovalBindingService } from './edit-approval-binding.service.js'
+import { EditApprovalContextService } from './edit-approval-context.service.js'
+import { EditApprovalDatabaseService } from './edit-approval-database.service.js'
+import { EditApprovalHttpService } from './edit-approval-http.service.js'
+import { EditApprovalRenderService } from './edit-approval-render.service.js'
 import { ReferenceHttpService } from './reference-http.service.js'
 import { ReferenceModelService } from './reference-model.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
@@ -175,6 +181,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     AnimationController,
     SoundController,
     ReferenceController,
+    EditApprovalController,
     ScriptPairingController,
   ],
   providers: [
@@ -249,6 +256,11 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ModelConfigService,
     SpeechGatewayService,
     AnimationDatabaseService,
+    EditApprovalDatabaseService,
+    EditApprovalContextService,
+    EditApprovalBindingService,
+    EditApprovalRenderService,
+    EditApprovalHttpService,
     AnimationContextService,
     AnimationPlatformService,
     SandboxAnimationRenderer,

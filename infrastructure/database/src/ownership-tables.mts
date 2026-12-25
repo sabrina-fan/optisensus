@@ -4,6 +4,7 @@ import { CANVAS_OWNERSHIP } from './canvas-ownership.mts'
 import { PROJECT_EDITING_OWNERSHIP } from './editor-delivery-ownership.mts'
 import { SOUND_OWNERSHIP } from './sound-ownership.mts'
 import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
+import { EDIT_APPROVAL_OWNERSHIP } from './edit-approval-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
 import { MANUSCRIPT_OWNERSHIP } from './manuscript-ownership.mts'
 import { LIBRARY_OWNERSHIP } from './library-ownership.mts'
@@ -379,6 +380,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...ANIMATION_OWNERSHIP,
   ...SOUND_OWNERSHIP,
   ...REFERENCE_OWNERSHIP,
+  ...EDIT_APPROVAL_OWNERSHIP,
   ...SCRIPT_PAIRING_OWNERSHIP,
   ...MANUSCRIPT_OWNERSHIP,
 ]

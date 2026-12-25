@@ -25,13 +25,14 @@ import {
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
-import { imageWorkflowFixtureRows } from './fixture-image-workflows.mts'
+import { imageWorkflowBatchRows, imageWorkflowFixtureRows } from './fixture-image-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
 import { depthFixtureRows } from './fixture-depth.mts'
 import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
+import { editApprovalBatchRows, editApprovalFixtureRows } from './fixture-edit-approval.mts'
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
 import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 
@@ -59,6 +60,7 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof depthFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
+  ReturnType<typeof editApprovalFixtureRows> &
   ReturnType<typeof scriptPairingFixtureRows> &
   ReturnType<typeof manuscriptFixtureRows>
 
@@ -303,6 +305,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...depthFixtureRows(seed),
     ...soundFixtureRows(seed),
     ...referenceFixtureRows(seed),
+    ...editApprovalFixtureRows(seed),
     ...scriptPairingFixtureRows(seed),
     ...manuscriptFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
@@ -322,14 +325,6 @@ export function syntheticBatch(label: string): SyntheticBatch {
     names,
     auth: authFixtureRows(label, names),
     business: businessRows(label, names),
-  }
-}
-
-function imageWorkflowBatchRows(business: SyntheticBatch['business']): Record<string, Row[]> {
-  return {
-    'business.image_workflow_bindings': business.imageWorkflowBindings,
-    'business.image_workflow_runs': business.imageWorkflowRuns,
-    'business.image_workflow_items': business.imageWorkflowItems,
   }
 }
 
@@ -375,6 +370,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_sound_revisions': batch.business.projectSoundRevisions,
     'business.project_sound_exports': batch.business.projectSoundExports,
     ...referenceBatchRows(batch.business),
+    ...editApprovalBatchRows(batch.business),
     ...scriptPairingBatchRows(batch.business),
     'business.project_manuscript_revisions': batch.business.projectManuscriptRevisions,
     'business.executor_jobs': batch.business.executorJobs,
