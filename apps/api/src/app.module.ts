@@ -3,6 +3,8 @@ import { APP_INTERCEPTOR } from '@nestjs/core'
 import { AccessController } from './access.controller.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessService } from './access-service.js'
+import { AdminConsoleController } from './admin-console.controller.js'
+import { AdminConsoleService } from './admin-console.service.js'
 import { AssetController } from './asset.controller.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { AssetService } from './asset.service.js'
@@ -88,6 +90,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     AppController,
     IdentityController,
     AccessController,
+    AdminConsoleController,
     AssetController,
     ExtensionsController,
     TemplateController,
@@ -118,6 +121,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     IdentityService,
     AccessDatabaseService,
     AccessService,
+    AdminConsoleService,
     InvitationService,
     WorkbenchAccessService,
     AssetDatabaseService,

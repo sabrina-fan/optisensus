@@ -107,3 +107,16 @@ export async function deleteMembership(
   const result = await businessClient.membership.deleteMany({ where: { workspaceId, userId } })
   return result.count > 0
 }
+
+export async function updateWorkspaceName(
+  businessClient: BusinessModels,
+  workspaceId: string,
+  name: string,
+): Promise<WorkspaceRecord | null> {
+  const updated = await businessClient.workspace.updateMany({
+    where: { id: workspaceId },
+    data: { name },
+  })
+  if (updated.count === 0) return null
+  return workspaceById(businessClient, workspaceId)
+}

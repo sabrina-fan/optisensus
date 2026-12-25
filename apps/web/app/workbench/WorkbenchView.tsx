@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
 import {
+  isManagerRole,
   permissionLabel,
   ROLE_LABELS,
   type WorkbenchEntry,
@@ -267,9 +268,20 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
           <p className="eyebrow">WORKSPACE</p>
           <h3 data-testid="workspace-name">{workspace.name}</h3>
         </div>
-        <span className="role-badge" data-testid="workspace-role" data-role={workspace.role}>
-          {ROLE_LABELS[workspace.role]}
-        </span>
+        <div className="workspace-head-actions">
+          {isManagerRole(workspace.role) ? (
+            <a
+              className="os-button os-button--ghost os-button--small"
+              href={`/workbench/admin?workspaceId=${encodeURIComponent(workspace.id)}`}
+              data-testid="workspace-admin-link"
+            >
+              管理后台
+            </a>
+          ) : null}
+          <span className="role-badge" data-testid="workspace-role" data-role={workspace.role}>
+            {ROLE_LABELS[workspace.role]}
+          </span>
+        </div>
       </header>
       {workspace.workbenches.length === 0 ? (
         <StateView

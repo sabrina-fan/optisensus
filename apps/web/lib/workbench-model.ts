@@ -42,3 +42,7 @@ export const ROLE_LABELS: Readonly<Record<WorkspaceRole, string>> = {
 export function permissionLabel(canWrite: boolean): string {
   return canWrite ? '可读写' : '只读'
 }
+
+export function isManagerRole(role: WorkspaceRole): boolean {
+  return role === 'owner' || role === 'admin'
+}
