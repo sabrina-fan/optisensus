@@ -21,7 +21,7 @@ import {
   type ExportItemDeps,
 } from './editor-delivery/export-run.js'
 import { EditorDeliveryError } from './editor-delivery/errors.js'
-import { parseEmptyBody } from './editor-delivery/policy.js'
+import { parseEmptyBody, parseExportBody } from './editor-delivery/policy.js'
 import {
   deliveryScopeOf,
   handoffScopeOf,
@@ -100,14 +100,21 @@ export class EditorExportService {
   }
 
   private async createForScope(scope: DeliveryServiceScope, body: unknown): Promise<AccessResult> {
-    parseEmptyBody(body)
+    const input = parseExportBody(body)
     const editorStore = await this.editorDatabase.store()
-    const current = await editorStore.findCurrent(editorScopeOfDelivery(scope))
-    if (!current) throw new EditorDeliveryError('EXPORT_NOT_INITIALIZED')
-    const assets = await loadSnapshotAssets(await this.loadDepsOf(scope), current.snapshot)
+    const editorScope = editorScopeOfDelivery(scope)
+    const target =
+      input.revision === undefined
+        ? await editorStore.findCurrent(editorScope)
+        : await editorStore.findRevision(editorScope, input.revision)
+    if (!target) {
+      if (input.revision !== undefined) throw new EditorDeliveryError('EXPORT_REVISION_NOT_FOUND')
+      throw new EditorDeliveryError('EXPORT_NOT_INITIALIZED')
+    }
+    const assets = await loadSnapshotAssets(await this.loadDepsOf(scope), target.snapshot)
     const store = await this.database.store()
     const handoff = await store.findHandoffByTarget(handoffScopeOf(scope), scope.projectId)
-    const record = newExportRecord(scope, current, new Date().toISOString())
+    const record = newExportRecord(scope, target, new Date().toISOString())
     await store.createExport(record)
     const deps = this.itemDepsOf(scope, store)
     const sourceTask = sourceTaskOf(handoff)
@@ -120,7 +127,7 @@ export class EditorExportService {
       })
     }
     const refreshed = await store.findExport(deliveryScopeOf(scope), record.id)
-    this.audit(scope, 'create_project_export', { exportId: record.id, revision: current.revision })
+    this.audit(scope, 'create_project_export', { exportId: record.id, revision: target.revision })
     return {
       status: 201,
       body: { status: 'ok', export: exportViewOf(refreshed ?? record) },

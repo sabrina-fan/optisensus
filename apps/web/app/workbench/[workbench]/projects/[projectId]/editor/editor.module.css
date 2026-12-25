@@ -679,6 +679,147 @@
   color: var(--os-color-danger);
 }
 
+.pausePanel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  min-width: 0;
+}
+
+.pauseIntro {
+  display: grid;
+  gap: 4px;
+}
+
+.pauseHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pauseToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pauseToggle input {
+  width: 16px;
+  height: 16px;
+}
+
+.pauseStatus {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pauseStatus[data-state='ready'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+
+.pauseStatus[data-state='error'] {
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+}
+
+.pauseCutsBlock,
+.pauseEvidence {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pauseEvidence {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+}
+
+.pauseBlock {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.pauseIntervals {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pauseCompareOk {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  align-self: start;
+}
+
+.pauseCuts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.pauseCut {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+  font-size: 12.5px;
+  line-height: 1.6;
+  min-width: 0;
+}
+
+.pauseCut[data-status='uncertain'] {
+  border-color: var(--os-color-warning-border);
+  background: var(--os-color-warning-bg);
+}
+
+.pauseCutHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.pauseCutHead input {
+  margin-top: 4px;
+  width: 15px;
+  height: 15px;
+}
+
+.pauseSummary {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
 @media (max-width: 960px) {
   .layout,
   .previewColumns,

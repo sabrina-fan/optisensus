@@ -1,8 +1,20 @@
 'use client'
 
 import { FormMessage } from '@optisensus/ui'
-import { segmentDescription, segmentKindLabel, secondsLabel } from '../../../../../../lib/editor-model.ts'
-import type { EditorPreview, EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
+import {
+  pauseIntervalLabel,
+  pauseTrimSummaryLabel,
+  segmentDescription,
+  segmentKindLabel,
+  secondsLabel,
+  subtitlePositionText,
+} from '../../../../../../lib/editor-model.ts'
+import type {
+  EditorPauseTrimSummary,
+  EditorPreview,
+  EditorRevisionDetail,
+  EditorSummarySubtitle,
+} from '../../../../../../lib/editor-types.ts'
 import { EditorPreviewStage } from './EditorPreviewStage.tsx'
 import { useEditorGrants } from './use-editor-grants.ts'
 import { useEditorPreview } from './use-editor-preview.ts'
@@ -105,6 +117,98 @@ function SegmentList({ preview }: { preview: EditorPreview }) {
   )
 }
 
+function pauseSummaryOf(preview: EditorPreview): EditorPauseTrimSummary {
+  if (preview.pauseTrim) return preview.pauseTrim
+  return {
+    enabled: false,
+    appliedCutCount: 0,
+    removedFrames: 0,
+    sourceFrameCount: preview.frameCount,
+    outputFrameCount: preview.frameCount,
+    sourceDurationSeconds: preview.durationSeconds,
+    outputDurationSeconds: preview.durationSeconds,
+    cuts: [],
+  }
+}
+
+function PausePreview({ preview }: { preview: EditorPreview }) {
+  const pause = pauseSummaryOf(preview)
+  return (
+    <div
+      className={styles.listBlock}
+      data-testid="editor-preview-pause-trim"
+      data-enabled={String(pause.enabled)}
+    >
+      <span className={styles.fieldLabel}>停顿剪辑结果</span>
+      <p className={styles.pauseSummary} data-testid="editor-preview-pause-summary">
+        {pauseTrimSummaryLabel(pause)}
+      </p>
+      {pause.enabled && pause.cuts.length === 0 ? (
+        <p className={styles.emptyNote} data-testid="editor-preview-pause-waiting">
+          尚无已确认的停顿剪辑点，当前修订保留全片。
+        </p>
+      ) : null}
+      {pause.cuts.length > 0 ? (
+        <ul className={styles.pauseCuts} data-testid="editor-preview-pause-cuts">
+          {pause.cuts.map((cut, index) => (
+            <li
+              key={cut.id}
+              className={styles.pauseCut}
+              data-testid="editor-preview-pause-cut"
+              data-id={cut.id}
+              data-from-frame={cut.fromFrame}
+              data-to-frame={cut.toFrame}
+              data-output-from-frame={cut.outputFromFrame}
+              data-output-to-frame={cut.outputToFrame}
+              data-removed-frames={cut.removedFrames}
+            >
+              <strong>
+                切点 #{index + 1} · 源 {cut.fromFrame}–{cut.toFrame} 帧 → 输出 {cut.outputFromFrame}–
+                {cut.outputToFrame} 帧
+              </strong>
+              <span className={styles.historyMeta}>
+                移除 {cut.removedFrames} 帧（
+                {pauseIntervalLabel({ beginMs: cut.cutStartMs, endMs: cut.cutEndMs })}）· 静音{' '}
+                {pauseIntervalLabel({ beginMs: cut.silenceStartMs, endMs: cut.silenceEndMs })} · 保留原音轨
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
+function SubtitlePositionList({
+  subtitles,
+}: {
+  subtitles: readonly (EditorSummarySubtitle & { id: string })[]
+}) {
+  if (subtitles.length === 0) return null
+  return (
+    <div className={styles.listBlock}>
+      <span className={styles.fieldLabel}>字幕位置（源帧与输出帧映射）</span>
+      <ul className={styles.rows} data-testid="editor-preview-subtitles">
+        {subtitles.map((subtitle) => (
+          <li
+            key={subtitle.id}
+            className={styles.pauseCut}
+            data-testid="editor-preview-subtitle-position"
+            data-id={subtitle.id}
+            data-from-frame={subtitle.fromFrame}
+            data-to-frame={subtitle.toFrame}
+            data-output-from-frame={subtitle.outputFromFrame ?? ''}
+            data-output-to-frame={subtitle.outputToFrame ?? ''}
+          >
+            <strong>{subtitle.text}</strong>
+            <span className={styles.historyMeta}>{subtitlePositionText(subtitle)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function EditorPreviewPanel({
   assetsBase,
   detail,
@@ -153,6 +257,8 @@ export function EditorPreviewPanel({
           <SegmentList preview={detail.preview} />
         </div>
       </div>
+      <PausePreview preview={detail.preview} />
+      <SubtitlePositionList subtitles={detail.preview.subtitles} />
     </section>
   )
 }

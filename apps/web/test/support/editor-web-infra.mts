@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import {
   provisionTestSpace,
   syntheticBatch,
@@ -38,7 +36,7 @@ import {
   webEntry,
 } from './identity-fixtures.mts'
 
-const execFileAsync = promisify(execFile)
+export { generateProxyBytes, generateReplacementPng, type ProxyBytesOptions } from './editor-web-media.mts'
 
 export type Started = { process: RunningProcess; base: string }
 export type UploadedAsset = { assetId: string; versionId: string; sha256: string }
@@ -142,53 +140,6 @@ async function startWeb(webPort: number, apiBase: string): Promise<Started> {
   return { process: running, base: `http://127.0.0.1:${webPort}` }
 }
 
-export async function generateProxyBytes(): Promise<Buffer> {
-  const work = await mkdtemp(join(tmpdir(), 'cy001-proxy-'))
-  try {
-    const output = join(work, 'proxy.mp4')
-    await execFileAsync(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-y',
-        '-f',
-        'lavfi',
-        '-i',
-        'testsrc2=size=404x720:rate=24:duration=2',
-        '-c:v',
-        'libx264',
-        '-preset',
-        'ultrafast',
-        '-pix_fmt',
-        'yuv420p',
-        '-movflags',
-        '+faststart',
-        output,
-      ],
-      { timeout: 60000 },
-    )
-    return await readFile(output)
-  } finally {
-    await rm(work, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
-export async function generateReplacementPng(): Promise<Buffer> {
-  const work = await mkdtemp(join(tmpdir(), 'cy001-image-'))
-  try {
-    const output = join(work, 'replacement.png')
-    await execFileAsync(
-      'ffmpeg',
-      ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=240x426:rate=1', '-frames:v', '1', output],
-      { timeout: 60000 },
-    )
-    return await readFile(output)
-  } finally {
-    await rm(work, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
 export function sha256Of(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
@@ -290,18 +241,34 @@ export function configureDeliveryFixtures(
   })
 }
 
-export function configureFixtures(simulator: Mp003Simulator, versionId: string, proxyBytes: Buffer): void {
+export type FixtureOptions = {
+  width?: number | undefined
+  height?: number | undefined
+  fps?: number | undefined
+  durationMs?: number | undefined
+}
+
+export function configureFixtures(
+  simulator: Mp003Simulator,
+  versionId: string,
+  proxyBytes: Buffer,
+  options: FixtureOptions = {},
+): void {
+  const width = options.width ?? 1080
+  const height = options.height ?? 1920
+  const fps = options.fps ?? 30
+  const durationMs = options.durationMs ?? 2000
   simulator.setProbe(versionId, {
-    width: 1080,
-    height: 1920,
-    codedWidth: 1080,
-    codedHeight: 1920,
+    width,
+    height,
+    codedWidth: width,
+    codedHeight: height,
     rotation: 0,
     firstPts: 0,
-    durationPts: 2000,
+    durationPts: durationMs,
     timeBaseNumerator: 1,
     timeBaseDenominator: 1000,
-    frameRateNumerator: 30,
+    frameRateNumerator: fps,
     frameRateDenominator: 1,
     endConfirmed: true,
     hasAudio: true,
@@ -311,7 +278,7 @@ export function configureFixtures(simulator: Mp003Simulator, versionId: string, 
   })
   simulator.setTranscodeFixture(versionId, {
     bytes: proxyBytes,
-    durationPts: 2000,
+    durationPts: durationMs,
     timeBaseNumerator: 1,
     timeBaseDenominator: 1000,
   })

@@ -1,3 +1,16 @@
+import type {
+  EditorPauseTrimRequest,
+  EditorPauseTrimSnapshot,
+  EditorPauseTrimSummary,
+} from './pause-types.ts'
+
+export type {
+  EditorPauseTrimAnalysisRecord,
+  EditorPauseTrimCutPoint,
+  EditorPauseTrimEvidence,
+  EditorPauseTrimOptions,
+} from './pause-types.ts'
+
 export const EDITOR_SOURCE_NODE = 'video-main'
 export const EDITOR_SOURCE_INSTANCE = 'main'
 export const EDITOR_AUDIO_TRACK = 'audio-original'
@@ -59,6 +72,7 @@ export type EditorSnapshot = {
   audio: EditorOriginalAudio
   replacements: EditorReplacement[]
   subtitles: EditorSubtitle[]
+  pauseTrim?: EditorPauseTrimSnapshot
 }
 
 export type SubtitleInput = {
@@ -99,6 +113,7 @@ export type InitEditorInput = InitTimelineInput & {
 
 export type SaveEditorInput = SaveTimelineInput & {
   expectedRevision: number
+  pauseTrim?: EditorPauseTrimRequest
 }
 
 export type EditorScope = {
@@ -125,6 +140,10 @@ type EditorSummarySubtitle = {
   startSeconds: number
   endSeconds: number
   text: string
+  outputFromFrame?: number
+  outputToFrame?: number
+  outputStartSeconds?: number
+  outputEndSeconds?: number
 }
 
 export type EditorRevisionSummary = {
@@ -151,6 +170,7 @@ export type EditorRevisionSummary = {
   replacements: EditorSummaryReplacement[]
   subtitleCount: number
   subtitles: EditorSummarySubtitle[]
+  pauseTrim?: EditorPauseTrimSummary
 }
 
 export type EditorPreviewSegment = {
@@ -178,6 +198,7 @@ export type EditorPreview = {
   audio: EditorOriginalAudio
   subtitles: EditorPreviewSubtitle[]
   segments: EditorPreviewSegment[]
+  pauseTrim?: EditorPauseTrimSummary
 }
 
 export type EditorRevisionDetail = {

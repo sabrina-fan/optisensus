@@ -1,5 +1,11 @@
 import { isIdentifier } from '../access-policy.ts'
 import {
+  EDITOR_PAUSE_ANALYSIS_ID,
+  EDITOR_PAUSE_CUT_ID,
+  EDITOR_PAUSE_MAX_CUT_POINTS,
+  type EditorPauseTrimRequest,
+} from './pause-types.ts'
+import {
   EDITOR_MAX_REPLACEMENTS,
   EDITOR_MAX_SUBTITLES,
   type EditorEndMode,
@@ -36,7 +42,8 @@ const IDENTITY_FIELDS = new Set([
 ])
 
 const INIT_KEYS = ['source', 'width', 'height', 'fps', 'frameCount', 'subtitles']
-const SAVE_KEYS = ['expectedRevision', 'replacements', 'subtitles']
+const SAVE_KEYS = ['expectedRevision', 'replacements', 'subtitles', 'pauseTrim']
+const PAUSE_TRIM_KEYS = ['enabled', 'analysisId', 'confirmedCutPointIds']
 const SOURCE_KEYS = ['assetId', 'versionId']
 const REPLACEMENT_KEYS = [
   'nodeId',
@@ -233,6 +240,46 @@ export function parseInitEditorBody(body: unknown): EditorParseResult<InitEditor
   return { ok: true, value: { ...timeline, source: target.value } }
 }
 
+function parsePauseAnalysisId(value: unknown): EditorParseResult<string | undefined> {
+  if (value === undefined) return { ok: true, value: undefined }
+  if (typeof value !== 'string' || !EDITOR_PAUSE_ANALYSIS_ID.test(value)) {
+    return { ok: false, tampered: false }
+  }
+  return { ok: true, value }
+}
+
+function validPauseCutPointId(id: unknown): id is string {
+  return typeof id === 'string' && EDITOR_PAUSE_CUT_ID.test(id)
+}
+
+function parsePauseCutPointIds(value: unknown): EditorParseResult<string[] | undefined> {
+  if (value === undefined) return { ok: true, value: undefined }
+  if (
+    !Array.isArray(value) ||
+    value.length > EDITOR_PAUSE_MAX_CUT_POINTS ||
+    !value.every(validPauseCutPointId)
+  ) {
+    return { ok: false, tampered: false }
+  }
+  return { ok: true, value }
+}
+
+function parsePauseTrim(value: unknown): EditorParseResult<EditorPauseTrimRequest | undefined> {
+  if (value === undefined) return { ok: true, value: undefined }
+  const parsed = allowedRecord(value, PAUSE_TRIM_KEYS, ['enabled'])
+  if (!parsed.ok) return parsed
+  const source = parsed.value
+  if (typeof source.enabled !== 'boolean') return { ok: false, tampered: false }
+  const analysisId = parsePauseAnalysisId(source.analysisId)
+  if (!analysisId.ok) return analysisId
+  const confirmedCutPointIds = parsePauseCutPointIds(source.confirmedCutPointIds)
+  if (!confirmedCutPointIds.ok) return confirmedCutPointIds
+  const result: EditorPauseTrimRequest = { enabled: source.enabled }
+  if (analysisId.value !== undefined) result.analysisId = analysisId.value
+  if (confirmedCutPointIds.value !== undefined) result.confirmedCutPointIds = confirmedCutPointIds.value
+  return { ok: true, value: result }
+}
+
 export function parseSaveEditorBody(body: unknown): EditorParseResult<SaveEditorInput> {
   const parsed = allowedRecord(body, SAVE_KEYS, ['expectedRevision', 'replacements', 'subtitles'])
   if (!parsed.ok) return parsed
@@ -244,6 +291,17 @@ export function parseSaveEditorBody(body: unknown): EditorParseResult<SaveEditor
   if (!replacements.ok) return replacements
   const subtitles = parseList(source.subtitles, EDITOR_MAX_SUBTITLES, parseSubtitle)
   if (!subtitles.ok) return subtitles
+  const pauseTrim = parsePauseTrim(source.pauseTrim)
+  if (!pauseTrim.ok) return pauseTrim
   const timeline: SaveTimelineInput = { replacements: replacements.value, subtitles: subtitles.value }
-  return { ok: true, value: { ...timeline, expectedRevision: source.expectedRevision } }
+  const result: SaveEditorInput = { ...timeline, expectedRevision: source.expectedRevision }
+  if (pauseTrim.value !== undefined) result.pauseTrim = pauseTrim.value
+  return { ok: true, value: result }
+}
+
+export function parsePauseAnalysisBody(body: unknown): EditorParseResult<Record<string, never>> {
+  if (body === undefined) return { ok: true, value: {} }
+  const parsed = allowedRecord(body, [], [])
+  if (!parsed.ok) return parsed
+  return { ok: true, value: {} }
 }

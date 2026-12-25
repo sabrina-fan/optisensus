@@ -1,3 +1,4 @@
+import { outputTimelineOf, type OutputTimeline } from '../editor/pause-timeline.ts'
 import type { EditorReplacement, EditorSnapshot } from '../editor/types.ts'
 
 export type RenderPlanInput = {
@@ -51,37 +52,90 @@ function replacementFilter(replacement: EditorReplacement, index: number, snapsh
   return `${input}${fit},trim=duration=${windowSeconds},setpts=PTS-STARTPTS[r${index}]`
 }
 
+function mappedWindow(
+  replacement: EditorReplacement,
+  timeline: OutputTimeline,
+  fps: number,
+): { start: string; end: string } {
+  const [fromFrame, toFrame] =
+    timeline.removedFrames === 0
+      ? [replacement.fromFrame, replacement.toFrame]
+      : [timeline.mapFrame(replacement.fromFrame), timeline.mapFrame(replacement.toFrame)]
+  return { start: secondsOf(fromFrame, fps), end: secondsOf(toFrame, fps) }
+}
+
 function overlayFilter(
   replacement: EditorReplacement,
   index: number,
   snapshot: EditorSnapshot,
   previous: string,
+  timeline: OutputTimeline,
 ): string {
-  const fps = snapshot.source.fps
-  const start = secondsOf(replacement.fromFrame, fps)
-  const end = secondsOf(replacement.toFrame, fps)
+  const window = mappedWindow(replacement, timeline, snapshot.source.fps)
   const current = `[r${index}]`
-  return `[${previous}]${current}overlay=0:0:enable='gte(t,${start})*lt(t,${end})'` + `[v${index}]`
+  return `[${previous}]${current}overlay=0:0:enable='gte(t,${window.start})*lt(t,${window.end})'[v${index}]`
 }
 
-function videoFilterChain(snapshot: EditorSnapshot, filters: string[]): string {
-  const duration = secondsOf(snapshot.source.frameCount, snapshot.source.fps)
-  filters.push(`[0:v]${fitFilter(snapshot)},trim=duration=${duration},setpts=PTS-STARTPTS[base]`)
+function trimmedBaseFilter(snapshot: EditorSnapshot, timeline: OutputTimeline, filters: string[]): void {
+  const fit = fitFilter(snapshot)
+  const labels = timeline.keepSegments.map((segment, index) => {
+    filters.push(
+      `[0:v]trim=start_frame=${segment.fromFrame}:end_frame=${segment.toFrame},` +
+        `setpts=PTS-STARTPTS,${fit}[s${index}]`,
+    )
+    return `[s${index}]`
+  })
+  if (labels.length === 0) throw new Error('停顿剪辑点不能移除全部画面')
+  if (labels.length === 1) {
+    filters.push(`${labels[0]}null[base]`)
+  } else {
+    filters.push(`${labels.join('')}concat=n=${labels.length}:v=1:a=0[base]`)
+  }
+}
+
+function videoFilterChain(snapshot: EditorSnapshot, timeline: OutputTimeline, filters: string[]): string {
+  if (timeline.removedFrames === 0) {
+    const duration = secondsOf(snapshot.source.frameCount, snapshot.source.fps)
+    filters.push(`[0:v]${fitFilter(snapshot)},trim=duration=${duration},setpts=PTS-STARTPTS[base]`)
+  } else {
+    trimmedBaseFilter(snapshot, timeline, filters)
+  }
   let current = 'base'
   for (const [index, replacement] of snapshot.replacements.entries()) {
     filters.push(replacementFilter(replacement, index, snapshot))
-    filters.push(overlayFilter(replacement, index, snapshot, current))
+    filters.push(overlayFilter(replacement, index, snapshot, current, timeline))
     current = `v${index}`
   }
   return current
 }
 
-function audioFilter(snapshot: EditorSnapshot, hasAudio: boolean): string {
-  const duration = secondsOf(snapshot.source.frameCount, snapshot.source.fps)
+function trimmedAudioLabels(timeline: OutputTimeline, fps: number, filters: string[]): string[] {
+  return timeline.keepSegments.map((segment, index) => {
+    const start = secondsOf(segment.fromFrame, fps)
+    const end = secondsOf(segment.toFrame, fps)
+    filters.push(
+      `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,` +
+        `atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS[as${index}]`,
+    )
+    return `[as${index}]`
+  })
+}
+
+function audioFilter(
+  snapshot: EditorSnapshot,
+  hasAudio: boolean,
+  timeline: OutputTimeline,
+  filters: string[],
+): string {
+  const outputDuration = secondsOf(timeline.outputFrameCount, snapshot.source.fps)
   if (!hasAudio) {
-    return `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration=${duration},asetpts=PTS-STARTPTS[aout]`
+    return `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration=${outputDuration},asetpts=PTS-STARTPTS[aout]`
   }
-  return `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=duration=${duration},asetpts=PTS-STARTPTS[aout]`
+  if (timeline.removedFrames === 0) {
+    return `[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=duration=${outputDuration},asetpts=PTS-STARTPTS[aout]`
+  }
+  const labels = trimmedAudioLabels(timeline, snapshot.source.fps, filters)
+  return `${labels.join('')}concat=n=${labels.length}:v=0:a=1,atrim=duration=${outputDuration},asetpts=PTS-STARTPTS[aout]`
 }
 
 function replacementInputs(input: RenderPlanInput): string[] {
@@ -99,15 +153,17 @@ function replacementInputs(input: RenderPlanInput): string[] {
 export function buildRenderArgs(input: RenderPlanInput): string[] {
   const { snapshot, sourcePath, outputPath } = input
   const fps = snapshot.source.fps
-  const duration = secondsOf(snapshot.source.frameCount, fps)
+  const sourceDuration = secondsOf(snapshot.source.frameCount, fps)
+  const timeline = outputTimelineOf(snapshot)
+  const outputDuration = secondsOf(timeline.outputFrameCount, fps)
   const filters: string[] = []
-  const videoOut = videoFilterChain(snapshot, filters)
-  filters.push(audioFilter(snapshot, input.hasAudio))
+  const videoOut = videoFilterChain(snapshot, timeline, filters)
+  filters.push(audioFilter(snapshot, input.hasAudio, timeline, filters))
   return [
     '-y',
     '-v',
     'error',
-    ...inputArgsOf('video', sourcePath, fps, duration),
+    ...inputArgsOf('video', sourcePath, fps, sourceDuration),
     ...replacementInputs(input),
     '-filter_complex',
     filters.join(';'),
@@ -116,9 +172,9 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
     '-map',
     '[aout]',
     '-frames:v',
-    String(snapshot.source.frameCount),
+    String(timeline.outputFrameCount),
     '-t',
-    duration,
+    outputDuration,
     '-r',
     String(fps),
     '-c:v',

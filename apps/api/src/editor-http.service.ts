@@ -7,7 +7,9 @@ import type { AssetRecord, VersionLinkRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { EditorDatabaseService } from './editor-database.service.js'
 import { EditorError } from './editor/errors.js'
+import { pauseTrimStateOf } from './editor/pause-state.js'
 import { parseInitEditorBody, parseSaveEditorBody, type EditorParseResult } from './editor/policy.js'
+import type { EditorStore } from './editor-store.js'
 import {
   buildInitialSnapshot,
   buildRevisionSnapshot,
@@ -245,7 +247,8 @@ export class EditorService {
       if (current.revision !== input.expectedRevision) throw staleRevisionError()
       const assets = await this.assetDatabase.store()
       const refs = await resolveReplacementAssets(assets, scope, input.replacements)
-      const snapshot = buildRevisionSnapshot(current.snapshot, input, refs)
+      const baseSnapshot = buildRevisionSnapshot(current.snapshot, input, refs)
+      const snapshot = await this.applyPauseTrim(store, editorScopeOf(scope), baseSnapshot, input)
       const nextRevision = current.revision + 1
       const now = new Date().toISOString()
       const record = revisionRecord(editorScopeOf(scope), nextRevision, snapshot, scope.userId, now)
@@ -266,12 +269,27 @@ export class EditorService {
         revision: nextRevision,
         expectedRevision: input.expectedRevision,
         replacementCount: snapshot.replacements.length,
+        pauseTrimEnabled: snapshot.pauseTrim?.enabled ?? false,
+        pauseTrimCutCount: snapshot.pauseTrim?.cuts.length ?? 0,
       })
       return {
         status: 201,
         body: { status: 'ok', editor: editorStateOf(records, result.record) },
       }
     })
+  }
+
+  private async applyPauseTrim(
+    store: EditorStore,
+    scope: EditorScope,
+    base: EditorSnapshot,
+    input: SaveEditorInput,
+  ): Promise<EditorSnapshot> {
+    if (!input.pauseTrim) return base
+    const analysisId = input.pauseTrim.enabled ? input.pauseTrim.analysisId : undefined
+    const analysis = analysisId === undefined ? null : await store.findPauseTrimAnalysis(scope, analysisId)
+    const pauseTrim = pauseTrimStateOf({ snapshot: base, request: input.pauseTrim, analysis })
+    return pauseTrim === undefined ? base : { ...base, pauseTrim }
   }
 
   private async withScope<T extends AccessResult>(

@@ -24,6 +24,29 @@ export type EditorGroup = {
 
 export type EditorAssetUpload = { asset: AssetView; version: AssetVersionView }
 
+export type EditorPauseTrimView = {
+  enabled: boolean
+  analysisId?: string
+  appliedCutCount: number
+  removedFrames: number
+  sourceFrameCount: number
+  outputFrameCount: number
+  sourceDurationSeconds: number
+  outputDurationSeconds: number
+  cuts: {
+    id: string
+    silenceStartMs: number
+    silenceEndMs: number
+    cutStartMs: number
+    cutEndMs: number
+    fromFrame: number
+    toFrame: number
+    outputFromFrame: number
+    outputToFrame: number
+    removedFrames: number
+  }[]
+}
+
 export type EditorSummaryView = {
   revision: number
   kind: string
@@ -54,7 +77,18 @@ export type EditorSummaryView = {
     kind: string
   }[]
   subtitleCount: number
-  subtitles: { fromFrame: number; toFrame: number; startSeconds: number; endSeconds: number; text: string }[]
+  subtitles: {
+    fromFrame: number
+    toFrame: number
+    startSeconds: number
+    endSeconds: number
+    text: string
+    outputFromFrame?: number
+    outputToFrame?: number
+    outputStartSeconds?: number
+    outputEndSeconds?: number
+  }[]
+  pauseTrim?: EditorPauseTrimView
 }
 
 export type EditorPreviewView = {
@@ -73,6 +107,10 @@ export type EditorPreviewView = {
     text: string
     startSeconds: number
     endSeconds: number
+    outputFromFrame?: number
+    outputToFrame?: number
+    outputStartSeconds?: number
+    outputEndSeconds?: number
   }[]
   segments: {
     kind: string
@@ -85,6 +123,7 @@ export type EditorPreviewView = {
     sourceFrames?: number
     endMode?: string
   }[]
+  pauseTrim?: EditorPauseTrimView
 }
 
 export type EditorSnapshotView = {
@@ -110,6 +149,20 @@ export type EditorSnapshotView = {
     endMode?: string
   }[]
   subtitles: { id: string; fromFrame: number; toFrame: number; text: string }[]
+  pauseTrim?: {
+    enabled: boolean
+    analysisId?: string
+    appliedCutIds: string[]
+    cuts: {
+      id: string
+      silenceStartMs: number
+      silenceEndMs: number
+      cutStartMs: number
+      cutEndMs: number
+      fromFrame: number
+      toFrame: number
+    }[]
+  }
 }
 
 export type EditorDetailView = {
@@ -246,6 +299,11 @@ export async function saveEditorRevision(
       endMode?: string
     }[]
     subtitles: { id?: string; fromFrame: number; toFrame: number; text: string }[]
+    pauseTrim?: {
+      enabled: boolean
+      analysisId?: string
+      confirmedCutPointIds?: string[]
+    }
   },
 ): Promise<ApiResponse> {
   return requestEditor(ctx, target.group, target.project.id, '/revisions', {

@@ -91,6 +91,31 @@ export const editorFailureByCode: Readonly<Record<EditorErrorCode, EditorFailure
     message: '工程修订不存在或无权访问',
     reason: 'editor_revision_not_found',
   },
+  EDITOR_PAUSE_TRIM_INVALID: {
+    status: 400,
+    message: '停顿剪辑请求不合法',
+    reason: 'editor_pause_trim_invalid',
+  },
+  EDITOR_PAUSE_TRIM_NOT_FOUND: {
+    status: 404,
+    message: '停顿分析结果不存在或已失效，请重新分析。',
+    reason: 'editor_pause_trim_not_found',
+  },
+  EDITOR_PAUSE_TRIM_UNCERTAIN: {
+    status: 422,
+    message: '该停顿区间存在不确定因素，未确认前不能应用。',
+    reason: 'editor_pause_trim_uncertain',
+  },
+  EDITOR_PAUSE_TRIM_OVERLAP: {
+    status: 422,
+    message: '停顿剪辑点与字幕或素材替换时段重叠。',
+    reason: 'editor_pause_trim_overlap',
+  },
+  EDITOR_PAUSE_ANALYSIS_FAILED: {
+    status: 502,
+    message: '停顿分析未完成，请稍后重试。',
+    reason: 'editor_pause_analysis_failed',
+  },
   EDITOR_DATABASE_NOT_CONFIGURED: {
     status: 503,
     message: '工程剪辑未配置数据库连接',

@@ -3,8 +3,14 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
-import { editorRevisionRecord, editorRevisionRow, type EditorRow } from './editor-records.js'
-import type { EditorRevisionRecord, EditorScope } from './editor/types.js'
+import {
+  editorPauseAnalysisRecord,
+  editorPauseAnalysisRow,
+  editorRevisionRecord,
+  editorRevisionRow,
+  type EditorRow,
+} from './editor-records.js'
+import type { EditorPauseTrimAnalysisRecord, EditorRevisionRecord, EditorScope } from './editor/types.js'
 
 type RawExecutor = {
   $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>
@@ -32,6 +38,8 @@ export type EditorStore = {
   findCurrent(scope: EditorScope): Promise<EditorRevisionRecord | null>
   createInitial(scope: EditorScope, record: EditorRevisionRecord): Promise<CreateInitialRevisionResult>
   appendRevision(input: AppendEditorRevisionInput): Promise<AppendEditorRevisionResult>
+  createPauseTrimAnalysis(record: EditorPauseTrimAnalysisRecord): Promise<EditorPauseTrimAnalysisRecord>
+  findPauseTrimAnalysis(scope: EditorScope, analysisId: string): Promise<EditorPauseTrimAnalysisRecord | null>
   disconnect(): Promise<void>
 }
 
@@ -173,6 +181,20 @@ export async function connectEditorStore(projectUrl: string): Promise<EditorStor
       } catch (error) {
         return resolveAppendRace(client, { ...input, scope: checked }, error)
       }
+    },
+    async createPauseTrimAnalysis(record) {
+      const checked = checkedScope(record.scope)
+      const row = await client.projectPauseTrimAnalysis.create({
+        data: editorPauseAnalysisRow({ ...record, scope: checked }),
+      })
+      return editorPauseAnalysisRecord(row)
+    },
+    async findPauseTrimAnalysis(scope, analysisId) {
+      const checked = checkedScope(scope)
+      const row = await client.projectPauseTrimAnalysis.findFirst({
+        where: { ...scopeWhere(checked), id: analysisId },
+      })
+      return row ? editorPauseAnalysisRecord(row) : null
     },
     async disconnect() {
       await client.$disconnect()

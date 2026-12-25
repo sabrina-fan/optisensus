@@ -199,16 +199,16 @@ function ExportHistory({ state, canWrite }: { state: EditorDeliveryState; canWri
 export function EditorExportPanel({
   state,
   canWrite,
-  currentRevision,
+  targetRevision,
   editorBusy,
 }: {
   state: EditorDeliveryState
   canWrite: boolean
-  currentRevision: number | null
+  targetRevision: number | null
   editorBusy: boolean
 }) {
   const actions = state.exportsState
-  const disabled = !canWrite || editorBusy || actions.busy || currentRevision === null
+  const disabled = !canWrite || editorBusy || actions.busy || targetRevision === null
   return (
     <section className={styles.panel} data-testid="editor-export-panel">
       <div className={styles.panelHead}>
@@ -216,7 +216,7 @@ export function EditorExportPanel({
           <p className={styles.eyebrow}>成片交付</p>
           <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
           <p className={styles.note}>
-            基于当前最新修订由 Linux 服务端渲染 MP4 与 SRT、打包可编辑工程
+            基于当前查看修订由 Linux 服务端渲染 MP4 与 SRT、打包可编辑工程
             ZIP；每次导出追加记录，旧导出仍可查，缺素材时明确提示且不破坏原工程。
           </p>
         </div>
@@ -229,12 +229,12 @@ export function EditorExportPanel({
             className="os-button os-button--primary"
             disabled={disabled}
             data-testid="editor-export-create"
-            onClick={() => void actions.create()}
+            onClick={() => void actions.create(targetRevision ?? undefined)}
           >
             {actions.busy ? '正在渲染与打包…' : '生成 MP4、SRT 与工程 ZIP'}
           </button>
-          <span className={styles.hint}>
-            当前最新修订 {currentRevision ?? '—'}；导出不修改源工程与历史修订。
+          <span className={styles.hint} data-testid="editor-export-target">
+            当前查看修订 {targetRevision ?? '—'}；导出不修改源工程与历史修订。
           </span>
         </div>
       ) : (

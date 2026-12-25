@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { EditorError } from './errors.ts'
+import { offPauseTrim, outputTimelineOf, pauseTrimSummaryOf, type OutputTimeline } from './pause-timeline.ts'
+import { descriptionOf, mappedSubtitleFields, secondsOf } from './timeline-pause.ts'
 import {
   EDITOR_AUDIO_TRACK,
   EDITOR_MAX_REPLACEMENTS,
@@ -61,10 +63,6 @@ function isDimension(value: unknown): value is number {
 
 function isFps(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= MAX_FPS
-}
-
-function secondsOf(frames: number, fps: number): number {
-  return Math.round((frames / fps) * 1_000_000) / 1_000_000
 }
 
 function validateFrameSettings(input: InitTimelineInput): void {
@@ -258,6 +256,7 @@ export function buildInitialSnapshot(input: InitTimelineInput, source: EditorAss
     audio: audioOf(source),
     replacements: [],
     subtitles: normalizeSubtitles(input.subtitles, input.frameCount),
+    pauseTrim: offPauseTrim(),
   }
 }
 
@@ -279,16 +278,8 @@ export function buildRevisionSnapshot(
     audio: { ...previous.audio },
     replacements,
     subtitles,
+    pauseTrim: offPauseTrim(),
   }
-}
-
-function descriptionOf(snapshot: EditorSnapshot, revision: number): string {
-  if (revision === 0) return '初版时间线 · 保留原音轨'
-  const firstSecond = Math.max(1, Math.ceil(snapshot.source.fps))
-  if (snapshot.replacements.some((entry) => entry.fromFrame === 0 && entry.toFrame >= firstSecond)) {
-    return '替换首秒 · 保留原音轨'
-  }
-  return snapshot.replacements.length > 0 ? '素材替换修订 · 保留原音轨' : '时间线修订 · 保留原音轨'
 }
 
 function summaryReplacements(snapshot: EditorSnapshot): EditorSummaryReplacement[] {
@@ -305,7 +296,10 @@ function summaryReplacements(snapshot: EditorSnapshot): EditorSummaryReplacement
   }))
 }
 
-function summarySubtitles(snapshot: EditorSnapshot): EditorRevisionSummary['subtitles'] {
+function summarySubtitles(
+  snapshot: EditorSnapshot,
+  timeline: OutputTimeline,
+): EditorRevisionSummary['subtitles'] {
   const { fps } = snapshot.source
   return snapshot.subtitles.map((entry) => ({
     fromFrame: entry.fromFrame,
@@ -313,23 +307,25 @@ function summarySubtitles(snapshot: EditorSnapshot): EditorRevisionSummary['subt
     startSeconds: secondsOf(entry.fromFrame, fps),
     endSeconds: secondsOf(entry.toFrame, fps),
     text: entry.text,
+    ...mappedSubtitleFields(entry, timeline, fps),
   }))
 }
 
 export function revisionSummary(snapshot: EditorSnapshot, meta: EditorTextMeta): EditorRevisionSummary {
+  const timeline = outputTimelineOf(snapshot)
   const replacements = summaryReplacements(snapshot)
-  const subtitles = summarySubtitles(snapshot)
+  const subtitles = summarySubtitles(snapshot, timeline)
   return {
     revision: meta.revision,
     kind: meta.revision === 0 ? 'initial' : 'revision',
     description: descriptionOf(snapshot, meta.revision),
     createdAt: meta.createdAt,
     createdByUserId: meta.createdByUserId,
-    durationSeconds: secondsOf(snapshot.source.frameCount, snapshot.source.fps),
+    durationSeconds: timeline.outputDurationSeconds,
     width: snapshot.source.width,
     height: snapshot.source.height,
     fps: snapshot.source.fps,
-    frameCount: snapshot.source.frameCount,
+    frameCount: timeline.outputFrameCount,
     source: {
       assetId: snapshot.source.asset.assetId,
       versionId: snapshot.source.asset.versionId,
@@ -341,6 +337,7 @@ export function revisionSummary(snapshot: EditorSnapshot, meta: EditorTextMeta):
     replacements,
     subtitleCount: subtitles.length,
     subtitles,
+    pauseTrim: pauseTrimSummaryOf(snapshot),
   }
 }
 
@@ -396,26 +393,29 @@ function previewSegments(snapshot: EditorSnapshot): EditorPreviewSegment[] {
   return segments
 }
 
-function previewSubtitles(snapshot: EditorSnapshot): EditorPreviewSubtitle[] {
+function previewSubtitles(snapshot: EditorSnapshot, timeline: OutputTimeline): EditorPreviewSubtitle[] {
   const { fps } = snapshot.source
   return snapshot.subtitles.map((entry) => ({
     ...entry,
     startSeconds: secondsOf(entry.fromFrame, fps),
     endSeconds: secondsOf(entry.toFrame, fps),
+    ...mappedSubtitleFields(entry, timeline, fps),
   }))
 }
 
 export function editorPreview(snapshot: EditorSnapshot, revision: number): EditorPreview {
+  const timeline = outputTimelineOf(snapshot)
   return {
     revision,
     width: snapshot.source.width,
     height: snapshot.source.height,
     fps: snapshot.source.fps,
-    frameCount: snapshot.source.frameCount,
-    durationSeconds: secondsOf(snapshot.source.frameCount, snapshot.source.fps),
+    frameCount: timeline.outputFrameCount,
+    durationSeconds: timeline.outputDurationSeconds,
     source: { ...snapshot.source.asset },
     audio: { ...snapshot.audio },
-    subtitles: previewSubtitles(snapshot),
+    subtitles: previewSubtitles(snapshot, timeline),
     segments: previewSegments(snapshot),
+    pauseTrim: pauseTrimSummaryOf(snapshot),
   }
 }

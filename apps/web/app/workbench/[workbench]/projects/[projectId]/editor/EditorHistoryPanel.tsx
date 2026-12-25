@@ -1,6 +1,11 @@
 'use client'
 
-import { formatTimestamp, revisionKindLabel, secondsLabel } from '../../../../../../lib/editor-model.ts'
+import {
+  formatTimestamp,
+  pauseTrimSummaryLabel,
+  revisionKindLabel,
+  secondsLabel,
+} from '../../../../../../lib/editor-model.ts'
 import type { EditorRevisionSummary } from '../../../../../../lib/editor-types.ts'
 import styles from './editor.module.css'
 
@@ -44,6 +49,11 @@ function HistoryItem({
           替换 {summary.replacementCount} 处 · 字幕 {summary.subtitleCount} 条 · 原音轨{' '}
           {summary.audio.preserved ? '保留' : '未保留'}
         </span>
+        {summary.pauseTrim ? (
+          <span className={styles.historyMeta} data-testid="editor-history-pause">
+            {pauseTrimSummaryLabel(summary.pauseTrim)}
+          </span>
+        ) : null}
         <span className={styles.historyTime}>{formatTimestamp(summary.createdAt)}</span>
       </button>
     </li>

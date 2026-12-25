@@ -12,6 +12,7 @@ import { fetchPreviewAssets } from '../../../../../../lib/preview-client.ts'
 import type { EditorRevisionDetail, EditorState, InitEditorForm } from '../../../../../../lib/editor-types.ts'
 import type { PreviewAssetSummary } from '../../../../../../lib/preview-model.ts'
 import { useEditorDraft } from './use-editor-draft.ts'
+import { useEditorPauseTrim } from './use-editor-pause-trim.ts'
 
 function errorMessageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback
@@ -201,6 +202,7 @@ export function useEditorWorkspace(base: string, assetsBase: string) {
   const save = useEditorSave(base, docs, activity)
   const latestSnapshot = docs.editor?.active?.snapshot ?? null
   const draftState = useEditorDraft(latestSnapshot, docs.epoch)
+  const pauseTrim = useEditorPauseTrim(base, latestSnapshot, docs.epoch)
   return {
     editor: docs.editor,
     viewDetail: docs.viewDetail,
@@ -219,6 +221,7 @@ export function useEditorWorkspace(base: string, assetsBase: string) {
     addSubtitle: draftState.addSubtitle,
     updateSubtitle: draftState.updateSubtitle,
     removeSubtitle: draftState.removeSubtitle,
+    pauseTrim,
     selectRevision,
     viewLatest,
     reload,

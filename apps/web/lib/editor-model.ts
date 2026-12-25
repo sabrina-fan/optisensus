@@ -4,11 +4,20 @@ import type {
   DraftSubtitleRow,
   EditorAssetKind,
   EditorDraft,
+  EditorPauseTrimAnalysisView,
+  EditorPauseTrimCutReason,
+  EditorPauseTrimDraft,
+  EditorPauseTrimEvidence,
+  EditorPauseTrimInterval,
+  EditorPauseTrimOptions,
+  EditorPauseTrimRequest,
+  EditorPauseTrimSummary,
   EditorPreviewSegment,
   EditorRevisionDetail,
   EditorRevisionSummary,
   EditorSnapshot,
   EditorState,
+  EditorSummarySubtitle,
   InitEditorForm,
 } from './editor-types.ts'
 
@@ -93,7 +102,11 @@ export function createSubtitleRow(key: string, fps: number, frameCount: number):
   return { key, fromFrame: 0, toFrame: end, text: '' }
 }
 
-export function savePayloadOf(expectedRevision: number, draft: EditorDraft) {
+export function savePayloadOf(
+  expectedRevision: number,
+  draft: EditorDraft,
+  pauseTrim?: EditorPauseTrimRequest,
+) {
   return {
     expectedRevision,
     replacements: draft.replacements.map((row) => ({
@@ -108,6 +121,79 @@ export function savePayloadOf(expectedRevision: number, draft: EditorDraft) {
       toFrame: row.toFrame,
       text: row.text,
     })),
+    ...(pauseTrim === undefined ? {} : { pauseTrim }),
+  }
+}
+
+const EDITOR_PAUSE_PADDING_MS = 200
+
+export function pauseOptionsLabel(options: EditorPauseTrimOptions): string {
+  return `静音阈值 ${options.noiseDb}dB · 最短静音 ${options.minDurationMs}ms · 两端各留白 ${EDITOR_PAUSE_PADDING_MS}ms`
+}
+
+const PAUSE_REASON_LABELS: Record<EditorPauseTrimCutReason, string> = {
+  analysis_review_required: '分析结果需人工复核',
+  voice_evidence_mismatch: '云端与本地人声证据不一致',
+  no_voice_evidence: '缺少人声证据',
+  voice_overlap: '剪辑点与人声重叠',
+  local_voice_overlap: '剪辑点与本地人声重叠',
+  duration_mismatch: '源时长与音频时长不一致',
+  edge_pause: '停顿贴近片头或片尾',
+  too_close_to_previous: '与前一切点间隔过近',
+}
+
+export function pauseCutReasonLabel(reason: string): string {
+  return PAUSE_REASON_LABELS[reason as EditorPauseTrimCutReason] ?? reason
+}
+
+export function pauseCutStatusLabel(status: 'pending' | 'uncertain'): string {
+  return status === 'pending' ? '待确认' : '不确定（不会应用）'
+}
+
+export function pauseIntervalLabel(interval: EditorPauseTrimInterval): string {
+  const start = Number((interval.beginMs / 1000).toFixed(3))
+  const end = Number((interval.endMs / 1000).toFixed(3))
+  return `${start}s–${end}s`
+}
+
+export function pauseTrimSummaryLabel(summary: EditorPauseTrimSummary): string {
+  if (!summary.enabled) return '停顿剪辑关闭 · 保留全片与全部原音轨'
+  if (summary.appliedCutCount === 0) {
+    return `停顿剪辑开启 · 待确认剪辑点 · 保留全片 ${summary.sourceFrameCount} 帧`
+  }
+  return `停顿剪辑开启 · 已确认 ${summary.appliedCutCount} 处 · 缩短 ${summary.removedFrames} 帧 · 输出 ${summary.outputFrameCount} 帧（${secondsLabel(summary.outputDurationSeconds)}）`
+}
+
+export function subtitlePositionText(subtitle: EditorSummarySubtitle): string {
+  const mapped =
+    typeof subtitle.outputFromFrame === 'number' &&
+    typeof subtitle.outputToFrame === 'number' &&
+    typeof subtitle.outputStartSeconds === 'number' &&
+    typeof subtitle.outputEndSeconds === 'number'
+  if (mapped) {
+    return `输出 ${subtitle.outputFromFrame}–${subtitle.outputToFrame} 帧（${secondsLabel(subtitle.outputStartSeconds!)}–${secondsLabel(subtitle.outputEndSeconds!)}） · 源 ${subtitle.fromFrame}–${subtitle.toFrame} 帧`
+  }
+  return `${subtitle.fromFrame}–${subtitle.toFrame} 帧（${secondsLabel(subtitle.startSeconds)}–${secondsLabel(subtitle.endSeconds)}）`
+}
+
+export function pauseTrimDraftFromSnapshot(snapshot: EditorSnapshot | null): EditorPauseTrimDraft {
+  const trim = snapshot?.pauseTrim
+  if (!trim?.enabled) return { enabled: false, confirmedCutPointIds: [], touched: false }
+  return {
+    enabled: true,
+    ...(trim.analysisId === undefined ? {} : { analysisId: trim.analysisId }),
+    confirmedCutPointIds: [...trim.appliedCutIds],
+    touched: true,
+  }
+}
+
+export function pauseTrimRequestOf(draft: EditorPauseTrimDraft): EditorPauseTrimRequest | undefined {
+  if (!draft.touched) return undefined
+  if (!draft.enabled) return { enabled: false }
+  return {
+    enabled: true,
+    ...(draft.analysisId === undefined ? {} : { analysisId: draft.analysisId }),
+    confirmedCutPointIds: [...draft.confirmedCutPointIds],
   }
 }
 
@@ -164,6 +250,115 @@ export function formatTimestamp(iso: string): string {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function validPauseInterval(value: unknown): value is EditorPauseTrimInterval {
+  return (
+    isObject(value) &&
+    isFiniteNumber(value.beginMs) &&
+    isFiniteNumber(value.endMs) &&
+    value.beginMs >= 0 &&
+    value.endMs >= value.beginMs
+  )
+}
+
+function validPauseIntervals(value: unknown): boolean {
+  return Array.isArray(value) && value.every(validPauseInterval)
+}
+
+function validPauseOptions(value: unknown): value is EditorPauseTrimOptions {
+  return isObject(value) && isFiniteNumber(value.noiseDb) && isFiniteNumber(value.minDurationMs)
+}
+
+function validPauseEvidenceBase(value: Record<string, unknown>): boolean {
+  return isNonEmptyString(value.schemaVersion) && isNonEmptyString(value.timeBase)
+}
+
+function validPauseAudio(value: unknown): boolean {
+  return isObject(value) && isObject(value.original) && isFiniteNumber(value.original.durationMs)
+}
+
+function validPauseLane(value: unknown): boolean {
+  return isObject(value) && validPauseIntervals(value.intervals)
+}
+
+function validPauseComparison(value: unknown): boolean {
+  return isObject(value) && typeof value.consistent === 'boolean'
+}
+
+function validPauseReview(value: unknown): boolean {
+  if (!isObject(value)) return false
+  if (typeof value.required !== 'boolean' || !Array.isArray(value.reasons)) return false
+  return value.reasons.every((entry) => typeof entry === 'string')
+}
+
+function validPauseEvidence(value: unknown): value is EditorPauseTrimEvidence {
+  if (!isObject(value)) return false
+  return (
+    validPauseEvidenceBase(value) &&
+    validPauseAudio(value.audio) &&
+    validPauseLane(value.silence) &&
+    validPauseLane(value.voice) &&
+    validPauseLane(value.localVoice) &&
+    validPauseComparison(value.voiceComparison) &&
+    validPauseReview(value.review)
+  )
+}
+
+function validPauseCutPoint(value: unknown): boolean {
+  if (!isObject(value)) return false
+  if (!isNonEmptyString(value.id)) return false
+  for (const field of [
+    'silenceStartMs',
+    'silenceEndMs',
+    'cutStartMs',
+    'cutEndMs',
+    'fromFrame',
+    'toFrame',
+  ] as const) {
+    if (!isFiniteNumber(value[field])) return false
+  }
+  if (value.status !== 'pending' && value.status !== 'uncertain') return false
+  return Array.isArray(value.reasons) && value.reasons.every((reason) => typeof reason === 'string')
+}
+
+function validPauseAnalysisBase(raw: Record<string, unknown>): boolean {
+  return (
+    isNonEmptyString(raw.analysisId) &&
+    isNonEmptyString(raw.sourceAssetId) &&
+    isNonEmptyString(raw.sourceVersionId) &&
+    isFiniteNumber(raw.sourceDurationMs) &&
+    raw.sourceDurationMs >= 0 &&
+    isNonEmptyString(raw.speechAnalysisId) &&
+    isNonEmptyString(raw.createdAt)
+  )
+}
+
+function validPauseAnalysisPayload(raw: Record<string, unknown>): boolean {
+  return (
+    validPauseAnalysisBase(raw) &&
+    validPauseOptions(raw.options) &&
+    validPauseEvidence(raw.evidence) &&
+    Array.isArray(raw.cutPoints) &&
+    raw.cutPoints.every(validPauseCutPoint)
+  )
+}
+
+export function parsePauseTrimAnalysis(payload: Record<string, unknown>): EditorPauseTrimAnalysisView {
+  if (payload.status !== 'ok' || !isObject(payload.analysis)) {
+    throw new Error('停顿分析响应异常')
+  }
+  const raw = payload.analysis
+  if (!validPauseAnalysisPayload(raw)) throw new Error('停顿分析响应异常')
+  return raw as unknown as EditorPauseTrimAnalysisView
 }
 
 function parseSummary(raw: unknown): EditorRevisionSummary {

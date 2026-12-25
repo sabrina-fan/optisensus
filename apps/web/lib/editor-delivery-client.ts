@@ -53,8 +53,9 @@ export async function fetchEditorHandoffs(base: string): Promise<HandoffView[]> 
   return parseHandoffList(body).handoffs
 }
 
-export async function createEditorExport(base: string): Promise<DeliveryExport> {
-  const body = await requestObject(`${base}/exports`, postJson({}), '成片与工程包导出失败')
+export async function createEditorExport(base: string, revision?: number): Promise<DeliveryExport> {
+  const requestBody = revision === undefined ? {} : { revision }
+  const body = await requestObject(`${base}/exports`, postJson(requestBody), '成片与工程包导出失败')
   return parseExport(body)
 }
 

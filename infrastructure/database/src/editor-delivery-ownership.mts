@@ -12,6 +12,14 @@ export const PROJECT_EDITING_OWNERSHIP: readonly OwnedTable[] = [
   {
     owner: 'platform/project',
     schema: 'business',
+    table: 'project_pause_trim_analyses',
+    model: 'ProjectPauseTrimAnalysis',
+    delegate: 'projectPauseTrimAnalysis',
+    role: 'project_app',
+  },
+  {
+    owner: 'platform/project',
+    schema: 'business',
     table: 'project_handoffs',
     model: 'ProjectHandoff',
     delegate: 'projectHandoff',

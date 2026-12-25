@@ -160,7 +160,14 @@ export type ExportView = {
   revision: number
   createdAt: string
   createdByUserId: string
-  summary: { revision: number; description: string; subtitleCount: number; replacementCount: number }
+  summary: {
+    revision: number
+    description: string
+    subtitleCount: number
+    replacementCount: number
+    frameCount?: number
+    durationSeconds?: number
+  }
   snapshot: {
     formatVersion: number
     source: {
@@ -173,6 +180,12 @@ export type ExportView = {
     audio: { versionId: string; preserved: boolean }
     replacements: { fromFrame: number; toFrame: number; asset: { assetId: string; versionId: string } }[]
     subtitles: { id: string; fromFrame: number; toFrame: number; text: string }[]
+    pauseTrim?: {
+      enabled: boolean
+      analysisId?: string
+      appliedCutIds: string[]
+      cuts: { id: string; fromFrame: number; toFrame: number }[]
+    }
   }
   items: ExportItemView[]
 }

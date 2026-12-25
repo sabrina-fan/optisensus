@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { editorAssetKey } from '../editor/timeline.ts'
+import { outputTimelineOf } from '../editor/pause-timeline.ts'
 import type { EditorSnapshot } from '../editor/types.ts'
 import { resolveTools } from '../render/engine-support.ts'
 import { probeMediaFile } from '../render/media.ts'
@@ -70,7 +71,7 @@ function assertRenderedOutput(
   if (Math.abs(video.frameRate - snapshot.source.fps) > 0.02) {
     throw new Error('成片帧率与时间线不一致')
   }
-  if (video.frameCount !== null && video.frameCount !== snapshot.source.frameCount) {
+  if (video.frameCount !== null && video.frameCount !== outputTimelineOf(snapshot).outputFrameCount) {
     throw new Error('成片帧数与时间线不一致')
   }
 }

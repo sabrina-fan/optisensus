@@ -1,4 +1,8 @@
 import type {
+  EditorPauseTrimAnalysisRecord,
+  EditorPauseTrimCutPoint,
+  EditorPauseTrimEvidence,
+  EditorPauseTrimOptions,
   EditorRevisionRecord,
   EditorRevisionSummary,
   EditorScope,
@@ -91,6 +95,52 @@ export function editorRevisionRow(record: EditorRevisionRecord): EditorRow {
     revision: record.revision,
     snapshotJson: record.snapshot,
     summaryJson: record.summary,
+    createdByUserId: record.createdByUserId,
+    createdAt: new Date(record.createdAt),
+  }
+}
+
+function pauseCutPoints(value: unknown): EditorPauseTrimCutPoint[] {
+  if (!Array.isArray(value)) throw new Error('停顿分析记录缺少剪辑点')
+  return value as EditorPauseTrimCutPoint[]
+}
+
+export function editorPauseAnalysisRecord(row: EditorRow): EditorPauseTrimAnalysisRecord {
+  const scope = scopeOf(row)
+  return {
+    id: textValue(row, 'id'),
+    scope: {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+      projectId: scope.projectId,
+    },
+    sourceAssetId: textValue(row, 'sourceAssetId'),
+    sourceVersionId: textValue(row, 'sourceVersionId'),
+    sourceDurationMs: numberValue(row, 'sourceDurationMs'),
+    speechAnalysisId: textValue(row, 'speechAnalysisId'),
+    options: objectValue(row.optionsJson, 'optionsJson') as EditorPauseTrimOptions,
+    evidence: objectValue(row.evidenceJson, 'evidenceJson') as unknown as EditorPauseTrimEvidence,
+    cutPoints: pauseCutPoints(row.cutPointsJson),
+    createdByUserId: textValue(row, 'createdByUserId'),
+    createdAt: isoValue(row.createdAt),
+  }
+}
+
+export function editorPauseAnalysisRow(record: EditorPauseTrimAnalysisRecord): EditorRow {
+  return {
+    id: record.id,
+    workspaceId: record.scope.workspaceId,
+    ownerNamespace: record.scope.ownerNamespace,
+    workbench: record.scope.workbench,
+    projectId: record.scope.projectId,
+    sourceAssetId: record.sourceAssetId,
+    sourceVersionId: record.sourceVersionId,
+    sourceDurationMs: record.sourceDurationMs,
+    speechAnalysisId: record.speechAnalysisId,
+    optionsJson: record.options,
+    evidenceJson: record.evidence,
+    cutPointsJson: record.cutPoints,
     createdByUserId: record.createdByUserId,
     createdAt: new Date(record.createdAt),
   }

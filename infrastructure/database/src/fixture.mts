@@ -357,6 +357,7 @@ function productionBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workflow_step_runs': batch.business.workflowStepRuns,
     ...imageWorkflowBatchRows(batch.business),
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
+    'business.project_pause_trim_analyses': batch.business.projectPauseTrimAnalyses,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,
     'business.project_sound_revisions': batch.business.projectSoundRevisions,

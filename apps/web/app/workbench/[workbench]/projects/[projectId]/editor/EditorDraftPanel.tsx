@@ -6,6 +6,7 @@ import {
   type EditorAssetOption,
 } from '../../../../../../lib/editor-model.ts'
 import type { EditorWorkspaceState } from './use-editor-workspace.ts'
+import { EditorPauseTrimPanel } from './EditorPauseTrimPanel.tsx'
 import { EditorSubtitleList } from './EditorSubtitleList.tsx'
 import { ReplacementEditor } from './EditorDraftRows.tsx'
 import styles from './editor.module.css'
@@ -73,11 +74,11 @@ function DraftActions({
       <button
         type="button"
         className="os-button os-button--primary"
-        disabled={state.busy || latestRevision === null}
+        disabled={state.busy || latestRevision === null || state.pauseTrim.loading}
         data-testid="editor-save"
         onClick={() => {
           if (latestRevision === null) return
-          void state.save(savePayloadOf(latestRevision, state.draft))
+          void state.save(savePayloadOf(latestRevision, state.draft, state.pauseTrim.request))
         }}
       >
         {state.busy ? '处理中…' : '另存为新修订'}
@@ -107,6 +108,7 @@ export function EditorDraftPanel({
   return (
     <section className={styles.panel} data-testid="editor-draft-panel">
       <DraftHeading currentRevision={latestRevision} />
+      <EditorPauseTrimPanel pause={state.pauseTrim} canWrite={canWrite} busy={state.busy} />
       {canWrite ? (
         <>
           <DraftEditors state={state} assets={assets} fps={fps} frameCount={frameCount} />

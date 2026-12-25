@@ -167,3 +167,12 @@ export function parseEmptyBody(body: unknown): void {
   const record = recordOf(body)
   if (!record || Object.keys(record).length > 0) invalid()
 }
+
+export function parseExportBody(body: unknown): { revision?: number } {
+  if (body === undefined) return {}
+  const record = exactRecord(body, ['revision'], [])
+  if (!Object.hasOwn(record, 'revision') || record.revision === undefined) return {}
+  const { revision } = record
+  if (!safeInt(revision) || revision < 0) invalid()
+  return { revision }
+}

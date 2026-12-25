@@ -1,5 +1,11 @@
-import { parseEditorDetail, parseEditorState } from './editor-model.ts'
-import type { EditorRevisionDetail, EditorState, InitEditorForm } from './editor-types.ts'
+import { parseEditorDetail, parseEditorState, parsePauseTrimAnalysis } from './editor-model.ts'
+import type {
+  EditorPauseTrimAnalysisView,
+  EditorPauseTrimRequest,
+  EditorRevisionDetail,
+  EditorState,
+  InitEditorForm,
+} from './editor-types.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 
 export class EditorApiError extends Error {
@@ -89,10 +95,28 @@ export async function saveEditorDraft(
     expectedRevision: number
     replacements: { fromFrame: number; toFrame: number; assetId: string; versionId: string }[]
     subtitles: { id?: string; fromFrame: number; toFrame: number; text: string }[]
+    pauseTrim?: EditorPauseTrimRequest
   },
 ): Promise<EditorState> {
   const payload = await requestObject(`${base}/revisions`, postJson(body), '工程修订保存失败')
   return parseEditorState(payload)
+}
+
+export async function createEditorPauseTrimAnalysis(base: string): Promise<EditorPauseTrimAnalysisView> {
+  const payload = await requestObject(`${base}/pause-trim/analyses`, postJson({}), '停顿分析失败')
+  return parsePauseTrimAnalysis(payload)
+}
+
+export async function fetchEditorPauseTrimAnalysis(
+  base: string,
+  analysisId: string,
+): Promise<EditorPauseTrimAnalysisView> {
+  const payload = await requestObject(
+    `${base}/pause-trim/analyses/${encodeURIComponent(analysisId)}`,
+    undefined,
+    '停顿分析加载失败',
+  )
+  return parsePauseTrimAnalysis(payload)
 }
 
 export async function requestEditorAssetReadUrl(

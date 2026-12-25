@@ -186,6 +186,46 @@ function EditorContent({
   )
 }
 
+function viewedRevisionOf(state: EditorState): number | null {
+  return state.viewDetail?.revision ?? state.editor?.active?.revision ?? state.editor?.currentRevision ?? null
+}
+
+function EditorDeliveryPanels({
+  state,
+  delivery,
+  assetOptions,
+  workspaceId,
+  projectName,
+  canWrite,
+}: {
+  state: EditorState
+  delivery: ReturnType<typeof useEditorDelivery>
+  assetOptions: ReturnType<typeof editorAssetOptions>
+  workspaceId: string
+  projectName: string
+  canWrite: boolean
+}) {
+  if (!state.editor) return null
+  const viewedRevision = viewedRevisionOf(state)
+  return (
+    <>
+      <EditorHandoffPanel
+        workspaceId={workspaceId}
+        projectName={projectName}
+        assets={assetOptions}
+        state={delivery}
+        canWrite={canWrite}
+      />
+      <EditorExportPanel
+        state={delivery}
+        canWrite={canWrite}
+        targetRevision={viewedRevision}
+        editorBusy={state.busy}
+      />
+    </>
+  )
+}
+
 export function EditorWorkspace({
   workspaceId,
   projectId,
@@ -218,23 +258,14 @@ export function EditorWorkspace({
         projectId={projectId}
         canWrite={canWrite}
       />
-      {state.editor ? (
-        <>
-          <EditorHandoffPanel
-            workspaceId={workspaceId}
-            projectName={projectName}
-            assets={assetOptions}
-            state={delivery}
-            canWrite={canWrite}
-          />
-          <EditorExportPanel
-            state={delivery}
-            canWrite={canWrite}
-            currentRevision={state.editor.currentRevision}
-            editorBusy={state.busy}
-          />
-        </>
-      ) : null}
+      <EditorDeliveryPanels
+        state={state}
+        delivery={delivery}
+        assetOptions={assetOptions}
+        workspaceId={workspaceId}
+        projectName={projectName}
+        canWrite={canWrite}
+      />
     </div>
   )
 }

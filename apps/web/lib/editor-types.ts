@@ -30,6 +30,133 @@ type EditorSubtitle = {
   text: string
 }
 
+export type EditorPauseTrimOptions = {
+  noiseDb: number
+  minDurationMs: number
+}
+
+export type EditorPauseTrimInterval = {
+  beginMs: number
+  endMs: number
+}
+
+export type EditorPauseTrimEvidence = {
+  schemaVersion: string
+  timeBase: string
+  audio: {
+    original: { durationMs: number; formatName?: string; sampleRate?: number; channels?: number }
+    normalized?: { durationMs?: number; sampleRate?: number; channels?: number }
+  }
+  silence: {
+    noiseDb?: number
+    minDurationMs?: number
+    intervals: EditorPauseTrimInterval[]
+    totalMs?: number
+  }
+  voice: {
+    source?: string
+    intervals: EditorPauseTrimInterval[]
+    totalMs?: number
+  }
+  localVoice: {
+    intervals: EditorPauseTrimInterval[]
+    totalMs?: number
+  }
+  voiceComparison: {
+    overlapMs?: number
+    cloudVoiceMs?: number
+    localVoiceMs?: number
+    consistent: boolean
+  }
+  review: {
+    required: boolean
+    reasons: string[]
+  }
+  speechRate?: unknown
+}
+
+export type EditorPauseTrimCutReason =
+  | 'analysis_review_required'
+  | 'voice_evidence_mismatch'
+  | 'no_voice_evidence'
+  | 'voice_overlap'
+  | 'local_voice_overlap'
+  | 'duration_mismatch'
+  | 'edge_pause'
+  | 'too_close_to_previous'
+
+export type EditorPauseTrimCutPoint = {
+  id: string
+  silenceStartMs: number
+  silenceEndMs: number
+  cutStartMs: number
+  cutEndMs: number
+  fromFrame: number
+  toFrame: number
+  status: 'pending' | 'uncertain'
+  reasons: EditorPauseTrimCutReason[]
+}
+
+type EditorPauseTrimAppliedCut = {
+  id: string
+  silenceStartMs: number
+  silenceEndMs: number
+  cutStartMs: number
+  cutEndMs: number
+  fromFrame: number
+  toFrame: number
+}
+
+type EditorPauseTrimSnapshot = {
+  enabled: boolean
+  analysisId?: string
+  appliedCutIds: string[]
+  cuts: EditorPauseTrimAppliedCut[]
+}
+
+type EditorPauseTrimCutView = EditorPauseTrimAppliedCut & {
+  outputFromFrame: number
+  outputToFrame: number
+  removedFrames: number
+}
+
+export type EditorPauseTrimSummary = {
+  enabled: boolean
+  analysisId?: string
+  appliedCutCount: number
+  removedFrames: number
+  sourceFrameCount: number
+  outputFrameCount: number
+  sourceDurationSeconds: number
+  outputDurationSeconds: number
+  cuts: EditorPauseTrimCutView[]
+}
+
+export type EditorPauseTrimAnalysisView = {
+  analysisId: string
+  sourceAssetId: string
+  sourceVersionId: string
+  sourceDurationMs: number
+  speechAnalysisId: string
+  options: EditorPauseTrimOptions
+  evidence: EditorPauseTrimEvidence
+  cutPoints: EditorPauseTrimCutPoint[]
+  createdAt: string
+}
+
+export type EditorPauseTrimRequest = {
+  enabled: boolean
+  analysisId?: string
+  confirmedCutPointIds?: string[]
+}
+
+export type EditorPauseTrimDraft = {
+  enabled: boolean
+  analysisId?: string
+  confirmedCutPointIds: string[]
+  touched: boolean
+}
+
 type EditorOriginalAudio = {
   trackId: string
   source: string
@@ -52,6 +179,7 @@ export type EditorSnapshot = {
   audio: EditorOriginalAudio
   replacements: EditorReplacement[]
   subtitles: EditorSubtitle[]
+  pauseTrim?: EditorPauseTrimSnapshot
 }
 
 type EditorSummaryReplacement = {
@@ -65,12 +193,16 @@ type EditorSummaryReplacement = {
   kind: EditorAssetKind
 }
 
-type EditorSummarySubtitle = {
+export type EditorSummarySubtitle = {
   fromFrame: number
   toFrame: number
   startSeconds: number
   endSeconds: number
   text: string
+  outputFromFrame?: number
+  outputToFrame?: number
+  outputStartSeconds?: number
+  outputEndSeconds?: number
 }
 
 export type EditorRevisionSummary = {
@@ -90,6 +222,7 @@ export type EditorRevisionSummary = {
   replacements: EditorSummaryReplacement[]
   subtitleCount: number
   subtitles: EditorSummarySubtitle[]
+  pauseTrim?: EditorPauseTrimSummary
 }
 
 export type EditorPreviewSegment = {
@@ -115,6 +248,7 @@ export type EditorPreview = {
   audio: EditorOriginalAudio
   subtitles: (EditorSummarySubtitle & { id: string })[]
   segments: EditorPreviewSegment[]
+  pauseTrim?: EditorPauseTrimSummary
 }
 
 export type EditorRevisionDetail = {

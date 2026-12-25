@@ -1,3 +1,4 @@
+import { outputTimelineOf } from '../editor/pause-timeline.ts'
 import type { EditorSnapshot, EditorSubtitle } from '../editor/types.ts'
 
 const MAX_HOURS = 99
@@ -17,15 +18,24 @@ export function srtTimestamp(frame: number, fps: number): string {
   return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)},${pad(ms, 3)}`
 }
 
-function cueOf(subtitle: EditorSubtitle, index: number, fps: number): string {
-  const start = srtTimestamp(subtitle.fromFrame, fps)
-  const end = srtTimestamp(subtitle.toFrame, fps)
+function cueOf(
+  subtitle: EditorSubtitle,
+  index: number,
+  fps: number,
+  mapFrame: (frame: number) => number,
+): string {
+  const fromFrame = mapFrame(subtitle.fromFrame)
+  const toFrame = mapFrame(subtitle.toFrame)
+  if (toFrame <= fromFrame) throw new Error('字幕与停顿剪辑点重叠')
+  const start = srtTimestamp(fromFrame, fps)
+  const end = srtTimestamp(toFrame, fps)
   return `${index + 1}\n${start} --> ${end}\n${subtitle.text}`
 }
 
 export function buildSubtitleSrt(snapshot: EditorSnapshot): Buffer {
   const { fps } = snapshot.source
-  const cues = snapshot.subtitles.map((subtitle, index) => cueOf(subtitle, index, fps))
+  const timeline = outputTimelineOf(snapshot)
+  const cues = snapshot.subtitles.map((subtitle, index) => cueOf(subtitle, index, fps, timeline.mapFrame))
   const text = cues.length === 0 ? '\n' : `${cues.join('\n\n')}\n`
   return Buffer.from(text, 'utf8')
 }

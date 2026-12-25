@@ -35,6 +35,7 @@ export type BusinessModels = {
   workbenchModelSelection: RecordDelegate
   project: RecordDelegate
   projectEditingRevision: RecordDelegate
+  projectPauseTrimAnalysis: RecordDelegate
   projectHandoff: RecordDelegate
   projectExport: RecordDelegate
   projectExportItem: RecordDelegate

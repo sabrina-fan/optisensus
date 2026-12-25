@@ -118,6 +118,8 @@ import { EditorExportService } from './editor-export.service.js'
 import { EditorHandoffService } from './editor-handoff.service.js'
 import { EditorController } from './editor-http.controller.js'
 import { EditorDatabaseService } from './editor-database.service.js'
+import { EditorPauseTrimPlatformService } from './editor-pause-platform.service.js'
+import { EditorPauseTrimService } from './editor-pause-trim.service.js'
 import { EditorService } from './editor-http.service.js'
 import { ManuscriptController } from './manuscript-http.controller.js'
 import { ManuscriptDatabaseService } from './manuscript-database.service.js'
@@ -274,6 +276,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     DraftService,
     EditorDatabaseService,
     EditorService,
+    EditorPauseTrimPlatformService,
+    EditorPauseTrimService,
     ManuscriptDatabaseService,
     ManuscriptService,
     EditorDeliveryDatabaseService,

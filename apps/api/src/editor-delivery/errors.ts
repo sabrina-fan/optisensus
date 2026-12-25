@@ -10,6 +10,7 @@ export type EditorDeliveryErrorCode =
   | 'EXPORT_NOT_INITIALIZED'
   | 'EXPORT_ASSET_MISSING'
   | 'EXPORT_NOT_FOUND'
+  | 'EXPORT_REVISION_NOT_FOUND'
   | 'EXPORT_ITEM_NOT_FOUND'
   | 'EXPORT_ITEM_NOT_READY'
   | 'EXPORT_ITEM_ALREADY_READY'
@@ -75,6 +76,11 @@ export const EDITOR_DELIVERY_FAILURES: Readonly<Record<EditorDeliveryErrorCode, 
     status: 404,
     message: '导出记录不存在或无权访问。',
     reason: 'export_not_found',
+  },
+  EXPORT_REVISION_NOT_FOUND: {
+    status: 404,
+    message: '导出的工程修订不存在或无权访问。',
+    reason: 'export_revision_not_found',
   },
   EXPORT_ITEM_NOT_FOUND: {
     status: 404,

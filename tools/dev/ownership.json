@@ -108,6 +108,13 @@
     {
       "owner": "platform/project",
       "schema": "business",
+      "table": "project_pause_trim_analyses",
+      "model": "projectPauseTrimAnalysis",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
       "table": "project_handoffs",
       "model": "projectHandoff",
       "role": "project_app"

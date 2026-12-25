@@ -176,14 +176,49 @@ function exportItemRows(seed: EditingSeed): Row[] {
   ]
 }
 
+function pauseTrimAnalysisRow(seed: EditingSeed): Row {
+  const asset = editingAssetOf(seed)
+  const userId = `user-${seed.label}`
+  return {
+    id: `project-pause-trim-${seed.label}-cy-1`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    projectId: `project-${seed.label}-cy`,
+    sourceAssetId: asset.assetId,
+    sourceVersionId: asset.versionId,
+    sourceDurationMs: 2000,
+    speechAnalysisId: `spa-${seed.label}-cy`,
+    optionsJson: { noiseDb: -45, minDurationMs: 620 },
+    evidenceJson: {
+      schemaVersion: '1.0',
+      timeBase: 'milliseconds',
+      audio: {
+        original: { formatName: 'wav', sampleRate: 44100, channels: 2, durationMs: 2000 },
+        normalized: { sampleRate: 16000, channels: 1, durationMs: 2000 },
+      },
+      silence: { noiseDb: -45, minDurationMs: 620, intervals: [], totalMs: 0 },
+      voice: { source: 'model', intervals: [{ beginMs: 0, endMs: 500 }], totalMs: 500 },
+      localVoice: { intervals: [{ beginMs: 0, endMs: 500 }], totalMs: 500 },
+      voiceComparison: { overlapMs: 500, cloudVoiceMs: 500, localVoiceMs: 500, consistent: true },
+      review: { required: false, reasons: [] },
+    },
+    cutPointsJson: [],
+    createdByUserId: userId,
+    createdAt: CREATED_AT,
+  }
+}
+
 export function editingFixtureRows(seed: EditingSeed): {
   projectEditingRevisions: Row[]
+  projectPauseTrimAnalyses: Row[]
   projectHandoffs: Row[]
   projectExports: Row[]
   projectExportItems: Row[]
 } {
   return {
     projectEditingRevisions: [editingRevisionRow(seed)],
+    projectPauseTrimAnalyses: [pauseTrimAnalysisRow(seed)],
     projectHandoffs: [handoffRow(seed)],
     projectExports: [exportRow(seed)],
     projectExportItems: exportItemRows(seed),

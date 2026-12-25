@@ -1678,6 +1678,27 @@ model ProjectEditingRevision {
   @@schema("business")
 }
 
+model ProjectPauseTrimAnalysis {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  sourceAssetId    String   @map("source_asset_id")
+  sourceVersionId  String   @map("source_version_id")
+  sourceDurationMs Int      @map("source_duration_ms")
+  speechAnalysisId String   @map("speech_analysis_id")
+  optionsJson      Json     @map("options_json")
+  evidenceJson     Json     @map("evidence_json")
+  cutPointsJson    Json     @map("cut_points_json")
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_pause_trim_analyses_scope_created_idx")
+  @@map("project_pause_trim_analyses")
+  @@schema("business")
+}
+
 model ProjectHandoff {
   id                String   @id
   workspaceId       String   @map("workspace_id")

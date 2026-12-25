@@ -149,22 +149,25 @@ type ExportActionParams = {
 
 function useExportCreateAction({ base, setExports, refreshQuietly, feedback }: ExportActionParams) {
   const { setBusy, setError, setNotice } = feedback
-  return useCallback(async (): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const created = await createEditorExport(base)
-      setExports((current) => replaceExport(current, created))
-      setNotice(exportNoticeOf(created))
-      refreshQuietly()
-    } catch (cause) {
-      setError(failureOf(cause, '成片与工程包导出失败'))
-      refreshQuietly()
-    } finally {
-      setBusy(false)
-    }
-  }, [base, refreshQuietly, setBusy, setError, setExports, setNotice])
+  return useCallback(
+    async (revision?: number): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      setNotice(null)
+      try {
+        const created = await createEditorExport(base, revision)
+        setExports((current) => replaceExport(current, created))
+        setNotice(exportNoticeOf(created))
+        refreshQuietly()
+      } catch (cause) {
+        setError(failureOf(cause, '成片与工程包导出失败'))
+        refreshQuietly()
+      } finally {
+        setBusy(false)
+      }
+    },
+    [base, refreshQuietly, setBusy, setError, setExports, setNotice],
+  )
 }
 
 function useExportItemActions({ base, setExports, refreshQuietly, feedback }: ExportActionParams) {
