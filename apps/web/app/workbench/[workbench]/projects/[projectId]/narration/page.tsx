@@ -1,0 +1,210 @@
+import { AppShell, StateView } from '@optisensus/ui'
+import type { Metadata } from 'next'
+import { cookies } from 'next/headers.js'
+import { redirect } from 'next/navigation.js'
+import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
+import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
+import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
+import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
+import { permissionLabel, ROLE_LABELS, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import { NarrationWorkspace } from './NarrationWorkspace.tsx'
+
+export const metadata: Metadata = {
+  title: '即梦口播任务 · Optisensus',
+  description: '按平台身份查看授权视频生成模型、预算与撤权状态，建立、保存并重开可编辑的口播任务草稿。',
+}
+
+export const dynamic = 'force-dynamic'
+
+type PageProps = {
+  params: Promise<{ workbench: string; projectId: string }>
+  searchParams: Promise<{ workspaceId?: string | string[] }>
+}
+
+type PageQuery = { workspaceId?: string | string[] | undefined }
+
+type LoadedNarrationPage =
+  | { kind: 'redirect'; to: string }
+  | { kind: 'unavailable'; message: string }
+  | { kind: 'denied' }
+  | {
+      kind: 'ready'
+      detail: WorkbenchDetail
+      project: { id: string; name: string; canWrite: boolean }
+      navigation: ReturnType<typeof buildShellNavigation>
+    }
+
+function queryString(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+async function loadJmAccess(
+  baseUrl: string,
+  cookie: string,
+  workbench: string,
+  workspaceId: string | undefined,
+) {
+  const access = await loadWorkbenchAccess(baseUrl, cookie, workbench, workspaceId)
+  if (access.kind !== 'data') return access
+  return access.data.workbench === 'jm' ? access : ({ kind: 'denied' } as const)
+}
+
+async function resolveNarrationPage(
+  params: { workbench: string; projectId: string },
+  query: PageQuery,
+): Promise<LoadedNarrationPage> {
+  const cookie = readSessionCookie(await cookies())
+  if (!cookie) return { kind: 'redirect', to: '/login' }
+  const baseUrl = resolveBusinessApiBase()
+  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
+  const access = await loadJmAccess(baseUrl, cookie, params.workbench, queryString(query.workspaceId))
+  if (access.kind === 'redirect' || access.kind === 'unavailable' || access.kind === 'denied') return access
+  const project = access.data.projects.find((entry) => entry.id === params.projectId)
+  if (!project) return { kind: 'denied' }
+  const listed = await loadWorkspaceList(baseUrl, cookie)
+  if (listed.kind === 'redirect') return listed
+  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
+  return {
+    kind: 'ready',
+    detail: access.data,
+    project: { id: project.id, name: project.name, canWrite: project.canWrite },
+    navigation,
+  }
+}
+
+export default async function NarrationPage({ params, searchParams }: PageProps) {
+  const loaded = await resolveNarrationPage(await params, await searchParams)
+  if (loaded.kind === 'redirect') {
+    redirect(loaded.to)
+    return null
+  }
+  if (loaded.kind === 'denied') return <NarrationDenied />
+  if (loaded.kind === 'unavailable') return <NarrationUnavailable message={loaded.message} />
+  return <NarrationPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+}
+
+function NarrationDenied() {
+  return (
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="narration-denied-shell">
+      <div className="state-page">
+        <StateView
+          kind="forbidden"
+          testId="narration-denied"
+          eyebrow="JM · 即梦自动生成工作台"
+          title="无权访问该项目的口播任务"
+          description="项目不存在，或当前账号未被授予该即梦项目的访问权限。"
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
+  )
+}
+
+function NarrationUnavailable({ message }: { message: string }) {
+  return (
+    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="narration-unavailable-shell">
+      <div className="state-page">
+        <StateView
+          kind="error"
+          testId="narration-unavailable"
+          eyebrow="JM · 即梦自动生成工作台"
+          title="口播任务暂不可用"
+          description={message}
+          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+        />
+      </div>
+    </AppShell>
+  )
+}
+
+function NarrationPageMeta({
+  detail,
+  project,
+}: {
+  detail: WorkbenchDetail
+  project: { id: string; name: string; canWrite: boolean }
+}) {
+  return (
+    <dl className="meta">
+      <div>
+        <dt>工作空间</dt>
+        <dd data-testid="narration-workspace-name">{detail.workspace.name}</dd>
+      </div>
+      <div>
+        <dt>项目</dt>
+        <dd data-testid="narration-project-name">{project.name}</dd>
+      </div>
+      <div>
+        <dt>成员角色</dt>
+        <dd data-testid="narration-role" data-role={detail.role}>
+          {ROLE_LABELS[detail.role]}
+        </dd>
+      </div>
+      <div>
+        <dt>操作权限</dt>
+        <dd data-testid="narration-permission" data-can-write={String(project.canWrite)}>
+          {permissionLabel(project.canWrite)}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function NarrationPageView({
+  detail,
+  project,
+  navigation,
+}: {
+  detail: WorkbenchDetail
+  project: { id: string; name: string; canWrite: boolean }
+  navigation: ReturnType<typeof buildShellNavigation>
+}) {
+  const query = encodeURIComponent(detail.workspace.id)
+  return (
+    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'jm')}>
+      <section
+        className="os-card workbench-card detail-card"
+        data-testid="narration-page"
+        data-workspace-id={detail.workspace.id}
+        data-project-id={project.id}
+        data-workbench="jm"
+        data-role={detail.role}
+        data-can-write={String(project.canWrite)}
+      >
+        <div className="head">
+          <div>
+            <p className="eyebrow">JM · 即梦自动生成工作台</p>
+            <h1>口播任务</h1>
+            <p className="lede">
+              项目「{project.name}
+              」：使用平台身份查看授权视频生成模型、预算与撤权状态，编辑并保存口播任务草稿。
+            </p>
+          </div>
+          <div className="detail-header-actions">
+            <a
+              className="os-button os-button--ghost"
+              href={`/workbench/jm/projects/${project.id}/workflows?workspaceId=${query}`}
+              data-testid="narration-workflow-link"
+            >
+              创作工作流
+            </a>
+            <a
+              className="os-button os-button--ghost back-link"
+              href={`/workbench/jm?workspaceId=${query}`}
+              data-testid="back-to-workbench"
+            >
+              返回工作台
+            </a>
+          </div>
+        </div>
+        <NarrationPageMeta detail={detail} project={project} />
+        <NarrationWorkspace
+          workspaceId={detail.workspace.id}
+          projectId={project.id}
+          canWrite={project.canWrite}
+        />
+      </section>
+    </WorkbenchShell>
+  )
+}

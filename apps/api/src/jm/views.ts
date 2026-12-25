@@ -55,6 +55,7 @@ export type JmTaskView = {
   name: string
   kind: JmTaskRecord['kind']
   script: string
+  scene: string
   speed: number
   budget: number
   spent: number
@@ -62,8 +63,31 @@ export type JmTaskView = {
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmTaskRecord['modelParameters']
   media: { person: JmTaskMediaView | null; voice: JmTaskMediaView | null }
   version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmTaskSummaryView = {
+  id: string
+  projectId: string
+  name: string
+  kind: JmTaskRecord['kind']
+  scriptLength: number
+  sceneLength: number
+  speed: number
+  budget: number
+  spent: number
+  version: number
+  libraryId: string | null
+  libraryName: string | null
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  media: { person: boolean; voice: boolean }
   createdAt: string
   updatedAt: string
 }
@@ -177,6 +201,7 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     name: task.name,
     kind: task.kind,
     script: task.script,
+    scene: task.scene,
     speed: task.speed,
     budget: task.budget,
     spent: task.spent,
@@ -184,11 +209,37 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     libraryId: task.libraryId,
     libraryName: task.libraryName,
     materialRevision: task.materialRevision,
+    modelProfileKey: task.modelProfileKey,
+    modelConfigVersion: task.modelConfigVersion,
+    modelParameters: task.modelParameters,
     media: {
       person: pair.person === null ? null : taskMediaView(pair.person),
       voice: pair.voice === null ? null : taskMediaView(pair.voice),
     },
     version: task.version,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+  }
+}
+
+export function taskSummaryView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]): JmTaskSummaryView {
+  const pair = mediaByRole(media.filter((entry) => entry.taskId === task.id))
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    name: task.name,
+    kind: task.kind,
+    scriptLength: task.script.length,
+    sceneLength: task.scene.length,
+    speed: task.speed,
+    budget: task.budget,
+    spent: task.spent,
+    version: task.version,
+    libraryId: task.libraryId,
+    libraryName: task.libraryName,
+    modelProfileKey: task.modelProfileKey,
+    modelConfigVersion: task.modelConfigVersion,
+    media: { person: pair.person !== null, voice: pair.voice !== null },
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   }

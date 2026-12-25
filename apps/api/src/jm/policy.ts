@@ -1,108 +1,39 @@
 import { isIdentifier } from '../access-policy.ts'
-import { JmError, type JmErrorCode } from './errors.ts'
-import { parseSegments } from './segments.ts'
+import { JmError } from './errors.ts'
 import {
-  JM_MEDIA_ROLES,
-  JM_PURPOSES,
-  type JmAllowedProjects,
-  type JmAuthorization,
-  type JmMediaRole,
-  type JmPurpose,
-  type JmSegment,
-} from './types.ts'
+  checkAllowed,
+  failure,
+  hasControlCharacter,
+  isJmPurpose,
+  isMediaRole,
+  isSha256Hex,
+  JM_DEFAULT_NAME,
+  JM_MAX_BYTES,
+  JM_MAX_NAME_LENGTH,
+  normalizedContentType,
+  recordOf,
+  validContentType,
+  type JmParsed,
+} from './values.ts'
+import type { JmAllowedProjects, JmAuthorization, JmMediaRole, JmPurpose } from './types.ts'
 
-type RecordValue = Record<string, unknown>
+export {
+  hasControlCharacter,
+  isJmPurpose,
+  isMediaRole,
+  isSha256Hex,
+  JM_DEFAULT_NAME,
+  JM_MAX_BYTES,
+  JM_MAX_NAME_LENGTH,
+  normalizedContentType,
+  parseJm,
+  validContentType,
+  type JmParsed,
+} from './values.ts'
 
-export const JM_DEFAULT_NAME = '新的人物与音色'
-export const JM_MAX_NAME_LENGTH = 80
-export const JM_MAX_BYTES = 2 * 1024 * 1024 * 1024
-const JM_MAX_SCRIPT_LENGTH = 200_000
 const personExtensions = ['mp4', 'mov', 'webm', 'mkv'] as const
 const voiceExtensions = ['mp4', 'mov', 'webm', 'mkv', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] as const
-const identityFields = [
-  'actorId',
-  'role',
-  'workspaceId',
-  'ownerNamespace',
-  'workbench',
-  'userId',
-  'clientId',
-  'tenantId',
-  'namespace',
-  'environment',
-]
 const isoTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/u
-
-type JmParseFailure = {
-  ok: false
-  tampered: boolean
-  code?: JmErrorCode
-  message?: string
-}
-
-export type JmParsed<T> = { ok: true; value: T } | JmParseFailure
-
-function failure(tampered = false, code?: JmErrorCode, message?: string): JmParseFailure {
-  return {
-    ok: false,
-    tampered,
-    ...(code === undefined ? {} : { code }),
-    ...(message === undefined ? {} : { message }),
-  }
-}
-
-export function parseJm<T>(parsed: JmParsed<T>): T {
-  if (parsed.ok) return parsed.value
-  throw new JmError(
-    parsed.code ?? 'INVALID_JM_INPUT',
-    parsed.message ?? '请求参数不合法',
-    parsed.tampered ? 'identity_tampering' : 'invalid_jm_input',
-  )
-}
-
-function recordOf(body: unknown): RecordValue | undefined {
-  return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as RecordValue) : undefined
-}
-
-type ShapeCheck = { ok: true } | { ok: false; tampered: boolean }
-
-function checkAllowed(record: RecordValue, allowed: readonly string[]): ShapeCheck {
-  const extra = Object.keys(record).filter((key) => !allowed.includes(key))
-  if (extra.length === 0) return { ok: true }
-  return { ok: false, tampered: extra.some((key) => identityFields.includes(key)) }
-}
-
-export function hasControlCharacter(value: string): boolean {
-  for (const character of value) {
-    const code = character.codePointAt(0) ?? 0
-    if (code < 0x20 || code === 0x7f) return true
-  }
-  return false
-}
-
-export function isMediaRole(value: unknown): value is JmMediaRole {
-  return typeof value === 'string' && (JM_MEDIA_ROLES as readonly string[]).includes(value)
-}
-
-export function isJmPurpose(value: unknown): value is JmPurpose {
-  return typeof value === 'string' && (JM_PURPOSES as readonly string[]).includes(value)
-}
-
-export function normalizedContentType(value: string): string {
-  return value.trim().toLowerCase()
-}
-
-export function validContentType(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length <= 127 &&
-    /^[A-Za-z0-9][A-Za-z0-9.+-]*\/[A-Za-z0-9][A-Za-z0-9.+-]*$/u.test(value.trim())
-  )
-}
-
-export function isSha256Hex(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
-}
 
 function normalizeCreateName(raw: unknown): JmParsed<string> {
   if (raw === undefined || raw === null) return { ok: true, value: JM_DEFAULT_NAME }
@@ -315,79 +246,6 @@ export function parseReadGrantBody(body: unknown): JmParsed<'preview' | 'transfe
   return failure()
 }
 
-export type CreateTaskInput = {
-  name: string
-  kind: JmPurpose
-  script: string
-  speed: number
-  budget: number
-  spent: number
-  segments: JmSegment[]
-}
-
-function validTaskName(raw: unknown): raw is string {
-  return (
-    typeof raw === 'string' &&
-    !hasControlCharacter(raw) &&
-    raw.trim().length > 0 &&
-    raw.trim().length <= JM_MAX_NAME_LENGTH
-  )
-}
-
-function validNumber(raw: unknown, minimum: number): raw is number {
-  return typeof raw === 'number' && Number.isFinite(raw) && raw >= minimum
-}
-
-function validScript(raw: unknown): raw is string {
-  return typeof raw === 'string' && raw.length <= JM_MAX_SCRIPT_LENGTH
-}
-
-function validSpent(raw: unknown): raw is number {
-  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0
-}
-
-function validTaskBodyBasics(record: RecordValue): boolean {
-  return (
-    validTaskName(record.name) &&
-    isJmPurpose(record.kind) &&
-    validScript(record.script) &&
-    validNumber(record.speed, Number.MIN_VALUE) &&
-    validNumber(record.budget, 0) &&
-    (record.spent === undefined || validSpent(record.spent))
-  )
-}
-
-export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
-  const record = recordOf(body)
-  if (!record) return failure()
-  const shape = checkAllowed(record, ['name', 'kind', 'script', 'speed', 'budget', 'segments', 'spent'])
-  if (!shape.ok) return failure(shape.tampered)
-  if (!validTaskBodyBasics(record)) return failure()
-  const segments = parseSegments(record.segments)
-  if (!segments.ok) return segments
-  return {
-    ok: true,
-    value: {
-      name: (record.name as string).trim(),
-      kind: record.kind as JmPurpose,
-      script: record.script as string,
-      speed: record.speed as number,
-      budget: record.budget as number,
-      spent: record.spent === undefined ? 0 : (record.spent as number),
-      segments: segments.value,
-    },
-  }
-}
-
-export function parseApplyLibraryBody(body: unknown): JmParsed<string> {
-  const record = recordOf(body)
-  if (!record) return failure()
-  const shape = checkAllowed(record, ['libraryId'])
-  if (!shape.ok) return failure(shape.tampered)
-  if (!isIdentifier(record.libraryId)) return failure()
-  return { ok: true, value: record.libraryId }
-}
-
 export function assertTransferAllowed(authorization: JmAuthorization, nowMs: number): void {
   if (authorization.validUntil !== null && nowMs >= Date.parse(authorization.validUntil)) {
     throw new JmError('JM_AUTHORIZATION_EXPIRED', '素材授权已过期')
@@ -410,3 +268,5 @@ export function evaluateAuthorization(
     throw new JmError('JM_AUTHORIZATION_DENIED', '素材授权范围不包含当前项目')
   }
 }
+
+export { parseApplyLibraryBody, parseCreateTaskBody } from './task-policy.ts'

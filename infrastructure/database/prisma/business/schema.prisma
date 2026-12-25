@@ -1014,16 +1014,20 @@ model JmTask {
   workbench        String
   projectId        String   @map("project_id")
   name             String
-  kind             String
-  script           String
-  speed            Float
-  budget           Float
-  spent            Float    @default(0)
-  segments         Json
-  libraryId        String?  @map("library_id")
-  libraryName      String?  @map("library_name")
-  materialRevision String?  @map("material_revision")
-  createdByUserId  String   @map("created_by_user_id")
+  kind               String
+  script             String
+  scene              String   @default("")
+  speed              Float
+  budget             Float
+  spent              Float    @default(0)
+  segments           Json
+  libraryId          String?  @map("library_id")
+  libraryName        String?  @map("library_name")
+  materialRevision   String?  @map("material_revision")
+  modelProfileKey    String?  @map("model_profile_key")
+  modelConfigVersion Int?     @map("model_config_version")
+  modelParameters    Json     @map("model_parameters")
+  createdByUserId    String   @map("created_by_user_id")
   version          Int      @default(1)
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")

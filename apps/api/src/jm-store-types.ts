@@ -1,6 +1,7 @@
 import type {
   JmAuthorization,
   JmHoldOutboxRecord,
+  JmJsonObject,
   JmLibraryAssetRecord,
   JmLibraryRecord,
   JmLibrarySettingRecord,
@@ -92,11 +93,30 @@ export type JmCreateTaskStoreInput = {
   name: string
   kind: JmPurpose
   script: string
+  scene: string
   speed: number
   budget: number
   spent: number
   segments: readonly JmSegment[]
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmJsonObject
   createdByUserId: string
+  now: Date
+}
+
+export type JmUpdateTaskStoreInput = {
+  taskId: string
+  expectedVersion: number
+  scope: JmProjectScope
+  name: string
+  script: string
+  scene: string
+  speed: number
+  budget: number
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmJsonObject
   now: Date
 }
 
@@ -119,7 +139,10 @@ export type JmStore = {
   markOutboxAttempt(id: string, now: Date): Promise<void>
   createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord>
   taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null>
+  tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]>
   taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
+  taskMediaForProject(scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
+  updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord>
   applyLibraryToTask(
     input: JmApplyLibraryTaskInput,
   ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }>

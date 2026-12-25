@@ -1,9 +1,11 @@
-import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
+import { Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
+import { JmNarrationService } from './jm-narration.service.js'
 import { JmService, type JmLibraryRoute, type JmProjectRoute } from './jm.service.js'
 
 const libraryBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/library'
+const modelsBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/models'
 const taskBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/projects/:projectId/jm/tasks'
 
 function libraryRouteOf(request: FastifyRequest): JmLibraryRoute {
@@ -20,7 +22,10 @@ function projectRouteOf(request: FastifyRequest): JmProjectRoute {
 
 @Controller()
 export class JmController {
-  constructor(@Inject(JmService) private readonly jm: JmService) {}
+  constructor(
+    @Inject(JmService) private readonly jm: JmService,
+    @Inject(JmNarrationService) private readonly narration: JmNarrationService,
+  ) {}
 
   @Get(libraryBase)
   listLibraries(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
@@ -117,31 +122,59 @@ export class JmController {
     )
   }
 
+  @Get(modelsBase)
+  listModels(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.listModels(libraryRouteOf(request)),
+    )
+  }
+
   @Post(taskBase)
   createTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.createTask(projectRouteOf(request), request.body),
+      this.narration.createTask(projectRouteOf(request), request.body),
+    )
+  }
+
+  @Get(taskBase)
+  listTasks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.listTasks(projectRouteOf(request)),
     )
   }
 
   @Get(`${taskBase}/:taskId`)
   getTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.getTask(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.narration.getTask(projectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
+  @Put(`${taskBase}/:taskId`)
+  updateTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.updateTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Post(`${taskBase}/:taskId/apply-library`)
   applyLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.applyLibrary(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.applyLibrary(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/generate`)
+  generateTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.generateTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Post(`${taskBase}/:taskId/media/:role/read-grants`)
   issueTaskReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.issueTaskReadGrant(
+      this.narration.issueTaskReadGrant(
         projectRouteOf(request),
         routeParam(request, 'taskId'),
         routeParam(request, 'role'),

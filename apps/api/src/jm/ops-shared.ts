@@ -1,6 +1,8 @@
 import { isIdentifier } from '../access-policy.js'
+import type { ModelGatewayClient } from '../model-gateway.client.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
 import type { JmProjectScope, JmScope, JmStore } from '../jm-store-types.js'
+import type { TaskStore } from '../task-store.js'
 import { JmError } from './errors.js'
 import { isMediaRole } from './policy.js'
 import type { JmLibraryRecord, JmMediaRole, JmTaskRecord } from './types.js'
@@ -12,6 +14,9 @@ export type JmProjectContext = { userId: string; scope: JmProjectScope }
 export type JmOperationDeps = {
   store: JmStore
   platform: PlatformAssetsClient
+  models: ModelGatewayClient
+  budget: () => Promise<TaskStore>
+  traceId: string
   now: () => Date
 }
 

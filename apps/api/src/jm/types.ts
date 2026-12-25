@@ -7,6 +7,8 @@ export type JmMediaRole = (typeof JM_MEDIA_ROLES)[number]
 export const JM_PURPOSES = ['narration', 'tour'] as const
 export type JmPurpose = (typeof JM_PURPOSES)[number]
 
+export const JM_MODEL_PURPOSE = 'video.generate' as const
+
 export type JmAllowedProjects = 'all' | string[]
 
 export type JmAuthorization = {
@@ -17,7 +19,9 @@ export type JmAuthorization = {
 
 export type JmJsonValue = null | boolean | number | string | JmJsonValue[] | { [key: string]: JmJsonValue }
 
-export type JmSegment = { [key: string]: JmJsonValue }
+export type JmJsonObject = { [key: string]: JmJsonValue }
+
+export type JmSegment = JmJsonObject
 
 export type JmLibraryStatus = 'active' | 'deleted'
 
@@ -92,6 +96,7 @@ export type JmTaskRecord = {
   name: string
   kind: JmPurpose
   script: string
+  scene: string
   speed: number
   budget: number
   spent: number
@@ -99,6 +104,9 @@ export type JmTaskRecord = {
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmJsonObject
   createdByUserId: string
   version: number
   createdAt: string
