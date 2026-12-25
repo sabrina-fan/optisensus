@@ -134,6 +134,11 @@ async function handleSubmit(
     state.speech.analyses.set(saved.id, saved)
     state.speech.analysisIdempotency.set(key, saved.id)
   }
+  if (state.dropSpeechResponseAfterCommit) {
+    state.dropSpeechResponseAfterCommit = false
+    request.socket.destroy()
+    return
+  }
   sendJson(response, 202, {
     contractVersion: VERSION,
     traceId,

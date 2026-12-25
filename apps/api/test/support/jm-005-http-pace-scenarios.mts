@@ -216,3 +216,47 @@ export async function concurrentPaceCalibrationScenario(base: NarrationBase): Pr
     base.simulator.setAnalysisDelayMs(0)
   }
 }
+
+async function calibrateOnce(base: NarrationBase, seed: number) {
+  const { applied } = await createAutoPaceTask(base, seed)
+  const before = base.simulator.requests.length
+  const calibrated = calibrateOf(await calibrateTask(base, applied.id, { expectedVersion: applied.version }))
+  return { applied, calibrated, before }
+}
+
+export async function paceModelPolicyScenario(base: NarrationBase): Promise<void> {
+  const { applied } = await createAutoPaceTask(base, 74)
+  base.simulator.loseNextSpeechResponseAfterCommit()
+  const beforeFirst = base.simulator.requests.length
+  const dropped = await calibrateTask(base, applied.id, { expectedVersion: applied.version })
+  assertJmError(dropped, base.group, 502, 'JM_PACE_MEASURE_FAILED')
+  const firstKey = speechAnalysisRequests(base, beforeFirst).submits[0]?.idempotencyKey
+  assert.ok(firstKey)
+  base.simulator.publish(base.group.namespace, 'analysis-default', {
+    modelId: 'synthetic-speech-analysis-v2',
+  })
+  const beforeRetry = base.simulator.requests.length
+  const retry = calibrateOf(await calibrateTask(base, applied.id, { expectedVersion: applied.version }))
+  assert.ok(retry.measurement.analysisId)
+  const retrySubmits = speechAnalysisRequests(base, beforeRetry).submits
+  assert.equal(retrySubmits.length, 1)
+  assert.notEqual(retrySubmits[0]?.idempotencyKey, firstKey, '模型配置变化后不得复用旧幂等键')
+}
+
+export async function paceAuthorizationPolicyScenario(base: NarrationBase): Promise<void> {
+  const { applied, calibrated } = await calibrateOnce(base, 75)
+  base.simulator.setAuthorization(base.group.namespace, 'analysis-default', 'revoked', null)
+  const beforeRevoked = base.simulator.requests.length
+  const revoked = await calibrateTask(base, applied.id, { expectedVersion: calibrated.task.version })
+  assertJmError(revoked, base.group, 403, 'JM_AUTHORIZATION_REVOKED')
+  assert.equal(speechAnalysisRequests(base, beforeRevoked).submits.length, 0)
+  const records = measurementsOf(await listMeasurements(base, applied.id))
+  assert.ok(records.some((record) => record.errorCode === 'JM_AUTHORIZATION_REVOKED'))
+  base.simulator.setAuthorization(base.group.namespace, 'analysis-default', 'active', null)
+  const beforeRestored = base.simulator.requests.length
+  const restored = calibrateOf(
+    await calibrateTask(base, applied.id, { expectedVersion: calibrated.task.version }),
+  )
+  assert.ok(restored.measurement.analysisId)
+  assert.equal(speechAnalysisRequests(base, beforeRestored).submits.length, 1)
+}

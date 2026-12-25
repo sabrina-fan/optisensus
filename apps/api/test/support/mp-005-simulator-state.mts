@@ -49,6 +49,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     capabilityExtra: undefined,
     adminExtra: undefined,
     dropResponseAfterCommit: false,
+    dropSpeechResponseAfterCommit: false,
     sequence: 0,
   }
 }

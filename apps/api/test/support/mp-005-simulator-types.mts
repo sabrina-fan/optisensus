@@ -256,6 +256,7 @@ export type SimulatorState = {
   capabilityExtra: Record<string, unknown> | undefined
   adminExtra: SimAdminExtra | undefined
   dropResponseAfterCommit: boolean
+  dropSpeechResponseAfterCommit: boolean
   sequence: number
 }
 
@@ -302,6 +303,7 @@ export type SimulatorControls = {
   setSynthesisAudio(value: Record<string, unknown> | undefined): void
   setAnalysisScenario(value: SimAnalysisScenario | undefined): void
   loseNextResponseAfterCommit(): void
+  loseNextSpeechResponseAfterCommit(): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>
 }

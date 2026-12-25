@@ -73,6 +73,9 @@ function simulatorControls(
       setCredentialStatus(state, ownerNamespace, alias, status),
     seedCredential: (ownerNamespace, input) => seedCredential(state, ownerNamespace, input),
     ...failureControls(state),
+    loseNextSpeechResponseAfterCommit() {
+      state.dropSpeechResponseAfterCommit = true
+    },
     setCapabilityExtra(value) {
       state.capabilityExtra = value
     },
