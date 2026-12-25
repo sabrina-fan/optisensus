@@ -186,6 +186,16 @@ function BatchPanel({
         <BatchQueue batch={batch} busy={busy} />
       )}
       <BatchControls batch={batch} busy={busy} locked={locked} onAdd={onAdd} onSubmit={onSubmit} />
+      <label className={styles.checkLine}>
+        <input
+          type="checkbox"
+          data-testid="creation-batch-enroll"
+          checked={batch.enroll}
+          disabled={busy}
+          onChange={(event) => batch.setEnroll(event.target.checked)}
+        />
+        <span>完成后自动加入工程剪辑（保留成片、摘要与批次顺序）</span>
+      </label>
       <p className={styles.hint}>批量共 {catalog.styles.length} 款风格图鉴，指定风格按队列内选择顺序轮换。</p>
     </div>
   )

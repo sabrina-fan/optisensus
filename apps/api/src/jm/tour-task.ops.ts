@@ -96,7 +96,7 @@ function settingsChangeOf(previous: TourSettings, next: TourSettings): TourSetti
   return 'none'
 }
 
-function rowsFromSegments(
+export function rowsFromSegments(
   segments: readonly JmSegment[],
   cameraOverride?: 'selfie' | 'follow',
 ): TourPlanRow[] {

@@ -1,4 +1,4 @@
-import { isIdentifier } from '../access-policy.js'
+import { accessFail, isIdentifier } from '../access-policy.js'
 import type { AssetStore } from '../asset-store.js'
 import type { ModelGatewayClient } from '../model-gateway.client.js'
 import type { PlatformMediaClient } from '../mp-003-client.js'
@@ -87,6 +87,24 @@ export async function requireTask(
   const task = isIdentifier(taskId) ? await store.taskById(taskId, scope) : null
   if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
   return task
+}
+
+export async function requireReferenceTask(
+  store: JmStore,
+  taskId: string,
+  scope: JmProjectScope,
+): Promise<JmTaskRecord> {
+  const task = isIdentifier(taskId) ? await store.taskById(taskId, scope) : null
+  if (task) return task
+  if (isIdentifier(taskId)) {
+    const other = await store.taskByIdInWorkspace(taskId, {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+    })
+    if (other) accessFail('PROJECT_FORBIDDEN', '项目不存在或无权访问', 403, 'project_not_in_scope')
+  }
+  throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
 }
 
 export async function libraryViewOf(

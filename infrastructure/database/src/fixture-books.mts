@@ -139,12 +139,89 @@ function seedBookCreationRun(seed: BookSeed, bookId: string): Row {
   }
 }
 
+function fixtureBatchPlan(seed: BookSeed): { request: Row; plan: Row } {
+  const batchId = `fixture-batch-${seed.label}`
+  const request = { mode: 'smart', batchId, batchIndex: 1 }
+  const plan = {
+    mode: 'smart',
+    styleId: 'STY-01',
+    styleName: '纸感编辑长文',
+    layout: 0,
+    layoutName: '纸感编辑排版',
+    reason: 'fixture',
+    seed: '0000000000000000',
+    request,
+    batchId,
+    batchIndex: 1,
+  }
+  return { request, plan }
+}
+
+function fixtureBatchSummary(): Row {
+  return {
+    total: 1,
+    completed: 1,
+    failed: 0,
+    awaitingConfirmation: 0,
+    pending: 0,
+    running: 0,
+    enrolled: 0,
+    enrollFailed: 0,
+    retried: 0,
+    concurrency: { maxParallel: 1, peakActive: 1, peakQueued: 0, peakReservedBytes: 0, diskBudgetBytes: 0 },
+    cas: { entries: 0, bytes: 0, hits: 0, misses: 0, evictions: 0, fallbacks: 0, skippedInUse: 0 },
+    elapsedMs: 0,
+    updatedAt: UPDATED_AT,
+  }
+}
+
+function seedBookCreationBatch(seed: BookSeed, bookId: string): Row {
+  const { request, plan } = fixtureBatchPlan(seed)
+  return {
+    id: `book-creation-batch-${seed.label}-1`,
+    bookId,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    status: 'completed',
+    enroll: false,
+    requestDigest: '0'.repeat(64),
+    items: [
+      {
+        index: 1,
+        draftId: '0123456789abcdef',
+        mode: 'smart',
+        status: 'completed',
+        runId: `book-creation-${seed.label}-1`,
+        styleId: 'STY-01',
+        layoutOption: 0,
+        exportId: null,
+        plan,
+        request,
+        errorCode: null,
+        errorMessage: null,
+        stage: null,
+        attempts: 1,
+        enroll: { status: 'skipped', projectId: null, handoffId: null, note: null, reused: false },
+        startedAt: null,
+        finishedAt: null,
+      },
+    ],
+    summary: fixtureBatchSummary(),
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    version: 1,
+  }
+}
+
 export function bookFixtureRows(seed: BookSeed): {
   books: Row[]
   bookPages: Row[]
   bookPageImages: Row[]
   bookStudioStates: Row[]
   bookCreationRuns: Row[]
+  bookCreationBatches: Row[]
 } {
   const id = fixtureBookId(seed.label)
   return {
@@ -153,5 +230,6 @@ export function bookFixtureRows(seed: BookSeed): {
     bookPageImages: [seedBookPageImage(seed, id)],
     bookStudioStates: [seedBookStudioState(seed, id)],
     bookCreationRuns: [seedBookCreationRun(seed, id)],
+    bookCreationBatches: [seedBookCreationBatch(seed, id)],
   }
 }

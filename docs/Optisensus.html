@@ -450,7 +450,7 @@ button,input{font:inherit;color:inherit;border:1px solid #ccdadd;border-radius:7
 </section><section id="s07"><h2><small>07</small>总体架构与部署边界</h2><p><strong>一个创作产品，两个独立仓库。</strong> Optisensus 采用 pnpm Monorepo 与 NestJS 模块化单体，三个工作台按授权独立使用。<code>tc-agent-runtime</code> 仓库新增通用能力 API 和执行进程，使用独立的启动入口、依赖、配置、发布与数据边界。本期仅开放给 Optisensus 和隔离测试身份。日常开发无需部署业务端，具体模式见第 17 章。</p>
 <pre><code class="language-text">用户浏览器 → Optisensus Web → 业务 API → 业务库、Outbox、业务 Worker
     ↑                           ↑             │  提交、查单、取消
-    └──────── 预览与 SSE ────────┘             ↓  私网 HTTPS
+    └──────── 预览与 SSE ────────┘             ↓  HTTPS /platform-api
                                   tc-agent-runtime 公共能力 API
                                               │
                                    执行库 → 队列 → 计算 Worker
@@ -2046,7 +2046,8 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </ol>
 <p><strong>实例 · 即梦单段重做 JM-012</strong>　Optisensus 在一个业务事务中登记新尝试、额度预留、素材引用与 Outbox。业务 Worker 经 MP-005 按幂等键提交，核对项目授权、参考版本和当段预算。记录可核验的供应商任务号或生成记录及用量，无法定位时转待核对。业务 Worker 主动核对结果，校验 COS 产物后登记新版本并结算。是否替换原段、人工复核和继续拼接由即梦工作台决定。结果不明只查原单。</p>
 </section><section id="s17"><h2><small>17</small>两仓联调与单台中台部署</h2><p><strong>已确认使用 <code>tc-agent-runtime</code> 现有中台服务器。</strong> 在本机 <code>.env</code> 的 <code>TC_PLATFORM_SERVER_IP</code> 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。</p>
-<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。2026-12-25 复核显示该主机 <code>124.221.89.232</code> 的设备名为 <code>VM-32-15-ubuntu</code>，未安装 <code>tailscale</code>，<code>tailscaled</code> 未运行，80/443 已由既有 nginx 占用。当前没有 Tailscale 私网地址或私网 HTTPS 入口，未改动既有 80/443、证书或 SCRM 服务。日常联调先使用已授权的 SSH 隧道 <code>127.0.0.1:14000 → 远端 127.0.0.1:4000</code>。后续按公司授权接入 Tailscale 后，再提供不冲突的私网 HTTPS 入口并把验证地址写入 <code>TC_PLATFORM_BASE_URL</code>。</p>
+<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。2026-12-25 负责人确认，<strong>本次 Optisensus 不使用 Tailscale</strong>，复用 BoomAI 调用 <code>tc-agent-runtime</code> 的同一 HTTPS 域名 <code>https://airesp.tongchongpet.cn</code>、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 <code>ASSISTANT_TC_BASE_URL</code> 为 <code>https://airesp.tongchongpet.cn</code>，实际路径是 <code>/api/agents/commerce-seller/stream</code> 与 <code>/api/agents/followup-suggester/generate</code>，继续转发到既有服务。独立 <code>platform-api</code> 使用不冲突的 <code>/platform-api/</code> 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 <code>http://&lt;中台内网IP&gt;:4000</code>，<code>PLATFORM_API_HOST</code> 不得设为 <code>127.0.0.1</code>。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 <code>TC_PLATFORM_BASE_URL</code> 写为 <code>https://airesp.tongchongpet.cn/platform-api</code>。</p>
+<p>HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 <code>issuer</code>、<code>audience</code>、<code>clientId</code>、<code>tenantId</code>、<code>ownerNamespace</code>、<code>scope</code> 和有效期。Nginx 只开放 <code>/platform-api/</code> 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。接入前，<code>platform-api</code> 必须支持公开基础地址 <code>https://airesp.tongchongpet.cn/platform-api</code>，或可信的 <code>X-Forwarded-Proto</code>、<code>X-Forwarded-Host</code>、<code>X-Forwarded-Prefix</code>。当前绝对地址生成逻辑返回 <code>http://${Host}</code>，只增加 Nginx 路径重写会产生错误协议或丢失前缀；实时语音 WebSocket 也必须按该前缀生成 <code>wss://</code> 地址。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。</p>
 <table>
 <thead>
 <tr>
@@ -2085,12 +2086,12 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </table>
 <h3>本地怎么启动与切换</h3>
 <ol>
-<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机回环 <code>4000</code> 运行，Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器。使用前检查冲突。</li>
-<li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。</li>
-<li>调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
+<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 <code>127.0.0.1:4000</code>。正式联调前按本章改为中台内网 IP 或受控 <code>0.0.0.0:4000</code>，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。</li>
+<li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 <code>127.0.0.1</code> 作为跨机入口。</li>
+<li>调远端时，本地无需启动中台。业务端改为 <code>https://airesp.tongchongpet.cn/platform-api</code> 和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
 <li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务版本、就绪、授权、测试存储与无付费样片联调由 <code>pnpm test:integration run</code> 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 <code>pnpm test:integration --help</code>。</li>
 </ol>
-<h3>Tailscale 接入与故障定位</h3>
+<h3>复用 HTTPS 入口与故障定位</h3>
 <table>
 <thead>
 <tr>
@@ -2100,31 +2101,35 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </thead>
 <tbody>
 <tr>
-<td>1　核对组网</td>
-<td>由管理员在已确认的中台主机上运行 <code>tailscale ip -4</code>，将私网地址和设备名与开发机的 <code>tailscale status</code> 输出对照。若未入网，按公司授权加入目标网络并批准设备</td>
+<td>1　域名与证书</td>
+<td>复用 <code>airesp.tongchongpet.cn</code> 的现有 DNS、443 端口和有效 TLS 证书。BoomAI 的 <code>/api/agents/...</code> 与其他既有路由保持不变，不新增子域名或证书</td>
 </tr>
 <tr>
-<td>2　限制可达范围</td>
-<td>按项目为开发身份和后续业务主机分别授权，仅开放联调或正式入口对应的 TCP 端口。检查主机防火墙及网络策略。数据库、Redis、管理后台、内部 Worker 不对开发机开放</td>
+<td>2　路径前缀与 Nginx</td>
+<td>在既有 443 站点增加独立的 <code>/platform-api/</code> 路由，去掉前缀后代理到 <code>http://&lt;中台内网IP&gt;:4000</code>，不得占用 <code>/api/</code> 等既有路径。保留 <code>Host</code> 与 <code>X-Forwarded-*</code>，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径</td>
 </tr>
 <tr>
-<td>3　提供私网入口</td>
-<td>新能力服务监听独立回环端口。先检查 <code>tailscale serve status</code> 和既有反代，确认无冲突。可使用 <a href="https://tailscale.com/docs/features/tailscale-serve">Tailscale Serve</a> 在组网内代理 HTTPS，核实证书与域名条件，或使用现有受控内网反代。禁止把联调入口公开到互联网</td>
+<td>3　非回环监听与网络</td>
+<td>将 <code>PLATFORM_API_HOST</code> 设置为中台服务器内网 IP。若使用 <code>0.0.0.0</code>，云安全组和宿主防火墙必须只允许公司内网访问 4000。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单</td>
 </tr>
 <tr>
-<td>4　逐层验证</td>
-<td>开发机先 <code>tailscale ping &lt;中台设备名&gt;</code>，再由业务后端验证目标 HTTPS、<code>/health</code> 和 <code>/ready</code>。无凭据访问受保护接口应拒绝，联调身份只能操作测试空间。网络可达不能替代应用鉴权</td>
+<td>4　请求与执行超时</td>
+<td>不设置过短超时。当前 <code>PLATFORM_EXECUTION_TIMEOUT_MS</code> 上限为 600000 毫秒，远端联调设为 600000。Nginx <code>proxy_connect_timeout</code> 设为 10 秒，只控制建连，<code>proxy_read_timeout</code> 与 <code>proxy_send_timeout</code> 至少设为 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单</td>
 </tr>
 <tr>
-<td>5　临时通道</td>
-<td>若主机未入网但已获 SSH 权限，可临时将本机回环端口转发到该机的新服务回环端口。示例见下方。正式环境使用独立服务身份和固定私网入口，不依赖个人隧道</td>
+<td>5　鉴权与验证</td>
+<td>从开发机和 Optisensus 服务器验证 <code>https://airesp.tongchongpet.cn/platform-api/health</code>、<code>/version</code>、<code>/ready</code>、无凭据请求返回 401 或 403、带前缀的绝对地址和 <code>wss://</code> 地址、授权范围与命名空间隔离。确认 BoomAI 原有接口和 SCRM 未受影响，且公网无法访问 4000。记录两仓版本与 <code>traceId</code></td>
+</tr>
+<tr>
+<td>6　临时通道</td>
+<td>正式入口尚未就绪时，可临时使用已授权的 SSH 隧道访问中台内网监听地址。该方式只用于排错，不作为 ENG-ENV、跨机取帧或正式验收入口</td>
 </tr>
 </tbody>
 </table>
-<pre><code class="language-sh"># 仅为示意，需已配置受信 SSH 别名、服务器授权且新服务确实监听 4000
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-runtime
+<pre><code class="language-sh"># 仅在正式入口未就绪时临时排错，需服务器授权且新服务已监听中台内网 IP
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:&lt;中台内网IP&gt;:4000 &lt;SSH 主机&gt;
 </code></pre>
-<p>隧道模式仅在业务后端将 <code>TC_PLATFORM_BASE_URL</code> 指向 <code>http://127.0.0.1:14000</code>。不复用原有问答接口、端口或身份。若两台服务器日后已有公司私网，可直接使用合规私网地址和服务鉴权。开发电脑仍可用 Tailscale 访问联调入口。</p>
+<p>正式联调与生产均通过 <code>https://airesp.tongchongpet.cn/platform-api</code> 调用，不依赖个人 Tailscale 账号。临时隧道仅在排错时把 <code>TC_PLATFORM_BASE_URL</code> 指向 <code>http://127.0.0.1:14000</code>，不复用原有问答接口、端口或身份。</p>
 <h3>一台中台主机如何隔离</h3>
 <p>先核对 CPU、内存、磁盘、现有负载和端口余量。新增服务使用独立进程或容器、配置目录、版本、端口、库账号、队列、COS 测试前缀或桶以及测试密钥。对联调实例设资源上限、并发与预算上限，禁止挤占既有服务。先放小样片，重渲染和轨迹计算任务须通过容量验收或转到独立执行节点。</p>
 <h3>中台不可用时的业务范围</h3>

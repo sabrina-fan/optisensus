@@ -95,6 +95,7 @@ export type BusinessModels = {
   bookPageImage: RecordDelegate
   bookStudioState: RecordDelegate
   bookCreationRun: RecordDelegate
+  bookCreationBatch: RecordDelegate
   importPreflight: RecordDelegate
   projectImport: RecordDelegate
   deliveryArchive: RecordDelegate
@@ -128,6 +129,10 @@ export type BusinessModels = {
   jmTourRouteVersion: RecordDelegate
   jmTourOperation: RecordDelegate
   jmFinalComposition: RecordDelegate
+  jmTaskReference: RecordDelegate
+  jmReferenceUpload: RecordDelegate
+  jmWardrobeExtraction: RecordDelegate
+  jmAppearanceCopy: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

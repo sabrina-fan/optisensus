@@ -90,6 +90,15 @@ export type JmErrorCode =
   | 'JM_GENERATION_IN_PROGRESS'
   | 'JM_GENERATION_NOT_FOUND'
   | 'JM_GENERATION_REFERENCE_INVALID'
+  | 'JM_REFERENCE_ROLE_INVALID'
+  | 'JM_REFERENCE_INVALID'
+  | 'JM_REFERENCE_NOT_FOUND'
+  | 'JM_REFERENCE_FAILED'
+  | 'JM_REFERENCE_PROCESS_FAILED'
+  | 'JM_WARDROBE_LOW_QUALITY'
+  | 'JM_WARDROBE_FAILED'
+  | 'JM_WARDROBE_NOT_ENABLED'
+  | 'JM_APPEARANCE_COPY_INVALID'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
 
@@ -185,6 +194,15 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_GENERATION_IN_PROGRESS: 409,
   JM_GENERATION_NOT_FOUND: 404,
   JM_GENERATION_REFERENCE_INVALID: 409,
+  JM_REFERENCE_ROLE_INVALID: 400,
+  JM_REFERENCE_INVALID: 422,
+  JM_REFERENCE_NOT_FOUND: 404,
+  JM_REFERENCE_FAILED: 502,
+  JM_REFERENCE_PROCESS_FAILED: 502,
+  JM_WARDROBE_LOW_QUALITY: 422,
+  JM_WARDROBE_FAILED: 502,
+  JM_WARDROBE_NOT_ENABLED: 409,
+  JM_APPEARANCE_COPY_INVALID: 400,
 }
 
 export function jmFailureStatus(code: JmErrorCode): number {
@@ -230,6 +248,8 @@ export type JmStoreConflictReason =
   | 'composition_conflict'
   | 'generation_version_conflict'
   | 'generation_conflict'
+  | 'reference_conflict'
+  | 'wardrobe_conflict'
 
 export class JmStoreConflictError extends Error {
   override readonly name = 'JmStoreConflictError'
@@ -268,6 +288,8 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   composition_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
   generation_version_conflict: ['JM_GENERATION_CONFLICT', '片段版本已变化，旧生成结果不能覆盖新版本'],
   generation_conflict: ['JM_GENERATION_CONFLICT', '生成请求冲突，请刷新后重试'],
+  reference_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
+  wardrobe_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
 }
 
 export function storeConflictAsJmError(error: JmStoreConflictError): JmError {

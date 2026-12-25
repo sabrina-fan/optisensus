@@ -9,6 +9,7 @@ const KEPT = [
   'LC_ALL',
   'DOCKER_CONFIG',
   'XDG_CONFIG_HOME',
+  'PROGRAMFILES',
 ] as const
 
 type NodeEnvironment = 'development' | 'production' | 'test'

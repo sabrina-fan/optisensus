@@ -799,3 +799,122 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.pairingInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.pairingInput {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+
+.pairingInput input {
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--os-color-text);
+}
+
+.pairingCounts,
+.batchCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.pairingCounts span,
+.batchCounts span {
+  padding: 4px 8px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+}
+
+.pairingWarning {
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.pairingWarning ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.pairingList,
+.batchItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.pairingRow,
+.batchItem {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  min-width: 0;
+}
+
+.pairingRowHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.pairingSide {
+  display: grid;
+  grid-template-columns: minmax(180px, 320px) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pairingSide select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pairingAmbiguous {
+  color: var(--os-color-warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.batchSummary {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-muted);
+}
+
+.batchMetrics {
+  display: grid;
+  gap: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--os-color-text-muted);
+  overflow-wrap: anywhere;
+}

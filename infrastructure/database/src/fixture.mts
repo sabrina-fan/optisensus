@@ -342,6 +342,7 @@ function workspaceBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.book_page_images': batch.business.bookPageImages,
     'business.book_studio_states': batch.business.bookStudioStates,
     'business.book_creation_runs': batch.business.bookCreationRuns,
+    'business.book_creation_batches': batch.business.bookCreationBatches,
     'business.import_preflights': batch.business.importPreflights,
     'business.project_imports': batch.business.projectImports,
     'business.library_items': batch.business.libraryItems,

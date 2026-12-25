@@ -117,6 +117,8 @@ function NarrationEditorPanel({
       onTourFieldChange={editor.setTourField}
       {...editorPromptProps(editor)}
       {...editorBudgetProps(editor)}
+      references={editor.references}
+      onOpenTask={editor.openTask}
     />
   )
 }

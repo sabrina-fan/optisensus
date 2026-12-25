@@ -1,9 +1,12 @@
 'use client'
 
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
+import { StudioCreationBatchView } from './StudioCreationBatchView.tsx'
 import { StudioCreationForm } from './StudioCreationForm.tsx'
+import { StudioCreationPairing } from './StudioCreationPairing.tsx'
 import { StudioCreationRuns } from './StudioCreationRuns.tsx'
 import { useCreationActions } from './useStudioCreationActions.ts'
+import { useCreationBatchState } from './useStudioCreationBatchState.ts'
 import {
   useCreationBatch,
   useCreationCatalog,
@@ -32,11 +35,13 @@ function CreationHeader() {
 function CreationMessages({
   catalogState,
   feedback,
+  batchState,
 }: {
   catalogState: CreationCatalogController
   feedback: CreationFeedbackController
+  batchState: ReturnType<typeof useCreationBatchState>
 }) {
-  const error = catalogState.error ?? feedback.error
+  const error = catalogState.error ?? feedback.error ?? batchState.error
   return (
     <>
       {error ? (
@@ -61,16 +66,8 @@ type PanelProps = {
   onApplyBook: (detail: StudioBookDetail) => void
 }
 
-function CreationContent({
-  catalog,
-  book,
-  draft,
-  canWrite,
-  selection,
-  feedback,
-  batch,
-  actions,
-}: {
+type CreationContentProps = {
+  base: string
   catalog: NonNullable<ReturnType<typeof useCreationCatalog>['catalog']>
   book: StudioBookDetail
   draft: StudioDraft | null
@@ -78,8 +75,13 @@ function CreationContent({
   selection: ReturnType<typeof useCreationSelection>
   feedback: CreationFeedbackController
   batch: ReturnType<typeof useCreationBatch>
+  batchState: ReturnType<typeof useCreationBatchState>
   actions: ReturnType<typeof useCreationActions>
-}) {
+}
+
+function CreationContent(props: CreationContentProps) {
+  const { base, catalog, book, draft, canWrite, selection, feedback, batch, batchState, actions } = props
+  const busy = feedback.busy !== null
   return (
     <>
       <StudioCreationForm
@@ -91,6 +93,14 @@ function CreationContent({
         feedback={feedback}
         batch={batch}
         actions={actions}
+      />
+      <StudioCreationPairing base={base} bookId={book.id} canWrite={canWrite} />
+      <StudioCreationBatchView
+        batchState={batchState}
+        actions={actions}
+        catalog={catalog}
+        busy={busy}
+        canWrite={canWrite}
       />
       <StudioCreationRuns
         runs={catalog.runs}
@@ -109,6 +119,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
   const selection = useCreationSelection(catalogState.catalog, book, draft)
   const feedback = useCreationFeedback()
   const batch = useCreationBatch()
+  const batchState = useCreationBatchState(base, book.id, catalogState.catalog)
   const actions = useCreationActions({
     base,
     book,
@@ -117,6 +128,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
     catalogState,
     feedback,
     batch,
+    batchState,
     onApplyBook,
   })
   const catalog = catalogState.catalog
@@ -134,7 +146,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
           当前角色为只读，可查看创作模式、计划与历史记录，不能提交或确认自由创作。
         </p>
       ) : null}
-      <CreationMessages catalogState={catalogState} feedback={feedback} />
+      <CreationMessages catalogState={catalogState} feedback={feedback} batchState={batchState} />
       {catalogState.loading && catalog === null ? (
         <p className={styles.note} data-testid="creation-loading">
           正在加载五种创作模式、风格图鉴与自由创作模型…
@@ -142,6 +154,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
       ) : null}
       {catalog !== null ? (
         <CreationContent
+          base={base}
           catalog={catalog}
           book={book}
           draft={draft}
@@ -149,6 +162,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
           selection={selection}
           feedback={feedback}
           batch={batch}
+          batchState={batchState}
           actions={actions}
         />
       ) : null}

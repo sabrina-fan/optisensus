@@ -1136,6 +1136,21 @@ code {
   .probe-result {
     padding: 14px 16px;
   }
+
+  .detail-project-list li {
+    flex-wrap: wrap;
+  }
+
+  .detail-project-list li > span:first-child {
+    flex: 1 1 auto;
+  }
+
+  .detail-project-links {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

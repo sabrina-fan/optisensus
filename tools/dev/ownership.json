@@ -729,6 +729,34 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_task_references",
+      "model": "jmTaskReference",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_reference_uploads",
+      "model": "jmReferenceUpload",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_wardrobe_extractions",
+      "model": "jmWardrobeExtraction",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_appearance_copies",
+      "model": "jmAppearanceCopy",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -909,6 +937,13 @@
       "table": "project_history_access_grants",
       "model": "projectHistoryAccessGrant",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_creation_batches",
+      "model": "bookCreationBatch",
+      "role": "books_app"
     }
   ],
   "sources": {
@@ -972,7 +1007,8 @@
     ],
     "platform/books": [
       "apps/api/src/book-store.ts",
-      "apps/api/src/book-creation-store.ts"
+      "apps/api/src/book-creation-store.ts",
+      "apps/api/src/book-creation-batch-store.ts"
     ],
     "platform/imports": [
       "apps/api/src/imports-store.ts"
@@ -1020,7 +1056,8 @@
       "apps/api/test/support/jm-016-recycle-core-scenario.mts",
       "apps/api/test/support/jm-016-recycle-failure-scenario.mts",
       "apps/api/test/support/jm-016-recycle-purge-scenario.mts",
-      "apps/api/test/support/jm-016-recycle-concurrent-scenario.mts"
+      "apps/api/test/support/jm-016-recycle-concurrent-scenario.mts",
+      "apps/api/src/jm-store-references.ts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",

@@ -207,9 +207,9 @@
 - [ ] 【平台新增】实现独立认证边界。Optisensus 通过 Better Auth + PostgreSQL 管理管理员分配的用户和会话，关闭公开注册，支持用户首次登录修改初始密码及管理员审核重置密码。工作台权限由业务仓校验。tc-agent-runtime 只验证业务后端的短时 EdDSA 非对称 JWT，不读取业务用户表、不接收浏览器 Cookie，并核对 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。
 - [ ] 【CY·Studio＋无限画布】选用 Remotion 前核对 Player、自动化渲染和商用许可。用公开接口在 Linux 无网沙箱完成一个受控模板，验证中文字体、预览与成片、超时回收。禁止依赖原版对渲染器内部模块的改写。
 - [ ] 【平台新增】`tc-agent-runtime` 独立构建能力服务和执行进程，发布抽帧 OpenAPI、错误样例、模拟响应和版本化 SDK。BASE-006 分两段验收：先锁定通用契约与兼容 SDK（含输出格式、尺寸/长边、质量和选帧策略参数化），再完成持久执行与恢复。Optisensus 锁定私有包版本，联调可用已校验的同版本构建产物。分别验证两仓框架、ORM 与 TypeScript 的兼容性。约定两仓负责人、兼容版本和回退方案。
-- [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。在该主机上独立配置联调实例的端口、凭据、数据、队列、资源和费用上限，确认既有应用不受影响。无需新增第二台中台测试机。
+- [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。在该主机上独立配置联调实例的端口、凭据、数据、队列、资源和费用上限，确认既有应用不受影响。无需新增第二台中台测试机。部署时将 `PLATFORM_API_HOST` 改为中台服务器内网 IP 或受控 `0.0.0.0`，不得继续使用 `127.0.0.1` 作为共享入口，4000 端口仅允许公司内网访问。
 - [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。Seedance 直连 API 与腾讯云 COS 凭据待提供后单独配置。
-- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。对照两端设备名与 Tailscale 地址，验证私网策略、HTTPS、服务就绪、应用授权和隔离。无可用私网时仅用经授权的临时 SSH 转发。
+- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。接入前修正中台对公开基础路径、HTTPS 协议和 `wss://` 地址的生成。验证前缀、服务就绪、长超时、SSE/WebSocket、EdDSA 服务鉴权、命名空间隔离、版本和清理；正式入口未就绪时仅用经授权的临时 SSH 转发排错。
 
 - [ ] 【平台新增】按 modules、platform、engines、packages 分层。以 `dependency-cruiser` 禁止中台反向导入工作台、禁止源码导入 `references/`、禁止业务模块直接访问中台内部表。
 - [ ] 【平台新增】MP-001 身份权限。落地 `workbench_entitlements` 与不透明 `ownerNamespace`，验证同空间单工作台账号互不可读（资产、SSE、取消均返回 403）和跨工作空间拒绝场景；外部项目使用独立 `clientId + namespace`。
@@ -268,6 +268,8 @@
 ## 后续候选参考（不纳入本期验收）
 
 其他项目只作代码参考，不修改、不接入。不建设知识库、文本安全与智能改写、跨项目商业计费或复杂集群调度。
+
+- [ ] 【BoomAI 后续治理】Mac mini 采集 Worker 后续改为不依赖个人 Tailscale 账号的独立公网 HTTPS/Nginx 或公司统一网络入口。本轮不改动 Mac mini，也不阻塞 Optisensus。
 
 **准入顺序**　已确定共用的能力直接在中台实现。新增候选先验证业务需求、质量和成本，再按调用方逐步开放。已核实的模型、传输方式和适用边界见[架构设计第 18 章](Optisensus.html#s18)。原包的本机样本结果仅作为回归依据，以下任务均需在目标环境验收。
 
