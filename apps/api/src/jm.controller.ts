@@ -132,6 +132,13 @@ export class JmController {
     )
   }
 
+  @Get(`${jmTaskBase}/trash`)
+  listTaskTrash(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.listTaskTrash(jmProjectRouteOf(request)),
+    )
+  }
+
   @Get(`${jmTaskBase}/:taskId`)
   getTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
@@ -143,6 +150,27 @@ export class JmController {
   updateTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.narration.updateTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${jmTaskBase}/:taskId/delete`)
+  deleteTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.deleteTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${jmTaskBase}/:taskId/restore`)
+  restoreTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.restoreTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${jmTaskBase}/:taskId/purge`)
+  purgeTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.purgeTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 

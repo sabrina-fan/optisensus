@@ -87,6 +87,23 @@ function stubControls(state: StubState, server: Server, url: string): AssetsPlat
       version.status = 'pending_delete'
       return true
     },
+    ageVersion(versionId, ageMs) {
+      const version = state.versions.get(versionId)
+      if (version === undefined) return false
+      version.createdAt = new Date(Date.now() - ageMs).toISOString()
+      return true
+    },
+    seedHold(versionId, holderId) {
+      const version = state.versions.get(versionId)
+      if (version === undefined) return false
+      version.holds.set(holderId, {
+        versionId,
+        holderId,
+        state: 'active',
+        createdAt: new Date().toISOString(),
+      })
+      return true
+    },
     seedUnregisteredVersion: (input) => seedUnregistered(state, input),
     close: () => closeServer(server),
   }

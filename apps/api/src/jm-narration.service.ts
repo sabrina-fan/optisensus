@@ -23,6 +23,7 @@ import {
   parseSavePromptsBody,
 } from './jm/prompt-policy.js'
 import { readTaskPrompts, saveTaskPrompts } from './jm/prompts.ops.js'
+import { deleteTaskRoute, listTaskTrashRoute, purgeTaskRoute, restoreTaskRoute } from './jm/recycle.routes.js'
 import { isTaskLocked } from './jm/segments.js'
 import {
   JM_CALIBRATE_LOCKED_MESSAGE,
@@ -93,6 +94,18 @@ export class JmNarrationService {
       const tasks = await listTaskSummaries(deps, context)
       return { status: 200, body: { status: 'ok', tasks } }
     })
+  }
+  listTaskTrash(route: JmProjectRoute): Promise<AccessResult> {
+    return listTaskTrashRoute(this.access, route)
+  }
+  deleteTask(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+    return deleteTaskRoute(this.access, route, taskId, body)
+  }
+  restoreTask(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+    return restoreTaskRoute(this.access, route, taskId, body)
+  }
+  purgeTask(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+    return purgeTaskRoute(this.access, route, taskId, body)
   }
   async getTask(route: JmProjectRoute, taskId: string): Promise<AccessResult> {
     return this.access.withProjectScope(route, 'read_jm_task', false, async (context, deps) => {

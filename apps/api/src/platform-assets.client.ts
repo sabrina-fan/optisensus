@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { MP002_PATHS } from './mp-002-contract.js'
+import { parseCleanupReport, type PlatformCleanupReport } from './platform-assets-cleanup.js'
 import type { PlatformConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 
@@ -280,14 +281,15 @@ export class PlatformAssetsClient {
     path: string,
     caller: PlatformCaller,
     body?: unknown,
+    extraScopes: readonly string[] = [],
   ): Promise<RecordValue> {
     const config = this.tokenConfig
     if (!config) {
       throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
     }
-    const scopes = [...new Set([...config.scope.split(/\s+/u), 'storage.read', 'storage.write'])].filter(
-      (scope) => scope.length > 0,
-    )
+    const scopes = [
+      ...new Set([...config.scope.split(/\s+/u), 'storage.read', 'storage.write', ...extraScopes]),
+    ].filter((scope) => scope.length > 0)
     const { token } = createServiceToken(config, {
       ownerNamespace: caller.ownerNamespace,
       actorId: caller.actorId,
@@ -399,6 +401,18 @@ export class PlatformAssetsClient {
     if (!record(payload.hold)) {
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
     }
+  }
+
+  async runCleanup(
+    caller: PlatformCaller,
+    phase: 'all' | 'mark' | 'delete' = 'all',
+  ): Promise<PlatformCleanupReport> {
+    const payload = await this.request('POST', MP002_PATHS.cleanupRun, caller, { phase }, ['storage.admin'])
+    const cleanup = parseCleanupReport(payload.cleanup)
+    if (!cleanup) {
+      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+    }
+    return cleanup
   }
 
   async issueReadGrant(

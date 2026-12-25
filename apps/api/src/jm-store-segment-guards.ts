@@ -13,7 +13,7 @@ export async function segmentsForSegment(
   segmentIndex: number,
 ): Promise<JmSegment[]> {
   const task = await transaction.jmTask.findFirst({
-    where: { id: taskId, ...scopeFields(scope) },
+    where: { id: taskId, ...scopeFields(scope), deletedAt: null },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   const segments = storedSegments(task.segments)

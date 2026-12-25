@@ -89,12 +89,12 @@ async function completeUploadTransaction(
   const version = toJmSegmentVersionRecord(createdVersion as Row)
   const nextSegments = mirrorUploadedSegment(segments, input.segmentIndex, version)
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
     data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
   })
   if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
   const [latestTask, latestVersion, latestUpload] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmSegmentVersion.findUnique({ where: { id: input.versionId } }),
     transaction.jmSegmentUpload.findUnique({ where: { id: input.uploadId } }),
   ])
@@ -178,7 +178,7 @@ async function completeReviewTransaction(
   })
   if (updated.count !== 1) throw new JmStoreConflictError('review_conflict')
   const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   const segments = mirrorCheckedSegment(
@@ -187,12 +187,12 @@ async function completeReviewTransaction(
     input.check,
   )
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
     data: { segments, version: { increment: 1 }, updatedAt: input.now },
   })
   if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
   const [latestTask, latestReview] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmSegmentReview.findUnique({ where: { id: input.id } }),
   ])
   return { task: requiredRow(latestTask), review: requiredRow(latestReview) }
@@ -271,12 +271,12 @@ async function confirmTransaction(
   const confirmedAt = dateValue(confirmationRow.confirmedAt ?? input.confirmedAt, 'confirmedAt')
   const nextSegments = mirrorConfirmedSegment(segments, input.segmentIndex, latestCheck, confirmedAt)
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
     data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
   })
   if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
   const [latestTask, latestConfirmation] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmSegmentConfirmation.findUnique({ where: { id: String(confirmationRow.id) } }),
   ])
   return { task: requiredRow(latestTask), confirmation: requiredRow(latestConfirmation) }
@@ -314,12 +314,12 @@ async function restoreTransaction(
     confirmation ? dateValue(confirmation.confirmedAt, 'confirmedAt') : null,
   )
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
     data: { segments: nextSegments, version: { increment: 1 }, updatedAt: input.now },
   })
   if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
   const [latestTask, latestVersion] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmSegmentVersion.findUnique({ where: { id: input.versionId } }),
   ])
   return { task: requiredRow(latestTask), version: requiredRow(latestVersion) }

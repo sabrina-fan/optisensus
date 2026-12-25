@@ -20,6 +20,11 @@ export type JmErrorCode =
   | 'JM_TASK_NOT_FOUND'
   | 'JM_TASK_LOCKED'
   | 'JM_TASK_CONFLICT'
+  | 'JM_TASK_DELETE_BUSY'
+  | 'JM_TASK_PURGED'
+  | 'JM_TASK_NOT_DELETED'
+  | 'JM_TASK_RESTORE_FAILED'
+  | 'JM_TASK_PURGE_FAILED'
   | 'JM_SCRIPT_REQUIRED'
   | 'JM_MATERIAL_REQUIRED'
   | 'JM_MATERIAL_UNAVAILABLE'
@@ -95,6 +100,11 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_TASK_NOT_FOUND: 404,
   JM_TASK_LOCKED: 409,
   JM_TASK_CONFLICT: 409,
+  JM_TASK_DELETE_BUSY: 409,
+  JM_TASK_PURGED: 409,
+  JM_TASK_NOT_DELETED: 409,
+  JM_TASK_RESTORE_FAILED: 503,
+  JM_TASK_PURGE_FAILED: 503,
   JM_SCRIPT_REQUIRED: 409,
   JM_MATERIAL_REQUIRED: 409,
   JM_MATERIAL_UNAVAILABLE: 409,
@@ -172,6 +182,10 @@ export type JmStoreConflictReason =
   | 'upload_not_pending'
   | 'task_not_found'
   | 'task_conflict'
+  | 'task_purged'
+  | 'task_not_deleted'
+  | 'task_delete_busy'
+  | 'task_restore_failed'
   | 'transcription_active'
   | 'benchmark_not_found'
   | 'benchmark_not_pending'
@@ -203,6 +217,10 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   upload_not_pending: ['JM_UPLOAD_NOT_PENDING', '上传会话已结束，请重新选择或上传'],
   task_not_found: ['JM_TASK_NOT_FOUND', '任务不存在或无权访问'],
   task_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
+  task_purged: ['JM_TASK_PURGED', '任务已彻底清理'],
+  task_not_deleted: ['JM_TASK_NOT_DELETED', '任务未在回收站中'],
+  task_delete_busy: ['JM_TASK_DELETE_BUSY', '任务正在处理中，暂时无法删除'],
+  task_restore_failed: ['JM_TASK_RESTORE_FAILED', '恢复任务失败，请稍后重试'],
   transcription_active: ['JM_TRANSCRIPTION_ACTIVE', '已有转写任务进行中，请等待完成'],
   benchmark_not_found: ['JM_UPLOAD_NOT_FOUND', '对标视频上传会话不存在或无权访问'],
   benchmark_not_pending: ['JM_UPLOAD_NOT_PENDING', '对标视频上传会话已结束，请重新选择或上传'],

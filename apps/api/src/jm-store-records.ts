@@ -30,27 +30,27 @@ import type {
 
 type Row = Record<string, unknown>
 
-function text(row: Row, key: string): string {
+export function text(row: Row, key: string): string {
   const value = row[key]
   if (typeof value === 'string') return value
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function optionalText(row: Row, key: string): string | null {
+export function optionalText(row: Row, key: string): string | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (typeof value === 'string') return value
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function numberValue(row: Row, key: string): number {
+export function numberValue(row: Row, key: string): number {
   const value = row[key]
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (typeof value === 'bigint') return Number(value)
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function optionalNumber(row: Row, key: string): number | null {
+export function optionalNumber(row: Row, key: string): number | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -58,14 +58,14 @@ function optionalNumber(row: Row, key: string): number | null {
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function dateValue(row: Row, key: string): string {
+export function dateValue(row: Row, key: string): string {
   const value = row[key]
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'string') return value
   throw new Error(`JM 记录时间 ${key} 损坏`)
 }
 
-function optionalDate(row: Row, key: string): string | null {
+export function optionalDate(row: Row, key: string): string | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (value instanceof Date) return value.toISOString()
@@ -191,7 +191,7 @@ function storedBudgetRequests(row: Row): JmBudgetRequestRecord[] {
   throw new Error('JM 预算预留记录损坏')
 }
 
-function workbenchValue(row: Row): typeof JM_WORKBENCH {
+export function workbenchValue(row: Row): typeof JM_WORKBENCH {
   if (text(row, 'workbench') !== JM_WORKBENCH) throw new Error('JM 记录工作台损坏')
   return JM_WORKBENCH
 }
@@ -329,6 +329,8 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     version: numberValue(row, 'version'),
     createdAt: dateValue(row, 'createdAt'),
     updatedAt: dateValue(row, 'updatedAt'),
+    deletedAt: optionalDate(row, 'deletedAt'),
+    deletedByUserId: optionalText(row, 'deletedByUserId'),
   }
 }
 

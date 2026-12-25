@@ -529,6 +529,91 @@
   border-radius: var(--os-radius-xs);
 }
 
+
+.taskRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.dangerLink {
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-danger);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-danger-border);
+  border-radius: var(--os-radius-sm);
+  cursor: pointer;
+}
+
+.dangerLink:disabled,
+.dangerButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--os-color-surface);
+  background: var(--os-color-danger);
+  border: 1px solid var(--os-color-danger);
+  border-radius: var(--os-radius-sm);
+  cursor: pointer;
+}
+
+.trashPanel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+}
+
+.trashEntry {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--os-color-danger-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface-raised);
+}
+
+.traceList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.confirmPanel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-warning-bg);
+}
+
+.confirmPanel h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--os-color-text);
+}
+
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);

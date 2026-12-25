@@ -267,6 +267,8 @@ export type JmTaskRecord = {
   version: number
   createdAt: string
   updatedAt: string
+  deletedAt?: string | null
+  deletedByUserId?: string | null
 }
 
 export type JmTaskMediaRecord = {

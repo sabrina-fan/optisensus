@@ -29,7 +29,6 @@ import type {
   JmTranscriptionTimelineSummaryRecord,
   JmTranscribeModel,
   JmDurationSource,
-  JmWorkbench,
 } from './jm/types.js'
 import type {
   JmSegmentConfirmationRecord,
@@ -44,6 +43,16 @@ import type {
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
 
+import type {
+  JmAbortTaskPurgeInput,
+  JmClaimTaskPurgeInput,
+  JmDeleteTaskStoreInput,
+  JmFinishTaskPurgeInput,
+  JmRestoreTaskStoreInput,
+  JmTaskPurgeClaim,
+  JmTaskPurgeHolds,
+} from './jm-store-recycle-types.js'
+import type { JmTaskDeletionRecord } from './jm/recycle-types.js'
 export type {
   JmCreatePaceMeasurementStoreInput,
   JmTailFrameReleaseItem,
@@ -51,13 +60,8 @@ export type {
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
 
-export type JmScope = {
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-}
-
-export type JmProjectScope = JmScope & { projectId: string }
+export type { JmProjectScope, JmScope } from './jm-store-scope.js'
+import type { JmProjectScope, JmScope } from './jm-store-scope.js'
 
 export type JmCreateLibraryStoreInput = {
   id: string
@@ -402,5 +406,13 @@ export type JmStore = {
     task: JmTaskRecord
     version: JmSegmentVersionRecord
   }>
+  listTaskTrash(scope: JmProjectScope): Promise<JmTaskDeletionRecord[]>
+  taskDeletionFor(taskId: string, scope: JmProjectScope): Promise<JmTaskDeletionRecord | null>
+  deleteTask(input: JmDeleteTaskStoreInput): Promise<JmTaskDeletionRecord>
+  restoreTask(input: JmRestoreTaskStoreInput): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }>
+  claimTaskPurge(input: JmClaimTaskPurgeInput): Promise<JmTaskPurgeClaim>
+  taskPurgeHolds(taskId: string, scope: JmProjectScope): Promise<JmTaskPurgeHolds>
+  finishTaskPurge(input: JmFinishTaskPurgeInput): Promise<JmTaskDeletionRecord>
+  abortTaskPurge(input: JmAbortTaskPurgeInput): Promise<JmTaskDeletionRecord>
   disconnect(): Promise<void>
 }

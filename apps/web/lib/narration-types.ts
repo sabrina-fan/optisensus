@@ -282,6 +282,42 @@ export type JmTaskSummary = {
   updatedAt: string
 }
 
+export type JmTaskDeletionAction = 'deleted' | 'restored' | 'purged'
+
+export type JmTaskTrashTrace = {
+  action: JmTaskDeletionAction
+  at: string
+  version: number
+}
+
+export type JmTaskTrashEntry = {
+  id: string
+  projectId: string
+  name: string
+  deletedAt: string
+  version: number
+  summary: JmTaskSummary
+  trace: JmTaskTrashTrace[]
+}
+
+export type JmCleanupReport = {
+  scanned: number
+  markedVersions: number
+  deletedVersions: number
+  deletedObjects: number
+  cleanedUploads: number
+  cleanedWrites: number
+  retained: number
+}
+
+export type JmPurgeResult = {
+  taskId: string
+  alreadyPurged: boolean
+  releasedHolds: number
+  cleanup: JmCleanupReport | null
+  purgedAt: string
+}
+
 export type JmBudgetTotals = {
   limitAmount: number
   reservedAmount: number

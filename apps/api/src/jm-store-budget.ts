@@ -19,12 +19,14 @@ export function budgetLockOperations(client: ConnectedBusinessClient) {
         await raw.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${taskId}`})::bigint)::text)`
         const tx: JmTaskBudgetTx = {
           async readTask() {
-            const row = await transaction.jmTask.findFirst({ where: { id: taskId, ...scope } })
+            const row = await transaction.jmTask.findFirst({
+              where: { id: taskId, ...scope, deletedAt: null },
+            })
             return row ? toJmTaskRecord(row) : null
           },
           async saveBudgetState(input) {
             const updated = await transaction.jmTask.updateMany({
-              where: { id: taskId, ...scope },
+              where: { id: taskId, ...scope, deletedAt: null },
               data: {
                 budgetRequests: [...input.budgetRequests],
                 spent: input.spent,
@@ -34,7 +36,9 @@ export function budgetLockOperations(client: ConnectedBusinessClient) {
               },
             })
             if (updated.count !== 1) throw new JmStoreConflictError('task_not_found')
-            const row = await transaction.jmTask.findFirst({ where: { id: taskId, ...scope } })
+            const row = await transaction.jmTask.findFirst({
+              where: { id: taskId, ...scope, deletedAt: null },
+            })
             if (!row) throw new JmStoreConflictError('state_conflict')
             return toJmTaskRecord(row)
           },

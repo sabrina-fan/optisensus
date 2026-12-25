@@ -5,23 +5,49 @@ import {
   fetchNarrationModels,
   fetchNarrationTasks,
 } from '../../../../../../lib/narration-client.ts'
-import type { JmLibrary, JmModels, JmTaskSummary } from '../../../../../../lib/narration-types.ts'
+import { fetchNarrationTaskTrash } from '../../../../../../lib/narration-recycle-client.ts'
+import type {
+  JmLibrary,
+  JmModels,
+  JmTaskSummary,
+  JmTaskTrashEntry,
+} from '../../../../../../lib/narration-types.ts'
 
 export type NarrationDataState = {
   models: JmModels | null
   libraries: JmLibrary[]
   tasks: JmTaskSummary[]
+  trash: JmTaskTrashEntry[]
   loading: boolean
   error: string | null
   reloadModels: () => Promise<JmModels>
   reloadLibraries: () => Promise<void>
   reloadTasks: () => Promise<void>
+  reloadTrash: () => Promise<void>
+}
+
+type NarrationDataSnapshot = {
+  models: JmModels
+  libraries: JmLibrary[]
+  tasks: JmTaskSummary[]
+  trash: JmTaskTrashEntry[]
+}
+
+async function loadNarrationData(workspaceId: string, projectId: string): Promise<NarrationDataSnapshot> {
+  const [models, libraryData, tasks, trash] = await Promise.all([
+    fetchNarrationModels(workspaceId),
+    fetchNarrationLibraries(workspaceId),
+    fetchNarrationTasks(workspaceId, projectId),
+    fetchNarrationTaskTrash(workspaceId, projectId),
+  ])
+  return { models, libraries: libraryData.libraries, tasks, trash }
 }
 
 export function useNarrationData(workspaceId: string, projectId: string): NarrationDataState {
   const [models, setModels] = useState<JmModels | null>(null)
   const [libraries, setLibraries] = useState<JmLibrary[]>([])
   const [tasks, setTasks] = useState<JmTaskSummary[]>([])
+  const [trash, setTrash] = useState<JmTaskTrashEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const reloadModels = useCallback(async (): Promise<JmModels> => {
@@ -36,21 +62,21 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
   const reloadTasks = useCallback(async (): Promise<void> => {
     setTasks(await fetchNarrationTasks(workspaceId, projectId))
   }, [workspaceId, projectId])
+  const reloadTrash = useCallback(async (): Promise<void> => {
+    setTrash(await fetchNarrationTaskTrash(workspaceId, projectId))
+  }, [workspaceId, projectId])
   useEffect(() => {
     let cancelled = false
     async function load(): Promise<void> {
       setLoading(true)
       setError(null)
       try {
-        const [modelData, libraryData, taskData] = await Promise.all([
-          fetchNarrationModels(workspaceId),
-          fetchNarrationLibraries(workspaceId),
-          fetchNarrationTasks(workspaceId, projectId),
-        ])
+        const snapshot = await loadNarrationData(workspaceId, projectId)
         if (cancelled) return
-        setModels(modelData)
-        setLibraries(libraryData.libraries)
-        setTasks(taskData)
+        setModels(snapshot.models)
+        setLibraries(snapshot.libraries)
+        setTasks(snapshot.tasks)
+        setTrash(snapshot.trash)
       } catch (caught) {
         if (!cancelled) setError(errorMessageOf(caught))
       } finally {
@@ -62,5 +88,16 @@ export function useNarrationData(workspaceId: string, projectId: string): Narrat
       cancelled = true
     }
   }, [workspaceId, projectId])
-  return { models, libraries, tasks, loading, error, reloadModels, reloadLibraries, reloadTasks }
+  return {
+    models,
+    libraries,
+    tasks,
+    trash,
+    loading,
+    error,
+    reloadModels,
+    reloadLibraries,
+    reloadTasks,
+    reloadTrash,
+  }
 }

@@ -56,6 +56,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     generate: () => void
     syncTaskAfterTranscription: () => void
     syncTaskAfterSegment: () => void
+    clearDeletedTask: (taskId: string) => void
     setField: (field: keyof NarrationForm, value: string) => void
     setModel: (profileKey: string) => void
     setParameter: (name: string, value: string | boolean) => void
@@ -222,6 +223,13 @@ function startNewAction(context: EditorContext): void {
   context.setNotice(null)
 }
 
+function clearDeletedTaskAction(context: EditorContext, taskId: string): void {
+  if (context.currentTask?.id !== taskId) return
+  context.setCurrentTask(null)
+  context.setForm(emptyNarrationForm())
+  context.setFormError(null)
+}
+
 function changeModelAction(
   context: EditorContext,
   profileKey: string,
@@ -248,6 +256,7 @@ function editorHandlers(context: EditorContext, models: readonly ModelCapability
     generate: () => void generateAction(context),
     syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
+    clearDeletedTask: (taskId: string) => clearDeletedTaskAction(context, taskId),
     setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
     setModel: (profileKey: string) => changeModelAction(context, profileKey, models),
     setParameter: (name: string, value: string | boolean) => changeParameterAction(context, name, value),

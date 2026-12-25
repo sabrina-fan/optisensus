@@ -1,3 +1,5 @@
+import { seedTaskDeletion } from './fixture-jm-recycle.mts'
+
 type Row = Record<string, unknown>
 
 type JmSeed = {
@@ -119,6 +121,8 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     version: 1,
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
+    deletedAt: null,
+    deletedByUserId: null,
   }
 }
 
@@ -347,6 +351,7 @@ export type JmFixtureRows = {
   jmLibraryUploads: Row[]
   jmLibrarySettings: Row[]
   jmTasks: Row[]
+  jmTaskDeletions: Row[]
   jmTaskMedia: Row[]
   jmTaskBenchmarks: Row[]
   jmTranscriptions: Row[]
@@ -369,6 +374,7 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmLibraryUploads: [seedUpload(seed, ownerNamespace)],
     jmLibrarySettings: [seedSetting(seed, ownerNamespace)],
     jmTasks: [seedTask(seed, ownerNamespace)],
+    jmTaskDeletions: [seedTaskDeletion(seed, ownerNamespace)],
     jmTaskMedia: [
       seedTaskMedia(seed, ownerNamespace, 'person'),
       seedTaskMedia(seed, ownerNamespace, 'voice'),
@@ -391,6 +397,7 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_library_uploads': business.jmLibraryUploads,
     'business.jm_library_settings': business.jmLibrarySettings,
     'business.jm_tasks': business.jmTasks,
+    'business.jm_task_deletions': business.jmTaskDeletions,
     'business.jm_task_media': business.jmTaskMedia,
     'business.jm_task_benchmarks': business.jmTaskBenchmarks,
     'business.jm_transcriptions': business.jmTranscriptions,

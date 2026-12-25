@@ -1162,9 +1162,37 @@ model JmTask {
   version          Int      @default(1)
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+  deletedByUserId  String?  @map("deleted_by_user_id")
 
   @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@index([workspaceId, ownerNamespace, workbench, projectId, deletedAt])
   @@map("jm_tasks")
+  @@schema("business")
+}
+
+model JmTaskDeletion {
+  id               String    @id
+  taskId           String    @unique @map("task_id")
+  workspaceId      String    @map("workspace_id")
+  ownerNamespace   String    @map("owner_namespace")
+  workbench        String
+  projectId        String    @map("project_id")
+  state            String    @default("deleted")
+  summary          Json
+  trace            Json
+  deletedAt        DateTime  @map("deleted_at")
+  deletedByUserId  String    @map("deleted_by_user_id")
+  restoredAt       DateTime? @map("restored_at")
+  restoredByUserId String?   @map("restored_by_user_id")
+  purgeStartedAt   DateTime? @map("purge_started_at")
+  purgedAt         DateTime? @map("purged_at")
+  purgedByUserId   String?   @map("purged_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, state, deletedAt])
+  @@map("jm_task_deletions")
   @@schema("business")
 }
 
