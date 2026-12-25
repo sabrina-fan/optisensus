@@ -1,0 +1,596 @@
+{
+  "schema": "qa-ai-speech-matrix-v1",
+  "generatedAt": "2026-12-25T17:27:30.723Z",
+  "environment": {
+    "node": "v26.14.0",
+    "kind": "offline-local-node-function",
+    "note": "脱敏合成样例；纯函数本地自动评估，无网络/供应商调用/付费；非人工复核，不代表人工质量结论。",
+    "workspaceHead": "e0cd4f8af73665b8d93ef1fbe2a85f08a8104020"
+  },
+  "humanReview": {
+    "status": "missing",
+    "note": "未提供具名复核人/预先固定的质量容差与实际听感评分；仅离线自动指标与真实 ASR 文本转写，不替代人工复核。"
+  },
+  "scenarios": {
+    "shortSentenceEnd": {
+      "category": "短句末字/标点",
+      "inputSummary": {
+        "text": "你好世界",
+        "sha256": "beca6335b20ff57ccc47403ef4d9e0b8fccb4442b3151c2e7d50050673d43172"
+      },
+      "actualOutput": {
+        "text": "你好世界。",
+        "changed": true,
+        "note": "已辅助补标点，仅调整标点、未改字词；请回听确认断句。",
+        "changes": [
+          {
+            "position": 4,
+            "from": "",
+            "to": "。",
+            "startMs": null,
+            "endMs": null,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          }
+        ],
+        "warning": null
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0019,
+        "p50": 0.003,
+        "max": 0.0311
+      },
+      "autoAssessment": "通过：短句补句号"
+    },
+    "trailingComma": {
+      "category": "短句末字/标点",
+      "inputSummary": {
+        "text": "今天天气很好，"
+      },
+      "actualOutput": {
+        "text": "今天天气很好。",
+        "changed": true,
+        "note": "已辅助补标点，仅调整标点、未改字词；请回听确认断句。",
+        "changes": [
+          {
+            "position": 6,
+            "from": "，",
+            "to": "。",
+            "startMs": null,
+            "endMs": null,
+            "reason": "已辅助补句号，请回听确认断句"
+          }
+        ],
+        "warning": null
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0032,
+        "p50": 0.004,
+        "max": 0.028
+      },
+      "autoAssessment": "通过：句末逗号转句号"
+    },
+    "punctuationHalfwidthAndRepeated": {
+      "category": "标点/重复口播",
+      "inputSummary": {
+        "text": "今天天气很好,我们一起去公园散步。\\n今天天气很好,我们一起去公园散步。",
+        "sha256": "89edd8bb0eb1cc5318b38f37c2b08435ad105538d4819a783a9cac8d76ec61ed"
+      },
+      "actualOutput": {
+        "text": "今天天气很好，我们一起去公园散步。",
+        "changed": true,
+        "note": "已辅助补标点，仅调整标点、未改字词；请回听确认断句。",
+        "changes": [
+          {
+            "position": 6,
+            "from": ",",
+            "to": "，",
+            "startMs": null,
+            "endMs": null,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          }
+        ],
+        "warning": null
+      },
+      "repeatedOutput": {
+        "text": "今天天气很好，我们一起去公园散步。\n今天天气很好，我们一起去公园散步。",
+        "changed": true,
+        "note": "已辅助补标点，仅调整标点、未改字词；请回听确认断句。",
+        "changes": [
+          {
+            "position": 6,
+            "from": ",",
+            "to": "，",
+            "startMs": null,
+            "endMs": null,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          },
+          {
+            "position": 24,
+            "from": ",",
+            "to": "，",
+            "startMs": null,
+            "endMs": null,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          }
+        ],
+        "warning": null
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0133,
+        "p50": 0.015,
+        "max": 0.1148
+      },
+      "autoAssessment": "通过：半角逗号转全角，两遍台词与去标点文本均保留"
+    },
+    "traditionalSimplified": {
+      "category": "繁简",
+      "inputSummary": {
+        "text": "今天天氣很好,我們一起去公園散步"
+      },
+      "actualOutput": "今天天气很好我们一起去公园散步",
+      "variantOutput": "你后一二三四五六七八九十百千",
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.005,
+        "p50": 0.0115,
+        "max": 0.8313
+      },
+      "autoAssessment": "通过：OpenCC 统一繁简并保留异体字映射；不等价任意同音字"
+    },
+    "repeatedSpeechTenSecond": {
+      "category": "两遍重复口播/字幕时间/简繁/标点",
+      "inputSummary": {
+        "fixture": "apps/api/test/support/jm-004-transcription-fixtures.mts#repeatedTenSecondTimeline",
+        "durationMs": 9720,
+        "sentences": 2,
+        "rawHasTraditional": true
+      },
+      "actualOutput": {
+        "originalText": "今天天气很好，我们一起去公园散步。今天天气很好，我们一起去公园散步。",
+        "beforePunctuation": "今天天气很好,我们一起去公园散步。今天天气很好,我们一起去公园散步。",
+        "rawText": "今天天氣很好,我們一起去公園散步。\n今天天氣很好,我們一起去公園散步。",
+        "scriptToSave": "今天天气很好，我们一起去公园散步。今天天气很好，我们一起去公园散步。",
+        "segments": [
+          {
+            "index": 0,
+            "text": "今天天气很好，我们一起去公园散步。",
+            "beginMs": 0,
+            "endMs": 4280,
+            "needsReview": true,
+            "reasons": [
+              "部分词语把握较低",
+              "已辅助补逗号和句号，请回听确认断句"
+            ],
+            "uncertainWords": [
+              "公园"
+            ]
+          },
+          {
+            "index": 1,
+            "text": "今天天气很好，我们一起去公园散步。",
+            "beginMs": 5760,
+            "endMs": 9720,
+            "needsReview": true,
+            "reasons": [
+              "已辅助补逗号和句号，请回听确认断句"
+            ],
+            "uncertainWords": []
+          }
+        ],
+        "reviewCount": 2,
+        "punctuationChanges": [
+          {
+            "position": 6,
+            "from": ",",
+            "to": "，",
+            "startMs": 0,
+            "endMs": 4280,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          },
+          {
+            "position": 23,
+            "from": ",",
+            "to": "，",
+            "startMs": 5760,
+            "endMs": 9720,
+            "reason": "已辅助补逗号和句号，请回听确认断句"
+          }
+        ],
+        "timelineSummary": {
+          "schemaVersion": "1.0",
+          "sentenceCount": 2,
+          "wordCount": 16,
+          "gapCount": 0,
+          "repeatedLinesPreserved": true
+        },
+        "note": "可疑句为辅助提示，不代表其他文字一定正确。请重点核对人名、同音词、金额和数字。",
+        "backupFiles": [
+          "重新识别前文案_20261224-080000_abcdef.txt"
+        ]
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0153,
+        "p50": 0.0175,
+        "max": 0.0525
+      },
+      "autoAssessment": "自动初筛：保留两遍台词与回听时间；标记待复核（公园词把握较低、标点仅预览）；需人工复核"
+    },
+    "silenceThreshold": {
+      "category": "静音/旁白时长边界",
+      "inputSummary": {
+        "line": "今天天气很好我们一起去公园散步",
+        "durationSeconds": 4,
+        "silenceIntervals": [
+          [
+            0,
+            1.49
+          ],
+          [
+            0,
+            1.5
+          ]
+        ],
+        "policy": {
+          "noiseDb": -40,
+          "minDurationMs": 1500
+        }
+      },
+      "actualOutput": {
+        "s149": {
+          "status": "passed",
+          "reasons": [],
+          "silences": []
+        },
+        "s150": {
+          "status": "review",
+          "reasons": [
+            "发现超过1.5秒的静音，需检查是否停顿过长"
+          ],
+          "silences": [
+            [
+              0,
+              1.5
+            ]
+          ]
+        },
+        "longSilence": {
+          "status": "review",
+          "reasons": [
+            "发现超过1.5秒的静音，需检查是否停顿过长"
+          ],
+          "silences": [
+            [
+              4.68,
+              6.88
+            ]
+          ]
+        },
+        "openingAction6": {
+          "status": "passed",
+          "reasons": []
+        },
+        "openingClamped2": {
+          "status": "review",
+          "reasons": [
+            "发现超过1.5秒的静音，需检查是否停顿过长"
+          ],
+          "silences": [
+            [
+              2,
+              3.8
+            ]
+          ]
+        }
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0092,
+        "p50": 0.0109,
+        "max": 0.0278
+      },
+      "autoAssessment": "自动初筛：1.49 秒通过、1.50 秒复核；片头动作豁免仅限计划窗口；说明：未含真实 BGM 听感质量，仅提示复核"
+    },
+    "missingWords": {
+      "category": "漏词/末字",
+      "inputSummary": {
+        "expected": "今天天气很好我们一起去公园散步",
+        "recognized": "今天天气很好我们一起去",
+        "durationSeconds": 3.2,
+        "silences": []
+      },
+      "actualOutput": {
+        "status": "review",
+        "coverage": 0.733,
+        "tail_coverage": 0.6,
+        "missed_words": [
+          "公园散步"
+        ],
+        "reasons": [
+          "识别内容与台词差异较大，可能存在漏词或未完整说出",
+          "未可靠识别出结尾台词，需检查是否被截断"
+        ]
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0089,
+        "p50": 0.011,
+        "max": 0.0273
+      },
+      "autoAssessment": "自动初筛：复核（漏词 公园散步，覆盖率/结尾不足），非人工结论"
+    },
+    "pitch": {
+      "category": "音高/背景音乐误报",
+      "inputSummary": {
+        "repoWav": "apps/web/public/ic-003/fixtures/pace-sample.wav",
+        "repoWavSha256": "13c1e40680e2376f018af0ba2296dc22db80305863bc3475259265a6fd6232b7",
+        "repoWavProbe": {
+          "streams": [
+            {
+              "index": 0,
+              "codec_name": "pcm_s16le",
+              "codec_long_name": "PCM signed 16-bit little-endian",
+              "codec_type": "audio",
+              "codec_tag_string": "[1][0][0][0]",
+              "codec_tag": "0x0001",
+              "sample_fmt": "s16",
+              "sample_rate": "16000",
+              "channels": 1,
+              "bits_per_sample": 16,
+              "initial_padding": 0,
+              "seek_preroll": 0,
+              "r_frame_rate": "0/0",
+              "avg_frame_rate": "0/0",
+              "time_base": "1/16000",
+              "duration_ts": 51200,
+              "duration": "3.200000",
+              "bit_rate": "256000",
+              "disposition": {
+                "default": 0,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              }
+            }
+          ],
+          "format": {
+            "filename": "/Users/tongchong/Desktop/worktrees/optisensus/qa-ai/apps/web/public/ic-003/fixtures/pace-sample.wav",
+            "nb_streams": 1,
+            "nb_programs": 0,
+            "nb_stream_groups": 0,
+            "format_name": "wav",
+            "format_long_name": "WAV / WAVE (Waveform Audio)",
+            "duration": "3.200000",
+            "size": "102444",
+            "bit_rate": "256110",
+            "probe_score": 99
+          }
+        },
+        "sineTests": [
+          "180Hz@16k 2.4s",
+          "125Hz@16k 2.4s",
+          "48k 180Hz（不支持采样率）",
+          "全零 16k 1s"
+        ]
+      },
+      "actualOutput": {
+        "repoWavPitchHz": 333.3,
+        "sine180Hz": 181.8,
+        "sine125Hz": 125,
+        "allZero": null,
+        "at48k": null,
+        "notices": {
+          "low": "本段常用音区较参考音频明显偏低，建议对比试听音色。",
+          "high": "本段常用音区较参考音频明显偏高，建议对比试听音色。",
+          "within160": "",
+          "within180": "",
+          "within210": "",
+          "nullPitch": ""
+        }
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 1.4799,
+        "p50": 1.5002,
+        "max": 1.8147
+      },
+      "autoAssessment": "自动估计：偏低/偏高仅提示对比试听，不自动判定身份；48k 返回 null（仅按 16k 单声道）"
+    },
+    "narrationDuration": {
+      "category": "旁白时长/语速",
+      "inputSummary": {
+        "auto": {
+          "script": "一二三四五六七八九十。",
+          "speed": 5,
+          "durationSource": "auto"
+        },
+        "textOverride": {
+          "script": "一二三四五六七八九十。",
+          "speed": 5,
+          "durationSource": "text",
+          "expectedSeconds": 10
+        },
+        "micro": {
+          "script": "一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。一二三四五。",
+          "speed": 5,
+          "durationSource": "auto"
+        }
+      },
+      "actualOutput": {
+        "auto": {
+          "source": "按文案与正常语速估算，完整句子优先",
+          "total_seconds": 5,
+          "segments": 1,
+          "speech_rate": 2
+        },
+        "textOverride": {
+          "source": "按指定总时长，已按自然语速调整，完整句子优先",
+          "total_seconds": 5,
+          "segments": 1,
+          "speech_rate": 2
+        },
+        "micro": {
+          "timing": {
+            "source": "按文案与正常语速估算，已按自然语速微调，末句已合并，语速小幅优化，完整句子优先",
+            "total_seconds": 60,
+            "segments": 2,
+            "speech_rate": 5.08
+          },
+          "segmentDurations": [
+            30,
+            30
+          ]
+        }
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0016,
+        "p50": 0.0028,
+        "max": 0.0192
+      },
+      "autoAssessment": "自动规划：总时长、整秒分段、语速校准与自然语速钳制符合合成用例"
+    },
+    "voiceAudit": {
+      "category": "短人声漏检/背景音乐误报/无有效人声",
+      "inputSummary": {
+        "normal": "MP-006-V model/local 区间一致，speechRate=4.5",
+        "shortVoice": "model 340-540ms，local 无区间",
+        "musicFalsePositive": "model 无语音区间，local 2000ms 持续能量",
+        "bgmNoWords": "model/local 均 2000ms 但 0 字",
+        "silence": "model/local 均 0ms，0 字"
+      },
+      "actualOutput": {
+        "normal": {
+          "shortVoiceMissed": false,
+          "shortVoiceIntervals": [],
+          "musicFalsePositive": false,
+          "musicRiskIntervals": [],
+          "noValidVoice": false,
+          "reviewRequired": false,
+          "speechRate": 4.5,
+          "reasons": [],
+          "notes": []
+        },
+        "shortVoice": {
+          "shortVoiceMissed": true,
+          "shortVoiceIntervals": [
+            {
+              "beginMs": 340,
+              "endMs": 540
+            }
+          ],
+          "musicFalsePositive": false,
+          "musicRiskIntervals": [],
+          "noValidVoice": false,
+          "reviewRequired": true,
+          "speechRate": null,
+          "reasons": [
+            "voice_evidence_mismatch",
+            "insufficient_spoken_characters"
+          ],
+          "notes": [
+            "检测到 1 段短人声存在本地 VAD 漏检风险，需人工复核。"
+          ]
+        },
+        "musicFalsePositive": {
+          "shortVoiceMissed": false,
+          "shortVoiceIntervals": [],
+          "musicFalsePositive": true,
+          "musicRiskIntervals": [
+            {
+              "beginMs": 0,
+              "endMs": 2000
+            }
+          ],
+          "noValidVoice": false,
+          "reviewRequired": true,
+          "speechRate": null,
+          "reasons": [
+            "voice_evidence_mismatch",
+            "insufficient_spoken_characters"
+          ],
+          "notes": [
+            "检测到 1 段连续能量区间存在背景音乐误报风险，已阻断虚假语速。"
+          ]
+        },
+        "bgmNoWords": {
+          "shortVoiceMissed": false,
+          "shortVoiceIntervals": [],
+          "musicFalsePositive": true,
+          "musicRiskIntervals": [
+            {
+              "beginMs": 0,
+              "endMs": 2000
+            }
+          ],
+          "noValidVoice": false,
+          "reviewRequired": true,
+          "speechRate": null,
+          "reasons": [
+            "insufficient_spoken_characters"
+          ],
+          "notes": [
+            "检测到 1 段连续能量区间存在背景音乐误报风险，已阻断虚假语速。"
+          ]
+        },
+        "silence": {
+          "shortVoiceMissed": false,
+          "shortVoiceIntervals": [],
+          "musicFalsePositive": false,
+          "musicRiskIntervals": [],
+          "noValidVoice": true,
+          "reviewRequired": true,
+          "speechRate": null,
+          "reasons": [
+            "no_valid_voice"
+          ],
+          "notes": [
+            "未检测到有效人声，语速保持为空，不生成虚假语速。"
+          ]
+        }
+      },
+      "latencyMs": {
+        "kind": "local-node-function-offline",
+        "runs": 50,
+        "min": 0.0009,
+        "p50": 0.0015,
+        "max": 0.0108
+      },
+      "autoAssessment": "自动审计：短人声漏检/音乐误报/无字背景音标记需复核；纯静音不输出虚假语速；BGM 实际听感未人工复核"
+    }
+  },
+  "realNetworkEvidence": "见同目录 real-spotcheck-20261225.json（真实文件转写 MP3/WAV 与实时转写 WebSocket；延迟/用量以该文件为准）",
+  "limits": [
+    "本矩阵为离线合成用例自动指标，延迟为本地纯函数耗时，不是供应商或网络延迟。",
+    "无原版回放输出对照，无预固定容差、无人工评分、无具名复核人；不能作为人工质量通过或原版一致性通过证据。",
+    "真实 TTS 现场 403（SPEECH_VOICE_UNAVAILABLE），真实语音样本复用 ENG-ENV 合成 TTS；无真人声音/私人素材，无真实 BGM/真实 COS/Seedance。",
+    "静音/音高/BGM 等仅自动初筛提示，不替代人工试听；不自动转自托管。"
+  ]
+}

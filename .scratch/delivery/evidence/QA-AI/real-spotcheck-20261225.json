@@ -1,0 +1,1943 @@
+{
+  "generatedAt": "2026-12-25T17:25:31.129Z",
+  "baseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "service": {
+    "healthStatus": 200,
+    "health": {
+      "status": "ok"
+    },
+    "versionStatus": 200,
+    "version": {
+      "service": "platform-api",
+      "version": "0.1.0",
+      "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+      "releaseId": "ff502db5c94e",
+      "dirty": false,
+      "builtAt": "2026-12-25T15:25:23.136Z"
+    }
+  },
+  "capabilities": {
+    "status": 200,
+    "latencyMs": 24,
+    "contractVersion": "0.6.0",
+    "profiles": [
+      {
+        "profileKey": "bailian-chat-default",
+        "purpose": "text.generate",
+        "displayName": "百炼大模型默认配置",
+        "provider": "bailian",
+        "modelId": "qwen-plus",
+        "capabilities": [
+          "text.generate"
+        ],
+        "configVersion": 1,
+        "parameters": {},
+        "rateLimit": null,
+        "available": true,
+        "unavailableReason": null,
+        "authorization": {
+          "state": "active",
+          "authorized": true,
+          "expiresAt": null
+        }
+      },
+      {
+        "profileKey": "bailian-file-transcription",
+        "purpose": "speech.transcribe",
+        "displayName": "百炼文件转写默认配置",
+        "provider": "bailian",
+        "modelId": "qwen-audio-3.0-asr-flash",
+        "capabilities": [
+          "audio.transcribe"
+        ],
+        "configVersion": 2,
+        "parameters": {
+          "language": {
+            "type": "string",
+            "required": false,
+            "minLength": 2,
+            "maxLength": 16,
+            "default": "zh"
+          }
+        },
+        "rateLimit": null,
+        "available": true,
+        "unavailableReason": null,
+        "authorization": {
+          "state": "active",
+          "authorized": true,
+          "expiresAt": null
+        }
+      },
+      {
+        "profileKey": "bailian-ocr-default",
+        "purpose": "vision.ocr",
+        "displayName": "百炼 OCR 默认配置",
+        "provider": "bailian",
+        "modelId": "qwen-vl-ocr-2025-11-20",
+        "capabilities": [
+          "vision.ocr"
+        ],
+        "configVersion": 2,
+        "parameters": {},
+        "rateLimit": null,
+        "available": true,
+        "unavailableReason": null,
+        "authorization": {
+          "state": "active",
+          "authorized": true,
+          "expiresAt": null
+        }
+      },
+      {
+        "profileKey": "bailian-tts-default",
+        "purpose": "speech.synthesize",
+        "displayName": "百炼语音合成默认配置",
+        "provider": "bailian",
+        "modelId": "qwen-audio-3.1-tts-flash",
+        "capabilities": [
+          "audio.synthesize"
+        ],
+        "configVersion": 1,
+        "parameters": {
+          "voice": {
+            "type": "string",
+            "required": false,
+            "minLength": 1,
+            "maxLength": 128,
+            "default": "longanlingxin_v3.1"
+          },
+          "rate": {
+            "type": "number",
+            "required": false,
+            "min": 0.5,
+            "max": 2,
+            "default": 1
+          },
+          "format": {
+            "type": "enum",
+            "required": false,
+            "enum": [
+              "wav",
+              "mp3"
+            ],
+            "default": "mp3"
+          },
+          "sample_rate": {
+            "type": "integer",
+            "required": false,
+            "min": 8000,
+            "max": 48000,
+            "default": 24000
+          }
+        },
+        "rateLimit": null,
+        "available": true,
+        "unavailableReason": null,
+        "authorization": {
+          "state": "active",
+          "authorized": true,
+          "expiresAt": null
+        }
+      },
+      {
+        "profileKey": "volcengine-realtime-asr-default",
+        "purpose": "speech.transcribe.realtime",
+        "displayName": "火山 Agent Plan 实时 ASR 默认配置",
+        "provider": "volcengine-agent-plan",
+        "modelId": "bigmodel",
+        "capabilities": [
+          "speech.realtime-transcribe"
+        ],
+        "configVersion": 1,
+        "parameters": {},
+        "rateLimit": null,
+        "available": true,
+        "unavailableReason": null,
+        "authorization": {
+          "state": "active",
+          "authorized": true,
+          "expiresAt": null
+        }
+      }
+    ],
+    "safeError": null,
+    "missingScopeCheck": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "latencyMs": 19
+    }
+  },
+  "realCalls": {
+    "text": {
+      "kind": "real",
+      "provider": "bailian",
+      "modelId": "qwen-plus",
+      "configVersion": 1,
+      "purpose": "text.generate",
+      "profileKey": "bailian-chat-default",
+      "idempotencyKey": "qa-ai-text-20261225171724",
+      "inputSummary": {
+        "prompt": "请只回复：QA-AI 连通正常",
+        "promptSha256": "27cbbc5ab1ddfb6d974219e9668410d9c7d7afaedb886f3437d6e1164ec5b370",
+        "promptLength": 15
+      },
+      "submitStatus": 202,
+      "submitLatencyMs": 573,
+      "pollStatus": 202,
+      "totalLatencyMs": 573,
+      "invocation": {
+        "invocationId": "51db18dd-9fc5-456a-8826-9e85a3129de4",
+        "status": "succeeded",
+        "purpose": "text.generate",
+        "profileKey": "bailian-chat-default",
+        "configVersion": 1,
+        "provider": "bailian",
+        "modelId": "qwen-plus",
+        "parameters": {},
+        "inputDigest": "d1be5a3597bb34715f874caa6b824602be1d4b582d0606668b46ffeb5a407b50",
+        "providerRequestId": "chatcmpl-c1e2eb29-ef0b-96d4-b8df-38867cea23e9",
+        "cancelRequested": false,
+        "output": {
+          "text": "QA-AI 连通正常"
+        },
+        "error": null,
+        "usage": {
+          "inputTokens": 19,
+          "outputTokens": 7,
+          "totalTokens": 26
+        },
+        "stream": null,
+        "createdAt": "2026-12-25T17:17:24.393Z",
+        "updatedAt": "2026-12-25T17:17:24.945Z",
+        "completedAt": "2026-12-25T17:17:24.945Z"
+      },
+      "submitContractVersion": "0.6.0",
+      "submitSafeError": null,
+      "changedInputSameKey": {
+        "status": 409,
+        "code": "MODEL_IDEMPOTENCY_CONFLICT",
+        "latencyMs": 20,
+        "note": "同幂等键换输入应 409，不重复调用供应商/不重用旧结果。"
+      },
+      "reusedFromPriorSpotcheck": "2026-12-25T17:22:47.616Z"
+    },
+    "tts": {
+      "kind": "real",
+      "model": {
+        "purpose": "speech.synthesize",
+        "profileKey": "bailian-tts-default",
+        "modelId": "qwen-audio-3.1-tts-flash"
+      },
+      "inputSummary": {
+        "text": "这是一次合成语音抽检。",
+        "textSha256": "242ea3c8a16772dd54abd5d447459995b05974f4277877a4480f4b43f60a7b99",
+        "characters": 11,
+        "voice": "longanlingxin_v3.1",
+        "rate": 1
+      },
+      "submitStatus": 403,
+      "submitLatencyMs": 24,
+      "totalLatencyMs": 24,
+      "submitContractVersion": null,
+      "submitSafeError": {
+        "code": "SPEECH_VOICE_UNAVAILABLE",
+        "message": "SPEECH_VOICE_UNAVAILABLE",
+        "retryable": false,
+        "traceId": "99c5f076-8cd7-427c-956b-f5abbc0c58f1"
+      },
+      "view": null
+    },
+    "fileTranscriptionPriorAttempts": [
+      {
+        "sampleOrigin": {
+          "kind": "repo-synthetic-tone-fallback",
+          "note": "TTS 端点当前 403 SPEECH_VOICE_UNAVAILABLE，改用仓库已有合成 WAV（IC-003 波形样片，16 kHz 单声道 PCM16 正弦音，不含人声或私人素材）验证真实转写链路及同一素材 WAV/MP3 容器处理；纯音输出不能替代语音识别质量、短句末字或重复口播质量结论。",
+          "source": "apps/web/public/ic-003/fixtures/pace-sample.wav",
+          "sourceSha256": "13c1e40680e2376f018af0ba2296dc22db80305863bc3475259265a6fd6232b7",
+          "sourceByteSize": 102444,
+          "sourceFfprobe": {
+            "streams": [
+              {
+                "codec_name": "pcm_s16le",
+                "codec_type": "audio",
+                "sample_rate": "16000",
+                "channels": 1
+              }
+            ],
+            "format": {
+              "format_name": "wav",
+              "duration": "3.200000",
+              "size": "102444",
+              "bit_rate": "256110"
+            }
+          },
+          "derivedMp3Sha256": "a84d167f41693611e2e8112ab5b382f52978eb71d1707a4593626f55f26da023"
+        },
+        "wav": {
+          "kind": "real",
+          "label": "repo-wav",
+          "inputSummary": {
+            "originalSha256": "13c1e40680e2376f018af0ba2296dc22db80305863bc3475259265a6fd6232b7",
+            "originalByteSize": 102444,
+            "originalContentType": "audio/wav",
+            "originalFfprobe": {
+              "streams": [
+                {
+                  "codec_name": "pcm_s16le",
+                  "codec_type": "audio",
+                  "sample_rate": "16000",
+                  "channels": 1
+                }
+              ],
+              "format": {
+                "format_name": "wav",
+                "duration": "3.200000",
+                "size": "102444",
+                "bit_rate": "256110"
+              }
+            }
+          },
+          "uploadLatencyMs": 103,
+          "readGrant": {
+            "status": 201,
+            "latencyMs": 23,
+            "signedUrlStored": false
+          },
+          "submitStatus": 202,
+          "submitLatencyMs": 55,
+          "pollStatus": 200,
+          "pollElapsedMs": 1209,
+          "totalLatencyMs": 1264,
+          "submitContractVersion": "0.4.0",
+          "submitSafeError": null,
+          "view": {
+            "transcriptionId": "spc_ede1a90f-23e7-453f-bc87-18b9aad8810f",
+            "status": "failed",
+            "cancelRequested": false,
+            "purpose": "speech.transcribe",
+            "profileKey": "bailian-file-transcription",
+            "parameters": {
+              "language": "zh"
+            },
+            "source": {
+              "objectVersion": "av_2d71f22a-6a9d-40e1-bfd3-8f27839de874",
+              "sha256": "13c1e40680e2376f018af0ba2296dc22db80305863bc3475259265a6fd6232b7",
+              "byteSize": 102444
+            },
+            "normalization": {
+              "format": "wav",
+              "sampleRate": 16000,
+              "channels": 1
+            },
+            "normalizedAudio": {
+              "versionId": "av_3767b2dd-c112-4b11-8a12-646c6eaf19bf",
+              "format": "wav",
+              "contentType": "audio/wav",
+              "sha256": "8d5cd8555c9f9b3e1804c2126fab51cbec8695227e55af111e7bf88151ae85bd",
+              "byteSize": 102478,
+              "durationPts": 51200,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 16000
+            },
+            "normalizationExecutionId": "run_27715c46-c5d8-4e28-a9ce-43400335db2d",
+            "modelInvocationId": "177afb1c-33ac-48a4-b9d1-6dcfb4027d1c",
+            "timeline": null,
+            "error": {
+              "code": "MODEL_PROVIDER_REJECTED",
+              "retryable": false
+            },
+            "createdAt": "2026-12-25T17:19:10.498Z",
+            "updatedAt": "2026-12-25T17:19:11.741Z",
+            "completedAt": "2026-12-25T17:19:11.741Z"
+          },
+          "modelInvocation": {
+            "invocationId": "177afb1c-33ac-48a4-b9d1-6dcfb4027d1c",
+            "status": "failed",
+            "purpose": "speech.transcribe",
+            "profileKey": "bailian-file-transcription",
+            "configVersion": 2,
+            "provider": "bailian",
+            "modelId": "qwen-audio-3.0-asr-flash",
+            "parameters": {
+              "language": "zh"
+            },
+            "inputDigest": "0a545da30fc0993bf2c05fbda279d356e27939aa81beed8b701bd87d4d89ac3a",
+            "providerRequestId": null,
+            "cancelRequested": false,
+            "output": null,
+            "error": {
+              "code": "MODEL_PROVIDER_REJECTED",
+              "retryable": false
+            },
+            "usage": null,
+            "stream": null,
+            "createdAt": "2026-12-25T17:19:11.193Z",
+            "updatedAt": "2026-12-25T17:19:11.738Z",
+            "completedAt": "2026-12-25T17:19:11.738Z"
+          },
+          "changedGranularitySameKey": {
+            "status": 409,
+            "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+            "latencyMs": 21,
+            "note": "同幂等键改变归一化采样粒度（16000→24000）应 409，不复用旧任务结果。"
+          }
+        },
+        "mp3": {
+          "kind": "real",
+          "label": "repo-mp3",
+          "inputSummary": {
+            "originalSha256": "a84d167f41693611e2e8112ab5b382f52978eb71d1707a4593626f55f26da023",
+            "originalByteSize": 53037,
+            "originalContentType": "audio/mpeg",
+            "originalFfprobe": {
+              "streams": [
+                {
+                  "codec_name": "mp3",
+                  "codec_type": "audio",
+                  "sample_rate": "16000",
+                  "channels": 1
+                }
+              ],
+              "format": {
+                "format_name": "mp3",
+                "duration": "3.233063",
+                "size": "53037",
+                "bit_rate": "131236"
+              }
+            }
+          },
+          "uploadLatencyMs": 72,
+          "readGrant": {
+            "status": 201,
+            "latencyMs": 23,
+            "signedUrlStored": false
+          },
+          "submitStatus": 202,
+          "submitLatencyMs": 34,
+          "pollStatus": 200,
+          "pollElapsedMs": 976,
+          "totalLatencyMs": 1010,
+          "submitContractVersion": "0.4.0",
+          "submitSafeError": null,
+          "view": {
+            "transcriptionId": "spc_913fb365-85de-4cc7-85b5-6cb45ad3c494",
+            "status": "failed",
+            "cancelRequested": false,
+            "purpose": "speech.transcribe",
+            "profileKey": "bailian-file-transcription",
+            "parameters": {
+              "language": "zh"
+            },
+            "source": {
+              "objectVersion": "av_1269fa66-cef2-4c44-b769-cc56682611b5",
+              "sha256": "a84d167f41693611e2e8112ab5b382f52978eb71d1707a4593626f55f26da023",
+              "byteSize": 53037
+            },
+            "normalization": {
+              "format": "wav",
+              "sampleRate": 16000,
+              "channels": 1
+            },
+            "normalizedAudio": {
+              "versionId": "av_690c0018-392e-455b-a92b-3b6771adb728",
+              "format": "wav",
+              "contentType": "audio/wav",
+              "sha256": "fcf234b33f7e3447ae152a24fdd739ca01e96e5542bca12d21ee5479858b3e64",
+              "byteSize": 103536,
+              "durationPts": 51729,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 16000
+            },
+            "normalizationExecutionId": "run_3e02691d-096b-474a-a961-80f00d7b741b",
+            "modelInvocationId": "186a4839-37c2-42df-a1a7-31bdbb348a99",
+            "timeline": null,
+            "error": {
+              "code": "MODEL_PROVIDER_REJECTED",
+              "retryable": false
+            },
+            "createdAt": "2026-12-25T17:19:11.945Z",
+            "updatedAt": "2026-12-25T17:19:12.933Z",
+            "completedAt": "2026-12-25T17:19:12.933Z"
+          },
+          "modelInvocation": {
+            "invocationId": "186a4839-37c2-42df-a1a7-31bdbb348a99",
+            "status": "failed",
+            "purpose": "speech.transcribe",
+            "profileKey": "bailian-file-transcription",
+            "configVersion": 2,
+            "provider": "bailian",
+            "modelId": "qwen-audio-3.0-asr-flash",
+            "parameters": {
+              "language": "zh"
+            },
+            "inputDigest": "74ad91052501c042e6cef41d5f5115e9ce2c0c358b0bb4cd199774f197b88e18",
+            "providerRequestId": null,
+            "cancelRequested": false,
+            "output": null,
+            "error": {
+              "code": "MODEL_PROVIDER_REJECTED",
+              "retryable": false
+            },
+            "usage": null,
+            "stream": null,
+            "createdAt": "2026-12-25T17:19:12.618Z",
+            "updatedAt": "2026-12-25T17:19:12.931Z",
+            "completedAt": "2026-12-25T17:19:12.931Z"
+          },
+          "changedGranularitySameKey": {
+            "status": 409,
+            "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+            "latencyMs": 21,
+            "note": "同幂等键改变归一化采样粒度（16000→24000）应 409，不复用旧任务结果。"
+          }
+        }
+      }
+    ],
+    "fileTranscription": {
+      "sampleOrigin": {
+        "kind": "eng-env-synthetic-tts-sample",
+        "note": "复用 ENG-ENV 2026-12-25 02:39 留存合成 TTS 样本（/tmp/platform-tts.mp3，44,251 字节；非真人、非私人素材）；本票现场 TTS 端点 403，未能重新生成。 同一合成语音对照压缩 MP3 与解码 WAV 的真实文件转写。",
+        "source": "evidence/QA-AI/tts-synthetic-eng-env.mp3",
+        "sourceSha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+        "sourceByteSize": 44251,
+        "sourceFfprobe": {
+          "streams": [
+            {
+              "codec_name": "mp3",
+              "codec_type": "audio",
+              "sample_rate": "24000",
+              "channels": 1
+            }
+          ],
+          "format": {
+            "format_name": "mp3",
+            "duration": "2.208000",
+            "size": "44251",
+            "bit_rate": "160329"
+          }
+        },
+        "decodedWavSha256": "f264b6c23817827ad22553af66299365222688358338efdc4ffe51116ec5cffe"
+      },
+      "wav": {
+        "kind": "real",
+        "label": "wav",
+        "inputSummary": {
+          "originalSha256": "f264b6c23817827ad22553af66299365222688358338efdc4ffe51116ec5cffe",
+          "originalByteSize": 106062,
+          "originalContentType": "audio/wav",
+          "originalFfprobe": {
+            "streams": [
+              {
+                "codec_name": "pcm_s16le",
+                "codec_type": "audio",
+                "sample_rate": "24000",
+                "channels": 1
+              }
+            ],
+            "format": {
+              "format_name": "wav",
+              "duration": "2.208000",
+              "size": "106062",
+              "bit_rate": "384282"
+            }
+          }
+        },
+        "uploadLatencyMs": 100,
+        "readGrant": {
+          "status": 201,
+          "latencyMs": 21,
+          "signedUrlStored": false
+        },
+        "submitStatus": 202,
+        "submitLatencyMs": 29,
+        "pollStatus": 200,
+        "pollElapsedMs": 1136,
+        "totalLatencyMs": 1165,
+        "submitContractVersion": "0.4.0",
+        "submitSafeError": null,
+        "view": {
+          "transcriptionId": "spc_ab435984-218a-4e70-9279-58865d06bb84",
+          "status": "succeeded",
+          "cancelRequested": false,
+          "purpose": "speech.transcribe",
+          "profileKey": "bailian-file-transcription",
+          "parameters": {
+            "language": "zh"
+          },
+          "source": {
+            "objectVersion": "av_10e68fa5-1629-425e-b5e7-5d5560931468",
+            "sha256": "f264b6c23817827ad22553af66299365222688358338efdc4ffe51116ec5cffe",
+            "byteSize": 106062
+          },
+          "normalization": {
+            "format": "wav",
+            "sampleRate": 16000,
+            "channels": 1
+          },
+          "normalizedAudio": {
+            "versionId": "av_3f9117d1-4926-4c76-bcd4-de0f4aa756d7",
+            "format": "wav",
+            "contentType": "audio/wav",
+            "sha256": "29239fcad0a29b92857b405c5de2b5d64ecd69c005a96b78a31e93abc7c835f3",
+            "byteSize": 70734,
+            "durationPts": 35328,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 16000
+          },
+          "normalizationExecutionId": "run_528985bf-7633-49ce-9e89-8bc60ef4e09e",
+          "modelInvocationId": "bcd903ef-1ed2-422a-af2a-92e8cf1bc3fc",
+          "timeline": {
+            "schemaVersion": "1.0",
+            "text": "这是一次合成语音测试。",
+            "simplifiedText": "这是一次合成语音测试。",
+            "normalizedText": "这是一次合成语音测试",
+            "sentences": [
+              {
+                "index": 0,
+                "text": "这是一次合成语音测试。",
+                "simplifiedText": "这是一次合成语音测试。",
+                "normalizedText": "这是一次合成语音测试",
+                "beginMs": 120,
+                "endMs": 2200,
+                "timingGap": false,
+                "timingReason": null,
+                "words": [
+                  {
+                    "index": 0,
+                    "text": "这",
+                    "punctuation": "",
+                    "simplifiedText": "这",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "这",
+                    "beginMs": 120,
+                    "endMs": 320,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 1,
+                    "text": "是",
+                    "punctuation": "",
+                    "simplifiedText": "是",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "是",
+                    "beginMs": 320,
+                    "endMs": 520,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 2,
+                    "text": "一",
+                    "punctuation": "",
+                    "simplifiedText": "一",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "一",
+                    "beginMs": 520,
+                    "endMs": 710,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 3,
+                    "text": "次",
+                    "punctuation": "",
+                    "simplifiedText": "次",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "次",
+                    "beginMs": 710,
+                    "endMs": 900,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 4,
+                    "text": "合",
+                    "punctuation": "",
+                    "simplifiedText": "合",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "合",
+                    "beginMs": 900,
+                    "endMs": 1090,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 5,
+                    "text": "成",
+                    "punctuation": "",
+                    "simplifiedText": "成",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "成",
+                    "beginMs": 1090,
+                    "endMs": 1280,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 6,
+                    "text": "语音",
+                    "punctuation": "",
+                    "simplifiedText": "语音",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "语音",
+                    "beginMs": 1280,
+                    "endMs": 1640,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 7,
+                    "text": "测试",
+                    "punctuation": "。",
+                    "simplifiedText": "测试",
+                    "simplifiedPunctuation": "。",
+                    "normalizedText": "测试",
+                    "beginMs": 1640,
+                    "endMs": 2200,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  }
+                ]
+              }
+            ],
+            "timingGaps": [],
+            "sentenceCount": 1,
+            "wordCount": 8,
+            "gapCount": 0,
+            "repeatedLinesPreserved": true
+          },
+          "error": null,
+          "createdAt": "2026-12-25T17:25:31.512Z",
+          "updatedAt": "2026-12-25T17:25:32.657Z",
+          "completedAt": "2026-12-25T17:25:32.657Z"
+        },
+        "modelInvocation": {
+          "invocationId": "bcd903ef-1ed2-422a-af2a-92e8cf1bc3fc",
+          "status": "succeeded",
+          "purpose": "speech.transcribe",
+          "profileKey": "bailian-file-transcription",
+          "configVersion": 2,
+          "provider": "bailian",
+          "modelId": "qwen-audio-3.0-asr-flash",
+          "parameters": {
+            "language": "zh"
+          },
+          "inputDigest": "a949d85c4a84b1ba46ca542714b4d8eb74ab8d22932c84de53e5238b875b3714",
+          "providerRequestId": "f4643699-60de-923e-b38e-ff2b4d7d2085",
+          "cancelRequested": false,
+          "output": {
+            "transcription": {
+              "transcripts": [
+                {
+                  "channel_id": 0,
+                  "sentences": [
+                    {
+                      "begin_time": 120,
+                      "end_time": 2200,
+                      "text": "这是一次合成语音测试。",
+                      "words": [
+                        {
+                          "begin_time": 120,
+                          "end_time": 320,
+                          "text": "这",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 320,
+                          "end_time": 520,
+                          "text": "是",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 520,
+                          "end_time": 710,
+                          "text": "一",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 710,
+                          "end_time": 900,
+                          "text": "次",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 900,
+                          "end_time": 1090,
+                          "text": "合",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1090,
+                          "end_time": 1280,
+                          "text": "成",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1280,
+                          "end_time": 1640,
+                          "text": "语音",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1640,
+                          "end_time": 2200,
+                          "text": "测试",
+                          "punctuation": "。",
+                          "fixed": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "error": null,
+          "usage": null,
+          "stream": null,
+          "createdAt": "2026-12-25T17:25:32.175Z",
+          "updatedAt": "2026-12-25T17:25:32.655Z",
+          "completedAt": "2026-12-25T17:25:32.655Z"
+        },
+        "changedGranularitySameKey": {
+          "status": 409,
+          "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 15,
+          "note": "同幂等键改变归一化采样粒度（16000→24000）应 409，不复用旧任务结果。"
+        }
+      },
+      "mp3": {
+        "kind": "real",
+        "label": "mp3",
+        "inputSummary": {
+          "originalSha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+          "originalByteSize": 44251,
+          "originalContentType": "audio/mpeg",
+          "originalFfprobe": {
+            "streams": [
+              {
+                "codec_name": "mp3",
+                "codec_type": "audio",
+                "sample_rate": "24000",
+                "channels": 1
+              }
+            ],
+            "format": {
+              "format_name": "mp3",
+              "duration": "2.208000",
+              "size": "44251",
+              "bit_rate": "160329"
+            }
+          }
+        },
+        "uploadLatencyMs": 85,
+        "readGrant": {
+          "status": 201,
+          "latencyMs": 20,
+          "signedUrlStored": false
+        },
+        "submitStatus": 202,
+        "submitLatencyMs": 34,
+        "pollStatus": 200,
+        "pollElapsedMs": 2207,
+        "totalLatencyMs": 2241,
+        "submitContractVersion": "0.4.0",
+        "submitSafeError": null,
+        "view": {
+          "transcriptionId": "spc_fd7fb128-0a0b-481e-9861-bc601e9b79f0",
+          "status": "succeeded",
+          "cancelRequested": false,
+          "purpose": "speech.transcribe",
+          "profileKey": "bailian-file-transcription",
+          "parameters": {
+            "language": "zh"
+          },
+          "source": {
+            "objectVersion": "av_19e58947-91a1-45c1-b6f2-ece3f4d6560a",
+            "sha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+            "byteSize": 44251
+          },
+          "normalization": {
+            "format": "wav",
+            "sampleRate": 16000,
+            "channels": 1
+          },
+          "normalizedAudio": {
+            "versionId": "av_012d6f67-9a59-43cf-a764-8f63645d9cc3",
+            "format": "wav",
+            "contentType": "audio/wav",
+            "sha256": "70ee3bdbbe226122172de366b861c69fcf599e862739f4bcb2cf9379331c4bca",
+            "byteSize": 70752,
+            "durationPts": 35328,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 16000
+          },
+          "normalizationExecutionId": "run_bd495668-3eb2-4b70-9bbb-68a9bb80edd1",
+          "modelInvocationId": "51c06d2b-2295-4f4a-af74-be975386ef31",
+          "timeline": {
+            "schemaVersion": "1.0",
+            "text": "这是一次合成语音测试。",
+            "simplifiedText": "这是一次合成语音测试。",
+            "normalizedText": "这是一次合成语音测试",
+            "sentences": [
+              {
+                "index": 0,
+                "text": "这是一次合成语音测试。",
+                "simplifiedText": "这是一次合成语音测试。",
+                "normalizedText": "这是一次合成语音测试",
+                "beginMs": 120,
+                "endMs": 2200,
+                "timingGap": false,
+                "timingReason": null,
+                "words": [
+                  {
+                    "index": 0,
+                    "text": "这",
+                    "punctuation": "",
+                    "simplifiedText": "这",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "这",
+                    "beginMs": 120,
+                    "endMs": 320,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 1,
+                    "text": "是",
+                    "punctuation": "",
+                    "simplifiedText": "是",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "是",
+                    "beginMs": 320,
+                    "endMs": 520,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 2,
+                    "text": "一",
+                    "punctuation": "",
+                    "simplifiedText": "一",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "一",
+                    "beginMs": 520,
+                    "endMs": 710,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 3,
+                    "text": "次",
+                    "punctuation": "",
+                    "simplifiedText": "次",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "次",
+                    "beginMs": 710,
+                    "endMs": 900,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 4,
+                    "text": "合",
+                    "punctuation": "",
+                    "simplifiedText": "合",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "合",
+                    "beginMs": 900,
+                    "endMs": 1090,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 5,
+                    "text": "成",
+                    "punctuation": "",
+                    "simplifiedText": "成",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "成",
+                    "beginMs": 1090,
+                    "endMs": 1280,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 6,
+                    "text": "语音",
+                    "punctuation": "",
+                    "simplifiedText": "语音",
+                    "simplifiedPunctuation": "",
+                    "normalizedText": "语音",
+                    "beginMs": 1280,
+                    "endMs": 1640,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  },
+                  {
+                    "index": 7,
+                    "text": "测试",
+                    "punctuation": "。",
+                    "simplifiedText": "测试",
+                    "simplifiedPunctuation": "。",
+                    "normalizedText": "测试",
+                    "beginMs": 1640,
+                    "endMs": 2200,
+                    "timingGap": false,
+                    "timingReason": null,
+                    "confidence": null
+                  }
+                ]
+              }
+            ],
+            "timingGaps": [],
+            "sentenceCount": 1,
+            "wordCount": 8,
+            "gapCount": 0,
+            "repeatedLinesPreserved": true
+          },
+          "error": null,
+          "createdAt": "2026-12-25T17:25:32.818Z",
+          "updatedAt": "2026-12-25T17:25:35.041Z",
+          "completedAt": "2026-12-25T17:25:35.041Z"
+        },
+        "modelInvocation": {
+          "invocationId": "51c06d2b-2295-4f4a-af74-be975386ef31",
+          "status": "succeeded",
+          "purpose": "speech.transcribe",
+          "profileKey": "bailian-file-transcription",
+          "configVersion": 2,
+          "provider": "bailian",
+          "modelId": "qwen-audio-3.0-asr-flash",
+          "parameters": {
+            "language": "zh"
+          },
+          "inputDigest": "b822d4395940ae973ebfebe1370100f18bcea3e1af50b5b244cf57c963dc2aae",
+          "providerRequestId": "9576d498-fdd1-96a1-92bc-adce00f3d2b4",
+          "cancelRequested": false,
+          "output": {
+            "transcription": {
+              "transcripts": [
+                {
+                  "channel_id": 0,
+                  "sentences": [
+                    {
+                      "begin_time": 120,
+                      "end_time": 2200,
+                      "text": "这是一次合成语音测试。",
+                      "words": [
+                        {
+                          "begin_time": 120,
+                          "end_time": 320,
+                          "text": "这",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 320,
+                          "end_time": 520,
+                          "text": "是",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 520,
+                          "end_time": 710,
+                          "text": "一",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 710,
+                          "end_time": 900,
+                          "text": "次",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 900,
+                          "end_time": 1090,
+                          "text": "合",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1090,
+                          "end_time": 1280,
+                          "text": "成",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1280,
+                          "end_time": 1640,
+                          "text": "语音",
+                          "punctuation": "",
+                          "fixed": true
+                        },
+                        {
+                          "begin_time": 1640,
+                          "end_time": 2200,
+                          "text": "测试",
+                          "punctuation": "。",
+                          "fixed": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "error": null,
+          "usage": null,
+          "stream": null,
+          "createdAt": "2026-12-25T17:25:33.484Z",
+          "updatedAt": "2026-12-25T17:25:35.039Z",
+          "completedAt": "2026-12-25T17:25:35.039Z"
+        },
+        "changedGranularitySameKey": {
+          "status": 409,
+          "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 15,
+          "note": "同幂等键改变归一化采样粒度（16000→24000）应 409，不复用旧任务结果。"
+        }
+      }
+    },
+    "ocrPriorAttempts": [
+      {
+        "kind": "real",
+        "provider": "bailian",
+        "modelId": "qwen-vl-ocr-2025-11-20",
+        "configVersion": 2,
+        "purpose": "vision.ocr",
+        "profileKey": "bailian-ocr-default",
+        "inputSummary": {
+          "width": 760,
+          "height": 260,
+          "pngSha256": "4f83affa9a4ff68c85c10412711d581889d858b2c21416bea866156ff9d7b065",
+          "pngByteSize": 25242,
+          "syntheticText": [
+            "质量抽检 OCR 2026",
+            "合成图片 QA-AI"
+          ],
+          "sampleDigest": "4f83affa9a4ff68c85c10412711d581889d858b2c21416bea866156ff9d7b065",
+          "frameTimeMs": 0,
+          "minConfidence": 0.5
+        },
+        "uploadLatencyMs": 68,
+        "submitStatus": 202,
+        "submitLatencyMs": 735,
+        "totalLatencyMs": 735,
+        "submitSafeError": null,
+        "invocation": {
+          "invocationId": "425d961a-f592-4e14-8efc-fdbdb2629813",
+          "status": "succeeded",
+          "purpose": "vision.ocr",
+          "profileKey": "bailian-ocr-default",
+          "configVersion": 2,
+          "provider": "bailian",
+          "modelId": "qwen-vl-ocr-2025-11-20",
+          "parameters": {},
+          "inputDigest": "c27366a27d53667bfe7179810feeb92bd823ec7f4d89682c5a516ae54f728fe1",
+          "providerRequestId": "872bd093-b061-9dbb-a576-e4cb1364263a",
+          "cancelRequested": false,
+          "output": {
+            "frameTimeMs": 0,
+            "lines": []
+          },
+          "error": null,
+          "usage": {
+            "inputTokens": 251,
+            "outputTokens": 88,
+            "totalTokens": 339
+          },
+          "stream": null,
+          "createdAt": "2026-12-25T17:19:13.187Z",
+          "updatedAt": "2026-12-25T17:19:13.897Z",
+          "completedAt": "2026-12-25T17:19:13.897Z"
+        },
+        "recognizedLines": [],
+        "changedFrameSameKey": {
+          "status": 409,
+          "code": "MODEL_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 23
+        }
+      },
+      {
+        "kind": "real",
+        "attempt": 2,
+        "retryNote": "首轮 760x260 无 prompt 返回 succeeded 但 lines=[]（用量 251/88/339）；本轮扩大合成图并携带 prompt 复核。",
+        "provider": "bailian",
+        "modelId": "qwen-vl-ocr-2025-11-20",
+        "configVersion": 2,
+        "purpose": "vision.ocr",
+        "profileKey": "bailian-ocr-default",
+        "inputSummary": {
+          "width": 1200,
+          "height": 420,
+          "pngSha256": "3b8a16add5eac495f9c39b6e2162ad7033629c5feb287b4e4a86cb2a5cee852a",
+          "pngByteSize": 40409,
+          "syntheticText": [
+            "质量抽检 OCR 2026",
+            "合成图片 QA-AI"
+          ],
+          "prompt": "请逐行识别图中的全部文字。",
+          "sampleDigest": "3b8a16add5eac495f9c39b6e2162ad7033629c5feb287b4e4a86cb2a5cee852a",
+          "frameTimeMs": 0,
+          "minConfidence": 0.3
+        },
+        "uploadLatencyMs": 71,
+        "submitStatus": 202,
+        "submitLatencyMs": 896,
+        "totalLatencyMs": 896,
+        "submitSafeError": null,
+        "invocation": {
+          "invocationId": "b65105eb-1b1d-436a-b1ad-19003f8de4dd",
+          "status": "succeeded",
+          "purpose": "vision.ocr",
+          "profileKey": "bailian-ocr-default",
+          "configVersion": 2,
+          "provider": "bailian",
+          "modelId": "qwen-vl-ocr-2025-11-20",
+          "parameters": {},
+          "inputDigest": "1a12cac62a9a888684886caa2b2140d1f91eb6ccb6c8ab3cd65993cc7dd778a2",
+          "providerRequestId": "82b91e58-8a01-93d4-a756-45b6a42b8b9e",
+          "cancelRequested": false,
+          "output": {
+            "frameTimeMs": 0,
+            "lines": []
+          },
+          "error": null,
+          "usage": {
+            "inputTokens": 567,
+            "outputTokens": 88,
+            "totalTokens": 655
+          },
+          "stream": null,
+          "createdAt": "2026-12-25T17:20:37.506Z",
+          "updatedAt": "2026-12-25T17:20:38.387Z",
+          "completedAt": "2026-12-25T17:20:38.387Z"
+        },
+        "recognizedLines": [],
+        "changedFrameSameKey": {
+          "status": 409,
+          "code": "MODEL_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 17
+        }
+      },
+      {
+        "kind": "real",
+        "attempt": 3,
+        "retryNote": "前 2 轮合成 PNG（760x260 无 prompt、1200x420 带 prompt）均返回 succeeded 但 lines=[]；本轮改用无 alpha 的 JPEG 合成图复核格式因素。",
+        "provider": "bailian",
+        "modelId": "qwen-vl-ocr-2025-11-20",
+        "configVersion": 2,
+        "purpose": "vision.ocr",
+        "profileKey": "bailian-ocr-default",
+        "inputSummary": {
+          "width": 1200,
+          "height": 420,
+          "contentType": "image/jpeg",
+          "imageSha256": "4b29888bcd8942cce1f34bcc460524e1cd062acb0a73afab02637700cf569d72",
+          "imageByteSize": 41005,
+          "syntheticText": [
+            "质量抽检 OCR 2026",
+            "合成图片 QA-AI"
+          ],
+          "prompt": "请逐行识别图中的全部文字。",
+          "sampleDigest": "4b29888bcd8942cce1f34bcc460524e1cd062acb0a73afab02637700cf569d72",
+          "frameTimeMs": 0,
+          "minConfidence": 0.3
+        },
+        "uploadLatencyMs": 85,
+        "submitStatus": 202,
+        "submitLatencyMs": 861,
+        "totalLatencyMs": 861,
+        "submitSafeError": null,
+        "invocation": {
+          "invocationId": "3ca8c56e-c35d-4862-b0d3-94853cc4cd56",
+          "status": "succeeded",
+          "purpose": "vision.ocr",
+          "profileKey": "bailian-ocr-default",
+          "configVersion": 2,
+          "provider": "bailian",
+          "modelId": "qwen-vl-ocr-2025-11-20",
+          "parameters": {},
+          "inputDigest": "20adae9912c30c30244f08ea490c6d91865fbe18930d27a7c1a0ea0d67e6d598",
+          "providerRequestId": "4e561fb6-4fa4-964d-9cfd-46dc09b89ade",
+          "cancelRequested": false,
+          "output": {
+            "frameTimeMs": 0,
+            "lines": []
+          },
+          "error": null,
+          "usage": {
+            "inputTokens": 567,
+            "outputTokens": 88,
+            "totalTokens": 655
+          },
+          "stream": null,
+          "createdAt": "2026-12-25T17:21:43.538Z",
+          "updatedAt": "2026-12-25T17:21:44.378Z",
+          "completedAt": "2026-12-25T17:21:44.378Z"
+        },
+        "recognizedLines": [],
+        "changedFrameSameKey": {
+          "status": 409,
+          "code": "MODEL_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 19
+        }
+      }
+    ],
+    "ocr": {
+      "kind": "real",
+      "attempt": 4,
+      "retryNote": "前 3 轮本票现场 canvas 合成图（760x260 PNG 无 prompt、1200x420 PNG 带 prompt、1200x420 JPEG 带 prompt）均返回 succeeded 但 lines=[]；本轮复用 ENG-ENV 已留存的 AppKit 合成样片（1000x360 PNG）复核是否为现场图片渲染差异。",
+      "provider": "bailian",
+      "modelId": "qwen-vl-ocr-2025-11-20",
+      "configVersion": 2,
+      "purpose": "vision.ocr",
+      "profileKey": "bailian-ocr-default",
+      "inputSummary": {
+        "width": 1000,
+        "height": 360,
+        "contentType": "image/png",
+        "imageSha256": "8e9abc5fa4ebc8a7f3190a8e29fe16f163d7f278a73d80113f51616509ec3762",
+        "imageByteSize": 24621,
+        "syntheticText": [
+          "中台 OCR 测试",
+          "OCR 2026"
+        ],
+        "sampleSource": "evidence/QA-AI/ocr-synthetic-eng-env.png（复用 ENG-ENV 合成样片 /tmp/platform-ocr.png，非私人素材/真人）",
+        "sampleDigest": "8e9abc5fa4ebc8a7f3190a8e29fe16f163d7f278a73d80113f51616509ec3762",
+        "frameTimeMs": 0,
+        "minConfidence": 0.3
+      },
+      "uploadLatencyMs": 86,
+      "submitStatus": 202,
+      "submitLatencyMs": 728,
+      "totalLatencyMs": 728,
+      "submitSafeError": null,
+      "invocation": {
+        "invocationId": "52fcaa6e-15cd-430a-9f07-d9d6fc3669cb",
+        "status": "succeeded",
+        "purpose": "vision.ocr",
+        "profileKey": "bailian-ocr-default",
+        "configVersion": 2,
+        "provider": "bailian",
+        "modelId": "qwen-vl-ocr-2025-11-20",
+        "parameters": {},
+        "inputDigest": "e50bec015c76849a149afb54a793c2fe9849faadbaa61ff621182aee2514bf74",
+        "providerRequestId": "b0d7e6d1-cb33-97bc-a193-6a0aea023066",
+        "cancelRequested": false,
+        "output": {
+          "frameTimeMs": 0,
+          "lines": [
+            {
+              "frameTimeMs": 0,
+              "text": "中台 OCR 测试",
+              "box": [
+                0.3365,
+                0.670833,
+                0.39,
+                0.169444
+              ],
+              "confidence": null
+            },
+            {
+              "frameTimeMs": 0,
+              "text": "OCR 2026",
+              "box": [
+                0.3765,
+                0.756944,
+                0.298,
+                0.147222
+              ],
+              "confidence": null
+            }
+          ]
+        },
+        "error": null,
+        "usage": {
+          "inputTokens": 419,
+          "outputTokens": 86,
+          "totalTokens": 505
+        },
+        "stream": null,
+        "createdAt": "2026-12-25T17:22:47.888Z",
+        "updatedAt": "2026-12-25T17:22:48.594Z",
+        "completedAt": "2026-12-25T17:22:48.594Z"
+      },
+      "recognizedLines": [
+        {
+          "frameTimeMs": 0,
+          "text": "中台 OCR 测试",
+          "confidence": null,
+          "box": [
+            0.3365,
+            0.670833,
+            0.39,
+            0.169444
+          ]
+        },
+        {
+          "frameTimeMs": 0,
+          "text": "OCR 2026",
+          "confidence": null,
+          "box": [
+            0.3765,
+            0.756944,
+            0.298,
+            0.147222
+          ]
+        }
+      ],
+      "changedFrameSameKey": {
+        "status": 409,
+        "code": "MODEL_IDEMPOTENCY_CONFLICT",
+        "latencyMs": 19
+      }
+    },
+    "realtimePriorAttempts": [
+      {
+        "kind": "real",
+        "model": {
+          "purpose": "speech.transcribe.realtime",
+          "profileKey": "volcengine-realtime-asr-default",
+          "modelId": "bigmodel"
+        },
+        "inputSummary": {
+          "audioFormat": "pcm_s16le",
+          "sampleRate": 16000,
+          "channels": 1,
+          "audioSha256": "24a3601a4324ad6275c2587db0c81f443281963152f3d04755c38812b85c6abb",
+          "audioByteSize": 102400,
+          "durationMsEstimate": 3200,
+          "origin": "repo-synthetic-tone-fallback",
+          "note": "TTS 端点 403 后改用仓库已有合成 WAV（IC-003 pace-sample.wav，16 kHz 单声道 PCM16 正弦音）执行真实 WebSocket 实时链路；纯音不能替代真实语音识别质量、短句末字或重复口播结论。",
+          "source": "apps/web/public/ic-003/fixtures/pace-sample.wav",
+          "sourceSha256": "13c1e40680e2376f018af0ba2296dc22db80305863bc3475259265a6fd6232b7"
+        },
+        "submitStatus": 201,
+        "submitLatencyMs": 26,
+        "submitContractVersion": "0.4.0",
+        "submitSafeError": null,
+        "created": {
+          "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4",
+          "status": "created",
+          "purpose": "speech.transcribe.realtime",
+          "profileKey": "volcengine-realtime-asr-default",
+          "parameters": {},
+          "audio": {
+            "format": "pcm_s16le",
+            "sampleRate": 16000,
+            "channels": 1
+          },
+          "modelInvocationId": "dab1cffa-970c-4aa3-9ebe-0cfccadf859a",
+          "stream": {
+            "protocol": "websocket",
+            "path": "/v1/speech/realtime-transcriptions/srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4/stream"
+          },
+          "error": null,
+          "createdAt": "2026-12-25T17:19:13.992Z"
+        },
+        "ws": {
+          "close": "server_end",
+          "status": "succeeded",
+          "events": [
+            {
+              "type": "ws_open",
+              "atMs": 23
+            },
+            {
+              "type": "ready",
+              "atMs": 126,
+              "status": "streaming",
+              "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4"
+            },
+            {
+              "type": "ack",
+              "atMs": 168,
+              "sequence": 1,
+              "startMs": 0,
+              "endMs": 800,
+              "replayed": false
+            },
+            {
+              "type": "ack",
+              "atMs": 190,
+              "sequence": 2,
+              "startMs": 800,
+              "endMs": 1600,
+              "replayed": false
+            },
+            {
+              "type": "ack",
+              "atMs": 210,
+              "sequence": 3,
+              "startMs": 1600,
+              "endMs": 2400,
+              "replayed": false
+            },
+            {
+              "type": "ack",
+              "atMs": 232,
+              "sequence": 4,
+              "startMs": 2400,
+              "endMs": 3200,
+              "replayed": false
+            },
+            {
+              "type": "ending",
+              "atMs": 251,
+              "status": "ending",
+              "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4"
+            },
+            {
+              "type": "final",
+              "atMs": 357,
+              "sequence": 1,
+              "text": "",
+              "startMs": null,
+              "endMs": null,
+              "index": 0
+            },
+            {
+              "type": "receipt",
+              "atMs": 357,
+              "receipt": {
+                "finalPackage": true,
+                "providerCode": null,
+                "providerLogId": null,
+                "providerRequestId": null
+              }
+            },
+            {
+              "type": "end",
+              "atMs": 357,
+              "status": "succeeded",
+              "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4",
+              "realtimeTranscription": {
+                "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4",
+                "status": "succeeded",
+                "text": "",
+                "finals": [],
+                "usage": null,
+                "receipt": {
+                  "finalPackage": true,
+                  "providerCode": null,
+                  "providerLogId": null,
+                  "providerRequestId": null,
+                  "receivedAt": "2026-12-25T17:19:14.347Z"
+                },
+                "unconfirmedRanges": [
+                  {
+                    "startMs": 0,
+                    "endMs": 3200,
+                    "firstSequence": 1,
+                    "lastSequence": 4,
+                    "reason": "unconfirmed"
+                  }
+                ],
+                "error": null
+              }
+            }
+          ],
+          "elapsedMs": 357
+        },
+        "totalLatencyMs": 405,
+        "finalView": {
+          "transcriptionId": "srt_bf09666e-42d0-41c0-a850-3eecbc8c27b4",
+          "status": "succeeded",
+          "purpose": "speech.transcribe.realtime",
+          "profileKey": "volcengine-realtime-asr-default",
+          "parameters": {},
+          "audio": {
+            "format": "pcm_s16le",
+            "sampleRate": 16000,
+            "channels": 1
+          },
+          "modelInvocationId": "dab1cffa-970c-4aa3-9ebe-0cfccadf859a",
+          "partial": null,
+          "finals": [],
+          "text": "",
+          "usage": null,
+          "receipt": {
+            "finalPackage": true,
+            "providerCode": null,
+            "providerLogId": null,
+            "providerRequestId": null,
+            "receivedAt": "2026-12-25T17:19:14.347Z"
+          },
+          "unconfirmedRanges": [
+            {
+              "startMs": 0,
+              "endMs": 3200,
+              "firstSequence": 1,
+              "lastSequence": 4,
+              "reason": "unconfirmed"
+            }
+          ],
+          "error": null,
+          "createdAt": "2026-12-25T17:19:13.992Z",
+          "updatedAt": "2026-12-25T17:19:14.347Z",
+          "completedAt": "2026-12-25T17:19:14.347Z"
+        },
+        "modelInvocation": {
+          "invocationId": "dab1cffa-970c-4aa3-9ebe-0cfccadf859a",
+          "status": "succeeded",
+          "purpose": "speech.transcribe.realtime",
+          "profileKey": "volcengine-realtime-asr-default",
+          "configVersion": 1,
+          "provider": "volcengine-agent-plan",
+          "modelId": "bigmodel",
+          "parameters": {},
+          "inputDigest": "a8fc7c736c4d1cda0ded19c8cbfd85c7b49dbb449c632da40b2cdc25687aa451",
+          "providerRequestId": "dab1cffa-970c-4aa3-9ebe-0cfccadf859a",
+          "cancelRequested": false,
+          "output": {
+            "text": "",
+            "finals": [],
+            "partial": null
+          },
+          "error": null,
+          "usage": null,
+          "stream": {
+            "complete": true,
+            "chunkCount": 1
+          },
+          "createdAt": "2026-12-25T17:19:13.990Z",
+          "updatedAt": "2026-12-25T17:19:14.343Z",
+          "completedAt": "2026-12-25T17:19:14.343Z"
+        },
+        "changedAudioRateSameKey": {
+          "status": 409,
+          "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+          "latencyMs": 19
+        }
+      }
+    ],
+    "realtime": {
+      "kind": "real",
+      "model": {
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "modelId": "bigmodel"
+      },
+      "inputSummary": {
+        "audioFormat": "pcm_s16le",
+        "sampleRate": 24000,
+        "channels": 1,
+        "audioSha256": "41aab76e6899c97611dfcc8c657c2f0fda2c4d6188b8a22b347020219ea3bf15",
+        "audioByteSize": 105984,
+        "durationMsEstimate": 2208,
+        "origin": "eng-env-synthetic-tts-sample",
+        "note": "复用 ENG-ENV 2026-12-25 02:39 留存合成 TTS 样本（/tmp/platform-tts.mp3，44,251 字节；非真人、非私人素材）；本票现场 TTS 端点 403，未能重新生成。 实时端点以解码后的 24000 Hz 单声道 PCM16 分片发送（源为压缩 MP3，摘要另记）。",
+        "decodedFromCompressedSha256": "1ab29d27fe1c61cfd7d06c6c460d49876eb39937aaaa319500255e57309a35b5",
+        "source": "evidence/QA-AI/tts-synthetic-eng-env.mp3"
+      },
+      "submitStatus": 201,
+      "submitLatencyMs": 25,
+      "submitContractVersion": "0.4.0",
+      "submitSafeError": null,
+      "created": {
+        "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099",
+        "status": "created",
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "f7702f0c-bc57-443c-acda-8e20ddf484d0",
+        "stream": {
+          "protocol": "websocket",
+          "path": "/v1/speech/realtime-transcriptions/srt_b13d40fd-4ade-410f-9054-420ad8d56099/stream"
+        },
+        "error": null,
+        "createdAt": "2026-12-25T17:25:35.130Z"
+      },
+      "ws": {
+        "close": "server_end",
+        "status": "succeeded",
+        "events": [
+          {
+            "type": "ws_open",
+            "atMs": 17
+          },
+          {
+            "type": "ready",
+            "atMs": 105,
+            "status": "streaming",
+            "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099"
+          },
+          {
+            "type": "ack",
+            "atMs": 123,
+            "sequence": 1,
+            "startMs": 0,
+            "endMs": 552,
+            "replayed": false
+          },
+          {
+            "type": "ack",
+            "atMs": 141,
+            "sequence": 2,
+            "startMs": 552,
+            "endMs": 1104,
+            "replayed": false
+          },
+          {
+            "type": "ack",
+            "atMs": 159,
+            "sequence": 3,
+            "startMs": 1104,
+            "endMs": 1656,
+            "replayed": false
+          },
+          {
+            "type": "ack",
+            "atMs": 176,
+            "sequence": 4,
+            "startMs": 1656,
+            "endMs": 2208,
+            "replayed": false
+          },
+          {
+            "type": "ending",
+            "atMs": 190,
+            "status": "ending",
+            "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099"
+          },
+          {
+            "type": "partial",
+            "atMs": 432,
+            "sequence": 1,
+            "text": "这是一",
+            "startMs": null,
+            "endMs": 550
+          },
+          {
+            "type": "replace",
+            "atMs": 552,
+            "sequence": 2,
+            "text": "这是一次。",
+            "startMs": null,
+            "endMs": 1099
+          },
+          {
+            "type": "final",
+            "atMs": 609,
+            "sequence": 3,
+            "text": "这是一次合成语音测试。",
+            "startMs": null,
+            "endMs": 2202,
+            "index": 0
+          },
+          {
+            "type": "receipt",
+            "atMs": 609,
+            "receipt": {
+              "finalPackage": true,
+              "providerCode": null,
+              "providerLogId": null,
+              "providerRequestId": null
+            }
+          },
+          {
+            "type": "end",
+            "atMs": 609,
+            "status": "succeeded",
+            "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099",
+            "realtimeTranscription": {
+              "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099",
+              "status": "succeeded",
+              "text": "这是一次合成语音测试。",
+              "finals": [
+                {
+                  "index": 0,
+                  "segmentKey": "seg-3",
+                  "text": "这是一次合成语音测试。",
+                  "sequence": 3,
+                  "startMs": null,
+                  "endMs": 2202,
+                  "receivedAt": "2026-12-25T17:25:35.744Z"
+                }
+              ],
+              "usage": null,
+              "receipt": {
+                "finalPackage": true,
+                "providerCode": null,
+                "providerLogId": null,
+                "providerRequestId": null,
+                "receivedAt": "2026-12-25T17:25:35.744Z"
+              },
+              "unconfirmedRanges": [
+                {
+                  "startMs": 0,
+                  "endMs": 2208,
+                  "firstSequence": 1,
+                  "lastSequence": 4,
+                  "reason": "unconfirmed"
+                }
+              ],
+              "error": null
+            }
+          }
+        ],
+        "elapsedMs": 609
+      },
+      "totalLatencyMs": 694,
+      "finalView": {
+        "transcriptionId": "srt_b13d40fd-4ade-410f-9054-420ad8d56099",
+        "status": "succeeded",
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "parameters": {},
+        "audio": {
+          "format": "pcm_s16le",
+          "sampleRate": 24000,
+          "channels": 1
+        },
+        "modelInvocationId": "f7702f0c-bc57-443c-acda-8e20ddf484d0",
+        "partial": null,
+        "finals": [
+          {
+            "index": 0,
+            "segmentKey": "seg-3",
+            "text": "这是一次合成语音测试。",
+            "sequence": 3,
+            "startMs": null,
+            "endMs": 2202,
+            "receivedAt": "2026-12-25T17:25:35.744Z"
+          }
+        ],
+        "text": "这是一次合成语音测试。",
+        "usage": null,
+        "receipt": {
+          "finalPackage": true,
+          "providerCode": null,
+          "providerLogId": null,
+          "providerRequestId": null,
+          "receivedAt": "2026-12-25T17:25:35.744Z"
+        },
+        "unconfirmedRanges": [
+          {
+            "startMs": 0,
+            "endMs": 2208,
+            "firstSequence": 1,
+            "lastSequence": 4,
+            "reason": "unconfirmed"
+          }
+        ],
+        "error": null,
+        "createdAt": "2026-12-25T17:25:35.130Z",
+        "updatedAt": "2026-12-25T17:25:35.744Z",
+        "completedAt": "2026-12-25T17:25:35.744Z"
+      },
+      "modelInvocation": {
+        "invocationId": "f7702f0c-bc57-443c-acda-8e20ddf484d0",
+        "status": "succeeded",
+        "purpose": "speech.transcribe.realtime",
+        "profileKey": "volcengine-realtime-asr-default",
+        "configVersion": 1,
+        "provider": "volcengine-agent-plan",
+        "modelId": "bigmodel",
+        "parameters": {},
+        "inputDigest": "9f7c950b291e472aedfbbb134850cfcb8d1877fde60a413b693a80617a237b49",
+        "providerRequestId": "f7702f0c-bc57-443c-acda-8e20ddf484d0",
+        "cancelRequested": false,
+        "output": {
+          "text": "这是一次合成语音测试。",
+          "finals": [
+            {
+              "sequence": 3,
+              "text": "这是一次合成语音测试。",
+              "startMs": null,
+              "endMs": 2202
+            }
+          ],
+          "partial": null
+        },
+        "error": null,
+        "usage": null,
+        "stream": {
+          "complete": true,
+          "chunkCount": 3
+        },
+        "createdAt": "2026-12-25T17:25:35.127Z",
+        "updatedAt": "2026-12-25T17:25:35.742Z",
+        "completedAt": "2026-12-25T17:25:35.742Z"
+      },
+      "changedAudioRateSameKey": {
+        "status": 409,
+        "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+        "latencyMs": 18
+      }
+    }
+  },
+  "defects": [
+    {
+      "id": "QA-AI-DEFECT-1",
+      "severity": "blocker-for-tts",
+      "title": "当前已发布 bailian-tts-default 默认音色经 /v1/speech/syntheses 调用返回 403 SPEECH_VOICE_UNAVAILABLE",
+      "observedAt": "2026-12-25T17:19:10.306Z",
+      "repro": {
+        "endpoint": "POST /v1/speech/syntheses",
+        "contractVersion": "0.4.0",
+        "profileKey": "bailian-tts-default",
+        "modelId": "qwen-audio-3.1-tts-flash",
+        "configVersion": 1,
+        "requestVoice": "longanlingxin_v3.1",
+        "calibration": "voice 等于 capabilities.parameters.voice.default",
+        "status": 403,
+        "code": "SPEECH_VOICE_UNAVAILABLE",
+        "latencyMs": 24
+      },
+      "evidence": "capabilities.parameters.voice 为 type=string（非 enum）+ default=longanlingxin_v3.1；tc-agent-runtime/platform/api/src/models/service.ts parameterEnum 对非 enum 字段返回 []，synthesis-service.ts 将空数组视为未授权音色并在提交阶段 403。",
+      "suggestedFix": "不改业务鉴权目标：在 tc-agent-runtime 将已声明默认音色的非 enum 配置按“无显式音色枚举限制”处理，或在模型档案发布时要求 voice 显式 enum 并在 capabilities 暴露；补一条真实/离线回归覆盖默认音色提交与未授权音色拒绝。",
+      "boundary": "仅记录最小复现与修复建议；按任务边界未修改 tc-agent-runtime 共享代码或远端档案。"
+    }
+  ],
+  "gaps": [
+    "Seedance 未获授权且无发布档案/凭据：未调用，阻塞项。",
+    "真实 COS 测试环境缺失：仅中台服务器本地 COS 文件系统模拟存储；不声称真实 COS 已验证。",
+    "人工复听评分、具名复核人、预先登记容差与原版授权样片缺失：不能把自动指标或模拟结果写成人工质量通过。",
+    "真人声音、人脸与私人素材禁用；全部样片为合成文本/合成 PNG/合成 TTS。",
+    "平台实时 capabilities 无 speech.analyze、depth.frame-sequence、image/video/workflow generation 档案；无授权真实档案的用途未做真实调用。",
+    "未修改共享模型档案/授权/版本；真实模型版本切换、授权撤销后的缓存失效仅由离线测试覆盖，未在远端共享目录执行管理变更。"
+  ],
+  "boundary": {
+    "operator": "QA-AI",
+    "inputPolicy": "仅合成文本、合成 PNG、仓库已有合成 WAV 与合成 TTS 音频；不含私人素材、真人声音/人脸、生产凭据或密钥值；证据不保存 JWT、签名 URL、私钥或供应商密钥。",
+    "namespace": "qa-ai-spotcheck-20261225",
+    "actorId": "qa-ai-spotcheck"
+  }
+}

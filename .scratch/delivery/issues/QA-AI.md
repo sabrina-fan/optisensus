@@ -8,11 +8,21 @@
 
 先核对模型接口，再分台验语音与图像质量。Agent 评测由 ENG-EVAL 单独交付，QA-SEC 复核。
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　Claude Code（DeepSeek V4.1 Flash，`work/qa-ai` 工作树）
+
+**复用核对**　已核对 `.scratch/delivery/issues/` 与 `evidence/` 下 ENG-ENV、MP-005-I、MP-005-S、MP-006-R、CY-004、IC-015-B、IC-016、JM-013 的既有记录、当前 `work/qa-ai` 语音/模型/OCR/转写测试与真实公开入口；复用 ENG-ENV 留存的合成 TTS/OCR 样片、仓库合成波形与既有离线用例，未重复购买资源或修改中台共享配置。验收约定与缺口见 `evidence/QA-AI.md`。
+
+**写入文件**　Optisensus/.scratch/delivery/issues/QA-AI.md、Optisensus/.scratch/delivery/evidence/QA-AI.md、Optisensus/.scratch/delivery/evidence/QA-AI/real-spotcheck-20261225.json、Optisensus/.scratch/delivery/evidence/QA-AI/speech-matrix-20261225.json、Optisensus/.scratch/delivery/evidence/QA-AI/tts-synthetic-eng-env.mp3、Optisensus/.scratch/delivery/evidence/QA-AI/ocr-synthetic-eng-env.png
+
+**验收证据**　evidence/QA-AI.md
 
 **原任务归属**　QA-AI、QA-SPEECH
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
+
+**当前阻塞（2026-12-25）**　本票保持 `in-progress`，未勾选验收项，不能改 `done`：真实抽检确认 TTS 默认音色 403 `SPEECH_VOICE_UNAVAILABLE`（平台缺陷 QA-AI-DEFECT-1，需中台修复后重测）；缺原版授权样片/原版回放、预固定容差、人工听感评分与具名复核人；缺真实 COS 与 Seedance 授权/档案；费用口径与留存期限在 capabilities 未暴露；`policyFingerprint` 未接入业务缓存链路且未在远端执行模型/音色/授权切换；未做三工作台逐台人工复核。已取得的真实文本、OCR、MP3/WAV 文件转写、WebSocket 实时转写与离线回归证据见 `evidence/QA-AI.md`。
 
 ## 验收标准
 
