@@ -1,0 +1,595 @@
+{
+  "testRunId": "qaload-261225-e9d596",
+  "processes": {
+    "before": [],
+    "afterWait": [],
+    "waitedMs": 58
+  },
+  "preCleanup": {
+    "counts": {
+      "executions": 15,
+      "queueEntries": 15,
+      "queueEntriesTotal": 15,
+      "observabilityRecords": 2496,
+      "observabilityTotal": 2496,
+      "holdsActive": 495,
+      "holdsReleased": 3,
+      "assetVersions": 415,
+      "assetUploads": 21,
+      "assetWrites": 403,
+      "storageGrants": 783,
+      "platformRecords": 3
+    },
+    "queueRows": [
+      {
+        "executionId": "run_1c9ca3db-efc9-40c4-b4f4-7bfba5e7e7fe",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 400844,
+        "tempDiskBytes": 1074142668,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:00:05.055Z",
+        "startedAt": "2026-12-25T23:00:05.072Z",
+        "releasedAt": "2026-12-25T23:00:05.210Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_6c10f9a5-77b0-4b39-89e6-99260fc107fa",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 398564,
+        "tempDiskBytes": 1074140388,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:01:22.342Z",
+        "startedAt": "2026-12-25T23:01:22.413Z",
+        "releasedAt": "2026-12-25T23:01:22.926Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_e6eacdf3-f81c-435b-a3c3-9173282d06dd",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 420319,
+        "tempDiskBytes": 1074162143,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:01:22.409Z",
+        "startedAt": "2026-12-25T23:01:22.529Z",
+        "releasedAt": "2026-12-25T23:01:22.943Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_9fe0c3e4-6bcc-414d-a2a4-2d8f160fad2c",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 414047,
+        "tempDiskBytes": 1074155871,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:01:22.499Z",
+        "startedAt": "2026-12-25T23:01:22.553Z",
+        "releasedAt": "2026-12-25T23:01:22.942Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_49b3b155-6c81-4c00-9c66-68225a8594ea",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 407861,
+        "tempDiskBytes": 1074149685,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:01:22.513Z",
+        "startedAt": "2026-12-25T23:01:22.568Z",
+        "releasedAt": "2026-12-25T23:01:22.982Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_8e6cadf6-53bc-41db-a8ef-3b8ccc608f1a",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 421503,
+        "tempDiskBytes": 1074163327,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:02:38.261Z",
+        "startedAt": "2026-12-25T23:02:38.275Z",
+        "releasedAt": "2026-12-25T23:02:38.425Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_a125f0aa-92bf-4229-9984-ba87375e2204",
+        "executionStatus": "cancelled",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 31524971,
+        "tempDiskBytes": 1105266795,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:10.262Z",
+        "startedAt": "2026-12-25T23:03:10.305Z",
+        "releasedAt": "2026-12-25T23:03:11.263Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:04:10.262Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_36b8aab8-1c69-4abb-8b17-0d2d64671fe5",
+        "executionStatus": "cancelled",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 7508616,
+        "tempDiskBytes": 1081250440,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:10.943Z",
+        "startedAt": null,
+        "releasedAt": "2026-12-25T23:03:12.586Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:04:10.943Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_ebaa190e-ca6c-42d2-8491-61b9e89115e2",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 2049655,
+        "tempDiskBytes": 1075791479,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:12.606Z",
+        "startedAt": "2026-12-25T23:03:12.616Z",
+        "releasedAt": "2026-12-25T23:03:13.126Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:04:12.606Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_70f142a8-5805-4bdf-b139-180f21cd851d",
+        "executionStatus": "cancelled",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 29677870,
+        "tempDiskBytes": 1103419694,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:15.417Z",
+        "startedAt": "2026-12-25T23:03:15.443Z",
+        "releasedAt": "2026-12-25T23:03:16.435Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:03:15.717Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_13d28e69-8fce-4df5-adcf-7053eb387596",
+        "executionStatus": "failed",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 7416120,
+        "tempDiskBytes": 1081157944,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:16.011Z",
+        "startedAt": null,
+        "releasedAt": "2026-12-25T23:03:16.393Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:03:16.311Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_f20dc042-b5a9-4ff6-ac3a-f5e9b163490b",
+        "executionStatus": "succeeded",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 7416120,
+        "tempDiskBytes": 1081157944,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:16.547Z",
+        "startedAt": "2026-12-25T23:03:16.556Z",
+        "releasedAt": "2026-12-25T23:03:18.036Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": "2026-12-25T23:03:16.847Z",
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_53740589-86a5-4153-81b7-3d5fb7851633",
+        "executionStatus": "failed",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 31226018,
+        "tempDiskBytes": 1104967842,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:20.460Z",
+        "startedAt": "2026-12-25T23:03:20.493Z",
+        "releasedAt": "2026-12-25T23:03:20.727Z",
+        "deadlineAt": "2026-12-25T23:03:20.643Z",
+        "queueDeadlineAt": "2026-12-25T23:04:20.460Z",
+        "timeoutMs": 150
+      },
+      {
+        "executionId": "run_5b285688-1e23-4a22-b524-c068d571d74d",
+        "executionStatus": "failed",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 30019550,
+        "tempDiskBytes": 1103761374,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:25.483Z",
+        "startedAt": "2026-12-25T23:03:25.518Z",
+        "releasedAt": "2026-12-25T23:03:29.543Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      },
+      {
+        "executionId": "run_ee39f682-4472-48a7-8055-324f25fb5e8f",
+        "executionStatus": "failed",
+        "operation": "media.transcode",
+        "queue": "media.transcode",
+        "provider": "media.transcode",
+        "status": "released",
+        "memoryBytes": 30019550,
+        "tempDiskBytes": 1103761374,
+        "reservedMemoryBytes": 0,
+        "reservedTempDiskBytes": 0,
+        "enqueuedAt": "2026-12-25T23:03:29.603Z",
+        "startedAt": "2026-12-25T23:03:29.612Z",
+        "releasedAt": "2026-12-25T23:03:33.626Z",
+        "deadlineAt": null,
+        "queueDeadlineAt": null,
+        "timeoutMs": null
+      }
+    ],
+    "executionRows": [
+      {
+        "id": "run_1c9ca3db-efc9-40c4-b4f4-7bfba5e7e7fe",
+        "status": "succeeded",
+        "idempotencyKey": "preview-e81b7ab39c5cca52fb753ea5fc2b42b78b136fcd34923972",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_6c10f9a5-77b0-4b39-89e6-99260fc107fa",
+        "status": "succeeded",
+        "idempotencyKey": "preview-62d016e71ae6fcdd027414db6f02fe306192b7ae8f1e1b87",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_e6eacdf3-f81c-435b-a3c3-9173282d06dd",
+        "status": "succeeded",
+        "idempotencyKey": "preview-8ada544c0e48d46902b945d64b671bca1cbbb718c07a6270",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_9fe0c3e4-6bcc-414d-a2a4-2d8f160fad2c",
+        "status": "succeeded",
+        "idempotencyKey": "preview-e775f4ebc68eb3406c8c072c350559f1bed5e433e856352c",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_49b3b155-6c81-4c00-9c66-68225a8594ea",
+        "status": "succeeded",
+        "idempotencyKey": "preview-64a20d5c593910436c6a2e176e35b569fef1ad20d611724a",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_8e6cadf6-53bc-41db-a8ef-3b8ccc608f1a",
+        "status": "succeeded",
+        "idempotencyKey": "preview-90b3d040476f68e1d84f9a3ca5df5673a10f03f23402a3b7",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_a125f0aa-92bf-4229-9984-ba87375e2204",
+        "status": "cancelled",
+        "idempotencyKey": "preview-f17fff38486aadf9025ed8e32a9aadd93e6fd7e6f310c6ee",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": true
+      },
+      {
+        "id": "run_36b8aab8-1c69-4abb-8b17-0d2d64671fe5",
+        "status": "cancelled",
+        "idempotencyKey": "preview-d721c83fa681ab3c5a6e1e3e80e84ea03373dc109543cfea",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": true
+      },
+      {
+        "id": "run_ebaa190e-ca6c-42d2-8491-61b9e89115e2",
+        "status": "succeeded",
+        "idempotencyKey": "preview-f11fb76269d9de217d79f055927b42138d513079fa3e6447",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_70f142a8-5805-4bdf-b139-180f21cd851d",
+        "status": "cancelled",
+        "idempotencyKey": "preview-2ae690f5dba728fc677303fc2957fda426b64fc5eeb5ebe0",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": true
+      },
+      {
+        "id": "run_13d28e69-8fce-4df5-adcf-7053eb387596",
+        "status": "failed",
+        "idempotencyKey": "preview-9f134a69f653316aadf19934d2a07c3c067d5afac0f4176b",
+        "errorCode": "QUEUE_TIMEOUT",
+        "errorRetryable": false,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_f20dc042-b5a9-4ff6-ac3a-f5e9b163490b",
+        "status": "succeeded",
+        "idempotencyKey": "preview-84732c02fda968e28d25fe789f6a06a18399edd04bd61d8d",
+        "errorCode": null,
+        "errorRetryable": null,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_53740589-86a5-4153-81b7-3d5fb7851633",
+        "status": "failed",
+        "idempotencyKey": "preview-7e6e99e3bd9a9379653dff53d51bdb2ac9a2fd5a8d9df320",
+        "errorCode": "EXECUTION_TIMEOUT",
+        "errorRetryable": false,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_5b285688-1e23-4a22-b524-c068d571d74d",
+        "status": "failed",
+        "idempotencyKey": "preview-d420a64aea44bb858ab70231fffdd0070ab5bbc8a2c1e283",
+        "errorCode": "EXECUTION_TIMEOUT",
+        "errorRetryable": true,
+        "cancelRequested": false
+      },
+      {
+        "id": "run_ee39f682-4472-48a7-8055-324f25fb5e8f",
+        "status": "failed",
+        "idempotencyKey": "preview-ec0905de81b4687f1860ea825a902c7d4c5a34f43a8ad152",
+        "errorCode": "EXECUTION_TIMEOUT",
+        "errorRetryable": true,
+        "cancelRequested": false
+      }
+    ],
+    "executionIds": 15,
+    "storageFiles": 145,
+    "storageBytes": 196548726,
+    "tmpFiles": 0,
+    "tmpBytes": 0,
+    "workerCas": {
+      "objects": 13,
+      "bytes": 141885938,
+      "tmpFiles": 0,
+      "workEntries": 0,
+      "readonlyOk": true,
+      "digestOk": true,
+      "layoutValid": true
+    },
+    "previewCache": {
+      "files": 5,
+      "valid": 5,
+      "invalid": 0,
+      "states": {
+        "ready": 5
+      },
+      "bytes": 7985,
+      "sourceHashes": [
+        "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+        "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+        "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+        "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+        "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+      ]
+    },
+    "businessCas": {
+      "objects": 52,
+      "bytes": 8266182,
+      "tmpFiles": 0,
+      "unexpectedFiles": 0,
+      "layoutValid": true
+    },
+    "redisKeys": [
+      "platform:test:qaload-261225-e9d596:initialized",
+      "platform:test:qaload-261225-e9d596:queue:pending",
+      "platform:test:qaload-261225-e9d596:seed-marker"
+    ],
+    "processes": [],
+    "serviceTails": {},
+    "remainingCounts": {
+      "executions": 0,
+      "queueEntries": 0,
+      "queueEntriesTotal": 0,
+      "observabilityRecords": 0,
+      "observabilityTotal": 0,
+      "holdsActive": 0,
+      "holdsReleased": 0,
+      "assetVersions": 0,
+      "assetUploads": 0,
+      "assetWrites": 0,
+      "storageGrants": 0,
+      "platformRecords": 1
+    }
+  },
+  "evidencePaths": {
+    "pre": "/Users/tongchong/Desktop/worktrees/optisensus/qa-load/.cache/qa-load/qaload-261225-e9d596/qa-load-cleanup-evidence.json",
+    "post": "/Users/tongchong/Desktop/worktrees/optisensus/qa-load/.cache/qa-load-evidence/qaload-261225-e9d596-cleanup.json"
+  },
+  "cleanup": {
+    "status": "ok",
+    "alreadyClean": false,
+    "testRunId": "qaload-261225-e9d596",
+    "target": "local-synthetic",
+    "deleted": {
+      "runtime": {
+        "records": 142,
+        "storageRows": 2120,
+        "files": 145,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "runtime": {
+      "cleanupStatus": "ok",
+      "cleanupAlreadyClean": false,
+      "cleanupDeleted": {
+        "records": 142,
+        "storageRows": 2120,
+        "files": 145,
+        "redisKeys": 3
+      },
+      "inspect": {
+        "status": "ok",
+        "testRunId": "qaload-261225-e9d596",
+        "spaceId": "r2e67b5671c2a",
+        "databaseName": "tc_platform_test_r2e67b5671c2a",
+        "cleaned": true,
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "controlRecords": [
+          "control:keep:qaload-261225-e9d596"
+        ]
+      }
+    },
+    "businessDatabase": {
+      "databaseName": "optisensus_test_int_2e67b5671c2a406f",
+      "dropped": true,
+      "alreadyAbsent": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:qaload-261225-e9d596"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:qaload-261225-e9d596"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:qaload-261225-e9d596"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:qaload-261225-e9d596"
+      },
+      "pass": true
+    },
+    "remaining": {
+      "runtime": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "businessDatabaseExists": false,
+      "controlsPass": true
+    },
+    "failures": []
+  },
+  "residual": {
+    "queueEntries": 15,
+    "observabilityRecords": 2496,
+    "queueEntriesTotal": 15,
+    "observabilityTotal": 2496
+  },
+  "residualCleanup": {
+    "queueEntriesDeleted": 15,
+    "observabilityDeleted": 2496
+  },
+  "afterResidual": {
+    "queueEntries": 0,
+    "observabilityRecords": 0,
+    "queueEntriesTotal": 0,
+    "observabilityTotal": 0
+  },
+  "redis": {
+    "before": [
+      "platform:test:qaload-261225-e9d596:initialized",
+      "platform:test:qaload-261225-e9d596:queue:pending",
+      "platform:test:qaload-261225-e9d596:seed-marker"
+    ],
+    "afterRuntimeCleanup": [],
+    "afterResidual": []
+  },
+  "storage": {
+    "storageExists": false,
+    "tmpExists": false,
+    "beforeFiles": 145,
+    "workerTmpFiles": 0
+  },
+  "workspaceRemoved": true,
+  "compose": {
+    "containers": [],
+    "error": null,
+    "stopped": true
+  }
+}

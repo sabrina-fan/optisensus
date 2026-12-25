@@ -252,7 +252,7 @@ async function handleExecution(
       execution.error?.code ?? execution.status,
     )
   }
-  return submitAttempt(run, next, retriesLeft)
+  return submitAttempt(run, next, retriesLeft - 1)
 }
 
 async function rejectedSubmission(
