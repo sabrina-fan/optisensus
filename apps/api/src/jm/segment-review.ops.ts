@@ -24,7 +24,8 @@ import {
   type JmSegmentReviewsState,
 } from './segment-views.ts'
 import type { ReviewInput } from './speech-review.ts'
-import type { JmSegmentReviewRecord, JmSegmentVersionRecord, JmTaskRecord } from './types.ts'
+import type { JmSegmentReviewRecord, JmSegmentVersionRecord } from './segment-types.ts'
+import type { JmTaskRecord } from './types.ts'
 import { readGrantView, type JmReadGrantView } from './views.ts'
 
 export async function readSegmentReviews(

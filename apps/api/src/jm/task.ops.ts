@@ -20,8 +20,11 @@ import {
   type JmLibraryRecord,
   type JmPaceAnalysis,
   type JmPaceProfile,
+  type JmPromptHistoryEntry,
   type JmPurpose,
   type JmSegment,
+  type JmShootingMode,
+  type JmTailFrameState,
   type JmTaskMediaRecord,
   type JmTaskRecord,
   type JmTiming,
@@ -49,6 +52,10 @@ export type CreateTaskOpInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
+  tailFrameState?: JmTailFrameState | null
+  promptHistory?: JmPromptHistoryEntry[]
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -67,6 +74,10 @@ export type UpdateTaskOpInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
+  tailFrameState?: JmTailFrameState | null
+  promptHistory?: JmPromptHistoryEntry[]
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -95,6 +106,10 @@ export async function createTaskRecord(
     timing: input.timing ?? null,
     paceProfile: input.paceProfile ?? null,
     paceAnalysis: input.paceAnalysis ?? null,
+    shootingMode: input.shootingMode ?? 'tripod',
+    wardrobe: input.wardrobe ?? '',
+    tailFrameState: input.tailFrameState ?? null,
+    promptHistory: input.promptHistory ?? [],
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,
@@ -118,6 +133,39 @@ export async function listTaskSummaries(
   return tasks.map((task) => taskSummaryView(task, byTask.get(task.id) ?? []))
 }
 
+type TaskUpdateExtras = {
+  segments?: JmSegment[]
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+  timing?: JmTiming | null
+  paceProfile?: JmPaceProfile | null
+  paceAnalysis?: JmPaceAnalysis | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
+  tailFrameState?: JmTailFrameState | null
+  promptHistory?: JmPromptHistoryEntry[]
+}
+
+function timingUpdatePatch(input: UpdateTaskOpInput): TaskUpdateExtras {
+  return {
+    ...(input.segments === undefined ? {} : { segments: input.segments }),
+    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
+    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
+    ...(input.timing === undefined ? {} : { timing: input.timing }),
+    ...(input.paceProfile === undefined ? {} : { paceProfile: input.paceProfile }),
+    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: input.paceAnalysis }),
+  }
+}
+
+function promptUpdatePatch(input: UpdateTaskOpInput): TaskUpdateExtras {
+  return {
+    ...(input.shootingMode === undefined ? {} : { shootingMode: input.shootingMode }),
+    ...(input.wardrobe === undefined ? {} : { wardrobe: input.wardrobe }),
+    ...(input.tailFrameState === undefined ? {} : { tailFrameState: input.tailFrameState }),
+    ...(input.promptHistory === undefined ? {} : { promptHistory: input.promptHistory }),
+  }
+}
+
 export async function updateTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -133,12 +181,8 @@ export async function updateTaskRecord(
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
-    ...(input.segments === undefined ? {} : { segments: input.segments }),
-    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
-    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
-    ...(input.timing === undefined ? {} : { timing: input.timing }),
-    ...(input.paceProfile === undefined ? {} : { paceProfile: input.paceProfile }),
-    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: input.paceAnalysis }),
+    ...timingUpdatePatch(input),
+    ...promptUpdatePatch(input),
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,

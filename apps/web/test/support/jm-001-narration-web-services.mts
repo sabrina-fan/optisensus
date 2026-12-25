@@ -23,6 +23,7 @@ import {
   startAssetsPlatformStub,
   type AssetsPlatformStub,
 } from '../../../api/test/support/assets-platform-stub.mts'
+import { startMp003Simulator, type Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
 import { startMp005Simulator, type Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import { startPlatformGateway, type PlatformGateway } from '../../../api/test/support/platform-gateway.mts'
 import {
@@ -44,6 +45,7 @@ export type NarrationWebServices = NarrationAccounts & {
   webBase: string
   assetsBase: string
   simulator: Mp005Simulator
+  mediaSimulator?: Mp003Simulator
   password: string
   screenshotDir: string
   screenshot: (page: Page, name: string) => Promise<void>
@@ -58,6 +60,7 @@ export type NarrationWebServiceOptions = {
   email?: string
   viewerEmail?: string
   partSizeBytes?: number
+  media?: boolean
 }
 
 const defaultScreenshotDir = resolve(root, '.scratch/delivery/evidence/JM-001')
@@ -136,6 +139,7 @@ type CleanupParts = {
   web?: Started | undefined
   api?: Started | undefined
   gateway?: PlatformGateway | undefined
+  mediaSimulator?: Mp003Simulator | undefined
   simulator?: Mp005Simulator | undefined
   assets?: AssetsPlatformStub | undefined
   container?: TestPostgres | undefined
@@ -145,14 +149,19 @@ async function cleanup(parts: CleanupParts): Promise<void> {
   await parts.web?.process.stop().catch(() => undefined)
   await parts.api?.process.stop().catch(() => undefined)
   await parts.gateway?.close().catch(() => undefined)
+  await parts.mediaSimulator?.close().catch(() => undefined)
   await parts.simulator?.close().catch(() => undefined)
   await parts.assets?.close().catch(() => undefined)
   await parts.container?.stop().catch(() => undefined)
 }
 
-async function startModelPlatform(partSizeBytes: number): Promise<{
+async function startModelPlatform(
+  partSizeBytes: number,
+  withMedia: boolean,
+): Promise<{
   assets: AssetsPlatformStub
   simulator: Mp005Simulator
+  mediaSimulator: Mp003Simulator | undefined
   gateway: PlatformGateway
 }> {
   const assets = await startAssetsPlatformStub({
@@ -162,6 +171,7 @@ async function startModelPlatform(partSizeBytes: number): Promise<{
     partSizeBytes,
     cors: true,
   })
+  const mediaSimulator = withMedia ? await startMp003Simulator({ allowLoopbackHttpGrants: true }) : undefined
   const simulator = await startMp005Simulator({
     clientId: identity.clientId,
     tenantId: identity.tenantId,
@@ -172,14 +182,41 @@ async function startModelPlatform(partSizeBytes: number): Promise<{
     publicKey: keyPair.publicKey,
     baseScope: identity.scope,
   })
-  const gateway = await startPlatformGateway({
-    routes: [
-      { prefix: '/v1/models/', target: simulator.url },
-      { prefix: '/v1/speech/', target: simulator.url },
-    ],
-    fallback: assets.url,
-  })
-  return { assets, simulator, gateway }
+  const routes = [
+    ...(mediaSimulator
+      ? [
+          { prefix: '/v3/', target: mediaSimulator.url },
+          { prefix: '/v2/', target: mediaSimulator.url },
+        ]
+      : []),
+    { prefix: '/v1/models/', target: simulator.url },
+    { prefix: '/v1/speech/', target: simulator.url },
+  ]
+  const gateway = await startPlatformGateway({ routes, fallback: assets.url })
+  return { assets, simulator, mediaSimulator, gateway }
+}
+
+type CloseHandlerParts = {
+  web: Started | undefined
+  api: Started | undefined
+  gateway: PlatformGateway
+  mediaSimulator: Mp003Simulator | undefined
+  simulator: Mp005Simulator
+  assets: AssetsPlatformStub
+  container: TestPostgres
+}
+
+function createCloseHandler(parts: CloseHandlerParts): () => Promise<void> {
+  let closed = false
+  return async () => {
+    if (closed) return
+    closed = true
+    parts.simulator.setCapabilityExtra(undefined)
+    parts.simulator.setAnalysisOutcome(undefined)
+    parts.simulator.setAnalysisScenario(undefined)
+    parts.simulator.setAnalysisDelayMs(0)
+    await cleanup(parts)
+  }
 }
 
 export async function startNarrationWebServices(
@@ -188,7 +225,11 @@ export async function startNarrationWebServices(
   const screenshotDir = screenshotDirectory(options.screenshotDir)
   const label = options.label ?? 'JM-001'
   await mkdir(screenshotDir, { recursive: true })
-  const { assets, simulator, gateway } = await startModelPlatform(options.partSizeBytes ?? 8)
+  const partSizeBytes = options.partSizeBytes ?? (options.media === true ? 1024 : 8)
+  const { assets, simulator, mediaSimulator, gateway } = await startModelPlatform(
+    partSizeBytes,
+    options.media === true,
+  )
   simulator.setCapabilityExtra({
     secret: 'SYNTHETIC_JM_CAPABILITY_SECRET',
     apiKey: 'SYNTHETIC_JM_API_KEY_MARKER',
@@ -209,7 +250,6 @@ export async function startNarrationWebServices(
     api = await startApi(space, gateway.url, webPort, label)
     web = await startWeb(webPort, api.base, label)
     const owner = await prepareNarrationAccounts(api.base, simulator, options)
-    let closed = false
     const apiProcess = api.process
     const screenshot = async (page: Page, name: string): Promise<void> => {
       await mkdir(screenshotDir, { recursive: true })
@@ -220,23 +260,16 @@ export async function startNarrationWebServices(
       webBase: web.base,
       assetsBase: assets.url,
       simulator,
+      ...(mediaSimulator ? { mediaSimulator } : {}),
       screenshotDir,
       screenshot,
       ...owner,
       password: permissionPasswords.changed,
       apiOutput: () => apiProcess.output(),
-      close: async () => {
-        if (closed) return
-        closed = true
-        simulator.setCapabilityExtra(undefined)
-        simulator.setAnalysisOutcome(undefined)
-        simulator.setAnalysisScenario(undefined)
-        simulator.setAnalysisDelayMs(0)
-        await cleanup({ web, api, gateway, simulator, assets, container })
-      },
+      close: createCloseHandler({ web, api, gateway, mediaSimulator, simulator, assets, container }),
     }
   } catch (error) {
-    await cleanup({ web, api, gateway, simulator, assets, container })
+    await cleanup({ web, api, gateway, mediaSimulator, simulator, assets, container })
     throw error
   }
 }

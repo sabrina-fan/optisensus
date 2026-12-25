@@ -17,14 +17,9 @@ import {
 } from './speech-review.ts'
 import { pitchNotice, voicedPitch } from './speech-pitch.ts'
 import { modelAvailabilityError, remoteFailureMessage } from './transcription-policy.ts'
-import {
-  JM_SPEECH_ANALYZE_PURPOSE,
-  JM_SPEECH_PURPOSE,
-  type JmJsonObject,
-  type JmSegmentReviewRecord,
-  type JmSegmentVersionRecord,
-  type JmTaskRecord,
-} from './types.ts'
+import { JM_SPEECH_ANALYZE_PURPOSE } from './segment-types.ts'
+import type { JmSegmentReviewRecord, JmSegmentVersionRecord } from './segment-types.ts'
+import { JM_SPEECH_PURPOSE, type JmJsonObject, type JmTaskRecord } from './types.ts'
 
 const POLL_ATTEMPTS = 60
 const POLL_INTERVAL_MS = 25

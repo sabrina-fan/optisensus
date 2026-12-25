@@ -18,6 +18,7 @@ import {
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
 import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
 export type NarrationEditorOptions = {
@@ -39,22 +40,23 @@ type EditorContext = NarrationEditorOptions & {
   setFormError: (message: string | null) => void
 }
 
-export type NarrationEditorState = NarrationSegmentationState & {
-  form: NarrationForm
-  currentTask: JmTask | null
-  busy: boolean
-  formError: string | null
-  startNew: () => void
-  openTask: (taskId: string) => void
-  save: () => void
-  applyLibrary: () => void
-  generate: () => void
-  syncTaskAfterTranscription: () => void
-  syncTaskAfterSegment: () => void
-  setField: (field: keyof NarrationForm, value: string) => void
-  setModel: (profileKey: string) => void
-  setParameter: (name: string, value: string | boolean) => void
-}
+export type NarrationEditorState = NarrationSegmentationState &
+  NarrationPromptsState & {
+    form: NarrationForm
+    currentTask: JmTask | null
+    busy: boolean
+    formError: string | null
+    startNew: () => void
+    openTask: (taskId: string) => void
+    save: () => void
+    applyLibrary: () => void
+    generate: () => void
+    syncTaskAfterTranscription: () => void
+    syncTaskAfterSegment: () => void
+    setField: (field: keyof NarrationForm, value: string) => void
+    setModel: (profileKey: string) => void
+    setParameter: (name: string, value: string | boolean) => void
+  }
 
 async function openTaskAction(context: EditorContext, taskId: string): Promise<void> {
   context.setBusy(true)
@@ -256,12 +258,19 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     setForm,
     setCurrentTask,
   })
+  const promptsState = useNarrationPrompts({
+    ...options,
+    currentTask,
+    setCurrentTask,
+    setBusy,
+  })
   return {
     form,
     currentTask,
     busy,
     formError,
     ...segmentation,
+    ...promptsState,
     startNew: () => startNewAction(context),
     openTask: (taskId) => {
       void openTaskAction(context, taskId)

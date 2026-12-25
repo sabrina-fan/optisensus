@@ -11,6 +11,7 @@ import {
   JM_SPEECH_ANALYSIS_PROFILE,
   paceIdempotencyKey,
 } from './pace-calibration.ts'
+import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
 import { planTaskSegments } from './segmentation.ops.ts'
 import type {
   JmJsonObject,
@@ -184,7 +185,14 @@ function plannedFieldsOf(
     expectedSeconds: task.expectedSeconds,
     previous: task.segments,
   })
-  return { segments: planned.segments, timing: planned.timing }
+  const carried = carryPromptOverrides(task.segments, planned.segments)
+  const segments = refreshSegmentPrompts({
+    shootingMode: task.shootingMode,
+    wardrobe: task.wardrobe,
+    scene: task.scene,
+    segments: carried,
+  })
+  return { segments, timing: planned.timing }
 }
 
 function calibrationStoreInput(

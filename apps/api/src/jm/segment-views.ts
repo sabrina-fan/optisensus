@@ -1,10 +1,9 @@
 import type {
-  JmJsonObject,
   JmSegmentConfirmationRecord,
   JmSegmentReviewRecord,
   JmSegmentVersionRecord,
-  JmTaskRecord,
-} from './types.js'
+} from './segment-types.js'
+import type { JmJsonObject, JmTaskRecord } from './types.js'
 import { openingActivitySecondsOf, JM_REVIEW_POLICY } from './speech-review.js'
 import { segmentPromptOf, segmentTextOf } from './segment-state.js'
 

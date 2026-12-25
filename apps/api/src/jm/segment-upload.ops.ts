@@ -7,7 +7,7 @@ import { normalizedContentType } from './policy.ts'
 import { downloadVersionBytes, validateDecodableClip } from './review-media.ts'
 import { requireSegmentIndex, reloadState } from './segment-ops-shared.ts'
 import { benchmarkUploadView, type JmBenchmarkUploadView } from './transcription-views.ts'
-import { taskSegmentHolderId, type JmSegmentUploadRecord } from './types.ts'
+import { taskSegmentHolderId, type JmSegmentUploadRecord } from './segment-types.ts'
 import type { JmSegmentReviewsState } from './segment-views.ts'
 
 function assertUploadTicket(

@@ -1,5 +1,7 @@
 import { isIdentifier } from '../access-policy.js'
 import type { ModelGatewayClient } from '../model-gateway.client.js'
+import type { PlatformMediaClient } from '../mp-003-client.js'
+import type { PlatformContext } from '../mp-003-contract.js'
 import type { SpeechGatewayClient } from '../speech-gateway.client.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
 import type { JmProjectScope, JmScope, JmStore } from '../jm-store-types.js'
@@ -15,6 +17,9 @@ export type JmProjectContext = { userId: string; scope: JmProjectScope }
 export type JmOperationDeps = {
   store: JmStore
   platform: PlatformAssetsClient
+  media: PlatformMediaClient
+  mediaContextFor: (context: JmScopeContext) => PlatformContext
+  tenantId: string
   models: ModelGatewayClient
   speech: SpeechGatewayClient
   budget: () => Promise<TaskStore>

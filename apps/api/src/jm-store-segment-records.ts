@@ -2,14 +2,14 @@ import { JmStoreConflictError } from './jm/errors.js'
 import { storedModelParameters } from './jm/task-policy.js'
 import { objectCheck } from './jm/segment-state.js'
 import type { JmProjectScope } from './jm-store-types.js'
+import type { JmJsonObject } from './jm/types.js'
 import type {
-  JmJsonObject,
   JmSegmentConfirmationRecord,
   JmSegmentReviewRecord,
   JmSegmentReviewStatus,
   JmSegmentUploadRecord,
   JmSegmentVersionRecord,
-} from './jm/types.js'
+} from './jm/segment-types.js'
 
 export type Row = Record<string, unknown>
 

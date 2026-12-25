@@ -203,6 +203,60 @@ export class JmController {
     )
   }
 
+  @Get(`${taskBase}/:taskId/prompts`)
+  getPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.getPrompts(projectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
+  @Put(`${taskBase}/:taskId/prompts`)
+  savePrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.savePrompts(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/first-segment/uploads`)
+  createFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.createFirstSegmentUpload(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/first-segment/complete`)
+  completeFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.completeFirstSegmentUpload(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/tail-frame`)
+  extractTailFrame(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.extractTailFrame(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/tail-frame/read-grant`)
+  issueTailFrameReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.issueTailFrameReadGrant(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
   @Post(`${taskBase}/:taskId/media/:role/read-grants`)
   issueTaskReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>

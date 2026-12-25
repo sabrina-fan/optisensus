@@ -4,14 +4,28 @@ import {
   parseGenerateEnvelope,
   parseLibrariesEnvelope,
   parseModelsEnvelope,
+  parseTask,
   parseTaskEnvelope,
   parseTasksEnvelope,
 } from './narration-parse.ts'
+import {
+  parseFirstSegmentCompleteEnvelope,
+  parseFirstSegmentUploadEnvelope,
+  parsePromptsEnvelope,
+  parseReadGrantEnvelope,
+  parseTailFrameResultEnvelope,
+} from './narration-prompt-parse.ts'
 import type {
+  JmFirstSegmentCompleteResult,
+  JmFirstSegmentUpload,
   JmGenerateResult,
   JmLibraries,
   JmModels,
+  JmReadGrant,
+  JmShootingMode,
+  JmTailFrameResult,
   JmTask,
+  JmTaskPrompts,
   JmTaskSummary,
   NarrationCreatePayload,
   NarrationSegmentInput,
@@ -36,7 +50,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const PACE_CALIBRATION_TIMEOUT_MS = 30_000
 
 export function narrationRequestTimeoutMs(path: string): number {
-  return /\/jm\/tasks\/[^/]+\/calibrate$/u.test(path)
+  return /\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete)$/u.test(path)
     ? PACE_CALIBRATION_TIMEOUT_MS
     : DEFAULT_REQUEST_TIMEOUT_MS
 }
@@ -256,5 +270,98 @@ export function calibrateNarrationPace(
     { expectedVersion },
     parseTaskEnvelope,
     '语速校准响应异常',
+  )
+}
+
+export function fetchNarrationPrompts(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+): Promise<JmTaskPrompts> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/prompts`,
+    'GET',
+    undefined,
+    (payload) => parsePromptsEnvelope(payload, parseTask),
+    '逐段提示词响应异常',
+  )
+}
+
+export function saveNarrationPrompts(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: {
+    expectedVersion: number
+    shooting_mode?: JmShootingMode
+    wardrobe?: string
+    edits: { index: number; text: string }[]
+  },
+): Promise<JmTaskPrompts> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/prompts`,
+    'PUT',
+    input,
+    (payload) => parsePromptsEnvelope(payload, parseTask),
+    '保存提示词响应异常',
+  )
+}
+
+export function createFirstSegmentUpload(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: { fileName: string; contentType: string; byteSize: number },
+): Promise<JmFirstSegmentUpload> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/first-segment/uploads`,
+    'POST',
+    input,
+    parseFirstSegmentUploadEnvelope,
+    '创建首段上传会话响应异常',
+  )
+}
+
+export function completeFirstSegmentUpload(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: { expectedVersion: number; uploadId: string; sha256: string },
+): Promise<JmFirstSegmentCompleteResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/first-segment/complete`,
+    'POST',
+    input,
+    (payload) => parseFirstSegmentCompleteEnvelope(payload, parseTask),
+    '绑定首段视频响应异常',
+  )
+}
+
+export function extractNarrationTailFrame(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  expectedVersion: number,
+): Promise<JmTailFrameResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/tail-frame`,
+    'POST',
+    { expectedVersion },
+    (payload) => parseTailFrameResultEnvelope(payload, parseTask),
+    '提取首段尾帧响应异常',
+  )
+}
+
+export function fetchTailFrameReadGrant(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+): Promise<JmReadGrant> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/tail-frame/read-grant`,
+    'POST',
+    { purpose: 'preview' },
+    parseReadGrantEnvelope,
+    '尾帧预览授权响应异常',
   )
 }

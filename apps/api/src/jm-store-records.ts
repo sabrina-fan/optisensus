@@ -1,5 +1,6 @@
 import {
   JM_DURATION_SOURCES,
+  JM_SHOOTING_MODES,
   JM_WORKBENCH,
   type JmDurationSource,
   type JmLibraryStatus,
@@ -7,6 +8,9 @@ import {
   type JmPaceMeasurementRecord,
   type JmPaceMeasurementStatus,
   type JmPaceProfile,
+  type JmPromptHistoryEntry,
+  type JmShootingMode,
+  type JmTailFrameState,
   type JmTiming,
 } from './jm/types.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
@@ -153,6 +157,33 @@ function storedPaceAnalysis(row: Row): JmPaceAnalysis | null {
   }
 }
 
+function storedShootingMode(row: Row): JmShootingMode {
+  const value = row.shootingMode === undefined ? 'tripod' : row.shootingMode
+  if (typeof value === 'string' && (JM_SHOOTING_MODES as readonly string[]).includes(value)) {
+    return value as JmShootingMode
+  }
+  throw new Error('JM 任务拍摄机位损坏')
+}
+
+function storedWardrobe(row: Row): string {
+  const value = row.wardrobe === undefined ? '' : row.wardrobe
+  if (typeof value === 'string') return value
+  throw new Error('JM 任务服装描述损坏')
+}
+
+function storedTailFrameState(row: Row): JmTailFrameState | null {
+  const raw = jsonObject(row, 'tailFrameState')
+  if (raw === null) return null
+  if (!Array.isArray(raw.history)) throw new Error('JM 尾帧缓存记录损坏')
+  return raw as unknown as JmTailFrameState
+}
+
+function storedPromptHistory(row: Row): JmPromptHistoryEntry[] {
+  const value = row.promptHistory === undefined ? [] : row.promptHistory
+  if (Array.isArray(value)) return value as JmPromptHistoryEntry[]
+  throw new Error('JM 提示词历史记录损坏')
+}
+
 function workbenchValue(row: Row): typeof JM_WORKBENCH {
   if (text(row, 'workbench') !== JM_WORKBENCH) throw new Error('JM 记录工作台损坏')
   return JM_WORKBENCH
@@ -278,6 +309,10 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     timing: storedTiming(row),
     paceProfile: storedPaceProfile(row),
     paceAnalysis: storedPaceAnalysis(row),
+    shootingMode: storedShootingMode(row),
+    wardrobe: storedWardrobe(row),
+    tailFrameState: storedTailFrameState(row),
+    promptHistory: storedPromptHistory(row),
     libraryId: optionalText(row, 'libraryId'),
     libraryName: optionalText(row, 'libraryName'),
     materialRevision: optionalText(row, 'materialRevision'),

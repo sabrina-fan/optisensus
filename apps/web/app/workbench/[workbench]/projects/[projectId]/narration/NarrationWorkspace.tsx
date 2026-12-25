@@ -81,6 +81,18 @@ function NarrationEditorPanel({
       onPlan={editor.plan}
       onCalibrate={editor.calibrate}
       onSaveSegments={editor.saveSegments}
+      prompts={editor.prompts}
+      shootingMode={editor.shootingMode}
+      wardrobe={editor.wardrobe}
+      promptDrafts={editor.promptDrafts}
+      tailFramePreviewUrl={editor.previewUrl}
+      onShootingModeChange={editor.setShootingMode}
+      onWardrobeChange={editor.setWardrobe}
+      onPromptDraftChange={editor.setPromptDraft}
+      onResetSegmentPrompt={editor.resetSegmentPrompt}
+      onSavePrompts={editor.savePrompts}
+      onUploadFirstSegment={editor.uploadFirstSegment}
+      onExtractTailFrame={editor.extractTailFrame}
     />
   )
 }

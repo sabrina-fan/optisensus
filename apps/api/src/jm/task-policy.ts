@@ -7,6 +7,7 @@ import {
   parseOptionalSegmentsField,
 } from './planning-policy.ts'
 import type { ManualSegmentInput } from './manual-segments.ts'
+import { parseOptionalShootingMode, parseOptionalWardrobe } from './prompt-policy.ts'
 import {
   checkAllowed,
   failure,
@@ -19,7 +20,7 @@ import {
   recordOf,
   type JmParsed,
 } from './values.ts'
-import type { JmDurationSource, JmJsonObject, JmPurpose, JmSegment } from './types.ts'
+import type { JmDurationSource, JmJsonObject, JmPurpose, JmSegment, JmShootingMode } from './types.ts'
 
 const MODEL_PARAMETER_KEY_LIMIT = 32
 
@@ -123,8 +124,26 @@ export type CreateTaskInput = {
   segments: JmSegment[]
   durationSource?: JmDurationSource
   expectedSeconds?: number | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
   modelProfileKey: string | null
   modelParameters: JmJsonObject
+}
+
+type TaskStyleFields = {
+  shootingMode?: JmShootingMode
+  wardrobe?: string
+}
+
+function parseTaskStyleFields(record: Record<string, unknown>): JmParsed<TaskStyleFields> {
+  const shootingMode = parseOptionalShootingMode(record)
+  if (!shootingMode.ok) return shootingMode
+  const wardrobe = parseOptionalWardrobe(record)
+  if (!wardrobe.ok) return wardrobe
+  const value: TaskStyleFields = {}
+  if (shootingMode.value !== undefined) value.shootingMode = shootingMode.value
+  if (wardrobe.value !== undefined) value.wardrobe = wardrobe.value
+  return { ok: true, value }
 }
 
 type TaskTimingFields = {
@@ -154,6 +173,8 @@ const createTaskKeys = [
   'spent',
   'duration_source',
   'expected_seconds',
+  'shooting_mode',
+  'wardrobe',
   'modelProfileKey',
   'modelParameters',
 ]
@@ -168,6 +189,8 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
   if (!segments.ok) return segments
   const timing = parseTaskTimingFields(record)
   if (!timing.ok) return timing
+  const style = parseTaskStyleFields(record)
+  if (!style.ok) return style
   const selection = parseModelSelection(record)
   if (!selection.ok) return selection
   return {
@@ -182,6 +205,7 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
       spent: record.spent === undefined ? 0 : (record.spent as number),
       segments: segments.value,
       ...timing.value,
+      ...style.value,
       modelProfileKey: selection.value.modelProfileKey,
       modelParameters: selection.value.modelParameters,
     },
@@ -197,6 +221,8 @@ export type UpdateTaskInput = {
   expectedVersion: number
   durationSource?: JmDurationSource
   expectedSeconds?: number | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
   segments?: ManualSegmentInput[]
   modelProfileKey?: string | null
   modelParameters?: JmJsonObject
@@ -211,6 +237,8 @@ const updateTaskKeys = [
   'expectedVersion',
   'duration_source',
   'expected_seconds',
+  'shooting_mode',
+  'wardrobe',
   'segments',
   'modelProfileKey',
   'modelParameters',
@@ -261,6 +289,8 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
   if (!selection.ok) return selection
   const timing = parseTaskTimingFields(record)
   if (!timing.ok) return timing
+  const style = parseTaskStyleFields(record)
+  if (!style.ok) return style
   const segments = parseOptionalSegmentsField(record)
   if (!segments.ok) return segments
   return {
@@ -273,6 +303,7 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
       budget: record.budget as number,
       expectedVersion: record.expectedVersion as number,
       ...timing.value,
+      ...style.value,
       ...(segments.value === undefined ? {} : { segments: segments.value }),
       ...selection.value,
     },

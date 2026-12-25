@@ -1,4 +1,5 @@
 import type { PlatformUpload } from '../platform-assets.client.ts'
+import { tailFrameView, type JmTailFrameView } from './tail-frame.ts'
 import type {
   JmLibraryAssetRecord,
   JmLibraryRecord,
@@ -66,6 +67,9 @@ export type JmTaskView = {
   timing: JmTaskRecord['timing']
   pace_profile: JmTaskRecord['paceProfile']
   pace_analysis: JmTaskRecord['paceAnalysis']
+  shooting_mode: JmTaskRecord['shootingMode']
+  wardrobe: string
+  tail_frame: JmTailFrameView
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
@@ -217,6 +221,9 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     timing: task.timing,
     pace_profile: task.paceProfile,
     pace_analysis: task.paceAnalysis,
+    shooting_mode: task.shootingMode,
+    wardrobe: task.wardrobe,
+    tail_frame: tailFrameView(task.tailFrameState),
     libraryId: task.libraryId,
     libraryName: task.libraryName,
     materialRevision: task.materialRevision,

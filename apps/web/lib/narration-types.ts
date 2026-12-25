@@ -39,6 +39,152 @@ export type JmTaskMedia = JmMedia & {
 }
 
 export type JmDurationSource = 'auto' | 'text' | 'benchmark'
+export type JmShootingMode = 'tripod' | 'selfie'
+
+export type JmTailFrameEvent = {
+  event: 'source_bound' | 'source_replaced' | 'extracted' | 'cache_reused' | 'cache_invalidated'
+  sourceSha256: string | null
+  imageSha256: string | null
+  width: number | null
+  height: number | null
+  reason: string | null
+  at: string
+}
+
+export type JmTailFrameView = {
+  source: {
+    file_name: string
+    content_type: string
+    byte_size: number
+    sha256: string
+    width: number
+    height: number
+    bound_at: string
+  } | null
+  cache: {
+    content_type: 'image/png'
+    byte_size: number
+    image_sha256: string
+    source_sha256: string
+    width: number
+    height: number
+    extracted_at: string
+    actual_pts: number
+    time_base_numerator: number
+    time_base_denominator: number
+  } | null
+  cache_ready: boolean
+  invalidated_at: string | null
+  invalidation_reason: string | null
+  history: JmTailFrameEvent[]
+}
+
+export type JmPromptSegment = {
+  index: number
+  text: string
+  duration: number
+  speech_rate: number | null
+  manual: boolean
+  status: string
+  prompt: string
+  prompt_override: string | null
+  auto_prompt: string
+  is_custom: boolean
+  utf16_length: number
+  code_point_length: number
+  remaining_utf16: number
+  uses_first_segment_tail_frame: boolean
+  editable: boolean
+}
+
+export type JmApiLimitComparison = {
+  local: {
+    min_duration_sec: number
+    max_duration_sec: number
+    integer_duration: boolean
+    prompt_max_utf16: number
+    provider_web_max_utf16: number
+    tail_frame_format: string
+    tail_frame_min_width: number
+    tail_frame_min_height: number
+    aspect_ratio: string
+    first_segment_resolution: string
+    following_segment_resolution: string
+  }
+  simulator: {
+    source: string
+    min_duration_sec: number
+    max_duration_sec: number
+    integer_duration: boolean
+    prompt_max_utf16: number | null
+    supported_resolutions: string[]
+    supported_aspect_ratios: string[]
+    portrait_480p_pixels: number[]
+    portrait_720p_pixels: number[]
+  }
+  selected_model: {
+    profile_key: string
+    display_name: string
+    config_version: number
+    prompt_max_length: number | null
+    min_duration_sec: number | null
+    max_duration_sec: number | null
+  } | null
+  live_api: { status: string; note: string }
+  differences: string[]
+}
+
+export type JmPromptHistoryEntry = {
+  version: number
+  segmentIndex: number
+  previousOverride: string | null
+  previousPrompt: string | null
+  nextOverride: string | null
+  reason: 'edit' | 'reset'
+  at: string
+}
+
+export type JmTaskPrompts = {
+  task: JmTask
+  segments: JmPromptSegment[]
+  shooting_mode: JmShootingMode
+  wardrobe: string
+  effective_wardrobe: string
+  limits: JmApiLimitComparison
+  tail_frame: JmTailFrameView
+  prompt_history: JmPromptHistoryEntry[]
+}
+
+export type JmTailFrameResult = {
+  task: JmTask
+  tail_frame: JmTailFrameView
+  cache_hit: boolean
+}
+
+export type JmFirstSegmentUpload = {
+  uploadId: string
+  status: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  partSizeBytes: number
+  partCount: number
+  uploadGrant?: { url: string; method: string; expiresAt: string }
+}
+
+export type JmFirstSegmentCompleteResult = {
+  task: JmTask
+  tail_frame: JmTailFrameView
+  cache_invalidated: boolean
+}
+
+export type JmReadGrant = {
+  url: string
+  method: string
+  expiresAt: string
+  purpose: 'preview' | 'transfer'
+  versionId: string
+}
 
 export type JmTiming = {
   source: string
@@ -101,6 +247,9 @@ export type JmTask = {
   timing: JmTiming | null
   pace_profile: JmPaceProfile | null
   pace_analysis: JmPaceAnalysis | null
+  shooting_mode: JmShootingMode
+  wardrobe: string
+  tail_frame: JmTailFrameView | null
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null

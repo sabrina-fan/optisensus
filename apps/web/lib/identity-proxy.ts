@@ -14,6 +14,7 @@ const UPSTREAM_TIMEOUT_MS = 5000
 const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
 const EDIT_APPROVAL_TIMEOUT_MS = 120_000
 const NARRATION_CALIBRATION_TIMEOUT_MS = 25_000
+const NARRATION_PROMPTS_RESPONSE_LIMIT = 2 * 1024 * 1024
 const BOOK_STUDIO_REQUEST_BODY_LIMIT = 120 * 1024 * 1024
 const BOOK_STUDIO_RESPONSE_BODY_LIMIT = 2 * 1024 * 1024
 const BOOK_STUDIO_TIMEOUT_MS = 360_000
@@ -190,6 +191,10 @@ function responseHeaders(kind: ProxyKind, upstream: Response): Headers {
   return headers
 }
 
+function isNarrationPromptsPath(pathname: string): boolean {
+  return /\/jm\/tasks\/[^/]+\/prompts$/u.test(pathname)
+}
+
 async function proxyUpstreamResponse(
   kind: ProxyKind,
   upstream: Response,
@@ -201,7 +206,9 @@ async function proxyUpstreamResponse(
   const responseLimit =
     kind === 'workbench' && isBookStudioPath(pathname)
       ? BOOK_STUDIO_RESPONSE_BODY_LIMIT
-      : RESPONSE_BODY_LIMITS[kind]
+      : kind === 'workbench' && isNarrationPromptsPath(pathname)
+        ? NARRATION_PROMPTS_RESPONSE_LIMIT
+        : RESPONSE_BODY_LIMITS[kind]
   const text = await safeUpstreamBody(upstream, responseLimit)
   if (text === undefined) {
     return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
@@ -259,7 +266,9 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
   if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
   if (/\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) return EDITOR_DELIVERY_TIMEOUT_MS
   if (/\/edits(?:\/|$)/u.test(pathname)) return EDIT_APPROVAL_TIMEOUT_MS
-  if (/\/jm\/tasks\/[^/]+\/calibrate$/u.test(pathname)) return NARRATION_CALIBRATION_TIMEOUT_MS
+  if (/\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete)$/u.test(pathname)) {
+    return NARRATION_CALIBRATION_TIMEOUT_MS
+  }
   if (isBookStudioPath(pathname)) return BOOK_STUDIO_TIMEOUT_MS
   return UPSTREAM_TIMEOUT_MS
 }

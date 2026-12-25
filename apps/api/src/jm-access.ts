@@ -1,15 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
+import { IdentityConfigError } from './identity-config.js'
 import { IdentityService } from './identity.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { JmError, JmStoreConflictError, jmFailureStatus, storeConflictAsJmError } from './jm/errors.js'
 import type { JmOperationDeps, JmProjectContext, JmScopeContext } from './jm/ops-shared.js'
 import type { JmAllowedProjects } from './jm/types.js'
+import { PlatformMediaClient } from './mp-003-client.js'
 import { ModelGatewayClient } from './model-gateway.client.js'
 import { platformTraceId } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
+import { createServiceToken } from './service-token.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { TaskDatabaseService } from './task-database.service.js'
@@ -35,16 +38,54 @@ export class JmAccess {
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
-  private async deps(): Promise<JmOperationDeps> {
+  private async deps(scopeContext: JmScopeContext): Promise<JmOperationDeps> {
     const platform = resolveApiConfig(process.env).platform
     const tokenConfig = this.identity.serviceJwtConfig()
+    const traceId = platformTraceId(currentTraceId())
+    const mediaScopes = tokenConfig
+      ? [
+          ...new Set([
+            ...tokenConfig.scope.split(/\s+/u),
+            'media.execute',
+            'media.worker',
+            'storage.read',
+            'storage.write',
+          ]),
+        ]
+          .filter((scope) => scope.length > 0)
+          .join(' ')
+      : ''
+    const media = new PlatformMediaClient({
+      baseUrl: platform.baseUrl,
+      timeoutMs: platform.timeoutMs,
+      authorization: () => {
+        if (!tokenConfig) {
+          throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)
+        }
+        return createServiceToken(tokenConfig, {
+          ownerNamespace: scopeContext.scope.ownerNamespace,
+          actorId: scopeContext.userId,
+          scope: mediaScopes,
+        }).token
+      },
+    })
     return {
       store: await this.database.store(),
       platform: new PlatformAssetsClient(platform, tokenConfig),
+      media,
+      mediaContextFor: (ctx) => ({
+        clientId: tokenConfig?.clientId ?? '',
+        environment: tokenConfig?.environment ?? '',
+        tenantId: tokenConfig?.tenantId ?? '',
+        namespace: ctx.scope.ownerNamespace,
+        actorId: ctx.userId,
+        traceId,
+      }),
+      tenantId: tokenConfig?.tenantId ?? '',
       models: new ModelGatewayClient(platform, tokenConfig),
       speech: new SpeechGatewayClient(platform, tokenConfig),
       budget: () => this.tasks.store(),
-      traceId: platformTraceId(currentTraceId()),
+      traceId,
       now: () => new Date(),
     }
   }
@@ -107,7 +148,7 @@ export class JmAccess {
         workbench: 'jm',
       },
     }
-    return this.runGuarded(action, fields, async () => operation(context, await this.deps()))
+    return this.runGuarded(action, fields, async () => operation(context, await this.deps(context)))
   }
 
   async withProjectScope<T>(
@@ -148,7 +189,7 @@ export class JmAccess {
         projectId: authorized.project.id,
       },
     }
-    return this.runGuarded(action, fields, async () => operation(context, await this.deps()))
+    return this.runGuarded(action, fields, async () => operation(context, await this.deps(context)))
   }
 
   audit(

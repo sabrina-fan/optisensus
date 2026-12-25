@@ -12,6 +12,67 @@ export const JM_SPEECH_PURPOSE = 'speech.transcribe' as const
 export const JM_DURATION_SOURCES = ['auto', 'text', 'benchmark'] as const
 export type JmDurationSource = (typeof JM_DURATION_SOURCES)[number]
 
+export const JM_SHOOTING_MODES = ['tripod', 'selfie'] as const
+export type JmShootingMode = (typeof JM_SHOOTING_MODES)[number]
+
+export type JmFirstSegmentSource = {
+  platformVersionId: string
+  holderId: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  sha256: string
+  width: number
+  height: number
+  boundAt: string
+}
+
+export type JmTailFrameCache = {
+  platformVersionId: string
+  holderId: string
+  sourceVersionId: string
+  sourceSha256: string
+  imageSha256: string
+  byteSize: number
+  contentType: 'image/png'
+  width: number
+  height: number
+  extractedAt: string
+  executionId: string
+  actualPts: number
+  actualTimeBaseNumerator: number
+  actualTimeBaseDenominator: number
+}
+
+export type JmTailFrameEvent = {
+  event: 'source_bound' | 'source_replaced' | 'extracted' | 'cache_reused' | 'cache_invalidated'
+  sourceSha256: string | null
+  imageSha256: string | null
+  width: number | null
+  height: number | null
+  reason: string | null
+  at: string
+}
+
+export type JmTailFrameState = {
+  source: JmFirstSegmentSource | null
+  cache: JmTailFrameCache | null
+  invalidatedAt: string | null
+  invalidationReason: string | null
+  history: JmTailFrameEvent[]
+}
+
+export type JmPromptHistoryEntry = {
+  version: number
+  segmentIndex: number
+  previousOverride: string | null
+  previousPrompt: string | null
+  nextOverride: string | null
+  reason: 'edit' | 'reset'
+  actorUserId: string
+  at: string
+}
+
 export type JmTiming = {
   source: string
   total_seconds: number
@@ -154,6 +215,10 @@ export type JmTaskRecord = {
   timing: JmTiming | null
   paceProfile: JmPaceProfile | null
   paceAnalysis: JmPaceAnalysis | null
+  shootingMode: JmShootingMode
+  wardrobe: string
+  tailFrameState: JmTailFrameState | null
+  promptHistory: JmPromptHistoryEntry[]
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
@@ -324,89 +389,10 @@ export function taskMediaHolderId(taskId: string, role: JmMediaRole): string {
   return `jm-task:${taskId}:${role}`
 }
 
-export const JM_SPEECH_ANALYZE_PURPOSE = 'speech.analyze' as const
-
-export type JmSegmentUploadRecord = {
-  id: string
-  taskId: string
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-  projectId: string
-  segmentIndex: number
-  fileName: string
-  contentType: string
-  byteSize: number
-  status: 'pending' | 'registered'
-  versionId: string | null
-  createdByUserId: string
-  createdAt: string
-  updatedAt: string
+export function taskFirstSegmentHolderId(taskId: string): string {
+  return `jm-task:${taskId}:first-segment`
 }
 
-export type JmSegmentVersionRecord = {
-  id: string
-  taskId: string
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-  projectId: string
-  segmentIndex: number
-  versionNumber: number
-  fileName: string
-  contentType: string
-  byteSize: number
-  sha256: string
-  platformVersionId: string
-  holderId: string
-  uploadId: string
-  isActive: boolean
-  createdByUserId: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type JmSegmentReviewStatus = 'reviewing' | 'passed' | 'review'
-
-export type JmSegmentReviewRecord = {
-  id: string
-  taskId: string
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-  projectId: string
-  segmentIndex: number
-  versionId: string
-  status: JmSegmentReviewStatus
-  reviewTrigger: 'manual' | 'initial'
-  profileKey: string
-  modelParameters: JmJsonObject
-  analysisProfileKey: string
-  analysisParameters: JmJsonObject
-  platformTranscriptionId: string | null
-  platformAnalysisId: string | null
-  check: JmJsonObject | null
-  createdByUserId: string
-  createdAt: string
-  updatedAt: string
-  completedAt: string | null
-}
-
-export type JmSegmentConfirmationRecord = {
-  id: string
-  taskId: string
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-  projectId: string
-  segmentIndex: number
-  versionId: string
-  confirmedByUserId: string
-  confirmedAt: string
-  createdAt: string
-  updatedAt: string
-}
-
-export function taskSegmentHolderId(taskId: string, segmentIndex: number, platformVersionId: string): string {
-  return `jm-segment:${taskId}:${segmentIndex}:${platformVersionId}`
+export function taskTailFrameHolderId(taskId: string): string {
+  return `jm-task:${taskId}:tail-frame`
 }

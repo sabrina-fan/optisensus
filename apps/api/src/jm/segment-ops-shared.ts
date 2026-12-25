@@ -5,8 +5,8 @@ import type {
   JmSegmentConfirmationRecord,
   JmSegmentReviewRecord,
   JmSegmentVersionRecord,
-  JmTaskRecord,
-} from './types.ts'
+} from './segment-types.ts'
+import type { JmTaskRecord } from './types.ts'
 
 export type SegmentStateBundle = {
   task: JmTaskRecord

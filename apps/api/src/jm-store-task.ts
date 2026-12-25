@@ -10,6 +10,7 @@ import type {
   JmCreatePaceMeasurementStoreInput,
   JmCreateTaskStoreInput,
   JmProjectScope,
+  JmUpdateTailFrameStoreInput,
   JmUpdateTaskStoreInput,
 } from './jm-store-types.js'
 import {
@@ -151,6 +152,21 @@ function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): Row {
     timing: jsonOrNull(input.timing, dbNull),
     paceProfile: jsonOrNull(input.paceProfile, dbNull),
     paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull),
+    shootingMode: input.shootingMode,
+    wardrobe: input.wardrobe,
+    tailFrameState: jsonOrNull(input.tailFrameState, dbNull),
+    promptHistory: [...input.promptHistory],
+  }
+}
+
+function optionalPromptUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): Row {
+  return {
+    ...(input.shootingMode === undefined ? {} : { shootingMode: input.shootingMode }),
+    ...(input.wardrobe === undefined ? {} : { wardrobe: input.wardrobe }),
+    ...(input.tailFrameState === undefined
+      ? {}
+      : { tailFrameState: jsonOrNull(input.tailFrameState, dbNull) }),
+    ...(input.promptHistory === undefined ? {} : { promptHistory: [...input.promptHistory] }),
   }
 }
 
@@ -167,6 +183,7 @@ function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): Row {
     ...(input.timing === undefined ? {} : { timing: jsonOrNull(input.timing, dbNull) }),
     ...(input.paceProfile === undefined ? {} : { paceProfile: jsonOrNull(input.paceProfile, dbNull) }),
     ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull) }),
+    ...optionalPromptUpdateData(input, dbNull),
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,
@@ -339,8 +356,44 @@ function taskEditOperations(client: ConnectedBusinessClient, dbNull: object) {
   }
 }
 
+async function updateTailFrameTransaction(
+  transaction: BusinessModels,
+  input: JmUpdateTailFrameStoreInput,
+  dbNull: object,
+): Promise<JmTaskRecord> {
+  const updated = await transaction.jmTask.updateMany({
+    where: { id: input.taskId, ...input.scope, version: input.expectedVersion },
+    data: {
+      tailFrameState: jsonOrNull(input.tailFrameState, dbNull),
+      version: { increment: 1 },
+      updatedAt: input.now,
+    },
+  })
+  if (updated.count !== 1) {
+    const existing = await transaction.jmTask.findFirst({
+      where: { id: input.taskId, ...input.scope },
+      select: { id: true },
+    })
+    throw new JmStoreConflictError(existing ? 'task_conflict' : 'task_not_found')
+  }
+  for (const release of input.releases) {
+    await insertReleaseOutbox(transaction, {
+      id: release.id,
+      scope: input.scope,
+      platformVersionId: release.platformVersionId,
+      holderId: release.holderId,
+      now: input.now,
+    })
+  }
+  const row = await transaction.jmTask.findFirst({ where: { id: input.taskId, ...input.scope } })
+  return toJmTaskRecord(requiredRow(row))
+}
+
 function paceEditOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
+    async updateTailFrameState(input: JmUpdateTailFrameStoreInput): Promise<JmTaskRecord> {
+      return client.$transaction((transaction) => updateTailFrameTransaction(transaction, input, dbNull))
+    },
     async applyPaceCalibration(
       input: JmCalibrateTaskStoreInput,
     ): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }> {

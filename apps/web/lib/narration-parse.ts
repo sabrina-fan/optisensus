@@ -12,6 +12,7 @@ import {
 } from './narration-parse-primitives.ts'
 import { parseTaskSummary } from './narration-summary-parse.ts'
 import { parseTaskTiming } from './narration-timing-parse.ts'
+import { parseShootingMode, parseTailFrameView } from './narration-prompt-parse.ts'
 import type {
   JmAuthorization,
   JmBudget,
@@ -299,6 +300,17 @@ function parseTaskCore(record: JsonRecord) {
   }
 }
 
+function parseTaskStyle(
+  record: Record<string, unknown>,
+): Pick<JmTask, 'shooting_mode' | 'wardrobe' | 'tail_frame'> | undefined {
+  const shootingMode = parseShootingMode(record.shooting_mode)
+  const wardrobe =
+    record.wardrobe === undefined ? '' : isText(record.wardrobe, 4000) ? record.wardrobe : undefined
+  const tailFrame = parseTailFrameView(record.tail_frame)
+  if (!shootingMode || wardrobe === undefined || tailFrame === undefined) return undefined
+  return { shooting_mode: shootingMode, wardrobe, tail_frame: tailFrame }
+}
+
 function parseTask(value: unknown): JmTask | undefined {
   const record = asRecord(value)
   if (!record) return undefined
@@ -307,12 +319,21 @@ function parseTask(value: unknown): JmTask | undefined {
   const person = mediaRecord ? parseNullableTaskMedia(mediaRecord.person) : undefined
   const voice = mediaRecord ? parseNullableTaskMedia(mediaRecord.voice) : undefined
   const timing = parseTaskTiming(record)
-  if (!core || !timing || !Array.isArray(record.segments) || person === undefined || voice === undefined) {
+  const style = parseTaskStyle(record)
+  if (
+    !core ||
+    !timing ||
+    !style ||
+    !Array.isArray(record.segments) ||
+    person === undefined ||
+    voice === undefined
+  ) {
     return undefined
   }
   return {
     ...core,
     ...timing,
+    ...style,
     segments: record.segments as JmTask['segments'],
     media: { person, voice },
   }
@@ -322,6 +343,8 @@ export function parseTaskEnvelope(payload: unknown): JmTask | undefined {
   const body = asRecord(payload)
   return body?.status === 'ok' ? parseTask(body.task) : undefined
 }
+
+export { parseTask }
 
 export function parseTasksEnvelope(payload: unknown): JmTaskSummary[] | undefined {
   const body = asRecord(payload)

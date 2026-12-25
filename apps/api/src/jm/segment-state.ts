@@ -1,4 +1,5 @@
-import type { JmJsonObject, JmSegment, JmSegmentVersionRecord } from './types.js'
+import type { JmSegmentVersionRecord } from './segment-types.js'
+import type { JmJsonObject, JmSegment } from './types.js'
 
 function cloneSegments(segments: readonly JmSegment[]): JmSegment[] {
   return JSON.parse(JSON.stringify(segments)) as JmSegment[]

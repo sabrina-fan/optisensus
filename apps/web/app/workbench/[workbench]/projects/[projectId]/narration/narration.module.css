@@ -493,6 +493,42 @@
   cursor: not-allowed;
 }
 
+.promptSubCard {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-raised);
+}
+
+.promptSubCard h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.compactList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tailFramePreview {
+  display: grid;
+  gap: 8px;
+}
+
+.tailFrameImage {
+  max-width: 180px;
+  height: auto;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+}
+
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);

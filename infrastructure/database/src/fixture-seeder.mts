@@ -12,7 +12,7 @@ const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
   depth_jobs: ['resultJson', 'errorJson', 'writebackJson'],
   image_workflow_items: ['invocationMetaJson', 'resultJson', 'errorJson'],
   project_script_drafts: ['originalJson', 'correctedJson', 'errorJson'],
-  jm_tasks: ['timing', 'paceProfile', 'paceAnalysis'],
+  jm_tasks: ['timing', 'paceProfile', 'paceAnalysis', 'tailFrameState'],
   jm_pace_measurements: ['evidence'],
 }
 

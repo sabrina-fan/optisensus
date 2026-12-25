@@ -9,12 +9,16 @@ import {
   modelAuthorizationText,
   modelStatusText,
 } from '../../../../../../lib/narration-format.ts'
-import type { JmLibrary, JmTask } from '../../../../../../lib/narration-types.ts'
+import type {
+  JmLibrary,
+  JmShootingMode,
+  JmTask,
+  JmTaskPrompts,
+} from '../../../../../../lib/narration-types.ts'
 import { BasicsFields } from './NarrationBasicsFields.tsx'
+import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
-import { SegmentReviewPanel } from './SegmentReviewPanel.tsx'
-import { TranscriptionPanel } from './TranscriptionPanel.tsx'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import styles from './narration.module.css'
 
@@ -286,48 +290,22 @@ type NarrationEditorProps = {
   onCalibrate: () => void
   onSaveSegments: () => void
   onSegmentTaskChanged: () => void
+  prompts: JmTaskPrompts | null
+  shootingMode: JmShootingMode
+  wardrobe: string
+  promptDrafts: Record<number, string>
+  tailFramePreviewUrl: string | null
+  onShootingModeChange: (mode: JmShootingMode) => void
+  onWardrobeChange: (value: string) => void
+  onPromptDraftChange: (index: number, value: string) => void
+  onResetSegmentPrompt: (index: number) => void
+  onSavePrompts: () => void
+  onUploadFirstSegment: (file: File) => void
+  onExtractTailFrame: () => void
 }
 
 type EditorFieldsProps = Omit<NarrationEditorProps, 'formError' | 'onSave' | 'onGenerate'> & {
   disabled: boolean
-}
-
-type NarrationAuxiliaryPanelsProps = Pick<
-  EditorFieldsProps,
-  | 'workspaceId'
-  | 'projectId'
-  | 'currentTask'
-  | 'form'
-  | 'canWrite'
-  | 'busy'
-  | 'onFieldChange'
-  | 'onTranscriptionSucceeded'
-  | 'onSegmentTaskChanged'
->
-
-function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
-  return (
-    <>
-      <TranscriptionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        script={props.form.script}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onScriptChange={(value) => props.onFieldChange('script', value)}
-        onSucceeded={props.onTranscriptionSucceeded}
-      />
-      <SegmentReviewPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={props.currentTask}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onChanged={props.onSegmentTaskChanged}
-      />
-    </>
-  )
 }
 
 function EditorFields(props: EditorFieldsProps) {
@@ -353,6 +331,7 @@ function EditorFields(props: EditorFieldsProps) {
         onChange={props.onSegmentFieldChange}
         onSave={props.onSaveSegments}
       />
+      <NarrationPromptsSection {...props} />
       <ModelFields
         models={models}
         form={form}
@@ -381,36 +360,16 @@ function EditorFields(props: EditorFieldsProps) {
 
 export function NarrationEditor(props: NarrationEditorProps) {
   const disabled = props.busy || !props.canWrite
+  const { formError, onSave, onGenerate, ...fieldProps } = props
   return (
     <section className={styles.panel} data-testid="narration-editor">
-      <EditorHeader currentTask={props.currentTask} formError={props.formError} />
-      <EditorFields
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        models={props.models}
-        libraries={props.libraries}
-        form={props.form}
-        currentTask={props.currentTask}
-        segmentDrafts={props.segmentDrafts}
-        busy={props.busy}
-        canWrite={props.canWrite}
-        disabled={disabled}
-        onFieldChange={props.onFieldChange}
-        onModelChange={props.onModelChange}
-        onParameterChange={props.onParameterChange}
-        onSegmentFieldChange={props.onSegmentFieldChange}
-        onApplyLibrary={props.onApplyLibrary}
-        onTranscriptionSucceeded={props.onTranscriptionSucceeded}
-        onPlan={props.onPlan}
-        onCalibrate={props.onCalibrate}
-        onSaveSegments={props.onSaveSegments}
-        onSegmentTaskChanged={props.onSegmentTaskChanged}
-      />
+      <EditorHeader currentTask={props.currentTask} formError={formError} />
+      <EditorFields {...fieldProps} disabled={disabled} />
       <EditorActions
         currentTask={props.currentTask}
         disabled={disabled}
-        onSave={props.onSave}
-        onGenerate={props.onGenerate}
+        onSave={onSave}
+        onGenerate={onGenerate}
       />
     </section>
   )

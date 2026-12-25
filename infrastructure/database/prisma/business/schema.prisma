@@ -1112,6 +1112,10 @@ model JmTask {
   timing             Json?
   paceProfile        Json?    @map("pace_profile")
   paceAnalysis       Json?    @map("pace_analysis")
+  shootingMode       String   @default("tripod") @map("shooting_mode")
+  wardrobe           String   @default("")
+  tailFrameState     Json?    @map("tail_frame_state")
+  promptHistory      Json     @default("[]") @map("prompt_history")
   libraryId          String?  @map("library_id")
   libraryName        String?  @map("library_name")
   materialRevision   String?  @map("material_revision")

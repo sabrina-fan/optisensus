@@ -11,8 +11,11 @@ import type {
   JmPaceMeasurementRecord,
   JmPaceMeasurementStatus,
   JmPaceProfile,
+  JmPromptHistoryEntry,
   JmPurpose,
   JmSegment,
+  JmShootingMode,
+  JmTailFrameState,
   JmTaskBenchmarkRecord,
   JmTaskMediaRecord,
   JmTaskRecord,
@@ -26,13 +29,15 @@ import type {
   JmTranscriptionTimelineSummaryRecord,
   JmTranscribeModel,
   JmDurationSource,
+  JmWorkbench,
+} from './jm/types.js'
+import type {
   JmSegmentConfirmationRecord,
   JmSegmentReviewRecord,
   JmSegmentReviewStatus,
   JmSegmentUploadRecord,
   JmSegmentVersionRecord,
-  JmWorkbench,
-} from './jm/types.js'
+} from './jm/segment-types.js'
 
 export type JmScope = {
   workspaceId: string
@@ -123,6 +128,10 @@ export type JmCreateTaskStoreInput = {
   timing: JmTiming | null
   paceProfile: JmPaceProfile | null
   paceAnalysis: JmPaceAnalysis | null
+  shootingMode: JmShootingMode
+  wardrobe: string
+  tailFrameState: JmTailFrameState | null
+  promptHistory: JmPromptHistoryEntry[]
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -145,6 +154,10 @@ export type JmUpdateTaskStoreInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  shootingMode?: JmShootingMode
+  wardrobe?: string
+  tailFrameState?: JmTailFrameState | null
+  promptHistory?: JmPromptHistoryEntry[]
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -228,6 +241,21 @@ export type JmCreatePaceMeasurementStoreInput = {
   errorMessage: string | null
   evidence: JmJsonObject | null
   createdByUserId: string
+  now: Date
+}
+
+export type JmTailFrameReleaseItem = {
+  id: string
+  platformVersionId: string
+  holderId: string
+}
+
+export type JmUpdateTailFrameStoreInput = {
+  taskId: string
+  expectedVersion: number
+  scope: JmProjectScope
+  tailFrameState: JmTailFrameState
+  releases: readonly JmTailFrameReleaseItem[]
   now: Date
 }
 
@@ -338,6 +366,7 @@ export type JmStore = {
   taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   taskMediaForProject(scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord>
+  updateTailFrameState(input: JmUpdateTailFrameStoreInput): Promise<JmTaskRecord>
   applyPaceCalibration(
     input: JmCalibrateTaskStoreInput,
   ): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }>
