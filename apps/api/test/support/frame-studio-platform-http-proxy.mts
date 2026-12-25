@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readBody } from './frame-studio-platform-http-utils.mts'
 import type { PlatformState, UploadSourceInfo } from './frame-studio-platform-state.mts'
 
-export function forwardedHeaders(request: IncomingMessage): Record<string, string> {
+function forwardedHeaders(request: IncomingMessage): Record<string, string> {
   const headers: Record<string, string> = {}
   for (const name of ['authorization', 'content-type', 'range', 'x-trace-id', 'accept']) {
     const value = request.headers[name]

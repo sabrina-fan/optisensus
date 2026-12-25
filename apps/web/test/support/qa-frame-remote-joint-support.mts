@@ -132,11 +132,7 @@ export async function identityChecks(remote: Remote, versionId: string): Promise
   return namespaceChecks(remote, versionId)
 }
 
-export async function storageReadChecks(
-  remote: Remote,
-  sampleBytes: Buffer,
-  sourceVersion: Json,
-): Promise<Json> {
+async function storageReadChecks(remote: Remote, sampleBytes: Buffer, sourceVersion: Json): Promise<Json> {
   const versionId = String(sourceVersion.versionId)
   const get = await remote.getVersion(versionId)
   const getVersion = recordOf(get.body.version)

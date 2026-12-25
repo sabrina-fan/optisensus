@@ -38,7 +38,7 @@ function gcd(a: bigint, b: bigint): bigint {
   return x || 1n
 }
 
-export function fractionOf(text: string): { n: bigint; d: bigint } {
+function fractionOf(text: string): { n: bigint; d: bigint } {
   const trimmed = text.trim()
   const ratio = /^(\d+)\/(\d+)$/u.exec(trimmed)
   if (ratio) {

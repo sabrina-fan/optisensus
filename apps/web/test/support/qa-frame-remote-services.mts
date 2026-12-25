@@ -31,9 +31,9 @@ import {
 import { startQaFrameRemoteProxy, type QaFrameRemoteProxy } from './qa-frame-remote-proxy.mts'
 import { createQaFrameRemotePlatform, type QaFrameRemotePlatform } from './qa-frame-remote-platform.mts'
 
-export const QA_FRAME_REMOTE_MODEL = 'frame-model-studio'
-export const QA_FRAME_REMOTE_FEE = 'provider_fee_micros'
-export const QA_FRAME_REMOTE_DURATION = 'compute_ms'
+const QA_FRAME_REMOTE_MODEL = 'frame-model-studio'
+const QA_FRAME_REMOTE_FEE = 'provider_fee_micros'
+const QA_FRAME_REMOTE_DURATION = 'compute_ms'
 
 export type QaFrameRemoteServices = {
   readonly apiBase: string

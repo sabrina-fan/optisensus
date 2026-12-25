@@ -18,6 +18,13 @@
     "apps/api": {
       "entry": ["src/render/run.ts"]
     },
+    "apps/web": {
+      "entry": [
+        "test/support/qa-frame-remote-41.mts",
+        "test/support/qa-frame-remote-business-cancel.mts",
+        "test/support/qa-frame-remote-joint.mts"
+      ]
+    },
     "infrastructure/database": {
       "prisma": {
         "config": ["prisma.auth.config.ts", "prisma.business.config.ts"]

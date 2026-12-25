@@ -3,7 +3,7 @@ import { createServiceToken } from '../../../api/src/service-token.ts'
 import type { ServiceJwtConfig } from '../../../api/src/identity-config.ts'
 import type { QaFrameRemoteIdentity } from './qa-frame-remote-identity.mts'
 
-export type QaFrameRemoteCaller = {
+type QaFrameRemoteCaller = {
   readonly ownerNamespace: string
   readonly actorId: string
   readonly tenantId?: string
