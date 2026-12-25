@@ -1,0 +1,3550 @@
+{
+  "status": "ok",
+  "testRunId": "qa-runtime-20261225",
+  "testRunIds": {
+    "a": "qa-runtime-20261225-a",
+    "b": "qa-runtime-20261225-b"
+  },
+  "target": "local-synthetic",
+  "generatedAt": "2026-12-25T17:14:53.367Z",
+  "startedAt": "2026-12-25T17:14:11.710Z",
+  "durationMs": 41657,
+  "workdir": "/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime/.cache/qa-runtime-integration",
+  "evidenceDir": "/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime/.scratch/delivery/evidence/qa-runtime",
+  "failures": [],
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "prepare": {
+    "a": {
+      "status": "ok",
+      "testRunId": "qa-runtime-20261225-a",
+      "target": "local-synthetic",
+      "workspace": "/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime/.cache/qa-runtime-integration/batches/a",
+      "databaseName": "optisensus_test_int_f68a43798a10bb1a",
+      "batchLabel": "intf68a43798a10",
+      "postgresPort": 39765,
+      "redisPort": 39764,
+      "servicePorts": {
+        "platformApi": 49416,
+        "platformWorker": 49417,
+        "businessApi": 49418,
+        "web": 49419
+      },
+      "runtime": {
+        "reused": false,
+        "spaceId": "rf68a43798a10",
+        "databaseName": "tc_platform_test_rf68a43798a10",
+        "queuePrefix": "platform:test:qa-runtime-20261225-a:",
+        "namespacePrefix": "ns_qa-runtime-20261225-a_",
+        "objectPrefix": "runtime/storage/objects/qa-runtime-20261225-a/",
+        "recordPrefix": "integration:qa-runtime-20261225-a:",
+        "storageRoot": "runtime/storage/objects/qa-runtime-20261225-a",
+        "tmpDir": "runtime/tmp/qa-runtime-20261225-a"
+      },
+      "business": {
+        "provisioned": true,
+        "createdAuthUsers": 4,
+        "createdRows": {
+          "workspaces": 4,
+          "memberships": 4,
+          "workbenchEntitlements": 6,
+          "projects": 6,
+          "assets": 6,
+          "assetVersionLinks": 12,
+          "assetReferences": 6,
+          "budgetAccounts": 12,
+          "pricingRules": 6,
+          "pricingRuleTerms": 12
+        },
+        "createdTotal": 74,
+        "countsBefore": {
+          "authUsers": 5,
+          "workspaces": 1,
+          "memberships": 1,
+          "workbenchEntitlements": 3,
+          "projects": 2,
+          "assets": 2,
+          "assetVersionLinks": 2,
+          "assetReferences": 2,
+          "budgetAccounts": 2,
+          "pricingRules": 1,
+          "pricingRuleTerms": 2,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        },
+        "countsAfter": {
+          "authUsers": 5,
+          "workspaces": 5,
+          "memberships": 5,
+          "workbenchEntitlements": 9,
+          "projects": 8,
+          "assets": 8,
+          "assetVersionLinks": 14,
+          "assetReferences": 8,
+          "budgetAccounts": 14,
+          "pricingRules": 7,
+          "pricingRuleTerms": 14,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        }
+      },
+      "controls": {
+        "status": "ok",
+        "reference": "keep:qa-runtime-20261225-a",
+        "postgresTable": "integration_control_keep",
+        "postgresRow": "qa-runtime-20261225-a",
+        "redisKey": "control:keep:qa-runtime-20261225-a",
+        "file": "control/keep-qa-runtime-20261225-a.txt",
+        "runtimeRecord": "control:keep:qa-runtime-20261225-a"
+      },
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "fkmI4ga6AYNq6G9Oxn0gdmlZIEA7H577",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_ic_ic",
+          "projectId": "proj_qa-runtime-20261225-a_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_qa-runtime-20261225-a_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_ic_ic_v1",
+              "sha256": "a503318d3e3e96274a4ad8e5552d2f936e0ccbd98d4850d5dd24273cd0acb5ce",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_ic_ic_v2",
+              "sha256": "ad45baf8c6d84821bf7e5a478d4e55288db6b66be859acc475cc82962e1adf4a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "9EO6AzZyRiR4nQ8XeKovR3tt09QXKxWh",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_cy_cy",
+          "projectId": "proj_qa-runtime-20261225-a_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_qa-runtime-20261225-a_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_cy_cy_v1",
+              "sha256": "1b3c22b8603c0b2d9094fa364a2166b1ca9a60043bf0ff5c0cd96631e3a501bd",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_cy_cy_v2",
+              "sha256": "678f5e652997396fb2b32c7d41f7711e8fda48224a6b8b0719e628f993227365",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "R2WTN4XP0y40pQ4oX95cxiGYs5pEOvY3",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_jm_jm",
+          "projectId": "proj_qa-runtime-20261225-a_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_qa-runtime-20261225-a_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_jm_jm_v1",
+              "sha256": "2a8076196c7aec86a5d94cfb68c8fb9a3f39f0cbdb81523377b47ad2b10e060a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_jm_jm_v2",
+              "sha256": "ac7c27ca2ba4c501f84eb889bd5aea0940be1f5401b2ef0311c6d2bdb0a02636",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "projectId": "proj_qa-runtime-20261225-a_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_qa-runtime-20261225-a_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_ic_v1",
+              "sha256": "0c23273387871fa0ea28ba28c50d83414463ce3166fe0f4d905b700920569394",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_ic_v2",
+              "sha256": "3776e833dd2e3c1d267294feca352b91d235dcbb53df62944b46bde5c97a4a0a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_cy",
+          "projectId": "proj_qa-runtime-20261225-a_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_qa-runtime-20261225-a_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_cy_v1",
+              "sha256": "df9a9252af6ed7859c07b1db5262842de26f27d2813e00a1b1df7752dce2fbb6",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_cy_v2",
+              "sha256": "d4353631cc1b7f7c95b2131edade58650aafbb1aace4c7c8e253ab93f3f5d032",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_jm",
+          "projectId": "proj_qa-runtime-20261225-a_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_qa-runtime-20261225-a_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_jm_v1",
+              "sha256": "3991737995adc75d77f04777a91686e874551da917d2054ee73a9b2c86d0d83c",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_jm_v2",
+              "sha256": "3f3af5c0515f617dc1284adc1d545c16ef616e479ec44657945f4d2254cf1356",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "fkmI4ga6AYNq6G9Oxn0gdmlZIEA7H577",
+        "cy": "9EO6AzZyRiR4nQ8XeKovR3tt09QXKxWh",
+        "jm": "R2WTN4XP0y40pQ4oX95cxiGYs5pEOvY3",
+        "multi": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN"
+      },
+      "fixtureRowCounts": {
+        "workspaces": 4,
+        "memberships": 4,
+        "workbenchEntitlements": 6,
+        "projects": 6,
+        "assets": 6,
+        "assetVersionLinks": 12,
+        "assetReferences": 6,
+        "budgetAccounts": 12,
+        "pricingRules": 6,
+        "pricingRuleTerms": 12
+      },
+      "preparedAt": "2026-12-25T17:14:21.519Z"
+    },
+    "b": {
+      "status": "ok",
+      "testRunId": "qa-runtime-20261225-b",
+      "target": "local-synthetic",
+      "workspace": "/Users/tongchong/Desktop/worktrees/optisensus/qa-runtime/.cache/qa-runtime-integration/batches/b",
+      "databaseName": "optisensus_test_int_42a57d0a7538a517",
+      "batchLabel": "int42a57d0a7538",
+      "postgresPort": 39770,
+      "redisPort": 39769,
+      "servicePorts": {
+        "platformApi": 49545,
+        "platformWorker": 49546,
+        "businessApi": 49547,
+        "web": 49548
+      },
+      "runtime": {
+        "reused": false,
+        "spaceId": "r42a57d0a7538",
+        "databaseName": "tc_platform_test_r42a57d0a7538",
+        "queuePrefix": "platform:test:qa-runtime-20261225-b:",
+        "namespacePrefix": "ns_qa-runtime-20261225-b_",
+        "objectPrefix": "runtime/storage/objects/qa-runtime-20261225-b/",
+        "recordPrefix": "integration:qa-runtime-20261225-b:",
+        "storageRoot": "runtime/storage/objects/qa-runtime-20261225-b",
+        "tmpDir": "runtime/tmp/qa-runtime-20261225-b"
+      },
+      "business": {
+        "provisioned": true,
+        "createdAuthUsers": 4,
+        "createdRows": {
+          "workspaces": 4,
+          "memberships": 4,
+          "workbenchEntitlements": 6,
+          "projects": 6,
+          "assets": 6,
+          "assetVersionLinks": 12,
+          "assetReferences": 6,
+          "budgetAccounts": 12,
+          "pricingRules": 6,
+          "pricingRuleTerms": 12
+        },
+        "createdTotal": 74,
+        "countsBefore": {
+          "authUsers": 5,
+          "workspaces": 1,
+          "memberships": 1,
+          "workbenchEntitlements": 3,
+          "projects": 2,
+          "assets": 2,
+          "assetVersionLinks": 2,
+          "assetReferences": 2,
+          "budgetAccounts": 2,
+          "pricingRules": 1,
+          "pricingRuleTerms": 2,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        },
+        "countsAfter": {
+          "authUsers": 5,
+          "workspaces": 5,
+          "memberships": 5,
+          "workbenchEntitlements": 9,
+          "projects": 8,
+          "assets": 8,
+          "assetVersionLinks": 14,
+          "assetReferences": 8,
+          "budgetAccounts": 14,
+          "pricingRules": 7,
+          "pricingRuleTerms": 14,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        }
+      },
+      "controls": {
+        "status": "ok",
+        "reference": "keep:qa-runtime-20261225-b",
+        "postgresTable": "integration_control_keep",
+        "postgresRow": "qa-runtime-20261225-b",
+        "redisKey": "control:keep:qa-runtime-20261225-b",
+        "file": "control/keep-qa-runtime-20261225-b.txt",
+        "runtimeRecord": "control:keep:qa-runtime-20261225-b"
+      },
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "3BGJMQ7BIp0meYPsMajz7JlDnBW4eXRk",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_ic_ic",
+          "projectId": "proj_qa-runtime-20261225-b_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_qa-runtime-20261225-b_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_ic_ic_v1",
+              "sha256": "9e021928665091ec81dc7c68c4833f3dae2c109966f5478a27fd7a5fdb02546b",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_ic_ic_v2",
+              "sha256": "6ae3b08716c960172c44c055b0f1f459e95cda4555ad5683a8d3ecfa7bfc9515",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "SJKzqruQdhPy5vz3haMwfOGA5Rwbe2Nl",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_cy_cy",
+          "projectId": "proj_qa-runtime-20261225-b_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_qa-runtime-20261225-b_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_cy_cy_v1",
+              "sha256": "a46d576ebb38112acfe8229ac4a72557d86c6678c84759ede5021e0794f2229b",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_cy_cy_v2",
+              "sha256": "978cf2c84655016a91d5fcd5f25a6a8533908f0e87f3cf5e3c61101df5da106e",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "cEvTaot0tA28obQ2mKpImQdr63KTl8on",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_jm_jm",
+          "projectId": "proj_qa-runtime-20261225-b_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_qa-runtime-20261225-b_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_jm_jm_v1",
+              "sha256": "967cd0d3787435369ef0a00cda797593869072040f0c5786dfdbb80ce477223a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_jm_jm_v2",
+              "sha256": "d7a4439f777c4330336421010a3da49de95e5bf0743612b7f32afa90b9da7910",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_ic",
+          "projectId": "proj_qa-runtime-20261225-b_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_qa-runtime-20261225-b_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_ic_v1",
+              "sha256": "7d7b9831eb71541397e8dd408afd6406d4e4aba6225ac1e2c5b6e6fe6678a5cf",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_ic_v2",
+              "sha256": "5d5afb407e842a6b2601b443cb56315b2bfba49bb9460f3405d9f0073de04a6d",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_cy",
+          "projectId": "proj_qa-runtime-20261225-b_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_qa-runtime-20261225-b_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_cy_v1",
+              "sha256": "d542adbc9c3a54fafc04231e555b8fdd69736e4e8d80892353fb7ab59bb229a9",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_cy_v2",
+              "sha256": "425f3d9b12922b7fcab0687d50ab4c80018470c7c6fd3017c2eaff1213c8e24e",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_jm",
+          "projectId": "proj_qa-runtime-20261225-b_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_qa-runtime-20261225-b_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_jm_v1",
+              "sha256": "663b613fb3226634cc43f55e41177196735b9e53ad12c2db60ee544dfeff6de7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_jm_v2",
+              "sha256": "a35d7d6eec355fab025c7cf9ca1a01353875196e0832dfecd56e287fd5875acb",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "3BGJMQ7BIp0meYPsMajz7JlDnBW4eXRk",
+        "cy": "SJKzqruQdhPy5vz3haMwfOGA5Rwbe2Nl",
+        "jm": "cEvTaot0tA28obQ2mKpImQdr63KTl8on",
+        "multi": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu"
+      },
+      "fixtureRowCounts": {
+        "workspaces": 4,
+        "memberships": 4,
+        "workbenchEntitlements": 6,
+        "projects": 6,
+        "assets": 6,
+        "assetVersionLinks": 12,
+        "assetReferences": 6,
+        "budgetAccounts": 12,
+        "pricingRules": 6,
+        "pricingRuleTerms": 12
+      },
+      "preparedAt": "2026-12-25T17:14:26.997Z"
+    }
+  },
+  "idempotency": {
+    "a": {
+      "testRunId": "qa-runtime-20261225-a",
+      "reused": true,
+      "firstRuntimeReused": false,
+      "createdAuthUsers": 0,
+      "createdTotal": 0,
+      "createdRows": {
+        "workspaces": 0,
+        "memberships": 0,
+        "workbenchEntitlements": 0,
+        "projects": 0,
+        "assets": 0,
+        "assetVersionLinks": 0,
+        "assetReferences": 0,
+        "budgetAccounts": 0,
+        "pricingRules": 0,
+        "pricingRuleTerms": 0
+      },
+      "countsUnchanged": true,
+      "countsAfter": {
+        "authUsers": 5,
+        "workspaces": 5,
+        "memberships": 5,
+        "workbenchEntitlements": 9,
+        "projects": 8,
+        "assets": 8,
+        "assetVersionLinks": 14,
+        "assetReferences": 8,
+        "budgetAccounts": 14,
+        "pricingRules": 7,
+        "pricingRuleTerms": 14,
+        "businessTasks": 1,
+        "businessTaskEvents": 1,
+        "budgetReservations": 2,
+        "ledgerEntries": 5
+      },
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true,
+      "databaseName": "optisensus_test_int_f68a43798a10bb1a"
+    },
+    "b": {
+      "testRunId": "qa-runtime-20261225-b",
+      "reused": true,
+      "firstRuntimeReused": false,
+      "createdAuthUsers": 0,
+      "createdTotal": 0,
+      "createdRows": {
+        "workspaces": 0,
+        "memberships": 0,
+        "workbenchEntitlements": 0,
+        "projects": 0,
+        "assets": 0,
+        "assetVersionLinks": 0,
+        "assetReferences": 0,
+        "budgetAccounts": 0,
+        "pricingRules": 0,
+        "pricingRuleTerms": 0
+      },
+      "countsUnchanged": true,
+      "countsAfter": {
+        "authUsers": 5,
+        "workspaces": 5,
+        "memberships": 5,
+        "workbenchEntitlements": 9,
+        "projects": 8,
+        "assets": 8,
+        "assetVersionLinks": 14,
+        "assetReferences": 8,
+        "budgetAccounts": 14,
+        "pricingRules": 7,
+        "pricingRuleTerms": 14,
+        "businessTasks": 1,
+        "businessTaskEvents": 1,
+        "budgetReservations": 2,
+        "ledgerEntries": 5
+      },
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true,
+      "databaseName": "optisensus_test_int_42a57d0a7538a517"
+    }
+  },
+  "inventory": {
+    "a": {
+      "testRunId": "qa-runtime-20261225-a",
+      "target": "local-synthetic",
+      "databaseName": "optisensus_test_int_f68a43798a10bb1a",
+      "batchLabel": "intf68a43798a10",
+      "postgresPort": 39765,
+      "redisPort": 39764,
+      "servicePorts": {
+        "platformApi": 49416,
+        "platformWorker": 49417,
+        "businessApi": 49418,
+        "web": 49419
+      },
+      "runtimeDatabaseName": "tc_platform_test_rf68a43798a10",
+      "runtime": {
+        "queuePrefix": "platform:test:qa-runtime-20261225-a:",
+        "namespacePrefix": "ns_qa-runtime-20261225-a_",
+        "objectPrefix": "runtime/storage/objects/qa-runtime-20261225-a/",
+        "recordPrefix": "integration:qa-runtime-20261225-a:",
+        "storageRoot": "runtime/storage/objects/qa-runtime-20261225-a",
+        "tmpDir": "runtime/tmp/qa-runtime-20261225-a"
+      },
+      "workspaceControlFile": "control/keep-qa-runtime-20261225-a.txt",
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "fkmI4ga6AYNq6G9Oxn0gdmlZIEA7H577",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_ic_ic",
+          "projectId": "proj_qa-runtime-20261225-a_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_qa-runtime-20261225-a_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_ic_ic_v1",
+              "sha256": "a503318d3e3e96274a4ad8e5552d2f936e0ccbd98d4850d5dd24273cd0acb5ce",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_ic_ic_v2",
+              "sha256": "ad45baf8c6d84821bf7e5a478d4e55288db6b66be859acc475cc82962e1adf4a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "9EO6AzZyRiR4nQ8XeKovR3tt09QXKxWh",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_cy_cy",
+          "projectId": "proj_qa-runtime-20261225-a_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_qa-runtime-20261225-a_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_cy_cy_v1",
+              "sha256": "1b3c22b8603c0b2d9094fa364a2166b1ca9a60043bf0ff5c0cd96631e3a501bd",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_cy_cy_v2",
+              "sha256": "678f5e652997396fb2b32c7d41f7711e8fda48224a6b8b0719e628f993227365",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "R2WTN4XP0y40pQ4oX95cxiGYs5pEOvY3",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_jm_jm",
+          "projectId": "proj_qa-runtime-20261225-a_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_qa-runtime-20261225-a_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_jm_jm_v1",
+              "sha256": "2a8076196c7aec86a5d94cfb68c8fb9a3f39f0cbdb81523377b47ad2b10e060a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_jm_jm_v2",
+              "sha256": "ac7c27ca2ba4c501f84eb889bd5aea0940be1f5401b2ef0311c6d2bdb0a02636",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "projectId": "proj_qa-runtime-20261225-a_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_qa-runtime-20261225-a_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_ic_v1",
+              "sha256": "0c23273387871fa0ea28ba28c50d83414463ce3166fe0f4d905b700920569394",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_ic_v2",
+              "sha256": "3776e833dd2e3c1d267294feca352b91d235dcbb53df62944b46bde5c97a4a0a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_cy",
+          "projectId": "proj_qa-runtime-20261225-a_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_qa-runtime-20261225-a_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_cy_v1",
+              "sha256": "df9a9252af6ed7859c07b1db5262842de26f27d2813e00a1b1df7752dce2fbb6",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_cy_v2",
+              "sha256": "d4353631cc1b7f7c95b2131edade58650aafbb1aace4c7c8e253ab93f3f5d032",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_jm",
+          "projectId": "proj_qa-runtime-20261225-a_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_qa-runtime-20261225-a_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-a_multi_jm_v1",
+              "sha256": "3991737995adc75d77f04777a91686e874551da917d2054ee73a9b2c86d0d83c",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-a_multi_jm_v2",
+              "sha256": "3f3af5c0515f617dc1284adc1d545c16ef616e479ec44657945f4d2254cf1356",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-a_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-a_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-a_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "fkmI4ga6AYNq6G9Oxn0gdmlZIEA7H577",
+        "cy": "9EO6AzZyRiR4nQ8XeKovR3tt09QXKxWh",
+        "jm": "R2WTN4XP0y40pQ4oX95cxiGYs5pEOvY3",
+        "multi": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN"
+      }
+    },
+    "b": {
+      "testRunId": "qa-runtime-20261225-b",
+      "target": "local-synthetic",
+      "databaseName": "optisensus_test_int_42a57d0a7538a517",
+      "batchLabel": "int42a57d0a7538",
+      "postgresPort": 39770,
+      "redisPort": 39769,
+      "servicePorts": {
+        "platformApi": 49545,
+        "platformWorker": 49546,
+        "businessApi": 49547,
+        "web": 49548
+      },
+      "runtimeDatabaseName": "tc_platform_test_r42a57d0a7538",
+      "runtime": {
+        "queuePrefix": "platform:test:qa-runtime-20261225-b:",
+        "namespacePrefix": "ns_qa-runtime-20261225-b_",
+        "objectPrefix": "runtime/storage/objects/qa-runtime-20261225-b/",
+        "recordPrefix": "integration:qa-runtime-20261225-b:",
+        "storageRoot": "runtime/storage/objects/qa-runtime-20261225-b",
+        "tmpDir": "runtime/tmp/qa-runtime-20261225-b"
+      },
+      "workspaceControlFile": "control/keep-qa-runtime-20261225-b.txt",
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "3BGJMQ7BIp0meYPsMajz7JlDnBW4eXRk",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_ic_ic",
+          "projectId": "proj_qa-runtime-20261225-b_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_qa-runtime-20261225-b_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_ic_ic_v1",
+              "sha256": "9e021928665091ec81dc7c68c4833f3dae2c109966f5478a27fd7a5fdb02546b",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_ic_ic_v2",
+              "sha256": "6ae3b08716c960172c44c055b0f1f459e95cda4555ad5683a8d3ecfa7bfc9515",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "SJKzqruQdhPy5vz3haMwfOGA5Rwbe2Nl",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_cy_cy",
+          "projectId": "proj_qa-runtime-20261225-b_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_qa-runtime-20261225-b_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_cy_cy_v1",
+              "sha256": "a46d576ebb38112acfe8229ac4a72557d86c6678c84759ede5021e0794f2229b",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_cy_cy_v2",
+              "sha256": "978cf2c84655016a91d5fcd5f25a6a8533908f0e87f3cf5e3c61101df5da106e",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "cEvTaot0tA28obQ2mKpImQdr63KTl8on",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_jm_jm",
+          "projectId": "proj_qa-runtime-20261225-b_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_qa-runtime-20261225-b_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_jm_jm_v1",
+              "sha256": "967cd0d3787435369ef0a00cda797593869072040f0c5786dfdbb80ce477223a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_jm_jm_v2",
+              "sha256": "d7a4439f777c4330336421010a3da49de95e5bf0743612b7f32afa90b9da7910",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_ic",
+          "projectId": "proj_qa-runtime-20261225-b_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_qa-runtime-20261225-b_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_ic_v1",
+              "sha256": "7d7b9831eb71541397e8dd408afd6406d4e4aba6225ac1e2c5b6e6fe6678a5cf",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_ic_v2",
+              "sha256": "5d5afb407e842a6b2601b443cb56315b2bfba49bb9460f3405d9f0073de04a6d",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_cy",
+          "projectId": "proj_qa-runtime-20261225-b_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_qa-runtime-20261225-b_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_cy_v1",
+              "sha256": "d542adbc9c3a54fafc04231e555b8fdd69736e4e8d80892353fb7ab59bb229a9",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_cy_v2",
+              "sha256": "425f3d9b12922b7fcab0687d50ab4c80018470c7c6fd3017c2eaff1213c8e24e",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_qa-runtime-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_qa-runtime-20261225-b_multi_jm",
+          "projectId": "proj_qa-runtime-20261225-b_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_qa-runtime-20261225-b_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_qa-runtime-20261225-b_multi_jm_v1",
+              "sha256": "663b613fb3226634cc43f55e41177196735b9e53ad12c2db60ee544dfeff6de7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_qa-runtime-20261225-b_multi_jm_v2",
+              "sha256": "a35d7d6eec355fab025c7cf9ca1a01353875196e0832dfecd56e287fd5875acb",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_qa-runtime-20261225-b_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_qa-runtime-20261225-b_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_qa-runtime-20261225-b_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "3BGJMQ7BIp0meYPsMajz7JlDnBW4eXRk",
+        "cy": "SJKzqruQdhPy5vz3haMwfOGA5Rwbe2Nl",
+        "jm": "cEvTaot0tA28obQ2mKpImQdr63KTl8on",
+        "multi": "WY5xmNRzOc4OFZd81DtSmT6G5Nc28Rsu"
+      }
+    }
+  },
+  "services": {
+    "a": {
+      "order": [
+        {
+          "order": 1,
+          "name": "data-services",
+          "kind": "compose",
+          "status": "ready"
+        },
+        {
+          "order": 2,
+          "name": "platform-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 91307
+        },
+        {
+          "order": 3,
+          "name": "platform-worker",
+          "kind": "process",
+          "status": "started",
+          "pid": 91308
+        },
+        {
+          "order": 4,
+          "name": "business-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 91334
+        },
+        {
+          "order": 5,
+          "name": "business-worker",
+          "kind": "process",
+          "status": "not_applicable",
+          "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+        },
+        {
+          "order": 6,
+          "name": "optisensus-web",
+          "kind": "process",
+          "status": "started",
+          "pid": 91364
+        }
+      ],
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "local",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "urls": {
+        "platformApi": "http://127.0.0.1:49416",
+        "platformWorker": "http://127.0.0.1:49417",
+        "businessApi": "http://127.0.0.1:49418",
+        "web": "http://127.0.0.1:49419"
+      },
+      "pids": {
+        "platformApi": 91307,
+        "platformWorker": 91308,
+        "businessApi": 91334,
+        "web": 91364
+      }
+    },
+    "b": {
+      "order": [
+        {
+          "order": 1,
+          "name": "data-services",
+          "kind": "compose",
+          "status": "ready"
+        },
+        {
+          "order": 2,
+          "name": "platform-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 91369
+        },
+        {
+          "order": 3,
+          "name": "platform-worker",
+          "kind": "process",
+          "status": "started",
+          "pid": 91370
+        },
+        {
+          "order": 4,
+          "name": "business-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 91433
+        },
+        {
+          "order": 5,
+          "name": "business-worker",
+          "kind": "process",
+          "status": "not_applicable",
+          "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+        },
+        {
+          "order": 6,
+          "name": "optisensus-web",
+          "kind": "process",
+          "status": "started",
+          "pid": 91441
+        }
+      ],
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "local",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "urls": {
+        "platformApi": "http://127.0.0.1:49545",
+        "platformWorker": "http://127.0.0.1:49546",
+        "businessApi": "http://127.0.0.1:49547",
+        "web": "http://127.0.0.1:49548"
+      },
+      "pids": {
+        "platformApi": 91369,
+        "platformWorker": 91370,
+        "businessApi": 91433,
+        "web": 91441
+      }
+    }
+  },
+  "verification": {
+    "a": {
+      "status": "ok",
+      "testRunId": "qa-runtime-20261225-a",
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "local",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "identity": {
+        "probe": {
+          "anonymousStatus": 401,
+          "anonymousCode": "SERVICE_UNAUTHORIZED",
+          "subject": {
+            "issuer": "optisensus-api",
+            "audience": "tc-agent-runtime",
+            "clientId": "optisensus-business-api",
+            "environment": "test",
+            "tenantId": "synthetic-tenant",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_primary",
+            "actorId": "synthetic-primary-actor",
+            "scope": "platform.probe"
+          },
+          "probeOnlyStorageStatus": 403,
+          "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+        },
+        "primaryExecutionId": "run_07c68940-de5d-4d3b-a31c-a776cc63aa38",
+        "secondExecutionId": "run_0b30f76a-4fc3-4341-9e2b-9057a2fe371b",
+        "replaySameExecution": true,
+        "secondAppDistinctExecution": true,
+        "ownReadStatus": 200,
+        "ownExecutionStatus": "queued",
+        "crossReadStatuses": {
+          "secondReadsPrimary": 403,
+          "primaryReadsSecond": 403
+        },
+        "crossClaimStatus": 403,
+        "crossClaimCode": "FORBIDDEN"
+      },
+      "storage": {
+        "upload": {
+          "status": "ready",
+          "partSizeBytes": 8,
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+          "versionId": "av_04c28c21-28de-4817-a78b-9d7f95386a8f",
+          "replayStatus": 200,
+          "replaySameVersion": true,
+          "replayDeduplicated": false
+        },
+        "secondUpload": {
+          "status": "ready",
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+          "versionId": "av_998782ed-cb7e-49b7-a936-33a5f853190d"
+        },
+        "read": {
+          "fullStatus": 200,
+          "fullMatches": true,
+          "rangeStatus": 206,
+          "rangeContentRange": "bytes 2-9/24",
+          "rangeMatches": true,
+          "outOfRangeStatus": 416,
+          "outOfRangeContentRange": "bytes */24",
+          "metadataStatus": 200,
+          "metadataState": "ready"
+        },
+        "write": {
+          "putStatus": 200,
+          "completeStatus": 201,
+          "versionId": "av_ad9c25fb-a54a-4677-85ca-6feef6e4e220",
+          "status": "ready"
+        },
+        "cross": {
+          "secondReadsPrimaryStatus": 403,
+          "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+          "primaryReadsSecondStatus": 403,
+          "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+          "crossUploadStatus": 403,
+          "probeUploadStatus": 403,
+          "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+        }
+      }
+    },
+    "b": {
+      "status": "ok",
+      "testRunId": "qa-runtime-20261225-b",
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "local",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "identity": {
+        "probe": {
+          "anonymousStatus": 401,
+          "anonymousCode": "SERVICE_UNAUTHORIZED",
+          "subject": {
+            "issuer": "optisensus-api",
+            "audience": "tc-agent-runtime",
+            "clientId": "optisensus-business-api",
+            "environment": "test",
+            "tenantId": "synthetic-tenant",
+            "ownerNamespace": "ns_qa-runtime-20261225-b_primary",
+            "actorId": "synthetic-primary-actor",
+            "scope": "platform.probe"
+          },
+          "probeOnlyStorageStatus": 403,
+          "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+        },
+        "primaryExecutionId": "run_5d17cb26-cd1d-46da-a621-77102ae03a69",
+        "secondExecutionId": "run_2b75594f-3178-42bc-9a05-1e27c1a3093e",
+        "replaySameExecution": true,
+        "secondAppDistinctExecution": true,
+        "ownReadStatus": 200,
+        "ownExecutionStatus": "queued",
+        "crossReadStatuses": {
+          "secondReadsPrimary": 403,
+          "primaryReadsSecond": 403
+        },
+        "crossClaimStatus": 403,
+        "crossClaimCode": "FORBIDDEN"
+      },
+      "storage": {
+        "upload": {
+          "status": "ready",
+          "partSizeBytes": 8,
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+          "versionId": "av_bbceb183-d0ab-4ab3-a192-3edbdbed2096",
+          "replayStatus": 200,
+          "replaySameVersion": true,
+          "replayDeduplicated": false
+        },
+        "secondUpload": {
+          "status": "ready",
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+          "versionId": "av_c0359372-1736-4f1d-94e8-e025bc3b72bc"
+        },
+        "read": {
+          "fullStatus": 200,
+          "fullMatches": true,
+          "rangeStatus": 206,
+          "rangeContentRange": "bytes 2-9/24",
+          "rangeMatches": true,
+          "outOfRangeStatus": 416,
+          "outOfRangeContentRange": "bytes */24",
+          "metadataStatus": 200,
+          "metadataState": "ready"
+        },
+        "write": {
+          "putStatus": 200,
+          "completeStatus": 201,
+          "versionId": "av_8719f9f2-1be7-49b3-ad22-b45c63278f77",
+          "status": "ready"
+        },
+        "cross": {
+          "secondReadsPrimaryStatus": 403,
+          "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+          "primaryReadsSecondStatus": 403,
+          "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+          "crossUploadStatus": 403,
+          "probeUploadStatus": 403,
+          "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+        }
+      }
+    }
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          49416,
+          49417,
+          49418,
+          49419
+        ],
+        "postgres": 39765,
+        "redis": 39764
+      },
+      "b": {
+        "service": [
+          49545,
+          49546,
+          49547,
+          49548
+        ],
+        "postgres": 39770,
+        "redis": 39769
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "scope": {
+      "identityKey": "multi",
+      "email": "test-multi-owner@example.test",
+      "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+      "workspaceId": "ws_qa-runtime-20261225-a_multi",
+      "workbench": "ic",
+      "projectId": "proj_qa-runtime-20261225-a_multi_ic",
+      "assetId": "asset_qa-runtime-20261225-a_multi_ic",
+      "assetName": "合成样片·同名异版",
+      "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+      "versions": [
+        {
+          "versionNumber": 1,
+          "versionId": "av_qa-runtime-20261225-a_multi_ic_v1",
+          "sha256": "0c23273387871fa0ea28ba28c50d83414463ce3166fe0f4d905b700920569394",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v1.png"
+        },
+        {
+          "versionNumber": 2,
+          "versionId": "av_qa-runtime-20261225-a_multi_ic_v2",
+          "sha256": "3776e833dd2e3c1d267294feca352b91d235dcbb53df62944b46bde5c97a4a0a",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v2.png"
+        }
+      ]
+    },
+    "screenshots": {
+      "initial": "base-008-integration-initial.png",
+      "succeeded": "base-008-integration-succeeded.png"
+    },
+    "snapshot": {
+      "identity": {
+        "text": "测试·多工作台负责人（test-multi-owner@example.test）",
+        "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN"
+      },
+      "workspace": {
+        "text": "合成联调空间·multi · ws_qa-runtime-20261225-a_multi",
+        "id": "ws_qa-runtime-20261225-a_multi"
+      },
+      "workbench": {
+        "text": "IC 工作台 · ic",
+        "key": "ic"
+      },
+      "project": {
+        "text": "联调项目·multi·ic · proj_qa-runtime-20261225-a_multi_ic",
+        "id": "proj_qa-runtime-20261225-a_multi_ic"
+      },
+      "asset": {
+        "text": "合成样片·同名异版image · reference · 状态 active2 个版本v1synthetic-multi-ic-v1.pngav_qa-runtime-20261225-a_multi_ic_v1sha256 · 0c23273387871fa0ea28ba28c50d83414463ce3166fe0f4d905b70092056939424 字节 · image/pngv2synthetic-multi-ic-v2.png当前引用av_qa-runtime-20261225-a_multi_ic_v2sha256 · 3776e833dd2e3c1d267294feca352b91d235dcbb53df62944b46bde5c97a4a0a24 字节 · image/png",
+        "id": "asset_qa-runtime-20261225-a_multi_ic"
+      },
+      "versions": {
+        "v1": {
+          "text": "v1synthetic-multi-ic-v1.pngav_qa-runtime-20261225-a_multi_ic_v1sha256 · 0c23273387871fa0ea28ba28c50d83414463ce3166fe0f4d905b70092056939424 字节 · image/png",
+          "versionId": "av_qa-runtime-20261225-a_multi_ic_v1"
+        },
+        "v2": {
+          "text": "v2synthetic-multi-ic-v2.png当前引用av_qa-runtime-20261225-a_multi_ic_v2sha256 · 3776e833dd2e3c1d267294feca352b91d235dcbb53df62944b46bde5c97a4a0a24 字节 · image/png",
+          "versionId": "av_qa-runtime-20261225-a_multi_ic_v2"
+        }
+      }
+    },
+    "task": {
+      "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+      "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+      "statusAfterDispatch": "accepted",
+      "usageIdAfterDispatch": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5",
+      "handoff": {
+        "sourceObjectVersion": "obj-av_qa-runtime-20261225-a_multi_ic_v2",
+        "writeContentType": "image/png",
+        "writeMaxBytes": 65536
+      }
+    },
+    "preProviderUsage": {
+      "status": "ok",
+      "totals": {
+        "limitAmount": 200000,
+        "reservedAmount": 1300,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 198700
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 2,
+        "ledgerEntries": 2
+      },
+      "accounts": [
+        {
+          "id": "bacct_qa-runtime-20261225-a_multi_ic_compute_ms",
+          "unit": "compute_ms",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "limitAmount": 100000,
+          "reservedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99000
+        },
+        {
+          "id": "bacct_qa-runtime-20261225-a_multi_ic_provider_fee_micros",
+          "unit": "provider_fee_micros",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "limitAmount": 100000,
+          "reservedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99700
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+          "unit": "provider_fee_micros",
+          "status": "reserved",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "estimatedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        },
+        {
+          "id": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+          "unit": "compute_ms",
+          "status": "reserved",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "estimatedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_7ac795a7-a8f6-4d5b-ab42-67dfd08c28f2",
+          "unit": "provider_fee_micros",
+          "kind": "reserve",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+          "reservationId": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+          "reason": null
+        },
+        {
+          "id": "bldg_8555815c-e6b8-449f-8cc0-3407b22b2bab",
+          "unit": "compute_ms",
+          "kind": "reserve",
+          "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+          "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+          "reservationId": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+          "reason": null
+        }
+      ]
+    },
+    "provider": {
+      "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+      "status": "succeeded",
+      "progress": 100,
+      "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5",
+      "attemptStatus": "active",
+      "progressStatus": "running",
+      "receipt": {
+        "duplicate": true,
+        "duplicateReplay": true
+      },
+      "output": {
+        "byteSize": 24,
+        "sha256": "0a9cc2a9b7058597d5914be475b958e66d47cf50d01fe7945caec43e73b6d163",
+        "contentType": "image/png",
+        "objectVersion": "out_qa-runtime-20261225-a_02b0c0",
+        "sourceObjectVersion": "obj-av_qa-runtime-20261225-a_multi_ic_v2",
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "settled": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_qa-runtime-20261225-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_qa-runtime-20261225-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+            "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5"
+          },
+          {
+            "id": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+            "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_7ac795a7-a8f6-4d5b-ab42-67dfd08c28f2",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "reason": null
+          },
+          {
+            "id": "bldg_8555815c-e6b8-449f-8cc0-3407b22b2bab",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "reason": null
+          },
+          {
+            "id": "bldg_26e07ccd-293b-4ea2-86a7-828cc1cbcda3",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "reason": null
+          },
+          {
+            "id": "bldg_42ce8607-8955-4605-9b8b-1fada800a2ee",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "repeated": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_qa-runtime-20261225-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_qa-runtime-20261225-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+            "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5"
+          },
+          {
+            "id": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_8ea1e18e-6ddf-4798-90e8-356b4002b0c0",
+            "usageId": "usage_27ff4fd1-fb65-4145-ae24-0f5815a9d9d5"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_7ac795a7-a8f6-4d5b-ab42-67dfd08c28f2",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "reason": null
+          },
+          {
+            "id": "bldg_8555815c-e6b8-449f-8cc0-3407b22b2bab",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "reason": null
+          },
+          {
+            "id": "bldg_26e07ccd-293b-4ea2-86a7-828cc1cbcda3",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_12cb76c7-4111-4ebc-b4d1-966327d2d2cf",
+            "reason": null
+          },
+          {
+            "id": "bldg_42ce8607-8955-4605-9b8b-1fada800a2ee",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_qa-runtime-20261225-a_multi_ic",
+            "userId": "8GC071TlXYd1pvjdjtkdDzielC2LHAAN",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_d66bd985-3b4d-45ef-878f-43c568ad3fa4",
+            "reservationId": "brsv_5ae41242-661c-4a7c-9935-17967389f360",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "blockedExternalHosts": []
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "preCleanupInspect": {
+    "a": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "preCleanup": {
+    "generatedAt": "2026-12-25T17:14:38.122Z",
+    "files": {
+      "a": "base-008-integration-a-pre-cleanup.json",
+      "b": "base-008-integration-b-pre-cleanup.json"
+    }
+  },
+  "cleanup": {
+    "a": {
+      "runId": "qa-runtime-20261225-a",
+      "evidenceFile": "base-008-integration-a-pre-cleanup.json",
+      "first": {
+        "status": "ok",
+        "alreadyClean": false,
+        "testRunId": "qa-runtime-20261225-a",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 19,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "businessDatabaseDropped": true
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": false,
+          "cleanupDeleted": {
+            "records": 19,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "qa-runtime-20261225-a",
+            "spaceId": "rf68a43798a10",
+            "databaseName": "tc_platform_test_rf68a43798a10",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:qa-runtime-20261225-a"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_f68a43798a10bb1a",
+          "dropped": true,
+          "alreadyAbsent": false
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:qa-runtime-20261225-a"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:qa-runtime-20261225-a"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:qa-runtime-20261225-a"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:qa-runtime-20261225-a"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "second": {
+        "status": "ok",
+        "alreadyClean": true,
+        "testRunId": "qa-runtime-20261225-a",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseDropped": false
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": true,
+          "cleanupDeleted": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "qa-runtime-20261225-a",
+            "spaceId": "rf68a43798a10",
+            "databaseName": "tc_platform_test_rf68a43798a10",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:qa-runtime-20261225-a"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_f68a43798a10bb1a",
+          "dropped": false,
+          "alreadyAbsent": true
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:qa-runtime-20261225-a"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:qa-runtime-20261225-a"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:qa-runtime-20261225-a"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:qa-runtime-20261225-a"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "afterFirst": {
+        "own": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-a"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-b",
+            "databaseExists": true,
+            "controlsPass": true,
+            "runtimeCleaned": false,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 2,
+              "platformRecords": 2,
+              "storageRows": 10,
+              "files": 3,
+              "redisKeys": 3
+            },
+            "storageFiles": 3,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-b"
+            },
+            "pass": true
+          }
+        }
+      },
+      "afterSecond": {
+        "own": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-a"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-b",
+            "databaseExists": true,
+            "controlsPass": true,
+            "runtimeCleaned": false,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 2,
+              "platformRecords": 2,
+              "storageRows": 10,
+              "files": 3,
+              "redisKeys": 3
+            },
+            "storageFiles": 3,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-b"
+            },
+            "pass": true
+          }
+        }
+      },
+      "issues": []
+    },
+    "b": {
+      "runId": "qa-runtime-20261225-b",
+      "evidenceFile": "base-008-integration-b-pre-cleanup.json",
+      "first": {
+        "status": "ok",
+        "alreadyClean": false,
+        "testRunId": "qa-runtime-20261225-b",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 8,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "businessDatabaseDropped": true
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": false,
+          "cleanupDeleted": {
+            "records": 8,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "qa-runtime-20261225-b",
+            "spaceId": "r42a57d0a7538",
+            "databaseName": "tc_platform_test_r42a57d0a7538",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:qa-runtime-20261225-b"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_42a57d0a7538a517",
+          "dropped": true,
+          "alreadyAbsent": false
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:qa-runtime-20261225-b"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:qa-runtime-20261225-b"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:qa-runtime-20261225-b"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:qa-runtime-20261225-b"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "second": {
+        "status": "ok",
+        "alreadyClean": true,
+        "testRunId": "qa-runtime-20261225-b",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseDropped": false
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": true,
+          "cleanupDeleted": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "qa-runtime-20261225-b",
+            "spaceId": "r42a57d0a7538",
+            "databaseName": "tc_platform_test_r42a57d0a7538",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:qa-runtime-20261225-b"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_42a57d0a7538a517",
+          "dropped": false,
+          "alreadyAbsent": true
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:qa-runtime-20261225-b"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:qa-runtime-20261225-b"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:qa-runtime-20261225-b"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:qa-runtime-20261225-b"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "afterFirst": {
+        "own": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-b",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-b"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-a"
+            },
+            "pass": true
+          }
+        }
+      },
+      "afterSecond": {
+        "own": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-b",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-b"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "qa-runtime-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:qa-runtime-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:qa-runtime-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:qa-runtime-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:qa-runtime-20261225-a"
+            },
+            "pass": true
+          }
+        }
+      },
+      "issues": []
+    }
+  },
+  "finalChecks": {
+    "a": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-a",
+        "databaseExists": false,
+        "controlsPass": true,
+        "runtimeCleaned": true,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "storageFiles": 0,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "qa-runtime-20261225-b",
+        "databaseExists": false,
+        "controlsPass": true,
+        "runtimeCleaned": true,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "storageFiles": 0,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-runtime-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-runtime-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-runtime-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-runtime-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "teardown": {
+    "a": {
+      "services": [
+        {
+          "name": "web",
+          "pid": 91364,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "businessApi",
+          "pid": 91334,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformWorker",
+          "pid": 91308,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformApi",
+          "pid": 91307,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        }
+      ],
+      "compose": "down"
+    },
+    "b": {
+      "services": [
+        {
+          "name": "web",
+          "pid": 91441,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "businessApi",
+          "pid": 91433,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformWorker",
+          "pid": 91370,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformApi",
+          "pid": 91369,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        }
+      ],
+      "compose": "down"
+    }
+  }
+}
