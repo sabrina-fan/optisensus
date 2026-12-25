@@ -191,7 +191,7 @@ async function assertVoiceFailureAndRetry(
   const popostId = project.project.popostId
   const beforeSpeech = speechRequestsOf(env.modelsSimulator!).length
   const beforeWrites = writeGrantCount(env)
-  env.modelsSimulator!.failNext(403, 'SPEECH_VOICE_UNAVAILABLE')
+  env.modelsSimulator!.failNextSpeech(403, 'SPEECH_VOICE_UNAVAILABLE')
   errorOf(
     await popostRequest(ctx, target, 'POST', `/projects/${popostId}/renders`, { requestKey: 'voice-fail' }),
     403,

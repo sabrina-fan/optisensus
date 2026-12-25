@@ -43,6 +43,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     idempotency: new Map(),
     failures: [],
     submitFailures: [],
+    speechFailures: [],
     holds: new Map(),
     override: undefined,
     capabilityExtra: undefined,
