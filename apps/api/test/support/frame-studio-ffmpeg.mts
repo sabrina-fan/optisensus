@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { createCanvas } from '@napi-rs/canvas'
+import { readFile } from 'node:fs/promises'
 import { runCommand } from './frame-studio-command.mts'
+import { generateSyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 
 export const FFMPEG_BIN = '/opt/homebrew/bin/ffmpeg'
 export const FFPROBE_BIN = '/opt/homebrew/bin/ffprobe'
 
-export type SyntheticClip = {
-  readonly path: string
-  readonly sha256: string
-  readonly byteSize: number
-  readonly cleanup: () => Promise<void>
-}
+export type { SyntheticClip } from './frame-studio-ffmpeg-clip.mts'
+export { generateSyntheticClip }
 
 export type VideoFrame = {
   readonly pts: number
@@ -300,98 +293,6 @@ export async function extractFrameJpeg(input: {
   })
   if (result.code !== 0) throw new Error(`ffmpeg 取帧失败: ${result.stderr.slice(0, 200)}`)
   return readFile(input.outputPath)
-}
-
-async function drawSolidFrames(
-  dir: string,
-  width: number,
-  height: number,
-  frameCount: number,
-  colors: readonly string[],
-): Promise<void> {
-  for (let index = 0; index < frameCount; index += 1) {
-    const canvas = createCanvas(width, height)
-    const context = canvas.getContext('2d')
-    context.fillStyle = colors[index % colors.length]!
-    context.fillRect(0, 0, width, height)
-    await writeFile(join(dir, `frame_${String(index).padStart(3, '0')}.png`), canvas.toBuffer('image/png'))
-  }
-}
-
-async function encodeSyntheticClip(dir: string, outputPath: string, fps: number): Promise<void> {
-  const result = await runCommand({
-    command: FFMPEG_BIN,
-    args: [
-      '-v',
-      'error',
-      '-y',
-      '-framerate',
-      String(fps),
-      '-i',
-      join(dir, 'frame_%03d.png'),
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-pix_fmt',
-      'yuv420p',
-      '-video_track_timescale',
-      String(300_000),
-      '-g',
-      '1',
-      '-bf',
-      '0',
-      '-movflags',
-      '+faststart',
-      outputPath,
-    ],
-  })
-  if (result.code !== 0) throw new Error(`合成视频生成失败: ${result.stderr.slice(0, 200)}`)
-}
-
-export async function generateSyntheticClip(
-  input: {
-    readonly dir?: string
-    readonly width?: number
-    readonly height?: number
-    readonly frameCount?: number
-    readonly fps?: number
-    readonly colors?: readonly string[]
-    readonly fileName?: string
-  } = {},
-): Promise<SyntheticClip> {
-  const width = input.width ?? 1920
-  const height = input.height ?? 1080
-  const frameCount = input.frameCount ?? 12
-  const fps = input.fps ?? 24
-  const colors = input.colors ?? [
-    '#ff0000',
-    '#00ff00',
-    '#0000ff',
-    '#ffff00',
-    '#ff00ff',
-    '#00ffff',
-    '#ff8000',
-    '#8000ff',
-    '#00ff80',
-    '#ffffff',
-    '#808080',
-    '#000000',
-  ]
-  const dir = input.dir ?? (await mkdtemp(join(tmpdir(), 'frame-studio-clip-')))
-  await mkdir(dir, { recursive: true })
-  await drawSolidFrames(dir, width, height, frameCount, colors)
-  const outputPath = join(dir, input.fileName ?? 'synthetic-clip.mp4')
-  await encodeSyntheticClip(dir, outputPath, fps)
-  const bytes = await readFile(outputPath)
-  return {
-    path: outputPath,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-    byteSize: bytes.length,
-    cleanup: async () => {
-      await rm(dir, { recursive: true, force: true })
-    },
-  }
 }
 
 export {
