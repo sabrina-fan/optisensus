@@ -241,7 +241,7 @@ async function forwardToUpstream(context: ForwardContext): Promise<Response | un
 }
 
 function methodNotAllowed(kind: ProxyKind, method: string): Response | undefined {
-  const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET', 'POST', 'PUT']
+  const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET', 'POST', 'PUT', 'PATCH']
   if (allowedMethods.includes(method)) return undefined
   return jsonError(405, proxyCode(kind, 'METHOD_NOT_ALLOWED'), '请求方法不受支持', {
     Allow: allowedMethods.join(', '),

@@ -2,6 +2,12 @@ import { Module } from '@nestjs/common'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { AccessController } from './access.controller.js'
 import { AnimationController } from './animation-http.controller.js'
+import { ReferenceController } from './reference.controller.js'
+import { ReferenceContextService } from './reference-context.service.js'
+import { ReferenceDatabaseService } from './reference-database.service.js'
+import { ReferenceHttpService } from './reference-http.service.js'
+import { ReferenceModelService } from './reference-model.service.js'
+import { ReferencePlatformService } from './reference-platform.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -124,6 +130,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ModelConfigController,
     SpeechGatewayController,
     AnimationController,
+    ReferenceController,
   ],
   providers: [
     IdentityService,
@@ -186,6 +193,11 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SandboxAnimationRenderer,
     AnimationRenderService,
     AnimationHttpService,
+    ReferenceDatabaseService,
+    ReferenceContextService,
+    ReferencePlatformService,
+    ReferenceModelService,
+    ReferenceHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })
