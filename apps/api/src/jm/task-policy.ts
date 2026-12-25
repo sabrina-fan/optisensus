@@ -233,6 +233,7 @@ export type UpdateTaskInput = {
   segments?: ManualSegmentInput[]
   modelProfileKey?: string | null
   modelParameters?: JmJsonObject
+  promptEdits?: unknown
   tourSettingsRaw?: unknown
 }
 
@@ -250,6 +251,7 @@ const updateTaskKeys = [
   'segments',
   'modelProfileKey',
   'modelParameters',
+  'prompt_edits',
   'tour_settings',
 ]
 
@@ -288,6 +290,41 @@ function validUpdateTaskBasics(record: Record<string, unknown>): boolean {
   )
 }
 
+function parsePromptEditsField(record: Record<string, unknown>): JmParsed<unknown> {
+  if (!Object.hasOwn(record, 'prompt_edits')) return { ok: true, value: undefined }
+  if (!Array.isArray(record.prompt_edits)) {
+    return failure(false, 'INVALID_JM_INPUT', '提示词分段数据无效')
+  }
+  return { ok: true, value: record.prompt_edits }
+}
+
+function updateTaskValue(
+  record: Record<string, unknown>,
+  parsed: {
+    selection: Pick<UpdateTaskInput, 'modelProfileKey' | 'modelParameters'> | Record<string, never>
+    timing: TaskTimingFields
+    style: TaskStyleFields
+    segments: ManualSegmentInput[] | undefined
+    promptEdits: unknown
+  },
+): UpdateTaskInput {
+  const value: UpdateTaskInput = {
+    name: (record.name as string).trim(),
+    script: record.script as string,
+    scene: record.scene === undefined ? '' : (record.scene as string),
+    speed: record.speed as number,
+    budget: record.budget as number,
+    expectedVersion: record.expectedVersion as number,
+    ...parsed.timing,
+    ...parsed.style,
+    ...parsed.selection,
+    ...tourSettingsField(record),
+  }
+  if (parsed.segments !== undefined) value.segments = parsed.segments
+  if (parsed.promptEdits !== undefined) value.promptEdits = parsed.promptEdits
+  return value
+}
+
 export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
   const record = recordOf(body)
   if (!record) return failure()
@@ -302,21 +339,17 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
   if (!style.ok) return style
   const segments = parseOptionalSegmentsField(record)
   if (!segments.ok) return segments
+  const promptEdits = parsePromptEditsField(record)
+  if (!promptEdits.ok) return promptEdits
   return {
     ok: true,
-    value: {
-      name: (record.name as string).trim(),
-      script: record.script as string,
-      scene: record.scene === undefined ? '' : (record.scene as string),
-      speed: record.speed as number,
-      budget: record.budget as number,
-      expectedVersion: record.expectedVersion as number,
-      ...timing.value,
-      ...style.value,
-      ...(segments.value === undefined ? {} : { segments: segments.value }),
-      ...selection.value,
-      ...tourSettingsField(record),
-    },
+    value: updateTaskValue(record, {
+      selection: selection.value,
+      timing: timing.value,
+      style: style.value,
+      segments: segments.value,
+      promptEdits: promptEdits.value,
+    }),
   }
 }
 

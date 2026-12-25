@@ -99,6 +99,12 @@ export type JmErrorCode =
   | 'JM_WARDROBE_FAILED'
   | 'JM_WARDROBE_NOT_ENABLED'
   | 'JM_APPEARANCE_COPY_INVALID'
+  | 'JM_DRAFT_TASK_MISMATCH'
+  | 'JM_DRAFT_INVALID'
+  | 'JM_DRAFT_TOO_LARGE'
+  | 'JM_RESTART_CONFIRM_REQUIRED'
+  | 'JM_ROUND_NOT_FOUND'
+  | 'JM_TASK_BUSY'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
 
@@ -203,6 +209,12 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_WARDROBE_FAILED: 502,
   JM_WARDROBE_NOT_ENABLED: 409,
   JM_APPEARANCE_COPY_INVALID: 400,
+  JM_DRAFT_TASK_MISMATCH: 400,
+  JM_DRAFT_INVALID: 400,
+  JM_DRAFT_TOO_LARGE: 413,
+  JM_RESTART_CONFIRM_REQUIRED: 400,
+  JM_ROUND_NOT_FOUND: 404,
+  JM_TASK_BUSY: 409,
 }
 
 export function jmFailureStatus(code: JmErrorCode): number {
@@ -250,6 +262,7 @@ export type JmStoreConflictReason =
   | 'generation_conflict'
   | 'reference_conflict'
   | 'wardrobe_conflict'
+  | 'round_not_found'
 
 export class JmStoreConflictError extends Error {
   override readonly name = 'JmStoreConflictError'
@@ -290,6 +303,7 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   generation_conflict: ['JM_GENERATION_CONFLICT', '生成请求冲突，请刷新后重试'],
   reference_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
   wardrobe_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
+  round_not_found: ['JM_ROUND_NOT_FOUND', '历史轮次不存在或无权访问'],
 }
 
 export function storeConflictAsJmError(error: JmStoreConflictError): JmError {

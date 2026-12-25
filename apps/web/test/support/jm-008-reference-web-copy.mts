@@ -88,9 +88,7 @@ async function createAppearanceCopy(
   )
   const copyPromptHistory = copyItem.getByTestId('jm-appearance-copy-prompt-history').locator('li')
   await expect(copyPromptHistory).toHaveCount(1)
-  await expect(copyPromptHistory.first()).toHaveAttribute('data-reason', 'edit')
-  await expect(copyPromptHistory.first()).toHaveAttribute('data-segment', '1')
-  await expect(copyPromptHistory.first()).toContainText('v13 · 第 1 段 · 自定义修改')
+  await expect(copyPromptHistory.first()).toContainText('无提示词修改历史')
   const map1 = copyItem.getByTestId('jm-appearance-copy-map-1')
   const map2 = copyItem.getByTestId('jm-appearance-copy-map-2')
   const map3 = copyItem.getByTestId('jm-appearance-copy-map-3')
@@ -128,18 +126,19 @@ async function verifyAppearanceCopyTaskApi(
   expect(textOf(copyOutfit3, 'outfit_mode')).toBe('custom')
   expect(textOf(copyOutfit3, 'outfit_custom')).toBe('红色连衣裙')
   for (const segment of copiedSegments) {
-    expect(segment.file).toBeUndefined()
-    expect(segment.status).toBeUndefined()
-    expect(segment.cost).toBeUndefined()
+    expect(segment.file).toBeNull()
+    expect(segment.status).toBe('draft')
+    expect(segment.cost).toBe(0)
   }
   const copyPrompts = await getNarrationPromptsApi(input.services, input.copiedTaskId)
   const copyPromptSegments = listAt(copyPrompts, 'segments').map((entry) => asObject(entry, 'prompt'))
-  expect(textOf(copyPromptSegments[0] ?? {}, 'prompt')).toBe(PROMPT_OVERRIDE)
-  expect(copyPromptSegments[0]?.is_custom).toBe(true)
+  const copyPromptText = textOf(copyPromptSegments[0] ?? {}, 'prompt')
+  expect(copyPromptText).not.toBe(PROMPT_OVERRIDE)
+  expect(copyPromptSegments[0]?.is_custom).toBe(false)
   expect(copyPromptSegments[1]?.is_custom).toBe(false)
   const copyPromptApiHistory = listAt(copyPrompts, 'prompt_history')
-  expect(copyPromptApiHistory).toHaveLength(1)
-  await expect(page.getByTestId('narration-prompt-text-1')).toHaveValue(PROMPT_OVERRIDE)
+  expect(copyPromptApiHistory).toHaveLength(0)
+  await expect(page.getByTestId('narration-prompt-text-1')).toHaveValue(copyPromptText)
   return copyRefs
 }
 
@@ -204,12 +203,8 @@ async function verifyAppearanceCopyRecord(input: {
     [1, 1, true],
     [2, 2, false],
   ])
-  const copyRecordHistory = listAt(copyRecord, 'prompt_history').map((entry) =>
-    asObject(entry, 'copyHistory'),
-  )
-  expect(copyRecordHistory).toHaveLength(1)
-  expect('actorUserId' in (copyRecordHistory[0] ?? {})).toBe(false)
-  expect(textOf(copyRecordHistory[0] ?? {}, 'nextOverride')).toBe(PROMPT_OVERRIDE)
+  const copyRecordHistory = listAt(copyRecord, 'prompt_history')
+  expect(copyRecordHistory).toHaveLength(0)
   expect(listAt(copyRecord, 'source_references')).toHaveLength(3)
   expect(listAt(copyRecord, 'target_references')).toHaveLength(3)
 }

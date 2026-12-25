@@ -63,6 +63,8 @@ function deletionSummary(raw: unknown): JmTaskDeletionSummary {
     modelProfileKey: optionalText(entry, 'modelProfileKey'),
     modelConfigVersion: optionalNumber(entry, 'modelConfigVersion'),
     media: { person, voice },
+    round_number: optionalNumber(entry, 'round_number') ?? 1,
+    round_key: optionalText(entry, 'round_key') ?? 'r1',
     createdAt: dateText(entry, 'createdAt'),
     updatedAt: dateText(entry, 'updatedAt'),
   }

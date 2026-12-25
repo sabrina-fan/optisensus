@@ -1,6 +1,7 @@
 import { seedTourOperation, seedTourRouteVersion } from './fixture-jm-tour.mts'
 import { seedFinalComposition } from './fixture-jm-composition.mts'
 import { seedTaskDeletion } from './fixture-jm-recycle.mts'
+import { seedEditorDraft, seedTaskRound } from './fixture-jm-rounds.mts'
 import {
   seedSegmentConfirmation,
   seedSegmentReview,
@@ -123,6 +124,8 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     modelParameters: {},
     createdByUserId: `user-${seed.label}`,
     version: 1,
+    roundNumber: 1,
+    roundKey: 'r1',
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     deletedAt: null,
@@ -285,6 +288,8 @@ export type JmFixtureRows = {
   jmReferenceUploads: Row[]
   jmWardrobeExtractions: Row[]
   jmAppearanceCopies: Row[]
+  jmTaskRounds: Row[]
+  jmEditorDrafts: Row[]
 }
 
 export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
@@ -332,6 +337,8 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmReferenceUploads: [seedReferenceUpload(seed, ownerNamespace)],
     jmWardrobeExtractions: [seedWardrobeExtraction(seed, ownerNamespace)],
     jmAppearanceCopies: [seedAppearanceCopy(seed, ownerNamespace)],
+    jmTaskRounds: [seedTaskRound(seed, ownerNamespace)],
+    jmEditorDrafts: [seedEditorDraft(seed, ownerNamespace)],
   }
 }
 
@@ -359,5 +366,7 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_reference_uploads': business.jmReferenceUploads,
     'business.jm_wardrobe_extractions': business.jmWardrobeExtractions,
     'business.jm_appearance_copies': business.jmAppearanceCopies,
+    'business.jm_task_rounds': business.jmTaskRounds,
+    'business.jm_editor_drafts': business.jmEditorDrafts,
   }
 }

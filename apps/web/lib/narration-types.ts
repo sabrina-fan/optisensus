@@ -261,6 +261,8 @@ export type JmTask = {
   tour: JmTourTaskSummary
   media: { person: JmTaskMedia | null; voice: JmTaskMedia | null }
   version: number
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }
@@ -281,6 +283,8 @@ export type JmTaskSummary = {
   modelProfileKey: string | null
   modelConfigVersion: number | null
   media: { person: boolean; voice: boolean }
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }
@@ -377,6 +381,10 @@ export type NarrationUpdatePayload = NarrationTaskCore &
   NarrationTimingFields & {
     expectedVersion: number
     tour_settings?: TourSettings
+    shooting_mode?: JmShootingMode
+    wardrobe?: string
+    segments?: NarrationSegmentInput[]
+    prompt_edits?: { index: number; text: string }[]
   }
 
 export type NarrationSegmentInput = { text: string; duration: number }

@@ -83,6 +83,8 @@ export type JmTaskView = {
   modelParameters: JmTaskRecord['modelParameters']
   media: { person: JmTaskMediaView | null; voice: JmTaskMediaView | null }
   version: number
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }
@@ -103,6 +105,8 @@ export type JmTaskSummaryView = {
   modelProfileKey: string | null
   modelConfigVersion: number | null
   media: { person: boolean; voice: boolean }
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }
@@ -292,6 +296,8 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
       voice: pair.voice === null ? null : taskMediaView(pair.voice),
     },
     version: task.version,
+    round_number: task.roundNumber,
+    round_key: task.roundKey,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   }
@@ -315,6 +321,8 @@ export function taskSummaryView(task: JmTaskRecord, media: readonly JmTaskMediaR
     modelProfileKey: task.modelProfileKey,
     modelConfigVersion: task.modelConfigVersion,
     media: { person: pair.person !== null, voice: pair.voice !== null },
+    round_number: task.roundNumber,
+    round_key: task.roundKey,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   }

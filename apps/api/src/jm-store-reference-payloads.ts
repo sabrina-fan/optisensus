@@ -161,9 +161,11 @@ export function appearanceTaskCreateData(
     spent: task.spent,
     segments: [...task.segments],
     ...taskTimingData(task as never, dbNull),
-    libraryId: null,
-    libraryName: null,
-    materialRevision: null,
+    libraryId: task.libraryId,
+    libraryName: task.libraryName,
+    materialRevision: task.materialRevision,
+    roundNumber: task.roundNumber ?? 1,
+    roundKey: task.roundKey ?? 'r1',
     modelProfileKey: task.modelProfileKey,
     modelConfigVersion: task.modelConfigVersion,
     modelParameters: task.modelParameters,
@@ -190,6 +192,29 @@ export function appearanceReferenceCreateData(
     history: historyToRow(reference.history),
     createdByUserId: task.createdByUserId,
     updatedByUserId: task.createdByUserId,
+    createdAt: task.now,
+    updatedAt: task.now,
+  }
+}
+
+export function appearanceMediaCreateData(
+  task: JmCreateAppearanceCopyStoreInput['task'],
+  media: JmCreateAppearanceCopyStoreInput['media'][number],
+): Row {
+  return {
+    id: media.id,
+    taskId: task.id,
+    ...scopeFields(projectScopeOf(task.scope)),
+    role: media.role,
+    sourceLibraryId: media.sourceLibraryId,
+    sourceLibraryName: media.sourceLibraryName,
+    sourceLibraryRevision: media.sourceLibraryRevision,
+    platformVersionId: media.platformVersionId,
+    holderId: media.holderId,
+    fileName: media.fileName,
+    contentType: media.contentType,
+    byteSize: BigInt(media.byteSize),
+    sha256: media.sha256,
     createdAt: task.now,
     updatedAt: task.now,
   }

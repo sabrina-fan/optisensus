@@ -619,3 +619,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.draftBar,
+.draftConflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.draftConflict {
+  border-color: var(--os-color-warning-border);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-text);
+}

@@ -27,6 +27,8 @@ export type JmTaskDeletionSummary = {
   modelProfileKey: string | null
   modelConfigVersion: number | null
   media: { person: boolean; voice: boolean }
+  round_number: number
+  round_key: string
   createdAt: string
   updatedAt: string
 }

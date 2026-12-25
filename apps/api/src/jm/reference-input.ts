@@ -7,7 +7,9 @@ import {
   type JmReferenceRole,
   type TrimRange,
 } from './reference-policy.js'
-import { checkAllowed, failure, recordOf, type JmParsed } from './values.js'
+import { checkAllowed, failure, JM_MAX_SCENE_LENGTH, recordOf, type JmParsed } from './values.js'
+import { parseOptionalShootingMode, parseOptionalWardrobe } from './prompt-policy.js'
+import type { JmShootingMode } from './types.js'
 
 const MAX_VERSION_ID_LENGTH = 200
 const versionIdPattern = /^[A-Za-z0-9._:-]+$/u
@@ -263,6 +265,9 @@ export type AppearanceCopyInput = {
   expectedVersion: number
   name: string | null
   segmentOutfits: AppearanceSegmentOutfit[]
+  wardrobe?: string
+  scene?: string
+  shootingMode?: JmShootingMode
 }
 
 const outfitModes = new Set(['base', 'custom', 'pool'])
@@ -355,8 +360,41 @@ function parseSegmentOutfits(raw: unknown): JmParsed<AppearanceSegmentOutfit[]> 
   return { ok: true, value: outfits }
 }
 
+function parseCopyScene(raw: unknown): JmParsed<string | undefined> {
+  if (raw === undefined) return { ok: true, value: undefined }
+  if (typeof raw !== 'string' || raw.length > JM_MAX_SCENE_LENGTH || hasControlCharacter(raw)) {
+    return copyInvalid('换装场景描述不合法')
+  }
+  return { ok: true, value: raw }
+}
+
+function parseCopyStyleFields(record: Record<string, unknown>): JmParsed<{
+  scene?: string
+  wardrobe?: string
+  shootingMode?: JmShootingMode
+}> {
+  const wardrobe = parseOptionalWardrobe(record)
+  if (!wardrobe.ok) return copyInvalid('换装服装描述不合法')
+  const scene = parseCopyScene(record.scene)
+  if (!scene.ok) return scene
+  const shootingMode = parseOptionalShootingMode(record)
+  if (!shootingMode.ok) return copyInvalid('换装拍摄机位不合法')
+  const value: { scene?: string; wardrobe?: string; shootingMode?: JmShootingMode } = {}
+  if (wardrobe.value !== undefined) value.wardrobe = wardrobe.value
+  if (scene.value !== undefined) value.scene = scene.value
+  if (shootingMode.value !== undefined) value.shootingMode = shootingMode.value
+  return { ok: true, value }
+}
+
 export function parseAppearanceCopyBody(body: unknown): JmParsed<AppearanceCopyInput> {
-  const parsed = parseBodyRecord(body, ['expectedVersion', 'name', 'segmentOutfits'])
+  const parsed = parseBodyRecord(body, [
+    'expectedVersion',
+    'name',
+    'segmentOutfits',
+    'wardrobe',
+    'scene',
+    'shooting_mode',
+  ])
   if (!parsed.ok) return parsed
   const record = parsed.value
   const expectedVersion = parseExpectedVersion(record.expectedVersion)
@@ -365,12 +403,15 @@ export function parseAppearanceCopyBody(body: unknown): JmParsed<AppearanceCopyI
   if (!name.ok) return name
   const segmentOutfits = parseSegmentOutfits(record.segmentOutfits)
   if (!segmentOutfits.ok) return segmentOutfits
+  const style = parseCopyStyleFields(record)
+  if (!style.ok) return style
   return {
     ok: true,
     value: {
       expectedVersion: expectedVersion.value,
       name: name.value,
       segmentOutfits: segmentOutfits.value,
+      ...style.value,
     },
   }
 }

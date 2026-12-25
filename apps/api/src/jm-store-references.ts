@@ -15,6 +15,7 @@ import {
 } from './jm-store-reference-rows.js'
 import {
   appearanceCopyCreateData,
+  appearanceMediaCreateData,
   appearanceReferenceCreateData,
   appearanceTaskCreateData,
   referenceCreateData,
@@ -245,6 +246,11 @@ async function createAppearanceCopyTransaction(
   for (const reference of input.references) {
     await transaction.jmTaskReference.create({
       data: appearanceReferenceCreateData(task, reference),
+    })
+  }
+  for (const media of input.media) {
+    await transaction.jmTaskMedia.create({
+      data: appearanceMediaCreateData(task, media),
     })
   }
   const copyRow = await transaction.jmAppearanceCopy.create({

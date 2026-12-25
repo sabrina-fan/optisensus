@@ -757,6 +757,20 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_task_rounds",
+      "model": "jmTaskRound",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_editor_drafts",
+      "model": "jmEditorDraft",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -1057,7 +1071,18 @@
       "apps/api/test/support/jm-016-recycle-failure-scenario.mts",
       "apps/api/test/support/jm-016-recycle-purge-scenario.mts",
       "apps/api/test/support/jm-016-recycle-concurrent-scenario.mts",
-      "apps/api/src/jm-store-references.ts"
+      "apps/api/src/jm-store-references.ts",
+      "apps/api/src/jm-store-drafts.ts",
+      "apps/api/src/jm-store-rounds.ts",
+      "apps/api/src/jm-store-templates.ts",
+      "apps/api/test/support/jm-015-flow.mts",
+      "apps/api/test/support/jm-015-draft-scenario.mts",
+      "apps/api/test/support/jm-015-template-scenario.mts",
+      "apps/api/test/support/jm-015-copy-scenario.mts",
+      "apps/api/test/support/jm-015-export-scenario.mts",
+      "apps/api/test/support/jm-015-round-scenario.mts",
+      "apps/api/test/support/jm-015-round-support.mts",
+      "apps/api/test/support/jm-015-round-asserts.mts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",

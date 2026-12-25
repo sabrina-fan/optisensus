@@ -94,7 +94,7 @@ test('viewer 只读查看参考素材与复制换装关系且无写请求', asyn
   await expect(page.getByTestId('jm-appearance-copy-budget')).toContainText(
     '复制不计费（copied_without_charge）',
   )
-  await expect(page.getByTestId('jm-appearance-copy-prompt-history')).toContainText('自定义修改')
+  await expect(page.getByTestId('jm-appearance-copy-prompt-history')).toContainText('无提示词修改历史')
   await expect(page.getByTestId('jm-appearance-copy-map-2')).toHaveAttribute('data-changed', 'true')
   await expect(page.getByTestId('jm-appearance-copy-reference')).toHaveCount(6)
 

@@ -1,4 +1,4 @@
-import type { JmWorkbench } from './types.js'
+import type { JmMediaRole, JmShootingMode, JmWorkbench } from './types.js'
 import type { CropRegion, JmReferenceRole, JmReferenceStatus, TrimRange } from './reference-policy.js'
 
 export type JmReferenceSourceRecord = {
@@ -221,6 +221,20 @@ export type JmApplyWardrobeExtractionInput = {
   now: Date
 }
 
+export type JmCreateAppearanceCopyMediaSeed = {
+  id: string
+  role: JmMediaRole
+  platformVersionId: string
+  holderId: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  sha256: string
+  sourceLibraryId: string
+  sourceLibraryName: string
+  sourceLibraryRevision: number
+}
+
 export type JmCreateAppearanceCopyReferenceSeed = {
   id: string
   role: JmReferenceRole
@@ -258,8 +272,13 @@ export type JmCreateAppearanceCopyStoreInput = {
       summary: Record<string, unknown>
       createdByUserId: string
     } | null
-    shootingMode: string
+    shootingMode: JmShootingMode
     wardrobe: string
+    libraryId: string | null
+    libraryName: string | null
+    materialRevision: string | null
+    roundNumber?: number
+    roundKey?: string
     tailFrameState: null
     promptHistory: Record<string, unknown>[]
     budgetRequests: unknown[]
@@ -270,6 +289,7 @@ export type JmCreateAppearanceCopyStoreInput = {
     now: Date
   }
   references: readonly JmCreateAppearanceCopyReferenceSeed[]
+  media: readonly JmCreateAppearanceCopyMediaSeed[]
   copy: {
     id: string
     sourceTaskId: string

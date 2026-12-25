@@ -80,6 +80,7 @@ function NarrationEditorPanel({
   libraries,
   canWrite,
   editor,
+  setNotice,
 }: {
   workspaceId: string
   projectId: string
@@ -87,6 +88,7 @@ function NarrationEditorPanel({
   libraries: NarrationDataState['libraries']
   canWrite: boolean
   editor: EditorState
+  setNotice: (notice: NarrationNotice | null) => void
 }) {
   return (
     <NarrationEditor
@@ -119,6 +121,10 @@ function NarrationEditorPanel({
       {...editorBudgetProps(editor)}
       references={editor.references}
       onOpenTask={editor.openTask}
+      draft={editor.draft}
+      onRestartTask={editor.syncTaskAfterRestart}
+      onSyncTaskTemplate={editor.syncTaskAfterTemplate}
+      setNotice={setNotice}
     />
   )
 }
@@ -175,6 +181,7 @@ function WorkspaceContent({
           libraries={data.libraries}
           canWrite={canWrite}
           editor={editor}
+          setNotice={setNotice}
         />
       </div>
     </div>

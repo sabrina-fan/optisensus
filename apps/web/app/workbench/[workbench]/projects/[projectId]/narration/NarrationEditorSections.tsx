@@ -16,8 +16,8 @@ type NarrationAuxiliaryPanelsProps = {
   canWrite: boolean
   busy: boolean
   onFieldChange: (field: keyof NarrationForm, value: string) => void
-  onTranscriptionSucceeded: () => void
-  onSegmentTaskChanged: () => void
+  onTranscriptionSucceeded: () => Promise<void> | void
+  onSegmentTaskChanged: () => Promise<void> | void
   onGenerationTaskChanged: () => Promise<void> | void
 }
 
@@ -32,7 +32,9 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         canWrite={props.canWrite}
         busy={props.busy}
         onScriptChange={(value) => props.onFieldChange('script', value)}
-        onSucceeded={props.onTranscriptionSucceeded}
+        onSucceeded={() => {
+          void props.onTranscriptionSucceeded()
+        }}
       />
       <SegmentReviewPanel
         workspaceId={props.workspaceId}
@@ -40,7 +42,9 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         currentTask={props.currentTask}
         canWrite={props.canWrite}
         busy={props.busy}
-        onChanged={props.onSegmentTaskChanged}
+        onChanged={() => {
+          void props.onSegmentTaskChanged()
+        }}
       />
       <NarrationGenerationPanel
         workspaceId={props.workspaceId}
@@ -56,7 +60,9 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         currentTask={props.currentTask}
         canWrite={props.canWrite}
         busy={props.busy}
-        onChanged={props.onSegmentTaskChanged}
+        onChanged={() => {
+          void props.onSegmentTaskChanged()
+        }}
       />
     </>
   )

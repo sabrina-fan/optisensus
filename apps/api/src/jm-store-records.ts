@@ -15,6 +15,7 @@ import {
   type JmTiming,
 } from './jm/types.js'
 import type { TourSettings } from './jm/tour/types.ts'
+import { storedRoundKey, storedRoundNumber } from './jm-store-round-values.js'
 import { normalizeTourSettings } from './jm/tour/settings.ts'
 import { JmError } from './jm/errors.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
@@ -344,6 +345,8 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     ...selection,
     createdByUserId: text(row, 'createdByUserId'),
     version: numberValue(row, 'version'),
+    roundNumber: storedRoundNumber(row),
+    roundKey: storedRoundKey(row),
     createdAt: dateValue(row, 'createdAt'),
     updatedAt: dateValue(row, 'updatedAt'),
     deletedAt: optionalDate(row, 'deletedAt'),

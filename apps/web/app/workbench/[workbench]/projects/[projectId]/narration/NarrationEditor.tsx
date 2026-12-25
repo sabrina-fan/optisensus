@@ -10,6 +10,7 @@ import type {
   JmShootingMode,
   JmTask,
   JmTaskPrompts,
+  NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
 import { BasicsFields } from './NarrationBasicsFields.tsx'
 import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
@@ -17,9 +18,12 @@ import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEd
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { NarrationDraftStatus } from './NarrationDraftStatus.tsx'
 import { ReferencePanel } from './ReferencePanel.tsx'
+import { TaskRoundPanel } from './TaskRoundPanel.tsx'
 import { TourPlanPanel } from './TourPlanPanel.tsx'
 import { TourSettingsFields } from './TourSettingsFields.tsx'
+import type { NarrationDraftController } from './use-narration-draft.ts'
 import type { ReferenceEditorState } from './use-reference-state.ts'
 import type { TourEditorState } from './use-tour-state.ts'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
@@ -222,11 +226,11 @@ type NarrationEditorProps = {
   onSave: () => void
   onApplyLibrary: () => void
   onGenerate: () => void
-  onTranscriptionSucceeded: () => void
+  onTranscriptionSucceeded: () => Promise<void> | void
   onPlan: () => void
   onCalibrate: () => void
   onSaveSegments: () => void
-  onSegmentTaskChanged: () => void
+  onSegmentTaskChanged: () => Promise<void> | void
   onGenerationTaskChanged: () => Promise<void> | void
   tour: TourEditorState
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
@@ -252,9 +256,16 @@ type NarrationEditorProps = {
   onReleaseBudgetRequest: (requestId: string) => void
   references: ReferenceEditorState
   onOpenTask: (taskId: string) => void
+  draft: NarrationDraftController
+  onRestartTask: (task: JmTask) => Promise<void>
+  onSyncTaskTemplate: (task: JmTask) => Promise<void>
+  setNotice: (notice: NarrationNotice | null) => void
 }
 
-type EditorFieldsProps = Omit<NarrationEditorProps, 'formError' | 'onSave' | 'onGenerate'> & {
+type EditorFieldsProps = Omit<
+  NarrationEditorProps,
+  'formError' | 'onSave' | 'onGenerate' | 'draft' | 'onRestartTask' | 'onSyncTaskTemplate' | 'setNotice'
+> & {
   disabled: boolean
 }
 
@@ -383,12 +394,23 @@ export function NarrationEditor(props: NarrationEditorProps) {
   return (
     <section className={styles.panel} data-testid="narration-editor">
       <EditorHeader currentTask={props.currentTask} formError={formError} tourMode={tourMode} />
+      <NarrationDraftStatus draft={props.draft} />
       <EditorFields {...fieldProps} disabled={disabled} />
       <EditorActions
         currentTask={props.currentTask}
         disabled={disabled}
         onSave={onSave}
         onGenerate={onGenerate}
+      />
+      <TaskRoundPanel
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={props.currentTask}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        setNotice={props.setNotice}
+        onRestarted={props.onRestartTask}
+        onTaskSynced={props.onSyncTaskTemplate}
       />
     </section>
   )
