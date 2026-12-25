@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "MP-006 语音处理 · 文件转写、时间轴与音频分析协议",
-    "version": "0.2.0",
-    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关，经配置的文件转写适配器产出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照；重复台词按出现位置全部保留，缺失或非法词级时间标缺口，不编造位置。音频分析单独返回人声区间、静音区间、语速与对齐证据，时间统一以毫秒表达，区分原始与标准化采样率/声道；本地能量 VAD 与云模型人声证据交叉核对，无有效人声或证据不一致时不输出语速并交人工复核。供应商、模型、参数与端点只来自中台配置，不在业务代码写死。"
+    "title": "MP-006 语音处理 · 文件转写、时间轴、音频分析与语音合成协议",
+    "version": "0.3.0",
+    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关：经配置的百炼兼容文件转写、音频分析与语音合成适配器输出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照（重复台词全部保留，缺失/非法时间标缺口），提供文件转写；经本地 FFmpeg 静音检测与能量 VAD 及云端音频分析产出静音区间、人声区间、逐词时间、语速与人工复核证据；语音合成核对授权音色、语速、时长、可播放性、归档与字符计量，音色不可用明确提示且不替换系统语音。供应商、模型、参数与端点只来自中台配置，业务代码不写死。"
   },
   "security": [
     {
@@ -25,7 +25,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.2.0",
+                    "contractVersion": "0.3.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -74,7 +74,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -366,7 +366,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -783,7 +783,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -1113,7 +1113,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.2.0",
+                    "contractVersion": "0.3.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1168,7 +1168,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1368,7 +1368,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1503,7 +1503,7 @@
                   },
                   "review": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1768,7 +1768,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.2.0",
+                      "contractVersion": "0.3.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1970,6 +1970,357 @@
           }
         }
       }
+    },
+    "/v1/speech/syntheses": {
+      "post": {
+        "operationId": "submitSpeechSynthesis",
+        "summary": "提交语音合成并核对授权音色、语速与音频产物",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSynthesisSubmitRequest"
+              },
+              "examples": {
+                "submit": {
+                  "value": {
+                    "contractVersion": "0.3.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-demo",
+                      "namespace": "ns_demo",
+                      "actorId": "user-1",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    },
+                    "idempotencyKey": "speech-synthesis-001",
+                    "synthesis": {
+                      "text": "你好，欢迎使用语音合成。",
+                      "voice": "authorized-voice-a",
+                      "rate": 1.25
+                    },
+                    "model": {
+                      "purpose": "speech.synthesize",
+                      "profileKey": "synthesis-default",
+                      "parameters": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "已合成、已受理或幂等重放，返回当前合成任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechSynthesisResponse"
+                },
+                "examples": {
+                  "synthesis": {
+                    "value": {
+                      "contractVersion": "0.3.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005",
+                      "synthesis": {
+                        "synthesisId": "syn_00000000-0000-4000-8000-000000000010",
+                        "status": "synthesizing",
+                        "purpose": "speech.synthesize",
+                        "profileKey": "synthesis-default",
+                        "parameters": {},
+                        "text": "你好，欢迎使用语音合成。",
+                        "voice": "authorized-voice-a",
+                        "rate": 1.25,
+                        "modelInvocationId": null,
+                        "audio": null,
+                        "metering": {
+                          "characters": 12,
+                          "providerCharacters": null
+                        },
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:00.000Z",
+                        "completedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "服务身份、上下文或音色未授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_VOICE_UNAVAILABLE",
+                      "message": "SPEECH_VOICE_UNAVAILABLE",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同幂等键不同请求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/syntheses/{synthesisId}": {
+      "get": {
+        "operationId": "getSpeechSynthesis",
+        "summary": "查询语音合成任务、音频归档与计量",
+        "parameters": [
+          {
+            "name": "synthesisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^syn_"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "语音合成任务视图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechSynthesisResponse"
+                },
+                "examples": {
+                  "synthesis": {
+                    "value": {
+                      "contractVersion": "0.3.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005",
+                      "synthesis": {
+                        "synthesisId": "syn_00000000-0000-4000-8000-000000000010",
+                        "status": "succeeded",
+                        "purpose": "speech.synthesize",
+                        "profileKey": "synthesis-default",
+                        "parameters": {},
+                        "text": "你好，欢迎使用语音合成。",
+                        "voice": "authorized-voice-a",
+                        "rate": 1.25,
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000011",
+                        "audio": {
+                          "versionId": "av_00000000-0000-4000-8000-000000000006",
+                          "format": "wav",
+                          "contentType": "audio/wav",
+                          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                          "byteSize": 48044,
+                          "durationPts": 19200,
+                          "timeBaseNumerator": 1,
+                          "timeBaseDenominator": 48000,
+                          "sampleRate": 48000,
+                          "channels": 2,
+                          "codec": "pcm_s16le"
+                        },
+                        "metering": {
+                          "characters": 12,
+                          "providerCharacters": 12
+                        },
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:01.000Z",
+                        "completedAt": "2026-12-24T10:00:01.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "服务身份或上下文不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "FORBIDDEN",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "合成任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_SYNTHESIS_NOT_FOUND",
+                      "message": "SPEECH_SYNTHESIS_NOT_FOUND",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "example": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2056,7 +2407,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -2298,7 +2649,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -2715,7 +3066,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3317,7 +3668,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.2.0"
+            "const": "0.3.0"
           },
           "traceId": {
             "type": "string"
@@ -3330,6 +3681,292 @@
           "contractVersion",
           "traceId",
           "analysis"
+        ]
+      },
+      "SpeechSynthesisSubmitRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.3.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "synthesis": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "voice": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              "rate": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "text",
+              "voice"
+            ]
+          },
+          "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+              },
+              "profileKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "purpose",
+              "profileKey",
+              "parameters"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "idempotencyKey",
+          "synthesis",
+          "model"
+        ]
+      },
+      "SpeechSynthesisAudio": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "wav",
+              "mp3"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "audio/wav",
+              "audio/mpeg"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "durationPts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeBaseNumerator": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeBaseDenominator": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sampleRate": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "channels": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "codec": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "versionId",
+          "format",
+          "contentType",
+          "sha256",
+          "byteSize",
+          "durationPts",
+          "timeBaseNumerator",
+          "timeBaseDenominator",
+          "sampleRate",
+          "channels",
+          "codec"
+        ]
+      },
+      "SpeechSynthesisMetering": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "characters": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "providerCharacters": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "characters",
+          "providerCharacters"
+        ]
+      },
+      "SpeechSynthesisView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "synthesisId": {
+            "type": "string",
+            "pattern": "^syn_"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "synthesizing",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "profileKey": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "modelInvocationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechSynthesisAudio"
+              }
+            ]
+          },
+          "metering": {
+            "$ref": "#/components/schemas/SpeechSynthesisMetering"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechError"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "synthesisId",
+          "status",
+          "purpose",
+          "profileKey",
+          "parameters",
+          "text",
+          "voice",
+          "rate",
+          "modelInvocationId",
+          "audio",
+          "metering",
+          "error",
+          "createdAt",
+          "updatedAt",
+          "completedAt"
+        ]
+      },
+      "SpeechSynthesisResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.3.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "synthesis": {
+            "$ref": "#/components/schemas/SpeechSynthesisView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "synthesis"
         ]
       }
     }

@@ -32,7 +32,7 @@ import { handleStorageSimulatorRequest } from './mp-005-simulator-storage.mts'
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
 const TRACE = /^[A-Za-z0-9._:-]{1,64}$/u
-const SPEECH_PATH = /^\/v1\/speech\/(?:transcriptions|analyses)(?:\/|$)/u
+const SPEECH_PATH = /^\/v1\/speech\/(?:transcriptions|analyses|syntheses)(?:\/|$)/u
 const SUBMIT_KEYS = [
   'contractVersion',
   'context',

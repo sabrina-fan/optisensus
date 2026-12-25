@@ -27,7 +27,7 @@ after(async () => {
   await harness.close()
 })
 
-test('MP-006-V 提交音频分析携带契约 0.2.0、身份上下文、来源与分析参数，并经统一网关转发', async () => {
+test('MP-006-V 提交音频分析携带契约 0.3.0、身份上下文、来源与分析参数，并经统一网关转发', async () => {
   const sc = await harness.newScenario('ic')
   const ns = sc.group.namespace
   const traceId = 'trace-analysis-flow-01'
@@ -55,7 +55,7 @@ test('MP-006-V 提交音频分析携带契约 0.2.0、身份上下文、来源�
   assert.equal(submitRecord.traceHeader, traceId)
   assertServiceClaims(submitRecord, ns, sc.group.account.userId, 'platform.probe speech.execute')
   assert.deepEqual(submitRecord.body, {
-    contractVersion: '0.2.0',
+    contractVersion: '0.3.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',
@@ -275,7 +275,7 @@ test('MP-006-V 本地拒绝非法分析参数、编号与篡改字段且不触�
   const grant = (valid.source as { readGrant: Record<string, unknown> }).readGrant
   const variants: unknown[] = [
     { ...valid, context: { actorId: 'spoofed' } },
-    { ...valid, contractVersion: '0.1.0' },
+    { ...valid, contractVersion: '0.2.0' },
     { ...valid, namespace: ns },
     { ...valid, actorId: 'spoofed' },
     { ...valid, secret: 'synthetic-secret-injected' },

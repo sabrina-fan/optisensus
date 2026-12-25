@@ -115,7 +115,7 @@ test('MP-006-V 音频分析取消错误码与异常响应按固定映射脱敏�
     'PLATFORM_RESPONSE_INVALID',
     '中台响应异常，请稍后重试',
   )
-  harness.simulator.overrideNext(200, { contractVersion: '0.1.0', traceId: 't', analysis: {} })
+  harness.simulator.overrideNext(200, { contractVersion: '0.2.0', traceId: 't', analysis: {} })
   assertApiError(
     await analysisApi(harness, sc, `/${created.analysisId}`),
     502,

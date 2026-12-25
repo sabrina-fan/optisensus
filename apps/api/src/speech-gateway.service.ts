@@ -6,6 +6,8 @@ import {
   parseAnalysisId,
   parseSpeechAnalysisBody,
   parseSpeechSubmitBody,
+  parseSpeechSynthesisBody,
+  parseSynthesisId,
   parseTranscriptionId,
   platformTraceId,
 } from './mp-006-contract.js'
@@ -104,5 +106,21 @@ export class SpeechGatewayService {
     if (id === undefined || !isEmptySpeechActionBody(body)) invalidInput()
     const analysis = await this.client().cancelAnalysis(caller, id, this.trace())
     return { status: 200, body: { status: 'ok', analysis } }
+  }
+
+  async submitSynthesis(route: SpeechGatewayRoute, body: unknown): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.syntheses.submit', true)
+    const parsed = parseSpeechSynthesisBody(body)
+    if (parsed === undefined) invalidInput()
+    const synthesis = await this.client().submitSynthesis(caller, parsed, this.trace())
+    return { status: 202, body: { status: 'ok', synthesis } }
+  }
+
+  async getSynthesis(route: SpeechGatewayRoute, synthesisId: string): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.syntheses.get', false)
+    const id = parseSynthesisId(synthesisId)
+    if (id === undefined) invalidInput()
+    const synthesis = await this.client().getSynthesis(caller, id, this.trace())
+    return { status: 200, body: { status: 'ok', synthesis } }
   }
 }

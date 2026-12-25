@@ -1,0 +1,170 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import {
+  SimHttpError,
+  type SimRequestClaims,
+  type SimRequestRecord,
+  type SimulatorState,
+} from './mp-005-simulator-types.mts'
+import { readJson, sendJson, traceOf } from './mp-005-simulator-http.mts'
+import { assertIdentityHeaders, authenticate } from './mp-005-simulator-auth.mts'
+import type { SimSpeechSynthesisRecord } from './mp-006-simulator-types.mts'
+import { speechSynthesisView } from './mp-006-simulator-view.mts'
+import {
+  assertContextMatches,
+  exactKeys,
+  invalid,
+  isRecord,
+  parseContext,
+  pattern,
+  recordKey,
+  SPEECH_KEY,
+  SPEECH_PURPOSE,
+  SPEECH_SIM_VERSION,
+  SPEECH_VOICE,
+} from './mp-006-simulator-shared.mts'
+
+type ParsedSynthesis = {
+  readonly context: Record<string, string>
+  readonly idempotencyKey: string
+  readonly text: string
+  readonly voice: string
+  readonly rate: number
+  readonly purpose: string
+  readonly profileKey: string
+  readonly parameters: Record<string, unknown>
+}
+
+function parseSynthesisText(value: unknown): string {
+  if (typeof value !== 'string') invalid()
+  const length = Array.from(value).length
+  if (length < 1 || length > 2000) invalid()
+  return value
+}
+
+function parseSynthesisRate(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) invalid()
+  if (value < 0.5 || value > 2) invalid()
+  return value
+}
+
+function parseSynthesisOptions(value: unknown): { text: string; voice: string; rate: number } {
+  if (!isRecord(value) || !exactKeys(value, ['text', 'voice'], ['rate'])) invalid()
+  const text = parseSynthesisText(value.text)
+  const voice = pattern(value.voice, SPEECH_VOICE)
+  const rate = Object.hasOwn(value, 'rate') ? parseSynthesisRate(value.rate) : 1
+  return { text, voice, rate }
+}
+
+function parseSynthesisModel(value: unknown): {
+  purpose: string
+  profileKey: string
+  parameters: Record<string, unknown>
+} {
+  if (!isRecord(value) || !exactKeys(value, ['purpose', 'profileKey', 'parameters'])) invalid()
+  const purpose = pattern(value.purpose, SPEECH_PURPOSE)
+  const profileKey = pattern(value.profileKey, SPEECH_KEY)
+  if (!isRecord(value.parameters)) invalid()
+  return { purpose, profileKey, parameters: value.parameters }
+}
+
+function parseSynthesisSubmit(body: unknown): ParsedSynthesis {
+  if (
+    !isRecord(body) ||
+    !exactKeys(body, ['contractVersion', 'context', 'idempotencyKey', 'synthesis', 'model']) ||
+    body.contractVersion !== SPEECH_SIM_VERSION
+  ) {
+    invalid()
+  }
+  const context = parseContext(body.context)
+  const idempotencyKey = pattern(body.idempotencyKey, SPEECH_KEY)
+  const synthesis = parseSynthesisOptions(body.synthesis)
+  const model = parseSynthesisModel(body.model)
+  return { context, idempotencyKey, ...synthesis, ...model }
+}
+
+function newSynthesisRecord(
+  state: SimulatorState,
+  claims: SimRequestClaims,
+  parsed: ParsedSynthesis,
+  now: string,
+): SimSpeechSynthesisRecord {
+  state.speech.sequence += 1
+  const characters = Array.from(parsed.text).length
+  return {
+    id: `syn_sim_${state.speech.sequence}`,
+    ownerNamespace: claims.ownerNamespace,
+    actorId: claims.actorId,
+    idempotencyKey: parsed.idempotencyKey,
+    purpose: parsed.purpose,
+    profileKey: parsed.profileKey,
+    parameters: parsed.parameters,
+    text: parsed.text,
+    voice: parsed.voice,
+    rate: parsed.rate,
+    characters,
+    providerCharacters: characters,
+    status: 'succeeded',
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+    completedAt: now,
+  }
+}
+
+export async function handleSynthesisSubmit(
+  state: SimulatorState,
+  request: IncomingMessage,
+  response: ServerResponse,
+  record: SimRequestRecord,
+): Promise<void> {
+  const claims = authenticate(request, state, 'speech.execute')
+  record.claims = claims
+  const traceId = traceOf(record)
+  const body = await readJson(request)
+  record.body = body
+  const parsed = parseSynthesisSubmit(body)
+  assertContextMatches(parsed.context, claims, traceId)
+  const key = recordKey(claims, parsed.idempotencyKey)
+  const existingId = state.speech.synthesisIdempotency.get(key)
+  let saved = existingId === undefined ? undefined : state.speech.syntheses.get(existingId)
+  if (saved === undefined) {
+    saved = newSynthesisRecord(state, claims, parsed, new Date().toISOString())
+    state.speech.syntheses.set(saved.id, saved)
+    state.speech.synthesisIdempotency.set(key, saved.id)
+  }
+  sendJson(response, 202, {
+    contractVersion: SPEECH_SIM_VERSION,
+    traceId,
+    synthesis: speechSynthesisView(saved, state.speech),
+  })
+}
+
+function lookupSynthesis(
+  state: SimulatorState,
+  claims: SimRequestClaims,
+  id: string,
+): SimSpeechSynthesisRecord {
+  const found = state.speech.syntheses.get(id)
+  if (found === undefined || found.ownerNamespace !== claims.ownerNamespace) {
+    throw new SimHttpError(404, 'SPEECH_SYNTHESIS_NOT_FOUND')
+  }
+  return found
+}
+
+export function handleSynthesisGet(
+  state: SimulatorState,
+  request: IncomingMessage,
+  response: ServerResponse,
+  record: SimRequestRecord,
+  id: string,
+): void {
+  const claims = authenticate(request, state, 'speech.read')
+  record.claims = claims
+  assertIdentityHeaders(request, claims)
+  const saved = lookupSynthesis(state, claims, id)
+  sendJson(response, 200, {
+    contractVersion: SPEECH_SIM_VERSION,
+    traceId: traceOf(record),
+    synthesis: speechSynthesisView(saved, state.speech),
+  })
+}

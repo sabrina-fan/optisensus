@@ -66,9 +66,31 @@ export type SimAnalysisRecord = {
   completedAt: string | null
 }
 
+export type SimSpeechSynthesisRecord = {
+  readonly id: string
+  readonly ownerNamespace: string
+  readonly actorId: string
+  readonly idempotencyKey: string
+  readonly purpose: string
+  readonly profileKey: string
+  readonly parameters: Record<string, unknown>
+  readonly text: string
+  readonly voice: string
+  readonly rate: number
+  readonly characters: number
+  readonly providerCharacters: number
+  status: 'succeeded'
+  readonly error: null
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly completedAt: string
+}
+
 export type SimSpeechState = {
   readonly records: Map<string, SimSpeechRecord>
   readonly idempotency: Map<string, string>
+  readonly syntheses: Map<string, SimSpeechSynthesisRecord>
+  readonly synthesisIdempotency: Map<string, string>
   sequence: number
   extra: Record<string, unknown> | undefined
   readonly analyses: Map<string, SimAnalysisRecord>

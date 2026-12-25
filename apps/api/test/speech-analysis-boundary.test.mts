@@ -53,7 +53,7 @@ test('MP-006-V 本地音频分析提交解析接受合法分析参数与边界�
     ...base,
     normalization: { sampleRate: 16000, channels: 1 },
   })
-  assert.equal(parseSpeechAnalysisBody({ ...base, contractVersion: '0.1.0' }), undefined)
+  assert.equal(parseSpeechAnalysisBody({ ...base, contractVersion: '0.2.0' }), undefined)
 })
 
 test('MP-006-V 本地音频分析提交解析拒绝非法分析参数与未知字段', () => {
@@ -183,7 +183,7 @@ function withEvidence(mutator: (evidence: MutableEvidence) => void): Record<stri
 test('MP-006-V 音频分析响应解析拒绝非法状态、区间与汇总证据', () => {
   const base = validAnalysis()
   const invalid: unknown[] = [
-    { ...analysisResponseWith(base), contractVersion: '0.1.0' },
+    { ...analysisResponseWith(base), contractVersion: '0.2.0' },
     { ...analysisResponseWith(base), traceId: 'bad trace' },
     analysisResponseWith({ ...base, status: 'queued' }),
     analysisResponseWith({ ...base, analysisId: 'spc_wrong_prefix' }),

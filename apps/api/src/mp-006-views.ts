@@ -1,6 +1,8 @@
 import { isJsonValue, isRecord } from './mp-005-contract.ts'
 import { MP006_CONTRACT, MP006_PATTERNS, parseTranscriptionId } from './mp-006-contract.ts'
 
+export { parseSynthesisResponse, type SpeechSynthesisView } from './mp-006-synthesis-views.ts'
+
 type TimelineGapReason =
   | 'word_timestamps_missing'
   | 'missing_word_timing'

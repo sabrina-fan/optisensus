@@ -7,9 +7,15 @@ import {
   platformTraceId,
   type SpeechAnalysisSubmitInput,
   type SpeechSubmitInput,
+  type SpeechSynthesisRequest,
 } from './mp-006-contract.js'
 import { parseAnalysisResponse, type SpeechAnalysisView } from './mp-006-analysis-views.js'
-import { parseTranscriptionResponse, type SpeechTranscriptionView } from './mp-006-views.js'
+import {
+  parseSynthesisResponse,
+  parseTranscriptionResponse,
+  type SpeechSynthesisView,
+  type SpeechTranscriptionView,
+} from './mp-006-views.js'
 import type { PlatformConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 
@@ -52,7 +58,9 @@ const FAILURE_RULES: readonly FailureRule[] = [
   [403, 'MODEL_AUTHORIZATION_EXPIRED', 403, 'MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期'],
   [403, 'MODEL_CREDENTIAL_MISSING', 403, 'MODEL_CREDENTIAL_MISSING', '模型凭据不可用'],
   [403, 'MODEL_CREDENTIAL_REVOKED', 403, 'MODEL_CREDENTIAL_REVOKED', '模型凭据已撤销'],
+  [403, 'SPEECH_VOICE_UNAVAILABLE', 403, 'SPEECH_VOICE_UNAVAILABLE', '音色不可用或未授权，未替换为系统语音'],
   [404, 'SPEECH_NOT_FOUND', 404, 'SPEECH_NOT_FOUND', '转写任务不存在'],
+  [404, 'SPEECH_SYNTHESIS_NOT_FOUND', 404, 'SPEECH_SYNTHESIS_NOT_FOUND', '合成任务不存在'],
   [404, 'MODEL_PROFILE_NOT_FOUND', 404, 'MODEL_PROFILE_NOT_FOUND', '模型配置不存在'],
   [409, 'SPEECH_IDEMPOTENCY_CONFLICT', 409, 'SPEECH_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求'],
   [409, 'SPEECH_NOT_CANCELLABLE', 409, 'SPEECH_NOT_CANCELLABLE', '转写任务不可取消'],
@@ -305,5 +313,53 @@ export class SpeechGatewayClient {
     const analysis = result.status === 200 ? parseAnalysisResponse(result.payload) : undefined
     if (analysis === undefined) responseInvalid()
     return analysis
+  }
+
+  async submitSynthesis(
+    caller: SpeechGatewayCaller,
+    input: SpeechSynthesisRequest,
+    traceId: string,
+  ): Promise<SpeechSynthesisView> {
+    const context = this.contextOf(caller)
+    const resolvedTrace = platformTraceId(traceId)
+    const result = await this.request('POST', MP006_PATHS.syntheses, {
+      scope: 'speech.execute',
+      caller,
+      traceId: resolvedTrace,
+      body: {
+        contractVersion: MP006_CONTRACT.version,
+        context: {
+          clientId: context.config.clientId,
+          environment: context.environment,
+          tenantId: context.config.tenantId,
+          namespace: caller.ownerNamespace,
+          actorId: caller.actorId,
+          traceId: resolvedTrace,
+        },
+        idempotencyKey: input.idempotencyKey,
+        synthesis: input.synthesis,
+        model: input.model,
+      },
+    })
+    const synthesis = result.status === 202 ? parseSynthesisResponse(result.payload) : undefined
+    if (synthesis === undefined) responseInvalid()
+    return synthesis
+  }
+
+  async getSynthesis(
+    caller: SpeechGatewayCaller,
+    synthesisId: string,
+    traceId: string,
+  ): Promise<SpeechSynthesisView> {
+    const { config } = this.contextOf(caller)
+    const result = await this.request('GET', MP006_PATHS.synthesis(synthesisId), {
+      scope: 'speech.read',
+      caller,
+      traceId,
+      headers: this.identityHeaders(caller, config),
+    })
+    const synthesis = result.status === 200 ? parseSynthesisResponse(result.payload) : undefined
+    if (synthesis === undefined) responseInvalid()
+    return synthesis
   }
 }

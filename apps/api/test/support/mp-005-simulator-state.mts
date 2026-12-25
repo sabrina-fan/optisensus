@@ -23,6 +23,8 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     speech: {
       records: new Map(),
       idempotency: new Map(),
+      syntheses: new Map(),
+      synthesisIdempotency: new Map(),
       sequence: 0,
       extra: undefined,
       analyses: new Map(),

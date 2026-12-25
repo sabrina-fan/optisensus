@@ -45,7 +45,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交转写请求固定当前契约版本', () => {
   expect(doc.components.schemas.SpeechSubmitRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.2.0' } },
+    properties: { contractVersion: { const: '0.3.0' } },
   })
 })
 
@@ -262,7 +262,7 @@ test('时间轴缺口原因限定固定枚举，缺失时间不得以数字填�
 
 test('提交音频分析请求固定当前契约版本', () => {
   expect(doc.components.schemas.SpeechAnalysisRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.2.0' } },
+    properties: { contractVersion: { const: '0.3.0' } },
   })
 })
 
