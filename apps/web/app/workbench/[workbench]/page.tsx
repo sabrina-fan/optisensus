@@ -125,6 +125,15 @@ function ProjectLinks({
           </a>
         </>
       ) : null}
+      {workbench === 'jm' ? (
+        <a
+          className="detail-library-link"
+          href={`/workbench/jm/projects/${projectId}/narration?workspaceId=${query}`}
+          data-testid="detail-jm-narration-link"
+        >
+          口播任务
+        </a>
+      ) : null}
       <a
         className="detail-workflow-link"
         href={`/workbench/${workbench}/projects/${projectId}/workflows?workspaceId=${query}`}

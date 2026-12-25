@@ -1,0 +1,93 @@
+'use client'
+
+import { useState } from 'react'
+import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { NarrationEditor } from './NarrationEditor.tsx'
+import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
+import { NarrationTaskList } from './NarrationTaskList.tsx'
+import styles from './narration.module.css'
+import { useNarrationData } from './use-narration-data.ts'
+import { useNarrationEditor } from './use-narration-editor.ts'
+
+function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
+  if (!notice) return null
+  return (
+    <p
+      className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+      data-testid="narration-notice"
+      data-tone={notice.tone}
+    >
+      {notice.text}
+    </p>
+  )
+}
+
+function WorkspaceStatus({ loading, error }: { loading: boolean; error: string | null }) {
+  if (loading) {
+    return (
+      <p className={styles.metaText} data-testid="narration-loading">
+        正在加载授权模型、预算、素材库与口播任务…
+      </p>
+    )
+  }
+  if (!error) return null
+  return (
+    <p className={styles.noticeError} data-testid="narration-load-error">
+      {error}
+    </p>
+  )
+}
+
+export function NarrationWorkspace({
+  workspaceId,
+  projectId,
+  canWrite,
+}: {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}) {
+  const data = useNarrationData(workspaceId, projectId)
+  const [notice, setNotice] = useState<NarrationNotice | null>(null)
+  const models = data.models?.models ?? []
+  const editor = useNarrationEditor({
+    workspaceId,
+    projectId,
+    models,
+    canWrite,
+    setNotice,
+    reloadTasks: data.reloadTasks,
+  })
+  return (
+    <div className={styles.page} data-testid="narration-workspace">
+      <NoticeBar notice={notice} />
+      <WorkspaceStatus loading={data.loading} error={data.error} />
+      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      <div className={styles.layout}>
+        <NarrationTaskList
+          tasks={data.tasks}
+          activeTaskId={editor.currentTask?.id ?? null}
+          canWrite={canWrite}
+          busy={editor.busy}
+          onNew={editor.startNew}
+          onOpen={editor.openTask}
+        />
+        <NarrationEditor
+          models={models}
+          libraries={data.libraries}
+          form={editor.form}
+          currentTask={editor.currentTask}
+          busy={editor.busy}
+          formError={editor.formError}
+          canWrite={canWrite}
+          onFieldChange={editor.setField}
+          onModelChange={editor.setModel}
+          onParameterChange={editor.setParameter}
+          onSave={editor.save}
+          onApplyLibrary={editor.applyLibrary}
+          onGenerate={editor.generate}
+        />
+      </div>
+    </div>
+  )
+}

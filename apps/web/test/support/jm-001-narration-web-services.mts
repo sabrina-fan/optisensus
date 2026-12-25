@@ -1,0 +1,212 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import type { Page } from '@playwright/test'
+import {
+  provisionTestSpace,
+  syntheticBatch,
+  type RolePasswords,
+  type TestSpace,
+} from '../../../../infrastructure/database/src/index.mts'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
+import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
+import {
+  freePort,
+  startOnFreePort,
+  startOnPort,
+  type RunningProcess,
+} from '../../../../tools/dev/services-harness.mts'
+import {
+  startAssetsPlatformStub,
+  type AssetsPlatformStub,
+} from '../../../api/test/support/assets-platform-stub.mts'
+import { startMp005Simulator, type Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
+import { startPlatformGateway, type PlatformGateway } from '../../../api/test/support/platform-gateway.mts'
+import {
+  adminToken,
+  apiEntry,
+  identity,
+  keyPair,
+  privatePem,
+  root,
+  sessionSecret,
+  webDir,
+  webEntry,
+} from './identity-fixtures.mts'
+import { prepareNarrationAccounts, type NarrationAccounts } from './jm-001-narration-web-fixtures.mts'
+import { permissionPasswords } from './permissions-web-fixtures.mts'
+
+export type NarrationWebServices = NarrationAccounts & {
+  apiBase: string
+  webBase: string
+  simulator: Mp005Simulator
+  password: string
+  apiOutput: () => string
+  close: () => Promise<void>
+}
+
+const screenshotDir = resolve(root, '.scratch/delivery/evidence/JM-001')
+
+function databaseName(): string {
+  return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
+}
+
+function apiEnv(port: number, space: TestSpace, platformUrl: string, webPort: number): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    ...space.runtimeEnv,
+    NODE_ENV: 'production',
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(port),
+    TC_PLATFORM_BASE_URL: platformUrl,
+    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
+    OPTISENSUS_SESSION_SECRET: sessionSecret,
+    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${webPort}`,
+    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
+    OPTISENSUS_SERVICE_JWT_KEY_ID: identity.keyId,
+    OPTISENSUS_SERVICE_JWT_ISSUER: identity.issuer,
+    OPTISENSUS_SERVICE_JWT_AUDIENCE: identity.audience,
+    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identity.clientId,
+    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_SERVICE_JWT_TENANT_ID: identity.tenantId,
+    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identity.ownerNamespace,
+    OPTISENSUS_SERVICE_JWT_SCOPE: identity.scope,
+    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+  }
+}
+
+function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    NODE_ENV: 'production',
+    NEXT_TELEMETRY_DISABLED: '1',
+    OPTISENSUS_WEB_HOST: '127.0.0.1',
+    OPTISENSUS_WEB_PORT: String(port),
+    OPTISENSUS_API_BASE_URL: apiBase,
+    OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${port}`,
+  }
+}
+
+type Started = { process: RunningProcess; base: string }
+
+async function startApi(space: TestSpace, platformUrl: string, webPort: number): Promise<Started> {
+  const started = await startOnFreePort({
+    args: [apiEntry],
+    cwd: root,
+    env: (port) => apiEnv(port, space, platformUrl, webPort),
+    health: (port) => `http://127.0.0.1:${port}/health`,
+    label: 'JM-001 业务 API',
+  })
+  return { process: started.running, base: `http://127.0.0.1:${started.port}` }
+}
+
+async function startWeb(webPort: number, apiBase: string): Promise<Started> {
+  const running = await startOnPort(webPort, {
+    args: [webEntry],
+    cwd: webDir,
+    env: (port) => webEnv(port, apiBase),
+    health: (port) => `http://127.0.0.1:${port}/api/health`,
+    label: 'JM-001 Web',
+  })
+  return { process: running, base: `http://127.0.0.1:${webPort}` }
+}
+
+type CleanupParts = {
+  web?: Started | undefined
+  api?: Started | undefined
+  gateway?: PlatformGateway | undefined
+  simulator?: Mp005Simulator | undefined
+  assets?: AssetsPlatformStub | undefined
+  container?: TestPostgres | undefined
+}
+
+async function cleanup(parts: CleanupParts): Promise<void> {
+  await parts.web?.process.stop().catch(() => undefined)
+  await parts.api?.process.stop().catch(() => undefined)
+  await parts.gateway?.close().catch(() => undefined)
+  await parts.simulator?.close().catch(() => undefined)
+  await parts.assets?.close().catch(() => undefined)
+  await parts.container?.stop().catch(() => undefined)
+}
+
+async function startModelPlatform(): Promise<{
+  assets: AssetsPlatformStub
+  simulator: Mp005Simulator
+  gateway: PlatformGateway
+}> {
+  const assets = await startAssetsPlatformStub({
+    ...identity,
+    environment: identity.environment ?? 'test',
+    publicKey: keyPair.publicKey,
+    partSizeBytes: 8,
+  })
+  const simulator = await startMp005Simulator({
+    clientId: identity.clientId,
+    tenantId: identity.tenantId,
+    environment: identity.environment ?? 'test',
+    keyId: identity.keyId,
+    issuer: identity.issuer,
+    audience: identity.audience,
+    publicKey: keyPair.publicKey,
+    baseScope: identity.scope,
+  })
+  const gateway = await startPlatformGateway({
+    routes: [{ prefix: '/v1/models/', target: simulator.url }],
+    fallback: assets.url,
+  })
+  return { assets, simulator, gateway }
+}
+
+export async function startNarrationWebServices(): Promise<NarrationWebServices> {
+  await mkdir(screenshotDir, { recursive: true })
+  const { assets, simulator, gateway } = await startModelPlatform()
+  simulator.setCapabilityExtra({
+    secret: 'SYNTHETIC_JM_CAPABILITY_SECRET',
+    apiKey: 'SYNTHETIC_JM_API_KEY_MARKER',
+    token: 'SYNTHETIC_JM_TOKEN_MARKER',
+  })
+  const container = await startTestPostgres()
+  let api: Started | undefined
+  let web: Started | undefined
+  try {
+    const passwords: RolePasswords = createRolePasswords()
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: databaseName(),
+      passwords,
+      batch: syntheticBatch('jm001web'),
+    })
+    const webPort = await freePort()
+    api = await startApi(space, gateway.url, webPort)
+    web = await startWeb(webPort, api.base)
+    const owner = await prepareNarrationAccounts(api.base, simulator)
+    let closed = false
+    const apiProcess = api.process
+    return {
+      apiBase: api.base,
+      webBase: web.base,
+      simulator,
+      ...owner,
+      password: permissionPasswords.changed,
+      apiOutput: () => apiProcess.output(),
+      close: async () => {
+        if (closed) return
+        closed = true
+        simulator.setCapabilityExtra(undefined)
+        await cleanup({ web, api, gateway, simulator, assets, container })
+      },
+    }
+  } catch (error) {
+    await cleanup({ web, api, gateway, simulator, assets, container })
+    throw error
+  }
+}
+
+export async function narrationWebScreenshot(page: Page, name: string): Promise<void> {
+  await mkdir(screenshotDir, { recursive: true })
+  await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
+}

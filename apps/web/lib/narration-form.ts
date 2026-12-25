@@ -1,0 +1,183 @@
+import {
+  buildMemberParameters,
+  initialMemberValues,
+  type ModelCapability,
+  type ModelParameterField,
+} from './model-settings-model.ts'
+import type { JmTask, NarrationTaskCore } from './narration-types.ts'
+
+export type NarrationForm = {
+  name: string
+  script: string
+  scene: string
+  speed: string
+  budget: string
+  libraryId: string
+  modelProfileKey: string
+  parameterValues: Record<string, string | boolean>
+}
+
+export type NarrationSnapshot = {
+  modelProfileKey: string
+  modelParameters: Record<string, unknown>
+}
+
+export type NarrationFormResult<T> = { ok: true; value: T } | { ok: false; message: string }
+
+export function emptyNarrationForm(): NarrationForm {
+  return {
+    name: '',
+    script: '',
+    scene: '',
+    speed: '1',
+    budget: '100',
+    libraryId: '',
+    modelProfileKey: '',
+    parameterValues: {},
+  }
+}
+
+function valuesFromStored(
+  fields: Record<string, ModelParameterField>,
+  stored: Record<string, unknown>,
+): Record<string, string | boolean> {
+  const values = initialMemberValues(fields)
+  for (const [name, field] of Object.entries(fields)) {
+    if (!Object.hasOwn(stored, name)) continue
+    const raw = stored[name]
+    if (field.type === 'boolean' && typeof raw === 'boolean') values[name] = raw
+    else if (typeof raw === 'string') values[name] = raw
+    else if (typeof raw === 'number' && Number.isFinite(raw)) values[name] = String(raw)
+  }
+  return values
+}
+
+export function selectedModelOf(
+  models: readonly ModelCapability[],
+  profileKey: string,
+): ModelCapability | undefined {
+  return profileKey.length === 0 ? undefined : models.find((model) => model.profileKey === profileKey)
+}
+
+export function formFromTask(task: JmTask, models: readonly ModelCapability[]): NarrationForm {
+  const model = selectedModelOf(models, task.modelProfileKey ?? '')
+  return {
+    name: task.name,
+    script: task.script,
+    scene: task.scene,
+    speed: String(task.speed),
+    budget: String(task.budget),
+    libraryId: task.libraryId ?? '',
+    modelProfileKey: task.modelProfileKey ?? '',
+    parameterValues: model ? valuesFromStored(model.parameters, task.modelParameters) : {},
+  }
+}
+
+export function selectModelInForm(
+  form: NarrationForm,
+  profileKey: string,
+  models: readonly ModelCapability[],
+): NarrationForm {
+  const model = selectedModelOf(models, profileKey)
+  return {
+    ...form,
+    modelProfileKey: profileKey,
+    parameterValues: model ? initialMemberValues(model.parameters) : {},
+  }
+}
+
+export function snapshotOfTask(task: JmTask | null): NarrationSnapshot | undefined {
+  if (!task || task.modelProfileKey === null || task.modelConfigVersion === null) return undefined
+  return { modelProfileKey: task.modelProfileKey, modelParameters: task.modelParameters }
+}
+
+type Basics = { name: string; script: string; scene: string; speed: number; budget: number }
+
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0
+    if (code < 0x20 || code === 0x7f) return true
+  }
+  return false
+}
+
+function parseTaskName(raw: string): NarrationFormResult<string> {
+  const name = raw.trim()
+  if (name.length === 0) return { ok: false, message: '请填写任务名称' }
+  if (name.length > 80) return { ok: false, message: '任务名称不能超过 80 个字符' }
+  if (hasControlCharacter(name)) return { ok: false, message: '任务名称不能包含控制字符' }
+  return { ok: true, value: name }
+}
+
+function parseNumericField(
+  raw: string,
+  emptyMessage: string,
+  invalidMessage: string,
+  positive: boolean,
+): NarrationFormResult<number> {
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return { ok: false, message: emptyMessage }
+  const value = Number(trimmed)
+  if (!Number.isFinite(value) || (positive ? value <= 0 : value < 0)) {
+    return { ok: false, message: invalidMessage }
+  }
+  return { ok: true, value }
+}
+
+function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
+  const name = parseTaskName(form.name)
+  if (!name.ok) return name
+  if (form.script.length > 200_000) return { ok: false, message: '口播文案不能超过 200000 个字符' }
+  if (form.scene.length > 20_000) return { ok: false, message: '场景描述不能超过 20000 个字符' }
+  const speed = parseNumericField(form.speed, '请填写语速', '语速必须为大于 0 的数字', true)
+  if (!speed.ok) return speed
+  const budget = parseNumericField(form.budget, '请填写预算', '预算必须为不小于 0 的数字', false)
+  if (!budget.ok) return budget
+  return {
+    ok: true,
+    value: {
+      name: name.value,
+      script: form.script,
+      scene: form.scene,
+      speed: speed.value,
+      budget: budget.value,
+    },
+  }
+}
+
+function parseSelection(
+  form: NarrationForm,
+  model: ModelCapability | undefined,
+  snapshot: NarrationSnapshot | undefined,
+): NarrationFormResult<Pick<NarrationTaskCore, 'modelProfileKey' | 'modelParameters'>> {
+  if (form.modelProfileKey.length === 0) {
+    return { ok: true, value: { modelProfileKey: null, modelParameters: {} } }
+  }
+  if (model) {
+    const parameters = buildMemberParameters(model.parameters, form.parameterValues)
+    if (!parameters.ok) return parameters
+    return {
+      ok: true,
+      value: { modelProfileKey: model.profileKey, modelParameters: parameters.value },
+    }
+  }
+  if (snapshot && snapshot.modelProfileKey === form.modelProfileKey) {
+    return {
+      ok: true,
+      value: { modelProfileKey: snapshot.modelProfileKey, modelParameters: snapshot.modelParameters },
+    }
+  }
+  return { ok: false, message: '所选模型已不在平台可用配置中，请重新选择' }
+}
+
+export function buildNarrationPayload(
+  form: NarrationForm,
+  model: ModelCapability | undefined,
+  snapshot?: NarrationSnapshot,
+): NarrationFormResult<NarrationTaskCore> {
+  const basics = parseBasics(form)
+  if (!basics.ok) return basics
+  const selection = parseSelection(form, model, snapshot)
+  if (!selection.ok) return selection
+  return { ok: true, value: { ...basics.value, ...selection.value } }
+}

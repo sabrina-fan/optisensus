@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -9,6 +10,7 @@ import { runApplyScenario, runAuthorizationScenario } from './support/jm-http-ap
 import { runDefaultAutoApplyScenario } from './support/jm-http-default-scenarios.mts'
 import { runCopyIsolationScenario } from './support/jm-http-copy-scenarios.mts'
 import { runAccessIsolationScenario } from './support/jm-http-access-scenarios.mts'
+import { runNarrationScenario } from './support/jm-http-narration-scenarios.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -16,6 +18,7 @@ before(async () => {
   env = await startApiHttpTestEnvironment({
     batch: 'jm',
     label: '即梦素材库 API',
+    models: true,
   })
 })
 
@@ -71,4 +74,9 @@ test('库替换、删除与恢复后已有副本和新增引用分别隔离', as
 
 test('认证、跨工作台跨项目、只读角色、非即梦工作台与身份字段篡改均被拒绝', async () => {
   await runAccessIsolationScenario(jmContext())
+})
+
+test('授权模型与预算查询脱敏、任务草稿编辑重开、生成前检查与拒绝保留草稿', async () => {
+  assert.ok(env.modelSimulator, '测试环境缺少模型模拟器')
+  await runNarrationScenario(jmContext(), env.modelSimulator)
 })

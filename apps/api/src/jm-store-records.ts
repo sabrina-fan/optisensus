@@ -1,6 +1,8 @@
 import { JM_WORKBENCH, type JmLibraryStatus } from './jm/types.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
 import { storedSegments } from './jm/segments.js'
+import { storedModelParameters } from './jm/task-policy.js'
+import { MP005_PATTERNS } from './mp-005-contract-base.js'
 import type {
   JmHoldOutboxRecord,
   JmLibraryAssetRecord,
@@ -28,6 +30,14 @@ function optionalText(row: Row, key: string): string | null {
 
 function numberValue(row: Row, key: string): number {
   const value = row[key]
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'bigint') return Number(value)
+  throw new Error(`JM 记录字段 ${key} 损坏`)
+}
+
+function optionalNumber(row: Row, key: string): number | null {
+  const value = row[key]
+  if (value === null || value === undefined) return null
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (typeof value === 'bigint') return Number(value)
   throw new Error(`JM 记录字段 ${key} 损坏`)
@@ -133,9 +143,27 @@ export function toJmLibrarySettingRecord(row: Row): JmLibrarySettingRecord {
   }
 }
 
+function storedModelSelection(row: Row): {
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmTaskRecord['modelParameters']
+} {
+  const key = optionalText(row, 'modelProfileKey')
+  const parsedVersion = optionalNumber(row, 'modelConfigVersion')
+  if ((key === null) !== (parsedVersion === null)) throw new Error('JM 任务模型选择损坏')
+  if (key !== null && !MP005_PATTERNS.profileKey.test(key)) throw new Error('JM 任务模型键损坏')
+  if (parsedVersion !== null && (!Number.isSafeInteger(parsedVersion) || parsedVersion < 1)) {
+    throw new Error('JM 任务模型版本损坏')
+  }
+  const parameters = storedModelParameters(row.modelParameters)
+  if (key === null && Object.keys(parameters).length > 0) throw new Error('JM 任务模型参数损坏')
+  return { modelProfileKey: key, modelConfigVersion: parsedVersion, modelParameters: parameters }
+}
+
 export function toJmTaskRecord(row: Row): JmTaskRecord {
   const kind = row.kind
   if (!isJmPurpose(kind)) throw new Error('JM 任务类型损坏')
+  const selection = storedModelSelection(row)
   return {
     id: text(row, 'id'),
     workspaceId: text(row, 'workspaceId'),
@@ -145,6 +173,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     name: text(row, 'name'),
     kind,
     script: text(row, 'script'),
+    scene: text(row, 'scene'),
     speed: numberValue(row, 'speed'),
     budget: numberValue(row, 'budget'),
     spent: numberValue(row, 'spent'),
@@ -152,6 +181,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     libraryId: optionalText(row, 'libraryId'),
     libraryName: optionalText(row, 'libraryName'),
     materialRevision: optionalText(row, 'materialRevision'),
+    ...selection,
     createdByUserId: text(row, 'createdByUserId'),
     version: numberValue(row, 'version'),
     createdAt: dateValue(row, 'createdAt'),

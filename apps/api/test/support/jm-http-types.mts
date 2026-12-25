@@ -42,6 +42,7 @@ export type JmTaskView = {
   name: string
   kind: string
   script: string
+  scene: string
   speed: number
   budget: number
   spent: number
@@ -49,10 +50,96 @@ export type JmTaskView = {
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: Record<string, unknown>
   media: { person: JmTaskMediaView | null; voice: JmTaskMediaView | null }
   version: number
   createdAt: string
   updatedAt: string
+}
+
+export type JmTaskSummaryView = {
+  id: string
+  projectId: string
+  name: string
+  kind: string
+  scriptLength: number
+  sceneLength: number
+  speed: number
+  budget: number
+  spent: number
+  version: number
+  libraryId: string | null
+  libraryName: string | null
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  media: { person: boolean; voice: boolean }
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmModelParameterField = {
+  type: 'string' | 'number' | 'integer' | 'boolean' | 'enum'
+  required: boolean
+  default?: unknown
+  min?: number
+  max?: number
+  minLength?: number
+  maxLength?: number
+  enum?: string[]
+}
+
+export type JmModelView = {
+  profileKey: string
+  purpose: string
+  displayName: string
+  provider: string
+  modelId: string
+  capabilities: string[]
+  configVersion: number
+  parameters: Record<string, JmModelParameterField>
+  rateLimit: { maxRequests: number; windowMs: number } | null
+  available: boolean
+  unavailableReason: string | null
+  authorization: { state: 'active' | 'revoked'; authorized: boolean; expiresAt: string | null }
+}
+
+export type JmBudgetAccountView = {
+  model: string
+  unit: string
+  limitAmount: number
+  reservedAmount: number
+  settledAmount: number
+  reversedAmount: number
+  availableAmount: number
+  version: number
+  updatedAt: string
+}
+
+export type JmBudgetView = {
+  totals: {
+    limitAmount: number
+    reservedAmount: number
+    settledAmount: number
+    reversedAmount: number
+    availableAmount: number
+  }
+  accounts: JmBudgetAccountView[]
+}
+
+export type JmModelsView = {
+  purpose: string
+  models: JmModelView[]
+  budget: JmBudgetView
+}
+
+export type JmGenerateView = {
+  status: 'ok'
+  ready: boolean
+  task: JmTaskView
+  model: JmModelView
+  message: string
 }
 
 export type JmUploadView = {

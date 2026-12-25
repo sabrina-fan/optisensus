@@ -1,0 +1,259 @@
+import { isIdentifier } from '../access-policy.ts'
+import { MP005_PATTERNS, isJsonValue, isRecord } from '../mp-005-contract-base.ts'
+import { parseSegments } from './segments.ts'
+import {
+  checkAllowed,
+  failure,
+  hasControlCharacter,
+  isJmPurpose,
+  JM_MAX_MODEL_PARAMETERS_BYTES,
+  JM_MAX_NAME_LENGTH,
+  JM_MAX_SCENE_LENGTH,
+  JM_MAX_SCRIPT_LENGTH,
+  recordOf,
+  type JmParsed,
+} from './values.ts'
+import type { JmJsonObject, JmPurpose, JmSegment } from './types.ts'
+
+const MODEL_PARAMETER_KEY_LIMIT = 32
+
+function validTaskName(raw: unknown): raw is string {
+  return (
+    typeof raw === 'string' &&
+    !hasControlCharacter(raw) &&
+    raw.trim().length > 0 &&
+    raw.trim().length <= JM_MAX_NAME_LENGTH
+  )
+}
+
+function validNumber(raw: unknown, minimum: number): raw is number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= minimum
+}
+
+function validScript(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.length <= JM_MAX_SCRIPT_LENGTH
+}
+
+function validScene(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.length <= JM_MAX_SCENE_LENGTH
+}
+
+function validSpent(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0
+}
+
+function validExpectedVersion(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 1
+}
+
+function jsonBytes(value: unknown): number {
+  try {
+    return Buffer.byteLength(JSON.stringify(value), 'utf8')
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+function parseModelParametersValue(raw: unknown): JmJsonObject | undefined {
+  if (!isRecord(raw) || !isJsonValue(raw)) return undefined
+  const keys = Object.keys(raw)
+  if (keys.length > MODEL_PARAMETER_KEY_LIMIT) return undefined
+  if (keys.some((key) => !MP005_PATTERNS.parameterName.test(key))) return undefined
+  if (jsonBytes(raw) > JM_MAX_MODEL_PARAMETERS_BYTES) return undefined
+  return raw as JmJsonObject
+}
+
+export function storedModelParameters(value: unknown): JmJsonObject {
+  const parsed = parseModelParametersValue(value)
+  if (!parsed) throw new Error('JM 任务模型参数损坏')
+  return parsed
+}
+
+type ModelSelectionFields = {
+  modelProfileKey: string | null
+  modelParameters: JmJsonObject
+}
+
+function parseModelProfileKey(raw: unknown): JmParsed<string | null> {
+  if (raw === undefined || raw === null || raw === '') return { ok: true, value: null }
+  if (typeof raw !== 'string' || !MP005_PATTERNS.profileKey.test(raw)) return failure()
+  return { ok: true, value: raw }
+}
+
+function parseModelSelection(record: Record<string, unknown>): JmParsed<ModelSelectionFields> {
+  const key = parseModelProfileKey(record.modelProfileKey)
+  if (!key.ok) return key
+  const rawParameters = record.modelParameters === undefined ? {} : record.modelParameters
+  const parameters = parseModelParametersValue(rawParameters)
+  if (!parameters) {
+    return failure(false, 'JM_MODEL_PARAMETERS_INVALID', '模型参数必须是符合限制的 JSON 对象')
+  }
+  if (key.value === null && Object.keys(parameters).length > 0) {
+    return failure(false, 'JM_MODEL_PARAMETERS_INVALID', '未选择模型时不能设置模型参数')
+  }
+  return { ok: true, value: { modelProfileKey: key.value, modelParameters: parameters } }
+}
+
+function validTaskBodyBasics(record: Record<string, unknown>): boolean {
+  return (
+    validTaskName(record.name) &&
+    isJmPurpose(record.kind) &&
+    validScript(record.script) &&
+    (record.scene === undefined || validScene(record.scene)) &&
+    validNumber(record.speed, Number.MIN_VALUE) &&
+    validNumber(record.budget, 0) &&
+    (record.spent === undefined || validSpent(record.spent))
+  )
+}
+
+export type CreateTaskInput = {
+  name: string
+  kind: JmPurpose
+  script: string
+  scene: string
+  speed: number
+  budget: number
+  spent: number
+  segments: JmSegment[]
+  modelProfileKey: string | null
+  modelParameters: JmJsonObject
+}
+
+const createTaskKeys = [
+  'name',
+  'kind',
+  'script',
+  'scene',
+  'speed',
+  'budget',
+  'segments',
+  'spent',
+  'modelProfileKey',
+  'modelParameters',
+]
+
+export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, createTaskKeys)
+  if (!shape.ok) return failure(shape.tampered)
+  if (!validTaskBodyBasics(record)) return failure()
+  const segments = parseSegments(record.segments)
+  if (!segments.ok) return segments
+  const selection = parseModelSelection(record)
+  if (!selection.ok) return selection
+  return {
+    ok: true,
+    value: {
+      name: (record.name as string).trim(),
+      kind: record.kind as JmPurpose,
+      script: record.script as string,
+      scene: record.scene === undefined ? '' : (record.scene as string),
+      speed: record.speed as number,
+      budget: record.budget as number,
+      spent: record.spent === undefined ? 0 : (record.spent as number),
+      segments: segments.value,
+      modelProfileKey: selection.value.modelProfileKey,
+      modelParameters: selection.value.modelParameters,
+    },
+  }
+}
+
+export type UpdateTaskInput = {
+  name: string
+  script: string
+  scene: string
+  speed: number
+  budget: number
+  expectedVersion: number
+  modelProfileKey?: string | null
+  modelParameters?: JmJsonObject
+}
+
+const updateTaskKeys = [
+  'name',
+  'script',
+  'scene',
+  'speed',
+  'budget',
+  'expectedVersion',
+  'modelProfileKey',
+  'modelParameters',
+]
+
+function parseUpdateSelection(
+  record: Record<string, unknown>,
+): JmParsed<Pick<UpdateTaskInput, 'modelProfileKey' | 'modelParameters'>> {
+  const hasKey = Object.hasOwn(record, 'modelProfileKey')
+  const hasParameters = Object.hasOwn(record, 'modelParameters')
+  if (!hasKey && !hasParameters) return { ok: true, value: {} }
+  if (hasKey) {
+    const selection = parseModelSelection(record)
+    if (!selection.ok) return selection
+    return {
+      ok: true,
+      value: {
+        modelProfileKey: selection.value.modelProfileKey,
+        modelParameters: selection.value.modelParameters,
+      },
+    }
+  }
+  const parameters = parseModelParametersValue(record.modelParameters)
+  if (!parameters) {
+    return failure(false, 'JM_MODEL_PARAMETERS_INVALID', '模型参数必须是符合限制的 JSON 对象')
+  }
+  return { ok: true, value: { modelParameters: parameters } }
+}
+
+function validUpdateTaskBasics(record: Record<string, unknown>): boolean {
+  return (
+    validTaskName(record.name) &&
+    validScript(record.script) &&
+    (record.scene === undefined || validScene(record.scene)) &&
+    validNumber(record.speed, Number.MIN_VALUE) &&
+    validNumber(record.budget, 0) &&
+    validExpectedVersion(record.expectedVersion)
+  )
+}
+
+export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, updateTaskKeys)
+  if (!shape.ok) return failure(shape.tampered)
+  if (!validUpdateTaskBasics(record)) return failure()
+  const selection = parseUpdateSelection(record)
+  if (!selection.ok) return selection
+  return {
+    ok: true,
+    value: {
+      name: (record.name as string).trim(),
+      script: record.script as string,
+      scene: record.scene === undefined ? '' : (record.scene as string),
+      speed: record.speed as number,
+      budget: record.budget as number,
+      expectedVersion: record.expectedVersion as number,
+      ...selection.value,
+    },
+  }
+}
+
+export type GenerateTaskInput = { expectedVersion: number }
+
+export function parseGenerateTaskBody(body: unknown): JmParsed<GenerateTaskInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['expectedVersion'])
+  if (!shape.ok) return failure(shape.tampered)
+  if (!validExpectedVersion(record.expectedVersion)) return failure()
+  return { ok: true, value: { expectedVersion: record.expectedVersion } }
+}
+
+export function parseApplyLibraryBody(body: unknown): JmParsed<string> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['libraryId'])
+  if (!shape.ok) return failure(shape.tampered)
+  if (!isIdentifier(record.libraryId)) return failure()
+  return { ok: true, value: record.libraryId }
+}

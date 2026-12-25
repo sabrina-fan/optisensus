@@ -15,12 +15,14 @@ import { evaluateAuthorization } from './policy.js'
 import { isTaskLocked } from './segments.js'
 import {
   taskMediaHolderId,
+  type JmJsonObject,
   type JmLibraryRecord,
   type JmPurpose,
   type JmSegment,
   type JmTaskMediaRecord,
   type JmTaskRecord,
 } from './types.js'
+import { taskSummaryView, type JmTaskSummaryView } from './views.js'
 
 export type AppliedTaskResult = {
   task: JmTaskRecord
@@ -33,10 +35,26 @@ export type CreateTaskOpInput = {
   name: string
   kind: JmPurpose
   script: string
+  scene: string
   speed: number
   budget: number
   spent: number
   segments: JmSegment[]
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmJsonObject
+}
+
+export type UpdateTaskOpInput = {
+  expectedVersion: number
+  name: string
+  script: string
+  scene: string
+  speed: number
+  budget: number
+  modelProfileKey: string | null
+  modelConfigVersion: number | null
+  modelParameters: JmJsonObject
 }
 
 type AcquiredHold = { versionId: string; holderId: string }
@@ -52,13 +70,56 @@ export async function createTaskRecord(
     name: input.name,
     kind: input.kind,
     script: input.script,
+    scene: input.scene,
     speed: input.speed,
     budget: input.budget,
     spent: input.spent,
     segments: input.segments,
+    modelProfileKey: input.modelProfileKey,
+    modelConfigVersion: input.modelConfigVersion,
+    modelParameters: input.modelParameters,
     createdByUserId: context.userId,
     now: deps.now(),
   })
+}
+
+export async function listTaskSummaries(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+): Promise<JmTaskSummaryView[]> {
+  const tasks = await deps.store.tasksFor(context.scope)
+  const media = await deps.store.taskMediaForProject(context.scope)
+  const byTask = new Map<string, JmTaskMediaRecord[]>()
+  for (const entry of media) {
+    const list = byTask.get(entry.taskId)
+    if (list) list.push(entry)
+    else byTask.set(entry.taskId, [entry])
+  }
+  return tasks.map((task) => taskSummaryView(task, byTask.get(task.id) ?? []))
+}
+
+export async function updateTaskRecord(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: UpdateTaskOpInput,
+): Promise<AppliedTaskResult> {
+  const updated = await deps.store.updateTask({
+    taskId: task.id,
+    expectedVersion: input.expectedVersion,
+    scope: context.scope,
+    name: input.name,
+    script: input.script,
+    scene: input.scene,
+    speed: input.speed,
+    budget: input.budget,
+    modelProfileKey: input.modelProfileKey,
+    modelConfigVersion: input.modelConfigVersion,
+    modelParameters: input.modelParameters,
+    now: deps.now(),
+  })
+  const media = await deps.store.taskMediaFor(updated.id, context.scope)
+  return { task: updated, media }
 }
 
 export async function readTaskRecord(

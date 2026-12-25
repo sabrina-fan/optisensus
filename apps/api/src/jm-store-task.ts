@@ -8,6 +8,7 @@ import type {
   JmApplyLibraryTaskInput,
   JmCreateTaskStoreInput,
   JmProjectScope,
+  JmUpdateTaskStoreInput,
 } from './jm-store-types.js'
 import { taskMediaHolderId, type JmTaskMediaRecord, type JmTaskRecord } from './jm/types.js'
 
@@ -132,7 +133,7 @@ async function applyLibraryTransaction(
   }
 }
 
-export function taskStoreOperations(client: ConnectedBusinessClient) {
+function taskCreateOperations(client: ConnectedBusinessClient) {
   return {
     async createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord> {
       const created = await client.jmTask.create({
@@ -142,6 +143,7 @@ export function taskStoreOperations(client: ConnectedBusinessClient) {
           name: input.name,
           kind: input.kind,
           script: input.script,
+          scene: input.scene,
           speed: input.speed,
           budget: input.budget,
           spent: input.spent,
@@ -149,6 +151,9 @@ export function taskStoreOperations(client: ConnectedBusinessClient) {
           libraryId: null,
           libraryName: null,
           materialRevision: null,
+          modelProfileKey: input.modelProfileKey,
+          modelConfigVersion: input.modelConfigVersion,
+          modelParameters: input.modelParameters,
           createdByUserId: input.createdByUserId,
           version: 1,
           createdAt: input.now,
@@ -161,12 +166,57 @@ export function taskStoreOperations(client: ConnectedBusinessClient) {
       const row = await client.jmTask.findFirst({ where: { id: taskId, ...scope } })
       return row ? toJmTaskRecord(row) : null
     },
+    async tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]> {
+      const rows = await client.jmTask.findMany({
+        where: { ...scope },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      })
+      return rows.map(toJmTaskRecord)
+    },
     async taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]> {
       const rows = await client.jmTaskMedia.findMany({
         where: { taskId, ...scope },
         orderBy: [{ role: 'asc' }, { id: 'asc' }],
       })
       return rows.map(toJmTaskMediaRecord)
+    },
+    async taskMediaForProject(scope: JmProjectScope): Promise<JmTaskMediaRecord[]> {
+      const rows = await client.jmTaskMedia.findMany({
+        where: { ...scope },
+        orderBy: [{ taskId: 'asc' }, { role: 'asc' }, { id: 'asc' }],
+      })
+      return rows.map(toJmTaskMediaRecord)
+    },
+  }
+}
+
+function taskEditOperations(client: ConnectedBusinessClient) {
+  return {
+    async updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord> {
+      const updated = await client.jmTask.updateMany({
+        where: { id: input.taskId, ...input.scope, version: input.expectedVersion },
+        data: {
+          name: input.name,
+          script: input.script,
+          scene: input.scene,
+          speed: input.speed,
+          budget: input.budget,
+          modelProfileKey: input.modelProfileKey,
+          modelConfigVersion: input.modelConfigVersion,
+          modelParameters: input.modelParameters,
+          version: { increment: 1 },
+          updatedAt: input.now,
+        },
+      })
+      if (updated.count !== 1) {
+        const existing = await client.jmTask.findFirst({
+          where: { id: input.taskId, ...input.scope },
+          select: { id: true },
+        })
+        throw new JmStoreConflictError(existing ? 'task_conflict' : 'task_not_found')
+      }
+      const row = await client.jmTask.findFirst({ where: { id: input.taskId, ...input.scope } })
+      return toJmTaskRecord(requiredRow(row))
     },
     async applyLibraryToTask(
       input: JmApplyLibraryTaskInput,
@@ -179,4 +229,8 @@ export function taskStoreOperations(client: ConnectedBusinessClient) {
       }
     },
   }
+}
+
+export function taskStoreOperations(client: ConnectedBusinessClient) {
+  return { ...taskCreateOperations(client), ...taskEditOperations(client) }
 }

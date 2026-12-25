@@ -1,0 +1,183 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { AccessDatabaseService } from './access-database.service.js'
+import { AccessGuard } from './access-guard.js'
+import { IdentityService } from './identity.service.js'
+import { JmDatabaseService } from './jm-database.service.js'
+import { JmError, JmStoreConflictError, jmFailureStatus, storeConflictAsJmError } from './jm/errors.js'
+import type { JmOperationDeps, JmProjectContext, JmScopeContext } from './jm/ops-shared.js'
+import type { JmAllowedProjects } from './jm/types.js'
+import { ModelGatewayClient } from './model-gateway.client.js'
+import { platformTraceId } from './mp-005-contract.js'
+import { currentTraceId } from './observability-context.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { TaskDatabaseService } from './task-database.service.js'
+import { WorkbenchAccessService } from './workbench-access.service.js'
+
+export type JmLibraryRoute = {
+  workspaceId: string
+  workbench: string
+  cookieHeader: string | undefined
+}
+
+export type JmProjectRoute = JmLibraryRoute & { projectId: string }
+
+@Injectable()
+export class JmAccess {
+  private readonly guard = new AccessGuard()
+
+  constructor(
+    @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
+    @Inject(AccessDatabaseService) private readonly access: AccessDatabaseService,
+    @Inject(JmDatabaseService) private readonly database: JmDatabaseService,
+    @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
+  ) {}
+
+  private async deps(): Promise<JmOperationDeps> {
+    const platform = resolveApiConfig(process.env).platform
+    const tokenConfig = this.identity.serviceJwtConfig()
+    return {
+      store: await this.database.store(),
+      platform: new PlatformAssetsClient(platform, tokenConfig),
+      models: new ModelGatewayClient(platform, tokenConfig),
+      budget: () => this.tasks.store(),
+      traceId: platformTraceId(currentTraceId()),
+      now: () => new Date(),
+    }
+  }
+
+  private async runGuarded<T>(
+    action: string,
+    fields: Record<string, unknown>,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await operation()
+    } catch (error) {
+      if (error instanceof JmError) return this.denyJm(action, fields, error)
+      if (error instanceof JmStoreConflictError) {
+        return this.denyJm(action, fields, storeConflictAsJmError(error))
+      }
+      throw error
+    }
+  }
+
+  private denyJm(action: string, fields: Record<string, unknown>, error: JmError): never {
+    return this.guard.deny(
+      action,
+      error.reason,
+      { ...fields, code: error.code },
+      { code: error.code, message: error.message, status: jmFailureStatus(error.code) },
+    )
+  }
+
+  async withLibraryScope<T>(
+    route: JmLibraryRoute,
+    action: string,
+    writable: boolean,
+    operation: (context: JmScopeContext, deps: JmOperationDeps) => Promise<T>,
+  ): Promise<T> {
+    const authorized = await this.workbench.authorizeScope(
+      route.workspaceId,
+      route.workbench,
+      route.cookieHeader,
+      action,
+      writable,
+    )
+    const fields = {
+      userId: authorized.userId,
+      workspaceId: authorized.workspaceId,
+      workbench: authorized.workbench,
+    }
+    if (authorized.workbench !== 'jm') {
+      return this.guard.deny(action, 'workbench_forbidden', fields, {
+        code: 'JM_WORKBENCH_FORBIDDEN',
+        message: '仅即梦工作台支持素材库',
+        status: 403,
+      })
+    }
+    const context: JmScopeContext = {
+      userId: authorized.userId,
+      scope: {
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: 'jm',
+      },
+    }
+    return this.runGuarded(action, fields, async () => operation(context, await this.deps()))
+  }
+
+  async withProjectScope<T>(
+    route: JmProjectRoute,
+    action: string,
+    writable: boolean,
+    operation: (context: JmProjectContext, deps: JmOperationDeps) => Promise<T>,
+  ): Promise<T> {
+    const authorized = await this.workbench.authorizeProjectScope(
+      {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action,
+      },
+      writable,
+    )
+    const fields = {
+      userId: authorized.userId,
+      workspaceId: authorized.workspaceId,
+      workbench: authorized.workbench,
+      projectId: authorized.project.id,
+    }
+    if (authorized.workbench !== 'jm') {
+      return this.guard.deny(action, 'workbench_forbidden', fields, {
+        code: 'JM_WORKBENCH_FORBIDDEN',
+        message: '仅即梦工作台支持素材库',
+        status: 403,
+      })
+    }
+    const context: JmProjectContext = {
+      userId: authorized.userId,
+      scope: {
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: 'jm',
+        projectId: authorized.project.id,
+      },
+    }
+    return this.runGuarded(action, fields, async () => operation(context, await this.deps()))
+  }
+
+  audit(
+    action: string,
+    context: JmScopeContext | JmProjectContext,
+    extra: Record<string, unknown> = {},
+  ): void {
+    this.guard.log('jm.audit', {
+      outcome: 'ok',
+      action,
+      userId: context.userId,
+      workspaceId: context.scope.workspaceId,
+      workbench: context.scope.workbench,
+      ...('projectId' in context.scope ? { projectId: context.scope.projectId } : {}),
+      ...extra,
+    })
+  }
+
+  async assertAllowedProjects(context: JmScopeContext, allowed: JmAllowedProjects): Promise<void> {
+    if (allowed === 'all') return
+    const store = await this.access.store()
+    for (const projectId of allowed) {
+      const project = await store.projectFor(
+        context.scope.workspaceId,
+        context.scope.workbench,
+        context.scope.ownerNamespace,
+        projectId,
+      )
+      if (!project) {
+        throw new JmError('INVALID_JM_INPUT', '授权范围包含不存在或无权访问的项目', 'invalid_jm_input')
+      }
+    }
+  }
+}

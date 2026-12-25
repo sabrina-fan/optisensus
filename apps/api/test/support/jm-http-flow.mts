@@ -3,20 +3,34 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
 import { putPart, sha256Hex, splitParts } from './assets-http-flow.mts'
+import { assertJmSafe } from './jm-http-view-flow.mts'
 import type {
   JmAuthorizationInput,
   JmLibraryList,
   JmLibraryTrashView,
   JmLibraryView,
   JmReadGrantView,
-  JmTaskView,
   JmUploadRecordView,
   JmUploadView,
   UploadMediaInput,
 } from './jm-http-types.mts'
 
+export {
+  assertJmError,
+  assertJmSafe,
+  generateOf,
+  grantOf,
+  modelsOf,
+  taskOf,
+  tasksOf,
+} from './jm-http-view-flow.mts'
+
 export function jmLibraryPath(group: SyntheticGroup): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/jm/library`
+}
+
+export function jmModelsPath(group: SyntheticGroup): string {
+  return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/jm/models`
 }
 
 export function jmTaskPath(group: SyntheticGroup, projectId: string): string {
@@ -42,40 +56,10 @@ export function taskBody(overrides: Record<string, unknown> = {}): Record<string
   }
 }
 
-const hiddenJmFields = [
-  'ownerNamespace',
-  'owner_namespace',
-  'objectKey',
-  'object_key',
-  'storageKey',
-  'storage_key',
-  'bucketRoot',
-  'signingSecret',
-  'serviceJwt',
-  'Authorization',
-  'Bearer ',
-]
-
-export function assertJmSafe(
-  response: ApiResponse,
-  group: SyntheticGroup,
-  extra: readonly string[] = [],
-): void {
-  for (const field of hiddenJmFields) {
-    assert.ok(!response.text.includes(field), `响应不得包含内部字段 ${field}`)
-  }
-  for (const text of [group.namespace, group.workspaceId, group.account.userId, ...extra]) {
-    assert.ok(!response.text.includes(text), `响应不得泄露 ${text}`)
-  }
-  assert.ok(!/final\/[0-9a-f]{8,}/u.test(response.text), '响应不得包含内部对象路径')
-  assert.ok(!/parts\/[0-9a-f]{8,}/u.test(response.text), '响应不得包含分片对象路径')
-  assert.ok(!/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/u.test(response.text), '响应不得回显服务令牌')
-}
-
 export async function jmSend(
   ctx: PermissionContext,
   group: SyntheticGroup,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
 ): Promise<ApiResponse> {
@@ -203,6 +187,15 @@ export async function createTask(
   return jmSend(ctx, group, 'POST', jmTaskPath(group, projectId), body)
 }
 
+export async function listTasks(
+  ctx: PermissionContext,
+  group: SyntheticGroup,
+  project: ProjectIdentity | string,
+): Promise<ApiResponse> {
+  const projectId = typeof project === 'string' ? project : project.id
+  return jmSend(ctx, group, 'GET', jmTaskPath(group, projectId))
+}
+
 export async function getTask(
   ctx: PermissionContext,
   group: SyntheticGroup,
@@ -211,6 +204,32 @@ export async function getTask(
 ): Promise<ApiResponse> {
   const projectId = typeof project === 'string' ? project : project.id
   return jmSend(ctx, group, 'GET', `${jmTaskPath(group, projectId)}/${taskId}`)
+}
+
+export async function updateTask(
+  ctx: PermissionContext,
+  group: SyntheticGroup,
+  project: ProjectIdentity | string,
+  taskId: string,
+  body: unknown,
+): Promise<ApiResponse> {
+  const projectId = typeof project === 'string' ? project : project.id
+  return jmSend(ctx, group, 'PUT', `${jmTaskPath(group, projectId)}/${taskId}`, body)
+}
+
+export async function generateTask(
+  ctx: PermissionContext,
+  group: SyntheticGroup,
+  project: ProjectIdentity | string,
+  taskId: string,
+  body: unknown,
+): Promise<ApiResponse> {
+  const projectId = typeof project === 'string' ? project : project.id
+  return jmSend(ctx, group, 'POST', `${jmTaskPath(group, projectId)}/${taskId}/generate`, body)
+}
+
+export async function listModels(ctx: PermissionContext, group: SyntheticGroup): Promise<ApiResponse> {
+  return jmSend(ctx, group, 'GET', jmModelsPath(group))
 }
 
 export async function applyLibrary(
@@ -293,37 +312,6 @@ export function completedOf(
   assert.ok(body.library)
   assert.ok(body.upload)
   return { library: body.library, upload: body.upload }
-}
-
-export function taskOf(response: ApiResponse, status = 201): JmTaskView {
-  assert.equal(response.status, status, `任务响应异常: ${response.text}`)
-  const body = response.body as { status?: string; task?: JmTaskView }
-  assert.equal(body.status, 'ok')
-  assert.ok(body.task, '响应应包含 task')
-  return body.task
-}
-
-export function grantOf(response: ApiResponse, status = 200): JmReadGrantView {
-  assert.equal(response.status, status, `读取授权响应异常: ${response.text}`)
-  const body = response.body as { status?: string; grant?: JmReadGrantView }
-  assert.equal(body.status, 'ok')
-  assert.ok(body.grant, '响应应包含 grant')
-  return body.grant
-}
-
-export function assertJmError(
-  response: ApiResponse,
-  group: SyntheticGroup,
-  status: number,
-  code: string,
-): void {
-  assertJmSafe(response, group)
-  assert.equal(response.status, status, `错误响应状态不符: ${response.text}`)
-  const body = response.body as Record<string, unknown>
-  assert.deepEqual(Object.keys(body).sort(), ['code', 'message'])
-  assert.equal(body.code, code)
-  assert.equal(typeof body.message, 'string')
-  assert.ok(String(body.message).length > 0)
 }
 
 export async function putUploadParts(upload: JmUploadView, bytes: Buffer): Promise<void> {
