@@ -48,7 +48,7 @@ export function RemakeWorkspace({
       />
       <div className={styles.layout}>
         <RemakeWorkspaceSidebar state={state} />
-        <RemakeWorkspaceMain state={state} />
+        <RemakeWorkspaceMain state={state} workspaceId={workspaceId} />
       </div>
     </main>
   )

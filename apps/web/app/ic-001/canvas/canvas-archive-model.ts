@@ -6,11 +6,18 @@ import type {
   CanvasProjectSummary,
 } from '../../../lib/canvas-archive-types.ts'
 
+export type CanvasProjectOption = {
+  id: string
+  name: string
+  canWrite: boolean
+}
+
 export type CanvasWorkspaceOption = {
   id: string
   name: string
   role: string
   canWrite: boolean
+  projects?: readonly CanvasProjectOption[]
 }
 
 export type ImportStatus = {

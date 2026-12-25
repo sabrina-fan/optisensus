@@ -423,7 +423,7 @@ export function buildModeOutcome(
   parameters: Record<string, unknown> = {},
 ): SimModeOutcome | undefined {
   if (input.generation !== undefined) return generationOutcome(input, modelId, parameters)
-  if (input.depth !== undefined) return depthOutcome(modelId, input)
+  if (input.depth !== undefined) return depthOutcome(modelId, input, parameters)
   if (input.ocr !== undefined) return ocrOutcome(modelId, input)
   if (input.responseFormat !== undefined) return formatOutcome(modelId, input)
   if (input.tools !== undefined) return toolOutcome(modelId, input)

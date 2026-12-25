@@ -65,25 +65,108 @@ function baseFrame(index: number, interval: number): DepthRawFrame {
   }
 }
 
-function mutateFrame(frames: DepthRawFrame[], modelId: string): void {
-  if (modelId.includes('depth-missing')) frames.pop()
-  if (modelId.includes('depth-gap')) {
-    const second = frames[1]
-    if (second !== undefined) second.index = 0
-  }
-  if (modelId.includes('depth-order')) frames.reverse()
-  if (modelId.includes('depth-values') && frames[0] !== undefined) {
-    frames[0].depth = [1.2, 0.2, 0.3, 0.4]
-  }
-  if (modelId.includes('depth-dims') && frames[1] !== undefined) frames[1].width = 3
+function makeGap(frames: DepthRawFrame[]): void {
+  const second = frames[1]
+  if (second !== undefined) second.index = 0
 }
 
-function depthFrames(depth: Record<string, unknown>, modelId: string): DepthRawFrame[] {
+function makeInvalidValues(frames: DepthRawFrame[]): void {
+  const first = frames[0]
+  if (first !== undefined) first.depth = [1.2, 0.2, 0.3, 0.4]
+}
+
+function makeInvalidDims(frames: DepthRawFrame[]): void {
+  const second = frames[1]
+  if (second !== undefined) second.width = 3
+}
+
+function makeFlat(frames: DepthRawFrame[]): void {
+  for (const frame of frames) frame.depth = frame.depth.map(() => 0.05)
+}
+
+function mutateFrame(frames: DepthRawFrame[], modelId: string): void {
+  if (modelId.includes('depth-missing')) frames.pop()
+  if (modelId.includes('depth-gap')) makeGap(frames)
+  if (modelId.includes('depth-order')) frames.reverse()
+  if (modelId.includes('depth-values')) makeInvalidValues(frames)
+  if (modelId.includes('depth-dims')) makeInvalidDims(frames)
+  if (modelId.includes('depth-flat')) makeFlat(frames)
+}
+
+function startFrameOf(parameters: Record<string, unknown>): number {
+  const value = parameters.depthRangeStartFrame
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
+}
+
+function trackFrame(localIndex: number, interval: number, startFrame: number): DepthRawFrame {
+  const global = startFrame + localIndex
+  const boxX = 4 + ((global * 2) % 20)
+  const width = 32
+  const height = 18
+  const depth = Array.from({ length: width * height }, (_, offset) => {
+    const x = offset % width
+    const y = Math.floor(offset / width)
+    return x >= boxX && x < boxX + 4 && y >= 6 && y < 10 ? 0.9 : 0.05
+  })
+  return { index: localIndex, timeMs: localIndex * interval, width, height, depth }
+}
+
+function depthFrames(
+  depth: Record<string, unknown>,
+  modelId: string,
+  parameters: Record<string, unknown>,
+): DepthRawFrame[] {
   const count = depth.frameCount as number
   const interval = depth.frameIntervalMs as number
-  const frames = Array.from({ length: count }, (_, index) => baseFrame(index, interval))
-  mutateFrame(frames, modelId)
+  const startFrame = startFrameOf(parameters)
+  const track = modelId.includes('depth-track')
+  const frames = Array.from({ length: count }, (_, index) =>
+    track ? trackFrame(index, interval, startFrame) : baseFrame(index, interval),
+  )
+  if (!track) mutateFrame(frames, modelId)
   return frames
+}
+
+function specialSuccess(
+  modelId: string,
+  frames: DepthRawFrame[],
+  depth: Record<string, unknown>,
+  parameters: Record<string, unknown>,
+): DepthSimOutcome | undefined {
+  const meta: DepthMeta = { count: depth.frameCount as number, interval: depth.frameIntervalMs as number }
+  const startFrame = startFrameOf(parameters)
+  if (modelId.includes('depth-track-seam-dims') && startFrame > 0 && frames[1] !== undefined) {
+    frames[1].width = 3
+    frames[1].depth = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+    return {
+      status: 'succeeded',
+      output: { sample: depth.sample, frameCount: meta.count, frameIntervalMs: meta.interval, frames },
+      error: null,
+      usage: DEPTH_USAGE,
+      stream: null,
+    }
+  }
+  if (modelId.includes('depth-track-seam-missing') && startFrame > 0) {
+    frames.pop()
+    return {
+      status: 'succeeded',
+      output: { sample: depth.sample, frameCount: meta.count, frameIntervalMs: meta.interval, frames },
+      error: null,
+      usage: DEPTH_USAGE,
+      stream: null,
+    }
+  }
+  if (modelId.includes('depth-unordered')) {
+    frames.reverse()
+    return {
+      status: 'succeeded',
+      output: { sample: depth.sample, frameCount: meta.count, frameIntervalMs: meta.interval, frames },
+      error: null,
+      usage: DEPTH_USAGE,
+      stream: null,
+    }
+  }
+  return undefined
 }
 
 function validDims(frame: DepthRawFrame): boolean {
@@ -128,11 +211,17 @@ function failed(code: string): DepthSimOutcome {
   }
 }
 
-export function depthOutcome(modelId: string, input: Record<string, unknown>): DepthSimOutcome {
+export function depthOutcome(
+  modelId: string,
+  input: Record<string, unknown>,
+  parameters: Record<string, unknown> = {},
+): DepthSimOutcome {
   const depth = isRecord(input.depth) ? input.depth : {}
   if (modelId.includes('-text')) return failed(FRAMES_INVALID)
   const meta: DepthMeta = { count: depth.frameCount as number, interval: depth.frameIntervalMs as number }
-  const frames = depthFrames(depth, modelId)
+  const frames = depthFrames(depth, modelId, parameters)
+  const special = specialSuccess(modelId, frames, depth, parameters)
+  if (special !== undefined) return special
   const code = depthFailure(frames, meta)
   if (code !== null) return failed(code)
   const output = { sample: depth.sample, frameCount: meta.count, frameIntervalMs: meta.interval, frames }

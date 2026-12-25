@@ -4,6 +4,7 @@ import type { RemakeWorkspaceController } from './use-remake-workspace.ts'
 import { FramesPanel } from './RemakeFramesPanel.tsx'
 import { ReferenceDetailPanel } from './RemakeReferenceDetail.tsx'
 import { ReferenceImportPanel, ReferenceListPanel } from './RemakeReferencePanels.tsx'
+import { RemakeDepthPanel } from './RemakeDepthPanel.tsx'
 import styles from './Remake.module.css'
 
 export function RemakeWorkspaceNotices({
@@ -57,7 +58,8 @@ export function RemakeWorkspaceSidebar({ state }: { state: RemakeWorkspaceContro
   )
 }
 
-export function RemakeWorkspaceMain({ state }: { state: RemakeWorkspaceController }) {
+export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; workspaceId: string }) {
+  const { state, workspaceId } = props
   return (
     <section className={styles.mainColumn}>
       <ReferenceDetailPanel
@@ -67,6 +69,12 @@ export function RemakeWorkspaceMain({ state }: { state: RemakeWorkspaceControlle
         busy={state.busy}
         actionStatus={state.actionStatus}
         onExtract={state.handleExtract}
+      />
+      <RemakeDepthPanel
+        workspaceId={workspaceId}
+        projectId={state.projectId}
+        canWrite={state.canWrite}
+        reference={state.selectedReference}
       />
       <FramesPanel
         frames={state.frames}
