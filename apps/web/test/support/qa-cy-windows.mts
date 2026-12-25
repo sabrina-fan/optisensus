@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { qaCyEvidenceDir } from './qa-cy-web-services.mts'
 import { sha256Hex } from './qa-cy-media-checks.mts'
 
-export type WindowsProjectCheck = {
+type WindowsProjectCheck = {
   label: string
   projectId: string
   currentRevision: number
@@ -137,7 +137,7 @@ async function removePortProxy(ports: readonly number[]): Promise<void> {
   }
 }
 
-export const WINDOWS_DRIVER = String.raw`
+const WINDOWS_DRIVER = String.raw`
 const state = __STATE__;
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { resolveTools } from '../../../api/src/render/engine-support.ts'
 import { readProjectZip } from '../../../api/src/editor-delivery/zip.ts'
 
 const execFileAsync = promisify(execFile)
 
-export type QaExportItem = {
+type QaExportItem = {
   id: string
   kind: 'video' | 'subtitle' | 'project'
   status: string
@@ -25,8 +25,6 @@ export type QaExport = {
   revision: number
   items: QaExportItem[]
 }
-
-export type QaDownload = { fileName: string; bytes: Buffer }
 
 export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -44,22 +42,6 @@ export async function readQaEditorExport(
   const text = await response.text()
   assert.equal(response.status, 200, `读取导出失败: ${text}`)
   return (JSON.parse(text) as { export: QaExport }).export
-}
-
-export async function downloadQaExportItem(
-  page: Page,
-  record: Locator,
-  kind: 'video' | 'subtitle' | 'project',
-): Promise<QaDownload> {
-  const item = record.locator(`[data-testid="editor-export-item"][data-kind="${kind}"]`)
-  const button = item.getByTestId('editor-export-download')
-  await button.waitFor({ state: 'visible', timeout: 15000 })
-  const pending = page.waitForEvent('download', { timeout: 15000 })
-  await button.click()
-  const download = await pending
-  const path = await download.path()
-  assert.ok(path, `下载 ${kind} 未产生文件`)
-  return { fileName: download.suggestedFilename(), bytes: await readFile(path) }
 }
 
 type ProbedMedia = {

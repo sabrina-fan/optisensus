@@ -43,7 +43,7 @@ export async function openQaBookStudio(page: Page, services: QaCyServices, proje
   await qaWaitStudioReady(page)
 }
 
-export async function qaGenerateFirstDraft(page: Page): Promise<{ draftId: string; bookId: string }> {
+async function qaGenerateFirstDraft(page: Page): Promise<{ draftId: string; bookId: string }> {
   await uploadPdf(page)
   const bookId = await page.getByTestId('book-studio-book-select').inputValue()
   assert.ok(bookId, '导入后应选中新书')

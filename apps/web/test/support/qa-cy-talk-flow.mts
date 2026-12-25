@@ -33,7 +33,7 @@ type TalkContext = {
 
 type TalkTexts = { firstSubtitle: string; secondSubtitle: string; updatedFirst: string }
 
-export async function generateTalkMp4(): Promise<Buffer> {
+async function generateTalkMp4(): Promise<Buffer> {
   const dir = await mkdtemp(join(tmpdir(), 'qacy-talk-media-'))
   try {
     const output = join(dir, 'talk-source.mp4')

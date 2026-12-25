@@ -22,7 +22,7 @@ export type QaFreeRun = {
   pricingRuleId: string
 }
 
-export type QaBatchItem = {
+type QaBatchItem = {
   index: number
   draftId: string
   mode: string
@@ -36,7 +36,7 @@ export type QaBatchItem = {
   enroll: { status: string; projectId: string | null; handoffId: string | null } | null
 }
 
-export type QaBatch = {
+type QaBatch = {
   id: string
   status: string
   enroll: boolean
@@ -54,11 +54,11 @@ export type QaAutoBatch = {
   filmVersionIds: { completed: string; retried: string }
 }
 
-export function bookPath(services: QaCyServices, suffix: string): string {
+function bookPath(services: QaCyServices, suffix: string): string {
   return `/v1/workbench/workspaces/${services.workspaceId}/workbenches/cy/books${suffix}`
 }
 
-export async function readQaBook(services: QaCyServices, bookId: string): Promise<Record<string, unknown>> {
+async function readQaBook(services: QaCyServices, bookId: string): Promise<Record<string, unknown>> {
   const response = await qaApi(services, 'GET', bookPath(services, `/${bookId}`))
   assert.equal(response.status, 200, `读取图书详情失败: ${response.text}`)
   return response.body.book as Record<string, unknown>
@@ -71,11 +71,7 @@ async function bookOptionValues(page: Page): Promise<string[]> {
     .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value).filter(Boolean))
 }
 
-export async function prepareFreshBook(
-  page: Page,
-  services: QaCyServices,
-  projectId: string,
-): Promise<QaFreshBook> {
+async function prepareFreshBook(page: Page, services: QaCyServices, projectId: string): Promise<QaFreshBook> {
   await openQaBookStudio(page, services, projectId)
   const before = new Set(await bookOptionValues(page))
   await uploadPdf(page)

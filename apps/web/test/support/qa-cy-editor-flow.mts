@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
   assertDownloadMatches,
   downloadExportItem,
@@ -321,10 +321,6 @@ export async function reloadQaEditorCheck(
   }
   await expect(page.getByTestId('editor-error')).toHaveCount(0)
   return { historyCount: input.expectedRevision + 1, subtitle }
-}
-
-export function editorExportRecord(page: Page, exportId: string): Locator {
-  return page.locator(`[data-testid="editor-export-record"][data-export-id="${exportId}"]`)
 }
 
 export async function readQaEditorSubtitles(page: Page): Promise<string[]> {

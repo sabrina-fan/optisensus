@@ -10,7 +10,7 @@ export async function qaShot(
   await page.screenshot({ path: resolve(qaCyEvidenceDir, name), fullPage: true })
 }
 
-export function redactQa(value: unknown): unknown {
+function redactQa(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactQa)
   if (value === null || typeof value !== 'object') return value
   const output: Record<string, unknown> = {}

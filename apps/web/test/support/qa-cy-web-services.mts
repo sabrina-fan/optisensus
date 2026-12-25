@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { seedLProfile } from '../../../api/test/support/mp-005-l-fixtures.mts'
 import {
@@ -14,7 +14,6 @@ import { root } from './identity-fixtures.mts'
 import {
   closeParts,
   configureFixtures,
-  sha256Of,
   startEditorRuntime,
   uploadCyAsset,
   type EditorRuntime,
@@ -201,22 +200,6 @@ export async function qaUploadAsset(
   return uploadCyAsset(services.apiBase, services.cookie, services.workspaceId, projectId, input)
 }
 
-export async function qaUploadSyntheticSource(
-  services: QaCyServices,
-  projectId: string,
-): Promise<UploadedAsset & { bytes: Buffer }> {
-  const bytes = await readFile(resolve(root, 'apps/web/public/ic-013/fixtures/project/rounded.png'))
-  const asset = await qaUploadAsset(services, projectId, {
-    bytes,
-    fileName: 'source-rounded.png',
-    contentType: 'image/png',
-    name: 'QA 合成素材',
-    category: 'image',
-    purpose: 'reference',
-  })
-  return { ...asset, bytes }
-}
-
 export async function qaUploadVideoAsset(
   services: QaCyServices,
   projectId: string,
@@ -234,8 +217,4 @@ export async function qaUploadVideoAsset(
   })
   configureFixtures(services.simulator, asset.versionId, bytes, dimensions)
   return asset
-}
-
-export function sha256OfBytes(bytes: Buffer): string {
-  return sha256Of(bytes)
 }
