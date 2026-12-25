@@ -1,0 +1,416 @@
+{
+  "kind": "real-local-simulation-browser",
+  "generatedAt": "2026-12-25T18:25:32.439Z",
+  "environment": {
+    "runId": "qaic-s2",
+    "web": "http://127.0.0.1:60511",
+    "businessApi": "http://127.0.0.1:60510",
+    "platformProxy": "https://127.0.0.1:63182",
+    "browser": "Playwright Chromium (macOS)",
+    "selfSignedLocalCertAccepted": true,
+    "syntheticOnly": true
+  },
+  "identity": {
+    "email": "test-ic-owner@example.test",
+    "workbench": "ic",
+    "overviewWorkbenchLinks": [
+      "ic"
+    ],
+    "cyWorkbenchDeniedText": "WORKBENCH · 访问受限\n\n无权访问该工作台\n工作台不存在，或当前账号未被授予访问权限。\n返回工作空间总览"
+  },
+  "delivery": {
+    "archiveId": "arc_4a450e15-f11e-4799-8b32-f5d6fdcf94c4",
+    "archiveDate": "2026-12-25",
+    "archiveKey": "qa-ic-live-1798223120699",
+    "manifestSha": "8d94047e7cba3ab0be4447e3e56b9a45d0d54595fc06b78b467e5317fb581010",
+    "manifestItems": 2,
+    "manifestSchema": "optisensus.delivery-manifest.v1",
+    "itemDownload": {
+      "captured": true,
+      "via": "browser-popup-grant-response",
+      "status": 200,
+      "urlPath": "/v1/cos/grants/grt_535dc046-d81a-4fbc-8301-b3a754c4589b",
+      "contentType": "application/json",
+      "contentDisposition": null,
+      "bytes": 36,
+      "sha256": "70549c98cebdad3101a0718780d703944d23a401e6ec531517d238deffda52bd",
+      "matchesSource": true
+    },
+    "afterReload": {
+      "archiveId": "arc_4a450e15-f11e-4799-8b32-f5d6fdcf94c4",
+      "manifestSha": "8d94047e7cba3ab0be4447e3e56b9a45d0d54595fc06b78b467e5317fb581010"
+    }
+  },
+  "prompts": {
+    "snapshotId": "pref_68360329-1293-4408-843a-d6f1e2052465",
+    "snapshotTextBefore": "晨雾中的湖边栈道，最初文本",
+    "snapshotPreservedAfterEdit": true,
+    "preservedAfterReload": true
+  },
+  "personalAssets": {
+    "packages": {
+      "publicSource": {
+        "label": "公开版 0.8.6 形态合成包",
+        "bytes": 4988,
+        "sha256": "624859e58ecde03ff18d7dac46867cc9774e9aaf7f03d09f218f33c626e7f585"
+      },
+      "customSource": {
+        "label": "定制版 0.8.5 形态合成包",
+        "bytes": 5114,
+        "sha256": "9aa2c0a6cbf6d6b4e371a4caf436a44390e59ace144705750edee790e22af845"
+      },
+      "boundary": "原版实测素材包 ZIP 未随仓库提供，使用与基线字段一致的合成包对照；不宣称原版真实素材包字节。"
+    },
+    "afterPublicImport": {
+      "receipt": {
+        "receiptId": "prc_a8f1fa02-06b1-4171-9e11-e118dc5a2214",
+        "revision": "41",
+        "digest": "92d96f8ee5a36544ec37a82b6d99a380bdce29e885cbbb16afe807f1faad7026",
+        "entryCount": "4"
+      },
+      "cards": [
+        {
+          "id": "cae_200f910d-ad17-42ce-b107-a8b9f4c9cdcb",
+          "kind": "image",
+          "sha256": "b9cd92038a2e4b8d179fe08511584d4ebf01db9c54c8b675f320019d3bf64d2d",
+          "assetVersionId": "av_6ddadcbf-e016-4e76-a1f5-7687d86fa726",
+          "title": "公开版 0.8.6·湖畔参考图"
+        },
+        {
+          "id": "cae_5d8286e5-ce53-4b88-ace8-cb257fb14e8d",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_4325c6ea-5680-4328-9693-433efea8ebd5",
+          "title": "公开版 0.8.6·共享视频乙"
+        },
+        {
+          "id": "cae_ad45dfed-3772-4bbd-afbb-c45456f98c0f",
+          "kind": "text",
+          "sha256": "",
+          "assetVersionId": "",
+          "title": "公开版 0.8.6·湖畔提示词"
+        },
+        {
+          "id": "cae_f86cde3f-a763-4935-9293-5585f12a900e",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_4325c6ea-5680-4328-9693-433efea8ebd5",
+          "title": "公开版 0.8.6·共享视频甲"
+        }
+      ]
+    },
+    "afterPublicReload": {
+      "cardsMatch": true
+    },
+    "afterCustomImport": {
+      "receipt": {
+        "receiptId": "prc_771e959b-7a1d-4233-86a6-57265dcfb205",
+        "revision": "42",
+        "digest": "ad16f7304da7c0ec2a97d57ab73a3e54890c36060110dda9d699cb170014cc5b",
+        "entryCount": "8"
+      },
+      "cards": [
+        {
+          "id": "cae_200f910d-ad17-42ce-b107-a8b9f4c9cdcb",
+          "kind": "image",
+          "sha256": "b9cd92038a2e4b8d179fe08511584d4ebf01db9c54c8b675f320019d3bf64d2d",
+          "assetVersionId": "av_6ddadcbf-e016-4e76-a1f5-7687d86fa726",
+          "title": "公开版 0.8.6·湖畔参考图"
+        },
+        {
+          "id": "cae_5d8286e5-ce53-4b88-ace8-cb257fb14e8d",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_4325c6ea-5680-4328-9693-433efea8ebd5",
+          "title": "公开版 0.8.6·共享视频乙"
+        },
+        {
+          "id": "cae_ad45dfed-3772-4bbd-afbb-c45456f98c0f",
+          "kind": "text",
+          "sha256": "",
+          "assetVersionId": "",
+          "title": "公开版 0.8.6·湖畔提示词"
+        },
+        {
+          "id": "cae_f86cde3f-a763-4935-9293-5585f12a900e",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_4325c6ea-5680-4328-9693-433efea8ebd5",
+          "title": "公开版 0.8.6·共享视频甲"
+        },
+        {
+          "id": "cae_10b039ab-e587-47ff-bceb-03aa882dabd6",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_9e869cc5-84d7-4ba0-896b-327a562887d8",
+          "title": "定制版 0.8.5·共享视频甲"
+        },
+        {
+          "id": "cae_a7ad4a43-2392-4e84-bbe5-1517c2409e64",
+          "kind": "image",
+          "sha256": "b9cd92038a2e4b8d179fe08511584d4ebf01db9c54c8b675f320019d3bf64d2d",
+          "assetVersionId": "av_122dfecf-874e-4123-bd9e-41de20098473",
+          "title": "定制版 0.8.5·湖畔参考图"
+        },
+        {
+          "id": "cae_dd6a785c-806f-4226-b9e8-df559854ba6e",
+          "kind": "video",
+          "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+          "assetVersionId": "av_9e869cc5-84d7-4ba0-896b-327a562887d8",
+          "title": "定制版 0.8.5·共享视频乙"
+        },
+        {
+          "id": "cae_e814eb9c-f75a-43fb-becc-d53d7fb8ea4e",
+          "kind": "text",
+          "sha256": "",
+          "assetVersionId": "",
+          "title": "定制版 0.8.5·湖畔提示词"
+        }
+      ],
+      "newIds": [
+        "cae_10b039ab-e587-47ff-bceb-03aa882dabd6",
+        "cae_a7ad4a43-2392-4e84-bbe5-1517c2409e64",
+        "cae_dd6a785c-806f-4226-b9e8-df559854ba6e",
+        "cae_e814eb9c-f75a-43fb-becc-d53d7fb8ea4e"
+      ]
+    },
+    "syncCheck": "missing 0",
+    "afterReloadMatched": true,
+    "export": {
+      "fileName": "我的素材.zip",
+      "bytes": 4672,
+      "sha256": "a009ad6d50cdc1ae96e224db070035d384b134d7dc570bec8ab2a577f349a8ac",
+      "assetCount": 8,
+      "fileCount": 4,
+      "originalHashesMatch": true
+    },
+    "originalHashes": {
+      "videoSha": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+      "pngSha": "b9cd92038a2e4b8d179fe08511584d4ebf01db9c54c8b675f320019d3bf64d2d"
+    },
+    "webmPublicFixtureDefect": {
+      "detail": "仓库公开版样例 cfr30-sample.webm（video/webm）导入在默认本地中台存储配置下失败：平台存储返回 415 CONTENT_TYPE_NOT_ALLOWED，业务接口/网页代理呈现 503；条目数保持 8，未新增条目。",
+      "package": {
+        "bytes": 42036,
+        "sha256": "67bcff2800bbcab2ab97b4b162b226cda47e2d157b6568fe3a92390495af65ba",
+        "videoSha": "cff801cf3e3c629ccceecc186d210564a6ef6c6947a048c4f86dad041b97068a"
+      },
+      "httpResponse": {
+        "status": 503,
+        "code": "WORKBENCH_UPSTREAM_UNAVAILABLE",
+        "message": "业务服务暂不可用，请稍后重试"
+      },
+      "uiNotice": "业务服务暂不可用，请稍后重试",
+      "storageUpload415": {
+        "ts": "2026-12-25T18:25:28.791Z",
+        "method": "POST",
+        "path": "/v1/storage/uploads",
+        "status": 415,
+        "durationMs": 1,
+        "traceId": "cb0eb736-60d9-44aa-9e8b-d554ca9ad4a3",
+        "contentType": "application/json; charset=utf-8"
+      },
+      "proxyTrace": [
+        {
+          "ts": "2026-12-25T18:25:28.791Z",
+          "method": "POST",
+          "path": "/v1/storage/uploads",
+          "status": 415,
+          "durationMs": 1,
+          "traceId": "cb0eb736-60d9-44aa-9e8b-d554ca9ad4a3"
+        }
+      ],
+      "fixSuggestion": "按 MP-002 配置文档在部署环境设置 PLATFORM_STORAGE_ALLOWED_CONTENT_TYPES 加入 video/webm（或扩展默认允许类型），并让业务层把平台 415 映射为明确的素材类型错误；补真实中台本地存储联调用例覆盖 webm 素材包。"
+    }
+  },
+  "canvasFrame": {
+    "canvasId": "prj_a3412a36-d0e9-416c-8bb1-76c66b91ab4d",
+    "upload": {
+      "assetId": "ast_694db649-4301-4c86-8dda-5f37f44bfd7e",
+      "versionId": "av_eac9429d-e0f1-45a0-bdcf-a13b529053b4",
+      "referenceId": "ref_bee5269e-5dc5-4917-8c55-81a5b17171f5",
+      "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+      "byteSize": 1859
+    },
+    "sourceClip": {
+      "bytes": 1859,
+      "sha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+      "width": 64,
+      "height": 64,
+      "frames": 12,
+      "fps": 24
+    },
+    "ui": {
+      "nodeId": "frame-current-1",
+      "edgeId": "edge-frame-current-1",
+      "position": "current",
+      "frameIndex": "6",
+      "timeSeconds": "0.25",
+      "fps": "24",
+      "mimeType": "image/png",
+      "bytes": "247",
+      "sha256": "c49e29b660e81bff036e4f172d4960465905df17ef97471334e42768972b7574",
+      "width": "64",
+      "height": "64",
+      "canvasVersion": "v3",
+      "nodeCount": "2",
+      "edgeCount": "1",
+      "mediaCount": "2"
+    },
+    "durationMs": 828,
+    "proxyTrace": [
+      {
+        "ts": "2026-12-25T18:25:29.759Z",
+        "method": "POST",
+        "path": "/v1/storage/assets/av_eac9429d-e0f1-45a0-bdcf-a13b529053b4/read-grants",
+        "status": 201,
+        "durationMs": 5,
+        "traceId": "1d7717fe-1a9b-4c85-966a-b2be72551055"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.834Z",
+        "method": "POST",
+        "path": "/v3/media/probe",
+        "status": 200,
+        "durationMs": 74,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.840Z",
+        "method": "POST",
+        "path": "/v1/storage/assets/av_eac9429d-e0f1-45a0-bdcf-a13b529053b4/read-grants",
+        "status": 201,
+        "durationMs": 5,
+        "traceId": "1c9a6ba4-8fb8-4452-b83f-9d0a0859bf8a"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.845Z",
+        "method": "POST",
+        "path": "/v1/storage/write-grants",
+        "status": 201,
+        "durationMs": 4,
+        "traceId": "f8f83b7a-e829-4a52-a60e-9493c380923f"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.860Z",
+        "method": "POST",
+        "path": "/v2/media/frame-jobs",
+        "status": 202,
+        "durationMs": 15,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.865Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 4,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.896Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 3,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.924Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 2,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.953Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 2,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:29.978Z",
+        "method": "PUT",
+        "path": "/v1/cos/grants/grt_a5a54309-482a-4275-982d-61985cc58153",
+        "status": 200,
+        "durationMs": 8,
+        "traceId": null
+      },
+      {
+        "ts": "2026-12-25T18:25:29.981Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 2,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:30.013Z",
+        "method": "GET",
+        "path": "/v2/executions/run_285a9eac-ab1e-479f-ab12-7660712b8f8f",
+        "status": 200,
+        "durationMs": 4,
+        "traceId": "3ba70641-5596-4128-9f24-1ae7f5e4a9db"
+      },
+      {
+        "ts": "2026-12-25T18:25:30.019Z",
+        "method": "POST",
+        "path": "/v1/storage/write-grants/wrt_44143aa3-d983-4c95-91c6-c269630b618a/complete",
+        "status": 201,
+        "durationMs": 5,
+        "traceId": "c6a949b7-d3b8-455f-881a-39c7dcc1c17e"
+      },
+      {
+        "ts": "2026-12-25T18:25:30.023Z",
+        "method": "POST",
+        "path": "/v1/storage/assets/av_2ff5f7e8-6083-4283-831c-127ac3777e8e/holds",
+        "status": 201,
+        "durationMs": 2,
+        "traceId": "221e7faf-07c9-4eda-829b-3aed7aeac2e5"
+      }
+    ],
+    "afterReload": {
+      "version": 3,
+      "nodeCount": 2,
+      "edgeCount": 1,
+      "mediaCount": 2
+    },
+    "backendNode": {
+      "id": "frame-current-1",
+      "type": "image",
+      "metadata": {
+        "derivedAssetVersionId": "av_2ff5f7e8-6083-4283-831c-127ac3777e8e",
+        "outputSha256": "c49e29b660e81bff036e4f172d4960465905df17ef97471334e42768972b7574",
+        "width": 64,
+        "height": 64,
+        "frameIndex": 6,
+        "timeSeconds": 0.25
+      }
+    }
+  },
+  "canvasArchive": {
+    "fixture": "v3 结构复用 canvas-archive-fixture，媒体字节替换为真实合成 mp4 与 PCM WAV 以通过真实本地中台内容校验",
+    "canvasId": "prj_a0152fd9-a60d-4519-92b7-d1e16e1eb282",
+    "importVersion": 1,
+    "editedVersion": 3,
+    "exportedBytes": 11439,
+    "exportedSha256": "a0d724145f5105e00107a0f93b3f4176de4151da5c484508c3cb5ec438e498f2",
+    "parsedReady": true,
+    "nodeCount": 6,
+    "edgeCount": 2,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "k": 0.5
+    },
+    "backgroundMode": "dots",
+    "reloadMatched": true
+  },
+  "browserBoundary": {
+    "blockedExternal": [],
+    "pageErrors": []
+  }
+}

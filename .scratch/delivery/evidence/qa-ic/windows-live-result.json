@@ -1,0 +1,131 @@
+{
+  "kind": "real-local-simulation-browser-windows",
+  "generatedAt": "2026-12-25T18:34:00.464Z",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.14.0",
+    "chromium": "161.0.8219.4",
+    "webBase": "http://127.0.0.1:60511",
+    "serviceHosting": "macOS local stack (business API, web, temp PG/Redis, local platform API/media worker/LocalFsObjectStore)",
+    "windowsRole": "win32 Chromium client only via temporary localhost TCP relay to Mac Tailscale",
+    "syntheticOnly": true
+  },
+  "identity": {
+    "links": [
+      "ic"
+    ],
+    "workbench": "ic",
+    "canWrite": true
+  },
+  "delivery": {
+    "archiveId": "arc_2619b12a-f663-486f-97fc-94a20363e9c8",
+    "archiveKey": "qa-ic-win-1798223642460",
+    "manifestSha": "0a61219e447180095e3eb5cff21f9f5f118a14a4a4925282022b143d73b5f6bc",
+    "manifestItems": 2,
+    "grantResponse": {
+      "status": 200,
+      "urlPath": "/v1/cos/grants/grt_124f5c7f-376c-4d6c-af8e-ce5a616a5e9e",
+      "bytes": 44,
+      "sha256": "aef615f6a2406b058afc73cb1882b28247c0ee1b25a6eea88569d64dcc35e36a",
+      "matchesSource": true
+    },
+    "afterReloadMatched": true
+  },
+  "prompts": {
+    "snapshotId": "pref_68360329-1293-4408-843a-d6f1e2052465",
+    "readbackText": "晨雾中的湖边栈道，最初文本",
+    "preservedCrossMachine": true
+  },
+  "personalAssets": {
+    "importedFrom": {
+      "bytes": 4672,
+      "sha256": "a009ad6d50cdc1ae96e224db070035d384b134d7dc570bec8ab2a577f349a8ac",
+      "assets": 8,
+      "videos": 4,
+      "images": 2
+    },
+    "before": {
+      "total": 8,
+      "videos": 4,
+      "images": 2
+    },
+    "after": {
+      "total": 16,
+      "videos": 8,
+      "images": 4
+    },
+    "receipt": {
+      "id": "prc_4e60eb7b-c824-4e36-9fa6-9e3b6cb4acb0",
+      "revision": "43",
+      "digest": "1080ba044cefd589e9d377cea6892ba3babda43bdaed2eab109c879e346aab7d",
+      "entryCount": "16"
+    },
+    "syncCheck": "同步核对完成",
+    "reloadMatched": true,
+    "export": {
+      "fileName": "我的素材.zip",
+      "path": "win-personal-export.zip",
+      "bytes": 8592,
+      "sha256": "266d534780c7154e05eeea8f3ee023d6a6f3e177b551b1b2b8ae151116631886"
+    }
+  },
+  "canvasFrame": {
+    "canvasId": "prj_6c6e32a0-7c5f-4501-b4e8-cdf4bef283ff",
+    "sourceSha256": "51d94d37d7de3335b5c2f280c5104aedf83fa80baca06b26714a7b057ee02de3",
+    "durationMs": 2313,
+    "before": {
+      "version": "v2",
+      "nodes": 1,
+      "edges": 0,
+      "media": 1
+    },
+    "ui": {
+      "nodeId": "frame-current-1",
+      "edgeId": "edge-frame-current-1",
+      "position": "current",
+      "frameIndex": "6",
+      "timeSeconds": "0.25",
+      "fps": "24",
+      "mimeType": "image/png",
+      "bytes": "247",
+      "sha256": "c49e29b660e81bff036e4f172d4960465905df17ef97471334e42768972b7574",
+      "width": "64",
+      "height": "64"
+    },
+    "after": {
+      "version": "v3",
+      "nodeCount": 2,
+      "edgeCount": 1,
+      "mediaCount": 2
+    },
+    "afterReloadMatched": true
+  },
+  "canvasArchive": {
+    "canvasId": "prj_13407e97-efb9-4459-a06f-a4e140cadd9b",
+    "importVersion": 1,
+    "editedVersion": 3,
+    "nodeCount": 6,
+    "edgeCount": 2,
+    "mediaCount": 4,
+    "reloadMatched": true,
+    "export": {
+      "fileName": "canvas-prj_13407e97-efb9-4459-a06f-a4e140cadd9b.zip",
+      "path": "win-canvas-export.zip",
+      "bytes": 11447,
+      "sha256": "7f9605d84b930c7c2867bb4b0c254e1c8c036b1cfb9fd5da230e757eeef308f6"
+    }
+  },
+  "browserBoundary": {
+    "blockedExternal": [],
+    "pageErrors": [],
+    "popups": [
+      {
+        "path": "about:blank"
+      },
+      {
+        "path": "https://127.0.0.1:63182/v1/cos/grants/grt_124f5c7f-376c-4d6c-af8e-ce5a616a5e9e"
+      }
+    ]
+  }
+}

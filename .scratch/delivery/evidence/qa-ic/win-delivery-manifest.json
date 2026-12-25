@@ -1,0 +1,29 @@
+{
+  "schema": "optisensus.delivery-manifest.v1",
+  "archiveId": "arc_2619b12a-f663-486f-97fc-94a20363e9c8",
+  "workbench": "ic",
+  "projectId": "proj_qaic-s2_ic_ic",
+  "archiveDate": "2026-12-26",
+  "generatedAt": "2026-12-25T18:34:03.943Z",
+  "totalByteSize": 87,
+  "items": [
+    {
+      "itemKey": "item-1-qa-ic-win-canvas",
+      "kind": "canvas",
+      "fileName": "qa-ic-win-canvas.json",
+      "contentType": "application/json",
+      "byteSize": 44,
+      "sha256": "aef615f6a2406b058afc73cb1882b28247c0ee1b25a6eea88569d64dcc35e36a",
+      "versionId": "av_12bd8c58-a2a1-45a1-b72c-d5438ac7d66b"
+    },
+    {
+      "itemKey": "item-2-qa-ic-win-media",
+      "kind": "media",
+      "fileName": "qa-ic-win-media.bin",
+      "contentType": "application/octet-stream",
+      "byteSize": 43,
+      "sha256": "cf018bf9dda8b62c6405ace6a2a2b95f07f806e9dc7c941d2c9a12cf48f9373a",
+      "versionId": "av_931d2d47-7f15-4231-ae29-1290fac8cae2"
+    }
+  ]
+}
