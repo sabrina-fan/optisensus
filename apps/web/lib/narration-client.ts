@@ -8,6 +8,7 @@ import {
   parseTaskEnvelope,
   parseTasksEnvelope,
 } from './narration-parse.ts'
+import { parseTaskBudgetEnvelope } from './narration-budget-parse.ts'
 import {
   parseFirstSegmentCompleteEnvelope,
   parseFirstSegmentUploadEnvelope,
@@ -15,6 +16,7 @@ import {
   parseReadGrantEnvelope,
   parseTailFrameResultEnvelope,
 } from './narration-prompt-parse.ts'
+import type { JmTaskBudgetMutationResult } from './narration-budget-types.ts'
 import type {
   JmFirstSegmentCompleteResult,
   JmFirstSegmentUpload,
@@ -363,5 +365,65 @@ export function fetchTailFrameReadGrant(
     { purpose: 'preview' },
     parseReadGrantEnvelope,
     '尾帧预览授权响应异常',
+  )
+}
+
+export function fetchNarrationBudget(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+): Promise<JmTaskBudgetMutationResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget`,
+    'GET',
+    undefined,
+    (payload) => parseTaskBudgetEnvelope(payload, parseTask),
+    '费用估算与预算响应异常',
+  )
+}
+
+export function updateNarrationBudgetCap(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: { expectedVersion: number; budget: number },
+): Promise<JmTaskBudgetMutationResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget`,
+    'PUT',
+    input,
+    (payload) => parseTaskBudgetEnvelope(payload, parseTask),
+    '更新任务预算响应异常',
+  )
+}
+
+export function reserveNarrationSegmentBudget(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: { segmentIndex: number; idempotencyKey: string; expectedQuoteSignature?: string },
+): Promise<JmTaskBudgetMutationResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget/reserve`,
+    'POST',
+    input,
+    (payload) => parseTaskBudgetEnvelope(payload, parseTask),
+    '预留分段额度响应异常',
+  )
+}
+
+export function releaseNarrationSegmentBudget(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  requestId: string,
+  input: { reason: string; kind?: 'released' | 'cancelled'; confirmedNotCharged?: boolean },
+): Promise<JmTaskBudgetMutationResult> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget/requests/${encodeURIComponent(requestId)}/release`,
+    'POST',
+    input,
+    (payload) => parseTaskBudgetEnvelope(payload, parseTask),
+    '释放分段额度响应异常',
   )
 }

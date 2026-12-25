@@ -2,6 +2,8 @@ import type { BudgetAccountRecord } from '../budget-records.js'
 import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './types.js'
 import { JM_MODEL_PURPOSE, type JmJsonObject } from './types.js'
+import { loadBudgetDetail } from './budget-ops-helpers.js'
+import type { JmPauseReason } from './budget-estimate.js'
 import { JmError } from './errors.js'
 import { normalizeModelParameters } from './model-params.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext, type JmScopeContext } from './ops-shared.js'
@@ -277,6 +279,27 @@ async function requireLiveModel(
   return profile
 }
 
+async function assertBudgetReadyForGeneration(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  modelId: string,
+): Promise<void> {
+  if (task.segments.length === 0) return
+  const budget = await loadBudgetDetail(deps, context, task, modelId)
+  const hasBudgetSetup =
+    task.budgetRequests.length > 0 || budget.pricing_status !== 'unverified' || budget.account !== null
+  if (!hasBudgetSetup || !budget.paused || !budget.pause_reason) return
+  const mapping: Partial<Record<JmPauseReason, JmError['code']>> = {
+    PRICING_RULE_MISSING: 'JM_PRICING_RULE_MISSING',
+    BUDGET_ACCOUNT_MISSING: 'JM_BUDGET_ACCOUNT_MISSING',
+    TASK_BUDGET_EXCEEDED: 'JM_TASK_BUDGET_EXCEEDED',
+    ACCOUNT_BUDGET_EXCEEDED: 'JM_BUDGET_EXCEEDED',
+  }
+  const code = mapping[budget.pause_reason]
+  if (code) throw new JmError(code, budget.pause_message ?? '预算不足，已暂停下一次付费提交')
+}
+
 export async function checkGenerationReady(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -289,5 +312,6 @@ export async function checkGenerationReady(
   mediaReady(task, media)
   await requireAuthorizedLibrary(deps, context, task)
   const profile = await requireLiveModel(deps, context, task)
+  await assertBudgetReadyForGeneration(deps, context, task, profile.modelId)
   return { model: safeModelView(profile) }
 }

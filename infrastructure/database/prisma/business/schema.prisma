@@ -1116,6 +1116,7 @@ model JmTask {
   wardrobe           String   @default("")
   tailFrameState     Json?    @map("tail_frame_state")
   promptHistory      Json     @default("[]") @map("prompt_history")
+  budgetRequests     Json     @default("[]") @map("budget_requests")
   libraryId          String?  @map("library_id")
   libraryName        String?  @map("library_name")
   materialRevision   String?  @map("material_revision")

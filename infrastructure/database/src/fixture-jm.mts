@@ -108,6 +108,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     wardrobe: '',
     tailFrameState: null,
     promptHistory: [],
+    budgetRequests: [],
     libraryId: `jm-library-${seed.label}`,
     libraryName: '合成人物与音色',
     materialRevision: 'c'.repeat(16),

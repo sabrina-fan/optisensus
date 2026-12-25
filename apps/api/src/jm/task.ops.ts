@@ -110,6 +110,7 @@ export async function createTaskRecord(
     wardrobe: input.wardrobe ?? '',
     tailFrameState: input.tailFrameState ?? null,
     promptHistory: input.promptHistory ?? [],
+    budgetRequests: [],
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,

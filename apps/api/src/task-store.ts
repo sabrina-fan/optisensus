@@ -6,9 +6,19 @@ import {
 } from '@optisensus/database'
 import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
 import { settleBudgetTransaction, budgetOps, type BudgetTxOps } from './budget-lifecycle.ts'
+import {
+  findActiveJmPricingRules,
+  listJmLedgerEntriesByTaskKeys,
+  listJmReservationsByTaskKeys,
+  reserveJmBudgetTransaction,
+  type JmLedgerScope,
+  type ReserveJmBudgetInput,
+  type ReserveJmBudgetResult,
+} from './jm-budget-ledger.ts'
 import type {
   BudgetAccountRecord,
   BudgetReservationRecord,
+  LedgerEntryRecord,
   MeasuredUsageInput,
   PricingRuleRecord,
   SettleBudgetResult,
@@ -218,6 +228,16 @@ export type TaskStore = {
   createPricingRule(input: CreatePricingRuleInput): Promise<PricingRuleRecord>
   reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
   budgetSummary(filter: BudgetSummaryFilter): Promise<BudgetSummary>
+  findActiveJmPricingRules(scope: JmLedgerScope): Promise<PricingRuleRecord[]>
+  reserveJmBudget(input: ReserveJmBudgetInput): Promise<ReserveJmBudgetResult>
+  listJmReservationsByTaskKeys(
+    scope: JmLedgerScope,
+    ledgerTaskKeys: readonly string[],
+  ): Promise<BudgetReservationRecord[]>
+  listJmLedgerEntriesByTaskKeys(
+    scope: JmLedgerScope,
+    ledgerTaskKeys: readonly string[],
+  ): Promise<LedgerEntryRecord[]>
   disconnect(): Promise<void>
 }
 
@@ -313,54 +333,44 @@ async function createOrGetTask(
   }
 }
 
+function jmBudgetMethods(client: ConnectedBusinessClient) {
+  return {
+    findActiveJmPricingRules: (scope: JmLedgerScope) => findActiveJmPricingRules(client, scope),
+    reserveJmBudget: (input: ReserveJmBudgetInput) => reserveJmBudgetTransaction(client, input),
+    listJmReservationsByTaskKeys: (scope: JmLedgerScope, keys: readonly string[]) =>
+      listJmReservationsByTaskKeys(client, scope, keys),
+    listJmLedgerEntriesByTaskKeys: (scope: JmLedgerScope, keys: readonly string[]) =>
+      listJmLedgerEntriesByTaskKeys(client, scope, keys),
+  }
+}
+
 function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
   const ops = txOps(client)
   return {
-    createOrGet(input) {
-      return createOrGetTask(client, input)
-    },
-    findTask(scope, taskId) {
-      return ops.findTask(scope, taskId)
-    },
-    async findIntent(scope, operation, intentKey) {
+    createOrGet: (input) => createOrGetTask(client, input),
+    findTask: (scope, taskId) => ops.findTask(scope, taskId),
+    findIntent: async (scope, operation, intentKey) => {
       const found = await ops.findIntent(scope, operation, intentKey)
       return found === null ? null : found.taskId
     },
-    async listTasks(scope) {
+    listTasks: async (scope) => {
       const rows = await client.businessTask.findMany({
         where: taskScopeWhere(scope),
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       })
       return rows.map(toTask)
     },
-    listOutbox(taskId) {
-      return ops.listOutbox(taskId)
-    },
-    listEvents(scope, taskId, after) {
-      return ops.listEvents(scope, taskId, after)
-    },
-    transaction(fn) {
-      return client.$transaction(async (transaction) => fn(txOps(transaction)))
-    },
-    listReservations(taskId) {
-      return ops.listReservations(taskId)
-    },
-    settleTaskBudget(taskId, input) {
-      return settleBudgetTransaction(client, taskId, input)
-    },
-    setBudgetAccount(input) {
-      return setBudgetAccount(client, input)
-    },
-    createPricingRule(input) {
-      return createPricingRule(client, input)
-    },
-    reverseReservation(input) {
-      return reverseReservation(client, input)
-    },
-    budgetSummary(filter) {
-      return budgetSummary(client, filter)
-    },
-    async disconnect() {
+    listOutbox: (taskId) => ops.listOutbox(taskId),
+    listEvents: (scope, taskId, after) => ops.listEvents(scope, taskId, after),
+    transaction: (fn) => client.$transaction(async (transaction) => fn(txOps(transaction))),
+    listReservations: (taskId) => ops.listReservations(taskId),
+    settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
+    setBudgetAccount: (input) => setBudgetAccount(client, input),
+    createPricingRule: (input) => createPricingRule(client, input),
+    reverseReservation: (input) => reverseReservation(client, input),
+    budgetSummary: (filter) => budgetSummary(client, filter),
+    ...jmBudgetMethods(client),
+    disconnect: async () => {
       await client.$disconnect().catch(() => undefined)
     },
   }

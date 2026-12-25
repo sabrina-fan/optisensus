@@ -133,10 +133,13 @@ import { ImportsController } from './imports.controller.js'
 import { ImportsDatabaseService } from './imports-database.service.js'
 import { ImportsService } from './imports.service.js'
 import { InvitationService } from './invitation.service.js'
+import { JmBudgetController } from './jm-budget.controller.js'
 import { JmController } from './jm.controller.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { JmAccess } from './jm-access.js'
+import { JmBudgetService } from './jm-budget.service.js'
 import { JmNarrationService } from './jm-narration.service.js'
+import { JmSegmentReviewController } from './jm-segment-review.controller.js'
 import { JmSegmentReviewService } from './jm-segment-review.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
 import { JmService } from './jm.service.js'
@@ -211,6 +214,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     UsageController,
     ObservabilityController,
     JmController,
+    JmBudgetController,
+    JmSegmentReviewController,
     WorkflowController,
     ImageWorkflowController,
     ModelGatewayController,
@@ -298,6 +303,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmDatabaseService,
     JmAccess,
     JmService,
+    JmBudgetService,
     JmNarrationService,
     JmTranscriptionService,
     JmSegmentReviewService,

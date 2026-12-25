@@ -2,6 +2,7 @@ import {
   JM_DURATION_SOURCES,
   JM_SHOOTING_MODES,
   JM_WORKBENCH,
+  type JmBudgetRequestRecord,
   type JmDurationSource,
   type JmLibraryStatus,
   type JmPaceAnalysis,
@@ -184,6 +185,12 @@ function storedPromptHistory(row: Row): JmPromptHistoryEntry[] {
   throw new Error('JM 提示词历史记录损坏')
 }
 
+function storedBudgetRequests(row: Row): JmBudgetRequestRecord[] {
+  const value = row.budgetRequests === undefined ? [] : row.budgetRequests
+  if (Array.isArray(value)) return value as JmBudgetRequestRecord[]
+  throw new Error('JM 预算预留记录损坏')
+}
+
 function workbenchValue(row: Row): typeof JM_WORKBENCH {
   if (text(row, 'workbench') !== JM_WORKBENCH) throw new Error('JM 记录工作台损坏')
   return JM_WORKBENCH
@@ -313,6 +320,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     wardrobe: storedWardrobe(row),
     tailFrameState: storedTailFrameState(row),
     promptHistory: storedPromptHistory(row),
+    budgetRequests: storedBudgetRequests(row),
     libraryId: optionalText(row, 'libraryId'),
     libraryName: optionalText(row, 'libraryName'),
     materialRevision: optionalText(row, 'materialRevision'),

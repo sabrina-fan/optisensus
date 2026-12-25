@@ -1,26 +1,10 @@
 import { Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
+import { executeHttpResult, routeParam } from './http-result.js'
 import { JmNarrationService } from './jm-narration.service.js'
-import { JmService, type JmLibraryRoute, type JmProjectRoute } from './jm.service.js'
-import { JmSegmentReviewService } from './jm-segment-review.service.js'
+import { jmLibraryBase, jmLibraryRouteOf, jmModelsBase, jmProjectRouteOf, jmTaskBase } from './jm-route.js'
+import { JmService } from './jm.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
-
-const libraryBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/library'
-const modelsBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/models'
-const taskBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/projects/:projectId/jm/tasks'
-
-function libraryRouteOf(request: FastifyRequest): JmLibraryRoute {
-  return {
-    workspaceId: routeParam(request, 'workspaceId'),
-    workbench: routeParam(request, 'workbench'),
-    cookieHeader: requestHeader(request, 'cookie'),
-  }
-}
-
-function projectRouteOf(request: FastifyRequest): JmProjectRoute {
-  return { ...libraryRouteOf(request), projectId: routeParam(request, 'projectId') }
-}
 
 @Controller()
 export class JmController {
@@ -28,73 +12,74 @@ export class JmController {
     @Inject(JmService) private readonly jm: JmService,
     @Inject(JmNarrationService) private readonly narration: JmNarrationService,
     @Inject(JmTranscriptionService) private readonly transcription: JmTranscriptionService,
-    @Inject(JmSegmentReviewService) private readonly segments: JmSegmentReviewService,
   ) {}
 
-  @Get(libraryBase)
+  @Get(jmLibraryBase)
   listLibraries(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () => this.jm.listLibraries(libraryRouteOf(request)))
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.jm.listLibraries(jmLibraryRouteOf(request)),
+    )
   }
 
-  @Post(libraryBase)
+  @Post(jmLibraryBase)
   createLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.createLibrary(libraryRouteOf(request), request.body),
+      this.jm.createLibrary(jmLibraryRouteOf(request), request.body),
     )
   }
 
-  @Get(`${libraryBase}/trash`)
+  @Get(`${jmLibraryBase}/trash`)
   listTrash(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () => this.jm.listTrash(libraryRouteOf(request)))
+    return executeHttpResult(reply, 'jm.request_failed', () => this.jm.listTrash(jmLibraryRouteOf(request)))
   }
 
-  @Post(`${libraryBase}/default`)
+  @Post(`${jmLibraryBase}/default`)
   setDefaultLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.setDefaultLibrary(libraryRouteOf(request), request.body),
+      this.jm.setDefaultLibrary(jmLibraryRouteOf(request), request.body),
     )
   }
 
-  @Get(`${libraryBase}/:libraryId`)
+  @Get(`${jmLibraryBase}/:libraryId`)
   getLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.getLibrary(libraryRouteOf(request), routeParam(request, 'libraryId')),
+      this.jm.getLibrary(jmLibraryRouteOf(request), routeParam(request, 'libraryId')),
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/rename`)
+  @Post(`${jmLibraryBase}/:libraryId/rename`)
   renameLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.renameLibrary(libraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
+      this.jm.renameLibrary(jmLibraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/delete`)
+  @Post(`${jmLibraryBase}/:libraryId/delete`)
   deleteLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.deleteLibrary(libraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
+      this.jm.deleteLibrary(jmLibraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/restore`)
+  @Post(`${jmLibraryBase}/:libraryId/restore`)
   restoreLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.restoreLibrary(libraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
+      this.jm.restoreLibrary(jmLibraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/uploads`)
+  @Post(`${jmLibraryBase}/:libraryId/uploads`)
   createUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.jm.createUpload(libraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
+      this.jm.createUpload(jmLibraryRouteOf(request), routeParam(request, 'libraryId'), request.body),
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/uploads/:uploadId/grant`)
+  @Post(`${jmLibraryBase}/:libraryId/uploads/:uploadId/grant`)
   renewUploadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.jm.renewUploadGrant(
-        libraryRouteOf(request),
+        jmLibraryRouteOf(request),
         routeParam(request, 'libraryId'),
         routeParam(request, 'uploadId'),
         request.body,
@@ -102,11 +87,11 @@ export class JmController {
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/uploads/:uploadId/complete`)
+  @Post(`${jmLibraryBase}/:libraryId/uploads/:uploadId/complete`)
   completeUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.jm.completeUpload(
-        libraryRouteOf(request),
+        jmLibraryRouteOf(request),
         routeParam(request, 'libraryId'),
         routeParam(request, 'uploadId'),
         request.body,
@@ -114,11 +99,11 @@ export class JmController {
     )
   }
 
-  @Post(`${libraryBase}/:libraryId/media/:role/read-grants`)
+  @Post(`${jmLibraryBase}/:libraryId/media/:role/read-grants`)
   issueLibraryReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.jm.issueLibraryReadGrant(
-        libraryRouteOf(request),
+        jmLibraryRouteOf(request),
         routeParam(request, 'libraryId'),
         routeParam(request, 'role'),
         request.body,
@@ -126,142 +111,142 @@ export class JmController {
     )
   }
 
-  @Get(modelsBase)
+  @Get(jmModelsBase)
   listModels(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.listModels(libraryRouteOf(request)),
+      this.narration.listModels(jmLibraryRouteOf(request)),
     )
   }
 
-  @Post(taskBase)
+  @Post(jmTaskBase)
   createTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.createTask(projectRouteOf(request), request.body),
+      this.narration.createTask(jmProjectRouteOf(request), request.body),
     )
   }
 
-  @Get(taskBase)
+  @Get(jmTaskBase)
   listTasks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.listTasks(projectRouteOf(request)),
+      this.narration.listTasks(jmProjectRouteOf(request)),
     )
   }
 
-  @Get(`${taskBase}/:taskId`)
+  @Get(`${jmTaskBase}/:taskId`)
   getTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.getTask(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.narration.getTask(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
-  @Put(`${taskBase}/:taskId`)
+  @Put(`${jmTaskBase}/:taskId`)
   updateTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.updateTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.updateTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Post(`${taskBase}/:taskId/plan`)
+  @Post(`${jmTaskBase}/:taskId/plan`)
   planTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.planTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.planTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Put(`${taskBase}/:taskId/segments`)
+  @Put(`${jmTaskBase}/:taskId/segments`)
   saveSegments(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.saveSegments(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.saveSegments(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Post(`${taskBase}/:taskId/calibrate`)
+  @Post(`${jmTaskBase}/:taskId/calibrate`)
   calibratePace(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.calibratePace(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.calibratePace(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Get(`${taskBase}/:taskId/pace-measurements`)
+  @Get(`${jmTaskBase}/:taskId/pace-measurements`)
   listPaceMeasurements(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.listPaceMeasurements(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.narration.listPaceMeasurements(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
-  @Post(`${taskBase}/:taskId/apply-library`)
+  @Post(`${jmTaskBase}/:taskId/apply-library`)
   applyLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.applyLibrary(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.applyLibrary(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Post(`${taskBase}/:taskId/generate`)
+  @Post(`${jmTaskBase}/:taskId/generate`)
   generateTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.generateTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.generateTask(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Get(`${taskBase}/:taskId/prompts`)
+  @Get(`${jmTaskBase}/:taskId/prompts`)
   getPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.getPrompts(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.narration.getPrompts(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
-  @Put(`${taskBase}/:taskId/prompts`)
+  @Put(`${jmTaskBase}/:taskId/prompts`)
   savePrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.savePrompts(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.savePrompts(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Post(`${taskBase}/:taskId/first-segment/uploads`)
+  @Post(`${jmTaskBase}/:taskId/first-segment/uploads`)
   createFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.narration.createFirstSegmentUpload(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
       ),
     )
   }
 
-  @Post(`${taskBase}/:taskId/first-segment/complete`)
+  @Post(`${jmTaskBase}/:taskId/first-segment/complete`)
   completeFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.narration.completeFirstSegmentUpload(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
       ),
     )
   }
 
-  @Post(`${taskBase}/:taskId/tail-frame`)
+  @Post(`${jmTaskBase}/:taskId/tail-frame`)
   extractTailFrame(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.extractTailFrame(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.narration.extractTailFrame(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Post(`${taskBase}/:taskId/tail-frame/read-grant`)
+  @Post(`${jmTaskBase}/:taskId/tail-frame/read-grant`)
   issueTailFrameReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.narration.issueTailFrameReadGrant(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
       ),
     )
   }
 
-  @Post(`${taskBase}/:taskId/media/:role/read-grants`)
+  @Post(`${jmTaskBase}/:taskId/media/:role/read-grants`)
   issueTaskReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.narration.issueTaskReadGrant(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         routeParam(request, 'role'),
         request.body,
@@ -269,22 +254,22 @@ export class JmController {
     )
   }
 
-  @Post(`${taskBase}/:taskId/benchmark/uploads`)
+  @Post(`${jmTaskBase}/:taskId/benchmark/uploads`)
   createBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.transcription.createBenchmarkUpload(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
       ),
     )
   }
 
-  @Post(`${taskBase}/:taskId/benchmark/uploads/:uploadId/grant`)
+  @Post(`${jmTaskBase}/:taskId/benchmark/uploads/:uploadId/grant`)
   renewBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.transcription.renewBenchmarkUpload(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         routeParam(request, 'uploadId'),
         request.body,
@@ -292,11 +277,11 @@ export class JmController {
     )
   }
 
-  @Post(`${taskBase}/:taskId/benchmark/uploads/:uploadId/complete`)
+  @Post(`${jmTaskBase}/:taskId/benchmark/uploads/:uploadId/complete`)
   completeBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.transcription.completeBenchmarkUpload(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         routeParam(request, 'uploadId'),
         request.body,
@@ -304,144 +289,44 @@ export class JmController {
     )
   }
 
-  @Get(`${taskBase}/:taskId/benchmark`)
+  @Get(`${jmTaskBase}/:taskId/benchmark`)
   getBenchmark(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.transcription.getBenchmark(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.transcription.getBenchmark(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
-  @Post(`${taskBase}/:taskId/benchmark/read-grants`)
+  @Post(`${jmTaskBase}/:taskId/benchmark/read-grants`)
   issueBenchmarkReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.transcription.issueBenchmarkReadGrant(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
       ),
     )
   }
 
-  @Post(`${taskBase}/:taskId/transcribe`)
+  @Post(`${jmTaskBase}/:taskId/transcribe`)
   transcribeTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.transcription.transcribe(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.transcription.transcribe(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
-  @Get(`${taskBase}/:taskId/transcription`)
+  @Get(`${jmTaskBase}/:taskId/transcription`)
   getTranscription(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.transcription.getTranscription(projectRouteOf(request), routeParam(request, 'taskId')),
+      this.transcription.getTranscription(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
-  @Post(`${taskBase}/:taskId/transcription/punctuation-preview`)
+  @Post(`${jmTaskBase}/:taskId/transcription/punctuation-preview`)
   previewPunctuation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
       this.transcription.previewPunctuation(
-        projectRouteOf(request),
+        jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/uploads`)
-  createSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.createSegmentUpload(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/uploads/:uploadId/grant`)
-  renewSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.renewSegmentUpload(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        routeParam(request, 'uploadId'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/uploads/:uploadId/complete`)
-  completeSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.completeSegmentUpload(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        routeParam(request, 'uploadId'),
-        request.body,
-      ),
-    )
-  }
-
-  @Get(`${taskBase}/:taskId/segment-reviews`)
-  readSegmentReviews(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.readSegmentReviews(projectRouteOf(request), routeParam(request, 'taskId')),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segment-reviews/gate`)
-  gateSegmentReviews(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.gateSegmentReviews(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/review`)
-  startSegmentReview(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.startSegmentReview(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/confirm`)
-  confirmSegment(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.confirmSegment(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/restore`)
-  restoreSegmentVersion(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.restoreSegmentVersion(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
-        request.body,
-      ),
-    )
-  }
-
-  @Post(`${taskBase}/:taskId/segments/:index/read-grants`)
-  issueSegmentReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.segments.issueSegmentReadGrant(
-        projectRouteOf(request),
-        routeParam(request, 'taskId'),
-        routeParam(request, 'index'),
         request.body,
       ),
     )

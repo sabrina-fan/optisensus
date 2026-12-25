@@ -42,6 +42,36 @@ function WorkspaceStatus({ loading, error }: { loading: boolean; error: string |
   )
 }
 
+function editorPromptProps(editor: EditorState) {
+  return {
+    prompts: editor.prompts,
+    shootingMode: editor.shootingMode,
+    wardrobe: editor.wardrobe,
+    promptDrafts: editor.promptDrafts,
+    tailFramePreviewUrl: editor.previewUrl,
+    onShootingModeChange: editor.setShootingMode,
+    onWardrobeChange: editor.setWardrobe,
+    onPromptDraftChange: editor.setPromptDraft,
+    onResetSegmentPrompt: editor.resetSegmentPrompt,
+    onSavePrompts: editor.savePrompts,
+    onUploadFirstSegment: editor.uploadFirstSegment,
+    onExtractTailFrame: editor.extractTailFrame,
+  }
+}
+
+function editorBudgetProps(editor: EditorState) {
+  return {
+    budget: editor.budget,
+    budgetCapDraft: editor.budgetCapDraft,
+    budgetLoading: editor.budgetLoading,
+    onBudgetCapDraftChange: editor.setBudgetCapDraft,
+    onRefreshBudget: editor.refreshBudget,
+    onSaveBudgetCap: editor.saveBudgetCap,
+    onReserveSegmentBudget: editor.reserveSegment,
+    onReleaseBudgetRequest: editor.releaseBudgetRequest,
+  }
+}
+
 function NarrationEditorPanel({
   workspaceId,
   projectId,
@@ -81,18 +111,8 @@ function NarrationEditorPanel({
       onPlan={editor.plan}
       onCalibrate={editor.calibrate}
       onSaveSegments={editor.saveSegments}
-      prompts={editor.prompts}
-      shootingMode={editor.shootingMode}
-      wardrobe={editor.wardrobe}
-      promptDrafts={editor.promptDrafts}
-      tailFramePreviewUrl={editor.previewUrl}
-      onShootingModeChange={editor.setShootingMode}
-      onWardrobeChange={editor.setWardrobe}
-      onPromptDraftChange={editor.setPromptDraft}
-      onResetSegmentPrompt={editor.resetSegmentPrompt}
-      onSavePrompts={editor.savePrompts}
-      onUploadFirstSegment={editor.uploadFirstSegment}
-      onExtractTailFrame={editor.extractTailFrame}
+      {...editorPromptProps(editor)}
+      {...editorBudgetProps(editor)}
     />
   )
 }
@@ -116,6 +136,7 @@ export function NarrationWorkspace({
     canWrite,
     setNotice,
     reloadTasks: data.reloadTasks,
+    reloadModels: data.reloadModels,
   })
   return (
     <div className={styles.page} data-testid="narration-workspace">

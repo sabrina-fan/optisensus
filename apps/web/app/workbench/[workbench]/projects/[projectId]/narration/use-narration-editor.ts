@@ -18,6 +18,7 @@ import {
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
 import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { useNarrationBudget, type NarrationBudgetState } from './use-narration-budget.ts'
 import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
@@ -28,6 +29,7 @@ export type NarrationEditorOptions = {
   canWrite: boolean
   setNotice: (notice: NarrationNotice | null) => void
   reloadTasks: () => Promise<void>
+  reloadModels?: () => Promise<unknown>
 }
 
 type EditorContext = NarrationEditorOptions & {
@@ -41,7 +43,8 @@ type EditorContext = NarrationEditorOptions & {
 }
 
 export type NarrationEditorState = NarrationSegmentationState &
-  NarrationPromptsState & {
+  NarrationPromptsState &
+  NarrationBudgetState & {
     form: NarrationForm
     currentTask: JmTask | null
     busy: boolean
@@ -236,6 +239,21 @@ function changeParameterAction(context: EditorContext, name: string, value: stri
   }))
 }
 
+function editorHandlers(context: EditorContext, models: readonly ModelCapability[]) {
+  return {
+    startNew: () => startNewAction(context),
+    openTask: (taskId: string) => void openTaskAction(context, taskId),
+    save: () => void saveAction(context),
+    applyLibrary: () => void applyLibraryAction(context),
+    generate: () => void generateAction(context),
+    syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
+    syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
+    setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
+    setModel: (profileKey: string) => changeModelAction(context, profileKey, models),
+    setParameter: (name: string, value: string | boolean) => changeParameterAction(context, name, value),
+  }
+}
+
 export function useNarrationEditor(options: NarrationEditorOptions): NarrationEditorState {
   const [form, setForm] = useState<NarrationForm>(emptyNarrationForm)
   const [currentTask, setCurrentTask] = useState<JmTask | null>(null)
@@ -251,19 +269,9 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     setBusy,
     setFormError,
   }
-  const segmentation = useNarrationSegmentation({
-    ...options,
-    currentTask,
-    setBusy,
-    setForm,
-    setCurrentTask,
-  })
-  const promptsState = useNarrationPrompts({
-    ...options,
-    currentTask,
-    setCurrentTask,
-    setBusy,
-  })
+  const segmentation = useNarrationSegmentation({ ...options, currentTask, setBusy, setForm, setCurrentTask })
+  const promptsState = useNarrationPrompts({ ...options, currentTask, setCurrentTask, setBusy })
+  const budgetState = useNarrationBudget({ ...options, currentTask, setBusy, setCurrentTask })
   return {
     form,
     currentTask,
@@ -271,27 +279,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     formError,
     ...segmentation,
     ...promptsState,
-    startNew: () => startNewAction(context),
-    openTask: (taskId) => {
-      void openTaskAction(context, taskId)
-    },
-    save: () => {
-      void saveAction(context)
-    },
-    applyLibrary: () => {
-      void applyLibraryAction(context)
-    },
-    generate: () => {
-      void generateAction(context)
-    },
-    syncTaskAfterTranscription: () => {
-      void syncTaskAfterTranscriptionAction(context)
-    },
-    syncTaskAfterSegment: () => {
-      void syncTaskAfterSegmentAction(context)
-    },
-    setField: (field, value) => changeField(context, field, value),
-    setModel: (profileKey) => changeModelAction(context, profileKey, options.models),
-    setParameter: (name, value) => changeParameterAction(context, name, value),
+    ...budgetState,
+    ...editorHandlers(context, options.models),
   }
 }

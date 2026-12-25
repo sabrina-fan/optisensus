@@ -156,6 +156,7 @@ function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): Row {
     wardrobe: input.wardrobe,
     tailFrameState: jsonOrNull(input.tailFrameState, dbNull),
     promptHistory: [...input.promptHistory],
+    budgetRequests: [...input.budgetRequests],
   }
 }
 
