@@ -916,7 +916,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 **已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-`TC_PLATFORM_SERVER_IP` 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。`TC_PLATFORM_BASE_URL` 应填写验证通过的私网 HTTPS 地址。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 复核显示该主机 `124.221.89.232` 的设备名为 `VM-32-15-ubuntu`，未安装 `tailscale`，`tailscaled` 未运行，80/443 已由既有 nginx 占用。当前没有 Tailscale 私网地址或私网 HTTPS 入口，未改动既有 80/443、证书或 SCRM 服务。日常联调先使用已授权的 SSH 隧道 `127.0.0.1:14000 → 远端 127.0.0.1:4000`。后续按公司授权接入 Tailscale 后，再提供不冲突的私网 HTTPS 入口并把验证地址写入 `TC_PLATFORM_BASE_URL`。
 
 | 工作方式 | Optisensus | 公共能力服务 | 用途 |
 |---|---|---|---|
@@ -927,7 +927,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 ### 本地怎么启动与切换
 
-1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。使用前检查冲突。端口、路径与脚本均为设计值，尚未部署。
+1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机回环 `4000` 运行，Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器。使用前检查冲突。
 2. 两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 `TC_PLATFORM_BASE_URL=http://127.0.0.1:4000` 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。
 3. 调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
 4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务版本、就绪、授权、测试存储与无付费样片联调由 `pnpm test:integration run` 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 `pnpm test:integration --help`。

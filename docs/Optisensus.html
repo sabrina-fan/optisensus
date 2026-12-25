@@ -2046,7 +2046,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </ol>
 <p><strong>实例 · 即梦单段重做 JM-012</strong>　Optisensus 在一个业务事务中登记新尝试、额度预留、素材引用与 Outbox。业务 Worker 经 MP-005 按幂等键提交，核对项目授权、参考版本和当段预算。记录可核验的供应商任务号或生成记录及用量，无法定位时转待核对。业务 Worker 主动核对结果，校验 COS 产物后登记新版本并结算。是否替换原段、人工复核和继续拼接由即梦工作台决定。结果不明只查原单。</p>
 </section><section id="s17"><h2><small>17</small>两仓联调与单台中台部署</h2><p><strong>已确认使用 <code>tc-agent-runtime</code> 现有中台服务器。</strong> 在本机 <code>.env</code> 的 <code>TC_PLATFORM_SERVER_IP</code> 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。</p>
-<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。服务器的 Tailscale 入网状态、私网地址和联调 HTTPS 入口仍待核实。<code>TC_PLATFORM_BASE_URL</code> 应填写验证通过的私网 HTTPS 地址。</p>
+<p><code>TC_PLATFORM_SERVER_IP</code> 仅用于识别主机。2026-12-25 复核显示该主机 <code>124.221.89.232</code> 的设备名为 <code>VM-32-15-ubuntu</code>，未安装 <code>tailscale</code>，<code>tailscaled</code> 未运行，80/443 已由既有 nginx 占用。当前没有 Tailscale 私网地址或私网 HTTPS 入口，未改动既有 80/443、证书或 SCRM 服务。日常联调先使用已授权的 SSH 隧道 <code>127.0.0.1:14000 → 远端 127.0.0.1:4000</code>。后续按公司授权接入 Tailscale 后，再提供不冲突的私网 HTTPS 入口并把验证地址写入 <code>TC_PLATFORM_BASE_URL</code>。</p>
 <table>
 <thead>
 <tr>
@@ -2085,7 +2085,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </table>
 <h3>本地怎么启动与切换</h3>
 <ol>
-<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。使用前检查冲突。端口、路径与脚本均为设计值，尚未部署。</li>
+<li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机回环 <code>4000</code> 运行，Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器。使用前检查冲突。</li>
 <li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。</li>
 <li>调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
 <li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务版本、就绪、授权、测试存储与无付费样片联调由 <code>pnpm test:integration run</code> 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 <code>pnpm test:integration --help</code>。</li>
