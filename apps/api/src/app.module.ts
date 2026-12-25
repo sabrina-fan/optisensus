@@ -32,6 +32,15 @@ import { ScriptVideoPlatformService } from './script-video/platform.service.js'
 import { ScriptVideoRenderer } from './script-video/renderer.service.js'
 import { ScriptVideoRendersService } from './script-video/renders.service.js'
 import { ScriptVideoTasksService } from './script-video/tasks.service.js'
+import { PopostController } from './popost/controller.ts'
+import { PopostContextService } from './popost/context.service.ts'
+import { PopostDatabaseService } from './popost/database.service.ts'
+import { PopostHttpService } from './popost/http.service.ts'
+import { PopostPlatformService } from './popost/platform.service.ts'
+import { PopostProjectsService } from './popost/projects.service.ts'
+import { PopostRenderer } from './popost/renderer.service.ts'
+import { PopostRendersService } from './popost/renders.service.ts'
+import { PopostSpeechService } from './popost/speech.service.ts'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -188,6 +197,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ReferenceController,
     ScriptPairingController,
     ScriptVideoController,
+    PopostController,
   ],
   providers: [
     IdentityService,
@@ -292,6 +302,14 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ScriptVideoArchivesService,
     ScriptVideoCopiesService,
     ScriptVideoHttpService,
+    PopostDatabaseService,
+    PopostContextService,
+    PopostPlatformService,
+    PopostSpeechService,
+    PopostRenderer,
+    PopostRendersService,
+    PopostProjectsService,
+    PopostHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

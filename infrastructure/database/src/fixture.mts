@@ -7,7 +7,7 @@ import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
 import { taskFixtureRows } from './fixture-tasks.mts'
-import { jmBatchRows, jmFixtureRows } from './fixture-jm.mts'
+import { jmFixtureRows } from './fixture-jm.mts'
 import { draftFixtureRows } from './fixture-drafts.mts'
 import { libraryFixtureRows } from './fixture-library.mts'
 import { galleryFixtureRows } from './fixture-gallery.mts'
@@ -35,6 +35,8 @@ import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mt
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
 import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 import { scriptVideoBatchRows, scriptVideoFixtureRows } from './fixture-script-video.mts'
+import { popostBatchRows, popostFixtureRows } from './fixture-popost.mts'
+import { secondaryBatchRows } from './fixture-secondary.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -62,7 +64,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
   ReturnType<typeof scriptPairingFixtureRows> &
   ReturnType<typeof manuscriptFixtureRows> &
-  ReturnType<typeof scriptVideoFixtureRows>
+  ReturnType<typeof scriptVideoFixtureRows> &
+  ReturnType<typeof popostFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -308,6 +311,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...scriptPairingFixtureRows(seed),
     ...manuscriptFixtureRows(seed),
     ...scriptVideoFixtureRows(seed),
+    ...popostFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -328,7 +332,7 @@ export function syntheticBatch(label: string): SyntheticBatch {
   }
 }
 
-function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
+function workspaceBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
     ...authBatchRows(batch.auth),
     'business.workspaces': [batch.business.workspace],
@@ -355,6 +359,11 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
+  }
+}
+
+function productionBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
+  return {
     'business.business_tasks': batch.business.businessTasks,
     'business.business_task_intents': batch.business.businessTaskIntents,
     'business.business_task_outbox': batch.business.businessTaskOutbox,
@@ -386,24 +395,14 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.personal_asset_references': batch.business.personalAssetReferences,
     'business.personal_asset_sync_states': batch.business.personalAssetSyncStates,
     ...scriptVideoBatchRows(batch.business),
+    ...popostBatchRows(batch.business),
   }
 }
 
-function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
+function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
-    'business.observability_records': batch.business.observabilityRecords,
-    'business.asset_drafts': batch.business.assetDrafts,
-    'business.asset_draft_versions': batch.business.assetDraftVersions,
-    'business.asset_draft_references': batch.business.assetDraftReferences,
-    'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
-    'business.remake_references': batch.business.remakeReferences,
-    'business.remake_frame_bases': batch.business.remakeFrameBases,
-    'business.depth_jobs': batch.business.depthJobs,
-    'business.depth_artifacts': batch.business.depthArtifacts,
-    'business.project_handoffs': batch.business.projectHandoffs,
-    'business.project_exports': batch.business.projectExports,
-    'business.project_export_items': batch.business.projectExportItems,
-    ...jmBatchRows(batch.business),
+    ...workspaceBatchRows(batch),
+    ...productionBatchRows(batch),
   }
 }
 

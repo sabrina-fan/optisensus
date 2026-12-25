@@ -2059,3 +2059,80 @@ model ScriptVideoRender {
   @@map("script_video_renders")
   @@schema("business")
 }
+
+model PopostProject {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  requestKey      String   @map("request_key")
+  requestHash     String   @map("request_hash")
+  name            String
+  latestVersion   Int      @default(1) @map("latest_version")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, requestKey], map: "popost_projects_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, updatedAt], map: "popost_projects_owner_updated_idx")
+  @@map("popost_projects")
+  @@schema("business")
+}
+
+model PopostVersion {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  popostId        String   @map("popost_id")
+  version         Int
+  name            String
+  snapshotJson    Json     @map("snapshot_json")
+  snapshotDigest  String   @map("snapshot_digest")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([popostId, version], map: "popost_versions_popost_version")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, popostId, version], map: "popost_versions_scope_idx")
+  @@map("popost_versions")
+  @@schema("business")
+}
+
+model PopostRender {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  popostId        String   @map("popost_id")
+  version         Int
+  requestKey      String   @map("request_key")
+  requestHash     String   @map("request_hash")
+  kind            String
+  engine          String
+  status          String
+  attempt         Int      @default(1)
+  snapshotDigest  String   @map("snapshot_digest")
+  planDigest      String   @map("plan_digest")
+  outputVersionId String?  @map("output_version_id")
+  outputSha256    String?  @map("output_sha256")
+  outputBytes     BigInt?  @map("output_bytes")
+  fileName        String?  @map("file_name")
+  contentType     String?  @map("content_type")
+  manifestJson    Json     @map("manifest_json")
+  errorCode       String?  @map("error_code")
+  errorMessage    String?  @map("error_message")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([popostId, requestKey], map: "popost_renders_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, popostId, createdAt], map: "popost_renders_scope_idx")
+  @@map("popost_renders")
+  @@schema("business")
+}

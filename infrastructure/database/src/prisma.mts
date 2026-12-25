@@ -117,6 +117,9 @@ export type BusinessModels = {
   scriptVideoVersion: RecordDelegate
   scriptVideoTask: RecordDelegate
   scriptVideoRender: RecordDelegate
+  popostProject: RecordDelegate
+  popostVersion: RecordDelegate
+  popostRender: RecordDelegate
 }
 
 export type GeneratedClient = {

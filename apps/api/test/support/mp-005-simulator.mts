@@ -68,6 +68,9 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setSpeechExtra(value) {
       state.speech.extra = value
     },
+    setSynthesisAudio(value) {
+      state.speech.synthesisAudio = value
+    },
     loseNextResponseAfterCommit() {
       state.dropResponseAfterCommit = true
     },

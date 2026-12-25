@@ -7,6 +7,7 @@ import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
 import { MANUSCRIPT_OWNERSHIP } from './manuscript-ownership.mts'
 import { SCRIPT_VIDEO_OWNERSHIP } from './script-video-ownership.mts'
+import { POPOST_OWNERSHIP } from './popost-ownership.mts'
 import { LIBRARY_OWNERSHIP } from './library-ownership.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
 import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
@@ -383,4 +384,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...SCRIPT_PAIRING_OWNERSHIP,
   ...MANUSCRIPT_OWNERSHIP,
   ...SCRIPT_VIDEO_OWNERSHIP,
+  ...POPOST_OWNERSHIP,
 ]
