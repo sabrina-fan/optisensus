@@ -15,6 +15,8 @@ import { assertCopyText } from './jm-004-transcription-web-media.mts'
 import { progressBox, waitRetranscribeComplete } from './jm-004-transcription-web-progress.mts'
 import { clickAndAwait, type ModelTraffic } from './sh-004-models-web-flow.mts'
 
+export const PUNCTUATION_PREVIEW_SCRIPT = '今天天气很好，我们一起去公园散步。\n第二段，继续。'
+
 async function assertSegments(page: Page): Promise<void> {
   await expect(page.getByTestId('transcription-review-heading')).toHaveText('回听校对 · 2句建议重点检查')
   const first = page.getByTestId('transcription-segment-0')
@@ -71,7 +73,6 @@ export async function assertReviewContent(page: Page): Promise<void> {
 
 export async function previewPunctuationOnly(page: Page, traffic: ModelTraffic): Promise<void> {
   const ascii = '今天天气很好,我们一起去公园散步。\n第二段,继续。'
-  const expected = '今天天气很好，我们一起去公园散步。\n第二段，继续。'
   await page.getByTestId('narration-task-script').fill(ascii)
   const putsBefore = putCount(traffic)
   const pending = page.waitForResponse(
@@ -81,8 +82,10 @@ export async function previewPunctuationOnly(page: Page, traffic: ModelTraffic):
   )
   await page.getByTestId('transcription-punctuation-preview').click()
   expect((await pending).status()).toBe(200)
-  await expect(page.getByTestId('narration-task-script')).toHaveValue(expected)
-  expect(expected.replace(/[\s,，.。;；、]/gu, '')).toBe(ascii.replace(/[\s,，.。;；、]/gu, ''))
+  await expect(page.getByTestId('narration-task-script')).toHaveValue(PUNCTUATION_PREVIEW_SCRIPT)
+  expect(PUNCTUATION_PREVIEW_SCRIPT.replace(/[\s,，.。;；、]/gu, '')).toBe(
+    ascii.replace(/[\s,，.。;；、]/gu, ''),
+  )
   await expect(page.getByTestId('transcription-punctuation-message')).toHaveText(
     '已辅助补标点，仅调整标点、未改字词；请回听确认断句。',
   )
@@ -100,11 +103,17 @@ export async function reloadAndReopenTask(
   await page.reload({ waitUntil: 'networkidle' })
   await waitNarrationPage(page, services, true)
   const item = page.locator(`[data-testid="narration-task-item"][data-task-id="${taskId}"]`)
-  await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
+  const response = await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
+  const { task } = (await response.json()) as {
+    task: { version: number; script: string }
+  }
+  expect(task.version).toBe(2)
+  expect(task.script).toBe(TEN_SECOND_ORIGINAL)
   await expect(page.getByTestId('narration-task-version')).toHaveText('v2')
-  await expect(page.getByTestId('narration-task-script')).toHaveValue(TEN_SECOND_ORIGINAL)
+  await expect(page.getByTestId('narration-task-script')).toHaveValue(PUNCTUATION_PREVIEW_SCRIPT)
   await expect(page.getByTestId('transcription-original-text')).toHaveText(TEN_SECOND_ORIGINAL)
   await expect(page.getByTestId('transcription-backups')).toContainText('重识别前备份（1）')
+  await expect(page.getByTestId('narration-draft-status')).toContainText('未写入正式任务')
   await expect(page.getByTestId('transcription-punctuation-message')).toHaveCount(0)
 }
 
