@@ -1012,9 +1012,11 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-ru
 
 当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 API。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
 
-**凭据准备（2026-12-24）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。百炼与 Agent Plan 的初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 同时保存在本机文件和已确认中台服务器的独立配置 `/data/tc-ai/platform-api/config/platform.env`，服务器文件为 `root:root`、`600`，未改动现有 SCRM 配置。新中台数据库尚未部署，实时 ASR 适配器尚未接入，供应商凭据仍需在中台数据库就绪后经 MP-005 凭据接口加密写入 `platform.model_credentials`。Seedance 直连 API 与腾讯云 COS 凭据待负责人提供。
+**凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。当前 release 为 `21c80b2a7cd6`，`/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
-下表中的型号仅供配置和验收参考。百炼的深度、独立人声检测和 OCR 能力待核对，缺项单列并提请确认。真实付费调用在授权的测试环境中单独记录。
+**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。Seedance 直连 API 与腾讯云 COS 凭据仍待负责人提供，对应真实生成和真实 COS 联调尚未完成。
+
+下表中的型号仅供配置和验收参考。百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用，百炼深度与独立人声检测仍待核对。缺项单列并提请确认。真实付费调用只在授权的测试环境中进行并单独记录。
 
 | 工作台与能力 | 优先验证的接口 | 验收重点 |
 |---|---|---|
