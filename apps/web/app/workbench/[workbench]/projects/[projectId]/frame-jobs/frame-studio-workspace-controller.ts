@@ -5,6 +5,7 @@ import {
   type StudioAttachmentActions,
 } from './frame-studio-attachment-actions.ts'
 import { useStudioJobActions, type StudioJobActions } from './frame-studio-job-actions.ts'
+import { useStudioLifecycleActions, type StudioLifecycleActions } from './frame-studio-lifecycle-actions.ts'
 import {
   useStudioLocateActions,
   useStudioObservationEffect,
@@ -89,6 +90,7 @@ export type StudioWorkspaceEnv = {
   readonly workspaceId: string
   readonly projectId: string
   readonly projectRevision: number
+  readonly canWrite: boolean
 }
 
 type HandlerInput = {
@@ -99,11 +101,13 @@ type HandlerInput = {
   readonly sourceActions: StudioSourceActions
   readonly uploadActions: StudioUploadActions
   readonly jobActions: StudioJobActions
+  readonly lifecycleActions: StudioLifecycleActions
   readonly previewActions: StudioPreviewActions
 }
 
 function buildHandlers(input: HandlerInput) {
-  const { parts, derived, attachmentActions, locateActions, jobActions, previewActions } = input
+  const { parts, derived, attachmentActions, locateActions, jobActions, lifecycleActions, previewActions } =
+    input
   return {
     attachCurrent: () =>
       void attachmentActions.attachCurrent({
@@ -123,6 +127,9 @@ function buildHandlers(input: HandlerInput) {
     startUpload: () => void input.uploadActions.handleStartUpload(),
     resumeUpload: () => void input.uploadActions.handleResumeUpload(),
     submit: () => void jobActions.handleSubmit(),
+    renew: () => lifecycleActions.handleRenew(),
+    cancel: () => lifecycleActions.handleCancel(),
+    retry: () => lifecycleActions.handleRetry(),
     issuePreview: () => void previewActions.handleIssuePreview('issue'),
     refreshPreview: () => void previewActions.handleIssuePreview('refresh'),
     reloadPreview: () => void previewActions.handleReloadPreview(),
@@ -180,15 +187,23 @@ export function useStudioFlowActions(
     attachmentValidation: derived.attachmentValidation,
     submitDisabledReason: derived.submitDisabledReason,
   })
+  const lifecycleActions = useStudioLifecycleActions({
+    base: env.base,
+    canWrite: env.canWrite,
+    jobs: parts.jobs,
+    notice: parts.notice,
+    pollJob: jobActions.pollJob,
+  })
   const previewActions = useStudioPreviewActions({ base: env.base, jobs: parts.jobs, notice: parts.notice })
   const handlers = buildHandlers({
     parts,
     derived,
     ...core,
     jobActions,
+    lifecycleActions,
     previewActions,
   })
-  return { jobActions, previewActions, handlers }
+  return { jobActions, lifecycleActions, previewActions, handlers }
 }
 
 export type StudioFlowActions = ReturnType<typeof useStudioFlowActions>

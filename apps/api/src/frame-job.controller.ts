@@ -56,6 +56,27 @@ export class FrameJobController {
     )
   }
 
+  @Post(`${base}/:jobId/authorization`)
+  renewFrameJob(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'frame_jobs.request_failed', () =>
+      this.jobs.renewFrameJob(routeOf(request), routeParam(request, 'jobId'), request.body),
+    )
+  }
+
+  @Post(`${base}/:jobId/cancel`)
+  cancelFrameJob(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'frame_jobs.request_failed', () =>
+      this.jobs.cancelFrameJob(routeOf(request), routeParam(request, 'jobId')),
+    )
+  }
+
+  @Post(`${base}/:jobId/retry`)
+  retryFrameJob(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'frame_jobs.request_failed', () =>
+      this.jobs.retryFrameJob(routeOf(request), routeParam(request, 'jobId'), request.body),
+    )
+  }
+
   @Get(`${base}/:jobId/events`)
   listFrameJobEvents(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'frame_jobs.request_failed', () =>

@@ -148,6 +148,9 @@ export type FrameStudioPlatform = {
   setOutputMutation(value: OutputMutation): void
   queueExecutionFault(fault: ExecutionFault): void
   setExecutionDelay(ms: number): void
+  setCancelHold(value: boolean): void
+  dropNextSubmit(): void
+  finishCancellation(executionId: string): boolean
   appendEvent(executionId: string, type: string, payload: Record<string, unknown>): void
   completeWithOutput(executionId: string, output: Record<string, unknown> | undefined): void
   failExecution(executionId: string, code: string, retryable?: boolean): void
@@ -175,6 +178,8 @@ export type PlatformState = {
   outputMutation: OutputMutation
   executionFaults: ExecutionFault[]
   executionDelayMs: number
+  cancelHold: boolean
+  submitDrops: ('before-persist' | 'after-persist')[]
   eventSeq: number
   workerKey: KeyObject
 }

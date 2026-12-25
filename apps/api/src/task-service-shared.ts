@@ -10,6 +10,8 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   INTENT_CONFLICT: { status: 409, message: '同一意图键的参数不同' },
   APPROVAL_NOT_PENDING: { status: 409, message: '任务当前不在待审批状态' },
   TASK_ALREADY_TERMINAL: { status: 409, message: '任务已结束' },
+  TASK_ACTION_FORBIDDEN: { status: 403, message: '当前用户无权执行该操作' },
+  TASK_NOT_FAILED: { status: 409, message: '仅失败任务可手动重试' },
   AUTHORIZATION_CONFLICT: { status: 409, message: '任务授权状态不允许该操作' },
   PRICING_RULE_MISSING: { status: 409, message: '任务定价或结算规则未配置' },
   BUDGET_ACCOUNT_MISSING: { status: 409, message: '用户预算账户未配置' },

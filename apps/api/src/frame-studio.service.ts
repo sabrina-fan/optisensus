@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AccessResult } from './access-policy.js'
+import { AccessDatabaseService } from './access-database.service.js'
+import { AccessError, accessFail, isIdentifier, isWorkbenchKind, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { frameJobRequestOf, type ParsedFrameJob } from './frame-job-policy.js'
+import { recordFrameCleanup } from './frame-job-cleanup.js'
 import type { FrameJobRoute } from './frame-job-route.js'
 import {
   issuePreviewLink as issuePreview,
   readPreviewObject,
   refreshPreviewLink as refreshPreview,
   revokePreviewLink as revokePreview,
+  verifyPreviewReadToken,
 } from './frame-studio-preview.js'
 import { verifyAndRegisterFrameOutput } from './frame-studio-output.js'
 import { checkSourceForCreate, evaluateReadinessRequest, type StudioDeps } from './frame-studio-readiness.js'
@@ -19,7 +22,6 @@ import { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { TaskMediaGateway } from './task-media.gateway.js'
-import { accessFail } from './access-policy.js'
 import { TaskError, taskRequestOf } from './task-policy.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 import type { ExecutionValue, TerminalOutputDecision } from './task-service-shared.js'
@@ -41,6 +43,7 @@ export class FrameStudioService {
     @Inject(TaskDatabaseService) private readonly taskDatabase: TaskDatabaseService,
     @Inject(AssetDatabaseService) private readonly assetDatabase: AssetDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(AccessDatabaseService) private readonly accessDatabase: AccessDatabaseService,
   ) {}
 
   private platform(): PlatformAssetsClient {
@@ -114,6 +117,43 @@ export class FrameStudioService {
     if (!checked.ok) throw new TaskError('SOURCE_NOT_READY', checked.readiness.message)
   }
 
+  async verifyFrameAuthorization(scope: TaskScope, userId: string, task: TaskRecord): Promise<void> {
+    const request = taskRequestOf(task.requestJson)
+    const { frameContext, requestPoint } = frameJobRequestOf(request)
+    if (
+      task.sourceVersionId !== request.source.versionId ||
+      task.sourceSha256 !== request.source.sha256 ||
+      task.sourceByteSize !== request.source.byteSize ||
+      task.sourceObjectVersion !== request.source.objectVersion
+    ) {
+      throw new TaskError('SOURCE_AUTHORIZATION_INVALID', '素材版本授权与任务记录不一致，请重新授权')
+    }
+    const checked = await checkSourceForCreate(await this.studioDeps(scope, userId), {
+      frameContext,
+      source: request.source,
+      requestPoint,
+    })
+    if (!checked.ok) {
+      throw new TaskError('SOURCE_AUTHORIZATION_INVALID', checked.readiness.message)
+    }
+  }
+
+  async recordCancellationCleanup(
+    scope: TaskScope,
+    task: TaskRecord,
+    gateway: TaskMediaGateway,
+  ): Promise<void> {
+    const deps = await this.studioDeps(scope, task.createdByUserId)
+    await recordFrameCleanup({
+      store: await this.taskDatabase.store(),
+      scope,
+      task,
+      gateway,
+      assetStore: deps.assetStore,
+      platform: deps.platform,
+    })
+  }
+
   async verifyAndRegisterOutput(
     task: TaskRecord,
     execution: ExecutionValue,
@@ -180,18 +220,65 @@ export class FrameStudioService {
     )
   }
 
+  private async residualPreviewSession(
+    route: FrameJobRoute,
+    jobId: string,
+    token: string,
+  ): Promise<PreviewSession> {
+    const payload = verifyPreviewReadToken(jobId, token)
+    const session = await this.identity.requireWorkbenchSession(route.cookieHeader)
+    if (session.user.id !== payload.actorId) {
+      accessFail('PREVIEW_LINK_INVALID', '预览链接无效', 403, 'preview_invalid')
+    }
+    if (
+      !isIdentifier(route.workspaceId) ||
+      !isWorkbenchKind(route.workbench) ||
+      !isIdentifier(route.projectId)
+    ) {
+      accessFail('WORKBENCH_FORBIDDEN', '无权访问该工作台', 403, 'workbench_forbidden')
+    }
+    const project = await (
+      await this.accessDatabase.store()
+    ).projectRouteScope(route.workspaceId, route.workbench, route.projectId)
+    if (project === null) {
+      accessFail('WORKBENCH_FORBIDDEN', '无权访问该工作台', 403, 'workbench_forbidden')
+    }
+    return {
+      scope: {
+        workspaceId: route.workspaceId,
+        ownerNamespace: project.ownerNamespace,
+        projectId: project.id,
+        workbench: route.workbench,
+      },
+      store: await this.taskDatabase.store(),
+      userId: session.user.id,
+      platform: this.platform(),
+    }
+  }
+
   async readPreview(
     route: FrameJobRoute,
     jobId: string,
     token: string,
     rangeHeader: string | undefined,
   ): Promise<AccessResult> {
-    const session = await this.previewSession(route, 'read_frame_preview', false)
-    return readPreviewObject(
-      { store: session.store, scope: session.scope, platform: session.platform },
-      jobId,
-      token,
-      rangeHeader,
-    )
+    try {
+      const session = await this.previewSession(route, 'read_frame_preview', false)
+      return await readPreviewObject(
+        { store: session.store, scope: session.scope, platform: session.platform },
+        jobId,
+        token,
+        { actorId: session.userId, rangeHeader },
+      )
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.code !== 'WORKBENCH_FORBIDDEN') throw error
+      const residual = await this.residualPreviewSession(route, jobId, token)
+      return readPreviewObject(
+        { store: residual.store, scope: residual.scope, platform: residual.platform },
+        jobId,
+        token,
+        { actorId: residual.userId, rangeHeader, residual: true },
+      )
+    }
   }
 }

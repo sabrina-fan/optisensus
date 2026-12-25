@@ -245,6 +245,49 @@ export function listStudioJobs(base: string): Promise<StudioResult<StudioJobView
   )
 }
 
+export function renewStudioJobAuthorization(
+  base: string,
+  jobId: string,
+  authorizationExpiresAt: string,
+): Promise<StudioResult<{ job: StudioJobView }>> {
+  return requestJson(
+    frameJobsPath(base, `/${encodeURIComponent(jobId)}/authorization`),
+    {
+      method: 'POST',
+      body: JSON.stringify({ authorizationExpiresAt }),
+      signal: AbortSignal.timeout(30_000),
+    },
+    parseStudioJobEnvelope,
+    { fallback: '续签授权失败', invalid: '续签授权响应异常' },
+  )
+}
+
+export function cancelStudioJob(base: string, jobId: string): Promise<StudioResult<{ job: StudioJobView }>> {
+  return requestJson(
+    frameJobsPath(base, `/${encodeURIComponent(jobId)}/cancel`),
+    { method: 'POST', signal: AbortSignal.timeout(30_000) },
+    parseStudioJobEnvelope,
+    { fallback: '取消任务失败', invalid: '取消任务响应异常' },
+  )
+}
+
+export function retryStudioJob(
+  base: string,
+  jobId: string,
+  body: { readonly intentKey: string; readonly authorizationExpiresAt: string },
+): Promise<StudioResult<{ job: StudioJobView; replayed: boolean }>> {
+  return requestJson(
+    frameJobsPath(base, `/${encodeURIComponent(jobId)}/retry`),
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    },
+    parseStudioJob,
+    { fallback: '手动重试失败', invalid: '手动重试响应异常' },
+  )
+}
+
 export function listStudioEvents(base: string, jobId: string): Promise<StudioResult<StudioJobEvent[]>> {
   return requestJson(
     frameJobsPath(base, `/${encodeURIComponent(jobId)}/events`),

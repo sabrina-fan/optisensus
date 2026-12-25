@@ -29,7 +29,7 @@ export function FrameStudioWorkspace({
   projectRevision: number
   canWrite: boolean
 }) {
-  const env: StudioWorkspaceEnv = { base, workspaceId, projectId, projectRevision }
+  const env: StudioWorkspaceEnv = { base, workspaceId, projectId, projectRevision, canWrite }
   const parts = useStudioStateParts()
   const derived = useStudioDerived(parts, canWrite)
   const core = useStudioCoreActions(parts, env)

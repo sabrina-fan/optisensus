@@ -4,7 +4,13 @@ import { appendEvent, contextMatches, keyOf, verifyToken, viewOf } from './frame
 import { handleSubmit } from './frame-studio-platform-execution.mts'
 import { isRecord, readBody, readJson, sendJson, sendProblem } from './frame-studio-platform-http-utils.mts'
 import { handleProbe } from './frame-studio-platform-probe.mts'
-import type { Claims, MediaContext, PlatformState, UploadSourceInfo } from './frame-studio-platform-state.mts'
+import type {
+  Claims,
+  ExecutionRecord,
+  MediaContext,
+  PlatformState,
+  UploadSourceInfo,
+} from './frame-studio-platform-state.mts'
 
 function forwardedHeaders(request: IncomingMessage): Record<string, string> {
   const headers: Record<string, string> = {}
@@ -182,13 +188,111 @@ function handleExecutionCancel(
     sendProblem(response, 404, 'NOT_FOUND')
     return
   }
-  if (execution.status !== 'succeeded' && execution.status !== 'failed') {
-    execution.status = 'cancelled'
+  if (execution.status !== 'succeeded' && execution.status !== 'failed' && execution.status !== 'cancelled') {
     execution.cancelRequested = true
-    execution.usageState = 'released'
-    appendEvent(execution, 'cancelled', { attemptId: null })
+    if (!state.cancelHold) {
+      execution.status = 'cancelled'
+      execution.usageState = 'released'
+      appendEvent(execution, 'cancelled', { attemptId: null })
+    }
   }
   sendJson(response, 202, { executionId })
+}
+
+type RenewPayload = { readonly context: unknown; readonly transfer: unknown }
+type ReadGrant = ExecutionRecord['request']['transfer']['readGrants'][number]
+
+function renewClaims(
+  state: PlatformState,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Claims | undefined {
+  const claims = verifyToken(state, request, 'media.execute')
+  if (claims === null) sendProblem(response, 403, 'FORBIDDEN')
+  return claims ?? undefined
+}
+
+function renewBody(
+  response: ServerResponse,
+  body: Record<string, unknown> | undefined,
+): RenewPayload | undefined {
+  if (body === undefined || body.contractVersion !== MP003_CONTRACT.version) {
+    sendProblem(response, 400, 'INVALID_REQUEST')
+    return undefined
+  }
+  return { context: body.context, transfer: body.transfer }
+}
+
+function renewExecution(
+  state: PlatformState,
+  response: ServerResponse,
+  executionId: string,
+): ExecutionRecord | undefined {
+  const execution = state.executions.get(executionId)
+  if (execution === undefined) {
+    sendProblem(response, 404, 'NOT_FOUND')
+    return undefined
+  }
+  if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
+    sendProblem(response, 409, 'EXECUTION_TERMINAL')
+    return undefined
+  }
+  return execution
+}
+
+function futureIso(value: string): boolean {
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) && ms > Date.now()
+}
+
+function readGrantMatches(raw: unknown, expected: ReadGrant): boolean {
+  if (!isRecord(raw)) return false
+  if (raw.objectVersion !== expected.objectVersion) return false
+  if (raw.sha256 !== expected.sha256) return false
+  if (raw.byteSize !== expected.byteSize) return false
+  if (typeof raw.expiresAt !== 'string') return false
+  return futureIso(raw.expiresAt)
+}
+
+function validReadGrants(readGrants: unknown[], stored: ExecutionRecord['request']['transfer']): boolean {
+  return (
+    readGrants.length === stored.readGrants.length &&
+    readGrants.every((raw, index) => readGrantMatches(raw, stored.readGrants[index]!))
+  )
+}
+
+function renewTransferParts(transfer: unknown):
+  | {
+      readonly writeGrant: Record<string, unknown>
+      readonly readGrants: unknown[]
+      readonly expiresAt: string
+    }
+  | undefined {
+  if (!isRecord(transfer)) return undefined
+  const writeGrant = isRecord(transfer.writeGrant) ? transfer.writeGrant : undefined
+  const readGrants = Array.isArray(transfer.readGrants) ? transfer.readGrants : undefined
+  if (writeGrant === undefined || readGrants === undefined) return undefined
+  const expiresAt = typeof writeGrant.expiresAt === 'string' ? writeGrant.expiresAt : undefined
+  if (expiresAt === undefined) return undefined
+  return { writeGrant, readGrants, expiresAt }
+}
+
+function applyRenewTransfer(execution: ExecutionRecord, transfer: unknown): string | undefined {
+  const parts = renewTransferParts(transfer)
+  if (parts === undefined) return undefined
+  const stored = execution.request.transfer
+  if (!validReadGrants(parts.readGrants, stored) || !futureIso(parts.expiresAt)) return undefined
+  const write = parts.writeGrant
+  if (
+    write.url !== stored.writeGrant.url ||
+    write.contentType !== stored.writeGrant.contentType ||
+    write.maxBytes !== stored.writeGrant.maxBytes
+  ) {
+    return undefined
+  }
+  stored.writeGrant.expiresAt = parts.expiresAt
+  for (const grant of stored.readGrants) grant.expiresAt = parts.expiresAt
+  return parts.expiresAt
 }
 
 function handleExecutionRenew(
@@ -198,32 +302,22 @@ function handleExecutionRenew(
   executionId: string,
   body: Record<string, unknown> | undefined,
 ): void {
-  const claims = verifyToken(state, request, 'media.execute')
-  if (claims === null) {
+  const claims = renewClaims(state, request, response)
+  if (claims === undefined) return
+  const payload = renewBody(response, body)
+  if (payload === undefined) return
+  const execution = renewExecution(state, response, executionId)
+  if (execution === undefined) return
+  if (!isRecord(payload.context) || !contextMatches(claims, payload.context as MediaContext)) {
     sendProblem(response, 403, 'FORBIDDEN')
     return
   }
-  if (body === undefined || body.contractVersion !== MP003_CONTRACT.version) {
-    sendProblem(response, 400, 'INVALID_REQUEST')
+  const expiresAt = applyRenewTransfer(execution, payload.transfer)
+  if (expiresAt === undefined) {
+    sendProblem(response, 409, 'RENEWAL_INVALID')
     return
   }
-  const execution = state.executions.get(executionId)
-  if (execution === undefined) {
-    sendProblem(response, 404, 'NOT_FOUND')
-    return
-  }
-  if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
-    sendProblem(response, 409, 'EXECUTION_TERMINAL')
-    return
-  }
-  if (!isRecord(body.context) || !contextMatches(claims, body.context as MediaContext)) {
-    sendProblem(response, 403, 'FORBIDDEN')
-    return
-  }
-  sendJson(response, 200, {
-    executionId,
-    authorizationExpiresAt: execution.request.transfer.writeGrant.expiresAt,
-  })
+  sendJson(response, 200, { executionId, authorizationExpiresAt: expiresAt })
 }
 
 function handleUsage(

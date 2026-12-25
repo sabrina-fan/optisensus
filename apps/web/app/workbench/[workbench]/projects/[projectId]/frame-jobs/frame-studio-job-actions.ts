@@ -15,7 +15,7 @@ import type { AttachmentFailure } from '../../../../../../lib/frame-studio-attac
 import { buildStudioJobBody, newStudioIntentKey } from '../../../../../../lib/frame-studio-job.ts'
 import type { FrameMapping, FrameMediaTime } from '../../../../../../lib/frame-studio-rational.ts'
 import type { StudioAttachmentActions } from './frame-studio-attachment-actions.ts'
-import { TERMINAL_STATUSES, type SourceSelection } from './frame-studio-workspace-model.ts'
+import { mergeStudioHistory, pollShouldStop, type SourceSelection } from './frame-studio-workspace-model.ts'
 import type {
   StudioJobState,
   StudioNoticeState,
@@ -35,15 +35,19 @@ export type JobActionDeps = {
   readonly submitDisabledReason: string
 }
 
-function mergeHistory(previous: readonly StudioJobView[], latest: StudioJobView): StudioJobView[] {
-  const found = previous.find((entry) => entry.jobId === latest.jobId)
-  const merged = previous.map((entry) => (entry.jobId === latest.jobId ? latest : entry))
-  return found ? merged : [latest, ...previous]
-}
-
 function completedNotice(jobId: string, latest: StudioJobView): string {
+  if (latest.error?.code === 'TERMINAL_CONFLICT') {
+    return `取帧任务 ${jobId} 终态冲突：已冻结发布与结算，保留争议记录等待核对。`
+  }
+  if (latest.status === 'succeeded' && latest.cancelState === 'superseded') {
+    return `取帧任务 ${jobId} 已完成（成功优先，取消已覆盖）：仅结算一次，历史归原版本。`
+  }
   if (latest.status === 'succeeded') return `取帧任务 ${jobId} 已完成：已验图、登记并结算；历史归原版本。`
+  if (latest.status === 'cancelled') return `取帧任务 ${jobId} 已取消：预留已释放，不产生扣费。`
   if (latest.status === 'failed') return `取帧任务 ${jobId} 失败：不发布、不登记、不结算，预留已释放。`
+  if (latest.status === 'authorization_blocked') {
+    return `取帧任务 ${jobId} 授权失效：等待有效权限自动续签，不另发新单。`
+  }
   return `取帧任务 ${jobId} 状态 ${latest.status}`
 }
 
@@ -54,7 +58,7 @@ async function pollUntilTerminal(deps: JobActionDeps, jobId: string): Promise<St
     if (!result.ok) break
     latest = result.data.job
     if (deps.jobs.activeJobIdRef.current === jobId) deps.jobs.setActiveJob(latest)
-    if (TERMINAL_STATUSES.has(latest.status)) break
+    if (pollShouldStop(latest)) break
     await new Promise((resolve) => setTimeout(resolve, 120))
   }
   return latest
@@ -63,7 +67,7 @@ async function pollUntilTerminal(deps: JobActionDeps, jobId: string): Promise<St
 export async function pollJob(deps: JobActionDeps, jobId: string): Promise<void> {
   const latest = await pollUntilTerminal(deps, jobId)
   if (!latest) return
-  deps.jobs.setHistory((previous) => mergeHistory(previous, latest))
+  deps.jobs.setHistory((previous) => mergeStudioHistory(previous, latest))
   const historyList = await listStudioJobs(deps.base)
   if (historyList.ok) deps.jobs.setHistory(historyList.data)
   const ev = await listStudioEvents(deps.base, jobId)
@@ -151,7 +155,7 @@ export async function handleSubmit(deps: JobActionDeps): Promise<void> {
   deps.jobs.setActiveJob(created)
   deps.jobs.setEvents([])
   deps.jobs.setPreview(null)
-  deps.jobs.setHistory((previous) => [created, ...previous.filter((entry) => entry.jobId !== created.jobId)])
+  deps.jobs.setHistory((previous) => mergeStudioHistory(previous, created))
   deps.notice.setNoticeSafe(
     `已提交取帧任务 ${created.jobId}（${result.data.replayed ? '按业务号找回原单' : '新单'}）`,
   )

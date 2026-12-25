@@ -5,12 +5,14 @@ import {
   codeOf,
   configure,
   eventsOf,
+  get,
   harness,
   outputOf,
   post,
   previewJson,
   runExactJob,
   sha256Hex,
+  usage,
 } from './frame-studio-http-helpers.mts'
 
 type PreviewContext = {
@@ -86,12 +88,21 @@ async function assertPreviewRangeAndInvalidTokens(ctx: PreviewContext): Promise<
 }
 
 async function refreshAndExpirePreview(ctx: PreviewContext): Promise<number> {
-  const { sc, jobId0, token0, output0 } = ctx
+  const { sc, uploaded, jobId0, token0, output0 } = ctx
   const executionsBeforeRefresh = harness().platform.executions.size
+  const summaryBefore = await usage().summary(sc)
+  const jobBefore = (await get(sc, `${harness().jobPath(sc)}/${jobId0}`)).body as {
+    job: Record<string, unknown>
+  }
+  const eventsBefore = await eventsOf(sc, jobId0)
+  const countEvents = (events: { type: string }[], type: string): number =>
+    events.filter((event) => event.type === type).length
   const refreshed = await previewJson(sc, jobId0, 'preview-links/refresh')
   const linkR = refreshed.link as Record<string, unknown>
   assert.notEqual(linkR.token, token0)
   assert.equal(linkR.reexecuted, false)
+  assert.equal(linkR.assetVersionId, uploaded.version.versionId)
+  assert.equal(linkR.outputObjectVersion, output0.objectVersion)
   assert.equal(harness().platform.executions.size, executionsBeforeRefresh)
   const refreshedBytes = await harness().rawGet(
     sc,
@@ -106,6 +117,26 @@ async function refreshAndExpirePreview(ctx: PreviewContext): Promise<number> {
   const refreshedEvents = eventsAfterRefresh.filter((event) => event.type === 'frame.preview_link_refreshed')
   assert.equal(refreshedEvents.length, 1)
   assert.equal(refreshedEvents[0]!.payload.reexecuted, false)
+  assert.equal(refreshedEvents[0]!.payload.outputObjectVersion, output0.objectVersion)
+  assert.equal(refreshedEvents[0]!.payload.assetVersionId, uploaded.version.versionId)
+  for (const type of ['frame.output_verified', 'frame.output_registered', 'task.budget_settled']) {
+    assert.equal(countEvents(eventsAfterRefresh, type), countEvents(eventsBefore, type), type)
+  }
+  const jobAfter = (await get(sc, `${harness().jobPath(sc)}/${jobId0}`)).body as {
+    job: Record<string, unknown>
+  }
+  assert.equal((jobAfter.job.output as Record<string, unknown>).objectVersion, output0.objectVersion)
+  assert.equal(
+    ((jobAfter.job.output as Record<string, unknown>).verification as Record<string, unknown>).sha256,
+    output0.sha256,
+  )
+  assert.deepEqual(jobAfter.job.reconciliation, jobBefore.job.reconciliation)
+  const summaryAfter = await usage().summary(sc)
+  assert.equal(summaryAfter.ledgerEntries.length, summaryBefore.ledgerEntries.length)
+  assert.deepEqual(
+    summaryAfter.reservations.map((entry) => entry.status),
+    summaryBefore.reservations.map((entry) => entry.status),
+  )
 
   const waitMs = Date.parse(String(linkR.expiresAt)) - Date.now() + 80
   if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))

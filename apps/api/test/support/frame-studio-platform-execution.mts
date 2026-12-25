@@ -286,10 +286,19 @@ export async function handleSubmit(
     sendJson(response, 202, { executionId: existing.executionId })
     return
   }
+  const drop = state.submitDrops.shift()
+  if (drop === 'before-persist') {
+    request.socket.destroy()
+    return
+  }
   const execution = newExecution(frameRequest, digest)
   appendEvent(execution, 'accepted', { status: 'queued', traceId: frameRequest.context.traceId })
   state.executions.set(execution.executionId, execution)
   state.byKey.set(key, execution.executionId)
+  if (drop === 'after-persist') {
+    request.socket.destroy()
+    return
+  }
   sendJson(response, 202, { executionId: execution.executionId })
   void runExecution(state, execution)
 }

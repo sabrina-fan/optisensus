@@ -3,6 +3,7 @@ import type { UsageDetail } from './mp-003-client-support.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 import type { TaskRuntime } from './task-service-shared.js'
 import type { TaskTx } from './task-store.js'
+import { isTerminalConflictFrozen } from './task-terminal-guard.js'
 
 function reservationEventView(reservation: BudgetReservationRecord): Record<string, unknown> {
   return {
@@ -124,6 +125,7 @@ function usageValueOf(value: unknown): string | null {
 }
 
 export async function settleTaskUsage(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  if (isTerminalConflictFrozen(task)) return
   const reservations = await runtime.store.listReservations(task.id)
   if (reservations.length === 0) return
   if (reservations.every((entry) => entry.status === 'settled')) return

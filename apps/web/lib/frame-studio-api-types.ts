@@ -154,7 +154,14 @@ export type StudioJobView = {
   readonly executionId: string | null
   readonly executionStatus: string | null
   readonly usageId: string | null
-  readonly error: { readonly code?: string; readonly message?: string } | null
+  readonly error: {
+    readonly code?: string
+    readonly message?: string
+    readonly retryable?: boolean
+    readonly settlement?: string
+  } | null
+  readonly cancelRequested: boolean
+  readonly cancelState: string | null
   readonly output: StudioJobOutput | null
   readonly createdAt: string
   readonly terminalAt: string | null
@@ -166,6 +173,8 @@ export type StudioJobView = {
     readonly objectVersion?: string
     readonly width?: number
     readonly height?: number
+    readonly authorizationState?: string
+    readonly authorizationExpiresAt?: string
   }
   readonly intentContext: {
     readonly projectRevision?: number

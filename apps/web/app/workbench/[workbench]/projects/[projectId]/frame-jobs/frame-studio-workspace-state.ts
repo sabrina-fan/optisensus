@@ -153,6 +153,7 @@ export function useStudioJobState() {
   const [preview, setPreview] = useState<PreviewView | null>(null)
   const [previewBusy, setPreviewBusy] = useState(false)
   const [historyBusy, setHistoryBusy] = useState(false)
+  const [lifecycleBusy, setLifecycleBusy] = useState<'renew' | 'cancel' | 'retry' | null>(null)
   const activeJobIdRef = useRef('')
   return {
     history,
@@ -169,6 +170,8 @@ export function useStudioJobState() {
     setPreviewBusy,
     historyBusy,
     setHistoryBusy,
+    lifecycleBusy,
+    setLifecycleBusy,
     activeJobIdRef,
   }
 }

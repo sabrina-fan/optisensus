@@ -4,17 +4,23 @@ import type { StudioJobEvent, StudioJobView } from '../../../../../../lib/frame-
 import { formatRationalTime } from '../../../../../../lib/frame-studio-rational.ts'
 import styles from './frame-studio.module.css'
 import { PreviewBox } from './FrameStudioPreviewBox.tsx'
-import { readable, statusLabel, type PreviewView } from './frame-studio-workspace-model.ts'
+import { JobHeader, LifecycleActions } from './FrameStudioJobStatusSections.tsx'
+import { readable, reservationLabel, type PreviewView } from './frame-studio-workspace-model.ts'
 
 export type JobDetailPanelProps = {
   job: StudioJobView | null
   events: readonly StudioJobEvent[]
   preview: PreviewView | null
   previewBusy: boolean
+  canWrite: boolean
+  lifecycleBusy: 'renew' | 'cancel' | 'retry' | null
   onIssuePreview: () => void
   onRefreshPreview: () => void
   onReloadPreview: () => void
   onRevokePreview: () => void
+  onRenew: () => void
+  onCancel: () => void
+  onRetry: () => void
 }
 
 function EmptyJobPanel() {
@@ -30,38 +36,6 @@ function EmptyJobPanel() {
         </div>
       </div>
     </section>
-  )
-}
-
-function JobHeader({ job }: { job: StudioJobView }) {
-  return (
-    <>
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>任务与结果</p>
-          <h2 data-testid="studio-job-status" data-status={job.status}>
-            {statusLabel(job.status)}
-          </h2>
-          <p className={styles.mono} data-testid="studio-job-meta">
-            任务 {job.jobId} · 修订 v{job.intentContext.projectRevision ?? '—'} · 版本 {job.source.versionId}{' '}
-            · 执行 {job.executionId ?? '—'} · 用量 {job.usageId ?? '—'}
-          </p>
-        </div>
-        <span className={styles.badge} data-testid="studio-job-progress">
-          进度 {job.progress}%
-        </span>
-      </div>
-      {job.error ? (
-        <p
-          className={styles.errorText}
-          role="alert"
-          data-testid="studio-job-error"
-          data-code={job.error.code ?? ''}
-        >
-          失败依据：{job.error.code ?? 'UNKNOWN'} · {job.error.message ?? '无更多说明'}
-        </p>
-      ) : null}
-    </>
   )
 }
 
@@ -214,8 +188,9 @@ function Reservations({ job }: { job: StudioJobView }) {
           data-settled-amount={entry.settledAmount}
           data-measured={entry.measuredQuantity ?? ''}
         >
-          预留 {entry.unit} · {entry.status} · 预估 {entry.estimatedAmount} · 实测{' '}
-          {entry.measuredQuantity ?? '—'} · 结算 {entry.settledAmount} · 释放 {entry.releasedAmount}
+          预留 {entry.unit} · {reservationLabel(entry.status)}（{entry.status}） · 预估{' '}
+          {entry.estimatedAmount} · 实测 {entry.measuredQuantity ?? '—'} · 结算 {entry.settledAmount} · 释放{' '}
+          {entry.releasedAmount}
           {entry.releaseReason ? ` · ${entry.releaseReason}` : ''}
         </p>
       ))}
@@ -252,6 +227,14 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
       data-version-id={job.source.versionId}
     >
       <JobHeader job={job} />
+      <LifecycleActions
+        job={job}
+        canWrite={props.canWrite}
+        busy={props.lifecycleBusy}
+        onRenew={props.onRenew}
+        onCancel={props.onCancel}
+        onRetry={props.onRetry}
+      />
       <JobIntent job={job} />
       {job.output ? <OutputBox output={job.output} /> : null}
       <Reservations job={job} />

@@ -96,6 +96,54 @@ async function assertPreviewLinkRoutes(observations: Observation[]): Promise<voi
   assert.deepEqual(await statusAndCode(expired), { status: 410, code: 'PREVIEW_LINK_EXPIRED' })
 }
 
+async function postLifecycle(path: string, body?: unknown) {
+  const headers = sameOriginHeaders({ Cookie: 'better-auth.session_token=signed.session' })
+  return POST(
+    jsonRequest(`${FRAME_JOBS_BASE_PATH}${path}`, {
+      method: 'POST',
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  )
+}
+
+function expectLifecycleSent(
+  sent: Observation[],
+  index: number,
+  tail: string,
+  body: string,
+  contentType: string | undefined,
+): void {
+  const item = sent[index]
+  assert.ok(item !== undefined)
+  assert.equal(String(item.url).endsWith(`/frame-jobs/tsk_1/${tail}`), true)
+  assert.equal(item.method, 'POST')
+  assert.equal(item.contentType, contentType)
+  assert.equal(item.body, body)
+}
+
+async function assertLifecycleRoutes(observations: Observation[]): Promise<void> {
+  const start = observations.length
+  const expires = '2030-01-01T00:00:00.000Z'
+  assert.equal((await postLifecycle('/tsk_1/authorization', { authorizationExpiresAt: expires })).status, 200)
+  assert.equal((await postLifecycle('/tsk_1/cancel')).status, 200)
+  const retryAuth = { intentKey: 'cy-studio-retry', authorizationExpiresAt: expires }
+  assert.equal((await postLifecycle('/tsk_1/retry', retryAuth)).status, 200)
+  const sent = observations.slice(start)
+  assert.equal(sent.length, 3)
+  expectLifecycleSent(
+    sent,
+    0,
+    'authorization',
+    JSON.stringify({ authorizationExpiresAt: expires }),
+    'application/json',
+  )
+  expectLifecycleSent(sent, 1, 'cancel', '', undefined)
+  expectLifecycleSent(sent, 2, 'retry', JSON.stringify(retryAuth), 'application/json')
+  const badTail = await postLifecycle('/tsk_1/retry/extra', {})
+  assert.deepEqual(await statusAndCode(badTail), { status: 400, code: 'FRAME_JOB_INVALID_PATH' })
+}
+
 async function assertInvalidStudioPaths(): Promise<void> {
   const badGrant = await POST(
     jsonRequest(`${FRAME_JOBS_BASE_PATH}/assets/uploads/upl_1/check`, {
@@ -129,6 +177,7 @@ export async function runStudioRoutesFlow(): Promise<void> {
       await assertAssetListAndUpload(observations)
       await assertUploadDetailCompleteAndReadiness(observations)
       await assertPreviewLinkRoutes(observations)
+      await assertLifecycleRoutes(observations)
       await assertInvalidStudioPaths()
     },
   )

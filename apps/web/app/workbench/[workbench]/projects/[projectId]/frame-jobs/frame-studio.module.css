@@ -198,7 +198,8 @@
 .outputBox,
 .usageBox,
 .previewBox,
-.eventsBox {
+.eventsBox,
+.lifecycleBox {
   padding: 12px 14px;
   display: grid;
   gap: 9px;

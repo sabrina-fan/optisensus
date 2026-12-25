@@ -117,6 +117,8 @@ function jobSourceOptions(row: JsonRecord) {
     objectVersion?: string
     width?: number
     height?: number
+    authorizationState?: string
+    authorizationExpiresAt?: string
   } = {}
   const fileName = stringOf(row.fileName)
   if (fileName !== undefined) out.fileName = fileName
@@ -127,6 +129,10 @@ function jobSourceOptions(row: JsonRecord) {
   if (objectVersion !== undefined) out.objectVersion = objectVersion
   if (typeof row.width === 'number') out.width = row.width
   if (typeof row.height === 'number') out.height = row.height
+  const authorizationState = stringOf(row.authorizationState)
+  if (authorizationState !== undefined) out.authorizationState = authorizationState
+  const authorizationExpiresAt = stringOf(row.authorizationExpiresAt)
+  if (authorizationExpiresAt !== undefined) out.authorizationExpiresAt = authorizationExpiresAt
   return out
 }
 
@@ -170,17 +176,27 @@ function reservationsOf(value: unknown): StudioJobReservation[] | undefined {
   return reservations
 }
 
-function parseJobError(
-  value: unknown,
-): { readonly code?: string; readonly message?: string } | null | undefined {
+function parseJobError(value: unknown):
+  | {
+      readonly code?: string
+      readonly message?: string
+      readonly retryable?: boolean
+      readonly settlement?: string
+    }
+  | null
+  | undefined {
   if (value === null || value === undefined) return null
   const row = asRecord(value)
   if (!row) return undefined
   const code = stringOf(row.code)
   const message = stringOf(row.message)
+  const retryable = typeof row.retryable === 'boolean' ? row.retryable : undefined
+  const settlement = stringOf(row.settlement)
   return {
     ...(code === undefined ? {} : { code }),
     ...(message === undefined ? {} : { message }),
+    ...(retryable === undefined ? {} : { retryable }),
+    ...(settlement === undefined ? {} : { settlement }),
   }
 }
 
@@ -228,6 +244,8 @@ function jobRuntimeFields(row: JsonRecord) {
     executionStatus: typeof row.executionStatus === 'string' ? row.executionStatus : null,
     usageId: typeof row.usageId === 'string' ? row.usageId : null,
     terminalAt: typeof row.terminalAt === 'string' ? row.terminalAt : null,
+    cancelRequested: row.cancelRequested === true,
+    cancelState: typeof row.cancelState === 'string' ? row.cancelState : null,
   }
 }
 

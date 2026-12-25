@@ -17,7 +17,7 @@ import {
   markInvitationAccepted,
   pendingInvitation,
 } from './access-invitation-store.js'
-import { projectOperations, type ProjectSummary } from './access-project-store.js'
+import { projectOperations, type ProjectRouteScope, type ProjectSummary } from './access-project-store.js'
 import type { WorkbenchKind, WorkspaceRole } from './access-policy.js'
 import {
   createMembership,
@@ -106,6 +106,11 @@ export type AccessStore = WorkspaceTransaction & {
     ownerNamespace: string,
     projectId: string,
   ): Promise<ProjectSummary | null>
+  projectRouteScope(
+    workspaceId: string,
+    workbench: string,
+    projectId: string,
+  ): Promise<ProjectRouteScope | null>
   createProject(input: {
     id: string
     workspaceId: string

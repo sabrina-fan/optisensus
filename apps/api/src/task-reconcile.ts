@@ -9,6 +9,7 @@ import { lookupRetryPending } from './task-lookup-retry.js'
 import { cancelStateSettled, requireTask, type TaskRuntime } from './task-service-shared.js'
 import type { TaskStore } from './task-store.js'
 import { settleTaskUsage } from './task-usage.js'
+import { isTerminalConflictFrozen } from './task-terminal-guard.js'
 
 function approvalHold(task: TaskRecord): boolean {
   return (
@@ -48,6 +49,7 @@ async function continueExistingExecution(runtime: TaskRuntime, task: TaskRecord,
 export async function reconcileInternal(runtime: TaskRuntime, taskId: string): Promise<void> {
   const task = await requireTask(runtime.store, runtime.scope, taskId)
   const now = new Date()
+  if (isTerminalConflictFrozen(task)) return
   if (task.status === 'succeeded') {
     await settleTaskUsage(runtime, task, now)
     return
