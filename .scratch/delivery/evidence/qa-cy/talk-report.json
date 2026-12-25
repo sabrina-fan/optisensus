@@ -1,0 +1,27 @@
+{
+  "environment": {
+    "platform": "darwin",
+    "node": "v26.14.0",
+    "api": "http://127.0.0.1:56041",
+    "web": "http://127.0.0.1:56040",
+    "storage": "assets-platform-stub 内存 HTTP 桩（非真实 COS）",
+    "speechModel": "MP-005 本地语音模拟器（非真实供应商）"
+  },
+  "projectId": "prj_c5c5f157-917d-4f3e-b9e8-ff6ca7d55fe1",
+  "sourceAssetId": "ast_3976c924-e5ac-4553-9bf5-13e57f033dd4",
+  "sourceVersionId": "av_702c572b-1a5c-4a24-aa94-d8eebc910ecf",
+  "replacementAssetId": "ast_547e9212-3c20-4e1f-9a83-976e03e4ab0f",
+  "exportId": "exp_551c00b5-7cd3-4f23-9af5-350be0ca6aff",
+  "exportHashes": {
+    "zipSha": "301e56d33b277a9e3d9154fabee7a8e25cab5d2e55fa7b23e3ecd0888260e8d1",
+    "videoSha": "b69c764ce371d911f026b795de1321e7ba80ab3aa1eaf2592dfeedf90484ab7b",
+    "srtSha": "c4995f14033efce2a2c5f93e5959a2aee812be622d9d7db316e4a08d1976187d"
+  },
+  "historicalExportUnchanged": true,
+  "reopenedSubtitle": "口播修订二：首秒替换并改稿",
+  "editorState": {
+    "currentRevision": 2,
+    "revisions": 3
+  },
+  "blocked": []
+}
