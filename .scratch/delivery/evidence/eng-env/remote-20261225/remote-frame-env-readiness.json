@@ -1,0 +1,131 @@
+{
+  "ticket": "ENG-ENV",
+  "scope": "QA-FRAME/11 environment readiness",
+  "generatedAt": "2026-12-25T16:54:00.814493Z",
+  "platformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "release": {
+    "status": 200,
+    "body": {
+      "service": "platform-api",
+      "version": "0.1.0",
+      "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+      "releaseId": "ff502db5c94e",
+      "dirty": false,
+      "builtAt": "2026-12-25T15:25:23.136Z"
+    }
+  },
+  "crossMachineReadOnly": {
+    "macOS": {
+      "health": {
+        "status": 200,
+        "traceEchoed": null,
+        "codes": [
+          "status"
+        ]
+      },
+      "version": {
+        "status": 200,
+        "traceEchoed": null,
+        "codes": [
+          "builtAt",
+          "commit",
+          "dirty",
+          "releaseId",
+          "service",
+          "version"
+        ]
+      },
+      "ready": {
+        "status": 200,
+        "traceEchoed": true,
+        "codes": [
+          "status",
+          "traceId",
+          "workerReady"
+        ]
+      },
+      "anonymousProbe": {
+        "status": 401,
+        "traceEchoed": null,
+        "codes": [
+          "code",
+          "message",
+          "retryable"
+        ]
+      }
+    },
+    "windowsSunlan": {
+      "health": {
+        "status": 200,
+        "traceEchoed": null,
+        "codes": [
+          "status"
+        ]
+      },
+      "version": {
+        "status": 200,
+        "traceEchoed": null,
+        "codes": [
+          "builtAt",
+          "commit",
+          "dirty",
+          "releaseId",
+          "service",
+          "version"
+        ]
+      },
+      "ready": {
+        "status": 200,
+        "traceEchoed": true,
+        "codes": [
+          "status",
+          "traceId",
+          "workerReady"
+        ]
+      }
+    }
+  },
+  "server": {
+    "servicesActive": true,
+    "loopbackOnlyWorker": true,
+    "platformListener": true,
+    "nginxPrefixLocation": true,
+    "proxyReadTimeout3600": true,
+    "proxySendTimeout3600": true,
+    "proxyBufferingOff": true,
+    "proxyRequestBufferingOff": true,
+    "websocketUpgrade": true,
+    "forwardedHeaders": true,
+    "clientMaxBody16m": true,
+    "serviceStatus": {
+      "api": "active",
+      "worker": "active"
+    }
+  },
+  "storage": {
+    "mode": "local-cos-filesystem-simulation",
+    "realCosVerified": false,
+    "pathPrefix": "/platform-api",
+    "cleanup": {
+      "matchingTestDirs": 0
+    }
+  },
+  "timeout": {
+    "platformExecutionTimeoutMs": 600000,
+    "nginxProxyReadTimeoutSeconds": 3600,
+    "verifiedBy": "server configuration read against deployed release ff502db5c94e",
+    "fullTenMinuteIdleWaitExecuted": false
+  },
+  "identity": {
+    "serviceAuth": "EdDSA JWT verified in remote-media-29-checks.json and remote-business-switch.json",
+    "namespaceIsolationStatus": 403,
+    "anonymousProbeStatus": 401
+  },
+  "boundaries": {
+    "scrmRuntimeModified": false,
+    "boomaiRoutesPreserved": true,
+    "public4000VerifiedReachable": false,
+    "formalEntry": "https://airesp.tongchongpet.cn/platform-api"
+  },
+  "nextOwner": "QA-FRAME (CY-007/11 browser reconciliation) and QA-CY"
+}

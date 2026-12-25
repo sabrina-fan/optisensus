@@ -76,3 +76,11 @@
 结果　入口 4/4 通过，`/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 与匿名 `/v1/identity/probe` 拒绝均符合预期。远端 `/platform-api/` 下 29/29 项通过，覆盖带前缀的 HTTPS 绝对地址、缺 scope 403、越界分片 400、断传续签、Content-Type 校验、摘要与幂等完成、篡改摘要 422、短时读授权、Range `206`/`416`、错误方法 403、签名篡改 403、跨命名空间读写与释放 403、持有保护及清理。清理后扫描 1 个对象、保留 1 个未到期持有版本，`cleanedUploads=0`、`cleanedWrites=0`、测试对象与分片目录均已核对不存在。SSE 返回 `200 text/event-stream`，顺序收到 `chunk` 与 `completed`，`X-Trace-Id` 回显一致，首块约 346 毫秒、总耗时约 393 毫秒。两仓业务切换 3/3 通过，业务 `/ready` 经远端中台返回 `ready`，本地测试会话可登录，业务 API 以 EdDSA 服务身份读取到 5 个模型档案。公网 `124.221.89.232:4000` 探测未在服务器接口抓到任何数据包，监听地址仅为 `172.17.32.15:4000`；正式入口仍为 `https://airesp.tongchongpet.cn/platform-api`。
 
 剩余缺口　执行 `PLATFORM_EXECUTION_TIMEOUT_MS=600000` 与 Nginx `3600` 秒超时配置已从服务器配置核对，但未实际等待满 10 分钟。取帧 11 的跨机完整执行记录仍待补。本轮无真实腾讯云 COS 测试环境，只使用服务器本地 COS 模拟目录；真实 COS 联调与 Seedance 直连 API 凭据仍留作后续环境项。因此 ENG-ENV 保持 `in-progress`，不将本地模拟结果写成真实 COS 已验证。
+
+## 跨机环境就绪收口（2026-12-25）
+
+版本　Optisensus `feature/sunwentong` 提交 `93f5eb523035aad4328d9ac24bf624a27e25d94c`；tc-agent-runtime 远端 release `ff502db5c94e`（commit `ff502db5c94e396c38977f3d84125617dc2ee9a1`）。本机 macOS 与 Windows 测试机 `sunlan` 分别执行只读 HTTPS 探测；服务器配置与服务状态经既有只读 SSH 核对，未读取或输出任何密钥、JWT、私钥或签名 URL。
+
+复跑　macOS 与 Windows 分别检查 `https://airesp.tongchongpet.cn/platform-api` 的 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready`，macOS 另查匿名 `/v1/identity/probe`；只读核对服务器 `tc-platform-api`、`tc-platform-media-worker` 状态与监听，核对 Nginx `/platform-api/` 前缀、`X-Forwarded-Proto/Host/Prefix`、Upgrade、`proxy_buffering off`、`proxy_request_buffering off`、`client_max_body_size 16m`、`proxy_read_timeout/proxy_send_timeout 3600s`，并扫描既有 SCRM 与 BoomAI 配置未改动。结构化结果保存为 `evidence/eng-env/remote-20261225/remote-frame-env-readiness.json`。本轮后续自动化与文档检查见下。
+
+结果　两机对正式 HTTPS 入口的 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 均返回 200，`/ready` 回显 traceId 且 `workerReady=true`，/version 与发布版本一致。macOS 匿名 `/v1/identity/probe` 返回 401。服务器平台 API 与媒体 Worker 均为 `active`，平台 API 仅监听 `172.17.32.15:4000`，Worker 仅监听 `127.0.0.1:4100`。Nginx 前缀转发、WebSocket Upgrade、禁用请求/响应缓冲与 3600 秒读写超时均已按服务器配置核对，媒体处理执行超时为 600000 毫秒；未实际挂起等待满 10 分钟。本地 COS 模拟目录清理后匹配测试目录为 0，既有 BoomAI 路由与 SCRM 未受影响。取帧第 11 票的实际网页操作、后台对账与迁移样例转交 QA-FRAME，ENG-ENV 环境就绪项至此收口。

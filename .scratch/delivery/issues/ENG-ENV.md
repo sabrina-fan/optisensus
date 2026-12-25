@@ -4,7 +4,7 @@
 
 **Blocked by:** BASE-008、MP-012
 
-**Status:** in-progress
+**Status:** done
 
 **负责人**　Claude Code DeepSeek V4.1 Flash（eng-env 工作树只读核对）
 
@@ -31,7 +31,7 @@
 ## 验收标准
 
 - [x] 先本机再远端，禁止影响 SCRM，未授权或服务不可用保留阻断。
-- [ ] 给取帧 11 提供跨机联调环境记录。核对 `/platform-api/` 的 TLS、前缀与绝对地址、非回环监听、长超时、WebSocket、EdDSA 服务鉴权、命名空间隔离、版本、本地 COS 模拟存储的前缀和清理，并确认 BoomAI 原有接口与 SCRM 未受影响。本轮无真实 COS，真实 COS 联调留作后续环境项。
+- [x] 给取帧 11 提供跨机联调环境记录。核对 `/platform-api/` 的 TLS、前缀与绝对地址、非回环监听、长超时、WebSocket、EdDSA 服务鉴权、命名空间隔离、版本、本地 COS 模拟存储的前缀和清理，并确认 BoomAI 原有接口与 SCRM 未受影响。本轮无真实 COS，真实 COS 联调留作后续环境项。
 
 ## 只读核对记录（2026-12-24）
 
@@ -40,3 +40,10 @@
 - **私网 HTTPS 缺失**：未配置 `TC_PLATFORM_BASE_URL`；`tailscale serve status` 为 `No serve config`；设备 443 为既有 nginx，证书 `test-boomai.tazhuyipet.com` 与 `vm-0-4-ubuntu.tail2c8d56.ts.net` 不匹配。未验证 `/health`、`/version`、`/ready`、`/v1/identity/probe`，对应 `SERVICE_NOT_VERIFIED`。
 - **验收缺口**：测试服务身份与授权未验证；取帧第 11 票跨机联调记录缺失，条件满足前仅保留 BASE-008 本机模拟结论。本轮无真实 COS，只使用本地 COS 文件系统模拟器；真实 COS 联调未验证并留作后续环境项，不列为当前阻断或通过依据。完整阻断清单与最小配置步骤见 `evidence/ENG-ENV.md` 及 `evidence/eng-env/remote-env-report.json`、`evidence/eng-env/remote-entry-check.json`。
 - **可重复工具**：Optisensus `node tools/dev/remote-env.mts [--ssh]` 与 tc-agent-runtime `node platform/scripts/remote-entry-check.mjs --base-url <私网HTTPS>` 仅作只读核对，默认不读取凭据、不写入、不部署/重启、不触碰 SCRM；合成测试与 `pnpm check`、`pnpm architecture --fitness` 通过。未修改 `.env`，未提交、推送、部署或创建 PR，未派发子线程。
+
+## 环境就绪收口（2026-12-25）
+
+- **跨机入口**：`remote-frame-env-readiness.json` 记录 macOS 与 Windows `sunlan` 对正式 HTTPS 入口只读核对结果；两端 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 均返回 200，macOS 匿名 `/v1/identity/probe` 返回 401。
+- **服务与反代**：`tc-platform-api`、`tc-platform-media-worker` 均为 `active`，仅平台 API 监听 `172.17.32.15:4000`，媒体 Worker 仅监听 `127.0.0.1:4100`；`/platform-api/` 前缀、转发头、WebSocket Upgrade、关闭缓冲、16 MiB 单请求上限与 Nginx 3600 秒读写超时均已核对，既有 BoomAI 路由、SCRM 与 `/data/tc-ai/runtime` 未修改。
+- **存储边界**：本轮无真实 COS 测试环境，远端联调只使用服务器本地 COS 文件系统模拟目录；测试对象清理后匹配目录数为 0，真实 COS 与 Seedance 直连凭据保留为后续环境项。
+- **交接**：该记录作为取帧第 11 票的跨机环境前置；实际网页操作、后台对账和迁移样例由 QA-FRAME 完成，不以本票替代。
