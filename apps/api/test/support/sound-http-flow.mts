@@ -20,7 +20,7 @@ import { syntheticExternalAudio, syntheticNarratedVideo } from './sound-http-fix
 import type { SoundComparisonView, SoundExportView, SoundStateView } from './sound-http-types.mts'
 
 export type SoundTarget = { group: SyntheticGroup; project: ProjectIdentity }
-export type SoundAssetRef = {
+type SoundAssetRef = {
   assetId: string
   versionId: string
   name: string
@@ -36,17 +36,7 @@ export type SoundFixture = {
   videoVersionId: string
 }
 
-export type {
-  SoundShotView,
-  SoundActionView,
-  SoundCueView,
-  SoundSnapshotView,
-  SoundMixView,
-  SoundExportView,
-  SoundSummaryView,
-  SoundStateView,
-  SoundComparisonView,
-} from './sound-http-types.mts'
+export type { SoundExportView, SoundStateView, SoundComparisonView } from './sound-http-types.mts'
 
 export function editorPathOf(
   group: Pick<SyntheticGroup, 'workspaceId' | 'workbench'>,
@@ -56,7 +46,7 @@ export function editorPathOf(
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects/${projectId}/editor${suffix}`
 }
 
-export function soundPathOf(
+function soundPathOf(
   group: Pick<SyntheticGroup, 'workspaceId' | 'workbench'>,
   projectId: string,
   suffix = '',
@@ -93,7 +83,7 @@ export async function requestSound(
   })
 }
 
-export function errorCodeOf(response: ApiResponse): string {
+function errorCodeOf(response: ApiResponse): string {
   const body = response.body as { code?: unknown }
   assert.equal(typeof body.code, 'string', `错误响应应包含 code: ${response.text}`)
   return body.code as string

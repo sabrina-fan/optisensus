@@ -13,7 +13,7 @@ import { editRequest, type EditApprovalTarget } from './edit-approval-http-flow.
 
 export type RevTarget = EditApprovalTarget
 
-export function revPath(
+function revPath(
   group: { workspaceId: string; workbench: string },
   projectId: string,
   editId: string,

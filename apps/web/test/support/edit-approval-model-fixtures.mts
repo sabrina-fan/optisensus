@@ -6,7 +6,7 @@ import type {
   EditLayoutCandidate,
 } from '../../lib/edit-approval-types.ts'
 
-export function layoutCandidateOf(slot: 'A' | 'B' | 'C', key: string): EditLayoutCandidate {
+function layoutCandidateOf(slot: 'A' | 'B' | 'C', key: string): EditLayoutCandidate {
   return {
     kind: 'layout',
     id: `candidate-layout-${slot}`,
@@ -48,7 +48,7 @@ export function frameCandidateOf(index: number): EditFrameCandidate {
   }
 }
 
-export function bindingOf(kind: 'layouts' | 'reference' = 'layouts') {
+function bindingOf(kind: 'layouts' | 'reference' = 'layouts') {
   return {
     animationSnapshotId: 'ans_snapshot_1',
     animationSnapshotDigest: 'a'.repeat(64),

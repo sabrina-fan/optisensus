@@ -192,7 +192,7 @@ export function libraryView(
   }
 }
 
-export type JmTaskDeletionTraceView = {
+type JmTaskDeletionTraceView = {
   action: 'deleted' | 'restored' | 'purged'
   at: string
   version: number
@@ -208,7 +208,7 @@ export type JmTaskTrashEntryView = {
   trace: JmTaskDeletionTraceView[]
 }
 
-export type JmCleanupReportView = {
+type JmCleanupReportView = {
   scanned: number
   markedVersions: number
   deletedVersions: number

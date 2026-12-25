@@ -13,7 +13,7 @@ import {
 import { automaticPrompt, promptFor, type PromptTaskContext } from './prompt-rules.ts'
 import type { JmPromptHistoryEntry, JmSegment } from './types.ts'
 
-export type PromptEditInput = { index: number; text: string }
+type PromptEditInput = { index: number; text: string }
 
 export type PromptSegmentView = {
   index: number

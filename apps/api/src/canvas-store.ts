@@ -33,38 +33,38 @@ import {
   versionField,
 } from './canvas-store-records.js'
 
-export type CanvasCreateInput = {
+type CanvasCreateInput = {
   scope: CanvasScope
   name: unknown
   document?: unknown
 }
 
-export type CanvasOpenInput = { scope: CanvasScope; projectId: unknown }
-export type CanvasListInput = { scope: CanvasScope; includeDeleted?: unknown }
-export type CanvasRenameInput = {
+type CanvasOpenInput = { scope: CanvasScope; projectId: unknown }
+type CanvasListInput = { scope: CanvasScope; includeDeleted?: unknown }
+type CanvasRenameInput = {
   scope: CanvasScope
   projectId: unknown
   expectedVersion: unknown
   name: unknown
 }
-export type CanvasSaveDocumentInput = {
+type CanvasSaveDocumentInput = {
   scope: CanvasScope
   projectId: unknown
   expectedVersion: unknown
   document: unknown
 }
-export type CanvasCopyInput = {
+type CanvasCopyInput = {
   scope: CanvasScope
   projectId: unknown
   expectedVersion: unknown
   name: unknown
 }
-export type CanvasDeleteInput = {
+type CanvasDeleteInput = {
   scope: CanvasScope
   projectId: unknown
   expectedVersion: unknown
 }
-export type CanvasImportInput = {
+type CanvasImportInput = {
   scope: CanvasScope
   package: unknown
   mediaDigests?: unknown
@@ -73,7 +73,7 @@ type CanvasImportArchiveInput = {
   scope: CanvasScope
   projects: readonly ImportedCanvasArchiveProject[]
 }
-export type CanvasExportInput = {
+type CanvasExportInput = {
   scope: CanvasScope
   projectIds?: unknown
   exportedAt?: unknown

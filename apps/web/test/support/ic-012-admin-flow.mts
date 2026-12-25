@@ -7,14 +7,14 @@ import { permissionApiRequest } from './permissions-web-api.mts'
 import { loginAs } from './sh-004-models-web-flow.mts'
 import type { ModelWebServices } from './sh-004-models-web-services.mts'
 
-export const IC012_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/ic-012')
+const IC012_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/ic-012')
 
-export const ADMIN_PROFILE_KEY = 'admin-demo'
-export const ADMIN_PROFILE_NAME = '管理后台演示模型'
-export const ADMIN_PROMPT_TITLE = '管理技能条目'
-export const ADMIN_PROMPT_CATEGORY = '管理技能分类'
-export const ADMIN_PROMPT_CATEGORY_CODE = 'admin-skill'
-export const ADMIN_INITIAL_NAME = 'IC-012 管理空间'
+const ADMIN_PROFILE_KEY = 'admin-demo'
+const ADMIN_PROFILE_NAME = '管理后台演示模型'
+const ADMIN_PROMPT_TITLE = '管理技能条目'
+const ADMIN_PROMPT_CATEGORY = '管理技能分类'
+const ADMIN_PROMPT_CATEGORY_CODE = 'admin-skill'
+const ADMIN_INITIAL_NAME = 'IC-012 管理空间'
 export const ADMIN_UPDATED_NAME = 'IC-012 管理空间（已改名）'
 
 export async function adminWebScreenshot(page: Page, name: string): Promise<void> {
@@ -102,7 +102,7 @@ async function selectWorkbenchIfNeeded(page: Page, workspaceId: string, workbenc
   await expect(page.getByTestId('admin-console-page')).toHaveAttribute('data-workbench', workbench)
 }
 
-export async function waitAdminReady(page: Page, services: ModelWebServices): Promise<void> {
+async function waitAdminReady(page: Page, services: ModelWebServices): Promise<void> {
   const pageRoot = page.getByTestId('admin-console-page')
   await expect(pageRoot).toHaveAttribute('data-role', 'owner')
   await expect(page.getByTestId('admin-console-panel')).toHaveAttribute('data-role', 'owner')

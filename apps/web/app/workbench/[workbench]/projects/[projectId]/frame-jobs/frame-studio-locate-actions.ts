@@ -105,7 +105,7 @@ async function confirmPointReadiness(
   return 'ok'
 }
 
-export async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<void> {
+async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<void> {
   const token = deps.player.locateTokenRef.current + 1
   deps.player.locateTokenRef.current = token
   const selectedSource = deps.source.selectedSource
@@ -140,7 +140,7 @@ export async function locateAt(deps: LocateActionDeps, secondsText: string): Pro
   )
 }
 
-export function handlePointInput(deps: LocateActionDeps, value: string): void {
+function handlePointInput(deps: LocateActionDeps, value: string): void {
   deps.player.setPointInput(value)
   deps.player.setMappingError('')
   deps.player.setProof(null)

@@ -18,10 +18,8 @@ import {
 } from './remake-store-records.js'
 
 export type {
-  RemakeFrameError,
   RemakeFramePatch,
   RemakeFrameRecord,
-  RemakeFrameStatus,
   RemakeReferenceRecord,
   RemakeScope,
 } from './remake-store-records.js'

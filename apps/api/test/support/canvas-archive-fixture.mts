@@ -51,9 +51,6 @@ export const canvasArchiveMedia = syntheticMedia()
 export const canvasArchiveDigests: Readonly<Record<string, string>> = Object.fromEntries(
   canvasArchiveMedia.map((entry) => [entry.storageKey, sha256Hex(entry.bytes)]),
 )
-export const canvasArchiveBytesByKey: Readonly<Record<string, Buffer>> = Object.fromEntries(
-  canvasArchiveMedia.map((entry) => [entry.storageKey, entry.bytes]),
-)
 
 function sizeOf(storageKey: string): number {
   return canvasArchiveMedia.find((entry) => entry.storageKey === storageKey)?.bytes.length ?? 0
@@ -224,7 +221,7 @@ function archiveProject(options: CanvasArchiveFixtureOptions): Record<string, un
   }
 }
 
-export function canvasArchiveManifest(options: CanvasArchiveFixtureOptions = {}): Record<string, unknown> {
+function canvasArchiveManifest(options: CanvasArchiveFixtureOptions = {}): Record<string, unknown> {
   return {
     app: 'infinite-canvas',
     version: 3,

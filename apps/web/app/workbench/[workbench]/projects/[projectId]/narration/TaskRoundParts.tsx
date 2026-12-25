@@ -7,7 +7,7 @@ function downloadTestId(round: JmRoundHistory, download: JmRoundDownload): strin
   return `narration-round-download-${suffix}`
 }
 
-export function RoundDownloads(props: {
+function RoundDownloads(props: {
   round: JmRoundHistory
   working: boolean
   onDownload: (download: JmRoundDownload) => void
@@ -49,7 +49,7 @@ function RoundSegments({ round }: { round: JmRoundHistory }) {
   )
 }
 
-export function RoundItem(props: {
+function RoundItem(props: {
   round: JmRoundHistory
   working: boolean
   onDownload: (round: JmRoundHistory, download: JmRoundDownload) => void

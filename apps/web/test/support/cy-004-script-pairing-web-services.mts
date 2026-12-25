@@ -15,7 +15,7 @@ import {
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
-export const CY004_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/cy-004')
+const CY004_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/cy-004')
 
 export type ScriptPairingWebServices = {
   apiBase: string

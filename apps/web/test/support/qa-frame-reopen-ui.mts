@@ -107,7 +107,7 @@ export async function attachCurrent(
   else assertBlue(pixel)
 }
 
-export async function waitImageSize(page: Page, width: number, height: number): Promise<void> {
+async function waitImageSize(page: Page, width: number, height: number): Promise<void> {
   await expect.poll(async () => imageSize(page), { timeout: 10_000 }).toEqual({ width, height })
 }
 

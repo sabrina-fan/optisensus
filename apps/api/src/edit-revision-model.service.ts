@@ -18,7 +18,7 @@ import type {
   RecipePatchOutput,
 } from './edit-revision/types.js'
 
-export const RECIPE_PATCH_PURPOSE = 'recipe.patch'
+const RECIPE_PATCH_PURPOSE = 'recipe.patch'
 const TERMINAL_WAIT_MS = 20_000
 const POLL_MS = 50
 

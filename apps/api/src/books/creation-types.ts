@@ -129,7 +129,7 @@ export type StudioCreationExport = {
   free?: Record<string, unknown>
 }
 
-export type CreationRunStatus = 'awaiting-confirmation' | 'completed' | 'failed'
+type CreationRunStatus = 'awaiting-confirmation' | 'completed' | 'failed'
 
 export type CreationRunRecord = {
   id: string

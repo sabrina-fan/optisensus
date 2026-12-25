@@ -8,9 +8,9 @@ import type {
 } from './image-creation-types.ts'
 
 export const IMAGE_CREATION_MAX_COUNT = 10
-export const IMAGE_CREATION_MAX_REFERENCES = 8
-export const IMAGE_CREATION_PURPOSE = 'media.generate'
-export const IMAGE_CREATION_CAPABILITY = 'generation.image'
+const IMAGE_CREATION_MAX_REFERENCES = 8
+const IMAGE_CREATION_PURPOSE = 'media.generate'
+const IMAGE_CREATION_CAPABILITY = 'generation.image'
 
 export const IMAGE_ASPECT_RATIOS = [
   { value: '1:1', label: '1:1 方形' },

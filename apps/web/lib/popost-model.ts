@@ -3,7 +3,6 @@ import type {
   PopostEngine,
   PopostRender,
   PopostRenderManifest,
-  PopostScene,
   PopostSpec,
 } from './popost-types.ts'
 import type { PopostCreateInput, PopostPatchInput } from './popost-client.ts'
@@ -118,7 +117,7 @@ export function engineBadge(engine: PopostEngine): string {
   return engine.license.approved ? '许可已放行' : '许可阻断'
 }
 
-export type PreviewSceneFacts = {
+type PreviewSceneFacts = {
   id: string
   heading: string
   frames: number
@@ -255,9 +254,4 @@ export function manifestFacts(manifest: PopostRenderManifest): ManifestFacts {
     audioCodec:
       audio.codec === undefined ? '—' : `${txt(audio.codec)} ${n(audio.sampleRate)}Hz ${n(audio.channels)}ch`,
   }
-}
-
-export function sceneDraftTitle(scene: PopostScene, index: number): string {
-  const title = scene.heading.trim()
-  return title.length > 0 ? title : `镜头 ${index + 1}`
 }

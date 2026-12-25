@@ -19,11 +19,6 @@ export type ProfileView = {
   authorization: { state: string; authorized: boolean; expiresAt: string | null }
 }
 
-export type CapabilityView = Pick<
-  ProfileView,
-  'profileKey' | 'available' | 'unavailableReason' | 'authorization' | 'rateLimit'
->
-
 export type InvocationView = {
   invocationId: string
   status: string
@@ -187,15 +182,4 @@ export function seedChatDefaults(
     },
     rateLimit,
   })
-}
-
-export function assertTraceHeaderScope(
-  response: ApiResponse,
-  simulator: Mp005Simulator,
-  traceHeader: string,
-): void {
-  assert.equal(response.headers.get('x-trace-id'), traceHeader)
-  const record = simulator.requests.at(-1)
-  assert.ok(record)
-  assert.equal(record.traceHeader, traceHeader)
 }

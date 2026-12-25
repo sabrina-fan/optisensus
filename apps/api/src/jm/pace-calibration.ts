@@ -4,10 +4,9 @@ import { JmError } from './errors.ts'
 import type { JmPaceAnalysis, JmPaceProfile } from './types.ts'
 
 export const JM_SPEECH_ANALYSIS_PROFILE = 'analysis-default'
-export const JM_SPEECH_REVIEW_PROFILE = 'analysis-review'
-export const JM_PACE_MIN_RATE = 2.5
-export const JM_PACE_MAX_RATE = 7
-export const JM_PACE_MIN_CHARACTERS = 15
+const JM_PACE_MIN_RATE = 2.5
+const JM_PACE_MAX_RATE = 7
+const JM_PACE_MIN_CHARACTERS = 15
 
 export type PaceKeyMeasurement = {
   readonly id: string

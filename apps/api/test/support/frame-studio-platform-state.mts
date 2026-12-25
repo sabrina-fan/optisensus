@@ -20,7 +20,7 @@ export type ExecutionFault = {
   readonly delayMs?: number
 }
 
-export type ProbeMutation = Partial<{
+type ProbeMutation = Partial<{
   width: number
   height: number
   codedWidth: number
@@ -101,7 +101,7 @@ export type FrameRequest = {
   }
 }
 
-export type SimEvent = {
+type SimEvent = {
   seq: number
   type: string
   attemptId: string | null
@@ -109,7 +109,7 @@ export type SimEvent = {
   createdAt: string
 }
 
-export type UsageTotal = {
+type UsageTotal = {
   unit: string
   measured: number | null
   estimated: number | null
@@ -134,7 +134,7 @@ export type ExecutionRecord = {
   createdAt: string
 }
 
-export type RegisteredSource = { readonly path: string }
+type RegisteredSource = { readonly path: string }
 
 export type FrameStudioPlatform = {
   readonly url: string

@@ -30,7 +30,7 @@ function invocationOf(payload: unknown): InvocationSnapshot {
   return record.invocation
 }
 
-export function invocationItem(page: Page, invocationId: string): Locator {
+function invocationItem(page: Page, invocationId: string): Locator {
   return page.locator(`[data-testid="model-invocation-item"][data-invocation-id="${invocationId}"]`)
 }
 

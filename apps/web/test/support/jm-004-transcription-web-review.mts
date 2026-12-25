@@ -15,7 +15,7 @@ import { assertCopyText } from './jm-004-transcription-web-media.mts'
 import { progressBox, waitRetranscribeComplete } from './jm-004-transcription-web-progress.mts'
 import { clickAndAwait, type ModelTraffic } from './sh-004-models-web-flow.mts'
 
-export const PUNCTUATION_PREVIEW_SCRIPT = '今天天气很好，我们一起去公园散步。\n第二段，继续。'
+const PUNCTUATION_PREVIEW_SCRIPT = '今天天气很好，我们一起去公园散步。\n第二段，继续。'
 
 async function assertSegments(page: Page): Promise<void> {
   await expect(page.getByTestId('transcription-review-heading')).toHaveText('回听校对 · 2句建议重点检查')

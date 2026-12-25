@@ -16,7 +16,7 @@ export type DeliveryGrantDownload = {
   status: number
 }
 
-export const deliveryScreenshotDir = resolve(root, '.cache/sh-007')
+const deliveryScreenshotDir = resolve(root, '.cache/sh-007')
 
 export function sha256Of(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex')
@@ -134,7 +134,7 @@ export function grantIdFromUrl(url: string): string {
   return decodeURIComponent(pathname.slice('/v1/cos/grants/'.length))
 }
 
-export function canonicalJson(value: unknown): string {
+function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
   const record = value as Record<string, unknown>

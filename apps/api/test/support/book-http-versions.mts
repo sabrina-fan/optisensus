@@ -17,14 +17,6 @@ import {
 } from './book-http-assertions.mts'
 import type { LifecycleState } from './book-http-lifecycle.mts'
 
-export type VersionedState = LifecycleState & {
-  book1Updated: BookDetail
-  book2Updated: BookDetail
-  book2Cover3: Buffer
-  book2Cover5: Buffer
-  book2Page5: Buffer
-}
-
 export type RestoredExpectations = {
   group: SyntheticGroup
   book1: BookDetail

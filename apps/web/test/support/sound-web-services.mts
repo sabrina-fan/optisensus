@@ -57,7 +57,7 @@ export async function soundScreenshot(
   await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
 }
 
-export function soundApiUrl(services: SoundWebServices, suffix = ''): string {
+function soundApiUrl(services: SoundWebServices, suffix = ''): string {
   return `${services.apiBase}/v1/workbench/workspaces/${services.workspaceId}/workbenches/cy/projects/${services.projectId}/editor/sound${suffix}`
 }
 

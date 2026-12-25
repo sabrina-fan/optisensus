@@ -4,7 +4,6 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { root } from './identity-fixtures.mts'
-import { frameJobsBasePath } from '../../lib/frame-jobs-model.ts'
 import type { FrameStudioWebServices } from './frame-studio-web-services.mts'
 
 export type Frame05State = {
@@ -21,10 +20,6 @@ export function frame05Screenshot(page: Page, name: string): Promise<void> {
   )
 }
 
-export function delay(ms: number): Promise<void> {
-  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
-}
-
 export function cloneJobBody(
   base: Record<string, unknown>,
   intentKey: string,
@@ -32,10 +27,6 @@ export function cloneJobBody(
 ): Record<string, unknown> {
   const source = base.source as Record<string, unknown>
   return { ...base, intentKey, source: { ...source, authorizationExpiresAt } }
-}
-
-export function frame05Path(services: FrameStudioWebServices): string {
-  return frameJobsBasePath(services.workspaceId, services.project.id)
 }
 
 export async function createApiJob(

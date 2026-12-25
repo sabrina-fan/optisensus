@@ -79,7 +79,7 @@ export type JmPromptHistoryEntry = {
   at: string
 }
 
-export type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
+type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
 
 export type JmBudgetRequestRecord = {
   idempotencyKey: string

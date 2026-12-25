@@ -44,14 +44,14 @@ import {
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
-export type ImageWorkflowTemplateFixture = {
+type ImageWorkflowTemplateFixture = {
   templateId: string
   templateVersion: number
   snapshotHash: string
   name: string
 }
 
-export type ImageWorkflowCanvasFixture = {
+type ImageWorkflowCanvasFixture = {
   canvasId: string
   canvasName: string
   nodeId: string

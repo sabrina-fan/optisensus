@@ -2,7 +2,7 @@ import type { JmPurpose, JmWorkbench } from './types.js'
 
 export type JmTaskDeletionState = 'deleted' | 'restored' | 'purging' | 'purged'
 
-export type JmTaskDeletionAction = 'deleted' | 'restored' | 'purged'
+type JmTaskDeletionAction = 'deleted' | 'restored' | 'purged'
 
 export type JmTaskDeletionTraceRecord = {
   action: JmTaskDeletionAction

@@ -14,7 +14,7 @@ function selectedProjectKey(workspaceId: string): string {
   return `optisensus:image-creation:project:v1:${workspaceId}`
 }
 
-export function defaultStoredState(): ImageCreationStoredState {
+function defaultStoredState(): ImageCreationStoredState {
   return { version: 1, draft: emptyImageCreationDraft(), tasks: [] }
 }
 

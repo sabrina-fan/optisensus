@@ -4,7 +4,7 @@ import type { PopostEngineId } from '../popost/types.ts'
 export type RemakeCameraMode = 'follow' | 'fixed' | 'push' | 'pull' | 'left' | 'right' | 'up' | 'down'
 export type RemakeTransitionKind = 'cut' | 'dissolve' | 'fade' | 'wipe' | 'slide' | 'zoom'
 export type RemakeDirection = 'left' | 'right' | 'up' | 'down'
-export type RemakeSoundMode = 'original' | 'silent'
+type RemakeSoundMode = 'original' | 'silent'
 export type RemakeReviewStatus = 'pending' | 'approved' | 'flagged'
 export type RemakePlanAnalysisStatus = 'pending' | 'analyzing' | 'ready' | 'flagged' | 'failed' | 'cancelled'
 export type RemakeRunKind = 'preview' | 'export'
@@ -73,7 +73,7 @@ export type RemakeVoiceAudit = {
   readonly notes: readonly string[]
 }
 
-export type RemakeShotSource = {
+type RemakeShotSource = {
   readonly kind: 'reference'
   readonly referenceId: string
   readonly assetId: string
@@ -94,7 +94,7 @@ export type RemakeShotReplacement = {
   readonly kind: 'image' | 'video'
 }
 
-export type RemakeShotReview = {
+type RemakeShotReview = {
   readonly status: RemakeReviewStatus
   readonly note: string | null
   readonly confirmedVersion: number | null
@@ -169,7 +169,7 @@ export type RemakePlanSnapshot = {
   readonly shots: readonly RemakeShot[]
 }
 
-export type RemakeAnalysisSound = {
+type RemakeAnalysisSound = {
   readonly hasAudio: boolean
   readonly silent: boolean
   readonly waveform: readonly number[]

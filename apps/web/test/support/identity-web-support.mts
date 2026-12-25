@@ -78,7 +78,7 @@ export async function assertNoSecretText(text: string): Promise<void> {
   }
 }
 
-export function makeServiceToken(
+function makeServiceToken(
   claims: Record<string, unknown>,
   key: typeof keyPair.privateKey = keyPair.privateKey,
   keyId: string = identity.keyId,

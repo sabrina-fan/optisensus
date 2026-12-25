@@ -1,6 +1,6 @@
 import { EditRevisionError } from './errors.ts'
 
-export const FORBIDDEN_PATCH_KEYS = new Set([
+const FORBIDDEN_PATCH_KEYS = new Set([
   'command',
   'cmd',
   'shell',
@@ -28,7 +28,7 @@ export const FORBIDDEN_PATCH_KEYS = new Set([
   'raw',
 ])
 
-export const FORBIDDEN_OPS = new Set([
+const FORBIDDEN_OPS = new Set([
   'shell',
   'run_shell',
   'run_command',

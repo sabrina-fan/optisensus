@@ -62,7 +62,7 @@ function claimsOf(services: WorkflowWebServices, workbench: WorkflowWorkbench) {
   }
 }
 
-export function workflowIntentKey(runId: string, stepId: string, attempt = 1): string {
+function workflowIntentKey(runId: string, stepId: string, attempt = 1): string {
   return `wf-${runId}-${stepId}-${attempt}`
 }
 

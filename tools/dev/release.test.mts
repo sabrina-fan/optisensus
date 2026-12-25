@@ -43,25 +43,33 @@ function activeRoots(root: string) {
   }
 }
 
-function writeArtifacts(root: string, base: string, id: string) {
+function artifactLayout(root: string, base: string) {
   const roots = activeRoots(root)
   const active = base === root
-  write(
-    join(active ? roots.database : base, active ? 'src/index.mjs' : 'database/src/index.mjs'),
-    `database-${id}`,
-  )
-  for (const client of ['auth', 'business']) {
-    write(
-      join(active ? roots.database : join(base, 'database'), `generated/${client}/client.js`),
-      `database-${client}-${id}`,
-    )
+  return {
+    active,
+    databaseRoot: active ? roots.database : join(base, 'database'),
+    databaseIndex: active ? join(roots.database, 'src/index.mjs') : join(base, 'database/src/index.mjs'),
+    api: active ? join(roots.api, 'main.js') : join(base, 'api/main.js'),
+    web: active ? join(roots.web, 'BUILD_ID') : join(base, 'web/BUILD_ID'),
   }
-  write(join(active ? roots.api : base, active ? 'main.js' : 'api/main.js'), `api-${id}`)
-  write(join(active ? roots.web : base, active ? 'BUILD_ID' : 'web/BUILD_ID'), `web-${id}`)
-  if (active) return
+}
+
+function writeReleaseMarkers(base: string, id: string) {
   for (const key of ['database', 'api', 'web']) {
     write(join(base, key, 'release.json'), JSON.stringify({ releaseId: id }))
   }
+}
+
+function writeArtifacts(root: string, base: string, id: string) {
+  const layout = artifactLayout(root, base)
+  write(layout.databaseIndex, `database-${id}`)
+  for (const client of ['auth', 'business']) {
+    write(join(layout.databaseRoot, `generated/${client}/client.js`), `database-${client}-${id}`)
+  }
+  write(layout.api, `api-${id}`)
+  write(layout.web, `web-${id}`)
+  if (!layout.active) writeReleaseMarkers(base, id)
 }
 
 function writeActive(root: string, id: string) {

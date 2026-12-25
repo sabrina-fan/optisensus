@@ -10,7 +10,7 @@ const ROLE_TEXT = {
 
 type Role = keyof typeof ROLE_TEXT
 
-export type ExpectedWorkbench = {
+type ExpectedWorkbench = {
   workbench: string
   label: string
   projectNames: string[]
@@ -34,7 +34,7 @@ export type ExpectedDetail = {
   canWrite?: boolean
 }
 
-export function canWriteForRole(role: Role): boolean {
+function canWriteForRole(role: Role): boolean {
   return role !== 'viewer'
 }
 

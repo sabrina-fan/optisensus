@@ -62,15 +62,6 @@ export function attemptFor(generation: GenerationView, attemptId: string): Gener
   return found
 }
 
-export function latestAttempt(generation: GenerationView, segmentIndex?: number): GenerationAttemptView {
-  const attempts = generation.attempts.filter(
-    (attempt) => segmentIndex === undefined || attempt.segmentIndex === segmentIndex,
-  )
-  const latest = attempts.at(-1)
-  assert.ok(latest, '尚未生成记录')
-  return latest
-}
-
 export function assertNoGenerationLeak(response: ApiResponse): void {
   for (const forbidden of [
     'credentialAlias',

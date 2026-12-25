@@ -28,7 +28,7 @@ function previewFailure(link: StudioPreviewLink, error: StudioClientError, revok
   }
 }
 
-export async function applyPreviewLink(
+async function applyPreviewLink(
   deps: PreviewActionDeps,
   link: StudioPreviewLink,
   revokedAt = '',
@@ -61,7 +61,7 @@ function markPreviewError(deps: PreviewActionDeps, error: StudioClientError): vo
   })
 }
 
-export async function handleIssuePreview(deps: PreviewActionDeps, mode: 'issue' | 'refresh'): Promise<void> {
+async function handleIssuePreview(deps: PreviewActionDeps, mode: 'issue' | 'refresh'): Promise<void> {
   const activeJob = deps.jobs.activeJob
   if (!activeJob) return
   deps.jobs.setPreviewBusy(true)
@@ -81,7 +81,7 @@ export async function handleIssuePreview(deps: PreviewActionDeps, mode: 'issue' 
   )
 }
 
-export async function handleReloadPreview(deps: PreviewActionDeps): Promise<void> {
+async function handleReloadPreview(deps: PreviewActionDeps): Promise<void> {
   const preview = deps.jobs.preview
   if (!preview) return
   deps.jobs.setPreviewBusy(true)
@@ -110,7 +110,7 @@ export async function handleReloadPreview(deps: PreviewActionDeps): Promise<void
   })
 }
 
-export async function handleRevokePreview(deps: PreviewActionDeps): Promise<void> {
+async function handleRevokePreview(deps: PreviewActionDeps): Promise<void> {
   const activeJob = deps.jobs.activeJob
   if (!activeJob) return
   deps.jobs.setPreviewBusy(true)

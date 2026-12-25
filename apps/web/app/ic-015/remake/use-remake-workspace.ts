@@ -11,8 +11,6 @@ import { useRemakeImportActions } from './use-remake-import-actions.ts'
 import { useRemakeRefreshAction } from './use-remake-refresh.ts'
 import { useRemakeState, type RemakeWorkspaceBindings } from './use-remake-state.ts'
 
-export type { BusyKind, StatusLine, StatusState } from './remake-workspace-model.ts'
-
 export type RemakeWorkspaceController = ReturnType<typeof useRemakeWorkspace>
 
 export function useRemakeWorkspace(options: {

@@ -20,7 +20,7 @@ import type {
   JmSaveTemplateResult,
 } from './narration-round-types.ts'
 
-export const EDIT_SCRIPT_SCHEMA = 'jm.edit-script.export.v1'
+const EDIT_SCRIPT_SCHEMA = 'jm.edit-script.export.v1'
 
 function parseDownloadKind(value: unknown): JmRoundDownloadKind | undefined {
   return value === 'full_video' || value === 'record' || value === 'segment' ? value : undefined
@@ -170,7 +170,7 @@ function parseRoundHistory(value: unknown): JmRoundHistory | undefined {
   }
 }
 
-export function parseRoundHistoryList(value: unknown): JmRoundHistory[] | undefined {
+function parseRoundHistoryList(value: unknown): JmRoundHistory[] | undefined {
   if (!Array.isArray(value)) return undefined
   const rounds: JmRoundHistory[] = []
   for (const item of value) {

@@ -27,7 +27,7 @@ function confirmationInvalid(message = '自由创作确认已失效，请重新�
   return new BookError('BOOK_CREATION_CONFIRMATION_INVALID', message)
 }
 
-export function assertConfirmMatches(run: CreationRunRecord, body: CreationConfirmBody): void {
+function assertConfirmMatches(run: CreationRunRecord, body: CreationConfirmBody): void {
   const stored = recordOf(run.confirmation)
   if (stored === null || stored.id !== body.confirmationId || stored.digest !== body.billingDigest) {
     throw confirmationInvalid()

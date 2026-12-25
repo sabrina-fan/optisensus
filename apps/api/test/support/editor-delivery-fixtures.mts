@@ -15,11 +15,8 @@ export {
   deliveryMedia,
   extractAndVerifyPackage,
   probeVideoBytes,
-  sha256Of,
   type DeliveryMedia,
-  type ExtractedPackage,
   type PackageManifest,
-  type VideoProbe,
 } from './editor-delivery-media.mts'
 import { sha256Of } from './editor-delivery-media.mts'
 
@@ -245,17 +242,6 @@ export async function listedProjectIds(
   return body.projects.map((project) => project.id)
 }
 
-export async function listedProjectNames(
-  ctx: FlowContext,
-  group: SyntheticGroup,
-  cookie = group.account.cookie,
-): Promise<string[]> {
-  const response = await ctx.client.request(projectsPath(group.workspaceId, group.workbench), { cookie })
-  assert.equal(response.status, 200)
-  const body = response.body as { projects: { name: string }[] }
-  return body.projects.map((project) => project.name)
-}
-
 export async function viewerAccount(
   ctx: FlowContext,
   group: SyntheticGroup,
@@ -291,7 +277,7 @@ export function assertDownloadHeaders(
   assert.equal(sha, sha256Of(response.bytes))
 }
 
-export function targetIdentityOf(result: HandoffResult): ProjectIdentity {
+function targetIdentityOf(result: HandoffResult): ProjectIdentity {
   return {
     id: result.project.id,
     name: result.project.name,

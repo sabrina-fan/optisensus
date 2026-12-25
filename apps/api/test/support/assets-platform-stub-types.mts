@@ -17,7 +17,7 @@ export type StorageScope = {
   tenantId: string
 }
 
-export type HolderState = 'active' | 'released'
+type HolderState = 'active' | 'released'
 
 export type StubHold = {
   versionId: string
@@ -95,7 +95,7 @@ export type StubGrant =
       expiresAt: number
     }
 
-export type Fault = { status: number; code: string; message: string }
+type Fault = { status: number; code: string; message: string }
 
 export type RequestObservation = {
   method: string
@@ -105,7 +105,7 @@ export type RequestObservation = {
   scope?: string
 }
 
-export type HoldEvent = {
+type HoldEvent = {
   action: 'acquire' | 'release'
   versionId: string
   holderId: string

@@ -38,7 +38,7 @@ export type HistorySetup = {
   segmentSha: string[]
 }
 
-export function roundBaseOf(
+function roundBaseOf(
   ctx: PermissionContext,
   env: ApiHttpTestEnvironment,
   segmentBase: SegmentBase,

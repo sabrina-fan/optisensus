@@ -106,10 +106,6 @@ export type ImageCreationTask = {
   replayed?: boolean
 }
 
-export type ImageCreationOutcome =
-  | { ok: true; task: ImageCreationTask }
-  | { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError }
-
 export type ImageCreationApiResult<T> =
   | { ok: true; value: T }
   | { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError }

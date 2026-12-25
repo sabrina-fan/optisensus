@@ -34,7 +34,7 @@ import {
 } from './projects-http-flow.mts'
 import { createGroupProject } from './assets-http-flow.mts'
 
-export type WorkflowDefinitionView = {
+type WorkflowDefinitionView = {
   kind: string
   inputs: { name: string; type: string }[]
   steps: {
@@ -70,7 +70,7 @@ export type WorkflowSampleView = {
   inputs: Record<string, unknown>
 }
 
-export type StepAttemptView = {
+type StepAttemptView = {
   attempt: number
   taskId: string | null
   status: string
@@ -123,7 +123,7 @@ export type WorkflowRunView = {
   completedAt: string | null
 }
 
-export type TaskSummary = {
+type TaskSummary = {
   id: string
   intentKey: string
   taskKind: string
@@ -185,7 +185,7 @@ export function workflowPath(sc: WorkflowScenario, suffix = ''): string {
   return `${base}${suffix}`
 }
 
-export function tasksPath(sc: WorkflowScenario): string {
+function tasksPath(sc: WorkflowScenario): string {
   return `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects/${sc.project.id}/tasks`
 }
 

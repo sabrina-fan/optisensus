@@ -24,11 +24,11 @@ export type Cy002Fixtures = {
   mainBook: string
 }
 
-export const SINGLE_PATH = '单页.mp4'
-export const FLIP_A_PATH = '素材/翻书/翻页-A.mp4'
-export const CORRUPT_PATH = '素材/翻书/损坏.mp4'
-export const PAGE_B_PATH = '素材/内页/B.mp4'
-export const NEW_FLIP_PATH = '素材/翻书/新增.mp4'
+const SINGLE_PATH = '单页.mp4'
+const FLIP_A_PATH = '素材/翻书/翻页-A.mp4'
+const CORRUPT_PATH = '素材/翻书/损坏.mp4'
+const PAGE_B_PATH = '素材/内页/B.mp4'
+const NEW_FLIP_PATH = '素材/翻书/新增.mp4'
 
 export async function createCy002Fixtures(): Promise<Cy002Fixtures> {
   const root = await mkdtemp(join(tmpdir(), 'cy-002-web-'))

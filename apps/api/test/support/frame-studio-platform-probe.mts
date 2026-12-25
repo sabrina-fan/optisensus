@@ -40,7 +40,7 @@ function validProbeSource(source: Record<string, unknown>): boolean {
   return nonEmptyString(source.objectVersion)
 }
 
-export function validLocalProbeRequest(body: Record<string, unknown>): boolean {
+function validLocalProbeRequest(body: Record<string, unknown>): boolean {
   const keys = Object.keys(body)
   if (keys.some((key) => !PROBE_KEYS.includes(key))) return false
   if (body.contractVersion !== '0.3.0') return false

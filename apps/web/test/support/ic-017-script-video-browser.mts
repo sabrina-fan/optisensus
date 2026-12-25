@@ -25,11 +25,7 @@ async function openBlockedContext(
   return { context, page, blocked }
 }
 
-export async function loginScriptVideoUser(
-  page: Page,
-  runtime: ScriptVideoRuntime,
-  email: string,
-): Promise<void> {
+async function loginScriptVideoUser(page: Page, runtime: ScriptVideoRuntime, email: string): Promise<void> {
   await page.goto(`${runtime.services.webBase}/login`, { waitUntil: 'networkidle' })
   await page.getByTestId('login-email').fill(email)
   await page.getByTestId('login-password').fill(permissionPasswords.changed)

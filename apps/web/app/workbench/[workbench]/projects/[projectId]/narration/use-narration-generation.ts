@@ -14,8 +14,6 @@ import {
 } from './narration-generation-actions.ts'
 import type { NarrationGenerationNotice } from './narration-generation-notice.ts'
 
-export type { NarrationGenerationNotice } from './narration-generation-notice.ts'
-
 export type NarrationGenerationState = {
   data: JmGenerationView | null
   loading: boolean

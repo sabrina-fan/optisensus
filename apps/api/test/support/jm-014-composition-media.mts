@@ -195,7 +195,7 @@ function parseClipProbe(raw: string): ClipProbe {
   }
 }
 
-export function probeClip(bytes: Buffer): ClipProbe {
+function probeClip(bytes: Buffer): ClipProbe {
   return withTempFile(bytes, (path) => {
     const raw = execFileSync(
       FFPROBE,
@@ -208,7 +208,7 @@ export function probeClip(bytes: Buffer): ClipProbe {
 
 export type Rgb = [number, number, number]
 
-export function frameColor(bytes: Buffer, atSeconds: number): Rgb {
+function frameColor(bytes: Buffer, atSeconds: number): Rgb {
   return withTempFile(bytes, (path) => {
     const stdout = execFileSync(
       FFMPEG,
@@ -236,7 +236,7 @@ export function frameColor(bytes: Buffer, atSeconds: number): Rgb {
   })
 }
 
-export function assertFrameColor(bytes: Buffer, atSeconds: number, expected: Rgb): void {
+function assertFrameColor(bytes: Buffer, atSeconds: number, expected: Rgb): void {
   const [red, green, blue] = frameColor(bytes, atSeconds)
   const [wantRed, wantGreen, wantBlue] = expected
   assert.ok(

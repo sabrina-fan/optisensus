@@ -13,7 +13,7 @@ type Operation = {
 }
 
 export const file = 'contracts/mp-005/openapi.json'
-export const raw = readFileSync(file, 'utf8')
+const raw = readFileSync(file, 'utf8')
 export const doc = JSON.parse(raw) as {
   info: { version: string }
   components: { schemas: Record<string, object> }

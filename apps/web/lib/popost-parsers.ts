@@ -69,7 +69,7 @@ function engineRuntimeOf(value: unknown): PopostEngine['runtime'] | undefined {
   return available === undefined ? undefined : { available }
 }
 
-export function parseEngine(value: unknown): PopostEngine | undefined {
+function parseEngine(value: unknown): PopostEngine | undefined {
   if (!isRec(value)) return undefined
   const engine = engineIdOf(value.engine)
   const label = str(value.label)
@@ -79,7 +79,7 @@ export function parseEngine(value: unknown): PopostEngine | undefined {
   return { engine, label, license, runtime }
 }
 
-export function parseProject(value: unknown): PopostProject | undefined {
+function parseProject(value: unknown): PopostProject | undefined {
   if (!isRec(value)) return undefined
   const parsed = {
     popostId: str(value.popostId),
@@ -162,7 +162,7 @@ function parsePlayback(value: unknown): PopostPlayback | undefined {
   return allDefined(parsed) ? (parsed as PopostPlayback) : undefined
 }
 
-export function parseRender(value: unknown): PopostRender | undefined {
+function parseRender(value: unknown): PopostRender | undefined {
   if (!isRec(value)) return undefined
   const manifest: PopostRenderManifest = isRec(value.manifest) ? (value.manifest as PopostRenderManifest) : {}
   const playback = parsePlayback(value.playback)
@@ -192,7 +192,7 @@ export function parseRender(value: unknown): PopostRender | undefined {
   return { ...(parsed as PopostRender), ...(playback ? { playback } : {}) }
 }
 
-export function parseDetail(value: unknown): PopostDetail | undefined {
+function parseDetail(value: unknown): PopostDetail | undefined {
   if (!isRec(value)) return undefined
   const project = parseProject(value.project)
   const version = parseVersion(value.version)

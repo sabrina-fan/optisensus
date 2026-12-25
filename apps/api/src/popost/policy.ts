@@ -236,7 +236,7 @@ function scenesOf(value: unknown): PopostScene[] {
   return value.map(sceneOf)
 }
 
-export function parseSpec(value: unknown): PopostSpec {
+function parseSpec(value: unknown): PopostSpec {
   const record = recordOf(
     value,
     ['format', 'width', 'height', 'fps', 'style', 'fontFamily', 'script', 'voice', 'scenes'],

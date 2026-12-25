@@ -9,14 +9,14 @@ import type {
   PopostRender,
 } from '../../../../../../lib/popost-types.ts'
 
-export type PopostAction = {
+type PopostAction = {
   state: 'idle' | 'running' | 'succeeded' | 'failed'
   label: string
   message: string
   code: string | null
 }
 
-export type PopostGrantState = { renderId: string; grant: PopostDownloadGrant }
+type PopostGrantState = { renderId: string; grant: PopostDownloadGrant }
 
 export type PopostWorkspaceState = {
   loading: boolean

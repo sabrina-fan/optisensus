@@ -18,13 +18,13 @@ import {
   type SubmitBody,
 } from './mp-005-test-support.mts'
 
-export type DepthSampleView = {
+type DepthSampleView = {
   assetVersionId: string
   digest: string
   mediaType: string
 }
 
-export type DepthFrameView = {
+type DepthFrameView = {
   index: number
   timeMs: number
   width: number
@@ -32,14 +32,14 @@ export type DepthFrameView = {
   depth: number[]
 }
 
-export type DepthOutputView = {
+type DepthOutputView = {
   sample: DepthSampleView
   frameCount: number
   frameIntervalMs: number
   frames: DepthFrameView[]
 }
 
-export type DepthResponse = {
+type DepthResponse = {
   status: string
   replayed: boolean
   invocation: InvocationView
@@ -58,7 +58,7 @@ export type DepthFixture = {
   close(): Promise<void>
 }
 
-export const DEPTH_OWNER_ASSET = 'asset_depth_owner'
+const DEPTH_OWNER_ASSET = 'asset_depth_owner'
 export const DEPTH_OWNER_VERSION = 'pv_depth_owner'
 export const DEPTH_OWNER_DIGEST = 'c'.repeat(64)
 export const DEPTH_USAGE = {
@@ -304,5 +304,4 @@ export {
   expectedDepthOutput,
   postDepth,
   startDepthFixture,
-  type SubmitBody,
 }

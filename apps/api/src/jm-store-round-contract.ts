@@ -16,7 +16,7 @@ import type {
   JmTaskRecord,
 } from './jm/types.js'
 
-export type JmSaveTaskAsTemplateLibraryInput = {
+type JmSaveTaskAsTemplateLibraryInput = {
   id: string
   scope: JmScope
   name: string
@@ -26,7 +26,7 @@ export type JmSaveTaskAsTemplateLibraryInput = {
   now: Date
 }
 
-export type JmSaveTaskAsTemplateAssetInput = {
+type JmSaveTaskAsTemplateAssetInput = {
   id: string
   role: JmMediaRole
   fileName: string
@@ -69,5 +69,3 @@ export type JmRoundStore = {
     media: JmTaskMediaRecord[]
   }>
 }
-
-export type { JmScope }

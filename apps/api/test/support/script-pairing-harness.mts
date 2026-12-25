@@ -33,16 +33,16 @@ export type UploadedVideo = {
   sha256: string
 }
 
-export type PairingCandidateView = { scriptId: string; fileName: string; stem: string; format: string }
+type PairingCandidateView = { scriptId: string; fileName: string; stem: string; format: string }
 
-export type PairingDecisionView = {
+type PairingDecisionView = {
   status: string
   scriptId: string | null
   reason: string
   candidates: PairingCandidateView[]
 }
 
-export type DraftView = {
+type DraftView = {
   videoId: string
   status: string
   transcriptionId: string | null
@@ -196,7 +196,7 @@ export function pairingRequest(
   })
 }
 
-export function syntheticVideoBytes(seed: number, length = 64): Buffer {
+function syntheticVideoBytes(seed: number, length = 64): Buffer {
   const bytes = Buffer.alloc(length, (seed + 17) % 251)
   Buffer.from('ftypmp42', 'ascii').copy(bytes, 4)
   bytes.writeUInt32BE(seed >>> 0, 12)

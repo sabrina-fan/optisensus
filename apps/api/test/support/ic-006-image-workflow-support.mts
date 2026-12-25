@@ -69,7 +69,7 @@ export function assertError(response: ApiResponse, status: number, code: string,
   if (sc) assertNoLeak(response, sc)
 }
 
-export async function seedScenario(harness: ModelHarness): Promise<ModelScenario> {
+async function seedScenario(harness: ModelHarness): Promise<ModelScenario> {
   const sc = await harness.newScenario('ic')
   seedLProfiles(harness.simulator, sc.group.namespace)
   return sc

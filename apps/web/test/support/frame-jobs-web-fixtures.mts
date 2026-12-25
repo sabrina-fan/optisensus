@@ -5,7 +5,7 @@ import { loginBrowserAccount } from './permissions-web-browser.mts'
 import type { FrameWebServices } from './frame-jobs-web-services.mts'
 import { frameJobsPagePath } from './frame-jobs-web-services.mts'
 
-export type StreamObservation = {
+type StreamObservation = {
   readonly url: string
   readonly lastEventId: string | undefined
 }

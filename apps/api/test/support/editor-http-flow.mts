@@ -24,7 +24,7 @@ export type EditorGroup = {
 
 export type EditorAssetUpload = { asset: AssetView; version: AssetVersionView }
 
-export type EditorPauseTrimView = {
+type EditorPauseTrimView = {
   enabled: boolean
   analysisId?: string
   appliedCutCount: number
@@ -47,7 +47,7 @@ export type EditorPauseTrimView = {
   }[]
 }
 
-export type EditorSummaryView = {
+type EditorSummaryView = {
   revision: number
   kind: string
   description: string
@@ -91,7 +91,7 @@ export type EditorSummaryView = {
   pauseTrim?: EditorPauseTrimView
 }
 
-export type EditorPreviewView = {
+type EditorPreviewView = {
   revision: number
   width: number
   height: number
@@ -126,7 +126,7 @@ export type EditorPreviewView = {
   pauseTrim?: EditorPauseTrimView
 }
 
-export type EditorSnapshotView = {
+type EditorSnapshotView = {
   formatVersion: number
   source: {
     nodeId: string
@@ -179,7 +179,7 @@ export type EditorStateView = {
   active: EditorDetailView | null
 }
 
-export function editorPath(group: SyntheticGroup, projectId: string, suffix = ''): string {
+function editorPath(group: SyntheticGroup, projectId: string, suffix = ''): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects/${projectId}/editor${suffix}`
 }
 

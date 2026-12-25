@@ -16,7 +16,7 @@ import { tailFrameView, type JmTailFrameView } from './tail-frame.ts'
 import type { SavePromptsBodyInput } from './prompt-policy.ts'
 import { updateTaskRecord } from './task.ops.ts'
 
-export type PromptHistoryEntryView = Omit<JmTaskRecord['promptHistory'][number], 'actorUserId'>
+type PromptHistoryEntryView = Omit<JmTaskRecord['promptHistory'][number], 'actorUserId'>
 
 function promptHistoryView(history: JmTaskRecord['promptHistory']): PromptHistoryEntryView[] {
   return history.map((entry) => ({
@@ -63,7 +63,7 @@ async function selectedModelProfile(
   }
 }
 
-export async function buildPromptsPayload(
+async function buildPromptsPayload(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,

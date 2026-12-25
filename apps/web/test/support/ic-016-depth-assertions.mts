@@ -133,7 +133,7 @@ export async function expectWrittenCanvasUi(input: WrittenCanvasInput): Promise<
   await expectWrittenCanvasDom(input)
 }
 
-export async function expectTrajectoryRows(page: Page, job: DepthJobView): Promise<void> {
+async function expectTrajectoryRows(page: Page, job: DepthJobView): Promise<void> {
   const result = job.result
   assert.ok(result)
   const keys = result.trajectory.keys
@@ -149,7 +149,7 @@ export async function expectTrajectoryRows(page: Page, job: DepthJobView): Promi
   }
 }
 
-export async function expectSucceededDetail(page: Page, job: DepthJobView): Promise<void> {
+async function expectSucceededDetail(page: Page, job: DepthJobView): Promise<void> {
   const result = job.result
   assert.ok(result)
   const detail = page.getByTestId('depth-job-detail')
@@ -170,7 +170,7 @@ export async function expectSucceededDetail(page: Page, job: DepthJobView): Prom
   await expect(page.getByTestId('depth-job-status')).toHaveAttribute('data-state', 'success')
 }
 
-export async function expectResultPanel(page: Page, job: DepthJobView): Promise<void> {
+async function expectResultPanel(page: Page, job: DepthJobView): Promise<void> {
   const result = job.result
   assert.ok(result)
   const panel = page.getByTestId('depth-result')
@@ -208,7 +208,7 @@ export async function expectResultPanel(page: Page, job: DepthJobView): Promise<
   )
 }
 
-export async function expectVideoBlock(page: Page, job: DepthJobView): Promise<void> {
+async function expectVideoBlock(page: Page, job: DepthJobView): Promise<void> {
   const result = job.result
   assert.ok(result)
   const block = page.getByTestId('depth-video-block')

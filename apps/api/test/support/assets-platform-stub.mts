@@ -10,12 +10,7 @@ import type {
   StubState,
 } from './assets-platform-stub-types.mts'
 
-export type {
-  AssetsPlatformStub,
-  AssetsPlatformStubConfig,
-  HoldEvent,
-  RequestObservation,
-} from './assets-platform-stub-types.mts'
+export type { AssetsPlatformStub, AssetsPlatformStubConfig } from './assets-platform-stub-types.mts'
 
 function activeHoldsOf(state: StubState, versionId: string): string[] {
   const version = state.versions.get(versionId)

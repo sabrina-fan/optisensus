@@ -4,13 +4,8 @@ import { SECRET_MARKERS, type JsonRecord } from './agent-evaluation-langfuse.mts
 import { seedLProfile } from './mp-005-l-fixtures.mts'
 import type { ModelHarness, ModelScenario } from './mp-005-harness.mts'
 
-export type {
-  CapturedRequest,
-  FakeLangfuse,
-  JsonRecord,
-  RecordedScore,
-} from './agent-evaluation-langfuse.mts'
-export { SECRET_MARKERS, startFakeLangfuse } from './agent-evaluation-langfuse.mts'
+export type { FakeLangfuse, JsonRecord } from './agent-evaluation-langfuse.mts'
+export { startFakeLangfuse } from './agent-evaluation-langfuse.mts'
 
 export const EVALUATION_PUBLIC_KEY = 'pk-eval-synthetic'
 export const EVALUATION_SECRET_KEY = 'sk-eval-synthetic'

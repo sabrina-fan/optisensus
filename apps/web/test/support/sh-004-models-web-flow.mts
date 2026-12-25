@@ -1,13 +1,9 @@
 import { expect, type Locator, type Page, type Response } from '@playwright/test'
 import { adminToken, privatePem, sessionSecret } from './identity-fixtures.mts'
-import {
-  modelWebScreenshot,
-  type ModelWorkbench,
-  type ModelWebServices,
-} from './sh-004-models-web-services.mts'
+import { type ModelWorkbench, type ModelWebServices } from './sh-004-models-web-services.mts'
 
-export type RecordedRequest = { method: string; url: string }
-export type RecordedResponse = { url: string; status: number; body: string }
+type RecordedRequest = { method: string; url: string }
+type RecordedResponse = { url: string; status: number; body: string }
 
 export type ModelTraffic = {
   requests: RecordedRequest[]
@@ -53,21 +49,6 @@ export async function loginAs(page: Page, services: ModelWebServices, email = se
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 
-export async function openModelSettingsFromDetail(page: Page, services: ModelWebServices): Promise<void> {
-  await page.goto(`${services.webBase}/workbench/ic?workspaceId=${services.workspaceId}`, {
-    waitUntil: 'networkidle',
-  })
-  await expect(page.getByTestId('workbench-detail')).toBeVisible()
-  await modelWebScreenshot(page, '00-workbench-detail-entry.png')
-  const link = page.getByTestId('detail-model-settings-link')
-  await expect(link).toHaveAttribute(
-    'href',
-    `/workbench/settings/models?workspaceId=${services.workspaceId}&workbench=ic`,
-  )
-  await link.click()
-  await waitSettingsPage(page, services, 'ic', 'owner')
-}
-
 export async function openModelSettingsDirect(
   page: Page,
   services: ModelWebServices,
@@ -81,7 +62,7 @@ export async function openModelSettingsDirect(
   await waitSettingsPage(page, services, workbench, role)
 }
 
-export async function waitSettingsPage(
+async function waitSettingsPage(
   page: Page,
   services: ModelWebServices,
   workbench: ModelWorkbench,

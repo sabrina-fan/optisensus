@@ -3,7 +3,7 @@ import { adminToken, privatePem, sessionSecret } from './identity-fixtures.mts'
 import type { NarrationWebServices } from './jm-001-narration-web-services.mts'
 import { pageText, type ModelTraffic } from './sh-004-models-web-flow.mts'
 
-export async function assertNoSecretLeak(
+async function assertNoSecretLeak(
   page: Page,
   traffic: ModelTraffic,
   services: NarrationWebServices,

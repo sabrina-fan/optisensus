@@ -43,7 +43,7 @@ export const permissionProjectNames = {
   cyGranted: 'CY 新开通网页项目',
 } as const
 
-export const permissionsScreenshotDir = process.env.BASE004_SCREENSHOT_DIR
+const permissionsScreenshotDir = process.env.BASE004_SCREENSHOT_DIR
   ? resolve(root, process.env.BASE004_SCREENSHOT_DIR)
   : resolve(root, '.cache/base-004')
 

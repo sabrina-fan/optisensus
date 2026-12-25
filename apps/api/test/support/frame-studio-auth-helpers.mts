@@ -57,21 +57,6 @@ export async function revokeStudioCyEntitlement(h: FrameStudioHarness, sc: Studi
   assert.equal(response.status, 200, response.text)
 }
 
-export async function createStudioProject(
-  h: FrameStudioHarness,
-  sc: StudioScenario,
-  name: string,
-): Promise<string> {
-  const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects`
-  const response = await createApiClient(h.base).request(path, {
-    method: 'POST',
-    cookie: sc.group.account.cookie,
-    body: { name },
-  })
-  assert.equal(response.status, 201, response.text)
-  return String((response.body as { project: { id: string } }).project.id)
-}
-
 export async function signInStudioAccount(
   h: FrameStudioHarness,
   email: string,

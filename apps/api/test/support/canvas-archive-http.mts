@@ -5,14 +5,14 @@ import { canvasPath } from './canvas-http-client.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 
-export type ArchiveFinding = {
+type ArchiveFinding = {
   code: string
   severity: string
   message: string
   location: string
 }
 
-export type ArchiveMissingMedia = {
+type ArchiveMissingMedia = {
   projectSourceId: string
   field: string
   expectedPath: string
@@ -42,7 +42,7 @@ export function archiveImportPath(group: Pick<SyntheticGroup, 'workspaceId'>): s
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/ic/canvases/archive/import`
 }
 
-export function archiveExportPath(group: Pick<SyntheticGroup, 'workspaceId'>, canvasId: string): string {
+function archiveExportPath(group: Pick<SyntheticGroup, 'workspaceId'>, canvasId: string): string {
   return `${canvasPath({ ...group, workbench: 'ic' }, canvasId)}/archive`
 }
 
@@ -84,13 +84,13 @@ function parseCanvas(value: unknown): CanvasProjectView {
   return record as unknown as CanvasProjectView
 }
 
-export function archiveReportOf(value: unknown): ArchiveReport {
+function archiveReportOf(value: unknown): ArchiveReport {
   assert.equal(typeof value, 'object')
   assert.ok(value !== null && !Array.isArray(value))
   return value as ArchiveReport
 }
 
-export function parseArchiveImportSuccess(response: ApiResponse): {
+function parseArchiveImportSuccess(response: ApiResponse): {
   canvases: CanvasProjectView[]
   report: ArchiveReport
 } {

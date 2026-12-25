@@ -100,7 +100,7 @@ function generationFromInput(input: SimProfileInput): SimGenerationConfig | unde
   return generation
 }
 
-export function configFromInput(input: SimProfileInput): SimProfileConfig {
+function configFromInput(input: SimProfileInput): SimProfileConfig {
   const generation = generationFromInput(input)
   return {
     provider: input.provider ?? 'http',

@@ -28,7 +28,7 @@ export type StudioDeps = {
   readonly traceId: string
 }
 
-export type StudioSourceInfo = {
+type StudioSourceInfo = {
   readonly assetId: string | null
   readonly versionId: string
   readonly fileName: string
@@ -46,7 +46,7 @@ export type ReadinessResponse = {
   readonly mapping?: FrameMappingContext
 }
 
-export type UploadInfo = {
+type UploadInfo = {
   readonly uploadId: string
   readonly status: string
   readonly fileName: string
@@ -219,10 +219,7 @@ function evaluatedResponse(
   return { readiness: evaluated, source, probe: attempt.probe, display: displayOf(attempt.probe) }
 }
 
-export async function evaluateKnownLink(
-  deps: StudioDeps,
-  input: LinkEvaluationInput,
-): Promise<ReadinessResponse> {
+async function evaluateKnownLink(deps: StudioDeps, input: LinkEvaluationInput): Promise<ReadinessResponse> {
   const source = sourceInfoOf(input.link)
   const checkout = await linkCheckout(deps, input)
   if (!checkout.ok) return { readiness: checkout.readiness, source }

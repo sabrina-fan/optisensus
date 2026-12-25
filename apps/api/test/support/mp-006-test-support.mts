@@ -3,7 +3,7 @@ import type { ApiResponse, RequestOptions } from './identity-http-client.mts'
 import type { ModelHarness, ModelScenario } from './mp-005-harness.mts'
 import { assertNoInternalLeak } from './mp-005-test-support.mts'
 
-export type TimelineWord = {
+type TimelineWord = {
   index: number
   text: string
   punctuation: string
@@ -17,7 +17,7 @@ export type TimelineWord = {
   confidence: number | null
 }
 
-export type TimelineSentence = {
+type TimelineSentence = {
   index: number
   text: string
   simplifiedText: string
@@ -58,7 +58,7 @@ export type SpeechTranscription = {
   error: { code: string; retryable: boolean } | null
 }
 
-export type SpeechResponse = { status: string; transcription: SpeechTranscription }
+type SpeechResponse = { status: string; transcription: SpeechTranscription }
 
 export type SpeechSynthesis = {
   synthesisId: string
@@ -87,7 +87,7 @@ export type SpeechSynthesis = {
   error: { code: string; retryable: boolean } | null
 }
 
-export type SpeechSynthesisResponse = { status: string; synthesis: SpeechSynthesis }
+type SpeechSynthesisResponse = { status: string; synthesis: SpeechSynthesis }
 
 export const sourceSha = 'a'.repeat(64)
 export const sourceUrl = 'http://127.0.0.1:9/synthetic/source.wav'
@@ -188,7 +188,7 @@ export function assertPreservedTimeline(timeline: SpeechTimeline | null): void {
   assert.equal(punctuationWord.normalizedText, '很好')
 }
 
-export type SpeechAnalysisEvidence = {
+type SpeechAnalysisEvidence = {
   schemaVersion: string
   timeBase: string
   audio: {
@@ -240,9 +240,9 @@ export type SpeechAnalysis = {
   error: { code: string; retryable: boolean } | null
 }
 
-export type SpeechAnalysisResponse = { status: string; analysis: SpeechAnalysis }
+type SpeechAnalysisResponse = { status: string; analysis: SpeechAnalysis }
 
-export function analysisPath(sc: ModelScenario, suffix = ''): string {
+function analysisPath(sc: ModelScenario, suffix = ''): string {
   const { workspaceId, workbench } = sc.group
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/speech/analyses${suffix}`
 }

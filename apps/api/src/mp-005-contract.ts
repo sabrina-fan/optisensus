@@ -14,7 +14,6 @@ import {
 
 export {
   MP005_GENERATION_ASPECT_RATIO,
-  MP005_GENERATION_ASSET_URI,
   MP005_GENERATION_KINDS,
   MP005_GENERATION_LIMITS,
   MP005_GENERATION_RESOLUTION,
@@ -41,7 +40,6 @@ export type {
   ModelAuthorizationInput,
   ModelCredentialCreateInput,
   ModelCredentialRotateInput,
-  ModelProfileConfigInput,
   ModelProfileCreateInput,
   ModelProfileUpdateInput,
   ModelPublishInput,
@@ -112,7 +110,7 @@ export type ModelGenerationKind = 'image' | 'video' | 'workflow'
 
 export type ModelGenerationReferenceRole = (typeof MP005_GENERATION_ROLES)[number]
 
-export type ModelGenerationReferenceInput = {
+type ModelGenerationReferenceInput = {
   readonly role: ModelGenerationReferenceRole
   readonly assetId: string
   readonly versionId: string

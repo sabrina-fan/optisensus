@@ -41,7 +41,7 @@ import {
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 export type WorkflowWorkbench = 'ic' | 'cy' | 'jm'
-export const WORKFLOW_BENCHES = ['ic', 'cy', 'jm'] as const
+const WORKFLOW_BENCHES = ['ic', 'cy', 'jm'] as const
 
 const PROJECT_NAMES: Readonly<Record<WorkflowWorkbench, string>> = {
   ic: 'SH-005 画布项目',

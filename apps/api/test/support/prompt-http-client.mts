@@ -4,12 +4,7 @@ import type { PermissionContext } from './permissions-http-flow.mts'
 import { assertPromptNoLeak } from './prompt-http-assertions.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 
-export {
-  assertPromptFailure,
-  assertPromptNoLeak,
-  parametersSha256,
-  sha256Text,
-} from './prompt-http-assertions.mts'
+export { assertPromptFailure, parametersSha256, sha256Text } from './prompt-http-assertions.mts'
 
 export type PromptCategoryView = {
   id: string
@@ -106,7 +101,7 @@ export function referencesPath(group: PromptRoutes): string {
   return `${promptsPath(group)}/references`
 }
 
-export function referencePath(group: PromptRoutes, referenceId: string): string {
+function referencePath(group: PromptRoutes, referenceId: string): string {
   return `${referencesPath(group)}/${referenceId}`
 }
 
@@ -234,7 +229,7 @@ export function deletionOf(response: ApiResponse): PromptDeletionView {
   return parseDeletion(body.prompt)
 }
 
-export function referenceOf(response: ApiResponse, status = 200): PromptReferenceView {
+function referenceOf(response: ApiResponse, status = 200): PromptReferenceView {
   const body = okBody(response, status)
   return parseReference(body.reference)
 }

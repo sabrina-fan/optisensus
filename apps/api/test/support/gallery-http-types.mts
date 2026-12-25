@@ -5,8 +5,8 @@ export type GalleryAuthorizationView = {
   expiresAt: string | null
 }
 
-export type GalleryCoverView = { source: string; label: string }
-export type GalleryPreviewView = { source: string; label: string }
+type GalleryCoverView = { source: string; label: string }
+type GalleryPreviewView = { source: string; label: string }
 
 export type GalleryEntryView = {
   entryId: string
@@ -63,7 +63,7 @@ export type GalleryTemplateView = {
   latestVersion: number
 }
 
-export type GalleryBindingView =
+type GalleryBindingView =
   | {
       kind: 'gallery-reference' | 'gallery-style'
       entryId: string
@@ -83,7 +83,7 @@ export type GalleryBindingView =
     }
   | { kind: 'none' }
 
-export type GalleryTaskItemView = {
+type GalleryTaskItemView = {
   position: number
   itemKey: string
   label: string

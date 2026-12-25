@@ -2,18 +2,14 @@ import { asRecord } from './identity-client.ts'
 import {
   parseAdminProfile,
   parseModelCapability,
-  parseModelCredential,
   parseModelInvocation,
-  parseModelVersion,
   safeRecord,
 } from './model-settings-parse.ts'
 import type {
   ModelAdminProfile,
   ModelCapability,
-  ModelCredential,
   ModelErrorPayload,
   ModelInvocation,
-  ModelVersion,
   ModelWorkbenchSelection,
 } from './model-settings-types.ts'
 
@@ -32,34 +28,6 @@ export function parseProfilesEnvelope(payload: unknown): ModelAdminProfile[] | u
   const body = asRecord(payload)
   if (body?.status !== 'ok') return undefined
   return arrayOf(body.profiles, parseAdminProfile)
-}
-
-export function parseProfileEnvelope(payload: unknown): ModelAdminProfile | undefined {
-  const body = asRecord(payload)
-  if (body?.status !== 'ok') return undefined
-  return parseAdminProfile(body.profile)
-}
-
-export function parsePublishEnvelope(
-  payload: unknown,
-): { profile: ModelAdminProfile; version: ModelVersion } | undefined {
-  const body = asRecord(payload)
-  if (body?.status !== 'ok') return undefined
-  const profile = parseAdminProfile(body.profile)
-  const version = parseModelVersion(body.version)
-  return profile && version ? { profile, version } : undefined
-}
-
-export function parseVersionsEnvelope(payload: unknown): ModelVersion[] | undefined {
-  const body = asRecord(payload)
-  if (body?.status !== 'ok') return undefined
-  return arrayOf(body.versions, parseModelVersion)
-}
-
-export function parseCredentialsEnvelope(payload: unknown): ModelCredential[] | undefined {
-  const body = asRecord(payload)
-  if (body?.status !== 'ok') return undefined
-  return arrayOf(body.credentials, parseModelCredential)
 }
 
 export function parseCapabilitiesEnvelope(payload: unknown): ModelCapability[] | undefined {

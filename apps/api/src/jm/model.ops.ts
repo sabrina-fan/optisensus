@@ -219,7 +219,7 @@ export function mediaReady(
   return { person, voice }
 }
 
-export async function requireAuthorizedLibrary(
+async function requireAuthorizedLibrary(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -235,7 +235,7 @@ export async function requireAuthorizedLibrary(
   })
 }
 
-export function availabilityError(profile: ModelCapabilityView): JmError | null {
+function availabilityError(profile: ModelCapabilityView): JmError | null {
   if (
     profile.authorization.state === 'revoked' ||
     profile.unavailableReason === 'MODEL_AUTHORIZATION_REVOKED'
@@ -252,7 +252,7 @@ export function availabilityError(profile: ModelCapabilityView): JmError | null 
   return null
 }
 
-export async function requireLiveModel(
+async function requireLiveModel(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -279,7 +279,7 @@ export async function requireLiveModel(
   return profile
 }
 
-export async function assertBudgetReadyForGeneration(
+async function assertBudgetReadyForGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,

@@ -27,7 +27,7 @@ export function atempoRate(speech: number, seconds: number): number {
   return rate > 1 ? Number(rate.toFixed(5)) : 1
 }
 
-export function assertSpokenLimit(spoken: number, index: number): void {
+function assertSpokenLimit(spoken: number, index: number): void {
   if (!Number.isFinite(spoken) || spoken > 30) {
     throw new PopostError('POPOST_NARRATION_TOO_LONG', `第 ${index + 1} 段旁白超过 30 秒，请拆分为多个镜头`)
   }

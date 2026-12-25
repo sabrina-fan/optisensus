@@ -26,7 +26,7 @@ import {
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 export { chromiumPathForTests }
-export const editRevisionScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-007')
+const editRevisionScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-007')
 
 export type EditRevisionWebServices = {
   apiBase: string

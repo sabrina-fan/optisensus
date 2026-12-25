@@ -35,11 +35,11 @@ export type Jm015Draft = {
   checkpoint: string
 }
 
-export function jm015TasksBase(services: NarrationWebServices): string {
+function jm015TasksBase(services: NarrationWebServices): string {
   return `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks`
 }
 
-export async function jm015OwnerApi(
+async function jm015OwnerApi(
   services: NarrationWebServices,
   method: string,
   path: string,
@@ -127,7 +127,7 @@ export async function getJm015References(
   return response.body
 }
 
-export function recordJm015Traffic(page: Page, services: NarrationWebServices): NarrationTraffic {
+function recordJm015Traffic(page: Page, services: NarrationWebServices): NarrationTraffic {
   const requests: { method: string; url: string }[] = []
   const responses: { url: string; status: number; body: string }[] = []
   const pending: Promise<void>[] = []
@@ -187,7 +187,7 @@ export async function openJm015Workspace(
   return { blocked, traffic }
 }
 
-export function jm015TaskItem(page: Page, taskId: string): Locator {
+function jm015TaskItem(page: Page, taskId: string): Locator {
   return page.locator(`[data-testid="narration-task-item"][data-task-id="${taskId}"]`)
 }
 

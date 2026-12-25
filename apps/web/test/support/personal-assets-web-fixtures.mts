@@ -15,7 +15,7 @@ export type WebPersonalPackage = {
   pngSha: string
 }
 
-export const personalScreenshotDir = resolve(root, '.scratch/delivery/evidence/ic-011')
+const personalScreenshotDir = resolve(root, '.scratch/delivery/evidence/ic-011')
 
 export function sha256Of(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -139,7 +139,7 @@ export type ExportedPersonalPackage = {
   files: Map<string, Buffer>
 }
 
-export function readExportedZip(archive: Buffer): Map<string, Buffer> {
+function readExportedZip(archive: Buffer): Map<string, Buffer> {
   const eocd = archive.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
   if (eocd < 0) throw new Error('导出 ZIP 缺少目录结尾')
   const entries = archive.readUInt16LE(eocd + 10)

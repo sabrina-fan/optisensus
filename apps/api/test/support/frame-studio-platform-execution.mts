@@ -92,7 +92,7 @@ const OUTPUT_MUTATIONS: Partial<Record<OutputMutation, MutationFn>> = {
   format_invalid: (output) => ({ ...output, contentType: 'image/png' }),
 }
 
-export function mutatedOutput(
+function mutatedOutput(
   mutation: OutputMutation,
   output: Record<string, unknown>,
   frameCount: number,

@@ -15,7 +15,7 @@ import { libraryView, type JmLibraryView } from './views.js'
 export type JmScopeContext = { userId: string; scope: JmScope }
 export type JmProjectContext = { userId: string; scope: JmProjectScope }
 
-export type JmFinalArchiveItem = {
+type JmFinalArchiveItem = {
   itemKey: string
   kind: 'final'
   fileName: string

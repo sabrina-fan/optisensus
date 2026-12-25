@@ -5,11 +5,11 @@ import type { CreationRunRecord } from './books/creation-types.js'
 import type { BookScope } from './books/types.js'
 import { scopeWhere, type Row } from './books/records.js'
 
-export type CreationRunInput = Omit<CreationRunRecord, 'id' | 'createdAt' | 'updatedAt' | 'version'> & {
+type CreationRunInput = Omit<CreationRunRecord, 'id' | 'createdAt' | 'updatedAt' | 'version'> & {
   id?: string
 }
 
-export type CreationRunPatch = Partial<
+type CreationRunPatch = Partial<
   Pick<
     CreationRunRecord,
     | 'status'

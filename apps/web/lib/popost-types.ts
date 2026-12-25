@@ -1,5 +1,5 @@
 export type PopostEngineId = 'self' | 'internal-popost'
-export type PopostFormat = 'video' | 'graphic'
+type PopostFormat = 'video' | 'graphic'
 export type PopostRenderKind = 'preview' | 'render'
 export type PopostRenderStatus = 'pending' | 'succeeded' | 'failed'
 
@@ -71,7 +71,7 @@ export type PopostPlayback = {
   versionId: string
 }
 
-export type PopostFontCheck = {
+type PopostFontCheck = {
   requested: string
   rendered: string[]
   matched: boolean
@@ -80,7 +80,7 @@ export type PopostFontCheck = {
   license: string
 }
 
-export type PopostManifestScene = {
+type PopostManifestScene = {
   id: string
   index: number
   heading: string

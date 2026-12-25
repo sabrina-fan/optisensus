@@ -31,7 +31,7 @@ import {
 const execFileAsync = promisify(execFile)
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-001-b')
 
-export type PauseExportItemApi = {
+type PauseExportItemApi = {
   id: string
   kind: 'video' | 'subtitle' | 'project'
   status: string

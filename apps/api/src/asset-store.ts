@@ -8,17 +8,6 @@ import { referenceStoreOperations } from './asset-store-references.js'
 import { uploadStoreOperations } from './asset-store-upload.js'
 
 export { AssetStoreConflictError as AssetStoreConflict } from './asset-store-tx.js'
-export type {
-  AddVersionCompleteInput,
-  CreateAssetCompleteInput,
-  CreateReferenceInput,
-  CreateUploadIntentInput,
-  OutboxInput,
-  ReferenceKey,
-  RegisterGeneratedArtifactInput,
-  ReplaceReferenceInput,
-  StoreInput,
-} from './asset-store-types.js'
 
 function operations(assetsClient: ConnectedBusinessClient) {
   return {

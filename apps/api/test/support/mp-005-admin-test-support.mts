@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
-import { modelsPath, type ModelHarness, type ModelScenario } from './mp-005-harness.mts'
+import { type ModelHarness } from './mp-005-harness.mts'
 
-export type AdminRateLimit = { maxRequests: number; windowMs: number }
+type AdminRateLimit = { maxRequests: number; windowMs: number }
 
 export type AdminConfig = {
   provider: string
@@ -54,20 +54,8 @@ export type AdminCredential = {
   updatedAt: string
 }
 
-export type AdminProfileBody = { status: string; profile: AdminProfile }
+type AdminProfileBody = { status: string; profile: AdminProfile }
 export type AdminPublishBody = { status: string; profile: AdminProfile; version: AdminVersion }
-export type AdminTraceRecord = {
-  traceId: string
-  category: string
-  action: string
-  outcome: string
-  actorId: string | null
-  resourceType: string | null
-  resourceId: string | null
-  resourceVersion: number | null
-  errorCode: string | null
-  resultSummary: Record<string, unknown> | null
-}
 
 export const PROFILE_KEYS = [
   'authorization',
@@ -108,10 +96,6 @@ export const CREDENTIAL_KEYS = [
   'updatedAt',
   'updatedBy',
 ]
-
-export function adminPath(sc: ModelScenario, suffix: string): string {
-  return modelsPath(sc, `/admin${suffix}`)
-}
 
 export function baseAdminConfig(overrides: Partial<AdminConfig> = {}): AdminConfig {
   return {
@@ -227,26 +211,4 @@ export async function waitForModelLogs(
     await delay(50)
   }
   throw new Error(`等待模型结构化日志超时: ${JSON.stringify(last.slice(-5))}`)
-}
-
-export async function waitForModelTrace(
-  harness: ModelHarness,
-  sc: ModelScenario,
-  traceId: string,
-  predicate: (records: AdminTraceRecord[]) => boolean,
-): Promise<AdminTraceRecord[]> {
-  const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/observability/traces/${traceId}`
-  const deadline = Date.now() + 10_000
-  let last: AdminTraceRecord[] = []
-  while (Date.now() < deadline) {
-    const response = await harness.request(path, { cookie: sc.group.account.cookie })
-    if (response.status === 200) {
-      last = (response.body as { records: AdminTraceRecord[] }).records
-      if (predicate(last)) return last
-    } else if (response.status !== 404) {
-      throw new Error(`追踪查询失败: ${response.status} ${response.text}`)
-    }
-    await delay(100)
-  }
-  throw new Error(`等待模型审计记录超时 ${traceId}: ${JSON.stringify(last)}`)
 }

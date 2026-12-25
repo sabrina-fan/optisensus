@@ -52,8 +52,3 @@ export async function importFreshReference(
   })
   return { uploaded, reference: referenceOf(imported, 201) }
 }
-
-export type FreshReference = {
-  uploaded: UploadedAsset
-  reference: RemakeReferenceView
-}

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DeliveryStore } from '../delivery-store-types.js'
 import { canonicalJson, DeliveryError, type DeliveryArchiveRecord, type DeliveryScope } from './index.js'
 
-export type DeliveryFinalArchiveItem = {
+type DeliveryFinalArchiveItem = {
   itemKey: string
   kind: 'final'
   fileName: string

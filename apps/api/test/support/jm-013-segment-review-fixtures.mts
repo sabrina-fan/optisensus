@@ -22,13 +22,7 @@ import type { JmReadGrantView, JmTaskView } from './jm-http-types.mts'
 import { createNamedProject, createSyntheticGroup } from './projects-http-flow.mts'
 import { wavBytes } from './jm-013-segment-review-media.mts'
 
-export {
-  analysisEvidence,
-  resetReviewScenarios,
-  setReviewScenarios,
-  timelineOf,
-  wavBytes,
-} from './jm-013-segment-review-media.mts'
+export { resetReviewScenarios, setReviewScenarios, wavBytes } from './jm-013-segment-review-media.mts'
 
 export const LINE = '今天天气很好，我们一起去公园散步'
 export const MISSING_TAIL = '今天天气很好，我们一起去'
@@ -61,7 +55,7 @@ export type SegmentUploadTicket = {
   uploadGrant?: { url: string; method: string; expiresAt: string }
 }
 
-export type SegmentVersionView = {
+type SegmentVersionView = {
   versionId: string
   segmentIndex: number
   versionNumber: number

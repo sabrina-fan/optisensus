@@ -19,7 +19,7 @@ import {
 } from './library-http-fixtures.mts'
 import { corruptVideo, makeMp4 } from './library-media-fixtures.mts'
 
-export function uploadStartsOf(platform: AssetsPlatformStub): number {
+function uploadStartsOf(platform: AssetsPlatformStub): number {
   return platform.requests.filter(
     (request) => request.method === 'POST' && request.pathname === '/v1/storage/uploads',
   ).length

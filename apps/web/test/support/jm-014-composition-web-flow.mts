@@ -30,23 +30,23 @@ export async function writeJm014Artifact(name: string, data: Buffer | string): P
   return target
 }
 
-export function workbenchBase(services: NarrationWebServices): string {
+function workbenchBase(services: NarrationWebServices): string {
   return `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm`
 }
 
-export function tasksBase(services: NarrationWebServices): string {
+function tasksBase(services: NarrationWebServices): string {
   return `${workbenchBase(services)}/projects/${services.projectId}/jm/tasks`
 }
 
-export function deliveriesBase(services: NarrationWebServices): string {
+function deliveriesBase(services: NarrationWebServices): string {
   return `${workbenchBase(services)}/projects/${services.projectId}/deliveries`
 }
 
-export function assetsBasePath(services: NarrationWebServices): string {
+function assetsBasePath(services: NarrationWebServices): string {
   return `${workbenchBase(services)}/projects/${services.projectId}/assets`
 }
 
-export async function ownerRequest(
+async function ownerRequest(
   services: NarrationWebServices,
   method: string,
   path: string,
@@ -113,7 +113,7 @@ export async function uploadClipViaApi(
   assert.equal(completed.status, 201, `完成片段上传失败: ${completed.text}`)
 }
 
-export const REVIEW_BODY = {
+const REVIEW_BODY = {
   modelProfileKey: 'speech-primary',
   modelParameters: { language: 'zh' },
   analysisProfileKey: 'speech-analysis-primary',

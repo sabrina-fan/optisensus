@@ -9,14 +9,14 @@ import {
 } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelParameterFieldView } from './mp-005-views.js'
 
-export type GenerationPreflightReference = {
+type GenerationPreflightReference = {
   readonly role: ModelGenerationReferenceRole
   readonly assetId: string
   readonly versionId: string
   readonly mediaType: string
 }
 
-export type GenerationPreflightPlan = {
+type GenerationPreflightPlan = {
   readonly profileKey: string
   readonly configVersion: number
   readonly kind: ModelGenerationKind
@@ -27,7 +27,7 @@ export type GenerationPreflightPlan = {
   readonly workflow?: ModelGenerationWorkflowInput
 }
 
-export type GenerationPreflightFailure = {
+type GenerationPreflightFailure = {
   readonly status: number
   readonly code: string
   readonly message: string
@@ -154,7 +154,7 @@ function validParameterValue(field: ModelParameterFieldView, value: unknown): bo
   return validNumericField(field, value)
 }
 
-export function normalizePreflightParameters(
+function normalizePreflightParameters(
   fields: Record<string, ModelParameterFieldView>,
   supplied: Record<string, unknown>,
 ): Record<string, unknown> | undefined {

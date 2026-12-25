@@ -4,7 +4,6 @@ import {
   literal,
   number,
   object,
-  oneOf,
   string,
   type ExtensionDefinition,
 } from '@optisensus/extensions'
@@ -223,21 +222,5 @@ export function namespaceEffect(): ExtensionDefinition {
       taskId: context.taskId,
       attemptId: context.attemptId,
     }),
-  })
-}
-
-export function statusEffect(): ExtensionDefinition {
-  return defineExtension({
-    kind: 'provider',
-    name: 'model.status',
-    version: '1.0.0',
-    featureId: 'MP-005',
-    title: '任务状态供应商',
-    workbenches: ['jm'],
-    permissions: [EXTENSION_PERMISSIONS.modelInvoke],
-    resourceClass: 'generation',
-    input: { types: ['generation.request'], schema: object({ prompt: string({ minLength: 1 }) }) },
-    output: { types: ['generation.result'], schema: object({ status: oneOf(['queued', 'succeeded']) }) },
-    execute: () => ({ status: 'queued' }),
   })
 }

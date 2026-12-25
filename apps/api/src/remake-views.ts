@@ -57,7 +57,7 @@ export function taskSnapshotOf(response: AccessResult, expectedStatus: number): 
   }
 }
 
-export function probeView(probe: ProbeResultV3): Record<string, unknown> {
+function probeView(probe: ProbeResultV3): Record<string, unknown> {
   return {
     assetVersionId: probe.assetVersionId,
     sourceObjectVersion: probe.sourceObjectVersion,

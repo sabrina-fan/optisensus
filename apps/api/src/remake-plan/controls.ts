@@ -37,7 +37,7 @@ export function shotDigestOf(shot: RemakeShot): string {
   })
 }
 
-export function clearShotReview(shot: RemakeShot): RemakeShot {
+function clearShotReview(shot: RemakeShot): RemakeShot {
   return {
     ...shot,
     review: {

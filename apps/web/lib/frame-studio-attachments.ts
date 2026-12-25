@@ -11,31 +11,23 @@ import {
   type StudioStaticImageType,
 } from './frame-studio-attachment-format.ts'
 
-export {
-  jobAttachmentOf,
-  normalizeGenericAttachment,
-  staticSavedSecondsOf,
-} from './frame-studio-attachment-format.ts'
+export { jobAttachmentOf, normalizeGenericAttachment } from './frame-studio-attachment-format.ts'
 export type {
   GenericAttachmentNormalization,
   StudioAttachment,
-  StudioAttachmentKind,
   StudioStaticImageType,
 } from './frame-studio-attachment-format.ts'
 
 export const MAX_STUDIO_ATTACHMENTS = 3
 export const MAX_STUDIO_ATTACHMENT_BYTES = 5_000_000
 export const MAX_STUDIO_ATTACHMENT_PIXELS = 24_000_000
-export const MAX_STUDIO_ATTACHMENT_SECONDS = 10_800
-export const SCREENSHOT_MAX_LONG_EDGE = 1280
-export const GENERIC_ATTACHMENT_MAX_LONG_EDGE = 1920
-export const SCREENSHOT_JPEG_QUALITY = 0.88
+const MAX_STUDIO_ATTACHMENT_SECONDS = 10_800
 
 export type StudioAttachmentState = {
   readonly items: readonly StudioAttachment[]
 }
 
-export type AttachmentFailureCode =
+type AttachmentFailureCode =
   | 'ATTACHMENT_LIMIT'
   | 'EMPTY_IMAGE'
   | 'ATTACHMENT_SIZE_INVALID'
@@ -163,7 +155,7 @@ export function validateStaticAttachmentCandidate(
   }
 }
 
-export function validAttachmentSeconds(seconds: string): boolean {
+function validAttachmentSeconds(seconds: string): boolean {
   const match = /^(?:0|[1-9]\d*)(?:\.\d+)?$/u.exec(seconds)
   if (!match) return false
   const [whole = '0', fraction = ''] = seconds.split('.')

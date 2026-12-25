@@ -25,7 +25,7 @@ import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-003')
 
-export const ANIMATION_TEMPLATE_NAME = '合成卡片模板'
+const ANIMATION_TEMPLATE_NAME = '合成卡片模板'
 export const ANIMATION_TITLE_V1 = '模板 v1 标题'
 export const ANIMATION_TITLE_V2 = '模板 v2 新标题'
 export const ANIMATION_FORBIDDEN_TEMPLATE_NAME = '未授权配方模板'
@@ -55,10 +55,7 @@ export function animationsUrl(target: AnimationApiTarget, projectId: string, suf
   return `${target.apiBase}/v1/workbench/workspaces/${target.workspaceId}/workbenches/cy/projects/${projectId}/animations${suffix}`
 }
 
-export function templatesUrl(
-  target: Pick<AnimationApiTarget, 'apiBase' | 'workspaceId'>,
-  suffix = '',
-): string {
+function templatesUrl(target: Pick<AnimationApiTarget, 'apiBase' | 'workspaceId'>, suffix = ''): string {
   return `${target.apiBase}/v1/workbench/workspaces/${target.workspaceId}/workbenches/cy/templates${suffix}`
 }
 

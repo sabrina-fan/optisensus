@@ -23,7 +23,7 @@ import {
 
 export const IC007_EMAIL = 'web-ic-007-owner@example.test'
 export const IC007_VIEWER_EMAIL = 'web-ic-007-viewer@example.test'
-export const IC007_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-007')
+const IC007_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-007')
 
 export const IC007_PROFILES = {
   standard: 'ic-image',

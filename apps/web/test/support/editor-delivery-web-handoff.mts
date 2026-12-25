@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import type { DeliverySourceSeed, DeliveryWebServices } from './editor-delivery-web-services.mts'
 
-export type HandoffKind = 'auto-edit' | 'book-draft'
+type HandoffKind = 'auto-edit' | 'book-draft'
 
 export type HandoffSeed = {
   kind: HandoffKind
@@ -21,7 +21,7 @@ export async function loginDelivery(page: Page, services: DeliveryWebServices): 
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 
-export async function openProjectEditor(
+async function openProjectEditor(
   page: Page,
   services: DeliveryWebServices,
   projectId: string,

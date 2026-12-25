@@ -59,11 +59,6 @@ export async function readJson(request: IncomingMessage): Promise<Record<string,
   }
 }
 
-export function baseUrlOf(request: IncomingMessage): string {
-  const host = request.headers.host
-  return `http://${typeof host === 'string' && host.length > 0 ? host : '127.0.0.1'}`
-}
-
 export function iso(ms: number): string {
   return new Date(ms).toISOString()
 }

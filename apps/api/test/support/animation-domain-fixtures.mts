@@ -10,8 +10,8 @@ import { sha256Hex, verifyAnimationRender } from '../../src/animation/verify.ts'
 import type { RenderManifest } from '../../src/render/engine-types.ts'
 import { parseTemplateSnapshot } from '../../src/templates/snapshot.ts'
 
-export const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x11, 0x22])
-export const PNG_SHA = sha256Hex(PNG_BYTES)
+const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x11, 0x22])
+const PNG_SHA = sha256Hex(PNG_BYTES)
 
 export function templateDocument(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

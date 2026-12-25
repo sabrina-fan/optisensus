@@ -57,38 +57,6 @@ export async function assertRestartErrors(base: Jm015Base, task: JmTaskView): Pr
   )
 }
 
-export async function assertRestartAccess(base: Jm015Base, task: JmTaskView): Promise<void> {
-  const otherProject = await createNamedProject(base.ctx, base.group, 'JM-015 重制另一项目')
-  const path = taskPathOf(base, task.id, '/restart').replace(
-    `/projects/${base.project.id}/`,
-    `/projects/${otherProject.id}/`,
-  )
-  assertJmError(
-    await jmSend(base.ctx, base.group, 'POST', path, restartPayload(task, 'rk-cross-project')),
-    base.group,
-    403,
-    'PROJECT_FORBIDDEN',
-  )
-  const viewer = await createActiveAccount(
-    base.ctx,
-    `jm-015-round-viewer-${Date.now()}@example.test`,
-    '重制只读',
-  )
-  const invitation = await inviteMember(
-    base.ctx,
-    base.group.account.cookie,
-    base.group.workspaceId,
-    viewer.email,
-    'viewer',
-  )
-  await acceptInvitation(base.ctx, viewer.cookie, invitation)
-  const viewerRestart = await base.ctx.client.request(
-    `/v1/workbench/workspaces/${base.group.workspaceId}/workbenches/${base.group.workbench}/projects/${base.project.id}/jm/tasks/${task.id}/restart`,
-    { method: 'POST', cookie: viewer.cookie, body: restartPayload(task, 'rk-viewer') },
-  )
-  assert.equal(viewerRestart.status, 403, `只读成员重制应被拒绝: ${viewerRestart.text}`)
-}
-
 function assertRestartedSegments(restarted: JmTaskView): void {
   assert.equal(restarted.segments.length, 2)
   for (const [index, segment] of restarted.segments.entries()) {
@@ -128,7 +96,7 @@ export async function assertNewRoundTask(setup: HistorySetup, restarted: JmTaskV
   assertRestartedPrompts(await editPromptProbe(setup.base, restarted.id))
 }
 
-export async function editPromptProbe(base: Jm015Base, taskId: string) {
+async function editPromptProbe(base: Jm015Base, taskId: string) {
   const response = await jmSend(base.ctx, base.group, 'GET', taskPathOf(base, taskId, '/prompts'))
   assert.equal(response.status, 200, response.text)
   return response.body as {

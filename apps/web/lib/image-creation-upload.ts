@@ -22,7 +22,7 @@ type PreparedImage = {
 
 type PreparedResult = { ok: true; value: PreparedImage } | { ok: false; error: ImageCreationError }
 
-export type UploadedImageReference = {
+type UploadedImageReference = {
   reference: ImageCreationReference
   asset: ImageCreationAsset
 }

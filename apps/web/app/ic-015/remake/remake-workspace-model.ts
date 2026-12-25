@@ -1,6 +1,6 @@
 import type { RemakeFailure, RemakeFrame } from '../../../lib/remake-types.ts'
 
-export type StatusState = 'idle' | 'loading' | 'success' | 'error'
+type StatusState = 'idle' | 'loading' | 'success' | 'error'
 
 export type StatusLine = {
   state: StatusState
@@ -12,7 +12,7 @@ export type BusyKind = 'import' | 'extract' | 'reconcile' | 'refresh' | null
 
 export const IDLE_STATUS: StatusLine = { state: 'idle', message: '' }
 
-export function rejectedFrameStatus(frame: RemakeFrame): StatusLine {
+function rejectedFrameStatus(frame: RemakeFrame): StatusLine {
   const code = frame.error?.code ?? 'REMAKE_FRAME_REJECTED'
   return {
     state: 'error',

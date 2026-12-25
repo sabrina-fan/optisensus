@@ -385,7 +385,3 @@ export async function previewScreenshot(
   await mkdir(screenshotDir, { recursive: true })
   await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
 }
-
-export function previewScreenshotPath(name: string): string {
-  return resolve(screenshotDir, name)
-}

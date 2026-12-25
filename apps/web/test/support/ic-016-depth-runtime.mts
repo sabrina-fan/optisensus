@@ -35,9 +35,9 @@ import {
   type SessionAccount,
 } from './permissions-web-api.mts'
 
-export const DEPTH_TIMEOUT_MS = 6000
+const DEPTH_TIMEOUT_MS = 6000
 export const IC016_EMAIL = 'web-ic-016-owner@example.test'
-export const IC016_VIEWER_EMAIL = 'web-ic-016-viewer@example.test'
+const IC016_VIEWER_EMAIL = 'web-ic-016-viewer@example.test'
 export const IC016_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-016')
 
 export {

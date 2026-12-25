@@ -153,13 +153,7 @@ export function remakeStaleSegmentsAttr(staleSegments: readonly JmRemakeStaleSeg
     .join(',')
 }
 
-export function remakeCompositionStatusLabel(status: 'current' | 'historical' | null): string {
-  if (status === 'current') return '当前版本'
-  if (status === 'historical') return '历史版本'
-  return '尚无成片'
-}
-
-export function remakeHistoricalReasonLabel(reason: JmRemakeHistoricalReason | null): string {
+function remakeHistoricalReasonLabel(reason: JmRemakeHistoricalReason | null): string {
   if (reason === 'segment_changed') return '片段已更换'
   if (reason === 'superseded') return '已被新成片取代'
   return ''

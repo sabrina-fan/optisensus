@@ -21,7 +21,7 @@ const VARIANT_MAP: Readonly<Record<string, string>> = {
   仟: '千',
 }
 
-export function simplifiedOpenCc(text: string): string {
+function simplifiedOpenCc(text: string): string {
   if (text.length === 0) return text
   return toSimplified(toSimplifiedHk(toSimplifiedTw(text)))
 }

@@ -4,8 +4,8 @@ import { canonicalJson } from './books/creation-free.js'
 import type { PricingRuleRecord } from './budget-records.js'
 import { TaskDatabaseService } from './task-database.service.js'
 
-export const FREE_BILLING_TASK_KIND = 'book_free'
-export const FREE_BILLING_OPERATION = 'book.free'
+const FREE_BILLING_TASK_KIND = 'book_free'
+const FREE_BILLING_OPERATION = 'book.free'
 
 export type FreeBillingScope = {
   workspaceId: string
@@ -13,7 +13,7 @@ export type FreeBillingScope = {
   workbench: 'cy'
 }
 
-export type FreeBillingTermView = {
+type FreeBillingTermView = {
   unit: string
   estimateAmount: number
   multiplierNumerator: number

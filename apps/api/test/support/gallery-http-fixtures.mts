@@ -8,8 +8,8 @@ import {
 import { createEntry } from './gallery-http-client.mts'
 import type { GalleryAuthorizationView, GalleryEntryView } from './gallery-http-types.mts'
 
-export const FUTURE = '2030-01-01T00:00:00.000Z'
-export const PAST = '2020-01-01T00:00:00.000Z'
+const FUTURE = '2030-01-01T00:00:00.000Z'
+const PAST = '2020-01-01T00:00:00.000Z'
 
 export const entryKeys = [
   'OPUS-001',
@@ -29,7 +29,7 @@ export function unauthorized(scope = '未授权合成'): GalleryAuthorizationVie
   return { status: 'unauthorized', scope, licenseId: null, expiresAt: null }
 }
 
-export function expired(licenseId: string, scope = '过期合成授权'): GalleryAuthorizationView {
+function expired(licenseId: string, scope = '过期合成授权'): GalleryAuthorizationView {
   return { status: 'expired', scope, licenseId, expiresAt: PAST }
 }
 

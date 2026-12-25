@@ -121,7 +121,7 @@ export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-export function generationApiPath(services: NarrationWebServices, taskId: string, suffix = ''): string {
+function generationApiPath(services: NarrationWebServices, taskId: string, suffix = ''): string {
   const base = `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks/${taskId}/generation`
   return `${base}${suffix}`
 }

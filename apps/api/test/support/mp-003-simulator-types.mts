@@ -21,7 +21,7 @@ export type SimulatorRequestLog = {
   traceId: string | undefined
 }
 
-export type SimulatorUsageTotal = {
+type SimulatorUsageTotal = {
   unit: string
   measured: number | null
   estimated: number | null

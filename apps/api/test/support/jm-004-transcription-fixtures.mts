@@ -8,7 +8,6 @@ export const syntheticBenchmarkBytes = Buffer.from('synthetic-jm-004-ten-second-
 export const syntheticBenchmarkFileName = '合成10秒重复口播.mp4'
 export const syntheticBenchmarkContentType = 'video/mp4'
 export const tenSecondDurationPts = 160_000
-export const tenSecondDurationDenominator = 16_000
 
 export const speechProfileParameters = {
   language: { type: 'string' as const, required: false, default: 'zh' },

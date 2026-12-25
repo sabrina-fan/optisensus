@@ -1,4 +1,4 @@
-export type ImageActionState = 'idle' | 'working' | 'success' | 'error' | 'blocked' | 'pending'
+type ImageActionState = 'idle' | 'working' | 'success' | 'error' | 'blocked' | 'pending'
 
 export type ImageActionStatus = {
   state: ImageActionState

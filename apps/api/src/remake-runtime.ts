@@ -16,7 +16,7 @@ import { isRecord, scopeOf, taskSnapshotOf, type TaskSnapshot } from './remake-v
 
 export type RemakeRoute = TaskRoute
 
-export type RemakeFailureSpec = {
+type RemakeFailureSpec = {
   readonly code: string
   readonly message: string
   readonly status: number

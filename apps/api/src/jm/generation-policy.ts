@@ -55,7 +55,7 @@ export function parseRemakePreviewQuery(query: unknown): JmParsed<RemakePreviewQ
   return { ok: true, value: { segmentIndex: value } }
 }
 
-export const REMAKE_PREVIEW_SIGNATURE_PATTERN = /^[a-f0-9]{64}$/u
+const REMAKE_PREVIEW_SIGNATURE_PATTERN = /^[a-f0-9]{64}$/u
 
 export type GenerationRemakeBodyInput = GenerationSubmitBodyInput & {
   previewSignature: string

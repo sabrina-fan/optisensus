@@ -10,8 +10,8 @@ import { JmError } from './errors.ts'
 import { requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmTaskRecord } from './types.ts'
 
-export type { JmGenerationAttemptView, JmGenerationView } from './generation-view.ts'
-export type { GenerationSubmitResult } from './generation-view.ts'
+export type { JmGenerationView } from './generation-view.ts'
+
 export { submitGeneration } from './generation-submit.ts'
 
 export type GenerationRefreshResult = {

@@ -1,5 +1,4 @@
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
-import { isRec, num, str } from './popost-parse-base.ts'
 import {
   parseCreateEnvelope,
   parseDetailEnvelope,
@@ -194,12 +193,4 @@ export function parseErrorText(error: unknown): { code: string | null; message: 
   if (error instanceof PopostApiError) return { code: error.code, message: error.message }
   if (error instanceof Error) return { code: null, message: error.message }
   return { code: null, message: '操作失败，请稍后重试' }
-}
-
-export function readNumericPart(value: unknown, key: string): number | undefined {
-  return isRec(value) ? num(value[key]) : undefined
-}
-
-export function readTextPart(value: unknown, key: string): string | undefined {
-  return isRec(value) ? str(value[key]) : undefined
 }

@@ -174,7 +174,7 @@ function zipEntryData(bytes: Buffer, offset: number, size: number, name: string)
   return bytes.subarray(start, start + size)
 }
 
-export type ProbeStream = {
+type ProbeStream = {
   codec_type?: string
   codec_name?: string
   width?: number
@@ -204,7 +204,7 @@ export function probeMediaBytes(bytes: Buffer, extension = 'mp4'): MediaProbe {
   }
 }
 
-export function probeMediaFile(file: string): MediaProbe {
+function probeMediaFile(file: string): MediaProbe {
   const raw = execFileSync(
     ffprobePathForTests(),
     ['-v', 'error', '-print_format', 'json', '-count_frames', '-show_format', '-show_streams', file],
@@ -228,7 +228,7 @@ export function probeMaxVolumeBytes(bytes: Buffer, start: number, duration: numb
   }
 }
 
-export function probeMaxVolumeFile(file: string, start: number, duration: number): number {
+function probeMaxVolumeFile(file: string, start: number, duration: number): number {
   const result = spawnSync(
     ffmpegPathForTests(),
     [

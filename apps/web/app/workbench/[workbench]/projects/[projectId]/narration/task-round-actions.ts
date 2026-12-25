@@ -16,7 +16,7 @@ import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-ty
 import { downloadRoundMedia, downloadRoundRecord, triggerBlobDownload } from './narration-round-downloads.ts'
 import { newRequestKey, restartBodyOf } from './narration-round-request.ts'
 
-export type RoundActionContext = {
+type RoundActionContext = {
   workspaceId: string
   projectId: string
   currentTask: JmTask | null

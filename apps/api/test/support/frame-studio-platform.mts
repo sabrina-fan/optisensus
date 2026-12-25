@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
 import { identityConfig, privatePem, publicKey } from './identity-http-fixtures.mts'
 import { appendEvent } from './frame-studio-platform-auth.mts'
@@ -17,14 +14,7 @@ import type {
   UploadSourceInfo,
 } from './frame-studio-platform-state.mts'
 
-export type {
-  ExecutionFault,
-  ExecutionRecord,
-  FrameStudioPlatform,
-  OutputMutation,
-  ProbeMutation,
-  UploadSourceInfo,
-} from './frame-studio-platform-state.mts'
+export type { ExecutionRecord, FrameStudioPlatform } from './frame-studio-platform-state.mts'
 
 type PlatformOptions = {
   readonly partSizeBytes?: number
@@ -160,16 +150,4 @@ export async function startFrameStudioPlatform(options: PlatformOptions = {}): P
   const server = platformServerOf(state)
   const base = await listenServer(server)
   return createPlatformApi(state, base.origin, server, assets)
-}
-
-export async function redirectSourcePath(
-  platform: FrameStudioPlatform,
-  versionId: string,
-  bytes: Buffer,
-): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'frame-studio-source-'))
-  const path = join(dir, `${versionId}.bin`)
-  await writeFile(path, bytes)
-  platform.registerSource(versionId, path)
-  return path
 }

@@ -41,7 +41,7 @@ export type CreationPairingRow = {
   insert: CreationPairingSide
 }
 
-export type CreationPairingRejection = {
+type CreationPairingRejection = {
   kind: CreationPairingKind
   id: string
   name: string
@@ -62,7 +62,7 @@ export type CreationPairingResult = {
   }
 }
 
-export type CreationBatchEnroll = {
+type CreationBatchEnroll = {
   status: 'skipped' | 'enrolled' | 'failed'
   projectId: string | null
   handoffId: string | null

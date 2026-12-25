@@ -18,10 +18,6 @@ export type {
   BudgetAccountSnapshot,
   BudgetPricingRule,
   JmBudgetEstimateResult,
-  JmBudgetReconciliation,
-  JmBudgetRowState,
-  JmBudgetRowView,
-  JmGenerationMode,
   JmPauseReason,
   JmResolution,
   JmSegmentProfile,
@@ -29,7 +25,7 @@ export type {
 } from './budget-estimate-types.ts'
 
 export const JM_BUDGET_UNIT = 'provider_fee_micros' as const
-export const JM_DEFAULT_ASPECT_RATIO = '9:16' as const
+const JM_DEFAULT_ASPECT_RATIO = '9:16' as const
 
 const VALID_RESOLUTIONS = new Set<string>(['480p', '720p', '1080p'])
 

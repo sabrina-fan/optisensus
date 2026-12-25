@@ -47,7 +47,7 @@ const REFERENCE_PROBE = {
   formatName: 'mp4',
 }
 
-export type ReferenceVideo = UploadedAsset & { name: string; fileName: string }
+type ReferenceVideo = UploadedAsset & { name: string; fileName: string }
 
 export type ReferenceWebServices = {
   apiBase: string

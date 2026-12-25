@@ -11,7 +11,7 @@ import {
 } from './jm-004-transcription-web-review.mts'
 import { clickAndAwait } from './sh-004-models-web-flow.mts'
 
-export const CORRECTED_SCRIPT =
+const CORRECTED_SCRIPT =
   '校订版：今天天气很好，我们一起去公园散步。\n第二遍保留校对：今天天气很好，我们一起去公园散步。'
 
 export async function assertInitialSpeechModel(page: Page): Promise<void> {

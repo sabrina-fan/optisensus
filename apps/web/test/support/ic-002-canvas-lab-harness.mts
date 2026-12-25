@@ -120,11 +120,6 @@ export async function attr(page: Page, testId: string, name: string): Promise<st
   return value ?? ''
 }
 
-export async function attrOf(page: Page, selector: string, name: string): Promise<string> {
-  const value = await page.locator(selector).getAttribute(`data-${name}`)
-  return value ?? ''
-}
-
 export async function waitAttr(
   page: Page,
   testId: string,
@@ -140,29 +135,9 @@ export async function waitAttr(
   )
 }
 
-export async function waitText(page: Page, testId: string, part: string, timeout = 20000): Promise<void> {
-  await page.waitForFunction(
-    ([id, needle]) => (document.querySelector(`[data-testid="${id}"]`)?.textContent ?? '').includes(needle),
-    [testId, part] as const,
-    { timeout },
-  )
-}
-
 export async function waitCanvasReady(page: Page): Promise<void> {
   await page.getByTestId('canvas-lab').waitFor({ timeout: 30000 })
   await waitAttr(page, 'canvas-lab', 'ready', 'true', 30000)
-}
-
-export async function dragBy(page: Page, handleTestId: string, dx: number, dy = 0): Promise<void> {
-  const handle = page.getByTestId(handleTestId)
-  const box = await handle.boundingBox()
-  if (!box) throw new Error(`找不到拖拽把手：${handleTestId}`)
-  const startX = box.x + box.width / 2
-  const startY = box.y + box.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(startX + dx, startY + dy, { steps: 8 })
-  await page.mouse.up()
 }
 
 export async function surfacePoint(

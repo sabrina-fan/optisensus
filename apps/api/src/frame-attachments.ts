@@ -1,19 +1,12 @@
 import { isIdentifier } from './access-policy.ts'
-import { canonicalJson, sha256Hex, type MediaTime } from './mp-003-contract.ts'
-import {
-  contentTypeOf,
-  MAX_ATTACHMENT_PIXELS,
-  parseImageContentType,
-  type ImageFormat,
-} from './frame-image-info.ts'
+import { type MediaTime } from './mp-003-contract.ts'
+import { MAX_ATTACHMENT_PIXELS, parseImageContentType } from './frame-image-info.ts'
 
 export const MAX_FRAME_ATTACHMENTS = 3
 export const MAX_ATTACHMENT_BYTES = 5_000_000
-export const SCREENSHOT_MAX_LONG_EDGE = 1280
-export const GENERIC_ATTACHMENT_MAX_LONG_EDGE = 1920
-export const SCREENSHOT_JPEG_QUALITY_RATIO = 0.88
-export const SCREENSHOT_JPEG_QUALITY_PERCENT = 88
-export const MAX_ATTACHMENT_SECONDS = 10_800
+const SCREENSHOT_MAX_LONG_EDGE = 1280
+const GENERIC_ATTACHMENT_MAX_LONG_EDGE = 1920
+const MAX_ATTACHMENT_SECONDS = 10_800
 const SHA256 = /^[0-9a-f]{64}$/u
 const SECONDS_TEXT = /^(?:0|[1-9]\d*)(?:\.\d+)?$/u
 const MARKER =
@@ -21,7 +14,7 @@ const MARKER =
 const ATTACHMENT_KEYS = ['sequence', 'seconds', 'versionId', 'contentType', 'byteSize', 'width', 'height']
 const ATTACHMENT_OPTIONAL = ['marker', 'sha256']
 
-export type FrameAttachmentInput = {
+type FrameAttachmentInput = {
   readonly sequence: number
   readonly seconds: string
   readonly versionId: string
@@ -47,7 +40,7 @@ export type FrameAttachmentEvidence = {
   readonly sha256?: string
 }
 
-export type AttachmentFailure =
+type AttachmentFailure =
   | 'INVALID_ATTACHMENTS'
   | 'DUPLICATE_SEQUENCE'
   | 'INVALID_MARKER'
@@ -354,31 +347,4 @@ export function parseFrameAttachments(value: unknown, context: AttachmentContext
     ok: true,
     attachments: parsed.items.map((item) => evidenceOf(item.entry, item.savedSeconds, context.fileName)),
   }
-}
-
-export function attachmentDigest(attachments: readonly FrameAttachmentEvidence[]): string {
-  return sha256Hex(
-    canonicalJson(
-      attachments.map((entry) => ({
-        sequence: entry.sequence,
-        seconds: entry.seconds,
-        savedSeconds: entry.savedSeconds,
-        versionId: entry.versionId,
-        marker: entry.marker,
-        contentType: entry.contentType,
-        byteSize: entry.byteSize,
-        width: entry.width,
-        height: entry.height,
-        ...(entry.sha256 === undefined ? {} : { sha256: entry.sha256 }),
-      })),
-    ),
-  )
-}
-
-export function normalizedContentType(format: ImageFormat): string {
-  return contentTypeOf(format)
-}
-
-export function secondsInputValid(value: string): boolean {
-  return SECONDS_TEXT.test(value) && parseSeconds(value)?.fixed3 !== ''
 }

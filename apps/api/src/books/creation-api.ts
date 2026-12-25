@@ -22,7 +22,7 @@ export type CreationConfirmBody = {
   billingDigest: string
 }
 
-export type CreationBatchItem = {
+type CreationBatchItem = {
   draftId: string
   request: CreationRequest
 }

@@ -60,7 +60,7 @@ export function reasonsOf(check: Record<string, unknown>): string[] {
   return check.reasons as string[]
 }
 
-export function hasReason(reasons: readonly string[], keyword: string): boolean {
+function hasReason(reasons: readonly string[], keyword: string): boolean {
   return reasons.some((reason) => reason.includes(keyword))
 }
 

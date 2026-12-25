@@ -110,7 +110,7 @@ export async function expectTaskStatus(page: Page, status: string): Promise<stri
   return taskId ?? ''
 }
 
-export async function readArchivedArtifacts(page: Page): Promise<ArchivedArtifactView[]> {
+async function readArchivedArtifacts(page: Page): Promise<ArchivedArtifactView[]> {
   const cards = page.getByTestId('image-archived-artifact')
   const count = await cards.count()
   const result: ArchivedArtifactView[] = []

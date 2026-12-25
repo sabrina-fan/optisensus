@@ -30,15 +30,15 @@ export class VideoGenerationClientError extends Error {
   }
 }
 
-export function videoTeamBase(workspaceId: string): string {
+function videoTeamBase(workspaceId: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/ic`
 }
 
-export function videoProjectBase(workspaceId: string, projectId: string): string {
+function videoProjectBase(workspaceId: string, projectId: string): string {
   return `${videoTeamBase(workspaceId)}/projects/${encodeURIComponent(projectId)}`
 }
 
-export function videoModelsBase(workspaceId: string): string {
+function videoModelsBase(workspaceId: string): string {
   return `${videoTeamBase(workspaceId)}/models`
 }
 

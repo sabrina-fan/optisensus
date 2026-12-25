@@ -27,7 +27,7 @@ function versionSummaryView(record: PopostVersionRecord) {
   }
 }
 
-export function versionView(record: PopostVersionRecord) {
+function versionView(record: PopostVersionRecord) {
   return {
     ...versionSummaryView(record),
     spec: record.snapshot.spec,

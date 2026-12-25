@@ -253,7 +253,7 @@ function parsePricingStatus(value: unknown): JmTaskBudget['pricing_status'] | un
   return value === 'configured' || value === 'partial' || value === 'unverified' ? value : undefined
 }
 
-export function parseTaskBudget(value: unknown): JmTaskBudget | undefined {
+function parseTaskBudget(value: unknown): JmTaskBudget | undefined {
   const record = asRecord(value)
   if (!record || typeof record.paused !== 'boolean') return undefined
   const totals = parseBudgetTotals(record)

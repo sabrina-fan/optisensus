@@ -29,7 +29,7 @@ export type Jm015ReuseState = {
   finalA: Jm015Task
 }
 
-export const SEG_A0 = 'JM-015 第一段初始合成文案'
+const SEG_A0 = 'JM-015 第一段初始合成文案'
 export const SEG_A1 = 'JM-015 第二段初始合成文案'
 export const SEG_A0_NEW = 'JM-015 第一段更新合成文案'
 const SEG_B0 = 'JM-015 任务B独立合成文案'

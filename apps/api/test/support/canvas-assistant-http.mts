@@ -88,7 +88,7 @@ export function canvasDoc(): CanvasDocument {
   }
 }
 
-export function workspaceBase(group: Pick<ModelScenario['group'], 'workspaceId'>): string {
+function workspaceBase(group: Pick<ModelScenario['group'], 'workspaceId'>): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/ic`
 }
 

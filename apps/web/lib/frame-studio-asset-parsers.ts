@@ -63,7 +63,7 @@ export function parseStudioUpload(payload: unknown): StudioUpload | undefined {
   }
 }
 
-export function parseAssetVersion(value: unknown): StudioAssetVersion | undefined {
+function parseAssetVersion(value: unknown): StudioAssetVersion | undefined {
   const row = asRecord(value)
   if (!row) return undefined
   const versionId = stringOf(row.versionId)

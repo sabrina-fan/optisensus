@@ -19,7 +19,7 @@ export function nowIso(): string {
   return new Date().toISOString()
 }
 
-export function submitResultNotice(result: VideoSubmitResult): VideoNotice {
+function submitResultNotice(result: VideoSubmitResult): VideoNotice {
   if (result.invocation.status === 'succeeded') {
     return {
       tone: 'ok',

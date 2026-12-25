@@ -30,7 +30,7 @@ export type AnalysisView = {
   matchesCurrentSource: boolean
 }
 
-export type ProposalContent = {
+type ProposalContent = {
   title: string
   summary: string
   layoutKey: string
@@ -67,7 +67,7 @@ export type Overview = {
   proposals: ProposalView[]
 }
 
-export function overviewOf(response: ApiResponse): Overview {
+function overviewOf(response: ApiResponse): Overview {
   return bodyOf<{ overview: Overview }>(response, 200).overview
 }
 
@@ -79,7 +79,7 @@ export function analysisOf(response: ApiResponse, status = 200): AnalysisView {
   return bodyOf<{ analysis: AnalysisView }>(response, status).analysis
 }
 
-export function proposalOf(response: ApiResponse, status = 200): ProposalView {
+function proposalOf(response: ApiResponse, status = 200): ProposalView {
   return bodyOf<{ proposal: ProposalView }>(response, status).proposal
 }
 

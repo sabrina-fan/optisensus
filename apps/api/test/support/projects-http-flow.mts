@@ -29,18 +29,6 @@ export const sameNameProject = '同名创作项目'
 
 const hiddenProjectFields = ['ownerNamespace', 'owner_namespace', 'workspaceId', 'workspace_id']
 
-export function projectForbiddenResponse(
-  response: ApiResponse,
-  forbiddenTexts: readonly string[] = [],
-): void {
-  assert.equal(response.status, 403)
-  assert.deepEqual(response.body, projectForbiddenBody)
-  assert.deepEqual(Object.keys(response.body as object).sort(), ['code', 'message'])
-  for (const text of forbiddenTexts) {
-    assert.ok(!response.text.includes(text), `拒绝响应不得泄露对象信息 ${text}`)
-  }
-}
-
 export function assertProjectEchoSafe(response: ApiResponse, namespaces: readonly string[] = []): void {
   const body = response.body as { project?: Record<string, unknown>; projects?: Record<string, unknown>[] }
   const projects = body.projects ?? (body.project ? [body.project] : [])
@@ -116,7 +104,7 @@ export function assertProjectListed(response: ApiResponse, expected: ProjectIden
   for (const field of hiddenProjectFields) assert.ok(!(field in project))
 }
 
-export function assertGenericForbiddenError(response: ApiResponse): void {
+function assertGenericForbiddenError(response: ApiResponse): void {
   assert.equal(response.status, 403)
   assert.deepEqual(response.body, projectForbiddenBody)
   assert.deepEqual(Object.keys(response.body as object).sort(), ['code', 'message'])

@@ -22,14 +22,13 @@ export type GenerationEnvelope = {
 
 export const WEB_GEN_PROFILE = 'video-generation'
 export const WEB_GEN_ASYNC_PROFILE = 'video-async'
-export const WEB_GEN_MODEL_ID = 'vendor-l-seedance-jm-generated-v1'
-export const WEB_GEN_ASYNC_MODEL_ID = WEB_GEN_MODEL_ID
-export const WEB_GEN_RATE_720 = 100
-export const WEB_GEN_RATE_480 = 50
-export const WEB_GEN_ACCOUNT_LIMIT = 5_000_000
+const WEB_GEN_MODEL_ID = 'vendor-l-seedance-jm-generated-v1'
+const WEB_GEN_ASYNC_MODEL_ID = WEB_GEN_MODEL_ID
+const WEB_GEN_RATE_720 = 100
+const WEB_GEN_RATE_480 = 50
+const WEB_GEN_ACCOUNT_LIMIT = 5_000_000
 export const WEB_GEN_SEGMENT_1 = '我们先介绍今天的合成口播主题与拍摄场景。'
 export const WEB_GEN_SEGMENT_2 = '接着延续第一段尾帧继续完成整段口播讲述。'
-export const WEB_GEN_ASYNC_SEGMENT = '异步合成口播首段，等待供应商查单取回。'
 
 const SEEDANCE_PARAMETERS: Record<string, SimParameterField> = {
   prompt: { type: 'string', required: true, minLength: 1, maxLength: 4000 },
@@ -185,7 +184,7 @@ export async function getBudgetViaApi(
   return budget as BudgetSummary
 }
 
-export type SegmentVersionSummary = {
+type SegmentVersionSummary = {
   versionId: string
   segmentIndex: number
   versionNumber: number

@@ -6,7 +6,7 @@ import { ffmpegRun, isTimeoutError, probeMedia, type MediaContext } from './medi
 import type { PopostPlatformService } from './platform.service.ts'
 import type { PopostSpec } from './types.ts'
 
-export type VisualKind = 'image' | 'video'
+type VisualKind = 'image' | 'video'
 
 export type VisualPlan = {
   index: number

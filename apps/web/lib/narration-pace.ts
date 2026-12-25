@@ -3,7 +3,7 @@ import type { JmPaceAnalysis } from './narration-types.ts'
 
 export type PaceInterval = { beginMs: number; endMs: number }
 
-export type PaceSpeechRate = {
+type PaceSpeechRate = {
   value: number | null
   spokenCharacters: number
   effectiveMs: number | null

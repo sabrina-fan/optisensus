@@ -100,11 +100,3 @@ export async function waitAttr(
     { timeout },
   )
 }
-
-export async function waitText(page: Page, testId: string, part: string, timeout = 20000): Promise<void> {
-  await page.waitForFunction(
-    ([id, needle]) => (document.querySelector(`[data-testid="${id}"]`)?.textContent ?? '').includes(needle),
-    [testId, part] as const,
-    { timeout },
-  )
-}

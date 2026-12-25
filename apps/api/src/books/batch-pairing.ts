@@ -1,6 +1,6 @@
 export const BATCH_MAX_ITEMS = 30
 
-export type PairingKind = 'audio' | 'script' | 'insert'
+type PairingKind = 'audio' | 'script' | 'insert'
 
 export type PairingFile = {
   id: string
@@ -21,10 +21,10 @@ export type PairingInput = {
   choices?: readonly PairingChoice[]
 }
 
-export type PairingSideStatus = 'matched' | 'ambiguous' | 'none'
-export type PairingSideSource = 'auto' | 'explicit'
+type PairingSideStatus = 'matched' | 'ambiguous' | 'none'
+type PairingSideSource = 'auto' | 'explicit'
 
-export type PairingSide = {
+type PairingSide = {
   status: PairingSideStatus
   source: PairingSideSource
   fileId: string | null
@@ -32,16 +32,16 @@ export type PairingSide = {
   candidates: PairingFile[]
 }
 
-export type PairingRow = {
+type PairingRow = {
   audioId: string
   audioName: string
   script: PairingSide
   insert: PairingSide
 }
 
-export type PairingRejectionReason = 'duplicate' | 'limit' | 'empty' | 'unsupported-format' | 'too-large'
+type PairingRejectionReason = 'duplicate' | 'limit' | 'empty' | 'unsupported-format' | 'too-large'
 
-export type PairingRejection = {
+type PairingRejection = {
   kind: PairingKind
   id: string
   name: string
@@ -73,7 +73,7 @@ const FILE_RULES: Readonly<Record<PairingKind, FileRule>> = {
   insert: { extension: /\.(?:jpe?g|png|webp)$/iu, limit: 20_000_000 },
 }
 
-export function stemOf(name: string): string {
+function stemOf(name: string): string {
   const base = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
   const dot = base.lastIndexOf('.')
   return dot > 0 ? base.slice(0, dot) : base

@@ -19,7 +19,7 @@ import { libraryView, taskView, type JmLibraryView, type JmTaskView } from './vi
 
 type HeldAsset = { versionId: string; holderId: string }
 
-export type SaveTemplateOutcome = {
+type SaveTemplateOutcome = {
   library: JmLibraryRecord
   assets: JmLibraryAssetRecord[]
   task: JmTaskRecord

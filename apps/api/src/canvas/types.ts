@@ -122,7 +122,7 @@ export type CanvasPackageConnection = {
   referenceOrder?: number
 }
 
-export type CanvasExportPackageProject = {
+type CanvasExportPackageProject = {
   id: string
   title: string
   createdAt: string

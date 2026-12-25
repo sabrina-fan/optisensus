@@ -15,7 +15,7 @@ import {
 
 export type Composition = Awaited<ReturnType<typeof readFinalState>>['compositions'][number]
 
-export type CompositionClips = { red4: Buffer; blue4: Buffer; green6: Buffer }
+type CompositionClips = { red4: Buffer; blue4: Buffer; green6: Buffer }
 
 export type FlowContext = {
   page: Page

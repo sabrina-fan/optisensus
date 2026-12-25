@@ -9,10 +9,10 @@ import {
   matchesPattern,
 } from './mp-005-contract-base.ts'
 
-export type ModelGenerationKind = (typeof MP005_GENERATION_KINDS)[number]
-export type ModelGenerationRole = (typeof MP005_GENERATION_ROLES)[number]
+type ModelGenerationKind = (typeof MP005_GENERATION_KINDS)[number]
+type ModelGenerationRole = (typeof MP005_GENERATION_ROLES)[number]
 
-export type ModelGenerationWorkflowConfigInput = {
+type ModelGenerationWorkflowConfigInput = {
   readonly key: string
   readonly versions: readonly string[]
 }

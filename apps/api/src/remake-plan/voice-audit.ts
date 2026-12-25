@@ -133,17 +133,3 @@ export function auditSpeechAnalysis(snapshot: RemakeSpeechAnalysisSnapshot | nul
     }),
   }
 }
-
-export function intervalsInRange(
-  intervals: readonly RemakeTimeInterval[],
-  startMs: number,
-  endMs: number,
-): RemakeTimeInterval[] {
-  const result: RemakeTimeInterval[] = []
-  for (const interval of intervals) {
-    const begin = Math.max(startMs, interval.beginMs)
-    const end = Math.min(endMs, interval.endMs)
-    if (end > begin) result.push({ beginMs: begin, endMs: end })
-  }
-  return result
-}

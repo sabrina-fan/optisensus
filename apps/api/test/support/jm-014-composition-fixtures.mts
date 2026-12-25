@@ -18,7 +18,6 @@ import {
   assertJmSafe,
   ctxRequest,
   fetchGrant,
-  readSegmentState,
   reviewSegment,
   segmentPath,
   setReviewScenarios,
@@ -28,7 +27,7 @@ import {
 } from './jm-013-segment-review-fixtures.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 
-export type CompositionSourceView = {
+type CompositionSourceView = {
   index: number
   versionId: string
   versionNumber: number
@@ -44,7 +43,7 @@ export type CompositionSourceView = {
   hasAudio: boolean
 }
 
-export type CompositionStaleSegment = {
+type CompositionStaleSegment = {
   index: number
   composedVersionId: string
   composedVersionNumber: number
@@ -97,7 +96,7 @@ export type CompositionView = {
   createdAt: string
 }
 
-export type FinalCompositionsPolicy = {
+type FinalCompositionsPolicy = {
   composition: {
     width: number
     height: number
@@ -305,8 +304,4 @@ export function paidModelCalls(base: SegmentBase): number {
 
 export function segmentPathOf(base: SegmentBase, index: number, suffix: string): string {
   return `${segmentPath(base.group, base.project.id, base.task.id)}/${index}/${suffix}`
-}
-
-export function stateSegment(base: SegmentBase): Promise<SegmentState> {
-  return readSegmentState(base)
 }

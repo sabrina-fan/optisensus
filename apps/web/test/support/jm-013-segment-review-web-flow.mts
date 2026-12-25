@@ -7,7 +7,7 @@ import { root } from './identity-fixtures.mts'
 import { permissionApiRequest, type ApiResult } from './permissions-web-api.mts'
 import type { NarrationWebServices } from './jm-001-narration-web-services.mts'
 
-export const JM013_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-013')
+const JM013_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-013')
 export const LINE = '今天天气很好，我们一起去公园散步'
 export const MISSING_TAIL = '今天天气很好，我们一起去'
 

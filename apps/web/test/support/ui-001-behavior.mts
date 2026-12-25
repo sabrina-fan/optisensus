@@ -12,7 +12,7 @@ import {
 import { UI001_VIEWPORTS, type BaselineTheme } from './ui-001-catalog.mts'
 import { assertPageHealthy } from './ui-001-layout-audit.mts'
 
-export type Ui001NavigationFixture = {
+type Ui001NavigationFixture = {
   email: string
   workspaceId: string
   workspaceName: string

@@ -19,15 +19,6 @@ import {
 } from './permissions-web-api.mts'
 import type { WebPermissionData } from './permissions-web-setup.mts'
 
-export type GalleryEntryKey =
-  | 'OPUS-001'
-  | 'OPUS-002'
-  | 'LOCAL-PET-HOOK'
-  | 'ADAPTED-001'
-  | 'HUB-EXAMPLE'
-  | 'UNAUTHORIZED-001'
-  | 'EXPIRED-001'
-
 export type GalleryWebData = {
   cy: {
     workspaceId: string
@@ -122,8 +113,6 @@ const CLIP_SEED: GalleryClipSeed = {
   version: 2,
   authorization: authorized('LIC-CLIP-A'),
 }
-
-export const galleryEntryKeys = CORE_ENTRIES.map((entry) => entry.entryKey)
 
 async function seedEntries(services: WebServices, cookie: string, workspaceId: string): Promise<void> {
   for (const entry of CORE_ENTRIES) {

@@ -9,7 +9,7 @@ import type {
   CanvasTrimInput,
 } from '../../src/canvas/index.ts'
 
-export function digest(digit: string): string {
+function digest(digit: string): string {
   return digit.repeat(64)
 }
 
@@ -29,7 +29,7 @@ export function mediaEntry(
   }
 }
 
-export function nodePorts(mediaType: CanvasNodePort['mediaType']): CanvasNodePort[] {
+function nodePorts(mediaType: CanvasNodePort['mediaType']): CanvasNodePort[] {
   return [
     { id: 'in', direction: 'input', mediaType },
     { id: 'out', direction: 'output', mediaType },

@@ -11,7 +11,7 @@ import type {
   CreationRunRecord,
   StudioCreationExport,
 } from './books/creation-types.js'
-import { randomHexId, STUDIO_FPS, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio.js'
+import { randomHexId, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio.js'
 import type { StudioDraft, StudioScene } from './books/studio.js'
 import { approveCore, finalizeCore, layoutsCore, lockCore } from './book-studio-production-operations.js'
 
@@ -318,9 +318,3 @@ export async function executeNonFreeCreation(
   )
   return { loaded: executed.loaded, run }
 }
-
-export const CREATION_FILM_SPEC = {
-  width: STUDIO_WIDTH,
-  height: STUDIO_HEIGHT,
-  fps: STUDIO_FPS,
-} as const

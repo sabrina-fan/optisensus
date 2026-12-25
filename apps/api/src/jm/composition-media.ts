@@ -24,7 +24,7 @@ const PROBE_TIMEOUT_MS = 30_000
 const CONCAT_TIMEOUT_MS = 60_000
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024 * 1024
 
-export type ComposedMediaOutput = {
+type ComposedMediaOutput = {
   durationSeconds: number
   width: number
   height: number

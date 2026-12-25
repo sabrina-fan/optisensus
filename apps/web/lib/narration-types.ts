@@ -218,20 +218,6 @@ export type JmTaskSegment = Record<string, unknown> & {
   manual?: boolean
 }
 
-export type JmPaceMeasurement = {
-  id: string
-  taskId: string
-  analysisId: string | null
-  status: 'succeeded' | 'rejected' | 'failed'
-  profileKey: string
-  speed: number | null
-  spokenCharacters: number | null
-  effectiveMs: number | null
-  errorCode: string | null
-  errorMessage: string | null
-  createdAt: string
-}
-
 export type JmTask = {
   id: string
   projectId: string

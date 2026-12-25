@@ -29,7 +29,7 @@ import {
   type PendingDraft,
 } from './narration-draft-helpers.ts'
 
-export type DraftPromptsBridge = {
+type DraftPromptsBridge = {
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
@@ -37,7 +37,7 @@ export type DraftPromptsBridge = {
   applyDraftSnapshot: (taskId: string, taskVersion: number, prompts: NarrationDraftPrompts) => void
 }
 
-export type DraftSegmentationBridge = {
+type DraftSegmentationBridge = {
   applyDraft: (taskId: string, drafts: NarrationDraftSegment[]) => void
 }
 
@@ -113,7 +113,7 @@ export function cancelDraftTimer(runtime: DraftRuntime): void {
   }
 }
 
-export function enqueueDraftSave(
+function enqueueDraftSave(
   runtime: DraftRuntime,
   options: NarrationDraftOptions,
   taskId: string,
@@ -129,7 +129,7 @@ export function enqueueDraftSave(
   return result
 }
 
-export function savedStatusFor(
+function savedStatusFor(
   runtime: DraftRuntime,
   options: NarrationDraftOptions,
   pending: PendingDraft,
@@ -168,7 +168,7 @@ export async function flushPendingDraft(
   }
 }
 
-export function scheduleDraftFlush(
+function scheduleDraftFlush(
   runtime: DraftRuntime,
   optionsRef: DraftOptionsRef,
   setStatus: DraftStatusSetter,
@@ -195,7 +195,7 @@ export function applyDraftToEditor(
   }
 }
 
-export function snapshotWithRestoredPrompts(
+function snapshotWithRestoredPrompts(
   options: NarrationDraftOptions,
   runtime: DraftRuntime,
   task: JmTask,

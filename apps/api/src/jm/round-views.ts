@@ -85,7 +85,7 @@ function fileValue(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-export function safeRoundSegment(segment: Row, position: number): JmRoundSegmentView {
+function safeRoundSegment(segment: Row, position: number): JmRoundSegmentView {
   const index =
     typeof segment.index === 'number' && Number.isInteger(segment.index) ? segment.index : position + 1
   return {

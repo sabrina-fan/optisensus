@@ -22,7 +22,7 @@ import {
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
-export const editApprovalScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-006')
+const editApprovalScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-006')
 
 export type EditApprovalWebServices = {
   apiBase: string

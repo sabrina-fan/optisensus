@@ -2,8 +2,6 @@ import { screenshotDimensions } from './frame-attachments.ts'
 import type { FrameMappingContext } from './frame-context.ts'
 import type { ProbeResultV3 } from './mp-003-contract.ts'
 
-export type SourceReadinessState = 'uploading' | 'confirming' | 'locatable' | 'failed'
-
 export type SourceReadinessReason =
   | 'UPLOAD_IN_PROGRESS'
   | 'UPLOAD_PARTIAL'
@@ -26,7 +24,7 @@ export type SourceReadinessReason =
   | 'MAPPING_GAP'
   | 'POINT_OUT_OF_FRAME'
 
-export type UploadReadinessInput = {
+type UploadReadinessInput = {
   readonly status: string
   readonly uploadedPartCount: number
   readonly partCount: number
@@ -34,7 +32,7 @@ export type UploadReadinessInput = {
   readonly versionId?: string
 }
 
-export type ReadinessLink = {
+type ReadinessLink = {
   readonly platformVersionId: string
   readonly sha256: string
   readonly byteSize: number
@@ -42,7 +40,7 @@ export type ReadinessLink = {
   readonly fileName: string
 }
 
-export type ReadinessPlatformVersion = {
+type ReadinessPlatformVersion = {
   readonly versionId: string
   readonly status: string
   readonly sha256: string
@@ -219,7 +217,7 @@ function mappingInsideTimeline(mapping: FrameMappingContext, probe: ProbeResultV
   return mapping.frameEndPts <= probe.firstPts + probe.durationPts
 }
 
-export function mappingFailure(
+function mappingFailure(
   mapping: FrameMappingContext | undefined,
   probe: ProbeResultV3 | undefined,
 ): SourceReadinessReason | undefined {

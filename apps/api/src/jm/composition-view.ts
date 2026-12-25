@@ -6,7 +6,7 @@ export type CompositionActiveSegment = {
   versionNumber: number | null
 }
 
-export type CompositionStaleSegment = {
+type CompositionStaleSegment = {
   index: number
   composedVersionId: string
   composedVersionNumber: number
@@ -14,7 +14,7 @@ export type CompositionStaleSegment = {
   activeVersionNumber: number | null
 }
 
-export type CompositionHistoricalReason = 'segment_changed' | 'superseded'
+type CompositionHistoricalReason = 'segment_changed' | 'superseded'
 
 export type CompositionClassificationItem = {
   compositionId: string

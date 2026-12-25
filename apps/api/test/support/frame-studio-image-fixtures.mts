@@ -1,6 +1,4 @@
 import { createCanvas } from '@napi-rs/canvas'
-import { rm } from 'node:fs/promises'
-
 export async function createMinimalPng(width: number, height: number): Promise<Buffer> {
   const canvas = createCanvas(width, height)
   const context = canvas.getContext('2d')
@@ -24,8 +22,4 @@ export async function createMinimalWebp(width: number, height: number): Promise<
   context.fillRect(0, 0, width, height)
   const buffer = canvas.toBuffer('image/webp')
   return buffer
-}
-
-export async function cleanupDir(path: string): Promise<void> {
-  await rm(path, { recursive: true, force: true })
 }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import type { ApiResponse } from './identity-http-client.mts'
 import type { BudgetView } from './jm-009-http-fixtures.mts'
 import { getBudget } from './jm-009-http-fixtures.mts'
 import { syntheticPng } from './jm-006-http-fixtures.mts'
@@ -13,7 +12,6 @@ import {
   setReviewScenarios,
   type SegmentBase,
 } from './jm-013-segment-review-fixtures.mts'
-import { wavBytes } from './jm-013-segment-review-media.mts'
 import { getTask, jmSend, jmTaskPath, taskOf } from './jm-http-flow.mts'
 import type { JmTaskView } from './jm-http-types.mts'
 import { JM_GENERATED_AUDIO_SECONDS, jmGeneratedBytes } from './mp-005-simulator-generation.mts'
@@ -149,16 +147,6 @@ export function invocationSubmitBodies(base: GenerationBase): Record<string, unk
     .slice(base.requestOffset)
     .filter((request) => request.method === 'POST' && request.path === '/v1/models/invocations')
     .map((request) => request.body as Record<string, unknown>)
-}
-
-export function manualSegmentBytes(tag: number): Buffer {
-  return wavBytes(180 + (tag % 50), JM_GENERATED_AUDIO_SECONDS)
-}
-
-export function assertJmErrorBody(response: ApiResponse, expectedStatus: number, expectedCode: string): void {
-  assert.equal(response.status, expectedStatus, `错误状态不符: ${response.text}`)
-  const body = response.body as { code?: string; message?: string }
-  assert.equal(body.code, expectedCode, `错误码不符: ${response.text}`)
 }
 
 export function referenceBaseOf(base: GenerationBase): ReferenceBase {

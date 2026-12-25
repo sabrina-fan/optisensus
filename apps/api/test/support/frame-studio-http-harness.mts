@@ -170,10 +170,6 @@ function jobPathOf(sc: StudioScenario): string {
   return `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects/${sc.project.id}/frame-jobs`
 }
 
-function assetsPathOf(sc: StudioScenario): string {
-  return `${jobPathOf(sc).replace(/\/frame-jobs$/u, '')}/assets`
-}
-
 async function uploadWith(
   sc: StudioScenario,
   bytes: Buffer,
@@ -379,5 +375,3 @@ export async function startFrameStudioHarness(
   }
   return createHarness(platform, clip, space)
 }
-
-export { assetsPathOf, jobPathOf }

@@ -11,13 +11,6 @@ import {
   type ModelGenerationConfigInput,
 } from './mp-005-admin-generation.ts'
 
-export type {
-  ModelGenerationConfigInput,
-  ModelGenerationKind,
-  ModelGenerationRole,
-  ModelGenerationWorkflowConfigInput,
-} from './mp-005-admin-generation.ts'
-
 type ModelParameterFieldType = 'string' | 'number' | 'integer' | 'boolean' | 'enum'
 
 type ModelParameterFieldInput = {

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import type { WebServices } from './identity-web-services.mts'
 import { permissionApiRequest } from './permissions-web-api.mts'
 
-export const GALLERY_FUTURE = '2030-01-01T00:00:00.000Z'
-export const GALLERY_PAST = '2020-01-01T00:00:00.000Z'
+const GALLERY_FUTURE = '2030-01-01T00:00:00.000Z'
+const GALLERY_PAST = '2020-01-01T00:00:00.000Z'
 
 export type GalleryAuthorizationBody = {
   status: 'authorized' | 'unauthorized' | 'expired'
@@ -54,11 +53,11 @@ export function expired(licenseId: string, scope = '合成过期授权范围'): 
   return { status: 'expired', scope, licenseId, expiresAt: GALLERY_PAST }
 }
 
-export function galleryApiPath(workspaceId: string): string {
+function galleryApiPath(workspaceId: string): string {
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/cy/gallery`
 }
 
-export function galleryProjectApiPath(workspaceId: string, projectId: string): string {
+function galleryProjectApiPath(workspaceId: string, projectId: string): string {
   return `${galleryApiPath(workspaceId)}/projects/${projectId}`
 }
 
@@ -107,19 +106,4 @@ export async function seedTemplate(
   assert.equal(response.status, 201, `登记风格模板失败: ${response.status} ${response.text}`)
   const template = response.body.template as SeededGalleryTemplate
   return { templateId: template.templateId, version: template.version, name: template.name }
-}
-
-export async function listTasksViaApi(
-  services: WebServices,
-  cookie: string,
-  workspaceId: string,
-  projectId: string,
-): Promise<{ taskId: string; templateVersion: number }[]> {
-  const response = await permissionApiRequest(
-    services.apiBase,
-    `${galleryProjectApiPath(workspaceId, projectId)}/tasks`,
-    { cookie },
-  )
-  assert.equal(response.status, 200, `读取任务列表失败: ${response.status} ${response.text}`)
-  return response.body.tasks as { taskId: string; templateVersion: number }[]
 }

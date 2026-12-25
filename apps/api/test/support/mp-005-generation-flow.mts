@@ -29,7 +29,7 @@ export type GenerationOutputView = {
   artifacts: GenerationArtifactView[]
 }
 
-export type RegisteredVersionView = {
+type RegisteredVersionView = {
   versionId: string
   sha256: string
   byteSize: number
@@ -92,22 +92,6 @@ export const GEN_DELETED = 'asset_gen_deleted'
 export const GEN_DELETED_VERSION = 'pv_gen_deleted'
 export const GEN_FOREIGN = 'asset_gen_foreign'
 export const GEN_FOREIGN_VERSION = 'pv_gen_foreign'
-
-export const GEN_SAMPLES = {
-  owner: { assetVersionId: GEN_IMAGE_OWNER_VERSION, digest: '1'.repeat(64), mediaType: 'image/png' },
-  external: {
-    assetVersionId: GEN_IMAGE_EXTERNAL_VERSION,
-    digest: '2'.repeat(64),
-    mediaType: 'image/webp',
-  },
-  second: {
-    assetVersionId: GEN_IMAGE_SECOND_VERSION,
-    digest: '3'.repeat(64),
-    mediaType: 'image/jpeg',
-  },
-  video: { assetVersionId: GEN_VIDEO_VERSION, digest: '4'.repeat(64), mediaType: 'video/mp4' },
-  audio: { assetVersionId: GEN_AUDIO_VERSION, digest: '5'.repeat(64), mediaType: 'audio/mpeg' },
-} as const
 
 export function generationReference(
   role: string,

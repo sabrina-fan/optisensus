@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -9,14 +9,10 @@ import type { MediaDeps } from '../../src/hypit/media-core.ts'
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
 export const fixturesDir = resolve(root, 'apps/web/public/ic-013/fixtures')
-export const projectFixtureDir = resolve(fixturesDir, 'project')
+const projectFixtureDir = resolve(fixturesDir, 'project')
 
 export function fixturePath(name: string): string {
   return resolve(fixturesDir, name)
-}
-
-export function projectFixture(name: string): string {
-  return resolve(projectFixtureDir, name)
 }
 
 export async function tempDir(
@@ -147,8 +143,4 @@ export function grayStats(
   const mean = count === 0 ? 0 : sum / count
   const variance = count === 0 ? 0 : Math.max(0, sumSquares / count - mean * mean)
   return { count, stddev: Math.sqrt(variance), bright }
-}
-
-export function readText(filePath: string): string {
-  return readFileSync(filePath, 'utf8')
 }

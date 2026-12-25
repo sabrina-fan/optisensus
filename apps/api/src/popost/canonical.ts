@@ -11,7 +11,7 @@ function canonicalValue(value: unknown): unknown {
   return sorted
 }
 
-export function canonicalJson(value: unknown): string {
+function canonicalJson(value: unknown): string {
   return JSON.stringify(canonicalValue(value))
 }
 

@@ -81,8 +81,6 @@ export async function fetchImageAssets(
   return { ok: true, assets }
 }
 
-export { fetchImageCapabilities } from './image-creation-capabilities.ts'
-
 function usageOf(invocation: ModelInvocation): ImageCreationUsage | null {
   return invocation.usage === null ? null : { ...invocation.usage }
 }

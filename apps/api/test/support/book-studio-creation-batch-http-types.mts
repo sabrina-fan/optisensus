@@ -1,6 +1,6 @@
-export type CreationBatchMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
+type CreationBatchMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
 
-export type CreationBatchEnrollView = {
+type CreationBatchEnrollView = {
   status: 'skipped' | 'enrolled' | 'failed'
   projectId: string | null
   handoffId: string | null
@@ -28,7 +28,7 @@ export type CreationBatchItemView = {
   finishedAt: string | null
 }
 
-export type CreationBatchSummaryView = {
+type CreationBatchSummaryView = {
   total: number
   completed: number
   failed: number

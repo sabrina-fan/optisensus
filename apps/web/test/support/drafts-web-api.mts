@@ -16,7 +16,7 @@ type DraftWorkbenchProject = {
   projectId: string
 }
 
-export function draftApiPath(input: DraftWorkbenchProject): string {
+function draftApiPath(input: DraftWorkbenchProject): string {
   return `/v1/workbench/workspaces/${input.workspaceId}/workbenches/${input.workbench}/projects/${input.projectId}/drafts`
 }
 

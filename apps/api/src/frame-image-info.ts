@@ -1,6 +1,6 @@
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
 
-export type ImageInfoFailure = 'EMPTY' | 'UNSUPPORTED_TYPE' | 'UNDECODABLE' | 'TOO_MANY_PIXELS'
+type ImageInfoFailure = 'EMPTY' | 'UNSUPPORTED_TYPE' | 'UNDECODABLE' | 'TOO_MANY_PIXELS'
 
 export type ImageInfo = {
   readonly format: ImageFormat
@@ -221,18 +221,10 @@ export function parseImageInfo(bytes: Buffer): ImageInfoResult {
   return { ok: true, info }
 }
 
-export function contentTypeOf(format: ImageFormat): string {
-  return format === 'jpeg' ? 'image/jpeg' : `image/${format}`
-}
-
 export function parseImageContentType(value: string): ImageFormat | undefined {
   const normalized = value.split(';', 1)[0]!.trim().toLowerCase()
   if (normalized === 'image/jpeg' || normalized === 'image/jpg') return 'jpeg'
   if (normalized === 'image/png') return 'png'
   if (normalized === 'image/webp') return 'webp'
   return undefined
-}
-
-export function unsupportedImageType(): ImageInfoResult {
-  return failure('UNSUPPORTED_TYPE')
 }

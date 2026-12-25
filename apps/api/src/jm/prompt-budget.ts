@@ -2,10 +2,9 @@ import { JmError } from './errors.ts'
 
 export const JM_MAX_PROMPT_CHARS = 15_000
 export const JM_PROMPT_TEXT_BUDGET = 14_500
-export const JM_PROMPT_DEDUPE_THRESHOLD = 10_000
+const JM_PROMPT_DEDUPE_THRESHOLD = 10_000
 export const JM_SEGMENT_MIN_SECONDS = 5
 export const JM_SEGMENT_MAX_SECONDS = 30
-export const JM_MAX_SEGMENTS = 200
 export const JM_MAX_WARDROBE_LENGTH = 4_000
 
 const PROTECTED_START = '\ue000STUDIO_PROTECTED_'

@@ -26,7 +26,7 @@ type ProjectVersionUpdate = {
   version: PopostVersionRecord
 }
 
-export type RenderPatch = Partial<
+type RenderPatch = Partial<
   Pick<
     PopostRenderRecord,
     | 'status'

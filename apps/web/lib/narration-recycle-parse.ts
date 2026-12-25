@@ -45,7 +45,7 @@ function entryMatchesSummary(
   )
 }
 
-export function parseTaskTrashEntry(value: unknown): JmTaskTrashEntry | undefined {
+function parseTaskTrashEntry(value: unknown): JmTaskTrashEntry | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const summary = parseTaskSummary(record.summary)

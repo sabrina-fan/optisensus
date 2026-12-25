@@ -13,7 +13,7 @@ export type RemakePlanEngine = {
   runtime: { available: boolean }
 }
 
-export type RemakeInterval = { beginMs: number; endMs: number }
+type RemakeInterval = { beginMs: number; endMs: number }
 
 export type RemakePlanVoiceAudit = {
   shortVoiceMissed: boolean
@@ -126,14 +126,14 @@ export type RemakePlanSummary = {
   updatedAt: string
 }
 
-export type RemakePlanVersionSummary = {
+type RemakePlanVersionSummary = {
   version: number
   name: string
   snapshotDigest: string
   createdAt: string
 }
 
-export type RemakePlanVersionDetail = RemakePlanVersionSummary & {
+type RemakePlanVersionDetail = RemakePlanVersionSummary & {
   snapshot: {
     format: 'optisensus.remake-plan@1'
     name: string

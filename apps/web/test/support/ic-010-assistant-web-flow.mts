@@ -3,7 +3,7 @@ import { assistantScreenshot, type AssistantWebServices } from './ic-010-assista
 
 type JsonRecord = Record<string, unknown>
 
-export type McpReply = { status: number; body: JsonRecord }
+type McpReply = { status: number; body: JsonRecord }
 
 export async function loginAssistantOwner(
   page: Page,
@@ -44,7 +44,7 @@ export async function createCanvasInAssistantLab(page: Page, services: Assistant
   expect(services.workspaceId).not.toBe('')
 }
 
-export async function mcpCanvasCall(
+async function mcpCanvasCall(
   services: AssistantWebServices,
   token: string,
   method: string,

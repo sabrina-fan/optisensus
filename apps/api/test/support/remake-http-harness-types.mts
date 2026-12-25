@@ -1,12 +1,12 @@
 import type { TestSpace } from '@optisensus/database'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
-import type { AssetVersionView, UploadedAsset } from './assets-http-flow.mts'
+import type { UploadedAsset } from './assets-http-flow.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
 
-export type RemakeProbe = {
+type RemakeProbe = {
   assetVersionId: string
   sourceObjectVersion: string
   width: number
@@ -42,7 +42,7 @@ export type RemakeReferenceView = {
   createdAt: string
 }
 
-export type RemakeFrameBasis = {
+type RemakeFrameBasis = {
   sourceVersionId: string
   sourceObjectVersion: string
   sourceSha256: string
@@ -149,5 +149,3 @@ export type RemakeHarness = {
   restart(): Promise<void>
   close(): Promise<void>
 }
-
-export type RemakeAssetVersion = AssetVersionView

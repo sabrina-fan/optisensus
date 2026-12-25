@@ -2,7 +2,7 @@ import type { CreationMode } from './creation-types.ts'
 
 export type BatchStatus = 'running' | 'awaiting-confirmation' | 'completed' | 'partial' | 'failed'
 
-export type BatchItemStatus = 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
+type BatchItemStatus = 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
 
 export type BatchEnrollView = {
   status: 'skipped' | 'enrolled' | 'failed'

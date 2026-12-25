@@ -34,7 +34,7 @@ export const TOUR_SEGMENTS = [
 
 export const TOUR_SCRIPT = TOUR_SEGMENTS.map((segment) => segment.text).join('')
 
-export const TOUR_SETTINGS = {
+const TOUR_SETTINGS = {
   theme: 'factory',
   style: 'natural',
   route: 'theme',
@@ -72,7 +72,7 @@ export function tourTaskBody(overrides: Record<string, unknown> = {}): Record<st
   }
 }
 
-export function tourCatalogPath(group: SyntheticGroup, projectId: string): string {
+function tourCatalogPath(group: SyntheticGroup, projectId: string): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects/${projectId}/jm/tour/catalog`
 }
 

@@ -110,14 +110,6 @@ export async function uploadLibrary(
   })
 }
 
-export async function uploadLibraryOk(
-  ctx: PermissionContext,
-  actor: LibraryActor,
-  input: UploadItemInput,
-): Promise<LibraryItemView> {
-  return itemOf(await uploadLibrary(ctx, actor, input), 201)
-}
-
 export async function uploadNewVideo(
   ctx: PermissionContext,
   actor: LibraryActor,
@@ -216,7 +208,7 @@ export function comparisonFile(comparison: LibraryComparisonView, relativePath: 
   return entry
 }
 
-export function failureCodeOf(response: ApiResponse): string {
+function failureCodeOf(response: ApiResponse): string {
   const body = response.body as { code?: string }
   return body?.code ?? ''
 }

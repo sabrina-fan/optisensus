@@ -27,7 +27,7 @@ export function cfr24Mapping(): VersionMapping {
   }
 }
 
-export function cfr25Mapping(): VersionMapping {
+function cfr25Mapping(): VersionMapping {
   return {
     timeBase: { num: 1, den: 12000 },
     editList: { mediaTime: 0, segmentDurationTicks: 24000 },
@@ -39,7 +39,7 @@ export function cfr25Mapping(): VersionMapping {
   }
 }
 
-export function mappingFromOracle(table: FrameOracleTable): VersionMapping {
+function mappingFromOracle(table: FrameOracleTable): VersionMapping {
   return {
     timeBase: { ...table.timeBase },
     editList: table.editList ? { ...table.editList } : null,
@@ -130,7 +130,7 @@ export function select(input: {
   })
 }
 
-export const okSelection: SelectionResult = {
+const okSelection: SelectionResult = {
   ok: true,
   version: sampleV1,
   reason: 'stage-match',

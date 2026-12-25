@@ -49,7 +49,7 @@ export type SimParameterField = {
   enum?: string[]
 }
 
-export type SimRateLimit = { maxRequests: number; windowMs: number }
+type SimRateLimit = { maxRequests: number; windowMs: number }
 
 export type SimGenerationKind = 'image' | 'video' | 'workflow'
 export type SimGenerationRole =
@@ -152,7 +152,7 @@ export type SimCredential = {
   updatedAt: string
 }
 
-export type SimInvocationStatus =
+type SimInvocationStatus =
   | 'pending'
   | 'running'
   | 'succeeded'
@@ -161,7 +161,7 @@ export type SimInvocationStatus =
   | 'unknown'
   | 'interrupted'
 
-export type SimStreamState = { complete: boolean; chunkCount: number }
+type SimStreamState = { complete: boolean; chunkCount: number }
 
 export type SimUsage = {
   inputTokens: number
@@ -180,7 +180,7 @@ export type SimModeOutcome = {
   readonly stream: { readonly complete: boolean; readonly chunkCount: number } | null
 }
 
-export type SimInvocationError = { code: string; retryable: boolean }
+type SimInvocationError = { code: string; retryable: boolean }
 
 export type SimInvocation = {
   id: string
@@ -222,8 +222,8 @@ export type SimOperation = {
   outcome: string
 }
 
-export type SimFailure = { status: number; code: string }
-export type SimOverride = { status: number; body: unknown }
+type SimFailure = { status: number; code: string }
+type SimOverride = { status: number; body: unknown }
 
 export class SimHttpError extends Error {
   override readonly name = 'SimHttpError'
@@ -258,7 +258,7 @@ export type SimulatorState = {
   sequence: number
 }
 
-export type SimAdminExtra = {
+type SimAdminExtra = {
   profile?: Record<string, unknown>
   draft?: Record<string, unknown>
   credential?: Record<string, unknown>

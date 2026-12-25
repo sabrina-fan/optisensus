@@ -19,22 +19,14 @@ import {
   type SyntheticGroup,
 } from './projects-http-flow.mts'
 import type { WorkspaceRole } from '../../src/access-policy.ts'
-import {
-  makeSyntheticPng,
-  makeWav,
-  seedPlatformVersion,
-  sha256Hex,
-  speechAudioFixture,
-} from './popost-fixtures.mts'
-
-export { sha256Hex }
+import { makeSyntheticPng, makeWav, seedPlatformVersion, speechAudioFixture } from './popost-fixtures.mts'
 
 export type PopostTarget = {
   group: SyntheticGroup
   project: ProjectIdentity
 }
 
-export type PopostSceneSpec = {
+type PopostSceneSpec = {
   heading: string
   body: string
   narration: string | null
@@ -63,16 +55,16 @@ export type PopostProjectView = {
   updatedAt: string
 }
 
-export type PopostVersionSummary = {
+type PopostVersionSummary = {
   version: number
   name: string
   snapshotDigest: string
   createdAt: string
 }
 
-export type PopostVersionView = PopostVersionSummary & { spec: PopostSpecInput }
+type PopostVersionView = PopostVersionSummary & { spec: PopostSpecInput }
 
-export type PopostPlayback = {
+type PopostPlayback = {
   url: string
   method: string
   expiresAt: string
@@ -112,7 +104,6 @@ export type PopostDetail = {
 }
 
 export type PopostCreateResult = PopostDetail & { status: string; reused: boolean }
-export type PopostRenderResult = { status: string; reused: boolean; render: PopostRenderView }
 
 export type PopostManifestScene = {
   id: string
@@ -177,11 +168,7 @@ export type PopostManifest = {
   output: Record<string, unknown>
 }
 
-export function popostContextOf(input: {
-  base: string
-  space: TestSpace
-  output: () => string
-}): PermissionContext {
+function popostContextOf(input: { base: string; space: TestSpace; output: () => string }): PermissionContext {
   return {
     client: createApiClient(input.base),
     authUrl: input.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,

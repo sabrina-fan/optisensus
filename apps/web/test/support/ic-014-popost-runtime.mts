@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type { ApiResult, SessionAccount } from './permissions-web-api.mts'
+import type { SessionAccount } from './permissions-web-api.mts'
 import {
   acceptInvitation,
   createProject,
@@ -8,7 +8,6 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
-  permissionApiRequest,
 } from './permissions-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
@@ -26,11 +25,11 @@ import {
 } from '../../../api/test/support/popost-fixtures.mts'
 
 export const IC014_EMAIL = 'web-ic-014-owner@example.test'
-export const IC014_MEMBER_EMAIL = 'web-ic-014-member@example.test'
+const IC014_MEMBER_EMAIL = 'web-ic-014-member@example.test'
 export const IC014_VIEWER_EMAIL = 'web-ic-014-viewer@example.test'
 export const IC014_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-014')
 
-export const IC014_APPROVAL = JSON.stringify({
+const IC014_APPROVAL = JSON.stringify({
   'internal-popost': {
     approved: true,
     basis: '内部单组织许可验证批准（合成场景自测）',
@@ -41,7 +40,7 @@ export const IC014_APPROVAL = JSON.stringify({
   },
 })
 
-export type PopostRuntimeMedia = {
+type PopostRuntimeMedia = {
   readonly visualVersionId: string
   readonly uploadedAudioVersionId: string
   readonly uploadedWav: Buffer
@@ -167,23 +166,4 @@ export async function setupPopostRuntime(): Promise<PopostRuntime> {
     await services?.close().catch(() => undefined)
     throw error
   }
-}
-
-export function popostApiPath(runtime: PopostRuntime, suffix = ''): string {
-  return (
-    `/v1/workbench/workspaces/${runtime.workspaceId}/workbenches/ic` +
-    `/projects/${runtime.projectId}/popost${suffix}`
-  )
-}
-
-export function popostApi(
-  runtime: PopostRuntime,
-  suffix: string,
-  options: { method?: string; body?: unknown; cookie?: string } = {},
-): Promise<ApiResult> {
-  return permissionApiRequest(runtime.services.apiBase, popostApiPath(runtime, suffix), {
-    cookie: options.cookie ?? runtime.owner.cookie,
-    ...(options.method === undefined ? {} : { method: options.method }),
-    ...(options.body === undefined ? {} : { body: options.body }),
-  })
 }

@@ -105,7 +105,7 @@ export function savePrompts(base: PromptTestBase, taskId: string, body: unknown)
   return jmSend(base.ctx, base.group, 'PUT', actionPath(base, taskId, '/prompts'), body)
 }
 
-export function createFirstUpload(base: PromptTestBase, taskId: string, body: unknown): Promise<ApiResponse> {
+function createFirstUpload(base: PromptTestBase, taskId: string, body: unknown): Promise<ApiResponse> {
   return jmSend(base.ctx, base.group, 'POST', actionPath(base, taskId, '/first-segment/uploads'), body)
 }
 

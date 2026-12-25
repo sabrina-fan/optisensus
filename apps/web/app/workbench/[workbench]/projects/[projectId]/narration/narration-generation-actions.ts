@@ -38,7 +38,7 @@ export type GenerationOptions = {
   onChanged: () => Promise<void> | void
 }
 
-export type GenerationDataState = {
+type GenerationDataState = {
   data: JmGenerationView | null
   setData: (view: JmGenerationView) => void
   reload: () => void

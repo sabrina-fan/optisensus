@@ -25,7 +25,7 @@ export type DeliveryItemView = {
   updatedAt: string
 }
 
-export type DeliveryManifestView = {
+type DeliveryManifestView = {
   schema: string
   archiveId: string
   workbench: DeliveryWorkbench

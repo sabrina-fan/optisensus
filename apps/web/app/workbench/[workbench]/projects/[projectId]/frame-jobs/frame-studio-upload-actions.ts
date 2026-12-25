@@ -161,7 +161,7 @@ async function completeUploadFlow(
   )
 }
 
-export async function runUploadAttempt(
+async function runUploadAttempt(
   deps: UploadActionDeps,
   upload: StudioUpload,
   bytes: ArrayBuffer,
@@ -178,7 +178,7 @@ export async function runUploadAttempt(
   await completeUploadFlow(deps, latest, record)
 }
 
-export async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
+async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
   const file = deps.source.selectedFile
   if (!file) {
     deps.notice.setActionError({
@@ -224,7 +224,7 @@ export async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
   await runUploadAttempt(deps, upload, bytes, record, false)
 }
 
-export async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
+async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
   const file = deps.source.selectedFile
   if (!file) {
     deps.notice.setActionError({
@@ -285,13 +285,13 @@ export async function handleResumeUpload(deps: UploadActionDeps): Promise<void> 
   await runUploadAttempt(deps, upload, bytes, record, true)
 }
 
-export function handleFileSelected(deps: UploadActionDeps, event: ChangeEvent<HTMLInputElement>): void {
+function handleFileSelected(deps: UploadActionDeps, event: ChangeEvent<HTMLInputElement>): void {
   const file = event.target.files?.[0] ?? null
   deps.source.setSelectedFile(file)
   deps.notice.setActionError(null)
 }
 
-export async function restorePendingUpload(deps: UploadActionDeps, isMounted: () => boolean): Promise<void> {
+async function restorePendingUpload(deps: UploadActionDeps, isMounted: () => boolean): Promise<void> {
   const record = readPendingUpload(window.localStorage, deps.workspaceId, deps.projectId)
   if (!record) return
   const result = await getStudioUpload(deps.base, record.uploadId)

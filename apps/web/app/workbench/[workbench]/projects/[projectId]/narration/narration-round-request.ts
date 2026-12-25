@@ -1,6 +1,6 @@
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 
-export function validSegmentRows(task: JmTask): { text: string; duration: number }[] | null {
+function validSegmentRows(task: JmTask): { text: string; duration: number }[] | null {
   if (task.segments.length === 0 || task.segments.length > 200) return null
   const rows = task.segments.map((segment) => ({
     text: typeof segment.text === 'string' ? segment.text : '',

@@ -39,7 +39,7 @@ export type CreationModel = {
   billing?: CreationBilling
 }
 
-export type CreationStyle = {
+type CreationStyle = {
   id: string
   name: string
   layout: number
@@ -47,19 +47,19 @@ export type CreationStyle = {
   tags: string[]
 }
 
-export type CreationMode = {
+type CreationMode = {
   id: CreationModeId
   label: string
   description: string
 }
 
-export type CreationRhythmCut = {
+type CreationRhythmCut = {
   fraction: number
   durationSeconds: number
   kind: string
 }
 
-export type CreationSource = {
+type CreationSource = {
   exportId: string
   draftId: string
   draftTitle?: string
@@ -78,7 +78,7 @@ export type CreationSource = {
   sha256?: string
 }
 
-export type CreationUnavailableSource = {
+type CreationUnavailableSource = {
   exportId: string
   draftId: string
   draftTitle?: string
@@ -155,7 +155,7 @@ export type CreationPlan = {
   billing?: CreationBilling
 }
 
-export type CreationSandboxEvidence = {
+type CreationSandboxEvidence = {
   sandboxProfile?: string
   frames?: number
   durationSeconds?: number
@@ -236,7 +236,7 @@ export function parseBook(payload: JsonRecord, fallback: string): StudioBookDeta
   return book as unknown as StudioBookDetail
 }
 
-export function parseRun(value: unknown, fallback: string): CreationRun {
+function parseRun(value: unknown, fallback: string): CreationRun {
   const run = recordOf(value)
   if (
     run === undefined ||

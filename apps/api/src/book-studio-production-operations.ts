@@ -228,7 +228,7 @@ export async function approveDraftOperation(
   })
 }
 
-export type CreationFinalizeContext = {
+type CreationFinalizeContext = {
   draft: LoadedStudio['state']['drafts'][number]
   palette: StudioPalette
   rendered: CachedFilm
@@ -237,7 +237,7 @@ export type CreationFinalizeContext = {
   now: Date
 }
 
-export type CreationExportBuilder = (context: CreationFinalizeContext) => StudioCreationExport
+type CreationExportBuilder = (context: CreationFinalizeContext) => StudioCreationExport
 
 export type FinalizeCoreInput = {
   draftId: string

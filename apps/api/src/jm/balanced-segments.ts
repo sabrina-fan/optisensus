@@ -1,6 +1,6 @@
 import { JmError } from './errors.ts'
 
-export type EndingCompaction = {
+type EndingCompaction = {
   original_segments: number
   base_rate: number
   max_rate: number

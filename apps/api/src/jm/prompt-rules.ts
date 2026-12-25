@@ -4,7 +4,7 @@ import { compactPrompt } from './prompt-budget.ts'
 import { JM_SHOOTING_MODES, type JmSegment, type JmShootingMode } from './types.ts'
 
 export const JM_DEFAULT_WARDROBE = '米白色西装外套，浅色内搭，简洁首饰'
-export const JM_DEFAULT_SCENE =
+const JM_DEFAULT_SCENE =
   '生活化米色会客室，人物坐在米色双人沙发的一端，背后自然放置靠垫，白天窗边柔和自然光，现场轻微底噪。'
 
 const EMPHASIS_CUES = [

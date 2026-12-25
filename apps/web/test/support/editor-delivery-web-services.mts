@@ -28,7 +28,7 @@ import {
 const execFileAsync = promisify(execFile)
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-016')
 
-export type DeliveryMedia = { sourceMp4: Buffer; imagePng: Buffer }
+type DeliveryMedia = { sourceMp4: Buffer; imagePng: Buffer }
 
 export type DeliverySourceSeed = {
   projectId: string
@@ -37,7 +37,7 @@ export type DeliverySourceSeed = {
   sourceVersionId: string
 }
 
-export type DeliveryBook = {
+type DeliveryBook = {
   id: string
   title: string
   version: number

@@ -3,8 +3,8 @@ import { MP003_CONTRACT, type FrameRequestV2, type PlatformContext } from '../mp
 import { JmError } from './errors.ts'
 import type { JmFirstSegmentSource, JmTailFrameEvent, JmTailFrameState } from './types.ts'
 
-export const JM_TAIL_FRAME_MIN_WIDTH = 720
-export const JM_TAIL_FRAME_MIN_HEIGHT = 1280
+const JM_TAIL_FRAME_MIN_WIDTH = 720
+const JM_TAIL_FRAME_MIN_HEIGHT = 1280
 export const JM_TAIL_FRAME_MAX_BYTES = 32 * 1024 * 1024
 export const JM_TAIL_FRAME_CONTENT_TYPE = 'image/png' as const
 const MAX_TAIL_EVENTS = 20
@@ -72,7 +72,7 @@ export function isTailCacheValid(
   )
 }
 
-export function tailFrameIdempotencyKey(taskId: string, source: JmFirstSegmentSource): string {
+function tailFrameIdempotencyKey(taskId: string, source: JmFirstSegmentSource): string {
   const digest = createHash('sha256')
     .update(`${taskId}:${source.platformVersionId}:${source.sha256}`)
     .digest('hex')

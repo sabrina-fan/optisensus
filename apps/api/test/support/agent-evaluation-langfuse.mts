@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 
 export type JsonRecord = Record<string, unknown>
 
-export type CapturedRequest = {
+type CapturedRequest = {
   method: string
   path: string
   search: string
@@ -13,7 +13,7 @@ export type CapturedRequest = {
   text: string
 }
 
-export type RecordedScore = {
+type RecordedScore = {
   id: string
   traceId: string
   observationId?: string

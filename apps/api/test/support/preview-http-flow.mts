@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import type { ApiResponse } from './identity-http-client.mts'
-import {
-  adminToken,
-  identityConfig,
-  privatePem,
-  sessionSecret,
-  type FlowContext,
-} from './identity-http-fixtures.mts'
+import { adminToken, identityConfig, privatePem, sessionSecret } from './identity-http-fixtures.mts'
 import { createApiClient } from './identity-http-client.mts'
 import type { Mp003Simulator, ProbeFixture, TranscodeFixture } from './mp-003-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
@@ -29,7 +21,7 @@ import {
   type UploadedAsset,
 } from './assets-http-flow.mts'
 
-export const UHD_PROBE: ProbeFixture = {
+const UHD_PROBE: ProbeFixture = {
   width: 3840,
   height: 2160,
   codedWidth: 3840,
@@ -84,11 +76,7 @@ export function syntheticVideo(seed: number, length = 48): Buffer {
   return bytes
 }
 
-export function sha256Of(bytes: Buffer): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
-
-export async function uploadPreviewAsset(
+async function uploadPreviewAsset(
   scenario: {
     ctx: PermissionContext
     group: SyntheticGroup
@@ -144,7 +132,7 @@ export function proxyFixture(bytes: Buffer, overrides: TranscodeFixture = {}): T
   }
 }
 
-export function previewPath(
+function previewPath(
   group: SyntheticGroup,
   project: ProjectIdentity,
   assetId: string,
@@ -162,7 +150,7 @@ export type PreviewRequest = {
   cookie?: string
 }
 
-export function requestPreview(
+function requestPreview(
   ctx: PermissionContext,
   request: PreviewRequest,
   suffix = '',
@@ -240,19 +228,6 @@ export async function cacheScopes(cacheDir: string): Promise<string[]> {
   }
 }
 
-export async function cacheFilesOf(cacheDir: string, scopeHash: string): Promise<string[]> {
-  try {
-    return (await readdir(join(cacheDir, scopeHash))).sort()
-  } catch {
-    return []
-  }
-}
-
-export function ensureReadyBody(response: ApiResponse): Record<string, unknown> {
-  assert.equal(response.status, 200, `预览生成响应异常: ${response.text}`)
-  return response.body as Record<string, unknown>
-}
-
 export async function assertOriginalReadable(
   ctx: PermissionContext,
   scenario: PreviewScenario,
@@ -269,5 +244,3 @@ export async function assertOriginalReadable(
   assert.equal(read.status, 200)
   assert.deepEqual(read.bytes, scenario.asset.bytes)
 }
-
-export type { FlowContext }

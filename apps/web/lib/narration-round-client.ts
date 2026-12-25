@@ -1,7 +1,7 @@
-import { errorMessageOf, narrationTasksPath, requestNarration } from './narration-client.ts'
-import type { JmReadGrant, JmTask } from './narration-types.ts'
+import { narrationTasksPath, requestNarration } from './narration-client.ts'
+import type { JmReadGrant } from './narration-types.ts'
 import { parseReadGrantEnvelope } from './narration-prompt-parse.ts'
-import { parseDraftEnvelope, parseDraftValue } from './narration-draft-parse.ts'
+import { parseDraftEnvelope } from './narration-draft-parse.ts'
 import type { NarrationDraftSaveInput, ParsedNarrationDraft } from './narration-draft-types.ts'
 import {
   parseEditScriptEnvelope,
@@ -143,6 +143,3 @@ export function saveNarrationAsTemplate(
     '保存素材模板响应异常',
   )
 }
-
-export { errorMessageOf, parseDraftValue }
-export type { JmTask }

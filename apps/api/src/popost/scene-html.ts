@@ -3,7 +3,7 @@ import type { PopostScene, PopostSpec } from './types.ts'
 export const POPOST_FONT_SELECTOR = '#popost-caption'
 export const POPOST_RENDER_FUNCTION = '__renderPopostFrame'
 
-export function escapeHtml(raw: string): string {
+function escapeHtml(raw: string): string {
   return raw
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

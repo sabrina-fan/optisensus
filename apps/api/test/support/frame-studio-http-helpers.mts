@@ -11,7 +11,7 @@ import type { UsageClient } from './usage-http-harness.mts'
 
 export const FEE = 'provider_fee_micros'
 export const DURATION = 'compute_ms'
-export const MODEL = 'frame-model-studio'
+const MODEL = 'frame-model-studio'
 export const TIME_BASE = { timeBaseNumerator: 1, timeBaseDenominator: 300000 }
 
 let boundHarness: FrameStudioHarness | undefined

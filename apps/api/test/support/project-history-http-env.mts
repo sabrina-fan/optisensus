@@ -14,7 +14,7 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import { referenceContext } from './reference-http-flow.mts'
 
-export type HistoryEntryView = {
+type HistoryEntryView = {
   historyId: string
   versionNo: number
   title: string
@@ -55,7 +55,7 @@ export type HistoryReferenceView = {
 
 export type HistoryDetailView = HistoryEntryView & { references: HistoryReferenceView[] }
 
-export type HistoryListView = {
+type HistoryListView = {
   retentionDays: number
   deleted: boolean
   query: string
@@ -89,7 +89,7 @@ export type FinalHistory = {
   entry: HistoryEntryView
 }
 
-export type HistoryRequestOptions = {
+type HistoryRequestOptions = {
   method?: string
   body?: unknown
   cookie?: string | null

@@ -110,11 +110,11 @@ export function canvasOf(response: ApiResponse, status = 200): CanvasProjectView
   return { ...summaryFrom(record), document: documentFrom(record.document) }
 }
 
-export function canvasSummaryOf(response: ApiResponse, status = 200): CanvasSummaryView {
+function canvasSummaryOf(response: ApiResponse, status = 200): CanvasSummaryView {
   return summaryFrom(canvasRecord(response, status))
 }
 
-export function canvasesOf(response: ApiResponse, status = 200): CanvasProjectView[] {
+function canvasesOf(response: ApiResponse, status = 200): CanvasProjectView[] {
   assert.equal(response.status, status)
   const body = response.body as { status?: string; canvases?: Record<string, unknown>[] }
   assert.equal(body.status, 'ok')
@@ -123,7 +123,7 @@ export function canvasesOf(response: ApiResponse, status = 200): CanvasProjectVi
   return body.canvases.map((item) => ({ ...summaryFrom(item), document: documentFrom(item.document) }))
 }
 
-export function summariesOf(response: ApiResponse): CanvasSummaryView[] {
+function summariesOf(response: ApiResponse): CanvasSummaryView[] {
   assert.equal(response.status, 200)
   const body = response.body as { status?: string; canvases?: Record<string, unknown>[] }
   assert.equal(body.status, 'ok')

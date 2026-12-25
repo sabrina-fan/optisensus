@@ -74,7 +74,7 @@ export type AnimationVerificationView = {
   failures: string[]
 }
 
-export type AnimationPlaybackView = {
+type AnimationPlaybackView = {
   url: string
   method: string
   expiresAt: string
@@ -122,7 +122,7 @@ export type AnimationConsistencyView = {
   final: { renderId: string; outputSha256: string; outputBytes: number; verificationOk: boolean }
 }
 
-export function animationPath(
+function animationPath(
   group: Pick<SyntheticGroup, 'workspaceId' | 'workbench'>,
   projectId: string,
   suffix = '',

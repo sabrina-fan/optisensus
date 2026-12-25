@@ -10,7 +10,7 @@ export function intInRange(value: unknown, min: number, max = Number.MAX_SAFE_IN
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
 }
 
-export function exactKeys(
+function exactKeys(
   value: Record<string, unknown>,
   required: readonly string[],
   optional: readonly string[] = [],
@@ -20,10 +20,6 @@ export function exactKeys(
     Object.keys(value).every((key) => allowed.includes(key)) &&
     required.every((key) => Object.hasOwn(value, key))
   )
-}
-
-export function nonEmptyString(value: unknown, max = 512): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= max
 }
 
 const MAPPING_KEYS = [
@@ -36,7 +32,7 @@ const MAPPING_KEYS = [
 ]
 const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
 
-export function parseStudioMapping(value: unknown): FrameMappingContext | undefined {
+function parseStudioMapping(value: unknown): FrameMappingContext | undefined {
   if (!isRecord(value) || !exactKeys(value, MAPPING_KEYS)) return undefined
   if (!isIdentifier(value.version)) return undefined
   if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined
@@ -53,7 +49,7 @@ export function parseStudioMapping(value: unknown): FrameMappingContext | undefi
   }
 }
 
-export function parseStudioPoint(value: unknown): MediaTime | undefined {
+function parseStudioPoint(value: unknown): MediaTime | undefined {
   if (!isRecord(value) || !exactKeys(value, POINT_KEYS)) return undefined
   if (!intInRange(value.pts, 0)) return undefined
   if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined

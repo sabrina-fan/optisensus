@@ -26,7 +26,7 @@ import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-sha
 import type { JmTaskRecord } from './types.js'
 
 export type { ReconcileOutcome } from './generation-reconcile-context.js'
-export { originalCallerOf, originalContextOf, taskFallbackContext } from './generation-reconcile-context.js'
+export { originalCallerOf, originalContextOf } from './generation-reconcile-context.js'
 
 type ReconcileInput = {
   deps: JmOperationDeps

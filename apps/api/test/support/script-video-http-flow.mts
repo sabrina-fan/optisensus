@@ -56,7 +56,7 @@ export function scriptVideoContext(env: ApiHttpTestEnvironment): PermissionConte
   })
 }
 
-export function scriptVideoPath(
+function scriptVideoPath(
   group: SyntheticGroup,
   projectId: string,
   suffix = '',

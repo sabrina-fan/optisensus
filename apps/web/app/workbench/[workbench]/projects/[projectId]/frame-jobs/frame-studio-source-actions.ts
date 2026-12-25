@@ -122,7 +122,7 @@ async function verifyDefaultPoint(
   deps.notice.setNoticeSafe(`已核对 ${version.versionId} · ${version.fileName}（${kindLabel(kind)}）`)
 }
 
-export async function selectSourceVersion(
+async function selectSourceVersion(
   deps: SourceActionDeps,
   asset: StudioAsset,
   version: StudioAssetVersion,
@@ -150,13 +150,13 @@ export async function selectSourceVersion(
   await verifyDefaultPoint(deps, baseResult.data, asset, version, kind)
 }
 
-export async function refreshAssets(deps: SourceActionDeps): Promise<void> {
+async function refreshAssets(deps: SourceActionDeps): Promise<void> {
   const result = await listStudioAssets(deps.base)
   if (result.ok) deps.source.setAssets(result.data)
   else deps.notice.setActionError(result.error)
 }
 
-export async function handleCheckAsset(deps: SourceActionDeps): Promise<void> {
+async function handleCheckAsset(deps: SourceActionDeps): Promise<void> {
   const asset = deps.source.assets.find((entry) => entry.id === deps.source.selectedAssetId)
   if (!asset || !asset.currentVersion) {
     deps.notice.setActionError({
@@ -170,7 +170,7 @@ export async function handleCheckAsset(deps: SourceActionDeps): Promise<void> {
   await selectSourceVersion(deps, asset, asset.currentVersion, deps.source.sourceKind)
 }
 
-export function handleSourceKindChange(deps: SourceActionDeps, kind: StudioSourceKind): void {
+function handleSourceKindChange(deps: SourceActionDeps, kind: StudioSourceKind): void {
   deps.source.setSourceKind(kind)
   deps.source.setSelectedSource((previous) => (previous ? { ...previous, kind } : previous))
 }

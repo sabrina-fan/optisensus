@@ -5,12 +5,10 @@ import {
   type ModelAuthorization,
   type ModelCapability,
   type ModelConfig,
-  type ModelCredential,
   type ModelInvocation,
   type ModelParameterField,
   type ModelParameterType,
   type ModelRateLimit,
-  type ModelVersion,
 } from './model-settings-types.ts'
 
 const PARAMETER_TYPES: readonly ModelParameterType[] = ['string', 'number', 'integer', 'boolean', 'enum']
@@ -209,59 +207,6 @@ export function parseAdminProfile(value: unknown): ModelAdminProfile | undefined
   const meta = parseProfileMeta(value)
   if (!core || !state || !meta) return undefined
   return { ...core, ...state, ...meta }
-}
-
-function parseVersionMeta(value: JsonRecord):
-  | (Pick<ModelVersion, 'purpose' | 'displayName' | 'changeSummary' | 'actorId' | 'createdAt'> & {
-      config: ModelConfig
-    })
-  | undefined {
-  const purpose = parseString(value.purpose, 64)
-  const displayName = parseString(value.displayName, 100)
-  const config = parseModelConfig(value.config)
-  const changeSummary = parseNullableString(value.changeSummary, 500)
-  const actorId = parseString(value.actorId, 128)
-  const createdAt = parseString(value.createdAt, 64)
-  if (!purpose || !displayName || !config || changeSummary === undefined) return undefined
-  if (!actorId || !createdAt) return undefined
-  return { purpose, displayName, config, changeSummary, actorId, createdAt }
-}
-
-export function parseModelVersion(value: unknown): ModelVersion | undefined {
-  if (!isRecord(value)) return undefined
-  const version = parsePositiveInt(value.version)
-  const action = value.action === 'publish' || value.action === 'rollback' ? value.action : undefined
-  const sourceVersion = value.sourceVersion === null ? null : parsePositiveInt(value.sourceVersion)
-  const meta = parseVersionMeta(value)
-  if (!version || !action || sourceVersion === undefined || !meta) return undefined
-  return { version, action, sourceVersion, ...meta }
-}
-
-function parseCredentialAudit(
-  value: JsonRecord,
-): Pick<ModelCredential, 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'> | undefined {
-  const createdBy = parseString(value.createdBy, 128)
-  const updatedBy = parseString(value.updatedBy, 128)
-  const createdAt = parseString(value.createdAt, 64)
-  const updatedAt = parseString(value.updatedAt, 64)
-  if (!createdBy || !updatedBy || !createdAt || !updatedAt) return undefined
-  return { createdBy, updatedBy, createdAt, updatedAt }
-}
-
-export function parseModelCredential(value: unknown): ModelCredential | undefined {
-  if (!isRecord(value)) return undefined
-  const alias = parseString(value.alias, 128)
-  const provider = parseString(value.provider, 64)
-  const mode = parseString(value.mode, 32)
-  const status = parseString(value.status, 32)
-  const keyId = parseNullableString(value.keyId, 128)
-  const fingerprint = parseString(value.fingerprint, 128)
-  const audit = parseCredentialAudit(value)
-  if (!alias || !provider || !mode || !status || keyId === undefined || !fingerprint) {
-    return undefined
-  }
-  if (!audit) return undefined
-  return { alias, provider, mode, status, keyId, fingerprint, ...audit }
 }
 
 function parseCapabilityCore(

@@ -17,7 +17,7 @@ export function editRevisionBasePath(workspaceId: string, projectId: string, edi
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/edits/${encodeURIComponent(editId)}`
 }
 
-export function projectAssetsBasePath(workspaceId: string, projectId: string): string {
+function projectAssetsBasePath(workspaceId: string, projectId: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/assets`
 }
 

@@ -9,7 +9,7 @@ import {
   type TourSnapshot,
 } from '../../lib/narration-tour-types.ts'
 
-export function area(id: string, title: string) {
+function area(id: string, title: string) {
   return {
     id,
     title,
@@ -81,7 +81,7 @@ export const pacing = {
   note: '均衡分段',
   warning: '',
 }
-export const routePlan = {
+const routePlan = {
   segment_count: 1,
   total_duration: 18,
   style_title: '自然风格',

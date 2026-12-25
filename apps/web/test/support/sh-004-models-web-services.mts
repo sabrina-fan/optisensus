@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type { Page } from '@playwright/test'
 import {
   provisionTestSpace,
   syntheticBatch,
@@ -45,7 +44,7 @@ import {
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 export type ModelWorkbench = 'ic' | 'cy'
-export const MODEL_BENCHES = ['ic', 'cy'] as const
+const MODEL_BENCHES = ['ic', 'cy'] as const
 
 export type ModelWebServices = {
   apiBase: string
@@ -302,9 +301,4 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
     await cleanup(web, api, simulator, container)
     throw error
   }
-}
-
-export async function modelWebScreenshot(page: Page, name: string): Promise<void> {
-  await mkdir(screenshotDir, { recursive: true })
-  await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
 }

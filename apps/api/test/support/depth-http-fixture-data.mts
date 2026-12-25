@@ -5,7 +5,7 @@ import { seedRemakeReference } from '../../../../infrastructure/database/support
 import type { ApiResponse } from './identity-http-client.mts'
 import type { ModelScenario } from './mp-005-harness.mts'
 
-export type DepthJobInvocationView = {
+type DepthJobInvocationView = {
   segmentIndex: number
   startFrame: number
   endFrame: number
@@ -17,7 +17,7 @@ export type DepthJobInvocationView = {
   cancelErrorCode?: string
 }
 
-export type DepthTrajectoryKeyView = {
+type DepthTrajectoryKeyView = {
   frameIndex: number
   dx: number
   dy: number
@@ -25,7 +25,7 @@ export type DepthTrajectoryKeyView = {
   angle: number
 }
 
-export type DepthTrajectoryView = {
+type DepthTrajectoryView = {
   algorithm: string
   sourceFrameCount: number
   trackedFrames: number
@@ -34,7 +34,7 @@ export type DepthTrajectoryView = {
   keys: DepthTrajectoryKeyView[]
 }
 
-export type DepthJobResultView = {
+type DepthJobResultView = {
   source: { assetVersionId: string; digest: string; mediaType: string }
   frameCount: number
   frameIntervalMs: number
@@ -119,7 +119,7 @@ export const SOURCE_VERSION = 'pv_depth_http_src'
 export const SOURCE_SHA = '1'.repeat(64)
 export const OTHER_ASSET = 'asset_depth_http_other'
 export const OTHER_VERSION = 'pv_depth_http_other'
-export const OTHER_SHA = '3'.repeat(64)
+const OTHER_SHA = '3'.repeat(64)
 export const REMAKE_ASSET = 'asset_depth_http_remake'
 export const REMAKE_VERSION = 'pv_depth_http_remake'
 export const REMAKE_SHA = '2'.repeat(64)
@@ -130,12 +130,12 @@ export const INDET_ASSET = 'asset_depth_http_indet'
 export const INDET_VERSION = 'pv_depth_http_indet'
 export const MISSING_LINK_REFERENCE = 'ref_depth_http_no_link'
 export const NOLINK_ASSET = 'asset_depth_http_nolink'
-export const NOLINK_LINK_VERSION = 'pv_depth_http_nolink_real'
+const NOLINK_LINK_VERSION = 'pv_depth_http_nolink_real'
 export const NOLINK_REF_VERSION = 'pv_depth_http_nolink_missing'
 export const MISMATCH_SHA_REFERENCE = 'ref_depth_http_bad_sha'
 export const BADSHA_ASSET = 'asset_depth_http_badsha'
 export const BADSHA_VERSION = 'pv_depth_http_badsha'
-export const BADSHA_LINK_SHA = '5'.repeat(64)
+const BADSHA_LINK_SHA = '5'.repeat(64)
 export const IMAGE_REFERENCE = 'ref_depth_http_image'
 export const IMAGE_ASSET = 'asset_depth_http_image'
 export const IMAGE_VERSION = 'pv_depth_http_image'

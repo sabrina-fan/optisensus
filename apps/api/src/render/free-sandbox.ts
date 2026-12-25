@@ -17,7 +17,7 @@ import { runSandboxCommand } from './process.ts'
 import { SANDBOX_PROFILE, buildSandboxEnv, buildSandboxPlan, type SandboxPlan } from './sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from './scratch.ts'
 
-export const FREE_RENDER_TIMEOUT_MS = 360_000
+const FREE_RENDER_TIMEOUT_MS = 360_000
 
 export type FreeSandboxInput = {
   title: string
@@ -38,7 +38,7 @@ export type FreeSandboxOptions = {
   timeoutMs?: number
 }
 
-export type FreeSandboxEvidence = {
+type FreeSandboxEvidence = {
   sandboxProfile: string
   plan: SandboxPlan
   envKeys: string[]

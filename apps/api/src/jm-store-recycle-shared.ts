@@ -27,7 +27,7 @@ export function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-export function records(value: unknown): Record<string, unknown>[] {
+function records(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) return []
   return value.filter(
     (item): item is Record<string, unknown> =>
@@ -42,7 +42,7 @@ function hasActiveSegment(segments: unknown): boolean {
   })
 }
 
-export function hasActiveBudget(requests: unknown): boolean {
+function hasActiveBudget(requests: unknown): boolean {
   return records(requests).some((request) => {
     const status = request.status
     return typeof status === 'string' && BUDGET_ACTIVE_STATUSES.includes(status)
@@ -77,7 +77,7 @@ export async function taskDeleteBusy(
   return transcription !== null || benchmark !== null || upload !== null || review !== null
 }
 
-export async function mediaOf(
+async function mediaOf(
   transaction: Pick<BusinessModels, 'jmTaskMedia'>,
   taskId: string,
   scope: JmProjectScope,

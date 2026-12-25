@@ -34,7 +34,7 @@ import {
   type SessionAccount,
 } from './permissions-web-api.mts'
 
-export const STUDIO_MODEL = 'frame-model-studio'
+const STUDIO_MODEL = 'frame-model-studio'
 export const FEE = 'provider_fee_micros'
 export const DURATION = 'compute_ms'
 

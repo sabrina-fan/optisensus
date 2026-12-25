@@ -352,7 +352,7 @@ export function transcriptionOf(response: ApiResponse, status: number): JmTransc
   return body.transcription
 }
 
-export function transcriptionStateOf(response: ApiResponse, status = 200): JmTranscriptionStateHttp {
+function transcriptionStateOf(response: ApiResponse, status = 200): JmTranscriptionStateHttp {
   assert.equal(response.status, status, `转写查询响应异常: ${response.text}`)
   const body = response.body as {
     status?: string

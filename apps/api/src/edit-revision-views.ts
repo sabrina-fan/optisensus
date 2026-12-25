@@ -75,7 +75,7 @@ function renderSummary(entry: RenderWithPlayback): Record<string, unknown> {
   }
 }
 
-export function annotationView(
+function annotationView(
   record: EditAnnotationRecord,
   previewUrls: ReadonlyMap<string, string>,
 ): Record<string, unknown> {
@@ -101,7 +101,7 @@ export function annotationView(
   }
 }
 
-export function patchView(record: EditPatchRecord): Record<string, unknown> {
+function patchView(record: EditPatchRecord): Record<string, unknown> {
   return {
     id: record.id,
     editFlowId: record.editFlowId,

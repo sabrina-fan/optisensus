@@ -16,7 +16,7 @@ export type VisualScenario = {
   viewport: BaselineViewport
 }
 
-export type BaselineRecord = {
+type BaselineRecord = {
   ticket: 'UI-001'
   scenarioId: string
   page: string
@@ -34,10 +34,10 @@ type BaselineMetadata = {
   scenarios: Record<string, BaselineRecord>
 }
 
-export const UI001_BASELINE_ROOT = resolve(root, 'apps/web/test/visual-baselines/ui-001')
-export const UI001_PLATFORM_DIR = resolve(UI001_BASELINE_ROOT, process.platform)
-export const UI001_METADATA_PATH = resolve(UI001_PLATFORM_DIR, 'metadata.json')
-export const UI001_DIFF_REPORT_DIR = resolve(root, '.cache/ui-001')
+const UI001_BASELINE_ROOT = resolve(root, 'apps/web/test/visual-baselines/ui-001')
+const UI001_PLATFORM_DIR = resolve(UI001_BASELINE_ROOT, process.platform)
+const UI001_METADATA_PATH = resolve(UI001_PLATFORM_DIR, 'metadata.json')
+const UI001_DIFF_REPORT_DIR = resolve(root, '.cache/ui-001')
 
 function normalizeDynamic(text: string): string {
   return text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu, '<uuid>')

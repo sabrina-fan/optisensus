@@ -4,7 +4,7 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { SyntheticGroup } from './projects-http-flow.mts'
 
-export type BookPageView = {
+type BookPageView = {
   page: number
   excerpt: string
   rotation: number
@@ -170,7 +170,7 @@ export async function configureBookOk(
   return bookDetailOf(await configureBook(ctx, group, bookId, body, options))
 }
 
-export function imageQueryString(query: Record<string, string | number | undefined>): string {
+function imageQueryString(query: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) search.set(key, String(value))

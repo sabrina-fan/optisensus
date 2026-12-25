@@ -18,7 +18,7 @@ export type AdminHttpContext = {
   configB: AdminConfig
 }
 
-export function readAdminConfig(overrides: Partial<AdminConfig> = {}): AdminConfig {
+function readAdminConfig(overrides: Partial<AdminConfig> = {}): AdminConfig {
   return baseAdminConfig({
     provider: 'http',
     modelId: 'vendor-a-async-v1',
@@ -37,7 +37,7 @@ export function readAdminConfig(overrides: Partial<AdminConfig> = {}): AdminConf
   })
 }
 
-export function configBOf(): AdminConfig {
+function configBOf(): AdminConfig {
   return readAdminConfig({
     provider: 'mock',
     modelId: 'vendor-b-sync-v2',

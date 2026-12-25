@@ -141,7 +141,7 @@ export function parseSaveDraftBody(body: unknown): JmParsed<SaveDraftInput> {
   return { ok: true, value: { task: task.value, version: 1, ...payload.value } }
 }
 
-export function draftViewOf(record: JmEditorDraftRecord): JmEditorDraftView {
+function draftViewOf(record: JmEditorDraftRecord): JmEditorDraftView {
   return {
     id: record.id,
     task: record.taskId,

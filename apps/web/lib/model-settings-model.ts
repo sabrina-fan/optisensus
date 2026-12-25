@@ -13,16 +13,12 @@ export * from './model-settings-types.ts'
 export { parseAdminProfile, parseModelConfig, parseModelInvocation } from './model-settings-parse.ts'
 export {
   parseCapabilitiesEnvelope,
-  parseCredentialsEnvelope,
   parseErrorEnvelope,
   parseInvocationEnvelope,
   parseInvocationSubmitEnvelope,
-  parseProfileEnvelope,
   parseProfilesEnvelope,
-  parsePublishEnvelope,
   parseSelectionEnvelope,
   parseSelectionsEnvelope,
-  parseVersionsEnvelope,
 } from './model-settings-envelopes.ts'
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -39,19 +35,6 @@ export function formatConfigForm(config: ModelConfig): ConfigFormValues {
     rateLimitWindow: config.rateLimit === null ? '' : String(config.rateLimit.windowMs),
     providerOptions: JSON.stringify(config.providerOptions, null, 2),
     parameters: JSON.stringify(config.parameters, null, 2),
-  }
-}
-
-export function emptyConfigForm(): ConfigFormValues {
-  return {
-    provider: '',
-    modelId: '',
-    credentialAlias: '',
-    capabilities: '',
-    rateLimitMax: '',
-    rateLimitWindow: '',
-    providerOptions: '{}',
-    parameters: '{\n  "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 200 }\n}',
   }
 }
 

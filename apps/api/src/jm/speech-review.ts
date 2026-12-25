@@ -1,6 +1,5 @@
 import { MP005_PATTERNS } from '../mp-005-contract-base.ts'
-import { JmError } from './errors.ts'
-import { normalizeReviewText, simplifiedOpenCc } from './opencc.ts'
+import { normalizeReviewText } from './opencc.ts'
 import { parseModelParametersValue } from './task-policy.ts'
 import { checkAllowed, failure, recordOf, type JmParsed } from './values.ts'
 import type { JmJsonObject } from './types.ts'
@@ -258,34 +257,4 @@ export function parseReviewOptions(raw: unknown): JmParsed<ReviewInput> {
   }
 }
 
-type ReviewRequestOptions = {
-  modelProfileKey: string
-  modelParameters: JmJsonObject
-  analysisProfileKey: string | null
-}
-
-function parseJsonOptions(value: unknown): ReviewRequestOptions | null {
-  const parsed = parseReviewOptions(value)
-  return parsed.ok ? parsed.value : null
-}
-
-function failReviewOptions(value: unknown): never {
-  const parsed = parseReviewOptions(value)
-  if (!parsed.ok) {
-    throw new JmError(
-      parsed.code ?? 'INVALID_JM_INPUT',
-      parsed.message ?? '请求参数不合法',
-      parsed.tampered ? 'identity_tampering' : 'invalid_jm_input',
-    )
-  }
-  throw new Error('JM 复核参数意外有效')
-}
-
-export function requireReviewOptions(value: unknown): ReviewRequestOptions {
-  const parsed = parseJsonOptions(value)
-  if (parsed) return parsed
-  return failReviewOptions(value)
-}
-
 export { pitchNotice, voicedPitch } from './speech-pitch.ts'
-export { simplifiedOpenCc }

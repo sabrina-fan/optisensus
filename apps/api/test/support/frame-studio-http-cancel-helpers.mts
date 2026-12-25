@@ -3,7 +3,7 @@ import type { StudioScenario } from './frame-studio-http-harness.mts'
 import { get, harness, post } from './frame-studio-http-helpers.mts'
 import { accountOf, type SummaryView } from './usage-http-harness.mts'
 
-export function delay(ms: number): Promise<void> {
+function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 

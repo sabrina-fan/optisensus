@@ -6,7 +6,7 @@ import type { WebServices } from './identity-web-services.mts'
 import { root } from './identity-fixtures.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
 
-export const draftsEvidenceDir = resolve(root, '.scratch/delivery/evidence/eng-off')
+const draftsEvidenceDir = resolve(root, '.scratch/delivery/evidence/eng-off')
 
 export async function draftScreenshot(page: Page, name: string): Promise<string> {
   await mkdir(draftsEvidenceDir, { recursive: true })
@@ -52,7 +52,7 @@ export function draftRefByState(page: Page, state: string): Locator {
   return page.locator(`[data-testid="draft-ref"][data-state="${state}"]`)
 }
 
-export async function setDraftRefSelection(
+async function setDraftRefSelection(
   page: Page,
   testId: string,
   desiredAssetIds: readonly string[],

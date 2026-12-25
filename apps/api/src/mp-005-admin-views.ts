@@ -29,7 +29,7 @@ import {
 type ModelGenerationKindView = (typeof MP005_GENERATION_KINDS)[number]
 type ModelGenerationRoleView = (typeof MP005_GENERATION_ROLES)[number]
 
-export type ModelGenerationConfigView = {
+type ModelGenerationConfigView = {
   kinds: ModelGenerationKindView[]
   aspectRatios: string[]
   resolutions: string[]

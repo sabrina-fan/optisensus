@@ -1,7 +1,7 @@
 import { cameraPathForShot, changeoverForShot, type ShotChangeover } from './controls.ts'
 import type { RemakeShot } from './types.ts'
 
-export function xfadeName(changeover: ShotChangeover): string {
+function xfadeName(changeover: ShotChangeover): string {
   const direction = changeover.direction ?? 'left'
   if (changeover.transition === 'dissolve') return 'dissolve'
   if (changeover.transition === 'fade') return 'fade'

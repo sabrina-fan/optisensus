@@ -25,7 +25,7 @@ function projectAssetsPath(runtime: ImageCreationRuntime): string {
   return `/v1/workbench/workspaces/${runtime.workspaceId}/workbenches/ic/projects/${runtime.projectId}/assets`
 }
 
-export async function listProjectAssets(runtime: ImageCreationRuntime): Promise<ProjectAssetView[]> {
+async function listProjectAssets(runtime: ImageCreationRuntime): Promise<ProjectAssetView[]> {
   const response = await permissionApiRequest(runtime.services.apiBase, projectAssetsPath(runtime), {
     cookie: runtime.owner.cookie,
   })
@@ -59,7 +59,7 @@ export async function assertArchivedAssets(
   }
 }
 
-export async function expectNoArchivedArtifacts(page: Page): Promise<void> {
+async function expectNoArchivedArtifacts(page: Page): Promise<void> {
   await expect(page.getByTestId('image-task-result')).toHaveCount(0)
   await expect(page.getByTestId('image-archived-artifact')).toHaveCount(0)
 }

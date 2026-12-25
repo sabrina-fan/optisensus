@@ -64,7 +64,7 @@ async function pollUntilTerminal(deps: JobActionDeps, jobId: string): Promise<St
   return latest
 }
 
-export async function pollJob(deps: JobActionDeps, jobId: string): Promise<void> {
+async function pollJob(deps: JobActionDeps, jobId: string): Promise<void> {
   const latest = await pollUntilTerminal(deps, jobId)
   if (!latest) return
   deps.jobs.setHistory((previous) => mergeStudioHistory(previous, latest))
@@ -77,7 +77,7 @@ export async function pollJob(deps: JobActionDeps, jobId: string): Promise<void>
   }
 }
 
-export async function refreshHistory(deps: JobActionDeps): Promise<void> {
+async function refreshHistory(deps: JobActionDeps): Promise<void> {
   deps.jobs.setHistoryBusy(true)
   const result = await listStudioJobs(deps.base)
   deps.jobs.setHistoryBusy(false)
@@ -124,7 +124,7 @@ function submissionInputOf(deps: JobActionDeps): SubmissionInput | null {
   return { selectedSource, source, display, mapping, point }
 }
 
-export async function handleSubmit(deps: JobActionDeps): Promise<void> {
+async function handleSubmit(deps: JobActionDeps): Promise<void> {
   const blocked = submissionBlocked(deps)
   if (blocked) {
     deps.notice.setActionError(blocked)
@@ -162,7 +162,7 @@ export async function handleSubmit(deps: JobActionDeps): Promise<void> {
   void pollJob(deps, created.jobId)
 }
 
-export async function handleOpenHistory(deps: JobActionDeps, jobId: string): Promise<void> {
+async function handleOpenHistory(deps: JobActionDeps, jobId: string): Promise<void> {
   deps.jobs.setHistoryBusy(true)
   const result = await getStudioJob(deps.base, jobId)
   deps.jobs.setHistoryBusy(false)

@@ -14,7 +14,7 @@ import type {
 } from './books/creation-types.js'
 import type { StudioDraft } from './books/studio-types.js'
 
-export const SOURCE_UNAVAILABLE_REASON = '这条历史成片缺少可用分镜或已移除，无法延续，请重新选择本书成片。'
+const SOURCE_UNAVAILABLE_REASON = '这条历史成片缺少可用分镜或已移除，无法延续，请重新选择本书成片。'
 
 export type CatalogSourceView = CreationSourceSnapshot & {
   draftTitle: string

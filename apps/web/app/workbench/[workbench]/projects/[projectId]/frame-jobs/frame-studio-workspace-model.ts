@@ -76,7 +76,7 @@ export function errorText(error: StudioClientError): string {
   return error.code === undefined ? error.message : `${error.message}（${error.code}）`
 }
 
-export function statusLabel(status: string): string {
+function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status
 }
 
@@ -288,10 +288,6 @@ export function kindLabel(kind: StudioSourceKind): string {
   return STUDIO_SOURCE_KINDS.find((entry) => entry.key === kind)?.label ?? kind
 }
 
-export function sourceKindText(kind: StudioSourceKind): string {
-  return kindLabel(kind)
-}
-
 export function probeDisplayOf(readiness: StudioReadinessResponse | null): {
   view: StudioReadinessView | null
   probe: StudioProbe | null
@@ -304,8 +300,4 @@ export function probeDisplayOf(readiness: StudioReadinessResponse | null): {
     probe: readiness.probe ?? view.probe ?? null,
     display: readiness.display ?? view.display ?? null,
   }
-}
-
-export function findJob(jobs: readonly StudioJobView[], jobId: string): StudioJobView | undefined {
-  return jobs.find((entry) => entry.jobId === jobId)
 }

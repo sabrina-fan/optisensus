@@ -1,8 +1,8 @@
-import { scaledDimensions, type FrameMediaTime, type StudioTimeBase } from './frame-studio-rational.ts'
+import { scaledDimensions } from './frame-studio-rational.ts'
 
 export type StudioStaticImageType = 'image/png' | 'image/jpeg' | 'image/webp'
 
-export type StudioAttachmentKind = 'static' | 'current'
+type StudioAttachmentKind = 'static' | 'current'
 
 export type StudioAttachment = {
   readonly id: string
@@ -46,14 +46,4 @@ export function jobAttachmentOf(entry: StudioAttachment): Record<string, unknown
     marker: entry.marker,
     ...(entry.sha256 === undefined ? {} : { sha256: entry.sha256 }),
   }
-}
-
-export function staticSavedSecondsOf(point: FrameMediaTime, timeBase: StudioTimeBase): string {
-  void timeBase
-  const numerator = BigInt(point.pts) * BigInt(point.timeBaseNumerator) * 1000n
-  const denominator = BigInt(point.timeBaseDenominator)
-  const whole = numerator / denominator
-  const remainder = numerator % denominator
-  const rounded = remainder * 2n >= denominator ? whole + 1n : whole
-  return `${rounded / 1000n}.${String(rounded % 1000n).padStart(3, '0')}`
 }

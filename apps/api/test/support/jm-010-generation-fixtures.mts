@@ -16,23 +16,18 @@ import type { JmAuthorizationInput, JmTaskView } from './jm-http-types.mts'
 import type { GenerationBase } from './jm-010-generation-types.mts'
 
 export type {
-  GenerationArtifactView,
   GenerationAttemptView,
   GenerationBase,
-  GenerationContinuityView,
   GenerationReferenceView,
-  GenerationResponse,
   GenerationView,
   TailFrameView,
 } from './jm-010-generation-types.mts'
 export {
-  assertJmErrorBody,
   currentTask,
   extractGeneratedTail,
   extractTourWardrobe,
   invocationSubmitBodies,
   lookupRequests,
-  manualSegmentBytes,
   overridePrompt,
   readBudget,
   readTailFrame,
@@ -50,7 +45,6 @@ export {
   generationPath,
   generationResponseOf,
   getGeneration,
-  latestAttempt,
   refreshGeneration,
   replaceGeneration,
   stopGeneration,
@@ -62,13 +56,13 @@ export const GENERATION_ASYNC_PROFILE = 'video-async'
 export const GENERATION_NO_CANCEL_PROFILE = 'video-no-cancel'
 export const GENERATION_MODEL_ID = 'vendor-l-seedance-jm-generated-v1'
 export const GENERATION_ASYNC_MODEL_ID = 'vendor-l-seedance-jm-generated-async-v1'
-export const GENERATION_NO_CANCEL_MODEL_ID = 'vendor-l-seedance-jm-generated-async-no-cancel-v1'
+const GENERATION_NO_CANCEL_MODEL_ID = 'vendor-l-seedance-jm-generated-async-no-cancel-v1'
 
 export const RATE_720 = 100
 export const RATE_480 = 50
-export const ACCOUNT_LIMIT = 5_000_000
+const ACCOUNT_LIMIT = 5_000_000
 
-export const DEFAULT_TASK_MODEL_PARAMETERS = { prompt: '合成默认提示', durationSec: 5 }
+const DEFAULT_TASK_MODEL_PARAMETERS = { prompt: '合成默认提示', durationSec: 5 }
 
 const SEEDANCE_PARAMETERS: Record<string, SimParameterField> = {
   prompt: { type: 'string', required: true, minLength: 1, maxLength: 4000 },
@@ -93,7 +87,7 @@ export const NARRATION_SEGMENTS = [
   { text: '合成测试第三段口播，完成整段讲述。', duration: 4 },
 ]
 
-export function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): void {
+function seedGenerationProfiles(simulator: Mp005Simulator, namespace: string): void {
   seedBaseProfiles(simulator, namespace)
   simulator.seedCredential(namespace, {
     alias: 'vendor-seedance',
@@ -120,10 +114,7 @@ export function seedGenerationProfiles(simulator: Mp005Simulator, namespace: str
   }
 }
 
-export function seedAllBudgets(
-  base: Pick<NarrationBase, 'ctx' | 'group'>,
-  limit = ACCOUNT_LIMIT,
-): Promise<void[]> {
+function seedAllBudgets(base: Pick<NarrationBase, 'ctx' | 'group'>, limit = ACCOUNT_LIMIT): Promise<void[]> {
   return Promise.all(
     [GENERATION_MODEL_ID, GENERATION_ASYNC_MODEL_ID, GENERATION_NO_CANCEL_MODEL_ID].map((model) =>
       setBudget(base.ctx, base.group, model, 'provider_fee_micros', limit),
@@ -131,7 +122,7 @@ export function seedAllBudgets(
   )
 }
 
-export async function seedAllPricing(base: NarrationBase, model = GENERATION_MODEL_ID): Promise<void> {
+async function seedAllPricing(base: NarrationBase, model = GENERATION_MODEL_ID): Promise<void> {
   await seedJmPricingRules(base, { rate720: RATE_720, rate480: RATE_480, model })
 }
 

@@ -64,7 +64,7 @@ function assertMixedItems(task: Awaited<ReturnType<typeof createTask>>, clips: S
   assert.deepEqual(task.items[3]?.binding, { kind: 'none' })
 }
 
-export async function verifyMixedTaskBatch(
+async function verifyMixedTaskBatch(
   ctx: PermissionContext,
   group: SyntheticGroup,
   projectId: string,
@@ -106,7 +106,7 @@ export async function verifyMixedTaskBatch(
   return task
 }
 
-export async function verifyTemplateUpdateFreeze(
+async function verifyTemplateUpdateFreeze(
   ctx: PermissionContext,
   group: SyntheticGroup,
   projectId: string,
@@ -158,7 +158,7 @@ export async function verifyTemplateUpdateFreeze(
   return updated
 }
 
-export async function verifyRetiredTemplate(
+async function verifyRetiredTemplate(
   ctx: PermissionContext,
   group: SyntheticGroup,
   projectId: string,
@@ -235,7 +235,7 @@ async function createHistoryTask(
   return createTask(ctx, group, projectId, historyTaskPayload(spec))
 }
 
-export async function verifyClipDeleteAndRestore(
+async function verifyClipDeleteAndRestore(
   ctx: PermissionContext,
   group: SyntheticGroup,
   projectId: string,

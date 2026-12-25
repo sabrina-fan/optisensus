@@ -1,15 +1,14 @@
-import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { runCommand } from './frame-studio-command.mts'
 import { generateSyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 
-export const FFMPEG_BIN = '/opt/homebrew/bin/ffmpeg'
-export const FFPROBE_BIN = '/opt/homebrew/bin/ffprobe'
+const FFMPEG_BIN = '/opt/homebrew/bin/ffmpeg'
+const FFPROBE_BIN = '/opt/homebrew/bin/ffprobe'
 
 export type { SyntheticClip } from './frame-studio-ffmpeg-clip.mts'
 export { generateSyntheticClip }
 
-export type VideoFrame = {
+type VideoFrame = {
   readonly pts: number
   readonly end: number
 }
@@ -250,7 +249,7 @@ export function scaledOutputDimensions(
   return { width: roundHalfUp((sourceWidth * maxLongEdge) / sourceHeight), height: maxLongEdge }
 }
 
-export function jpegQualityQscale(qualityPercent: number): number {
+function jpegQualityQscale(qualityPercent: number): number {
   const clamped = Math.min(100, Math.max(1, Math.floor(qualityPercent)))
   const mapped = 31 - ((clamped - 1) * 29) / 99
   return Math.min(31, Math.max(2, Math.round(mapped)))
@@ -295,11 +294,4 @@ export async function extractFrameJpeg(input: {
   return readFile(input.outputPath)
 }
 
-export {
-  cleanupDir,
-  createMinimalJpeg,
-  createMinimalPng,
-  createMinimalWebp,
-} from './frame-studio-image-fixtures.mts'
-
-export { assert }
+export { createMinimalJpeg, createMinimalPng, createMinimalWebp } from './frame-studio-image-fixtures.mts'

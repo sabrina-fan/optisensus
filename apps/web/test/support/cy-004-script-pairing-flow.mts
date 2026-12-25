@@ -15,7 +15,7 @@ export const VIDEO_FILES = {
   bad: 'bad.avi',
 } as const
 
-export const SCRIPT_FILES = {
+const SCRIPT_FILES = {
   gardenTxt: 'garden.txt',
   gardenMd: 'garden.md',
   meadowTxt: 'meadow.txt',
@@ -30,7 +30,7 @@ export function videoCard(page: Page, fileName: string): Locator {
   return page.locator(`[data-testid="pairing-video-item"][data-file-name="${fileName}"]`)
 }
 
-export function scriptItem(page: Page, fileName: string): Locator {
+function scriptItem(page: Page, fileName: string): Locator {
   return page.locator(`[data-testid="pairing-script-item"][data-file-name="${fileName}"]`)
 }
 

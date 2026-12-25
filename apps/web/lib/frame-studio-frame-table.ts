@@ -7,7 +7,7 @@ import {
   type StudioTimeBase,
 } from './frame-studio-rational.ts'
 
-export type FrameTableEntry = {
+type FrameTableEntry = {
   readonly frameIndex: number
   readonly startPts: number
   readonly endPts: number
@@ -19,7 +19,7 @@ export type FrameTable = StudioTimeBase & {
   readonly gaps?: readonly { readonly startPts: number; readonly endPts: number }[]
 }
 
-export type FrameResolutionFailure =
+type FrameResolutionFailure =
   | 'MAPPING_UNKNOWN'
   | 'MAPPING_MISMATCH'
   | 'MAPPING_GAP'
@@ -159,7 +159,7 @@ function resolvedFrame(table: FrameTable, frame: FrameTableEntry): FrameResoluti
   }
 }
 
-export function resolvePointInFrameTable(table: FrameTable, point: FrameMediaTime): FrameResolution {
+function resolvePointInFrameTable(table: FrameTable, point: FrameMediaTime): FrameResolution {
   const prechecked = precheckPoint(table, point)
   if (prechecked !== undefined) return prechecked
   const frame = frameAt(table.frames, point.pts)

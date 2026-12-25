@@ -120,7 +120,7 @@ export function StylePicker({
   )
 }
 
-export function UnavailableSources({ catalog }: { catalog: CreationCatalog }) {
+function UnavailableSources({ catalog }: { catalog: CreationCatalog }) {
   if (catalog.unavailableSources.length === 0) return null
   return (
     <div className={styles.creationUnavailable} data-testid="creation-unavailable-sources">

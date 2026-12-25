@@ -4,9 +4,9 @@ import { isRenderError } from '../render/errors.ts'
 import { BookError } from './errors.ts'
 import type { FreeFragmentCheck, FreeModelOutput } from './creation-types.ts'
 
-export const FREE_BRIEF_MAX_CHARS = 500
-export const FREE_CODE_MIN_CHARS = 240
-export const FREE_CODE_MAX_CHARS = 66_000
+const FREE_BRIEF_MAX_CHARS = 500
+const FREE_CODE_MIN_CHARS = 240
+const FREE_CODE_MAX_CHARS = 66_000
 
 const NAME_MAX_CHARS = 80
 const CONCEPT_MAX_CHARS = 400

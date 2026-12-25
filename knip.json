@@ -5,13 +5,14 @@
         ".agents/skills/verify-optisensus/scripts/verify-route.mjs",
         "devices/media/{preview,preview.test}.mts",
         "tools/migration/{run,preview,imports,contracts.test,isolation.test,layers.test,browser.spec,playwright.config}.?([mc])ts",
+        "tools/migration/targets/*.mts",
         "tools/migration/boundary.cjs",
         "tools/dev/*.mts",
         "tools/formal/frame-view.mjs",
         "type-tests/*.ts"
       ],
       "project": ["**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}", "!references/**", "!**/node_modules/**", "!.cache/**"],
-      "ignoreBinaries": ["ffmpeg", "ffprobe", "uv"],
+      "ignoreBinaries": ["ffmpeg", "ffprobe", "openssl", "uv", "zipinfo"],
       "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint", "oxlint-tsgolint"]
     },
     "apps/api": {

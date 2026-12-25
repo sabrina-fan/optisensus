@@ -3,7 +3,7 @@ import type { BookHandoffMetadata } from './editor-delivery/types.js'
 import { enrollCreationExport } from './book-creation-enroll.js'
 import type { BookStudioRuntime, LoadedStudio, ServiceScope } from './book-studio-runtime.js'
 
-export function skippedEnroll(): BatchEnrollView {
+function skippedEnroll(): BatchEnrollView {
   return {
     status: 'skipped',
     projectId: null,
@@ -13,7 +13,7 @@ export function skippedEnroll(): BatchEnrollView {
   }
 }
 
-export function failedEnroll(note: string): BatchEnrollView {
+function failedEnroll(note: string): BatchEnrollView {
   return {
     status: 'failed',
     projectId: null,

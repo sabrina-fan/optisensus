@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { buildZip, symlinkEntry, type ZipEntrySpec } from './imports-zip-builder.mts'
 
-export type ArchiveFixtureOptions = {
+type ArchiveFixtureOptions = {
   omit?: readonly string[]
   extra?: readonly ZipEntrySpec[]
 }
@@ -48,19 +48,19 @@ export function icVideoBytes(): Buffer {
   return Buffer.from('synthetic-ic-video-bytes-0123456789', 'utf8')
 }
 
-export function cyAudioBytes(): Buffer {
+function cyAudioBytes(): Buffer {
   return Buffer.from('synthetic-cy-audio-bytes-0123456789', 'utf8')
 }
 
-export function cyPageBytes(page: number): Buffer {
+function cyPageBytes(page: number): Buffer {
   return Buffer.from(`synthetic-cy-page-${page}-bytes`, 'utf8')
 }
 
-export function jmVideoBytes(name: string): Buffer {
+function jmVideoBytes(name: string): Buffer {
   return Buffer.from(`synthetic-jm-video-${name}`, 'utf8')
 }
 
-export function jmVoiceBytes(): Buffer {
+function jmVoiceBytes(): Buffer {
   return Buffer.from('synthetic-jm-voice-bytes', 'utf8')
 }
 
@@ -236,7 +236,7 @@ export function cyData(
   return data
 }
 
-export function cyFixtureMembers(): ZipEntrySpec[] {
+function cyFixtureMembers(): ZipEntrySpec[] {
   return [
     { name: 'project/BookFilm.tsx', data: 'export const BookFilm = () => null\n' },
     { name: 'project/index.tsx', data: 'registerRoot(() => null)\n' },

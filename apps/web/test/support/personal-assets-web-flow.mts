@@ -95,13 +95,6 @@ export function assertSharedVideoShape(entries: readonly CardEntry[], fixture: W
   assert.ok(images.every((entry) => entry.sha256 === fixture.pngSha))
 }
 
-export function assertEntriesMatch(left: readonly CardEntry[], right: readonly CardEntry[]): void {
-  assert.deepEqual(
-    left.map((entry) => [entry.id, entry.kind, entry.sha256, entry.assetVersionId]),
-    right.map((entry) => [entry.id, entry.kind, entry.sha256, entry.assetVersionId]),
-  )
-}
-
 export async function assertLibraryReadableAfterReload(
   page: Page,
   input: {

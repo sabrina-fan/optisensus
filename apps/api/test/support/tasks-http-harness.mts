@@ -21,7 +21,7 @@ import { createSyntheticGroup, type ProjectIdentity, type SyntheticGroup } from 
 import { createGroupProject } from './assets-http-flow.mts'
 import { startMp003Simulator, type Mp003Simulator, type SimulatedExecution } from './mp-003-simulator.mts'
 
-export type TaskOutboxView = {
+type TaskOutboxView = {
   operation: string
   status: string
   attempts: number
@@ -62,7 +62,7 @@ export type TaskView = {
 
 export type TaskEvent = { seq: number; type: string; payload: Record<string, unknown>; createdAt: string }
 
-export type TaskApiBody = { status: string; task: TaskView; replayed?: boolean }
+type TaskApiBody = { status: string; task: TaskView; replayed?: boolean }
 
 export type TaskScenario = {
   readonly group: SyntheticGroup

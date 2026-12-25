@@ -22,7 +22,7 @@ export function newVideoIdempotencyKey(): string {
   return `vid-${globalThis.crypto.randomUUID()}`
 }
 
-export function newVideoTaskId(): string {
+function newVideoTaskId(): string {
   return `task-${globalThis.crypto.randomUUID()}`
 }
 
@@ -95,7 +95,7 @@ export function applyVideoSubmitResult(
 
 export type VideoFailureInfo = VideoTaskError & { status?: number }
 
-export function videoFailureRecoverable(error: VideoFailureInfo): boolean {
+function videoFailureRecoverable(error: VideoFailureInfo): boolean {
   if (
     error.code === 'VIDEO_SERVICE_UNAVAILABLE' ||
     error.code === 'PLATFORM_UNAVAILABLE' ||

@@ -35,7 +35,7 @@ export type JmBudgetRequestView = {
   released_at: string | null
 }
 
-export type JmBudgetLedgerEntryView = {
+type JmBudgetLedgerEntryView = {
   kind: LedgerEntryRecord['kind']
   reservation_id: string | null
   reserved_delta: number
@@ -86,7 +86,7 @@ export function requestViewOf(record: JmBudgetRequestRecord): JmBudgetRequestVie
   }
 }
 
-export function ledgerEntrySafeView(entry: LedgerEntryRecord): JmBudgetLedgerEntryView {
+function ledgerEntrySafeView(entry: LedgerEntryRecord): JmBudgetLedgerEntryView {
   return {
     kind: entry.kind,
     reservation_id: entry.reservationId,

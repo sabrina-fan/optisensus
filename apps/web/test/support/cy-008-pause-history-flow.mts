@@ -10,7 +10,7 @@ const historyScreenshotDir = resolve(root, '.scratch/delivery/evidence/cy-008')
 
 type Services = EditApprovalWebServices
 
-export async function historyScreenshot(page: Page, name: string): Promise<void> {
+async function historyScreenshot(page: Page, name: string): Promise<void> {
   await mkdir(historyScreenshotDir, { recursive: true })
   await page.screenshot({ path: resolve(historyScreenshotDir, name), fullPage: true })
 }
@@ -40,7 +40,7 @@ async function postEditJson(
   return JSON.parse(text) as Record<string, unknown>
 }
 
-export async function createSecondHistoryVersion(services: Services): Promise<void> {
+async function createSecondHistoryVersion(services: Services): Promise<void> {
   const created = await postEditJson(
     services,
     '',

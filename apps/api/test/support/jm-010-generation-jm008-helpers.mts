@@ -108,10 +108,6 @@ export async function readJmReferences(base: GenerationBase): Promise<{
   return referencesOf(await readReferences(referenceBaseOf(base), base.task.id)) as never
 }
 
-export function processedOfReference(reference: Record<string, unknown>): Record<string, unknown> {
-  return processedOf(reference)
-}
-
 export function attemptReference(
   attempt: GenerationAttemptView,
   label: GenerationReferenceView['label'],
@@ -132,9 +128,4 @@ export function assertProcessedReference(
   assert.equal(reference.referenceRevision, revision)
   assert.match(String(reference.referenceId), /^jmr_/u)
   assert.equal(reference.holderId, `jm-ref:${String(reference.referenceId)}:${revision}`)
-}
-
-export function referenceIdOf(reference: Record<string, unknown>): string {
-  const id = reference.id
-  return typeof id === 'string' ? id : ''
 }

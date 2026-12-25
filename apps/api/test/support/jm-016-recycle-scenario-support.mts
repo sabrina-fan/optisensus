@@ -11,7 +11,7 @@ export type RecycleBase = {
   adminUrl: string
 }
 
-export function recycleSegments(): Record<string, unknown>[] {
+function recycleSegments(): Record<string, unknown>[] {
   return [
     { index: 0, text: '回收分段一', file: null, status: 'pending', nested: { keep: true } },
     { index: 1, text: '回收分段二', file: null, status: 'pending' },

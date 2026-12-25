@@ -1,7 +1,7 @@
 import type { CanvasCameraControl, CanvasNode, CanvasPanoramaView } from './types.ts'
 import { assertKeys, booleanValue, failDocument, finiteNumber, plainRecord } from './validate.ts'
 
-export const CAMERA_PROFILE_IDS = [
+const CAMERA_PROFILE_IDS = [
   'panavision_dxl2',
   'arri_alexa_mini_lf',
   'red_komodo_6k',
@@ -12,7 +12,7 @@ export const CAMERA_PROFILE_IDS = [
   'canon_c500_mk2',
 ] as const
 
-export const LENS_PROFILE_IDS = [
+const LENS_PROFILE_IDS = [
   'arri_signature_prime',
   'cooke_s7i',
   'zeiss_supreme_prime',
@@ -23,8 +23,8 @@ export const LENS_PROFILE_IDS = [
   'macro_100mm',
 ] as const
 
-export const CAMERA_FOCAL_LENGTHS = [14, 18, 24, 35, 40, 50, 65, 85, 100, 135, 200] as const
-export const CAMERA_APERTURES = [1.2, 1.4, 1.8, 2, 2.8, 4, 5.6, 8, 11, 16] as const
+const CAMERA_FOCAL_LENGTHS = [14, 18, 24, 35, 40, 50, 65, 85, 100, 135, 200] as const
+const CAMERA_APERTURES = [1.2, 1.4, 1.8, 2, 2.8, 4, 5.6, 8, 11, 16] as const
 
 const PANORAMA_PROJECTIONS = ['equirectangular'] as const
 

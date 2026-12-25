@@ -10,8 +10,6 @@ import type { JmTask } from './narration-types.ts'
 
 const STORAGE_PREFIX = 'optisensus.jm.editor-draft.v1'
 
-export const DRAFT_SCHEMA_VERSION = 1 as const
-
 function canonicalValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalValue)
   if (value === null || typeof value !== 'object') return value
@@ -88,7 +86,7 @@ export function draftStorageKey(
   return `${STORAGE_PREFIX}:${workspaceId}:${projectId}:${taskId}:${roundKey}`
 }
 
-export function localDraftOf(value: unknown): ParsedNarrationDraft | undefined {
+function localDraftOf(value: unknown): ParsedNarrationDraft | undefined {
   return parseDraftValue(value)
 }
 

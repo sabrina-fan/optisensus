@@ -1,6 +1,6 @@
 const PREFIX = '/api/cy/frame-jobs/'
 
-export type ProxyKind = 'json' | 'stream' | 'binary' | 'part'
+type ProxyKind = 'json' | 'stream' | 'binary' | 'part'
 
 export type ProxyTarget = {
   readonly kind: ProxyKind

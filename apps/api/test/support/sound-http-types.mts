@@ -1,4 +1,4 @@
-export type SoundShotView = {
+type SoundShotView = {
   index: number
   fromFrame: number
   toFrame: number
@@ -7,7 +7,7 @@ export type SoundShotView = {
   muted: boolean
 }
 
-export type SoundActionView = {
+type SoundActionView = {
   id: string
   shotIndex: number
   frame: number
@@ -28,7 +28,7 @@ export type SoundActionView = {
   asset?: { assetId: string; versionId: string; sha256: string; byteSize: number; contentType: string }
 }
 
-export type SoundCueView = {
+type SoundCueView = {
   id: string
   actionId: string
   shotIndex: number
@@ -47,7 +47,7 @@ export type SoundCueView = {
   asset?: { assetId: string; versionId: string; sha256: string; byteSize: number; contentType: string }
 }
 
-export type SoundSnapshotView = {
+type SoundSnapshotView = {
   formatVersion: number
   editorRevision: number
   profile: 'natural' | 'soft' | 'off'
@@ -84,7 +84,7 @@ export type SoundSnapshotView = {
   }
 }
 
-export type SoundMixView = {
+type SoundMixView = {
   sampleRate: number
   channels: number
   voiceSamples: number
@@ -158,7 +158,7 @@ export type SoundExportView = {
   }
 }
 
-export type SoundSummaryView = {
+type SoundSummaryView = {
   revision: number
   editorRevision: number
   profile: 'natural' | 'soft' | 'off'

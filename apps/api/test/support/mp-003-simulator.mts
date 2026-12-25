@@ -8,14 +8,12 @@ import type { Mp003Simulator, Mp003SimulatorOptions } from './mp-003-simulator-t
 
 export { simulatorToken } from './mp-003-simulator-shared.mts'
 export type {
-  FrameFixture,
   Mp003Simulator,
   Mp003SimulatorOptions,
   ProbeFixture,
   SimulatedExecution,
   TranscodeFixture,
 } from './mp-003-simulator-types.mts'
-export { MP003_CONTRACT, MP003_SDK_LOCK, MP003_V1_CONTRACT } from '../../src/mp-003-contract.ts'
 
 async function handleRequest(
   state: SimulatorState,

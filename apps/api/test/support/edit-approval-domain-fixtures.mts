@@ -21,7 +21,7 @@ export const ACTOR = 'usr_approver'
 export const NOW = '2026-12-24T00:00:00.000Z'
 export const LATER = '2026-12-24T00:05:00.000Z'
 
-export const timeline: EditTimeline = { width: 160, height: 90, fps: 2, frames: 20, durationSeconds: 10 }
+const timeline: EditTimeline = { width: 160, height: 90, fps: 2, frames: 20, durationSeconds: 10 }
 
 export const layoutSeed: LayoutSeed = {
   layoutKey: 'index-board',
@@ -48,7 +48,7 @@ export const layoutBinding: EditBinding = {
 
 export const referenceInterval = { startSeconds: 0.5, endSeconds: 2 }
 
-export const referenceBinding: EditBinding = {
+const referenceBinding: EditBinding = {
   ...layoutBinding,
   proposalId: 'sty_ref',
   proposalTitle: '参考片风格提案',
@@ -85,7 +85,7 @@ function referenceFrame(index: number): ReferenceFrameRef {
   }
 }
 
-export const referenceFrames = [0, 1, 2, 3].map(referenceFrame)
+const referenceFrames = [0, 1, 2, 3].map(referenceFrame)
 
 export function layoutInput(seed: LayoutSeed = layoutSeed, binding: EditBinding = layoutBinding) {
   return {

@@ -28,13 +28,13 @@ export type RemakeReferenceRecord = {
   readonly createdAt: string
 }
 
-export type RemakeFrameError = {
+type RemakeFrameError = {
   readonly code: string
   readonly message: string
   readonly reason?: string
 }
 
-export type RemakeFrameStatus = 'pending' | 'ready' | 'rejected'
+type RemakeFrameStatus = 'pending' | 'ready' | 'rejected'
 
 export type RemakeFrameRecord = {
   readonly id: string

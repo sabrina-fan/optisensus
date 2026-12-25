@@ -31,7 +31,7 @@ import {
   renewUploadGrant as renewUploadGrantOp,
 } from './jm/upload.ops.js'
 
-export type { JmLibraryRoute, JmProjectRoute } from './jm-access.js'
+export type { JmLibraryRoute } from './jm-access.js'
 
 @Injectable()
 export class JmService {

@@ -41,7 +41,7 @@ export type GenerationReferenceView = {
   cropVersion?: string
 }
 
-export type GenerationContinuityView = {
+type GenerationContinuityView = {
   outfitMode: string
   outfitCustom: string
   previousOutfitMode: string | null
@@ -52,7 +52,7 @@ export type GenerationContinuityView = {
   referenceIncluded: boolean
 }
 
-export type GenerationArtifactView = {
+type GenerationArtifactView = {
   platformVersionId: string
   digest: string
   mediaType: string

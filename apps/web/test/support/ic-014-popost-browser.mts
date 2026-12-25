@@ -25,7 +25,7 @@ async function openBlockedContext(
   return { context, page, blocked }
 }
 
-export async function loginPopostUser(page: Page, runtime: PopostRuntime, email: string): Promise<void> {
+async function loginPopostUser(page: Page, runtime: PopostRuntime, email: string): Promise<void> {
   await page.goto(`${runtime.services.webBase}/login`, { waitUntil: 'networkidle' })
   await page.getByTestId('login-email').fill(email)
   await page.getByTestId('login-password').fill(permissionPasswords.changed)

@@ -14,7 +14,7 @@ import {
   type ScriptVideoTarget,
 } from './script-video-http-flow.mts'
 
-export type ArchiveItem = {
+type ArchiveItem = {
   id: string
   itemKey: string
   kind: string
@@ -138,7 +138,7 @@ export async function fetchPlayback(render: ScriptRenderView): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer())
 }
 
-export async function probeVideo(bytes: Buffer, expected: { width: number; height: number }): Promise<void> {
+async function probeVideo(bytes: Buffer, expected: { width: number; height: number }): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'optisensus-sv-probe-'))
   const file = join(dir, 'output.mp4')
   try {

@@ -51,7 +51,7 @@ export function assertTemplateFailure(
   for (const text of forbiddenTexts) assert.ok(!response.text.includes(text))
 }
 
-export function assertNoTemplateLeak(response: ApiResponse, secrets: readonly string[] = []): void {
+function assertNoTemplateLeak(response: ApiResponse, secrets: readonly string[] = []): void {
   for (const field of hiddenFields) {
     assert.ok(!response.text.includes(field), `响应不得包含内部字段 ${field}`)
   }
@@ -76,7 +76,7 @@ export function templateOf(response: ApiResponse, expectedStatus = 200): Templat
   return template as unknown as TemplateVersionView
 }
 
-export function templateSummaryOf(response: ApiResponse): TemplateSummaryView[] {
+function templateSummaryOf(response: ApiResponse): TemplateSummaryView[] {
   assert.equal(response.status, 200)
   const body = response.body as { status?: string; templates?: TemplateSummaryView[] }
   assert.equal(body.status, 'ok')

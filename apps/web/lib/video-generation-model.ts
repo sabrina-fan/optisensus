@@ -40,11 +40,11 @@ function boundedTokenLimit(
   return limit
 }
 
-export function isVideoReferenceRole(value: string): value is VideoReferenceRole {
+function isVideoReferenceRole(value: string): value is VideoReferenceRole {
   return (VIDEO_REFERENCE_ROLES as readonly string[]).includes(value)
 }
 
-export function isSingletonReferenceRole(role: string): boolean {
+function isSingletonReferenceRole(role: string): boolean {
   return (SINGLETON_ROLES as readonly string[]).includes(role)
 }
 
@@ -81,13 +81,6 @@ export function videoPoliciesOf(models: readonly ModelCapability[]): VideoModelP
   return policies
 }
 
-export function selectedVideoPolicy(
-  policies: readonly VideoModelPolicy[],
-  profileKey: string,
-): VideoModelPolicy | undefined {
-  return policies.find((policy) => policy.profile.profileKey === profileKey)
-}
-
 export function initialVideoDraft(policy: VideoModelPolicy): VideoFormDraft {
   const parameterValues = initialMemberValues(policy.profile.parameters)
   const initialRatio = String(parameterValues.aspectRatio ?? '')
@@ -121,15 +114,15 @@ export function nextVideoReferenceDraft(
   return { id, role, assetId: '' }
 }
 
-export function selectedVideoAsset(assets: readonly VideoAsset[], assetId: string): VideoAsset | undefined {
+function selectedVideoAsset(assets: readonly VideoAsset[], assetId: string): VideoAsset | undefined {
   return assets.find((asset) => asset.id === assetId)
 }
 
-export function normalizedVideoContentType(contentType: string): string {
+function normalizedVideoContentType(contentType: string): string {
   return contentType.split(';', 1)[0]!.trim().toLowerCase()
 }
 
-export function videoMediaCompatible(role: VideoReferenceRole, contentType: string): boolean {
+function videoMediaCompatible(role: VideoReferenceRole, contentType: string): boolean {
   const mediaType = normalizedVideoContentType(contentType)
   if (role === 'reference') {
     return mediaType.startsWith('image/') || mediaType.startsWith('video/') || mediaType.startsWith('audio/')

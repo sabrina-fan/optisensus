@@ -12,9 +12,9 @@ import {
 import { jmSend } from './jm-http-flow.mts'
 import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
 
-export type RemakeBlockerView = { code: string; message: string }
+type RemakeBlockerView = { code: string; message: string }
 
-export type RemakeVersionRefView = {
+type RemakeVersionRefView = {
   segmentIndex: number
   activeVersionId: string | null
   versionNumber: number | null
@@ -24,13 +24,13 @@ export type RemakeVersionRefView = {
   unchanged: boolean
 }
 
-export type RemakeStaleSegmentView = {
+type RemakeStaleSegmentView = {
   segmentIndex: number
   composedVersionNumber: number
   activeVersionNumber: number | null
 }
 
-export type RemakeCompositionView = {
+type RemakeCompositionView = {
   latestCompositionId: string | null
   latestVersionNumber: number | null
   latestStatus: 'current' | 'historical' | null
@@ -87,7 +87,7 @@ export type RemakePreviewView = {
   previewSignature: string
 }
 
-export type RemakeEnvelope = {
+type RemakeEnvelope = {
   status: string
   replayed?: boolean
   generation: unknown
@@ -95,14 +95,14 @@ export type RemakeEnvelope = {
   preview?: RemakePreviewView
 }
 
-export function remakePreviewPath(
+function remakePreviewPath(
   base: Pick<GenerationBase, 'group' | 'project' | 'task'>,
   segmentIndex: number,
 ): string {
   return `${generationPath(base as GenerationBase, '/remake-preview')}?segmentIndex=${segmentIndex}`
 }
 
-export function remakePath(base: Pick<GenerationBase, 'group' | 'project' | 'task'>): string {
+function remakePath(base: Pick<GenerationBase, 'group' | 'project' | 'task'>): string {
   return generationPath(base as GenerationBase, '/remake')
 }
 

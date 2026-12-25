@@ -37,11 +37,6 @@ export type AssetView = {
   currentVersion: AssetVersionView | null
 }
 
-export type AssetDetailView = AssetView & {
-  versions: AssetVersionView[]
-  reference: AssetReferenceView | null
-}
-
 export type UploadTicket = {
   uploadId: string
   status: string
@@ -55,7 +50,7 @@ export type UploadTicket = {
   uploadGrant: { url: string; method: string; expiresAt: string }
 }
 
-export function assetProjectsPath(group: SyntheticGroup, projectId: string): string {
+function assetProjectsPath(group: SyntheticGroup, projectId: string): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects/${projectId}`
 }
 
@@ -186,22 +181,6 @@ export async function completeAssetUpload(
   )
   assert.equal(response.status, request.expectedStatus ?? 201)
   return response
-}
-
-export function assetOf(response: ApiResponse, status = 200): AssetView {
-  assert.equal(response.status, status)
-  const body = response.body as { status?: string; asset?: AssetView }
-  assert.equal(body.status, 'ok')
-  assert.ok(body.asset, '响应应包含 asset')
-  return body.asset
-}
-
-export function versionOf(response: ApiResponse, status = 200): AssetVersionView {
-  assert.equal(response.status, status)
-  const body = response.body as { status?: string; version?: AssetVersionView }
-  assert.equal(body.status, 'ok')
-  assert.ok(body.version, '响应应包含 version')
-  return body.version
 }
 
 export function referenceOf(response: ApiResponse, status = 200): AssetReferenceView {

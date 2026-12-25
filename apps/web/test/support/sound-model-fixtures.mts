@@ -1,7 +1,7 @@
 import type { PreviewAssetSummary } from '../../lib/preview-model.ts'
 import type { SoundSnapshot } from '../../lib/sound-types.ts'
 
-export const audioAsset = {
+const audioAsset = {
   assetId: 'ast_audio',
   versionId: 'av_audio',
   fileName: 'chime.wav',

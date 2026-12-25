@@ -12,7 +12,7 @@ import {
   type StorageDriverOptions,
 } from '../src/index.mts'
 
-export const roots: string[] = []
+const roots: string[] = []
 
 export async function cleanupRoots(): Promise<void> {
   await Promise.all(

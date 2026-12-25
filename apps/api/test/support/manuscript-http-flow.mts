@@ -18,7 +18,7 @@ import type {
 export type ManuscriptTarget = EditorGroup
 export type ManuscriptUpload = EditorAssetUpload
 
-export function manuscriptPath(group: SyntheticGroup, projectId: string, suffix = ''): string {
+function manuscriptPath(group: SyntheticGroup, projectId: string, suffix = ''): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects/${projectId}/manuscripts${suffix}`
 }
 

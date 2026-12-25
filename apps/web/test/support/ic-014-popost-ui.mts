@@ -9,7 +9,7 @@ export async function capturePopostScreenshot(page: Page, name: string): Promise
   await page.screenshot({ path: resolve(IC014_EVIDENCE_DIR, name), fullPage: true })
 }
 
-export function popostPageUrl(runtime: PopostRuntime, workbench = 'ic'): string {
+function popostPageUrl(runtime: PopostRuntime, workbench = 'ic'): string {
   return (
     `${runtime.services.webBase}/workbench/${workbench}/projects/${runtime.projectId}` +
     `/popost?workspaceId=${encodeURIComponent(runtime.workspaceId)}`

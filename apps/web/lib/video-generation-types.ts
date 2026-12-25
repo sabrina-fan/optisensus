@@ -1,4 +1,4 @@
-import type { ModelCapability, ModelInvocation, ModelParameterField } from './model-settings-model.ts'
+import type { ModelCapability, ModelInvocation } from './model-settings-model.ts'
 
 export const VIDEO_REFERENCE_ROLES = [
   'reference',
@@ -56,8 +56,6 @@ export type VideoFormDraft = {
   count: number
   references: VideoReferenceDraft[]
 }
-
-export type VideoParameterFields = Record<string, ModelParameterField>
 
 export type VideoGenerationReference = {
   role: VideoReferenceRole

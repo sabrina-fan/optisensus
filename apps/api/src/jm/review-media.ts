@@ -9,7 +9,7 @@ import { buildSandboxEnv } from '../render/sandbox-policy.js'
 import { runSandboxCommand } from '../render/process.js'
 import { JmError } from './errors.js'
 
-export class JmMediaDecodeError extends Error {
+class JmMediaDecodeError extends Error {
   override readonly name = 'JmMediaDecodeError'
 }
 
@@ -30,7 +30,7 @@ function grantUrlOf(raw: string): URL {
   return url
 }
 
-export async function fetchGrantBytes(
+async function fetchGrantBytes(
   grant: { url: string; method: string; versionId: string },
   expected: { sha256: string; byteSize: number },
   expectedVersionId: string,

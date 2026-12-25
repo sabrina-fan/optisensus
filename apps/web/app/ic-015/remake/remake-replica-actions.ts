@@ -19,7 +19,7 @@ export type ReplicaCreateForm = {
   ocrProfileKey: string
 }
 
-export function replicaRequestKey(prefix: string): string {
+function replicaRequestKey(prefix: string): string {
   const rand =
     typeof globalThis.crypto?.randomUUID === 'function'
       ? globalThis.crypto.randomUUID().slice(0, 8)

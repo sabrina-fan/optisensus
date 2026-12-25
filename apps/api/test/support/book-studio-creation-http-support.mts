@@ -18,9 +18,9 @@ import { seedLProfile } from './mp-005-l-fixtures.mts'
 import { STUDIO_SCRIPT, syntheticSpeechWav } from './book-studio-fixture.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 
-export type CreationMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
+type CreationMode = 'smart' | 'random' | 'pick' | 'follow' | 'free'
 
-export type CreationModelView = {
+type CreationModelView = {
   profileKey: string
   purpose: string
   displayName: string
@@ -34,7 +34,7 @@ export type CreationModelView = {
   billing?: CreationBillingView
 }
 
-export type CreationBillingView = {
+type CreationBillingView = {
   taskKind: string
   operation: string
   model: string
@@ -91,14 +91,12 @@ export type CreationCatalogView = {
 import type { CreationBatchView } from './book-studio-creation-batch-http-types.mts'
 
 export type {
-  CreationBatchEnrollView,
   CreationBatchItemView,
   CreationBatchStatusView,
-  CreationBatchSummaryView,
   CreationBatchView,
 } from './book-studio-creation-batch-http-types.mts'
 
-export type CreationExportMeta = {
+type CreationExportMeta = {
   runId: string
   mode: CreationMode
   styleId: string
@@ -127,7 +125,7 @@ export type CreationExportMeta = {
   free?: Record<string, unknown>
 }
 
-export type CreationDraftView = Omit<StudioDraftView, 'exports'> & {
+type CreationDraftView = Omit<StudioDraftView, 'exports'> & {
   exports: (StudioExportView & { creation?: CreationExportMeta })[]
 }
 

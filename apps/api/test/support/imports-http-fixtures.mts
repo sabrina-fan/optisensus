@@ -13,7 +13,7 @@ import { icImageBytes, icManifest, sha256Hex } from './imports-archive-fixtures.
 import { buildZip } from './imports-zip-builder.mts'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 
-export type PreflightFinding = {
+type PreflightFinding = {
   code: string
   severity: string
   message: string
@@ -37,7 +37,7 @@ export type PreflightMediaReport = {
   platformDeduplicated: boolean
 }
 
-export type ImportReport = {
+type ImportReport = {
   source: { projectId: string; version: string; digest: string; name: string }
   project: { id: string; name: string; version: number }
   format: { kind: string; version: number | null }
@@ -100,11 +100,11 @@ export function importsPath(group: SyntheticGroup): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/imports`
 }
 
-export function projectsPathOf(group: SyntheticGroup): string {
+function projectsPathOf(group: SyntheticGroup): string {
   return `/v1/workbench/workspaces/${group.workspaceId}/workbenches/${group.workbench}/projects`
 }
 
-export function projectAssetsPathOf(group: SyntheticGroup, projectId: string): string {
+function projectAssetsPathOf(group: SyntheticGroup, projectId: string): string {
   return `${projectsPathOf(group)}/${projectId}/assets`
 }
 
@@ -213,7 +213,7 @@ export function assertImportResponseSafe(response: ApiResponse, forbidden: reado
   }
 }
 
-export function mediaWhere(
+function mediaWhere(
   item: ImportView,
   predicate: (media: PreflightMediaReport) => boolean,
 ): PreflightMediaReport {

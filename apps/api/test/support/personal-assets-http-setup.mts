@@ -25,7 +25,7 @@ export type IcWorkspace = {
   namespace: string
 }
 
-export type PersonalAssetFileView = {
+type PersonalAssetFileView = {
   assetVersionId: string
   fileName: string
   contentType: string
@@ -36,7 +36,7 @@ export type PersonalAssetFileView = {
   durationMs: number | null
 }
 
-export type PersonalAssetReferenceView = {
+type PersonalAssetReferenceView = {
   id: string
   entryId: string
   target: string
@@ -74,19 +74,6 @@ export type PersonalAssetListBody = {
   receipt: PersonalAssetReceipt
   count: number
   total: number
-}
-
-export type PersonalAssetMutationBody = {
-  status: string
-  entry?: PersonalAssetEntryView
-  entries?: PersonalAssetEntryView[]
-  receipt?: PersonalAssetReceipt
-  imported?: { count: number; entryIds: string[]; fileCount: number }
-  deleted?: { entryId: string; removed: boolean }
-  outbox?: { drained: number; pending: number }
-  edited?: string[]
-  removed?: string[]
-  missing?: Record<string, boolean>
 }
 
 export function sha256Hex(bytes: Buffer | string): string {

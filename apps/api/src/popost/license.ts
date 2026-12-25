@@ -3,7 +3,7 @@ import type { PopostEngineId } from './types.ts'
 
 export type PopostEnv = Readonly<Record<string, string | undefined>>
 
-export const POPOST_APPROVAL_ENV = 'OPTISENSUS_POPOST_APPROVAL'
+const POPOST_APPROVAL_ENV = 'OPTISENSUS_POPOST_APPROVAL'
 export const POPOST_ENGINES: readonly { id: PopostEngineId; label: string }[] = [
   { id: 'self', label: '自研场景引擎（对外多租户默认）' },
   { id: 'internal-popost', label: 'Popost 内部许可适配（仅单组织内部）' },
@@ -18,7 +18,7 @@ const SELF_BASIS = '自研洁净室场景渲染引擎，不引入未获许可的
 const INTERNAL_BLOCKED_BASIS = 'Popost 仅限单组织内部使用，需独立许可批准放行'
 const INTERNAL_EVIDENCE = 'ENG-RIGHTS#popost'
 
-export type PopostInternalApproval = {
+type PopostInternalApproval = {
   approved: boolean
   basis: string
   evidenceRef: string

@@ -36,9 +36,9 @@ import {
   webEntry,
 } from './identity-fixtures.mts'
 
-export { generateProxyBytes, generateReplacementPng, type ProxyBytesOptions } from './editor-web-media.mts'
+export { generateProxyBytes, generateReplacementPng } from './editor-web-media.mts'
 
-export type Started = { process: RunningProcess; base: string }
+type Started = { process: RunningProcess; base: string }
 export type UploadedAsset = { assetId: string; versionId: string; sha256: string }
 export type EditorRuntime = {
   api: Started

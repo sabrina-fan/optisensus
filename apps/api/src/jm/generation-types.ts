@@ -1,9 +1,9 @@
 import type { JmJsonObject } from './json-types.ts'
 
-export const JM_GENERATION_MODES = ['generate', 'replace'] as const
+const JM_GENERATION_MODES = ['generate', 'replace'] as const
 export type JmGenerationMode = (typeof JM_GENERATION_MODES)[number]
 
-export const JM_GENERATION_ATTEMPT_STATUSES = [
+const JM_GENERATION_ATTEMPT_STATUSES = [
   'submitting',
   'pending',
   'running',
@@ -16,16 +16,16 @@ export const JM_GENERATION_ATTEMPT_STATUSES = [
 ] as const
 export type JmGenerationAttemptStatus = (typeof JM_GENERATION_ATTEMPT_STATUSES)[number]
 
-export const JM_GENERATION_REFERENCE_ROLES = [
+const JM_GENERATION_REFERENCE_ROLES = [
   'reference',
   'first_frame',
   'last_frame',
   'video_reference',
   'audio_reference',
 ] as const
-export type JmGenerationReferenceRole = (typeof JM_GENERATION_REFERENCE_ROLES)[number]
+type JmGenerationReferenceRole = (typeof JM_GENERATION_REFERENCE_ROLES)[number]
 
-export type JmGenerationReferenceLabel =
+type JmGenerationReferenceLabel =
   | 'person'
   | 'voice'
   | 'tail_frame'
@@ -70,7 +70,7 @@ export type JmGenerationArtifact = {
   durationMs: number | null
 }
 
-export type JmGenerationOrigin = {
+type JmGenerationOrigin = {
   ownerNamespace: string
   actorId: string
   projectId: string
@@ -127,10 +127,6 @@ export function isGenerationActive(status: JmGenerationAttemptStatus): boolean {
   return status === 'submitting' || status === 'pending' || status === 'running' || status === 'uncertain'
 }
 
-export function isGenerationStoppable(status: JmGenerationAttemptStatus): boolean {
-  return isGenerationActive(status)
-}
-
 const MAX_RECORDS = 200
 
 export function appendGenerationRecord(
@@ -151,14 +147,6 @@ export function replaceGenerationRecord(
     ...state,
     records: state.records.map((item) => (item.attemptId === record.attemptId ? record : item)),
   }
-}
-
-export function currentGenerationRecord(
-  state: JmGenerationState,
-  segmentIndex: number,
-): JmGenerationRecord | null {
-  const records = state.records.filter((item) => item.segmentIndex === segmentIndex)
-  return records.at(-1) ?? null
 }
 
 export function activeGenerationRecord(

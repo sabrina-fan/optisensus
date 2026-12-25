@@ -11,9 +11,6 @@ import { useVideoSession } from './use-video-session.ts'
 import { useVideoSubmit } from './use-video-submit.ts'
 import { useVideoTaskStore } from './use-video-task-store.ts'
 
-export { VIDEO_POLL_INTERVAL_MS } from './video-workspace-types.ts'
-export type { VideoPreview } from './video-workspace-types.ts'
-
 export function useVideoWorkspace(
   workspaceId: string,
   projectId: string,

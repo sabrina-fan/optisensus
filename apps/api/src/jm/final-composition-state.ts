@@ -9,7 +9,7 @@ import type {
 } from './segment-types.ts'
 import type { JmTaskRecord } from './types.ts'
 
-export type FinalCompositionsSegmentView = {
+type FinalCompositionsSegmentView = {
   index: number
   activeVersionId: string | null
   versionNumber: number | null

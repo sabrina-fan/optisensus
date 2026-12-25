@@ -19,15 +19,15 @@ function projectJmBase(services: NarrationWebServices): string {
   return `/v1/workbench/workspaces/${encodeURIComponent(services.workspaceId)}/workbenches/jm/projects/${encodeURIComponent(services.projectId)}/jm`
 }
 
-export function tourTaskApiPath(services: NarrationWebServices, taskId: string): string {
+function tourTaskApiPath(services: NarrationWebServices, taskId: string): string {
   return `${projectJmBase(services)}/tasks/${encodeURIComponent(taskId)}`
 }
 
-export function tourApiPath(services: NarrationWebServices, taskId: string): string {
+function tourApiPath(services: NarrationWebServices, taskId: string): string {
   return `${tourTaskApiPath(services, taskId)}/tour`
 }
 
-export function tourHistoryApiPath(services: NarrationWebServices, taskId: string): string {
+function tourHistoryApiPath(services: NarrationWebServices, taskId: string): string {
   return `${tourApiPath(services, taskId)}/history`
 }
 
@@ -54,24 +54,6 @@ export async function getTourDetailApi(services: NarrationWebServices, taskId: s
 
 export async function getTourHistoryApi(services: NarrationWebServices, taskId: string): Promise<ApiResult> {
   return ownerRequest(services, 'GET', tourHistoryApiPath(services, taskId))
-}
-
-export async function saveTourPlanApi(
-  services: NarrationWebServices,
-  taskId: string,
-  body: Record<string, unknown>,
-): Promise<ApiResult> {
-  return ownerRequest(services, 'PUT', tourApiPath(services, taskId), body)
-}
-
-export async function optimizeTourApi(
-  services: NarrationWebServices,
-  taskId: string,
-  expectedVersion: number,
-): Promise<ApiResult> {
-  return ownerRequest(services, 'POST', `${tourApiPath(services, taskId)}/optimize`, {
-    expectedVersion,
-  })
 }
 
 export async function freezeSegmentViaApi(
@@ -102,11 +84,6 @@ export async function reloadAndOpenTourTask(
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
   await detailLoaded
   await expect(page.getByTestId('tour-plan-panel')).toBeVisible()
-}
-
-export function copyText(record: Record<string, unknown>, key: string): string {
-  const value = record[key]
-  return typeof value === 'string' ? value : ''
 }
 
 export function listOf(record: Record<string, unknown>, key: string): number[] {

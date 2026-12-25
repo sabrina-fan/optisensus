@@ -3,7 +3,7 @@ import type { JmSegmentVersionRecord } from './jm/segment-types.js'
 import type { JmTailFrameState, JmTaskRecord } from './jm/types.js'
 import type { JmProjectScope } from './jm-store-scope.js'
 
-export type JmTaskGenerationActivationInput = {
+type JmTaskGenerationActivationInput = {
   attemptId: string
   taskId: string
   scope: JmProjectScope

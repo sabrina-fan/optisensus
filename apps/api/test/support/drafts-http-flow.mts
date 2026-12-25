@@ -4,7 +4,7 @@ import type { AssetTestContext } from './assets-http-scenarios.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
 import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 
-export type DraftReferenceView = {
+type DraftReferenceView = {
   referenceId: string
   assetId: string
   versionId: string
@@ -14,7 +14,7 @@ export type DraftReferenceView = {
   message: string
 }
 
-export type DraftVersionHistory = {
+type DraftVersionHistory = {
   version: number
   title: string
   text: string
@@ -55,8 +55,6 @@ export type DraftView = {
   createdAt: string
   updatedAt: string
 }
-
-export type DraftSummaryView = Omit<DraftView, 'references' | 'versions' | 'renderRequests' | 'createdAt'>
 
 export type DraftGrantResult = {
   status: number

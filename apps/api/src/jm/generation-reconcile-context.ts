@@ -50,10 +50,6 @@ export function originalContextOf(
   }
 }
 
-export function taskFallbackContext(task: JmTaskRecord): JmProjectContext {
-  return taskContextOf(task)
-}
-
 export function invocationMatches(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
   if (invocation.purpose !== JM_MODEL_PURPOSE) return false
   if (invocation.profileKey !== record.profileKey) return false

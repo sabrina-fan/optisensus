@@ -120,7 +120,7 @@ export async function freeSelectionFor(
   return { model, billing }
 }
 
-export function confirmationDigestOf(input: {
+function confirmationDigestOf(input: {
   bookId: string
   draftId: string
   request: CreationRequest
@@ -140,7 +140,7 @@ export function confirmationDigestOf(input: {
   )
 }
 
-export function confirmationRecordOf(digest: string, now: Date): Record<string, unknown> {
+function confirmationRecordOf(digest: string, now: Date): Record<string, unknown> {
   return {
     id: `bcf_${randomHexId()}`,
     digest,

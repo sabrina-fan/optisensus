@@ -73,10 +73,7 @@ function parseArtifact(value: unknown, expectedIndex: number): ImageCreationArti
   return { ...identity, ...numbers }
 }
 
-export function parseImageArtifacts(
-  value: unknown,
-  expectedCount: number,
-): ImageCreationArtifact[] | undefined {
+function parseImageArtifacts(value: unknown, expectedCount: number): ImageCreationArtifact[] | undefined {
   if (!Array.isArray(value) || value.length !== expectedCount) return undefined
   const artifacts: ImageCreationArtifact[] = []
   const versions = new Set<string>()
@@ -117,7 +114,7 @@ function parseRegistration(
   return { index: artifact.index, ...fields, ...version }
 }
 
-export function parseImageRegistrations(
+function parseImageRegistrations(
   value: unknown,
   artifacts: readonly ImageCreationArtifact[],
 ): ImageCreationRegistered[] | undefined {

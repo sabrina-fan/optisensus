@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,10 +35,6 @@ export type StudioShared = {
   readonly jobGreen: string
   readonly jobDelayedV1: string
   readonly jobV2: string
-}
-
-function sha256(bytes: Buffer): string {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 export async function createStudioFixtures(): Promise<StudioFixtures> {
@@ -192,5 +187,3 @@ export function usagesOf(summary: Record<string, unknown>): Record<string, numbe
   }
   return result
 }
-
-export { sha256 }

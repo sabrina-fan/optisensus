@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 
-export const permissionInitialPassword = 'initial-Perm-2026!'
+const permissionInitialPassword = 'initial-Perm-2026!'
 export const permissionChangedPassword = 'changed-Perm-2026!'
 
 export type ActiveAccount = {
@@ -18,7 +18,7 @@ export type ProjectView = {
   canWrite: boolean
 }
 
-export type WorkbenchEntry = {
+type WorkbenchEntry = {
   workbench: string
   label: string
   canWrite: boolean

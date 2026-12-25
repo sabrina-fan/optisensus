@@ -26,7 +26,7 @@ function versionSummary(record: RemakePlanVersionRecord) {
   }
 }
 
-export function versionView(record: RemakePlanVersionRecord) {
+function versionView(record: RemakePlanVersionRecord) {
   return {
     ...versionSummary(record),
     snapshot: record.snapshot,

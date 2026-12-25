@@ -16,7 +16,7 @@ export { parseGenerationConfigInput, validateGenerationShape } from './mp-005-si
 
 const SINGLETONS: readonly SimGenerationRole[] = ['first_frame', 'last_frame', 'mask']
 
-export const GENERATION_USAGE: SimUsage = {
+const GENERATION_USAGE: SimUsage = {
   inputTokens: 50,
   outputTokens: 20,
   totalTokens: 70,

@@ -23,7 +23,7 @@ import {
 import { pairBatchFiles } from './books/batch-pairing.js'
 import { syncConfirmedFreeBatch, syncFailedFreeBatch } from './book-creation-batch-sync.js'
 import { normalizeCreationRequest } from './books/creation-request.js'
-import type { CreationPlan, CreationRunRecord } from './books/creation-types.js'
+import type { CreationRunRecord } from './books/creation-types.js'
 import { bookScopeOf } from './book-http-support.js'
 import type { BookStudioRoute, BookStudioRuntime, LoadedStudio, ServiceScope } from './book-studio-runtime.js'
 
@@ -195,8 +195,6 @@ export async function creationConfirmOperation(
     }
   })
 }
-
-export type { CreationPlan }
 
 export async function creationBatchPairOperation(
   runtime: BookStudioRuntime,

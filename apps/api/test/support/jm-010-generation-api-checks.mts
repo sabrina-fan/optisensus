@@ -41,7 +41,7 @@ export function modelsOf(
   return env.modelsSimulator
 }
 
-export function mediaOf(env: ApiHttpTestEnvironment): NonNullable<ApiHttpTestEnvironment['simulator']> {
+function mediaOf(env: ApiHttpTestEnvironment): NonNullable<ApiHttpTestEnvironment['simulator']> {
   assert.ok(env.simulator, '测试环境缺少媒体模拟器')
   return env.simulator
 }

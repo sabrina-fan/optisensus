@@ -45,7 +45,7 @@ export function adminProfileView(state: SimulatorState, profile: SimProfile) {
   }
 }
 
-export function adminVersionView(state: SimulatorState, version: SimVersion) {
+function adminVersionView(state: SimulatorState, version: SimVersion) {
   return {
     version: version.version,
     action: version.action,

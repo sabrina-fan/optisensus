@@ -29,8 +29,8 @@ import { blockExternal } from './identity-web-support.mts'
 
 export const IC008_OWNER_EMAIL = 'web-ic-008-owner@example.test'
 export const IC008_VIEWER_EMAIL = 'web-ic-008-viewer@example.test'
-export const IC008_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-008')
-export const IC008_CUTS_PATH = resolve(root, 'apps/web/public/ic-013/fixtures/cuts.mp4')
+const IC008_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-008')
+const IC008_CUTS_PATH = resolve(root, 'apps/web/public/ic-013/fixtures/cuts.mp4')
 
 export const IC008_MODELS = {
   full: 'video-ic',
@@ -117,7 +117,7 @@ const FULL_CAPABILITIES = [
   'generation.max_count.2',
 ]
 
-export function seedIc008Profiles(simulator: Mp005Simulator, namespace: string): void {
+function seedIc008Profiles(simulator: Mp005Simulator, namespace: string): void {
   seedLProfiles(simulator, namespace)
   seedLProfile(simulator, namespace, {
     profileKey: IC008_MODELS.full,
@@ -272,7 +272,7 @@ export async function blockLocal(page: Page, runtime: VideoRuntime): Promise<voi
   ])
 }
 
-export function videoPageUrl(runtime: VideoRuntime): string {
+function videoPageUrl(runtime: VideoRuntime): string {
   return (
     `${runtime.services.webBase}/workbench/ic/projects/` +
     `${encodeURIComponent(runtime.projectId)}/video?workspaceId=${encodeURIComponent(runtime.workspaceId)}`

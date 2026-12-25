@@ -16,7 +16,7 @@ import type { TemplateVersionView } from './template-http-client.mts'
 
 export type EditApprovalTarget = { group: SyntheticGroup; project: ProjectIdentity }
 
-export type PlaybackView = {
+type PlaybackView = {
   url: string
   method: string
   expiresAt: string
@@ -38,7 +38,7 @@ export type LayoutCandidateView = {
   variant: number
 }
 
-export type FrameCandidateView = {
+type FrameCandidateView = {
   kind: 'frame'
   id: string
   index: number
@@ -56,7 +56,7 @@ export type FrameCandidateView = {
   playback?: PlaybackView
 }
 
-export type EditCandidateView = LayoutCandidateView | FrameCandidateView
+type EditCandidateView = LayoutCandidateView | FrameCandidateView
 
 export type EditArtifactView = {
   renderId: string
@@ -80,7 +80,7 @@ export type EditArtifactView = {
   playback?: PlaybackView
 }
 
-export type EditApprovalRecordView = {
+type EditApprovalRecordView = {
   id: string
   stage: 'screenshots' | 'sample'
   decision: 'approved' | 'rejected'
@@ -98,7 +98,7 @@ export type EditApprovalRecordView = {
   invalidatedAtVersion: number | null
 }
 
-export type EditEventView = {
+type EditEventView = {
   eventId: string
   flowVersion: number
   stage: 'flow' | 'screenshots' | 'sample' | 'final'
@@ -205,7 +205,7 @@ export type EditApprovalFixture = {
   proposalId: string
 }
 
-export function editApprovalPath(
+function editApprovalPath(
   group: Pick<SyntheticGroup, 'workspaceId' | 'workbench'>,
   projectId: string,
   suffix = '',
@@ -254,7 +254,7 @@ export function optionsOf(response: ApiResponse): EditApprovalOptions {
   return bodyOf(response, 200).options as EditApprovalOptions
 }
 
-export async function createEditTarget(ctx: PermissionContext, label: string): Promise<EditApprovalTarget> {
+async function createEditTarget(ctx: PermissionContext, label: string): Promise<EditApprovalTarget> {
   const target = await createAnimationTarget(ctx, label)
   return { group: target.group, project: target.project }
 }

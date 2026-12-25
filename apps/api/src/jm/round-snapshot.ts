@@ -47,7 +47,7 @@ function activeVersionRows(versions: readonly JmSegmentVersionRecord[]) {
     }))
 }
 
-export function roundStatusOf(task: JmTaskRecord): string {
+function roundStatusOf(task: JmTaskRecord): string {
   const allComplete =
     task.segments.length > 0 &&
     task.segments.every((segment) => {
@@ -58,7 +58,7 @@ export function roundStatusOf(task: JmTaskRecord): string {
   return allComplete ? 'complete' : 'draft'
 }
 
-export function roundAuthorizedOf(task: JmTaskRecord): boolean {
+function roundAuthorizedOf(task: JmTaskRecord): boolean {
   return task.spent > 0 || task.budgetRequests.length > 0
 }
 

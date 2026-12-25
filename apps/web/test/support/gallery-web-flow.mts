@@ -6,7 +6,7 @@ import { root } from './identity-fixtures.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
 import type { WebServices } from './identity-web-services.mts'
 
-export const galleryEvidenceDir = resolve(root, '.scratch/delivery/evidence/cy-009')
+const galleryEvidenceDir = resolve(root, '.scratch/delivery/evidence/cy-009')
 
 export function entryCard(page: Page, entryId: string): Locator {
   return page.locator(`[data-testid="gallery-entry"][data-entry-id="${entryId}"]`)

@@ -8,7 +8,7 @@ import type {
   EditorPauseTrimEvidence,
 } from '../../src/editor/types.ts'
 
-export function sourceAsset(): EditorAssetRef {
+function sourceAsset(): EditorAssetRef {
   return {
     assetId: 'ast_source',
     versionId: 'av_source_1',
@@ -21,7 +21,7 @@ export function sourceAsset(): EditorAssetRef {
   }
 }
 
-export function imageAsset(): EditorAssetRef {
+function imageAsset(): EditorAssetRef {
   return {
     assetId: 'ast_grid',
     versionId: 'av_grid_1',

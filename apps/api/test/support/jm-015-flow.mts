@@ -13,8 +13,8 @@ import { createNamedProject, createSyntheticGroup } from './projects-http-flow.m
 import type { JmTaskView } from './jm-http-types.mts'
 import { getPrompts, savePrompts } from './jm-006-http-fixtures.mts'
 
-export const LINE_A = '今天天气很好，我们一起去公园散步。'
-export const LINE_B = '沿湖边慢慢走，回程从木桥旁边经过。'
+const LINE_A = '今天天气很好，我们一起去公园散步。'
+const LINE_B = '沿湖边慢慢走，回程从木桥旁边经过。'
 
 export type Jm015Base = {
   ctx: PermissionContext
@@ -107,7 +107,7 @@ export async function applyLibraryTo(base: Jm015Base, taskId: string): Promise<L
   return { task: applied, libraryId: library.id, libraryName: library.name }
 }
 
-export function draftPath(base: Jm015Base, taskId: string): string {
+function draftPath(base: Jm015Base, taskId: string): string {
   return taskPathOf(base, taskId, '/draft')
 }
 

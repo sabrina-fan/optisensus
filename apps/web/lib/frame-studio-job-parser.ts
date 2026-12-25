@@ -303,7 +303,3 @@ export function parseStudioJobs(payload: unknown): StudioJobView[] | undefined {
   }
   return jobs
 }
-
-export function parseStudioJobResult(value: unknown): { job: StudioJobView } | undefined {
-  return parseStudioJobEnvelope(value)
-}

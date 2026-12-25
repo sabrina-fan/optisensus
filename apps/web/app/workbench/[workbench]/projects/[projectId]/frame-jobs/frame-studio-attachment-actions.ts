@@ -26,7 +26,7 @@ import {
 } from './frame-studio-workspace-model.ts'
 import type { StudioAttachmentStateValue } from './frame-studio-workspace-state.ts'
 
-export type AttachmentActionContext = {
+type AttachmentActionContext = {
   readonly state: StudioAttachmentStateValue
   readonly setNoticeSafe: (message: string) => void
 }
@@ -51,12 +51,12 @@ type StaticFileContext = {
   readonly mapping: FrameMapping | null
 }
 
-export function updateAttachments(ctx: AttachmentActionContext, next: StudioAttachmentState): void {
+function updateAttachments(ctx: AttachmentActionContext, next: StudioAttachmentState): void {
   ctx.state.attachmentStateRef.current = next
   ctx.state.setAttachmentState(next)
 }
 
-export function revokeAttachmentPreview(ctx: AttachmentActionContext, id: string): void {
+function revokeAttachmentPreview(ctx: AttachmentActionContext, id: string): void {
   const url = ctx.state.previewUrlsRef.current[id]
   if (!url) return
   if (url.startsWith('blob:')) URL.revokeObjectURL(url)
@@ -66,7 +66,7 @@ export function revokeAttachmentPreview(ctx: AttachmentActionContext, id: string
   ctx.state.setAttachmentPreviews(next)
 }
 
-export function dropCurrentAttachment(ctx: AttachmentActionContext, message?: string): boolean {
+function dropCurrentAttachment(ctx: AttachmentActionContext, message?: string): boolean {
   const current = ctx.state.attachmentStateRef.current.items.find((entry) => entry.kind === 'current')
   ctx.state.currentAttachmentPointRef.current = null
   if (!current) return false
@@ -77,7 +77,7 @@ export function dropCurrentAttachment(ctx: AttachmentActionContext, message?: st
   return true
 }
 
-export function clearAttachmentPreviews(ctx: AttachmentActionContext): void {
+function clearAttachmentPreviews(ctx: AttachmentActionContext): void {
   for (const url of Object.values(ctx.state.previewUrlsRef.current)) {
     if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   }
@@ -86,7 +86,7 @@ export function clearAttachmentPreviews(ctx: AttachmentActionContext): void {
   ctx.state.currentAttachmentPointRef.current = null
 }
 
-export function removeAttachmentById(ctx: AttachmentActionContext, id: string): void {
+function removeAttachmentById(ctx: AttachmentActionContext, id: string): void {
   const result = removeAttachment(ctx.state.attachmentStateRef.current, id)
   const removedLabel = result.removed
     ? `已移除附件序 ${result.removed.sequence}，并同步删除标记`
@@ -169,7 +169,7 @@ function commitStaticFile(
   ctx.setNoticeSafe(`已添加静态附图：${attempted.item.label} · ${attempted.item.marker}`)
 }
 
-export async function addStaticFiles(
+async function addStaticFiles(
   ctx: AttachmentActionContext,
   files: readonly File[],
   currentSource: SourceSelection | null,
@@ -221,7 +221,7 @@ function clipboardFilesOf(event: ClipboardEvent<HTMLDivElement>): File[] {
   return files
 }
 
-export function handlePaste(
+function handlePaste(
   ctx: AttachmentActionContext,
   event: ClipboardEvent<HTMLDivElement>,
   currentSource: SourceSelection | null,
@@ -254,7 +254,7 @@ function captureInputOf(input: StaticFileContext): CapturedCurrentInput | null {
   }
 }
 
-export async function attachCurrent(ctx: AttachmentActionContext, input: StaticFileContext): Promise<void> {
+async function attachCurrent(ctx: AttachmentActionContext, input: StaticFileContext): Promise<void> {
   const captured = captureInputOf(input)
   if (!captured) return
   if (ctx.state.attachmentBusyRef.current) return

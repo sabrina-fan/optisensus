@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,7 +17,7 @@ function rootDir(): string {
   return configured && configured.length > 0 ? configured : join(tmpdir(), 'optisensus-creation-cas')
 }
 
-export function workRootDir(): string {
+function workRootDir(): string {
   const configured = process.env.OPTISENSUS_CREATION_WORK_ROOT
   return configured && configured.length > 0 ? configured : join(tmpdir(), 'optisensus-creation-work')
 }
@@ -203,10 +203,6 @@ async function countFiles(dir: string): Promise<number> {
     }
   }
   return total
-}
-
-export async function casCleanupTemp(): Promise<void> {
-  await rm(join(rootDir(), 'tmp'), { recursive: true, force: true }).catch(() => undefined)
 }
 
 export async function creationWorkStatus(): Promise<{

@@ -57,7 +57,7 @@ export type JmFinalCompositionRecord = {
   updatedAt: string
 }
 
-export type JmFinalCompositionStoreScope = {
+type JmFinalCompositionStoreScope = {
   workspaceId: string
   ownerNamespace: string
   workbench: JmWorkbench

@@ -39,7 +39,7 @@ function assertMediaSummaries(canvas: RoundTripCanvas): void {
   )
 }
 
-export function assertRoundTripDocument(canvas: RoundTripCanvas): void {
+function assertRoundTripDocument(canvas: RoundTripCanvas): void {
   assert.equal(canvas.document.nodes.length, 6)
   assert.equal(canvas.document.edges.length, 2)
   assert.equal(canvas.document.media.length, 4)

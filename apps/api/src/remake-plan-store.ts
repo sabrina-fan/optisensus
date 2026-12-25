@@ -26,7 +26,7 @@ import type {
 
 type Row = Record<string, unknown>
 
-export type AnalysisPatch = {
+type AnalysisPatch = {
   readonly analysisStatus: RemakePlanAnalysisStatus
   readonly activeAnalysisId?: string | null
   readonly analysis?: RemakeAnalysisSummary | null
@@ -34,7 +34,7 @@ export type AnalysisPatch = {
   readonly bumpGeneration?: boolean
 }
 
-export type RunCompletionPatch = {
+type RunCompletionPatch = {
   readonly status: 'succeeded' | 'failed'
   readonly outputVersionId?: string | null
   readonly outputSha256?: string | null

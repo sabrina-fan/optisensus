@@ -25,7 +25,7 @@ export function wavBytes(frequency: number, seconds: number, rate = 16000): Buff
   return Buffer.concat([header, data])
 }
 
-export function timelineOf(text: string): Record<string, unknown> {
+function timelineOf(text: string): Record<string, unknown> {
   const simplified = text
   const normalized = simplified.replace(/[^\u4e00-\u9fff]/gu, '')
   return {
@@ -59,7 +59,7 @@ type EvidenceInput = {
   silence?: { noiseDb?: number; minDurationMs?: number; intervals?: { beginMs: number; endMs: number }[] }
 }
 
-export function analysisEvidence(input: EvidenceInput): Record<string, unknown> {
+function analysisEvidence(input: EvidenceInput): Record<string, unknown> {
   const durationMs = input.durationMs
   const silenceIntervals = input.silence?.intervals ?? []
   const silenceTotal = silenceIntervals.reduce((sum, item) => sum + item.endMs - item.beginMs, 0)

@@ -1,9 +1,9 @@
-export type AnnotationAttachmentKind = 'frame_job' | 'player_capture' | 'static'
+type AnnotationAttachmentKind = 'frame_job' | 'player_capture' | 'static'
 export type ConflictResolution = 'switch_to_current' | 'keep_historical'
 export type RevisionAction = 'initial' | 'patch_apply' | 'undo'
 export type PatchStatus = 'preview' | 'applied' | 'rejected' | 'superseded'
 
-export type RevisionAttachment = {
+type RevisionAttachment = {
   id: string
   kind: AnnotationAttachmentKind
   frameJobId?: string
@@ -51,12 +51,12 @@ export type RevisionDiffEntry = {
   after: string
 }
 
-export type RevisionPatchOperation =
+type RevisionPatchOperation =
   | { op: 'set_title'; value: string }
   | { op: 'set_timeline'; width?: number; height?: number; fps?: number; frames?: number }
   | { op: 'replace_asset'; assetId: string; versionId: string }
 
-export type RevisionModelTrace = {
+type RevisionModelTrace = {
   status: string
   invocationId: string
   purpose: string
@@ -113,7 +113,7 @@ export type RevisionPatch = {
   decidedAt: string | null
 }
 
-export type RevisionRenderSummary = {
+type RevisionRenderSummary = {
   renderId: string
   snapshotId: string
   mode: 'preview' | 'final'
@@ -132,7 +132,7 @@ export type RevisionRenderSummary = {
   playbackUrl: string | null
 }
 
-export type RevisionApprovalSummary = {
+type RevisionApprovalSummary = {
   id: string
   stage: 'screenshots' | 'sample'
   decision: 'approved' | 'rejected'
@@ -146,7 +146,7 @@ export type RevisionApprovalSummary = {
   invalidatedAtVersion: number | null
 }
 
-export type RevisionEntry = {
+type RevisionEntry = {
   id: string
   revision: number
   parentRevision: number | null
@@ -202,7 +202,7 @@ export type CompletedFrameJobSummary = {
   previewUrl: string | null
 }
 
-export type RevisionAssetOption = {
+type RevisionAssetOption = {
   assetId: string
   versionId: string
   name: string
@@ -213,14 +213,14 @@ export type RevisionAssetOption = {
   versionNumber: number
 }
 
-export type RevisionTemplateOption = {
+type RevisionTemplateOption = {
   templateId: string
   name: string
   latestVersion: number
   status: string
 }
 
-export type RevisionModelOption = {
+type RevisionModelOption = {
   profileKey: string
   displayName: string
   purpose: string

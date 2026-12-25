@@ -17,7 +17,7 @@ import { sha256Hex, uploadNewAsset, type UploadedAsset } from './assets-http-flo
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
 import type { WorkspaceRole } from '../../src/access-policy.ts'
 
-export const REFERENCE_PROBE: ProbeFixture = {
+const REFERENCE_PROBE: ProbeFixture = {
   width: 1280,
   height: 720,
   codedWidth: 1280,
@@ -61,7 +61,7 @@ export function referenceContext(env: ApiHttpTestEnvironment): PermissionContext
   }
 }
 
-export function referencePath(
+function referencePath(
   group: SyntheticGroup,
   projectId: string,
   suffix = '',
@@ -97,14 +97,14 @@ export function referenceRequestWithCookie(
   })
 }
 
-export function syntheticJpeg(seed: number, length = 96): Buffer {
+function syntheticJpeg(seed: number, length = 96): Buffer {
   const bytes = Buffer.alloc(length, (seed * 11) % 251)
   Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).copy(bytes, 0)
   bytes.writeUInt32BE(seed >>> 0, length - 4)
   return bytes
 }
 
-export function configureVideoFrame(
+function configureVideoFrame(
   env: ApiHttpTestEnvironment,
   asset: UploadedAsset,
   seed: number,

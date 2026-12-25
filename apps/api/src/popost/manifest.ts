@@ -2,7 +2,7 @@ import type { SandboxPlan } from '../render/sandbox-policy.ts'
 import type { SceneCapture } from './scene-capture.ts'
 import type { PopostEngineAccess, PopostEngineNotice } from './license.ts'
 import { POPOST_TEMPLATE } from './snapshot.ts'
-import type { PopostFormat, PopostRenderKind, PopostSpec } from './types.ts'
+import type { PopostRenderKind, PopostSpec } from './types.ts'
 import type { VisualPlan } from './visual-plan.ts'
 import type { VoicePlan } from './voice-plan.ts'
 
@@ -128,8 +128,4 @@ export function buildManifest(input: ManifestInput): Record<string, unknown> {
     checks: checksOf(),
     output: input.output,
   }
-}
-
-export function manifestFormatOf(format: PopostFormat): string {
-  return format === 'video' ? 'video' : 'graphic'
 }

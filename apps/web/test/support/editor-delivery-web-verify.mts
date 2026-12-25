@@ -60,7 +60,7 @@ export type ExportApi = {
 
 export type DownloadedFile = { fileName: string; bytes: Buffer }
 
-export function sha256Hex(bytes: Buffer): string {
+function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 

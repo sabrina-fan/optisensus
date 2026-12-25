@@ -23,8 +23,6 @@ export type {
   StudioClientError,
   StudioDisplay,
   StudioJobEvent,
-  StudioJobOutput,
-  StudioJobReservation,
   StudioJobView,
   StudioPreviewFetch,
   StudioPreviewLink,
@@ -38,13 +36,8 @@ export type {
 } from './frame-studio-api-types.ts'
 export { parseStudioAssets, parseCompletedUpload, parseStudioUpload } from './frame-studio-asset-parsers.ts'
 export { parseStudioReadiness } from './frame-studio-readiness-parsers.ts'
-export { parsePreviewLink, parseRevoke, parseStudioEvents } from './frame-studio-preview-parsers.ts'
-export {
-  parseStudioJob,
-  parseStudioJobEnvelope,
-  parseStudioJobResult,
-  parseStudioJobs,
-} from './frame-studio-job-parser.ts'
+export { parsePreviewLink, parseStudioEvents } from './frame-studio-preview-parsers.ts'
+export { parseStudioJob } from './frame-studio-job-parser.ts'
 
 function clientError(
   response: Response,

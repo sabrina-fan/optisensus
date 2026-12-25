@@ -146,7 +146,3 @@ export function measurementsOf(response: ApiResponse): JmPaceMeasurementView[] {
   assert.ok(Array.isArray(body.measurements))
   return body.measurements
 }
-
-export function segmentRows(task: JmTaskView): Record<string, unknown>[] {
-  return task.segments
-}

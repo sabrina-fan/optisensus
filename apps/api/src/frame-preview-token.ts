@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-export const MAX_PREVIEW_LINK_TTL_SECONDS = 60
-export const DEFAULT_PREVIEW_LINK_TTL_SECONDS = 30
+const MAX_PREVIEW_LINK_TTL_SECONDS = 60
+const DEFAULT_PREVIEW_LINK_TTL_SECONDS = 30
 
 export type PreviewTokenPayload = {
   readonly jobId: string

@@ -49,7 +49,7 @@ export function normalizeRational(numerator: bigint, denominator: bigint): Ratio
   return { n: (numerator * sign) / divisorSafe, d: (denominator * sign) / divisorSafe }
 }
 
-export function parseDecimalRational(text: string): Rational | undefined {
+function parseDecimalRational(text: string): Rational | undefined {
   const trimmed = text.trim()
   if (trimmed.length === 0 || trimmed.length > 80) return undefined
   const match = /^([+-]?)(\d+)(?:\.(\d+))?$/u.exec(trimmed)
@@ -62,11 +62,11 @@ export function parseDecimalRational(text: string): Rational | undefined {
   return normalizeRational(sign * BigInt(digits), 10n ** BigInt(fraction.length))
 }
 
-export function formatRational(value: Rational): string {
+function formatRational(value: Rational): string {
   return value.d === 1n ? String(value.n) : `${value.n}/${value.d}`
 }
 
-export function formatFixedHalfUp(value: Rational, digits: number): string {
+function formatFixedHalfUp(value: Rational, digits: number): string {
   if (!Number.isInteger(digits) || digits < 0) throw new RangeError('小数位数无效')
   const negative = value.n < ZERO
   const absolute = negative ? -value.n : value.n
@@ -81,12 +81,6 @@ export function formatFixedHalfUp(value: Rational, digits: number): string {
   return `${sign}${padded.slice(0, cut)}.${padded.slice(cut)}`
 }
 
-export function compareRational(left: Rational, right: Rational): number {
-  const l = left.n * right.d
-  const r = right.n * left.d
-  return l < r ? -1 : l > r ? 1 : 0
-}
-
 export function timeBaseEqual(left: StudioTimeBase, right: StudioTimeBase): boolean {
   return (
     BigInt(left.timeBaseNumerator) * BigInt(right.timeBaseDenominator) ===
@@ -94,7 +88,7 @@ export function timeBaseEqual(left: StudioTimeBase, right: StudioTimeBase): bool
   )
 }
 
-export function pointToSeconds(point: FrameMediaTime): Rational {
+function pointToSeconds(point: FrameMediaTime): Rational {
   return normalizeRational(
     BigInt(point.pts) * BigInt(point.timeBaseNumerator),
     BigInt(point.timeBaseDenominator),
@@ -283,10 +277,6 @@ export function proveBrowserDisplayedFrame(input: {
     }
   }
   return { ok: true, actualPts: reconstructed.pts }
-}
-
-export function formatIntervalPts(startPts: number, endPts: number): string {
-  return `[${startPts}, ${endPts})`
 }
 
 export function formatRationalTime(point: FrameMediaTime): string {

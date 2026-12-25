@@ -9,16 +9,6 @@ export type ReferenceKey = StoreInput & {
   assetId: string
 }
 
-export type CreateUploadIntentInput = StoreInput & {
-  id: string
-  projectId: string
-  workbench: string
-  createdByUserId: string
-  fileName: string
-  contentType: string
-  byteSize: number
-}
-
 export type CreateAssetCompleteInput = StoreInput & {
   uploadId: string
   projectId: string

@@ -15,7 +15,7 @@ export type StudioAudioView = {
   created: string
 }
 
-export type StudioLockView = {
+type StudioLockView = {
   scriptHash: string
   audioHash: string
   audio: string
@@ -28,7 +28,7 @@ export type StudioLockView = {
   created: string
 }
 
-export type StudioSceneView = {
+type StudioSceneView = {
   id: string
   from: number
   to: number

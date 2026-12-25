@@ -30,7 +30,7 @@ export type LibraryItemView = {
   updatedAt: string
 }
 
-export type LibraryShotView = {
+type LibraryShotView = {
   scene: number
   itemId: string
   category: string
@@ -86,10 +86,6 @@ export function targetOf(group: SyntheticGroup, projectId: string): LibraryTarge
   return { workspaceId: group.workspaceId, workbench: group.workbench, projectId }
 }
 
-export function encodeLibraryPath(path: string): string {
-  return encodeURIComponent(path)
-}
-
 export async function libraryRequest(
   ctx: PermissionContext,
   target: LibraryTarget,
@@ -115,13 +111,6 @@ export function bodyAs<T>(response: ApiResponse): T {
   return response.body as T
 }
 
-export function itemsOf(response: ApiResponse, expectedStatus = 200): LibraryItemView[] {
-  assert.equal(response.status, expectedStatus, `素材列表响应异常: ${response.text}`)
-  const body = bodyAs<{ status: string; items: LibraryItemView[] }>(response)
-  assert.equal(body.status, 'ok')
-  return body.items
-}
-
 export function itemOf(response: ApiResponse, expectedStatus: number): LibraryItemView {
   assert.equal(response.status, expectedStatus, `素材响应异常: ${response.text}`)
   const body = bodyAs<{ status: string; item: LibraryItemView }>(response)
@@ -135,9 +124,4 @@ export function jobOf(response: ApiResponse, expectedStatus: number): LibraryJob
   assert.equal(body.status, 'ok')
   assert.ok(body.job, '响应应包含 job')
   return body.job
-}
-
-export function failureCode(response: ApiResponse): string {
-  const body = response.body as { code?: string }
-  return body?.code ?? ''
 }

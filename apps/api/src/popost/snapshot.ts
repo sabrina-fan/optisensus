@@ -1,7 +1,7 @@
 import { digestOf } from './canonical.ts'
 import type { PopostEngineId, PopostRenderKind, PopostSnapshot, PopostSpec } from './types.ts'
 
-export const POPOST_SNAPSHOT_FORMAT = 'optisensus.popost@1'
+const POPOST_SNAPSHOT_FORMAT = 'optisensus.popost@1'
 export const POPOST_TEMPLATE = { id: 'popost-scenes', version: 1 } as const
 
 export function buildSnapshot(name: string, spec: PopostSpec): PopostSnapshot {

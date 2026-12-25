@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-export type Jm004MediaProbe = {
+type Jm004MediaProbe = {
   play: number
   pause: number
   currentTimes: number[]
@@ -40,7 +40,7 @@ export async function installJm004MediaProbe(page: Page): Promise<void> {
   })
 }
 
-export async function readJm004MediaProbe(page: Page): Promise<Jm004MediaProbe> {
+async function readJm004MediaProbe(page: Page): Promise<Jm004MediaProbe> {
   return page.evaluate(() => {
     const host = window as unknown as Record<string, unknown>
     return host.__jm004Probe as {

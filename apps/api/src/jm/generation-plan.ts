@@ -33,7 +33,7 @@ export function segmentPosition(task: JmTaskRecord, segmentIndex: number): numbe
   return position
 }
 
-export function segmentDurationOf(segment: JmSegment): number {
+function segmentDurationOf(segment: JmSegment): number {
   const duration = segment.duration
   if (typeof duration !== 'number' || !Number.isInteger(duration) || duration <= 0) {
     throw new JmError('JM_SEGMENTS_INVALID', '分段时长无效')

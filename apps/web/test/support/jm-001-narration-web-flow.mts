@@ -80,7 +80,7 @@ export async function expectNotice(page: Page, tone: 'ok' | 'error', fragment: s
   await expect(notice).toContainText(fragment)
 }
 
-export async function expectDraftFields(
+async function expectDraftFields(
   page: Page,
   expected: { name: string; script: string; scene: string; speed: string; budget: string },
 ): Promise<void> {

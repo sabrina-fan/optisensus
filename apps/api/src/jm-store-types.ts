@@ -83,7 +83,7 @@ export type {
   JmCreateSegmentUploadStoreInput,
   JmRestoreSegmentVersionStoreInput,
 } from './jm-store-segment-input-types.js'
-export type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
+export type { JmTourUpdateStoreInput } from './jm-store-tour-types.js'
 
 import type {
   JmApplyLibraryTaskInput,

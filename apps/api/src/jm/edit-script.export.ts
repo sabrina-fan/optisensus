@@ -9,7 +9,7 @@ import {
 } from './round-views.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './types.js'
 
-export const EDIT_SCRIPT_SCHEMA = 'jm.edit-script.export.v1'
+const EDIT_SCRIPT_SCHEMA = 'jm.edit-script.export.v1'
 
 export type EditScriptExportOutcome = {
   schemaVersion: string

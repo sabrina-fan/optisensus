@@ -122,7 +122,7 @@ export function parseRemakeFrameBody(body: unknown): ParsedValue<RemakeFrameInpu
   }
 }
 
-export type ProbeShapeFailure = {
+type ProbeShapeFailure = {
   readonly ok: false
   readonly reason: string
 }
@@ -176,7 +176,7 @@ export type LockedProbeSource = {
   readonly sourceObjectVersion: string
 }
 
-export type LockedProbeFailure = {
+type LockedProbeFailure = {
   readonly ok: false
   readonly code:
     | 'REMAKE_SOURCE_INDETERMINATE'
@@ -229,7 +229,7 @@ function timeTextOf(value: unknown): string | undefined {
   return TIME_TEXT_PATTERN.test(text) ? text : undefined
 }
 
-export type RemakeTimeFailure = {
+type RemakeTimeFailure = {
   readonly ok: false
   readonly code: 'REMAKE_TIME_INVALID' | 'REMAKE_TIME_OUT_OF_RANGE' | 'REMAKE_SOURCE_PROBE_INVALID'
   readonly status: number
@@ -271,7 +271,7 @@ export type RemakeOutputSource = {
   readonly probe: ProbeResultV3
 }
 
-export type RemakeFrameBasis = {
+type RemakeFrameBasis = {
   readonly sourceVersionId: string
   readonly sourceObjectVersion: string
   readonly sourceSha256: string
@@ -295,7 +295,7 @@ export type RemakeFrameBasis = {
   }
 }
 
-export type RemakeOutputFailure = { readonly ok: false; readonly reason: string }
+type RemakeOutputFailure = { readonly ok: false; readonly reason: string }
 
 export type RemakeOutputResult = { readonly ok: true; readonly basis: RemakeFrameBasis } | RemakeOutputFailure
 

@@ -11,7 +11,7 @@ import {
   tenSecondDurationPts,
 } from '../../../api/test/support/jm-004-transcription-fixtures.mts'
 
-export const JM004_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-004')
+const JM004_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/JM-004')
 export const INITIAL_SCRIPT = '旧校订稿'
 export const TEN_SECOND_LINE = '今天天气很好，我们一起去公园散步。'
 export const TEN_SECOND_ORIGINAL = `${TEN_SECOND_LINE}${TEN_SECOND_LINE}`
@@ -19,8 +19,8 @@ export const TEN_SECOND_RAW_LINE = '今天天氣很好,我們一起去公園散�
 export const TEN_SECOND_RAW = `${TEN_SECOND_RAW_LINE}\n${TEN_SECOND_RAW_LINE}`
 export const TEN_SECOND_BEFORE_PUNCTUATION =
   '今天天气很好,我们一起去公园散步。今天天气很好,我们一起去公园散步。'
-export const BENCHMARK_FILE_NAME = '合成10秒重复口播.mp4'
-export const BENCHMARK_BYTES = Buffer.from('synthetic-jm-004-ten-second-sample-0001', 'utf8')
+const BENCHMARK_FILE_NAME = '合成10秒重复口播.mp4'
+const BENCHMARK_BYTES = Buffer.from('synthetic-jm-004-ten-second-sample-0001', 'utf8')
 
 export async function jm004Screenshot(page: Page, name: string): Promise<void> {
   await mkdir(JM004_SCREENSHOT_DIR, { recursive: true })

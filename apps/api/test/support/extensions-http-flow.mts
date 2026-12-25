@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 
-export type ExtensionDescriptorView = {
+type ExtensionDescriptorView = {
   kind: string
   name: string
   version: string
@@ -42,19 +42,19 @@ export const exampleNames = [
   'exporter.mp4',
 ] as const
 
-export function extensionsPath(workspaceId: string, workbench: string): string {
+function extensionsPath(workspaceId: string, workbench: string): string {
   return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/extensions`
 }
 
-export function invokePath(workspaceId: string, workbench: string): string {
+function invokePath(workspaceId: string, workbench: string): string {
   return `${extensionsPath(workspaceId, workbench)}/invoke`
 }
 
-export function upgradePath(workspaceId: string, workbench: string): string {
+function upgradePath(workspaceId: string, workbench: string): string {
   return `${extensionsPath(workspaceId, workbench)}/locks/upgrade`
 }
 
-export function outputsPath(workspaceId: string, workbench: string): string {
+function outputsPath(workspaceId: string, workbench: string): string {
   return `${extensionsPath(workspaceId, workbench)}/outputs`
 }
 

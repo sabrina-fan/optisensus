@@ -137,7 +137,7 @@ function parseJsonField(value: unknown): unknown {
   return isJsonValue(value) ? value : undefined
 }
 
-export function parseJsonRecord(value: unknown): Record<string, unknown> | undefined {
+function parseJsonRecord(value: unknown): Record<string, unknown> | undefined {
   return isRecord(value) && isJsonValue(value) ? value : undefined
 }
 

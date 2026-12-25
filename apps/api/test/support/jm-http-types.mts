@@ -6,7 +6,7 @@ export type JmAuthorizationInput = {
   validUntil: string | null
 }
 
-export type JmMediaView = {
+type JmMediaView = {
   role: JmRole
   fileName: string
   contentType: string
@@ -36,7 +36,7 @@ export type JmTaskMediaView = JmMediaView & {
   sourceLibraryRevision: number
 }
 
-export type JmTimingView = {
+type JmTimingView = {
   source: string
   total_seconds: number
   segments: number
@@ -125,7 +125,7 @@ export type JmTaskSummaryView = {
   updatedAt: string
 }
 
-export type JmModelParameterField = {
+type JmModelParameterField = {
   type: 'string' | 'number' | 'integer' | 'boolean' | 'enum'
   required: boolean
   default?: unknown
@@ -151,7 +151,7 @@ export type JmModelView = {
   authorization: { state: 'active' | 'revoked'; authorized: boolean; expiresAt: string | null }
 }
 
-export type JmBudgetAccountView = {
+type JmBudgetAccountView = {
   model: string
   unit: string
   limitAmount: number
@@ -235,7 +235,7 @@ export type UploadMediaInput = {
   bytes: Buffer
 }
 
-export type JmTaskDeletionTraceView = {
+type JmTaskDeletionTraceView = {
   action: 'deleted' | 'restored' | 'purged'
   at: string
   version: number
@@ -251,7 +251,7 @@ export type JmTaskTrashEntryView = {
   trace: JmTaskDeletionTraceView[]
 }
 
-export type JmCleanupReportView = {
+type JmCleanupReportView = {
   scanned: number
   markedVersions: number
   deletedVersions: number

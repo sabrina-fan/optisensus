@@ -6,14 +6,14 @@ import { createTask, jmSend, jmTaskPath, taskOf } from './jm-http-flow.mts'
 import { seedBaseProfiles, setBudget, type NarrationBase } from './jm-http-narration-fixtures.mts'
 import { createNamedProject, createSyntheticGroup } from './projects-http-flow.mts'
 
-export const BUDGET_SCRIPT =
+const BUDGET_SCRIPT =
   '欢迎来到今天的费用估算与预算控制合成测试，我们先说明本次分段报价的规则。' +
   '第一段按七二零分辨率普通模式计算参考费用，并记录当前的报价签名摘要。' +
   '第二段按四八零分辨率样片模式计算后续费用，支持独立预留、取消释放与结算。' +
   '修改分段时长或模型参数后必须重新报价，并且旧报价签名不能再继续提交预留。' +
   '当额度不足或回执异常待核对时，系统必须暂停下一次付费提交并保持账本一致。'
 
-export type BudgetRowView = {
+type BudgetRowView = {
   index: number
   duration: number
   profile: { resolution: string; aspect_ratio: string; mode: string; reference_mode: string }
@@ -253,7 +253,7 @@ export function budgetOf(response: ApiResponse, status = 200): BudgetView {
   return body.budget
 }
 
-export function assertNoBudgetLeak(response: ApiResponse): void {
+function assertNoBudgetLeak(response: ApiResponse): void {
   for (const forbidden of ['ownerNamespace', 'accountId', 'readGrant', 'writeGrant', 'signingSecret']) {
     assert.ok(!response.text.includes(forbidden), `JM-009 响应不得泄露 ${forbidden}`)
   }

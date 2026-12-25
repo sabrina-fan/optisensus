@@ -48,31 +48,6 @@ export type ModelAdminProfile = {
   updatedAt: string
 }
 
-export type ModelVersion = {
-  version: number
-  action: 'publish' | 'rollback'
-  sourceVersion: number | null
-  purpose: string
-  displayName: string
-  config: ModelConfig
-  changeSummary: string | null
-  actorId: string
-  createdAt: string
-}
-
-export type ModelCredential = {
-  alias: string
-  provider: string
-  mode: string
-  status: string
-  keyId: string | null
-  fingerprint: string
-  createdBy: string
-  updatedBy: string
-  createdAt: string
-  updatedAt: string
-}
-
 export type ModelCapability = {
   profileKey: string
   purpose: string

@@ -1,6 +1,6 @@
 export const STUDIO_SCRIPT = '今天天气很好。今天天气很好。'
 export const STUDIO_REVISED_SCRIPT = '今天天气很好。今天天气很好！'
-export const STUDIO_TITLE = '合成图书'
+const STUDIO_TITLE = '合成图书'
 
 function utf16BeHex(text: string): string {
   return Buffer.from(text, 'utf16le').swap16().toString('hex').toUpperCase()

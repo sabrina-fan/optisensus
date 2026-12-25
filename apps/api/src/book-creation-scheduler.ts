@@ -3,7 +3,7 @@ import { BookError } from './books/errors.js'
 const DEFAULT_MAX_PARALLEL = 4
 const DEFAULT_DISK_BUDGET = 64 * 1024 * 1024 * 1024
 const DEFAULT_ADMISSION_WAIT_MS = 120_000
-export const ITEM_DISK_BASE_BYTES = 2 * 1024 * 1024
+const ITEM_DISK_BASE_BYTES = 2 * 1024 * 1024
 
 function positiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name]
