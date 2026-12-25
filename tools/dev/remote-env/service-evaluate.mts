@@ -1,5 +1,5 @@
 import type { EvalSink, HttpProbe, RemoteEntryObservation } from './types.mts'
-import { stepFrame11, stepIdentity, stepPrivateEntry, stepStorage } from './steps.mts'
+import { stepFrame11, stepIdentity, stepPrivateEntry } from './steps.mts'
 
 function probeText(probe: HttpProbe | null | undefined): string {
   if (probe === null || probe === undefined) return '未执行'
@@ -173,20 +173,13 @@ function evaluateIdentityAcceptance(obs: RemoteEntryObservation, sink: EvalSink)
 }
 
 function evaluateStorageAcceptance(obs: RemoteEntryObservation, sink: EvalSink): void {
+  const boundary =
+    '本轮无真实 COS 测试环境，只使用本地 COS 文件系统模拟器验证上传、预签名、Range、授权与清理；真实 COS 联调未验证且不宣称为已通过'
   if (obs.acceptance.storageVerified) {
-    sink.add(
-      'acceptance.cos_storage',
-      'pass',
-      '已验证真实 COS 限额测试存储、预签名与清理（本脚本不读取凭据）',
-    )
+    sink.add('acceptance.cos_storage', 'pass', `本地 COS 模拟器存储验收已登记；${boundary}`)
     return
   }
-  sink.add(
-    'acceptance.cos_storage',
-    'blocked',
-    '未验证：真实 COS 测试桶/前缀、预签名与清理未检查（当前仅本机模拟 BASE-008）',
-  )
-  sink.block('COS_TEST_STORAGE_PENDING', '真实 COS 测试存储与限额尚未验证', stepStorage())
+  sink.add('acceptance.cos_storage', 'warn', `未登记本地 COS 模拟器验收记录；${boundary}`)
 }
 
 function evaluateFrameAcceptance(obs: RemoteEntryObservation, sink: EvalSink): void {
@@ -197,13 +190,9 @@ function evaluateFrameAcceptance(obs: RemoteEntryObservation, sink: EvalSink): v
   sink.add(
     'acceptance.frame11',
     'blocked',
-    '未满足：取帧第 11 票需要真实联调环境记录（私网 HTTPS、测试身份与真实存储）',
+    '未满足：取帧第 11 票需要跨机联调记录（私网 HTTPS、测试身份与中台本地 COS 模拟存储）',
   )
-  sink.block(
-    'FRAME_11_REAL_ENV_PENDING',
-    '取帧第 11 票真实联调环境记录缺失，仅可保留本地模拟结论',
-    stepFrame11(),
-  )
+  sink.block('FRAME_11_REAL_ENV_PENDING', '取帧第 11 票跨机联调记录缺失，当前仅有本地模拟结论', stepFrame11())
 }
 
 export function evaluateAcceptance(obs: RemoteEntryObservation, sink: EvalSink): void {

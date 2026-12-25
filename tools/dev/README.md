@@ -96,7 +96,7 @@ node tools/dev/remote-env.mts --ssh
 pnpm exec vitest run tools/dev/remote-env/*.test.mts
 ```
 
-报告输出 JSON，包含 `checks`、`blockers`、`minimalSteps` 与 `acceptance`。退出码 0 为只读条件就绪，1 为存在阻断，2 为参数错误。阻断时保留缺失项与最小配置步骤，不视为远端通过；授权身份、真实 COS 测试前缀/清理与取帧 11 真实联调记录不由本脚本验证，未满足时只能继续本地模拟。测试仅使用合成名称、合成 IP 与本地合成服务。
+报告输出 JSON，包含 `checks`、`blockers`、`minimalSteps` 与 `acceptance`。退出码 0 为只读条件就绪，1 为存在阻断，2 为参数错误。阻断时保留缺失项与最小配置步骤，不视为远端通过；授权身份与取帧 11 跨机记录不由本脚本验证。本轮没有真实 COS 测试环境，对象存储统一使用本地 COS 文件系统模拟器，并在报告中保留“真实 COS 未验证”的警告，不将其宣称为已通过。测试仅使用合成名称、合成 IP 与本地合成服务。
 
 ## 本地 Docker
 

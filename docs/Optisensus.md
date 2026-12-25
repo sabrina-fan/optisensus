@@ -582,11 +582,11 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 开发和验收统一使用合成测试环境，不要求用户提供真实账号、生产数据库或生产 COS 凭据。首批测试身份固定为三类单工作台账号，以及一个拥有多工作台权限的账号。建议标识为 `test-ic-owner`、`test-cy-owner`、`test-jm-owner` 和 `test-multi-owner`。身份只用于测试鉴权和命名空间隔离，密码与令牌由本地测试配置临时生成，不写入仓库、日志或截图。
 
-本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。当前阶段只使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。需要验证对象存储协议时，再切换到独立的 S3/COS 兼容测试容器。真实腾讯云 COS 放到中台联调阶段，用独立测试桶和前缀验收，业务代码始终只依赖 COS 适配器。
+本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。当前阶段只使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。本轮没有真实腾讯云 COS 可供测试，开发、自动化测试和服务器联调都只使用本地 COS 文件系统模拟器；真实腾讯云 COS 联调保留为后续获得独立测试桶与凭据后的环境项，未验证前不得宣称已完成真实 COS 联调。业务代码始终只依赖 COS 适配器。
 
-中台服务器联调使用独立的测试数据库 schema、测试 Redis 前缀和 COS 测试前缀。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、队列键、临时文件和 COS 对象。删除失败的对象必须列入清单并人工核对，不能把清理失败标记为通过。
+中台服务器联调使用独立的测试数据库 schema、测试 Redis 前缀和本地 COS 模拟存储目录。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、队列键、临时文件和模拟 COS 对象。删除失败的对象必须列入清单并核对，不能把清理失败标记为通过。
 
-两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和模拟 COS 的短时链接。切换到中台服务器时只替换中台地址和测试凭据，数据库、队列、COS 前缀和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。
+两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和本地 COS 模拟器的短时链接。切换到中台服务器时只替换中台地址和测试凭据，对象存储仍使用中台服务器上的独立本地模拟目录，数据库、队列和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。
 
 真实联调与线上环境均使用**云托管 PostgreSQL** 与 **腾讯云 COS**（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，Redis 与内部算法/渲染接口放在 Docker 内部网络；`render-sandbox` 完全断网运行。
 
@@ -916,7 +916,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 **已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。独立 `platform-api`、媒体 Worker 与 PostgreSQL 实例已在该主机部署，Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份和 COS 联调时切换。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份联调时切换，对象存储仍使用本地 COS 模拟器。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
 
 HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。`platform-api` 已实现可信 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix` 解析并启用 `PLATFORM_API_TRUST_PROXY=true`，对非法、歧义或路径穿越头返回拒绝；上传、下载、续签和语音地址统一生成带 `/platform-api` 前缀的外部地址，实时语音 WebSocket 生成 `wss://` 地址。Nginx 已透传 Upgrade、关闭请求缓冲并设置平台路由读写超时 3600 秒。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
 
@@ -931,7 +931,7 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 
 1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机部署并监听 `172.17.32.15:4000`，4000 端口仅在公司内网可达，公网直连超时。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。
 2. 两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 `TC_PLATFORM_BASE_URL=http://127.0.0.1:4000` 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 `127.0.0.1` 作为跨机入口。
-3. 调远端时，本地无需启动中台。中台 HTTPS 前缀入口已就绪；业务端在测试身份、命名空间与真实 COS 联调时改为 `https://airesp.tongchongpet.cn/platform-api` 和环境凭据，再重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
+3. 调远端时，本地无需启动中台。中台 HTTPS 前缀入口已就绪；业务端在测试身份与命名空间联调时改为 `https://airesp.tongchongpet.cn/platform-api` 和环境凭据，再重启业务 API 与 Worker。本轮没有真实 COS，浏览器始终只对接业务 API 和本地 COS 模拟器签发的短时链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
 4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务版本、就绪、授权、测试存储与无付费样片联调由 `pnpm test:integration run` 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 `pnpm test:integration --help`。
 
 ### 复用 HTTPS 入口与故障定位
@@ -1017,7 +1017,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 **凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。初始部署 release 为 `21c80b2a7cd6`，随后在 `ff502db5c94e` 补齐可信反代前缀并再次部署；公开 `/version` 返回 `releaseId=ff502db5c94e`、`dirty=false`，带 `X-Trace-Id` 的 `/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
-**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。Seedance 直连 API 与腾讯云 COS 凭据仍待负责人提供，对应真实生成和真实 COS 联调尚未完成。
+**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。Seedance 直连 API 凭据仍待负责人提供；本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
 
 下表中的型号仅供配置和验收参考。百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用，百炼深度与独立人声检测仍待核对。缺项单列并提请确认。真实付费调用只在授权的测试环境中进行并单独记录。
 

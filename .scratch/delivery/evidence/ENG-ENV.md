@@ -10,7 +10,7 @@
 - **主机对应不成立。** 设备只读元数据公网 IP 与 Tailscale 直连端点均为 `101.43.31.82`，与本机 `.env` 的 `TC_PLATFORM_SERVER_IP=124.221.89.232` 不一致。`124.221.89.232` 的 TCP 端口 `22/443/4000/4100/12146` 均开放，443 证书 CN/SAN 为 `airesp.tongchongpet.cn`，且 BatchMode SSH 被拒；设备私网仅 `22/443` 开放，`4000/4100/12146` 拒绝连接，443 证书为 `test-boomai.tazhuyipet.com`。按现有只读证据，`124.221.89.232` 与 `VM-0-4-ubuntu/100.84.182.71` 不是同一主机；未尝试访问 `124.221.89.232` 上的既有服务。
 - **只读 SSH 身份与资源。** 仅以 `BatchMode=yes`、`StrictHostKeyChecking=yes`、禁用密码/键盘交互连接 `root@100.84.182.71`，执行固定白名单只读命令。返回 `hostname=VM-0-4-ubuntu`、`tailscale ip -4=100.84.182.71`、`Ubuntu 24.04.5 LTS`、内核 `6.8.0-147-generic`，ED25519 主机密钥指纹 `SHA256:7B2aGljJoKZSvkQemSAfjDHdf4BoD4GVZi3ftzBDz9s` 与本机 known_hosts 一致。4 核、总内存 7685 MiB、当前可用内存 5112 MiB、swap 已用 722 MiB、根分区剩余约 45.5 GiB（总 118 GiB）、负载 2.18/2.2/2.14；既有监听端口 `22,53,80,443,3000,8443,12121,13333,13334,33395,64542`，`4000/4100` 未被占用；`docker ps` 既有容器 10 个，未发现 SCRM/platform-api/platform-worker/optisensus/mastra 类容器。
 - **私网 HTTPS 缺失。** 未配置 `TC_PLATFORM_BASE_URL`；`tailscale serve status` 为 `No serve config`；设备 443 由既有 nginx 占用，证书 CN/SAN `test-boomai.tazhuyipet.com` 与私网域名 `vm-0-4-ubuntu.tail2c8d56.ts.net` 不匹配（`certificateValidForHost=false`），设备 8443 端口非 TLS。不能复用或改动既有 443 服务/证书来冒充联调入口。
-- **平台只读入口未验证。** 因缺少可用私网 HTTPS 基地址，未对 `/health`、`/version`、`/ready`、`/v1/identity/probe` 发起远端请求；对应 `SERVICE_NOT_VERIFIED`。未验证测试服务身份授权、跨应用隔离或 403（`TEST_IDENTITY_PENDING`），未验证真实 COS 限额测试桶/前缀、预签名、Range、撤权与清理（`COS_TEST_STORAGE_PENDING`），当前真实存储仅有 BASE-008 本机模拟。
+- **平台只读入口未验证。** 因缺少可用私网 HTTPS 基地址，未对 `/health`、`/version`、`/ready`、`/v1/identity/probe` 发起远端请求；对应 `SERVICE_NOT_VERIFIED`。未验证测试服务身份授权、跨应用隔离或 403（`TEST_IDENTITY_PENDING`）。本轮没有真实 COS 测试环境，对象存储只使用本地 COS 文件系统模拟器，真实 COS 联调留作后续环境项，不作为本轮通过依据。
 - **取帧 11 环境记录缺口。** 取帧第 11 票所需真实跨机 COS 联调记录（两仓提交、契约/SDK 版本、环境、traceId、jobId、executionId、尝试、输入输出版本与摘要、请求点、实际 PTS 与时间基准、耗时、用量、费用、预留、结算、持有与清理）未取得，保留 `FRAME_11_REAL_ENV_PENDING`；条件未满足前只能维持本地模拟结论。
 
 ## 最小配置步骤
@@ -18,13 +18,13 @@
 1. 确认联调主机：若使用 `VM-0-4-ubuntu/100.84.182.71`，由负责人核对设备实际公网 IP 与本机 `.env` 的 `TC_PLATFORM_SERVER_IP=124.221.89.232` 并使二者一致（本票未修改 `.env`）；若改用 `124.221.89.232`，需提供该主机的只读 SSH（BatchMode）与设备名/私网地址，确认其与目标设备的关系。
 2. 为确认的测试实例准备独立进程、配置、端口与版本（不得复用或改动既有 443 服务与证书，不得触碰 SCRM），配置匹配私网域名的 HTTPS 入口（如 `tailscale serve --bg` 指向新的回环联调端口，或既有受控反代的新监听与新证书），将验证通过的私网 HTTPS 地址写入本机 `.env` 的 `TC_PLATFORM_BASE_URL`。
 3. 由授权人员为独立测试空间配置测试服务身份（凭据仅存环境变量或密钥服务，不进入仓库、证据或命令行），通过带鉴权的只读验收核对授权、命名空间隔离与跨应用 403。
-4. 配置限额测试 COS 桶/前缀与独立测试凭据（不进入仓库或证据），按 BASE-008 与 MP-003 契约补跑真实 COS 上传、预签名读取、Range、撤权与清理验收。
-5. 上述条件满足后重跑 `node tools/dev/remote-env.mts --ssh` 与 `node platform/scripts/remote-entry-check.mjs --base-url <私网HTTPS>`，再由 QA-FRAME 按取帧第 11 票补齐真实跨机联调记录；此前只保留本地模拟结论。
+4. 使用独立的中台本地 COS 模拟存储目录，不接真实 COS；按 BASE-008 与 MP-003 契约补跑上传、预签名读取、Range、撤权与清理验收。
+5. 上述主机、HTTPS 与测试身份条件满足后重跑 `node tools/dev/remote-env.mts --ssh` 与 `node platform/scripts/remote-entry-check.mjs --base-url <私网HTTPS>`，再由 QA-FRAME 按取帧第 11 票补齐跨机联调记录；此前只保留本地模拟结论，且不得将模拟器结果宣称为真实 COS 联调。
 
 ## 本次新增与验证
 
 - **Optisensus 只读脚本。** 新增 `tools/dev/remote-env.mts` 与 `tools/dev/remote-env/`（env 白名单解析、Tailscale/DNS/TCP/TLS 观测、固定白名单 BatchMode SSH 只读脚本、平台入口无凭据 GET、阻断与最小步骤评估、脱敏）。默认不执行 SSH，`--ssh` 才连接；脚本不读凭据、不写入、不部署、不启停服务、不触碰既有 HTTP 服务；输出结构化 JSON，退出码 0/1/2。补充合成测试 `env-file.test.mts`、`observe.test.mts`、`base-probe.test.mts`、`evaluate-blocked.test.mts`、`evaluate-ready.test.mts`，全部使用合成设备/IP/域名与本地合成服务。
-- **tc-agent-runtime 只读脚本。** 新增 `platform/scripts/remote-entry-check.mjs`：只接受无凭据、无查询参数与片段的 HTTPS 基地址（`--allow-http-loopback` 仅限合成测试），无凭据 GET `/health`、`/version`、`/ready`（合成 `X-Trace-Id` 回显校验）、`/v1/identity/probe`（匿名 401/403 期望），不跟随重定向、限制超时与响应体积、仅保留白名单响应字段；不读取凭据、不写入、不部署/重启、不触碰 SCRM。`readonly-pass` 仍显式列出授权身份、真实 COS 与取帧 11 未覆盖缺口。新增 `remote-entry-check.test.mjs` 覆盖通过与阻断场景。
+- **tc-agent-runtime 只读脚本。** 新增 `platform/scripts/remote-entry-check.mjs`：只接受无凭据、无查询参数与片段的 HTTPS 基地址（`--allow-http-loopback` 仅限合成测试），无凭据 GET `/health`、`/version`、`/ready`（合成 `X-Trace-Id` 回显校验）、`/v1/identity/probe`（匿名 401/403 期望），不跟随重定向、限制超时与响应体积、仅保留白名单响应字段；不读取凭据、不写入、不部署/重启、不触碰 SCRM。`readonly-pass` 仍显式列出授权身份、真实 COS 未验与取帧 11 未覆盖缺口。新增 `remote-entry-check.test.mjs` 覆盖通过与阻断场景。
 - **文档。** 更新 `Optisensus/tools/dev/README.md` 与 `tc-agent-runtime/platform/README.md` 的只读核对范围、命令与退出码说明。
 - **自动化结果。** Optisensus：`pnpm exec vitest run tools/dev/remote-env/*.test.mts` 5 个文件 17/17 通过；`pnpm fix tools/dev/remote-env.mts tools/dev/remote-env/*.mts` 与 `pnpm check` 通过（JS/TS 1352 个、Python 10 个、TS 7.0.2）；`pnpm architecture --fitness` 6 套件 27/27 通过、`newDebt=0`、可维护性提醒 0、新增重复率 0.55%；`pnpm test` 退出 0（根 Vitest 24 文件 160/160、媒体 3/3、Python 22/22）；`python3 docs/check_tickets.py --write` 与 `python3 -B docs/check.py` 通过；`git diff --check` 通过。tc-agent-runtime：`node --test platform/scripts/remote-entry-check.test.mjs` 4/4 通过；`node platform/scripts/remote-entry-check.mjs --help` 退出 0；无基地址时退出 1 并输出 `BASE_URL_REQUIRED`；定向 `oxfmt`/`oxlint` 通过。`node tools/dev/remote-env.mts --ssh` 退出 1，报告已保存；`env -u TC_PLATFORM_BASE_URL node platform/scripts/remote-entry-check.mjs` 退出 1，报告已保存。`pnpm verify` 在既有 Knip 阶段退出 1（26 条未使用导出、73 条未使用类型，均为既有模块；本次新增项为 0）。
 - **首败与修复。** 单元测试首轮 1 项失败：`blockedObservation` 的默认公网 IP 与 `serverIp` 相同，未触发 `PUBLIC_IP_MISMATCH`；在合成夹具中区分设备实际公网 IP 与 `.env` 目标 IP 后复跑全绿。架构首轮报 13 项新增复杂度债务、次轮剩 1 项；拆小评估/解析/探测辅助函数后 `newDebt=0`，未放宽规则或抬高基线。`pnpm fix` 首轮另报未使用常量与字符串化类型规则，已改为白名单校验与显式布尔文本化后通过；Knip 首轮另报新增文件 7 个未使用导出函数与 1 个未使用导出类型，改为内部声明后新增项为 0。`pnpm test` 首轮 Python 工单文档测试 2 项失败，因工单正文链接 `../evidence/ENG-ENV.md` 在忽略 evidence 的隔离夹具中不可解析；改为代码路径文本后复跑 `pnpm test` 退出 0。
@@ -33,7 +33,7 @@
 
 - 本票只涉及本机/远端只读核对与工具、测试、文档；无页面或 UI 改动，因此没有可嵌入的页面截图，验证证据为上面的 CLI JSON 报告与测试/质量命令输出。
 - 未修改 `.env`，未读取或输出任何密钥/令牌值；远端只读脚本无 sudo、无安装、无服务启停、无文件写入，未访问既有服务 HTTP 接口。
-- BASE-008/MP-012 前置均已完成，但 ENG-ENV 仍因主机对应、私网 HTTPS、测试身份、真实 COS 与取帧 11 记录缺口保持 `in-progress`，两条验收项均未勾选。
+- BASE-008/MP-012 前置均已完成，但 ENG-ENV 仍因主机对应、私网 HTTPS、测试身份与取帧 11 记录缺口保持 `in-progress`，两条验收项均未勾选；本轮无真实 COS，只使用本地 COS 文件系统模拟器，真实 COS 联调未验并留作后续环境项。
 - 仅修改两仓工作树，未提交、未推送、未部署、未创建 PR、未派发子线程；远端报告与平台只读报告位于 `evidence/eng-env/`。
 
 ## 模型凭据准备（2026-12-24）
@@ -55,4 +55,12 @@
 - **Tailscale 与首次入口复核。** 2026-12-25 在已确认主机 `ubuntu@124.221.89.232` 上核实设备名为 `VM-32-15-ubuntu`，`tailscale` 未安装，`tailscaled` 未运行，因而不具备 Tailscale 私网地址。主机 80/443 已由既有 nginx 占用，首次部署时未改动 nginx、证书或既有服务，通过经授权的 SSH 隧道 `127.0.0.1:14000 → 127.0.0.1:4000` 核对 `/version` 和 `/ready`。同日后继已按负责人确认方案复用现有 443 入口，以下单列。
 - **可信反代与 HTTPS 前缀入口（2026-12-25 后续）。** `tc-agent-runtime` 提交 `ff502db5`（release `ff502db5c94e`）已部署，`PLATFORM_API_HOST=172.17.32.15`、`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_EXECUTION_TIMEOUT_MS=600000`。Nginx 增加独立 `/platform-api/` 路由，去掉前缀代理到 `http://172.17.32.15:4000`，透传 `X-Forwarded-Proto/Host/Prefix`、WebSocket Upgrade，关闭请求缓冲并设读写超时 3600 秒。发布后 `tc-platform-api` 与 `tc-platform-media-worker` 均为 `active`；公开 `/health`、`/version` 返回 200，`/version` 为 `releaseId=ff502db5c94e`、`dirty=false`，带 UUID `X-Trace-Id` 的 `/ready` 返回 `ready` 且 `workerReady=true`。内网直连非法 `X-Forwarded-Prefix: /../admin` 返回 400，无凭据 `/v1/identity/probe`、`/v1/storage/uploads`、`/v1/models/capabilities` 返回 401，经 Nginx WebSocket Upgrade 到 API 返回 401（已透传），公网直连 `124.221.89.232:4000` 超时。既有 `/`、`/styles.css`、BoomAI 路由与 SCRM 响应同部署前一致。部署前备份 `/data/tc-ai/platform-api/config/platform.env.before-reverse-proxy-ff502db5` 与 `/etc/nginx/conf.d/scrm-workbench.conf.bak-20261225-platform-api`；未修改 `/data/tc-ai/runtime`。
 - **反代容量核对。** 中台存储默认及当前 `PLATFORM_STORAGE_PART_SIZE_BYTES=5242880`（5 MiB），`PLATFORM_STORAGE_MAX_OBJECT_BYTES=134217728`（128 MiB）；Nginx 平台路由 `client_max_body_size` 为 16 MiB，高于单分片，不阻断当前分片上传。若后续提高分片大小，须同步调整 Nginx 并复测 413。
-- **仍待配置与签收缺口。** 真实获准测试 JWT 下的响应绝对地址和 `wss://` 外部地址、授权与命名空间隔离、SSE/长超时、两仓业务切换、真实 COS（预签名、Range、撤权、清理）及取帧 11 记录尚未完成；Seedance 直连 API 与腾讯云 COS 凭据仍待负责人提供。未宣称对应真实生成或真实 COS 联调已完成，ENG-ENV 保持 `in-progress`。`references/` 未运行、复制、格式化或修改。本次是服务端与模型网关部署验证，没有新增或修改网页入口，因此无可嵌入页面截图。以上为 `/version`、`/ready`、数据库只读查询、真实调用记录、Nginx/服务状态和定向自动化测试的命令证据。
+- **仍待配置与签收缺口。** 真实获准测试 JWT 下的响应绝对地址和 `wss://` 外部地址、授权与命名空间隔离、SSE/长超时、两仓业务切换、本地 COS 模拟器下的跨机授权/清理及取帧 11 记录尚未完成；Seedance 直连 API 凭据仍待负责人提供。本轮没有真实 COS 测试环境，不执行真实 COS 联调，不以模拟器结果冒充真实 COS 已验证。ENG-ENV 保持 `in-progress`。`references/` 未运行、复制、格式化或修改。本次是服务端与模型网关部署验证，没有新增或修改网页入口，因此无可嵌入页面截图。以上为 `/version`、`/ready`、数据库只读查询、真实调用记录、Nginx/服务状态和定向自动化测试的命令证据。
+
+## 本地 COS 边界修正（2026-12-25 后续）
+
+负责人明确本轮没有真实 COS 可供测试，只能使用本地模拟。开发、自动化测试与中台服务器联调统一使用本地 COS 文件系统模拟器验证上传确认、预签名、Range、授权、版本摘要和清理；真实 COS 联调保留为后续具备独立测试桶与测试凭据后的环境项，不作为本轮通行条件，也不得把模拟器结果写成真实 COS 已验证。
+
+- **只读核对工具。** `tools/dev/remote-env` 不再把 `COS_TEST_STORAGE_PENDING` 作为 `ENG-ENV` 阻断项；未登记模拟器验收时输出 `acceptance.cos_storage=warn`，明确写出“本轮无真实 COS 测试环境、只使用本地 COS 文件系统模拟器、真实 COS 未验证”。取帧第 11 票仍保留跨机联调阻断 `FRAME_11_REAL_ENV_PENDING`，但改为要求中台本地 COS 模拟存储下的跨机记录。
+- **复跑结果。** `pnpm fix tools/dev/remote-env/service-evaluate.mts tools/dev/remote-env/steps.mts tools/dev/remote-env/evaluate-blocked.test.mts`、`pnpm check`（3251 个 JS/TS、10 个 Python、TS 7.0.2）、`pnpm exec vitest run tools/dev/remote-env/*.test.mts`（5 个文件 17/17）、`pnpm architecture --fitness`（27/27，`newDebt=0`，新增重复率 0.00%）、`pnpm fix` 后的文档构建与检查及 `git diff --check` 均通过。
+- **历史报告说明。** `evidence/eng-env/remote-env-report.json` 与 `evidence/eng-env/remote-entry-check.json` 是 2026-12-24 只读基线生成的原始记录，保留当时旧口径的 `COS_TEST_STORAGE_PENDING` / 真实 COS 未验字段用于审计；当前工具口径以上述修正与最新自动化结果为准。

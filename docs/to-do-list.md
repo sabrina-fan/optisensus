@@ -14,11 +14,11 @@
 
 **开发进度**　按执行票记录进度。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
-**测试环境决定**　测试不依赖用户提供真实账号或生产凭据。先使用四个合成身份（无限画布、CY·Studio、即梦、多工作台）验证权限边界，本机使用唯一运行标识的 PostgreSQL、Redis 和 COS 文件系统模拟器。中台部署到测试服务器后，使用独立 schema、队列前缀和 COS 测试前缀承载同一批合成数据。验收证据保存后按 `testRunId` 清理数据库记录、队列、临时文件和 COS 对象，并复核清理结果。实际业务服务建立后再把这些约定落实为种子和清理命令。
+**测试环境决定**　测试不依赖用户提供真实账号或生产凭据。先使用四个合成身份（无限画布、CY·Studio、即梦、多工作台）验证权限边界，本机使用唯一运行标识的 PostgreSQL、Redis 和 COS 文件系统模拟器。中台部署到测试服务器后，使用独立 schema、队列前缀和本地 COS 模拟存储目录承载同一批合成数据。验收证据保存后按 `testRunId` 清理数据库记录、队列、临时文件和模拟 COS 对象，并复核清理结果。实际业务服务建立后再把这些约定落实为种子和清理命令。
 
 **版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。首版不启用 MFA 和 Passkey。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
-**COS 阶段决定**　开发和自动化测试阶段只使用本机 COS 文件系统模拟器，不配置真实 COS 凭据。模拟器通过与 COS 相同的适配器接口验证上传确认、Range 读取、短时授权、版本摘要和清理。中台服务器联调时再配置独立测试桶和测试前缀，验收完成后按 `testRunId` 清理。
+**COS 阶段决定**　本轮没有真实 COS 可供测试，开发、自动化测试和中台服务器联调都只使用本地 COS 文件系统模拟器，不配置真实 COS 凭据。模拟器通过与 COS 相同的适配器接口验证上传确认、Range 读取、短时授权、版本摘要和清理；验收完成后按 `testRunId` 清理。真实 COS 联调保留为后续具备独立测试桶和测试凭据后的环境项，未验证前不宣称已完成真实 COS 联调。
 
 **原版对照**　三个项目分别按源码入口、触发条件、处理过程、可见结果和副作用还原需求。先核对当前工作台，涉及共用能力再逐一比对另外两台。保留已确认的 Web 适配及暂缓决定。疑似问题先记录证据和影响，确认是原版缺陷后才改。缺证据时向负责人确认。
 
@@ -51,7 +51,7 @@
 | CY-017～020 | 独立自动剪辑、即梦数字人、短剧工作室、对标查找分别决定 | 负责人已确认四项当前交付不纳入。四项均为原版占位，已有对应工作台能力覆盖，后续如明确独立需求再立项 |
 | 跨工作台协作 | 分别决定汇总视图与作品传递 | 负责人已确认两项不纳入当前交付，各工作台独立使用 |
 | 云模型无法满足要求 | 保留功能，先找其他获准云方案 | 仍不达标时逐项向负责人确认，不自动改用自托管 |
-| 模型供应商 | 实时 ASR 使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 | 供应商已确定。独立中台、PostgreSQL 与模型配置已部署，百炼凭据及火山 Agent Plan 凭据已加密入库。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已用合成样片完成真实调用。具体参数、权限、费用和质量仍按授权样片持续核对，密钥只从环境变量、密钥管理服务或中台加密凭据库读取。Seedance 直连 API 与腾讯云 COS 凭据待提供 |
+| 模型供应商 | 实时 ASR 使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 | 供应商已确定。独立中台、PostgreSQL 与模型配置已部署，百炼凭据及火山 Agent Plan 凭据已加密入库。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已用合成样片完成真实调用。具体参数、权限、费用和质量仍按授权样片持续核对，密钥只从环境变量、密钥管理服务或中台加密凭据库读取。Seedance 直连 API 凭据待提供；本轮没有真实 COS 测试环境，仅使用本地 COS 模拟器，真实 COS 联调留作后续环境项 |
 | 即梦自动生成 | 后端直接调用 Seedance API，固定工作流 | 无需 Agent 或浏览器自动化。真人参考、样片、用量和授权差异逐项确认 |
 | 模型目录与隔离 | 共享模型目录，调用数据按命名空间隔离 | 模型凭据、档案及版本按 `(clientId, environment, tenantId)` 共享，共享目录只允许独立平台管理员写入。调用、幂等、输入输出、媒体、资产与用量继续按 `ownerNamespace` 隔离。由 MP-005-C 一次性调整并覆盖 SH-004 页面权限 |
 | CY-011 图书对标 | 微信视频号、抖音、腾讯妙思 | 三个来源暂不开发，相关授权、搜索、榜单采集和定时研究均不纳入交付验收。CY-020 独立入口同样不纳入当前交付 |
@@ -208,8 +208,8 @@
 - [ ] 【CY·Studio＋无限画布】选用 Remotion 前核对 Player、自动化渲染和商用许可。用公开接口在 Linux 无网沙箱完成一个受控模板，验证中文字体、预览与成片、超时回收。禁止依赖原版对渲染器内部模块的改写。
 - [ ] 【平台新增】`tc-agent-runtime` 独立构建能力服务和执行进程，发布抽帧 OpenAPI、错误样例、模拟响应和版本化 SDK。BASE-006 分两段验收：先锁定通用契约与兼容 SDK（含输出格式、尺寸/长边、质量和选帧策略参数化），再完成持久执行与恢复。Optisensus 锁定私有包版本，联调可用已校验的同版本构建产物。分别验证两仓框架、ORM 与 TypeScript 的兼容性。约定两仓负责人、兼容版本和回退方案。
 - [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。已在该主机独立部署 `platform-api`、媒体 Worker、PostgreSQL 与隔离配置，确认既有应用不受影响，无需新增第二台中台测试机。`PLATFORM_API_HOST` 已设为已确认的内网地址 `172.17.32.15`，不使用 `127.0.0.1`，4000 端口仅允许公司内网访问。网络约束与两台服务器内网 IP 用途见 [ADR 0005](adr/0005-platform-network.md)；真实授权、COS 与 Seedance 联调完成后再勾选。
-- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。Seedance 直连 API 与腾讯云 COS 凭据待提供后单独配置。
-- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。中台侧已部署可信反代前缀、HTTPS 与 `wss://` 外部地址解析，公网 `/health`、`/version`、`/ready`、无凭据 401 和 WebSocket Upgrade 已核对。仍待联合验证真实 EdDSA 服务鉴权、命名空间隔离、长超时、两仓业务切换、真实 COS 与清理；完成前不勾选。
+- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。Seedance 直连 API 凭据待提供后单独配置；真实 COS 不在本轮范围，媒体存储只使用本地 COS 模拟器。
+- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。中台侧已部署可信反代前缀、HTTPS 与 `wss://` 外部地址解析，公网 `/health`、`/version`、`/ready`、无凭据 401 和 WebSocket Upgrade 已核对。仍待联合验证真实 EdDSA 服务鉴权、命名空间隔离、长超时、两仓业务切换与本地 COS 模拟器的授权/清理；本轮不接真实 COS，完成前不勾选。
 
 - [ ] 【平台新增】按 modules、platform、engines、packages 分层。以 `dependency-cruiser` 禁止中台反向导入工作台、禁止源码导入 `references/`、禁止业务模块直接访问中台内部表。
 - [ ] 【平台新增】MP-001 身份权限。落地 `workbench_entitlements` 与不透明 `ownerNamespace`，验证同空间单工作台账号互不可读（资产、SSE、取消均返回 403）和跨工作空间拒绝场景；外部项目使用独立 `clientId + namespace`。

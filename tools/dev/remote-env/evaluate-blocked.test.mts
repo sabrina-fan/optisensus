@@ -8,7 +8,7 @@ function blockerCodes(report: ReturnType<typeof evaluateRemoteEntry>): string[] 
   return report.blockers.map((item) => item.code)
 }
 
-test('公网 IP 不一致、缺私网 HTTPS、身份与存储缺口全部标为阻断', () => {
+test('公网 IP 不一致、缺私网 HTTPS、身份与跨机记录缺口标为阻断，本地 COS 模拟不阻断', () => {
   const report = evaluateRemoteEntry(blockedObservation())
   expect(report.status).toBe('blocked')
   const codes = blockerCodes(report)
@@ -18,11 +18,15 @@ test('公网 IP 不一致、缺私网 HTTPS、身份与存储缺口全部标为�
     'PRIVATE_HTTPS_NOT_CONFIGURED',
     'SERVICE_NOT_VERIFIED',
     'TEST_IDENTITY_PENDING',
-    'COS_TEST_STORAGE_PENDING',
     'FRAME_11_REAL_ENV_PENDING',
   ]) {
     expect(codes).toContain(code)
   }
+  expect(codes).not.toContain('COS_TEST_STORAGE_PENDING')
+  const storage = report.checks.find((item) => item.id === 'acceptance.cos_storage')
+  expect(storage?.status).toBe('warn')
+  expect(storage?.detail).toContain('本轮无真实 COS 测试环境')
+  expect(storage?.detail).toContain('本地 COS 文件系统模拟器')
   const correspondence = report.checks.find((item) => item.id === 'public_ip.correspondence')
   expect(correspondence?.status).toBe('fail')
   expect(correspondence?.detail).toContain(SYNTH.serverIp)

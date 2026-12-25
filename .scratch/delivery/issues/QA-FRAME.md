@@ -1,6 +1,6 @@
 # QA-FRAME · 【CY·Studio】取帧跨机验收
 
-**What to build:** 只做跨机验收和 CY-007 迁移样例统一登记。后续批注和改片由 CY-007 提供增量用例，QA-CY 复核完整编号。缺真实 COS 证据不得签收。
+**What to build:** 只做跨机验收和 CY-007 迁移样例统一登记。后续批注和改片由 CY-007 提供增量用例，QA-CY 复核完整编号。本轮无真实 COS，使用中台本地 COS 文件系统模拟器验证跨机链路与清理，不得宣称已验证真实 COS。
 
 **Blocked by:** ENG-ENV、FRAME-02、FRAME-05、MP-009
 

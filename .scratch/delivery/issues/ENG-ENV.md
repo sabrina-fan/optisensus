@@ -26,17 +26,17 @@
 
 **接入与超时要求（2026-12-25）**　联调基地址为 `https://airesp.tongchongpet.cn/platform-api`。`platform-api` 必须支持该公开路径前缀或可信的 `X-Forwarded-*`，确保绝对地址与实时语音 `wss://` 地址不丢失前缀，禁止只依靠 Nginx 重写假定兼容。`PLATFORM_EXECUTION_TIMEOUT_MS` 设为 600000 毫秒，Nginx 读写超时至少 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。BoomAI Mac mini 采集链路本轮不改动。
 
-**中台侧落地（2026-12-25 后续）**　`tc-agent-runtime` 提交 `ff502db5` 已部署为 `/data/tc-ai/platform-api/releases/ff502db5c94e`，`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_API_HOST=172.17.32.15`，Nginx `/platform-api/` 已配置并平滑重载。公开 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200；非法 `X-Forwarded-Prefix` 被拒绝；无凭据受保护接口返回 401；WebSocket Upgrade 经 Nginx 到 API 返回 401；公网直连 4000 超时；既有 BoomAI 与 SCRM 路由未受影响。真实测试 JWT 的绝对地址与命名空间隔离、真实 COS、Seedance 与两仓业务切换尚未完成，因此本票仍为 `in-progress`。
+**中台侧落地（2026-12-25 后续）**　`tc-agent-runtime` 提交 `ff502db5` 已部署为 `/data/tc-ai/platform-api/releases/ff502db5c94e`，`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_API_HOST=172.17.32.15`，Nginx `/platform-api/` 已配置并平滑重载。公开 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200；非法 `X-Forwarded-Prefix` 被拒绝；无凭据受保护接口返回 401；WebSocket Upgrade 经 Nginx 到 API 返回 401；公网直连 4000 超时；既有 BoomAI 与 SCRM 路由未受影响。真实测试 JWT 的绝对地址与命名空间隔离、Seedance 与两仓业务切换尚未完成；本轮无真实 COS 测试环境，只使用本地 COS 模拟器，真实 COS 联调未验并保留为后续环境项，因此本票仍为 `in-progress`。
 
 ## 验收标准
 
 - [ ] 先本机再远端，禁止影响 SCRM，未授权或服务不可用保留阻断。
-- [ ] 给取帧 11 提供真实联调环境记录。核对 `/platform-api/` 的 TLS、前缀与绝对地址、非回环监听、长超时、WebSocket、EdDSA 服务鉴权、命名空间隔离、版本、COS 前缀和清理，并确认 BoomAI 原有接口与 SCRM 未受影响。未满足条件时只能进行本地模拟。
+- [ ] 给取帧 11 提供跨机联调环境记录。核对 `/platform-api/` 的 TLS、前缀与绝对地址、非回环监听、长超时、WebSocket、EdDSA 服务鉴权、命名空间隔离、版本、本地 COS 模拟存储的前缀和清理，并确认 BoomAI 原有接口与 SCRM 未受影响。本轮无真实 COS，真实 COS 联调留作后续环境项。
 
 ## 只读核对记录（2026-12-24）
 
 - **主机对应不成立**：本机 `.env` 的 `TC_PLATFORM_SERVER_IP=124.221.89.232`，但 Tailscale 目标设备 `VM-0-4-ubuntu/100.84.182.71` 的元数据公网 IP 与直连端点均为 `101.43.31.82`；`124.221.89.232` 的端口面、443 证书（`airesp.tongchongpet.cn`）与 BatchMode SSH 均与设备不一致。未访问 `124.221.89.232` 的既有服务，主机身份、容量与部署权限待负责人确认。
 - **设备只读事实**：`root@100.84.182.71` BatchMode 只读核验成功，`hostname=VM-0-4-ubuntu`、`tailscale ip -4=100.84.182.71`、Ubuntu 24.04.5 LTS、4 核、可用内存约 5.0 GiB、根分区剩余约 45.5 GiB、`4000/4100` 未占用，既有容器 10 个且无 SCRM/平台类容器；未触碰既有服务。
 - **私网 HTTPS 缺失**：未配置 `TC_PLATFORM_BASE_URL`；`tailscale serve status` 为 `No serve config`；设备 443 为既有 nginx，证书 `test-boomai.tazhuyipet.com` 与 `vm-0-4-ubuntu.tail2c8d56.ts.net` 不匹配。未验证 `/health`、`/version`、`/ready`、`/v1/identity/probe`，对应 `SERVICE_NOT_VERIFIED`。
-- **验收缺口**：测试服务身份与授权未验证；真实 COS 限额测试桶/前缀、预签名、Range、撤权与清理未验证；取帧第 11 票真实跨机联调记录缺失，条件满足前仅保留 BASE-008 本机模拟结论。完整阻断清单与最小配置步骤见 `evidence/ENG-ENV.md` 及 `evidence/eng-env/remote-env-report.json`、`evidence/eng-env/remote-entry-check.json`。
+- **验收缺口**：测试服务身份与授权未验证；取帧第 11 票跨机联调记录缺失，条件满足前仅保留 BASE-008 本机模拟结论。本轮无真实 COS，只使用本地 COS 文件系统模拟器；真实 COS 联调未验证并留作后续环境项，不列为当前阻断或通过依据。完整阻断清单与最小配置步骤见 `evidence/ENG-ENV.md` 及 `evidence/eng-env/remote-env-report.json`、`evidence/eng-env/remote-entry-check.json`。
 - **可重复工具**：Optisensus `node tools/dev/remote-env.mts [--ssh]` 与 tc-agent-runtime `node platform/scripts/remote-entry-check.mjs --base-url <私网HTTPS>` 仅作只读核对，默认不读取凭据、不写入、不部署/重启、不触碰 SCRM；合成测试与 `pnpm check`、`pnpm architecture --fitness` 通过。未修改 `.env`，未提交、推送、部署或创建 PR，未派发子线程。

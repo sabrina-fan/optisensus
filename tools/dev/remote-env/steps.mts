@@ -28,10 +28,6 @@ export function stepIdentity(): string {
   return '由授权人员为独立测试空间配置测试服务身份（凭据仅存于环境变量或密钥服务，不进入仓库、证据或命令行），执行带鉴权的只读验收，核对授权、跨应用隔离与 403 场景。'
 }
 
-export function stepStorage(): string {
-  return '配置限额测试 COS 桶/前缀与独立测试凭据（不进入仓库或证据），按 BASE-008 与 MP-003 契约补跑真实 COS 上传、预签名读取、Range、撤权与清理验收。'
-}
-
 export function stepFrame11(): string {
-  return '上述主机、私网 HTTPS、测试身份与真实存储条件满足后，由 QA-FRAME 按取帧第 11 票补齐真实跨机 COS 联调记录；条件未满足前仅保留本地模拟结论。'
+  return '上述主机、私网 HTTPS、测试身份与中台本地 COS 模拟存储条件满足后，由 QA-FRAME 按取帧第 11 票补齐跨机联调记录；本轮不接真实 COS，不能将模拟器结果宣称为真实 COS 联调。'
 }

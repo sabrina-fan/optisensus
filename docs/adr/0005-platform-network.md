@@ -32,7 +32,7 @@ Optisensus 与 `tc-agent-runtime` 分属独立仓库和服务器。本次不使�
 
 ## 验证
 
-中台侧已核对 `https://airesp.tongchongpet.cn/platform-api/health`、`/version` 和带 `X-Trace-Id` 的 `/ready`，均返回 200；无凭据访问受保护接口返回 401，WebSocket Upgrade 已透传到 API。确认 BoomAI 原有接口、SCRM 服务和配置未受影响，公网直连 `124.221.89.232:4000` 超时。用独立测试身份验证带前缀的绝对地址、授权范围、命名空间隔离、SSE、WebSocket、长超时和清理，以及真实 COS 与 Seedance 联调仍待完成，完成前 ENG-ENV 不签收。
+中台侧已核对 `https://airesp.tongchongpet.cn/platform-api/health`、`/version` 和带 `X-Trace-Id` 的 `/ready`，均返回 200；无凭据访问受保护接口返回 401，WebSocket Upgrade 已透传到 API。确认 BoomAI 原有接口、SCRM 服务和配置未受影响，公网直连 `124.221.89.232:4000` 超时。本轮没有真实 COS 测试环境，对象存储只使用本地 COS 文件系统模拟器，真实 COS 联调留作后续环境项且不得宣称已通过。独立测试身份下带前缀的绝对地址、授权范围、命名空间隔离、SSE、WebSocket、长超时、本地 COS 模拟器清理与 Seedance 联调仍待完成，完成前 ENG-ENV 不签收。
 
 ## 回退与复核
 
