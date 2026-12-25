@@ -8,50 +8,102 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { run } from '../migration/contracts.mts'
 import { coupling, compareGraphs, localEdges } from './metrics.mts'
 import type { SourceModule } from '../migration/policy.mts'
 
-// 只恢复普通源文件。基准版本的脚本、配置和 Git 过滤器均不执行。
-function materialize(base: string, dir: string) {
-  assert.match(base, /^[a-f0-9]{40,64}$/)
+type BaseBlob = {
+  readonly id: string
+  readonly file: string
+  readonly kind: 'source' | 'manifest'
+}
+
+const ignoredBasePath = /(^|\/)(?:node_modules|references|dist|build|\.cache|\.env[^/]*)(\/|$)/i
+
+function baseBlobs(base: string): BaseBlob[] {
   const roots = run('git', ['ls-tree', '--full-tree', '--name-only', '-z', base])
     .split('\0')
-    .filter((x) => x && !/^(references|node_modules|build|dist|\.cache|\.env.*)$/i.test(x))
+    .filter((x) => x && !ignoredBasePath.test(x))
   if (!roots.length) return []
-  const entries = run('git', ['ls-tree', '--full-tree', '-rz', base, '--', ...roots]).split('\0')
-  const files = entries.flatMap((entry) => {
-    const match = /^100(?:644|755) blob ([a-f0-9]+)\t(.+\.[mc]?[jt]sx?)$/i.exec(entry)
-    if (
-      !match?.[1] ||
-      !match[2] ||
-      /(^|\/)(?:node_modules|references|dist|build|\.cache|\.env[^/]*)(\/|$)/i.test(match[2])
-    )
-      return []
-    return [{ id: match[1], file: match[2] }]
-  })
-  if (!files.length) return []
-  const blobs = execFileSync('git', ['cat-file', '--batch'], {
-    input: files.map((x) => x.id + '\n').join(''),
+  return run('git', ['ls-tree', '--full-tree', '-rz', base, '--', ...roots])
+    .split('\0')
+    .flatMap((entry) => {
+      const match = /^100(?:644|755) blob ([a-f0-9]+)\t(.+)$/i.exec(entry)
+      if (!match?.[1] || !match[2] || ignoredBasePath.test(match[2])) return []
+      const isSource = /\.[mc]?[jt]sx?$/i.test(match[2])
+      const isManifest = /(^|\/)package\.json$/i.test(match[2])
+      if (!isSource && !isManifest) return []
+      return [{ id: match[1], file: match[2], kind: isManifest ? 'manifest' : 'source' } as const]
+    })
+}
+
+function writeBaseBlobs(dir: string, blobs: readonly BaseBlob[]): string[] {
+  const blobsByPath = execFileSync('git', ['cat-file', '--batch'], {
+    input: blobs.map((x) => x.id + '\n').join(''),
     timeout: 30000,
     maxBuffer: 64 * 1024 * 1024,
   })
   let cursor = 0
-  for (const { id, file } of files) {
-    const end = blobs.indexOf(10, cursor)
-    const [hash, type, size] = blobs.toString('ascii', cursor, end).split(' ')
+  for (const { id, file, kind } of blobs) {
+    const end = blobsByPath.indexOf(10, cursor)
+    const [hash, type, size] = blobsByPath.toString('ascii', cursor, end).split(' ')
     assert(hash === id && type === 'blob' && end >= cursor && Number.isSafeInteger(Number(size)))
     const path = resolve(dir, file)
     assert(!file.includes('\\') && !file.split('/').includes('..') && !file.startsWith('/'))
     mkdirSync(dirname(path), { recursive: true })
     cursor = end + 1 + Number(size)
-    writeFileSync(path, blobs.subarray(end + 1, cursor), { flag: 'wx' })
+    writeFileSync(path, blobsByPath.subarray(end + 1, cursor), { flag: 'wx' })
     cursor++
+    if (kind === 'source') continue
   }
-  return files.map((x) => x.file)
+  return blobs.filter((blob) => blob.kind === 'source').map((blob) => blob.file)
+}
+
+function workspacePackage(dir: string, file: string) {
+  if (file === 'package.json') return
+  const parsed = JSON.parse(readFileSync(resolve(dir, file), 'utf8')) as { readonly name?: unknown }
+  if (typeof parsed.name !== 'string' || !/^@optisensus\/[a-z0-9._-]+$/u.test(parsed.name)) return
+  return { name: parsed.name, directory: dirname(file).replaceAll('\\', '/') }
+}
+
+export function linkWorkspacePackages(dir: string, manifests: readonly string[]): void {
+  const packages = new Map<string, string>()
+  for (const file of manifests) {
+    const workspace = workspacePackage(dir, file)
+    if (!workspace) continue
+    assert(!packages.has(workspace.name), `基线工作区包重复 ${workspace.name}`)
+    packages.set(workspace.name, workspace.directory)
+  }
+  for (const [name, packageDir] of packages) {
+    const [scope, leaf] = name.split('/')
+    assert(scope && leaf)
+    const scopeDir = resolve(dir, 'node_modules', scope)
+    mkdirSync(scopeDir, { recursive: true })
+    const target = resolve(dir, packageDir)
+    const windows = process.platform === 'win32'
+    symlinkSync(
+      windows ? target : relative(scopeDir, target),
+      resolve(scopeDir, leaf),
+      windows ? 'junction' : 'dir',
+    )
+  }
+}
+
+// 只恢复普通源文件。基准版本的脚本、配置和 Git 过滤器均不执行。
+function materialize(base: string, dir: string) {
+  assert.match(base, /^[a-f0-9]{40,64}$/)
+  const blobs = baseBlobs(base)
+  if (!blobs.length) return []
+  const sources = writeBaseBlobs(dir, blobs)
+  linkWorkspacePackages(
+    dir,
+    blobs.filter((blob) => blob.kind === 'manifest').map((blob) => blob.file),
+  )
+  return sources
 }
 
 function extract(base: string) {

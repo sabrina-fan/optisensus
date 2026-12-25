@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { duplication, coupling } from './metrics.mts'
 
 test('只统计变更行的重复，两段重叠也只计一次，缺基线不能报零', () => {
@@ -45,4 +47,23 @@ test('批量 diff 识别含空格中文路径、增删行以及仅文件权限�
   expect(lines.get('目录/a b.ts')).toEqual(new Set([2, 3]))
   expect(lines.get('b.ts')).toEqual(new Set())
   expect(diffLines('').size).toBe(0)
+})
+
+test('基线工作区包链接可解析内部依赖', async () => {
+  const { linkWorkspacePackages } = await import('./baseline.mts')
+  const dir = mkdtempSync(resolve('.cache', 'baseline-link-'))
+  try {
+    const packageDir = resolve(dir, 'packages/ui')
+    mkdirSync(packageDir, { recursive: true })
+    writeFileSync(
+      resolve(packageDir, 'package.json'),
+      JSON.stringify({ name: '@optisensus/ui', exports: './src/index.ts' }),
+    )
+    linkWorkspacePackages(dir, ['packages/ui/package.json'])
+    const linked = resolve(dir, 'node_modules/@optisensus/ui')
+    expect(realpathSync(linked)).toBe(realpathSync(packageDir))
+    expect(readFileSync(resolve(linked, 'package.json'), 'utf8')).toContain('@optisensus/ui')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
