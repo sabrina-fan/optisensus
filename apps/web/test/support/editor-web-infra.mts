@@ -258,6 +258,37 @@ export async function uploadCyAsset(
   return { assetId: body.asset.id, versionId: body.version.versionId, sha256 }
 }
 
+export function configureDeliveryFixtures(
+  simulator: Mp003Simulator,
+  versionId: string,
+  mediaBytes: Buffer,
+): void {
+  simulator.setProbe(versionId, {
+    width: 320,
+    height: 568,
+    codedWidth: 320,
+    codedHeight: 568,
+    rotation: 0,
+    firstPts: 0,
+    durationPts: 2000,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 1000,
+    frameRateNumerator: 24,
+    frameRateDenominator: 1,
+    endConfirmed: true,
+    hasAudio: true,
+    videoCodec: 'h264',
+    audioCodec: 'aac',
+    formatName: 'mp4',
+  })
+  simulator.setTranscodeFixture(versionId, {
+    bytes: mediaBytes,
+    durationPts: 2000,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 1000,
+  })
+}
+
 export function configureFixtures(simulator: Mp003Simulator, versionId: string, proxyBytes: Buffer): void {
   simulator.setProbe(versionId, {
     width: 1080,

@@ -552,6 +552,62 @@
   gap: 8px;
 }
 
+.deliveryForm {
+  display: grid;
+  gap: 12px;
+}
+
+.deliveryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.deliveryError {
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-danger-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.noticeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.listTitle {
+  margin: 0;
+  font-size: 14px;
+}
+
+.historyContent {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.handoffLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.exportItems {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
 .soundExternalFields .compactField {
   flex: 1 1 130px;
 }
@@ -593,6 +649,24 @@
   overflow-wrap: anywhere;
 }
 
+.exportItem {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-color-surface);
+  min-width: 0;
+}
+
+.exportError {
+  margin: 0;
+  color: var(--os-color-danger);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 .soundVerification {
   padding: 10px 12px;
   border: 1px solid var(--os-color-border);
@@ -600,10 +674,16 @@
   background: var(--os-color-surface-muted);
 }
 
+.segmentTag[data-status='failed'] {
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+}
+
 @media (max-width: 960px) {
   .layout,
   .previewColumns,
-  .soundModeGrid {
+  .soundModeGrid,
+  .deliveryGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 

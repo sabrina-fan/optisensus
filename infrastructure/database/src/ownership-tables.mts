@@ -1,6 +1,7 @@
 import type { OwnedTable } from './role-types.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
 import { CANVAS_OWNERSHIP } from './canvas-ownership.mts'
+import { PROJECT_EDITING_OWNERSHIP } from './editor-delivery-ownership.mts'
 import { SOUND_OWNERSHIP } from './sound-ownership.mts'
 import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
@@ -118,14 +119,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'project',
     role: 'project_app',
   },
-  {
-    owner: 'platform/project',
-    schema: 'business',
-    table: 'project_editing_revisions',
-    model: 'ProjectEditingRevision',
-    delegate: 'projectEditingRevision',
-    role: 'project_app',
-  },
+  ...PROJECT_EDITING_OWNERSHIP,
   {
     owner: 'platform/assets',
     schema: 'business',

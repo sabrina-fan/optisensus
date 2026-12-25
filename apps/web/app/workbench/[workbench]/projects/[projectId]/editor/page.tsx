@@ -173,6 +173,7 @@ function EditorPageView({
         <EditorWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}
+          projectName={project.name}
           canWrite={project.canWrite}
         />
       </section>

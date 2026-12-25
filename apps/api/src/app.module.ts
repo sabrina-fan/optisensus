@@ -64,6 +64,11 @@ import { DeliveryService } from './delivery.service.js'
 import { ExecutorController } from './executor.controller.js'
 import { ExecutorDatabaseService } from './executor-database.service.js'
 import { ExecutorService } from './executor.service.js'
+import { EditorDeliveryController } from './editor-delivery.controller.js'
+import { EditorDeliveryDatabaseService } from './editor-delivery-database.service.js'
+import { EditorDeliveryPlatformService } from './editor-delivery-platform.service.js'
+import { EditorExportService } from './editor-export.service.js'
+import { EditorHandoffService } from './editor-handoff.service.js'
 import { EditorController } from './editor-http.controller.js'
 import { EditorDatabaseService } from './editor-database.service.js'
 import { EditorService } from './editor-http.service.js'
@@ -146,6 +151,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     DraftController,
     EditorController,
     ManuscriptController,
+    EditorDeliveryController,
     LibraryController,
     TaskController,
     RemakeController,
@@ -200,6 +206,10 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     EditorService,
     ManuscriptDatabaseService,
     ManuscriptService,
+    EditorDeliveryDatabaseService,
+    EditorDeliveryPlatformService,
+    EditorHandoffService,
+    EditorExportService,
     LibraryDatabaseService,
     LibraryAssetGateway,
     LibraryService,

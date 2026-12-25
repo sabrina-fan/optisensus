@@ -81,6 +81,111 @@ function editingRevisionRow(seed: EditingSeed): Row {
   }
 }
 
-export function editingFixtureRows(seed: EditingSeed): { projectEditingRevisions: Row[] } {
-  return { projectEditingRevisions: [editingRevisionRow(seed)] }
+function editingAssetOf(seed: EditingSeed): Row {
+  return {
+    ...SOURCE_ASSET,
+    assetId: `asset-${seed.label}-cy`,
+    versionId: `av-${seed.label}-cy-1`,
+  }
+}
+
+function handoffRow(seed: EditingSeed): Row {
+  const asset = editingAssetOf(seed)
+  const userId = `user-${seed.label}`
+  return {
+    id: `project-handoff-${seed.label}-cy-1`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    sourceKind: 'auto-edit',
+    sourceId: `auto-edit-${seed.label}-cy`,
+    sourceVersion: 1,
+    sourceTitle: '合成自动剪辑任务',
+    sourceProjectId: `project-${seed.label}-cy`,
+    sourceAssetId: asset.assetId,
+    sourceVersionId: asset.versionId,
+    sourceFileName: asset.fileName,
+    sourceAssetJson: asset,
+    targetProjectId: `project-${seed.label}-cy-handoff`,
+    targetProjectName: '合成自动剪辑交接工程',
+    metadataJson: { module: 'auto-edit' },
+    createdByUserId: userId,
+    createdAt: CREATED_AT,
+  }
+}
+
+function exportRow(seed: EditingSeed): Row {
+  const userId = `user-${seed.label}`
+  const snapshot = editingSnapshot(seed)
+  return {
+    id: `project-export-${seed.label}-cy-1`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    projectId: `project-${seed.label}-cy`,
+    revision: 0,
+    snapshotJson: snapshot,
+    summaryJson: editingSummary(snapshot, userId),
+    createdByUserId: userId,
+    createdAt: CREATED_AT,
+  }
+}
+
+function exportItemRows(seed: EditingSeed): Row[] {
+  const exportId = `project-export-${seed.label}-cy-1`
+  const base = {
+    exportId,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    projectId: `project-${seed.label}-cy`,
+    status: 'ready',
+    byteSize: BigInt(128),
+    sha256: '7'.repeat(64),
+    errorCode: null,
+    errorMessage: null,
+    attemptCount: 1,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  }
+  return [
+    {
+      ...base,
+      id: `project-export-${seed.label}-cy-1-video`,
+      kind: 'video',
+      fileName: 'export-video.mp4',
+      contentType: 'video/mp4',
+      platformVersionId: `av-export-${seed.label}-cy-video`,
+    },
+    {
+      ...base,
+      id: `project-export-${seed.label}-cy-1-subtitle`,
+      kind: 'subtitle',
+      fileName: 'export-subtitles.srt',
+      contentType: 'application/x-subrip',
+      platformVersionId: `av-export-${seed.label}-cy-subtitle`,
+    },
+    {
+      ...base,
+      id: `project-export-${seed.label}-cy-1-project`,
+      kind: 'project',
+      fileName: 'export-project.zip',
+      contentType: 'application/zip',
+      platformVersionId: `av-export-${seed.label}-cy-project`,
+    },
+  ]
+}
+
+export function editingFixtureRows(seed: EditingSeed): {
+  projectEditingRevisions: Row[]
+  projectHandoffs: Row[]
+  projectExports: Row[]
+  projectExportItems: Row[]
+} {
+  return {
+    projectEditingRevisions: [editingRevisionRow(seed)],
+    projectHandoffs: [handoffRow(seed)],
+    projectExports: [exportRow(seed)],
+    projectExportItems: exportItemRows(seed),
+  }
 }

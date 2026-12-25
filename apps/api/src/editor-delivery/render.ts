@@ -1,0 +1,129 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { editorAssetKey } from '../editor/timeline.ts'
+import type { EditorSnapshot } from '../editor/types.ts'
+import { resolveTools } from '../render/engine-support.ts'
+import { probeMediaFile } from '../render/media.ts'
+import { runSandboxCommand } from '../render/process.ts'
+import { buildSandboxEnv } from '../render/sandbox-policy.ts'
+import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
+import { buildRenderArgs } from './render-plan.ts'
+
+export type ProjectVideoRenderInput = {
+  snapshot: EditorSnapshot
+  assets: ReadonlyMap<string, Buffer>
+}
+
+const RENDER_TIMEOUT_MS = 90_000
+const SAFE_EXTENSIONS = new Set(['mp4', 'mov', 'm4v', 'webm', 'mkv', 'png', 'jpg', 'jpeg', 'webp', 'gif'])
+
+function extensionOf(fileName: string, kind: 'image' | 'video'): string {
+  const match = /\.([A-Za-z0-9]{1,8})$/u.exec(fileName)
+  const extension = match?.[1]?.toLowerCase()
+  if (extension && SAFE_EXTENSIONS.has(extension)) return extension
+  return kind === 'image' ? 'png' : 'mp4'
+}
+
+function sandboxEnv(scratch: SandboxScratch): NodeJS.ProcessEnv {
+  return buildSandboxEnv({
+    tmpDir: scratch.tmpDir,
+    homeDir: scratch.homeDir,
+    configDir: scratch.configDir,
+    cacheDir: scratch.cacheDir,
+  })
+}
+
+async function writeInputFiles(
+  scratch: SandboxScratch,
+  snapshot: EditorSnapshot,
+  assets: ReadonlyMap<string, Buffer>,
+): Promise<{ sourcePath: string; replacementPaths: string[] }> {
+  const source = snapshot.source.asset
+  const sourceBytes = assets.get(editorAssetKey(source.assetId, source.versionId))
+  if (!sourceBytes) throw new Error('源素材字节缺失')
+  const sourcePath = join(scratch.inputDir, `source.${extensionOf(source.fileName, 'video')}`)
+  await writeFile(sourcePath, sourceBytes, { mode: 0o444 })
+  const replacementPaths: string[] = []
+  for (const [index, replacement] of snapshot.replacements.entries()) {
+    const asset = replacement.asset
+    const bytes = assets.get(editorAssetKey(asset.assetId, asset.versionId))
+    if (!bytes) throw new Error('替换素材字节缺失')
+    const path = join(scratch.inputDir, `replacement-${index + 1}.${extensionOf(asset.fileName, asset.kind)}`)
+    await writeFile(path, bytes, { mode: 0o444 })
+    replacementPaths.push(path)
+  }
+  return { sourcePath, replacementPaths }
+}
+
+function assertRenderedOutput(
+  probe: Awaited<ReturnType<typeof probeMediaFile>>,
+  snapshot: EditorSnapshot,
+): void {
+  const video = probe.video
+  if (!video || !probe.audio) throw new Error('成片缺少视频或音轨')
+  if (video.codec !== 'h264' || video.pixelFormat !== 'yuv420p') {
+    throw new Error('成片编码不符合约定')
+  }
+  if (video.width !== snapshot.source.width || video.height !== snapshot.source.height) {
+    throw new Error('成片尺寸与时间线不一致')
+  }
+  if (Math.abs(video.frameRate - snapshot.source.fps) > 0.02) {
+    throw new Error('成片帧率与时间线不一致')
+  }
+  if (video.frameCount !== null && video.frameCount !== snapshot.source.frameCount) {
+    throw new Error('成片帧数与时间线不一致')
+  }
+}
+
+async function renderInScratch(scratch: SandboxScratch, input: ProjectVideoRenderInput): Promise<Buffer> {
+  const { snapshot } = input
+  const env = sandboxEnv(scratch)
+  const tools = resolveTools(undefined)
+  const { sourcePath, replacementPaths } = await writeInputFiles(scratch, snapshot, input.assets)
+  const sourceProbe = await probeMediaFile({
+    path: sourcePath,
+    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+    env,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    invalidCode: 'RENDER_INPUT_MISMATCH',
+  })
+  if (!sourceProbe.video) throw new Error('源素材不含视频流')
+  const outputPath = join(scratch.outputDir, 'export-video.mp4')
+  const args = buildRenderArgs({
+    snapshot,
+    sourcePath,
+    replacementPaths,
+    hasAudio: sourceProbe.audio !== null,
+    outputPath,
+  })
+  await runSandboxCommand({
+    command: tools.ffmpegPath,
+    args,
+    env,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    label: 'ffmpeg 工程成片合成',
+    missingCode: 'RENDER_DEPENDENCY_MISSING',
+    timeoutCode: 'RENDER_TIMEOUT',
+    failureCode: 'RENDER_FAILED',
+    maxOutputBytes: 1024 * 1024,
+  })
+  const outputProbe = await probeMediaFile({
+    path: outputPath,
+    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
+    env,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    countFrames: true,
+    invalidCode: 'RENDER_OUTPUT_INVALID',
+  })
+  assertRenderedOutput(outputProbe, snapshot)
+  return await readFile(outputPath)
+}
+
+export async function renderProjectVideo(input: ProjectVideoRenderInput): Promise<Buffer> {
+  const scratch = await createSandboxScratch()
+  try {
+    return await renderInScratch(scratch, input)
+  } finally {
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
+  }
+}
