@@ -44,8 +44,8 @@ export type {
 } from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
-  version: '0.5.0',
-  sha256: '8664fc2e492ea2c0bf94480b10a8a1f68482303ba0fc2c2306053781174e7767',
+  version: '0.6.0',
+  sha256: '326605f64f916eaf1859b7ac4e0bc9dc695af4de3ea1b35d8d3e6fd68b22f162',
 } as const
 
 export const MP005_PATHS = {

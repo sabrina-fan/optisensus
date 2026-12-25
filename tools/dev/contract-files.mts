@@ -42,7 +42,12 @@ const layouts: Record<
   },
   'mp-006': {
     localDirectory: 'contracts/mp-006',
-    requestVersionSchemas: ['SpeechSubmitRequest', 'SpeechAnalysisRequest', 'SpeechSynthesisSubmitRequest'],
+    requestVersionSchemas: [
+      'SpeechSubmitRequest',
+      'SpeechAnalysisRequest',
+      'SpeechSynthesisSubmitRequest',
+      'SpeechRealtimeSubmitRequest',
+    ],
   },
 }
 

@@ -126,7 +126,7 @@ test('MP-005 流式调用按序返回分块与完成事件，用量和记录可�
   const record = harness.simulator.requests.at(-1)
   assertStreamRecord(record)
   assert.deepEqual(record?.body, {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',
@@ -286,7 +286,7 @@ test('MP-005 流式调用的角色、匿名与流前中台错误均阻断且不�
   assertApiError(rateLimited, 429, 'MODEL_RATE_LIMITED', '模型调用过于频繁，请稍后重试')
   assert.match(rateLimited.headers.get('content-type') ?? '', /^application\/json/u)
   harness.simulator.overrideNext(200, {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     traceId: 'trace-stream-wrong-01',
     replayed: false,
   })

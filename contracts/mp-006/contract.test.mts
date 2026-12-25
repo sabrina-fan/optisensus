@@ -45,7 +45,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交转写请求固定当前契约版本', () => {
   expect(doc.components.schemas.SpeechSubmitRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.3.0' } },
+    properties: { contractVersion: { const: '0.4.0' } },
   })
 })
 
@@ -55,7 +55,9 @@ for (const [path, methods] of Object.entries(doc.paths)) {
       const bodies = Object.values(op.responses)
       if (op.requestBody) bodies.push(op.requestBody)
       for (const body of bodies) {
-        const { schema, examples } = body.content['application/json']
+        const media = body.content?.['application/json']
+        if (media === undefined) continue
+        const { schema, examples } = media
         const validate = compileBody(schema)
         expect(Object.keys(examples).length).toBeGreaterThan(0)
         for (const example of Object.values(examples)) {
@@ -262,7 +264,7 @@ test('时间轴缺口原因限定固定枚举，缺失时间不得以数字填�
 
 test('提交音频分析请求固定当前契约版本', () => {
   expect(doc.components.schemas.SpeechAnalysisRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.3.0' } },
+    properties: { contractVersion: { const: '0.4.0' } },
   })
 })
 

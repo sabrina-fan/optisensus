@@ -51,7 +51,7 @@ test('MP-006 提交转写携带当前契约、身份上下文、来源授权和�
   assert.equal(submitRecord.traceHeader, traceId)
   assertServiceClaims(submitRecord, ns, sc.group.account.userId, 'platform.probe speech.execute')
   assert.deepEqual(submitRecord.body, {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',

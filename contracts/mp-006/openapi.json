@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "MP-006 语音处理 · 文件转写、时间轴、音频分析与语音合成协议",
-    "version": "0.3.0",
-    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关：经配置的百炼兼容文件转写、音频分析与语音合成适配器输出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照（重复台词全部保留，缺失/非法时间标缺口），提供文件转写；经本地 FFmpeg 静音检测与能量 VAD 及云端音频分析产出静音区间、人声区间、逐词时间、语速与人工复核证据；语音合成核对授权音色、语速、时长、可播放性、归档与字符计量，音色不可用明确提示且不替换系统语音。供应商、模型、参数与端点只来自中台配置，业务代码不写死。"
+    "title": "MP-006 语音处理 · 文件转写、实时转写、时间轴、音频分析与语音合成协议",
+    "version": "0.4.0",
+    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关：经配置的百炼兼容文件转写、音频分析与语音合成适配器输出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照（重复台词全部保留，缺失/非法时间标缺口），提供文件转写；提供受 EdDSA 服务 JWT（speech.execute / speech.read）保护、经统一模型网关与加密凭据/模型配置调用的实时流式转写：HTTP 创建/查询/取消会话并签发 WebSocket 路径，客户端按序列与片段键上报音频分片，中台透传临时稿 partial、替换稿 replace、终稿 final（含逐段序列/时间戳）、结束回执 receipt 与用量 usage；重复分片幂等确认（ack.replayed=true）且同一片段重放不会在稿件中出现两次，重复序列换内容或乱序/不连续分片明确拒绝；上游或客户端断流、宽限期重连超时与取消会落库 unconfirmedRanges 明确未确认音频区间，宽限期内重连幂等续传，终态重连返回 snapshot 后关闭；供应商错误或空终稿不编造文本，缺少时间戳保持 null；供应商地址、模型、资源 ID、密钥与参数只来自中台模型配置，业务代码不写死。经本地 FFmpeg 静音检测与能量 VAD 及云端音频分析产出静音区间、人声区间、逐词时间、语速与人工复核证据；语音合成核对授权音色、语速、时长、可播放性、归档与字符计量，音色不可用明确提示且不替换系统语音。请求 contractVersion 兼容当前 0.4.0；仅文件转写、音频分析与语音合成等既有端点兼容上一版 0.3.0，实时转写端点仅接受 0.4.0；响应统一输出 0.4.0。实时转写同一作用域内跨 actor 查询、取消或建立流连接返回 403 FORBIDDEN；上游握手 5xx/不可达/结果不明落库 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭，对应模型调用记录 unknown + UPSTREAM_RESULT_UNKNOWN（retryable=true），上游显式拒绝/错误包落库 failed + MODEL_PROVIDER_REJECTED 并以 1011 provider_failed 关闭。WebSocket 出站超过背压高水位时服务端以 1011 backpressure 关闭慢客户端；单会话最多 10000 个音频分片、累计 256 MiB，超限返回 error code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发；终稿仅按时间戳与分片重叠标记已覆盖，未覆盖或缺少时间戳的分片保留在 unconfirmedRanges（complete 不清空未确认区间），同一终稿重复发送只入稿一次。读接口只读无副作用；多实例部署须按 transcriptionId 对查询、取消与 WebSocket 全部路径做粘性路由，优雅停机落库 interrupted + upstream_interrupted 并向客户端发送 1001 shutdown。"
   },
   "security": [
     {
@@ -25,7 +25,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -74,7 +74,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -366,7 +366,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -783,7 +783,7 @@
                 "examples": {
                   "transcription": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "transcription": {
                         "transcriptionId": "spc_00000000-0000-4000-8000-000000000001",
@@ -1113,7 +1113,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1168,7 +1168,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1368,7 +1368,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1503,7 +1503,7 @@
                   },
                   "review": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1768,7 +1768,7 @@
                 "examples": {
                   "analysis": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "analysis": {
                         "analysisId": "spa_00000000-0000-4000-8000-000000000011",
@@ -1985,7 +1985,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -2022,7 +2022,7 @@
                 "examples": {
                   "synthesis": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "synthesis": {
                         "synthesisId": "syn_00000000-0000-4000-8000-000000000010",
@@ -2179,7 +2179,7 @@
                 "examples": {
                   "synthesis": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-00000000-0000-4000-8000-000000000005",
                       "synthesis": {
                         "synthesisId": "syn_00000000-0000-4000-8000-000000000010",
@@ -2321,6 +2321,869 @@
           }
         }
       }
+    },
+    "/v1/speech/realtime-transcriptions": {
+      "post": {
+        "operationId": "submitSpeechRealtimeTranscription",
+        "summary": "创建实时转写会话并签发 WebSocket 流路径",
+        "description": "按调用作用域与幂等键创建会话：校验模型用途/配置/凭据并准备统一模型网关实时调用（speech.realtime-transcribe），不在此步连接上游；返回 stream.path 供客户端升级 WebSocket。新建返回 201，同幂等键同请求重放返回 200 当前会话且不重复调用/准备；同键换参返回 409 SPEECH_IDEMPOTENCY_CONFLICT。缺少实时能力返回 422 MODEL_REALTIME_UNSUPPORTED；模型配置/参数非法返回 400 MODEL_CONFIG_INVALID；实时音频参数仅允许 format=mp3|pcm_s16le、sampleRate=8000..96000、channels=1|2。 请求 contractVersion 仅接受 0.4.0；同一作用域内其他 actor 不能重放、读取、取消或连接该会话（403 FORBIDDEN）。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechRealtimeSubmitRequest"
+              },
+              "examples": {
+                "submit": {
+                  "value": {
+                    "contractVersion": "0.4.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-demo",
+                      "namespace": "ns_demo",
+                      "actorId": "user-1",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    },
+                    "idempotencyKey": "speech-realtime-001",
+                    "audio": {
+                      "format": "mp3",
+                      "sampleRate": 16000,
+                      "channels": 1
+                    },
+                    "model": {
+                      "purpose": "speech.transcribe.realtime",
+                      "profileKey": "realtime-default",
+                      "parameters": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "实时转写会话已创建并准备模型网关调用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechRealtimeTranscriptionResponse"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "contractVersion": "0.4.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006",
+                      "realtimeTranscription": {
+                        "transcriptionId": "srt_00000000-0000-4000-8000-000000000021",
+                        "status": "created",
+                        "cancelRequested": false,
+                        "purpose": "speech.transcribe.realtime",
+                        "profileKey": "realtime-default",
+                        "parameters": {},
+                        "audio": {
+                          "format": "mp3",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000022",
+                        "stream": {
+                          "protocol": "websocket",
+                          "path": "/v1/speech/realtime-transcriptions/srt_00000000-0000-4000-8000-000000000021/stream"
+                        },
+                        "partial": null,
+                        "finals": [],
+                        "text": "",
+                        "usage": null,
+                        "receipt": null,
+                        "unconfirmedRanges": [],
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:00.000Z",
+                        "completedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "同幂等键同请求重放，返回已有会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechRealtimeTranscriptionResponse"
+                },
+                "examples": {
+                  "replayed": {
+                    "value": {
+                      "contractVersion": "0.4.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006",
+                      "realtimeTranscription": {
+                        "transcriptionId": "srt_00000000-0000-4000-8000-000000000021",
+                        "status": "created",
+                        "cancelRequested": false,
+                        "purpose": "speech.transcribe.realtime",
+                        "profileKey": "realtime-default",
+                        "parameters": {},
+                        "audio": {
+                          "format": "mp3",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000022",
+                        "stream": {
+                          "protocol": "websocket",
+                          "path": "/v1/speech/realtime-transcriptions/srt_00000000-0000-4000-8000-000000000021/stream"
+                        },
+                        "partial": null,
+                        "finals": [],
+                        "text": "",
+                        "usage": null,
+                        "receipt": null,
+                        "unconfirmedRanges": [],
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:00.000Z",
+                        "completedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求体、音频参数或模型配置非法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务 JWT 缺失、无效或过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少 speech.execute 权限或上下文与凭据不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "FORBIDDEN",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同幂等键不同请求或实时调用冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "message": "SPEECH_IDEMPOTENCY_CONFLICT",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "模型配置未声明 speech.realtime-transcribe 能力或实时参数不受支持",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "MODEL_REALTIME_UNSUPPORTED",
+                      "message": "MODEL_REALTIME_UNSUPPORTED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "模型配置限流触发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "MODEL_RATE_LIMITED",
+                      "message": "MODEL_RATE_LIMITED",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "中台实时转写服务未配置或暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/realtime-transcriptions/{transcriptionId}": {
+      "get": {
+        "operationId": "getSpeechRealtimeTranscription",
+        "summary": "读取实时转写会话视图",
+        "description": "需 speech.read 且 actorId 与会话一致；返回当前/终态会话视图，包含 partial、finals、拼接 text、usage、receipt、unconfirmedRanges 与 error；不暴露凭据、供应商端点、资源 ID 或密钥。读取为只读操作，不修改会话状态；多实例部署须按 transcriptionId 粘性路由到会话所属实例。",
+        "parameters": [
+          {
+            "name": "transcriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^srt_"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "实时转写会话视图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechRealtimeTranscriptionResponse"
+                },
+                "examples": {
+                  "succeeded": {
+                    "value": {
+                      "contractVersion": "0.4.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006",
+                      "realtimeTranscription": {
+                        "transcriptionId": "srt_00000000-0000-4000-8000-000000000021",
+                        "status": "succeeded",
+                        "cancelRequested": false,
+                        "purpose": "speech.transcribe.realtime",
+                        "profileKey": "realtime-default",
+                        "parameters": {},
+                        "audio": {
+                          "format": "mp3",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000022",
+                        "stream": {
+                          "protocol": "websocket",
+                          "path": "/v1/speech/realtime-transcriptions/srt_00000000-0000-4000-8000-000000000021/stream"
+                        },
+                        "partial": null,
+                        "finals": [
+                          {
+                            "index": 0,
+                            "segmentKey": "seg-0",
+                            "text": "你好世界",
+                            "sequence": 2,
+                            "startMs": 0,
+                            "endMs": 1200,
+                            "receivedAt": "2026-12-24T10:00:03.000Z"
+                          }
+                        ],
+                        "text": "你好世界",
+                        "usage": {
+                          "inputTokens": 0,
+                          "outputTokens": 6,
+                          "totalTokens": 6,
+                          "providerFeeMicros": 120
+                        },
+                        "receipt": {
+                          "finalPackage": true,
+                          "providerCode": 0,
+                          "providerLogId": "log_demo",
+                          "providerRequestId": "req_demo",
+                          "receivedAt": "2026-12-24T10:00:03.000Z"
+                        },
+                        "unconfirmedRanges": [],
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:03.000Z",
+                        "completedAt": "2026-12-24T10:00:03.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "路径转录 ID 非法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务 JWT 缺失、无效或过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少 speech.read 权限或上下文与凭据不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "FORBIDDEN",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "跨作用域或转录不存在（不泄露存在性）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_FOUND",
+                      "message": "SPEECH_NOT_FOUND",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "中台实时转写服务未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/realtime-transcriptions/{transcriptionId}/cancel": {
+      "post": {
+        "operationId": "cancelSpeechRealtimeTranscription",
+        "summary": "取消实时转写会话",
+        "description": "需 speech.execute。请求体仅允许空对象 {}。取消时向上游发送取消并落库 status=cancelled、cancelRequested=true 与 unconfirmedRanges（reason=cancelled）；已取消会话幂等返回 200；已 succeeded/failed/interrupted 等终态返回 409 SPEECH_NOT_CANCELLABLE；跨作用域返回 404 SPEECH_NOT_FOUND。 需操作者 actorId 与会话一致（否则 403 FORBIDDEN）；多实例部署须按 transcriptionId 粘性路由。",
+        "parameters": [
+          {
+            "name": "transcriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^srt_"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechCancelRequest"
+              },
+              "examples": {
+                "cancel": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已取消或取消幂等重放",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechRealtimeTranscriptionResponse"
+                },
+                "examples": {
+                  "cancelled": {
+                    "value": {
+                      "contractVersion": "0.4.0",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006",
+                      "realtimeTranscription": {
+                        "transcriptionId": "srt_00000000-0000-4000-8000-000000000021",
+                        "status": "cancelled",
+                        "cancelRequested": true,
+                        "purpose": "speech.transcribe.realtime",
+                        "profileKey": "realtime-default",
+                        "parameters": {},
+                        "audio": {
+                          "format": "mp3",
+                          "sampleRate": 16000,
+                          "channels": 1
+                        },
+                        "modelInvocationId": "inv_00000000-0000-4000-8000-000000000022",
+                        "stream": {
+                          "protocol": "websocket",
+                          "path": "/v1/speech/realtime-transcriptions/srt_00000000-0000-4000-8000-000000000021/stream"
+                        },
+                        "partial": null,
+                        "finals": [],
+                        "text": "",
+                        "usage": null,
+                        "receipt": null,
+                        "unconfirmedRanges": [
+                          {
+                            "startMs": 0,
+                            "endMs": 1200,
+                            "firstSequence": 1,
+                            "lastSequence": 1,
+                            "reason": "cancelled"
+                          }
+                        ],
+                        "error": null,
+                        "createdAt": "2026-12-24T10:00:00.000Z",
+                        "updatedAt": "2026-12-24T10:00:04.000Z",
+                        "completedAt": "2026-12-24T10:00:04.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "路径 ID 或请求体非法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务 JWT 缺失、无效或过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少 speech.execute 权限或上下文与凭据不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "FORBIDDEN",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "跨作用域或转录不存在（不泄露存在性）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_FOUND",
+                      "message": "SPEECH_NOT_FOUND",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "会话已终态或上游不可取消",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_CANCELLABLE",
+                      "message": "SPEECH_NOT_CANCELLABLE",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "供应商调用取消失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "MODEL_PROVIDER_UNAVAILABLE",
+                      "message": "MODEL_PROVIDER_UNAVAILABLE",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "中台实时转写服务未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/speech/realtime-transcriptions/{transcriptionId}/stream": {
+      "get": {
+        "operationId": "streamSpeechRealtimeTranscription",
+        "summary": "建立实时转写 WebSocket 流（HTTP Upgrade: websocket）",
+        "description": "受 EdDSA 服务 JWT 保护（Authorization: Bearer，需 speech.execute 且 actorId 与会话一致）。客户端以 HTTP/1.1 GET + Upgrade: websocket + Connection: Upgrade + Sec-WebSocket-Key + Sec-WebSocket-Version: 13 发起，握手成功返回 101 Switching Protocols，此后仅收发 UTF-8 JSON 文本帧（不支持二进制帧，收到关闭 1003）。建连成功通常发 ready（含会话视图）；若会话已终态发 snapshot 后 1000 terminal；断开后宽限期内重连（默认 5000ms）在宽限期内幂等恢复 streaming/ending 并重发 ready，超时则落库 interrupted + reconnect_timeout 且 unconfirmedRanges 标出未确认音频区间。客户端 audio 帧严格 6 键且序列递增、开始时间衔接上一分片 endMs；重复分片幂等返回 ack(replayed=true) 且不重复转发/入稿，同序列或同片段键不同内容报 SPEECH_REALTIME_CHUNK_CONFLICT 并 1008 关闭，乱序/不连续报 SPEECH_REALTIME_CHUNK_INVALID。end 帧触发 ending 事件、上游结束包与 final/（可选 receipt）/end，终态发送 end 后 1000 complete 关闭；cancel 帧或 HTTP cancel 发 cancelled 后 1000 cancelled 关闭。上游拒绝/error/断流发 error（MODEL_PROVIDER_REJECTED 或 MODEL_STREAM_INTERRUPTED）并 1011 关闭，保留已收终稿/用量且不编造缺失文本。 单会话分片数上限 10000、累计音频字节上限 256 MiB，超限返回 error.code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发上游；终稿覆盖仅按时间戳重叠计算，complete 不清空未覆盖或缺少时间戳分片对应的 unconfirmedRanges；上游握手 5xx/不可达/结果不明记录 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭；服务优雅停机将活跃会话落库 interrupted + upstream_interrupted 并以 1001 shutdown 关闭客户端；多实例部署须按转录 ID 粘性路由。",
+        "parameters": [
+          {
+            "name": "transcriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^srt_"
+            }
+          }
+        ],
+        "x-websocket-protocol": "RFC 6455",
+        "x-websocket-client-message-schemas": {
+          "audio": {
+            "$ref": "#/components/schemas/SpeechRealtimeClientAudioMessage"
+          },
+          "end": {
+            "$ref": "#/components/schemas/SpeechRealtimeClientEndMessage"
+          },
+          "cancel": {
+            "$ref": "#/components/schemas/SpeechRealtimeClientCancelMessage"
+          }
+        },
+        "x-websocket-server-event-schemas": {
+          "ready": {
+            "$ref": "#/components/schemas/SpeechRealtimeReadyEvent"
+          },
+          "ack": {
+            "$ref": "#/components/schemas/SpeechRealtimeAckEvent"
+          },
+          "partial": {
+            "$ref": "#/components/schemas/SpeechRealtimePartialEvent"
+          },
+          "replace": {
+            "$ref": "#/components/schemas/SpeechRealtimeReplaceEvent"
+          },
+          "final": {
+            "$ref": "#/components/schemas/SpeechRealtimeFinalEvent"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/SpeechRealtimeReceiptEvent"
+          },
+          "ending": {
+            "$ref": "#/components/schemas/SpeechRealtimeEndingEvent"
+          },
+          "end": {
+            "$ref": "#/components/schemas/SpeechRealtimeEndEvent"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SpeechRealtimeSnapshotEvent"
+          },
+          "cancelled": {
+            "$ref": "#/components/schemas/SpeechRealtimeCancelledEvent"
+          },
+          "error": {
+            "$ref": "#/components/schemas/SpeechRealtimeErrorEvent"
+          }
+        },
+        "responses": {
+          "101": {
+            "description": "Switching Protocols；后续通过 WebSocket 文本帧交换 JSON 消息（见 x-websocket-* schema 与事件序列描述）"
+          },
+          "400": {
+            "description": "路径转录 ID 非法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "message": "INVALID_REQUEST",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "服务 JWT 缺失、无效或过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "UNAUTHENTICATED",
+                      "message": "UNAUTHENTICATED",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少 speech.execute 权限、actor 不匹配或请求头/作用域不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "FORBIDDEN",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "跨作用域或转录不存在（不泄露存在性）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_FOUND",
+                      "message": "SPEECH_NOT_FOUND",
+                      "retryable": false,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "中台实时转写服务未配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "problem": {
+                    "value": {
+                      "code": "SPEECH_NOT_CONFIGURED",
+                      "message": "SPEECH_NOT_CONFIGURED",
+                      "retryable": true,
+                      "traceId": "trace-00000000-0000-4000-8000-000000000006"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2407,7 +3270,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -2649,7 +3512,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3066,7 +3929,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3668,7 +4531,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3688,7 +4551,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3954,7 +4817,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3967,6 +4830,860 @@
           "contractVersion",
           "traceId",
           "synthesis"
+        ]
+      },
+      "SpeechRealtimeAudioConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "pcm_s16le"
+            ]
+          },
+          "sampleRate": {
+            "type": "integer",
+            "minimum": 8000,
+            "maximum": 96000
+          },
+          "channels": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          }
+        },
+        "required": [
+          "format",
+          "sampleRate",
+          "channels"
+        ]
+      },
+      "SpeechRealtimeSubmitRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.4.0"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/SpeechRealtimeAudioConfig"
+          },
+          "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+              },
+              "profileKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "purpose",
+              "profileKey",
+              "parameters"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "idempotencyKey",
+          "audio",
+          "model"
+        ]
+      },
+      "SpeechRealtimePartial": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "text",
+          "sequence",
+          "revision",
+          "startMs",
+          "endMs",
+          "receivedAt"
+        ]
+      },
+      "SpeechRealtimeFinalSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segmentKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "index",
+          "segmentKey",
+          "text",
+          "sequence",
+          "startMs",
+          "endMs",
+          "receivedAt"
+        ]
+      },
+      "SpeechRealtimeUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "providerFeeMicros": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": []
+      },
+      "SpeechRealtimeReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "finalPackage": {
+            "type": "boolean"
+          },
+          "providerCode": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "providerLogId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerRequestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "finalPackage",
+          "providerCode",
+          "providerLogId",
+          "providerRequestId",
+          "receivedAt"
+        ]
+      },
+      "SpeechRealtimeUnconfirmedRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "startMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstSequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lastSequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "client_disconnected",
+              "upstream_disconnected",
+              "upstream_failed",
+              "upstream_interrupted",
+              "reconnect_timeout",
+              "cancelled",
+              "unconfirmed"
+            ]
+          }
+        },
+        "required": [
+          "startMs",
+          "endMs",
+          "firstSequence",
+          "lastSequence",
+          "reason"
+        ]
+      },
+      "SpeechRealtimeStream": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "protocol": {
+            "const": "websocket"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/v1/speech/realtime-transcriptions/[^/]+/stream$"
+          }
+        },
+        "required": [
+          "protocol",
+          "path"
+        ]
+      },
+      "SpeechRealtimeTranscriptionView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^srt_"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "streaming",
+              "disconnected",
+              "ending",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ]
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "profileKey": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "audio": {
+            "$ref": "#/components/schemas/SpeechRealtimeAudioConfig"
+          },
+          "modelInvocationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stream": {
+            "$ref": "#/components/schemas/SpeechRealtimeStream"
+          },
+          "partial": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechRealtimePartial"
+              }
+            ]
+          },
+          "finals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeechRealtimeFinalSegment"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechRealtimeUsage"
+              }
+            ]
+          },
+          "receipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechRealtimeReceipt"
+              }
+            ]
+          },
+          "unconfirmedRanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeechRealtimeUnconfirmedRange"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechError"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "transcriptionId",
+          "status",
+          "cancelRequested",
+          "purpose",
+          "profileKey",
+          "parameters",
+          "audio",
+          "modelInvocationId",
+          "stream",
+          "partial",
+          "finals",
+          "text",
+          "usage",
+          "receipt",
+          "unconfirmedRanges",
+          "error",
+          "createdAt",
+          "updatedAt",
+          "completedAt"
+        ]
+      },
+      "SpeechRealtimeTranscriptionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "const": "0.4.0"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "realtimeTranscription": {
+            "$ref": "#/components/schemas/SpeechRealtimeTranscriptionView"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "traceId",
+          "realtimeTranscription"
+        ]
+      },
+      "SpeechRealtimeClientAudioMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "客户端文本帧：上报一段音频分片（base64；解码后 1 字节..1 MiB；startMs 不得与前一分片重叠且需衔接；序列从 1 严格递增）。",
+        "properties": {
+          "type": {
+            "const": "audio"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "segmentKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "startMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400000
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600000
+          },
+          "data": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1398104,
+            "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+          }
+        },
+        "required": [
+          "type",
+          "sequence",
+          "segmentKey",
+          "startMs",
+          "durationMs",
+          "data"
+        ]
+      },
+      "SpeechRealtimeClientEndMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "客户端文本帧：结束本次音频上报，中台转发上游结束包并等待终稿/回执。",
+        "properties": {
+          "type": {
+            "const": "end"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "SpeechRealtimeClientCancelMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "客户端文本帧：取消实时转写，中台取消统一模型网关调用并落库未确认音频区间。",
+        "properties": {
+          "type": {
+            "const": "cancel"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "SpeechRealtimeReadyEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "ready"
+          },
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^srt_"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "streaming",
+              "ending"
+            ]
+          },
+          "realtimeTranscription": {
+            "$ref": "#/components/schemas/SpeechRealtimeTranscriptionView"
+          }
+        },
+        "required": [
+          "type",
+          "transcriptionId",
+          "status",
+          "realtimeTranscription"
+        ]
+      },
+      "SpeechRealtimeAckEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "ack"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "segmentKey": {
+            "type": "string"
+          },
+          "startMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "sequence",
+          "segmentKey",
+          "startMs",
+          "endMs",
+          "replayed"
+        ]
+      },
+      "SpeechRealtimePartialEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "partial"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "type",
+          "text",
+          "sequence",
+          "revision",
+          "startMs",
+          "endMs"
+        ]
+      },
+      "SpeechRealtimeReplaceEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "replace"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "type",
+          "text",
+          "sequence",
+          "revision",
+          "startMs",
+          "endMs"
+        ]
+      },
+      "SpeechRealtimeFinalEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "final"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segmentKey": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "endMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "type",
+          "index",
+          "segmentKey",
+          "text",
+          "sequence",
+          "startMs",
+          "endMs",
+          "receivedAt"
+        ]
+      },
+      "SpeechRealtimeReceiptEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "receipt"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/SpeechRealtimeReceipt"
+          }
+        },
+        "required": [
+          "type",
+          "receipt"
+        ]
+      },
+      "SpeechRealtimeEndingEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "ending"
+          },
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^srt_"
+          },
+          "status": {
+            "const": "ending"
+          }
+        },
+        "required": [
+          "type",
+          "transcriptionId",
+          "status"
+        ]
+      },
+      "SpeechRealtimeEndEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "end"
+          },
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^srt_"
+          },
+          "status": {
+            "const": "succeeded"
+          },
+          "realtimeTranscription": {
+            "$ref": "#/components/schemas/SpeechRealtimeTranscriptionView"
+          }
+        },
+        "required": [
+          "type",
+          "transcriptionId",
+          "status",
+          "realtimeTranscription"
+        ]
+      },
+      "SpeechRealtimeSnapshotEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "snapshot"
+          },
+          "realtimeTranscription": {
+            "$ref": "#/components/schemas/SpeechRealtimeTranscriptionView"
+          }
+        },
+        "required": [
+          "type",
+          "realtimeTranscription"
+        ]
+      },
+      "SpeechRealtimeCancelledEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "cancelled"
+          },
+          "transcriptionId": {
+            "type": "string",
+            "pattern": "^srt_"
+          },
+          "status": {
+            "const": "cancelled"
+          },
+          "realtimeTranscription": {
+            "$ref": "#/components/schemas/SpeechRealtimeTranscriptionView"
+          }
+        },
+        "required": [
+          "type",
+          "transcriptionId",
+          "status",
+          "realtimeTranscription"
+        ]
+      },
+      "SpeechRealtimeErrorEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "error"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "code",
+          "message",
+          "retryable"
         ]
       }
     }

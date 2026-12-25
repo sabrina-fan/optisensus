@@ -103,7 +103,7 @@ function assertSpeechSubmit(
     'platform.probe speech.execute',
   )
   const body = submit.body as Record<string, unknown>
-  assert.equal(body.contractVersion, '0.3.0')
+  assert.equal(body.contractVersion, '0.4.0')
   assert.equal('normalization' in body, false)
   assert.deepEqual(body.context, {
     clientId: identityConfig.clientId,

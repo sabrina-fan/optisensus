@@ -17,7 +17,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交调用请求固定当前契约版本', () => {
   expect(doc.components.schemas.InvocationRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.5.0' } },
+    properties: { contractVersion: { const: '0.6.0' } },
   })
 })
 
@@ -173,7 +173,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(streamStateSchema({ complete: true, chunkCount: 1, extra: true })).toBe(false)
 
   const chunk = {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     traceId: 'trace-stream-01',
     invocationId: 'inv-1',
     index: 0,
@@ -186,7 +186,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(chunkEventSchema({ ...chunk, extra: true })).toBe(false)
 
   const completed = {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     traceId: 'trace-stream-01',
     replayed: false,
     invocation: { ...invocationExample.invocation, stream: { complete: true, chunkCount: 2 } },
@@ -198,7 +198,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(completedEventSchema({ ...completed, invocation: missingStream })).toBe(false)
 
   const failure = {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     traceId: 'trace-stream-01',
     code: 'MODEL_STREAM_INTERRUPTED',
     message: 'MODEL_STREAM_INTERRUPTED',

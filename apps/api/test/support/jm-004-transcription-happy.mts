@@ -93,7 +93,7 @@ function assertSubmitRequest(base: TranscriptionBase): void {
     }
     model: Record<string, unknown>
   }
-  assert.equal(body.contractVersion, '0.3.0')
+  assert.equal(body.contractVersion, '0.4.0')
   assert.deepEqual(
     { ...body.context, traceId: typeof body.context.traceId },
     {
