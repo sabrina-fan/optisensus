@@ -661,6 +661,8 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **代码同步与 CI**　日常推送 GitLab，仅维护 GitLab CI，执行 `pnpm verify`。GitHub 按需批量同步同一提交历史。见[工程说明](../tools/dev/README.md#推送与-ci)。
 
+**多 Agent 分工**　工单实现由 Claude Code 的 DeepSeek V4.1 Flash 完成，统一使用 OpenCode Go、Max，不再使用 Volcengine Ark Agent Plan 的 DeepSeek。全仓代码分析、架构与文档/代码一致性分析、工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）；任务须先核对实际代码和 `references/` 原版依据，再核对文档与工单，默认只读并输出带证据的优先级结论。复杂底层实现、关键架构问题和周期性架构审查由 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问模式，不启用 Plan 模式）独立分析。每个写入范围同一时间只保留一个写入方，分析线程不直接修改共享代码或文档，除非另行授权；已在运行的线程沿用启动时的模型。
+
 ### 按结果选择测试方法
 
 | 测试对象 | 观察入口和判定方法 |

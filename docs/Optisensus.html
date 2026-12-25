@@ -1525,6 +1525,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 </ol>
 </section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><p>按 <a href="pstack.md">Pstack 验收路线</a> 选择检查。输入性质测试用 <code>pnpm test:properties</code>。MP-003 幂等、撤权、结算或模型变更另跑 <code>pnpm formal</code>。业务接入后仍须验证网页、后台与实际用量。</p>
 <p><strong>代码同步与 CI</strong>　日常推送 GitLab，仅维护 GitLab CI，执行 <code>pnpm verify</code>。GitHub 按需批量同步同一提交历史。见<a href="../tools/dev/README.md#%E6%8E%A8%E9%80%81%E4%B8%8E-ci">工程说明</a>。</p>
+<p><strong>多 Agent 分工</strong>　工单实现由 Claude Code 的 DeepSeek V4.1 Flash 完成，统一使用 OpenCode Go、Max，不再使用 Volcengine Ark Agent Plan 的 DeepSeek。全仓代码分析、架构与文档/代码一致性分析、工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 <code>opencode-go/subq-savant-1.5</code>（Max）；任务须先核对实际代码和 <code>references/</code> 原版依据，再核对文档与工单，默认只读并输出带证据的优先级结论。复杂底层实现、关键架构问题和周期性架构审查由 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问模式，不启用 Plan 模式）独立分析。每个写入范围同一时间只保留一个写入方，分析线程不直接修改共享代码或文档，除非另行授权；已在运行的线程沿用启动时的模型。</p>
 <h3>按结果选择测试方法</h3>
 <table>
 <thead>
@@ -1565,14 +1566,14 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <p><strong>日常先用 <code>pnpm check</code>，改了业务逻辑再用 <code>pnpm test</code>，合并前用 <code>pnpm verify</code>。</strong> 页面改动另跑相关的浏览器场景。只有 <code>pnpm fix</code> 主动修改源码。</p>
 <p><strong>架构强制检查</strong>　<code>pnpm check</code> 和 <code>pnpm verify</code> 拒绝可解析的 JS/TS 循环、快照及中台源码导入、跨工作台引用、越过功能公开入口、公共层反向引用业务，以及已登记的领域层、应用层、浏览器和模型 SDK 违规依赖。Python 通过 Import Linter 约束现有 docs、tools 根包。未说明的类型豁免、已识别的未登记表访问和跨模块表访问会阻断提交。新包建立时同步登记规则并验证反例。</p>
 <p><strong>依赖与接口回归</strong>　按功能目录聚合 JS/TS 引用，阻断模块循环、未知工作台、底层反向导入 apps 和无法解析的导入。ast-grep 检查公开入口直接再导出内部实现，以及已登记供应商的直连地址字面量。变更已有 OpenAPI 契约时，<code>pnpm verify</code> 使用 oasdiff 检查破坏性变更。跨仓另跑 <code>pnpm contract:compare</code>。修改模块循环规则后可单独运行 <code>pnpm test:mutation</code> 核对测试能否发现规则退化。相同输入可复用本地结果，独立复验用 <code>pnpm test:mutation --force</code>。每次完整验证重新分析当前依赖，同一进程内核对输入后共享结果。</p>
-<p><strong>数据所有权检查</strong>　业务表在 <code>tools/dev/ownership.json</code> 登记所属模块、表名、Prisma 访问名和角色。每张表只允许一个所属模块，模块间不得共享运行角色。静态检查覆盖常见 Prisma 与 SQL 写法。用 <code>pnpm test:containers</code> 在隔离 PostgreSQL 中验证双向越权拒绝。当前使用合成角色和表，真实模块落地时还须核对实际迁移脚本、连接身份和应用接口。</p>
+<p><strong>数据所有权检查</strong>　业务表在 <code>tools/dev/ownership.json</code> 登记所属模块、表名、Prisma 访问名和角色，空登记会被拒绝。每张表只允许一个所属模块，模块间不得共享运行角色。静态检查覆盖常见 Prisma 与 SQL 写法，并按 ADR 0004 核对 <code>roles.mts</code>、中央 Prisma schema、迁移建表和最小 DML 授权。<code>pnpm test:containers</code> 仍用合成表验证双向越权拒绝；真实表还须由各模块服务端入口与临时 PostgreSQL 集成测试核对连接身份和接口，不把静态登记当成运行验收。</p>
 <p><strong>架构决策与定向回归</strong>　按 <a href="adr/0001-architecture-checks.md">ADR 0001</a> 管理模块变更。同工作台跨功能调用须登记方向。当前 TS 7 项目引用和声明比对覆盖循环检测与依赖策略，前端 gzip 预算覆盖本地播放器。离线 Chromium 拦截网页外联，合成角色验证数据库权限。真实工作台和服务端调用链须在接入后独立验收。日常运行 <code>pnpm affected --plan</code> 核对影响，再用 <code>pnpm affected</code> 回归，范围不明时全量验证。交付前始终执行 <code>pnpm verify</code>。</p>
 <p><strong>质量基线</strong>　维护性存量按文件、规则和消息计数，新增问题阻断完整验证。报告展示本地最近 30 次扫描、目录内部连通情况和间接影响。运行 <code>pnpm perf</code> 后重建架构报告可查看耗时回退。</p>
 <h3>当前工程治理缺口</h3>
 <p>截至 2026-12-24，以下差距按代码现状登记，不能当作已完成：</p>
 <ul>
 <li><strong>业务构建与发布</strong>　<code>@optisensus/database</code> 目前只有源码入口，没有生产 <code>dist</code> 产物；<code>pnpm release:build</code> 仅快照 <code>apps/api/dist</code> 和 <code>apps/web/.next</code>，未包含数据库包与 Prisma 生成物。<code>pnpm verify</code> 和 GitLab CI 也尚未把 database、api、web 的完整 build/test 串成一个必过门禁。</li>
-<li><strong>真实表治理</strong>　<code>tools/dev/ownership.json</code> 当前为空，<code>ownership.mts</code> 扫描范围未覆盖 <code>infrastructure/database</code>。现有容器测试只验证合成表隔离；BASE-004 已落地的业务表须在后续模块接入前登记并补正反例，否则不得宣称数据所有权检查已生效。</li>
+<li><strong>真实表治理</strong>　阶段 0–1 已按 <a href="adr/0004-real-table-ownership.md">ADR 0004</a> 的 Route A 在 <code>tools/dev/ownership.json</code> 登记 <code>roles.mts</code> 对应的 21 张真实表（auth 8 张、business 13 张，含 <code>canvas_projects</code>）、源码映射与显式管理/测试边界；<code>ownership.mts</code> 覆盖 <code>infrastructure/database/prisma</code> 两个 schema 与中央迁移并按域校验，一致性测试已纳入 <code>@optisensus/database</code> 默认 <code>test</code>，核对 <code>roles.mts</code>、两个 Prisma schema、迁移建表和最小 DML <code>GRANT</code>。空登记、边界类别越位、任意 Prisma 接收者、字面量/动态中括号、客户端风格解构和模板字符串动态 SQL 已被阻断或有明确说明。仍未覆盖 Better Auth 内部适配器的动态访问、显式管理员/测试边界文件、非常量键或别名/间接包装、字符串拼接 SQL 等静态盲区；现有隔离测试只验证登记表与测试账号的 PostgreSQL 授权，不替代真实服务端入口集成验收，不能视为真实表治理已全部完成。</li>
 <li><strong>中台平台治理</strong>　<code>tc-agent-runtime/platform</code> 尚无统一 lint、格式检查和平台 CI，<code>boundary.mjs</code> 的扩展边界白名单仍需补齐。运行时数据库角色已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 <code>provision.ts</code> 未显式设置 <code>NOINHERIT</code>，<code>role.ts</code> 未核对 <code>rolinherit</code>；JWT <code>jti</code> 防重放目前只保证单实例。</li>
 </ul>
 <p><strong>维护性与趋势</strong>　<code>pnpm architecture</code> 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见<a href="../tools/dev/README.md">工程说明</a>。</p>
@@ -2081,7 +2082,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 <li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。使用前检查冲突。端口、路径与脚本均为设计值，尚未部署。</li>
 <li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。业务端配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。</li>
 <li>调远端时，本地无需启动中台。业务端改用已确认的联调 HTTPS 地址和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
-<li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务就绪、授权、测试存储和无付费样片集成测试待 BASE-008 接入。</li>
+<li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务版本、就绪、授权、测试存储与无付费样片联调由 <code>pnpm test:integration run</code> 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 <code>pnpm test:integration --help</code>。</li>
 </ol>
 <h3>Tailscale 接入与故障定位</h3>
 <table>

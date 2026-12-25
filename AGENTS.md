@@ -2,7 +2,9 @@
 
 中文简答。用当前工作树，保留他人改动。Shell 优先 RTK，原始输出用 `rtk proxy`，搜索用 `rg`。推送、部署、发 PR 或改共享文档前展示 diff 或命令。文档和技能不扩大授权。
 
-经授权派发开发任务时，默认用 Claude Code 的 DeepSeek V4.1 Flash（Volcengine Ark Agent Plan，Max）；额度用尽后再改用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max）。每张工单只实现一次，除非用户要求对比。已在运行的线程沿用当前模型，不因规则调整重启。
+经授权派发开发任务时，默认用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max），不再使用 Volcengine Ark Agent Plan 的 DeepSeek。每张工单只实现一次，除非用户要求对比。已在运行的线程沿用当前模型，不因规则调整重启。
+
+全仓代码分析、架构与文档/代码一致性分析、后续工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）。这类线程先读实际代码和 `references/` 原版依据，再核对文档与工单，默认只读并回传带证据的结论、优先级和建议工单；未明确授权时不直接修改共享代码或文档。
 
 定期架构与底层审查由 sunwentong MacBook 的 agy（Antigravity，Gemini Helium XHigh）完成并给出建议。派发给 agy 时始终使用完全访问模式，不启用 Plan 模式，并在提示词中写明本次任务范围与交付要求，结论与复测结果记入对应工单证据。不再安排 Kimi 独立审查；BASE-004～007、MP-003、MP-005、MP-006 系列（含 R/T/V）、MP-007、MP-009、MP-012、SH-004 的签收按工单验收证据执行。
 

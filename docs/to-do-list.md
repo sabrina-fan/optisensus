@@ -317,6 +317,8 @@
 
 ### Agent 提示词
 
+**模型分工**　工单实现默认使用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max），不再使用 Volcengine Ark Agent Plan 的 DeepSeek。全仓代码分析、架构与文档/代码一致性分析、工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）；这类任务先读实际代码和 `references/` 原版依据，再核对文档和工单，默认只读并按证据输出优先级与建议。复杂底层问题、关键架构问题和周期性架构建模审查交给 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问模式，不启用 Plan 模式）。同一写入范围只保留一个写入方，分析线程未经授权不修改共享文件。
+
 已有规格或工单时直接复用。把方括号替换为真实路径或编号，每次只发送当前一步。调用技能时以小写 `/技能名 ` 开头，把下方通用要求接在任务提示词之后。若终端将斜杠识别为未知命令，先核实未投递，再用相同首行作为 Codex 启动提示词，检查是否实际读取技能。
 
 ```text
