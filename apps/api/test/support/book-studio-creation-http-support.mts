@@ -88,6 +88,16 @@ export type CreationCatalogView = {
   runs: CreationRunView[]
 }
 
+import type { CreationBatchView } from './book-studio-creation-batch-http-types.mts'
+
+export type {
+  CreationBatchEnrollView,
+  CreationBatchItemView,
+  CreationBatchStatusView,
+  CreationBatchSummaryView,
+  CreationBatchView,
+} from './book-studio-creation-batch-http-types.mts'
+
 export type CreationExportMeta = {
   runId: string
   mode: CreationMode
@@ -225,6 +235,21 @@ export async function confirmCreation(
   })
 }
 
+export async function pairBatch(
+  ctx: FlowContext,
+  group: SyntheticGroup,
+  bookId: string,
+  body: unknown,
+  cookie?: string,
+): Promise<ApiResponse> {
+  return requestStudio(ctx, group, bookId, {
+    method: 'POST',
+    suffix: '/creation/batch/pair',
+    body,
+    ...(cookie === undefined ? {} : { cookie }),
+  })
+}
+
 export async function batchCreation(
   ctx: FlowContext,
   group: SyntheticGroup,
@@ -328,4 +353,51 @@ export function freshAudioBytes(marker = 1): Buffer {
   const bytes = Buffer.from(syntheticSpeechWav())
   bytes[bytes.length - 1] = (bytes[bytes.length - 1]! ^ marker) & 0xff
   return bytes
+}
+
+export function batchOf(body: Record<string, unknown>): CreationBatchView {
+  assert.ok(typeof body.batch === 'object' && body.batch !== null, '响应应包含批次摘要')
+  return body.batch as CreationBatchView
+}
+
+export async function getCreationBatch(
+  ctx: FlowContext,
+  group: SyntheticGroup,
+  bookId: string,
+  batchId: string,
+  cookie?: string,
+): Promise<ApiResponse> {
+  return requestStudio(ctx, group, bookId, {
+    method: 'GET',
+    suffix: `/creation/batches/${encodeURIComponent(batchId)}`,
+    ...(cookie === undefined ? {} : { cookie }),
+  })
+}
+
+export async function retryCreationBatch(
+  ctx: FlowContext,
+  group: SyntheticGroup,
+  bookId: string,
+  batchId: string,
+  options: { body?: unknown; cookie?: string } = {},
+): Promise<ApiResponse> {
+  return requestStudio(ctx, group, bookId, {
+    method: 'POST',
+    suffix: `/creation/batches/${encodeURIComponent(batchId)}/retry`,
+    body: options.body === undefined ? {} : options.body,
+    ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+  })
+}
+
+export async function creationBatchStatus(
+  ctx: FlowContext,
+  group: SyntheticGroup,
+  bookId: string,
+  cookie?: string,
+): Promise<ApiResponse> {
+  return requestStudio(ctx, group, bookId, {
+    method: 'GET',
+    suffix: '/creation/batch/status',
+    ...(cookie === undefined ? {} : { cookie }),
+  })
 }

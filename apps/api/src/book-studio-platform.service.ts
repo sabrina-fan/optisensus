@@ -278,6 +278,22 @@ export class BookStudioPlatformService {
     }
   }
 
+  async releaseHold(caller: PlatformCaller, versionId: string, holderId: string): Promise<void> {
+    try {
+      await this.platformClient().releaseHold(caller, versionId, holderId)
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async getVersion(caller: PlatformCaller, versionId: string): Promise<PlatformVersion> {
+    try {
+      return await this.platformClient().getVersion(caller, versionId)
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
   async previewUrl(caller: PlatformCaller, versionId: string): Promise<string> {
     try {
       const grant = await this.platformClient().issueReadGrant(caller, versionId, 'preview')

@@ -34,6 +34,10 @@ export type BookStudioApiHarness = {
 
 type StartedApi = { running: RunningProcess; base: string }
 
+export type BookStudioHarnessOptions = {
+  apiEnv?: Record<string, string>
+}
+
 function serviceEnv(platformUrl: string): Record<string, string> {
   return {
     TC_PLATFORM_BASE_URL: platformUrl,
@@ -67,8 +71,12 @@ function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   }
 }
 
-async function startBookStudioApi(env: Record<string, string>, platformUrl: string): Promise<StartedApi> {
-  const merged = { ...env, ...serviceEnv(platformUrl) }
+async function startBookStudioApi(
+  env: Record<string, string>,
+  platformUrl: string,
+  extra: Record<string, string> = {},
+): Promise<StartedApi> {
+  const merged = { ...env, ...serviceEnv(platformUrl), ...extra }
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
@@ -93,7 +101,9 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
   }
 }
 
-export async function startBookStudioApiHarness(): Promise<BookStudioApiHarness> {
+export async function startBookStudioApiHarness(
+  options: BookStudioHarnessOptions = {},
+): Promise<BookStudioApiHarness> {
   const platform = await startAssetsPlatformStub({
     ...identityConfig,
     environment: 'test',
@@ -125,7 +135,8 @@ export async function startBookStudioApiHarness(): Promise<BookStudioApiHarness>
     passwords,
     batch: syntheticBatch('bookstudio'),
   })
-  let started = await startBookStudioApi(space.runtimeEnv, gateway.url)
+  const apiExtra = options.apiEnv ?? {}
+  let started = await startBookStudioApi(space.runtimeEnv, gateway.url, apiExtra)
   return {
     ctx: contextFor(started.base, space, started.running),
     platform,
@@ -134,7 +145,7 @@ export async function startBookStudioApiHarness(): Promise<BookStudioApiHarness>
     space,
     async restart() {
       await started.running.stop()
-      started = await startBookStudioApi(space.runtimeEnv, gateway.url)
+      started = await startBookStudioApi(space.runtimeEnv, gateway.url, apiExtra)
       return contextFor(started.base, space, started.running)
     },
     async stop() {

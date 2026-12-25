@@ -9,4 +9,12 @@ export const BOOK_CREATION_OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'bookCreationRun',
     role: 'books_app',
   },
+  {
+    owner: 'platform/books',
+    schema: 'business',
+    table: 'book_creation_batches',
+    model: 'BookCreationBatch',
+    delegate: 'bookCreationBatch',
+    role: 'books_app',
+  },
 ]

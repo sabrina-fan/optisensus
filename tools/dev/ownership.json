@@ -909,6 +909,13 @@
       "table": "project_history_access_grants",
       "model": "projectHistoryAccessGrant",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_creation_batches",
+      "model": "bookCreationBatch",
+      "role": "books_app"
     }
   ],
   "sources": {
@@ -972,7 +979,8 @@
     ],
     "platform/books": [
       "apps/api/src/book-store.ts",
-      "apps/api/src/book-creation-store.ts"
+      "apps/api/src/book-creation-store.ts",
+      "apps/api/src/book-creation-batch-store.ts"
     ],
     "platform/imports": [
       "apps/api/src/imports-store.ts"

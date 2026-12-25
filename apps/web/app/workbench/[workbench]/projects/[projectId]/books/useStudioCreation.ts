@@ -218,6 +218,7 @@ export type CreationBatchController = ReturnType<typeof useCreationBatch>
 export function useCreationBatch() {
   const [entries, setEntries] = useState<CreationBatchEntry[]>([])
   const [checks, setChecks] = useState<Record<string, boolean>>({})
+  const [enroll, setEnroll] = useState(true)
   const append = useCallback((entry: CreationBatchEntry) => setEntries((current) => [...current, entry]), [])
   const remove = useCallback(
     (key: string) => setEntries((current) => current.filter((entry) => entry.key !== key)),
@@ -235,7 +236,7 @@ export function useCreationBatch() {
       return next
     })
   }, [])
-  return { entries, checks, append, remove, clear, setCheck, clearCheck }
+  return { entries, checks, enroll, setEnroll, append, remove, clear, setCheck, clearCheck }
 }
 
 export type CreationCatalogController = ReturnType<typeof useCreationCatalog>

@@ -1,0 +1,254 @@
+import type { StudioBookDetail } from './book-studio-client.ts'
+import type { JsonRecord } from './identity-client.ts'
+import {
+  bookPath,
+  invalidResponse,
+  jsonInit,
+  parseBook,
+  parseRuns,
+  recordOf,
+  requestCreation,
+  type CreationModeId,
+  type CreationRun,
+} from './book-studio-creation-client.ts'
+
+export type CreationPairingKind = 'audio' | 'script' | 'insert'
+
+export type CreationPairingFile = {
+  id: string
+  name: string
+  byteSize?: number
+}
+
+export type CreationPairingChoice = {
+  audioId: string
+  scriptId?: string | null
+  insertId?: string | null
+}
+
+export type CreationPairingSide = {
+  status: 'matched' | 'ambiguous' | 'none'
+  source: 'auto' | 'explicit'
+  fileId: string | null
+  fileName: string | null
+  candidates: CreationPairingFile[]
+}
+
+export type CreationPairingRow = {
+  audioId: string
+  audioName: string
+  script: CreationPairingSide
+  insert: CreationPairingSide
+}
+
+export type CreationPairingRejection = {
+  kind: CreationPairingKind
+  id: string
+  name: string
+  reason: 'duplicate' | 'limit' | 'empty' | 'unsupported-format' | 'too-large'
+}
+
+export type CreationPairingResult = {
+  maxItems: number
+  rows: CreationPairingRow[]
+  rejected: CreationPairingRejection[]
+  unused: { scripts: CreationPairingFile[]; inserts: CreationPairingFile[] }
+  counts: {
+    accepted: number
+    rejected: number
+    scriptsPaired: number
+    insertsPaired: number
+    maxItems: number
+  }
+}
+
+export type CreationBatchEnroll = {
+  status: 'skipped' | 'enrolled' | 'failed'
+  projectId: string | null
+  handoffId: string | null
+  note: string | null
+  reused: boolean
+}
+
+export type CreationBatchItem = {
+  index: number
+  draftId: string
+  mode: CreationModeId
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
+  runId: string | null
+  styleId: string | null
+  layoutOption: 0 | 1 | 2 | null
+  exportId: string | null
+  plan: JsonRecord | null
+  request: JsonRecord
+  errorCode: string | null
+  errorMessage: string | null
+  stage: string | null
+  attempts: number
+  enroll: CreationBatchEnroll | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export type CreationBatchSummary = {
+  total: number
+  completed: number
+  failed: number
+  awaitingConfirmation: number
+  pending: number
+  running: number
+  enrolled: number
+  enrollFailed: number
+  retried: number
+  elapsedMs: number
+  updatedAt: string
+  concurrency: {
+    maxParallel: number
+    peakActive: number
+    peakQueued: number
+    peakReservedBytes: number
+    diskBudgetBytes: number
+  }
+  cas: Record<string, number> | null
+}
+
+export type CreationBatch = {
+  id: string
+  bookId: string
+  status: 'running' | 'awaiting-confirmation' | 'completed' | 'partial' | 'failed'
+  enroll: boolean
+  requestDigest: string
+  items: CreationBatchItem[]
+  summary: CreationBatchSummary
+  createdByUserId: string
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export type CreationBatchStatus = {
+  scheduler: Record<string, number>
+  cas: Record<string, number>
+  workRoot: string
+  workTempFiles: number
+}
+
+export type CreationBatchResult = {
+  book: StudioBookDetail
+  creations: CreationRun[]
+  batch: CreationBatch
+}
+
+function parseBatch(value: unknown, fallback: string): CreationBatch {
+  const batch = recordOf(value)
+  if (
+    batch === undefined ||
+    typeof batch.id !== 'string' ||
+    typeof batch.status !== 'string' ||
+    !Array.isArray(batch.items) ||
+    recordOf(batch.summary) === undefined
+  ) {
+    throw invalidResponse(fallback)
+  }
+  return batch as unknown as CreationBatch
+}
+
+function parseBatchResult(payload: JsonRecord, fallback: string): CreationBatchResult {
+  return {
+    book: parseBook(payload, fallback),
+    creations: parseRuns(payload.creations, fallback),
+    batch: parseBatch(payload.batch, fallback),
+  }
+}
+
+function parsePairing(value: unknown): CreationPairingResult {
+  const pairing = recordOf(value)
+  if (
+    pairing === undefined ||
+    typeof pairing.maxItems !== 'number' ||
+    !Array.isArray(pairing.rows) ||
+    !Array.isArray(pairing.rejected) ||
+    recordOf(pairing.counts) === undefined
+  ) {
+    throw invalidResponse('批量配对响应无效')
+  }
+  return pairing as unknown as CreationPairingResult
+}
+
+function parseBatchStatus(value: unknown): CreationBatchStatus {
+  const status = recordOf(value)
+  if (
+    status === undefined ||
+    recordOf(status.scheduler) === undefined ||
+    recordOf(status.cas) === undefined ||
+    typeof status.workTempFiles !== 'number'
+  ) {
+    throw invalidResponse('批处理状态响应无效')
+  }
+  return status as unknown as CreationBatchStatus
+}
+
+export async function batchStudioCreation(
+  base: string,
+  bookId: string,
+  body: unknown,
+): Promise<CreationBatchResult> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/batch'),
+    jsonInit('POST', body),
+    '批量创作失败',
+  )
+  return parseBatchResult(payload, '批量创作响应无效')
+}
+
+export async function getStudioCreationBatch(
+  base: string,
+  bookId: string,
+  batchId: string,
+): Promise<CreationBatch> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, `/creation/batches/${encodeURIComponent(batchId)}`),
+    undefined,
+    '批次加载失败',
+  )
+  return parseBatch(payload.batch, '批次响应无效')
+}
+
+export async function retryStudioCreationBatch(
+  base: string,
+  bookId: string,
+  batchId: string,
+  body: unknown,
+): Promise<CreationBatchResult> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, `/creation/batches/${encodeURIComponent(batchId)}/retry`),
+    jsonInit('POST', body),
+    '补交失败项失败',
+  )
+  return parseBatchResult(payload, '补交响应无效')
+}
+
+export async function getStudioCreationBatchStatus(
+  base: string,
+  bookId: string,
+): Promise<CreationBatchStatus> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/batch/status'),
+    undefined,
+    '批处理状态加载失败',
+  )
+  return parseBatchStatus(payload.batchStatus)
+}
+
+export async function pairStudioBatch(
+  base: string,
+  bookId: string,
+  body: unknown,
+): Promise<CreationPairingResult> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/batch/pair'),
+    jsonInit('POST', body),
+    '批量配对失败',
+  )
+  return parsePairing(payload.pairing)
+}

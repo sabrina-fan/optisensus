@@ -14,12 +14,18 @@ import {
 } from './book-studio-production-operations.js'
 import { generateIdeasOperation, selectIdeaOperation } from './book-studio-ideas-operations.js'
 import {
-  creationBatchOperation,
+  creationBatchPairOperation,
   creationCatalogOperation,
   creationConfirmOperation,
   creationCreateOperation,
   creationPlanOperation,
 } from './book-creation-operations.js'
+import {
+  creationBatchGetOperation,
+  creationBatchOperation,
+  creationBatchRetryOperation,
+  creationBatchStatusOperation,
+} from './book-creation-batch-operations.js'
 import { updateDraftOperation, uploadAudioOperation } from './book-studio-draft-operations.js'
 import type { BookStudioAudioPayload, BookStudioRoute } from './book-studio-runtime.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
@@ -149,5 +155,26 @@ export class BookStudioService {
 
   async creationBatch(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {
     return creationBatchOperation(this.runtime, route, bookId, body)
+  }
+
+  async creationBatchGet(route: BookStudioRoute, bookId: string, batchId: string): Promise<AccessResult> {
+    return creationBatchGetOperation(this.runtime, route, bookId, batchId)
+  }
+
+  async creationBatchRetry(
+    route: BookStudioRoute,
+    bookId: string,
+    batchId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationBatchRetryOperation(this.runtime, route, bookId, batchId, body)
+  }
+
+  async creationBatchStatus(route: BookStudioRoute, bookId: string): Promise<AccessResult> {
+    return creationBatchStatusOperation(this.runtime, route, bookId)
+  }
+
+  async creationBatchPair(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {
+    return creationBatchPairOperation(this.runtime, route, bookId, body)
   }
 }

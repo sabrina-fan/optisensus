@@ -2,6 +2,9 @@
 
 import {
   batchStudioCreation,
+  retryStudioCreationBatch,
+} from '../../../../../../lib/book-studio-creation-batch-client.ts'
+import {
   confirmStudioCreation,
   createStudioCreation,
   planStudioCreation,
@@ -23,6 +26,7 @@ import type {
   CreationFeedbackController,
   CreationSelectionController,
 } from './useStudioCreation.ts'
+import type { CreationBatchStateController } from './useStudioCreationBatchState.ts'
 
 type CreationActionContext = {
   base: string
@@ -33,6 +37,7 @@ type CreationActionContext = {
   catalogState: CreationCatalogController
   feedback: CreationFeedbackController
   batch: CreationBatchController
+  batchState: CreationBatchStateController
   onApplyBook: (detail: StudioBookDetail) => void
 }
 
@@ -128,6 +133,13 @@ function addBatchAction(ctx: CreationActionContext): void {
   ctx.feedback.setNotice(`已加入批量队列（${ctx.batch.entries.length}/30）。`)
 }
 
+function applyBatchResult(
+  ctx: CreationActionContext,
+  batch: Parameters<CreationBatchStateController['setBatch']>[0],
+): void {
+  ctx.batchState.setBatch(batch)
+}
+
 async function submitBatchAction(ctx: CreationActionContext): Promise<void> {
   ctx.feedback.setError(null)
   ctx.feedback.setNotice(null)
@@ -140,17 +152,23 @@ async function submitBatchAction(ctx: CreationActionContext): Promise<void> {
   const batchId = newBatchId()
   try {
     const items = ctx.batch.entries.map((entry) => ({ draftId: entry.draftId, ...entry.request }))
-    const result = await batchStudioCreation(ctx.base, ctx.book.id, { batchId, items })
+    const result = await batchStudioCreation(ctx.base, ctx.book.id, {
+      batchId,
+      items,
+      enroll: ctx.batch.enroll,
+    })
     ctx.onApplyBook(result.book)
     ctx.batch.clear()
     ctx.selection.setPlan(null)
-    const pending = result.creations.filter((entry) => entry.status === 'awaiting-confirmation')
+    applyBatchResult(ctx, result.batch)
+    const { summary } = result.batch
     ctx.feedback.setNotice(
-      pending.length > 0
-        ? `批量创作已提交 ${result.creations.length} 条，其中 ${pending.length} 条自由创作待确认模型与计费。`
-        : `批量创作已提交 ${result.creations.length} 条并完成出片。`,
+      summary.awaitingConfirmation > 0
+        ? `批量创作 ${summary.completed}/${summary.total} 条完成，${summary.awaitingConfirmation} 条自由创作待确认模型与计费，已自动入工程 ${summary.enrolled} 条。`
+        : `批量创作 ${summary.completed}/${summary.total} 条完成并出片，已自动入工程 ${summary.enrolled} 条。`,
     )
     ctx.catalogState.refresh()
+    void ctx.batchState.refreshStatus()
   } catch (caught) {
     ctx.feedback.setError(errorText(caught))
   } finally {
@@ -177,10 +195,56 @@ async function confirmRunAction(ctx: CreationActionContext, run: CreationRun): P
     ctx.batch.clearCheck(run.id)
     ctx.onApplyBook(result.book)
     ctx.feedback.setNotice('已确认自由创作的模型与计费条件，渲染完成并生成可播放成片。')
+    if (run.batchId !== null) {
+      await ctx.batchState.load(run.batchId).catch(() => undefined)
+      void ctx.batchState.refreshStatus()
+    }
     ctx.catalogState.refresh()
   } catch (caught) {
     ctx.feedback.setError(errorText(caught))
     ctx.catalogState.refresh()
+  } finally {
+    ctx.feedback.setBusy(null)
+  }
+}
+
+async function reloadBatch(ctx: CreationActionContext): Promise<void> {
+  ctx.feedback.setError(null)
+  const batchId = ctx.batchState.batch?.id ?? null
+  if (batchId === null) {
+    ctx.feedback.setNotice('当前还没有已提交的批次。')
+    return
+  }
+  const ok = await ctx.batchState.load(batchId)
+  await ctx.batchState.refreshStatus()
+  if (ok) ctx.feedback.setNotice(`已刷新批次 ${batchId}。`)
+}
+
+async function retryBatchAction(ctx: CreationActionContext, indexes?: number[]): Promise<void> {
+  ctx.feedback.setError(null)
+  ctx.feedback.setNotice(null)
+  if (!ctx.canWrite) return
+  const batchId = ctx.batchState.batch?.id ?? null
+  if (batchId === null) {
+    ctx.feedback.setError('当前没有可补交的批次。')
+    return
+  }
+  ctx.feedback.setBusy('retry')
+  try {
+    const body = indexes === undefined || indexes.length === 0 ? {} : { items: indexes }
+    const result = await retryStudioCreationBatch(ctx.base, ctx.book.id, batchId, body)
+    ctx.onApplyBook(result.book)
+    ctx.batchState.setBatch(result.batch)
+    const { summary } = result.batch
+    const scope = indexes === undefined ? '失败条目' : `第 ${indexes.join('、')} 条`
+    ctx.feedback.setNotice(
+      `已补交${scope}：批次完成 ${summary.completed}/${summary.total} 条，失败 ${summary.failed} 条，已入工程 ${summary.enrolled} 条。`,
+    )
+    ctx.catalogState.refresh()
+    void ctx.batchState.refreshStatus()
+  } catch (caught) {
+    ctx.feedback.setError(errorText(caught))
+    if (batchId.length > 0) await ctx.batchState.load(batchId).catch(() => undefined)
   } finally {
     ctx.feedback.setBusy(null)
   }
@@ -197,6 +261,8 @@ export function useCreationActions(input: CreationActionsInput) {
     addToBatch: () => addBatchAction(ctx),
     submitBatch: () => void submitBatchAction(ctx),
     confirmRun: (run: CreationRun) => void confirmRunAction(ctx, run),
+    retryBatch: (indexes?: number[]) => void retryBatchAction(ctx, indexes),
+    refreshBatch: () => void reloadBatch(ctx),
   }
 }
 
