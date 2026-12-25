@@ -20,7 +20,15 @@ function clone<T>(value: T): T {
 export function createSimulatorState(options: SimulatorOptions): SimulatorState {
   return {
     options,
-    speech: { records: new Map(), idempotency: new Map(), sequence: 0, extra: undefined },
+    speech: {
+      records: new Map(),
+      idempotency: new Map(),
+      sequence: 0,
+      extra: undefined,
+      analyses: new Map(),
+      analysisIdempotency: new Map(),
+      analysisSequence: 0,
+    },
     requests: [],
     operations: [],
     profiles: new Map(),

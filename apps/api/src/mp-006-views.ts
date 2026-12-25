@@ -56,7 +56,7 @@ type SpeechTimeline = {
   repeatedLinesPreserved: true
 }
 
-type SpeechNormalizedAudio = {
+export type SpeechNormalizedAudio = {
   versionId: string
   format: 'wav'
   contentType: 'audio/wav'
@@ -69,11 +69,11 @@ type SpeechNormalizedAudio = {
 
 type SpeechTranscriptionStatus = 'normalizing' | 'transcribing' | 'succeeded' | 'failed' | 'cancelled'
 
-type SpeechErrorView = { code: string; retryable: boolean }
+export type SpeechErrorView = { code: string; retryable: boolean }
 
-type SpeechSourceView = { objectVersion: string; sha256: string; byteSize: number }
+export type SpeechSourceView = { objectVersion: string; sha256: string; byteSize: number }
 
-type SpeechNormalizationView = { format: 'wav'; sampleRate: number; channels: 1 | 2 }
+export type SpeechNormalizationView = { format: 'wav'; sampleRate: number; channels: 1 | 2 }
 
 export type SpeechTranscriptionView = {
   transcriptionId: string
@@ -118,19 +118,19 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-function nonEmptyText(value: unknown): string | undefined {
+export function nonEmptyText(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function matches(value: unknown, pattern: RegExp): string | undefined {
+export function matches(value: unknown, pattern: RegExp): string | undefined {
   return typeof value === 'string' && pattern.test(value) ? value : undefined
 }
 
-function nonNegativeInt(value: unknown): number | undefined {
+export function nonNegativeInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
 }
 
-function positiveInt(value: unknown): number | undefined {
+export function positiveInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : undefined
 }
 
@@ -138,37 +138,40 @@ function nonNegativeNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
-function parseNullableNumber(value: unknown): number | null | undefined {
+export function parseNullableNumber(value: unknown): number | null | undefined {
   if (value === null) return null
   return nonNegativeNumber(value)
 }
 
-function parseDate(value: unknown): string | undefined {
+export function parseDate(value: unknown): string | undefined {
   if (typeof value !== 'string' || !dateTimePattern.test(value)) return undefined
   return Number.isNaN(Date.parse(value)) ? undefined : value
 }
 
-function parseNullableDate(value: unknown): string | null | undefined {
+export function parseNullableDate(value: unknown): string | null | undefined {
   if (value === null) return null
   return parseDate(value)
 }
 
-function parseNullable<T>(value: unknown, parse: (raw: unknown) => T | undefined): T | null | undefined {
+export function parseNullable<T>(
+  value: unknown,
+  parse: (raw: unknown) => T | undefined,
+): T | null | undefined {
   if (value === null) return null
   return parse(value)
 }
 
-function parseBoolean(value: unknown): boolean | undefined {
+export function parseBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
-function defined<T extends Record<string, unknown>>(
+export function defined<T extends Record<string, unknown>>(
   value: T,
 ): value is { [K in keyof T]: Exclude<T[K], undefined> } {
   return Object.values(value).every((item) => item !== undefined)
 }
 
-function parseList<T>(raw: unknown[], parse: (value: unknown) => T | undefined): T[] | undefined {
+export function parseList<T>(raw: unknown[], parse: (value: unknown) => T | undefined): T[] | undefined {
   const result: T[] = []
   for (const item of raw) {
     const parsed = parse(item)
@@ -268,7 +271,7 @@ function parseTimeline(value: unknown): SpeechTimeline | undefined {
   }
 }
 
-function parseNormalizedAudio(value: unknown): SpeechNormalizedAudio | undefined {
+export function parseNormalizedAudio(value: unknown): SpeechNormalizedAudio | undefined {
   if (!isRecord(value) || value.format !== 'wav' || value.contentType !== 'audio/wav') return undefined
   const versionId = nonEmptyText(value.versionId)
   const sha256 = matches(value.sha256, MP006_PATTERNS.sha256)
@@ -298,14 +301,14 @@ function parseNormalizedAudio(value: unknown): SpeechNormalizedAudio | undefined
   }
 }
 
-function parseError(value: unknown): SpeechErrorView | undefined {
+export function parseError(value: unknown): SpeechErrorView | undefined {
   if (!isRecord(value)) return undefined
   const code = nonEmptyText(value.code)
   const retryable = parseBoolean(value.retryable)
   return code === undefined || retryable === undefined ? undefined : { code, retryable }
 }
 
-function parseSourceView(value: unknown): SpeechSourceView | undefined {
+export function parseSourceView(value: unknown): SpeechSourceView | undefined {
   if (!isRecord(value)) return undefined
   const objectVersion = nonEmptyText(value.objectVersion)
   const sha256 = matches(value.sha256, MP006_PATTERNS.sha256)
@@ -314,7 +317,7 @@ function parseSourceView(value: unknown): SpeechSourceView | undefined {
   return { objectVersion, sha256, byteSize }
 }
 
-function parseNormalizationView(value: unknown): SpeechNormalizationView | undefined {
+export function parseNormalizationView(value: unknown): SpeechNormalizationView | undefined {
   if (!isRecord(value) || value.format !== 'wav') return undefined
   const sampleRate = positiveInt(value.sampleRate)
   const channels = value.channels === 1 || value.channels === 2 ? value.channels : undefined
@@ -326,7 +329,7 @@ function parseStatus(value: unknown): SpeechTranscriptionStatus | undefined {
   return statuses.find((status) => status === value)
 }
 
-function parseParameters(value: unknown): Record<string, unknown> | undefined {
+export function parseParameters(value: unknown): Record<string, unknown> | undefined {
   return isRecord(value) && isJsonValue(value) ? value : undefined
 }
 

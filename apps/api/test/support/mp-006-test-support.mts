@@ -158,3 +158,104 @@ export function assertPreservedTimeline(timeline: SpeechTimeline | null): void {
   assert.equal(punctuationWord.simplifiedPunctuation, '，')
   assert.equal(punctuationWord.normalizedText, '很好')
 }
+
+export type SpeechAnalysisEvidence = {
+  schemaVersion: string
+  timeBase: string
+  audio: {
+    original: { formatName: string; sampleRate: number; channels: number; durationMs: number }
+    normalized: { sampleRate: number; channels: number; durationMs: number }
+  }
+  silence: {
+    noiseDb: number
+    minDurationMs: number
+    intervals: { beginMs: number; endMs: number }[]
+    totalMs: number
+  }
+  voice: { source: string; intervals: { beginMs: number; endMs: number }[]; totalMs: number }
+  localVoice: {
+    frameMs: number
+    energyDb: number
+    minVoiceMs: number
+    minSilenceMs: number
+    padMs: number
+    intervals: { beginMs: number; endMs: number }[]
+    totalMs: number
+  }
+  voiceComparison: { overlapMs: number; cloudVoiceMs: number; localVoiceMs: number; consistent: boolean }
+  speechRate: {
+    value: number | null
+    spokenCharacters: number
+    effectiveMs: number | null
+    excludedPauseMs: number
+    wordCount: number
+    timedWordCount: number
+  }
+  review: { required: boolean; reasons: string[] }
+}
+
+export type SpeechAnalysis = {
+  analysisId: string
+  status: string
+  cancelRequested: boolean
+  purpose: string
+  profileKey: string
+  parameters: Record<string, unknown>
+  source: { objectVersion: string; sha256: string; byteSize: number }
+  normalization: { format: string; sampleRate: number; channels: number }
+  analysisOptions: Record<string, unknown>
+  normalizedAudio: Record<string, unknown> | null
+  normalizationExecutionId: string | null
+  modelInvocationId: string | null
+  analysis: SpeechAnalysisEvidence | null
+  error: { code: string; retryable: boolean } | null
+}
+
+export type SpeechAnalysisResponse = { status: string; analysis: SpeechAnalysis }
+
+export function analysisPath(sc: ModelScenario, suffix = ''): string {
+  const { workspaceId, workbench } = sc.group
+  return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/speech/analyses${suffix}`
+}
+
+export function analysisApi(
+  harness: ModelHarness,
+  sc: ModelScenario,
+  suffix: string,
+  options: RequestOptions = {},
+): Promise<ApiResponse> {
+  return harness.request(analysisPath(sc, suffix), {
+    cookie: sc.group.account.cookie,
+    ...options,
+  })
+}
+
+export function analysisBody(
+  key: string,
+  overrides: {
+    normalization?: Record<string, unknown>
+    model?: Record<string, unknown>
+    source?: Record<string, unknown>
+    analysis?: Record<string, unknown>
+  } = {},
+): Record<string, unknown> {
+  const base = speechBody(key, {
+    ...(overrides.normalization === undefined ? {} : { normalization: overrides.normalization }),
+    ...(overrides.source === undefined ? {} : { source: overrides.source }),
+    model: overrides.model ?? {
+      purpose: 'speech.analyze',
+      profileKey: 'analysis-default',
+      parameters: { language_hints: ['zh'] },
+    },
+  })
+  return overrides.analysis === undefined ? base : { ...base, analysis: overrides.analysis }
+}
+
+export function analysisOf(response: ApiResponse, expectedStatus: number): SpeechAnalysis {
+  assert.equal(response.status, expectedStatus, response.text)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const body = response.body as SpeechAnalysisResponse
+  assert.equal(body.status, 'ok')
+  assert.ok(body.analysis)
+  return body.analysis
+}

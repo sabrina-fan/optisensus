@@ -5,8 +5,10 @@ import {
   MP006_PATHS,
   isRecord,
   platformTraceId,
+  type SpeechAnalysisSubmitInput,
   type SpeechSubmitInput,
 } from './mp-006-contract.js'
+import { parseAnalysisResponse, type SpeechAnalysisView } from './mp-006-analysis-views.js'
 import { parseTranscriptionResponse, type SpeechTranscriptionView } from './mp-006-views.js'
 import type { PlatformConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
@@ -235,5 +237,73 @@ export class SpeechGatewayClient {
     const transcription = result.status === 200 ? parseTranscriptionResponse(result.payload) : undefined
     if (transcription === undefined) responseInvalid()
     return transcription
+  }
+
+  async submitAnalysis(
+    caller: SpeechGatewayCaller,
+    input: SpeechAnalysisSubmitInput,
+    traceId: string,
+  ): Promise<SpeechAnalysisView> {
+    const context = this.contextOf(caller)
+    const resolvedTrace = platformTraceId(traceId)
+    const result = await this.request('POST', MP006_PATHS.analyses, {
+      scope: 'speech.execute',
+      caller,
+      traceId: resolvedTrace,
+      body: {
+        contractVersion: MP006_CONTRACT.version,
+        context: {
+          clientId: context.config.clientId,
+          environment: context.environment,
+          tenantId: context.config.tenantId,
+          namespace: caller.ownerNamespace,
+          actorId: caller.actorId,
+          traceId: resolvedTrace,
+        },
+        idempotencyKey: input.idempotencyKey,
+        source: input.source,
+        ...(input.normalization === undefined ? {} : { normalization: input.normalization }),
+        model: input.model,
+        ...(input.analysis === undefined ? {} : { analysis: input.analysis }),
+      },
+    })
+    const analysis = result.status === 202 ? parseAnalysisResponse(result.payload) : undefined
+    if (analysis === undefined) responseInvalid()
+    return analysis
+  }
+
+  async getAnalysis(
+    caller: SpeechGatewayCaller,
+    analysisId: string,
+    traceId: string,
+  ): Promise<SpeechAnalysisView> {
+    const { config } = this.contextOf(caller)
+    const result = await this.request('GET', MP006_PATHS.analysis(analysisId), {
+      scope: 'speech.read',
+      caller,
+      traceId,
+      headers: this.identityHeaders(caller, config),
+    })
+    const analysis = result.status === 200 ? parseAnalysisResponse(result.payload) : undefined
+    if (analysis === undefined) responseInvalid()
+    return analysis
+  }
+
+  async cancelAnalysis(
+    caller: SpeechGatewayCaller,
+    analysisId: string,
+    traceId: string,
+  ): Promise<SpeechAnalysisView> {
+    const { config } = this.contextOf(caller)
+    const result = await this.request('POST', MP006_PATHS.analysisCancel(analysisId), {
+      scope: 'speech.execute',
+      caller,
+      traceId,
+      body: {},
+      headers: this.identityHeaders(caller, config),
+    })
+    const analysis = result.status === 200 ? parseAnalysisResponse(result.payload) : undefined
+    if (analysis === undefined) responseInvalid()
+    return analysis
   }
 }

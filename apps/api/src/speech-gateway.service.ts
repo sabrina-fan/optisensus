@@ -3,6 +3,8 @@ import { accessFail, type AccessResult } from './access-policy.js'
 import { IdentityService } from './identity.service.js'
 import {
   isEmptySpeechActionBody,
+  parseAnalysisId,
+  parseSpeechAnalysisBody,
   parseSpeechSubmitBody,
   parseTranscriptionId,
   platformTraceId,
@@ -78,5 +80,29 @@ export class SpeechGatewayService {
     if (id === undefined || !isEmptySpeechActionBody(body)) invalidInput()
     const transcription = await this.client().cancelTranscription(caller, id, this.trace())
     return { status: 200, body: { status: 'ok', transcription } }
+  }
+
+  async submitAnalysis(route: SpeechGatewayRoute, body: unknown): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.analyses.submit', true)
+    const parsed = parseSpeechAnalysisBody(body)
+    if (parsed === undefined) invalidInput()
+    const analysis = await this.client().submitAnalysis(caller, parsed, this.trace())
+    return { status: 202, body: { status: 'ok', analysis } }
+  }
+
+  async getAnalysis(route: SpeechGatewayRoute, analysisId: string): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.analyses.get', false)
+    const id = parseAnalysisId(analysisId)
+    if (id === undefined) invalidInput()
+    const analysis = await this.client().getAnalysis(caller, id, this.trace())
+    return { status: 200, body: { status: 'ok', analysis } }
+  }
+
+  async cancelAnalysis(route: SpeechGatewayRoute, analysisId: string, body: unknown): Promise<AccessResult> {
+    const caller = await this.authorize(route, 'speech.analyses.cancel', true)
+    const id = parseAnalysisId(analysisId)
+    if (id === undefined || !isEmptySpeechActionBody(body)) invalidInput()
+    const analysis = await this.client().cancelAnalysis(caller, id, this.trace())
+    return { status: 200, body: { status: 'ok', analysis } }
   }
 }

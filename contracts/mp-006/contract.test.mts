@@ -45,7 +45,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交转写请求固定当前契约版本', () => {
   expect(doc.components.schemas.SpeechSubmitRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.1.0' } },
+    properties: { contractVersion: { const: '0.2.0' } },
   })
 })
 
@@ -258,4 +258,160 @@ test('时间轴缺口原因限定固定枚举，缺失时间不得以数字填�
   expect(wordSchema({ ...word, extra: true })).toBe(false)
   expect(sentenceSchema({ ...sentence, extra: true })).toBe(false)
   expect(timelineSchema({ ...timeline, extra: true })).toBe(false)
+})
+
+test('提交音频分析请求固定当前契约版本', () => {
+  expect(doc.components.schemas.SpeechAnalysisRequest).toMatchObject({
+    properties: { contractVersion: { const: '0.2.0' } },
+  })
+})
+
+type AnalysisRequestExample = {
+  analysis?: Record<string, unknown>
+  source: Record<string, unknown>
+  model: Record<string, unknown>
+  [key: string]: unknown
+}
+const analysisRequest = compileNamed('SpeechAnalysisRequest')
+const analysisSubmit = doc.paths['/v1/speech/analyses']!.post!
+const analysisBody = analysisSubmit.requestBody!.content['application/json'].examples.submit!
+  .value as AnalysisRequestExample
+
+test('音频分析请求拒绝非法分析参数与未知字段', () => {
+  expect(analysisRequest(analysisBody)).toBe(true)
+  const withoutAnalysis = { ...analysisBody }
+  delete withoutAnalysis.analysis
+  expect(analysisRequest(withoutAnalysis)).toBe(true)
+  expect(request(analysisBody)).toBe(false)
+  for (const missing of ['contractVersion', 'context', 'idempotencyKey', 'source', 'model']) {
+    const copy = { ...analysisBody }
+    delete copy[missing]
+    expect(analysisRequest(copy), missing).toBe(false)
+  }
+  expect(analysisRequest({ ...analysisBody, analysis: {} })).toBe(true)
+  for (const analysis of [null, [], { extra: true }, { silence: null }, { voice: [] }]) {
+    expect(analysisRequest({ ...analysisBody, analysis }), JSON.stringify(analysis)).toBe(false)
+  }
+  const options = [
+    { silence: { noiseDb: -80, minDurationMs: 50 } },
+    { silence: { noiseDb: -10, minDurationMs: 60000 } },
+    { voice: { frameMs: 10, energyDb: -80, minVoiceMs: 20, minSilenceMs: 20, padMs: 0 } },
+    { voice: { frameMs: 100, energyDb: -10, minVoiceMs: 5000, minSilenceMs: 5000, padMs: 1000 } },
+  ]
+  for (const analysis of options) {
+    expect(analysisRequest({ ...analysisBody, analysis }), JSON.stringify(analysis)).toBe(true)
+  }
+  const invalid = [
+    { silence: { noiseDb: -81 } },
+    { silence: { noiseDb: -9 } },
+    { silence: { minDurationMs: 49 } },
+    { silence: { minDurationMs: 60001 } },
+    { silence: { minDurationMs: 620.5 } },
+    { silence: { extra: true } },
+    { voice: { frameMs: 9 } },
+    { voice: { frameMs: 101 } },
+    { voice: { energyDb: -81 } },
+    { voice: { energyDb: -9 } },
+    { voice: { minVoiceMs: 19 } },
+    { voice: { minSilenceMs: 5001 } },
+    { voice: { padMs: -1 } },
+    { voice: { padMs: 1001 } },
+    { voice: { extra: true } },
+  ]
+  for (const analysis of invalid) {
+    expect(analysisRequest({ ...analysisBody, analysis }), JSON.stringify(analysis)).toBe(false)
+  }
+})
+
+type AnalysisViewExample = {
+  analysis: {
+    analysisOptions: Record<string, unknown>
+    normalizedAudio: Record<string, unknown> | null
+    source: Record<string, unknown>
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+const analysisViewSchema = compileNamed('SpeechAnalysisView')
+const evidenceSchema = compileNamed('SpeechAnalysisEvidence')
+const analysisGet = doc.paths['/v1/speech/analyses/{analysisId}']!.get!
+const analysisExamples = analysisGet.responses['200']!.content['application/json'].examples
+const analysisVisible = analysisExamples.analysis!.value as AnalysisViewExample
+const analysisReview = analysisExamples.review!.value as AnalysisViewExample
+const evidence = analysisVisible.analysis.analysis as Record<string, unknown>
+const reviewEvidence = analysisReview.analysis.analysis as Record<string, unknown>
+
+test('音频分析响应保留静音、云端/本地人声、语速与人工复核证据，拒绝未知字段', () => {
+  expect(analysisViewSchema(analysisVisible.analysis)).toBe(true)
+  expect(analysisViewSchema(analysisReview.analysis)).toBe(true)
+  expect(evidenceSchema(evidence)).toBe(true)
+  expect(evidenceSchema(reviewEvidence)).toBe(true)
+  const view = analysisVisible.analysis
+  for (const status of ['normalizing', 'analyzing', 'succeeded', 'failed', 'cancelled']) {
+    expect(analysisViewSchema({ ...view, status })).toBe(true)
+  }
+  expect(analysisViewSchema({ ...view, status: 'queued' })).toBe(false)
+  expect(analysisViewSchema({ ...view, sourceUrl: 'http://127.0.0.1:9/src' })).toBe(false)
+  expect(analysisViewSchema({ ...view, credentialSecret: 'synthetic-secret' })).toBe(false)
+  expect(analysisViewSchema({ ...view, analysis: null, normalizedAudio: null })).toBe(true)
+  expect(analysisViewSchema({ ...view, analysisId: 'spc_wrong_prefix' })).toBe(false)
+  expect(analysisViewSchema({ ...view, analysisOptions: { silence: {} } })).toBe(false)
+  expect(analysisViewSchema({ ...view, source: { ...view.source, url: 'http://127.0.0.1:9' } })).toBe(false)
+  expect(
+    analysisViewSchema({
+      ...view,
+      normalizedAudio: { ...(view.normalizedAudio as Record<string, unknown>), url: 'http://127.0.0.1:9' },
+    }),
+  ).toBe(false)
+})
+
+test('音频分析证据限定人声来源、区间与复核原因枚举，无有效人声时语速为空', () => {
+  const local = evidence.localVoice as Record<string, unknown>
+  const rate = evidence.speechRate as Record<string, unknown>
+  const voice = evidence.voice as Record<string, unknown>
+  const audio = evidence.audio as { normalized: Record<string, unknown>; original: Record<string, unknown> }
+  expect(evidenceSchema({ ...evidence, voice: { ...voice, source: 'local' } })).toBe(false)
+  expect(evidenceSchema({ ...evidence, extra: true })).toBe(false)
+  expect(evidenceSchema({ ...evidence, timeBase: 'seconds' })).toBe(false)
+  expect(evidenceSchema({ ...evidence, schemaVersion: '2.0' })).toBe(false)
+  expect(
+    evidenceSchema({
+      ...evidence,
+      audio: { ...audio, normalized: { ...audio.normalized, sampleRate: 7999 } },
+    }),
+  ).toBe(false)
+  expect(
+    evidenceSchema({ ...evidence, audio: { ...audio, original: { ...audio.original, channels: 9 } } }),
+  ).toBe(false)
+  expect(evidenceSchema({ ...evidence, localVoice: { ...local, frameMs: 9 } })).toBe(false)
+  expect(evidenceSchema({ ...evidence, speechRate: { ...rate, value: 'fast' } })).toBe(false)
+  expect(evidenceSchema({ ...evidence, speechRate: { ...rate, spokenCharacters: -1 } })).toBe(false)
+  expect(evidenceSchema({ ...evidence, speechRate: { ...rate, effectiveMs: 1.5 } })).toBe(false)
+  expect(
+    evidenceSchema({
+      ...evidence,
+      voice: { ...voice, intervals: [{ beginMs: 0, endMs: 100, extra: true }] },
+    }),
+  ).toBe(false)
+  const review = reviewEvidence.review as Record<string, unknown>
+  expect(review.required).toBe(true)
+  expect(review.reasons).toEqual(['no_valid_voice'])
+  expect((reviewEvidence.speechRate as Record<string, unknown>).value).toBeNull()
+  for (const reason of [
+    'no_valid_voice',
+    'voice_evidence_mismatch',
+    'insufficient_spoken_characters',
+    'word_timing_incomplete',
+    'speech_rate_out_of_range',
+  ]) {
+    expect(evidenceSchema({ ...evidence, review: { required: true, reasons: [reason] } }), reason).toBe(true)
+  }
+  expect(evidenceSchema({ ...evidence, review: { required: true, reasons: ['guessed'] } })).toBe(false)
+  expect(
+    evidenceSchema({
+      ...evidence,
+      review: { required: true, reasons: ['no_valid_voice', 'no_valid_voice'] },
+    }),
+  ).toBe(false)
+  expect(evidenceSchema({ ...evidence, review: { required: true, reasons: [], extra: true } })).toBe(false)
 })
