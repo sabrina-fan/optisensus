@@ -7,7 +7,7 @@ import {
 } from './mp-005-simulator-types.mts'
 import { readJson, sendJson, sendProblem, traceOf } from './mp-005-simulator-http.mts'
 import { assertIdentityHeaders, authenticate } from './mp-005-simulator-auth.mts'
-import type { SimSpeechRecord } from './mp-006-simulator-types.mts'
+import type { SimSpeechRecord, SimSpeechScenario, SimSpeechStatus } from './mp-006-simulator-types.mts'
 import { speechView } from './mp-006-simulator-view.mts'
 import { handleAnalysisSimulatorRequest } from './mp-006-simulator-analysis-routes.mts'
 import { handleSynthesisGet, handleSynthesisSubmit } from './mp-006-synthesis-simulator-routes.mts'
@@ -29,6 +29,9 @@ function newRecord(
   now: string,
 ): SimSpeechRecord {
   state.speech.sequence += 1
+  const scenario = state.speech.scenario
+  const status = scenario?.submitStatus ?? 'transcribing'
+  const terminal = status === 'failed' || status === 'cancelled'
   return {
     id: `spc_sim_${state.speech.sequence}`,
     ownerNamespace: claims.ownerNamespace,
@@ -39,12 +42,14 @@ function newRecord(
     parameters: parsed.parameters,
     source: parsed.source,
     normalization: parsed.normalization,
-    status: 'transcribing',
+    status,
     cancelRequested: false,
-    error: null,
+    error: status === 'failed' ? (scenario?.error ?? { code: 'SPEECH_FAILED', retryable: false }) : null,
     createdAt: now,
     updatedAt: now,
-    completedAt: null,
+    completedAt: terminal ? now : null,
+    scenario,
+    getCount: 0,
   }
 }
 
@@ -84,12 +89,40 @@ function lookup(state: SimulatorState, claims: SimRequestClaims, id: string): Si
   return found
 }
 
-function complete(record: SimSpeechRecord): void {
-  if (record.status !== 'transcribing') return
+function applyScenarioStatus(record: SimSpeechRecord, status: SimSpeechStatus): void {
   const now = new Date().toISOString()
-  record.status = 'succeeded'
+  record.status = status
   record.updatedAt = now
+  if (status === 'succeeded' || status === 'normalizing' || status === 'transcribing') {
+    record.error = null
+    record.completedAt = null
+    return
+  }
+  record.error =
+    status === 'failed' ? (record.scenario?.error ?? { code: 'SPEECH_FAILED', retryable: false }) : null
   record.completedAt = now
+}
+
+function complete(record: SimSpeechRecord): void {
+  if (record.status !== 'transcribing' && record.status !== 'normalizing') return
+  applyScenarioStatus(record, 'succeeded')
+}
+
+function advanceScenario(record: SimSpeechRecord): void {
+  const scenario: SimSpeechScenario | undefined = record.scenario
+  if (scenario === undefined) {
+    complete(record)
+    return
+  }
+  const steps = scenario.steps
+  if (steps === undefined || steps.length === 0) {
+    complete(record)
+    return
+  }
+  if (record.getCount >= steps.length) return
+  const next = steps[record.getCount]
+  record.getCount += 1
+  if (next !== undefined) applyScenarioStatus(record, next)
 }
 
 function handleGet(
@@ -103,7 +136,9 @@ function handleGet(
   record.claims = claims
   assertIdentityHeaders(request, claims)
   const saved = lookup(state, claims, id)
-  complete(saved)
+  const failure = saved.scenario?.getFailure
+  if (failure) throw new SimHttpError(failure.status, failure.code)
+  advanceScenario(saved)
   sendJson(response, 200, {
     contractVersion: VERSION,
     traceId: traceOf(record),

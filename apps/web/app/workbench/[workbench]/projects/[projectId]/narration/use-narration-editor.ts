@@ -48,6 +48,7 @@ export type NarrationEditorState = {
   save: () => void
   applyLibrary: () => void
   generate: () => void
+  syncTaskAfterTranscription: () => void
   setField: (field: keyof NarrationForm, value: string) => void
   setModel: (profileKey: string) => void
   setParameter: (name: string, value: string | boolean) => void
@@ -132,6 +133,20 @@ async function applyLibraryAction(context: EditorContext): Promise<void> {
   }
 }
 
+async function syncTaskAfterTranscriptionAction(context: EditorContext): Promise<void> {
+  const taskId = context.currentTask?.id
+  if (!taskId) return
+  try {
+    const task = await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
+    context.setCurrentTask(task)
+    context.setForm((previous) => ({ ...previous, script: task.script }))
+    await context.reloadTasks().catch(() => undefined)
+    context.setNotice({ tone: 'ok', text: `语音转写已完成，已回填原文（v${task.version}）` })
+  } catch (error) {
+    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+  }
+}
+
 async function generateAction(context: EditorContext): Promise<void> {
   if (!context.canWrite) return
   if (!context.currentTask) {
@@ -204,6 +219,9 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     },
     generate: () => {
       void generateAction(context)
+    },
+    syncTaskAfterTranscription: () => {
+      void syncTaskAfterTranscriptionAction(context)
     },
     setField: (field, value) => changeField(context, field, value),
     setModel: (profileKey) => {

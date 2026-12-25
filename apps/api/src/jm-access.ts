@@ -10,6 +10,7 @@ import { ModelGatewayClient } from './model-gateway.client.js'
 import { platformTraceId } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
+import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
@@ -41,6 +42,7 @@ export class JmAccess {
       store: await this.database.store(),
       platform: new PlatformAssetsClient(platform, tokenConfig),
       models: new ModelGatewayClient(platform, tokenConfig),
+      speech: new SpeechGatewayClient(platform, tokenConfig),
       budget: () => this.tasks.store(),
       traceId: platformTraceId(currentTraceId()),
       now: () => new Date(),

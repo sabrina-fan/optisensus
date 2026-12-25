@@ -21,12 +21,25 @@ export type SimSpeechRecord = {
   readonly parameters: Record<string, unknown>
   readonly source: SimSpeechSource
   readonly normalization: SimSpeechNormalization
-  status: 'transcribing' | 'succeeded' | 'failed' | 'cancelled'
+  status: 'normalizing' | 'transcribing' | 'succeeded' | 'failed' | 'cancelled'
   cancelRequested: boolean
   error: { readonly code: string; readonly retryable: boolean } | null
   createdAt: string
   updatedAt: string
   completedAt: string | null
+  readonly scenario: SimSpeechScenario | undefined
+  getCount: number
+}
+
+export type SimSpeechStatus = 'normalizing' | 'transcribing' | 'succeeded' | 'failed' | 'cancelled'
+
+export type SimSpeechScenario = {
+  readonly submitStatus?: SimSpeechStatus
+  readonly steps?: readonly SimSpeechStatus[]
+  readonly timeline?: unknown
+  readonly durationPts?: number
+  readonly error?: { readonly code: string; readonly retryable: boolean } | null
+  readonly getFailure?: { readonly status: number; readonly code: string } | null
 }
 
 export type SimAnalysisSilenceOptions = {
@@ -93,6 +106,7 @@ export type SimSpeechState = {
   readonly synthesisIdempotency: Map<string, string>
   sequence: number
   extra: Record<string, unknown> | undefined
+  scenario: SimSpeechScenario | undefined
   readonly analyses: Map<string, SimAnalysisRecord>
   readonly analysisIdempotency: Map<string, string>
   analysisSequence: number

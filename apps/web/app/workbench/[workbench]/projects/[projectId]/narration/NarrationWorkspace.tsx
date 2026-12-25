@@ -73,6 +73,8 @@ export function NarrationWorkspace({
           onOpen={editor.openTask}
         />
         <NarrationEditor
+          workspaceId={workspaceId}
+          projectId={projectId}
           models={models}
           libraries={data.libraries}
           form={editor.form}
@@ -86,6 +88,7 @@ export function NarrationWorkspace({
           onSave={editor.save}
           onApplyLibrary={editor.applyLibrary}
           onGenerate={editor.generate}
+          onTranscriptionSucceeded={editor.syncTaskAfterTranscription}
         />
       </div>
     </div>

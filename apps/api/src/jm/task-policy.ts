@@ -54,7 +54,7 @@ function jsonBytes(value: unknown): number {
   }
 }
 
-function parseModelParametersValue(raw: unknown): JmJsonObject | undefined {
+export function parseModelParametersValue(raw: unknown): JmJsonObject | undefined {
   if (!isRecord(raw) || !isJsonValue(raw)) return undefined
   const keys = Object.keys(raw)
   if (keys.length > MODEL_PARAMETER_KEY_LIMIT) return undefined
