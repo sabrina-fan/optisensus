@@ -102,6 +102,8 @@ async function prepareSubmit(
     ...task.modelParameters,
     prompt: plan.prompt,
     durationSec: plan.durationSec,
+    draft: plan.mode === 'draft',
+    omniReferenceTaskType: 'reference',
   })
   if (!normalized.ok) {
     throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')

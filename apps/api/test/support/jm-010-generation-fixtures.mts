@@ -69,6 +69,8 @@ const SEEDANCE_PARAMETERS: Record<string, SimParameterField> = {
   durationSec: { type: 'integer', required: true, min: 1, max: 30 },
   watermark: { type: 'boolean', default: false },
   generateAudio: { type: 'boolean' },
+  draft: { type: 'boolean' },
+  omniReferenceTaskType: { type: 'enum', enum: ['auto', 'reference', 'edit', 'extend'] },
 }
 
 const SEEDANCE_GENERATION: SimGenerationConfig = {
@@ -138,6 +140,7 @@ export type NarrationBaseOptions = {
   account?: number
   applyLibrary?: boolean
   authorization?: Record<string, unknown>
+  modelParameters?: Record<string, unknown>
 }
 
 export type NarrationBaseInput = {
@@ -190,7 +193,9 @@ async function createNarrationTaskRecord(input: {
       budget: input.options.budget ?? 5000,
       segments,
       modelProfileKey: input.profileKey,
-      modelParameters: { ...DEFAULT_TASK_MODEL_PARAMETERS },
+      modelParameters: input.options.modelParameters
+        ? { ...DEFAULT_TASK_MODEL_PARAMETERS, ...input.options.modelParameters }
+        : DEFAULT_TASK_MODEL_PARAMETERS,
     }),
     201,
   )
@@ -246,6 +251,7 @@ export async function createNarrationBase(input: NarrationBaseInput): Promise<Ge
 export type TourGenerationBaseOptions = {
   profileKey?: string
   outfits?: { outfit_mode: string; outfit_custom?: string }[]
+  modelParameters?: Record<string, unknown>
 }
 
 export type TourGenerationBaseInput = {
@@ -273,7 +279,9 @@ export async function createTourGenerationBase(input: TourGenerationBaseInput): 
   let task = await createTourTask(tourBase, {
     budget: 10000,
     modelProfileKey: profileKey,
-    modelParameters: { ...DEFAULT_TASK_MODEL_PARAMETERS },
+    modelParameters: options.modelParameters
+      ? { ...DEFAULT_TASK_MODEL_PARAMETERS, ...options.modelParameters }
+      : DEFAULT_TASK_MODEL_PARAMETERS,
   })
   const applied = await applyLibrary(ctx, group, project.id, task.id, { libraryId: library.id })
   assert.equal(applied.status, 200, `套用带看素材库失败: ${applied.text}`)

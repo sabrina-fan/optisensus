@@ -232,7 +232,7 @@ test('JM-010 生成编排展示文案覆盖口播首段、后续段、带看与�
   assert.equal(referenceLabelOf(references[1]!), '音色')
   assert.equal(
     referenceLabelOf({
-      role: 'first_frame',
+      role: 'reference',
       label: 'tail_frame',
       platformVersionId: 'av_tail',
       digest: 'd'.repeat(64),

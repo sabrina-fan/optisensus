@@ -47,25 +47,25 @@ function explicitResolution(parameters: JmJsonObject): JmResolution | null {
   return null
 }
 
+function draftProfile(): JmSegmentProfile {
+  return {
+    resolution: '480p',
+    aspectRatio: JM_DEFAULT_ASPECT_RATIO,
+    mode: 'draft',
+    referenceMode: 'all_reference',
+  }
+}
+
 export function segmentGenerationProfile(
   kind: JmPurpose,
   segmentIndex: number,
   modelParameters: JmJsonObject,
 ): JmSegmentProfile {
-  const override = explicitResolution(modelParameters)
-  if (kind === 'tour') {
-    return {
-      resolution: override ?? '480p',
-      aspectRatio: JM_DEFAULT_ASPECT_RATIO,
-      mode: 'draft',
-      referenceMode: 'all_reference',
-    }
-  }
-  const isFirst = segmentIndex === 1
-  const resolution = override ?? (isFirst ? '720p' : '480p')
-  const mode: JmGenerationMode = isFirst && resolution !== '480p' ? 'standard' : 'draft'
+  if (kind === 'tour' || segmentIndex !== 1) return draftProfile()
+  const resolution = explicitResolution(modelParameters) ?? '720p'
+  const mode: JmGenerationMode = resolution === '480p' ? 'draft' : 'standard'
   return {
-    resolution: isFirst ? resolution : override === '1080p' ? '1080p' : '480p',
+    resolution,
     aspectRatio: JM_DEFAULT_ASPECT_RATIO,
     mode,
     referenceMode: 'all_reference',

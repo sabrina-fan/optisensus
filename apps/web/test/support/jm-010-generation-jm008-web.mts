@@ -132,6 +132,8 @@ async function submitSecondAndAssertReferences(
   assert.equal(attempt.status, 'succeeded')
   assert.equal(attempt.segmentIndex, 2)
   assert.equal(attempt.resolution, '480p')
+  assert.equal(attempt.parameters.draft, true)
+  assert.equal(attempt.parameters.omniReferenceTaskType, 'reference')
   assert.deepEqual(
     attempt.references.map((reference) => reference.label),
     ['person', 'product', 'voice', 'tail_frame'],
@@ -151,7 +153,7 @@ async function submitSecondAndAssertReferences(
   assert.ok(productRef.referenceId)
   assert.equal(productRef.holderId, `jm-ref:${productRef.referenceId}:1`)
   const tailRef = attempt.references[3]!
-  assert.equal(tailRef.role, 'first_frame')
+  assert.equal(tailRef.role, 'reference')
   assert.equal(tailRef.label, 'tail_frame')
   await expect(page.getByTestId('narration-generation-state-2')).toHaveAttribute('data-status', 'succeeded')
   await expect(page.getByTestId('narration-generation-references-2')).toHaveAttribute(

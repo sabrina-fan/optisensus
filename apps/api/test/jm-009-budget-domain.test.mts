@@ -168,6 +168,75 @@ test('连续口播首段 720p 普通模式、后续 480p 样片模式，带看�
   assert.equal(segmentGenerationProfile('narration', 1, { resolution: '1080p' }).resolution, '1080p')
 })
 
+test('样片模式固定 480p 且首段合法档位覆盖保留', () => {
+  const draft = {
+    resolution: '480p',
+    aspectRatio: '9:16',
+    mode: 'draft',
+    referenceMode: 'all_reference',
+  }
+  const overrides = [
+    {},
+    { ratio: '480p' },
+    { ratio: '720p' },
+    { ratio: '1080p' },
+    { resolution: '480p' },
+    { resolution: '720p' },
+    { resolution: '1080p' },
+  ]
+  for (const parameters of overrides) {
+    assert.deepEqual(segmentGenerationProfile('narration', 2, parameters), draft)
+    assert.deepEqual(segmentGenerationProfile('narration', 3, parameters), draft)
+    assert.deepEqual(segmentGenerationProfile('tour', 1, parameters), draft)
+    assert.deepEqual(segmentGenerationProfile('tour', 2, parameters), draft)
+  }
+  const standard = (resolution: '720p' | '1080p') => ({
+    resolution,
+    aspectRatio: '9:16',
+    mode: 'standard',
+    referenceMode: 'all_reference',
+  })
+  assert.deepEqual(segmentGenerationProfile('narration', 1, {}), standard('720p'))
+  assert.deepEqual(segmentGenerationProfile('narration', 1, { resolution: '720p' }), standard('720p'))
+  assert.deepEqual(segmentGenerationProfile('narration', 1, { resolution: '1080p' }), standard('1080p'))
+  assert.deepEqual(segmentGenerationProfile('narration', 1, { resolution: '480p' }), draft)
+})
+
+test('预算估算对覆盖参数使用统一 profile，不构造 draft 非 480p 组合', () => {
+  const rules = sampleRules()
+  const ledgerTotals = { reserved: 0, settled: 0, reversed: 0, entryCount: 0 }
+  const tour = computeBudgetEstimate({
+    task: sampleTask({ kind: 'tour', modelParameters: { prompt: '带看提示', ratio: '1080p' } }),
+    modelId: 'synthetic-video-v1',
+    rules,
+    account: sampleAccount(),
+    ledgerTotals,
+  })
+  assert.deepEqual(
+    tour.rows.map((row) => [row.profile.resolution, row.profile.mode]),
+    [
+      ['480p', 'draft'],
+      ['480p', 'draft'],
+    ],
+  )
+  assert.equal(tour.rows[0]?.estimated_amount, 216)
+  const narration = computeBudgetEstimate({
+    task: sampleTask({ modelParameters: { prompt: '口播提示', resolution: '1080p' } }),
+    modelId: 'synthetic-video-v1',
+    rules,
+    account: sampleAccount(),
+    ledgerTotals,
+  })
+  assert.deepEqual(
+    narration.rows.map((row) => [row.profile.resolution, row.profile.mode]),
+    [
+      ['1080p', 'standard'],
+      ['480p', 'draft'],
+    ],
+  )
+  assert.equal(narration.rows[1]?.estimated_amount, 216)
+})
+
 test('定价规则严格按模型匹配并支持分辨率回退，缺价目时暂停付费提交', () => {
   const rules = sampleRules()
   assert.equal(resolvePricingRuleForProfile(rules, 'synthetic-video-v1', '720p')?.id, 'prul_720')

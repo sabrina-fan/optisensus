@@ -4,6 +4,7 @@ import { segmentDeps } from './jm-008-reference-http-flow.mts'
 import {
   assertArtifact,
   assertLatestSettled,
+  assertNormalizedGenerationParameters,
   assertSubmitBlocked,
   submitCurrent,
   tourBase,
@@ -24,6 +25,21 @@ import {
 } from './jm-010-generation-fixtures.mts'
 
 type TourWardrobe = Awaited<ReturnType<typeof extractTourWardrobe>>
+
+function assertTourInvocation(base: GenerationBase, index: number): void {
+  const body = invocationSubmitBodies(base)[index]!
+  assertNormalizedGenerationParameters(body.parameters as Record<string, unknown>, true)
+  const generation = (
+    body.input as {
+      generation: { resolution: string; references: { role: string }[] }
+    }
+  ).generation
+  assert.equal(generation.resolution, '480p')
+  assert.equal(
+    generation.references.some((reference) => reference.role === 'first_frame'),
+    false,
+  )
+}
 
 function assertFirstSegmentReferences(tour1: GenerationAttemptView): void {
   assert.deepEqual(
@@ -51,7 +67,9 @@ async function prepareFirstTourSegment(
   assert.equal(tour1.prompt.includes('【换装】'), false)
   assertArtifact(tour1, { width: 496, height: 864 })
   assertFirstSegmentReferences(tour1)
+  assertNormalizedGenerationParameters(tour1.parameters, true)
   assert.equal(submitOperations(base), 1)
+  assertTourInvocation(base, 0)
   assertLatestSettled(await readBudget(base), 1, {
     resolution: '480p',
     mode: 'draft',
@@ -120,6 +138,7 @@ function assertSecondTourRequest(
   wardrobe: TourWardrobe,
 ): void {
   assert.equal(submitOperations(base), 2)
+  assertTourInvocation(base, 1)
   const submitBody2 = invocationSubmitBodies(base)[1]!
   const generation2 = submitBody2.input as {
     generation: {
@@ -129,6 +148,10 @@ function assertSecondTourRequest(
   }
   assert.equal(generation2.generation.resolution, '480p')
   assert.equal(generation2.generation.references.length, 4)
+  assert.deepEqual(
+    generation2.generation.references.map((reference) => reference.role),
+    ['reference', 'audio_reference', 'reference', 'reference'],
+  )
   assert.equal(generation2.generation.references[2]!.role, 'reference')
   assert.equal(
     generation2.generation.references[2]!.sample.assetVersionId,
@@ -203,6 +226,8 @@ async function runThirdTourSegment(base: GenerationBase, tour2: GenerationAttemp
     false,
   )
   assert.equal(submitOperations(base), 3)
+  assertNormalizedGenerationParameters(tour3.parameters, true)
+  assertTourInvocation(base, 2)
   const submitBody3 = invocationSubmitBodies(base)[2]!
   const generation3 = submitBody3.input as {
     generation: { resolution: string; references: unknown[] }
@@ -225,6 +250,7 @@ export async function runTourRouteScenario(env: ApiHttpTestEnvironment): Promise
       { outfit_mode: 'base' },
       { outfit_mode: 'custom', outfit_custom: '深蓝色工装' },
     ],
+    modelParameters: { draft: false, omniReferenceTaskType: 'auto' },
   })
   assert.equal(base.task.kind, 'tour')
   assert.equal(base.task.segments.length, 3)

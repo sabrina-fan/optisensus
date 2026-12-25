@@ -133,9 +133,8 @@ const invocationSchema = compileNamed('InvocationView')
 test('调用记录状态、错误与用量遵守固定形状', () => {
   const invocation = invocationExample.invocation
   expect(invocationSchema(invocation)).toBe(true)
-  for (const status of ['pending', 'running', 'succeeded', 'failed', 'cancelled', 'unknown', 'interrupted']) {
+  for (const status of ['pending', 'running', 'succeeded', 'failed', 'cancelled', 'unknown', 'interrupted'])
     expect(invocationSchema({ ...invocation, status })).toBe(true)
-  }
   expect(invocationSchema({ ...invocation, status: 'retrying' })).toBe(false)
   expect(invocationSchema({ ...invocation, stream: { complete: true, chunkCount: 2 } })).toBe(true)
   expect(invocationSchema({ ...invocation, stream: { complete: false, chunkCount: 1 } })).toBe(true)

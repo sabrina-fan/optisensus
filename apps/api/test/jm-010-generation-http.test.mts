@@ -10,6 +10,7 @@ import { runTourRouteScenario } from './support/jm-010-generation-api-tour.mts'
 import { runNarrationReferenceScenario } from './support/jm-010-generation-jm008-narration.mts'
 import { runTourCropReferenceScenario } from './support/jm-010-generation-jm008-tour-crop.mts'
 import { runTourSourceChangeScenario } from './support/jm-010-generation-jm008-tour-source.mts'
+import { runProfileBoundaryScenario } from './support/jm-010-generation-profile.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -72,4 +73,8 @@ test('JM-008 参考联调（带看）：同服装使用首段上衣提取与换�
 
 test('JM-008 参考联调（带看）：首段替换后旧上衣失效、重提取并重新确认后放行，旧版本保留', async () => {
   await runTourSourceChangeScenario(env)
+})
+
+test('样片模式边界：显式 1080p/720p 覆盖统一按 480p 样片估算与预留，提交按实际档案拒绝且无副作用', async () => {
+  await runProfileBoundaryScenario(env)
 })

@@ -150,3 +150,11 @@ export function assertArtifact(
   if (expected.width !== undefined) assert.equal(attempt.artifact.width, expected.width)
   if (expected.height !== undefined) assert.equal(attempt.artifact.height, expected.height)
 }
+
+export function assertNormalizedGenerationParameters(
+  parameters: Record<string, unknown>,
+  draft: boolean,
+): void {
+  assert.equal(parameters.draft, draft)
+  assert.equal(parameters.omniReferenceTaskType, 'reference')
+}

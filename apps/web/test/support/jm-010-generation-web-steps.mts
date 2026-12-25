@@ -244,6 +244,8 @@ export async function submitAsyncFirstNarrationSegment(
   assert.ok(pending, '异步提交响应缺少 attempt')
   assert.equal(pending.status, 'pending')
   assert.equal(pending.resolution, '720p')
+  assert.equal(pending.parameters.draft, false)
+  assert.equal(pending.parameters.omniReferenceTaskType, 'reference')
   assert.ok(pending.invocationId && pending.invocationId.length > 0)
   assert.ok(pending.providerRequestId && pending.providerRequestId.length > 0)
   assert.equal(pending.versionId, null)

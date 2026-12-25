@@ -3,6 +3,7 @@ import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import {
   assertArtifact,
   assertLatestSettled,
+  assertNormalizedGenerationParameters,
   assertSubmitBlocked,
   narrationBase,
   replaceCurrent,
@@ -38,6 +39,7 @@ async function generateAndConfirmInitialSegments(
 ): Promise<{ seg1: GenerationAttemptView; seg2: GenerationAttemptView; originalTail: TailFrameView }> {
   const seg1 = attemptOfAttempt(await submitCurrent(base, 1, 'jmg-replace-seg1'))
   assert.equal(seg1.status, 'succeeded')
+  assertNormalizedGenerationParameters(seg1.parameters, false)
   seedGeneratedArtifact(base, seg1)
   await reviewAndConfirmGenerated(base, 0, NARRATION_SEGMENTS[0]!.text)
   const originalTail = await extractGeneratedTail(base, seg1.artifact!.platformVersionId)
@@ -46,6 +48,7 @@ async function generateAndConfirmInitialSegments(
   const seg2 = attemptOfAttempt(await submitCurrent(base, 2, 'jmg-replace-seg2'))
   assert.equal(seg2.status, 'succeeded')
   assert.equal(seg2.resolution, '480p')
+  assertNormalizedGenerationParameters(seg2.parameters, true)
   seedGeneratedArtifact(base, seg2)
   await reviewAndConfirmGenerated(base, 1, NARRATION_SEGMENTS[1]!.text)
   assert.equal((await readSegmentState(segmentBaseOf(base))).segments[1]!.state, 'confirmed')
@@ -62,6 +65,7 @@ async function replaceAndAssertSecondSegment(
   assert.equal(replaceSeg2.status, 'succeeded')
   assert.equal(replaceSeg2.prompt, '合成替换第二段提示词')
   assert.equal(replaceSeg2.resolution, '480p')
+  assertNormalizedGenerationParameters(replaceSeg2.parameters, true)
   assert.notEqual(replaceSeg2.versionId, seg2.versionId)
   assert.equal(replaceSeg2.versionNumber, 2)
   assertArtifact(replaceSeg2, { width: 496, height: 864 })
@@ -92,6 +96,7 @@ async function replaceAndAssertFirstSegment(
   assert.equal(replaceSeg1.mode, 'replace')
   assert.equal(replaceSeg1.status, 'succeeded')
   assert.equal(replaceSeg1.resolution, '720p')
+  assertNormalizedGenerationParameters(replaceSeg1.parameters, false)
   assert.equal(replaceSeg1.prompt, '合成替换首段提示词')
   assert.notEqual(replaceSeg1.versionId, seg1.versionId)
   assert.equal(replaceSeg1.versionNumber, 2)
@@ -162,12 +167,13 @@ async function assertThirdSegmentAfterReplace(
   assert.match(seg3.prompt, /第3段/u)
   assert.ok(seg3.prompt.includes(NARRATION_SEGMENTS[2]!.text))
   assertArtifact(seg3, { width: 496, height: 864 })
+  assertNormalizedGenerationParameters(seg3.parameters, true)
   assert.deepEqual(
     seg3.references.map((reference) => [reference.role, reference.label]),
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
-      ['first_frame', 'tail_frame'],
+      ['reference', 'tail_frame'],
     ],
   )
   assert.equal(seg3.references[2]!.digest, newTail.image_sha256)
@@ -178,8 +184,12 @@ async function assertThirdSegmentAfterReplace(
   }
   assert.equal(generation3.generation.resolution, '480p')
   assert.equal(generation3.generation.references.length, 3)
-  assert.equal(generation3.generation.references[2]!.role, 'first_frame')
+  assert.equal(generation3.generation.references[2]!.role, 'reference')
   assert.equal(generation3.generation.references[2]!.sample.digest, newTail.image_sha256)
+  assert.equal(
+    generation3.generation.references.some((reference) => reference.role === 'first_frame'),
+    false,
+  )
   assertLatestSettled(await readBudget(base), 3, {
     resolution: '480p',
     mode: 'draft',

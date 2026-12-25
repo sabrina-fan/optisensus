@@ -5,6 +5,7 @@ import { readSegmentState } from './jm-013-segment-review-fixtures.mts'
 import {
   assertArtifact,
   assertLatestSettled,
+  assertNormalizedGenerationParameters,
   narrationBase,
   requestsOf,
   submitCurrent,
@@ -65,6 +66,7 @@ function assertFirstAttempt(
   assert.ok(attempt1.completedAt)
   assert.equal(attempt1.parameters.prompt, attempt1.prompt)
   assert.equal(attempt1.parameters.durationSec, 5)
+  assertNormalizedGenerationParameters(attempt1.parameters, false)
   assert.match(attempt1.prompt, /第1段/u)
   assert.ok(attempt1.prompt.includes(NARRATION_SEGMENTS[0]!.text))
   assert.equal(attempt1.continuity, null)
@@ -94,6 +96,7 @@ function assertFirstInvocation(
   assert.equal(submitBody1.profileKey, GENERATION_PROFILE)
   assert.equal(submitBody1.purpose, 'video.generate')
   assert.deepEqual(submitBody1.parameters, attempt1.parameters)
+  assertNormalizedGenerationParameters(submitBody1.parameters as Record<string, unknown>, false)
   const generation1 = submitBody1.input as {
     generation: {
       kind: string
@@ -110,6 +113,10 @@ function assertFirstInvocation(
   assert.equal(generation1.generation.references.length, 2)
   assert.equal(generation1.generation.references[0]!.sample.digest, personDigest)
   assert.equal(generation1.generation.references[1]!.sample.digest, voiceDigest)
+  assert.equal(
+    generation1.generation.references.some((reference) => reference.role === 'first_frame'),
+    false,
+  )
 }
 
 async function assertFirstBudgetAndSegments(
@@ -202,6 +209,7 @@ function assertSecondAttempt(attempt2: GenerationAttemptView, tail: TailFrameVie
   assert.equal(attempt2.durationSec, 6)
   assert.equal(attempt2.versionNumber, 1)
   assert.equal(attempt2.continuity, null)
+  assertNormalizedGenerationParameters(attempt2.parameters, true)
   assert.match(attempt2.prompt, /第2段/u)
   assert.ok(attempt2.prompt.includes(NARRATION_SEGMENTS[1]!.text))
   assertArtifact(attempt2, { width: 496, height: 864 })
@@ -210,7 +218,7 @@ function assertSecondAttempt(attempt2: GenerationAttemptView, tail: TailFrameVie
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
-      ['first_frame', 'tail_frame'],
+      ['reference', 'tail_frame'],
     ],
   )
   const tailRef = attempt2.references[2]!
@@ -223,6 +231,7 @@ function assertSecondInvocation(base: GenerationBase, tail: TailFrameView): void
   assert.equal(submitOperations(base), 2)
   const submitBody2 = invocationSubmitBodies(base)[1]!
   assert.equal(submitBody2.profileKey, GENERATION_PROFILE)
+  assertNormalizedGenerationParameters(submitBody2.parameters as Record<string, unknown>, true)
   const generation2 = submitBody2.input as {
     generation: {
       resolution: string
@@ -231,9 +240,13 @@ function assertSecondInvocation(base: GenerationBase, tail: TailFrameView): void
   }
   assert.equal(generation2.generation.resolution, '480p')
   assert.equal(generation2.generation.references.length, 3)
-  assert.equal(generation2.generation.references[2]!.role, 'first_frame')
+  assert.equal(generation2.generation.references[2]!.role, 'reference')
   assert.equal(generation2.generation.references[2]!.sample.digest, tail.cache!.image_sha256)
   assert.equal(generation2.generation.references[2]!.sample.mediaType, 'image/png')
+  assert.equal(
+    generation2.generation.references.some((reference) => reference.role === 'first_frame'),
+    false,
+  )
 }
 
 async function submitSecondNarration(
@@ -283,12 +296,17 @@ async function stopNarrationFlow(
   )
   assert.equal(attemptFor(persisted, attempt1.attemptId).status, 'succeeded')
   assert.equal(attemptFor(persisted, attempt2.attemptId).versionId, attempt2.versionId)
+  assert.deepEqual(attemptFor(persisted, attempt1.attemptId).parameters, attempt1.parameters)
+  assert.deepEqual(attemptFor(persisted, attempt2.attemptId).parameters, attempt2.parameters)
   const taskAfterStop = await currentTask(base)
   assert.ok(taskAfterStop.version >= persisted.taskVersion)
 }
 
 export async function runNarrationTwoSegmentFlow(env: ApiHttpTestEnvironment): Promise<void> {
-  const base = await narrationBase(env, 'narr-two', { segments: NARRATION_SEGMENTS })
+  const base = await narrationBase(env, 'narr-two', {
+    segments: NARRATION_SEGMENTS,
+    modelParameters: { draft: true, omniReferenceTaskType: 'edit' },
+  })
   const initialVersion = base.task.version
   const personDigest = base.task.media.person!.sha256
   const voiceDigest = base.task.media.voice!.sha256

@@ -1,4 +1,4 @@
-import { segmentGenerationProfile, sha256Hex } from './budget-estimate.js'
+import { sha256Hex } from './budget-estimate.js'
 import { buildPlan } from './generation-plan.js'
 import { pushErrorBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakePlanView } from './generation-remake-types.js'
@@ -50,12 +50,11 @@ async function builtPlanOf(
       versions: input.versions,
       media: readyMedia,
     })
-    const profile = segmentGenerationProfile(input.task.kind, input.segmentIndex, input.task.modelParameters)
     const plan: RemakePlanView = {
       resolution: built.resolution,
       aspectRatio: built.aspectRatio,
       durationSec: built.durationSec,
-      mode: profile.mode,
+      mode: built.mode,
       prompt: built.prompt,
     }
     const planDigest = sha256Hex({

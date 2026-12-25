@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import {
   assertLatestSettled,
+  assertNormalizedGenerationParameters,
   narrationBase,
   requestsOf,
   submitCurrent,
@@ -102,6 +103,7 @@ async function generateAndConfirmFirstNarration(
   const seg1 = attemptOfAttempt(await submitCurrent(base, 1, 'jmg-jm008-seg1'))
   assert.equal(seg1.status, 'succeeded')
   assert.equal(seg1.resolution, '720p')
+  assertNormalizedGenerationParameters(seg1.parameters, false)
   assert.deepEqual(
     seg1.references.map((reference) => [reference.role, reference.label]),
     [
@@ -300,6 +302,7 @@ function assertSecondAttemptReferences(
   assert.equal(attempt.resolution, '480p')
   assert.equal(attempt.aspectRatio, '9:16')
   assert.equal(attempt.durationSec, 6)
+  assertNormalizedGenerationParameters(attempt.parameters, true)
   assert.deepEqual(
     attempt.references.map((reference) => [reference.role, reference.label]),
     [
@@ -307,14 +310,14 @@ function assertSecondAttemptReferences(
       ['reference', 'product'],
       ['reference', 'wardrobe'],
       ['audio_reference', 'voice'],
-      ['first_frame', 'tail_frame'],
+      ['reference', 'tail_frame'],
     ],
   )
   assertProcessedReference(attemptReference(attempt, 'person'), refs.person.processed, 2)
   assertProcessedReference(attemptReference(attempt, 'product'), refs.product.processed, 2)
   assertProcessedReference(attemptReference(attempt, 'wardrobe'), refs.wardrobe.processed, 2)
   const tailRef = attemptReference(attempt, 'tail_frame')
-  assert.equal(tailRef.role, 'first_frame')
+  assert.equal(tailRef.role, 'reference')
   assert.equal(tailRef.digest, tail.cache!.image_sha256)
   assert.equal(tailRef.mediaType, 'image/png')
   assert.ok(tailRef.platformVersionId.length > 0)
@@ -322,6 +325,7 @@ function assertSecondAttemptReferences(
 
 function assertSecondRequestMatches(base: GenerationBase, attempt: GenerationAttemptView): void {
   const body = invocationSubmitBodies(base).at(-1)!
+  assertNormalizedGenerationParameters(body.parameters as Record<string, unknown>, true)
   const generation = (
     body.input as {
       generation: {

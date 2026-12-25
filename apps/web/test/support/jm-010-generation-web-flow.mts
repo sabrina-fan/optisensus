@@ -35,6 +35,8 @@ const SEEDANCE_PARAMETERS: Record<string, SimParameterField> = {
   durationSec: { type: 'integer', required: true, min: 1, max: 30 },
   watermark: { type: 'boolean', default: false },
   generateAudio: { type: 'boolean' },
+  draft: { type: 'boolean' },
+  omniReferenceTaskType: { type: 'enum', enum: ['auto', 'reference', 'edit', 'extend'] },
 }
 
 const SEEDANCE_GENERATION: SimGenerationConfig = {
@@ -235,6 +237,7 @@ export async function createGenerationTaskViaApi(
     name: string
     segments: { text: string; duration: number }[]
     profileKey: string
+    modelParameters?: Record<string, unknown>
   },
 ): Promise<string> {
   const created = await ownerApi(services, 'POST', taskBase(services), {
@@ -246,7 +249,9 @@ export async function createGenerationTaskViaApi(
     budget: 5000,
     segments: input.segments,
     modelProfileKey: input.profileKey,
-    modelParameters: { prompt: '合成默认提示', durationSec: 5 },
+    modelParameters: input.modelParameters
+      ? { prompt: '合成默认提示', durationSec: 5, ...input.modelParameters }
+      : { prompt: '合成默认提示', durationSec: 5 },
   })
   assert.equal(created.status, 201, `创建任务失败: ${created.text}`)
   const task = created.body.task as { id: string }

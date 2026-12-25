@@ -27,7 +27,15 @@ const SEEDANCE_PIXELS = {
     '21:9': [2206, 946],
   },
 } as const
-const SEEDANCE_PARAMETER_KEYS = new Set(['prompt', 'durationSec', 'watermark', 'generateAudio'])
+const SEEDANCE_PARAMETER_KEYS = new Set([
+  'prompt',
+  'durationSec',
+  'watermark',
+  'generateAudio',
+  'draft',
+  'omniReferenceTaskType',
+])
+const SEEDANCE_OMNI_TASK_TYPES = new Set(['auto', 'reference', 'edit', 'extend'])
 const SEEDANCE_REFERENCE_ROLES = new Set([
   'reference',
   'first_frame',
@@ -65,6 +73,11 @@ function validSeedanceParameters(parameters: Record<string, unknown>): boolean {
   if (Object.keys(parameters).some((key) => !SEEDANCE_PARAMETER_KEYS.has(key))) return false
   if (typeof parameters.prompt !== 'string' || parameters.prompt.trim().length === 0) return false
   if (!validDurationSec(parameters.durationSec)) return false
+  if (!validOptionalBoolean(parameters.draft)) return false
+  const omni = parameters.omniReferenceTaskType
+  if (omni !== undefined && (typeof omni !== 'string' || !SEEDANCE_OMNI_TASK_TYPES.has(omni))) {
+    return false
+  }
   return validOptionalBoolean(parameters.watermark) && validOptionalBoolean(parameters.generateAudio)
 }
 
@@ -73,6 +86,43 @@ function validSeedanceReferenceRoles(references: unknown): boolean {
   return items.every(
     (item) => isRecord(item) && typeof item.role === 'string' && SEEDANCE_REFERENCE_ROLES.has(item.role),
   )
+}
+
+const SEEDANCE_FRAME_ROLES = new Set(['first_frame', 'last_frame'])
+const SEEDANCE_OMNI_ROLES = new Set(['reference', 'video_reference', 'audio_reference'])
+
+function hasSeedanceRole(references: Record<string, unknown>[], roles: ReadonlySet<string>): boolean {
+  return references.some((reference) => typeof reference.role === 'string' && roles.has(reference.role))
+}
+
+function hasSeedanceVideoSample(references: Record<string, unknown>[]): boolean {
+  return references.some((reference) => {
+    const sample = reference.sample
+    return isRecord(sample) && typeof sample.mediaType === 'string' && sample.mediaType.startsWith('video/')
+  })
+}
+
+function validSeedanceOmniTaskScene(
+  generation: Record<string, unknown>,
+  parameters: Record<string, unknown>,
+  references: Record<string, unknown>[],
+): boolean {
+  const omni = parameters.omniReferenceTaskType
+  if (omni === 'auto' || omni === 'reference') return true
+  if (!hasSeedanceVideoSample(references) || generation.aspectRatio !== 'adaptive') return false
+  return omni !== 'edit' || parameters.durationSec === -1
+}
+
+function validSeedanceScene(
+  generation: Record<string, unknown>,
+  parameters: Record<string, unknown>,
+): boolean {
+  if (parameters.draft === true && generation.resolution !== '480p') return false
+  if (parameters.omniReferenceTaskType === undefined) return true
+  const references = Array.isArray(generation.references) ? generation.references.filter(isRecord) : []
+  if (hasSeedanceRole(references, SEEDANCE_FRAME_ROLES)) return false
+  if (!hasSeedanceRole(references, SEEDANCE_OMNI_ROLES)) return false
+  return validSeedanceOmniTaskScene(generation, parameters, references)
 }
 
 export function validateSeedanceGeneration(
@@ -85,4 +135,5 @@ export function validateSeedanceGeneration(
   if (seedancePixelSize(generation) === undefined) generationUnsupported()
   if (!validSeedanceParameters(parameters)) generationUnsupported()
   if (!validSeedanceReferenceRoles(generation.references)) generationUnsupported()
+  if (!validSeedanceScene(generation, parameters)) generationUnsupported()
 }

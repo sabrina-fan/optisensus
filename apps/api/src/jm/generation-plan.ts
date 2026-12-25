@@ -1,4 +1,5 @@
 import { segmentGenerationProfile } from './budget-estimate.ts'
+import type { JmGenerationMode } from './budget-estimate-types.ts'
 import { JmError } from './errors.ts'
 import { generationReferences } from './generation-references.ts'
 import type { JmGenerationContinuity, JmGenerationReferenceRecord } from './generation-types.ts'
@@ -21,6 +22,7 @@ export type GenerationPlan = {
   durationSec: number
   resolution: '480p' | '720p' | '1080p'
   aspectRatio: '9:16'
+  mode: JmGenerationMode
 }
 
 export function segmentPosition(task: JmTaskRecord, segmentIndex: number): number {
@@ -121,6 +123,7 @@ type PlanInput = {
   durationSec: number
   resolution: '480p' | '720p' | '1080p'
   aspectRatio: '9:16'
+  mode: JmGenerationMode
   hasActive: boolean
   media: { person: JmTaskMediaRecord; voice: JmTaskMediaRecord }
 }
@@ -162,7 +165,7 @@ async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
   const references = await referencesFor(input)
   if (cache !== null) {
     references.push({
-      role: 'first_frame',
+      role: 'reference',
       label: 'tail_frame',
       platformVersionId: cache.platformVersionId,
       digest: cache.imageSha256,
@@ -176,6 +179,7 @@ async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
     durationSec: input.durationSec,
     resolution: input.resolution,
     aspectRatio: input.aspectRatio,
+    mode: input.mode,
   }
 }
 
@@ -280,6 +284,7 @@ async function tourPlan(input: PlanInput): Promise<GenerationPlan> {
     durationSec: input.durationSec,
     resolution: input.resolution,
     aspectRatio: input.aspectRatio,
+    mode: input.mode,
   }
 }
 
@@ -313,6 +318,7 @@ export async function buildPlan(input: {
     durationSec,
     resolution: profile.resolution,
     aspectRatio: profile.aspectRatio,
+    mode: profile.mode,
     hasActive: activeVersionFor(versions, position) !== null,
     media,
   }
