@@ -3011,3 +3011,105 @@ model JmFinalComposition {
   @@map("jm_final_compositions")
   @@schema("business")
 }
+
+model JmTaskReference {
+  id               String   @id
+  taskId           String   @map("task_id")
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  role             String
+  revision         Int
+  status           String
+  source           Json
+  processed        Json
+  history          Json
+  createdByUserId  String   @map("created_by_user_id")
+  updatedByUserId  String   @map("updated_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([taskId, role])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_task_references")
+  @@schema("business")
+}
+
+model JmReferenceUpload {
+  id                String   @id
+  taskId            String   @map("task_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  role              String
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  status            String
+  platformVersionId String?  @map("platform_version_id")
+  sha256            String?
+  createdByUserId   String   @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId, role])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_reference_uploads")
+  @@schema("business")
+}
+
+model JmWardrobeExtraction {
+  id                String   @id
+  cacheKey          String   @unique @map("cache_key")
+  taskId            String   @map("task_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  userId            String   @map("user_id")
+  sourceVersionId   String   @map("source_version_id")
+  sourceSha256      String   @map("source_sha256")
+  cropVersion       String   @map("crop_version")
+  cropRegion        Json     @map("crop_region")
+  platformVersionId String   @map("platform_version_id")
+  holderId          String   @map("holder_id")
+  imageSha256       String   @map("image_sha256")
+  byteSize          BigInt   @map("byte_size")
+  width             Int
+  height            Int
+  quality           Json
+  executionId       String   @map("execution_id")
+  extractedAt       DateTime @map("extracted_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, userId, sourceSha256, cropVersion])
+  @@map("jm_wardrobe_extractions")
+  @@schema("business")
+}
+
+model JmAppearanceCopy {
+  id               String   @id
+  sourceTaskId     String   @map("source_task_id")
+  targetTaskId     String   @map("target_task_id")
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  createdByUserId  String   @map("created_by_user_id")
+  sourceReferences Json     @map("source_references")
+  targetReferences Json     @map("target_references")
+  promptHistory    Json     @map("prompt_history")
+  budget           Json
+  segmentMap       Json     @map("segment_map")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([targetTaskId])
+  @@index([sourceTaskId, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_appearance_copies")
+  @@schema("business")
+}

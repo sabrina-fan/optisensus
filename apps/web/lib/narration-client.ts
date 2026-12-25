@@ -52,7 +52,9 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const PACE_CALIBRATION_TIMEOUT_MS = 30_000
 
 export function narrationRequestTimeoutMs(path: string): number {
-  return /\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete)$/u.test(path)
+  return /\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete|copy-appearance|wardrobe\/extract|references\/[^/]+\/attach|references\/[^/]+\/uploads\/[^/]+\/complete)$/u.test(
+    path,
+  )
     ? PACE_CALIBRATION_TIMEOUT_MS
     : DEFAULT_REQUEST_TIMEOUT_MS
 }

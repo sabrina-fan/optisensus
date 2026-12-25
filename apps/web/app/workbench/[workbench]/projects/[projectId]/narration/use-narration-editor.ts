@@ -23,6 +23,7 @@ import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../.
 import { useNarrationBudget, type NarrationBudgetState } from './use-narration-budget.ts'
 import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
+import { useReferenceState, type ReferenceEditorState } from './use-reference-state.ts'
 import { useTourState, type TourEditorState } from './use-tour-state.ts'
 
 export type NarrationEditorOptions = {
@@ -49,6 +50,7 @@ export type NarrationEditorState = NarrationSegmentationState &
   NarrationPromptsState &
   NarrationBudgetState & {
     tour: TourEditorState
+    references: ReferenceEditorState
     form: NarrationForm
     currentTask: JmTask | null
     busy: boolean
@@ -61,6 +63,8 @@ export type NarrationEditorState = NarrationSegmentationState &
     syncTaskAfterTranscription: () => void
     syncTaskAfterSegment: () => void
     clearDeletedTask: (taskId: string) => void
+    syncTaskAfterReference: () => void
+    syncTaskAfterCopy: (task: JmTask) => void
     setField: (field: keyof NarrationForm, value: string) => void
     setTourField: (field: TourSettingsField, value: string | boolean) => void
     setModel: (profileKey: string) => void
@@ -177,6 +181,29 @@ async function syncTaskAfterSegmentAction(context: EditorContext): Promise<void>
   } catch (error) {
     context.setNotice({ tone: 'error', text: errorMessageOf(error) })
   }
+}
+
+async function syncTaskAfterReferenceAction(context: EditorContext): Promise<void> {
+  const taskId = context.currentTask?.id
+  if (!taskId) return
+  try {
+    const task = await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
+    context.setCurrentTask(task)
+    await context.reloadTasks().catch(() => undefined)
+  } catch (error) {
+    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+  }
+}
+
+async function syncTaskAfterCopyAction(
+  context: EditorContext,
+  task: JmTask,
+  models: readonly ModelCapability[],
+): Promise<void> {
+  context.setCurrentTask(task)
+  context.setForm(formFromTask(task, models))
+  context.setFormError(null)
+  await context.reloadTasks().catch(() => undefined)
 }
 
 async function generateAction(context: EditorContext): Promise<void> {
@@ -296,6 +323,8 @@ function editorHandlers(context: EditorContext, models: readonly ModelCapability
     syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
     clearDeletedTask: (taskId: string) => clearDeletedTaskAction(context, taskId),
+    syncTaskAfterReference: () => void syncTaskAfterReferenceAction(context),
+    syncTaskAfterCopy: (task: JmTask) => void syncTaskAfterCopyAction(context, task, models),
     setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
     setTourField: (field: TourSettingsField, value: string | boolean) =>
       changeTourFieldAction(context, tour.catalog, field, value),
@@ -331,6 +360,17 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     setCurrentTask,
     setBusy,
   })
+  const references = useReferenceState({
+    workspaceId: options.workspaceId,
+    projectId: options.projectId,
+    currentTask,
+    canWrite: options.canWrite,
+    setBusy,
+    setNotice: options.setNotice,
+    reloadTasks: options.reloadTasks,
+    onTaskChanged: () => syncTaskAfterReferenceAction(context),
+    onCopiedTask: (task) => syncTaskAfterCopyAction(context, task, options.models),
+  })
   return {
     form,
     currentTask,
@@ -340,6 +380,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     ...promptsState,
     ...budgetState,
     tour,
+    references,
     ...editorHandlers(context, options.models, tour),
   }
 }

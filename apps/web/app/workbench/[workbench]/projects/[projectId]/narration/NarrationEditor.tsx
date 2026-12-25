@@ -17,8 +17,10 @@ import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEd
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { ReferencePanel } from './ReferencePanel.tsx'
 import { TourPlanPanel } from './TourPlanPanel.tsx'
 import { TourSettingsFields } from './TourSettingsFields.tsx'
+import type { ReferenceEditorState } from './use-reference-state.ts'
 import type { TourEditorState } from './use-tour-state.ts'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import styles from './narration.module.css'
@@ -247,6 +249,8 @@ type NarrationEditorProps = {
   onSaveBudgetCap: () => void
   onReserveSegmentBudget: (segmentIndex: number, quoteSignature: string) => void
   onReleaseBudgetRequest: (requestId: string) => void
+  references: ReferenceEditorState
+  onOpenTask: (taskId: string) => void
 }
 
 type EditorFieldsProps = Omit<NarrationEditorProps, 'formError' | 'onSave' | 'onGenerate'> & {
@@ -298,13 +302,48 @@ function TourFieldsSection(props: EditorFieldsProps) {
   )
 }
 
-function EditorFields(props: EditorFieldsProps) {
-  const { models, libraries, form, currentTask, disabled } = props
+function EditorFieldsTail(props: EditorFieldsProps) {
+  const { models, libraries, form, disabled } = props
   const selected = selectedModelOf(models, form.modelProfileKey)
   const missingModel = form.modelProfileKey.length > 0 && selected === undefined
   const selectedLibrary = libraries.find((library) => library.id === form.libraryId)
   const onModelField = (field: keyof NarrationForm, value: string) =>
     field === 'modelProfileKey' ? props.onModelChange(value) : props.onFieldChange(field, value)
+  return (
+    <>
+      <ReferencePanel
+        reference={props.references}
+        currentTask={props.currentTask}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        disabled={disabled}
+        onOpenTask={props.onOpenTask}
+      />
+      <NarrationModelFields
+        models={models}
+        form={form}
+        selected={selected}
+        missingModel={missingModel}
+        disabled={disabled}
+        onFieldChange={onModelField}
+        onParameterChange={props.onParameterChange}
+      />
+      <LibraryFields
+        libraries={libraries}
+        form={form}
+        currentTask={props.currentTask}
+        selectedLibrary={selectedLibrary}
+        disabled={disabled}
+        onFieldChange={props.onFieldChange}
+        onApplyLibrary={props.onApplyLibrary}
+      />
+      <NarrationAuxiliaryPanels {...props} />
+    </>
+  )
+}
+
+function EditorFields(props: EditorFieldsProps) {
+  const { form, currentTask, disabled } = props
   return (
     <>
       <BasicsFields
@@ -330,25 +369,7 @@ function EditorFields(props: EditorFieldsProps) {
         onSave={props.onSaveSegments}
       />
       <EditorPromptsAndBudget props={props} />
-      <NarrationModelFields
-        models={models}
-        form={form}
-        selected={selected}
-        missingModel={missingModel}
-        disabled={disabled}
-        onFieldChange={onModelField}
-        onParameterChange={props.onParameterChange}
-      />
-      <LibraryFields
-        libraries={libraries}
-        form={form}
-        currentTask={currentTask}
-        selectedLibrary={selectedLibrary}
-        disabled={disabled}
-        onFieldChange={props.onFieldChange}
-        onApplyLibrary={props.onApplyLibrary}
-      />
-      <NarrationAuxiliaryPanels {...props} />
+      <EditorFieldsTail {...props} />
     </>
   )
 }

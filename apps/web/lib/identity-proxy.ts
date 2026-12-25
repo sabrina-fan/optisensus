@@ -266,7 +266,11 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
   if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
   if (/\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) return EDITOR_DELIVERY_TIMEOUT_MS
   if (/\/edits(?:\/|$)/u.test(pathname)) return EDIT_APPROVAL_TIMEOUT_MS
-  if (/\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete)$/u.test(pathname)) {
+  if (
+    /\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete|copy-appearance|wardrobe\/extract|references\/[^/]+\/attach|references\/[^/]+\/uploads\/[^/]+\/complete)$/u.test(
+      pathname,
+    )
+  ) {
     return NARRATION_CALIBRATION_TIMEOUT_MS
   }
   if (isBookStudioPath(pathname)) return BOOK_STUDIO_TIMEOUT_MS

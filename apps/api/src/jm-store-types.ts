@@ -31,9 +31,19 @@ import type {
   JmDurationSource,
 } from './jm/types.js'
 import type {
+  JmApplyReferenceBindingInput,
+  JmApplyWardrobeExtractionInput,
+  JmAppearanceCopyRecord,
+  JmCreateAppearanceCopyStoreInput,
+  JmCreateReferenceUploadStoreInput,
+  JmReferenceUploadRecord,
+  JmRemoveReferenceStoreInput,
+  JmTaskReferenceRecord,
+  JmWardrobeExtractionRecord,
+} from './jm/reference-types.js'
+import type {
   JmSegmentConfirmationRecord,
   JmSegmentReviewRecord,
-  JmSegmentReviewStatus,
   JmSegmentUploadRecord,
   JmSegmentVersionRecord,
 } from './jm/segment-types.js'
@@ -45,6 +55,15 @@ import type {
   JmTaskBudgetTx,
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
+import type { JmProjectScope, JmScope } from './jm-store-scope-types.js'
+import type {
+  JmBeginSegmentReviewStoreInput,
+  JmCompleteSegmentReviewStoreInput,
+  JmCompleteSegmentUploadStoreInput,
+  JmConfirmSegmentStoreInput,
+  JmCreateSegmentUploadStoreInput,
+  JmRestoreSegmentVersionStoreInput,
+} from './jm-store-segment-input-types.js'
 import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
 import type { JmRecycleStore } from './jm-store-recycle-contract.js'
 export type {
@@ -53,10 +72,16 @@ export type {
   JmTaskBudgetTx,
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
+export type { JmProjectScope, JmScope } from './jm-store-scope-types.js'
+export type {
+  JmBeginSegmentReviewStoreInput,
+  JmCompleteSegmentReviewStoreInput,
+  JmCompleteSegmentUploadStoreInput,
+  JmConfirmSegmentStoreInput,
+  JmCreateSegmentUploadStoreInput,
+  JmRestoreSegmentVersionStoreInput,
+} from './jm-store-segment-input-types.js'
 export type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
-
-export type { JmProjectScope, JmScope } from './jm-store-scope.js'
-import type { JmProjectScope, JmScope } from './jm-store-scope.js'
 
 export type JmCreateLibraryStoreInput = {
   id: string
@@ -258,75 +283,6 @@ export type JmCalibrateTaskStoreInput = {
   }
 }
 
-export type JmCreateSegmentUploadStoreInput = {
-  id: string
-  taskId: string
-  scope: JmProjectScope
-  segmentIndex: number
-  fileName: string
-  contentType: string
-  byteSize: number
-  createdByUserId: string
-  now: Date
-}
-
-export type JmCompleteSegmentUploadStoreInput = {
-  uploadId: string
-  versionId: string
-  taskId: string
-  scope: JmProjectScope
-  segmentIndex: number
-  platformVersionId: string
-  holderId: string
-  sha256: string
-  now: Date
-}
-
-export type JmBeginSegmentReviewStoreInput = {
-  id: string
-  taskId: string
-  scope: JmProjectScope
-  segmentIndex: number
-  versionId: string
-  profileKey: string
-  modelParameters: JmJsonObject
-  analysisProfileKey: string
-  analysisParameters: JmJsonObject
-  reviewTrigger: 'manual' | 'initial'
-  createdByUserId: string
-  now: Date
-}
-
-export type JmCompleteSegmentReviewStoreInput = {
-  id: string
-  taskId: string
-  scope: JmProjectScope
-  status: Exclude<JmSegmentReviewStatus, 'reviewing'>
-  check: JmJsonObject
-  platformTranscriptionId: string | null
-  platformAnalysisId: string | null
-  now: Date
-}
-
-export type JmConfirmSegmentStoreInput = {
-  id: string
-  taskId: string
-  scope: JmProjectScope
-  segmentIndex: number
-  versionId: string
-  confirmedByUserId: string
-  confirmedAt: Date
-  now: Date
-}
-
-export type JmRestoreSegmentVersionStoreInput = {
-  taskId: string
-  scope: JmProjectScope
-  segmentIndex: number
-  versionId: string
-  now: Date
-}
-
 export type JmStore = JmRecycleStore & {
   createLibrary(input: JmCreateLibraryStoreInput): Promise<JmLibraryRecord>
   libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null>
@@ -409,5 +365,44 @@ export type JmStore = JmRecycleStore & {
   tourOperationsFor(taskId: string, scope: JmProjectScope): Promise<JmTourOperationRecord[]>
   finalCompositionsForTask(taskId: string, scope: JmProjectScope): Promise<JmFinalCompositionRecord[]>
   createFinalComposition(input: JmCreateFinalCompositionStoreInput): Promise<JmFinalCompositionRecord>
+  taskReferences(taskId: string, scope: JmProjectScope): Promise<JmTaskReferenceRecord[]>
+  taskByIdInWorkspace(taskId: string, scope: JmScope): Promise<JmTaskRecord | null>
+  referenceUploadById(
+    uploadId: string,
+    taskId: string,
+    scope: JmProjectScope,
+  ): Promise<JmReferenceUploadRecord | null>
+  createReferenceUpload(input: JmCreateReferenceUploadStoreInput): Promise<JmReferenceUploadRecord>
+  registeredReferenceUploadByVersion(
+    versionId: string,
+    scope: JmProjectScope,
+    userId: string,
+  ): Promise<JmReferenceUploadRecord | null>
+  taskReferenceByVersion(
+    versionId: string,
+    scope: JmProjectScope,
+    userId: string,
+  ): Promise<JmTaskReferenceRecord | null>
+  latestWardrobeExtraction(taskId: string, scope: JmProjectScope): Promise<JmWardrobeExtractionRecord | null>
+  latestWardrobeExtractionForSource(
+    taskId: string,
+    scope: JmProjectScope,
+    sourceSha256: string,
+  ): Promise<JmWardrobeExtractionRecord | null>
+  wardrobeExtractionByCacheKey(cacheKey: string): Promise<JmWardrobeExtractionRecord | null>
+  wardrobeExtractionById(id: string): Promise<JmWardrobeExtractionRecord | null>
+  applyReferenceBinding(
+    input: JmApplyReferenceBindingInput,
+  ): Promise<{ task: JmTaskRecord; reference: JmTaskReferenceRecord }>
+  removeReference(
+    input: JmRemoveReferenceStoreInput,
+  ): Promise<{ task: JmTaskRecord; reference: JmTaskReferenceRecord }>
+  applyWardrobeExtraction(
+    input: JmApplyWardrobeExtractionInput,
+  ): Promise<{ task: JmTaskRecord; extraction: JmWardrobeExtractionRecord | null }>
+  appearanceCopiesForTask(taskId: string, scope: JmProjectScope): Promise<JmAppearanceCopyRecord[]>
+  createAppearanceCopy(
+    input: JmCreateAppearanceCopyStoreInput,
+  ): Promise<{ task: JmTaskRecord; copy: JmAppearanceCopyRecord }>
   disconnect(): Promise<void>
 }
