@@ -1,7 +1,25 @@
 import { randomUUID } from 'node:crypto'
-import { MP005_PATTERNS, hasExactKeys, isRecord, matchesPattern } from './mp-005-contract-base.ts'
+import {
+  MP005_GENERATION_ASPECT_RATIO,
+  MP005_GENERATION_KINDS,
+  MP005_GENERATION_LIMITS,
+  MP005_GENERATION_ROLES,
+  MP005_PATTERNS,
+  hasExactKeys,
+  isRecord,
+  matchesPattern,
+} from './mp-005-contract-base.ts'
 
-export { MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract-base.ts'
+export {
+  MP005_GENERATION_ASPECT_RATIO,
+  MP005_GENERATION_KINDS,
+  MP005_GENERATION_LIMITS,
+  MP005_GENERATION_ROLES,
+  MP005_MEDIA_TYPE,
+  MP005_PATTERNS,
+  isJsonValue,
+  isRecord,
+} from './mp-005-contract-base.ts'
 export {
   isSensitiveConfigKey,
   parseAuthorizationBody,
@@ -22,14 +40,15 @@ export type {
 } from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
-  version: '0.3.0',
-  sha256: 'a927747f4a261260cf49ed06af43b1d5e4424bfcec71c6f76d6537119789bcec',
+  version: '0.4.0',
+  sha256: '9c2951bea5d3c2f79404a209368fdbe1c3c6cf4a39d47ddf10927cbceec00b4c',
 } as const
 
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
   invocations: '/v1/models/invocations',
   stream: '/v1/models/invocations/stream',
+  invocationLookup: '/v1/models/invocations/lookup',
   invocation: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}`,
   cancel: (invocationId: string) => `/v1/models/invocations/${encodeURIComponent(invocationId)}/cancel`,
   profiles: '/v1/models/profiles',
@@ -76,6 +95,33 @@ export type ModelDepthSubmission = {
   readonly versionId: string
   readonly frameCount: number
   readonly frameIntervalMs: number
+}
+
+export type ModelGenerationKind = 'image' | 'video' | 'workflow'
+
+export type ModelGenerationReferenceRole = (typeof MP005_GENERATION_ROLES)[number]
+
+export type ModelGenerationReferenceInput = {
+  readonly role: ModelGenerationReferenceRole
+  readonly assetId: string
+  readonly versionId: string
+}
+
+export type ModelGenerationWorkflowInput = {
+  readonly key: string
+  readonly version: string
+}
+
+export type ModelGenerationSubmission = {
+  readonly purpose: string
+  readonly profileKey: string
+  readonly idempotencyKey: string
+  readonly parameters: Record<string, unknown>
+  readonly kind: ModelGenerationKind
+  readonly references: readonly ModelGenerationReferenceInput[]
+  readonly aspectRatio?: string
+  readonly count?: number
+  readonly workflow?: ModelGenerationWorkflowInput
 }
 
 export const MP005_DEPTH_LIMITS = {
@@ -210,4 +256,105 @@ export function parseInvocationId(value: unknown): string | undefined {
 
 export function isEmptyActionBody(body: unknown): boolean {
   return body === undefined || (isRecord(body) && Object.keys(body).length === 0)
+}
+
+const GENERATION_REQUIRED = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'kind'] as const
+const GENERATION_ALLOWED = new Set([...GENERATION_REQUIRED, 'references', 'aspectRatio', 'count', 'workflow'])
+const GENERATION_REFERENCE_KEYS = ['role', 'assetId', 'versionId'] as const
+
+function isGenerationKind(value: unknown): value is ModelGenerationKind {
+  return (MP005_GENERATION_KINDS as readonly unknown[]).includes(value)
+}
+
+function isGenerationRole(value: unknown): value is ModelGenerationReferenceRole {
+  return (MP005_GENERATION_ROLES as readonly unknown[]).includes(value)
+}
+
+function parseGenerationReference(value: unknown): ModelGenerationReferenceInput | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, GENERATION_REFERENCE_KEYS)) return undefined
+  const { role, assetId, versionId } = value
+  if (!isGenerationRole(role)) return undefined
+  if (!matchesPattern(assetId, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(versionId, MP005_PATTERNS.profileKey)) return undefined
+  return { role, assetId, versionId }
+}
+
+function parseGenerationReferences(value: unknown): ModelGenerationReferenceInput[] | undefined {
+  if (!Array.isArray(value) || value.length > MP005_GENERATION_LIMITS.maxReferences) return undefined
+  const references: ModelGenerationReferenceInput[] = []
+  for (const item of value) {
+    const parsed = parseGenerationReference(item)
+    if (parsed === undefined) return undefined
+    references.push(parsed)
+  }
+  return references
+}
+
+function parseGenerationWorkflow(value: unknown): ModelGenerationWorkflowInput | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, ['key', 'version'])) return undefined
+  if (!matchesPattern(value.key, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(value.version, MP005_PATTERNS.profileKey)) return undefined
+  return { key: value.key, version: value.version }
+}
+
+type GenerationIdentity = Pick<
+  ModelGenerationSubmission,
+  'purpose' | 'profileKey' | 'idempotencyKey' | 'parameters'
+>
+
+function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
+  return (
+    GENERATION_REQUIRED.every((key) => Object.hasOwn(body, key)) &&
+    Object.keys(body).every((key) => GENERATION_ALLOWED.has(key))
+  )
+}
+
+function parseGenerationIdentity(body: Record<string, unknown>): GenerationIdentity | undefined {
+  const { purpose, profileKey, idempotencyKey, parameters } = body
+  if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
+  if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
+  if (!isRecord(parameters)) return undefined
+  return { purpose, profileKey, idempotencyKey, parameters }
+}
+
+function parseOptionalWorkflow(value: unknown): ModelGenerationWorkflowInput | null | undefined {
+  if (value === undefined) return null
+  return parseGenerationWorkflow(value)
+}
+
+function parseAspectRatioOption(value: unknown): string | null | undefined {
+  if (value === undefined) return null
+  return typeof value === 'string' && MP005_GENERATION_ASPECT_RATIO.test(value) ? value : undefined
+}
+
+function parseCountOption(value: unknown): number | null | undefined {
+  if (value === undefined) return null
+  return validBoundedInteger(value, 1, MP005_GENERATION_LIMITS.maxCount) ? value : undefined
+}
+
+function parseGenerationOptions(body: Record<string, unknown>) {
+  const references = body.references === undefined ? [] : parseGenerationReferences(body.references)
+  if (references === undefined) return undefined
+  const aspectRatio = parseAspectRatioOption(body.aspectRatio)
+  if (aspectRatio === undefined) return undefined
+  const count = parseCountOption(body.count)
+  if (count === undefined) return undefined
+  const workflow = parseOptionalWorkflow(body.workflow)
+  if (workflow === undefined) return undefined
+  return {
+    references,
+    ...(aspectRatio === null ? {} : { aspectRatio }),
+    ...(count === null ? {} : { count }),
+    ...(workflow === null ? {} : { workflow }),
+  }
+}
+
+export function parseGenerationBody(body: unknown): ModelGenerationSubmission | undefined {
+  if (!isRecord(body) || !hasGenerationBodyKeys(body)) return undefined
+  const identity = parseGenerationIdentity(body)
+  if (identity === undefined || !isGenerationKind(body.kind)) return undefined
+  const options = parseGenerationOptions(body)
+  if (options === undefined) return undefined
+  return { ...identity, kind: body.kind, ...options }
 }

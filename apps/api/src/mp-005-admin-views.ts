@@ -1,4 +1,12 @@
-import { MP005_PATTERNS, isJsonValue, isRecord, isSensitiveConfigKey } from './mp-005-contract.js'
+import {
+  MP005_GENERATION_ASPECT_RATIO,
+  MP005_GENERATION_KINDS,
+  MP005_GENERATION_ROLES,
+  MP005_PATTERNS,
+  isJsonValue,
+  isRecord,
+  isSensitiveConfigKey,
+} from './mp-005-contract.js'
 import {
   defined,
   parseAuthorization,
@@ -17,6 +25,18 @@ import {
   type ModelRateLimitView,
 } from './mp-005-views.js'
 
+type ModelGenerationKindView = (typeof MP005_GENERATION_KINDS)[number]
+type ModelGenerationRoleView = (typeof MP005_GENERATION_ROLES)[number]
+
+export type ModelGenerationConfigView = {
+  kinds: ModelGenerationKindView[]
+  aspectRatios: string[]
+  maxCount: number
+  referenceRoles: ModelGenerationRoleView[]
+  maxReferences: number
+  workflows: { key: string; versions: string[] }[]
+}
+
 type ModelProfileConfigView = {
   provider: string
   modelId: string
@@ -25,6 +45,7 @@ type ModelProfileConfigView = {
   parameters: Record<string, ModelParameterFieldView>
   rateLimit: ModelRateLimitView | null
   providerOptions: Record<string, unknown>
+  generation?: ModelGenerationConfigView
 }
 
 export type ModelProfileAdminView = {
@@ -109,6 +130,104 @@ function parseProviderOptions(value: unknown): Record<string, unknown> | undefin
   return isRecord(clean) ? clean : undefined
 }
 
+function parseStringArray(
+  value: unknown,
+  maxItems: number,
+  parse: (item: unknown) => string | undefined,
+  minItems = 0,
+): string[] | undefined {
+  if (!Array.isArray(value) || value.length < minItems || value.length > maxItems) return undefined
+  const seen = new Set<string>()
+  const items: string[] = []
+  for (const item of value) {
+    const parsed = parse(item)
+    if (parsed === undefined || seen.has(parsed)) return undefined
+    seen.add(parsed)
+    items.push(parsed)
+  }
+  return items
+}
+
+function parseEnumItem<T extends string>(allowed: readonly string[], value: unknown): T | undefined {
+  return typeof value === 'string' && allowed.includes(value) ? (value as T) : undefined
+}
+
+function parseRatioItem(value: unknown): string | undefined {
+  return typeof value === 'string' && MP005_GENERATION_ASPECT_RATIO.test(value) ? value : undefined
+}
+
+function parseGenerationWorkflowsView(value: unknown): { key: string; versions: string[] }[] | undefined {
+  if (!Array.isArray(value) || value.length > 16) return undefined
+  const seen = new Set<string>()
+  const workflows: { key: string; versions: string[] }[] = []
+  for (const item of value) {
+    if (!isRecord(item) || Object.keys(item).some((key) => key !== 'key' && key !== 'versions')) {
+      return undefined
+    }
+    const key = parsePattern(item.key, MP005_PATTERNS.profileKey)
+    const versions = parseStringArray(
+      item.versions,
+      16,
+      (entry) => parsePattern(entry, MP005_PATTERNS.profileKey),
+      1,
+    )
+    if (key === undefined || versions === undefined || seen.has(key)) return undefined
+    seen.add(key)
+    workflows.push({ key, versions })
+  }
+  return workflows
+}
+
+function parseBoundedViewInt(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
+    ? value
+    : undefined
+}
+
+function parseGenerationConfigView(value: unknown): ModelGenerationConfigView | undefined {
+  if (!isRecord(value)) return undefined
+  const allowed = new Set([
+    'kinds',
+    'aspectRatios',
+    'maxCount',
+    'referenceRoles',
+    'maxReferences',
+    'workflows',
+  ])
+  if (Object.keys(value).some((key) => !allowed.has(key))) return undefined
+  const kinds = parseStringArray(
+    value.kinds,
+    3,
+    (item) => parseEnumItem<ModelGenerationKindView>(MP005_GENERATION_KINDS, item),
+    1,
+  )
+  const aspectRatios = parseStringArray(value.aspectRatios, 16, parseRatioItem)
+  const maxCount = parseBoundedViewInt(value.maxCount, 1, 10)
+  const referenceRoles = parseStringArray(value.referenceRoles, 6, (item) =>
+    parseEnumItem<ModelGenerationRoleView>(MP005_GENERATION_ROLES, item),
+  )
+  const maxReferences = parseBoundedViewInt(value.maxReferences, 0, 8)
+  const workflows = parseGenerationWorkflowsView(value.workflows)
+  if (
+    kinds === undefined ||
+    aspectRatios === undefined ||
+    maxCount === undefined ||
+    referenceRoles === undefined ||
+    maxReferences === undefined ||
+    workflows === undefined
+  ) {
+    return undefined
+  }
+  return {
+    kinds: kinds as ModelGenerationKindView[],
+    aspectRatios,
+    maxCount,
+    referenceRoles: referenceRoles as ModelGenerationRoleView[],
+    maxReferences,
+    workflows,
+  }
+}
+
 function parseProfileConfig(value: unknown): ModelProfileConfigView | undefined {
   if (!isRecord(value)) return undefined
   const fields = {
@@ -120,7 +239,10 @@ function parseProfileConfig(value: unknown): ModelProfileConfigView | undefined 
     rateLimit: value.rateLimit === undefined ? null : parseRateLimit(value.rateLimit),
     providerOptions: parseProviderOptions(value.providerOptions),
   }
-  return defined(fields) ? fields : undefined
+  if (!defined(fields)) return undefined
+  if (value.generation === undefined) return fields
+  const generation = parseGenerationConfigView(value.generation)
+  return generation === undefined ? undefined : { ...fields, generation }
 }
 
 function parseProfile(value: unknown): ModelProfileAdminView | undefined {

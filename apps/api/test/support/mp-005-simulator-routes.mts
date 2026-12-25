@@ -27,6 +27,7 @@ import {
 import { handleSimulatorAdmin } from './mp-005-simulator-admin-routes.mts'
 import { assertIdentityHeaders, authenticate, forbidden } from './mp-005-simulator-auth.mts'
 import { handleSpeechSimulatorRequest } from './mp-006-simulator-routes.mts'
+import { handleStorageSimulatorRequest } from './mp-005-simulator-storage.mts'
 
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
@@ -203,11 +204,33 @@ async function handleSubmit(ctx: RouteContext): Promise<void> {
   ctx.record.claims = claims
   assertContextMatches(context, claims)
   const result = submitInvocation(ctx.state, claims, input, context.traceId)
+  if (ctx.state.dropResponseAfterCommit) {
+    ctx.state.dropResponseAfterCommit = false
+    ctx.request.socket.destroy()
+    return
+  }
   sendJson(ctx.response, result.status, {
     contractVersion: SIM005_VERSION,
     traceId: context.traceId,
     replayed: result.replayed,
     invocation: invocationView(result.invocation),
+  })
+}
+
+function handleLookup(ctx: RouteContext): void {
+  const claims = authenticate(ctx.request, ctx.state, 'model.execute')
+  ctx.record.claims = claims
+  assertIdentityHeaders(ctx.request, claims)
+  const idempotencyKey = ctx.url.searchParams.get('idempotencyKey')
+  if (idempotencyKey === null || !KEY.test(idempotencyKey)) invalid()
+  const invocation = ctx.state.idempotency.get(`${claims.ownerNamespace}|${idempotencyKey}`)
+  if (!invocation || invocation.ownerNamespace !== claims.ownerNamespace) {
+    throw new SimHttpError(404, 'MODEL_INVOCATION_NOT_FOUND')
+  }
+  sendJson(ctx.response, 200, {
+    contractVersion: SIM005_VERSION,
+    traceId: ctx.trace.value,
+    invocation: invocationView(invocation),
   })
 }
 
@@ -250,6 +273,10 @@ function isStreamRequest(method: string, parts: readonly string[]): boolean {
   return method === 'POST' && parts.length === 4 && parts[2] === 'invocations' && parts[3] === 'stream'
 }
 
+function isLookupRequest(method: string, parts: readonly string[]): boolean {
+  return method === 'GET' && parts.length === 4 && parts[2] === 'invocations' && parts[3] === 'lookup'
+}
+
 function getInvocationId(method: string, parts: readonly string[]): string | undefined {
   if (method !== 'GET' || parts.length !== 4 || parts[2] !== 'invocations') return undefined
   return parts[3]
@@ -266,35 +293,51 @@ function isAdminRequest(parts: readonly string[]): boolean {
   return parts.length >= 3 && (parts[2] === 'profiles' || parts[2] === 'credentials')
 }
 
+async function dispatchInvocation(
+  ctx: RouteContext,
+  method: string,
+  parts: readonly string[],
+): Promise<boolean> {
+  if (isCapabilitiesRequest(method, parts)) {
+    handleCapabilities(ctx)
+    return true
+  }
+  if (isStreamRequest(method, parts)) {
+    await handleStream(ctx)
+    return true
+  }
+  if (isSubmitRequest(method, parts)) {
+    await handleSubmit(ctx)
+    return true
+  }
+  if (isLookupRequest(method, parts)) {
+    handleLookup(ctx)
+    return true
+  }
+  const invocationId = getInvocationId(method, parts)
+  if (invocationId !== undefined) {
+    handleGet(ctx, invocationId)
+    return true
+  }
+  const cancelId = cancelInvocationId(method, parts)
+  if (cancelId !== undefined) {
+    await handleCancel(ctx, cancelId)
+    return true
+  }
+  return false
+}
+
 async function dispatch(ctx: RouteContext): Promise<void> {
   const method = ctx.request.method ?? 'GET'
   if (SPEECH_PATH.test(ctx.url.pathname)) {
     await handleSpeechSimulatorRequest(ctx.state, ctx.request, ctx.response, ctx.url, ctx.record)
     return
   }
+  if (await handleStorageSimulatorRequest(ctx.state, ctx.request, ctx.response, ctx.url, ctx.record)) {
+    return
+  }
   const parts = requireParts(ctx.url.pathname)
-  if (isCapabilitiesRequest(method, parts)) {
-    handleCapabilities(ctx)
-    return
-  }
-  if (isStreamRequest(method, parts)) {
-    await handleStream(ctx)
-    return
-  }
-  if (isSubmitRequest(method, parts)) {
-    await handleSubmit(ctx)
-    return
-  }
-  const invocationId = getInvocationId(method, parts)
-  if (invocationId !== undefined) {
-    handleGet(ctx, invocationId)
-    return
-  }
-  const cancelId = cancelInvocationId(method, parts)
-  if (cancelId !== undefined) {
-    await handleCancel(ctx, cancelId)
-    return
-  }
+  if (await dispatchInvocation(ctx, method, parts)) return
   if (isAdminRequest(parts)) {
     await handleSimulatorAdmin(ctx, parts)
     return

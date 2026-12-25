@@ -70,6 +70,20 @@ export class ModelGatewayController {
     )
   }
 
+  @Post(`${projectBase}/generate`)
+  generateProjectArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.generate_failed', () =>
+      this.models.generateProjectArtifacts(projectRouteOf(request), request.body),
+    )
+  }
+
+  @Get(`${projectBase}/generate/:invocationId`)
+  collectGeneratedArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.generate_collect_failed', () =>
+      this.models.collectGeneratedArtifacts(projectRouteOf(request), routeParam(request, 'invocationId')),
+    )
+  }
+
   @Get(`${base}/invocations/:invocationId`)
   getInvocation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'models.request_failed', () =>

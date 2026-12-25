@@ -36,6 +36,7 @@ const modelSourceFiles = [
   'apps/api/src/mp-005-contract-base.ts',
   'apps/api/src/mp-005-contract.ts',
   'apps/api/src/mp-005-depth.ts',
+  'apps/api/src/mp-005-generation.ts',
   'apps/api/src/mp-005-ocr.ts',
   'apps/api/src/mp-005-sample.ts',
   'apps/api/src/mp-005-stream.ts',
@@ -175,7 +176,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   }
   const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.3.0')
+  assert.equal(pin.version, '0.4.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP005_CONTRACT.version, pin.version)
   assert.equal(MP005_CONTRACT.sha256, digest)
@@ -188,6 +189,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
     '/v1/models/capabilities',
     '/v1/models/invocations',
     '/v1/models/invocations/stream',
+    '/v1/models/invocations/lookup',
     '/v1/models/invocations/{invocationId}',
     '/v1/models/invocations/{invocationId}/cancel',
     '/v1/models/profiles',
@@ -205,6 +207,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   assert.equal(MP005_PATHS.capabilities, '/v1/models/capabilities')
   assert.equal(MP005_PATHS.invocations, '/v1/models/invocations')
   assert.equal(MP005_PATHS.stream, '/v1/models/invocations/stream')
+  assert.equal(MP005_PATHS.invocationLookup, '/v1/models/invocations/lookup')
   assert.equal(MP005_PATHS.invocation('inv-1'), '/v1/models/invocations/inv-1')
   assert.equal(MP005_PATHS.cancel('inv-1'), '/v1/models/invocations/inv-1/cancel')
   assert.equal(MP005_PATHS.profiles, '/v1/models/profiles')

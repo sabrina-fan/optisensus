@@ -68,3 +68,18 @@ export async function seedLAsset(client: ConnectedBusinessClient, input: LAssetS
     })
   }
 }
+
+export async function readGeneratedAsset(client: ConnectedBusinessClient, assetId: string) {
+  return client.asset.findUnique({ where: { id: assetId } })
+}
+
+export async function readGeneratedVersionLink(client: ConnectedBusinessClient, platformVersionId: string) {
+  return client.assetVersionLink.findUnique({ where: { platformVersionId } })
+}
+
+export async function countProjectAssets(
+  client: ConnectedBusinessClient,
+  projectId: string,
+): Promise<number> {
+  return client.asset.count({ where: { projectId } })
+}

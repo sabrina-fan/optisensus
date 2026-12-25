@@ -1,3 +1,22 @@
+export const MP005_GENERATION_KINDS = ['image', 'video', 'workflow'] as const
+export const MP005_GENERATION_ROLES = [
+  'reference',
+  'first_frame',
+  'last_frame',
+  'video_reference',
+  'audio_reference',
+  'mask',
+] as const
+export const MP005_GENERATION_ASPECT_RATIO = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/u
+export const MP005_MEDIA_TYPE = /^(audio|image|video)\/[a-z0-9][a-z0-9.+-]{0,63}$/u
+export const MP005_GENERATION_LIMITS = {
+  maxCount: 10,
+  maxReferences: 8,
+  maxArtifactBytes: 10_000_000_000,
+  maxDimension: 16_384,
+  maxDurationMs: 3_600_000,
+} as const
+
 export const MP005_PATTERNS = {
   purpose: /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u,
   profileKey: /^[A-Za-z0-9._:-]{1,128}$/u,

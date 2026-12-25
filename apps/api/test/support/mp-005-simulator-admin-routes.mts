@@ -12,6 +12,7 @@ import {
   updateAdminDraft,
 } from './mp-005-simulator-admin-model.mts'
 import { requireProfile, setAuthorization, setProfileEnabled } from './mp-005-simulator-state.mts'
+import { parseGenerationConfigInput } from './mp-005-simulator-generation.mts'
 import {
   SIM005_VERSION,
   SimHttpError,
@@ -35,7 +36,7 @@ function hasControlCharacter(value: string): boolean {
   return false
 }
 const CONFIG_KEYS = ['provider', 'modelId', 'credentialAlias', 'capabilities', 'parameters']
-const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions'])
+const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions', 'generation'])
 const FIELD_KEYS = new Set(['type', 'required', 'default', 'min', 'max', 'minLength', 'maxLength', 'enum'])
 
 type AdminContext = {
@@ -175,6 +176,8 @@ function validateConfigShape(value: unknown): asserts value is Record<string, un
 
 function parseConfig(value: unknown): SimProfileConfig {
   validateConfigShape(value)
+  const generation = value.generation === undefined ? undefined : parseGenerationConfigInput(value.generation)
+  if (value.generation !== undefined && generation === undefined) configInvalid()
   return {
     provider: value.provider as string,
     modelId: value.modelId as string,
@@ -184,6 +187,7 @@ function parseConfig(value: unknown): SimProfileConfig {
     rateLimit: value.rateLimit === undefined ? null : (value.rateLimit as SimProfileConfig['rateLimit']),
     providerOptions:
       value.providerOptions === undefined ? {} : (value.providerOptions as Record<string, unknown>),
+    ...(generation === undefined ? {} : { generation }),
   }
 }
 
