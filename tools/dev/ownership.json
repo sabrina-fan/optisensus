@@ -722,6 +722,34 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_task_references",
+      "model": "jmTaskReference",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_reference_uploads",
+      "model": "jmReferenceUpload",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_wardrobe_extractions",
+      "model": "jmWardrobeExtraction",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_appearance_copies",
+      "model": "jmAppearanceCopy",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -998,7 +1026,8 @@
       "apps/api/src/jm-store-segment-guards.ts",
       "apps/api/src/jm-store-segment-reads.ts",
       "apps/api/src/jm-store-tour.ts",
-      "apps/api/src/jm-store-compositions.ts"
+      "apps/api/src/jm-store-compositions.ts",
+      "apps/api/src/jm-store-references.ts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",

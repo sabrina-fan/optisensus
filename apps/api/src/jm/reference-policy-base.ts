@@ -1,0 +1,93 @@
+import { createHash } from 'node:crypto'
+import { readTourData } from './tour/segment-model.ts'
+import type { JmSegment } from './types.ts'
+
+const JM_REFERENCE_ROLES = ['person', 'product', 'wardrobe'] as const
+export type JmReferenceRole = (typeof JM_REFERENCE_ROLES)[number]
+
+const JM_REFERENCE_STATUSES = ['active', 'removed'] as const
+export type JmReferenceStatus = (typeof JM_REFERENCE_STATUSES)[number]
+
+export const PERSON_MIN_VIDEO_PIXELS = 409_600
+export const PERSON_MIN_CROP_EDGE = 64
+export const WARDROBE_MIN_CROP_EDGE = 96
+export const WARDROBE_MIN_OUTPUT_EDGE = 320
+export const PERSON_MAX_SECONDS = 10
+export const PERSON_MIN_SECONDS = 2
+const WARDROBE_CACHE_VERSION = 'wardrobe-v1'
+
+export const REFERENCE_LOCK_MESSAGE =
+  '本轮已有生成或提交记录，后续片段需要沿用当前参考；请点击“在当前任务重新制作”，原视频会保留'
+
+export const WARDROBE_LOW_QUALITY_MESSAGE =
+  '首段没有检测到足够清楚的单人上衣画面，请重新选取首段视频或服装参考图'
+
+export type CropRegion = { x: number; y: number; width: number; height: number }
+export type TrimRange = { start: number; duration: number }
+
+export type PolicyResult<T> = { ok: true; value: T } | { ok: false; message: string }
+
+const ROLE_ALIASES: Record<string, JmReferenceRole> = {
+  person: 'person',
+  person_reference: 'person',
+  product: 'product',
+  product_reference: 'product',
+  wardrobe: 'wardrobe',
+  wardrobe_image: 'wardrobe',
+}
+
+export function normalizeReferenceRole(value: string): JmReferenceRole | null {
+  return ROLE_ALIASES[value.trim().toLowerCase()] ?? null
+}
+
+export function isJmReferenceRole(value: string): value is JmReferenceRole {
+  return (JM_REFERENCE_ROLES as readonly string[]).includes(value)
+}
+
+function referenceContentTypes(role: JmReferenceRole): readonly string[] {
+  if (role === 'person') return ['video/mp4']
+  if (role === 'wardrobe') return ['image/png', 'image/jpeg']
+  return ['image/png', 'image/jpeg', 'video/mp4']
+}
+
+export function referenceContentTypeAllowed(role: JmReferenceRole, contentType: string): boolean {
+  return referenceContentTypes(role).includes(contentType.trim().toLowerCase())
+}
+
+export function outfitKeyFromValues(
+  mode: string | null | undefined,
+  custom: string | null | undefined,
+): string {
+  const normalized = (mode ?? 'base').trim().toLowerCase() || 'base'
+  const cleanCustom = (custom ?? '').trim().replace(/\s+/gu, ' ')
+  return normalized === 'custom' ? `custom:${cleanCustom}` : `${normalized}:`
+}
+
+export function outfitKeyOf(segment: JmSegment): string {
+  const tour = readTourData(segment)
+  return tour ? outfitKeyFromValues(tour.outfit_mode, tour.outfit_custom) : 'base:'
+}
+
+export function cropVersionOf(region: CropRegion | null | undefined): string {
+  const canonical = region ? `${region.x},${region.y},${region.width},${region.height}` : 'full'
+  return `crop-${createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 16)}`
+}
+
+export function wardrobeCacheKey(input: {
+  userId: string
+  scope: { workspaceId: string; ownerNamespace: string; projectId: string }
+  sourceSha256: string
+  cropVersion: string
+}): string {
+  const material = [
+    WARDROBE_CACHE_VERSION,
+    input.userId,
+    input.scope.ownerNamespace,
+    input.scope.workspaceId,
+    input.scope.projectId,
+    input.sourceSha256,
+    input.cropVersion,
+  ].join('\n')
+  const digest = createHash('sha256').update(material, 'utf8').digest('hex')
+  return `${WARDROBE_CACHE_VERSION}-${digest}`
+}

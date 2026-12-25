@@ -1,5 +1,17 @@
 import { seedTourOperation, seedTourRouteVersion } from './fixture-jm-tour.mts'
 import { seedFinalComposition } from './fixture-jm-composition.mts'
+import {
+  seedSegmentConfirmation,
+  seedSegmentReview,
+  seedSegmentUpload,
+  seedSegmentVersion,
+} from './fixture-jm-segments.mts'
+import {
+  seedAppearanceCopy,
+  seedReferenceUpload,
+  seedTaskReference,
+  seedWardrobeExtraction,
+} from './fixture-jm-references.mts'
 
 type Row = Record<string, unknown>
 
@@ -258,93 +270,6 @@ function seedTranscription(seed: JmSeed, ownerNamespace: string): Row {
   }
 }
 
-function seedSegmentUpload(seed: JmSeed, ownerNamespace: string): Row {
-  return {
-    id: `jm-seg-upload-${seed.label}`,
-    taskId: `jm-task-${seed.label}`,
-    workspaceId: seed.workspaceId,
-    ownerNamespace,
-    workbench: 'jm',
-    projectId: `project-${seed.label}-jm`,
-    segmentIndex: 0,
-    fileName: '合成片段.mp4',
-    contentType: 'video/mp4',
-    byteSize: BigInt(24),
-    status: 'registered',
-    versionId: `jm-seg-version-${seed.label}-1`,
-    createdByUserId: `user-${seed.label}`,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-}
-
-function seedSegmentVersion(seed: JmSeed, ownerNamespace: string): Row {
-  return {
-    id: `jm-seg-version-${seed.label}-1`,
-    taskId: `jm-task-${seed.label}`,
-    workspaceId: seed.workspaceId,
-    ownerNamespace,
-    workbench: 'jm',
-    projectId: `project-${seed.label}-jm`,
-    segmentIndex: 0,
-    versionNumber: 1,
-    fileName: '合成片段.mp4',
-    contentType: 'video/mp4',
-    byteSize: BigInt(24),
-    sha256: '6'.repeat(64),
-    platformVersionId: `av-${seed.label}-jm-seg-1`,
-    holderId: `jm-segment:jm-task-${seed.label}:0:av-${seed.label}-jm-seg-1`,
-    uploadId: `jm-seg-upload-${seed.label}`,
-    isActive: true,
-    createdByUserId: `user-${seed.label}`,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-}
-
-function seedSegmentReview(seed: JmSeed, ownerNamespace: string): Row {
-  return {
-    id: `jm-seg-review-${seed.label}-1`,
-    taskId: `jm-task-${seed.label}`,
-    workspaceId: seed.workspaceId,
-    ownerNamespace,
-    workbench: 'jm',
-    projectId: `project-${seed.label}-jm`,
-    segmentIndex: 0,
-    versionId: `jm-seg-version-${seed.label}-1`,
-    status: 'passed',
-    reviewTrigger: 'manual',
-    profileKey: 'speech-transcribe-seed',
-    modelParameters: { language: 'zh' },
-    analysisProfileKey: 'speech-analyze-seed',
-    analysisParameters: {},
-    platformTranscriptionId: `spc-seed-${seed.label}`,
-    platformAnalysisId: `spa-seed-${seed.label}`,
-    checkJson: { status: 'passed', assessment_version: 3 },
-    createdByUserId: `user-${seed.label}`,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-    completedAt: UPDATED_AT,
-  }
-}
-
-function seedSegmentConfirmation(seed: JmSeed, ownerNamespace: string): Row {
-  return {
-    id: `jm-seg-confirm-${seed.label}-1`,
-    taskId: `jm-task-${seed.label}`,
-    workspaceId: seed.workspaceId,
-    ownerNamespace,
-    workbench: 'jm',
-    projectId: `project-${seed.label}-jm`,
-    segmentIndex: 0,
-    versionId: `jm-seg-version-${seed.label}-1`,
-    confirmedByUserId: `user-${seed.label}`,
-    confirmedAt: new Date(CREATED_AT),
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-}
-
 export type JmFixtureRows = {
   jmLibraries: Row[]
   jmLibraryAssets: Row[]
@@ -363,6 +288,10 @@ export type JmFixtureRows = {
   jmTourRouteVersions: Row[]
   jmTourOperations: Row[]
   jmFinalCompositions: Row[]
+  jmTaskReferences: Row[]
+  jmReferenceUploads: Row[]
+  jmWardrobeExtractions: Row[]
+  jmAppearanceCopies: Row[]
 }
 
 export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
@@ -391,6 +320,14 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmTourRouteVersions: [seedTourRouteVersion(seed, ownerNamespace)],
     jmTourOperations: [seedTourOperation(seed, ownerNamespace)],
     jmFinalCompositions: [seedFinalComposition(seed, ownerNamespace)],
+    jmTaskReferences: [
+      seedTaskReference(seed, ownerNamespace, 'person'),
+      seedTaskReference(seed, ownerNamespace, 'product'),
+      seedTaskReference(seed, ownerNamespace, 'wardrobe'),
+    ],
+    jmReferenceUploads: [seedReferenceUpload(seed, ownerNamespace)],
+    jmWardrobeExtractions: [seedWardrobeExtraction(seed, ownerNamespace)],
+    jmAppearanceCopies: [seedAppearanceCopy(seed, ownerNamespace)],
   }
 }
 
@@ -413,5 +350,9 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_tour_route_versions': business.jmTourRouteVersions,
     'business.jm_tour_operations': business.jmTourOperations,
     'business.jm_final_compositions': business.jmFinalCompositions,
+    'business.jm_task_references': business.jmTaskReferences,
+    'business.jm_reference_uploads': business.jmReferenceUploads,
+    'business.jm_wardrobe_extractions': business.jmWardrobeExtractions,
+    'business.jm_appearance_copies': business.jmAppearanceCopies,
   }
 }

@@ -2,6 +2,7 @@ import { businessDbNull, connectGeneratedClient } from '@optisensus/database'
 import { budgetLockOperations } from './jm-store-budget.js'
 import { compositionStoreOperations } from './jm-store-compositions.js'
 import { libraryStoreOperations } from './jm-store-library.js'
+import { referenceStoreOperations } from './jm-store-references.js'
 import { segmentStoreOperations } from './jm-store-segments.js'
 import { taskStoreOperations } from './jm-store-task.js'
 import { tourStoreOperations } from './jm-store-tour.js'
@@ -21,6 +22,7 @@ export async function connectJmStore(jmUrl: string): Promise<JmStore> {
     ...segmentStoreOperations(jmClient, dbNull),
     ...tourStoreOperations(jmClient),
     ...compositionStoreOperations(jmClient),
+    ...referenceStoreOperations(jmClient, dbNull),
     async disconnect() {
       await jmClient.$disconnect().catch(() => undefined)
     },

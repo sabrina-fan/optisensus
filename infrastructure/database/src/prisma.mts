@@ -127,6 +127,10 @@ export type BusinessModels = {
   jmTourRouteVersion: RecordDelegate
   jmTourOperation: RecordDelegate
   jmFinalComposition: RecordDelegate
+  jmTaskReference: RecordDelegate
+  jmReferenceUpload: RecordDelegate
+  jmWardrobeExtraction: RecordDelegate
+  jmAppearanceCopy: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate
