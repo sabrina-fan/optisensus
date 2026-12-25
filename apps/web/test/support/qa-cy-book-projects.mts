@@ -134,6 +134,7 @@ export async function verifyQaProjectAfterWindows(input: {
   expectedRevision: number
   expectedMarker: string
   expectedReplacements: number
+  screenshotName: string
 }): Promise<{ state: Record<string, unknown>; subtitle: string }> {
   const state = await readQaEditorState(input.services, input.projectId)
   assert.equal(Number(state.currentRevision), input.expectedRevision)
@@ -147,6 +148,6 @@ export async function verifyQaProjectAfterWindows(input: {
     expectedSubtitle: input.expectedMarker,
     expectedReplacements: input.expectedReplacements,
   })
-  await qaShot(input.page, `project-03-${input.projectId}-reloaded.png`)
+  await qaShot(input.page, input.screenshotName)
   return { state, subtitle: reloaded.subtitle }
 }

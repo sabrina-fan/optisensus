@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import type { Locator } from '@playwright/test'
+import { expect, type Locator } from '@playwright/test'
 import { resolveTools } from '../../../api/src/render/engine-support.ts'
 import { readProjectZip } from '../../../api/src/editor-delivery/zip.ts'
 
@@ -18,6 +18,7 @@ type QaExportItem = {
   fileName: string
   byteSize: number | null
   sha256: string | null
+  platformVersionId?: string | null
 }
 
 export type QaExport = {
@@ -104,7 +105,7 @@ export async function probeQaFilm(bytes: Buffer): Promise<ProbedMedia> {
 
 async function fetchLink(locator: Locator, label: string): Promise<{ href: string; bytes: Buffer }> {
   const href = await locator.getAttribute('href')
-  assert.ok(href && href.startsWith('http://127.0.0.1'), `${label} 应为本地模拟地址`)
+  assert.ok(href && /^https?:\/\/127\.0\.0\.1(?::\d+)?\//u.test(href), `${label} 应为本地模拟地址`)
   const response = await fetch(href)
   assert.equal(response.status, 200, `下载 ${label} 失败: ${response.status}`)
   return { href, bytes: Buffer.from(await response.arrayBuffer()) }
@@ -163,4 +164,60 @@ export async function verifyBookPackage(input: {
   const audioBytes = members.get('audio.wav')!
   assert.equal(sha256Hex(audioBytes), sha256Hex(input.audioBytes))
   return { manifest, members: names, audioBytes, srtText }
+}
+
+export async function verifyQaFilmPlaying(
+  card: Locator,
+  expectedRevision: string,
+  expectedOption: string,
+): Promise<void> {
+  await expect(card).toHaveCount(1)
+  await expect(card).toHaveAttribute('data-revision', expectedRevision)
+  await expect(card).toHaveAttribute('data-option', expectedOption)
+  const video = card.getByTestId('book-studio-film')
+  await expect(video).toHaveAttribute('src', /^https?:\/\/127\.0\.0\.1(?::\d+)?\//u)
+  await expect
+    .poll(
+      () =>
+        video.evaluate((node) => {
+          const element = node as HTMLVideoElement
+          return element.readyState
+        }),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThanOrEqual(2)
+  const media = await video.evaluate((node) => {
+    const element = node as HTMLVideoElement
+    return {
+      duration: element.duration,
+      width: element.videoWidth,
+      height: element.videoHeight,
+      currentTime: element.currentTime,
+    }
+  })
+  assert.ok(Math.abs(media.duration - 8.4) < 0.35, `成片时长应接近 8.4 秒，实际 ${media.duration}`)
+  assert.equal(media.width, 1080)
+  assert.equal(media.height, 1920)
+  await video.evaluate(async (node) => {
+    const element = node as HTMLVideoElement
+    element.muted = true
+    element.currentTime = 0
+    await element.play()
+  })
+  await expect
+    .poll(
+      () =>
+        video.evaluate((node) => {
+          const element = node as HTMLVideoElement
+          return element.currentTime
+        }),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0.2)
+  await video.evaluate(async (node) => {
+    const element = node as HTMLVideoElement
+    element.pause()
+    element.currentTime = 1.4
+    await new Promise((resolve) => setTimeout(resolve, 350))
+  })
 }

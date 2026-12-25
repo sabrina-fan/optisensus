@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { STUDIO_SCRIPT, syntheticSpeechWav } from '../../../api/test/support/book-studio-fixture.mts'
-import { uploadPdf, verifyFilmPlaying } from './cy-011-book-studio-flow.mts'
+import { uploadPdf } from './cy-011-book-studio-flow.mts'
 import { openQaBookStudio, qaWriteScriptAndAudio } from './qa-cy-book-flow.mts'
 import { qaShot } from './qa-cy-evidence.mts'
-import { sha256Hex } from './qa-cy-media-checks.mts'
+import { sha256Hex, verifyQaFilmPlaying } from './qa-cy-media-checks.mts'
 import { qaApi, type QaCyServices } from './qa-cy-web-services.mts'
 
 export type QaFreshBook = {
@@ -129,7 +129,7 @@ async function submitAndConfirmFree(page: Page): Promise<{ runId: string; export
   const revision = (await card.getAttribute('data-revision')) ?? ''
   const option = (await card.getAttribute('data-option')) ?? ''
   assert.ok(exportId && revision && option)
-  await verifyFilmPlaying(card, revision, option)
+  await verifyQaFilmPlaying(card, revision, option)
   await qaShot(page, 'book-06-free-local-film.png')
   return { runId, exportId }
 }
@@ -340,12 +340,11 @@ export async function runQaAutoBatch(
   }
 }
 
-export async function configureAutoFilmFixture(
+export async function readAutoFilmArtifact(
   services: QaCyServices,
   bookId: string,
   exportId: string,
-  filmVersionId: string,
-): Promise<{ bytes: Buffer; sha256: string }> {
+): Promise<{ bytes: Buffer; sha256: string; playbackUrl: string }> {
   const detail = await readQaBook(services, bookId)
   const drafts = detail.drafts as {
     exports?: { id: string; playbackUrl?: string; sha256?: string }[]
@@ -356,15 +355,9 @@ export async function configureAutoFilmFixture(
     if (found?.playbackUrl) playbackUrl = found.playbackUrl
   }
   assert.ok(playbackUrl, '自动入工程成片应提供本地播放地址')
+  assert.match(playbackUrl, /^https?:\/\/127\.0\.0\.1(?::\d+)?\//u, '成片播放地址必须指向本机')
   const response = await fetch(playbackUrl)
   assert.equal(response.status, 200, `读取自动工程成片失败: ${response.status}`)
   const bytes = Buffer.from(await response.arrayBuffer())
-  const { configureFixtures } = await import('./editor-web-infra.mts')
-  configureFixtures(services.simulator, filmVersionId, bytes, {
-    width: 1080,
-    height: 1920,
-    fps: 30,
-    durationMs: 8400,
-  })
-  return { bytes, sha256: sha256Hex(bytes) }
+  return { bytes, sha256: sha256Hex(bytes), playbackUrl: playbackUrl.split('?')[0]! }
 }

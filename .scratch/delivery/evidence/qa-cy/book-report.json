@@ -2,10 +2,20 @@
   "environment": {
     "platform": "darwin",
     "node": "v26.14.0",
-    "api": "http://127.0.0.1:56262",
-    "web": "http://127.0.0.1:56261",
-    "storage": "assets-platform-stub 内存 HTTP 桩（非真实 COS）",
-    "modelSimulator": "MP-005 本地模拟模型（非真实供应商）"
+    "api": "http://127.0.0.1:56216",
+    "web": "http://127.0.0.1:56217",
+    "storage": "本地 COS 文件系统模拟器（LocalFsObjectStore 落盘临时目录，非真实腾讯云 COS）",
+    "modelSimulator": "本地确定性 HTTP 模型供应商（非真实供应商、无付费任务）",
+    "runtime": "真实本地 tc-agent-runtime（platform API + media worker + 临时 PostgreSQL/Redis）",
+    "runId": "qacyf9343c5d",
+    "ports": {
+      "platformApi": 56214,
+      "platformWorker": 56215,
+      "businessApi": 56216,
+      "web": 56217,
+      "proxy": 56296,
+      "provider": 56295
+    }
   },
   "isolation": {
     "cy": {
@@ -29,43 +39,44 @@
     }
   },
   "stepwise": {
-    "bookId": "27952b18736db9b8",
-    "draftId": "7ef39f9bc5bebf4c",
-    "firstExportId": "final-21bb44ba5b7eb40a",
-    "secondExportId": "final-2cc4fa45fe4c0bfc",
+    "bookId": "ff0da5677e75cb55",
+    "draftId": "5e8914f4f812d1ce",
+    "firstExportId": "final-a0f83623174b11cf",
+    "secondExportId": "final-435ac12de9357908",
     "audioSha256": "c19883eea721721c966bbe9d323c654d8a327ae7cb2a07df08ba317d3b1db3a5",
-    "firstFilmSha256": "f7c4d7f35944af7c59ce37a6b02ee6a6db6bd3af712975a91fb2a34dc6e48a76",
-    "secondFilmSha256": "68e6ce85595985ea76af5abee8971e6cbae2f7da8f668e214533e60dc080af39",
-    "oldZipSha256": "80e592cf12ec2ab84482496d73461f364bfe3bd0a8a405a9b398adc17e1165e7"
+    "firstFilmSha256": "fe74f490a00732e1e567a418e1dcd4bda1f4c5357d8e245c8c1cc7576406ce87",
+    "secondFilmSha256": "9f2686291807469c5bacdce1fea84796566fb4ac8a4e903c28c3e37eac40bff9",
+    "oldZipSha256": "174d4e108aa4ab0a5ce73440cbf4a039243038ed854459df3af3e0b1420707a4"
   },
   "stepProject": {
-    "sourceProjectId": "prj_db5391b2-8863-405f-a457-1e6b357ce98d",
-    "targetProjectId": "prj_a00381af-affd-4895-9707-89987595673d",
+    "sourceProjectId": "prj_3847817b-abd2-4a41-b3cf-bc7af1f56f51",
+    "targetProjectId": "prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87",
     "revisionAfterFirstEdit": 1,
     "subtitleAfterReload": "分步图书交接字幕（分步初版）"
   },
   "free": {
-    "bookId": "e83d131c50a2bd64",
-    "draftId": "04cb5d818b4c96e6",
-    "runId": "bcr_eacfa6630f259c1d",
-    "exportId": "final-68f35f0b89606ca7",
-    "filmVersionId": "av_52de016b-8ca7-4a46-9a17-bdb1111e332c",
-    "autoFilmSha256": "5425bdeb12386b72faaf7b8eb9da2e234711124d401463bdd626cfb9f493f49d",
+    "bookId": "4199eb14dc6b1810",
+    "draftId": "477aa1560233299c",
+    "runId": "bcr_2e539cfcf88245bc",
+    "exportId": "final-ae42d281c355c0d4",
+    "filmVersionId": "av_71876147-7c06-4ff0-a830-0ec391d5de8e",
+    "autoFilmSha256": "c3807ea6d0b11dfefab1805abf3c8055accf9c006e5816696dca0ca740f6e47d",
+    "autoFilmPlaybackPath": "https://127.0.0.1:56296/v1/cos/grants/grt_955fb886-b3d8-4470-a525-de2e14c3c663",
     "modelId": "synthetic-book-free",
-    "pricingRuleId": "prul_419ae568-d6db-4da2-a427-014d7d2e8b2d"
+    "pricingRuleId": "prul_2b780c4a-8b8e-4150-b5b2-c00420bcce8e"
   },
   "batch": {
     "batchId": "qa-cy-batch-1",
     "initialStatus": "partial",
     "retriedStatus": "completed",
-    "failedRunId": "bcr_99e03c91aeabbd46",
+    "failedRunId": "bcr_62c967ac4043b0e4",
     "completedItemBefore": {
       "index": 2,
-      "draftId": "04cb5d818b4c96e6",
+      "draftId": "477aa1560233299c",
       "mode": "pick",
       "status": "completed",
-      "runId": "bcr_064324ddfbb08c71",
-      "exportId": "final-c1a186e131809123",
+      "runId": "bcr_812bc97521c7544f",
+      "exportId": "final-20b1d66f08a27c62",
       "styleId": "STY-03",
       "layoutOption": 2,
       "attempts": 1,
@@ -74,17 +85,17 @@
         "note": "已自动入工程。",
         "reused": false,
         "status": "enrolled",
-        "handoffId": "hof_39a8bd72-1942-44ea-b08b-79196941068f",
-        "projectId": "prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8"
+        "handoffId": "hof_3048262b-f219-4417-9558-583e50bcacdb",
+        "projectId": "prj_72d9ea90-7873-4fae-899b-8c241a7dae31"
       }
     },
     "retriedItem": {
       "index": 1,
-      "draftId": "04cb5d818b4c96e6",
+      "draftId": "477aa1560233299c",
       "mode": "pick",
       "status": "completed",
-      "runId": "bcr_0a5b5f99de43c0a3",
-      "exportId": "final-260b22372314ae60",
+      "runId": "bcr_90c3991456d7efd0",
+      "exportId": "final-65c0d1ed3e613a5d",
       "styleId": "STY-02",
       "layoutOption": 1,
       "attempts": 2,
@@ -93,21 +104,21 @@
         "note": "已自动入工程。",
         "reused": false,
         "status": "enrolled",
-        "handoffId": "hof_9602ef76-2c09-46b5-a5d8-b882f550d253",
-        "projectId": "prj_8259afac-a658-4308-ac24-1eacfbe7afb8"
+        "handoffId": "hof_20b05a38-9c74-4dcd-ad06-fd1a51e90f32",
+        "projectId": "prj_ef13c50c-5207-46ef-aead-a4835a6c6c6e"
       }
     },
     "autoProjects": {
-      "completed": "prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8",
-      "retried": "prj_8259afac-a658-4308-ac24-1eacfbe7afb8"
+      "completed": "prj_72d9ea90-7873-4fae-899b-8c241a7dae31",
+      "retried": "prj_ef13c50c-5207-46ef-aead-a4835a6c6c6e"
     },
     "exportIds": {
-      "completed": "final-c1a186e131809123",
-      "retried": "final-260b22372314ae60"
+      "completed": "final-20b1d66f08a27c62",
+      "retried": "final-65c0d1ed3e613a5d"
     },
     "filmVersionIds": {
-      "completed": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc",
-      "retried": "av_8e83f7b8-f7ef-4498-9f91-0e432af0dcb5"
+      "completed": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8",
+      "retried": "av_ebd161c1-ef92-42bf-bfd7-6b98b635cdc6"
     }
   },
   "crossMachine": {
@@ -117,15 +128,15 @@
       "browserVersion": "Chrome/160.0.8195.45",
       "relayHost": "100.115.9.71",
       "relayedPorts": [
-        56261,
-        56177
+        56217,
+        56296
       ],
       "checks": [
         {
           "label": "stepwise",
-          "projectId": "prj_a00381af-affd-4895-9707-89987595673d",
+          "projectId": "prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87",
           "before": {
-            "path": "/workbench/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor",
+            "path": "/workbench/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor",
             "revision": "1",
             "history": "2 个修订",
             "subtitles": [
@@ -134,7 +145,7 @@
             "replacements": 1
           },
           "after": {
-            "path": "/workbench/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor",
+            "path": "/workbench/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor",
             "revision": "2",
             "history": "3 个修订",
             "subtitles": [
@@ -148,9 +159,9 @@
         },
         {
           "label": "auto",
-          "projectId": "prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8",
+          "projectId": "prj_72d9ea90-7873-4fae-899b-8c241a7dae31",
           "before": {
-            "path": "/workbench/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor",
+            "path": "/workbench/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor",
             "revision": "0",
             "history": "1 个修订",
             "subtitles": [
@@ -159,7 +170,7 @@
             "replacements": 0
           },
           "after": {
-            "path": "/workbench/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor",
+            "path": "/workbench/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor",
             "revision": "1",
             "history": "2 个修订",
             "subtitles": [
@@ -173,79 +184,71 @@
         }
       ],
       "screenshotFiles": {
-        "stepwise": "windows-stepwise.png:ef50e59c1ed7a97b2b04c79178bcaec33143eaf8bfb62c94a13d5c35f7c150ee",
-        "auto": "windows-auto.png:2ee246e1dcd15e14881704e57adb3d7c3ef784e04c9aa45b010acb4636e7aa1d"
+        "stepwise": "windows-stepwise.png:aa76e5ef322cc1466e79d1ba7281cbe15f29e63424efd628ff56a93ffa05a602",
+        "auto": "windows-auto.png:d14c90d192bbf6391dfe7b28337a86c03a850ea8dab1978cc615e3c9f662cd1e"
       },
       "requests": [
-        "http://127.0.0.1:56261/login",
-        "http://127.0.0.1:56261/_next/static/chunks/1sg4bjw52dp5b.css",
-        "http://127.0.0.1:56261/_next/static/chunks/30usf8wn4oypo.js",
-        "http://127.0.0.1:56261/_next/static/chunks/20qvl-eygmp6d.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3fcxz6jry7631.js",
-        "http://127.0.0.1:56261/_next/static/chunks/2cmsdvll7p85h.js",
-        "http://127.0.0.1:56261/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3_awr5scsqfiw.js",
-        "http://127.0.0.1:56261/_next/static/chunks/44sm9cfr7iuv9.js",
-        "http://127.0.0.1:56261/favicon.ico",
-        "http://127.0.0.1:56261/api/auth/sign-in/email",
-        "http://127.0.0.1:56261/workbench",
-        "http://127.0.0.1:56261/_next/static/chunks/41j8yhx281js6.js",
-        "http://127.0.0.1:56261/workbench/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor",
-        "http://127.0.0.1:56261/_next/static/chunks/1sg4bjw52dp5b.css",
-        "http://127.0.0.1:56261/_next/static/chunks/381vnq9p_v2mr.css",
-        "http://127.0.0.1:56261/_next/static/chunks/30usf8wn4oypo.js",
-        "http://127.0.0.1:56261/_next/static/chunks/20qvl-eygmp6d.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3fcxz6jry7631.js",
-        "http://127.0.0.1:56261/_next/static/chunks/2cmsdvll7p85h.js",
-        "http://127.0.0.1:56261/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3_awr5scsqfiw.js",
-        "http://127.0.0.1:56261/_next/static/chunks/0ctpurhah290u.js",
-        "http://127.0.0.1:56261/_next/static/chunks/2ar-ok7u4s2fx.js",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/assets",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor/handoffs",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor/exports",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/assets/ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14/versions/av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810/preview",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/assets/ast_09cca094-228c-4435-950a-d28ab54e7eca/versions/av_063881ac-376b-42a9-924c-aabb561ec162/read-grants",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor/sound",
-        "http://127.0.0.1:56177/v1/cos/grants/gstub_f6816e5b-4a2d-4e8e-a43b-e466528b26e8",
-        "http://127.0.0.1:56177/v1/cos/grants/gstub_1f77e2c1-8735-4ad5-a72a-fbcb7d720e35",
+        "http://127.0.0.1:56217/login",
+        "http://127.0.0.1:56217/_next/static/chunks/1sg4bjw52dp5b.css",
+        "http://127.0.0.1:56217/_next/static/chunks/30usf8wn4oypo.js",
+        "http://127.0.0.1:56217/_next/static/chunks/20qvl-eygmp6d.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3fcxz6jry7631.js",
+        "http://127.0.0.1:56217/_next/static/chunks/2cmsdvll7p85h.js",
+        "http://127.0.0.1:56217/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3_awr5scsqfiw.js",
+        "http://127.0.0.1:56217/_next/static/chunks/44sm9cfr7iuv9.js",
+        "http://127.0.0.1:56217/favicon.ico",
+        "http://127.0.0.1:56217/api/auth/sign-in/email",
+        "http://127.0.0.1:56217/workbench",
+        "http://127.0.0.1:56217/_next/static/chunks/41j8yhx281js6.js",
+        "http://127.0.0.1:56217/workbench/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor",
+        "http://127.0.0.1:56217/_next/static/chunks/1sg4bjw52dp5b.css",
+        "http://127.0.0.1:56217/_next/static/chunks/381vnq9p_v2mr.css",
+        "http://127.0.0.1:56217/_next/static/chunks/30usf8wn4oypo.js",
+        "http://127.0.0.1:56217/_next/static/chunks/20qvl-eygmp6d.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3fcxz6jry7631.js",
+        "http://127.0.0.1:56217/_next/static/chunks/2cmsdvll7p85h.js",
+        "http://127.0.0.1:56217/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3_awr5scsqfiw.js",
+        "http://127.0.0.1:56217/_next/static/chunks/0ctpurhah290u.js",
+        "http://127.0.0.1:56217/_next/static/chunks/2ar-ok7u4s2fx.js",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/assets",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor/handoffs",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor/exports",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/assets/ast_d38c5892-9100-48d0-a66b-3dfae702ec86/versions/av_6e145dda-88cb-49be-90b9-487259f194e9/preview",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/assets/ast_267efec5-5974-4fc5-8db0-6de83e6ad487/versions/av_08454005-87f1-4482-aaeb-b2fd26751bcb/read-grants",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor/sound",
+        "https://127.0.0.1:56296/v1/cos/grants/grt_eab894e4-b48d-4c8b-b9c2-218ca9edb86d",
+        "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCIKCSB2aWV3Qm94PSIwIDAgMjQgMjQiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDI1NSAyNTU7IiB4bWw6c3BhY2U9InByZXNlcnZlIiBmaWxsPSJXaW5kb3ciPgo8Zz4KCTxjaXJjbGUgY3g9IjEyIiBjeT0iNiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxOCIgcj0iMiIvPgo8L2c+Cjwvc3ZnPgo=",
+        "https://127.0.0.1:56296/v1/cos/grants/grt_b812bb04-1f3f-4183-a001-4208c73e8788",
         "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE5LjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCAxOTYgMTk2IiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAxOTYgMTk2OyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+CjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik05OCw0OXY0Yy0yNC45LDAtNDUsMjAuMS00NSw0NQoJYzAsMTgsMTAuNiwzMy42LDI1LjksNDAuOGwtMS43LDMuNmMwLjEsMCwwLjIsMC4xLDAuMywwLjFjLTAuMSwwLTAuMi0wLjEtMC4zLTAuMWwwLDBDNjAuNSwxMzQuNSw0OSwxMTcuNiw0OSw5OAoJQzQ5LDcwLjksNzAuOSw0OSw5OCw0OXoiLz4KPC9zdmc+Cg==",
         "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE5LjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCAxOTYgMTk2IiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAxOTYgMTk2OyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+CjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xNDcsOThjMCwxOS42LTExLjUsMzYuNS0yOC4yLDQ0LjRsMCwwYy0wLjEsMC0wLjIsMC4xLTAuMywwLjEKCWMwLjEsMCwwLjItMC4xLDAuMy0wLjFsLTEuNy0zLjZDMTMyLjQsMTMxLjYsMTQzLDExNiwxNDMsOThjMC0yNC45LTIwLjEtNDUtNDUtNDV2LTRDMTI1LjEsNDksMTQ3LDcwLjksMTQ3LDk4eiIvPgo8L3N2Zz4K",
-        "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCIKCSB2aWV3Qm94PSIwIDAgMjQgMjQiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDI1NSAyNTU7IiB4bWw6c3BhY2U9InByZXNlcnZlIiBmaWxsPSJXaW5kb3ciPgo8Zz4KCTxjaXJjbGUgY3g9IjEyIiBjeT0iNiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxOCIgcj0iMiIvPgo8L2c+Cjwvc3ZnPgo=",
         "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTggNXYxNGwxMS03eiIvPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgo8L3N2Zz4K",
         "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTMgOXY2aDRsNSA1VjRMNyA5SDN6bTEzLjUgM2MwLTEuNzctMS4wMi0zLjI5LTIuNS00LjAzdjguMDVjMS40OC0uNzMgMi41LTIuMjUgMi41LTQuMDJ6TTE0IDMuMjN2Mi4wNmMyLjg5Ljg2IDUgMy41NCA1IDYuNzFzLTIuMTEgNS44NS01IDYuNzF2Mi4wNmM0LjAxLS45MSA3LTQuNDkgNy04Ljc3cy0yLjk5LTcuODYtNy04Ljc3eiIvPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgo8L3N2Zz4K",
         "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTcgMTRINXY1aDV2LTJIN3YtM3ptLTItNGgyVjdoM1Y1SDV2NXptMTIgN2gtM3YyaDV2LTVoLTJ2M3pNMTQgNXYyaDN2M2gyVjVoLTV6Ii8+Cjwvc3ZnPgo=",
-        "http://127.0.0.1:56177/v1/cos/grants/gstub_1f77e2c1-8735-4ad5-a72a-fbcb7d720e35",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor/revisions",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_a00381af-affd-4895-9707-89987595673d/editor/sound",
-        "http://127.0.0.1:56261/workbench/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor",
-        "http://127.0.0.1:56261/_next/static/chunks/1sg4bjw52dp5b.css",
-        "http://127.0.0.1:56261/_next/static/chunks/381vnq9p_v2mr.css",
-        "http://127.0.0.1:56261/_next/static/chunks/30usf8wn4oypo.js",
-        "http://127.0.0.1:56261/_next/static/chunks/20qvl-eygmp6d.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3fcxz6jry7631.js",
-        "http://127.0.0.1:56261/_next/static/chunks/2cmsdvll7p85h.js",
-        "http://127.0.0.1:56261/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
-        "http://127.0.0.1:56261/_next/static/chunks/3_awr5scsqfiw.js",
-        "http://127.0.0.1:56261/_next/static/chunks/0ctpurhah290u.js",
-        "http://127.0.0.1:56261/_next/static/chunks/2ar-ok7u4s2fx.js",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/assets",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor/handoffs",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor/exports",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/assets/ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93/versions/av_ba97986c-7f90-4cfd-b064-9c679da29dcc/preview",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor/sound",
-        "http://127.0.0.1:56177/v1/cos/grants/gstub_952d57f7-3afa-419f-8506-b171d33f5637",
-        "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE5LjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCAxOTYgMTk2IiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAxOTYgMTk2OyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+CjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik05OCw0OXY0Yy0yNC45LDAtNDUsMjAuMS00NSw0NQoJYzAsMTgsMTAuNiwzMy42LDI1LjksNDAuOGwtMS43LDMuNmMwLjEsMCwwLjIsMC4xLDAuMywwLjFjLTAuMSwwLTAuMi0wLjEtMC4zLTAuMWwwLDBDNjAuNSwxMzQuNSw0OSwxMTcuNiw0OSw5OAoJQzQ5LDcwLjksNzAuOSw0OSw5OCw0OXoiLz4KPC9zdmc+Cg==",
-        "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE5LjIuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCAxOTYgMTk2IiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAxOTYgMTk2OyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+CjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xNDcsOThjMCwxOS42LTExLjUsMzYuNS0yOC4yLDQ0LjRsMCwwYy0wLjEsMC0wLjIsMC4xLTAuMywwLjEKCWMwLjEsMCwwLjItMC4xLDAuMy0wLjFsLTEuNy0zLjZDMTMyLjQsMTMxLjYsMTQzLDExNiwxNDMsOThjMC0yNC45LTIwLjEtNDUtNDUtNDV2LTRDMTI1LjEsNDksMTQ3LDcwLjksMTQ3LDk4eiIvPgo8L3N2Zz4K",
-        "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCIKCSB2aWV3Qm94PSIwIDAgMjQgMjQiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDI1NSAyNTU7IiB4bWw6c3BhY2U9InByZXNlcnZlIiBmaWxsPSJXaW5kb3ciPgo8Zz4KCTxjaXJjbGUgY3g9IjEyIiBjeT0iNiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMiIvPgoJPGNpcmNsZSBjeD0iMTIiIGN5PSIxOCIgcj0iMiIvPgo8L2c+Cjwvc3ZnPgo=",
-        "http://127.0.0.1:56177/v1/cos/grants/gstub_952d57f7-3afa-419f-8506-b171d33f5637",
-        "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTggNXYxNGwxMS03eiIvPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgo8L3N2Zz4K",
-        "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTMgOXY2aDRsNSA1VjRMNyA5SDN6bTEzLjUgM2MwLTEuNzctMS4wMi0zLjI5LTIuNS00LjAzdjguMDVjMS40OC0uNzMgMi41LTIuMjUgMi41LTQuMDJ6TTE0IDMuMjN2Mi4wNmMyLjg5Ljg2IDUgMy41NCA1IDYuNzFzLTIuMTEgNS44NS01IDYuNzF2Mi4wNmM0LjAxLS45MSA3LTQuNDkgNy04Ljc3cy0yLjk5LTcuODYtNy04Ljc3eiIvPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgo8L3N2Zz4K",
-        "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJXaW5kb3ciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogICAgPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTcgMTRINXY1aDV2LTJIN3YtM3ptLTItNGgyVjdoM1Y1SDV2NXptMTIgN2gtM3YyaDV2LTVoLTJ2M3pNMTQgNXYyaDN2M2gyVjVoLTV6Ii8+Cjwvc3ZnPgo=",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor/revisions",
-        "http://127.0.0.1:56261/api/workbench/workspaces/ws_28b4fed8-d418-4796-9672-46596faf9c0f/workbenches/cy/projects/prj_812aca9a-626c-45dd-bd30-f02ccc98e1d8/editor/sound"
+        "https://127.0.0.1:56296/v1/cos/grants/grt_b812bb04-1f3f-4183-a001-4208c73e8788",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor/revisions",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_d5af48ad-07ab-417e-9cd1-c75f8e763b87/editor/sound",
+        "http://127.0.0.1:56217/workbench/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor",
+        "http://127.0.0.1:56217/_next/static/chunks/1sg4bjw52dp5b.css",
+        "http://127.0.0.1:56217/_next/static/chunks/381vnq9p_v2mr.css",
+        "http://127.0.0.1:56217/_next/static/chunks/30usf8wn4oypo.js",
+        "http://127.0.0.1:56217/_next/static/chunks/20qvl-eygmp6d.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3fcxz6jry7631.js",
+        "http://127.0.0.1:56217/_next/static/chunks/2cmsdvll7p85h.js",
+        "http://127.0.0.1:56217/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+        "http://127.0.0.1:56217/_next/static/chunks/3_awr5scsqfiw.js",
+        "http://127.0.0.1:56217/_next/static/chunks/0ctpurhah290u.js",
+        "http://127.0.0.1:56217/_next/static/chunks/2ar-ok7u4s2fx.js",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/assets",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor/handoffs",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor/exports",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/assets/ast_75d8fe07-5b78-4d48-8931-a928535e679c/versions/av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8/preview",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor/sound",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor/revisions",
+        "http://127.0.0.1:56217/api/workbench/workspaces/ws_5549fc04-a966-46eb-8416-954ff713e015/workbenches/cy/projects/prj_72d9ea90-7873-4fae-899b-8c241a7dae31/editor/sound"
       ],
       "external": []
     },
@@ -258,22 +261,22 @@
           "kind": "revision",
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "book-step-film.mp4 合成视频",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "revision": 2,
-          "createdAt": "2026-12-25T18:32:16.214Z",
+          "createdAt": "2026-12-25T22:48:21.868Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -299,16 +302,16 @@
             {
               "kind": "image",
               "name": "分步工程替换图",
-              "assetId": "ast_09cca094-228c-4435-950a-d28ab54e7eca",
+              "assetId": "ast_267efec5-5974-4fc5-8db0-6de83e6ad487",
               "toFrame": 12,
               "fromFrame": 0,
-              "versionId": "av_063881ac-376b-42a9-924c-aabb561ec162",
+              "versionId": "av_08454005-87f1-4482-aaeb-b2fd26751bcb",
               "endSeconds": 0.4,
               "startSeconds": 0
             }
           ],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 1
         },
@@ -317,22 +320,22 @@
           "kind": "revision",
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "book-step-film.mp4 合成视频",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "revision": 1,
-          "createdAt": "2026-12-25T18:31:24.002Z",
+          "createdAt": "2026-12-25T22:47:27.295Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -358,16 +361,16 @@
             {
               "kind": "image",
               "name": "分步工程替换图",
-              "assetId": "ast_09cca094-228c-4435-950a-d28ab54e7eca",
+              "assetId": "ast_267efec5-5974-4fc5-8db0-6de83e6ad487",
               "toFrame": 12,
               "fromFrame": 0,
-              "versionId": "av_063881ac-376b-42a9-924c-aabb561ec162",
+              "versionId": "av_08454005-87f1-4482-aaeb-b2fd26751bcb",
               "endSeconds": 0.4,
               "startSeconds": 0
             }
           ],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 1
         },
@@ -376,22 +379,22 @@
           "kind": "initial",
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "book-step-film.mp4 合成视频",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "revision": 0,
-          "createdAt": "2026-12-25T18:31:22.817Z",
+          "createdAt": "2026-12-25T22:47:25.945Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -415,7 +418,7 @@
           "description": "初版时间线 · 保留原音轨",
           "replacements": [],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 0
         }
@@ -427,22 +430,22 @@
           "kind": "revision",
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "book-step-film.mp4 合成视频",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "revision": 2,
-          "createdAt": "2026-12-25T18:32:16.214Z",
+          "createdAt": "2026-12-25T22:48:21.868Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -468,38 +471,38 @@
             {
               "kind": "image",
               "name": "分步工程替换图",
-              "assetId": "ast_09cca094-228c-4435-950a-d28ab54e7eca",
+              "assetId": "ast_267efec5-5974-4fc5-8db0-6de83e6ad487",
               "toFrame": 12,
               "fromFrame": 0,
-              "versionId": "av_063881ac-376b-42a9-924c-aabb561ec162",
+              "versionId": "av_08454005-87f1-4482-aaeb-b2fd26751bcb",
               "endSeconds": 0.4,
               "startSeconds": 0
             }
           ],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 1
         },
         "snapshot": {
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "source": {
             "fps": 30,
             "asset": {
               "kind": "video",
               "name": "book-step-film.mp4 合成视频",
-              "sha256": "68e6ce85595985ea76af5abee8971e6cbae2f7da8f668e214533e60dc080af39",
-              "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-              "byteSize": 211796,
+              "sha256": "9f2686291807469c5bacdce1fea84796566fb4ac8a4e903c28c3e37eac40bff9",
+              "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+              "byteSize": 217872,
               "fileName": "book-step-film.mp4",
-              "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810",
+              "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9",
               "contentType": "video/mp4"
             },
             "width": 1080,
@@ -514,7 +517,7 @@
           },
           "subtitles": [
             {
-              "id": "sub_6bef515e-38cc-4d0e-9629-26c5c676e10e",
+              "id": "sub_856766fb-4cd4-4d5a-b80d-988ae704cdca",
               "text": "分步图书交接字幕（分步初版）（Windows 分步续编）",
               "toFrame": 30,
               "fromFrame": 0
@@ -526,10 +529,10 @@
                 "kind": "image",
                 "name": "分步工程替换图",
                 "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
-                "assetId": "ast_09cca094-228c-4435-950a-d28ab54e7eca",
+                "assetId": "ast_267efec5-5974-4fc5-8db0-6de83e6ad487",
                 "byteSize": 1562,
                 "fileName": "step-replacement.png",
-                "versionId": "av_063881ac-376b-42a9-924c-aabb561ec162",
+                "versionId": "av_08454005-87f1-4482-aaeb-b2fd26751bcb",
                 "contentType": "image/png"
               },
               "nodeId": "video-main",
@@ -550,24 +553,24 @@
           "source": {
             "kind": "video",
             "name": "book-step-film.mp4 合成视频",
-            "sha256": "68e6ce85595985ea76af5abee8971e6cbae2f7da8f668e214533e60dc080af39",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-            "byteSize": 211796,
+            "sha256": "9f2686291807469c5bacdce1fea84796566fb4ac8a4e903c28c3e37eac40bff9",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+            "byteSize": 217872,
             "fileName": "book-step-film.mp4",
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810",
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9",
             "contentType": "video/mp4"
           },
           "audio": {
             "source": "original",
-            "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
+            "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
             "trackId": "audio-original",
             "fileName": "book-step-film.mp4",
             "preserved": true,
-            "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810"
+            "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9"
           },
           "subtitles": [
             {
-              "id": "sub_6bef515e-38cc-4d0e-9629-26c5c676e10e",
+              "id": "sub_856766fb-4cd4-4d5a-b80d-988ae704cdca",
               "text": "分步图书交接字幕（分步初版）（Windows 分步续编）",
               "toFrame": 30,
               "fromFrame": 0,
@@ -586,10 +589,10 @@
                 "kind": "image",
                 "name": "分步工程替换图",
                 "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
-                "assetId": "ast_09cca094-228c-4435-950a-d28ab54e7eca",
+                "assetId": "ast_267efec5-5974-4fc5-8db0-6de83e6ad487",
                 "byteSize": 1562,
                 "fileName": "step-replacement.png",
-                "versionId": "av_063881ac-376b-42a9-924c-aabb561ec162",
+                "versionId": "av_08454005-87f1-4482-aaeb-b2fd26751bcb",
                 "contentType": "image/png"
               }
             },
@@ -602,11 +605,11 @@
               "asset": {
                 "kind": "video",
                 "name": "book-step-film.mp4 合成视频",
-                "sha256": "68e6ce85595985ea76af5abee8971e6cbae2f7da8f668e214533e60dc080af39",
-                "assetId": "ast_dfbed7e5-fbaa-4dd3-b33f-150770f2aa14",
-                "byteSize": 211796,
+                "sha256": "9f2686291807469c5bacdce1fea84796566fb4ac8a4e903c28c3e37eac40bff9",
+                "assetId": "ast_d38c5892-9100-48d0-a66b-3dfae702ec86",
+                "byteSize": 217872,
                 "fileName": "book-step-film.mp4",
-                "versionId": "av_615c7c6e-6ac7-4ab9-8e49-cf0a8e121810",
+                "versionId": "av_6e145dda-88cb-49be-90b9-487259f194e9",
                 "contentType": "video/mp4"
               }
             }
@@ -633,22 +636,22 @@
           "kind": "revision",
           "audio": {
             "source": "original",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
             "trackId": "audio-original",
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
+            "fileName": "477aa1560233299c-2-film.mp4",
             "preserved": true,
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "第一节 实操步骤与目录承接 · 成片",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "revision": 1,
-          "createdAt": "2026-12-25T18:32:17.224Z",
+          "createdAt": "2026-12-25T22:48:22.885Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -672,7 +675,7 @@
           "description": "时间线修订 · 保留原音轨",
           "replacements": [],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 0
         },
@@ -681,22 +684,22 @@
           "kind": "initial",
           "audio": {
             "source": "original",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
             "trackId": "audio-original",
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
+            "fileName": "477aa1560233299c-2-film.mp4",
             "preserved": true,
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "第一节 实操步骤与目录承接 · 成片",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "revision": 0,
-          "createdAt": "2026-12-25T18:31:54.122Z",
+          "createdAt": "2026-12-25T22:47:59.030Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -720,7 +723,7 @@
           "description": "初版时间线 · 保留原音轨",
           "replacements": [],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 0
         }
@@ -732,22 +735,22 @@
           "kind": "revision",
           "audio": {
             "source": "original",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
             "trackId": "audio-original",
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
+            "fileName": "477aa1560233299c-2-film.mp4",
             "preserved": true,
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "width": 1080,
           "height": 1920,
           "source": {
             "kind": "video",
             "name": "第一节 实操步骤与目录承接 · 成片",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "revision": 1,
-          "createdAt": "2026-12-25T18:32:17.224Z",
+          "createdAt": "2026-12-25T22:48:22.885Z",
           "pauseTrim": {
             "cuts": [],
             "enabled": false,
@@ -771,29 +774,29 @@
           "description": "时间线修订 · 保留原音轨",
           "replacements": [],
           "subtitleCount": 1,
-          "createdByUserId": "hjxtmB1pa3YNWUP0jFVrgE3P5nlw7Ful",
+          "createdByUserId": "Ae3b9txCtB3v8vVdYTqhJ6b671zOWixe",
           "durationSeconds": 8.4,
           "replacementCount": 0
         },
         "snapshot": {
           "audio": {
             "source": "original",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
             "trackId": "audio-original",
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
+            "fileName": "477aa1560233299c-2-film.mp4",
             "preserved": true,
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "source": {
             "fps": 30,
             "asset": {
               "kind": "video",
               "name": "第一节 实操步骤与目录承接 · 成片",
-              "sha256": "5425bdeb12386b72faaf7b8eb9da2e234711124d401463bdd626cfb9f493f49d",
-              "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-              "byteSize": 211517,
-              "fileName": "04cb5d818b4c96e6-2-film.mp4",
-              "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc",
+              "sha256": "c3807ea6d0b11dfefab1805abf3c8055accf9c006e5816696dca0ca740f6e47d",
+              "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+              "byteSize": 217636,
+              "fileName": "477aa1560233299c-2-film.mp4",
+              "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8",
               "contentType": "video/mp4"
             },
             "width": 1080,
@@ -808,7 +811,7 @@
           },
           "subtitles": [
             {
-              "id": "sub_9cbafa8f-467a-4f98-b527-478eca77433b",
+              "id": "sub_820af508-55a5-4ebe-ad52-4a54e577f7cc",
               "text": "今天天气很好。（Windows 自动续编）",
               "toFrame": 252,
               "fromFrame": 0
@@ -827,24 +830,24 @@
           "source": {
             "kind": "video",
             "name": "第一节 实操步骤与目录承接 · 成片",
-            "sha256": "5425bdeb12386b72faaf7b8eb9da2e234711124d401463bdd626cfb9f493f49d",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-            "byteSize": 211517,
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc",
+            "sha256": "c3807ea6d0b11dfefab1805abf3c8055accf9c006e5816696dca0ca740f6e47d",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+            "byteSize": 217636,
+            "fileName": "477aa1560233299c-2-film.mp4",
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8",
             "contentType": "video/mp4"
           },
           "audio": {
             "source": "original",
-            "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
+            "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
             "trackId": "audio-original",
-            "fileName": "04cb5d818b4c96e6-2-film.mp4",
+            "fileName": "477aa1560233299c-2-film.mp4",
             "preserved": true,
-            "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc"
+            "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8"
           },
           "subtitles": [
             {
-              "id": "sub_9cbafa8f-467a-4f98-b527-478eca77433b",
+              "id": "sub_820af508-55a5-4ebe-ad52-4a54e577f7cc",
               "text": "今天天气很好。（Windows 自动续编）",
               "toFrame": 252,
               "fromFrame": 0,
@@ -862,11 +865,11 @@
               "asset": {
                 "kind": "video",
                 "name": "第一节 实操步骤与目录承接 · 成片",
-                "sha256": "5425bdeb12386b72faaf7b8eb9da2e234711124d401463bdd626cfb9f493f49d",
-                "assetId": "ast_13072c7f-b30a-41cc-9f3d-d50874dd3d93",
-                "byteSize": 211517,
-                "fileName": "04cb5d818b4c96e6-2-film.mp4",
-                "versionId": "av_ba97986c-7f90-4cfd-b064-9c679da29dcc",
+                "sha256": "c3807ea6d0b11dfefab1805abf3c8055accf9c006e5816696dca0ca740f6e47d",
+                "assetId": "ast_75d8fe07-5b78-4d48-8931-a928535e679c",
+                "byteSize": 217636,
+                "fileName": "477aa1560233299c-2-film.mp4",
+                "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8",
                 "contentType": "video/mp4"
               }
             }
@@ -884,7 +887,449 @@
         }
       }
     },
-    "freeRunId": "bcr_eacfa6630f259c1d"
+    "freeRunId": "bcr_2e539cfcf88245bc"
   },
-  "blocked": []
+  "blocked": [],
+  "fullStack": {
+    "platformVersions": [
+      {
+        "label": "stepwise:audio",
+        "versionId": "av_c0ef65fe-3a5d-4102-890a-89affab9211a",
+        "sha256": "c19883eea721721c966bbe9d323c654d8a327ae7cb2a07df08ba317d3b1db3a5",
+        "byteSize": 268844,
+        "contentType": "audio/wav",
+        "retentionClass": "original"
+      },
+      {
+        "label": "stepwise:first:film",
+        "versionId": "av_062420ee-16dd-43ca-be48-c223a513eccf",
+        "sha256": "fe74f490a00732e1e567a418e1dcd4bda1f4c5357d8e245c8c1cc7576406ce87",
+        "byteSize": 228177,
+        "contentType": "video/mp4",
+        "retentionClass": "result"
+      },
+      {
+        "label": "stepwise:first:srt",
+        "versionId": "av_b41864b3-c38f-4cc9-93ad-0df23eef0ecd",
+        "sha256": "1982869aadfe20f8acebc55773f9d3250ace1e67ba321cf66a244a0d9e1a67b5",
+        "byteSize": 109,
+        "contentType": "application/x-subrip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "stepwise:first:project",
+        "versionId": "av_a319c9f4-e89e-4465-b971-bd914ace5705",
+        "sha256": "174d4e108aa4ab0a5ce73440cbf4a039243038ed854459df3af3e0b1420707a4",
+        "byteSize": 271199,
+        "contentType": "application/zip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "stepwise:second:film",
+        "versionId": "av_f8734ee8-6219-46c5-bae4-adffbf30a6c9",
+        "sha256": "9f2686291807469c5bacdce1fea84796566fb4ac8a4e903c28c3e37eac40bff9",
+        "byteSize": 217872,
+        "contentType": "video/mp4",
+        "retentionClass": "result"
+      },
+      {
+        "label": "stepwise:second:srt",
+        "versionId": "av_920f0e65-aa46-4da1-9a5d-b93af1bf4644",
+        "sha256": "a791bfca728790622281184123798ae29299faa675ac236db0cd848e2e098531",
+        "byteSize": 109,
+        "contentType": "application/x-subrip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "stepwise:second:project",
+        "versionId": "av_9a338794-d1e1-4549-a39f-96adbc898bbf",
+        "sha256": "6e3e4fee4485c1e0304e40141f62418ed91ccf6c4e5ccf12ca85bc38653b6e7f",
+        "byteSize": 271199,
+        "contentType": "application/zip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:audio",
+        "versionId": "av_78870121-32e3-4871-a88f-26860be2e1b7",
+        "sha256": "c19883eea721721c966bbe9d323c654d8a327ae7cb2a07df08ba317d3b1db3a5",
+        "byteSize": 268844,
+        "contentType": "audio/wav",
+        "retentionClass": "original"
+      },
+      {
+        "label": "free:free:film",
+        "versionId": "av_71876147-7c06-4ff0-a830-0ec391d5de8e",
+        "sha256": "303753f3362ae77445c1f46cf0a249ec21ab2bc4150b67b9ff1c7e8b2ea30c82",
+        "byteSize": 316290,
+        "contentType": "video/mp4",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:free:srt",
+        "versionId": "av_1be3da6a-44fa-4b3c-b658-c5288bb7ad5b",
+        "sha256": "1982869aadfe20f8acebc55773f9d3250ace1e67ba321cf66a244a0d9e1a67b5",
+        "byteSize": 109,
+        "contentType": "application/x-subrip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:free:project",
+        "versionId": "av_ea347fef-c06d-44b0-9904-22cd2e51c1b3",
+        "sha256": "4d3ebb420a3808fde504f7272ce14a9022b91615070b0a78d9dcccbd24fa44d6",
+        "byteSize": 271188,
+        "contentType": "application/zip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchCompleted:film",
+        "versionId": "av_fa593edc-6515-4d67-bc1f-dd9a6ec711c8",
+        "sha256": "c3807ea6d0b11dfefab1805abf3c8055accf9c006e5816696dca0ca740f6e47d",
+        "byteSize": 217636,
+        "contentType": "video/mp4",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchCompleted:srt",
+        "versionId": "av_3e4f944b-25ba-4be0-ac85-92cda9a6b32b",
+        "sha256": "1982869aadfe20f8acebc55773f9d3250ace1e67ba321cf66a244a0d9e1a67b5",
+        "byteSize": 109,
+        "contentType": "application/x-subrip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchCompleted:project",
+        "versionId": "av_2106a7f7-adcd-4503-96a0-86738de040ca",
+        "sha256": "c6f2a080c68d96519bcc7d618376962718e6ea1d405c8c5ce6b66af35e9748c0",
+        "byteSize": 271199,
+        "contentType": "application/zip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchRetried:film",
+        "versionId": "av_ebd161c1-ef92-42bf-bfd7-6b98b635cdc6",
+        "sha256": "fe74f490a00732e1e567a418e1dcd4bda1f4c5357d8e245c8c1cc7576406ce87",
+        "byteSize": 228177,
+        "contentType": "video/mp4",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchRetried:srt",
+        "versionId": "av_dd036f9c-4d97-48b9-95ce-009272c63776",
+        "sha256": "1982869aadfe20f8acebc55773f9d3250ace1e67ba321cf66a244a0d9e1a67b5",
+        "byteSize": 109,
+        "contentType": "application/x-subrip",
+        "retentionClass": "result"
+      },
+      {
+        "label": "free:batchRetried:project",
+        "versionId": "av_2870d12f-eecf-4389-8512-cc554c80cfc8",
+        "sha256": "1bde4225c67f0023687f5e298fdd67c69c91ff1be08d4492130d41cbcba84d73",
+        "byteSize": 271199,
+        "contentType": "application/zip",
+        "retentionClass": "result"
+      }
+    ],
+    "localObjectStore": {
+      "storageRootRelative": "runtime/storage/objects/qacyf9343c5d",
+      "storageObjectFiles": 24,
+      "storageBytes": 3923765,
+      "storageFileDigests": [
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/019c1f4085e12026d4fbc3ba5c891a029eba8ccd0",
+          "size": 102802,
+          "sha256": "019c1f4085e12026d4fbc3ba5c891a029eba8ccd08b48b09e527a2c5e0830d20"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/0bb13817a43d3f3e05aa91faf6f81e323ab89849f",
+          "size": 10203,
+          "sha256": "0bb13817a43d3f3e05aa91faf6f81e323ab89849fd959b759e22074b72f00a8d"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/0bf2544f9ad78edcc084886c67ca885a801b4f5fb",
+          "size": 98112,
+          "sha256": "0bf2544f9ad78edcc084886c67ca885a801b4f5fbf9c02373f83d814b39fdc63"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/174d4e108aa4ab0a5ce73440cbf4a039243038ed8",
+          "size": 271199,
+          "sha256": "174d4e108aa4ab0a5ce73440cbf4a039243038ed854459df3af3e0b1420707a4"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/1982869aadfe20f8acebc55773f9d3250ace1e67b",
+          "size": 109,
+          "sha256": "1982869aadfe20f8acebc55773f9d3250ace1e67ba321cf66a244a0d9e1a67b5"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/1bde4225c67f0023687f5e298fdd67c69c91ff1be",
+          "size": 271199,
+          "sha256": "1bde4225c67f0023687f5e298fdd67c69c91ff1be08d4492130d41cbcba84d73"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/303753f3362ae77445c1f46cf0a249ec21ab2bc41",
+          "size": 316290,
+          "sha256": "303753f3362ae77445c1f46cf0a249ec21ab2bc4150b67b9ff1c7e8b2ea30c82"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/3582a46eddd2097801989f7e6a1596b6297abd64e",
+          "size": 97966,
+          "sha256": "3582a46eddd2097801989f7e6a1596b6297abd64ea98b0fb8f923b88b4972f43"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/4a0cfdd10dd2dbaac53aab9ff7b9ea6a588681f2d",
+          "size": 99888,
+          "sha256": "4a0cfdd10dd2dbaac53aab9ff7b9ea6a588681f2df085a31efc3fada4f1f8df5"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/4c2d1e55fe976047da78f81d4fc9340ea2527a34d",
+          "size": 99726,
+          "sha256": "4c2d1e55fe976047da78f81d4fc9340ea2527a34dcfcbce24ccdaff6b894a6e7"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/4cc76c9822e054f168a68a4913136a8c323b3447f",
+          "size": 268878,
+          "sha256": "4cc76c9822e054f168a68a4913136a8c323b3447ffb21b5c5d66393c05cd2bd3"
+        },
+        {
+          "path": "final/ad1468b2c01bfa16689b86829bf83ae3/4d3ebb420a3808fde504f7272ce14a9022b916150",
+          "size": 271188,
+          "sha256": "4d3ebb420a3808fde504f7272ce14a9022b91615070b0a78d9dcccbd24fa44d6"
+        }
+      ],
+      "expectedDigestCount": 12,
+      "expectedDigestMatched": 12,
+      "expectedDigestMissing": [],
+      "runtimeTmpFiles": 0
+    },
+    "platformProxySummary": {
+      "totalRequests": 558,
+      "storageUploadSessions": 4,
+      "storageUploadCompletions": 4,
+      "storageReadTickets": 229,
+      "storageWriteTickets": 32,
+      "storageWriteCompletions": 32,
+      "objectPuts": 38,
+      "objectGets": 90,
+      "injectedWriteFailures": 1,
+      "failedResponses": 1
+    },
+    "providerCalls": [
+      {
+        "purpose": "speech.transcribe",
+        "modelId": "qacy-asr-synthetic-v1",
+        "invocationId": "dd9b4f15-7a65-4560-a6b3-61d0ec8c3370",
+        "providerRequestId": "qacy_provider_0001",
+        "status": 200
+      },
+      {
+        "purpose": "book.free",
+        "modelId": "synthetic-book-free",
+        "invocationId": "c1407e55-f716-48f6-a0d8-eefac1b2232d",
+        "providerRequestId": "qacy_provider_0002",
+        "status": 200
+      },
+      {
+        "purpose": "speech.transcribe",
+        "modelId": "qacy-asr-synthetic-v1",
+        "invocationId": "1c68882a-69d4-4e0d-9e79-13de5583dc01",
+        "providerRequestId": "qacy_provider_0003",
+        "status": 200
+      }
+    ],
+    "freeCreationRun": {
+      "id": "bcr_2e539cfcf88245bc",
+      "status": "completed",
+      "mode": "free",
+      "kind": "single",
+      "draftExportId": "final-ae42d281c355c0d4",
+      "model": {
+        "modelId": "synthetic-book-free",
+        "purpose": "book.free",
+        "provider": "http",
+        "available": true,
+        "profileKey": "free-default",
+        "displayName": "free-default",
+        "capabilities": [
+          "book.free"
+        ],
+        "configVersion": 1,
+        "unavailableReason": null
+      },
+      "billing": {
+        "model": "synthetic-book-free",
+        "terms": [
+          {
+            "unit": "compute_ms",
+            "estimateAmount": 6000,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          },
+          {
+            "unit": "provider_fee_micros",
+            "estimateAmount": 2400,
+            "multiplierNumerator": 1,
+            "multiplierDenominator": 1
+          }
+        ],
+        "digest": "f75a7e88ad1339dadd5b85465f94b90e804f55d82eb4d7139fa56dd910a4436f",
+        "taskKind": "book_free",
+        "operation": "book.free",
+        "description": "定价规则 v1：计算耗时（毫秒）：预估 6000 × 1/1；模型费用（微元）：预估 2400 × 1/1。确认后按中台实际用量计量。",
+        "pricingRuleId": "prul_2b780c4a-8b8e-4150-b5b2-c00420bcce8e",
+        "pricingRuleVersion": 1
+      },
+      "sandbox": {
+        "fps": 30,
+        "plan": {
+          "env": {
+            "allowlist": [
+              "PATH",
+              "LANG",
+              "LC_ALL",
+              "TMPDIR",
+              "HOME",
+              "XDG_CONFIG_HOME",
+              "XDG_CACHE_HOME",
+              "NODE_ENV"
+            ],
+            "inheritHost": false,
+            "platformCredentials": "cleared"
+          },
+          "limits": {
+            "cpus": 1,
+            "pids": 64,
+            "timeoutMs": 360000,
+            "memoryBytes": 1073741824,
+            "tempDiskBytes": 1073741824
+          },
+          "network": {
+            "mode": "none",
+            "allowlist": [
+              "data:",
+              "about:"
+            ],
+            "cdpRequestGuard": true,
+            "blockAllExternal": true
+          },
+          "profile": "optisensus-render-sandbox@1",
+          "versions": {
+            "sandbox": "optisensus-render-sandbox@1"
+          },
+          "tempFiles": {
+            "publish": "atomic-rename",
+            "cleanupOnFailure": true,
+            "cleanupOnSuccess": true,
+            "cleanupOnTimeout": true
+          },
+          "filesystem": {
+            "inputs": "read-only",
+            "mounts": [
+              {
+                "mode": "ro",
+                "source": "job-input",
+                "target": "/work/input"
+              },
+              {
+                "mode": "rw",
+                "source": "job-output",
+                "target": "/work/output"
+              }
+            ],
+            "rootfs": "read-only",
+            "outputs": "staging-write",
+            "scratchCleanup": "always"
+          }
+        },
+        "width": 1080,
+        "frames": 252,
+        "height": 1920,
+        "envKeys": [
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NODE_ENV",
+          "PATH",
+          "TMPDIR",
+          "XDG_CACHE_HOME",
+          "XDG_CONFIG_HOME"
+        ],
+        "chromium": {
+          "product": "HeadlessChrome/161.0.8219.4",
+          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36",
+          "protocolVersion": "1.3"
+        },
+        "sandboxProfile": "optisensus-render-sandbox@1",
+        "scratchCleaned": true,
+        "blockedRequests": 0,
+        "durationSeconds": 8.4,
+        "publishableFiles": 0
+      },
+      "invocationId": "c1407e55-f716-48f6-a0d8-eefac1b2232d",
+      "businessUsage": {
+        "providerFeeMicros": 0
+      },
+      "platformInvocation": {
+        "invocationId": "c1407e55-f716-48f6-a0d8-eefac1b2232d",
+        "status": "succeeded",
+        "purpose": "book.free",
+        "profileKey": "free-default",
+        "modelId": "synthetic-book-free",
+        "provider": "http",
+        "providerRequestId": "qacy_provider_0002",
+        "parameters": {},
+        "usage": {
+          "providerFeeMicros": 0
+        }
+      }
+    },
+    "creationRuns": [
+      {
+        "id": "bcr_90c3991456d7efd0",
+        "status": "completed",
+        "mode": "pick",
+        "kind": "batch",
+        "batchId": "qa-cy-batch-1",
+        "batchIndex": 1,
+        "draftExportId": "final-65c0d1ed3e613a5d",
+        "errorCode": null
+      },
+      {
+        "id": "bcr_812bc97521c7544f",
+        "status": "completed",
+        "mode": "pick",
+        "kind": "batch",
+        "batchId": "qa-cy-batch-1",
+        "batchIndex": 2,
+        "draftExportId": "final-20b1d66f08a27c62",
+        "errorCode": null
+      },
+      {
+        "id": "bcr_62c967ac4043b0e4",
+        "status": "failed",
+        "mode": "pick",
+        "kind": "batch",
+        "batchId": "qa-cy-batch-1",
+        "batchIndex": 1,
+        "draftExportId": null,
+        "errorCode": "BOOK_PLATFORM_FAILED"
+      },
+      {
+        "id": "bcr_2e539cfcf88245bc",
+        "status": "completed",
+        "mode": "free",
+        "kind": "single",
+        "batchId": null,
+        "batchIndex": null,
+        "draftExportId": "final-ae42d281c355c0d4",
+        "errorCode": null
+      }
+    ]
+  },
+  "cleanup": {
+    "workspaceRelative": ".cache/qa-cy-r2/qacyf9343c5d",
+    "storageObjectFilesBeforeClose": 24,
+    "tempFilesBeforeClose": 0,
+    "composeStopped": true,
+    "workspaceRemoved": true,
+    "workspaceRetained": false
+  }
 }

@@ -6,7 +6,6 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, type Page } from '@playwright/test'
 import { root } from './identity-fixtures.mts'
-import { configureFixtures } from './editor-web-infra.mts'
 import {
   createQaEditorExport,
   initQaEditorRevisionZero,
@@ -18,6 +17,7 @@ import {
   verifyQaEditorExport,
 } from './qa-cy-editor-flow.mts'
 import { qaShot } from './qa-cy-evidence.mts'
+import { sha256Hex } from './qa-cy-media-checks.mts'
 import { qaApi, qaCreateProject, qaUploadAsset, type QaCyServices } from './qa-cy-web-services.mts'
 
 const execFileAsync = promisify(execFile)
@@ -29,6 +29,7 @@ type TalkContext = {
   replacementBytes: Buffer
   source: { assetId: string; versionId: string }
   replacementAssetId: string
+  replacementVersionId: string
 }
 
 type TalkTexts = { firstSubtitle: string; secondSubtitle: string; updatedFirst: string }
@@ -156,12 +157,6 @@ async function prepareTalkInputs(page: Page, services: QaCyServices): Promise<Ta
   await uploadPairAndCheck(page, mp4)
   await assertPairingPersisted(page)
   const source = await readUploadedSource(services, project.id)
-  configureFixtures(services.simulator, source.versionId, mp4, {
-    width: 320,
-    height: 568,
-    fps: 24,
-    durationMs: 2000,
-  })
   const replacement = await qaUploadAsset(services, project.id, {
     bytes: replacementBytes,
     fileName: 'talk-replacement.png',
@@ -176,6 +171,7 @@ async function prepareTalkInputs(page: Page, services: QaCyServices): Promise<Ta
     replacementBytes,
     source,
     replacementAssetId: replacement.assetId,
+    replacementVersionId: replacement.versionId,
   }
 }
 
@@ -281,7 +277,10 @@ export async function runQaTalkChain(page: Page, services: QaCyServices): Promis
     projectId: ctx.projectId,
     sourceAssetId: ctx.source.assetId,
     sourceVersionId: ctx.source.versionId,
+    sourceSha256: sha256Hex(ctx.mp4),
     replacementAssetId: ctx.replacementAssetId,
+    replacementVersionId: ctx.replacementVersionId,
+    replacementSha256: sha256Hex(ctx.replacementBytes),
     exportId: exported.exportId,
     exportHashes: exported.hashes,
     historicalExportUnchanged: true,

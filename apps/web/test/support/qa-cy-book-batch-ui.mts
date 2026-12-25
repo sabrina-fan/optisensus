@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
-import { verifyFilmPlaying } from './cy-011-book-studio-flow.mts'
 import { openQaBookStudio, qaWaitStudioReady } from './qa-cy-book-flow.mts'
 import { qaShot } from './qa-cy-evidence.mts'
+import { verifyQaFilmPlaying } from './qa-cy-media-checks.mts'
 import type { QaCyServices } from './qa-cy-web-services.mts'
 
 export type QaBatchUiExpect = {
@@ -67,7 +67,7 @@ async function assertPersistedBatch(page: Page, input: QaBatchUiExpect): Promise
   const revision = await retried.getAttribute('data-revision')
   const option = await retried.getAttribute('data-option')
   assert.ok(revision && option)
-  await verifyFilmPlaying(retried, revision, option)
+  await verifyQaFilmPlaying(retried, revision, option)
 }
 
 export async function verifyQaBatchUiPersisted(

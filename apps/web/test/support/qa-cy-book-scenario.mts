@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { runQaStepwiseBook } from './qa-cy-book-flow.mts'
 import {
-  configureAutoFilmFixture,
+  readAutoFilmArtifact,
   runQaAutoBatch,
   runQaFreeCreation,
   type QaAutoBatch,
@@ -60,6 +60,7 @@ async function runCrossMachine(input: CrossMachineInput): Promise<Record<string,
     expectedRevision: 2,
     expectedMarker: '（Windows 分步续编）',
     expectedReplacements: 1,
+    screenshotName: 'project-03-stepwise-reloaded.png',
   })
   const autoAfter = await verifyQaProjectAfterWindows({
     page,
@@ -68,6 +69,7 @@ async function runCrossMachine(input: CrossMachineInput): Promise<Record<string,
     expectedRevision: 1,
     expectedMarker: '（Windows 自动续编）',
     expectedReplacements: 0,
+    screenshotName: 'project-03-auto-reloaded.png',
   })
   return {
     windows,
@@ -86,7 +88,7 @@ type StepwisePart = {
 type FreeBatchPart = {
   free: Awaited<ReturnType<typeof runQaFreeCreation>>
   batch: QaAutoBatch
-  autoFilm: { bytes: Buffer; sha256: string }
+  autoFilm: { bytes: Buffer; sha256: string; playbackUrl: string }
 }
 
 async function prepareStepwisePart(
@@ -113,12 +115,7 @@ async function prepareFreeBatchPart(
 ): Promise<FreeBatchPart> {
   const free = await runQaFreeCreation(page, services, projectId)
   const batch = await runQaAutoBatch(services, free.book.bookId, free.book.draftId)
-  const autoFilm = await configureAutoFilmFixture(
-    services,
-    free.book.bookId,
-    batch.exportIds.completed,
-    batch.filmVersionIds.completed,
-  )
+  const autoFilm = await readAutoFilmArtifact(services, free.book.bookId, batch.exportIds.completed)
   await verifyQaBatchUiPersisted(page, services, {
     projectId,
     bookId: free.book.bookId,
@@ -163,6 +160,7 @@ function reportOf(
       exportId: free.free.exportId,
       filmVersionId: free.free.filmVersionId,
       autoFilmSha256: autoFilm.sha256,
+      autoFilmPlaybackPath: autoFilm.playbackUrl,
       modelId: free.free.modelId,
       pricingRuleId: free.free.pricingRuleId,
     },

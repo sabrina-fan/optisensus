@@ -162,7 +162,7 @@ async function submitSpeech(
       model: {
         purpose: 'speech.transcribe',
         profileKey: 'transcription-default',
-        parameters: { language_hints: ['zh'], punctuation: true },
+        parameters: { language: 'zh', punctuation: true },
       },
     },
     trace,

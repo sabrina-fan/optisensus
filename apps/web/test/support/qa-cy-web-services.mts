@@ -1,44 +1,31 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { seedLProfile } from '../../../api/test/support/mp-005-l-fixtures.mts'
-import {
-  chromiumPathForTests,
-  ffmpegPathForTests,
-  ffprobePathForTests,
-} from '../../../api/test/support/hypit-fixtures.mts'
-import type { AssetsPlatformStub } from '../../../api/test/support/assets-platform-stub.mts'
-import type { Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
-import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import { root } from './identity-fixtures.mts'
 import {
-  closeParts,
-  configureFixtures,
-  startEditorRuntime,
-  uploadCyAsset,
-  type EditorRuntime,
-  type UploadedAsset,
-} from './editor-web-infra.mts'
-import {
+  permissionApiRequest,
   createProject,
-  createSessionAccount,
-  createWorkspace,
   grantEntitlement,
   type ProjectView,
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
-import { seedFreeCreation } from './studio-free-seed.mts'
+import { startLocalStack, type LocalStack } from './qa-cy-local-stack.mts'
+import { uploadCyAsset, type UploadedAsset } from './editor-web-infra.mts'
 
 export const qaCyEvidenceDir = resolve(root, '.scratch/delivery/evidence/qa-cy')
 
+export type QaCyPlatformControl = {
+  url: string
+  failNext: (kind: 'writeComplete') => void
+}
+
 export type QaCyServices = {
-  runtime: EditorRuntime
   apiBase: string
   webBase: string
-  platform: AssetsPlatformStub
-  simulator: Mp003Simulator
-  modelsSimulator: Mp005Simulator
-  speechSimulator: Mp005Simulator
+  platform: QaCyPlatformControl
+  simulator?: undefined
+  modelsSimulator?: undefined
+  speechSimulator?: undefined
   email: string
   password: string
   cookie: string
@@ -46,7 +33,8 @@ export type QaCyServices = {
   workspaceId: string
   namespace: string
   allowedOrigins: string[]
-  close: () => Promise<void>
+  fullStack: LocalStack
+  close: () => Promise<Record<string, unknown>>
 }
 
 export type QaProject = ProjectView & { sourceAssetId?: string; sourceVersionId?: string }
@@ -80,88 +68,140 @@ export async function qaApi(
   return { status: response.status, body: record, text }
 }
 
-async function seedProfiles(runtime: EditorRuntime, namespace: string): Promise<void> {
-  const simulator = runtime.modelsSimulator
-  assert.ok(simulator, 'QA-CY 需要本地模型模拟器')
-  simulator.seedCredential(namespace, {
-    alias: 'qa-cy-speech-cred',
-    provider: 'http',
-    mode: 'encrypted',
-    secret: 'synthetic-secret-qa-cy',
+async function adminApi(
+  stack: LocalStack,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Record<string, unknown>; text: string; cookies: string[] }> {
+  const response = await fetch(`${stack.apiBase}${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${stack.secrets.adminToken}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
-  simulator.seedProfile(namespace, {
-    purpose: 'speech.transcribe',
-    profileKey: 'speech-a-basic',
-    displayName: '合成口播转写 A',
-    modelId: 'asr-synthetic-v1',
-    provider: 'http',
-    credentialAlias: 'qa-cy-speech-cred',
-    capabilities: ['speech.transcribe'],
-    parameters: {
-      language: { type: 'enum', enum: ['zh', 'en'], default: 'zh' },
-      punctuation: { type: 'boolean', default: true },
+  const text = await response.text()
+  let parsed: unknown = {}
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    parsed = {}
+  }
+  const record =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
+  return { status: response.status, body: record, text, cookies: response.headers.getSetCookie() }
+}
+
+function sessionCookie(cookies: readonly string[]): string {
+  const raw = cookies.find((value) => value.startsWith('better-auth.session_token='))
+  assert.ok(raw, `响应应设置 Better Auth 会话 Cookie: ${cookies.join(' | ')}`)
+  return raw.split(';', 1)[0]!
+}
+
+async function createLocalAccount(
+  stack: LocalStack,
+  email: string,
+  name: string,
+): Promise<{ email: string; userId: string; cookie: string }> {
+  const created = await adminApi(stack, 'POST', '/v1/admin/users', {
+    email,
+    name,
+    password: permissionPasswords.initial,
+  })
+  assert.equal(created.status, 201, `创建本地账号失败: ${created.text}`)
+  const userId = (created.body.user as { id: string }).id
+  const first = await permissionApiRequest(stack.apiBase, '/api/auth/sign-in/email', {
+    method: 'POST',
+    body: { email, password: permissionPasswords.initial },
+  })
+  assert.equal(first.status, 200, `首次登录失败: ${first.text}`)
+  const firstCookie = sessionCookie(first.cookies)
+  const changed = await permissionApiRequest(stack.apiBase, '/api/auth/change-password', {
+    method: 'POST',
+    cookie: firstCookie,
+    body: {
+      currentPassword: permissionPasswords.initial,
+      newPassword: permissionPasswords.changed,
     },
   })
-  simulator.seedProfile(namespace, {
-    purpose: 'speech.transcribe',
-    profileKey: 'speech-b-alt',
-    displayName: '合成口播转写 B',
-    modelId: 'asr-synthetic-alt',
-    provider: 'http',
-    credentialAlias: 'qa-cy-speech-cred',
-    capabilities: ['speech.transcribe'],
-    parameters: {
-      language: { type: 'enum', enum: ['en', 'zh'], default: 'en' },
+  assert.equal(changed.status, 200, `修改合成账号密码失败: ${changed.text}`)
+  const second = await permissionApiRequest(stack.apiBase, '/api/auth/sign-in/email', {
+    method: 'POST',
+    body: { email, password: permissionPasswords.changed },
+  })
+  assert.equal(second.status, 200, `二次登录失败: ${second.text}`)
+  return { email, userId, cookie: sessionCookie(second.cookies) }
+}
+
+async function createLocalWorkspace(stack: LocalStack, ownerEmail: string, name: string): Promise<string> {
+  const created = await adminApi(stack, 'POST', '/v1/admin/workspaces', {
+    name,
+    ownerEmail,
+  })
+  assert.equal(created.status, 201, `创建本地空间失败: ${created.text}`)
+  return (created.body.workspace as { id: string }).id
+}
+
+async function seedFreePricingRule(apiBase: string, cookie: string, workspaceId: string): Promise<void> {
+  const created = await permissionApiRequest(
+    apiBase,
+    `/v1/workbench/workspaces/${workspaceId}/workbenches/cy/usage/pricing-rules`,
+    {
+      method: 'POST',
+      cookie,
+      body: {
+        taskKind: 'book_free',
+        operation: 'book.free',
+        model: 'synthetic-book-free',
+        terms: [
+          {
+            unit: 'provider_fee_micros',
+            estimateAmount: 2400,
+            multiplierNumerator: 1,
+            multiplierDenominator: 1,
+          },
+          {
+            unit: 'compute_ms',
+            estimateAmount: 6000,
+            multiplierNumerator: 1,
+            multiplierDenominator: 1,
+          },
+        ],
+      },
     },
-  })
-  seedLProfile(simulator, namespace, {
-    profileKey: 'recipe-patch-default',
-    modelId: 'vendor-recipe-patch-v1',
-    purpose: 'recipe.patch',
-    capabilities: ['recipe.patch'],
-    parameters: {},
-  })
+  )
+  assert.equal(created.status, 201, `创建本地自由创作定价规则失败: ${created.text}`)
 }
 
 export async function startQaCyServices(label = 'QA-CY 验收'): Promise<QaCyServices> {
   await mkdir(qaCyEvidenceDir, { recursive: true })
-  const runtime = await startEditorRuntime({
-    readGrantTtlSeconds: 600,
-    partSizeBytes: 1024 * 1024,
-    models: true,
-    batchLabel: 'qacyweb',
-    apiLabel: `${label} API`,
-    extraEnv: {
-      HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
-      OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
-      OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
-    },
-  })
+  const stack = await startLocalStack({ label })
   try {
     const email = 'qa-cy-owner@example.test'
-    const account = await createSessionAccount(runtime.api.base, email, 'QA-CY 独立验收用户')
-    const workspaceId = await createWorkspace(runtime.api.base, email, 'QA-CY 独立验收空间')
-    const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
-    await seedProfiles(runtime, namespace)
-    await seedFreeCreation(runtime, namespace, account.cookie, workspaceId)
-    const simulator = runtime.modelsSimulator
-    assert.ok(simulator)
+    const account = await createLocalAccount(stack, email, 'QA-CY 独立验收用户')
+    const workspaceId = await createLocalWorkspace(stack, email, 'QA-CY 独立验收空间')
+    const namespace = await grantEntitlement(stack.apiBase, account.cookie, workspaceId, 'cy')
+    await seedFreePricingRule(stack.apiBase, account.cookie, workspaceId)
     const allowedOrigins = [
-      new URL(runtime.platform.url).origin,
-      new URL(runtime.gateway.url).origin,
-      new URL(runtime.simulator.url).origin,
-      new URL(runtime.web.base).origin,
-      new URL(simulator.url).origin,
+      new URL(stack.platformApiBase).origin,
+      new URL(stack.tlsProxyBase).origin,
+      new URL(stack.apiBase).origin,
     ]
-    let closed = false
+    const platform: QaCyPlatformControl = {
+      url: stack.tlsProxyBase,
+      failNext: (kind) => {
+        if (kind === 'writeComplete') stack.failNextWriteComplete()
+      },
+    }
     return {
-      runtime,
-      apiBase: runtime.api.base,
-      webBase: runtime.web.base,
-      platform: runtime.platform,
-      simulator: runtime.simulator,
-      modelsSimulator: simulator,
-      speechSimulator: simulator,
+      apiBase: stack.apiBase,
+      webBase: stack.webBase,
+      platform,
       email,
       password: permissionPasswords.changed,
       cookie: account.cookie,
@@ -169,14 +209,11 @@ export async function startQaCyServices(label = 'QA-CY 验收'): Promise<QaCySer
       workspaceId,
       namespace,
       allowedOrigins,
-      close: async () => {
-        if (closed) return
-        closed = true
-        await closeParts(runtime)
-      },
+      fullStack: stack,
+      close: async () => await stack.stop(),
     }
   } catch (error) {
-    await closeParts(runtime)
+    await stack.stop().catch(() => undefined)
     throw error
   }
 }
@@ -205,9 +242,9 @@ export async function qaUploadVideoAsset(
   projectId: string,
   bytes: Buffer,
   fileName: string,
-  dimensions: { width: number; height: number; fps: number; durationMs: number },
+  _dimensions: { width: number; height: number; fps: number; durationMs: number },
 ): Promise<UploadedAsset> {
-  const asset = await qaUploadAsset(services, projectId, {
+  return qaUploadAsset(services, projectId, {
     bytes,
     fileName,
     contentType: 'video/mp4',
@@ -215,6 +252,4 @@ export async function qaUploadVideoAsset(
     category: 'video',
     purpose: 'source',
   })
-  configureFixtures(services.simulator, asset.versionId, bytes, dimensions)
-  return asset
 }

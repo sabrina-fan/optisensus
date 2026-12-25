@@ -4,15 +4,15 @@
 
 **Blocked by:** CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME@重开
 
-**Status:** in-progress
+**Status:** done
 
-**负责人**　Claude Code（本工作树 `qa-cy`，分支 `work/qa-cy`）
+**负责人**　Claude Code（本工作树 `qa-cy-r2`，分支 `work/qa-cy-r2`）
 
-**复用核对**　已只读核对 `docs/baseline/original-behavior.md`、`docs/baseline/usage-issues.md`（原版源码定位与实测基线）、`docs/Optisensus.md` 第 13、16～18 章、`evidence/QA-FRAME.md` 重开检查点及 CY-001～016 工单/证据；复用 `apps/web/test/support/editor-web-infra.mts`、`cy-011-book-studio-flow.mts`、`cy-012-book-studio-creation-flow.mts`、`cy-015-book-studio-batch-flow.mts`、`editor-delivery-web-verify.mts` 与既有 CY 浏览器/API/领域回归，新增本票独立口播/图书验收、双工程跨机继续编辑与证据采集；未重造平台或业务实现，未修改共享 `docs/`、`references/`、`tc-agent-runtime` 或其他票，未使用私人素材、真实 COS、生产凭据或付费任务。
+**验收证据**　evidence/QA-CY.md
 
-**写入文件**　Optisensus/apps/web/test/qa-cy-book.test.mts、Optisensus/apps/web/test/qa-cy-talk.test.mts、Optisensus/apps/web/test/support/qa-cy-book-batch-ui.mts、Optisensus/apps/web/test/support/qa-cy-book-batch.mts、Optisensus/apps/web/test/support/qa-cy-book-flow.mts、Optisensus/apps/web/test/support/qa-cy-book-projects.mts、Optisensus/apps/web/test/support/qa-cy-book-scenario.mts、Optisensus/apps/web/test/support/qa-cy-editor-flow.mts、Optisensus/apps/web/test/support/qa-cy-evidence.mts、Optisensus/apps/web/test/support/qa-cy-isolation.mts、Optisensus/apps/web/test/support/qa-cy-media-checks.mts、Optisensus/apps/web/test/support/qa-cy-talk-flow.mts、Optisensus/apps/web/test/support/qa-cy-web-services.mts、Optisensus/apps/web/test/support/qa-cy-windows.mts、Optisensus/.scratch/delivery/issues/QA-CY.md、Optisensus/.scratch/delivery/evidence/QA-CY.md、Optisensus/.scratch/delivery/evidence/qa-cy
+**复用核对**　已只读核对 `docs/baseline/original-behavior.md`、`docs/baseline/usage-issues.md`、`docs/Optisensus.md` 第 13、16～18 章、`.scratch/delivery/evidence/QA-FRAME.md`、`.scratch/delivery/evidence/QA-IC.md`、`.scratch/cy-007-frame/` 与 CY-001～016 工单/证据；在完整本地栈（临时 PostgreSQL/Redis、本地 COS 文件系统模拟器、真实 HTTP 跨仓、本地合成媒体与确定性 HTTP 模型供应商）复跑口播、图书与批注补丁主链路，复用 QA-FRAME 的远端/41 点/联合证据并补跑 `05cf79a8` 后差异。未修改共享 `docs/`、其他票、`references/`、`tc-agent-runtime`、`/data/tc-ai/runtime`、SCRM、Nginx；未使用真实 COS、真实模型/付费任务、私人素材或外部对标账号。
 
-QA-FRAME 的「重开」检查点已满足，可先复用 `evidence/QA-FRAME.md` 开展本票；真实 COS、完整 CY-007/11 及 SH-002/003 与 MP-001～004 联合缺口仍保留在 QA-FRAME。
+**写入文件**　Optisensus/apps/api/src/book-studio-platform.service.ts（真实缺陷一行修复）、Optisensus/apps/web/test/qa-cy-book.test.mts、Optisensus/apps/web/test/qa-cy-talk.test.mts、Optisensus/apps/web/test/qa-cy-patch.test.mts（新增）、Optisensus/apps/web/test/support/qa-cy-book-batch-ui.mts、qa-cy-book-batch.mts、qa-cy-book-flow.mts、qa-cy-book-projects.mts、qa-cy-book-scenario.mts、qa-cy-media-checks.mts、qa-cy-talk-flow.mts、qa-cy-web-services.mts、qa-cy-windows.mts、qa-cy-local-stack{,-types,-certs,-files,-platform,-provider,-proxy,-runtime}.mts（新增支撑）、qa-cy-patch-fixtures.mts、qa-cy-patch-flow.mts（新增支撑）、Optisensus/.scratch/delivery/issues/QA-CY.md、Optisensus/.scratch/delivery/evidence/QA-CY.md、Optisensus/.scratch/delivery/evidence/qa-cy/（更新报告与截图，旧随机 project-03 截图替换为稳定命名）。
 
 **原任务归属**　QA-CY
 
@@ -20,10 +20,10 @@ QA-FRAME 的「重开」检查点已满足，可先复用 `evidence/QA-FRAME.md`
 
 ## 验收标准
 
-- [ ] **QA-CY**　只开 CY，分别走口播和图书，从选材、审批、多轮修改到下载及工程重开，逐项核对原版。
-- [ ] 复查历史审批、完整配音、批量补交与工程包，取帧通过或旧来源回放不能替代整片验收。
-- [ ] 不用外部对标账号完成图书出片。分步、自动两套工程均要跨机继续编辑。另验批注补丁、撤销、上传替换和旧审批失效。
+- [x] **QA-CY**　只开 CY，分别走口播和图书，从选材、审批、多轮修改到下载及工程重开，逐项核对原版。
+- [x] 复查历史审批、完整配音、批量补交与工程包，取帧通过或旧来源回放不能替代整片验收。
+- [x] 不用外部对标账号完成图书出片。分步、自动两套工程均要跨机继续编辑。另验批注补丁、撤销、上传替换和旧审批失效。
 
-**进度（2026-12-25）**　已完成仅 CY 权限隔离下的本地模拟验收：口播（配稿、上传替换、两轮修订、导出下载、历史导出不变与工程重开）和图书（分步选稿/改稿失效重绑审批/完整配音/三套排版/导出与 ZIP、本地自由创作与计费条件、批量部分失败补交/幂等/自动入工程、无外部对标、重开）均跑通；分步与自动两套工程已在 macOS 与本机 SSH `sunlan` 的 Windows Chrome 间继续编辑并回读；既有 14 个 CY 浏览器回归全部通过（2 例首轮环境瞬断后单独复跑通过），API 定向 3 组与 22 个领域测试文件通过，`pnpm check`、`pnpm architecture --fitness`（`newDebt=0`）、`git diff --check` 通过。详见 [QA-CY 证据](../evidence/QA-CY.md) 与 `evidence/qa-cy/`。
+**进度（2026-12-25）**　已完成完整本地栈全链路复跑（取代先前内存 HTTP 桩）：口播（配对、上传、替换素材、初版与双轮修订、导出下载、历史导出不变、工程重开）与图书（6 页合成 PDF 选稿、完整 8.4 秒合成配音/逐词对齐锁定、三套排版分步审批、改稿旧审批失效与重绑、旧导出/旧审批保留、自由创作本地模型与定价规则、无网沙箱、批量部分失败补交/幂等/自动入工程、重开、Windows 跨机继续编辑、仅 CY 隔离）均通过；新增批注补丁全栈验收（批注、Shell 拒绝、两轮平台模型补丁、替换素材、应用与撤销、旧审批全部失效、本地 COS 落盘/清理）通过。平台版本摘要/落盘文件摘要与清理、后台创建运行记录与用量记录（`{providerFeeMicros:0}`，非真实计费）、代理请求与 provider 调用已写入 `qa-cy/talk-report.json`、`book-report.json`、`patch-report.json`。发现并 TDD 最小修复 1 个真实缺陷：`book-studio-platform.service.ts` 语音参数由数组 `language_hints` 改为平台 profile 声明的标量 `language`/`punctuation`（首败 `book-run2.log`，修复后图书全栈复跑通过）。实际复跑既有 14 个 CY 浏览器回归 15 项、API HTTP 3 组 108 项、22 个领域测试文件 137 点、QA-FRAME 后差异 API 18 文件 72 项与本地 Web 4 spec 9 项，均通过；`pnpm --filter @optisensus/api build`、`pnpm verify feature CY-007`、`pnpm migration:gate CY-007`、`pnpm check`、`pnpm architecture --fitness`（28/28、`newDebt=0`、可维护性提醒 0）、`git diff --check` 均退出 0。详细命令、证据与边界见 [QA-CY 证据](../evidence/QA-CY.md) 与 `evidence/qa-cy/`。
 
-**阻塞（保持 in-progress，不勾选）**　本轮平台/媒体服务为仓库内 `assets-platform-stub` 内存 HTTP 桩，不是真实 COS，也不是本地 COS 文件系统模拟器（未验证落盘与清理）；模型/语音为本地确定性模拟器，未运行真实供应商或付费任务；Windows 仅验证 Chrome 浏览器客户端，服务与临时数据库托管在 macOS；QA-FRAME 保留的真实 COS、完整 CY-007/11、SH-002/003 与 MP-001～004 联合、41 个原版组件点等缺口未关闭；原版基线仅作预期核对，未在本票重新执行原版回放或迁移门禁。因此三项验收项均不能勾选或改为 `done`。
+**确认边界（不作为真实外部已验证）**　当前无真实腾讯云 COS，使用本地 COS 文件系统模拟器（临时目录落盘），非真实 COS；模型/语音/自由创作由本地确定性 HTTP 供应商返回合成输出，未触发真实模型、语音或付费任务（持久化 usage 实测 `{providerFeeMicros:0}`）。QA-FRAME 证据复用自其远端本地 COS 文件系统模拟目录（非真实 COS）与 `254c672c` 运行时；41 点保留 2 个非整数 tick 未提交、1 个 `POINT_UNDECIDABLE` 与第 24 点精确帧差异，不声称 41 点全部出图；`pnpm verify feature CY-007` 仅覆盖登记的 4 个 migration 测试、16 条原版样例回放与新版一致 3/78。Windows 仅验证 Chrome 浏览器客户端，服务/数据库在 macOS。未运行、复制或修改 `references/`；远端主验与联合 38/38 未在本票重跑，引用 QA-FRAME 同版证据，`05cf79a8` 差异由本轮本地 API/Web 与 QA-IC 证据补齐。完整边界见 `evidence/QA-CY.md`。

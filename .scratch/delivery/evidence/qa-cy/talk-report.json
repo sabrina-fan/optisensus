@@ -2,18 +2,31 @@
   "environment": {
     "platform": "darwin",
     "node": "v26.14.0",
-    "api": "http://127.0.0.1:56041",
-    "web": "http://127.0.0.1:56040",
-    "storage": "assets-platform-stub 内存 HTTP 桩（非真实 COS）",
-    "speechModel": "MP-005 本地语音模拟器（非真实供应商）"
+    "api": "http://127.0.0.1:51740",
+    "web": "http://127.0.0.1:51741",
+    "storage": "本地 COS 文件系统模拟器（LocalFsObjectStore 落盘临时目录，非真实腾讯云 COS）",
+    "speechModel": "本地确定性 HTTP 模型供应商（非真实供应商、无付费任务）",
+    "runtime": "真实本地 tc-agent-runtime（platform API + media worker + 临时 PostgreSQL/Redis）",
+    "runId": "qacy9d6b9411",
+    "ports": {
+      "platformApi": 51738,
+      "platformWorker": 51739,
+      "businessApi": 51740,
+      "web": 51741,
+      "proxy": 51832,
+      "provider": 51831
+    }
   },
-  "projectId": "prj_c5c5f157-917d-4f3e-b9e8-ff6ca7d55fe1",
-  "sourceAssetId": "ast_3976c924-e5ac-4553-9bf5-13e57f033dd4",
-  "sourceVersionId": "av_702c572b-1a5c-4a24-aa94-d8eebc910ecf",
-  "replacementAssetId": "ast_547e9212-3c20-4e1f-9a83-976e03e4ab0f",
-  "exportId": "exp_551c00b5-7cd3-4f23-9af5-350be0ca6aff",
+  "projectId": "prj_c6722dfe-9bde-4748-85a1-5c71a0a9d51b",
+  "sourceAssetId": "ast_de401689-a536-4880-83f7-0dac68f4ade1",
+  "sourceVersionId": "av_2facf8a7-33a7-4229-a7fc-7c41181d0476",
+  "sourceSha256": "4c21500b477bc7af2af1ab571a9a09e18c6754def7ff09c339735a751fa1a08d",
+  "replacementAssetId": "ast_fdaa844f-7623-4fc8-85a3-44b3666aabf0",
+  "replacementVersionId": "av_3c595822-9812-4402-ace4-1c6707acb87f",
+  "replacementSha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+  "exportId": "exp_7774c155-6fda-4718-aa15-db625969126e",
   "exportHashes": {
-    "zipSha": "301e56d33b277a9e3d9154fabee7a8e25cab5d2e55fa7b23e3ecd0888260e8d1",
+    "zipSha": "b56011ebded6555458aa66685f77e1baf88650fe0b65ef03e18218ca8d152829",
     "videoSha": "b69c764ce371d911f026b795de1321e7ba80ab3aa1eaf2592dfeedf90484ab7b",
     "srtSha": "c4995f14033efce2a2c5f93e5959a2aee812be622d9d7db316e4a08d1976187d"
   },
@@ -23,5 +36,107 @@
     "currentRevision": 2,
     "revisions": 3
   },
-  "blocked": []
+  "blocked": [],
+  "platformVersions": {
+    "video": {
+      "kind": "video",
+      "versionId": "av_44aefd38-4f80-4b41-9d41-0551f9028386",
+      "sha256": "b69c764ce371d911f026b795de1321e7ba80ab3aa1eaf2592dfeedf90484ab7b",
+      "byteSize": 127312,
+      "contentType": "video/mp4",
+      "retentionClass": "result"
+    },
+    "subtitle": {
+      "kind": "subtitle",
+      "versionId": "av_c0db7301-03fe-4b90-8479-e0d23f05e977",
+      "sha256": "c4995f14033efce2a2c5f93e5959a2aee812be622d9d7db316e4a08d1976187d",
+      "byteSize": 145,
+      "contentType": "application/x-subrip",
+      "retentionClass": "result"
+    },
+    "project": {
+      "kind": "project",
+      "versionId": "av_65674cfc-2118-473a-b881-3d32345ce8e2",
+      "sha256": "b56011ebded6555458aa66685f77e1baf88650fe0b65ef03e18218ca8d152829",
+      "byteSize": 389817,
+      "contentType": "application/zip",
+      "retentionClass": "result"
+    },
+    "source": {
+      "versionId": "av_2facf8a7-33a7-4229-a7fc-7c41181d0476",
+      "sha256": "4c21500b477bc7af2af1ab571a9a09e18c6754def7ff09c339735a751fa1a08d",
+      "byteSize": 386503,
+      "contentType": "video/mp4",
+      "retentionClass": "original"
+    },
+    "replacement": {
+      "versionId": "av_3c595822-9812-4402-ace4-1c6707acb87f",
+      "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+      "byteSize": 1562,
+      "contentType": "image/png",
+      "retentionClass": "original"
+    }
+  },
+  "localObjectStore": {
+    "storageRootRelative": "runtime/storage/objects/qacy9d6b9411",
+    "storageObjectFiles": 6,
+    "storageBytes": 1061466,
+    "storageFileDigests": [
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/4c21500b477bc7af2af1ab571a9a09e18c6754def",
+        "size": 386503,
+        "sha256": "4c21500b477bc7af2af1ab571a9a09e18c6754def7ff09c339735a751fa1a08d"
+      },
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/80c3785b60ff0d70e24c0edb059ed602c836c06d2",
+        "size": 156127,
+        "sha256": "80c3785b60ff0d70e24c0edb059ed602c836c06d2455898594eb0d85bc1b758b"
+      },
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/86681206b324f836adfde8b6ee25ed32050b8b3ba",
+        "size": 1562,
+        "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303"
+      },
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/b56011ebded6555458aa66685f77e1baf88650fe0",
+        "size": 389817,
+        "sha256": "b56011ebded6555458aa66685f77e1baf88650fe0b65ef03e18218ca8d152829"
+      },
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/b69c764ce371d911f026b795de1321e7ba80ab3aa",
+        "size": 127312,
+        "sha256": "b69c764ce371d911f026b795de1321e7ba80ab3aa1eaf2592dfeedf90484ab7b"
+      },
+      {
+        "path": "final/cde87bf18c0643426aeda7834d7830d1/c4995f14033efce2a2c5f93e5959a2aee812be622",
+        "size": 145,
+        "sha256": "c4995f14033efce2a2c5f93e5959a2aee812be622d9d7db316e4a08d1976187d"
+      }
+    ],
+    "expectedDigestCount": 5,
+    "expectedDigestMatched": 5,
+    "expectedDigestMissing": [],
+    "runtimeTmpFiles": 0
+  },
+  "platformProxySummary": {
+    "totalRequests": 81,
+    "storageUploadSessions": 2,
+    "storageUploadCompletions": 2,
+    "storageReadTickets": 16,
+    "storageWriteTickets": 4,
+    "storageWriteCompletions": 4,
+    "objectPuts": 6,
+    "objectGets": 18,
+    "injectedWriteFailures": 0,
+    "failedResponses": 0
+  },
+  "providerCalls": [],
+  "cleanup": {
+    "workspaceRelative": ".cache/qa-cy-r2/qacy9d6b9411",
+    "storageObjectFilesBeforeClose": 6,
+    "tempFilesBeforeClose": 0,
+    "composeStopped": true,
+    "workspaceRemoved": true,
+    "workspaceRetained": false
+  }
 }

@@ -1,0 +1,198 @@
+{
+  "environment": {
+    "platform": "darwin",
+    "node": "v26.14.0",
+    "api": "http://127.0.0.1:51993",
+    "web": "http://127.0.0.1:51994",
+    "storage": "本地 COS 文件系统模拟器（LocalFsObjectStore 落盘临时目录，非真实腾讯云 COS）",
+    "speechModel": "本地确定性 HTTP 模型供应商（非真实供应商、无付费任务）",
+    "runtime": "真实本地 tc-agent-runtime（platform API + media worker + 临时 PostgreSQL/Redis）",
+    "runId": "qacy62354375",
+    "ports": {
+      "platformApi": 51991,
+      "platformWorker": 51992,
+      "businessApi": 51993,
+      "web": 51994,
+      "proxy": 52083,
+      "provider": 52082
+    }
+  },
+  "projectId": "prj_182c47dd-d4ad-4041-9482-9dc993c67c63",
+  "editId": "eda_5e8b3323-7bdb-4710-9568-6fd94f61085f",
+  "annotation": {
+    "id": "ean_8b5b41a6-2420-4e27-ac04-82a64bbb594a",
+    "attachments": 0
+  },
+  "shellRejected": {
+    "status": 422,
+    "code": "EDIT_REVISION_SHELL_FORBIDDEN",
+    "providerCallsBeforePatch": 0
+  },
+  "patch1": {
+    "id": "erp_2f6f8e04-d606-4935-a82d-bffab94c7b64",
+    "operations": [
+      {
+        "op": "set_title",
+        "value": "批注补丁标题"
+      }
+    ],
+    "diff": [
+      {
+        "after": "批注补丁标题",
+        "field": "title",
+        "label": "标题",
+        "before": "改片初始标题"
+      }
+    ],
+    "invocation": {
+      "invocationId": "06c46d37-d565-4948-9ce4-2f63af7c52c4",
+      "status": "succeeded",
+      "purpose": "recipe.patch",
+      "modelId": "qacy-recipe-patch-v1",
+      "providerRequestId": "qacy_provider_0001",
+      "usage": {
+        "providerFeeMicros": 0
+      }
+    }
+  },
+  "apply1": {
+    "appliedRevision": 2,
+    "title": "批注补丁标题",
+    "invalidatedApprovals": [
+      {
+        "id": "eap_8f4826ed-fd4c-4fb0-829d-6cc72298957e",
+        "stage": "screenshots",
+        "status": "invalidated"
+      },
+      {
+        "id": "eap_9e9643f1-2883-4a4b-8cf4-2827dd1fa439",
+        "stage": "sample",
+        "status": "invalidated"
+      }
+    ]
+  },
+  "patch2": {
+    "id": "erp_ffefbd43-a970-45a8-8a3b-d1c107fee347",
+    "operations": [
+      {
+        "op": "replace_asset",
+        "assetId": "ast_64b2b8fa-5a26-4447-91e9-41edb4d3f01d",
+        "versionId": "av_457bd8df-5be1-4061-9586-9dc58be483a2"
+      }
+    ],
+    "diff": [
+      {
+        "after": "patch-replacement.png (av_457bd8df-5be1-4061-9586-9dc58be483a2)",
+        "field": "asset.versionId",
+        "label": "输入素材",
+        "before": "patch-initial.png (av_1d3688fb-1831-4236-a616-4c563c60f785)"
+      }
+    ],
+    "invocation": {
+      "invocationId": "bc01480a-2286-401b-beef-ae5a87ae4430",
+      "status": "succeeded",
+      "purpose": "recipe.patch",
+      "modelId": "qacy-recipe-patch-v1",
+      "providerRequestId": "qacy_provider_0002",
+      "usage": {
+        "providerFeeMicros": 0
+      }
+    },
+    "replacementAssetId": "ast_64b2b8fa-5a26-4447-91e9-41edb4d3f01d",
+    "replacementVersionId": "av_457bd8df-5be1-4061-9586-9dc58be483a2"
+  },
+  "apply2": {
+    "appliedRevision": 3
+  },
+  "undo": {
+    "restoredRevision": 4,
+    "action": "undo",
+    "restoredFromRevision": 2,
+    "revisions": [
+      {
+        "revision": 1,
+        "action": "initial",
+        "restoredFromRevision": null
+      },
+      {
+        "revision": 2,
+        "action": "patch_apply",
+        "restoredFromRevision": null
+      },
+      {
+        "revision": 3,
+        "action": "patch_apply",
+        "restoredFromRevision": null
+      },
+      {
+        "revision": 4,
+        "action": "undo",
+        "restoredFromRevision": 2
+      }
+    ],
+    "approvalsRetained": 2,
+    "allApprovalsInvalidated": true
+  },
+  "localObjectStore": {
+    "storageRootRelative": "runtime/storage/objects/qacy62354375",
+    "storageObjectFiles": 3,
+    "storageBytes": 26238,
+    "storageFileDigests": [
+      {
+        "path": "final/09cb3f0cfd60cf2c476f25cfa20973cc/5146dd2c0a176a60d578a3f6d098b6c1104690e28",
+        "size": 1582,
+        "sha256": "5146dd2c0a176a60d578a3f6d098b6c1104690e28fad8156a87f005d7efe5d81"
+      },
+      {
+        "path": "final/09cb3f0cfd60cf2c476f25cfa20973cc/86681206b324f836adfde8b6ee25ed32050b8b3ba",
+        "size": 1562,
+        "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303"
+      },
+      {
+        "path": "final/09cb3f0cfd60cf2c476f25cfa20973cc/a6c2897e5743f3939a826a3db449e20dacbfe4c47",
+        "size": 23094,
+        "sha256": "a6c2897e5743f3939a826a3db449e20dacbfe4c47c0c719838adc99e1e376f4c"
+      }
+    ],
+    "expectedDigestCount": 2,
+    "expectedDigestMatched": 2,
+    "expectedDigestMissing": [],
+    "runtimeTmpFiles": 0
+  },
+  "platformProxySummary": {
+    "totalRequests": 63,
+    "storageUploadSessions": 2,
+    "storageUploadCompletions": 2,
+    "storageReadTickets": 25,
+    "storageWriteTickets": 2,
+    "storageWriteCompletions": 2,
+    "objectPuts": 4,
+    "objectGets": 2,
+    "injectedWriteFailures": 0,
+    "failedResponses": 0
+  },
+  "providerCalls": [
+    {
+      "purpose": "recipe.patch",
+      "modelId": "qacy-recipe-patch-v1",
+      "invocationId": "06c46d37-d565-4948-9ce4-2f63af7c52c4",
+      "providerRequestId": "qacy_provider_0001",
+      "status": 200
+    },
+    {
+      "purpose": "recipe.patch",
+      "modelId": "qacy-recipe-patch-v1",
+      "invocationId": "bc01480a-2286-401b-beef-ae5a87ae4430",
+      "providerRequestId": "qacy_provider_0002",
+      "status": 200
+    }
+  ],
+  "cleanup": {
+    "workspaceRelative": ".cache/qa-cy-r2/qacy62354375",
+    "storageObjectFilesBeforeClose": 3,
+    "tempFilesBeforeClose": 0,
+    "composeStopped": true,
+    "workspaceRemoved": true,
+    "workspaceRetained": false
+  }
+}

@@ -158,7 +158,7 @@ async function waitFile(file, timeoutMs) {
 async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'qacy-win-'));
   const child = spawn(state.chrome, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--ignore-certificate-errors',
     '--remote-debugging-port=0', '--remote-allow-origins=*', '--window-size=1440,1100',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: 'ignore' });
@@ -188,7 +188,7 @@ async function main() {
       if (msg.method === 'Network.requestWillBeSent') {
         const url = (msg.params && msg.params.request && msg.params.request.url) || '';
         requests.push(url);
-        if (/^https?:/i.test(url) && !/^http:\/\/127\.0\.0\.1(?::\d+)?\//.test(url)) external.push(url);
+        if (/^https?:/i.test(url) && !/^https?:\/\/127\.0\.0\.1(?::\d+)?\//.test(url)) external.push(url);
       }
     });
     const send = (method, params, sid) => new Promise((resolve, reject) => {

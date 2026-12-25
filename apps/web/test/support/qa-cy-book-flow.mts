@@ -5,10 +5,16 @@ import {
   STUDIO_SCRIPT,
   syntheticSpeechWav,
 } from '../../../api/test/support/book-studio-fixture.mts'
-import { openStudio, uploadAudio, uploadPdf, verifyFilmPlaying } from './cy-011-book-studio-flow.mts'
+import { openStudio, uploadAudio, uploadPdf } from './cy-011-book-studio-flow.mts'
 import type { QaCyServices } from './qa-cy-web-services.mts'
 import { qaShot } from './qa-cy-evidence.mts'
-import { fetchBookDownloads, probeQaFilm, sha256Hex, verifyBookPackage } from './qa-cy-media-checks.mts'
+import {
+  fetchBookDownloads,
+  probeQaFilm,
+  sha256Hex,
+  verifyBookPackage,
+  verifyQaFilmPlaying,
+} from './qa-cy-media-checks.mts'
 
 export type QaBookContext = {
   bookId: string
@@ -28,8 +34,10 @@ function studioView(services: QaCyServices, projectId: string) {
     password: services.password,
     workspaceId: services.workspaceId,
     projectId,
-    platform: services.platform,
-    close: services.close,
+    platform: services.platform as never,
+    close: async () => {
+      await services.close()
+    },
   }
 }
 
@@ -162,7 +170,7 @@ async function createAndFinalizeFirst(page: Page): Promise<QaBookContext> {
   const exportCard = await exportForRevision(page, '2')
   const firstExportId = (await exportCard.getAttribute('data-export-id')) ?? ''
   assert.ok(firstExportId)
-  await verifyFilmPlaying(exportCard, '2', '1')
+  await verifyQaFilmPlaying(exportCard, '2', '1')
   const verified = await assertFilmAndPackage({
     card: exportCard,
     revision: 2,
@@ -274,7 +282,7 @@ async function rebindSecondFinal(
   await expect(
     page.locator(`[data-testid="book-studio-export"][data-export-id="${ctx.firstExportId}"]`),
   ).toHaveCount(1)
-  await verifyFilmPlaying(secondCard, '3', '2')
+  await verifyQaFilmPlaying(secondCard, '3', '2')
   const verified = await assertFilmAndPackage({
     card: secondCard,
     revision: 3,
