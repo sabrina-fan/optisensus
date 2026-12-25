@@ -54,6 +54,7 @@ export async function handleUploadsCollection(
     sendError(response, 400, 'INVALID_INPUT', '请求参数不合法')
     return
   }
+  if (consumeFault(state, 'upload', response)) return
   const upload: StubUpload = {
     uploadId: `upl_${randomUUID()}`,
     scope: caller.scope,

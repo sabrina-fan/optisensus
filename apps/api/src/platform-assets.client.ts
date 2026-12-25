@@ -3,7 +3,8 @@ import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { MP002_PATHS } from './mp-002-contract.js'
 import { parseCleanupReport, type PlatformCleanupReport } from './platform-assets-cleanup.js'
-import type { PlatformConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
+import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
 
 type RecordValue = Record<string, unknown>
@@ -254,6 +255,7 @@ function upstreamFailure(status: number, body: PlatformErrorBody | undefined): n
       candidate.status === status && (candidate.codes === undefined || candidate.codes.includes(code)),
   )
   if (rule) accessFail(rule.code, rule.message, rule.http, rule.reason)
+  failPlatformContentTypeIfDenied(status, code)
   if (status >= 500) {
     accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
   }
@@ -308,7 +310,7 @@ export class PlatformAssetsClient {
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         redirect: 'error',
-        signal: AbortSignal.timeout(this.platform.timeoutMs),
+        signal: AbortSignal.timeout(platformRequestTimeoutMs(this.platform)),
       })
     } catch {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')

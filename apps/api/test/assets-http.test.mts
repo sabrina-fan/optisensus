@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import { createGroupProject } from './support/assets-http-flow.mts'
+import { assetsPath, createGroupProject } from './support/assets-http-flow.mts'
 import {
   assertPreRegistrationRejects,
   completeIdempotent,
@@ -81,6 +81,26 @@ test('分片续签上传、重复完成幂等、Range 读回、同名换片保�
   const state = await uploadSecondVersion(s, asset, version1, bytes1)
   await replaceBySha(s, asset, state, version1)
   await duplicateContentReuse(s, asset, state)
+})
+
+test('平台上传 415 CONTENT_TYPE_NOT_ALLOWED 保留为结构化 415 错误', async () => {
+  const s = await scenarioFor('assets-415')
+  s.platform.failNext('upload', {
+    status: 415,
+    code: 'CONTENT_TYPE_NOT_ALLOWED',
+    message: '不支持的素材格式',
+  })
+  const response = await s.ctx.client.request(`${assetsPath(s.group, s.project.id)}/uploads`, {
+    method: 'POST',
+    cookie: s.group.account.cookie,
+    body: { fileName: 'clip.xyz', contentType: 'application/x-synthetic', byteSize: 32 },
+  })
+  assert.equal(response.status, 415, response.text)
+  assert.deepEqual(response.body, {
+    code: 'PLATFORM_CONTENT_TYPE_NOT_ALLOWED',
+    message: '中台不支持该内容类型',
+  })
+  assert.ok(!response.text.includes(s.group.namespace))
 })
 
 test('未授权候选、未登记上传/摘要和替换失败均不自动替换旧引用', async () => {

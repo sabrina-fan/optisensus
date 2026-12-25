@@ -16,7 +16,7 @@ import {
 import type { ExecutionV2 } from './mp-003-contract.js'
 import type { VersionLinkRecord } from './asset-records.js'
 import type { PlatformAssetsClient, PlatformCaller, PlatformVersion } from './platform-assets.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 import { sourceReadGrant } from './asset-preview-platform.js'
 
@@ -55,7 +55,7 @@ export function frameMediaRuntime(input: {
   const platformConfig = resolveApiConfig(process.env).platform
   const media = new PlatformMediaClient({
     baseUrl: platformConfig.baseUrl,
-    timeoutMs: platformConfig.timeoutMs,
+    timeoutMs: platformRequestTimeoutMs(platformConfig),
     authorization: () =>
       createServiceToken(config, {
         ownerNamespace: input.scope.ownerNamespace,

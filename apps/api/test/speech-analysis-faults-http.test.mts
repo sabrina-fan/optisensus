@@ -73,6 +73,21 @@ test('MP-006-V 中台来源、幂等、权限与平台错误码按固定映射�
   assertNoInternalLeak(await analysisApi(harness, sc, `/${created.analysisId}`), ns)
 })
 
+test('MP-006-V 中台 415 保留内容类型结构化错误', async () => {
+  const sc = await harness.newScenario('ic')
+  const created = analysisOf(
+    await analysisApi(harness, sc, '', { method: 'POST', body: analysisBody('fault-415') }),
+    202,
+  )
+  harness.simulator.failNext(415, 'CONTENT_TYPE_NOT_ALLOWED')
+  assertApiError(
+    await analysisApi(harness, sc, `/${created.analysisId}`),
+    415,
+    'PLATFORM_CONTENT_TYPE_NOT_ALLOWED',
+    '中台不支持该内容类型',
+  )
+})
+
 test('MP-006-V 音频分析取消错误码与异常响应按固定映射脱敏返回并可恢复', async () => {
   const sc = await harness.newScenario('ic')
   const ns = sc.group.namespace

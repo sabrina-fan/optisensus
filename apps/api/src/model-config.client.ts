@@ -24,7 +24,7 @@ import {
   type ModelVersionView,
 } from './mp-005-admin-views.js'
 import { failModelUpstream, responseInvalid } from './model-gateway-http.js'
-import type { PlatformConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 
 export type PlatformAdminCaller = {
@@ -92,7 +92,7 @@ export class ModelConfigClient {
         headers,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         redirect: 'error',
-        signal: AbortSignal.timeout(this.platform.timeoutMs),
+        signal: AbortSignal.timeout(platformRequestTimeoutMs(this.platform)),
       })
     } catch {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')

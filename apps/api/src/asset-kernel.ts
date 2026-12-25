@@ -31,7 +31,7 @@ import { IdentityService } from './identity.service.js'
 import { PlatformMediaClient } from './mp-003-client.js'
 import type { PlatformContext } from './mp-003-contract.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 
 export type AssetContext = {
@@ -79,7 +79,7 @@ export class AssetKernel {
     )
     return new PlatformMediaClient({
       baseUrl: platform.baseUrl,
-      timeoutMs: platform.timeoutMs,
+      timeoutMs: platformRequestTimeoutMs(platform),
       authorization: () =>
         createServiceToken(config, {
           ownerNamespace: context.entitlement.ownerNamespace,

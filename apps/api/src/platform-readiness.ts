@@ -1,5 +1,9 @@
-export type PlatformConfig = { baseUrl: string; timeoutMs: number }
+export type PlatformConfig = { baseUrl: string; timeoutMs: number; requestTimeoutMs?: number }
 export type ApiConfig = { host: string; port: number; platform: PlatformConfig }
+
+export function platformRequestTimeoutMs(platform: PlatformConfig): number {
+  return platform.requestTimeoutMs ?? platform.timeoutMs
+}
 type ReadinessStatus = 'ready' | 'not_ready' | 'unavailable'
 type ReadinessBody = {
   status: ReadinessStatus
@@ -67,7 +71,14 @@ export function resolveApiConfig(env: Readonly<Record<string, string | undefined
     100,
     60000,
   )
-  return { host, port, platform: { baseUrl, timeoutMs } }
+  const requestTimeoutMs = integer(
+    env.TC_PLATFORM_REQUEST_TIMEOUT_MS,
+    'TC_PLATFORM_REQUEST_TIMEOUT_MS',
+    30000,
+    100,
+    600000,
+  )
+  return { host, port, platform: { baseUrl, timeoutMs, requestTimeoutMs } }
 }
 
 function diagnostic(httpStatus: number, code?: unknown): UpstreamDiagnostic {

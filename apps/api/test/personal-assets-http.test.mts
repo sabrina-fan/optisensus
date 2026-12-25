@@ -13,6 +13,7 @@ import {
 import { runLibraryScenario } from './support/personal-assets-http-library.mts'
 import { runMutationScenario } from './support/personal-assets-http-mutations.mts'
 import {
+  runFormatUnsupportedScenario,
   runInvalidImportScenario,
   runIsolationScenario,
   runOutboxRetryScenario,
@@ -38,6 +39,11 @@ test('IC-011 重复导入条目 ID 独立，共享视频删除其一后其余可
 test('IC-011 手动创建、更新、引用、同步与缺失版本报告保持回执与持有关系', async () => {
   const workspace = await createIcWorkspace(ctx, 'mutations')
   await runMutationScenario(ctx, harness.env.platform, workspace)
+})
+
+test('IC-011 平台拒绝 415 时返回格式不支持领域错误，WebM 正常上传', async () => {
+  const workspace = await createIcWorkspace(ctx, 'format')
+  await runFormatUnsupportedScenario(ctx, harness.env.platform, workspace)
 })
 
 test('IC-011 非法压缩包、只读角色、跨区隔离、跨工作台与释放重试均不破坏素材', async () => {
