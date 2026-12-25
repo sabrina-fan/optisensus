@@ -45,6 +45,7 @@ export type ApiHttpTestOptions = {
   previewLeaseTtlSeconds?: number
   previewCacheTtlSeconds?: number
   partSizeBytes?: number
+  extraEnv?: Record<string, string>
 }
 
 function previewEnvOf(
@@ -62,17 +63,21 @@ function previewEnvOf(
 
 function apiEnv(
   port: number,
-  env: TestSpace['runtimeEnv'],
-  platformUrl: string,
-  draftAuthorizationTtlSeconds: number | undefined,
-  previewEnv: Record<string, string> | undefined,
+  input: {
+    env: TestSpace['runtimeEnv']
+    platformUrl: string
+    draftAuthorizationTtlSeconds: number | undefined
+    previewEnv: Record<string, string> | undefined
+    extraEnv: Record<string, string> | undefined
+  },
 ): NodeJS.ProcessEnv {
+  const env = input.env
   return {
     ...process.env,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
-    TC_PLATFORM_BASE_URL: platformUrl,
+    TC_PLATFORM_BASE_URL: input.platformUrl,
     TC_PLATFORM_READY_TIMEOUT_MS: '1500',
     OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL,
     OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL,
@@ -80,6 +85,8 @@ function apiEnv(
     OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL,
     OPTISENSUS_DELIVERY_DATABASE_URL: env.OPTISENSUS_DELIVERY_DATABASE_URL,
     OPTISENSUS_CANVAS_DATABASE_URL: env.OPTISENSUS_CANVAS_DATABASE_URL,
+    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL,
+    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL,
     OPTISENSUS_JM_DATABASE_URL: env.OPTISENSUS_JM_DATABASE_URL,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: adminToken,
@@ -94,10 +101,11 @@ function apiEnv(
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
-    ...(draftAuthorizationTtlSeconds === undefined
+    ...(input.draftAuthorizationTtlSeconds === undefined
       ? {}
-      : { OPTISENSUS_DRAFT_AUTHORIZATION_TTL_SECONDS: String(draftAuthorizationTtlSeconds) }),
-    ...previewEnv,
+      : { OPTISENSUS_DRAFT_AUTHORIZATION_TTL_SECONDS: String(input.draftAuthorizationTtlSeconds) }),
+    ...input.previewEnv,
+    ...input.extraEnv,
   }
 }
 
@@ -147,13 +155,13 @@ export async function startApiHttpTestEnvironment(
     args: [apiEntry],
     cwd: root,
     env: (port) =>
-      apiEnv(
-        port,
-        space.runtimeEnv,
-        gateway?.url ?? platform.url,
-        options.draftAuthorizationTtlSeconds,
+      apiEnv(port, {
+        env: space.runtimeEnv,
+        platformUrl: gateway?.url ?? platform.url,
+        draftAuthorizationTtlSeconds: options.draftAuthorizationTtlSeconds,
         previewEnv,
-      ),
+        extraEnv: options.extraEnv,
+      }),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: options.label,
   })

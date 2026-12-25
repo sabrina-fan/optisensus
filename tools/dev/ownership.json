@@ -99,6 +99,20 @@
       "role": "project_app"
     },
     {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_animation_snapshots",
+      "model": "projectAnimationSnapshot",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_animation_renders",
+      "model": "projectAnimationRender",
+      "role": "project_app"
+    },
+    {
       "owner": "platform/assets",
       "schema": "business",
       "table": "assets",
@@ -513,7 +527,8 @@
     ],
     "platform/project": [
       "apps/api/src/access-project-store.ts",
-      "apps/api/src/editor-store.ts"
+      "apps/api/src/editor-store.ts",
+      "apps/api/src/animation-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -591,7 +606,8 @@
       "infrastructure/database/src/fixture-jm.mts",
       "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts",
-      "infrastructure/database/src/fixture-editing.mts"
+      "infrastructure/database/src/fixture-editing.mts",
+      "infrastructure/database/src/fixture-animation.mts"
     ],
     "test": [
       "infrastructure/database/support/",
