@@ -538,6 +538,27 @@
       "table": "workflow_step_runs",
       "model": "workflowStepRun",
       "role": "workflows_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_reference_analyses",
+      "model": "projectReferenceAnalysis",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_style_proposals",
+      "model": "projectStyleProposal",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_reference_states",
+      "model": "projectReferenceState",
+      "role": "project_app"
     }
   ],
   "sources": {
@@ -557,7 +578,8 @@
       "apps/api/src/access-project-store.ts",
       "apps/api/src/editor-store.ts",
       "apps/api/src/animation-store.ts",
-      "apps/api/src/sound-store.ts"
+      "apps/api/src/sound-store.ts",
+      "apps/api/src/reference-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -640,7 +662,8 @@
       "infrastructure/database/src/fixture-animation.mts",
       "infrastructure/database/src/fixture-depth.mts",
       "infrastructure/database/src/fixture-seeder.mts",
-      "infrastructure/database/src/fixture-sound.mts"
+      "infrastructure/database/src/fixture-sound.mts",
+      "infrastructure/database/src/fixture-reference.mts"
     ],
     "test": [
       "infrastructure/database/support/",

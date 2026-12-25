@@ -77,6 +77,6 @@ test('认证、跨工作台跨项目、只读角色、非即梦工作台与身�
 })
 
 test('授权模型与预算查询脱敏、任务草稿编辑重开、生成前检查与拒绝保留草稿', async () => {
-  assert.ok(env.modelSimulator, '测试环境缺少模型模拟器')
-  await runNarrationScenario(jmContext(), env.modelSimulator)
+  assert.ok(env.modelsSimulator, '测试环境缺少模型模拟器')
+  await runNarrationScenario(jmContext(), env.modelsSimulator)
 })

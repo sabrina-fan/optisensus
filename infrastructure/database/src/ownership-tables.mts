@@ -1,6 +1,7 @@
 import type { OwnedTable } from './role-types.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
 import { SOUND_OWNERSHIP } from './sound-ownership.mts'
+import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { LIBRARY_OWNERSHIP } from './library-ownership.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
 import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
@@ -387,4 +388,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...WORKFLOW_OWNED_TABLES,
   ...ANIMATION_OWNERSHIP,
   ...SOUND_OWNERSHIP,
+  ...REFERENCE_OWNERSHIP,
 ]

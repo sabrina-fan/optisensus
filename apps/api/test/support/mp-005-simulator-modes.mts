@@ -208,9 +208,25 @@ function invalidStructuredText(format: Record<string, unknown>): string {
   return JSON.stringify(['not-object'])
 }
 
+function styleProposalText(): string {
+  return JSON.stringify({
+    title: '参考片节奏提案',
+    summary: '合成模型依据关键帧总结的节奏、配色与排版建议。',
+    layoutKey: 'stage-dark',
+    palette: ['#121417', '#f2efe9', '#7fb7be'],
+    typography: '大字号标题配高对比副标题',
+    motionNotes: ['主体缓慢推近', '字幕淡入并保持安全边距'],
+    citations: [
+      { frameIndex: 0, note: '首帧以暗场主体建立视觉重心' },
+      { frameIndex: 2, note: '中段保持高对比字幕与安全边距' },
+    ],
+  })
+}
+
 function structuredText(modelId: string, format: Record<string, unknown>): string {
   if (modelId.includes('structured-badjson')) return 'not-json'
   if (modelId.includes('structured-invalid')) return invalidStructuredText(format)
+  if (modelId.includes('style-proposal')) return styleProposalText()
   if (modelId.includes('structured-json')) {
     return JSON.stringify({ summary: '合成摘要', tags: ['合成'] })
   }

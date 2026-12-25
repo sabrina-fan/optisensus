@@ -9,6 +9,12 @@ import { SoundHttpService } from './sound-http.service.js'
 import { SoundMediaService } from './sound-media.service.js'
 import { SoundPlatformService } from './sound-platform.service.js'
 import { SoundRenderService } from './sound-render.service.js'
+import { ReferenceController } from './reference.controller.js'
+import { ReferenceContextService } from './reference-context.service.js'
+import { ReferenceDatabaseService } from './reference-database.service.js'
+import { ReferenceHttpService } from './reference-http.service.js'
+import { ReferenceModelService } from './reference-model.service.js'
+import { ReferencePlatformService } from './reference-platform.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -141,6 +147,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SpeechGatewayController,
     AnimationController,
     SoundController,
+    ReferenceController,
   ],
   providers: [
     IdentityService,
@@ -214,6 +221,11 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SoundMediaService,
     SoundRenderService,
     SoundHttpService,
+    ReferenceDatabaseService,
+    ReferenceContextService,
+    ReferencePlatformService,
+    ReferenceModelService,
+    ReferenceHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

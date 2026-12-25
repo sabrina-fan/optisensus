@@ -20,7 +20,7 @@ import {
 } from './identity-http-fixtures.mts'
 import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
 import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
-import { startPlatformGateway, type PlatformGateway, type PlatformGatewayRoute } from './platform-gateway.mts'
+import { startPlatformGateway, type PlatformGateway } from './platform-gateway.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -28,7 +28,7 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 export type ApiHttpTestEnvironment = {
   platform: AssetsPlatformStub
   simulator?: Mp003Simulator
-  modelSimulator?: Mp005Simulator
+  modelsSimulator?: Mp005Simulator
   previewCacheDir?: string
   container: TestPostgres
   space: TestSpace
@@ -112,64 +112,68 @@ function apiEnv(
   }
 }
 
-type CombinedParts = {
+type MediaParts = {
   simulator: Mp003Simulator | undefined
-  modelSimulator: Mp005Simulator | undefined
+  modelsSimulator: Mp005Simulator | undefined
   gateway: PlatformGateway | undefined
   previewCacheDir: string | undefined
 }
 
-async function startCombinedParts(options: ApiHttpTestOptions, platformUrl: string): Promise<CombinedParts> {
-  const routes: PlatformGatewayRoute[] = []
-  let simulator: Mp003Simulator | undefined
-  let modelSimulator: Mp005Simulator | undefined
-  let previewCacheDir: string | undefined
-  if (options.media) {
-    simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-    routes.push({ prefix: '/v3/', target: simulator.url }, { prefix: '/v2/', target: simulator.url })
-    previewCacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
+function modelSimulatorOptions() {
+  return {
+    clientId: identityConfig.clientId,
+    tenantId: identityConfig.tenantId,
+    environment: 'test',
+    keyId: identityConfig.keyId,
+    issuer: identityConfig.issuer,
+    audience: identityConfig.audience,
+    publicKey,
+    baseScope: identityConfig.scope,
   }
-  if (options.models) {
-    modelSimulator = await startMp005Simulator({
-      clientId: identityConfig.clientId,
-      tenantId: identityConfig.tenantId,
-      environment: 'test',
-      keyId: identityConfig.keyId,
-      issuer: identityConfig.issuer,
-      audience: identityConfig.audience,
-      publicKey,
-      baseScope: identityConfig.scope,
-    })
-    routes.push({ prefix: '/v1/models/', target: modelSimulator.url })
-  }
-  if (routes.length === 0) {
-    return { simulator: undefined, modelSimulator: undefined, gateway: undefined, previewCacheDir }
-  }
-  const gateway = await startPlatformGateway({ routes, fallback: platformUrl })
-  return { simulator, modelSimulator, gateway, previewCacheDir }
 }
 
-function environmentStopper(
-  started: RunningProcess,
-  platform: AssetsPlatformStub,
-  container: TestPostgres,
-  parts: {
-    simulator?: Mp003Simulator | undefined
-    modelSimulator?: Mp005Simulator | undefined
-    gateway?: PlatformGateway | undefined
-    previewCacheDir?: string | undefined
-  },
-): () => Promise<void> {
-  return async () => {
-    await started.stop().catch(() => undefined)
-    await parts.gateway?.close().catch(() => undefined)
-    await container.stop().catch(() => undefined)
-    await parts.simulator?.close().catch(() => undefined)
-    await parts.modelSimulator?.close().catch(() => undefined)
-    await platform.close().catch(() => undefined)
-    if (parts.previewCacheDir !== undefined) {
-      await rm(parts.previewCacheDir, { recursive: true, force: true }).catch(() => undefined)
+async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string): Promise<MediaParts> {
+  if (!options.media && !options.models) {
+    return {
+      simulator: undefined,
+      modelsSimulator: undefined,
+      gateway: undefined,
+      previewCacheDir: undefined,
     }
+  }
+  const simulator = options.media ? await startMp003Simulator({ allowLoopbackHttpGrants: true }) : undefined
+  const modelsSimulator = options.models ? await startMp005Simulator(modelSimulatorOptions()) : undefined
+  const routes: { prefix: string; target: string }[] = []
+  if (simulator) {
+    routes.push({ prefix: '/v3/', target: simulator.url }, { prefix: '/v2/', target: simulator.url })
+  }
+  if (modelsSimulator) routes.push({ prefix: '/v1/models/', target: modelsSimulator.url })
+  const gateway = await startPlatformGateway({ routes, fallback: platformUrl })
+  const previewCacheDir = options.media
+    ? await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
+    : undefined
+  return { simulator, modelsSimulator, gateway, previewCacheDir }
+}
+
+type EnvironmentParts = {
+  started: { stop(): Promise<void> }
+  gateway: PlatformGateway | undefined
+  container: TestPostgres
+  simulator: Mp003Simulator | undefined
+  modelsSimulator: Mp005Simulator | undefined
+  platform: AssetsPlatformStub
+  previewCacheDir: string | undefined
+}
+
+async function stopEnvironment(parts: EnvironmentParts): Promise<void> {
+  await parts.started.stop().catch(() => undefined)
+  await parts.gateway?.close().catch(() => undefined)
+  await parts.container.stop().catch(() => undefined)
+  await parts.simulator?.close().catch(() => undefined)
+  await parts.modelsSimulator?.close().catch(() => undefined)
+  await parts.platform.close().catch(() => undefined)
+  if (parts.previewCacheDir !== undefined) {
+    await rm(parts.previewCacheDir, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 
@@ -185,7 +189,7 @@ export async function startApiHttpTestEnvironment(
       ? {}
       : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
-  const { simulator, modelSimulator, gateway, previewCacheDir } = await startCombinedParts(
+  const { simulator, modelsSimulator, gateway, previewCacheDir } = await startMediaParts(
     options,
     platform.url,
   )
@@ -215,17 +219,21 @@ export async function startApiHttpTestEnvironment(
   return {
     platform,
     ...(simulator === undefined ? {} : { simulator }),
-    ...(modelSimulator === undefined ? {} : { modelSimulator }),
+    ...(modelsSimulator === undefined ? {} : { modelsSimulator }),
     ...(previewCacheDir === undefined ? {} : { previewCacheDir }),
     container,
     space,
     running: started.running,
     base: `http://127.0.0.1:${started.port}`,
-    stop: environmentStopper(started.running, platform, container, {
-      simulator,
-      modelSimulator,
-      gateway,
-      previewCacheDir,
-    }),
+    stop: () =>
+      stopEnvironment({
+        started: started.running,
+        gateway,
+        container,
+        simulator,
+        modelsSimulator,
+        platform,
+        previewCacheDir,
+      }),
   }
 }

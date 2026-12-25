@@ -14,3 +14,7 @@ export function POST(request: Request): Promise<Response> {
 export function PUT(request: Request): Promise<Response> {
   return proxyToBusinessApi(request, 'workbench')
 }
+
+export function PATCH(request: Request): Promise<Response> {
+  return proxyToBusinessApi(request, 'workbench')
+}

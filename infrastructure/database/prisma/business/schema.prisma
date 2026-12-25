@@ -1565,3 +1565,72 @@ model ProjectSoundExport {
   @@map("project_sound_exports")
   @@schema("business")
 }
+
+model ProjectReferenceAnalysis {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  requestKey      String   @map("request_key")
+  bindingKey      String   @map("binding_key")
+  sourceJson      Json     @map("source_json")
+  intervalStart   Float    @map("interval_start")
+  intervalEnd     Float    @map("interval_end")
+  probeJson       Json     @map("probe_json")
+  framesJson      Json     @map("frames_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, requestKey], map: "project_reference_analyses_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_reference_analyses_scope_created_idx")
+  @@map("project_reference_analyses")
+  @@schema("business")
+}
+
+model ProjectStyleProposal {
+  id                  String   @id
+  workspaceId         String   @map("workspace_id")
+  ownerNamespace      String   @map("owner_namespace")
+  workbench           String
+  projectId           String   @map("project_id")
+  kind                String
+  analysisId          String?  @map("analysis_id")
+  bindingKey          String   @map("binding_key")
+  requestKey          String   @map("request_key")
+  sourceJson          Json     @map("source_json")
+  profileKey          String?  @map("profile_key")
+  modelInvocationJson Json     @map("model_invocation_json")
+  contentJson         Json     @map("content_json")
+  originalContentJson Json     @map("original_content_json")
+  historyJson         Json     @map("history_json")
+  revision            Int      @default(1)
+  editedByUserId      String?  @map("edited_by_user_id")
+  createdByUserId     String   @map("created_by_user_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, requestKey], map: "project_style_proposals_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_style_proposals_scope_created_idx")
+  @@map("project_style_proposals")
+  @@schema("business")
+}
+
+model ProjectReferenceState {
+  id               String   @id
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  kind             String
+  bindingKey       String   @map("binding_key")
+  stateJson        Json     @map("state_json")
+  activeProposalId String?  @map("active_proposal_id")
+  updatedByUserId  String   @map("updated_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId], map: "project_reference_states_scope_key")
+  @@map("project_reference_states")
+  @@schema("business")
+}
