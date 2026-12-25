@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import { createPrivateKey } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
+import { identityConfig, privatePem, publicKey } from './identity-http-fixtures.mts'
+import { appendEvent } from './frame-studio-platform-auth.mts'
+import { completeExecution, failRecord } from './frame-studio-platform-execution.mts'
+import { dispatch } from './frame-studio-platform-http.mts'
+import { sendProblem } from './frame-studio-platform-http-utils.mts'
+import type {
+  FrameStudioPlatform,
+  PlatformConfig,
+  PlatformState,
+  UploadSourceInfo,
+} from './frame-studio-platform-state.mts'
+
+export type {
+  ExecutionFault,
+  ExecutionRecord,
+  FrameStudioPlatform,
+  OutputMutation,
+  ProbeMutation,
+  UploadSourceInfo,
+} from './frame-studio-platform-state.mts'
+
+type PlatformOptions = {
+  readonly partSizeBytes?: number
+  readonly readGrantTtlSeconds?: number
+  readonly resolveUploadSource?: (info: UploadSourceInfo) => string | undefined
+}
+
+function platformStateOf(
+  options: PlatformOptions,
+  assets: AssetsPlatformStub,
+  config: PlatformConfig,
+): PlatformState {
+  return {
+    config,
+    assetsUrl: assets.url,
+    assets,
+    sources: new Map(),
+    executions: new Map(),
+    byKey: new Map(),
+    uploads: [],
+    probeMutation: undefined,
+    resolveUploadSource: options.resolveUploadSource,
+    outputMutation: 'none',
+    executionFaults: [],
+    executionDelayMs: 0,
+    eventSeq: 0,
+    workerKey: createPrivateKey(privatePem),
+  }
+}
+
+function platformServerOf(state: PlatformState): Server {
+  return createServer((request, response) => {
+    void dispatch(state, request, response).catch(() => {
+      if (!response.writableEnded) sendProblem(response, 500, 'INTERNAL_ERROR', true)
+    })
+  })
+}
+
+async function listenServer(server: Server): Promise<URL> {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return new URL(`http://127.0.0.1:${address.port}`)
+}
+
+function createPlatformApi(
+  state: PlatformState,
+  url: string,
+  server: Server,
+  assets: AssetsPlatformStub,
+): FrameStudioPlatform {
+  return {
+    url,
+    assetsUrl: assets.url,
+    assets,
+    executions: state.executions,
+    uploads: state.uploads,
+    registerSource(versionId, path) {
+      state.sources.set(versionId, { path })
+    },
+    clearSource(versionId) {
+      state.sources.delete(versionId)
+    },
+    setProbeMutation(value) {
+      state.probeMutation = value
+    },
+    setOutputMutation(value) {
+      state.outputMutation = value
+    },
+    queueExecutionFault(fault) {
+      state.executionFaults.push(fault)
+    },
+    setExecutionDelay(ms) {
+      state.executionDelayMs = ms
+    },
+    appendEvent(executionId, type, payload) {
+      const execution = state.executions.get(executionId)
+      if (execution !== undefined) appendEvent(execution, type, payload)
+    },
+    completeWithOutput(executionId, output) {
+      const execution = state.executions.get(executionId)
+      if (execution !== undefined) void completeExecution(state, execution, output)
+    },
+    failExecution(executionId, code, retryable = false) {
+      const execution = state.executions.get(executionId)
+      if (execution !== undefined) failRecord(state, execution, code, retryable)
+    },
+    async close() {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      await assets.close()
+    },
+  }
+}
+
+export async function startFrameStudioPlatform(options: PlatformOptions = {}): Promise<FrameStudioPlatform> {
+  const config: PlatformConfig = { ...identityConfig, environment: 'test', publicKey }
+  const assets = await startAssetsPlatformStub({
+    ...identityConfig,
+    environment: 'test',
+    publicKey,
+    partSizeBytes: options.partSizeBytes ?? 32_768,
+    readGrantTtlSeconds: options.readGrantTtlSeconds ?? 30,
+  })
+  const state = platformStateOf(options, assets, config)
+  const server = platformServerOf(state)
+  const base = await listenServer(server)
+  return createPlatformApi(state, base.origin, server, assets)
+}
+
+export async function redirectSourcePath(
+  platform: FrameStudioPlatform,
+  versionId: string,
+  bytes: Buffer,
+): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'frame-studio-source-'))
+  const path = join(dir, `${versionId}.bin`)
+  await writeFile(path, bytes)
+  platform.registerSource(versionId, path)
+  return path
+}

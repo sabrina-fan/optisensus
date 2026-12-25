@@ -1,5 +1,6 @@
 import type { BudgetReservationRecord } from './budget-records.js'
 import { frameJobRequestOf, MAX_FRAME_ATTACHMENTS } from './frame-job-policy.js'
+import type { FrameAttachmentEvidence } from './frame-attachments.js'
 import type { FrameMappingContext, FramePlayerVersion } from './frame-context.js'
 import type { MediaTime, OutputSpec, SelectionPolicy } from './mp-003-contract.js'
 import { taskRequestOf, taskView, type TaskRetryPolicy, type TaskView } from './task-policy.js'
@@ -40,6 +41,7 @@ export type FrameJobView = {
     readonly requestPoint: MediaTime
     readonly attachmentsBefore: number
     readonly attachmentCount: number
+    readonly attachments: readonly FrameAttachmentEvidence[]
   }
   readonly source: {
     readonly assetId: string | null
@@ -138,7 +140,8 @@ export function frameJobView(
   const request = taskRequestOf(task.requestJson)
   const { frameContext, requestPoint } = frameJobRequestOf(request)
   const base = taskView(task, outbox)
-  const attachmentCount = frameContext.attachmentsBefore + 1
+  const attachments = request.attachments ?? []
+  const attachmentCount = attachments.length > 0 ? attachments.length : frameContext.attachmentsBefore + 1
   return {
     jobId: base.id,
     intentKey: base.intentKey,
@@ -160,6 +163,7 @@ export function frameJobView(
       requestPoint: { ...requestPoint },
       attachmentsBefore: frameContext.attachmentsBefore,
       attachmentCount,
+      attachments,
     },
     source: sourceView(task, request),
     selection: request.selection,
@@ -179,7 +183,7 @@ export function frameJobView(
       platformAttempts: 'unknown',
       attachments: {
         before: frameContext.attachmentsBefore,
-        attached: 1,
+        attached: attachments.length > 0 ? 1 : 1,
         total: attachmentCount,
         limit: MAX_FRAME_ATTACHMENTS,
       },

@@ -1,4 +1,5 @@
 import { isIdentifier } from './access-policy.js'
+import { parseFrameAttachments, type FrameAttachmentEvidence } from './frame-attachments.js'
 import {
   FRAME_MEDIA_KINDS,
   isSafeFileName,
@@ -32,6 +33,7 @@ const CREATE_KEYS = [
   'output',
   'attachmentsBefore',
 ]
+const CREATE_OPTIONAL = ['attachments']
 const SOURCE_REQUIRED = [
   'versionId',
   'fileName',
@@ -60,6 +62,7 @@ export type ParsedFrameJob = {
   readonly request: TaskRequest
   readonly digest: string
   readonly intentDigest: string
+  readonly attachments?: readonly FrameAttachmentEvidence[]
 }
 
 function invalid(): never {
@@ -205,19 +208,69 @@ function parseFrameContextOf(
   })
 }
 
-export function parseFrameJobInput(input: unknown): ParsedFrameJob {
-  if (!isRecord(input) || !exactKeys(input, CREATE_KEYS)) invalid()
-  if (!isIdentifier(input.intentKey)) invalid()
-  if (!intInRange(input.projectRevision, 1)) invalid()
-  if (!intInRange(input.attachmentsBefore, 0, 1000)) invalid()
+function parseAttachmentsOf(
+  input: Record<string, unknown>,
+  source: TaskRequest['source'],
+  fileName: string,
+  point: MediaTime,
+  options: { readonly display?: { readonly width: number; readonly height: number } },
+): readonly FrameAttachmentEvidence[] | null | undefined {
+  if (input.attachments === undefined) return undefined
+  const display = options.display ?? {
+    width: source.width ?? 1920,
+    height: source.height ?? 1080,
+  }
+  const parsed = parseFrameAttachments(input.attachments, {
+    versionId: source.versionId,
+    fileName,
+    requestPoint: point,
+    sourceWidth: display.width,
+    sourceHeight: display.height,
+  })
+  if (!parsed.ok) return null
+  return parsed.attachments
+}
+
+function parseJobHeader(input: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(input) || !exactKeys(input, CREATE_KEYS, CREATE_OPTIONAL)) return undefined
+  if (!isIdentifier(input.intentKey)) return undefined
+  if (!intInRange(input.projectRevision, 1)) return undefined
+  if (!intInRange(input.attachmentsBefore, 0, 1000)) return undefined
+  return input
+}
+
+function parseJobParts(
+  input: Record<string, unknown>,
+  options: { readonly display?: { readonly width: number; readonly height: number } },
+) {
   const source = parseSource(input.source)
-  if (source === undefined) invalid()
+  if (source === undefined) return undefined
   const frameContext = parseFrameContextOf(input, source.player)
-  if (frameContext === undefined) invalid()
+  if (frameContext === undefined) return undefined
   const selection = parseSelection(input.selection, frameContext.mapping)
-  if (selection === undefined) invalid()
+  if (selection === undefined) return undefined
   const output = parseOutput(input.output)
-  if (output === undefined) invalid()
+  if (output === undefined) return undefined
+  const attachments = parseAttachmentsOf(
+    input,
+    source.taskSource,
+    source.player.fileName,
+    selection.point,
+    options,
+  )
+  if (attachments === null) return undefined
+  return { source, frameContext, selection, output, attachments }
+}
+
+export function parseFrameJobInput(
+  input: unknown,
+  options: { readonly display?: { readonly width: number; readonly height: number } } = {},
+): ParsedFrameJob {
+  const valid = parseJobHeader(input)
+  if (valid === undefined) invalid()
+  const parts = parseJobParts(valid, options)
+  if (parts === undefined) invalid()
+  const { source, frameContext, selection, output, attachments } = parts
   const request: TaskRequest = {
     contractVersion: '0.2.0',
     taskKind: FRAME_TASK_KIND,
@@ -229,13 +282,15 @@ export function parseFrameJobInput(input: unknown): ParsedFrameJob {
     retryPolicy: FRAME_RETRY_POLICY,
     requiresApproval: false,
     frameContext,
+    ...(attachments === undefined ? {} : { attachments }),
   }
   return {
-    intentKey: input.intentKey,
+    intentKey: valid.intentKey as string,
     attachmentsBefore: frameContext.attachmentsBefore,
     request,
     digest: sha256Hex(canonicalJson(request)),
     intentDigest: frameIntentDigest(request),
+    ...(attachments === undefined ? {} : { attachments }),
   }
 }
 

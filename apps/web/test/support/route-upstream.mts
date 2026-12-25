@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
+import { createServer, type IncomingHttpHeaders, type IncomingMessage } from 'node:http'
 
 export type Observation = {
   method?: string
@@ -9,7 +9,32 @@ export type Observation = {
   origin?: string
   userAgent?: string
   lastEventId?: string
+  range?: string
   body: string
+}
+
+function headerOf(headers: IncomingHttpHeaders, name: string): string | undefined {
+  const value = headers[name]
+  return typeof value === 'string' ? value : undefined
+}
+
+function optional(key: keyof Observation, value: string | undefined): Record<string, string> {
+  return value === undefined ? {} : { [key]: value }
+}
+
+function observationOf(request: IncomingMessage, chunks: Buffer[]): Observation {
+  const headers = request.headers
+  return {
+    ...optional('method', request.method),
+    ...optional('url', request.url),
+    ...optional('cookie', headerOf(headers, 'cookie')),
+    ...optional('contentType', headerOf(headers, 'content-type')),
+    ...optional('origin', headerOf(headers, 'origin')),
+    ...optional('userAgent', headerOf(headers, 'user-agent')),
+    ...optional('lastEventId', headerOf(headers, 'last-event-id')),
+    ...optional('range', headerOf(headers, 'range')),
+    body: Buffer.concat(chunks).toString('utf8'),
+  } as Observation
 }
 
 export async function withUpstream(
@@ -25,22 +50,7 @@ export async function withUpstream(
     const chunks: Buffer[] = []
     request.on('data', (chunk: Buffer) => chunks.push(chunk))
     request.on('end', () => {
-      observation = {
-        ...(request.method ? { method: request.method } : {}),
-        ...(request.url ? { url: request.url } : {}),
-        ...(typeof request.headers.cookie === 'string' ? { cookie: request.headers.cookie } : {}),
-        ...(typeof request.headers['content-type'] === 'string'
-          ? { contentType: request.headers['content-type'] }
-          : {}),
-        ...(typeof request.headers.origin === 'string' ? { origin: request.headers.origin } : {}),
-        ...(typeof request.headers['user-agent'] === 'string'
-          ? { userAgent: request.headers['user-agent'] }
-          : {}),
-        ...(typeof request.headers['last-event-id'] === 'string'
-          ? { lastEventId: request.headers['last-event-id'] }
-          : {}),
-        body: Buffer.concat(chunks).toString('utf8'),
-      }
+      observation = observationOf(request, chunks)
       const result = reply(observation)
       response.writeHead(result.status, result.headers ?? { 'Content-Type': 'application/json' })
       response.end(result.body ?? '')

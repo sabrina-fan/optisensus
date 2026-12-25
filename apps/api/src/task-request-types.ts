@@ -1,3 +1,4 @@
+import type { FrameAttachmentEvidence } from './frame-attachments.js'
 import type { TaskFrameContext } from './frame-context.js'
 import type { OutputSpec, SelectionPolicy } from './mp-003-contract.js'
 
@@ -28,6 +29,7 @@ export type TaskRequest = {
   readonly retryPolicy: TaskRetryPolicy
   readonly requiresApproval: boolean
   readonly frameContext?: TaskFrameContext
+  readonly attachments?: readonly FrameAttachmentEvidence[]
 }
 
 export type TaskErrorCode =
@@ -50,6 +52,7 @@ export type TaskErrorCode =
   | 'ATTACHMENT_LIMIT_REACHED'
   | 'PROJECT_REVISION_STALE'
   | 'SOURCE_AUTHORIZATION_INVALID'
+  | 'SOURCE_NOT_READY'
 
 export class TaskError extends Error {
   override readonly name = 'TaskError'
