@@ -35,3 +35,11 @@
 - 未修改 `.env`，未读取或输出任何密钥/令牌值；远端只读脚本无 sudo、无安装、无服务启停、无文件写入，未访问既有服务 HTTP 接口。
 - BASE-008/MP-012 前置均已完成，但 ENG-ENV 仍因主机对应、私网 HTTPS、测试身份、真实 COS 与取帧 11 记录缺口保持 `in-progress`，两条验收项均未勾选。
 - 仅修改两仓工作树，未提交、未推送、未部署、未创建 PR、未派发子线程；远端报告与平台只读报告位于 `evidence/eng-env/`。
+
+## 模型凭据准备（2026-12-24）
+
+- **来源核对。** 通过已连接的 `sunwentong-macbook`（`sunwentong@100.65.124.7`）读取 `heirloom-lite/.env`，仅提取本次所需变量到内存和权限为 `600` 的私有文件，全程未回显、未写入日志或 Git。核对到 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应火山引擎 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。`DOUBAO_REALTIME_ASR_ENABLED=true`。
+- **本机私有配置。** 已创建 Git 忽略的 `/Users/tongchong/Desktop/tc-agent-runtime/.secrets/platform-model.env`（目录 `700`、文件 `600`）。文件保存 `PLATFORM_MODEL_CREDENTIAL_KEY`，以及用于后续经 MP-005 凭据接口初始化的百炼、Agent Plan 配置映射。百炼包含 `QWEN_API_KEY`、`QWEN_BASE_URL` 与 `qwen-plus`；TTS 模型和音色在 `heirloom-lite` 的 `.env` 中为空，暂按其代码默认值记录为可编辑初始化项。Agent Plan 包含 `ARK_API_KEY`、`https://ark.cn-beijing.volces.com/api/plan/v3`、`doubao-seed-2-1-lite-260915`、实时 ASR 地址 `wss://openspeech.bytedance.com/api/v3/plan/sauc/bigmodel_async` 与资源 ID `volc.seedasr.sauc.duration`。具体密钥值不进入文档。
+- **中台服务器配置。** 已核对已确认的 `tc-agent-runtime` 服务器（`ubuntu@124.221.89.232`）没有新中台的 `PLATFORM_MODEL_CREDENTIAL_KEY`，现有 `/data/tc-ai/runtime/config` 属于既有 SCRM 运行实例，全程未修改。新中台独立目录 `/data/tc-ai/platform-api/config/platform.env` 已创建，为 `root:root`、文件 `600`、目录 `700`，仅保存 `PLATFORM_MODEL_CREDENTIAL_KEY`。已通过 SHA-256 校验确认服务器与本机主密钥一致，校验过程不输出密钥值。
+- **待完成。** 新中台 `platform-api` 及其数据库尚未部署，供应商密钥尚未加密写入 `platform.model_credentials`。火山 Agent Plan 实时 ASR 适配器尚未接入，不能据此声称真实 ASR 已可调用。Seedance 直连 API 与腾讯云 COS 凭据待负责人提供后另行配置。
+- **边界。** 本次未执行付费模型调用，未部署或重启现有服务，未修改 SCRM，未提交或推送 Git；`git check-ignore` 确认本机密钥文件被忽略，文档和命令输出均不含密钥值。

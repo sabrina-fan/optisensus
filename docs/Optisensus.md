@@ -1005,7 +1005,9 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:127.0.0.1:4000 tc-agent-ru
 
 ### 模型供应商与真实验收
 
-当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 API。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。所有密钥只从本地环境变量、部署环境变量或密钥管理服务读取，不读取、复制或提交来源项目的密钥。
+当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 API。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
+
+**凭据准备（2026-12-24）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。百炼与 Agent Plan 的初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 同时保存在本机文件和已确认中台服务器的独立配置 `/data/tc-ai/platform-api/config/platform.env`，服务器文件为 `root:root`、`600`，未改动现有 SCRM 配置。新中台数据库尚未部署，实时 ASR 适配器尚未接入，供应商凭据仍需在中台数据库就绪后经 MP-005 凭据接口加密写入 `platform.model_credentials`。Seedance 直连 API 与腾讯云 COS 凭据待负责人提供。
 
 下表中的型号仅供配置和验收参考。百炼的深度、独立人声检测和 OCR 能力待核对，缺项单列并提请确认。真实付费调用在授权的测试环境中单独记录。
 
