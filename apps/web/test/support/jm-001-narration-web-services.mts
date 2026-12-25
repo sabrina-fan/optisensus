@@ -44,6 +44,7 @@ export type NarrationWebServices = NarrationAccounts & {
   apiBase: string
   webBase: string
   assetsBase: string
+  assets: AssetsPlatformStub
   simulator: Mp005Simulator
   mediaSimulator?: Mp003Simulator
   password: string
@@ -259,6 +260,7 @@ export async function startNarrationWebServices(
       apiBase: api.base,
       webBase: web.base,
       assetsBase: assets.url,
+      assets,
       simulator,
       ...(mediaSimulator ? { mediaSimulator } : {}),
       screenshotDir,

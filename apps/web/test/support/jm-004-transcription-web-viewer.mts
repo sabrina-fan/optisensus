@@ -58,6 +58,7 @@ export async function assertNoSecretLeak(
     services.viewerCookie,
     'synthetic-secret-jm-speech',
     'synthetic-secret-jm-vendor-web',
+    'synthetic-secret-jm-seedance',
     'SYNTHETIC_JM_CAPABILITY_SECRET',
     'SYNTHETIC_JM_API_KEY_MARKER',
     'SYNTHETIC_JM_TOKEN_MARKER',
@@ -83,6 +84,7 @@ export async function assertNoSecretLeak(
   for (const forbidden of [
     'synthetic-secret-jm-speech',
     'synthetic-secret-jm-vendor-web',
+    'synthetic-secret-jm-seedance',
     'SYNTHETIC_JM_CAPABILITY_SECRET',
     'SYNTHETIC_JM_API_KEY_MARKER',
     'SYNTHETIC_JM_TOKEN_MARKER',

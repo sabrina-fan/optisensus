@@ -33,6 +33,8 @@ export type ReferenceStorage = {
   setWardrobePreviewUrl: Dispatch<SetStateAction<string | null>>
   copyError: string | null
   setCopyError: Dispatch<SetStateAction<string | null>>
+  reconfirmError: string | null
+  setReconfirmError: Dispatch<SetStateAction<string | null>>
   refreshNonce: number
   previousTaskId: RefObject<string | null>
   refresh: () => void
@@ -49,6 +51,7 @@ export function useReferenceStorage(): ReferenceStorage {
   const [wardrobeLastResult, setWardrobeLastResult] = useState<WardrobeExtractionResult | null>(null)
   const [wardrobePreviewUrl, setWardrobePreviewUrl] = useState<string | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
+  const [reconfirmError, setReconfirmError] = useState<string | null>(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const previousTaskId = useRef<string | null>(null)
   const refresh = useCallback(() => setRefreshNonce((value) => value + 1), [])
@@ -73,6 +76,8 @@ export function useReferenceStorage(): ReferenceStorage {
     setWardrobePreviewUrl,
     copyError,
     setCopyError,
+    reconfirmError,
+    setReconfirmError,
     refreshNonce,
     previousTaskId,
     refresh,

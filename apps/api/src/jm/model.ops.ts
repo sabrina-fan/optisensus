@@ -204,7 +204,7 @@ export async function resolveTaskModel(
   }
 }
 
-function mediaReady(
+export function mediaReady(
   task: JmTaskRecord,
   media: readonly JmTaskMediaRecord[],
 ): { person: JmTaskMediaRecord; voice: JmTaskMediaRecord } {
@@ -219,7 +219,7 @@ function mediaReady(
   return { person, voice }
 }
 
-async function requireAuthorizedLibrary(
+export async function requireAuthorizedLibrary(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -235,7 +235,7 @@ async function requireAuthorizedLibrary(
   })
 }
 
-function availabilityError(profile: ModelCapabilityView): JmError | null {
+export function availabilityError(profile: ModelCapabilityView): JmError | null {
   if (
     profile.authorization.state === 'revoked' ||
     profile.unavailableReason === 'MODEL_AUTHORIZATION_REVOKED'
@@ -252,7 +252,7 @@ function availabilityError(profile: ModelCapabilityView): JmError | null {
   return null
 }
 
-async function requireLiveModel(
+export async function requireLiveModel(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -279,7 +279,7 @@ async function requireLiveModel(
   return profile
 }
 
-async function assertBudgetReadyForGeneration(
+export async function assertBudgetReadyForGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,

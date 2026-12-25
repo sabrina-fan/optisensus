@@ -227,6 +227,7 @@ type NarrationEditorProps = {
   onCalibrate: () => void
   onSaveSegments: () => void
   onSegmentTaskChanged: () => void
+  onGenerationTaskChanged: () => Promise<void> | void
   tour: TourEditorState
   onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
   prompts: JmTaskPrompts | null

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   parseReferenceMutationEnvelope,
+  parseReferenceReconfirmEnvelope,
   parseReferenceStateEnvelope,
   parseWardrobeExtractionEnvelope,
 } from '../lib/jm-reference-parse.ts'
@@ -15,6 +16,8 @@ import {
   parseReferenceTrimDraft,
   referenceAcceptAttribute,
   referenceMutationNotice,
+  referenceReconfirmNotice,
+  referenceReconfirmPendingText,
   referenceRemoveNotice,
   referenceResultSummary,
   wardrobeNotice,
@@ -76,7 +79,7 @@ test('参考变更结果解析：顶层任务版本与状态一致，分段索�
       mutationFixture({
         changed: false,
         task_version: 11,
-        stale_segment_indexes: [],
+        pending_reconfirm_segment_indexes: [],
         unchanged_segment_indexes: [],
       }),
     ),
@@ -91,6 +94,75 @@ test('参考变更结果解析：顶层任务版本与状态一致，分段索�
   assert.equal(parseReferenceMutationEnvelope(mutationFixture({ reference: null })), undefined)
   assert.equal(parseReferenceMutationEnvelope(mutationFixture({ task_version: 0 })), undefined)
   assert.equal(parseReferenceMutationEnvelope(mutationFixture({ first_segment_wardrobe: null })), undefined)
+})
+
+test('参考重新确认解析：更新当前参考状态并保留待确认分段', () => {
+  const state = stateFixture({ task_version: 12, pending_reconfirm_segment_indexes: [1] })
+  const parsed = parseReferenceReconfirmEnvelope(
+    deepFreeze({
+      ...state,
+      changed: true,
+      task_version: 12,
+      confirmed_segment_indexes: [1],
+      unchanged_segment_indexes: [0, 2],
+    }),
+  )
+  assert.ok(parsed)
+  assert.equal(parsed.changed, true)
+  assert.equal(parsed.taskVersion, 12)
+  assert.deepEqual(parsed.confirmedSegmentIndexes, [1])
+  assert.deepEqual(parsed.unchangedSegmentIndexes, [0, 2])
+  assert.deepEqual(parsed.state.pendingReconfirmSegmentIndexes, [1])
+  const unchanged = parseReferenceReconfirmEnvelope(
+    deepFreeze({
+      ...state,
+      changed: false,
+      pending_reconfirm_segment_indexes: [],
+      confirmed_segment_indexes: [],
+      unchanged_segment_indexes: [],
+    }),
+  )
+  assert.ok(unchanged)
+  assert.equal(unchanged.changed, false)
+  assert.deepEqual(unchanged.confirmedSegmentIndexes, [])
+
+  const invalid = [
+    { changed: 'yes' },
+    { confirmed_segment_indexes: [-1] },
+    { unchanged_segment_indexes: [1.5] },
+    { task_version: 0 },
+    { pending_reconfirm_segment_indexes: null },
+    { first_segment_wardrobe: null },
+  ]
+  for (const override of invalid) {
+    assert.equal(
+      parseReferenceReconfirmEnvelope(
+        deepFreeze({
+          ...state,
+          changed: true,
+          task_version: 12,
+          confirmed_segment_indexes: [1],
+          unchanged_segment_indexes: [0, 2],
+          ...override,
+        }),
+      ),
+      undefined,
+      `拒绝非法重新确认响应：${JSON.stringify(override)}`,
+    )
+  }
+})
+
+test('参考重新确认展示文案覆盖待确认与完成状态', () => {
+  assert.equal(referenceReconfirmPendingText([]), '所有未冻结分段均已确认当前参考')
+  assert.equal(referenceReconfirmPendingText([1, 2]), '待重新确认分段：第 2、3 段')
+  assert.equal(
+    referenceReconfirmNotice({ changed: true, taskVersion: 12, confirmedSegmentIndexes: [1, 2] }),
+    '已重新确认受影响分段：第 2、3 段（v12）',
+  )
+  assert.equal(
+    referenceReconfirmNotice({ changed: false, taskVersion: 12, confirmedSegmentIndexes: [] }),
+    '参考确认无需更新（v12）',
+  )
 })
 
 test('参考上传会话解析：保留分片参数与上传授权', () => {

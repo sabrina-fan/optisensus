@@ -111,6 +111,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     shootingMode: 'tripod',
     wardrobe: '',
     tailFrameState: null,
+    generationState: null,
     promptHistory: [],
     budgetRequests: [],
     tourSettings: null,

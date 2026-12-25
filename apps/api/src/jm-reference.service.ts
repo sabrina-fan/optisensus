@@ -19,6 +19,7 @@ import {
   createReferenceUpload as createReferenceUploadOp,
   issueReferenceReadGrant as issueReferenceReadGrantOp,
   readReferences as readReferencesOp,
+  reconfirmReferences as reconfirmReferencesOp,
   removeReference as removeReferenceOp,
 } from './jm/reference.ops.js'
 import { taskView } from './jm/views.js'
@@ -123,6 +124,21 @@ export class JmReferenceService {
         role,
         taskVersion: outcome.task_version as number | undefined,
         stale: outcome.stale_segment_indexes,
+      })
+      return { status: 200, body: { status: 'ok', ...outcome } }
+    })
+  }
+
+  async reconfirmReferences(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+    const action = 'reconfirm_jm_references'
+    return this.access.withProjectScope(route, action, true, async (context, deps) => {
+      const input = parseJm(parseReferenceRemoveBody(body))
+      const outcome = await reconfirmReferencesOp(deps, context, taskId, input)
+      this.access.audit(action, context, {
+        taskId,
+        taskVersion: outcome.task_version as number | undefined,
+        changed: outcome.changed,
+        confirmedSegments: outcome.confirmed_segment_indexes,
       })
       return { status: 200, body: { status: 'ok', ...outcome } }
     })

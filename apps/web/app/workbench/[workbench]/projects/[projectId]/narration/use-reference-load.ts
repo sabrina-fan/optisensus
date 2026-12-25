@@ -22,6 +22,7 @@ function resetReferenceStorage(storage: ReferenceStorage) {
   storage.setWardrobeLastResult(null)
   storage.setWardrobePreviewUrl(null)
   storage.setCopyError(null)
+  storage.setReconfirmError(null)
 }
 
 export function useReferenceLoad(storage: ReferenceStorage, options: ReferenceLoadOptions) {

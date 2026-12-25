@@ -1,4 +1,8 @@
 import type { TourSettings } from './tour/types.ts'
+import type { JmJsonObject } from './json-types.ts'
+import type { JmGenerationState } from './generation-types.ts'
+
+export type { JmJsonObject, JmJsonValue } from './json-types.ts'
 
 export const JM_WORKBENCH = 'jm' as const
 export type JmWorkbench = typeof JM_WORKBENCH
@@ -165,10 +169,6 @@ export type JmAuthorization = {
   validUntil: string | null
 }
 
-export type JmJsonValue = null | boolean | number | string | JmJsonValue[] | { [key: string]: JmJsonValue }
-
-export type JmJsonObject = { [key: string]: JmJsonValue }
-
 export type JmSegment = JmJsonObject
 
 export type JmLibraryStatus = 'active' | 'deleted'
@@ -258,6 +258,7 @@ export type JmTaskRecord = {
   shootingMode: JmShootingMode
   wardrobe: string
   tailFrameState: JmTailFrameState | null
+  generationState: JmGenerationState | null
   promptHistory: JmPromptHistoryEntry[]
   budgetRequests: JmBudgetRequestRecord[]
   libraryId: string | null

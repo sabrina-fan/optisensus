@@ -44,6 +44,7 @@ function sampleTask(overrides: Partial<JmTaskRecord> = {}): JmTaskRecord {
     shootingMode: 'tripod',
     wardrobe: '',
     tailFrameState: null,
+    generationState: null,
     promptHistory: [],
     budgetRequests: [],
     libraryId: 'lib_1',

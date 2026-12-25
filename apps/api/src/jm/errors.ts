@@ -85,6 +85,11 @@ export type JmErrorCode =
   | 'JM_COMPOSITION_MEDIA_INVALID'
   | 'JM_COMPOSITION_FAILED'
   | 'JM_COMPOSITION_ARCHIVE_FAILED'
+  | 'JM_GENERATION_STOPPED'
+  | 'JM_GENERATION_CONFLICT'
+  | 'JM_GENERATION_IN_PROGRESS'
+  | 'JM_GENERATION_NOT_FOUND'
+  | 'JM_GENERATION_REFERENCE_INVALID'
   | 'JM_REFERENCE_ROLE_INVALID'
   | 'JM_REFERENCE_INVALID'
   | 'JM_REFERENCE_NOT_FOUND'
@@ -184,6 +189,11 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_COMPOSITION_MEDIA_INVALID: 422,
   JM_COMPOSITION_FAILED: 502,
   JM_COMPOSITION_ARCHIVE_FAILED: 502,
+  JM_GENERATION_STOPPED: 409,
+  JM_GENERATION_CONFLICT: 409,
+  JM_GENERATION_IN_PROGRESS: 409,
+  JM_GENERATION_NOT_FOUND: 404,
+  JM_GENERATION_REFERENCE_INVALID: 409,
   JM_REFERENCE_ROLE_INVALID: 400,
   JM_REFERENCE_INVALID: 422,
   JM_REFERENCE_NOT_FOUND: 404,
@@ -236,6 +246,8 @@ export type JmStoreConflictReason =
   | 'review_conflict'
   | 'state_conflict'
   | 'composition_conflict'
+  | 'generation_version_conflict'
+  | 'generation_conflict'
   | 'reference_conflict'
   | 'wardrobe_conflict'
 
@@ -274,6 +286,8 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   review_conflict: ['JM_STATE_INCONSISTENT', '片段复核状态异常，请重试'],
   state_conflict: ['JM_STATE_INCONSISTENT', '素材状态异常，请重试'],
   composition_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
+  generation_version_conflict: ['JM_GENERATION_CONFLICT', '片段版本已变化，旧生成结果不能覆盖新版本'],
+  generation_conflict: ['JM_GENERATION_CONFLICT', '生成请求冲突，请刷新后重试'],
   reference_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
   wardrobe_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
 }

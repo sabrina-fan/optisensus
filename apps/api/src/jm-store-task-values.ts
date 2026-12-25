@@ -22,6 +22,7 @@ export function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): R
     shootingMode: input.shootingMode,
     wardrobe: input.wardrobe,
     tailFrameState: jsonOrNull(input.tailFrameState, dbNull),
+    generationState: jsonOrNull(input.generationState ?? null, dbNull),
     promptHistory: [...input.promptHistory],
     budgetRequests: [...input.budgetRequests],
     tourSettings: jsonOrNull(input.tourSettings, dbNull),

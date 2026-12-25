@@ -64,6 +64,17 @@ export class JmReferenceController {
     )
   }
 
+  @Post(`${jmTaskBase}/:taskId/references/reconfirm`)
+  reconfirmReferences(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.references.reconfirmReferences(
+        jmProjectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
   @Post(`${jmTaskBase}/:taskId/references/:role/read-grants`)
   issueReferenceReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>

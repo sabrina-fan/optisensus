@@ -3,6 +3,7 @@
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmShootingMode, JmTask, JmTaskPrompts } from '../../../../../../lib/narration-types.ts'
 import { FinalCompositionPanel } from './FinalCompositionPanel.tsx'
+import { NarrationGenerationPanel } from './NarrationGenerationPanel.tsx'
 import { NarrationPromptsPanel } from './NarrationPromptsPanel.tsx'
 import { SegmentReviewPanel } from './SegmentReviewPanel.tsx'
 import { TranscriptionPanel } from './TranscriptionPanel.tsx'
@@ -17,6 +18,7 @@ type NarrationAuxiliaryPanelsProps = {
   onFieldChange: (field: keyof NarrationForm, value: string) => void
   onTranscriptionSucceeded: () => void
   onSegmentTaskChanged: () => void
+  onGenerationTaskChanged: () => Promise<void> | void
 }
 
 export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
@@ -39,6 +41,14 @@ export function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
         canWrite={props.canWrite}
         busy={props.busy}
         onChanged={props.onSegmentTaskChanged}
+      />
+      <NarrationGenerationPanel
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={props.currentTask}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        onChanged={props.onGenerationTaskChanged}
       />
       <FinalCompositionPanel
         workspaceId={props.workspaceId}

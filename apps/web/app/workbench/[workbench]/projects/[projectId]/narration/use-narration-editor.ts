@@ -62,6 +62,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     generate: () => void
     syncTaskAfterTranscription: () => void
     syncTaskAfterSegment: () => void
+    syncTaskAfterGeneration: () => Promise<void>
     clearDeletedTask: (taskId: string) => void
     syncTaskAfterReference: () => void
     syncTaskAfterCopy: (task: JmTask) => void
@@ -181,6 +182,17 @@ async function syncTaskAfterSegmentAction(context: EditorContext): Promise<void>
   } catch (error) {
     context.setNotice({ tone: 'error', text: errorMessageOf(error) })
   }
+}
+
+async function syncTaskAfterGenerationAction(context: EditorContext): Promise<void> {
+  const taskId = context.currentTask?.id
+  if (!taskId) return
+  await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
+    .then(async (task) => {
+      context.setCurrentTask(task)
+      await context.reloadTasks().catch(() => undefined)
+    })
+    .catch(() => undefined)
 }
 
 async function syncTaskAfterReferenceAction(context: EditorContext): Promise<void> {
@@ -322,6 +334,7 @@ function editorHandlers(context: EditorContext, models: readonly ModelCapability
     generate: () => void generateAction(context),
     syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
+    syncTaskAfterGeneration: () => syncTaskAfterGenerationAction(context),
     clearDeletedTask: (taskId: string) => clearDeletedTaskAction(context, taskId),
     syncTaskAfterReference: () => void syncTaskAfterReferenceAction(context),
     syncTaskAfterCopy: (task: JmTask) => void syncTaskAfterCopyAction(context, task, models),

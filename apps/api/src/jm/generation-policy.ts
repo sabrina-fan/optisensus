@@ -1,0 +1,93 @@
+import { isIdentifier } from '../access-policy.js'
+import { checkAllowed, failure, hasControlCharacter, recordOf, type JmParsed } from './values.js'
+
+const MAX_SAFE = Number.MAX_SAFE_INTEGER
+const MAX_STOP_REASON_LENGTH = 256
+
+function validPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_SAFE
+}
+
+function optionalExpectedVersion(value: unknown): JmParsed<number | undefined> {
+  if (value === undefined) return { ok: true, value: undefined }
+  if (!validPositiveInteger(value)) return failure()
+  return { ok: true, value }
+}
+
+export type GenerationSubmitBodyInput = {
+  segmentIndex: number
+  expectedVersion?: number
+  idempotencyKey: string
+}
+
+export function parseGenerationSubmitBody(body: unknown): JmParsed<GenerationSubmitBodyInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['segmentIndex', 'expectedVersion', 'idempotencyKey'])
+  if (!shape.ok) return failure(shape.tampered)
+  if (!validPositiveInteger(record.segmentIndex)) return failure()
+  if (!isIdentifier(record.idempotencyKey)) return failure()
+  const expectedVersion = optionalExpectedVersion(record.expectedVersion)
+  if (!expectedVersion.ok) return expectedVersion
+  return {
+    ok: true,
+    value: {
+      segmentIndex: record.segmentIndex,
+      idempotencyKey: record.idempotencyKey,
+      ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
+    },
+  }
+}
+
+export type GenerationRefreshBodyInput = {
+  attemptId?: string
+  expectedVersion?: number
+}
+
+export function parseGenerationRefreshBody(body: unknown): JmParsed<GenerationRefreshBodyInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['attemptId', 'expectedVersion'])
+  if (!shape.ok) return failure(shape.tampered)
+  if (record.attemptId !== undefined && !isIdentifier(record.attemptId)) return failure()
+  const expectedVersion = optionalExpectedVersion(record.expectedVersion)
+  if (!expectedVersion.ok) return expectedVersion
+  return {
+    ok: true,
+    value: {
+      ...(record.attemptId === undefined ? {} : { attemptId: record.attemptId }),
+      ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
+    },
+  }
+}
+
+export type GenerationStopBodyInput = {
+  reason?: string
+  expectedVersion?: number
+}
+
+function parseStopReason(value: unknown): JmParsed<string | undefined> {
+  if (value === undefined) return { ok: true, value: undefined }
+  if (typeof value !== 'string' || hasControlCharacter(value)) return failure()
+  const trimmed = value.trim()
+  if (trimmed.length === 0 || trimmed.length > MAX_STOP_REASON_LENGTH) return failure()
+  return { ok: true, value: trimmed }
+}
+
+export function parseGenerationStopBody(body: unknown): JmParsed<GenerationStopBodyInput> {
+  const record = recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['reason', 'expectedVersion'])
+  if (!shape.ok) return failure(shape.tampered)
+  const reason = parseStopReason(record.reason)
+  if (!reason.ok) return reason
+  const expectedVersion = optionalExpectedVersion(record.expectedVersion)
+  if (!expectedVersion.ok) return expectedVersion
+  return {
+    ok: true,
+    value: {
+      ...(reason.value === undefined ? {} : { reason: reason.value }),
+      ...(expectedVersion.value === undefined ? {} : { expectedVersion: expectedVersion.value }),
+    },
+  }
+}

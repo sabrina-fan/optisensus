@@ -73,13 +73,16 @@ function boundDependency(
   previous: Record<string, unknown>,
   context: ReferenceChangeContext,
 ): Record<string, unknown> {
-  return {
+  const next: Record<string, unknown> = {
     ...previous,
     revision: context.nextRevision ?? 1,
     platform_version_id: context.platformVersionId ?? null,
     stale: false,
     bound_at: context.now,
   }
+  delete next.stale_reason
+  delete next.stale_at
+  return next
 }
 
 function replacedDependency(

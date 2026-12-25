@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { isRecord, validBoundedInt } from './mp-005-simulator-shared.mts'
 import { sha256 } from './mp-005-simulator-params.mts'
 import { seedancePixelSize, validateSeedanceGeneration } from './mp-005-simulator-seedance.mts'
@@ -184,6 +185,64 @@ function failedOutcome(): SimModeOutcome {
 
 type Artifact = Record<string, unknown>
 
+export const JM_GENERATED_AUDIO_SECONDS = 2.4
+const JM_GENERATED_SAMPLE_RATE = 16000
+
+function jmGeneratedFrequency(platformVersionId: string): number {
+  const digest = sha256(`jm-frequency:${platformVersionId}`)
+  return 180 + (Number.parseInt(digest.slice(0, 4), 16) % 260)
+}
+
+function jmWav(frequency: number, seconds: number, rate = JM_GENERATED_SAMPLE_RATE): Buffer {
+  const samples = Math.round(rate * seconds)
+  const data = Buffer.alloc(samples * 2)
+  for (let index = 0; index < samples; index += 1) {
+    const envelope = 0.8 + 0.2 * Math.sin((2 * Math.PI * 2.5 * index) / rate)
+    const sample = Math.sin((2 * Math.PI * frequency * index) / rate) * 0.35 * envelope
+    data.writeInt16LE(Math.round(sample * 32767), index * 2)
+  }
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0, 'ascii')
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVE', 8, 'ascii')
+  header.write('fmt ', 12, 'ascii')
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36, 'ascii')
+  header.writeUInt32LE(data.length, 40)
+  return Buffer.concat([header, data])
+}
+
+/** Deterministic synthetic WAV bytes for a `jm-generated` simulator artifact; matching digest/byteSize. */
+export function jmGeneratedBytes(platformVersionId: string): Buffer {
+  return jmWav(jmGeneratedFrequency(platformVersionId), JM_GENERATED_AUDIO_SECONDS)
+}
+
+function jmGeneratedArtifact(
+  index: number,
+  platformVersionId: string,
+  mediaType: string,
+  width: number,
+  height: number,
+): Artifact {
+  const bytes = jmGeneratedBytes(platformVersionId)
+  return {
+    index,
+    platformVersionId,
+    digest: createHash('sha256').update(bytes).digest('hex'),
+    mediaType,
+    byteSize: bytes.length,
+    width,
+    height,
+    ...(mediaType === 'video/mp4' ? { durationMs: JM_GENERATED_AUDIO_SECONDS * 1000 } : {}),
+  }
+}
+
 function baseArtifacts(
   generation: Record<string, unknown>,
   modelId: string,
@@ -197,9 +256,13 @@ function baseArtifacts(
   const durationSec = typeof parameters.durationSec === 'number' ? parameters.durationSec : 5
   return Array.from({ length: count }, (_, index) => {
     const digest = sha256({ modelId, generation, parameters, index })
+    const platformVersionId = `av_sim_${digest.slice(0, 24)}`
+    if (modelId.includes('jm-generated')) {
+      return jmGeneratedArtifact(index, platformVersionId, mediaType, size.width, size.height)
+    }
     return {
       index,
-      platformVersionId: `av_sim_${digest.slice(0, 24)}`,
+      platformVersionId,
       digest,
       mediaType,
       byteSize: 5000 + index * 11,

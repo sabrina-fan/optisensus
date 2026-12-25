@@ -292,3 +292,17 @@ export function promptHistoryReasonLabel(reason: string): string {
   if (reason === 'reset') return '恢复自动提示词'
   return reason
 }
+
+export function referenceReconfirmPendingText(staleSegmentIndexes: readonly number[]): string {
+  if (staleSegmentIndexes.length === 0) return '所有未冻结分段均已确认当前参考'
+  return `待重新确认分段：${formatSegmentNumbers(staleSegmentIndexes)}`
+}
+
+export function referenceReconfirmNotice(result: {
+  changed: boolean
+  taskVersion: number
+  confirmedSegmentIndexes: readonly number[]
+}): string {
+  if (!result.changed) return `参考确认无需更新（v${result.taskVersion}）`
+  return `已重新确认受影响分段：${formatSegmentNumbers(result.confirmedSegmentIndexes)}（v${result.taskVersion}）`
+}

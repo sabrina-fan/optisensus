@@ -1,5 +1,6 @@
 export {
   parseReferenceMutationEnvelope,
+  parseReferenceReconfirmEnvelope,
   parseReferenceStateEnvelope,
   parseReferenceUploadEnvelope,
 } from './jm-reference-parse-envelopes.ts'

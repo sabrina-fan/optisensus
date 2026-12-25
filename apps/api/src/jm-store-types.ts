@@ -65,6 +65,8 @@ import type {
   JmRestoreSegmentVersionStoreInput,
 } from './jm-store-segment-input-types.js'
 import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
+import type { JmGenerationState } from './jm/generation-types.js'
+import type { JmTaskGenerationTx } from './jm-store-generation-types.js'
 import type { JmRecycleStore } from './jm-store-recycle-contract.js'
 export type {
   JmCreatePaceMeasurementStoreInput,
@@ -169,6 +171,7 @@ export type JmCreateTaskStoreInput = {
   shootingMode: JmShootingMode
   wardrobe: string
   tailFrameState: JmTailFrameState | null
+  generationState?: JmGenerationState | null
   promptHistory: JmPromptHistoryEntry[]
   budgetRequests: JmBudgetRequestRecord[]
   modelProfileKey: string | null
@@ -312,6 +315,11 @@ export type JmStore = JmRecycleStore & {
     scope: JmProjectScope,
     fn: (tx: JmTaskBudgetTx) => Promise<T>,
   ): Promise<T>
+  withTaskGenerationLock<T>(
+    taskId: string,
+    scope: JmProjectScope,
+    fn: (tx: JmTaskGenerationTx) => Promise<T>,
+  ): Promise<T>
   applyPaceCalibration(
     input: JmCalibrateTaskStoreInput,
   ): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }>
@@ -334,11 +342,7 @@ export type JmStore = JmRecycleStore & {
   completeTranscription(
     input: JmCompleteTranscriptionStoreInput,
   ): Promise<{ task: JmTaskRecord; transcription: JmTranscriptionRecord }>
-  segmentUploadById(
-    uploadId: string,
-    taskId: string,
-    scope: JmProjectScope,
-  ): Promise<JmSegmentUploadRecord | null>
+  segmentUploadById(id: string, taskId: string, scope: JmProjectScope): Promise<JmSegmentUploadRecord | null>
   createSegmentUpload(input: JmCreateSegmentUploadStoreInput): Promise<JmSegmentUploadRecord>
   completeSegmentUpload(input: JmCompleteSegmentUploadStoreInput): Promise<{
     task: JmTaskRecord

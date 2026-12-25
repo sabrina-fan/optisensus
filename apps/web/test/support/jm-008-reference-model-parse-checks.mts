@@ -195,6 +195,7 @@ export function assertParsedReferenceState(parsed: ReferenceState): void {
   assertPersonReference(parsed.references.person)
   assert.equal(parsed.references.product, null)
   assert.equal(parsed.references.wardrobe?.processed.kind, 'image')
+  assert.deepEqual(parsed.pendingReconfirmSegmentIndexes, [])
   assertWardrobeState(parsed)
   assertAppearanceCopyState(parsed)
 }
@@ -205,6 +206,19 @@ export function assertRejectsInvalidStateBase(): void {
   assert.equal(parseReferenceStateEnvelope(stateFixture({ task_id: '' })), undefined)
   assert.equal(parseReferenceStateEnvelope(stateFixture({ task_version: 0 })), undefined)
   assert.equal(parseReferenceStateEnvelope(stateFixture({ references: null })), undefined)
+  assert.equal(
+    parseReferenceStateEnvelope(stateFixture({ pending_reconfirm_segment_indexes: [-1] })),
+    undefined,
+  )
+  assert.equal(
+    parseReferenceStateEnvelope(
+      stateFixture({
+        pending_reconfirm_segment_indexes: [1],
+        references: { person: referenceFixture({ role: 'voice' }) },
+      }),
+    ),
+    undefined,
+  )
 }
 
 export function assertRejectsInvalidNestedState(): void {

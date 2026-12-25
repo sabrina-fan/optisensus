@@ -32,6 +32,7 @@ import { ObservabilityController } from './observability.controller.js'
 import { JmController } from './jm.controller.js'
 import { JmBudgetController } from './jm-budget.controller.js'
 import { JmFinalCompositionController } from './jm-final-composition.controller.js'
+import { JM_GENERATION_CONTROLLERS } from './jm-generation-registration.js'
 import { JmReferenceController } from './jm-reference.controller.js'
 import { JmSegmentReviewController } from './jm-segment-review.controller.js'
 import { WorkflowController } from './workflows/workflow.controller.js'
@@ -86,6 +87,7 @@ export const APP_CONTROLLERS = [
   JmController,
   JmBudgetController,
   JmFinalCompositionController,
+  ...JM_GENERATION_CONTROLLERS,
   JmReferenceController,
   JmSegmentReviewController,
   WorkflowController,
