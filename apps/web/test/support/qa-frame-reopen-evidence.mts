@@ -25,7 +25,7 @@ export type QaFrameArtifacts = {
   readonly failed: { readonly jobId: string; readonly assetId: string; readonly versionId: string }
 }
 
-function redact(value: unknown): unknown {
+export function redact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redact)
   if (value === null || typeof value !== 'object') return value
   const output: Record<string, unknown> = {}
