@@ -15,6 +15,7 @@ import type {
 } from './remake-http-harness-types.mts'
 import { frameSubmissions, probeRequests } from './remake-http-flow-helpers.mts'
 import type { UploadedAsset } from './assets-http-flow.mts'
+import { createApiClient } from './identity-http-client.mts'
 
 type CoreReferenceInput = {
   uploaded: UploadedAsset
@@ -160,7 +161,7 @@ function verifyCoreFrameSubmission(h: RemakeHarness, sc: RemakeScenario, input: 
   assert.match(String(readGrant.url), /^https:\/\//u)
   assert.equal(transfer.writeGrant.contentType, 'image/png')
   assert.equal(transfer.writeGrant.maxBytes, 32 * 1024 * 1024)
-  assert.match(String(transfer.writeGrant.url), /^https:\/\//u)
+  assert.match(String(transfer.writeGrant.url), /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//u)
   const context = submission.context as Record<string, unknown>
   assert.equal(context.clientId, 'client-synthetic')
   assert.equal(context.environment, 'test')
@@ -202,11 +203,24 @@ async function verifyCoreReadyFrame(
   assert.deepEqual(basis.actual, { pts: 30000, timeBaseNumerator: 1, timeBaseDenominator: 90000 })
   assert.equal(basis.actualSeconds, '1/3')
   assert.equal(basis.output.contentType, 'image/png')
-  assert.equal(basis.output.objectVersion, `out-${executionId}`)
+  assert.match(basis.output.objectVersion, /^av_/u)
+  assert.ok(
+    h.platform.requests.some(
+      (entry) =>
+        entry.method === 'POST' && /^\/v1\/storage\/write-grants\/[^/]+\/complete$/u.test(entry.pathname),
+    ),
+  )
   assert.equal(basis.output.width, 1920)
   assert.equal(basis.output.height, 1080)
   assert.equal(basis.output.byteSize, 128)
   assert.match(basis.output.sha256, /^[0-9a-f]{64}$/u)
+  const taskPath = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/projects/${sc.project.id}/tasks/${encodeURIComponent(pending.taskId)}`
+  const taskResponse = await createApiClient(h.base).request(taskPath, {
+    cookie: sc.group.account.cookie,
+  })
+  assert.equal(taskResponse.status, 200, taskResponse.text)
+  const task = (taskResponse.body as { task?: { output?: { objectVersion?: string } } }).task
+  assert.equal(task?.output?.objectVersion, basis.output.objectVersion)
   return ready
 }
 

@@ -23,7 +23,10 @@ async function provisionHarnessSpace(adminUrl: string): Promise<TestSpace> {
 }
 
 export async function startRemakeHarness(): Promise<RemakeHarness> {
-  const simulator = await startMp003Simulator()
+  const simulator = await startMp003Simulator({
+    allowLoopbackHttpGrants: true,
+    frameOutputMode: 'write-grant',
+  })
   const platform = await startAssetsPlatformStub({
     ...identityConfig,
     environment: 'test',

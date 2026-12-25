@@ -8,6 +8,7 @@ import { IdentityService } from './identity.service.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { createRemakeFrame, syncFrame } from './remake-frame.js'
 import { importRemakeReference } from './remake-import.js'
+import { remakeFrameOutputVerifier } from './remake-output.js'
 import { createRemakeRuntime, type RemakeRuntime } from './remake-runtime.js'
 import { frameView, referenceView, scopeOf } from './remake-views.js'
 import { TaskService, type TaskRoute } from './task.service.js'
@@ -114,7 +115,14 @@ export class RemakeService {
       return { status: 200, body: { status: 'ok', frame: frameView(frame) } }
     }
     const probe = this.runtime.lockedProbe(action, context, reference)
-    const reconciled = await this.runtime.tasks.reconcileTask(route, frame.taskId)
+    const reconciled = await this.runtime.tasks.reconcileTask(route, frame.taskId, {
+      verifyOutput: remakeFrameOutputVerifier({
+        context,
+        reference,
+        probe,
+        frame,
+      }),
+    })
     const snapshot = this.runtime.taskSnapshot(reconciled, 200, action, context)
     const synced = await syncFrame(this.runtime, {
       action,

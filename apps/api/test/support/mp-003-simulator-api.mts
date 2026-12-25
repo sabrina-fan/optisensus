@@ -51,7 +51,17 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
   if (isTerminalStatus(execution.status)) return viewOf(execution)
-  return settleSuccess(state, execution, output ?? synthesizeOutput(execution))
+  if (output === undefined) {
+    return settleSuccess(state, execution, execution.preparedOutput ?? synthesizeOutput(execution))
+  }
+  const preparedVersion = execution.preparedOutput?.objectVersion
+  const settled =
+    !Object.hasOwn(output, 'objectVersion') &&
+    isRecord(execution.preparedOutput) &&
+    typeof preparedVersion === 'string'
+      ? { ...output, objectVersion: preparedVersion }
+      : output
+  return settleSuccess(state, execution, settled)
 }
 
 function failExecution(state: SimulatorState, executionId: string, code: string, retryable = false): void {

@@ -119,8 +119,17 @@ export class TaskService {
     return taskView(task, await store.listOutbox(task.id))
   }
 
-  private runtimeOf(store: TaskStore, scope: TaskScope): TaskRuntime {
-    return { store, scope, gateway: new TaskMediaGateway(this.identity, this.observability) }
+  private runtimeOf(
+    store: TaskStore,
+    scope: TaskScope,
+    verifyOutput?: TaskRuntime['verifyOutput'],
+  ): TaskRuntime {
+    return {
+      store,
+      scope,
+      gateway: new TaskMediaGateway(this.identity, this.observability),
+      ...(verifyOutput === undefined ? {} : { verifyOutput }),
+    }
   }
 
   private taskSummary(task: TaskRecord): Record<string, unknown> {
@@ -294,11 +303,15 @@ export class TaskService {
     })
   }
 
-  reconcileTask(route: TaskRoute, taskId: string): Promise<AccessResult> {
+  reconcileTask(
+    route: TaskRoute,
+    taskId: string,
+    options: { readonly verifyOutput?: TaskRuntime['verifyOutput'] } = {},
+  ): Promise<AccessResult> {
     return this.withScope(route, 'reconcile_task', true, async (context, store) => {
       const started = Date.now()
       const task = await requireTask(store, context.scope, taskId)
-      await reconcileInternal(this.runtimeOf(store, context.scope), task.id)
+      await reconcileInternal(this.runtimeOf(store, context.scope, options.verifyOutput), task.id)
       const updated = await requireTask(store, context.scope, task.id)
       await this.recordTaskAudit(context, 'reconcile_task', updated, {
         durationMs: Date.now() - started,

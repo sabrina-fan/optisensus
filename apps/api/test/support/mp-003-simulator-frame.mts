@@ -4,6 +4,15 @@ import { markFailed, settleSuccess, synthesizeOutput } from './mp-003-simulator-
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { FrameFixture, Row, SimulatedExecution } from './mp-003-simulator-types.mts'
 
+function isRecord(value: unknown): value is Row {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function syntheticFrameBytes(executionId: string, idempotencyKey: string): Buffer {
+  const seed = createHash('sha256').update(`${executionId}:${idempotencyKey}`).digest()
+  return Buffer.concat([seed, seed, seed, seed])
+}
+
 function frameRequestOf(execution: SimulatedExecution): FrameRequestV2 | undefined {
   const request = execution.request
   return request.operation === 'media.frame' ? request : undefined
@@ -34,6 +43,26 @@ function fixtureBoundaryTime(
   return { pts: probe?.firstPts ?? 0, timeBaseNumerator, timeBaseDenominator }
 }
 
+function requestActual(
+  state: SimulatorState,
+  execution: SimulatedExecution,
+  request: FrameRequestV2,
+): MediaTime {
+  if (request.selection.strategy === 'timestamp') return request.selection.point
+  return fixtureBoundaryTime(state, execution, request)
+}
+
+function requestSize(
+  state: SimulatorState,
+  execution: SimulatedExecution,
+): { width: number; height: number } {
+  const probe = state.probes.get(execution.assetVersionId)
+  return {
+    width: probe?.width ?? 1920,
+    height: probe?.height ?? 1080,
+  }
+}
+
 function fixtureActual(
   state: SimulatorState,
   execution: SimulatedExecution,
@@ -43,6 +72,60 @@ function fixtureActual(
   if (fixture.actual !== undefined) return fixture.actual
   if (request.selection.strategy === 'timestamp') return request.selection.point
   return fixtureBoundaryTime(state, execution, request)
+}
+
+async function putFrameBytes(
+  request: FrameRequestV2,
+  bytes: Buffer,
+): Promise<{ writeId: string; byteSize: number; sha256: string } | undefined> {
+  try {
+    const response = await fetch(request.transfer.writeGrant.url, {
+      method: 'PUT',
+      headers: { 'Content-Type': request.transfer.writeGrant.contentType },
+      body: bytes as unknown as BodyInit,
+    })
+    if (!response.ok) return undefined
+    const payload: unknown = await response.json()
+    if (
+      !isRecord(payload) ||
+      typeof payload.writeId !== 'string' ||
+      payload.writeId.length === 0 ||
+      typeof payload.byteSize !== 'number' ||
+      typeof payload.sha256 !== 'string' ||
+      payload.sha256.length === 0
+    ) {
+      return undefined
+    }
+    return {
+      writeId: payload.writeId,
+      byteSize: payload.byteSize,
+      sha256: payload.sha256,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+async function prepareFrameOutput(
+  state: SimulatorState,
+  execution: SimulatedExecution,
+  request: FrameRequestV2,
+): Promise<void> {
+  if (state.frameOutputMode !== 'write-grant') return
+  const bytes = syntheticFrameBytes(execution.executionId, request.idempotencyKey)
+  const uploaded = await putFrameBytes(request, bytes)
+  if (uploaded === undefined) return
+  const size = requestSize(state, execution)
+  execution.preparedOutput = {
+    byteSize: uploaded.byteSize,
+    sha256: uploaded.sha256,
+    contentType: request.transfer.writeGrant.contentType,
+    actual: requestActual(state, execution, request),
+    sourceObjectVersion: request.transfer.readGrants[0].objectVersion,
+    objectVersion: uploaded.writeId,
+    width: size.width,
+    height: size.height,
+  }
 }
 
 function fixtureSize(
@@ -104,7 +187,10 @@ export async function applyFrameFixture(state: SimulatorState, execution: Simula
   const request = frameRequestOf(execution)
   if (request === undefined) return
   const fixture = state.frameFixtures.get(execution.assetVersionId)
-  if (fixture === undefined) return
+  if (fixture === undefined) {
+    await prepareFrameOutput(state, execution, request)
+    return
+  }
   if (fixture.fail !== undefined) {
     const fail = fixture.fail
     delete fixture.fail
@@ -122,7 +208,9 @@ export async function completeUploadedFrame(
   const request = frameRequestOf(execution)
   if (request === undefined) return undefined
   const fixture = state.frameFixtures.get(execution.assetVersionId)
-  if (fixture === undefined) return settleSuccess(state, execution, synthesizeOutput(execution))
+  if (fixture === undefined) {
+    return settleSuccess(state, execution, execution.preparedOutput ?? synthesizeOutput(execution))
+  }
   if (fixture.fail !== undefined) {
     const fail = fixture.fail
     delete fixture.fail

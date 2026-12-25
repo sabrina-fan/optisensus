@@ -38,6 +38,7 @@ export type SimulatedExecution = {
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   progress: number
   output?: Row
+  preparedOutput?: Row
   error?: { code: string; traceId: string; retryable: boolean }
   cancelRequested: boolean
   authorizationExpiresAt: string
@@ -78,6 +79,7 @@ export type TranscodeFixture = {
 
 export type Mp003SimulatorOptions = {
   allowLoopbackHttpGrants?: boolean
+  frameOutputMode?: 'synthetic' | 'write-grant'
 }
 
 export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)

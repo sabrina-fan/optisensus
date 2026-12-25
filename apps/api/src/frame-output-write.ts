@@ -8,6 +8,11 @@ import type { TaskRecord } from './task-records.js'
 
 type WriteDeps = { readonly platform: PlatformAssetsClient }
 
+export type OutputWriteCaller = {
+  readonly ownerNamespace: string
+  readonly actorId: string
+}
+
 function failure(code: OutputFailureCode, detail?: Record<string, unknown>): TerminalOutputDecision {
   return {
     ok: false,
@@ -27,7 +32,7 @@ export type ResolvedOutput =
 
 async function completeOutputWrite(
   deps: WriteDeps,
-  caller: { ownerNamespace: string; actorId: string },
+  caller: OutputWriteCaller,
   output: Record<string, unknown>,
   objectVersion: string,
   fileName: string,
@@ -54,14 +59,13 @@ async function completeOutputWrite(
   }
 }
 
-export async function resolveOutputObject(
+export async function resolveOutputVersion(
   deps: WriteDeps,
-  task: TaskRecord,
+  caller: OutputWriteCaller,
   output: Record<string, unknown>,
   objectVersion: string,
   fileName: string,
 ): Promise<ResolvedOutput> {
-  const caller = { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId }
   try {
     const version = await deps.platform.getVersion(caller, objectVersion)
     return { ok: true, output, version }
@@ -69,4 +73,20 @@ export async function resolveOutputObject(
     if (!(error instanceof AccessError)) throw error
   }
   return completeOutputWrite(deps, caller, output, objectVersion, fileName)
+}
+
+export async function resolveOutputObject(
+  deps: WriteDeps,
+  task: TaskRecord,
+  output: Record<string, unknown>,
+  objectVersion: string,
+  fileName: string,
+): Promise<ResolvedOutput> {
+  return resolveOutputVersion(
+    deps,
+    { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId },
+    output,
+    objectVersion,
+    fileName,
+  )
 }

@@ -6,6 +6,7 @@ import type {
   RemakeReferenceView,
   RemakeScenario,
 } from './remake-http-harness-types.mts'
+import { syntheticFrameBytes } from './mp-003-simulator-frame.mts'
 import { referenceOf } from './remake-http-harness-assertions.mts'
 
 export function probeRequests(h: RemakeHarness) {
@@ -25,13 +26,13 @@ export function frameOutput(
   const selection = frame.selection as {
     point: { pts: number; timeBaseNumerator: number; timeBaseDenominator: number }
   }
+  const bytes = syntheticFrameBytes(frame.executionId ?? '', frame.intentKey)
   const output: Record<string, unknown> = {
-    byteSize: 128,
-    sha256: createHash('sha256').update(`${frame.executionId}:${frame.intentKey}`).digest('hex'),
+    byteSize: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
     contentType: 'image/png',
     actual: selection.point,
     sourceObjectVersion: sourceVersionId,
-    objectVersion: `out-${frame.executionId}`,
     width: 1920,
     height: 1080,
     ...overrides,

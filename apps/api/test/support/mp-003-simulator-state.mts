@@ -21,6 +21,7 @@ export type SimulatorState = {
   readonly transcodeFixtures: Map<string, TranscodeFixture>
   readonly frameFixtures: Map<string, FrameFixture>
   readonly allowLoopbackHttpGrants: boolean
+  readonly frameOutputMode: 'synthetic' | 'write-grant'
   probeOverride?: SimulatorProbeOverride
   eventSeq: number
   usageDetailDelayMs: number
@@ -50,6 +51,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
     transcodeFixtures: new Map(),
     frameFixtures: new Map(),
     allowLoopbackHttpGrants: options.allowLoopbackHttpGrants === true,
+    frameOutputMode: options.frameOutputMode ?? 'synthetic',
     eventSeq: 0,
     usageDetailDelayMs: 0,
     reverseEvents: false,

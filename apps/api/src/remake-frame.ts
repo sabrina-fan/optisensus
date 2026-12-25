@@ -8,9 +8,8 @@ import {
   REMAKE_OUTPUT_CONTENT_TYPE,
   mapRemakeTime,
   parseRemakeFrameBody,
-  validateRemakeOutput,
-  type RemakeOutputResult,
 } from './remake-domain.js'
+import { checkedFrameOutput, remakeFrameOutputVerifier } from './remake-output.js'
 import type { RemakeRoute, RemakeRuntime } from './remake-runtime.js'
 import { verifyLockedSource } from './remake-source.js'
 import type {
@@ -66,21 +65,6 @@ function framePatch(input: SyncFrameInput, overrides: FramePatchOverrides): Rema
   }
 }
 
-function checkedFrameOutput(input: SyncFrameInput): RemakeOutputResult {
-  const mapped = mapRemakeTime(input.probe, input.frame.requestedTime)
-  if (!mapped.ok) return { ok: false, reason: mapped.code.toLowerCase() }
-  return validateRemakeOutput(input.snapshot.output, {
-    source: {
-      sourceVersionId: input.reference.sourceVersionId,
-      sourceObjectVersion: input.reference.sourceObjectVersion,
-      sourceSha256: input.reference.sha256,
-      sourceByteSize: input.reference.byteSize,
-      probe: input.probe,
-    },
-    mapping: mapped.mapping,
-  })
-}
-
 async function applyFramePatch(
   runtime: RemakeRuntime,
   input: SyncFrameInput,
@@ -124,7 +108,7 @@ async function syncSucceededFrame(
   input: SyncFrameInput,
   now: Date,
 ): Promise<RemakeFrameRecord> {
-  const checked = checkedFrameOutput(input)
+  const checked = await checkedFrameOutput(input)
   if (checked.ok) {
     const patch = framePatch(input, {
       status: 'ready',
@@ -316,7 +300,14 @@ async function syncCreatedFrame(
   command: FrameCommand,
   frame: RemakeFrameRecord,
 ): Promise<AccessResult> {
-  const reconciled = await runtime.tasks.reconcileTask(route, frame.taskId)
+  const reconciled = await runtime.tasks.reconcileTask(route, frame.taskId, {
+    verifyOutput: remakeFrameOutputVerifier({
+      context: command.context,
+      reference: command.reference,
+      probe: command.probe,
+      frame,
+    }),
+  })
   const snapshot = runtime.taskSnapshot(reconciled, 200, command.action, command.context)
   const synced = await syncFrame(runtime, {
     action: command.action,
