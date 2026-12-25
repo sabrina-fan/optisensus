@@ -107,6 +107,7 @@ export type SimSpeechState = {
   sequence: number
   extra: Record<string, unknown> | undefined
   scenario: SimSpeechScenario | undefined
+  synthesisAudio: Record<string, unknown> | undefined
   readonly analyses: Map<string, SimAnalysisRecord>
   readonly analysisIdempotency: Map<string, string>
   analysisSequence: number

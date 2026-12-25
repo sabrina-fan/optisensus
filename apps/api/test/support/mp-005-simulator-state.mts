@@ -28,6 +28,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
       sequence: 0,
       extra: undefined,
       scenario: undefined,
+      synthesisAudio: undefined,
       analyses: new Map(),
       analysisIdempotency: new Map(),
       analysisSequence: 0,

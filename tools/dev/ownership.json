@@ -713,6 +713,27 @@
       "table": "project_edit_approval_events",
       "model": "projectEditApprovalEvent",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "popost_projects",
+      "model": "popostProject",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "popost_versions",
+      "model": "popostVersion",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "popost_renders",
+      "model": "popostRender",
+      "role": "project_app"
     }
   ],
   "sources": {
@@ -738,7 +759,8 @@
       "apps/api/src/script-pairing-store.ts",
       "apps/api/src/manuscript-store.ts",
       "apps/api/src/script-video/store.ts",
-      "apps/api/src/edit-approval-store.ts"
+      "apps/api/src/edit-approval-store.ts",
+      "apps/api/src/popost/store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -832,7 +854,8 @@
       "infrastructure/database/src/fixture-canvas-assistant.mts",
       "infrastructure/database/src/fixture-script-video.mts",
       "infrastructure/database/src/fixture-edit-approval.mts",
-      "infrastructure/database/src/fixture-workspace.mts"
+      "infrastructure/database/src/fixture-workspace.mts",
+      "infrastructure/database/src/fixture-popost.mts"
     ],
     "test": [
       "infrastructure/database/support/",

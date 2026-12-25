@@ -167,6 +167,7 @@ export function speechSynthesisView(
       sampleRate: 24000,
       channels: 1,
       codec: 'pcm_s16le',
+      ...state.synthesisAudio,
     },
     metering: {
       characters: record.characters,

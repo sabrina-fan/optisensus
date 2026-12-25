@@ -1,0 +1,261 @@
+import type { Dispatch, SetStateAction } from 'react'
+import {
+  createPopostDownloadGrant,
+  createPopostProject,
+  createPopostRender,
+  fetchPlaybackBlob,
+  fetchPopostDetail,
+  fetchPopostProjects,
+  parseErrorText,
+  retryPopostRender,
+  updatePopostProject,
+} from '../../../../../../lib/popost-client.ts'
+import {
+  createInputOf,
+  draftOfDetail,
+  formatBytes,
+  manifestFacts,
+  patchInputOf,
+  requestKeyOf,
+  shortDigest,
+} from '../../../../../../lib/popost-model.ts'
+import type {
+  PopostEngineId,
+  PopostRender,
+  PopostScene,
+  PopostSpec,
+  PopostVoice,
+} from '../../../../../../lib/popost-types.ts'
+import { latestInspectable, mergedRender, type PopostWorkspaceState } from './popost-workspace-state.ts'
+
+export type PopostWorkspaceCore = {
+  base: string
+  state: PopostWorkspaceState
+  stateRef: { current: PopostWorkspaceState }
+  setState: Dispatch<SetStateAction<PopostWorkspaceState>>
+  createKey: { current: string }
+  previewUrlRef: { current: string | null }
+  run: (label: string, task: () => Promise<string>) => Promise<boolean>
+}
+
+async function openProjectAction(core: PopostWorkspaceCore, popostId: string): Promise<void> {
+  core.setState((current) => ({
+    ...current,
+    detail: null,
+    previewUrl: null,
+    previewRenderId: null,
+    inspectRenderId: null,
+    grant: null,
+    error: null,
+  }))
+  try {
+    const detail = await fetchPopostDetail(core.base, popostId)
+    core.setState((current) => ({
+      ...current,
+      detail,
+      draft: draftOfDetail(detail),
+      inspectRenderId: latestInspectable(detail),
+    }))
+  } catch (error) {
+    const { code, message } = parseErrorText(error)
+    core.setState((current) => ({
+      ...current,
+      action: { state: 'failed', label: '打开工程', message, code },
+    }))
+  }
+}
+
+function createProjectAction(core: PopostWorkspaceCore): Promise<boolean> {
+  return core.run('创建工程', async () => {
+    const current = core.stateRef.current
+    const result = await createPopostProject(core.base, createInputOf(current.draft, core.createKey.current))
+    const projects = await fetchPopostProjects(core.base)
+    core.createKey.current = requestKeyOf('create')
+    core.setState((prev) => ({
+      ...prev,
+      projects,
+      detail: result,
+      draft: draftOfDetail(result),
+      previewUrl: null,
+      previewRenderId: null,
+      inspectRenderId: null,
+      grant: null,
+    }))
+    return result.reused
+      ? `已复用工程「${result.project.name}」v${result.project.latestVersion}`
+      : `已创建工程「${result.project.name}」v1，快照 ${shortDigest(result.version.snapshotDigest, 12)}`
+  })
+}
+
+function saveProjectAction(core: PopostWorkspaceCore): Promise<boolean> {
+  return core.run('保存新版本', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const detail = await updatePopostProject(
+      core.base,
+      current.detail.project.popostId,
+      patchInputOf(current.detail, current.draft),
+    )
+    const projects = await fetchPopostProjects(core.base)
+    core.setState((prev) => ({ ...prev, projects, detail, draft: draftOfDetail(detail) }))
+    return `已保存 v${detail.project.latestVersion}，快照摘要 ${shortDigest(detail.version.snapshotDigest, 12)}`
+  })
+}
+
+function refreshDetailAction(core: PopostWorkspaceCore): Promise<boolean> {
+  return core.run('刷新工程', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const detail = await fetchPopostDetail(core.base, current.detail.project.popostId)
+    core.setState((prev) => ({
+      ...prev,
+      detail,
+      draft: draftOfDetail(detail),
+      inspectRenderId: prev.inspectRenderId ?? latestInspectable(detail),
+    }))
+    return `已刷新到 v${detail.project.latestVersion}`
+  })
+}
+
+async function loadPreviewUrl(core: PopostWorkspaceCore, render: PopostRender): Promise<void> {
+  const url = render.playback?.url
+  if (!url) return
+  try {
+    const blobUrl = await fetchPlaybackBlob(url)
+    if (core.previewUrlRef.current && core.previewUrlRef.current !== blobUrl) {
+      URL.revokeObjectURL(core.previewUrlRef.current)
+    }
+    core.previewUrlRef.current = blobUrl
+    core.setState((prev) => ({ ...prev, previewUrl: blobUrl }))
+  } catch {
+    // 预览读取失败保留占位，不阻断渲染记录核对。
+  }
+}
+
+function createPreviewAction(core: PopostWorkspaceCore): Promise<boolean> {
+  return core.run('生成预览', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const popostId = current.detail.project.popostId
+    const result = await createPopostRender(core.base, popostId, 'preview', {
+      requestKey: requestKeyOf('preview'),
+      engine: current.engine,
+    })
+    const detail = await fetchPopostDetail(core.base, popostId)
+    const render = mergedRender(detail, result.render)
+    core.setState((prev) => ({
+      ...prev,
+      detail,
+      previewRenderId: render.renderId,
+      inspectRenderId: render.renderId,
+      grant: null,
+    }))
+    await loadPreviewUrl(core, render)
+    const facts = manifestFacts(render.manifest)
+    return `预览完成（${render.engine}），${facts.scenes.length} 个镜头 ${facts.frames} 帧 / ${facts.durationSeconds} 秒`
+  })
+}
+
+function createRenderAction(core: PopostWorkspaceCore): Promise<boolean> {
+  return core.run('整片渲染', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const popostId = current.detail.project.popostId
+    const result = await createPopostRender(core.base, popostId, 'render', {
+      requestKey: requestKeyOf('render'),
+      engine: current.engine,
+    })
+    const detail = await fetchPopostDetail(core.base, popostId)
+    const render = mergedRender(detail, result.render)
+    core.setState((prev) => ({
+      ...prev,
+      detail,
+      inspectRenderId: render.renderId,
+      grant: null,
+    }))
+    return `整片渲染完成（${render.engine}）v${render.version}，成片摘要 ${shortDigest(render.outputSha256, 12)} · ${formatBytes(render.outputBytes)}`
+  })
+}
+
+function retryRenderAction(core: PopostWorkspaceCore, renderId: string): Promise<boolean> {
+  return core.run('重试渲染', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const popostId = current.detail.project.popostId
+    const render = await retryPopostRender(core.base, popostId, renderId)
+    const detail = await fetchPopostDetail(core.base, popostId)
+    core.setState((prev) => ({
+      ...prev,
+      detail,
+      inspectRenderId: renderId,
+      grant: null,
+    }))
+    return `重试成功（第 ${render.attempt} 次尝试），成片摘要 ${shortDigest(render.outputSha256, 12)}`
+  })
+}
+
+function requestGrantAction(core: PopostWorkspaceCore, renderId: string): Promise<boolean> {
+  return core.run('申请下载授权', async () => {
+    const current = core.stateRef.current
+    if (!current.detail) throw new Error('请先创建或选择场景工程')
+    const grant = await createPopostDownloadGrant(core.base, current.detail.project.popostId, renderId)
+    core.setState((prev) => ({ ...prev, grant: { renderId, grant } }))
+    return `已签发下载授权 ${grant.fileName}（${formatBytes(grant.bytes)}，sha256 ${shortDigest(grant.sha256, 12)}）`
+  })
+}
+
+function defaultFirstScene(): PopostScene {
+  return {
+    heading: '开场',
+    body: '第一镜上传配音',
+    narration: null,
+    seconds: 1,
+    visualVersionId: null,
+    audioVersionId: null,
+  }
+}
+
+function patchScene(spec: PopostSpec, index: number, patch: Partial<PopostScene>): PopostSpec {
+  const scenes = spec.scenes.map((scene, position) => (position === index ? { ...scene, ...patch } : scene))
+  return { ...spec, scenes }
+}
+
+function sceneAction(core: PopostWorkspaceCore, mutate: (spec: PopostSpec) => PopostSpec): void {
+  core.setState((current) => {
+    const spec = mutate(current.draft.spec)
+    return { ...current, draft: { ...current.draft, spec } }
+  })
+}
+
+export function createPopostActions(core: PopostWorkspaceCore) {
+  return {
+    openProject: (popostId: string) => openProjectAction(core, popostId),
+    createProject: () => createProjectAction(core),
+    saveProject: () => saveProjectAction(core),
+    refreshDetail: () => refreshDetailAction(core),
+    createPreview: () => createPreviewAction(core),
+    createRender: () => createRenderAction(core),
+    retryRender: (renderId: string) => retryRenderAction(core, renderId),
+    requestGrant: (renderId: string) => requestGrantAction(core, renderId),
+    selectEngine: (engine: PopostEngineId) => core.setState((current) => ({ ...current, engine })),
+    selectRender: (renderId: string) =>
+      core.setState((current) => ({ ...current, inspectRenderId: renderId })),
+    renameProject: (name: string) =>
+      core.setState((current) => ({ ...current, draft: { ...current.draft, name } })),
+    updateSpec: (patch: Partial<PopostSpec>) => sceneAction(core, (spec) => ({ ...spec, ...patch })),
+    updateVoice: (patch: Partial<PopostVoice>) =>
+      sceneAction(core, (spec) => ({ ...spec, voice: { ...spec.voice, ...patch } })),
+    updateScene: (index: number, patch: Partial<PopostScene>) =>
+      sceneAction(core, (spec) => patchScene(spec, index, patch)),
+    addScene: () =>
+      sceneAction(core, (spec) =>
+        spec.scenes.length >= 12 ? spec : { ...spec, scenes: [...spec.scenes, defaultFirstScene()] },
+      ),
+    removeScene: (index: number) =>
+      sceneAction(core, (spec) =>
+        spec.scenes.length <= 1
+          ? spec
+          : { ...spec, scenes: spec.scenes.filter((_, position) => position !== index) },
+      ),
+  }
+}
