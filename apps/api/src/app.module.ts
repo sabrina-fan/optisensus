@@ -15,6 +15,12 @@ import { ReferenceDatabaseService } from './reference-database.service.js'
 import { ReferenceHttpService } from './reference-http.service.js'
 import { ReferenceModelService } from './reference-model.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
+import { ScriptPairingController } from './script-pairing-http.controller.js'
+import { ScriptPairingDatabaseService } from './script-pairing-database.service.js'
+import { ScriptPairingPlatformService } from './script-pairing-platform.service.js'
+import { ScriptPairingContextService } from './script-pairing-context.service.js'
+import { ScriptPairingHttpService } from './script-pairing-http.service.js'
+import { ScriptPairingDraftService } from './script-pairing-draft.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -148,6 +154,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     AnimationController,
     SoundController,
     ReferenceController,
+    ScriptPairingController,
   ],
   providers: [
     IdentityService,
@@ -226,6 +233,11 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ReferencePlatformService,
     ReferenceModelService,
     ReferenceHttpService,
+    ScriptPairingDatabaseService,
+    ScriptPairingPlatformService,
+    ScriptPairingContextService,
+    ScriptPairingHttpService,
+    ScriptPairingDraftService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

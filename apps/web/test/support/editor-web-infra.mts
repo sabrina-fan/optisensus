@@ -22,18 +22,15 @@ import {
   startOnPort,
   type RunningProcess,
 } from '../../../../tools/dev/services-harness.mts'
-import {
-  startAssetsPlatformStub,
-  type AssetsPlatformStub,
-} from '../../../api/test/support/assets-platform-stub.mts'
-import { startMp003Simulator, type Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
-import { startMp005Simulator, type Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
-import { startPlatformGateway, type PlatformGateway } from '../../../api/test/support/platform-gateway.mts'
+import type { AssetsPlatformStub } from '../../../api/test/support/assets-platform-stub.mts'
+import type { Mp003Simulator } from '../../../api/test/support/mp-003-simulator.mts'
+import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
+import type { PlatformGateway, PlatformGatewayRoute } from '../../../api/test/support/platform-gateway.mts'
+import { startPlatformStack } from './editor-web-platform-stack.mts'
 import {
   adminToken,
   apiEntry,
   identity,
-  keyPair,
   privatePem,
   root,
   sessionSecret,
@@ -312,49 +309,6 @@ export async function closeParts(parts: CloseParts): Promise<void> {
   }
 }
 
-type PlatformStack = {
-  platform: AssetsPlatformStub
-  simulator: Mp003Simulator
-  modelsSimulator: Mp005Simulator | undefined
-  gateway: PlatformGateway
-}
-
-function modelSimulatorOptions() {
-  return {
-    clientId: identity.clientId,
-    tenantId: identity.tenantId,
-    environment: 'test',
-    keyId: identity.keyId,
-    issuer: identity.issuer,
-    audience: identity.audience,
-    publicKey: keyPair.publicKey,
-    baseScope: identity.scope,
-  }
-}
-
-async function startPlatformStack(
-  readGrantTtlSeconds?: number,
-  partSizeBytes = 8,
-  models = false,
-): Promise<PlatformStack> {
-  const platform = await startAssetsPlatformStub({
-    ...identity,
-    environment: 'test',
-    publicKey: keyPair.publicKey,
-    partSizeBytes,
-    ...(readGrantTtlSeconds === undefined ? {} : { readGrantTtlSeconds }),
-  })
-  const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
-  const modelsSimulator = models ? await startMp005Simulator(modelSimulatorOptions()) : undefined
-  const routes = [
-    { prefix: '/v3/', target: simulator.url },
-    { prefix: '/v2/', target: simulator.url },
-  ]
-  if (modelsSimulator) routes.push({ prefix: '/v1/models/', target: modelsSimulator.url })
-  const gateway = await startPlatformGateway({ routes, fallback: platform.url })
-  return { platform, simulator, modelsSimulator, gateway }
-}
-
 export type EditorRuntimeOptions = {
   readGrantTtlSeconds?: number
   partSizeBytes?: number
@@ -362,14 +316,16 @@ export type EditorRuntimeOptions = {
   apiLabel?: string
   batchLabel?: string
   models?: boolean
+  extraRoutes?: readonly PlatformGatewayRoute[]
 }
 
 export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Promise<EditorRuntime> {
-  const { platform, simulator, modelsSimulator, gateway } = await startPlatformStack(
-    options.readGrantTtlSeconds,
-    options.partSizeBytes,
-    options.models,
-  )
+  const { platform, simulator, modelsSimulator, gateway } = await startPlatformStack({
+    readGrantTtlSeconds: options.readGrantTtlSeconds,
+    partSizeBytes: options.partSizeBytes,
+    models: options.models,
+    extraRoutes: options.extraRoutes,
+  })
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))
   const container = await startTestPostgres()
   let api: Started | undefined

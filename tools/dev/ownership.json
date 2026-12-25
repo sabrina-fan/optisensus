@@ -127,6 +127,27 @@
       "role": "project_app"
     },
     {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_script_documents",
+      "model": "projectScriptDocument",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_script_videos",
+      "model": "projectScriptVideo",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_script_drafts",
+      "model": "projectScriptDraft",
+      "role": "project_app"
+    },
+    {
       "owner": "platform/assets",
       "schema": "business",
       "table": "assets",
@@ -579,7 +600,8 @@
       "apps/api/src/editor-store.ts",
       "apps/api/src/animation-store.ts",
       "apps/api/src/sound-store.ts",
-      "apps/api/src/reference-store.ts"
+      "apps/api/src/reference-store.ts",
+      "apps/api/src/script-pairing-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -663,7 +685,8 @@
       "infrastructure/database/src/fixture-depth.mts",
       "infrastructure/database/src/fixture-seeder.mts",
       "infrastructure/database/src/fixture-sound.mts",
-      "infrastructure/database/src/fixture-reference.mts"
+      "infrastructure/database/src/fixture-reference.mts",
+      "infrastructure/database/src/fixture-script-pairing.mts"
     ],
     "test": [
       "infrastructure/database/support/",

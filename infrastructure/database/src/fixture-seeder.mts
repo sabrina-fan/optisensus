@@ -7,6 +7,12 @@ type Seeder = {
   create(args: { data: Row }): Promise<unknown>
 }
 
+const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
+  remake_frame_bases: ['resultJson', 'errorJson'],
+  depth_jobs: ['resultJson', 'errorJson', 'writebackJson'],
+  project_script_drafts: ['originalJson', 'correctedJson', 'errorJson'],
+}
+
 function seederOf(client: object, name: string): Seeder {
   const candidate = (client as Record<string, unknown>)[name]
   if (
@@ -20,15 +26,13 @@ function seederOf(client: object, name: string): Seeder {
 }
 
 async function seedRow(entry: OwnedTable, data: Row): Promise<Row> {
-  if (entry.schema !== 'business') return data
-  if (entry.table !== 'remake_frame_bases' && entry.table !== 'depth_jobs') return data
+  const nullFields = NULL_FIELDS_BY_TABLE[entry.table]
+  if (entry.schema !== 'business' || nullFields === undefined) return data
   const dbNull = await businessDbNull()
-  return {
-    ...data,
-    ...(data.resultJson === null ? { resultJson: dbNull } : {}),
-    ...(data.errorJson === null ? { errorJson: dbNull } : {}),
-    ...(entry.table === 'depth_jobs' && data.writebackJson === null ? { writebackJson: dbNull } : {}),
-  }
+  const replacements = nullFields
+    .filter((field) => data[field] === null)
+    .map((field) => [field, dbNull] as const)
+  return { ...data, ...Object.fromEntries(replacements) }
 }
 
 export async function seedSyntheticRows(db: RuntimeDatabase, rows: Record<string, Row[]>): Promise<void> {

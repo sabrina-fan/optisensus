@@ -147,7 +147,12 @@ async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string)
   if (simulator) {
     routes.push({ prefix: '/v3/', target: simulator.url }, { prefix: '/v2/', target: simulator.url })
   }
-  if (modelsSimulator) routes.push({ prefix: '/v1/models/', target: modelsSimulator.url })
+  if (modelsSimulator) {
+    routes.push(
+      { prefix: '/v1/models/', target: modelsSimulator.url },
+      { prefix: '/v1/speech/', target: modelsSimulator.url },
+    )
+  }
   const gateway = await startPlatformGateway({ routes, fallback: platformUrl })
   const previewCacheDir = options.media
     ? await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
