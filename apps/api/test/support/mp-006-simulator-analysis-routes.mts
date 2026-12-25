@@ -11,6 +11,7 @@ import type {
   SimAnalysisOptions,
   SimAnalysisRecord,
   SimAnalysisSilenceOptions,
+  SimAnalysisStatus,
   SimAnalysisVoiceOptions,
 } from './mp-006-simulator-types.mts'
 import { analysisView } from './mp-006-simulator-analysis-view.mts'
@@ -85,6 +86,9 @@ function newRecord(
   now: string,
 ): SimAnalysisRecord {
   state.speech.analysisSequence += 1
+  const scenario = state.speech.analysisScenario
+  const status = scenario?.submitStatus ?? 'normalizing'
+  const terminal = status === 'failed' || status === 'cancelled'
   return {
     id: `spa_sim_${state.speech.analysisSequence}`,
     ownerNamespace: claims.ownerNamespace,
@@ -96,12 +100,14 @@ function newRecord(
     source: parsed.source,
     normalization: parsed.normalization,
     analysisOptions: parsed.analysisOptions,
-    status: 'normalizing',
+    status,
     cancelRequested: false,
-    error: null,
+    error: status === 'failed' ? (scenario?.error ?? { code: 'SPEECH_FAILED', retryable: false }) : null,
     createdAt: now,
     updatedAt: now,
-    completedAt: null,
+    completedAt: terminal ? now : null,
+    scenario,
+    getCount: 0,
   }
 }
 
@@ -143,12 +149,40 @@ function lookup(state: SimulatorState, claims: SimRequestClaims, id: string): Si
   return found
 }
 
-function complete(record: SimAnalysisRecord): void {
-  if (record.status !== 'normalizing') return
+function applyScenarioStatus(record: SimAnalysisRecord, status: SimAnalysisStatus): void {
   const now = new Date().toISOString()
-  record.status = 'succeeded'
+  record.status = status
   record.updatedAt = now
+  if (status === 'normalizing' || status === 'analyzing' || status === 'succeeded') {
+    record.error = null
+    record.completedAt = status === 'succeeded' ? now : null
+    return
+  }
+  record.error =
+    status === 'failed' ? (record.scenario?.error ?? { code: 'SPEECH_FAILED', retryable: false }) : null
   record.completedAt = now
+}
+
+function complete(record: SimAnalysisRecord): void {
+  if (record.status !== 'normalizing' && record.status !== 'analyzing') return
+  applyScenarioStatus(record, 'succeeded')
+}
+
+function advanceScenario(record: SimAnalysisRecord): void {
+  const scenario = record.scenario
+  if (scenario === undefined) {
+    complete(record)
+    return
+  }
+  const steps = scenario.steps
+  if (steps === undefined || steps.length === 0) {
+    complete(record)
+    return
+  }
+  if (record.getCount >= steps.length) return
+  const next = steps[record.getCount]
+  record.getCount += 1
+  if (next !== undefined) applyScenarioStatus(record, next)
 }
 
 function wait(ms: number): Promise<void> {
@@ -167,7 +201,9 @@ async function handleGet(
   assertIdentityHeaders(request, claims)
   const saved = lookup(state, claims, id)
   if (state.speech.analysisDelayMs > 0) await wait(state.speech.analysisDelayMs)
-  complete(saved)
+  const failure = saved.scenario?.getFailure
+  if (failure) throw new SimHttpError(failure.status, failure.code)
+  advanceScenario(saved)
   sendJson(response, 200, {
     contractVersion: VERSION,
     traceId: traceOf(record),
@@ -176,7 +212,9 @@ async function handleGet(
 }
 
 function cancelRecord(saved: SimAnalysisRecord): void {
-  if (saved.status === 'succeeded') throw new SimHttpError(409, 'SPEECH_NOT_CANCELLABLE')
+  if (saved.status === 'succeeded' || saved.status === 'failed') {
+    throw new SimHttpError(409, 'SPEECH_NOT_CANCELLABLE')
+  }
   if (saved.status === 'cancelled') return
   const now = new Date().toISOString()
   saved.cancelRequested = true

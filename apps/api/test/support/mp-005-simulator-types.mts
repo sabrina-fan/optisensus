@@ -1,5 +1,5 @@
 import type { KeyObject } from 'node:crypto'
-import type { SimSpeechScenario, SimSpeechState } from './mp-006-simulator-types.mts'
+import type { SimAnalysisScenario, SimSpeechScenario, SimSpeechState } from './mp-006-simulator-types.mts'
 
 export const SIM005_VERSION = '0.6.0'
 
@@ -296,6 +296,7 @@ export type SimulatorControls = {
   setAnalysisOutcome(value: 'speech' | 'review' | undefined): void
   setAnalysisDelayMs(value: number): void
   setSynthesisAudio(value: Record<string, unknown> | undefined): void
+  setAnalysisScenario(value: SimAnalysisScenario | undefined): void
   loseNextResponseAfterCommit(): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>

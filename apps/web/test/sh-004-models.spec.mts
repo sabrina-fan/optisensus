@@ -13,6 +13,8 @@ import {
   memberOverreachPut,
   refreshInvocation,
   submitInvocation,
+  type InvocationInput,
+  type InvocationSnapshot,
 } from './support/sh-004-models-web-member.mts'
 import { injectHiddenFields } from './support/sh-004-models-web-owner-scenarios.mts'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
@@ -119,6 +121,120 @@ function option(page: Page, profileKey: string) {
   return page.locator(`[data-testid="model-profile-option"][data-profile-key="${profileKey}"]`)
 }
 
+type PinnedExpectation = {
+  status: 'pending' | 'succeeded'
+  configVersion: number
+  modelId: string
+  output: string
+}
+
+async function submitPinnedTask(
+  page: Page,
+  input: InvocationInput,
+  expected: PinnedExpectation,
+): Promise<InvocationSnapshot> {
+  const task = await submitInvocation(page, input)
+  expect(task.status).toBe(expected.status)
+  expect(task.configVersion).toBe(expected.configVersion)
+  expect(task.modelId).toBe(expected.modelId)
+  await expectInvocationPinned(page, task, expected.configVersion, expected.modelId)
+  if (expected.status === 'pending') {
+    const done = await refreshInvocation(page, task.invocationId)
+    expect(done.status).toBe('succeeded')
+  }
+  await expectInvocationOutput(page, task.invocationId, expected.output)
+  return task
+}
+
+async function assertOwnerModelSelection(page: Page): Promise<void> {
+  await expect(page.getByTestId('shared-catalog-readonly-notice')).toBeVisible()
+  await expect(page.getByTestId('model-selection-panel')).toBeVisible()
+  await expect(page.getByTestId('model-admin-panel')).toHaveCount(0)
+  await expect(page.getByTestId('model-credentials')).toHaveCount(0)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '1')
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-available', 'true')
+}
+
+async function verifyVersionOne(page: Page): Promise<InvocationSnapshot> {
+  return submitPinnedTask(
+    page,
+    {
+      profileKey: 'chat-default',
+      parameters: { prompt: '旧任务提示', temperature: '0.5', style: 'detailed' },
+      inputText: '{"prompt":"旧任务"}',
+    },
+    {
+      status: 'pending',
+      configVersion: 1,
+      modelId: 'vendor-a-async-v1',
+      output: 'synthetic:vendor-a-async-v1:v1',
+    },
+  )
+}
+
+async function verifyVersionTwo(page: Page, task1: InvocationSnapshot): Promise<InvocationSnapshot> {
+  await platformAdmin('PUT', '/profiles/chat-default', { config: CONFIG_B }, 200)
+  await platformAdmin('POST', '/profiles/chat-default/publish', { changeSummary: '切换到同步模型' }, 201)
+  await refreshCapabilities(page)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '2')
+  const task2 = await submitPinnedTask(
+    page,
+    {
+      profileKey: 'chat-default',
+      parameters: { prompt: '新任务提示', maxTokens: '128' },
+      inputText: '{"prompt":"新任务"}',
+    },
+    {
+      status: 'succeeded',
+      configVersion: 2,
+      modelId: 'vendor-b-sync-v2',
+      output: 'synthetic:vendor-b-sync-v2:v2',
+    },
+  )
+  const old1 = await refreshInvocation(page, task1.invocationId)
+  expect(old1.configVersion).toBe(1)
+  expect(old1.modelId).toBe('vendor-a-async-v1')
+  await expectInvocationOutput(page, task1.invocationId, 'synthetic:vendor-a-async-v1:v1')
+  return task2
+}
+
+async function verifyRollback(page: Page, task2: InvocationSnapshot): Promise<void> {
+  await platformAdmin(
+    'POST',
+    '/profiles/chat-default/rollback',
+    { targetVersion: 1, changeSummary: '回退到 v1 稳定模型' },
+    201,
+  )
+  await refreshCapabilities(page)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '3')
+  await submitPinnedTask(
+    page,
+    {
+      profileKey: 'chat-default',
+      parameters: { prompt: '回退任务提示', temperature: '0.7', style: 'concise' },
+      inputText: '{"prompt":"回退任务"}',
+    },
+    {
+      status: 'pending',
+      configVersion: 3,
+      modelId: 'vendor-a-async-v1',
+      output: 'synthetic:vendor-a-async-v1:v3',
+    },
+  )
+  const old2 = await refreshInvocation(page, task2.invocationId)
+  expect(old2.configVersion).toBe(2)
+  expect(old2.modelId).toBe('vendor-b-sync-v2')
+  await expectInvocationOutput(page, task2.invocationId, 'synthetic:vendor-b-sync-v2:v2')
+}
+
+async function assertRevokedModelUnavailable(page: Page): Promise<void> {
+  await createAndPublish('revoked-model', CONFIG_REVOKED)
+  await platformAdmin('POST', '/profiles/revoked-model/authorization', { state: 'revoked' }, 200)
+  await refreshCapabilities(page)
+  await expect(option(page, 'revoked-model')).toHaveAttribute('data-available', 'false')
+  await expect(page.getByTestId('model-profile-radio-revoked-model')).toBeDisabled()
+}
+
 test('平台管理员发布与回退后，所有者选择模型并验证新旧任务固定版本', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
@@ -128,77 +244,11 @@ test('平台管理员发布与回退后，所有者选择模型并验证新旧�
 
   await loginAs(page, services)
   await openModelSettingsDirect(page, services, 'ic', 'owner')
-  await expect(page.getByTestId('shared-catalog-readonly-notice')).toBeVisible()
-  await expect(page.getByTestId('model-selection-panel')).toBeVisible()
-  await expect(page.getByTestId('model-admin-panel')).toHaveCount(0)
-  await expect(page.getByTestId('model-credentials')).toHaveCount(0)
-  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '1')
-  await expect(option(page, 'chat-default')).toHaveAttribute('data-available', 'true')
-
-  const task1 = await submitInvocation(page, {
-    profileKey: 'chat-default',
-    parameters: { prompt: '旧任务提示', temperature: '0.5', style: 'detailed' },
-    inputText: '{"prompt":"旧任务"}',
-  })
-  expect(task1.status).toBe('pending')
-  expect(task1.configVersion).toBe(1)
-  expect(task1.modelId).toBe('vendor-a-async-v1')
-  await expectInvocationPinned(page, task1, 1, 'vendor-a-async-v1')
-  const done1 = await refreshInvocation(page, task1.invocationId)
-  expect(done1.status).toBe('succeeded')
-  await expectInvocationOutput(page, task1.invocationId, 'synthetic:vendor-a-async-v1:v1')
-
-  await platformAdmin('PUT', '/profiles/chat-default', { config: CONFIG_B }, 200)
-  await platformAdmin('POST', '/profiles/chat-default/publish', { changeSummary: '切换到同步模型' }, 201)
-  await refreshCapabilities(page)
-  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '2')
-
-  const task2 = await submitInvocation(page, {
-    profileKey: 'chat-default',
-    parameters: { prompt: '新任务提示', maxTokens: '128' },
-    inputText: '{"prompt":"新任务"}',
-  })
-  expect(task2.status).toBe('succeeded')
-  expect(task2.configVersion).toBe(2)
-  expect(task2.modelId).toBe('vendor-b-sync-v2')
-  await expectInvocationPinned(page, task2, 2, 'vendor-b-sync-v2')
-  await expectInvocationOutput(page, task2.invocationId, 'synthetic:vendor-b-sync-v2:v2')
-  const old1 = await refreshInvocation(page, task1.invocationId)
-  expect(old1.configVersion).toBe(1)
-  expect(old1.modelId).toBe('vendor-a-async-v1')
-  await expectInvocationOutput(page, task1.invocationId, 'synthetic:vendor-a-async-v1:v1')
-
-  await platformAdmin(
-    'POST',
-    '/profiles/chat-default/rollback',
-    { targetVersion: 1, changeSummary: '回退到 v1 稳定模型' },
-    201,
-  )
-  await refreshCapabilities(page)
-  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '3')
-
-  const task3 = await submitInvocation(page, {
-    profileKey: 'chat-default',
-    parameters: { prompt: '回退任务提示', temperature: '0.7', style: 'concise' },
-    inputText: '{"prompt":"回退任务"}',
-  })
-  expect(task3.status).toBe('pending')
-  expect(task3.configVersion).toBe(3)
-  expect(task3.modelId).toBe('vendor-a-async-v1')
-  await expectInvocationPinned(page, task3, 3, 'vendor-a-async-v1')
-  const done3 = await refreshInvocation(page, task3.invocationId)
-  expect(done3.status).toBe('succeeded')
-  await expectInvocationOutput(page, task3.invocationId, 'synthetic:vendor-a-async-v1:v3')
-  const old2 = await refreshInvocation(page, task2.invocationId)
-  expect(old2.configVersion).toBe(2)
-  expect(old2.modelId).toBe('vendor-b-sync-v2')
-  await expectInvocationOutput(page, task2.invocationId, 'synthetic:vendor-b-sync-v2:v2')
-
-  await createAndPublish('revoked-model', CONFIG_REVOKED)
-  await platformAdmin('POST', '/profiles/revoked-model/authorization', { state: 'revoked' }, 200)
-  await refreshCapabilities(page)
-  await expect(option(page, 'revoked-model')).toHaveAttribute('data-available', 'false')
-  await expect(page.getByTestId('model-profile-radio-revoked-model')).toBeDisabled()
+  await assertOwnerModelSelection(page)
+  const task1 = await verifyVersionOne(page)
+  const task2 = await verifyVersionTwo(page, task1)
+  await verifyRollback(page, task2)
+  await assertRevokedModelUnavailable(page)
 
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])

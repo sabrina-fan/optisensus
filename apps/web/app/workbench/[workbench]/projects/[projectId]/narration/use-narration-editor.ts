@@ -50,6 +50,7 @@ export type NarrationEditorState = NarrationSegmentationState & {
   applyLibrary: () => void
   generate: () => void
   syncTaskAfterTranscription: () => void
+  syncTaskAfterSegment: () => void
   setField: (field: keyof NarrationForm, value: string) => void
   setModel: (profileKey: string) => void
   setParameter: (name: string, value: string | boolean) => void
@@ -143,6 +144,19 @@ async function syncTaskAfterTranscriptionAction(context: EditorContext): Promise
     context.setForm((previous) => ({ ...previous, script: task.script }))
     await context.reloadTasks().catch(() => undefined)
     context.setNotice({ tone: 'ok', text: `语音转写已完成，已回填原文（v${task.version}）` })
+  } catch (error) {
+    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+  }
+}
+
+async function syncTaskAfterSegmentAction(context: EditorContext): Promise<void> {
+  const taskId = context.currentTask?.id
+  if (!taskId) return
+  try {
+    const task = await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
+    context.setCurrentTask(task)
+    await context.reloadTasks().catch(() => undefined)
+    context.setNotice({ tone: 'ok', text: `片段复核状态已更新（v${task.version}）` })
   } catch (error) {
     context.setNotice({ tone: 'error', text: errorMessageOf(error) })
   }
@@ -263,6 +277,9 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     },
     syncTaskAfterTranscription: () => {
       void syncTaskAfterTranscriptionAction(context)
+    },
+    syncTaskAfterSegment: () => {
+      void syncTaskAfterSegmentAction(context)
     },
     setField: (field, value) => changeField(context, field, value),
     setModel: (profileKey) => changeModelAction(context, profileKey, options.models),

@@ -2396,3 +2396,104 @@ model PopostRender {
   @@map("popost_renders")
   @@schema("business")
 }
+
+model JmSegmentUpload {
+  id              String   @id
+  taskId          String   @map("task_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  segmentIndex    Int      @map("segment_index")
+  fileName        String   @map("file_name")
+  contentType     String   @map("content_type")
+  byteSize        BigInt   @map("byte_size")
+  status          String   @default("pending")
+  versionId       String?  @map("version_id")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId, segmentIndex, status, updatedAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_segment_uploads")
+  @@schema("business")
+}
+
+model JmSegmentVersion {
+  id                String   @id
+  taskId            String   @map("task_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  segmentIndex      Int      @map("segment_index")
+  versionNumber     Int      @map("version_number")
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  sha256            String
+  platformVersionId String   @map("platform_version_id")
+  holderId          String   @map("holder_id")
+  uploadId          String   @unique @map("upload_id")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdByUserId   String   @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([taskId, segmentIndex, versionNumber])
+  @@index([taskId, segmentIndex, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_segment_versions")
+  @@schema("business")
+}
+
+model JmSegmentReview {
+  id                       String    @id
+  taskId                   String    @map("task_id")
+  workspaceId              String    @map("workspace_id")
+  ownerNamespace           String    @map("owner_namespace")
+  workbench                String
+  projectId                String    @map("project_id")
+  segmentIndex             Int       @map("segment_index")
+  versionId                String    @map("version_id")
+  status                   String    @default("reviewing")
+  reviewTrigger            String    @default("manual") @map("review_trigger")
+  profileKey               String    @map("profile_key")
+  modelParameters          Json      @map("model_parameters")
+  analysisProfileKey       String    @map("analysis_profile_key")
+  analysisParameters       Json      @map("analysis_parameters")
+  platformTranscriptionId  String?   @map("platform_transcription_id")
+  platformAnalysisId       String?   @map("platform_analysis_id")
+  checkJson                Json?     @map("check_json")
+  createdByUserId          String    @map("created_by_user_id")
+  createdAt                DateTime  @default(now()) @map("created_at")
+  updatedAt                DateTime  @updatedAt @map("updated_at")
+  completedAt              DateTime? @map("completed_at")
+
+  @@index([versionId, createdAt])
+  @@index([taskId, segmentIndex, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_segment_reviews")
+  @@schema("business")
+}
+
+model JmSegmentConfirmation {
+  id                String   @id
+  taskId            String   @map("task_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  segmentIndex      Int      @map("segment_index")
+  versionId         String   @unique @map("version_id")
+  confirmedByUserId String   @map("confirmed_by_user_id")
+  confirmedAt       DateTime @map("confirmed_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId, segmentIndex, confirmedAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_segment_confirmations")
+  @@schema("business")
+}

@@ -88,4 +88,36 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
     delegate: 'jmHoldOutbox',
     role: 'jm_app',
   },
-]
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_segment_uploads',
+    model: 'JmSegmentUpload',
+    delegate: 'jmSegmentUpload',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_segment_versions',
+    model: 'JmSegmentVersion',
+    delegate: 'jmSegmentVersion',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_segment_reviews',
+    model: 'JmSegmentReview',
+    delegate: 'jmSegmentReview',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_segment_confirmations',
+    model: 'JmSegmentConfirmation',
+    delegate: 'jmSegmentConfirmation',
+    role: 'jm_app',
+  },
+] as const

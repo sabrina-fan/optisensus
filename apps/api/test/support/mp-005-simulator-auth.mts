@@ -74,7 +74,11 @@ function textClaim(payload: Record<string, unknown>, key: string): string {
   return value
 }
 
-function claimsOf(state: SimulatorState, payload: Record<string, unknown>): SimRequestClaims {
+function verifiedClaims(
+  state: SimulatorState,
+  payload: Record<string, unknown>,
+  expectedClientId: string,
+): SimRequestClaims {
   const clientId = textClaim(payload, 'clientId')
   const environment = textClaim(payload, 'environment')
   const tenantId = textClaim(payload, 'tenantId')
@@ -83,7 +87,7 @@ function claimsOf(state: SimulatorState, payload: Record<string, unknown>): SimR
   const scope = textClaim(payload, 'scope')
   if (payload.iss !== state.options.issuer || payload.aud !== state.options.audience) unauthenticated()
   if (
-    clientId !== state.options.clientId ||
+    clientId !== expectedClientId ||
     environment !== state.options.environment ||
     tenantId !== state.options.tenantId
   ) {
@@ -91,6 +95,10 @@ function claimsOf(state: SimulatorState, payload: Record<string, unknown>): SimR
   }
   if (actorId.length === 0 || ownerNamespace.length === 0) forbidden()
   return { clientId, environment, tenantId, ownerNamespace, actorId, scope }
+}
+
+function claimsOf(state: SimulatorState, payload: Record<string, unknown>): SimRequestClaims {
+  return verifiedClaims(state, payload, state.options.clientId)
 }
 
 function verifyAdminToken(request: IncomingMessage, state: SimulatorState): Record<string, unknown> {
@@ -106,6 +114,18 @@ function verifyAdminToken(request: IncomingMessage, state: SimulatorState): Reco
   return payload
 }
 
+function validateAdminScope(scope: string): void {
+  const scopes = scope.split(/\s+/u).filter((item) => item.length > 0)
+  if (!scopes.includes('model.admin') || scopes.some((item) => item !== 'model.admin')) forbidden()
+}
+
+function catalogClientIdOf(request: IncomingMessage, state: SimulatorState): string {
+  const expectedCatalog = state.options.catalogClientId ?? state.options.clientId
+  const catalogHeader = header(request, 'x-catalog-client-id')
+  if (catalogHeader !== undefined && catalogHeader !== expectedCatalog) forbidden()
+  return expectedCatalog
+}
+
 function adminClaimsOf(
   request: IncomingMessage,
   state: SimulatorState,
@@ -113,35 +133,9 @@ function adminClaimsOf(
 ): SimRequestClaims {
   const adminClientId = state.options.adminClientId
   if (!adminClientId) unauthenticated()
-  const clientId = textClaim(payload, 'clientId')
-  const environment = textClaim(payload, 'environment')
-  const tenantId = textClaim(payload, 'tenantId')
-  const ownerNamespace = textClaim(payload, 'ownerNamespace')
-  const actorId = textClaim(payload, 'actorId')
-  const scope = textClaim(payload, 'scope')
-  if (payload.iss !== state.options.issuer || payload.aud !== state.options.audience) unauthenticated()
-  if (
-    clientId !== adminClientId ||
-    environment !== state.options.environment ||
-    tenantId !== state.options.tenantId
-  ) {
-    unauthenticated()
-  }
-  if (actorId.length === 0 || ownerNamespace.length === 0) forbidden()
-  const scopes = scope.split(/\s+/u).filter((item) => item.length > 0)
-  if (!scopes.includes('model.admin') || scopes.some((item) => item !== 'model.admin')) forbidden()
-  const expectedCatalog = state.options.catalogClientId ?? state.options.clientId
-  const catalogHeader = header(request, 'x-catalog-client-id')
-  if (catalogHeader !== undefined && catalogHeader !== expectedCatalog) forbidden()
-  return {
-    clientId,
-    environment,
-    tenantId,
-    ownerNamespace,
-    actorId,
-    scope,
-    catalogClientId: expectedCatalog,
-  }
+  const claims = verifiedClaims(state, payload, adminClientId)
+  validateAdminScope(claims.scope)
+  return { ...claims, catalogClientId: catalogClientIdOf(request, state) }
 }
 
 export function authenticate(

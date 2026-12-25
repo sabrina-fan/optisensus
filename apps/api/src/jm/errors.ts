@@ -41,6 +41,14 @@ export type JmErrorCode =
   | 'JM_NO_VALID_VOICE'
   | 'JM_PACE_UNRELIABLE'
   | 'JM_PACE_MEASURE_FAILED'
+  | 'JM_SEGMENT_NOT_FOUND'
+  | 'JM_SEGMENT_MEDIA_INVALID'
+  | 'JM_SEGMENT_REVIEW_ACTIVE'
+  | 'JM_SEGMENT_REVIEW_REQUIRED'
+  | 'JM_SEGMENT_REVIEW_NOT_FOUND'
+  | 'JM_SEGMENT_VERSION_NOT_FOUND'
+  | 'JM_REVIEW_CONFIRM_REQUIRED'
+  | 'JM_REVIEW_OPTIONS_INVALID'
   | 'JM_STATE_INCONSISTENT'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
@@ -88,6 +96,14 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_NO_VALID_VOICE: 422,
   JM_PACE_UNRELIABLE: 422,
   JM_PACE_MEASURE_FAILED: 502,
+  JM_SEGMENT_NOT_FOUND: 404,
+  JM_SEGMENT_MEDIA_INVALID: 400,
+  JM_SEGMENT_REVIEW_ACTIVE: 409,
+  JM_SEGMENT_REVIEW_REQUIRED: 409,
+  JM_SEGMENT_REVIEW_NOT_FOUND: 404,
+  JM_SEGMENT_VERSION_NOT_FOUND: 404,
+  JM_REVIEW_CONFIRM_REQUIRED: 400,
+  JM_REVIEW_OPTIONS_INVALID: 400,
   JM_STATE_INCONSISTENT: 409,
 }
 
@@ -119,6 +135,13 @@ export type JmStoreConflictReason =
   | 'transcription_active'
   | 'benchmark_not_found'
   | 'benchmark_not_pending'
+  | 'segment_not_found'
+  | 'segment_upload_not_found'
+  | 'segment_upload_not_pending'
+  | 'segment_version_not_found'
+  | 'review_active'
+  | 'segment_review_not_found'
+  | 'review_conflict'
   | 'state_conflict'
 
 export class JmStoreConflictError extends Error {
@@ -143,6 +166,13 @@ const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmE
   transcription_active: ['JM_TRANSCRIPTION_ACTIVE', '已有转写任务进行中，请等待完成'],
   benchmark_not_found: ['JM_UPLOAD_NOT_FOUND', '对标视频上传会话不存在或无权访问'],
   benchmark_not_pending: ['JM_UPLOAD_NOT_PENDING', '对标视频上传会话已结束，请重新选择或上传'],
+  segment_not_found: ['JM_SEGMENT_NOT_FOUND', '片段不存在或无权访问'],
+  segment_upload_not_found: ['JM_UPLOAD_NOT_FOUND', '视频上传会话不存在或无权访问'],
+  segment_upload_not_pending: ['JM_UPLOAD_NOT_PENDING', '视频上传会话已结束，请重新选择或上传'],
+  segment_version_not_found: ['JM_SEGMENT_VERSION_NOT_FOUND', '片段版本不存在或无权访问'],
+  review_active: ['JM_SEGMENT_REVIEW_ACTIVE', '该片段正在复核，请稍候'],
+  segment_review_not_found: ['JM_SEGMENT_REVIEW_NOT_FOUND', '复核记录不存在或无权访问'],
+  review_conflict: ['JM_STATE_INCONSISTENT', '片段复核状态异常，请重试'],
   state_conflict: ['JM_STATE_INCONSISTENT', '素材状态异常，请重试'],
 }
 

@@ -39,6 +39,27 @@ let task2: InvocationView
 
 const PROFILE_KEY = ADMIN_PROFILE_KEY
 
+async function assertPublishAudit(trace: string): Promise<void> {
+  const logs = await waitForModelLogs(ctx.harness, (entries) =>
+    entries.some(
+      (entry) =>
+        entry.traceId === trace &&
+        entry.event === 'models.audit' &&
+        entry.action === 'models.profiles.publish' &&
+        entry.outcome === 'ok' &&
+        entry.profileKey === PROFILE_KEY &&
+        entry.version === 1,
+    ),
+  )
+  const audit = logs.find(
+    (entry) =>
+      entry.traceId === trace && entry.action === 'models.profiles.publish' && entry.outcome === 'ok',
+  )
+  assert.equal(audit?.actorId, PLATFORM_ADMIN_ACTOR)
+  assert.equal(audit?.name, '合成网页默认模型')
+  assert.equal(audit?.authorizationState, undefined)
+}
+
 before(async () => {
   ctx = await startAdminHttpContext()
 })
@@ -128,24 +149,7 @@ test('SH-004 发布初版后任务固定 v1 且记录发布审计', async () => 
     trace,
   )
   assert.deepEqual(ctx.harness.simulator.requests.at(-1)?.body, { changeSummary: '初始版本' })
-  const logs = await waitForModelLogs(ctx.harness, (entries) =>
-    entries.some(
-      (entry) =>
-        entry.traceId === trace &&
-        entry.event === 'models.audit' &&
-        entry.action === 'models.profiles.publish' &&
-        entry.outcome === 'ok' &&
-        entry.profileKey === PROFILE_KEY &&
-        entry.version === 1,
-    ),
-  )
-  const audit = logs.find(
-    (entry) =>
-      entry.traceId === trace && entry.action === 'models.profiles.publish' && entry.outcome === 'ok',
-  )
-  assert.equal(audit?.actorId, PLATFORM_ADMIN_ACTOR)
-  assert.equal(audit?.name, '合成网页默认模型')
-  assert.equal(audit?.authorizationState, undefined)
+  await assertPublishAudit(trace)
   task1 = invocationOf(
     await ctx.harness.api(ctx.sc, '/invocations', {
       method: 'POST',

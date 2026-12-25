@@ -44,6 +44,7 @@ import {
   readTaskRecord,
   updateTaskRecord,
 } from './jm/task.ops.js'
+import { requireSegmentReviewReady } from './jm/segment-review.ops.js'
 import { paceMeasurementView, taskView } from './jm/views.js'
 import type { JmDurationSource, JmTaskRecord, JmTiming } from './jm/types.js'
 
@@ -336,7 +337,9 @@ export class JmNarrationService {
       }
       const media = await deps.store.taskMediaFor(task.id, context.scope)
       const { model } = await checkGenerationReady(deps, context, task, media)
+      const segments = await requireSegmentReviewReady(deps, context, task)
       this.access.audit(action, context, {
+        segmentReady: segments.ready,
         taskId: task.id,
         version: task.version,
         modelProfileKey: model.profileKey,

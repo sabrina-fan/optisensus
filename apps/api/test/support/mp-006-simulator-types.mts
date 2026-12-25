@@ -60,6 +60,20 @@ export type SimAnalysisOptions = {
   readonly voice: SimAnalysisVoiceOptions
 }
 
+export type SimAnalysisStatus = 'normalizing' | 'analyzing' | 'succeeded' | 'failed' | 'cancelled'
+
+export type SimAnalysisScenario = {
+  readonly submitStatus?: SimAnalysisStatus
+  readonly steps?: readonly SimAnalysisStatus[]
+  readonly evidence?: Record<string, unknown>
+  readonly durationMs?: number
+  readonly analysisOptions?: {
+    readonly silence?: { readonly noiseDb?: number; readonly minDurationMs?: number }
+  }
+  readonly error?: { readonly code: string; readonly retryable: boolean } | null
+  readonly getFailure?: { readonly status: number; readonly code: string } | null
+}
+
 export type SimAnalysisRecord = {
   readonly id: string
   readonly ownerNamespace: string
@@ -71,12 +85,14 @@ export type SimAnalysisRecord = {
   readonly source: SimSpeechSource
   readonly normalization: SimSpeechNormalization
   readonly analysisOptions: SimAnalysisOptions
-  status: 'normalizing' | 'succeeded' | 'cancelled'
+  status: SimAnalysisStatus
   cancelRequested: boolean
   error: { readonly code: string; readonly retryable: boolean } | null
   createdAt: string
   updatedAt: string
   completedAt: string | null
+  readonly scenario: SimAnalysisScenario | undefined
+  getCount: number
 }
 
 export type SimSpeechSynthesisRecord = {
@@ -113,4 +129,5 @@ export type SimSpeechState = {
   analysisSequence: number
   analysisOutcome?: 'speech' | 'review' | undefined
   analysisDelayMs: number
+  analysisScenario: SimAnalysisScenario | undefined
 }

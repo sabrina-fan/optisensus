@@ -135,6 +135,9 @@ importers:
       fastify:
         specifier: 5.12.7
         version: 5.12.7
+      opencc-js:
+        specifier: 1.4.2
+        version: 1.4.2
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -3806,6 +3809,9 @@ packages:
     hasBin: true
     peerDependencies:
       typescript: ^5.x
+
+  opencc-js@1.4.2:
+    resolution: {integrity: sha512-EdcspgdROiCCZDM+jZR6Pa670xW+EW2QhctPBQ8gRjg6lrx4IHEl+2s+kt5izk/TkxVRgdWuFgaGkaEdIUfdaw==}
 
   oxc-parser@0.162.0:
     resolution: {integrity: sha512-XPZLahJqf6Jx/smzvY9OWJE8V2ITTmFMhDfE9KGCkl+k5fbZ3Yu9KXxTaxKBGYYc7Qs+LgQPL22rcw9SwI3Drg==}
@@ -7595,6 +7601,8 @@ snapshots:
       supports-color: 10.2.2
       typescript: 5.9.3
       yargs-parser: 21.1.1
+
+  opencc-js@1.4.2: {}
 
   oxc-parser@0.162.0:
     dependencies:

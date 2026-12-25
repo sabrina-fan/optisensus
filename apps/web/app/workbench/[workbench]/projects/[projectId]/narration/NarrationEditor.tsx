@@ -13,6 +13,7 @@ import type { JmLibrary, JmTask } from '../../../../../../lib/narration-types.ts
 import { BasicsFields } from './NarrationBasicsFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { SegmentReviewPanel } from './SegmentReviewPanel.tsx'
 import { TranscriptionPanel } from './TranscriptionPanel.tsx'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import styles from './narration.module.css'
@@ -284,10 +285,49 @@ type NarrationEditorProps = {
   onPlan: () => void
   onCalibrate: () => void
   onSaveSegments: () => void
+  onSegmentTaskChanged: () => void
 }
 
 type EditorFieldsProps = Omit<NarrationEditorProps, 'formError' | 'onSave' | 'onGenerate'> & {
   disabled: boolean
+}
+
+type NarrationAuxiliaryPanelsProps = Pick<
+  EditorFieldsProps,
+  | 'workspaceId'
+  | 'projectId'
+  | 'currentTask'
+  | 'form'
+  | 'canWrite'
+  | 'busy'
+  | 'onFieldChange'
+  | 'onTranscriptionSucceeded'
+  | 'onSegmentTaskChanged'
+>
+
+function NarrationAuxiliaryPanels(props: NarrationAuxiliaryPanelsProps) {
+  return (
+    <>
+      <TranscriptionPanel
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={props.currentTask}
+        script={props.form.script}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        onScriptChange={(value) => props.onFieldChange('script', value)}
+        onSucceeded={props.onTranscriptionSucceeded}
+      />
+      <SegmentReviewPanel
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={props.currentTask}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        onChanged={props.onSegmentTaskChanged}
+      />
+    </>
+  )
 }
 
 function EditorFields(props: EditorFieldsProps) {
@@ -334,16 +374,7 @@ function EditorFields(props: EditorFieldsProps) {
         onFieldChange={props.onFieldChange}
         onApplyLibrary={props.onApplyLibrary}
       />
-      <TranscriptionPanel
-        workspaceId={props.workspaceId}
-        projectId={props.projectId}
-        currentTask={currentTask}
-        script={form.script}
-        canWrite={props.canWrite}
-        busy={props.busy}
-        onScriptChange={(value) => props.onFieldChange('script', value)}
-        onSucceeded={props.onTranscriptionSucceeded}
-      />
+      <NarrationAuxiliaryPanels {...props} />
     </>
   )
 }
@@ -373,6 +404,7 @@ export function NarrationEditor(props: NarrationEditorProps) {
         onPlan={props.onPlan}
         onCalibrate={props.onCalibrate}
         onSaveSegments={props.onSaveSegments}
+        onSegmentTaskChanged={props.onSegmentTaskChanged}
       />
       <EditorActions
         currentTask={props.currentTask}

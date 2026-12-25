@@ -1,0 +1,327 @@
+import type { Dispatch, SetStateAction } from 'react'
+import {
+  confirmSegmentVersion,
+  issueSegmentPreviewGrant,
+  restoreSegmentVersion,
+  reviewErrorInfo,
+  startSegmentReview,
+  uploadSegmentClip,
+} from '../../../../../../lib/jm-review-client.ts'
+import type {
+  JmSegmentReviewsState,
+  JmSegmentReviewPayload,
+  JmSegmentReviewSegmentView,
+  JmSegmentReviewView,
+} from '../../../../../../lib/jm-review-types.ts'
+import {
+  buildMemberParameters,
+  initialMemberValues,
+  type ModelCapability,
+} from '../../../../../../lib/model-settings-model.ts'
+
+export type SegmentReviewNotice = {
+  tone: 'ok' | 'error'
+  text: string
+  hint?: string
+}
+
+export type SegmentUploadProgress = {
+  index: number
+  completed: number
+  total: number
+}
+
+export type SegmentPreview = {
+  index: number
+  versionId: string
+  versionNumber: number | null
+  url: string
+}
+
+export type SegmentReviewModels = {
+  transcribe: ModelCapability | null
+  analysis: ModelCapability | null
+  loading: boolean
+  error: string | null
+}
+
+export type SegmentReviewRuntime = {
+  workspaceId: string
+  projectId: string
+  taskId: string
+  canWrite: boolean
+  busy: boolean
+  data: JmSegmentReviewsState | null
+  models: SegmentReviewModels
+  action: string | null
+  upload: SegmentUploadProgress | null
+  onChanged: () => void
+  setData: Dispatch<SetStateAction<JmSegmentReviewsState | null>>
+  setAction: (value: string | null) => void
+  setNotice: (notice: SegmentReviewNotice | null) => void
+  setUpload: (value: SegmentUploadProgress | null) => void
+  setConfirmFor: Dispatch<SetStateAction<number | null>>
+  setPreview: Dispatch<SetStateAction<SegmentPreview | null>>
+}
+
+const DEFAULT_PARAMETERS_ERROR = '语音转写模型默认参数不完整，请检查模型配置。'
+const NO_MODEL_ERROR = '没有可用的语音复核模型，请先在模型设置中检查授权。'
+
+function actionBlocked(runtime: SegmentReviewRuntime): boolean {
+  return !runtime.canWrite || runtime.busy || runtime.action !== null || runtime.upload !== null
+}
+
+function defaultParametersOf(profile: ModelCapability): Record<string, unknown> | null {
+  const built = buildMemberParameters(profile.parameters, initialMemberValues(profile.parameters))
+  return built.ok ? built.value : null
+}
+
+function modelNoticeOf(models: SegmentReviewModels): string | null {
+  if (models.loading) return '模型能力仍在加载，请稍候重试。'
+  if (models.error) return `语音模型加载失败：${models.error}`
+  if (!models.transcribe) return '没有可用的语音转写模型，请先在模型设置中检查授权。'
+  if (!models.analysis) return '没有可用的语音分析模型，请先在模型设置中检查授权。'
+  return null
+}
+
+type ReviewPreparation = { payload: JmSegmentReviewPayload } | { notice: SegmentReviewNotice }
+
+function reviewPreparationOf(models: SegmentReviewModels): ReviewPreparation {
+  const problem = modelNoticeOf(models)
+  if (problem !== null) return { notice: { tone: 'error', text: problem } }
+  const transcribe = models.transcribe
+  const analysis = models.analysis
+  if (!transcribe || !analysis) {
+    return { notice: { tone: 'error', text: NO_MODEL_ERROR } }
+  }
+  const parameters = defaultParametersOf(transcribe)
+  if (parameters === null) {
+    return { notice: { tone: 'error', text: DEFAULT_PARAMETERS_ERROR } }
+  }
+  return {
+    payload: {
+      modelProfileKey: transcribe.profileKey,
+      modelParameters: parameters,
+      analysisProfileKey: analysis.profileKey,
+    },
+  }
+}
+
+function reviewResultOf(
+  index: number,
+  review: JmSegmentReviewView | null,
+): { notice: SegmentReviewNotice; changed: boolean } {
+  if (review === null) {
+    return {
+      notice: { tone: 'ok', text: `第${index + 1}段已通过复核，无需重复提交。` },
+      changed: false,
+    }
+  }
+  if (review.status === 'passed') {
+    return {
+      notice: {
+        tone: 'ok',
+        text: `第${index + 1}段本地初筛通过，仍建议试听检查口型与音色。`,
+      },
+      changed: true,
+    }
+  }
+  return {
+    notice: { tone: 'error', text: `第${index + 1}段需要人工试听复核：请试听本段并确认台词完整。` },
+    changed: true,
+  }
+}
+
+export function openConfirmAction(runtime: SegmentReviewRuntime, index: number): void {
+  if (actionBlocked(runtime)) return
+  runtime.setConfirmFor(index)
+}
+
+export async function runReviewAction(runtime: SegmentReviewRuntime, index: number): Promise<void> {
+  if (actionBlocked(runtime)) return
+  const prepared = reviewPreparationOf(runtime.models)
+  if ('notice' in prepared) {
+    runtime.setNotice(prepared.notice)
+    return
+  }
+  runtime.setAction(`review-${index}`)
+  runtime.setNotice(null)
+  try {
+    const result = await startSegmentReview(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      index,
+      prepared.payload,
+    )
+    runtime.setData(result.state)
+    const outcome = reviewResultOf(index, result.review)
+    runtime.setNotice(outcome.notice)
+    if (outcome.changed) runtime.onChanged()
+    runtime.setConfirmFor(null)
+  } catch (cause: unknown) {
+    const info = reviewErrorInfo(cause)
+    runtime.setNotice({ tone: 'error', text: `第${index + 1}段复核失败：${info.message}` })
+  } finally {
+    runtime.setAction(null)
+  }
+}
+
+export async function runConfirmAction(runtime: SegmentReviewRuntime, index: number): Promise<void> {
+  if (actionBlocked(runtime)) return
+  runtime.setAction(`confirm-${index}`)
+  runtime.setNotice(null)
+  try {
+    const state = await confirmSegmentVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, index)
+    runtime.setData(state)
+    runtime.setConfirmFor(null)
+    runtime.setNotice({
+      tone: 'ok',
+      text: `已记录第${index + 1}段试听确认，绑定当前片段版本。`,
+    })
+    runtime.onChanged()
+  } catch (cause: unknown) {
+    const info = reviewErrorInfo(cause)
+    runtime.setNotice({ tone: 'error', text: `第${index + 1}段确认失败：${info.message}` })
+  } finally {
+    runtime.setAction(null)
+  }
+}
+
+function uploadFailureNotice(error: unknown): SegmentReviewNotice {
+  const info = reviewErrorInfo(error)
+  const preserves =
+    info.code === 'JM_SEGMENT_MEDIA_INVALID' ||
+    info.code === 'JM_UPLOAD_DIGEST_MISMATCH' ||
+    info.code === 'JM_UPLOAD_FORMAT_UNSUPPORTED' ||
+    info.code === 'JM_UPLOAD_TOO_LARGE'
+  return {
+    tone: 'error',
+    text: info.message,
+    ...(preserves ? { hint: '已保留原片段版本与已有试听确认，请重新选择可正常解码的视频。' } : {}),
+  }
+}
+
+export async function runUploadAction(
+  runtime: SegmentReviewRuntime,
+  index: number,
+  file: File,
+): Promise<void> {
+  if (actionBlocked(runtime)) return
+  runtime.setAction(`upload-${index}`)
+  runtime.setUpload({ index, completed: 0, total: 0 })
+  runtime.setNotice(null)
+  try {
+    const state = await uploadSegmentClip({
+      workspaceId: runtime.workspaceId,
+      projectId: runtime.projectId,
+      taskId: runtime.taskId,
+      index,
+      file,
+      onProgress: (completed, total) => runtime.setUpload({ index, completed, total }),
+    })
+    runtime.setData(state)
+    runtime.setConfirmFor((current) => (current === index ? null : current))
+    runtime.setPreview((current) => (current?.index === index ? null : current))
+    const versionNumber = state.segments[index]?.versionNumber
+    runtime.setNotice({
+      tone: 'ok',
+      text: `第${index + 1}段已导入新片段${versionNumber ? `（v${versionNumber}）` : ''}，请重新复核并试听确认。`,
+    })
+    runtime.onChanged()
+  } catch (cause: unknown) {
+    runtime.setNotice(uploadFailureNotice(cause))
+  } finally {
+    runtime.setUpload(null)
+    runtime.setAction(null)
+  }
+}
+
+export async function runRestoreAction(
+  runtime: SegmentReviewRuntime,
+  index: number,
+  versionId: string,
+): Promise<void> {
+  if (actionBlocked(runtime)) return
+  runtime.setAction(`restore-${index}`)
+  runtime.setNotice(null)
+  try {
+    const state = await restoreSegmentVersion(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      index,
+      versionId,
+    )
+    runtime.setData(state)
+    runtime.setConfirmFor((current) => (current === index ? null : current))
+    runtime.setPreview((current) => (current?.index === index ? null : current))
+    const versionNumber = state.segments[index]?.versionNumber
+    runtime.setNotice({
+      tone: 'ok',
+      text: `第${index + 1}段已恢复历史版本${versionNumber ? ` v${versionNumber}` : ''}，复核与确认历史仍保留。`,
+    })
+    runtime.onChanged()
+  } catch (cause: unknown) {
+    const info = reviewErrorInfo(cause)
+    runtime.setNotice({ tone: 'error', text: `第${index + 1}段恢复失败：${info.message}` })
+  } finally {
+    runtime.setAction(null)
+  }
+}
+
+function previewTargetId(
+  segment: JmSegmentReviewSegmentView | undefined,
+  requested: string | undefined,
+): string | null {
+  return requested ?? segment?.activeVersionId ?? null
+}
+
+function previewVersionNumber(
+  segment: JmSegmentReviewSegmentView | undefined,
+  targetVersionId: string | null,
+): number | null {
+  const version = segment?.versions.find((entry) => entry.versionId === targetVersionId)
+  return version?.versionNumber ?? segment?.versionNumber ?? null
+}
+
+function previewOf(
+  runtime: SegmentReviewRuntime,
+  index: number,
+  requested: string | undefined,
+  grant: { url: string; versionId: string },
+): SegmentPreview {
+  const segment = runtime.data?.segments.find((entry) => entry.index === index)
+  const targetVersionId = previewTargetId(segment, requested)
+  return {
+    index,
+    versionId: targetVersionId ?? grant.versionId,
+    versionNumber: previewVersionNumber(segment, targetVersionId),
+    url: grant.url,
+  }
+}
+
+export async function runPreviewAction(
+  runtime: SegmentReviewRuntime,
+  index: number,
+  versionId?: string,
+): Promise<void> {
+  if (runtime.action !== null || runtime.upload !== null) return
+  runtime.setAction(`preview-${index}`)
+  runtime.setNotice(null)
+  try {
+    const grant = await issueSegmentPreviewGrant(
+      runtime.workspaceId,
+      runtime.projectId,
+      runtime.taskId,
+      index,
+      versionId,
+    )
+    runtime.setPreview(previewOf(runtime, index, versionId, grant))
+  } catch (cause: unknown) {
+    const info = reviewErrorInfo(cause)
+    runtime.setNotice({ tone: 'error', text: `第${index + 1}段试听授权失败：${info.message}` })
+  } finally {
+    runtime.setAction(null)
+  }
+}

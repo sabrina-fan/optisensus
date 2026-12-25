@@ -108,6 +108,10 @@ export type BusinessModels = {
   jmTaskBenchmark: RecordDelegate
   jmTranscription: RecordDelegate
   jmPaceMeasurement: RecordDelegate
+  jmSegmentUpload: RecordDelegate
+  jmSegmentVersion: RecordDelegate
+  jmSegmentReview: RecordDelegate
+  jmSegmentConfirmation: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

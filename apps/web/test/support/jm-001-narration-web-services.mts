@@ -57,6 +57,7 @@ export type NarrationWebServiceOptions = {
   batch?: string
   email?: string
   viewerEmail?: string
+  partSizeBytes?: number
 }
 
 const defaultScreenshotDir = resolve(root, '.scratch/delivery/evidence/JM-001')
@@ -149,7 +150,7 @@ async function cleanup(parts: CleanupParts): Promise<void> {
   await parts.container?.stop().catch(() => undefined)
 }
 
-async function startModelPlatform(): Promise<{
+async function startModelPlatform(partSizeBytes: number): Promise<{
   assets: AssetsPlatformStub
   simulator: Mp005Simulator
   gateway: PlatformGateway
@@ -158,7 +159,7 @@ async function startModelPlatform(): Promise<{
     ...identity,
     environment: identity.environment ?? 'test',
     publicKey: keyPair.publicKey,
-    partSizeBytes: 8,
+    partSizeBytes,
     cors: true,
   })
   const simulator = await startMp005Simulator({
@@ -187,7 +188,7 @@ export async function startNarrationWebServices(
   const screenshotDir = screenshotDirectory(options.screenshotDir)
   const label = options.label ?? 'JM-001'
   await mkdir(screenshotDir, { recursive: true })
-  const { assets, simulator, gateway } = await startModelPlatform()
+  const { assets, simulator, gateway } = await startModelPlatform(options.partSizeBytes ?? 8)
   simulator.setCapabilityExtra({
     secret: 'SYNTHETIC_JM_CAPABILITY_SECRET',
     apiKey: 'SYNTHETIC_JM_API_KEY_MARKER',
@@ -229,6 +230,8 @@ export async function startNarrationWebServices(
         closed = true
         simulator.setCapabilityExtra(undefined)
         simulator.setAnalysisOutcome(undefined)
+        simulator.setAnalysisScenario(undefined)
+        simulator.setAnalysisDelayMs(0)
         await cleanup({ web, api, gateway, simulator, assets, container })
       },
     }

@@ -1,0 +1,68 @@
+import type { OwnedTable } from './role-types.mts'
+
+export const AUTH_OWNERSHIP: readonly OwnedTable[] = [
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'user',
+    model: 'User',
+    delegate: 'user',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'session',
+    model: 'Session',
+    delegate: 'session',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'account',
+    model: 'Account',
+    delegate: 'account',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'verification',
+    model: 'Verification',
+    delegate: 'verification',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'organization',
+    model: 'Organization',
+    delegate: 'organization',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'member',
+    model: 'Member',
+    delegate: 'member',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'invitation',
+    model: 'Invitation',
+    delegate: 'invitation',
+    role: 'auth_app',
+  },
+  {
+    owner: 'platform/auth',
+    schema: 'auth',
+    table: 'password_reset_request',
+    model: 'PasswordResetRequest',
+    delegate: 'passwordResetRequest',
+    role: 'auth_app',
+  },
+]

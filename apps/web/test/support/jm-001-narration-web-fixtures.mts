@@ -81,13 +81,7 @@ function seedProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.setAuthorization(namespace, 'video-expired', 'active', '2020-01-01T00:00:00.000Z')
 }
 
-function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void {
-  simulator.seedCredential(namespace, {
-    alias: 'vendor-speech',
-    provider: 'http',
-    mode: 'encrypted',
-    secret: 'synthetic-secret-jm-speech',
-  })
+function seedSpeechTranscribeProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.seedProfile(namespace, {
     purpose: 'speech.transcribe',
     profileKey: 'speech-primary',
@@ -117,6 +111,49 @@ function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void 
   simulator.setAuthorization(namespace, 'speech-revoked', 'revoked', null)
   simulator.setAuthorization(namespace, 'speech-expired', 'active', '2020-01-01T00:00:00.000Z')
   simulator.setProfileEnabled(namespace, 'speech-disabled', false)
+}
+
+function seedSpeechAnalysisProfiles(simulator: Mp005Simulator, namespace: string): void {
+  simulator.seedProfile(namespace, {
+    purpose: 'speech.analyze',
+    profileKey: 'speech-analysis-primary',
+    displayName: '合成语音分析模型',
+    modelId: 'synthetic-speech-analysis-v1',
+    provider: 'http',
+    credentialAlias: 'vendor-speech',
+    capabilities: ['speech.analyze'],
+    parameters: {},
+  })
+  for (const [profileKey, displayName, modelId] of [
+    ['speech-analysis-revoked', '合成撤权语音分析模型', 'synthetic-speech-analysis-revoked'],
+    ['speech-analysis-disabled', '合成停用语音分析模型', 'synthetic-speech-analysis-disabled'],
+    ['speech-analysis-expired', '合成过期语音分析模型', 'synthetic-speech-analysis-expired'],
+  ] as const) {
+    simulator.seedProfile(namespace, {
+      purpose: 'speech.analyze',
+      profileKey,
+      displayName,
+      modelId,
+      provider: 'http',
+      credentialAlias: 'vendor-speech',
+      capabilities: ['speech.analyze'],
+      parameters: {},
+    })
+  }
+  simulator.setAuthorization(namespace, 'speech-analysis-revoked', 'revoked', null)
+  simulator.setAuthorization(namespace, 'speech-analysis-expired', 'active', '2020-01-01T00:00:00.000Z')
+  simulator.setProfileEnabled(namespace, 'speech-analysis-disabled', false)
+}
+
+function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void {
+  simulator.seedCredential(namespace, {
+    alias: 'vendor-speech',
+    provider: 'http',
+    mode: 'encrypted',
+    secret: 'synthetic-secret-jm-speech',
+  })
+  seedSpeechTranscribeProfiles(simulator, namespace)
+  seedSpeechAnalysisProfiles(simulator, namespace)
 }
 
 async function setBudget(

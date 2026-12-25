@@ -26,6 +26,11 @@ import type {
   JmTranscriptionTimelineSummaryRecord,
   JmTranscribeModel,
   JmDurationSource,
+  JmSegmentConfirmationRecord,
+  JmSegmentReviewRecord,
+  JmSegmentReviewStatus,
+  JmSegmentUploadRecord,
+  JmSegmentVersionRecord,
   JmWorkbench,
 } from './jm/types.js'
 
@@ -241,6 +246,75 @@ export type JmCalibrateTaskStoreInput = {
   }
 }
 
+export type JmCreateSegmentUploadStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  segmentIndex: number
+  fileName: string
+  contentType: string
+  byteSize: number
+  createdByUserId: string
+  now: Date
+}
+
+export type JmCompleteSegmentUploadStoreInput = {
+  uploadId: string
+  versionId: string
+  taskId: string
+  scope: JmProjectScope
+  segmentIndex: number
+  platformVersionId: string
+  holderId: string
+  sha256: string
+  now: Date
+}
+
+export type JmBeginSegmentReviewStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  segmentIndex: number
+  versionId: string
+  profileKey: string
+  modelParameters: JmJsonObject
+  analysisProfileKey: string
+  analysisParameters: JmJsonObject
+  reviewTrigger: 'manual' | 'initial'
+  createdByUserId: string
+  now: Date
+}
+
+export type JmCompleteSegmentReviewStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  status: Exclude<JmSegmentReviewStatus, 'reviewing'>
+  check: JmJsonObject
+  platformTranscriptionId: string | null
+  platformAnalysisId: string | null
+  now: Date
+}
+
+export type JmConfirmSegmentStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  segmentIndex: number
+  versionId: string
+  confirmedByUserId: string
+  confirmedAt: Date
+  now: Date
+}
+
+export type JmRestoreSegmentVersionStoreInput = {
+  taskId: string
+  scope: JmProjectScope
+  segmentIndex: number
+  versionId: string
+  now: Date
+}
+
 export type JmStore = {
   createLibrary(input: JmCreateLibraryStoreInput): Promise<JmLibraryRecord>
   libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null>
@@ -286,5 +360,32 @@ export type JmStore = {
   completeTranscription(
     input: JmCompleteTranscriptionStoreInput,
   ): Promise<{ task: JmTaskRecord; transcription: JmTranscriptionRecord }>
+  segmentUploadById(
+    uploadId: string,
+    taskId: string,
+    scope: JmProjectScope,
+  ): Promise<JmSegmentUploadRecord | null>
+  createSegmentUpload(input: JmCreateSegmentUploadStoreInput): Promise<JmSegmentUploadRecord>
+  completeSegmentUpload(input: JmCompleteSegmentUploadStoreInput): Promise<{
+    task: JmTaskRecord
+    version: JmSegmentVersionRecord
+    upload: JmSegmentUploadRecord
+  }>
+  segmentVersionsForTask(taskId: string, scope: JmProjectScope): Promise<JmSegmentVersionRecord[]>
+  segmentReviewsForTask(taskId: string, scope: JmProjectScope): Promise<JmSegmentReviewRecord[]>
+  segmentConfirmationsForTask(taskId: string, scope: JmProjectScope): Promise<JmSegmentConfirmationRecord[]>
+  beginSegmentReview(input: JmBeginSegmentReviewStoreInput): Promise<JmSegmentReviewRecord>
+  completeSegmentReview(input: JmCompleteSegmentReviewStoreInput): Promise<{
+    task: JmTaskRecord
+    review: JmSegmentReviewRecord
+  }>
+  confirmSegment(input: JmConfirmSegmentStoreInput): Promise<{
+    task: JmTaskRecord
+    confirmation: JmSegmentConfirmationRecord
+  }>
+  restoreSegmentVersion(input: JmRestoreSegmentVersionStoreInput): Promise<{
+    task: JmTaskRecord
+    version: JmSegmentVersionRecord
+  }>
   disconnect(): Promise<void>
 }

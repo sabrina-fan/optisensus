@@ -11,6 +11,7 @@ import {
   setProfileEnabled,
 } from './mp-005-simulator-state.mts'
 import { handleSimulatorRequest } from './mp-005-simulator-routes.mts'
+import type { SimAnalysisScenario } from './mp-006-simulator-types.mts'
 import type { SimulatorControls, SimulatorOptions } from './mp-005-simulator-types.mts'
 
 export type Mp005Simulator = SimulatorControls
@@ -31,12 +32,24 @@ function closeServer(server: Server): Promise<void> {
   return new Promise((resolveClose) => server.close(() => resolveClose()))
 }
 
-export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp005Simulator> {
-  const state = createSimulatorState(options)
-  const server = createServer((request, response) => {
-    void handleSimulatorRequest(state, request, response)
-  })
-  const url = await listen(server)
+function failureControls(
+  state: ReturnType<typeof createSimulatorState>,
+): Pick<Mp005Simulator, 'failNext' | 'overrideNext'> {
+  return {
+    failNext(status, code) {
+      state.failures.push({ status, code })
+    },
+    overrideNext(status, body) {
+      state.override = { status, body }
+    },
+  }
+}
+
+function simulatorControls(
+  state: ReturnType<typeof createSimulatorState>,
+  url: string,
+  server: Server,
+): Mp005Simulator {
   return {
     url,
     requests: state.requests,
@@ -53,12 +66,7 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setCredentialStatus: (ownerNamespace, alias, status) =>
       setCredentialStatus(state, ownerNamespace, alias, status),
     seedCredential: (ownerNamespace, input) => seedCredential(state, ownerNamespace, input),
-    failNext(status, code) {
-      state.failures.push({ status, code })
-    },
-    overrideNext(status, body) {
-      state.override = { status, body }
-    },
+    ...failureControls(state),
     setCapabilityExtra(value) {
       state.capabilityExtra = value
     },
@@ -80,6 +88,9 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setSynthesisAudio(value) {
       state.speech.synthesisAudio = value
     },
+    setAnalysisScenario(value: SimAnalysisScenario | undefined) {
+      state.speech.analysisScenario = value
+    },
     loseNextResponseAfterCommit() {
       state.dropResponseAfterCommit = true
     },
@@ -89,4 +100,12 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     },
     close: () => closeServer(server),
   }
+}
+
+export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp005Simulator> {
+  const state = createSimulatorState(options)
+  const server = createServer((request, response) => {
+    void handleSimulatorRequest(state, request, response)
+  })
+  return simulatorControls(state, await listen(server), server)
 }

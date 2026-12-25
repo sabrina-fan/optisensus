@@ -31,6 +31,26 @@ function baseBizEnv(overrides: Record<string, string | undefined> = {}): Record<
   }
 }
 
+function adminEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
+  return baseBizEnv({
+    OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: adminPrivatePem,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: 'admin-key-1',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-platform-admin',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: 'tenant-shared',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin',
+    ...overrides,
+  })
+}
+
+function assertInvalidAdminIdentity(overrides: Record<string, string | undefined>, message: string): void {
+  assert.throws(
+    () => resolveIdentityConfig(adminEnv(overrides)),
+    (error: unknown) => error instanceof IdentityConfigError,
+    message,
+  )
+}
+
 test('MP-005-C 业务身份配置禁止包含 model.admin，管理员身份必须独立 clientId 与私钥', () => {
   assert.throws(
     () => resolveIdentityConfig(baseBizEnv({ OPTISENSUS_SERVICE_JWT_SCOPE: 'platform.probe model.admin' })),
@@ -38,64 +58,20 @@ test('MP-005-C 业务身份配置禁止包含 model.admin，管理员身份必�
     '业务身份 scope 包含 model.admin 必须拒绝',
   )
 
-  assert.throws(
-    () =>
-      resolveIdentityConfig(
-        baseBizEnv({
-          OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: adminPrivatePem,
-          OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: 'admin-key-1',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-business-api',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: 'tenant-shared',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin',
-        }),
-      ),
-    (error: unknown) => error instanceof IdentityConfigError,
+  assertInvalidAdminIdentity(
+    { OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-business-api' },
     '平台管理员身份与业务身份复用 clientId 必须拒绝',
   )
-
-  assert.throws(
-    () =>
-      resolveIdentityConfig(
-        baseBizEnv({
-          OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: bizPrivatePem,
-          OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: 'admin-key-1',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-platform-admin',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: 'tenant-shared',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin',
-        }),
-      ),
-    (error: unknown) => error instanceof IdentityConfigError,
+  assertInvalidAdminIdentity(
+    { OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: bizPrivatePem },
     '平台管理员身份与业务身份复用 Ed25519 私钥必须拒绝',
   )
-
-  assert.throws(
-    () =>
-      resolveIdentityConfig(
-        baseBizEnv({
-          OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: adminPrivatePem,
-          OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: 'admin-key-1',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-platform-admin',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: 'tenant-shared',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
-          OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin model.execute',
-        }),
-      ),
-    (error: unknown) => error instanceof IdentityConfigError,
+  assertInvalidAdminIdentity(
+    { OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin model.execute' },
     '平台管理员身份 scope 仅允许 model.admin',
   )
 
-  const ok = resolveIdentityConfig(
-    baseBizEnv({
-      OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: adminPrivatePem,
-      OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: 'admin-key-1',
-      OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: 'optisensus-platform-admin',
-      OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: 'tenant-shared',
-      OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
-      OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: 'model.admin',
-    }),
-  )
+  const ok = resolveIdentityConfig(adminEnv())
   const adminJwt = (ok as { platformAdminJwt?: { clientId: string; scope: string; catalogClientId: string } })
     .platformAdminJwt
   assert.ok(adminJwt, '应解析独立的 platformAdminJwt 配置')

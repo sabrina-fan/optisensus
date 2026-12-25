@@ -137,6 +137,7 @@ import { JmController } from './jm.controller.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { JmAccess } from './jm-access.js'
 import { JmNarrationService } from './jm-narration.service.js'
+import { JmSegmentReviewService } from './jm-segment-review.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
 import { JmService } from './jm.service.js'
 import { LibraryAssetGateway } from './library-asset-gateway.js'
@@ -299,6 +300,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     JmService,
     JmNarrationService,
     JmTranscriptionService,
+    JmSegmentReviewService,
     WorkflowDatabaseService,
     WorkflowTaskRunner,
     WorkflowAdvancer,

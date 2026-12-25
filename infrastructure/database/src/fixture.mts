@@ -85,6 +85,7 @@ export type SyntheticBatch = {
     references: Row[]
     holdOutbox: Row[]
     observabilityRecords: Row[]
+    modelSelections: Row[]
   } & GeneratedFixtureRows
 }
 
@@ -227,6 +228,18 @@ function observabilityRecordRow(seed: AssetSeed): Row {
   }
 }
 
+function seedModelSelection(seed: AssetSeed): Row {
+  return {
+    id: `model-selection-${seed.label}-ic-text`,
+    ...seedBase(seed, 'ic'),
+    workbench: 'ic',
+    purpose: 'text.generate',
+    profileKey: 'text-default',
+    defaultParametersJson: '{}',
+    updatedByUserId: `user-${seed.label}`,
+  }
+}
+
 function businessRows(label: string, names: SyntheticBatch['names']): SyntheticBatch['business'] {
   const workspaceId = `workspace-${label}`
   const ownerNamespace = (workbench: string): string => `${OWNER_NAMESPACE_PREFIX}-${label}-${workbench}`
@@ -277,6 +290,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...scriptVideoFixtureRows(seed),
     ...popostFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
+    modelSelections: [seedModelSelection(seed)],
   }
 }
 
@@ -324,6 +338,7 @@ function workspaceBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.delivery_archives': batch.business.deliveryArchives,
     'business.delivery_items': batch.business.deliveryItems,
     'business.delivery_download_grants': batch.business.deliveryDownloadGrants,
+    'business.workbench_model_selections': batch.business.modelSelections,
   }
 }
 

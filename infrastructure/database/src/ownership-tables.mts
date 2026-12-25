@@ -1,4 +1,5 @@
 import type { OwnedTable } from './role-types.mts'
+import { AUTH_OWNERSHIP } from './auth-ownership.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
 import { CANVAS_OWNERSHIP } from './canvas-ownership.mts'
 import { PROJECT_EDITING_OWNERSHIP } from './editor-delivery-ownership.mts'
@@ -18,70 +19,7 @@ import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
 
 export const OWNERSHIP: readonly OwnedTable[] = [
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'user',
-    model: 'User',
-    delegate: 'user',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'session',
-    model: 'Session',
-    delegate: 'session',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'account',
-    model: 'Account',
-    delegate: 'account',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'verification',
-    model: 'Verification',
-    delegate: 'verification',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'organization',
-    model: 'Organization',
-    delegate: 'organization',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'member',
-    model: 'Member',
-    delegate: 'member',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'invitation',
-    model: 'Invitation',
-    delegate: 'invitation',
-    role: 'auth_app',
-  },
-  {
-    owner: 'platform/auth',
-    schema: 'auth',
-    table: 'password_reset_request',
-    model: 'PasswordResetRequest',
-    delegate: 'passwordResetRequest',
-    role: 'auth_app',
-  },
+  ...AUTH_OWNERSHIP,
   {
     owner: 'platform/identity',
     schema: 'business',

@@ -638,6 +638,34 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_segment_uploads",
+      "model": "jmSegmentUpload",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_segment_versions",
+      "model": "jmSegmentVersion",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_segment_reviews",
+      "model": "jmSegmentReview",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_segment_confirmations",
+      "model": "jmSegmentConfirmation",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -852,7 +880,11 @@
       "apps/api/src/jm-store-task.ts",
       "apps/api/src/jm-store-outbox.ts",
       "apps/api/src/jm-store-transcription.ts",
-      "apps/api/src/jm-store-transcription-records.ts"
+      "apps/api/src/jm-store-transcription-records.ts",
+      "apps/api/src/jm-store-segments.ts",
+      "apps/api/src/jm-store-segment-records.ts",
+      "apps/api/src/jm-store-segment-guards.ts",
+      "apps/api/src/jm-store-segment-reads.ts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",
