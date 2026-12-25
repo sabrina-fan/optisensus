@@ -1,0 +1,174 @@
+{
+  "format": "optisensus.render-manifest@1",
+  "version": 1,
+  "ok": true,
+  "recipeDigest": "d72aae4defe554336ba2b5d2af5331ccabcfd715e2412b3939deadd711e355d3",
+  "engine": "chromium-static",
+  "license": {
+    "engine": "chromium-static",
+    "license": {
+      "approved": true,
+      "state": "approved",
+      "basis": "受控静态模板 + 无头 Chromium 逐帧截图与 FFmpeg 编码；不使用 Remotion",
+      "evidenceRef": "MP-007",
+      "telemetry": "not-required"
+    },
+    "runtime": {
+      "implemented": true,
+      "available": true,
+      "executable": true,
+      "executed": false
+    }
+  },
+  "template": {
+    "id": "card",
+    "version": 1
+  },
+  "versions": {
+    "recipe": "optisensus.render-recipe@1",
+    "template": "card@1",
+    "engine": "chromium-static",
+    "engineVersion": "HeadlessChrome/161.0.8219.4 / ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers",
+    "chromium": "HeadlessChrome/161.0.8219.4",
+    "node": "v26.14.0",
+    "sandbox": "optisensus-render-sandbox@1"
+  },
+  "input": {
+    "path": "project/rounded.png",
+    "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+    "bytes": 1562,
+    "kind": "image",
+    "unchanged": true
+  },
+  "output": {
+    "width": 320,
+    "height": 180,
+    "fps": 10,
+    "frames": 3,
+    "durationSeconds": 0.3,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p",
+    "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.3,
+      "mode": "silent"
+    },
+    "fileName": "card.mp4",
+    "sha256": "130d67d9f6422a390bd15a31e7d7abe0673446c9097fef8270c3e8b7a1c00047",
+    "bytes": 7123
+  },
+  "sandbox": {
+    "plan": {
+      "profile": "optisensus-render-sandbox@1",
+      "network": {
+        "mode": "none",
+        "allowlist": [
+          "data:",
+          "about:"
+        ],
+        "blockAllExternal": true,
+        "cdpRequestGuard": true
+      },
+      "env": {
+        "allowlist": [
+          "PATH",
+          "LANG",
+          "LC_ALL",
+          "TMPDIR",
+          "HOME",
+          "XDG_CONFIG_HOME",
+          "XDG_CACHE_HOME",
+          "NODE_ENV"
+        ],
+        "inheritHost": false,
+        "platformCredentials": "cleared"
+      },
+      "filesystem": {
+        "rootfs": "read-only",
+        "inputs": "read-only",
+        "outputs": "staging-write",
+        "mounts": [
+          {
+            "source": "job-input",
+            "target": "/work/input",
+            "mode": "ro"
+          },
+          {
+            "source": "job-output",
+            "target": "/work/output",
+            "mode": "rw"
+          }
+        ],
+        "scratchCleanup": "always"
+      },
+      "limits": {
+        "cpus": 1,
+        "memoryBytes": 1073741824,
+        "pids": 64,
+        "tempDiskBytes": 1073741824,
+        "timeoutMs": 45000
+      },
+      "tempFiles": {
+        "cleanupOnSuccess": true,
+        "cleanupOnFailure": true,
+        "cleanupOnTimeout": true,
+        "publish": "atomic-rename"
+      },
+      "versions": {
+        "sandbox": "optisensus-render-sandbox@1"
+      }
+    },
+    "runtime": {
+      "envKeys": [
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "NODE_ENV",
+        "PATH",
+        "TMPDIR",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME"
+      ],
+      "scratchCleaned": true,
+      "stageCleaned": true,
+      "networkBlocked": [],
+      "originalUnchanged": true
+    }
+  },
+  "checks": {
+    "recipeVersion": true,
+    "templateVersion": true,
+    "inputSha256": true,
+    "inputBytes": true,
+    "inputKind": true,
+    "originalUnchanged": true,
+    "font": true,
+    "fragment": true,
+    "frames": true,
+    "audio": true,
+    "duration": true,
+    "versions": true,
+    "tempFiles": true,
+    "networkBlocked": true
+  },
+  "fragment": {
+    "sha256": "8d4af482141a82e8ce59c2b214e89b11bda8dab5cc2f07399da3bc827023ee11",
+    "fingerprint": "9d834070585c83bf299d5b4fae84b502e776509bf736959caf4986ce5351fcdd",
+    "validated": true,
+    "executed": false
+  },
+  "font": {
+    "requested": "Noto Sans CJK SC",
+    "rendered": [
+      "Noto Sans CJK SC"
+    ],
+    "matched": true,
+    "fallback": false,
+    "approved": true,
+    "license": "OFL-1.1"
+  }
+}

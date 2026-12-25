@@ -1,0 +1,114 @@
+# QA-RUNTIME R2 platform read-only rerun (tc-agent-runtime HEAD a4883bf21dbd18b2693d3eb3331c909805aa4ad6)
+# working tree clean; no files modified
+
+## platform/scripts
+command: node --test platform/scripts/boundary.test.mjs platform/scripts/write-release.test.mjs
+▶ 中台静态模块边界检查
+  ✔ 允许 node: 与包内相对导入 (3.275041ms)
+  ✔ 仅对 API 放行明确声明的 @tongchong/platform-db 运行时边界 (1.271208ms)
+  ✔ Worker 或其他包即使声明依赖也不得导入 @tongchong/platform-db (1.019125ms)
+  ✔ 未声明包名的代码不得导入 @tongchong/platform-db (0.732375ms)
+  ✔ 拒绝越出包根目录的相对导入 (0.69925ms)
+  ✔ 拒绝第三方导入（含副作用导入） (0.690667ms)
+  ✔ 拒绝 require 与 createRequire (0.665ms)
+  ✔ 扫描构建产物并拒绝越界相对导入 (0.614667ms)
+  ✔ 继续拦截 Mastra、SCRM 源码和 SCRM 配置 (0.609084ms)
+✔ 中台静态模块边界检查 (10.1105ms)
+▶ write-release 发布元数据
+  ✔ 脏标记检查覆盖 platform 与根配置文件 (292.041417ms)
+  ✔ 工作区无改动时脏标记为 false (231.607542ms)
+  ✔ git status 失败时脏标记为 unknown (225.254334ms)
+  ✔ 无法确定仓库根时脏标记为 unknown (213.460791ms)
+  ✔ 支持环境变量覆盖提交与发布编号 (230.9675ms)
+✔ write-release 发布元数据 (1194.216042ms)
+ℹ tests 14
+ℹ suites 2
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1228.870333
+
+command: node platform/scripts/boundary.mjs
+exit: 0
+
+command: node platform/scripts/verify.mjs
+PASS 静态核对平台源码与构建产物无 SCRM/Mastra/第三方运行时依赖且相对导入不越界 :: runtime dependencies: api=@tongchong/platform-db, worker=none; imports confined to package root
+PASS API 独立启动，Worker 未启动时 /health 存活、/ready 返回 503 :: api pid=5973 port=61664; /health=200; /ready=503; invalid-trace=400; reason=network
+PASS 启用本机对象存储但缺少 PLATFORM_DATABASE_URL 时 API 明确失败退出 :: exit=1; event=config_invalid; missing=PLATFORM_DATABASE_URL
+PASS 媒体工具缺失时 Worker 拒绝启动并返回非零退出码 :: exit=1; event=startup_failed
+PASS 启动真实媒体 Worker 与 API，/ready 返回 200 并原值回传 traceId :: worker pid=5990; api pid=6015; ffmpeg="ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers"; ffprobe="ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+PASS 单独停止 Worker 后 API 仍存活，/ready 立即返回 503 :: worker stopped; /health=200; /ready=503; reason=network
+PASS 单独重启 Worker 后 /ready 恢复 200，无需重启 API :: worker restarted pid=6016 port=61668; /ready=200
+PASS 单独停止 API 后 Worker 仍在运行 :: api pid=6015 stopped; worker /ready=200
+PASS PLATFORM_WORKER_TOKEN 端到端鉴权：匹配令牌 200，错误令牌 503 且日志记录 http_401 :: matched token /ready=200; wrong token /ready=503 reason=http_401; logs omit tokens
+PASS 独立构建目录切换与回退验收（API 与 Worker 合成发布编号演练） :: api rehearsal-api-prev(simulated-api-prev-commit) -> rehearsal-api-current(simulated-api-current-commit) -> rehearsal-api-prev(simulated-api-prev-commit); worker rehearsal-worker-prev(simulated-worker-prev-commit) -> rehearsal-worker-current(simulated-worker-current-commit) -> rehearsal-worker-prev(simulated-worker-prev-commit)
+SUMMARY total=10 passed=10 failed=0
+RESULT: PASSED
+
+## platform/sdk
+command: (cd platform/sdk && node --test test/*.test.mjs)
+✔ SDK locks contract versions and digests (0.485333ms)
+✔ SDK accepts provider positive samples for JPEG and PNG policies (0.386209ms)
+✔ SDK rejects incompatible and malformed requests (0.191083ms)
+✔ SDK validates legacy v1 requests without widening v2 (0.278708ms)
+✔ SDK validates output against output spec and source dimensions (0.092125ms)
+✔ SDK semantic digest ignores trace, URLs and expiry but binds output policy and source version (0.114334ms)
+✔ lookup classifies 200, 204, 404, 5xx, timeout and malformed body without unsafe auto-submit (8.137958ms)
+✔ SDK submit surfaces conflicts, unsupported versions and rate limits with retryability (0.617417ms)
+✔ SDK supports v2 get/cancel/probe/renew/usage and legacy v1 lookup (0.423292ms)
+✔ SDK validates v0.3.0 generic jobs and parameterized operation outputs (0.42075ms)
+✔ SDK validates v0.3.0 media output against operation, sources and write grant (0.106542ms)
+✔ SDK v3 semantic digest ignores trace/urls/expiry and binds sources, order, output policy and defaults (0.269667ms)
+✔ SDK v0.3.0 client submits, looks up, probes, renews, cancels and reads usage (0.44075ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51.407667
+
+## platform/workers/media
+command: (cd platform/workers/media && pnpm exec vitest run)
+
+ RUN  v4.1.12 /Users/tongchong/Desktop/tc-agent-runtime/platform/workers/media
+
+
+ Test Files  8 passed (8)
+      Tests  66 passed (66)
+   Start at  14:11:38
+   Duration  2.51s (transform 282ms, setup 0ms, import 380ms, tests 4.24s, environment 0ms)
+
+
+## platform/database
+command: (cd platform/database && pnpm exec vitest run --maxWorkers=1)
+
+ RUN  v4.1.12 /Users/tongchong/Desktop/tc-agent-runtime/platform/database
+
+
+ Test Files  7 passed (7)
+      Tests  49 passed (49)
+   Start at  14:11:41
+   Duration  7.29s (transform 58ms, setup 0ms, import 117ms, tests 6.80s, environment 0ms)
+
+
+## platform/api
+command: (cd platform/api && pnpm exec vitest run --maxWorkers=1)
+
+ RUN  v4.1.12 /Users/tongchong/Desktop/tc-agent-runtime/platform/api
+
+(node:8645) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 error listeners added to [WriteStream]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  39 passed (39)
+      Tests  314 passed (314)
+   Start at  14:11:50
+   Duration  67.27s (transform 564ms, setup 0ms, import 2.20s, tests 62.95s, environment 1ms)
+
+
+## typecheck (all exit 0)
+commands: pnpm exec tsc --noEmit -p tsconfig.json in platform/api, platform/workers/media, platform/database; pnpm exec tsc --noEmit -p platform/tsconfig.json
+platform/api: 0; platform/workers/media: 0; platform/database: 0; platform/tsconfig.json: 0

@@ -1,0 +1,74 @@
+# QA-RUNTIME R2 local gates
+
+## pnpm check (exit 0)
+
+工具与文档不得导入原始快照、中台源码和模型供应商 KEPT
+文档与工程工具相互独立 KEPT
+同级模块不得循环导入 KEPT
+
+Contracts: 3 kept, 0 broken.
+Checking formatting...
+
+10 files already formatted
+All checks passed!
+All matched files use the correct format.
+Finished in 212ms on 3386 files using 15 threads.
+All checks passed!
+工作区检查通过，JS/TS 3386 个，Python 10 个，TS 7.0.2。
+
+## pnpm architecture --fitness (exit 0)
+$ node tools/dev/architecture.mts --fitness
+架构测试 28 项通过
+{
+  "suites": [
+    "tools/dev/architecture.test.mts",
+    "tools/dev/cycles.test.mts",
+    "tools/dev/governance.test.mts",
+    "tools/dev/ownership.test.mts",
+    "tools/dev/patterns.test.mts",
+    "tools/dev/review.test.mts"
+  ],
+  "staticChecks": [
+    "JS/TS 导入边界",
+    "Python 分层",
+    "表访问归属",
+    "可维护性基线"
+  ],
+  "newDebt": 0
+}
+架构边界通过 · 重复片段对 1968 · 可维护性提醒 0 · 新增重复率 不可比  .cache/architecture/index.html
+
+## pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform (exit 1)
+$ node tools/dev/compare.mts /Users/tongchong/Desktop/tc-agent-runtime/platform
+MP-002 两仓契约一致，版本 0.1.0，SHA-256 a51607657283266a54e66752d4aad9a1e5744cb43e4bf99c465d33c02a8a8367
+MP-003 两仓契约一致，版本 0.1.0，SHA-256 1d9466932d9f5bd00bc6104e1d1150226799fdeaf2e0f1af96f4c3441598a512
+MP-003-V2 两仓契约一致，版本 0.2.0，SHA-256 97467f87eb4a45a77b3598fcf4c6e6db12075eeeddd0bfad318ad244e69e7a0c
+MP-003-V3 两仓契约一致，版本 0.3.0，SHA-256 63b00cb58051b0380c4f8ec7b8ddc0b1077ded0b954e419507e2657eaf86e6b6
+node:internal/modules/esm/module_job:702
+    return this.module.evaluateSync();
+                       ^
+
+AssertionError [ERR_ASSERTION]: 契约内容变化 /Users/tongchong/Desktop/tc-agent-runtime/platform/contracts/mp-005/openapi.json
++ actual - expected
+
++ '61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8'
+- '013a86fb60e54cd35df42db878b3e1124596e2b4564f4d49166550637c3afe5d'
+
+    at file:///Users/tongchong/Desktop/worktrees/optisensus/qa-runtime-r2/tools/dev/compare.mts:18:12
+    at #evaluateSync (node:internal/modules/esm/module_job:702:24)
+    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)
+    at node:internal/modules/esm/loader:383:11
+    at TracingChannel.traceSync (node:diagnostics_channel:557:14)
+    at ModuleLoader.importForEntryPoint (node:internal/modules/esm/loader:372:21)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:184:34)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: '61be352796ef7f14de2fcb00eec9ed8a5c938c3f5bb2073df35abba58426baf8',
+  expected: '013a86fb60e54cd35df42db878b3e1124596e2b4564f4d49166550637c3afe5d',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.14.0
+[ELIFECYCLE] Command failed with exit code 1.

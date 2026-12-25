@@ -1,0 +1,140 @@
+# QA-RUNTIME R2 business targeted tests (macOS worktree qa-runtime-r2, api/db built at baseline 10725fd1)
+# synthetic fixtures only; local mocked providers and local COS simulator; no real external calls
+
+## A identity/assets (5 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ PL-001 邀请已分配身份，变更角色与开通范围后刷新生效，撤权立即停止访问与签发 (208.195166ms)
+✔ 并发降级所有者与接受同一邀请不会产生零所有者、重复成员或 500 (766.484542ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22628.024917
+
+## B MP-003 + canvas-frame (10 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ v3 取消不发布半成品并释放计量且拒绝终态续签 (4.604875ms)
+✔ v3 磁盘满失败不发布半成品并释放计量 (1.663709ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7479.330166
+
+## C frame-studio/remake (9 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ 权限与工作台隔离：只读 403、跨项目 404、非 IC 工作台 403、禁止宿主字段 400 (1361.572833ms)
+✔ 真实 FFmpeg：分镜识别、单镜替换、真实运镜与转场、音轨相关性及取消 (1158.565917ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 82389.086917
+
+## D tasks/executor/observability/frame-jobs (12 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ 未知与估算实耗保留预留待核对，补齐实测后一次性结算 (4827.704416ms)
+✔ 冲正幂等保持原结算并受剩余结算额约束，释放预留不可冲正 (446.918334ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 70490.614959
+
+## E models-* (27 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ MP-005 流式入口与非流式入口各自校验 stream 标记，非法请求不触达中台 (30.673708ms)
+✔ MP-005 流式调用的角色、匿名与流前中台错误均阻断且不产生调用 (301.638167ms)
+ℹ tests 114
+ℹ suites 0
+ℹ pass 114
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133910.766541
+
+## F speech-* (7 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ MP-006 合成音色不可用、任务不存在与幂等冲突按固定映射脱敏返回 (267.707458ms)
+✔ MP-006 合成鉴权、平台不可用与异常响应按固定映射脱敏返回并可恢复 (290.745292ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29598.12025
+
+## G depth/jm (8 files)
+command: node --test --test-concurrency=1 --test-timeout=180000 <files>
+✔ JM-012 单段重做：预览新增消耗与旧新版本关系，成功只替换指定段，失败保留旧片且不把历史片标为当前 (9810.133667ms)
+✔ JM-012 重做守卫：预算不足预览阻断且不写入，权限隔离与输入校验不触发提交 (2590.130792ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 74443.572708
+
+## contract tests
+command: pnpm test:contract
+$ node --run contract:types && vitest run
+
+   • turbo 2.11.17
+   • Packages in scope: //, @optisensus/api, @optisensus/contract-gen, @optisensus/database, @optisensus/extensions, @optisensus/storage-driver, @optisensus/ui, @optisensus/web, optisensus
+   • Running contract:check in 9 packages
+   • Remote caching disabled, using shared worktree cache
+
+@optisensus/contract-gen:generate: cache hit, replaying logs b45dae3a1d24271f
+@optisensus/contract-gen:generate: $ openapi-typescript ../../contracts/mp-003/openapi.json -o ../../.cache/contracts/mp-003.d.ts && openapi-typescript ../../contracts/mp-003-v2/openapi.json -o ../../.cache/contracts/mp-003-v2.d.ts && openapi-typescript ../../contracts/mp-003-v3/openapi.json -o ../../.cache/contracts/mp-003-v3.d.ts
+@optisensus/contract-gen:generate: ✨ openapi-typescript 7.13.0
+@optisensus/contract-gen:generate: 🚀 ../../contracts/mp-003/openapi.json → ../../.cache/contracts/mp-003.d.ts [19ms]
+@optisensus/contract-gen:generate: ✨ openapi-typescript 7.13.0
+@optisensus/contract-gen:generate: 🚀 ../../contracts/mp-003-v2/openapi.json → ../../.cache/contracts/mp-003-v2.d.ts [24.3ms]
+@optisensus/contract-gen:generate: ✨ openapi-typescript 7.13.0
+@optisensus/contract-gen:generate: 🚀 ../../contracts/mp-003-v3/openapi.json → ../../.cache/contracts/mp-003-v3.d.ts [25.1ms]
+//:contract:check: cache hit, replaying logs 5c79c971fc88ca45
+//:contract:check: $ tsc --ignoreConfig --noEmit --strict --types node .cache/contracts/mp-003.d.ts .cache/contracts/mp-003-v2.d.ts .cache/contracts/mp-003-v3.d.ts
+
+ Tasks:    2 successful, 2 total
+Cached:    2 cached, 2 total
+  Time:    105ms >>> FULL TURBO
+
+
+ RUN  v4.1.12 /Users/tongchong/Desktop/worktrees/optisensus/qa-runtime-r2
+
+
+ Test Files  27 passed (27)
+      Tests  205 passed (205)
+   Start at  14:16:26
+   Duration  4.31s (transform 737ms, setup 0ms, import 2.21s, tests 12.31s, environment 469ms)
+
+
+## python tests
+command: pnpm test:python
+$ uv run --locked pytest -q
+......................                                                   [100%]
+22 passed in 2.95s
+
+## containers
+command: pnpm test:containers
+ Container opti-test-22bc7902-bb75-4549-88bf-13f829c799a5-redis-1 Stopped
+ Container opti-test-22bc7902-bb75-4549-88bf-13f829c799a5-redis-1 Removing
+ Container opti-test-22bc7902-bb75-4549-88bf-13f829c799a5-redis-1 Removed
+PostgreSQL 事务与 Redis 入队、出队验证通过。
