@@ -18,7 +18,12 @@ import {
   sessionSecret,
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
-import type { PermissionContext } from './permissions-http-flow.mts'
+import {
+  createActiveAccount,
+  createWorkspace,
+  grantEntitlement,
+  type PermissionContext,
+} from './permissions-http-flow.mts'
 import { createSyntheticGroup, type ProjectIdentity } from './projects-http-flow.mts'
 import {
   completeAssetUpload,
@@ -34,6 +39,8 @@ import { startFrameStudioPlatform, type FrameStudioPlatform } from './frame-stud
 import type { TaskScenario } from './tasks-http-harness.mts'
 
 export type StudioScenario = TaskScenario
+export type StudioWorkbench = 'ic' | 'cy' | 'jm'
+export type MultiStudioScenario = Record<StudioWorkbench, StudioScenario>
 
 export type UploadedVideo = {
   readonly ticket: UploadTicket
@@ -51,16 +58,18 @@ export type FrameStudioHarness = {
   readonly clip: SyntheticClip
   readonly space: TestSpace
   scenario(label?: string): Promise<StudioScenario>
+  scenarioWith(label: string, workbench: StudioWorkbench, projectName: string): Promise<StudioScenario>
+  multiScenario(label: string, projectName: string): Promise<MultiStudioScenario>
   jobPath(sc: StudioScenario): string
   uploadSource(
     sc: StudioScenario,
     clip?: SyntheticClip,
-    overrides?: { fileName?: string; contentType?: string },
+    overrides?: { fileName?: string; contentType?: string; assetName?: string },
   ): Promise<UploadedVideo>
   uploadSourceBytes(
     sc: StudioScenario,
     bytes: Buffer,
-    input: { fileName: string; contentType: string },
+    input: { fileName: string; contentType: string; assetName?: string },
   ): Promise<UploadedVideo>
   registerBytes(versionId: string, bytes: Buffer): Promise<string>
   rawGet(
@@ -168,7 +177,7 @@ function assetsPathOf(sc: StudioScenario): string {
 async function uploadWith(
   sc: StudioScenario,
   bytes: Buffer,
-  input: { fileName: string; contentType: string },
+  input: { fileName: string; contentType: string; assetName?: string },
 ): Promise<UploadedVideo> {
   const context = permissionContext()
   const { ticket } = await startAssetUpload(context, sc.group, sc.project, {
@@ -183,7 +192,7 @@ async function uploadWith(
     uploadId: ticket.uploadId,
     body: {
       sha256,
-      name: `${input.fileName} 素材`,
+      name: input.assetName ?? `${input.fileName} 素材`,
       category: 'video',
       purpose: 'source',
     },
@@ -212,17 +221,67 @@ async function registerBytes(versionId: string, bytes: Buffer): Promise<string> 
   return path
 }
 
-function scenarioCreator(scenarios: Map<string, StudioScenario>): FrameStudioHarness['scenario'] {
-  return async (label = 'studio'): Promise<StudioScenario> => {
-    const existing = scenarios.get(label)
-    if (existing !== undefined) return existing
-    const context = permissionContext()
-    const group = await createSyntheticGroup(context, `frame03-${label}`, 'cy')
-    const project: ProjectIdentity = await createGroupProject(context, group, `取帧工作室-${label}`)
-    const created: StudioScenario = { group, project }
-    scenarios.set(label, created)
-    return created
+async function cachedScenario(
+  scenarios: Map<string, StudioScenario>,
+  key: string,
+  create: () => Promise<StudioScenario>,
+): Promise<StudioScenario> {
+  const existing = scenarios.get(key)
+  if (existing !== undefined) return existing
+  const created = await create()
+  scenarios.set(key, created)
+  return created
+}
+
+function scenarioCreator(scenarios: Map<string, StudioScenario>) {
+  const scenario: FrameStudioHarness['scenario'] = (label = 'studio') =>
+    cachedScenario(scenarios, label, async () => {
+      const context = permissionContext()
+      const group = await createSyntheticGroup(context, `frame03-${label}`, 'cy')
+      const project: ProjectIdentity = await createGroupProject(context, group, `取帧工作室-${label}`)
+      return { group, project }
+    })
+  const scenarioWith: FrameStudioHarness['scenarioWith'] = (label, workbench, projectName) =>
+    cachedScenario(scenarios, `${workbench}:${label}`, async () => {
+      const context = permissionContext()
+      const group = await createSyntheticGroup(context, `frame03-${label}`, workbench)
+      const project: ProjectIdentity = await createGroupProject(context, group, projectName)
+      return { group, project }
+    })
+  const multiScenario: FrameStudioHarness['multiScenario'] = (label, projectName) =>
+    multiScenarioCreator(scenarios, label, projectName)
+  return { scenario, scenarioWith, multiScenario }
+}
+
+async function multiScenarioCreator(
+  scenarios: Map<string, StudioScenario>,
+  label: string,
+  projectName: string,
+): Promise<MultiStudioScenario> {
+  const existingIc = scenarios.get(`multi:${label}:ic`)
+  const existingCy = scenarios.get(`multi:${label}:cy`)
+  const existingJm = scenarios.get(`multi:${label}:jm`)
+  if (existingIc !== undefined && existingCy !== undefined && existingJm !== undefined) {
+    return { ic: existingIc, cy: existingCy, jm: existingJm }
   }
+  const context = permissionContext()
+  const account = await createActiveAccount(
+    context,
+    `qa-multi-${label}@example.test`,
+    `合成多工作台账号 ${label}`,
+  )
+  const workspaceId = await createWorkspace(context, `多工作台空间 ${label}`, account.email)
+  const result = {} as MultiStudioScenario
+  for (const workbench of ['ic', 'cy', 'jm'] as const) {
+    const key = `multi:${label}:${workbench}`
+    result[workbench] = await cachedScenario(scenarios, key, async () => {
+      const namespace = await grantEntitlement(context, account.cookie, workspaceId, workbench)
+      const group = { account, workspaceId, namespace, workbench }
+      const project: ProjectIdentity = await createGroupProject(context, group, projectName)
+      return { group, project }
+    })
+  }
+  return result
 }
 
 function createHarness(
@@ -238,13 +297,14 @@ function createHarness(
     platform,
     clip,
     space,
-    scenario: scenarioCreator(scenarios),
+    ...scenarioCreator(scenarios),
     jobPath: jobPathOf,
     async uploadSource(sc, sourceClip = clip, overrides = {}) {
       const bytes = await readFile(sourceClip.path)
       const uploaded = await uploadWith(sc, bytes, {
         fileName: overrides.fileName ?? 'frame-studio-synthetic-1920x1080.mp4',
         contentType: overrides.contentType ?? 'video/mp4',
+        ...(overrides.assetName === undefined ? {} : { assetName: overrides.assetName }),
       })
       ctx.platform.registerSource(uploaded.version.versionId, sourceClip.path)
       return uploaded

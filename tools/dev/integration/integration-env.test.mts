@@ -122,6 +122,9 @@ test('服务环境变量按角色注入且敏感值不泄露到其他进程', ()
   expect(clients[0]?.ownerNamespace).toBe('ns_unit-run_second')
   expect(clients[0]?.clientId).toBe('second-client')
   expect(api.PLATFORM_EXECUTION_DISPATCH).toBe('external')
+  expect(parseJson<Record<string, unknown>>(api.PLATFORM_CAPACITY_POLICY ?? '')).toEqual({
+    apps: { 'ns_unit-run_primary': { maxActive: 1, maxQueued: 1 } },
+  })
   expect(api.PLATFORM_FFMPEG_PATH).toBeUndefined()
   expect(worker.PLATFORM_FFMPEG_PATH).toBe('ffmpeg')
   expect(worker.PLATFORM_FFPROBE_PATH).toBe('ffprobe')
