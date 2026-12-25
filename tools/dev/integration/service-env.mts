@@ -101,6 +101,7 @@ export function buildBusinessApiEnv(target: ServiceTarget): Record<string, strin
     OPTISENSUS_API_PORT: String(ports.businessApi),
     TC_PLATFORM_BASE_URL: `http://127.0.0.1:${ports.platformApi}`,
     TC_PLATFORM_READY_TIMEOUT_MS: '3000',
+    TC_PLATFORM_REQUEST_TIMEOUT_MS: '30000',
     OPTISENSUS_SESSION_SECRET: secrets.sessionSecret,
     OPTISENSUS_ADMIN_TOKEN: secrets.adminToken,
     OPTISENSUS_COOKIE_SECURE: 'false',

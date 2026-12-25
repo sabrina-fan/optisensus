@@ -113,7 +113,7 @@ type HoldEvent = {
   outcome: string
 }
 
-export type FaultKind = 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup'
+export type FaultKind = 'upload' | 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup'
 
 export type StubState = {
   config: AssetsPlatformStubConfig

@@ -22,7 +22,7 @@ import {
   type ModelInvocationView,
 } from './mp-005-views.js'
 import { ModelGatewayTransport, responseInvalid, type ModelGatewayCaller } from './model-gateway-http.js'
-import type { PlatformConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 
 export type { ModelGatewayCaller } from './model-gateway-http.js'
 
@@ -205,7 +205,7 @@ export class ModelGatewayClient {
       traceId,
     )
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), this.platform.timeoutMs)
+    const timer = setTimeout(() => controller.abort(), platformRequestTimeoutMs(this.platform))
     const forwardAbort = (): void => controller.abort()
     signal?.addEventListener('abort', forwardAbort, { once: true })
     const cleanup = (): void => {

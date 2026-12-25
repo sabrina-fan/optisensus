@@ -127,6 +127,29 @@ async function assertLocatableReadiness(
   )
 }
 
+async function assertSlowProbeBeyondReadyTimeout(
+  sc: StudioScenario,
+  completed: CompletedUpload,
+): Promise<void> {
+  harness().platform.setProbeDelay(1700)
+  try {
+    const started = Date.now()
+    const slow = await readiness(sc, {
+      kind: 'version',
+      assetId: completed.asset.id,
+      versionId: completed.version.versionId,
+      mapping: mappingOf(0),
+    })
+    assert.equal(slow.status, 200, slow.text)
+    const slowView = (slow.body as { readiness: { readiness: Record<string, unknown> } }).readiness.readiness
+    assert.equal(slowView.state, 'locatable', JSON.stringify(slow.body))
+    assert.equal((slowView.probe as Record<string, unknown>).width, 1920)
+    assert.ok(Date.now() - started >= 1500, '慢探测应跨过就绪超时窗口')
+  } finally {
+    harness().platform.setProbeDelay(0)
+  }
+}
+
 async function assertMappingReadinessFailures(sc: StudioScenario, completed: CompletedUpload): Promise<void> {
   const noMapping = await readiness(sc, {
     kind: 'version',
@@ -284,6 +307,7 @@ export async function runReadinessHttpFlow(): Promise<void> {
   await assertInitialAndPartialReadiness(sc, ticket, bytes)
   const completed = await completeUploadedSource(sc, ticket, bytes)
   await assertLocatableReadiness(sc, ticket, completed)
+  await assertSlowProbeBeyondReadyTimeout(sc, completed)
   await assertMappingReadinessFailures(sc, completed)
   await assertPointAndProbeReadiness(sc, completed)
   await assertInvalidAndObjectReadiness(sc, completed)

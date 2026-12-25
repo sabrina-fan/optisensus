@@ -5,6 +5,7 @@ import type {
   PlatformReadGrant,
   PlatformUpload,
 } from '../platform-assets.client.js'
+import { PLATFORM_CONTENT_TYPE_NOT_ALLOWED } from '../platform-upstream-failures.js'
 import { sha256Hex } from './canonical.js'
 import { PersonalAssetError } from './errors.js'
 import type {
@@ -25,6 +26,9 @@ export type PersonalOutboxStore = {
 function mappedError(error: unknown): PersonalAssetError {
   if (error instanceof PersonalAssetError) return error
   if (error instanceof AccessError) {
+    if (error.code === PLATFORM_CONTENT_TYPE_NOT_ALLOWED) {
+      return new PersonalAssetError('PERSONAL_ASSET_FORMAT_UNSUPPORTED')
+    }
     if (error.code === 'ASSET_VERSION_UNAVAILABLE') {
       return new PersonalAssetError('PERSONAL_ASSET_VERSION_UNAVAILABLE')
     }
@@ -62,6 +66,9 @@ async function putPart(url: string, partNumber: number, bytes: Buffer, contentTy
     throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
   }
   await response.arrayBuffer().catch(() => undefined)
+  if (response.status === 415) {
+    throw new PersonalAssetError('PERSONAL_ASSET_FORMAT_UNSUPPORTED')
+  }
   if (response.status !== 200 && response.status !== 201) {
     throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
   }

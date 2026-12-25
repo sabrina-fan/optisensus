@@ -81,6 +81,12 @@ function probePayload(
   return { ...base, ...state.probeMutation }
 }
 
+async function waitProbeDelay(state: PlatformState): Promise<void> {
+  if (state.probeDelayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, state.probeDelayMs))
+  }
+}
+
 export async function handleProbe(
   state: PlatformState,
   request: IncomingMessage,
@@ -122,6 +128,7 @@ export async function handleProbe(
     sendProblem(response, 422, 'SOURCE_DIGEST_MISMATCH')
     return
   }
+  await waitProbeDelay(state)
   let data: VideoProbeData
   try {
     data = await inspectVideo(registered.path)

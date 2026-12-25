@@ -38,6 +38,7 @@ function platformStateOf(
     byKey: new Map(),
     uploads: [],
     probeMutation: undefined,
+    probeDelayMs: 0,
     resolveUploadSource: options.resolveUploadSource,
     outputMutation: 'none',
     outputViaWriteGrant: options.outputViaWriteGrant === true,
@@ -90,6 +91,19 @@ function updateExecution(
   if (execution !== undefined) update(execution)
 }
 
+function probeControls(
+  state: PlatformState,
+): Pick<FrameStudioPlatform, 'setProbeMutation' | 'setProbeDelay'> {
+  return {
+    setProbeMutation(value) {
+      state.probeMutation = value
+    },
+    setProbeDelay(ms) {
+      state.probeDelayMs = ms
+    },
+  }
+}
+
 function createPlatformApi(
   state: PlatformState,
   url: string,
@@ -108,9 +122,7 @@ function createPlatformApi(
     clearSource(versionId) {
       state.sources.delete(versionId)
     },
-    setProbeMutation(value) {
-      state.probeMutation = value
-    },
+    ...probeControls(state),
     setOutputMutation(value) {
       state.outputMutation = value
     },

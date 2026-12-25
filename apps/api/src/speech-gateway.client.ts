@@ -16,7 +16,8 @@ import {
   type SpeechSynthesisView,
   type SpeechTranscriptionView,
 } from './mp-006-views.js'
-import type { PlatformConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
+import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
 
 export type SpeechGatewayCaller = {
@@ -87,6 +88,7 @@ function upstreamFailure(status: number, payload: unknown): never {
   const code = problemCode(payload)
   const rule = code === undefined ? undefined : matchRule(status, code)
   if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
+  failPlatformContentTypeIfDenied(status, code)
   if (status === 401) {
     accessFail(
       'SERVICE_IDENTITY_NOT_CONFIGURED',
@@ -165,7 +167,7 @@ export class SpeechGatewayClient {
         headers,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
         redirect: 'error',
-        signal: AbortSignal.timeout(this.platform.timeoutMs),
+        signal: AbortSignal.timeout(platformRequestTimeoutMs(this.platform)),
       })
     } catch {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')

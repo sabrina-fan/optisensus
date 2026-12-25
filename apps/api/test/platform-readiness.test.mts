@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { test } from 'node:test'
-import { checkPlatformReadiness, resolveApiConfig } from '../src/platform-readiness.ts'
+import {
+  checkPlatformReadiness,
+  platformRequestTimeoutMs,
+  resolveApiConfig,
+} from '../src/platform-readiness.ts'
 import { startPlatformStub } from '../../../tools/dev/base-001-platform.mts'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -28,7 +32,7 @@ test('默认监听 127.0.0.1:3001，中台默认 127.0.0.1:4000，环境变量�
   assert.deepEqual(resolveApiConfig({}), {
     host: '127.0.0.1',
     port: 3001,
-    platform: { baseUrl: 'http://127.0.0.1:4000', timeoutMs: 3000 },
+    platform: { baseUrl: 'http://127.0.0.1:4000', timeoutMs: 3000, requestTimeoutMs: 30000 },
   })
   assert.deepEqual(
     resolveApiConfig({
@@ -36,11 +40,12 @@ test('默认监听 127.0.0.1:3001，中台默认 127.0.0.1:4000，环境变量�
       OPTISENSUS_API_PORT: '3101',
       TC_PLATFORM_BASE_URL: 'http://127.0.0.1:4100/',
       TC_PLATFORM_READY_TIMEOUT_MS: '1200',
+      TC_PLATFORM_REQUEST_TIMEOUT_MS: '45000',
     }),
     {
       host: '0.0.0.0',
       port: 3101,
-      platform: { baseUrl: 'http://127.0.0.1:4100', timeoutMs: 1200 },
+      platform: { baseUrl: 'http://127.0.0.1:4100', timeoutMs: 1200, requestTimeoutMs: 45000 },
     },
   )
   for (const env of [
@@ -54,8 +59,37 @@ test('默认监听 127.0.0.1:3001，中台默认 127.0.0.1:4000，环境变量�
     { OPTISENSUS_API_PORT: '1e3' },
     { OPTISENSUS_API_PORT: '3001.0' },
     { TC_PLATFORM_READY_TIMEOUT_MS: 'abc' },
+    { TC_PLATFORM_READY_TIMEOUT_MS: '60001' },
+    { TC_PLATFORM_REQUEST_TIMEOUT_MS: 'abc' },
+    { TC_PLATFORM_REQUEST_TIMEOUT_MS: '99' },
+    { TC_PLATFORM_REQUEST_TIMEOUT_MS: '600001' },
   ]) {
     assert.throws(() => resolveApiConfig(env), /配置/)
+  }
+})
+
+test('就绪超时与业务请求超时分离，直接构造配置沿用 timeoutMs', async () => {
+  assert.equal(platformRequestTimeoutMs({ baseUrl: 'http://127.0.0.1:4000', timeoutMs: 3000 }), 3000)
+  assert.equal(
+    platformRequestTimeoutMs({
+      baseUrl: 'http://127.0.0.1:4000',
+      timeoutMs: 3000,
+      requestTimeoutMs: 30000,
+    }),
+    30000,
+  )
+  const hanging = await serve(() => undefined)
+  try {
+    const started = Date.now()
+    const result = await checkPlatformReadiness(
+      { baseUrl: hanging.url, timeoutMs: 120, requestTimeoutMs: 30000 },
+      randomUUID(),
+    )
+    assert.equal(result.httpStatus, 503)
+    assert.equal(result.body.code, 'PLATFORM_UNAVAILABLE')
+    assert.ok(Date.now() - started < 2000)
+  } finally {
+    await hanging.close()
   }
 })
 

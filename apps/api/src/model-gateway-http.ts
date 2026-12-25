@@ -1,7 +1,8 @@
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { isRecord, platformTraceId } from './mp-005-contract.js'
-import type { PlatformConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
+import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
 
 export type ModelGatewayCaller = {
@@ -104,6 +105,7 @@ export function failModelUpstream(status: number, payload: unknown, policy: Fail
   }
   const rule = code === undefined ? undefined : matchRule(status, code)
   if (rule !== undefined) accessFail(rule[3], rule[4], rule[2], rule[3].toLowerCase())
+  failPlatformContentTypeIfDenied(status, code)
   if (status === 401) {
     accessFail(
       'SERVICE_IDENTITY_NOT_CONFIGURED',
@@ -225,7 +227,7 @@ export class ModelGatewayTransport {
         headers,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
         redirect: 'error',
-        signal: AbortSignal.timeout(this.platform.timeoutMs),
+        signal: AbortSignal.timeout(platformRequestTimeoutMs(this.platform)),
       })
     } catch {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')

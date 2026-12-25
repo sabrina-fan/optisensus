@@ -219,6 +219,61 @@ export async function runIsolationScenario(
   await assertOutsiderIsolation(ctx, owner, ownerEntries, ownerReceipt)
 }
 
+export async function runFormatUnsupportedScenario(
+  ctx: FlowContext,
+  platform: AssetsPlatformStub,
+  workspace: IcWorkspace,
+): Promise<void> {
+  const { workspaceId } = workspace
+  const cookie = workspace.account.cookie
+  const before = await listPersonal(ctx, cookie, workspaceId)
+  platform.failNext('upload', {
+    status: 415,
+    code: 'CONTENT_TYPE_NOT_ALLOWED',
+    message: '不支持的素材格式',
+  })
+  const unsupported = await requestPersonal(ctx, cookie, workspaceId, '/entries', {
+    body: {
+      kind: 'video',
+      title: '不支持格式视频',
+      fileName: 'clip.xyz',
+      contentType: 'application/x-synthetic-video',
+      contentBase64: Buffer.concat([
+        Buffer.from('synthetic-unsupported-format-'),
+        Buffer.alloc(256, 0x41),
+      ]).toString('base64'),
+    },
+  })
+  assertError(unsupported, 415, 'PERSONAL_ASSET_FORMAT_UNSUPPORTED')
+  assert.deepEqual(unsupported.body, {
+    code: 'PERSONAL_ASSET_FORMAT_UNSUPPORTED',
+    message: '素材格式不受支持，请更换文件后重试',
+  })
+  const afterRejected = await listPersonal(ctx, cookie, workspaceId)
+  assert.equal(afterRejected.entries.length, before.entries.length)
+  assert.deepEqual(afterRejected.receipt, before.receipt)
+
+  const webm = sharedVideoPackage().videoBytes
+  const accepted = await requestPersonal(ctx, cookie, workspaceId, '/entries', {
+    body: {
+      kind: 'video',
+      title: 'WebM 正常上传',
+      fileName: 'clip.webm',
+      contentType: 'video/webm',
+      contentBase64: webm.toString('base64'),
+    },
+  })
+  assert.equal(accepted.status, 201, accepted.text)
+  const created = accepted.body as { entry: PersonalAssetEntryView }
+  assert.equal(created.entry.kind, 'video')
+  assert.equal(created.entry.file?.fileName, 'clip.webm')
+  assert.equal(created.entry.file?.contentType, 'video/webm')
+  assert.equal(created.entry.file?.sha256, sha256Hex(webm))
+  const versionId = created.entry.assetVersionId
+  assert.ok(versionId)
+  assert.equal(platform.version(versionId)?.contentType, 'video/webm')
+}
+
 export async function runOutboxRetryScenario(
   ctx: FlowContext,
   platform: AssetsPlatformStub,

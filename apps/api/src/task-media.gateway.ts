@@ -24,7 +24,7 @@ import {
 import { PlatformMediaClient } from './mp-003-client.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import type { ObservabilityRecorder } from './observability-recorder.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 import { taskRequestOf, type TaskRequest } from './task-policy.js'
 import type { TaskRecord } from './task-records.js'
@@ -68,7 +68,7 @@ export class TaskMediaGateway {
     )
     return new PlatformMediaClient({
       baseUrl: platform.baseUrl,
-      timeoutMs: platform.timeoutMs,
+      timeoutMs: platformRequestTimeoutMs(platform),
       authorization: () =>
         createServiceToken(config, {
           ownerNamespace: task.ownerNamespace,
@@ -211,7 +211,7 @@ export class TaskMediaGateway {
     )
     const client = new PlatformMediaClient({
       baseUrl: platform.baseUrl,
-      timeoutMs: platform.timeoutMs,
+      timeoutMs: platformRequestTimeoutMs(platform),
       authorization: () =>
         createServiceToken(config, {
           ownerNamespace: input.ownerNamespace,

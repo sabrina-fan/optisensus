@@ -17,7 +17,7 @@ import { currentTraceId } from './observability-context.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { createServiceToken } from './service-token.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 export type JmLibraryRoute = {
@@ -86,7 +86,7 @@ export class JmAccess {
       : ''
     const media = new PlatformMediaClient({
       baseUrl: platform.baseUrl,
-      timeoutMs: platform.timeoutMs,
+      timeoutMs: platformRequestTimeoutMs(platform),
       authorization: () => {
         if (!tokenConfig) {
           throw new IdentityConfigError('SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未配置私钥', 503)

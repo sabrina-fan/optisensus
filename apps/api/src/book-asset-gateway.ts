@@ -25,7 +25,7 @@ import {
   type PlatformUpload,
   type PlatformVersion,
 } from './platform-assets.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 
 export type BookGatewayContext = {
   scope: BookScope
@@ -77,7 +77,7 @@ export class BookAssetGateway {
   }
 
   private timeoutMs(): number {
-    return resolveApiConfig(process.env).platform.timeoutMs
+    return platformRequestTimeoutMs(resolveApiConfig(process.env).platform)
   }
 
   private callerOf(context: BookGatewayContext): PlatformCaller {

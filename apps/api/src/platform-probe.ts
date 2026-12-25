@@ -1,4 +1,4 @@
-type PlatformConfig = { baseUrl: string; timeoutMs: number }
+import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -51,7 +51,7 @@ export async function fetchPlatformProbe(
         'X-Trace-Id': traceId,
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(platform.timeoutMs),
+      signal: AbortSignal.timeout(platformRequestTimeoutMs(platform)),
     })
   } catch {
     return undefined

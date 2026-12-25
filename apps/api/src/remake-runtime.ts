@@ -6,7 +6,7 @@ import { IdentityService } from './identity.service.js'
 import { IdentityConfigError } from './identity-config.js'
 import type { ProbeRequestV3, ProbeResultV3 } from './mp-003-contract.js'
 import { PlatformMediaClient } from './mp-003-client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { validateRemakeProbe } from './remake-domain.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import type { RemakeReferenceRecord, RemakeStore } from './remake-store.js'
@@ -131,7 +131,7 @@ function mediaClient(
   )
   return new PlatformMediaClient({
     baseUrl: platform.baseUrl,
-    timeoutMs: platform.timeoutMs,
+    timeoutMs: platformRequestTimeoutMs(platform),
     authorization: () =>
       createServiceToken(config, {
         ownerNamespace: caller.ownerNamespace,
