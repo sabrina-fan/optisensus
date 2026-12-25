@@ -70,6 +70,13 @@ export class ModelGatewayController {
     )
   }
 
+  @Post(`${projectBase}/generate/preflight`)
+  preflightProjectGeneration(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'models.generate_preflight_failed', () =>
+      this.models.preflightProjectGeneration(projectRouteOf(request), request.body),
+    )
+  }
+
   @Post(`${projectBase}/generate`)
   generateProjectArtifacts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'models.generate_failed', () =>

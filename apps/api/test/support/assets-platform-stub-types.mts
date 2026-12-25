@@ -149,6 +149,7 @@ export type AssetsPlatformStub = {
   markPendingDelete(versionId: string): boolean
   seedUnregisteredVersion(input: {
     ownerNamespace: string
+    versionId?: string
     bytes: Buffer
     contentType: string
     fileName: string

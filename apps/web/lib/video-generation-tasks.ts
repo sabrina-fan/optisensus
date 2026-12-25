@@ -1,0 +1,179 @@
+import type { ModelInvocation } from './model-settings-model.ts'
+import type {
+  VideoGenerationRequestBody,
+  VideoGenerationResult,
+  VideoSubmitResult,
+  VideoTaskError,
+  VideoTaskRecord,
+  VideoTaskStatus,
+} from './video-generation-types.ts'
+
+export {
+  parseVideoGenerationOutput,
+  parseVideoRegistrations,
+  parseVideoTasks,
+} from './video-generation-task-parse.ts'
+
+export function videoTasksStorageKey(workspaceId: string, projectId: string): string {
+  return `optisensus.ic.video.tasks.v1:${workspaceId}:${projectId}`
+}
+
+export function newVideoIdempotencyKey(): string {
+  return `vid-${globalThis.crypto.randomUUID()}`
+}
+
+export function newVideoTaskId(): string {
+  return `task-${globalThis.crypto.randomUUID()}`
+}
+
+export function serializeVideoTasks(tasks: readonly VideoTaskRecord[]): string {
+  return JSON.stringify(tasks)
+}
+
+export function createSubmittingTask(input: {
+  request: VideoGenerationRequestBody
+  profileDisplayName: string
+  now: string
+  id?: string
+}): VideoTaskRecord {
+  return {
+    id: input.id ?? newVideoTaskId(),
+    idempotencyKey: input.request.idempotencyKey,
+    createdAt: input.now,
+    updatedAt: input.now,
+    status: 'submitting',
+    profileDisplayName: input.profileDisplayName,
+    request: input.request,
+    replayed: false,
+    invocation: null,
+    generation: null,
+    registered: [],
+    error: null,
+  }
+}
+
+function statusOfInvocation(status: string): VideoTaskStatus {
+  if (status === 'succeeded') return 'succeeded'
+  if (status === 'cancelled') return 'cancelled'
+  if (status === 'failed' || status === 'interrupted' || status === 'unknown') return 'failed'
+  return 'pending'
+}
+
+const INVOCATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  MODEL_GENERATION_OUTPUT_INVALID: '模型生成结果无效，未归档产物',
+  MODEL_GENERATION_COMBINATION_UNSUPPORTED: '模型不支持该生成参数组合',
+  MODEL_INVALID_PARAMETERS: '模型参数不合法',
+  MODEL_PROVIDER_FAILED: '模型供应商生成失败',
+  MODEL_PROVIDER_TIMEOUT: '模型供应商生成超时',
+  MODEL_INVOCATION_CANCELLED: '生成任务已取消',
+}
+
+function taskErrorOfInvocation(error: ModelInvocation['error']): VideoTaskError | null {
+  if (error === null) return null
+  return {
+    code: error.code,
+    message: INVOCATION_ERROR_MESSAGES[error.code] ?? error.code,
+  }
+}
+
+export function applyVideoSubmitResult(
+  task: VideoTaskRecord,
+  result: VideoSubmitResult,
+  now: string,
+): VideoTaskRecord {
+  return {
+    ...task,
+    status: statusOfInvocation(result.invocation.status),
+    replayed: result.replayed,
+    invocation: result.invocation,
+    generation: result.generation,
+    registered: result.registered,
+    error: taskErrorOfInvocation(result.invocation.error),
+    updatedAt: now,
+  }
+}
+
+export type VideoFailureInfo = VideoTaskError & { status?: number }
+
+export function videoFailureRecoverable(error: VideoFailureInfo): boolean {
+  if (
+    error.code === 'VIDEO_SERVICE_UNAVAILABLE' ||
+    error.code === 'PLATFORM_UNAVAILABLE' ||
+    error.code === 'PLATFORM_RESPONSE_INVALID'
+  ) {
+    return true
+  }
+  const status = error.status
+  return status === undefined || status === 0 || status >= 500
+}
+
+export function applyVideoSubmitFailure(
+  task: VideoTaskRecord,
+  error: VideoFailureInfo,
+  now: string,
+): VideoTaskRecord {
+  return {
+    ...task,
+    status: videoFailureRecoverable(error) ? 'recovering' : 'failed',
+    error: { code: error.code, message: error.message },
+    updatedAt: now,
+  }
+}
+
+export function applyVideoCollectResult(
+  task: VideoTaskRecord,
+  result: VideoGenerationResult,
+  now: string,
+): VideoTaskRecord {
+  return {
+    ...task,
+    status: statusOfInvocation(result.invocation.status),
+    invocation: result.invocation,
+    generation: result.generation,
+    registered: result.registered,
+    error: taskErrorOfInvocation(result.invocation.error),
+    updatedAt: now,
+  }
+}
+
+export function applyVideoCollectFailure(
+  task: VideoTaskRecord,
+  error: VideoFailureInfo,
+  now: string,
+): VideoTaskRecord {
+  const definitive =
+    error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 429
+  return {
+    ...task,
+    status: definitive ? 'failed' : task.status,
+    error: { code: error.code, message: error.message },
+    updatedAt: now,
+  }
+}
+
+export function pollingVideoTasks(tasks: readonly VideoTaskRecord[]): VideoTaskRecord[] {
+  return tasks.filter(
+    (task) =>
+      task.status === 'pending' && task.invocation !== null && task.invocation.invocationId.length > 0,
+  )
+}
+
+export function recoverableVideoTasks(tasks: readonly VideoTaskRecord[]): VideoTaskRecord[] {
+  return tasks.filter(
+    (task) => task.invocation === null && (task.status === 'recovering' || task.status === 'submitting'),
+  )
+}
+
+export function retryVideoTask(
+  task: VideoTaskRecord,
+  now: string,
+  idempotencyKey = newVideoIdempotencyKey(),
+  id = newVideoTaskId(),
+): VideoTaskRecord {
+  return createSubmittingTask({
+    request: { ...task.request, idempotencyKey },
+    profileDisplayName: task.profileDisplayName,
+    now,
+    id,
+  })
+}

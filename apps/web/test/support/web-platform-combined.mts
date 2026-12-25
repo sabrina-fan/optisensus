@@ -23,7 +23,10 @@ export type WebPlatformSupport = {
 
 export type WebPlatformOptions = {
   readGrantScheme?: 'http' | 'https'
+  holdsToModelSimulator?: boolean
 }
+
+const MODEL_SIMULATOR_STORAGE_HOLD = /^\/v1\/storage\/assets\/[^/]+\/holds(?:\/[^/]+)?$/u
 
 async function requestBody(request: IncomingMessage): Promise<Buffer | undefined> {
   if (request.method === 'GET' || request.method === 'HEAD') return undefined
@@ -130,12 +133,15 @@ export async function startWebPlatformCombined(
   const modelSimulator = await startModelSimulator()
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
+    const modelSimulatorHolds =
+      options.holdsToModelSimulator === true && MODEL_SIMULATOR_STORAGE_HOLD.test(pathname)
     const target =
       pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
         ? simulator.url
         : pathname.startsWith('/v1/models/') ||
             pathname.startsWith('/v1/speech/') ||
-            isSimulatedVersionHold(pathname)
+            isSimulatedVersionHold(pathname) ||
+            modelSimulatorHolds
           ? modelSimulator.url
           : pathname === '/v1/identity/probe' || pathname === '/ready'
             ? identitySupport.url

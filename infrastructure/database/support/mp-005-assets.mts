@@ -69,6 +69,28 @@ export async function seedLAsset(client: ConnectedBusinessClient, input: LAssetS
   }
 }
 
+export type LAssetMetadataUpdate = {
+  readonly assetId: string
+  readonly name: string
+  readonly category: string
+  readonly fileName: string
+  readonly contentType: string
+}
+
+export async function updateLAssetMetadata(
+  client: ConnectedBusinessClient,
+  input: LAssetMetadataUpdate,
+): Promise<void> {
+  await client.asset.update({
+    where: { id: input.assetId },
+    data: { name: input.name, category: input.category },
+  })
+  await client.assetVersionLink.update({
+    where: { id: `link_${input.assetId}` },
+    data: { fileName: input.fileName, contentType: input.contentType },
+  })
+}
+
 export async function readGeneratedAsset(client: ConnectedBusinessClient, assetId: string) {
   return client.asset.findUnique({ where: { id: assetId } })
 }

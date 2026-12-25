@@ -143,6 +143,15 @@ function ProjectLinks({
           口播任务
         </a>
       ) : null}
+      {workbench === 'ic' ? (
+        <a
+          className="detail-library-link"
+          href={`/workbench/ic/projects/${projectId}/video?workspaceId=${query}`}
+          data-testid="detail-ic-video-link"
+        >
+          AI 视频创作
+        </a>
+      ) : null}
       <a
         className="detail-workflow-link"
         href={`/workbench/${workbench}/projects/${projectId}/workflows?workspaceId=${query}`}

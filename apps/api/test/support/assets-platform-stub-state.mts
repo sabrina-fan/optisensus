@@ -265,6 +265,7 @@ export function createVersion(
   state: StubState,
   input: {
     scope: StorageScope
+    versionId?: string
     bytes: Buffer
     contentType: string
     fileName: string
@@ -277,7 +278,7 @@ export function createVersion(
   const deduplicated = state.storedContent.has(contentKey)
   state.storedContent.add(contentKey)
   const version: StubVersion = {
-    versionId: `av_${randomUUID()}`,
+    versionId: input.versionId ?? `av_${randomUUID()}`,
     scope: input.scope,
     status: input.status ?? 'ready',
     sha256: digest,

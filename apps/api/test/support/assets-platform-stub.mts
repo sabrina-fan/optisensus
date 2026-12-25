@@ -49,6 +49,7 @@ function seedUnregistered(
       environment: state.config.environment ?? null,
       tenantId: state.config.tenantId,
     },
+    ...(input.versionId === undefined ? {} : { versionId: input.versionId }),
     bytes: input.bytes,
     contentType: input.contentType,
     fileName: input.fileName,

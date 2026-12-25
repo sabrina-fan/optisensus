@@ -1,0 +1,85 @@
+'use client'
+
+import { videoModelStatusText } from '../../../../../../lib/video-generation-model.ts'
+import type { VideoFormDraft, VideoModelPolicy } from '../../../../../../lib/video-generation-types.ts'
+import styles from './video.module.css'
+
+export function NoModelsPanel() {
+  return (
+    <section className={styles.panel} data-testid="video-model-panel">
+      <div className={styles.panelHead}>
+        <div>
+          <h2>按能力生成视频</h2>
+          <p className={styles.metaText}>表单仅展示当前账号已获授权且声明视频生成能力的模型。</p>
+        </div>
+      </div>
+      <p className={styles.readonlyNote} data-testid="video-no-models">
+        当前工作空间没有可用的视频生成模型，请先在模型设置中发布并授权声明了视频能力的模型。
+      </p>
+    </section>
+  )
+}
+
+export function PanelHeader({ count }: { count: number }) {
+  return (
+    <div className={styles.panelHead}>
+      <div>
+        <h2>按能力生成视频</h2>
+        <p className={styles.metaText}>
+          提示词、比例、时长、声音与参考输入均由模型能力与参数定义驱动；提交前先校验并预检，再以幂等键提交生成。
+        </p>
+      </div>
+      <span className={styles.badge} data-testid="video-model-count">
+        {count} 个视频模型
+      </span>
+    </div>
+  )
+}
+
+export function ReadonlyNote() {
+  return (
+    <p className={styles.readonlyNote} data-testid="video-readonly-note">
+      当前角色只读，可查看模型与任务结果，不能调整参数、提交生成或恢复失败任务。
+    </p>
+  )
+}
+
+export function MissingModelNotice() {
+  return (
+    <p className={styles.noticeError} data-testid="video-model-missing">
+      当前草稿引用的模型未在当前账号可见列表中。
+    </p>
+  )
+}
+
+export function ModelSelector({
+  policies,
+  draft,
+  disabled,
+  onSelectModel,
+}: {
+  policies: readonly VideoModelPolicy[]
+  draft: VideoFormDraft | null
+  disabled: boolean
+  onSelectModel: (profileKey: string) => void
+}) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.fieldLabel}>视频生成模型</span>
+      <select
+        className={styles.select}
+        data-testid="video-model-select"
+        value={draft?.profileKey ?? ''}
+        disabled={disabled}
+        onChange={(event) => onSelectModel(event.target.value)}
+      >
+        {policies.map((policy) => (
+          <option key={policy.profile.profileKey} value={policy.profile.profileKey}>
+            {policy.profile.displayName}（{policy.profile.profileKey}）·{' '}
+            {videoModelStatusText(policy.profile)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}

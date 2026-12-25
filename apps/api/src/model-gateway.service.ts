@@ -29,6 +29,7 @@ import {
   resolveGenerationInput,
   type ModelGenerationOutput,
 } from './mp-005-generation.js'
+import { preflightGeneration } from './mp-005-generation-preflight.js'
 import { parseOcrOutput, resolveOcrInput, type ModelOcrOutput } from './mp-005-ocr.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import { currentTraceId } from './observability-context.js'
@@ -211,6 +212,40 @@ export class ModelGatewayService {
       status: result.replayed ? 200 : 202,
       body: { status: 'ok', replayed: result.replayed, invocation: result.invocation, depth },
     }
+  }
+
+  async preflightProjectGeneration(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
+    const scope = await this.workbench.authorizeProjectScope(
+      {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action: 'models.invocations.generate.preflight',
+      },
+      true,
+    )
+    const parsed = parseGenerationBody(body)
+    if (parsed === undefined) invalidInput()
+    const store = await this.assets.store()
+    const registrationScope = {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      projectId: scope.project.id,
+    }
+    const resolved = await resolveGenerationInput(store, registrationScope, parsed)
+    const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+    const profiles = await this.client().listCapabilities(caller, { purpose: parsed.purpose }, this.trace())
+    const profile = profiles.find((item) => item.profileKey === parsed.profileKey)
+    if (profile === undefined)
+      accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在', 404, 'model_profile_not_found')
+    const mediaTypes = resolved.generation.references.map((reference) => reference.sample.mediaType)
+    const outcome = preflightGeneration(profile, parsed, mediaTypes)
+    if (!outcome.ok) {
+      const { status, code, message } = outcome.failure
+      accessFail(code, message, status, code.toLowerCase())
+    }
+    return { status: 200, body: { status: 'ok', preflight: outcome.plan } }
   }
 
   async generateProjectArtifacts(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {

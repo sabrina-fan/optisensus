@@ -1,0 +1,364 @@
+'use client'
+
+import type { ModelParameterField } from '../../../../../../lib/model-settings-model.ts'
+import type {
+  VideoAsset,
+  VideoFormDraft,
+  VideoModelPolicy,
+  VideoReferenceRole,
+} from '../../../../../../lib/video-generation-types.ts'
+import { ParameterField, ReferenceRows, SelectedModelInfo } from './VideoModelFields.tsx'
+import {
+  MissingModelNotice,
+  ModelSelector,
+  NoModelsPanel,
+  PanelHeader,
+  ReadonlyNote,
+} from './VideoModelHeader.tsx'
+import styles from './video.module.css'
+
+type ModelFormCallbacks = {
+  onParameterChange: (name: string, value: string | boolean) => void
+  onAspectRatioChange: (value: string) => void
+  onCountChange: (value: number) => void
+  onAddReference: () => void
+  onReferenceRoleChange: (id: string, role: VideoReferenceRole) => void
+  onReferenceAssetChange: (id: string, assetId: string) => void
+  onRemoveReference: (id: string) => void
+  onSubmit: () => void
+}
+
+type VideoModelPanelProps = ModelFormCallbacks & {
+  policies: readonly VideoModelPolicy[]
+  selectedPolicy: VideoModelPolicy | undefined
+  draft: VideoFormDraft | null
+  assets: readonly VideoAsset[]
+  canWrite: boolean
+  busy: boolean
+  formErrors: readonly string[]
+  onSelectModel: (profileKey: string) => void
+}
+
+function ParameterFields({
+  policy,
+  draft,
+  disabled,
+  onParameterChange,
+}: {
+  policy: VideoModelPolicy
+  draft: VideoFormDraft
+  disabled: boolean
+  onParameterChange: (name: string, value: string | boolean) => void
+}) {
+  const entries: [string, ModelParameterField][] = Object.entries(policy.profile.parameters).filter(
+    ([name]) => name !== 'aspectRatio',
+  )
+  return (
+    <>
+      {entries.map(([name, field]) => (
+        <ParameterField
+          key={name}
+          name={name}
+          field={field}
+          value={draft.parameterValues[name]}
+          disabled={disabled}
+          onChange={(value) => onParameterChange(name, value)}
+        />
+      ))}
+    </>
+  )
+}
+
+function AspectRatioField({
+  ratios,
+  value,
+  disabled,
+  onChange,
+}: {
+  ratios: readonly string[]
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
+}) {
+  if (ratios.length === 0) {
+    return (
+      <p className={styles.metaText} data-testid="video-aspect-ratio-none">
+        当前模型未声明画面比例选项，将按模型默认比例生成。
+      </p>
+    )
+  }
+  return (
+    <label className={styles.field} data-testid="video-field-aspectRatio">
+      <span className={styles.fieldLabel}>画面比例</span>
+      <select
+        className={styles.select}
+        data-testid="video-aspect-ratio"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {ratios.map((ratio) => (
+          <option key={ratio} value={ratio}>
+            {ratio}
+          </option>
+        ))}
+      </select>
+      <span className={styles.fieldHint}>由模型参数定义声明的可选比例</span>
+    </label>
+  )
+}
+
+function CountField({
+  maxCount,
+  count,
+  disabled,
+  onChange,
+}: {
+  maxCount: number
+  count: number
+  disabled: boolean
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className={styles.field} data-testid="video-field-count">
+      <span className={styles.fieldLabel}>生成数量</span>
+      <input
+        className={styles.input}
+        data-testid="video-count"
+        type="number"
+        min={1}
+        max={maxCount}
+        step={1}
+        value={Number.isFinite(count) ? count : ''}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <span className={styles.fieldHint}>当前模型单次最多生成 {maxCount} 个</span>
+    </label>
+  )
+}
+
+function OutputOptions({
+  policy,
+  draft,
+  disabled,
+  onAspectRatioChange,
+  onCountChange,
+}: {
+  policy: VideoModelPolicy
+  draft: VideoFormDraft
+  disabled: boolean
+  onAspectRatioChange: (value: string) => void
+  onCountChange: (value: number) => void
+}) {
+  return (
+    <div className={styles.twoColumns}>
+      <AspectRatioField
+        ratios={policy.aspectRatios}
+        value={draft.aspectRatio}
+        disabled={disabled}
+        onChange={onAspectRatioChange}
+      />
+      <CountField
+        maxCount={policy.maxCount}
+        count={draft.count}
+        disabled={disabled}
+        onChange={onCountChange}
+      />
+    </div>
+  )
+}
+
+function FormGrid({
+  policy,
+  draft,
+  disabled,
+  callbacks,
+}: {
+  policy: VideoModelPolicy
+  draft: VideoFormDraft
+  disabled: boolean
+  callbacks: ModelFormCallbacks
+}) {
+  return (
+    <div className={styles.formGrid}>
+      <ParameterFields
+        policy={policy}
+        draft={draft}
+        disabled={disabled}
+        onParameterChange={callbacks.onParameterChange}
+      />
+      <OutputOptions
+        policy={policy}
+        draft={draft}
+        disabled={disabled}
+        onAspectRatioChange={callbacks.onAspectRatioChange}
+        onCountChange={callbacks.onCountChange}
+      />
+    </div>
+  )
+}
+
+function canAddReference(policy: VideoModelPolicy, draft: VideoFormDraft): boolean {
+  return policy.roles.length > 0 && draft.references.length < policy.maxReferences
+}
+
+function ReferenceSection({
+  policy,
+  draft,
+  assets,
+  disabled,
+  callbacks,
+}: {
+  policy: VideoModelPolicy
+  draft: VideoFormDraft
+  assets: readonly VideoAsset[]
+  disabled: boolean
+  callbacks: ModelFormCallbacks
+}) {
+  const canAdd = canAddReference(policy, draft)
+  return (
+    <div className={styles.sectionBlock} data-testid="video-reference-section">
+      <div className={styles.subHead}>
+        <div>
+          <h3>参考输入</h3>
+          <p className={styles.metaText}>
+            当前模型支持 {policy.roles.length} 种参考角色，最多 {policy.maxReferences} 个参考输入。
+          </p>
+        </div>
+        <button
+          type="button"
+          className={styles.ghostButton}
+          data-testid="video-reference-add"
+          disabled={disabled || !canAdd}
+          onClick={callbacks.onAddReference}
+        >
+          添加参考输入
+        </button>
+      </div>
+      {policy.roles.length === 0 ? (
+        <p className={styles.metaText} data-testid="video-reference-unsupported">
+          当前模型不支持参考输入。
+        </p>
+      ) : (
+        <ReferenceRows
+          policy={policy}
+          draft={draft}
+          assets={assets}
+          disabled={disabled}
+          onRoleChange={callbacks.onReferenceRoleChange}
+          onAssetChange={callbacks.onReferenceAssetChange}
+          onRemove={callbacks.onRemoveReference}
+        />
+      )}
+    </div>
+  )
+}
+
+function FormErrors({ errors }: { errors: readonly string[] }) {
+  if (errors.length === 0) return null
+  return (
+    <ul className={styles.errorList} data-testid="video-form-errors">
+      {errors.map((message, index) => (
+        <li key={`${index}-${message}`} data-testid="video-form-error">
+          {message}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function SubmitActions({
+  available,
+  busy,
+  disabled,
+  onSubmit,
+}: {
+  available: boolean
+  busy: boolean
+  disabled: boolean
+  onSubmit: () => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="video-submit"
+        disabled={disabled}
+        onClick={onSubmit}
+      >
+        {busy ? '校验并提交中…' : '生成视频'}
+      </button>
+      {!available ? <span className={styles.metaText}>模型当前不可用，无法提交。</span> : null}
+    </div>
+  )
+}
+
+function ModelForm({
+  policy,
+  draft,
+  assets,
+  disabled,
+  busy,
+  formErrors,
+  callbacks,
+}: {
+  policy: VideoModelPolicy
+  draft: VideoFormDraft
+  assets: readonly VideoAsset[]
+  disabled: boolean
+  busy: boolean
+  formErrors: readonly string[]
+  callbacks: ModelFormCallbacks
+}) {
+  return (
+    <>
+      <FormGrid policy={policy} draft={draft} disabled={disabled} callbacks={callbacks} />
+      <ReferenceSection
+        policy={policy}
+        draft={draft}
+        assets={assets}
+        disabled={disabled}
+        callbacks={callbacks}
+      />
+      <FormErrors errors={formErrors} />
+      <SubmitActions
+        available={policy.profile.available}
+        busy={busy}
+        disabled={disabled}
+        onSubmit={callbacks.onSubmit}
+      />
+    </>
+  )
+}
+
+export function VideoModelPanel(props: VideoModelPanelProps) {
+  const { policies, selectedPolicy, draft, assets, canWrite, busy, formErrors } = props
+  if (policies.length === 0) return <NoModelsPanel />
+  const disabled = !canWrite || busy
+  return (
+    <section className={styles.panel} data-testid="video-model-panel">
+      <PanelHeader count={policies.length} />
+      {!canWrite ? <ReadonlyNote /> : null}
+      <ModelSelector
+        policies={policies}
+        draft={draft}
+        disabled={disabled}
+        onSelectModel={props.onSelectModel}
+      />
+      {selectedPolicy ? <SelectedModelInfo policy={selectedPolicy} /> : <MissingModelNotice />}
+      {selectedPolicy && draft ? (
+        <ModelForm
+          policy={selectedPolicy}
+          draft={draft}
+          assets={assets}
+          disabled={disabled}
+          busy={busy}
+          formErrors={formErrors}
+          callbacks={props}
+        />
+      ) : null}
+    </section>
+  )
+}
