@@ -118,7 +118,10 @@ test('MP-005 跨范围查单、取消与跨工作台访问均被拒绝且不泄�
     202,
   )
   const other = await harness.newScenario('cy')
-  assert.deepEqual(capabilitiesOf(await harness.api(other, '/capabilities')), [])
+  assert.deepEqual(
+    capabilitiesOf(await harness.api(other, '/capabilities')).map((item) => item.profileKey),
+    ['chat-default'],
+  )
   const crossLookup = await harness.api(other, `/invocations/${created.invocationId}`)
   assertApiError(crossLookup, 404, 'MODEL_INVOCATION_NOT_FOUND', '模型调用不存在')
   assertNoInternalLeak(crossLookup, ns)

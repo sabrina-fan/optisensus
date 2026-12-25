@@ -58,8 +58,9 @@ async function fillParameters(
   page: Page,
   parameters: Record<string, string | boolean> | undefined,
 ): Promise<void> {
+  const form = page.getByTestId('model-invocation-form')
   for (const [name, value] of Object.entries(parameters ?? {})) {
-    const field = page.getByTestId(`model-param-${name}`)
+    const field = form.getByTestId(`model-param-${name}`)
     await expect(field).toBeVisible()
     await fillParameter(field, value)
   }

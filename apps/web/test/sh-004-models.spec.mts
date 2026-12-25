@@ -1,33 +1,66 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { adminToken } from './support/identity-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   assertNoSecretLeak,
   loginAs,
   openModelSettingsDirect,
-  openModelSettingsFromDetail,
   recordTraffic,
 } from './support/sh-004-models-web-flow.mts'
 import {
-  memberInvoke,
-  memberOverreachAndAudit,
-  verifyMemberPage,
-} from './support/sh-004-models-web-member-scenarios.mts'
-import {
-  assertOwnerAudit,
-  configureRevokedProfile,
-  createDefaultAndPublishV1,
-  editDraftAndPublishV2,
-  injectHiddenFields,
-  invokeFirstTask,
-  invokeSecondTask,
-  invokeThirdTaskAndVerify,
-  rollbackToV1,
-  verifyFirstTaskPinned,
-  verifyWorkbenchSwitch,
-} from './support/sh-004-models-web-owner-scenarios.mts'
+  expectInvocationOutput,
+  expectInvocationPinned,
+  memberOverreachPut,
+  refreshInvocation,
+  submitInvocation,
+} from './support/sh-004-models-web-member.mts'
+import { injectHiddenFields } from './support/sh-004-models-web-owner-scenarios.mts'
 import { startModelWebServices, type ModelWebServices } from './support/sh-004-models-web-services.mts'
 
 let services: ModelWebServices
+
+const PARAMETERS_A = {
+  prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 },
+  temperature: { type: 'number', required: false, min: 0, max: 2, default: 0.2 },
+  style: { type: 'enum', required: false, enum: ['concise', 'detailed'], default: 'concise' },
+}
+
+const PARAMETERS_B = {
+  prompt: { type: 'string', required: true, minLength: 1, maxLength: 100 },
+  maxTokens: { type: 'integer', required: false, min: 1, max: 500, default: 64 },
+}
+
+const CONFIG_A = {
+  provider: 'http',
+  modelId: 'vendor-a-async-v1',
+  credentialAlias: 'vendor-a',
+  capabilities: ['text.generate', 'vision.analyze'],
+  rateLimit: { maxRequests: 20, windowMs: 60_000 },
+  providerOptions: { async: true },
+  parameters: PARAMETERS_A,
+}
+
+const CONFIG_B = {
+  provider: 'mock',
+  modelId: 'vendor-b-sync-v2',
+  credentialAlias: 'vendor-b',
+  capabilities: ['text.generate'],
+  rateLimit: null,
+  providerOptions: {},
+  parameters: PARAMETERS_B,
+}
+
+const CONFIG_REVOKED = {
+  provider: 'mock',
+  modelId: 'vendor-b-sync-revoked',
+  credentialAlias: 'vendor-b',
+  capabilities: ['text.generate'],
+  rateLimit: null,
+  providerOptions: {},
+  parameters: {
+    prompt: { type: 'string', required: true, minLength: 1, maxLength: 100 },
+  },
+}
 
 test.describe.configure({ mode: 'serial' })
 
@@ -39,36 +72,171 @@ test.afterAll(async () => {
   await services?.close()
 })
 
-test('所有者按工作台与用途创建、发布、回退并验证新旧任务固定版本', async ({ page }) => {
+async function platformAdmin(
+  method: 'POST' | 'PUT',
+  path: string,
+  body: unknown,
+  expectedStatus: number,
+): Promise<void> {
+  const response = await fetch(`${services.apiBase}/v1/platform/models/admin${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Token': adminToken,
+    },
+    body: JSON.stringify(body),
+  })
+  const text = await response.text()
+  expect(response.status, `${method} ${path}: ${text}`).toBe(expectedStatus)
+}
+
+async function createAndPublish(profileKey: string, config: Record<string, unknown>): Promise<void> {
+  await platformAdmin(
+    'POST',
+    '/profiles',
+    {
+      profileKey,
+      purpose: 'text.generate',
+      displayName: `合成网页模型 ${profileKey}`,
+      config,
+    },
+    201,
+  )
+  await platformAdmin('POST', `/profiles/${profileKey}/publish`, { changeSummary: '初始版本' }, 201)
+}
+
+async function refreshCapabilities(page: Page): Promise<void> {
+  const response = page.waitForResponse(
+    (result) =>
+      result.request().method() === 'GET' && new URL(result.url()).pathname.endsWith('/models/capabilities'),
+  )
+  await page.getByTestId('model-settings-refresh').click()
+  expect((await response).status()).toBe(200)
+  await expect(page.getByTestId('model-settings-loading')).toHaveCount(0)
+}
+
+function option(page: Page, profileKey: string) {
+  return page.locator(`[data-testid="model-profile-option"][data-profile-key="${profileKey}"]`)
+}
+
+test('平台管理员发布与回退后，所有者选择模型并验证新旧任务固定版本', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)
-  await loginAs(page, services)
   injectHiddenFields(services)
-  await openModelSettingsFromDetail(page, services)
-  await verifyWorkbenchSwitch(page, services)
-  await createDefaultAndPublishV1(page)
-  const task1 = await invokeFirstTask(page)
-  await editDraftAndPublishV2(page)
-  const task2 = await invokeSecondTask(page)
-  await verifyFirstTaskPinned(page, task1)
-  await rollbackToV1(page)
-  await invokeThirdTaskAndVerify(page, task2)
-  await configureRevokedProfile(page)
-  await assertOwnerAudit(services)
+  await createAndPublish('chat-default', CONFIG_A)
+
+  await loginAs(page, services)
+  await openModelSettingsDirect(page, services, 'ic', 'owner')
+  await expect(page.getByTestId('shared-catalog-readonly-notice')).toBeVisible()
+  await expect(page.getByTestId('model-selection-panel')).toBeVisible()
+  await expect(page.getByTestId('model-admin-panel')).toHaveCount(0)
+  await expect(page.getByTestId('model-credentials')).toHaveCount(0)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '1')
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-available', 'true')
+
+  const task1 = await submitInvocation(page, {
+    profileKey: 'chat-default',
+    parameters: { prompt: '旧任务提示', temperature: '0.5', style: 'detailed' },
+    inputText: '{"prompt":"旧任务"}',
+  })
+  expect(task1.status).toBe('pending')
+  expect(task1.configVersion).toBe(1)
+  expect(task1.modelId).toBe('vendor-a-async-v1')
+  await expectInvocationPinned(page, task1, 1, 'vendor-a-async-v1')
+  const done1 = await refreshInvocation(page, task1.invocationId)
+  expect(done1.status).toBe('succeeded')
+  await expectInvocationOutput(page, task1.invocationId, 'synthetic:vendor-a-async-v1:v1')
+
+  await platformAdmin('PUT', '/profiles/chat-default', { config: CONFIG_B }, 200)
+  await platformAdmin('POST', '/profiles/chat-default/publish', { changeSummary: '切换到同步模型' }, 201)
+  await refreshCapabilities(page)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '2')
+
+  const task2 = await submitInvocation(page, {
+    profileKey: 'chat-default',
+    parameters: { prompt: '新任务提示', maxTokens: '128' },
+    inputText: '{"prompt":"新任务"}',
+  })
+  expect(task2.status).toBe('succeeded')
+  expect(task2.configVersion).toBe(2)
+  expect(task2.modelId).toBe('vendor-b-sync-v2')
+  await expectInvocationPinned(page, task2, 2, 'vendor-b-sync-v2')
+  await expectInvocationOutput(page, task2.invocationId, 'synthetic:vendor-b-sync-v2:v2')
+  const old1 = await refreshInvocation(page, task1.invocationId)
+  expect(old1.configVersion).toBe(1)
+  expect(old1.modelId).toBe('vendor-a-async-v1')
+  await expectInvocationOutput(page, task1.invocationId, 'synthetic:vendor-a-async-v1:v1')
+
+  await platformAdmin(
+    'POST',
+    '/profiles/chat-default/rollback',
+    { targetVersion: 1, changeSummary: '回退到 v1 稳定模型' },
+    201,
+  )
+  await refreshCapabilities(page)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '3')
+
+  const task3 = await submitInvocation(page, {
+    profileKey: 'chat-default',
+    parameters: { prompt: '回退任务提示', temperature: '0.7', style: 'concise' },
+    inputText: '{"prompt":"回退任务"}',
+  })
+  expect(task3.status).toBe('pending')
+  expect(task3.configVersion).toBe(3)
+  expect(task3.modelId).toBe('vendor-a-async-v1')
+  await expectInvocationPinned(page, task3, 3, 'vendor-a-async-v1')
+  const done3 = await refreshInvocation(page, task3.invocationId)
+  expect(done3.status).toBe('succeeded')
+  await expectInvocationOutput(page, task3.invocationId, 'synthetic:vendor-a-async-v1:v3')
+  const old2 = await refreshInvocation(page, task2.invocationId)
+  expect(old2.configVersion).toBe(2)
+  expect(old2.modelId).toBe('vendor-b-sync-v2')
+  await expectInvocationOutput(page, task2.invocationId, 'synthetic:vendor-b-sync-v2:v2')
+
+  await createAndPublish('revoked-model', CONFIG_REVOKED)
+  await platformAdmin('POST', '/profiles/revoked-model/authorization', { state: 'revoked' }, 200)
+  await refreshCapabilities(page)
+  await expect(option(page, 'revoked-model')).toHaveAttribute('data-available', 'false')
+  await expect(page.getByTestId('model-profile-radio-revoked-model')).toBeDisabled()
+
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])
 })
 
-test('普通成员仅可选择授权模型，越权修改被拒绝并留审计', async ({ page }) => {
+test('普通成员仅可选择授权模型，越权修改共享目录被拒绝', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordTraffic(page)
   await loginAs(page, services, services.memberEmail)
   await openModelSettingsDirect(page, services, 'ic', 'member')
-  await verifyMemberPage(page, services, traffic.adminRequests().length)
-  await memberInvoke(page)
-  await memberOverreachAndAudit(page, services)
+
+  await expect(page.getByTestId('model-settings-role-hint')).toBeVisible()
+  await expect(page.getByTestId('model-selection-panel')).toHaveCount(0)
+  await expect(page.getByTestId('model-admin-panel')).toHaveCount(0)
+  await expect(page.getByTestId('model-credentials')).toHaveCount(0)
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-available', 'true')
+  await expect(option(page, 'chat-default')).toHaveAttribute('data-config-version', '3')
+  await expect(option(page, 'revoked-model')).toHaveAttribute('data-available', 'false')
+  await expect(page.getByTestId('model-profile-radio-revoked-model')).toBeDisabled()
+
+  const pending = await submitInvocation(page, {
+    profileKey: 'chat-default',
+    parameters: { prompt: '成员合成调用', temperature: '0.3', style: 'concise' },
+    inputText: '{"prompt":"成员合成调用"}',
+  })
+  expect(pending.status).toBe('pending')
+  expect(pending.configVersion).toBe(3)
+  expect(pending.modelId).toBe('vendor-a-async-v1')
+  await expectInvocationPinned(page, pending, 3, 'vendor-a-async-v1')
+  const done = await refreshInvocation(page, pending.invocationId)
+  expect(done.status).toBe('succeeded')
+  await expectInvocationOutput(page, pending.invocationId, 'synthetic:vendor-a-async-v1:v3')
+
+  const overreach = await memberOverreachPut(page, services, CONFIG_B)
+  expect(overreach.status).toBe(403)
+  expect(overreach.body.code).toBe('PLATFORM_ADMIN_FORBIDDEN')
+
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])
 })
