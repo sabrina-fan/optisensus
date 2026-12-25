@@ -30,6 +30,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
       analyses: new Map(),
       analysisIdempotency: new Map(),
       analysisSequence: 0,
+      analysisDelayMs: 0,
     },
     requests: [],
     operations: [],

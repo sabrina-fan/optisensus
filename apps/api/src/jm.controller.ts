@@ -157,6 +157,34 @@ export class JmController {
     )
   }
 
+  @Post(`${taskBase}/:taskId/plan`)
+  planTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.planTask(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Put(`${taskBase}/:taskId/segments`)
+  saveSegments(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.saveSegments(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/calibrate`)
+  calibratePace(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.calibratePace(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Get(`${taskBase}/:taskId/pace-measurements`)
+  listPaceMeasurements(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.listPaceMeasurements(projectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
   @Post(`${taskBase}/:taskId/apply-library`)
   applyLibrary(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>

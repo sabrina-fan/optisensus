@@ -101,6 +101,7 @@ export type BusinessModels = {
   jmLibrarySetting: RecordDelegate
   jmTask: RecordDelegate
   jmTaskMedia: RecordDelegate
+  jmPaceMeasurement: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

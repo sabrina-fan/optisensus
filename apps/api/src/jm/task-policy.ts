@@ -2,6 +2,12 @@ import { isIdentifier } from '../access-policy.ts'
 import { MP005_PATTERNS, isJsonValue, isRecord } from '../mp-005-contract-base.ts'
 import { parseSegments } from './segments.ts'
 import {
+  parseDurationSourceField,
+  parseExpectedSecondsField,
+  parseOptionalSegmentsField,
+} from './planning-policy.ts'
+import type { ManualSegmentInput } from './manual-segments.ts'
+import {
   checkAllowed,
   failure,
   hasControlCharacter,
@@ -13,7 +19,7 @@ import {
   recordOf,
   type JmParsed,
 } from './values.ts'
-import type { JmJsonObject, JmPurpose, JmSegment } from './types.ts'
+import type { JmDurationSource, JmJsonObject, JmPurpose, JmSegment } from './types.ts'
 
 const MODEL_PARAMETER_KEY_LIMIT = 32
 
@@ -115,8 +121,26 @@ export type CreateTaskInput = {
   budget: number
   spent: number
   segments: JmSegment[]
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
   modelProfileKey: string | null
   modelParameters: JmJsonObject
+}
+
+type TaskTimingFields = {
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+}
+
+function parseTaskTimingFields(record: Record<string, unknown>): JmParsed<TaskTimingFields> {
+  const durationSource = parseDurationSourceField(record.duration_source)
+  if (!durationSource.ok) return durationSource
+  const expectedSeconds = parseExpectedSecondsField(record.expected_seconds)
+  if (!expectedSeconds.ok) return expectedSeconds
+  const value: TaskTimingFields = {}
+  if (durationSource.value !== undefined) value.durationSource = durationSource.value
+  if (expectedSeconds.value !== undefined) value.expectedSeconds = expectedSeconds.value
+  return { ok: true, value }
 }
 
 const createTaskKeys = [
@@ -128,6 +152,8 @@ const createTaskKeys = [
   'budget',
   'segments',
   'spent',
+  'duration_source',
+  'expected_seconds',
   'modelProfileKey',
   'modelParameters',
 ]
@@ -140,6 +166,8 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
   if (!validTaskBodyBasics(record)) return failure()
   const segments = parseSegments(record.segments)
   if (!segments.ok) return segments
+  const timing = parseTaskTimingFields(record)
+  if (!timing.ok) return timing
   const selection = parseModelSelection(record)
   if (!selection.ok) return selection
   return {
@@ -153,6 +181,7 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
       budget: record.budget as number,
       spent: record.spent === undefined ? 0 : (record.spent as number),
       segments: segments.value,
+      ...timing.value,
       modelProfileKey: selection.value.modelProfileKey,
       modelParameters: selection.value.modelParameters,
     },
@@ -166,6 +195,9 @@ export type UpdateTaskInput = {
   speed: number
   budget: number
   expectedVersion: number
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+  segments?: ManualSegmentInput[]
   modelProfileKey?: string | null
   modelParameters?: JmJsonObject
 }
@@ -177,6 +209,9 @@ const updateTaskKeys = [
   'speed',
   'budget',
   'expectedVersion',
+  'duration_source',
+  'expected_seconds',
+  'segments',
   'modelProfileKey',
   'modelParameters',
 ]
@@ -224,6 +259,10 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
   if (!validUpdateTaskBasics(record)) return failure()
   const selection = parseUpdateSelection(record)
   if (!selection.ok) return selection
+  const timing = parseTaskTimingFields(record)
+  if (!timing.ok) return timing
+  const segments = parseOptionalSegmentsField(record)
+  if (!segments.ok) return segments
   return {
     ok: true,
     value: {
@@ -233,6 +272,8 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
       speed: record.speed as number,
       budget: record.budget as number,
       expectedVersion: record.expectedVersion as number,
+      ...timing.value,
+      ...(segments.value === undefined ? {} : { segments: segments.value }),
       ...selection.value,
     },
   }

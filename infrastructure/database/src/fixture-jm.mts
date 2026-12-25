@@ -99,6 +99,11 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     budget: 300,
     spent: 0,
     segments: [],
+    durationSource: 'auto',
+    expectedSeconds: null,
+    timing: null,
+    paceProfile: null,
+    paceAnalysis: null,
     libraryId: `jm-library-${seed.label}`,
     libraryName: '合成人物与音色',
     materialRevision: 'c'.repeat(16),
@@ -136,6 +141,28 @@ function seedTaskMedia(seed: JmSeed, ownerNamespace: string, role: 'person' | 'v
   }
 }
 
+function seedPaceMeasurement(seed: JmSeed, ownerNamespace: string): Row {
+  return {
+    id: `jm-pace-measurement-${seed.label}`,
+    taskId: `jm-task-${seed.label}`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace,
+    workbench: 'jm',
+    projectId: `project-${seed.label}-jm`,
+    analysisId: 'ana_synthetic_fixture_1',
+    status: 'succeeded',
+    profileKey: 'analysis-default',
+    speed: 4.55,
+    spokenCharacters: 15,
+    effectiveMs: 3300,
+    errorCode: null,
+    errorMessage: null,
+    evidence: null,
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+  }
+}
+
 function seedOutbox(seed: JmSeed, ownerNamespace: string): Row {
   return {
     id: `jm-outbox-${seed.label}`,
@@ -160,6 +187,7 @@ export type JmFixtureRows = {
   jmLibrarySettings: Row[]
   jmTasks: Row[]
   jmTaskMedia: Row[]
+  jmPaceMeasurements: Row[]
   jmHoldOutbox: Row[]
 }
 
@@ -174,6 +202,7 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmLibraryUploads: [seedUpload(seed, ownerNamespace)],
     jmLibrarySettings: [seedSetting(seed, ownerNamespace)],
     jmTasks: [seedTask(seed, ownerNamespace)],
+    jmPaceMeasurements: [seedPaceMeasurement(seed, ownerNamespace)],
     jmTaskMedia: [
       seedTaskMedia(seed, ownerNamespace, 'person'),
       seedTaskMedia(seed, ownerNamespace, 'voice'),
@@ -190,6 +219,7 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_library_settings': business.jmLibrarySettings,
     'business.jm_tasks': business.jmTasks,
     'business.jm_task_media': business.jmTaskMedia,
+    'business.jm_pace_measurements': business.jmPaceMeasurements,
     'business.jm_hold_outbox': business.jmHoldOutbox,
   }
 }

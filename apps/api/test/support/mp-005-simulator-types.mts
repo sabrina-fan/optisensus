@@ -287,6 +287,8 @@ export type SimulatorControls = {
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
   setAdminExtra(value: SimAdminExtra | undefined): void
   setSpeechExtra(value: Record<string, unknown> | undefined): void
+  setAnalysisOutcome(value: 'speech' | 'review' | undefined): void
+  setAnalysisDelayMs(value: number): void
   loseNextResponseAfterCommit(): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>

@@ -96,4 +96,6 @@ export type SimSpeechState = {
   readonly analyses: Map<string, SimAnalysisRecord>
   readonly analysisIdempotency: Map<string, string>
   analysisSequence: number
+  analysisOutcome?: 'speech' | 'review' | undefined
+  analysisDelayMs: number
 }

@@ -8,6 +8,53 @@ export const JM_PURPOSES = ['narration', 'tour'] as const
 export type JmPurpose = (typeof JM_PURPOSES)[number]
 
 export const JM_MODEL_PURPOSE = 'video.generate' as const
+export const JM_DURATION_SOURCES = ['auto', 'text', 'benchmark'] as const
+export type JmDurationSource = (typeof JM_DURATION_SOURCES)[number]
+
+export type JmTiming = {
+  source: string
+  total_seconds: number
+  segments: number
+  speech_rate: number
+}
+
+export type JmPaceProfile = {
+  speed: number
+  sample_seconds: number
+  spoken_characters: number
+  source: string
+  note: string
+  analysis_id: string
+  profile_key: string
+}
+
+export type JmPaceAnalysis = {
+  analysis_id: string
+  profile_key: string
+  evidence: JmJsonObject
+}
+
+export type JmPaceMeasurementStatus = 'succeeded' | 'rejected' | 'failed'
+
+export type JmPaceMeasurementRecord = {
+  id: string
+  taskId: string
+  workspaceId: string
+  ownerNamespace: string
+  workbench: JmWorkbench
+  projectId: string
+  analysisId: string | null
+  status: JmPaceMeasurementStatus
+  profileKey: string
+  speed: number | null
+  spokenCharacters: number | null
+  effectiveMs: number | null
+  errorCode: string | null
+  errorMessage: string | null
+  evidence: JmJsonObject | null
+  createdByUserId: string
+  createdAt: string
+}
 
 export type JmAllowedProjects = 'all' | string[]
 
@@ -101,6 +148,11 @@ export type JmTaskRecord = {
   budget: number
   spent: number
   segments: JmSegment[]
+  durationSource: JmDurationSource
+  expectedSeconds: number | null
+  timing: JmTiming | null
+  paceProfile: JmPaceProfile | null
+  paceAnalysis: JmPaceAnalysis | null
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null

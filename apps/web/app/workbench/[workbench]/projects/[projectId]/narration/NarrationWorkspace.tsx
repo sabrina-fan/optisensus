@@ -77,15 +77,20 @@ export function NarrationWorkspace({
           libraries={data.libraries}
           form={editor.form}
           currentTask={editor.currentTask}
+          segmentDrafts={editor.segmentDrafts}
           busy={editor.busy}
           formError={editor.formError}
           canWrite={canWrite}
           onFieldChange={editor.setField}
           onModelChange={editor.setModel}
           onParameterChange={editor.setParameter}
+          onSegmentFieldChange={editor.setSegmentField}
           onSave={editor.save}
           onApplyLibrary={editor.applyLibrary}
           onGenerate={editor.generate}
+          onPlan={editor.plan}
+          onCalibrate={editor.calibrate}
+          onSaveSegments={editor.saveSegments}
         />
       </div>
     </div>

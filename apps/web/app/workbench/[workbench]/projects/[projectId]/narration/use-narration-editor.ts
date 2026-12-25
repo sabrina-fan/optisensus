@@ -17,7 +17,8 @@ import {
   snapshotOfTask,
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
-import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
 export type NarrationEditorOptions = {
   workspaceId: string
@@ -38,7 +39,7 @@ type EditorContext = NarrationEditorOptions & {
   setFormError: (message: string | null) => void
 }
 
-export type NarrationEditorState = {
+export type NarrationEditorState = NarrationSegmentationState & {
   form: NarrationForm
   currentTask: JmTask | null
   busy: boolean
@@ -162,7 +163,46 @@ async function generateAction(context: EditorContext): Promise<void> {
 
 function changeField(context: EditorContext, field: keyof NarrationForm, value: string): void {
   context.setFormError(null)
-  context.setForm((previous) => ({ ...previous, [field]: value }))
+  context.setForm((previous) => {
+    if (field === 'durationSource') {
+      const durationSource: JmDurationSource = value === 'text' || value === 'benchmark' ? value : 'auto'
+      return {
+        ...previous,
+        durationSource,
+        expectedSeconds: durationSource === 'auto' ? '' : previous.expectedSeconds,
+        timingTouched: true,
+      }
+    }
+    if (field === 'expectedSeconds') {
+      return { ...previous, expectedSeconds: value, timingTouched: true }
+    }
+    return { ...previous, [field]: value }
+  })
+}
+
+function startNewAction(context: EditorContext): void {
+  if (context.busy || !context.canWrite) return
+  context.setCurrentTask(null)
+  context.setForm(emptyNarrationForm())
+  context.setFormError(null)
+  context.setNotice(null)
+}
+
+function changeModelAction(
+  context: EditorContext,
+  profileKey: string,
+  models: readonly ModelCapability[],
+): void {
+  context.setFormError(null)
+  context.setForm((previous) => selectModelInForm(previous, profileKey, models))
+}
+
+function changeParameterAction(context: EditorContext, name: string, value: string | boolean): void {
+  context.setFormError(null)
+  context.setForm((previous) => ({
+    ...previous,
+    parameterValues: { ...previous.parameterValues, [name]: value },
+  }))
 }
 
 export function useNarrationEditor(options: NarrationEditorOptions): NarrationEditorState {
@@ -180,19 +220,20 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     setBusy,
     setFormError,
   }
-  function startNew(): void {
-    if (busy || !options.canWrite) return
-    setCurrentTask(null)
-    setForm(emptyNarrationForm())
-    setFormError(null)
-    options.setNotice(null)
-  }
+  const segmentation = useNarrationSegmentation({
+    ...options,
+    currentTask,
+    setBusy,
+    setForm,
+    setCurrentTask,
+  })
   return {
     form,
     currentTask,
     busy,
     formError,
-    startNew,
+    ...segmentation,
+    startNew: () => startNewAction(context),
     openTask: (taskId) => {
       void openTaskAction(context, taskId)
     },
@@ -206,16 +247,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
       void generateAction(context)
     },
     setField: (field, value) => changeField(context, field, value),
-    setModel: (profileKey) => {
-      setFormError(null)
-      setForm((previous) => selectModelInForm(previous, profileKey, options.models))
-    },
-    setParameter: (name, value) => {
-      setFormError(null)
-      setForm((previous) => ({
-        ...previous,
-        parameterValues: { ...previous.parameterValues, [name]: value },
-      }))
-    },
+    setModel: (profileKey) => changeModelAction(context, profileKey, options.models),
+    setParameter: (name, value) => changeParameterAction(context, name, value),
   }
 }

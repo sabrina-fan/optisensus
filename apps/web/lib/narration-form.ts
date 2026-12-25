@@ -4,7 +4,7 @@ import {
   type ModelCapability,
   type ModelParameterField,
 } from './model-settings-model.ts'
-import type { JmTask, NarrationTaskCore } from './narration-types.ts'
+import type { JmDurationSource, JmTask, NarrationTaskCore, NarrationTimingFields } from './narration-types.ts'
 
 export type NarrationForm = {
   name: string
@@ -12,6 +12,9 @@ export type NarrationForm = {
   scene: string
   speed: string
   budget: string
+  durationSource: JmDurationSource
+  expectedSeconds: string
+  timingTouched: boolean
   libraryId: string
   modelProfileKey: string
   parameterValues: Record<string, string | boolean>
@@ -29,8 +32,11 @@ export function emptyNarrationForm(): NarrationForm {
     name: '',
     script: '',
     scene: '',
-    speed: '1',
+    speed: '6.3',
     budget: '100',
+    durationSource: 'auto',
+    expectedSeconds: '',
+    timingTouched: false,
     libraryId: '',
     modelProfileKey: '',
     parameterValues: {},
@@ -67,6 +73,13 @@ export function formFromTask(task: JmTask, models: readonly ModelCapability[]): 
     scene: task.scene,
     speed: String(task.speed),
     budget: String(task.budget),
+    durationSource: task.duration_source,
+    expectedSeconds: task.expected_seconds === null ? '' : String(task.expected_seconds),
+    timingTouched:
+      task.timing !== null ||
+      task.pace_profile !== null ||
+      task.duration_source !== 'auto' ||
+      task.expected_seconds !== null,
     libraryId: task.libraryId ?? '',
     modelProfileKey: task.modelProfileKey ?? '',
     parameterValues: model ? valuesFromStored(model.parameters, task.modelParameters) : {},
@@ -170,14 +183,36 @@ function parseSelection(
   return { ok: false, message: '所选模型已不在平台可用配置中，请重新选择' }
 }
 
+function parseTimingFields(form: NarrationForm): NarrationFormResult<NarrationTimingFields> {
+  if (!form.timingTouched) return { ok: true, value: {} }
+  if (!['auto', 'text', 'benchmark'].includes(form.durationSource)) {
+    return { ok: false, message: '时长来源无效' }
+  }
+  const raw = form.expectedSeconds.trim()
+  let expectedSeconds: number | null = null
+  if (raw.length > 0) {
+    const value = Number(raw)
+    if (!Number.isFinite(value) || value <= 0 || value > 6000) {
+      return { ok: false, message: '预计总时长须大于0且不超过6000秒' }
+    }
+    expectedSeconds = value
+  }
+  return {
+    ok: true,
+    value: { duration_source: form.durationSource, expected_seconds: expectedSeconds },
+  }
+}
+
 export function buildNarrationPayload(
   form: NarrationForm,
   model: ModelCapability | undefined,
   snapshot?: NarrationSnapshot,
-): NarrationFormResult<NarrationTaskCore> {
+): NarrationFormResult<NarrationTaskCore & NarrationTimingFields> {
   const basics = parseBasics(form)
   if (!basics.ok) return basics
   const selection = parseSelection(form, model, snapshot)
   if (!selection.ok) return selection
-  return { ok: true, value: { ...basics.value, ...selection.value } }
+  const timing = parseTimingFields(form)
+  if (!timing.ok) return timing
+  return { ok: true, value: { ...basics.value, ...selection.value, ...timing.value } }
 }

@@ -11,6 +11,9 @@ import {
 } from '../../../../../../lib/narration-format.ts'
 import type { JmLibrary, JmTask } from '../../../../../../lib/narration-types.ts'
 import { BasicsFields } from './NarrationBasicsFields.tsx'
+import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
+import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import type { SegmentDraft } from './use-narration-segmentation.ts'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
@@ -263,20 +266,37 @@ type NarrationEditorProps = {
   libraries: readonly JmLibrary[]
   form: NarrationForm
   currentTask: JmTask | null
+  segmentDrafts: SegmentDraft[]
   busy: boolean
   formError: string | null
   canWrite: boolean
   onFieldChange: FieldChange
   onModelChange: (profileKey: string) => void
   onParameterChange: (name: string, value: string | boolean) => void
+  onSegmentFieldChange: (index: number, field: keyof SegmentDraft, value: string) => void
   onSave: () => void
   onApplyLibrary: () => void
   onGenerate: () => void
+  onPlan: () => void
+  onCalibrate: () => void
+  onSaveSegments: () => void
 }
 
-type EditorFieldsProps = Omit<
+type EditorFieldsProps = Pick<
   NarrationEditorProps,
-  'busy' | 'formError' | 'canWrite' | 'onSave' | 'onGenerate'
+  | 'models'
+  | 'libraries'
+  | 'form'
+  | 'currentTask'
+  | 'segmentDrafts'
+  | 'onFieldChange'
+  | 'onModelChange'
+  | 'onParameterChange'
+  | 'onSegmentFieldChange'
+  | 'onApplyLibrary'
+  | 'onPlan'
+  | 'onCalibrate'
+  | 'onSaveSegments'
 > & { disabled: boolean }
 
 function EditorFields(props: EditorFieldsProps) {
@@ -287,6 +307,21 @@ function EditorFields(props: EditorFieldsProps) {
   return (
     <>
       <BasicsFields form={form} disabled={disabled} onFieldChange={props.onFieldChange} />
+      <NarrationTimingPanel
+        form={form}
+        currentTask={currentTask}
+        disabled={disabled}
+        onFieldChange={props.onFieldChange}
+        onPlan={props.onPlan}
+        onCalibrate={props.onCalibrate}
+      />
+      <NarrationSegmentsEditor
+        currentTask={currentTask}
+        drafts={props.segmentDrafts}
+        disabled={disabled}
+        onChange={props.onSegmentFieldChange}
+        onSave={props.onSaveSegments}
+      />
       <ModelFields
         models={models}
         form={form}
@@ -322,11 +357,16 @@ export function NarrationEditor(props: NarrationEditorProps) {
         libraries={props.libraries}
         form={props.form}
         currentTask={props.currentTask}
+        segmentDrafts={props.segmentDrafts}
         disabled={disabled}
         onFieldChange={props.onFieldChange}
         onModelChange={props.onModelChange}
         onParameterChange={props.onParameterChange}
+        onSegmentFieldChange={props.onSegmentFieldChange}
         onApplyLibrary={props.onApplyLibrary}
+        onPlan={props.onPlan}
+        onCalibrate={props.onCalibrate}
+        onSaveSegments={props.onSaveSegments}
       />
       <EditorActions
         currentTask={props.currentTask}

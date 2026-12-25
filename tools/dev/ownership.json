@@ -678,6 +678,13 @@
       "table": "script_video_renders",
       "model": "scriptVideoRender",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_pace_measurements",
+      "model": "jmPaceMeasurement",
+      "role": "jm_app"
     }
   ],
   "sources": {

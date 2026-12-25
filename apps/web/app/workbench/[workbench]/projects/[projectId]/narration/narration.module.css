@@ -138,6 +138,107 @@
   line-height: 1.55;
 }
 
+.paceProfile {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-raised);
+}
+
+.paceEvidence {
+  display: grid;
+  gap: 6px;
+}
+
+.paceTimeline {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface);
+}
+
+.timelineTrack {
+  fill: var(--os-color-surface-raised);
+}
+
+.timelineVoice {
+  fill: var(--os-color-accent);
+}
+
+.timelineSilence {
+  fill: var(--os-color-border);
+}
+
+.timelineLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.timelineLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendVoice,
+.legendSilence {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.legendVoice {
+  background: var(--os-color-accent);
+}
+
+.legendSilence {
+  background: var(--os-color-border);
+}
+
+.segmentList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.segmentRow {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-raised);
+}
+
+.segmentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmentHead strong {
+  font-size: 13px;
+}
+
+.segmentDuration {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 140px);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+
 .modelGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

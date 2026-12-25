@@ -131,7 +131,7 @@ async function handleSubmit(
   sendJson(response, 202, {
     contractVersion: VERSION,
     traceId,
-    analysis: analysisView(saved),
+    analysis: analysisView(saved, state.speech.analysisOutcome),
   })
 }
 
@@ -151,22 +151,27 @@ function complete(record: SimAnalysisRecord): void {
   record.completedAt = now
 }
 
-function handleGet(
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function handleGet(
   state: SimulatorState,
   request: IncomingMessage,
   response: ServerResponse,
   record: SimRequestRecord,
   id: string,
-): void {
+): Promise<void> {
   const claims = authenticate(request, state, 'speech.read')
   record.claims = claims
   assertIdentityHeaders(request, claims)
   const saved = lookup(state, claims, id)
+  if (state.speech.analysisDelayMs > 0) await wait(state.speech.analysisDelayMs)
   complete(saved)
   sendJson(response, 200, {
     contractVersion: VERSION,
     traceId: traceOf(record),
-    analysis: analysisView(saved),
+    analysis: analysisView(saved, state.speech.analysisOutcome),
   })
 }
 
@@ -222,7 +227,7 @@ export async function handleAnalysisSimulatorRequest(
   const detail = /^\/v1\/speech\/analyses\/([^/]+)$/u.exec(url.pathname)
   if (detail !== null) {
     requireMethod(method, 'GET')
-    handleGet(state, request, response, record, decodeId(detail[1] ?? ''))
+    await handleGet(state, request, response, record, decodeId(detail[1] ?? ''))
     return
   }
   const cancel = /^\/v1\/speech\/analyses\/([^/]+)\/cancel$/u.exec(url.pathname)

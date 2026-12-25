@@ -68,6 +68,12 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setSpeechExtra(value) {
       state.speech.extra = value
     },
+    setAnalysisOutcome(value) {
+      state.speech.analysisOutcome = value
+    },
+    setAnalysisDelayMs(value) {
+      state.speech.analysisDelayMs = Number.isFinite(value) && value > 0 ? value : 0
+    },
     loseNextResponseAfterCommit() {
       state.dropResponseAfterCommit = true
     },

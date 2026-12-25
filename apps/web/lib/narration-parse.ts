@@ -1,5 +1,17 @@
 import { asRecord, type JsonRecord } from './identity-client.ts'
 import { parseModelCapability } from './model-settings-parse.ts'
+import {
+  isFiniteNumber,
+  isNonEmptyText,
+  isNonNegativeInt,
+  isNonNegativeNumber,
+  isPositiveInt,
+  isText,
+  parseOptionalText,
+  parseOptionalVersion,
+} from './narration-parse-primitives.ts'
+import { parseTaskSummary } from './narration-summary-parse.ts'
+import { parseTaskTiming } from './narration-timing-parse.ts'
 import type {
   JmAuthorization,
   JmBudget,
@@ -17,30 +29,6 @@ import type {
 } from './narration-types.ts'
 
 export { parseErrorEnvelope } from './model-settings-envelopes.ts'
-
-function isText(value: unknown, max = 200): value is string {
-  return typeof value === 'string' && value.length <= max
-}
-
-function isNonEmptyText(value: unknown, max = 200): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= max
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isNonNegativeNumber(value: unknown): value is number {
-  return isFiniteNumber(value) && value >= 0
-}
-
-function isPositiveInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
-}
-
-function isNonNegativeInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 
 function parseRole(value: unknown): JmRole | undefined {
   return value === 'person' || value === 'voice' ? value : undefined
@@ -243,14 +231,6 @@ function parseNullableTaskMedia(value: unknown): JmTaskMedia | null | undefined 
   return value === null ? null : parseTaskMedia(value)
 }
 
-function parseOptionalText(value: unknown, max: number): string | null | undefined {
-  return value === null ? null : isText(value, max) ? value : undefined
-}
-
-function parseOptionalVersion(value: unknown): number | null | undefined {
-  return value === null ? null : isPositiveInt(value) ? value : undefined
-}
-
 function isTaskCoreIdentity(record: JsonRecord): boolean {
   return (
     isNonEmptyText(record.id, 128) &&
@@ -326,85 +306,15 @@ function parseTask(value: unknown): JmTask | undefined {
   const mediaRecord = asRecord(record.media)
   const person = mediaRecord ? parseNullableTaskMedia(mediaRecord.person) : undefined
   const voice = mediaRecord ? parseNullableTaskMedia(mediaRecord.voice) : undefined
-  if (!core || !Array.isArray(record.segments) || person === undefined || voice === undefined) {
-    return undefined
-  }
-  return { ...core, segments: record.segments as Record<string, unknown>[], media: { person, voice } }
-}
-
-function isTaskSummaryIdentity(record: JsonRecord): boolean {
-  return (
-    isNonEmptyText(record.id, 128) &&
-    isNonEmptyText(record.projectId, 128) &&
-    isNonEmptyText(record.name, 80) &&
-    isNonEmptyText(record.kind, 64) &&
-    isNonNegativeInt(record.scriptLength) &&
-    isNonNegativeInt(record.sceneLength)
-  )
-}
-
-function isTaskSummaryNumbers(record: JsonRecord): boolean {
-  return (
-    isFiniteNumber(record.speed) &&
-    isNonNegativeNumber(record.budget) &&
-    isNonNegativeNumber(record.spent) &&
-    isPositiveInt(record.version)
-  )
-}
-
-function isTaskSummaryMedia(record: JsonRecord, media: JsonRecord): boolean {
-  return (
-    typeof media.person === 'boolean' &&
-    typeof media.voice === 'boolean' &&
-    isNonEmptyText(record.createdAt, 64) &&
-    isNonEmptyText(record.updatedAt, 64)
-  )
-}
-
-function parseTaskSummaryOptional(record: JsonRecord) {
-  const libraryId = parseOptionalText(record.libraryId, 128)
-  const libraryName = parseOptionalText(record.libraryName, 200)
-  const modelProfileKey = parseOptionalText(record.modelProfileKey, 128)
-  const modelConfigVersion = parseOptionalVersion(record.modelConfigVersion)
-  if (
-    libraryId === undefined ||
-    libraryName === undefined ||
-    modelProfileKey === undefined ||
-    modelConfigVersion === undefined
-  ) {
-    return undefined
-  }
-  return { libraryId, libraryName, modelProfileKey, modelConfigVersion }
-}
-
-function parseTaskSummary(value: unknown): JmTaskSummary | undefined {
-  const record = asRecord(value)
-  if (!record) return undefined
-  const mediaRecord = asRecord(record.media)
-  const optional = parseTaskSummaryOptional(record)
-  if (!mediaRecord || !optional) return undefined
-  if (
-    !isTaskSummaryIdentity(record) ||
-    !isTaskSummaryNumbers(record) ||
-    !isTaskSummaryMedia(record, mediaRecord)
-  ) {
+  const timing = parseTaskTiming(record)
+  if (!core || !timing || !Array.isArray(record.segments) || person === undefined || voice === undefined) {
     return undefined
   }
   return {
-    id: record.id as string,
-    projectId: record.projectId as string,
-    name: record.name as string,
-    kind: record.kind as string,
-    scriptLength: record.scriptLength as number,
-    sceneLength: record.sceneLength as number,
-    speed: record.speed as number,
-    budget: record.budget as number,
-    spent: record.spent as number,
-    version: record.version as number,
-    ...optional,
-    media: { person: mediaRecord.person as boolean, voice: mediaRecord.voice as boolean },
-    createdAt: record.createdAt as string,
-    updatedAt: record.updatedAt as string,
+    ...core,
+    ...timing,
+    segments: record.segments as JmTask['segments'],
+    media: { person, voice },
   }
 }
 

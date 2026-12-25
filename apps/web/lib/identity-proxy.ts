@@ -12,6 +12,7 @@ const RESPONSE_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
 }
 const UPSTREAM_TIMEOUT_MS = 5000
 const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
+const NARRATION_CALIBRATION_TIMEOUT_MS = 25_000
 const MAX_USER_AGENT_LENGTH = 512
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -227,9 +228,12 @@ type ForwardContext = {
   body: ArrayBuffer | undefined
 }
 
-function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
+export function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
   if (kind === 'workbench' && /\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) {
     return EDITOR_DELIVERY_TIMEOUT_MS
+  }
+  if (kind === 'workbench' && /\/jm\/tasks\/[^/]+\/calibrate$/u.test(pathname)) {
+    return NARRATION_CALIBRATION_TIMEOUT_MS
   }
   return UPSTREAM_TIMEOUT_MS
 }

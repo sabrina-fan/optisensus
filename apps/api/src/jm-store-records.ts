@@ -1,4 +1,14 @@
-import { JM_WORKBENCH, type JmLibraryStatus } from './jm/types.js'
+import {
+  JM_DURATION_SOURCES,
+  JM_WORKBENCH,
+  type JmDurationSource,
+  type JmLibraryStatus,
+  type JmPaceAnalysis,
+  type JmPaceMeasurementRecord,
+  type JmPaceMeasurementStatus,
+  type JmPaceProfile,
+  type JmTiming,
+} from './jm/types.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
 import { storedSegments } from './jm/segments.js'
 import { storedModelParameters } from './jm/task-policy.js'
@@ -56,6 +66,91 @@ function optionalDate(row: Row, key: string): string | null {
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'string') return value
   throw new Error(`JM 记录时间 ${key} 损坏`)
+}
+
+function jsonObject(row: Row, key: string): Record<string, unknown> | null {
+  const value = row[key]
+  if (value === null || value === undefined) return null
+  if (typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  throw new Error(`JM 记录字段 ${key} 损坏`)
+}
+
+function storedDurationSource(row: Row): JmDurationSource {
+  const value = row.durationSource === undefined ? 'auto' : row.durationSource
+  if (typeof value === 'string' && (JM_DURATION_SOURCES as readonly string[]).includes(value)) {
+    return value as JmDurationSource
+  }
+  throw new Error('JM 任务时长来源损坏')
+}
+
+function storedExpectedSeconds(row: Row): number | null {
+  const value = optionalNumber(row, 'expectedSeconds')
+  if (value === null) return null
+  if (!(value > 0) || value > 6000) throw new Error('JM 任务预计时长损坏')
+  return value
+}
+
+function storedTiming(row: Row): JmTiming | null {
+  const raw = jsonObject(row, 'timing')
+  if (raw === null) return null
+  if (
+    typeof raw.source !== 'string' ||
+    typeof raw.total_seconds !== 'number' ||
+    typeof raw.segments !== 'number' ||
+    typeof raw.speech_rate !== 'number'
+  ) {
+    throw new Error('JM 任务分段节奏损坏')
+  }
+  return {
+    source: raw.source,
+    total_seconds: raw.total_seconds,
+    segments: raw.segments,
+    speech_rate: raw.speech_rate,
+  }
+}
+
+function storedPaceProfile(row: Row): JmPaceProfile | null {
+  const raw = jsonObject(row, 'paceProfile')
+  if (raw === null) return null
+  if (
+    typeof raw.speed !== 'number' ||
+    typeof raw.sample_seconds !== 'number' ||
+    typeof raw.spoken_characters !== 'number' ||
+    typeof raw.source !== 'string' ||
+    typeof raw.note !== 'string' ||
+    typeof raw.analysis_id !== 'string' ||
+    typeof raw.profile_key !== 'string'
+  ) {
+    throw new Error('JM 参考语速档案损坏')
+  }
+  return {
+    speed: raw.speed,
+    sample_seconds: raw.sample_seconds,
+    spoken_characters: raw.spoken_characters,
+    source: raw.source,
+    note: raw.note,
+    analysis_id: raw.analysis_id,
+    profile_key: raw.profile_key,
+  }
+}
+
+function storedPaceAnalysis(row: Row): JmPaceAnalysis | null {
+  const raw = jsonObject(row, 'paceAnalysis')
+  if (raw === null) return null
+  if (
+    typeof raw.analysis_id !== 'string' ||
+    typeof raw.profile_key !== 'string' ||
+    typeof raw.evidence !== 'object' ||
+    raw.evidence === null ||
+    Array.isArray(raw.evidence)
+  ) {
+    throw new Error('JM 参考语速证据损坏')
+  }
+  return {
+    analysis_id: raw.analysis_id,
+    profile_key: raw.profile_key,
+    evidence: raw.evidence as unknown as JmPaceAnalysis['evidence'],
+  }
 }
 
 function workbenchValue(row: Row): typeof JM_WORKBENCH {
@@ -178,6 +273,11 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     budget: numberValue(row, 'budget'),
     spent: numberValue(row, 'spent'),
     segments: storedSegments(row.segments),
+    durationSource: storedDurationSource(row),
+    expectedSeconds: storedExpectedSeconds(row),
+    timing: storedTiming(row),
+    paceProfile: storedPaceProfile(row),
+    paceAnalysis: storedPaceAnalysis(row),
     libraryId: optionalText(row, 'libraryId'),
     libraryName: optionalText(row, 'libraryName'),
     materialRevision: optionalText(row, 'materialRevision'),
@@ -186,6 +286,32 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     version: numberValue(row, 'version'),
     createdAt: dateValue(row, 'createdAt'),
     updatedAt: dateValue(row, 'updatedAt'),
+  }
+}
+
+export function toJmPaceMeasurementRecord(row: Row): JmPaceMeasurementRecord {
+  const status = row.status
+  if (status !== 'succeeded' && status !== 'rejected' && status !== 'failed') {
+    throw new Error('JM 语速测量状态损坏')
+  }
+  return {
+    id: text(row, 'id'),
+    taskId: text(row, 'taskId'),
+    workspaceId: text(row, 'workspaceId'),
+    ownerNamespace: text(row, 'ownerNamespace'),
+    workbench: workbenchValue(row),
+    projectId: text(row, 'projectId'),
+    analysisId: optionalText(row, 'analysisId'),
+    status: status satisfies JmPaceMeasurementStatus,
+    profileKey: text(row, 'profileKey'),
+    speed: optionalNumber(row, 'speed'),
+    spokenCharacters: optionalNumber(row, 'spokenCharacters'),
+    effectiveMs: optionalNumber(row, 'effectiveMs'),
+    errorCode: optionalText(row, 'errorCode'),
+    errorMessage: optionalText(row, 'errorMessage'),
+    evidence: (jsonObject(row, 'evidence') as JmPaceMeasurementRecord['evidence']) ?? null,
+    createdByUserId: text(row, 'createdByUserId'),
+    createdAt: dateValue(row, 'createdAt'),
   }
 }
 

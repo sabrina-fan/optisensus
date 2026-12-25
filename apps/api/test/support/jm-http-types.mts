@@ -36,6 +36,43 @@ export type JmTaskMediaView = JmMediaView & {
   sourceLibraryRevision: number
 }
 
+export type JmTimingView = {
+  source: string
+  total_seconds: number
+  segments: number
+  speech_rate: number
+}
+
+export type JmPaceProfileView = {
+  speed: number
+  sample_seconds: number
+  spoken_characters: number
+  source: string
+  note: string
+  analysis_id: string
+  profile_key: string
+}
+
+export type JmPaceAnalysisView = {
+  analysis_id: string
+  profile_key: string
+  evidence: Record<string, unknown>
+}
+
+export type JmPaceMeasurementView = {
+  id: string
+  taskId: string
+  analysisId: string | null
+  status: 'succeeded' | 'rejected' | 'failed'
+  profileKey: string
+  speed: number | null
+  spokenCharacters: number | null
+  effectiveMs: number | null
+  errorCode: string | null
+  errorMessage: string | null
+  createdAt: string
+}
+
 export type JmTaskView = {
   id: string
   projectId: string
@@ -47,6 +84,11 @@ export type JmTaskView = {
   budget: number
   spent: number
   segments: Record<string, unknown>[]
+  duration_source: 'auto' | 'text' | 'benchmark'
+  expected_seconds: number | null
+  timing: JmTimingView | null
+  pace_profile: JmPaceProfileView | null
+  pace_analysis: JmPaceAnalysisView | null
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
