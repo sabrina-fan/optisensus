@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { chromiumPathForTests } from '../../../api/test/support/hypit-fixtures.mts'
+import type { AssetsPlatformStub } from '../../../api/test/support/assets-platform-stub.mts'
 import {
   STUDIO_REVISED_SCRIPT,
   STUDIO_SCRIPT,
@@ -30,11 +31,13 @@ export type StudioWebServices = {
   password: string
   workspaceId: string
   projectId: string
+  platform: AssetsPlatformStub
   close: () => Promise<void>
 }
 
 export type StudioWebStartOptions = {
   free?: boolean
+  apiEnv?: Record<string, string>
 }
 
 export async function startStudioWebServices(
@@ -47,6 +50,7 @@ export async function startStudioWebServices(
     apiLabel: 'CY-011 图书工作室 API',
     extraEnv: {
       HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
+      ...options.apiEnv,
     },
   })
   try {
@@ -79,6 +83,7 @@ export async function startStudioWebServices(
       password: permissionPasswords.changed,
       workspaceId,
       projectId: project.id,
+      platform: runtime.platform,
       close: async () => {
         if (closed) return
         closed = true

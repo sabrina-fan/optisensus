@@ -12,12 +12,12 @@ import {
   STUDIO_WIDTH,
   type StudioPalette,
   type StudioScene,
+  type TimelineLike,
 } from './books/studio.js'
 import {
   buildExportEntry,
   exportBundle,
   exportNames,
-  filmRenderRequest,
   uploadExportArtifacts,
   verifiedSourceAudio,
 } from './book-studio-finalize-support.js'
@@ -34,6 +34,40 @@ import {
   motionCheckOf,
 } from './book-studio-transition-rules.js'
 import { replaceDraftState } from './book-studio-draft-rules.js'
+import { casGet, casKeyOf, casPut } from './book-creation-cas.js'
+import { cachedFilm, type CachedFilm } from './book-studio-film-cache.js'
+
+async function timelineFor(
+  runtime: BookStudioRuntime,
+  scope: ServiceScope,
+  bookId: string,
+  draftId: string,
+  audio: ReturnType<typeof lockableAudio>,
+): Promise<TimelineLike> {
+  const key = casKeyOf('timeline:v1', [
+    bookId,
+    draftId,
+    audio.versionId,
+    audio.sha256,
+    String(audio.byteSize),
+  ])
+  const cached = await casGet(key).catch(() => null)
+  if (cached !== null) {
+    try {
+      return JSON.parse(cached.toString('utf8')) as TimelineLike
+    } catch {
+      // 缓存损坏时回源转写。
+    }
+  }
+  const timeline = await runtime.platform.transcribe(runtime.callerOf(scope), {
+    versionId: audio.versionId,
+    sha256: audio.sha256,
+    byteSize: audio.byteSize,
+    idempotencyKey: `book-speech-${bookId}-${draftId}-${randomHexId()}`,
+  })
+  await casPut(key, Buffer.from(JSON.stringify(timeline), 'utf8')).catch(() => false)
+  return timeline
+}
 
 export async function lockCore(
   runtime: BookStudioRuntime,
@@ -45,12 +79,7 @@ export async function lockCore(
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const audio = lockableAudio(draft)
-  const timeline = await runtime.platform.transcribe(runtime.callerOf(scope), {
-    versionId: audio.versionId,
-    sha256: audio.sha256,
-    byteSize: audio.byteSize,
-    idempotencyKey: `book-speech-${loaded.detail.book.id}-${draft.id}-${randomHexId()}`,
-  })
+  const timeline = await timelineFor(runtime, scope, loaded.detail.book.id, draft.id, audio)
   const now = new Date()
   const updated = buildLockedDraft(draft, audio, timeline, now)
   const state = replaceDraftState(loaded.state, index, updated)
@@ -202,14 +231,7 @@ export async function approveDraftOperation(
 export type CreationFinalizeContext = {
   draft: LoadedStudio['state']['drafts'][number]
   palette: StudioPalette
-  rendered: {
-    bytes: Buffer
-    duration: number
-    frames: number
-    width: number
-    height: number
-    fps: number
-  }
+  rendered: CachedFilm
   unique: number
   exportId: string
   now: Date
@@ -236,9 +258,13 @@ async function prepareFinalBundle(input: FinalBundleInput) {
   const caller = input.runtime.callerOf(input.scope)
   const audioBytes = await verifiedSourceAudio(input.runtime.platform, caller, audio)
   const palette = PALETTES[approval.option]!
-  const rendered = await input.runtime.renderer.renderFilm(
-    filmRenderRequest(input.draft, palette, audioBytes),
-  )
+  const rendered = await cachedFilm({
+    runtime: input.runtime,
+    bookId: input.bookId,
+    draft: input.draft,
+    palette,
+    audioBytes,
+  })
   const { srtBytes, zipBytes } = exportBundle(input.draft, input.bookId, palette, audioBytes)
   const now = new Date()
   const exportId = `final-${randomHexId()}`

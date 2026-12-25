@@ -6,7 +6,12 @@ import { BookError } from './books/errors.js'
 import { canonicalJson } from './books/creation-free.js'
 import { creationSourceOf } from './books/creation-follow.js'
 import { resolveCreationPlan } from './books/creation-selection.js'
-import type { CreationPlan, CreationRequest, CreationRunRecord } from './books/creation-types.js'
+import type {
+  CreationPlan,
+  CreationRequest,
+  CreationRunRecord,
+  CreationStyleUse,
+} from './books/creation-types.js'
 import { randomHexId } from './books/studio.js'
 import { bookScopeOf } from './book-http-support.js'
 import type { FreeBillingView } from './book-creation-billing.service.js'
@@ -56,20 +61,27 @@ function seedSourceOf(bookId: string, draftId: string, request: CreationRequest)
   return canonicalJson({ bookId, draftId, request: request.original })
 }
 
+export type PlanOverrides = {
+  runs?: CreationRunRecord[]
+  extraHistory?: readonly CreationStyleUse[]
+  extraBatchUsed?: readonly string[]
+}
+
 export async function planForRequest(
   ctx: CreationContext,
   draftId: string,
   request: CreationRequest,
+  overrides: PlanOverrides = {},
 ): Promise<CreationPlanResult> {
   const index = ctx.runtime.draftIndex(ctx.loaded.state, draftId)
   const draft = ctx.loaded.state.drafts[index]!
-  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId)
+  const runs = overrides.runs ?? (await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId))
   const source = sourceOf(ctx, request)
   const plan = resolveCreationPlan({
     request,
     seedSource: seedSourceOf(ctx.bookId, draft.id, request),
-    history: historyOfRuns(runs),
-    batchUsed: batchUsedOfRuns(runs, request.batchId),
+    history: [...historyOfRuns(runs), ...(overrides.extraHistory ?? [])],
+    batchUsed: [...batchUsedOfRuns(runs, request.batchId), ...(overrides.extraBatchUsed ?? [])],
     contextText: request.mode === 'smart' ? contextTextOf(draft) : '',
     ...(source === undefined ? {} : { source }),
   })
@@ -143,8 +155,15 @@ export async function prepareFreeRun(
   draftId: string,
   request: CreationRequest,
   kind: 'single' | 'batch',
+  options: { plan?: CreationPlan; runId?: string } = {},
 ): Promise<CreationRunRecord> {
-  const planned = await planForRequest(ctx, draftId, request)
+  const planned =
+    options.plan === undefined
+      ? await planForRequest(ctx, draftId, request)
+      : {
+          plan: options.plan,
+          draftId: ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, draftId)]!.id,
+        }
   const selection = await freeSelectionFor(ctx, request)
   const now = new Date()
   const digest = confirmationDigestOf({
@@ -157,7 +176,7 @@ export async function prepareFreeRun(
   })
   const plan = planned.plan
   return ctx.store.createRun(bookScopeOf(ctx.scope), {
-    id: `bcr_${randomHexId()}`,
+    id: options.runId ?? `bcr_${randomHexId()}`,
     bookId: ctx.bookId,
     workspaceId: ctx.scope.workspaceId,
     ownerNamespace: ctx.scope.ownerNamespace,

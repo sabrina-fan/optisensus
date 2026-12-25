@@ -68,6 +68,23 @@ export class BookStudioRuntime {
     return index
   }
 
+  private mergedDraftState(loaded: LoadedStudio, next: StudioState, fresh: StudioState): StudioState {
+    const drafts = [...fresh.drafts]
+    for (const draft of next.drafts) {
+      const previous = loaded.state.drafts.find((entry) => entry.id === draft.id)
+      const changed = previous === undefined || JSON.stringify(previous) !== JSON.stringify(draft)
+      if (!changed) continue
+      const index = drafts.findIndex((entry) => entry.id === draft.id)
+      if (index >= 0) drafts[index] = draft
+      else drafts.push(draft)
+    }
+    return {
+      ...fresh,
+      drafts,
+      updatedAt: next.updatedAt,
+    }
+  }
+
   async save(
     store: BookStore,
     scope: ServiceScope,
@@ -76,8 +93,29 @@ export class BookStudioRuntime {
     now: Date,
   ): Promise<LoadedStudio> {
     const next: StudioState = { ...state, updatedAt: now.toISOString() }
-    const version = await store.saveStudio(bookScopeOf(scope), loaded.detail.book.id, loaded.version, next)
-    return { detail: loaded.detail, version, state: next }
+    let base = loaded
+    let attempt = 0
+    while (attempt < 8) {
+      const merged = attempt === 0 ? next : this.mergedDraftState(loaded, next, base.state)
+      try {
+        const version = await store.saveStudio(
+          bookScopeOf(scope),
+          loaded.detail.book.id,
+          base.version,
+          merged,
+        )
+        return { detail: loaded.detail, version, state: merged }
+      } catch (error) {
+        if (!(error instanceof BookError) || error.code !== 'BOOK_DRAFT_REVISION_CONFLICT') {
+          throw error
+        }
+        attempt += 1
+        const fresh = await store.studio(bookScopeOf(scope), loaded.detail.book.id)
+        if (fresh === null) throw error
+        base = { detail: loaded.detail, version: fresh.version, state: fresh.state }
+      }
+    }
+    throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '制作任务已更新，请刷新后操作。')
   }
 
   async bookView(scope: ServiceScope, loaded: LoadedStudio): Promise<Record<string, unknown>> {

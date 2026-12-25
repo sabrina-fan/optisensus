@@ -15,7 +15,13 @@ import {
 import { executeNonFreeCreation } from './book-creation-execute.js'
 import { confirmFreeCreation } from './book-creation-free-execute.js'
 import { BookError } from './books/errors.js'
-import { parseCreationBatchBody, parseCreationConfirmBody } from './books/creation-api.js'
+import {
+  assertCreationPairTargets,
+  parseCreationConfirmBody,
+  parseCreationPairBody,
+} from './books/creation-api.js'
+import { pairBatchFiles } from './books/batch-pairing.js'
+import { syncConfirmedFreeBatch, syncFailedFreeBatch } from './book-creation-batch-sync.js'
 import { normalizeCreationRequest } from './books/creation-request.js'
 import type { CreationPlan, CreationRunRecord } from './books/creation-types.js'
 import { bookScopeOf } from './book-http-support.js'
@@ -171,44 +177,47 @@ export async function creationConfirmOperation(
     const run = await store.findRun(bookScopeOf(scope), bookId, runId)
     if (run === null) throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
     const ctx: CreationContext = { runtime, store, scope, loaded, bookId }
-    const confirmed = await confirmFreeCreation(ctx, run, parsed)
-    return creationResponse(runtime, scope, confirmed.loaded, confirmed.run)
-  })
-}
-
-export async function creationBatchOperation(
-  runtime: BookStudioRuntime,
-  route: BookStudioRoute,
-  bookId: string,
-  body: unknown,
-): Promise<AccessResult> {
-  return runtime.withScope(route, 'book_studio_creation_batch', true, async (scope) => {
-    runtime.requireBookId(bookId)
-    const parsed = parseCreationBatchBody(body)
-    const store = await runtime.database.store()
-    let current = await runtime.loaded(store, scope, bookId)
-    const creations: CreationRunRecord[] = []
-    for (const item of parsed.items) {
-      const ctx: CreationContext = { runtime, store, scope, loaded: current, bookId }
-      if (item.request.mode === 'free') {
-        creations.push(await prepareFreeRun(ctx, item.draftId, item.request, 'batch'))
-      } else {
-        const executed = await executeNonFreeCreation(ctx, item.draftId, item.request, 'batch')
-        current = executed.loaded
-        creations.push(executed.run)
+    try {
+      const confirmed = await confirmFreeCreation(ctx, run, parsed)
+      try {
+        await syncConfirmedFreeBatch({ ctx, run, confirmed })
+      } catch {
+        // 批次同步失败不覆盖已完成的自由创作。
       }
-    }
-    runtime.audit(scope, 'book_creation_batch', bookId, {
-      batchId: parsed.batchId,
-      count: creations.length,
-      modes: creations.map((run) => run.mode),
-    })
-    const book = await runtime.bookView(scope, current)
-    return {
-      status: 200,
-      body: { status: 'ok', book, creations: creations.map(creationRunView) },
+      return creationResponse(runtime, scope, confirmed.loaded, confirmed.run)
+    } catch (error) {
+      try {
+        await syncFailedFreeBatch({ ctx, run })
+      } catch {
+        // 失败状态同步失败时保留原始错误。
+      }
+      throw error
     }
   })
 }
 
 export type { CreationPlan }
+
+export async function creationBatchPairOperation(
+  runtime: BookStudioRuntime,
+  route: BookStudioRoute,
+  bookId: string,
+  body: unknown,
+): Promise<AccessResult> {
+  return runtime.withScope(route, 'book_studio_creation_batch_pair', false, async (scope) => {
+    runtime.requireBookId(bookId)
+    const parsed = parseCreationPairBody(body)
+    const store = await runtime.database.store()
+    const detail = await store.detail(bookScopeOf(scope), bookId)
+    if (!detail) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    const pairing = pairBatchFiles(parsed)
+    assertCreationPairTargets(parsed, pairing)
+    runtime.audit(scope, 'book_creation_batch_pair', bookId, {
+      accepted: pairing.counts.accepted,
+      rejected: pairing.counts.rejected,
+      scriptsPaired: pairing.counts.scriptsPaired,
+      insertsPaired: pairing.counts.insertsPaired,
+    })
+    return { status: 200, body: { status: 'ok', bookId, pairing } }
+  })
+}

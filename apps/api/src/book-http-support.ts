@@ -102,6 +102,14 @@ export const bookFailureByCode: Readonly<Record<BookErrorCode, { status: number;
     message: '画面结构与本书已完成作品重复，请重新构思。',
   },
   BOOK_CREATION_STATE_INVALID: { status: 409, message: '创作记录已更新，请刷新后重试。' },
+  BOOK_CREATION_BATCH_CONFLICT: {
+    status: 409,
+    message: '批次编号已被其他请求占用，请使用新的批次编号。',
+  },
+  BOOK_CREATION_BATCH_RUNNING: { status: 409, message: '批次仍在执行中，请稍后查看结果。' },
+  BOOK_CREATION_BATCH_NOT_FOUND: { status: 404, message: '创作批次不存在。' },
+  BOOK_CREATION_DISK_QUOTA: { status: 507, message: '磁盘配额不足，请稍后重试或减少批量条目。' },
+  BOOK_CREATION_QUEUE_TIMEOUT: { status: 503, message: '批量创作排队超时，请稍后重试。' },
 }
 
 export function bookScopeOf(scope: BookHttpScope): BookScope {

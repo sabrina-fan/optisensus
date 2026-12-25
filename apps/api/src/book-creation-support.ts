@@ -80,6 +80,53 @@ export function creationRunView(run: CreationRunRecord): Record<string, unknown>
   }
 }
 
+function layoutOf(value: unknown): 0 | 1 | 2 {
+  if (value === 0 || value === 1 || value === 2) return value
+  throw new Error('创作方案版式无效')
+}
+
+function isPlanRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function requiredPlanString(record: Record<string, unknown>, key: string): string {
+  const value = record[key]
+  if (typeof value !== 'string') throw new Error('创作方案记录无效')
+  return value
+}
+
+function rankingOf(value: unknown): CreationPlan['ranking'] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value
+    .filter(isPlanRecord)
+    .map((entry) => ({ styleId: String(entry.styleId), score: Number(entry.score) }))
+}
+
+function applyOptionalPlanFields(plan: CreationPlan, record: Record<string, unknown>): void {
+  if (typeof record.brief === 'string') plan.brief = record.brief
+  if (typeof record.batchId === 'string') plan.batchId = record.batchId
+  if (typeof record.batchIndex === 'number') plan.batchIndex = record.batchIndex
+  if (Array.isArray(record.styleIds)) plan.styleIds = record.styleIds.map(String)
+  const ranking = rankingOf(record.ranking)
+  if (ranking !== undefined) plan.ranking = ranking
+  if (isPlanRecord(record.source)) plan.source = record.source as NonNullable<CreationPlan['source']>
+}
+
+export function planFromRecord(record: Record<string, unknown>): CreationPlan {
+  const plan: CreationPlan = {
+    mode: requiredPlanString(record, 'mode') as CreationPlan['mode'],
+    styleId: requiredPlanString(record, 'styleId'),
+    styleName: requiredPlanString(record, 'styleName'),
+    layout: layoutOf(record.layout),
+    layoutName: requiredPlanString(record, 'layoutName'),
+    reason: requiredPlanString(record, 'reason'),
+    seed: requiredPlanString(record, 'seed'),
+    request: isPlanRecord(record.request) ? { ...record.request } : {},
+  }
+  applyOptionalPlanFields(plan, record)
+  return plan
+}
+
 export function planRecordOf(plan: CreationPlan): Record<string, unknown> {
   const record: Record<string, unknown> = {
     mode: plan.mode,

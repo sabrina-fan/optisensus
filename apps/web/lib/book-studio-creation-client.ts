@@ -218,17 +218,17 @@ export class BookCreationApiError extends Error {
   }
 }
 
-function recordOf(value: unknown): JsonRecord | undefined {
+export function recordOf(value: unknown): JsonRecord | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as JsonRecord)
     : undefined
 }
 
-function invalidResponse(fallback: string): BookCreationApiError {
+export function invalidResponse(fallback: string): BookCreationApiError {
   return new BookCreationApiError('BOOK_CREATION_RESPONSE_INVALID', fallback, 502)
 }
 
-function parseBook(payload: JsonRecord, fallback: string): StudioBookDetail {
+export function parseBook(payload: JsonRecord, fallback: string): StudioBookDetail {
   const book = recordOf(payload.book)
   if (book === undefined || !Array.isArray(book.drafts) || !Array.isArray(book.ideas)) {
     throw invalidResponse(fallback)
@@ -236,7 +236,7 @@ function parseBook(payload: JsonRecord, fallback: string): StudioBookDetail {
   return book as unknown as StudioBookDetail
 }
 
-function parseRun(value: unknown, fallback: string): CreationRun {
+export function parseRun(value: unknown, fallback: string): CreationRun {
   const run = recordOf(value)
   if (
     run === undefined ||
@@ -249,7 +249,7 @@ function parseRun(value: unknown, fallback: string): CreationRun {
   return run as unknown as CreationRun
 }
 
-function parseRuns(value: unknown, fallback: string): CreationRun[] {
+export function parseRuns(value: unknown, fallback: string): CreationRun[] {
   if (!Array.isArray(value)) throw invalidResponse(fallback)
   return value.map((entry) => parseRun(entry, fallback))
 }
@@ -286,7 +286,7 @@ function parsePlan(value: unknown): CreationPlan {
   return plan as unknown as CreationPlan
 }
 
-async function requestCreation(
+export async function requestCreation(
   path: string,
   init: RequestInit | undefined,
   fallback: string,
@@ -305,7 +305,7 @@ async function requestCreation(
   return payload
 }
 
-function jsonInit(method: string, body: unknown): RequestInit {
+export function jsonInit(method: string, body: unknown): RequestInit {
   return {
     method,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -313,7 +313,7 @@ function jsonInit(method: string, body: unknown): RequestInit {
   }
 }
 
-function bookPath(base: string, bookId: string, suffix = ''): string {
+export function bookPath(base: string, bookId: string, suffix = ''): string {
   return `${base}/${encodeURIComponent(bookId)}${suffix}`
 }
 
@@ -367,21 +367,5 @@ export async function confirmStudioCreation(
   return {
     book: parseBook(payload, '确认自由创作响应无效'),
     creation: parseRun(payload.creation, '确认自由创作响应无效'),
-  }
-}
-
-export async function batchStudioCreation(
-  base: string,
-  bookId: string,
-  body: unknown,
-): Promise<{ book: StudioBookDetail; creations: CreationRun[] }> {
-  const payload = await requestCreation(
-    bookPath(base, bookId, '/creation/batch'),
-    jsonInit('POST', body),
-    '批量创作失败',
-  )
-  return {
-    book: parseBook(payload, '批量创作响应无效'),
-    creations: parseRuns(payload.creations, '批量创作响应无效'),
   }
 }

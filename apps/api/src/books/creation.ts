@@ -29,3 +29,17 @@ export {
 export { normalizeCreationRequest } from './creation-request.ts'
 export { resolveCreationPlan } from './creation-selection.ts'
 export { creationSourceOf, remapFollowScenes, rhythmFromScenes } from './creation-follow.ts'
+export { BATCH_MAX_ITEMS, pairBatchFiles, stemOf, uniqueNumberOf } from './batch-pairing.ts'
+export type {
+  PairingChoice,
+  PairingFile,
+  PairingInput,
+  PairingKind,
+  PairingRejection,
+  PairingRejectionReason,
+  PairingResult,
+  PairingRow,
+  PairingSide,
+  PairingSideSource,
+  PairingSideStatus,
+} from './batch-pairing.ts'

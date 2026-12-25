@@ -214,10 +214,47 @@ export class BookController {
     )
   }
 
+  @Post(`${base}/:bookId/creation/batch/pair`)
+  creationBatchPair(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchPair(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Get(`${base}/:bookId/creation/batch/status`)
+  creationBatchStatus(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchStatus(routeOf(request), routeParam(request, 'bookId')),
+    )
+  }
+
   @Post(`${base}/:bookId/creation/batch`)
   creationBatch(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>
       this.studio.creationBatch(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
+  @Get(`${base}/:bookId/creation/batches/:batchId`)
+  creationBatchGet(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchGet(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'batchId'),
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/creation/batches/:batchId/retry`)
+  creationBatchRetry(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchRetry(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'batchId'),
+        request.body,
+      ),
     )
   }
 

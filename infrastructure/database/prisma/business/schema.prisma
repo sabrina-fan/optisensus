@@ -426,6 +426,28 @@ model BookCreationRun {
   @@schema("business")
 }
 
+model BookCreationBatch {
+  id             String   @id
+  bookId         String   @map("book_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  status         String
+  enroll         Boolean  @default(true)
+  requestDigest  String   @map("request_digest") @db.Char(64)
+  items          Json
+  summary        Json
+  createdByUserId String  @map("created_by_user_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  version        Int      @default(1)
+
+  @@index([bookId, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@map("book_creation_batches")
+  @@schema("business")
+}
+
 model ImportPreflight {
   id                 String   @id
   workspaceId        String   @map("workspace_id")

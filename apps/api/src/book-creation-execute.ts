@@ -285,9 +285,16 @@ export async function executeNonFreeCreation(
   draftId: string,
   request: CreationRequest,
   kind: 'single' | 'batch',
+  options: { plan?: CreationPlan; runId?: string } = {},
 ): Promise<ExecutedCreation> {
-  const planned = await planForRequest(ctx, draftId, request)
-  const runId = `bcr_${randomHexId()}`
+  const planned =
+    options.plan === undefined
+      ? await planForRequest(ctx, draftId, request)
+      : {
+          plan: options.plan,
+          draftId: ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, draftId)]!.id,
+        }
+  const runId = options.runId ?? `bcr_${randomHexId()}`
   const executed = await runProduction(ctx, {
     draftId: planned.draftId,
     kind,
