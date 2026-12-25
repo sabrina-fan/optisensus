@@ -22,9 +22,11 @@
 
 **前置说明**　BASE-004 完成后可先做只读容量、网络与权限核对，不部署、不写数据；完整远端联调仍以 BASE-008、MP-012 为前置，不能等业务票全部结束后才确认入口。
 
-**网络方案（2026-12-25）**　负责人确认本次 Optisensus 不使用 Tailscale。复用 BoomAI 使用的 `https://airesp.tongchongpet.cn` 域名、现有 443 端口、TLS 证书和宿主 Nginx，在独立 `/platform-api/` 前缀下转发到新中台。BoomAI 的 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate` 保持原样，不修改 SCRM 配置和服务，不新增子域名或证书。`PLATFORM_API_HOST` 改为 `tc-agent-runtime` 服务器内网 IP，不得保留 `127.0.0.1`，4000 端口仅允许公司内网访问。不增加 Optisensus 单机 IP 白名单。两台服务器内网 IP 待负责人提供，完整约定见 [ADR 0005](../../../docs/adr/0005-platform-network.md)。
+**网络方案（2026-12-25）**　负责人确认本次 Optisensus 不使用 Tailscale。复用 BoomAI 使用的 `https://airesp.tongchongpet.cn` 域名、现有 443 端口、TLS 证书和宿主 Nginx，在独立 `/platform-api/` 前缀下转发到新中台。BoomAI 的 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate` 保持原样，不修改 SCRM 配置和服务，不新增子域名或证书。`PLATFORM_API_HOST` 已设为 `tc-agent-runtime` 服务器内网 IP `172.17.32.15`，未使用 `127.0.0.1`，4000 端口仅允许公司内网访问。不增加 Optisensus 单机 IP 白名单。Optisensus 服务器内网 IP 仍待负责人提供，完整约定见 [ADR 0005](../../../docs/adr/0005-platform-network.md)。
 
 **接入与超时要求（2026-12-25）**　联调基地址为 `https://airesp.tongchongpet.cn/platform-api`。`platform-api` 必须支持该公开路径前缀或可信的 `X-Forwarded-*`，确保绝对地址与实时语音 `wss://` 地址不丢失前缀，禁止只依靠 Nginx 重写假定兼容。`PLATFORM_EXECUTION_TIMEOUT_MS` 设为 600000 毫秒，Nginx 读写超时至少 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。BoomAI Mac mini 采集链路本轮不改动。
+
+**中台侧落地（2026-12-25 后续）**　`tc-agent-runtime` 提交 `ff502db5` 已部署为 `/data/tc-ai/platform-api/releases/ff502db5c94e`，`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_API_HOST=172.17.32.15`，Nginx `/platform-api/` 已配置并平滑重载。公开 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200；非法 `X-Forwarded-Prefix` 被拒绝；无凭据受保护接口返回 401；WebSocket Upgrade 经 Nginx 到 API 返回 401；公网直连 4000 超时；既有 BoomAI 与 SCRM 路由未受影响。真实测试 JWT 的绝对地址与命名空间隔离、真实 COS、Seedance 与两仓业务切换尚未完成，因此本票仍为 `in-progress`。
 
 ## 验收标准
 

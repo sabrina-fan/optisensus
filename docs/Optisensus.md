@@ -914,11 +914,11 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 ## 17　两仓联调与单台中台部署
 
-**已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。联调时计划在这台主机上运行隔离的联调实例，部署前需核实容量和权限。Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
+**已确认使用 `tc-agent-runtime` 现有中台服务器。** 在本机 `.env` 的 `TC_PLATFORM_SERVER_IP` 中记录该主机的公网 IP。独立 `platform-api`、媒体 Worker 与 PostgreSQL 实例已在该主机部署，Optisensus 的 Web、API 和业务 Worker 可以都在开发电脑上运行。将来增加一台 Optisensus 业务服务器，中台继续使用原主机。
 
-`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://<中台内网IP>:4000`，`PLATFORM_API_HOST` 不得设为 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。验证通过后把 `TC_PLATFORM_BASE_URL` 写为 `https://airesp.tongchongpet.cn/platform-api`。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
+`TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份和 COS 联调时切换。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
 
-HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。接入前，`platform-api` 必须支持公开基础地址 `https://airesp.tongchongpet.cn/platform-api`，或可信的 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix`。当前绝对地址生成逻辑返回 `http://${Host}`，只增加 Nginx 路径重写会产生错误协议或丢失前缀；实时语音 WebSocket 也必须按该前缀生成 `wss://` 地址。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
+HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。`platform-api` 已实现可信 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix` 解析并启用 `PLATFORM_API_TRUST_PROXY=true`，对非法、歧义或路径穿越头返回拒绝；上传、下载、续签和语音地址统一生成带 `/platform-api` 前缀的外部地址，实时语音 WebSocket 生成 `wss://` 地址。Nginx 已透传 Upgrade、关闭请求缓冲并设置平台路由读写超时 3600 秒。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
 
 | 工作方式 | Optisensus | 公共能力服务 | 用途 |
 |---|---|---|---|
@@ -929,9 +929,9 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 
 ### 本地怎么启动与切换
 
-1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机部署，现有进程默认监听 `127.0.0.1:4000`。正式联调前按本章改为 `tc-agent-runtime` 服务器内网 IP，并将 4000 限制为仅公司内网可达。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。
+1. 两仓先固定兼容的契约版本。开发样例端口为 Web `3000`、业务 API `3001`、公共能力 API `4000`。当前独立公共能力 API 已在中台主机部署并监听 `172.17.32.15:4000`，4000 端口仅在公司内网可达，公网直连超时。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。
 2. 两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 `TC_PLATFORM_BASE_URL=http://127.0.0.1:4000` 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 `127.0.0.1` 作为跨机入口。
-3. 调远端时，本地无需启动中台。业务端改为 `https://airesp.tongchongpet.cn/platform-api` 和该环境凭据，重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
+3. 调远端时，本地无需启动中台。中台 HTTPS 前缀入口已就绪；业务端在测试身份、命名空间与真实 COS 联调时改为 `https://airesp.tongchongpet.cn/platform-api` 和环境凭据，再重启业务 API 与 Worker。浏览器始终只对接业务 API 和获准的 COS 链接。测试身份、媒体、数据库、队列和预算与正式环境分离。
 4. 现有 `pnpm run doctor` 检查开发环境，`pnpm test:contract` 检查本地契约与样例。两仓齐备时另跑 `pnpm contract:compare`。服务版本、就绪、授权、测试存储与无付费样片联调由 `pnpm test:integration run` 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 `pnpm test:integration --help`。
 
 ### 复用 HTTPS 入口与故障定位
@@ -939,10 +939,10 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 | 步骤 | 操作与通过条件 |
 |---|---|
 | 1　域名与证书 | 复用 `airesp.tongchongpet.cn` 的现有 DNS、443 端口和有效 TLS 证书。BoomAI 的 `/api/agents/...` 与其他既有路由保持不变，不新增子域名或证书 |
-| 2　路径前缀与 Nginx | 在既有 443 站点增加独立的 `/platform-api/` 路由，去掉前缀后代理到 `http://<中台内网IP>:4000`，不得占用 `/api/` 等既有路径。保留 `Host` 与 `X-Forwarded-*`，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径 |
+| 2　路径前缀与 Nginx | 已在既有 443 站点增加独立的 `/platform-api/` 路由，去掉前缀后代理到 `http://172.17.32.15:4000`，不占用 `/api/` 等既有路径。保留 `Host` 与 `X-Forwarded-*`，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径 |
 | 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为 `tc-agent-runtime` 服务器内网 IP，不使用 `127.0.0.1`。4000 端口仅允许公司内网访问。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
-| 4　请求与执行超时 | 不设置过短超时。当前 `PLATFORM_EXECUTION_TIMEOUT_MS` 上限为 600000 毫秒，远端联调设为 600000。Nginx `proxy_connect_timeout` 设为 10 秒，只控制建连，`proxy_read_timeout` 与 `proxy_send_timeout` 至少设为 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单 |
-| 5　鉴权与验证 | 从开发机和 Optisensus 服务器验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、`/ready`、无凭据请求返回 401 或 403、带前缀的绝对地址和 `wss://` 地址、授权范围与命名空间隔离。确认 BoomAI 原有接口和 SCRM 未受影响，且公网无法访问 4000。记录两仓版本与 `traceId` |
+| 4　请求与执行超时 | 不设置过短超时。当前 `PLATFORM_EXECUTION_TIMEOUT_MS` 为 600000 毫秒。Nginx `proxy_connect_timeout` 为 10 秒，平台路由 `proxy_read_timeout` 与 `proxy_send_timeout` 均为 3600 秒并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单 |
+| 5　鉴权与验证 | 中台侧已从公网入口验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200，无凭据受保护接口返回 401，WebSocket Upgrade 已透传，BoomAI 原有接口和 SCRM 未受影响，公网无法访问 4000。下一步从开发机和 Optisensus 服务器继续验证带前缀的绝对地址和 `wss://` 地址、授权范围与命名空间隔离、长超时和清理，并记录两仓版本与 `traceId` |
 | 6　临时通道 | 正式入口尚未就绪时，可临时使用已授权的 SSH 隧道访问中台内网监听地址。该方式只用于排错，不作为 ENG-ENV、跨机取帧或正式验收入口 |
 
 ```sh
@@ -1015,7 +1015,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 API。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
 
-**凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。当前 release 为 `21c80b2a7cd6`，`/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
+**凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。初始部署 release 为 `21c80b2a7cd6`，随后在 `ff502db5c94e` 补齐可信反代前缀并再次部署；公开 `/version` 返回 `releaseId=ff502db5c94e`、`dirty=false`，带 `X-Trace-Id` 的 `/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
 **真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。Seedance 直连 API 与腾讯云 COS 凭据仍待负责人提供，对应真实生成和真实 COS 联调尚未完成。
 
