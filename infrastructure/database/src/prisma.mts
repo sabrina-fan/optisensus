@@ -101,6 +101,8 @@ export type BusinessModels = {
   jmLibrarySetting: RecordDelegate
   jmTask: RecordDelegate
   jmTaskMedia: RecordDelegate
+  jmTaskBenchmark: RecordDelegate
+  jmTranscription: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

@@ -9,8 +9,17 @@ import type {
   JmMediaRole,
   JmPurpose,
   JmSegment,
+  JmTaskBenchmarkRecord,
   JmTaskMediaRecord,
   JmTaskRecord,
+  JmTranscriptionErrorRecord,
+  JmTranscriptionProgressRecord,
+  JmTranscriptionRecord,
+  JmTranscriptionBackupRecord,
+  JmTranscriptionSegmentRecord,
+  JmPunctuationChangeRecord,
+  JmTranscriptionTimelineSummaryRecord,
+  JmTranscribeModel,
   JmWorkbench,
 } from './jm/types.js'
 
@@ -120,6 +129,69 @@ export type JmUpdateTaskStoreInput = {
   now: Date
 }
 
+export type JmCreateBenchmarkUploadStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  fileName: string
+  contentType: string
+  byteSize: number
+  createdByUserId: string
+  now: Date
+}
+
+export type JmCompleteBenchmarkStoreInput = {
+  uploadId: string
+  taskId: string
+  scope: JmProjectScope
+  sha256: string
+  platformVersionId: string
+  releaseOutboxId: string
+  now: Date
+}
+
+export type JmBeginTranscriptionStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  profileKey: string
+  modelParameters: JmJsonObject
+  transcribeModel: JmTranscribeModel
+  keywords: string
+  progress: JmTranscriptionProgressRecord
+  createdByUserId: string
+  now: Date
+}
+
+export type JmUpdateTranscriptionStoreInput = {
+  taskId: string
+  scope: JmProjectScope
+  now: Date
+  status?: JmTranscriptionRecord['status']
+  platformTranscriptionId?: string | null
+  progress?: JmTranscriptionProgressRecord | null
+  error?: JmTranscriptionErrorRecord | null
+  completedAt?: string | null
+}
+
+export type JmCompleteTranscriptionStoreInput = {
+  taskId: string
+  scope: JmProjectScope
+  platformTranscriptionId: string
+  originalText: string
+  rawText: string
+  beforePunctuation: string
+  segments: readonly JmTranscriptionSegmentRecord[]
+  punctuationChanges: readonly JmPunctuationChangeRecord[]
+  timelineSummary: JmTranscriptionTimelineSummaryRecord
+  timeline: JmJsonObject
+  reviewCount: number
+  note: string
+  backups: readonly JmTranscriptionBackupRecord[]
+  progress: JmTranscriptionProgressRecord
+  now: Date
+}
+
 export type JmStore = {
   createLibrary(input: JmCreateLibraryStoreInput): Promise<JmLibraryRecord>
   libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null>
@@ -146,5 +218,19 @@ export type JmStore = {
   applyLibraryToTask(
     input: JmApplyLibraryTaskInput,
   ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }>
+  benchmarkUploadById(
+    uploadId: string,
+    taskId: string,
+    scope: JmProjectScope,
+  ): Promise<JmTaskBenchmarkRecord | null>
+  createBenchmarkUpload(input: JmCreateBenchmarkUploadStoreInput): Promise<JmTaskBenchmarkRecord>
+  latestBenchmark(taskId: string, scope: JmProjectScope): Promise<JmTaskBenchmarkRecord | null>
+  completeBenchmark(input: JmCompleteBenchmarkStoreInput): Promise<JmTaskBenchmarkRecord>
+  transcriptionForTask(taskId: string, scope: JmProjectScope): Promise<JmTranscriptionRecord | null>
+  beginTranscription(input: JmBeginTranscriptionStoreInput): Promise<JmTranscriptionRecord>
+  updateTranscription(input: JmUpdateTranscriptionStoreInput): Promise<JmTranscriptionRecord>
+  completeTranscription(
+    input: JmCompleteTranscriptionStoreInput,
+  ): Promise<{ task: JmTaskRecord; transcription: JmTranscriptionRecord }>
   disconnect(): Promise<void>
 }

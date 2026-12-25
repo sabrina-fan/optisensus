@@ -1,5 +1,6 @@
 import { isIdentifier } from '../access-policy.js'
 import type { ModelGatewayClient } from '../model-gateway.client.js'
+import type { SpeechGatewayClient } from '../speech-gateway.client.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
 import type { JmProjectScope, JmScope, JmStore } from '../jm-store-types.js'
 import type { TaskStore } from '../task-store.js'
@@ -15,6 +16,7 @@ export type JmOperationDeps = {
   store: JmStore
   platform: PlatformAssetsClient
   models: ModelGatewayClient
+  speech: SpeechGatewayClient
   budget: () => Promise<TaskStore>
   traceId: string
   now: () => Date

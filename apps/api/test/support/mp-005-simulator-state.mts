@@ -27,6 +27,7 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
       synthesisIdempotency: new Map(),
       sequence: 0,
       extra: undefined,
+      scenario: undefined,
       analyses: new Map(),
       analysisIdempotency: new Map(),
       analysisSequence: 0,

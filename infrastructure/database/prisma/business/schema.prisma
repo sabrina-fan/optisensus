@@ -1134,6 +1134,64 @@ model JmTaskMedia {
   @@schema("business")
 }
 
+model JmTaskBenchmark {
+  id                String   @id
+  taskId            String   @map("task_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt   @map("byte_size")
+  status            String   @default("pending")
+  platformVersionId String?  @map("platform_version_id")
+  sha256            String?
+  createdByUserId   String   @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId, status, updatedAt])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_task_benchmarks")
+  @@schema("business")
+}
+
+model JmTranscription {
+  id                    String    @id
+  taskId                String    @unique @map("task_id")
+  workspaceId           String    @map("workspace_id")
+  ownerNamespace        String    @map("owner_namespace")
+  workbench             String
+  projectId             String    @map("project_id")
+  status                String    @default("queued")
+  profileKey            String?   @map("profile_key")
+  modelParameters       Json      @map("model_parameters")
+  transcribeModel       String    @default("medium") @map("transcribe_model")
+  keywords              String    @default("")
+  platformTranscriptionId String? @map("platform_transcription_id")
+  originalText          String?   @map("original_text")
+  rawText               String?   @map("raw_text")
+  beforePunctuation     String?   @map("before_punctuation")
+  segments              Json
+  punctuationChanges    Json      @map("punctuation_changes")
+  timelineSummary       Json?     @map("timeline_summary")
+  timeline              Json?
+  reviewCount           Int       @default(0) @map("review_count")
+  note                  String    @default("")
+  progress              Json?
+  error                 Json?
+  backups               Json
+  createdByUserId       String    @map("created_by_user_id")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  completedAt           DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_transcriptions")
+  @@schema("business")
+}
+
 model JmHoldOutbox {
   id                String    @id
   workspaceId       String    @map("workspace_id")

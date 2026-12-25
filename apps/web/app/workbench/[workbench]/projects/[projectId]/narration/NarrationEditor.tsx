@@ -11,6 +11,7 @@ import {
 } from '../../../../../../lib/narration-format.ts'
 import type { JmLibrary, JmTask } from '../../../../../../lib/narration-types.ts'
 import { BasicsFields } from './NarrationBasicsFields.tsx'
+import { TranscriptionPanel } from './TranscriptionPanel.tsx'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
@@ -259,6 +260,8 @@ function EditorActions({
 }
 
 type NarrationEditorProps = {
+  workspaceId: string
+  projectId: string
   models: readonly ModelCapability[]
   libraries: readonly JmLibrary[]
   form: NarrationForm
@@ -272,12 +275,12 @@ type NarrationEditorProps = {
   onSave: () => void
   onApplyLibrary: () => void
   onGenerate: () => void
+  onTranscriptionSucceeded: () => void
 }
 
-type EditorFieldsProps = Omit<
-  NarrationEditorProps,
-  'busy' | 'formError' | 'canWrite' | 'onSave' | 'onGenerate'
-> & { disabled: boolean }
+type EditorFieldsProps = Omit<NarrationEditorProps, 'formError' | 'onSave' | 'onGenerate'> & {
+  disabled: boolean
+}
 
 function EditorFields(props: EditorFieldsProps) {
   const { models, libraries, form, currentTask, disabled } = props
@@ -308,6 +311,16 @@ function EditorFields(props: EditorFieldsProps) {
         onFieldChange={props.onFieldChange}
         onApplyLibrary={props.onApplyLibrary}
       />
+      <TranscriptionPanel
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={currentTask}
+        script={form.script}
+        canWrite={props.canWrite}
+        busy={props.busy}
+        onScriptChange={(value) => props.onFieldChange('script', value)}
+        onSucceeded={props.onTranscriptionSucceeded}
+      />
     </>
   )
 }
@@ -318,15 +331,20 @@ export function NarrationEditor(props: NarrationEditorProps) {
     <section className={styles.panel} data-testid="narration-editor">
       <EditorHeader currentTask={props.currentTask} formError={props.formError} />
       <EditorFields
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
         models={props.models}
         libraries={props.libraries}
         form={props.form}
         currentTask={props.currentTask}
+        busy={props.busy}
+        canWrite={props.canWrite}
         disabled={disabled}
         onFieldChange={props.onFieldChange}
         onModelChange={props.onModelChange}
         onParameterChange={props.onParameterChange}
         onApplyLibrary={props.onApplyLibrary}
+        onTranscriptionSucceeded={props.onTranscriptionSucceeded}
       />
       <EditorActions
         currentTask={props.currentTask}

@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { JmNarrationService } from './jm-narration.service.js'
 import { JmService, type JmLibraryRoute, type JmProjectRoute } from './jm.service.js'
+import { JmTranscriptionService } from './jm-transcription.service.js'
 
 const libraryBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/library'
 const modelsBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/jm/models'
@@ -25,6 +26,7 @@ export class JmController {
   constructor(
     @Inject(JmService) private readonly jm: JmService,
     @Inject(JmNarrationService) private readonly narration: JmNarrationService,
+    @Inject(JmTranscriptionService) private readonly transcription: JmTranscriptionService,
   ) {}
 
   @Get(libraryBase)
@@ -178,6 +180,84 @@ export class JmController {
         projectRouteOf(request),
         routeParam(request, 'taskId'),
         routeParam(request, 'role'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/benchmark/uploads`)
+  createBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.createBenchmarkUpload(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/benchmark/uploads/:uploadId/grant`)
+  renewBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.renewBenchmarkUpload(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        routeParam(request, 'uploadId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/benchmark/uploads/:uploadId/complete`)
+  completeBenchmarkUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.completeBenchmarkUpload(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        routeParam(request, 'uploadId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Get(`${taskBase}/:taskId/benchmark`)
+  getBenchmark(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.getBenchmark(projectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/benchmark/read-grants`)
+  issueBenchmarkReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.issueBenchmarkReadGrant(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/transcribe`)
+  transcribeTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.transcribe(projectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Get(`${taskBase}/:taskId/transcription`)
+  getTranscription(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.getTranscription(projectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
+  @Post(`${taskBase}/:taskId/transcription/punctuation-preview`)
+  previewPunctuation(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.transcription.previewPunctuation(
+        projectRouteOf(request),
+        routeParam(request, 'taskId'),
         request.body,
       ),
     )

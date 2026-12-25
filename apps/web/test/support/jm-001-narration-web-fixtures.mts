@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
+import { speechProfileParameters } from '../../../api/test/support/jm-004-transcription-fixtures.mts'
 import {
   acceptInvitation,
   createProject,
@@ -78,6 +79,44 @@ function seedProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.setAuthorization(namespace, 'video-revoked', 'revoked', null)
   simulator.setProfileEnabled(namespace, 'video-disabled', false)
   simulator.setAuthorization(namespace, 'video-expired', 'active', '2020-01-01T00:00:00.000Z')
+}
+
+function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void {
+  simulator.seedCredential(namespace, {
+    alias: 'vendor-speech',
+    provider: 'http',
+    mode: 'encrypted',
+    secret: 'synthetic-secret-jm-speech',
+  })
+  simulator.seedProfile(namespace, {
+    purpose: 'speech.transcribe',
+    profileKey: 'speech-primary',
+    displayName: '合成语音转写模型',
+    modelId: 'synthetic-speech-v1',
+    provider: 'http',
+    credentialAlias: 'vendor-speech',
+    capabilities: ['speech.transcribe'],
+    parameters: speechProfileParameters,
+  })
+  for (const [profileKey, displayName, modelId] of [
+    ['speech-revoked', '合成撤权语音模型', 'synthetic-speech-revoked'],
+    ['speech-disabled', '合成停用语音模型', 'synthetic-speech-disabled'],
+    ['speech-expired', '合成过期语音模型', 'synthetic-speech-expired'],
+  ] as const) {
+    simulator.seedProfile(namespace, {
+      purpose: 'speech.transcribe',
+      profileKey,
+      displayName,
+      modelId,
+      provider: 'http',
+      credentialAlias: 'vendor-speech',
+      capabilities: ['speech.transcribe'],
+      parameters: speechProfileParameters,
+    })
+  }
+  simulator.setAuthorization(namespace, 'speech-revoked', 'revoked', null)
+  simulator.setAuthorization(namespace, 'speech-expired', 'active', '2020-01-01T00:00:00.000Z')
+  simulator.setProfileEnabled(namespace, 'speech-disabled', false)
 }
 
 async function setBudget(
@@ -191,6 +230,7 @@ export async function prepareNarrationAccounts(
   const namespace = await grantEntitlement(apiBase, account.cookie, workspaceId, 'jm')
   const project = await createProject(apiBase, account.cookie, workspaceId, 'jm', 'JM-001 口播项目')
   seedProfiles(simulator, namespace)
+  seedSpeechProfiles(simulator, namespace)
   await setBudget(apiBase, account.cookie, workspaceId, {
     userId: account.userId,
     model: 'synthetic-video-v1',

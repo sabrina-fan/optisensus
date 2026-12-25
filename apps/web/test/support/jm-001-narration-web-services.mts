@@ -42,6 +42,7 @@ import { permissionPasswords } from './permissions-web-fixtures.mts'
 export type NarrationWebServices = NarrationAccounts & {
   apiBase: string
   webBase: string
+  assetsBase: string
   simulator: Mp005Simulator
   password: string
   apiOutput: () => string
@@ -143,6 +144,7 @@ async function startModelPlatform(): Promise<{
     environment: identity.environment ?? 'test',
     publicKey: keyPair.publicKey,
     partSizeBytes: 8,
+    cors: true,
   })
   const simulator = await startMp005Simulator({
     clientId: identity.clientId,
@@ -155,7 +157,10 @@ async function startModelPlatform(): Promise<{
     baseScope: identity.scope,
   })
   const gateway = await startPlatformGateway({
-    routes: [{ prefix: '/v1/models/', target: simulator.url }],
+    routes: [
+      { prefix: '/v1/models/', target: simulator.url },
+      { prefix: '/v1/speech/', target: simulator.url },
+    ],
     fallback: assets.url,
   })
   return { assets, simulator, gateway }
@@ -189,6 +194,7 @@ export async function startNarrationWebServices(): Promise<NarrationWebServices>
     return {
       apiBase: api.base,
       webBase: web.base,
+      assetsBase: assets.url,
       simulator,
       ...owner,
       password: permissionPasswords.changed,

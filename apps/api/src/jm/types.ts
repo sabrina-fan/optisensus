@@ -8,6 +8,7 @@ export const JM_PURPOSES = ['narration', 'tour'] as const
 export type JmPurpose = (typeof JM_PURPOSES)[number]
 
 export const JM_MODEL_PURPOSE = 'video.generate' as const
+export const JM_SPEECH_PURPOSE = 'speech.transcribe' as const
 
 export type JmAllowedProjects = 'all' | string[]
 
@@ -147,6 +148,120 @@ export type JmHoldOutboxRecord = {
   createdAt: string
   updatedAt: string
   completedAt: string | null
+}
+
+export type JmTaskBenchmarkRecord = {
+  id: string
+  taskId: string
+  workspaceId: string
+  ownerNamespace: string
+  workbench: JmWorkbench
+  projectId: string
+  fileName: string
+  contentType: string
+  byteSize: number
+  status: 'pending' | 'registered'
+  platformVersionId: string | null
+  sha256: string | null
+  createdByUserId: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type JmTranscriptionStatus =
+  | 'queued'
+  | 'normalizing'
+  | 'transcribing'
+  | 'saving'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+
+export type JmTranscribeModel = 'small' | 'medium'
+
+export type JmTranscriptionProgressRecord = {
+  stage: 'queued' | 'extracting' | 'loading' | 'decoding' | 'saving' | 'complete' | 'failed'
+  message: string
+  startedAt: string
+  stageStartedAt: string
+  advancedAt: string
+  updatedAt: string
+  processedSeconds: number
+  totalSeconds: number | null
+  percent: number | null
+}
+
+export type JmTranscriptionSegmentRecord = {
+  index: number
+  text: string
+  rawText: string
+  beginMs: number | null
+  endMs: number | null
+  needsReview: boolean
+  reasons: string[]
+  uncertainWords: string[]
+  timingGap: boolean
+  timingReason: string | null
+}
+
+export type JmTranscriptionBackupRecord = {
+  fileName: string
+  text: string
+  createdAt: string
+}
+
+export type JmPunctuationChangeRecord = {
+  position: number
+  from: string
+  to: string
+  startMs: number | null
+  endMs: number | null
+  reason: string
+}
+
+export type JmTranscriptionTimelineSummaryRecord = {
+  schemaVersion: string
+  sentenceCount: number
+  wordCount: number
+  gapCount: number
+  repeatedLinesPreserved: true
+}
+
+export type JmTranscriptionErrorRecord = { code: string; message: string }
+
+export type JmTranscriptionRecord = {
+  id: string
+  taskId: string
+  workspaceId: string
+  ownerNamespace: string
+  workbench: JmWorkbench
+  projectId: string
+  status: JmTranscriptionStatus
+  profileKey: string | null
+  parameters: JmJsonObject
+  transcribeModel: JmTranscribeModel
+  keywords: string
+  platformTranscriptionId: string | null
+  originalText: string | null
+  rawText: string | null
+  beforePunctuation: string | null
+  segments: JmTranscriptionSegmentRecord[]
+  punctuationChanges: JmPunctuationChangeRecord[]
+  timelineSummary: JmTranscriptionTimelineSummaryRecord | null
+  timeline: JmJsonObject | null
+  reviewCount: number
+  note: string
+  progress: JmTranscriptionProgressRecord | null
+  error: JmTranscriptionErrorRecord | null
+  backups: JmTranscriptionBackupRecord[]
+  createdByUserId: string
+  createdAt: string
+  updatedAt: string
+  completedAt: string | null
+}
+
+export function taskBenchmarkHolderId(taskId: string): string {
+  return `jm-task-benchmark:${taskId}`
 }
 
 export function libraryMediaHolderId(libraryId: string, role: JmMediaRole): string {

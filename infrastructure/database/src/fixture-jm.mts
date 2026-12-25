@@ -153,6 +153,75 @@ function seedOutbox(seed: JmSeed, ownerNamespace: string): Row {
   }
 }
 
+function seedBenchmark(seed: JmSeed, ownerNamespace: string): Row {
+  return {
+    id: `upl-${seed.label}-jm-bench`,
+    taskId: `jm-task-${seed.label}`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace,
+    workbench: 'jm',
+    projectId: `project-${seed.label}-jm`,
+    fileName: '合成对标视频.mp4',
+    contentType: 'video/mp4',
+    byteSize: BigInt(24),
+    status: 'registered',
+    platformVersionId: `av-${seed.label}-jm-bench`,
+    sha256: '5'.repeat(64),
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+  }
+}
+
+function seedTranscription(seed: JmSeed, ownerNamespace: string): Row {
+  return {
+    id: `jm-transcription-${seed.label}`,
+    taskId: `jm-task-${seed.label}`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace,
+    workbench: 'jm',
+    projectId: `project-${seed.label}-jm`,
+    status: 'succeeded',
+    profileKey: 'speech-transcribe-seed',
+    modelParameters: { language: 'zh' },
+    transcribeModel: 'medium',
+    keywords: '合成',
+    platformTranscriptionId: `spc-seed-${seed.label}`,
+    originalText: '合成测试文案',
+    rawText: '合成測試文案',
+    beforePunctuation: '合成测试文案',
+    segments: [],
+    punctuationChanges: [],
+    timelineSummary: {
+      schemaVersion: '1.0',
+      sentenceCount: 0,
+      wordCount: 0,
+      gapCount: 0,
+      repeatedLinesPreserved: true,
+    },
+    timeline: null,
+    reviewCount: 0,
+    note: '',
+    progress: {
+      stage: 'complete',
+      message: 'complete',
+      startedAt: CREATED_AT,
+      stageStartedAt: CREATED_AT,
+      advancedAt: CREATED_AT,
+      updatedAt: UPDATED_AT,
+      processedSeconds: 0,
+      totalSeconds: null,
+      percent: 100,
+    },
+    error: null,
+    backups: [],
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    completedAt: UPDATED_AT,
+  }
+}
+
 export type JmFixtureRows = {
   jmLibraries: Row[]
   jmLibraryAssets: Row[]
@@ -160,6 +229,8 @@ export type JmFixtureRows = {
   jmLibrarySettings: Row[]
   jmTasks: Row[]
   jmTaskMedia: Row[]
+  jmTaskBenchmarks: Row[]
+  jmTranscriptions: Row[]
   jmHoldOutbox: Row[]
 }
 
@@ -178,6 +249,8 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
       seedTaskMedia(seed, ownerNamespace, 'person'),
       seedTaskMedia(seed, ownerNamespace, 'voice'),
     ],
+    jmTaskBenchmarks: [seedBenchmark(seed, ownerNamespace)],
+    jmTranscriptions: [seedTranscription(seed, ownerNamespace)],
     jmHoldOutbox: [seedOutbox(seed, ownerNamespace)],
   }
 }
@@ -190,6 +263,8 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_library_settings': business.jmLibrarySettings,
     'business.jm_tasks': business.jmTasks,
     'business.jm_task_media': business.jmTaskMedia,
+    'business.jm_task_benchmarks': business.jmTaskBenchmarks,
+    'business.jm_transcriptions': business.jmTranscriptions,
     'business.jm_hold_outbox': business.jmHoldOutbox,
   }
 }

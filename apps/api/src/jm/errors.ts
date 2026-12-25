@@ -30,6 +30,11 @@ export type JmErrorCode =
   | 'JM_AUTHORIZATION_REVOKED'
   | 'JM_MODEL_CONFIG_CHANGED'
   | 'JM_MODEL_PARAMETERS_INVALID'
+  | 'JM_BENCHMARK_REQUIRED'
+  | 'JM_TRANSCRIPTION_ACTIVE'
+  | 'JM_TRANSCRIPTION_OPTIONS_INVALID'
+  | 'JM_TRANSCRIPTION_EMPTY'
+  | 'JM_SCRIPT_INVALID'
   | 'JM_STATE_INCONSISTENT'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
@@ -66,6 +71,11 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_AUTHORIZATION_REVOKED: 403,
   JM_MODEL_CONFIG_CHANGED: 409,
   JM_MODEL_PARAMETERS_INVALID: 400,
+  JM_BENCHMARK_REQUIRED: 409,
+  JM_TRANSCRIPTION_ACTIVE: 409,
+  JM_TRANSCRIPTION_OPTIONS_INVALID: 400,
+  JM_TRANSCRIPTION_EMPTY: 422,
+  JM_SCRIPT_INVALID: 400,
   JM_STATE_INCONSISTENT: 409,
 }
 
@@ -94,6 +104,9 @@ export type JmStoreConflictReason =
   | 'upload_not_pending'
   | 'task_not_found'
   | 'task_conflict'
+  | 'transcription_active'
+  | 'benchmark_not_found'
+  | 'benchmark_not_pending'
   | 'state_conflict'
 
 export class JmStoreConflictError extends Error {
@@ -106,24 +119,22 @@ export class JmStoreConflictError extends Error {
   }
 }
 
+const storeConflictMapping: Readonly<Record<JmStoreConflictReason, readonly [JmErrorCode, string]>> = {
+  library_not_found: ['JM_LIBRARY_NOT_FOUND', '素材不存在或无权访问'],
+  library_deleted: ['JM_LIBRARY_DELETED', '素材已移入回收站'],
+  library_not_active: ['JM_LIBRARY_DELETED', '素材已移入回收站'],
+  library_restore_conflict: ['JM_LIBRARY_RESTORE_CONFLICT', '素材库已有同编号素材，未覆盖'],
+  upload_not_found: ['JM_UPLOAD_NOT_FOUND', '上传会话不存在或无权访问'],
+  upload_not_pending: ['JM_UPLOAD_NOT_PENDING', '上传会话已结束，请重新选择或上传'],
+  task_not_found: ['JM_TASK_NOT_FOUND', '任务不存在或无权访问'],
+  task_conflict: ['JM_TASK_CONFLICT', '任务已变化，请刷新后重试'],
+  transcription_active: ['JM_TRANSCRIPTION_ACTIVE', '已有转写任务进行中，请等待完成'],
+  benchmark_not_found: ['JM_UPLOAD_NOT_FOUND', '对标视频上传会话不存在或无权访问'],
+  benchmark_not_pending: ['JM_UPLOAD_NOT_PENDING', '对标视频上传会话已结束，请重新选择或上传'],
+  state_conflict: ['JM_STATE_INCONSISTENT', '素材状态异常，请重试'],
+}
+
 export function storeConflictAsJmError(error: JmStoreConflictError): JmError {
-  switch (error.reason) {
-    case 'library_not_found':
-      return new JmError('JM_LIBRARY_NOT_FOUND', '素材不存在或无权访问', 'jm_store_conflict')
-    case 'library_deleted':
-    case 'library_not_active':
-      return new JmError('JM_LIBRARY_DELETED', '素材已移入回收站', 'jm_store_conflict')
-    case 'library_restore_conflict':
-      return new JmError('JM_LIBRARY_RESTORE_CONFLICT', '素材库已有同编号素材，未覆盖', 'jm_store_conflict')
-    case 'upload_not_found':
-      return new JmError('JM_UPLOAD_NOT_FOUND', '上传会话不存在或无权访问', 'jm_store_conflict')
-    case 'upload_not_pending':
-      return new JmError('JM_UPLOAD_NOT_PENDING', '上传会话已结束，请重新选择或上传', 'jm_store_conflict')
-    case 'task_not_found':
-      return new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问', 'jm_store_conflict')
-    case 'task_conflict':
-      return new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试', 'jm_store_conflict')
-    case 'state_conflict':
-      return new JmError('JM_STATE_INCONSISTENT', '素材状态异常，请重试', 'jm_store_conflict')
-  }
+  const [code, message] = storeConflictMapping[error.reason]
+  return new JmError(code, message, 'jm_store_conflict')
 }
