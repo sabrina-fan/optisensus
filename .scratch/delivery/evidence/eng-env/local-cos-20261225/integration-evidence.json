@@ -1,0 +1,3550 @@
+{
+  "status": "ok",
+  "testRunId": "local-cos-e2e-20261225",
+  "testRunIds": {
+    "a": "local-cos-e2e-20261225-a",
+    "b": "local-cos-e2e-20261225-b"
+  },
+  "target": "local-synthetic",
+  "generatedAt": "2026-12-25T16:10:23.905Z",
+  "startedAt": "2026-12-25T16:09:51.773Z",
+  "durationMs": 32132,
+  "workdir": "/tmp/opti-integration-local-cos-e2e",
+  "evidenceDir": "/tmp/opti-integration-local-cos-e2e-evidence",
+  "failures": [],
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "prepare": {
+    "a": {
+      "status": "ok",
+      "testRunId": "local-cos-e2e-20261225-a",
+      "target": "local-synthetic",
+      "workspace": "/tmp/opti-integration-local-cos-e2e/batches/a",
+      "databaseName": "optisensus_test_int_d48038e37bb5ef4d",
+      "batchLabel": "intd48038e37bb5",
+      "postgresPort": 39544,
+      "redisPort": 39543,
+      "servicePorts": {
+        "platformApi": 49682,
+        "platformWorker": 49683,
+        "businessApi": 49684,
+        "web": 49685
+      },
+      "runtime": {
+        "reused": false,
+        "spaceId": "rd48038e37bb5",
+        "databaseName": "tc_platform_test_rd48038e37bb5",
+        "queuePrefix": "platform:test:local-cos-e2e-20261225-a:",
+        "namespacePrefix": "ns_local-cos-e2e-20261225-a_",
+        "objectPrefix": "runtime/storage/objects/local-cos-e2e-20261225-a/",
+        "recordPrefix": "integration:local-cos-e2e-20261225-a:",
+        "storageRoot": "runtime/storage/objects/local-cos-e2e-20261225-a",
+        "tmpDir": "runtime/tmp/local-cos-e2e-20261225-a"
+      },
+      "business": {
+        "provisioned": true,
+        "createdAuthUsers": 4,
+        "createdRows": {
+          "workspaces": 4,
+          "memberships": 4,
+          "workbenchEntitlements": 6,
+          "projects": 6,
+          "assets": 6,
+          "assetVersionLinks": 12,
+          "assetReferences": 6,
+          "budgetAccounts": 12,
+          "pricingRules": 6,
+          "pricingRuleTerms": 12
+        },
+        "createdTotal": 74,
+        "countsBefore": {
+          "authUsers": 5,
+          "workspaces": 1,
+          "memberships": 1,
+          "workbenchEntitlements": 3,
+          "projects": 2,
+          "assets": 2,
+          "assetVersionLinks": 2,
+          "assetReferences": 2,
+          "budgetAccounts": 2,
+          "pricingRules": 1,
+          "pricingRuleTerms": 2,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        },
+        "countsAfter": {
+          "authUsers": 5,
+          "workspaces": 5,
+          "memberships": 5,
+          "workbenchEntitlements": 9,
+          "projects": 8,
+          "assets": 8,
+          "assetVersionLinks": 14,
+          "assetReferences": 8,
+          "budgetAccounts": 14,
+          "pricingRules": 7,
+          "pricingRuleTerms": 14,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        }
+      },
+      "controls": {
+        "status": "ok",
+        "reference": "keep:local-cos-e2e-20261225-a",
+        "postgresTable": "integration_control_keep",
+        "postgresRow": "local-cos-e2e-20261225-a",
+        "redisKey": "control:keep:local-cos-e2e-20261225-a",
+        "file": "control/keep-local-cos-e2e-20261225-a.txt",
+        "runtimeRecord": "control:keep:local-cos-e2e-20261225-a"
+      },
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "dG0BNwlvBBu4TTXk5TE1qnl7vMSUFfpt",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_ic_ic",
+          "projectId": "proj_local-cos-e2e-20261225-a_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_local-cos-e2e-20261225-a_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_ic_ic_v1",
+              "sha256": "cfd34ce95ba5d5a475dbc53846763180ecab8d22ba462cf5ccaeaa80ddf2ccff",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_ic_ic_v2",
+              "sha256": "9a507effb641d9da824b4e75db53ef52e5f00997101a485c06b2ca3ce5d47289",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "wJDpoZRshUL1Ww50poijYE20cyFPtONN",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_cy_cy",
+          "projectId": "proj_local-cos-e2e-20261225-a_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_local-cos-e2e-20261225-a_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_cy_cy_v1",
+              "sha256": "7dd6f821550e95beb3cbea789a4cd79ca4f8cce3ad88d02437b10cc6cb29d58a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_cy_cy_v2",
+              "sha256": "84e2487191dc446a397ba094d40eab11b9db0bae820cc4a50ddfe1972b5660a5",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "bXnvLeZOAAB8T81MkJxJlcOJ0I0zHwh2",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_jm_jm",
+          "projectId": "proj_local-cos-e2e-20261225-a_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_local-cos-e2e-20261225-a_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_jm_jm_v1",
+              "sha256": "0e35332c73bcefc36eaa6fc3f0580cad4854204e9f98f854066b36e62911a0dd",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_jm_jm_v2",
+              "sha256": "84431837931b5014fcc9692a1e29c24c9dcc01c6540db3b507623459b3a1fa23",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v1",
+              "sha256": "ad6b6571293d5552ce7726160156e1d7e29451a175ee21a4a1b4d4eeca164e42",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v2",
+              "sha256": "a830f3af3e1b438281ae183c49ae79c315e954eb8178123b4f167782099032f5",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_cy",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_cy_v1",
+              "sha256": "addcf6e68f857f55c0b26cd575f705fa69d4da321ac8764b7e5c9c4dc795de29",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_cy_v2",
+              "sha256": "cdb2f947cee8587d06bc29d77f7dfe5bb68298bc0f8ee4ee7739919f60b47038",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_jm",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_jm_v1",
+              "sha256": "b983791542fde7105383ae8698e6e5c1f2830f11f098066c0cb013fea6d68b92",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_jm_v2",
+              "sha256": "08559df7bee8c09ac83e9cd80e235de2f4161284b822e84c52d0ef42820e8cf8",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "dG0BNwlvBBu4TTXk5TE1qnl7vMSUFfpt",
+        "cy": "wJDpoZRshUL1Ww50poijYE20cyFPtONN",
+        "jm": "bXnvLeZOAAB8T81MkJxJlcOJ0I0zHwh2",
+        "multi": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9"
+      },
+      "fixtureRowCounts": {
+        "workspaces": 4,
+        "memberships": 4,
+        "workbenchEntitlements": 6,
+        "projects": 6,
+        "assets": 6,
+        "assetVersionLinks": 12,
+        "assetReferences": 6,
+        "budgetAccounts": 12,
+        "pricingRules": 6,
+        "pricingRuleTerms": 12
+      },
+      "preparedAt": "2026-12-25T16:10:00.570Z"
+    },
+    "b": {
+      "status": "ok",
+      "testRunId": "local-cos-e2e-20261225-b",
+      "target": "local-synthetic",
+      "workspace": "/tmp/opti-integration-local-cos-e2e/batches/b",
+      "databaseName": "optisensus_test_int_5baae2dbd8c2b383",
+      "batchLabel": "int5baae2dbd8c2",
+      "postgresPort": 39546,
+      "redisPort": 39545,
+      "servicePorts": {
+        "platformApi": 49746,
+        "platformWorker": 49747,
+        "businessApi": 49748,
+        "web": 49749
+      },
+      "runtime": {
+        "reused": false,
+        "spaceId": "r5baae2dbd8c2",
+        "databaseName": "tc_platform_test_r5baae2dbd8c2",
+        "queuePrefix": "platform:test:local-cos-e2e-20261225-b:",
+        "namespacePrefix": "ns_local-cos-e2e-20261225-b_",
+        "objectPrefix": "runtime/storage/objects/local-cos-e2e-20261225-b/",
+        "recordPrefix": "integration:local-cos-e2e-20261225-b:",
+        "storageRoot": "runtime/storage/objects/local-cos-e2e-20261225-b",
+        "tmpDir": "runtime/tmp/local-cos-e2e-20261225-b"
+      },
+      "business": {
+        "provisioned": true,
+        "createdAuthUsers": 4,
+        "createdRows": {
+          "workspaces": 4,
+          "memberships": 4,
+          "workbenchEntitlements": 6,
+          "projects": 6,
+          "assets": 6,
+          "assetVersionLinks": 12,
+          "assetReferences": 6,
+          "budgetAccounts": 12,
+          "pricingRules": 6,
+          "pricingRuleTerms": 12
+        },
+        "createdTotal": 74,
+        "countsBefore": {
+          "authUsers": 5,
+          "workspaces": 1,
+          "memberships": 1,
+          "workbenchEntitlements": 3,
+          "projects": 2,
+          "assets": 2,
+          "assetVersionLinks": 2,
+          "assetReferences": 2,
+          "budgetAccounts": 2,
+          "pricingRules": 1,
+          "pricingRuleTerms": 2,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        },
+        "countsAfter": {
+          "authUsers": 5,
+          "workspaces": 5,
+          "memberships": 5,
+          "workbenchEntitlements": 9,
+          "projects": 8,
+          "assets": 8,
+          "assetVersionLinks": 14,
+          "assetReferences": 8,
+          "budgetAccounts": 14,
+          "pricingRules": 7,
+          "pricingRuleTerms": 14,
+          "businessTasks": 1,
+          "businessTaskEvents": 1,
+          "budgetReservations": 2,
+          "ledgerEntries": 5
+        }
+      },
+      "controls": {
+        "status": "ok",
+        "reference": "keep:local-cos-e2e-20261225-b",
+        "postgresTable": "integration_control_keep",
+        "postgresRow": "local-cos-e2e-20261225-b",
+        "redisKey": "control:keep:local-cos-e2e-20261225-b",
+        "file": "control/keep-local-cos-e2e-20261225-b.txt",
+        "runtimeRecord": "control:keep:local-cos-e2e-20261225-b"
+      },
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "1z6WRzAZGsRd2SNkwgix654bR1Splgt7",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_ic_ic",
+          "projectId": "proj_local-cos-e2e-20261225-b_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_local-cos-e2e-20261225-b_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_ic_ic_v1",
+              "sha256": "8611c8481a20c98f1cf31c7b0c2429fda07c56d264827639a60cd2b00b5a8fd7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_ic_ic_v2",
+              "sha256": "2f1ba20cc4ae96da3c758b0d1145ac5d8339759b0a2d87a6dd0c6426767294a3",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "VJVmkXc0algGmZ3JAeYBTA884HvHskvM",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_cy_cy",
+          "projectId": "proj_local-cos-e2e-20261225-b_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_local-cos-e2e-20261225-b_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_cy_cy_v1",
+              "sha256": "9fd8eb5dce7515cef53c1b6ce8a0f4e990115e98bd0189c4045d0229f1bf5075",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_cy_cy_v2",
+              "sha256": "0237a588bbcec2c50189954cdafeb3312d39ae0f31fd0a5c9d7d2d7723b72a78",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "5YjkNkhwPMnkTHIcNCA0R12NFRQFDhVM",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_jm_jm",
+          "projectId": "proj_local-cos-e2e-20261225-b_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_local-cos-e2e-20261225-b_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_jm_jm_v1",
+              "sha256": "c8157c46bd45055102edc7940ae070637d1a8b89ddc377b3dfb3b74294bab469",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_jm_jm_v2",
+              "sha256": "90bb7039f7bc70152195b3d41f6fdd643b610499e26a3d59b288a9559d43fe77",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_ic",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_ic_v1",
+              "sha256": "a1a6fab52a6c800378cd6604d26890f58803a3fe525ffaca0a77cabf50755112",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_ic_v2",
+              "sha256": "1fd777dd7409808355818e5bb2e6a7f0e0753121c2af56a649c020e80043d2f4",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_cy",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_cy_v1",
+              "sha256": "bc9c099a70fedf3e3195843d83db3522479b11719d0017aab98e5995eace0375",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_cy_v2",
+              "sha256": "098c1516ddcfb40ae6ae1b7e128a411005f503d7d06d143217774de517ea88f7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_jm",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_jm_v1",
+              "sha256": "c41e5b87f1af714ff341f6fd4f8357faef930cb908f70e8e21c2648d36252c0d",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_jm_v2",
+              "sha256": "6c5d0f94a7ae0ea92168acf0cf91b733a8dc33698bce4ce7537512eb806436b0",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "1z6WRzAZGsRd2SNkwgix654bR1Splgt7",
+        "cy": "VJVmkXc0algGmZ3JAeYBTA884HvHskvM",
+        "jm": "5YjkNkhwPMnkTHIcNCA0R12NFRQFDhVM",
+        "multi": "xNTWFTzvYd659L624YoltU2WVf9HNVob"
+      },
+      "fixtureRowCounts": {
+        "workspaces": 4,
+        "memberships": 4,
+        "workbenchEntitlements": 6,
+        "projects": 6,
+        "assets": 6,
+        "assetVersionLinks": 12,
+        "assetReferences": 6,
+        "budgetAccounts": 12,
+        "pricingRules": 6,
+        "pricingRuleTerms": 12
+      },
+      "preparedAt": "2026-12-25T16:10:06.054Z"
+    }
+  },
+  "idempotency": {
+    "a": {
+      "testRunId": "local-cos-e2e-20261225-a",
+      "reused": true,
+      "firstRuntimeReused": false,
+      "createdAuthUsers": 0,
+      "createdTotal": 0,
+      "createdRows": {
+        "workspaces": 0,
+        "memberships": 0,
+        "workbenchEntitlements": 0,
+        "projects": 0,
+        "assets": 0,
+        "assetVersionLinks": 0,
+        "assetReferences": 0,
+        "budgetAccounts": 0,
+        "pricingRules": 0,
+        "pricingRuleTerms": 0
+      },
+      "countsUnchanged": true,
+      "countsAfter": {
+        "authUsers": 5,
+        "workspaces": 5,
+        "memberships": 5,
+        "workbenchEntitlements": 9,
+        "projects": 8,
+        "assets": 8,
+        "assetVersionLinks": 14,
+        "assetReferences": 8,
+        "budgetAccounts": 14,
+        "pricingRules": 7,
+        "pricingRuleTerms": 14,
+        "businessTasks": 1,
+        "businessTaskEvents": 1,
+        "budgetReservations": 2,
+        "ledgerEntries": 5
+      },
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true,
+      "databaseName": "optisensus_test_int_d48038e37bb5ef4d"
+    },
+    "b": {
+      "testRunId": "local-cos-e2e-20261225-b",
+      "reused": true,
+      "firstRuntimeReused": false,
+      "createdAuthUsers": 0,
+      "createdTotal": 0,
+      "createdRows": {
+        "workspaces": 0,
+        "memberships": 0,
+        "workbenchEntitlements": 0,
+        "projects": 0,
+        "assets": 0,
+        "assetVersionLinks": 0,
+        "assetReferences": 0,
+        "budgetAccounts": 0,
+        "pricingRules": 0,
+        "pricingRuleTerms": 0
+      },
+      "countsUnchanged": true,
+      "countsAfter": {
+        "authUsers": 5,
+        "workspaces": 5,
+        "memberships": 5,
+        "workbenchEntitlements": 9,
+        "projects": 8,
+        "assets": 8,
+        "assetVersionLinks": 14,
+        "assetReferences": 8,
+        "budgetAccounts": 14,
+        "pricingRules": 7,
+        "pricingRuleTerms": 14,
+        "businessTasks": 1,
+        "businessTaskEvents": 1,
+        "budgetReservations": 2,
+        "ledgerEntries": 5
+      },
+      "portsStable": true,
+      "databaseStable": true,
+      "runtimeStable": true,
+      "databaseName": "optisensus_test_int_5baae2dbd8c2b383"
+    }
+  },
+  "inventory": {
+    "a": {
+      "testRunId": "local-cos-e2e-20261225-a",
+      "target": "local-synthetic",
+      "databaseName": "optisensus_test_int_d48038e37bb5ef4d",
+      "batchLabel": "intd48038e37bb5",
+      "postgresPort": 39544,
+      "redisPort": 39543,
+      "servicePorts": {
+        "platformApi": 49682,
+        "platformWorker": 49683,
+        "businessApi": 49684,
+        "web": 49685
+      },
+      "runtimeDatabaseName": "tc_platform_test_rd48038e37bb5",
+      "runtime": {
+        "queuePrefix": "platform:test:local-cos-e2e-20261225-a:",
+        "namespacePrefix": "ns_local-cos-e2e-20261225-a_",
+        "objectPrefix": "runtime/storage/objects/local-cos-e2e-20261225-a/",
+        "recordPrefix": "integration:local-cos-e2e-20261225-a:",
+        "storageRoot": "runtime/storage/objects/local-cos-e2e-20261225-a",
+        "tmpDir": "runtime/tmp/local-cos-e2e-20261225-a"
+      },
+      "workspaceControlFile": "control/keep-local-cos-e2e-20261225-a.txt",
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "dG0BNwlvBBu4TTXk5TE1qnl7vMSUFfpt",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_ic_ic",
+          "projectId": "proj_local-cos-e2e-20261225-a_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_local-cos-e2e-20261225-a_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_ic_ic_v1",
+              "sha256": "cfd34ce95ba5d5a475dbc53846763180ecab8d22ba462cf5ccaeaa80ddf2ccff",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_ic_ic_v2",
+              "sha256": "9a507effb641d9da824b4e75db53ef52e5f00997101a485c06b2ca3ce5d47289",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "wJDpoZRshUL1Ww50poijYE20cyFPtONN",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_cy_cy",
+          "projectId": "proj_local-cos-e2e-20261225-a_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_local-cos-e2e-20261225-a_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_cy_cy_v1",
+              "sha256": "7dd6f821550e95beb3cbea789a4cd79ca4f8cce3ad88d02437b10cc6cb29d58a",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_cy_cy_v2",
+              "sha256": "84e2487191dc446a397ba094d40eab11b9db0bae820cc4a50ddfe1972b5660a5",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "bXnvLeZOAAB8T81MkJxJlcOJ0I0zHwh2",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_jm_jm",
+          "projectId": "proj_local-cos-e2e-20261225-a_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_local-cos-e2e-20261225-a_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_jm_jm_v1",
+              "sha256": "0e35332c73bcefc36eaa6fc3f0580cad4854204e9f98f854066b36e62911a0dd",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_jm_jm_v2",
+              "sha256": "84431837931b5014fcc9692a1e29c24c9dcc01c6540db3b507623459b3a1fa23",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v1",
+              "sha256": "ad6b6571293d5552ce7726160156e1d7e29451a175ee21a4a1b4d4eeca164e42",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v2",
+              "sha256": "a830f3af3e1b438281ae183c49ae79c315e954eb8178123b4f167782099032f5",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_cy",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_cy_v1",
+              "sha256": "addcf6e68f857f55c0b26cd575f705fa69d4da321ac8764b7e5c9c4dc795de29",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_cy_v2",
+              "sha256": "cdb2f947cee8587d06bc29d77f7dfe5bb68298bc0f8ee4ee7739919f60b47038",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_jm",
+          "projectId": "proj_local-cos-e2e-20261225-a_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_local-cos-e2e-20261225-a_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_jm_v1",
+              "sha256": "b983791542fde7105383ae8698e6e5c1f2830f11f098066c0cb013fea6d68b92",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-a_multi_jm_v2",
+              "sha256": "08559df7bee8c09ac83e9cd80e235de2f4161284b822e84c52d0ef42820e8cf8",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-a_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-a_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "dG0BNwlvBBu4TTXk5TE1qnl7vMSUFfpt",
+        "cy": "wJDpoZRshUL1Ww50poijYE20cyFPtONN",
+        "jm": "bXnvLeZOAAB8T81MkJxJlcOJ0I0zHwh2",
+        "multi": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9"
+      }
+    },
+    "b": {
+      "testRunId": "local-cos-e2e-20261225-b",
+      "target": "local-synthetic",
+      "databaseName": "optisensus_test_int_5baae2dbd8c2b383",
+      "batchLabel": "int5baae2dbd8c2",
+      "postgresPort": 39546,
+      "redisPort": 39545,
+      "servicePorts": {
+        "platformApi": 49746,
+        "platformWorker": 49747,
+        "businessApi": 49748,
+        "web": 49749
+      },
+      "runtimeDatabaseName": "tc_platform_test_r5baae2dbd8c2",
+      "runtime": {
+        "queuePrefix": "platform:test:local-cos-e2e-20261225-b:",
+        "namespacePrefix": "ns_local-cos-e2e-20261225-b_",
+        "objectPrefix": "runtime/storage/objects/local-cos-e2e-20261225-b/",
+        "recordPrefix": "integration:local-cos-e2e-20261225-b:",
+        "storageRoot": "runtime/storage/objects/local-cos-e2e-20261225-b",
+        "tmpDir": "runtime/tmp/local-cos-e2e-20261225-b"
+      },
+      "workspaceControlFile": "control/keep-local-cos-e2e-20261225-b.txt",
+      "scopes": [
+        {
+          "identityKey": "ic",
+          "email": "test-ic-owner@example.test",
+          "userId": "1z6WRzAZGsRd2SNkwgix654bR1Splgt7",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_ic",
+          "workspaceName": "合成联调空间·ic",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_ic_ic",
+          "projectId": "proj_local-cos-e2e-20261225-b_ic_ic",
+          "projectName": "联调项目·ic·ic",
+          "assetId": "asset_local-cos-e2e-20261225-b_ic_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_ic_ic_v1",
+              "sha256": "8611c8481a20c98f1cf31c7b0c2429fda07c56d264827639a60cd2b00b5a8fd7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_ic_ic_v2",
+              "sha256": "2f1ba20cc4ae96da3c758b0d1145ac5d8339759b0a2d87a6dd0c6426767294a3",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-ic-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_ic_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_ic_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_ic_ic_v1"
+        },
+        {
+          "identityKey": "cy",
+          "email": "test-cy-owner@example.test",
+          "userId": "VJVmkXc0algGmZ3JAeYBTA884HvHskvM",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_cy",
+          "workspaceName": "合成联调空间·cy",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_cy_cy",
+          "projectId": "proj_local-cos-e2e-20261225-b_cy_cy",
+          "projectName": "联调项目·cy·cy",
+          "assetId": "asset_local-cos-e2e-20261225-b_cy_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_cy_cy_v1",
+              "sha256": "9fd8eb5dce7515cef53c1b6ce8a0f4e990115e98bd0189c4045d0229f1bf5075",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_cy_cy_v2",
+              "sha256": "0237a588bbcec2c50189954cdafeb3312d39ae0f31fd0a5c9d7d2d7723b72a78",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-cy-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_cy_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_cy_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_cy_cy_v1"
+        },
+        {
+          "identityKey": "jm",
+          "email": "test-jm-owner@example.test",
+          "userId": "5YjkNkhwPMnkTHIcNCA0R12NFRQFDhVM",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_jm",
+          "workspaceName": "合成联调空间·jm",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_jm_jm",
+          "projectId": "proj_local-cos-e2e-20261225-b_jm_jm",
+          "projectName": "联调项目·jm·jm",
+          "assetId": "asset_local-cos-e2e-20261225-b_jm_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_jm_jm_v1",
+              "sha256": "c8157c46bd45055102edc7940ae070637d1a8b89ddc377b3dfb3b74294bab469",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_jm_jm_v2",
+              "sha256": "90bb7039f7bc70152195b3d41f6fdd643b610499e26a3d59b288a9559d43fe77",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-jm-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_jm_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_jm_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_jm_jm_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "ic",
+          "workbenchLabel": "IC 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_ic",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_ic",
+          "projectName": "联调项目·multi·ic",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_ic",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_ic_v1",
+              "sha256": "a1a6fab52a6c800378cd6604d26890f58803a3fe525ffaca0a77cabf50755112",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_ic_v2",
+              "sha256": "1fd777dd7409808355818e5bb2e6a7f0e0753121c2af56a649c020e80043d2f4",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-ic-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_ic_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_ic_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_ic_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "cy",
+          "workbenchLabel": "CY 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_cy",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_cy",
+          "projectName": "联调项目·multi·cy",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_cy",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_cy_v1",
+              "sha256": "bc9c099a70fedf3e3195843d83db3522479b11719d0017aab98e5995eace0375",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_cy_v2",
+              "sha256": "098c1516ddcfb40ae6ae1b7e128a411005f503d7d06d143217774de517ea88f7",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-cy-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_cy_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_cy_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_cy_v1"
+        },
+        {
+          "identityKey": "multi",
+          "email": "test-multi-owner@example.test",
+          "userId": "xNTWFTzvYd659L624YoltU2WVf9HNVob",
+          "workbench": "jm",
+          "workbenchLabel": "JM 工作台",
+          "workspaceId": "ws_local-cos-e2e-20261225-b_multi",
+          "workspaceName": "合成联调空间·multi",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-b_multi_jm",
+          "projectId": "proj_local-cos-e2e-20261225-b_multi_jm",
+          "projectName": "联调项目·multi·jm",
+          "assetId": "asset_local-cos-e2e-20261225-b_multi_jm",
+          "assetName": "合成样片·同名异版",
+          "versions": [
+            {
+              "versionNumber": 1,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_jm_v1",
+              "sha256": "c41e5b87f1af714ff341f6fd4f8357faef930cb908f70e8e21c2648d36252c0d",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v1.png"
+            },
+            {
+              "versionNumber": 2,
+              "versionId": "av_local-cos-e2e-20261225-b_multi_jm_v2",
+              "sha256": "6c5d0f94a7ae0ea92168acf0cf91b733a8dc33698bce4ce7537512eb806436b0",
+              "byteSize": 24,
+              "contentType": "image/png",
+              "fileName": "synthetic-multi-jm-v2.png"
+            }
+          ],
+          "budgetAccountIds": [
+            {
+              "unit": "provider_fee_micros",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_jm_provider_fee_micros"
+            },
+            {
+              "unit": "compute_ms",
+              "id": "bacct_local-cos-e2e-20261225-b_multi_jm_compute_ms"
+            }
+          ],
+          "pricingRuleId": "prule_local-cos-e2e-20261225-b_multi_jm_v1"
+        }
+      ],
+      "users": {
+        "ic": "1z6WRzAZGsRd2SNkwgix654bR1Splgt7",
+        "cy": "VJVmkXc0algGmZ3JAeYBTA884HvHskvM",
+        "jm": "5YjkNkhwPMnkTHIcNCA0R12NFRQFDhVM",
+        "multi": "xNTWFTzvYd659L624YoltU2WVf9HNVob"
+      }
+    }
+  },
+  "services": {
+    "a": {
+      "order": [
+        {
+          "order": 1,
+          "name": "data-services",
+          "kind": "compose",
+          "status": "ready"
+        },
+        {
+          "order": 2,
+          "name": "platform-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 15793
+        },
+        {
+          "order": 3,
+          "name": "platform-worker",
+          "kind": "process",
+          "status": "started",
+          "pid": 15794
+        },
+        {
+          "order": 4,
+          "name": "business-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 15829
+        },
+        {
+          "order": 5,
+          "name": "business-worker",
+          "kind": "process",
+          "status": "not_applicable",
+          "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+        },
+        {
+          "order": 6,
+          "name": "optisensus-web",
+          "kind": "process",
+          "status": "started",
+          "pid": 15830
+        }
+      ],
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "base-001-a",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "urls": {
+        "platformApi": "http://127.0.0.1:49682",
+        "platformWorker": "http://127.0.0.1:49683",
+        "businessApi": "http://127.0.0.1:49684",
+        "web": "http://127.0.0.1:49685"
+      },
+      "pids": {
+        "platformApi": 15793,
+        "platformWorker": 15794,
+        "businessApi": 15829,
+        "web": 15830
+      }
+    },
+    "b": {
+      "order": [
+        {
+          "order": 1,
+          "name": "data-services",
+          "kind": "compose",
+          "status": "ready"
+        },
+        {
+          "order": 2,
+          "name": "platform-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 15832
+        },
+        {
+          "order": 3,
+          "name": "platform-worker",
+          "kind": "process",
+          "status": "started",
+          "pid": 15833
+        },
+        {
+          "order": 4,
+          "name": "business-api",
+          "kind": "process",
+          "status": "started",
+          "pid": 15868
+        },
+        {
+          "order": 5,
+          "name": "business-worker",
+          "kind": "process",
+          "status": "not_applicable",
+          "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+        },
+        {
+          "order": 6,
+          "name": "optisensus-web",
+          "kind": "process",
+          "status": "started",
+          "pid": 15877
+        }
+      ],
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "base-001-a",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "urls": {
+        "platformApi": "http://127.0.0.1:49746",
+        "platformWorker": "http://127.0.0.1:49747",
+        "businessApi": "http://127.0.0.1:49748",
+        "web": "http://127.0.0.1:49749"
+      },
+      "pids": {
+        "platformApi": 15832,
+        "platformWorker": 15833,
+        "businessApi": 15868,
+        "web": 15877
+      }
+    }
+  },
+  "verification": {
+    "a": {
+      "status": "ok",
+      "testRunId": "local-cos-e2e-20261225-a",
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "base-001-a",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "identity": {
+        "probe": {
+          "anonymousStatus": 401,
+          "anonymousCode": "SERVICE_UNAUTHORIZED",
+          "subject": {
+            "issuer": "optisensus-api",
+            "audience": "tc-agent-runtime",
+            "clientId": "optisensus-business-api",
+            "environment": "test",
+            "tenantId": "synthetic-tenant",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_primary",
+            "actorId": "synthetic-primary-actor",
+            "scope": "platform.probe"
+          },
+          "probeOnlyStorageStatus": 403,
+          "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+        },
+        "primaryExecutionId": "run_5a080785-2756-4d6a-8987-34c207a23b12",
+        "secondExecutionId": "run_a690cf17-4b9e-4f29-9d8d-560536c48b1d",
+        "replaySameExecution": true,
+        "secondAppDistinctExecution": true,
+        "ownReadStatus": 200,
+        "ownExecutionStatus": "queued",
+        "crossReadStatuses": {
+          "secondReadsPrimary": 403,
+          "primaryReadsSecond": 403
+        },
+        "crossClaimStatus": 403,
+        "crossClaimCode": "FORBIDDEN"
+      },
+      "storage": {
+        "upload": {
+          "status": "ready",
+          "partSizeBytes": 8,
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+          "versionId": "av_7dfab904-42d9-4373-ae84-c554fc0ed06c",
+          "replayStatus": 200,
+          "replaySameVersion": true,
+          "replayDeduplicated": false
+        },
+        "secondUpload": {
+          "status": "ready",
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+          "versionId": "av_10df7424-6880-4edb-96c4-eeb0378e6cde"
+        },
+        "read": {
+          "fullStatus": 200,
+          "fullMatches": true,
+          "rangeStatus": 206,
+          "rangeContentRange": "bytes 2-9/24",
+          "rangeMatches": true,
+          "outOfRangeStatus": 416,
+          "outOfRangeContentRange": "bytes */24",
+          "metadataStatus": 200,
+          "metadataState": "ready"
+        },
+        "write": {
+          "putStatus": 200,
+          "completeStatus": 201,
+          "versionId": "av_418d0656-d2bb-4a6b-a0cd-58ab6425c15d",
+          "status": "ready"
+        },
+        "cross": {
+          "secondReadsPrimaryStatus": 403,
+          "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+          "primaryReadsSecondStatus": 403,
+          "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+          "crossUploadStatus": 403,
+          "probeUploadStatus": 403,
+          "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+        }
+      }
+    },
+    "b": {
+      "status": "ok",
+      "testRunId": "local-cos-e2e-20261225-b",
+      "checks": {
+        "platformApi": {
+          "healthStatus": 200,
+          "version": {
+            "service": "platform-api",
+            "version": "0.1.0",
+            "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+            "releaseId": "ff502db5c94e",
+            "dirty": false,
+            "builtAt": "2026-12-25T15:25:23.136Z"
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "traceEcho": true
+          }
+        },
+        "platformWorker": {
+          "healthStatus": 200,
+          "version": {
+            "release": {
+              "service": "platform-media-worker",
+              "version": "0.1.0",
+              "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+              "releaseId": "ff502db5c94e",
+              "dirty": false,
+              "builtAt": "2026-12-25T15:25:23.481Z"
+            },
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          },
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "platform-media-worker",
+            "traceEcho": true,
+            "tools": {
+              "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+              "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+            }
+          }
+        },
+        "businessApi": {
+          "healthStatus": 200,
+          "release": "base-001-a",
+          "readyStatus": 200,
+          "ready": {
+            "status": "ready",
+            "workerReady": true,
+            "service": "optisensus-api"
+          }
+        },
+        "web": {
+          "healthStatus": 200,
+          "release": "local"
+        }
+      },
+      "identity": {
+        "probe": {
+          "anonymousStatus": 401,
+          "anonymousCode": "SERVICE_UNAUTHORIZED",
+          "subject": {
+            "issuer": "optisensus-api",
+            "audience": "tc-agent-runtime",
+            "clientId": "optisensus-business-api",
+            "environment": "test",
+            "tenantId": "synthetic-tenant",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-b_primary",
+            "actorId": "synthetic-primary-actor",
+            "scope": "platform.probe"
+          },
+          "probeOnlyStorageStatus": 403,
+          "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+        },
+        "primaryExecutionId": "run_c26de0d2-daf3-43bd-9a68-88c5228fbd54",
+        "secondExecutionId": "run_8628c1d4-163c-43fb-9a8d-3309bf0998af",
+        "replaySameExecution": true,
+        "secondAppDistinctExecution": true,
+        "ownReadStatus": 200,
+        "ownExecutionStatus": "queued",
+        "crossReadStatuses": {
+          "secondReadsPrimary": 403,
+          "primaryReadsSecond": 403
+        },
+        "crossClaimStatus": 403,
+        "crossClaimCode": "FORBIDDEN"
+      },
+      "storage": {
+        "upload": {
+          "status": "ready",
+          "partSizeBytes": 8,
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+          "versionId": "av_ca640e62-ac0f-49a1-9bec-639ffbdb11c5",
+          "replayStatus": 200,
+          "replaySameVersion": true,
+          "replayDeduplicated": false
+        },
+        "secondUpload": {
+          "status": "ready",
+          "partSizes": [
+            8,
+            8,
+            8
+          ],
+          "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+          "versionId": "av_15c32544-f281-474e-8181-aa0e91c1e65c"
+        },
+        "read": {
+          "fullStatus": 200,
+          "fullMatches": true,
+          "rangeStatus": 206,
+          "rangeContentRange": "bytes 2-9/24",
+          "rangeMatches": true,
+          "outOfRangeStatus": 416,
+          "outOfRangeContentRange": "bytes */24",
+          "metadataStatus": 200,
+          "metadataState": "ready"
+        },
+        "write": {
+          "putStatus": 200,
+          "completeStatus": 201,
+          "versionId": "av_384270a9-e169-4508-8349-204e9d0a3964",
+          "status": "ready"
+        },
+        "cross": {
+          "secondReadsPrimaryStatus": 403,
+          "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+          "primaryReadsSecondStatus": 403,
+          "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+          "crossUploadStatus": 403,
+          "probeUploadStatus": 403,
+          "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+        }
+      }
+    }
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          49682,
+          49683,
+          49684,
+          49685
+        ],
+        "postgres": 39544,
+        "redis": 39543
+      },
+      "b": {
+        "service": [
+          49746,
+          49747,
+          49748,
+          49749
+        ],
+        "postgres": 39546,
+        "redis": 39545
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "scope": {
+      "identityKey": "multi",
+      "email": "test-multi-owner@example.test",
+      "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+      "workspaceId": "ws_local-cos-e2e-20261225-a_multi",
+      "workbench": "ic",
+      "projectId": "proj_local-cos-e2e-20261225-a_multi_ic",
+      "assetId": "asset_local-cos-e2e-20261225-a_multi_ic",
+      "assetName": "合成样片·同名异版",
+      "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+      "versions": [
+        {
+          "versionNumber": 1,
+          "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v1",
+          "sha256": "ad6b6571293d5552ce7726160156e1d7e29451a175ee21a4a1b4d4eeca164e42",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v1.png"
+        },
+        {
+          "versionNumber": 2,
+          "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v2",
+          "sha256": "a830f3af3e1b438281ae183c49ae79c315e954eb8178123b4f167782099032f5",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v2.png"
+        }
+      ]
+    },
+    "screenshots": {
+      "initial": "base-008-integration-initial.png",
+      "succeeded": "base-008-integration-succeeded.png"
+    },
+    "snapshot": {
+      "identity": {
+        "text": "测试·多工作台负责人（test-multi-owner@example.test）",
+        "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9"
+      },
+      "workspace": {
+        "text": "合成联调空间·multi · ws_local-cos-e2e-20261225-a_multi",
+        "id": "ws_local-cos-e2e-20261225-a_multi"
+      },
+      "workbench": {
+        "text": "IC 工作台 · ic",
+        "key": "ic"
+      },
+      "project": {
+        "text": "联调项目·multi·ic · proj_local-cos-e2e-20261225-a_multi_ic",
+        "id": "proj_local-cos-e2e-20261225-a_multi_ic"
+      },
+      "asset": {
+        "text": "合成样片·同名异版image · reference · 状态 active2 个版本v1synthetic-multi-ic-v1.pngav_local-cos-e2e-20261225-a_multi_ic_v1sha256 · ad6b6571293d5552ce7726160156e1d7e29451a175ee21a4a1b4d4eeca164e4224 字节 · image/pngv2synthetic-multi-ic-v2.png当前引用av_local-cos-e2e-20261225-a_multi_ic_v2sha256 · a830f3af3e1b438281ae183c49ae79c315e954eb8178123b4f167782099032f524 字节 · image/png",
+        "id": "asset_local-cos-e2e-20261225-a_multi_ic"
+      },
+      "versions": {
+        "v1": {
+          "text": "v1synthetic-multi-ic-v1.pngav_local-cos-e2e-20261225-a_multi_ic_v1sha256 · ad6b6571293d5552ce7726160156e1d7e29451a175ee21a4a1b4d4eeca164e4224 字节 · image/png",
+          "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v1"
+        },
+        "v2": {
+          "text": "v2synthetic-multi-ic-v2.png当前引用av_local-cos-e2e-20261225-a_multi_ic_v2sha256 · a830f3af3e1b438281ae183c49ae79c315e954eb8178123b4f167782099032f524 字节 · image/png",
+          "versionId": "av_local-cos-e2e-20261225-a_multi_ic_v2"
+        }
+      }
+    },
+    "task": {
+      "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+      "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+      "statusAfterDispatch": "accepted",
+      "usageIdAfterDispatch": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf",
+      "handoff": {
+        "sourceObjectVersion": "obj-av_local-cos-e2e-20261225-a_multi_ic_v2",
+        "writeContentType": "image/png",
+        "writeMaxBytes": 65536
+      }
+    },
+    "preProviderUsage": {
+      "status": "ok",
+      "totals": {
+        "limitAmount": 200000,
+        "reservedAmount": 1300,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 198700
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 2,
+        "ledgerEntries": 2
+      },
+      "accounts": [
+        {
+          "id": "bacct_local-cos-e2e-20261225-a_multi_ic_compute_ms",
+          "unit": "compute_ms",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "limitAmount": 100000,
+          "reservedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99000
+        },
+        {
+          "id": "bacct_local-cos-e2e-20261225-a_multi_ic_provider_fee_micros",
+          "unit": "provider_fee_micros",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "limitAmount": 100000,
+          "reservedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99700
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+          "unit": "provider_fee_micros",
+          "status": "reserved",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "estimatedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        },
+        {
+          "id": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+          "unit": "compute_ms",
+          "status": "reserved",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "estimatedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_68bcc778-3b4d-4367-8273-f67b3b8ccad1",
+          "unit": "compute_ms",
+          "kind": "reserve",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+          "reservationId": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+          "reason": null
+        },
+        {
+          "id": "bldg_aaccd271-0f78-4c48-8162-4795e509872d",
+          "unit": "provider_fee_micros",
+          "kind": "reserve",
+          "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+          "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+          "reservationId": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+          "reason": null
+        }
+      ]
+    },
+    "provider": {
+      "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+      "status": "succeeded",
+      "progress": 100,
+      "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf",
+      "attemptStatus": "active",
+      "progressStatus": "running",
+      "receipt": {
+        "duplicate": true,
+        "duplicateReplay": true
+      },
+      "output": {
+        "byteSize": 24,
+        "sha256": "0a9cc2a9b7058597d5914be475b958e66d47cf50d01fe7945caec43e73b6d163",
+        "contentType": "image/png",
+        "objectVersion": "out_local-cos-e2e-20261225-a_0902fd",
+        "sourceObjectVersion": "obj-av_local-cos-e2e-20261225-a_multi_ic_v2",
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "settled": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_local-cos-e2e-20261225-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_local-cos-e2e-20261225-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+            "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf"
+          },
+          {
+            "id": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+            "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_68bcc778-3b4d-4367-8273-f67b3b8ccad1",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "reason": null
+          },
+          {
+            "id": "bldg_aaccd271-0f78-4c48-8162-4795e509872d",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "reason": null
+          },
+          {
+            "id": "bldg_0d074bd1-a10b-48fc-8da5-79a1731c569d",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "reason": null
+          },
+          {
+            "id": "bldg_1cab6b20-6bb1-409c-af64-6040ba622424",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "repeated": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_local-cos-e2e-20261225-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_local-cos-e2e-20261225-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+            "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf"
+          },
+          {
+            "id": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_445f7776-f142-43e6-9c5d-006ed20902fd",
+            "usageId": "usage_effd574b-dd6b-4c66-92a4-fbe95ed8dabf"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_68bcc778-3b4d-4367-8273-f67b3b8ccad1",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "reason": null
+          },
+          {
+            "id": "bldg_aaccd271-0f78-4c48-8162-4795e509872d",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "reason": null
+          },
+          {
+            "id": "bldg_0d074bd1-a10b-48fc-8da5-79a1731c569d",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_b6d295e8-87b6-4b3a-a2aa-b113918c919d",
+            "reason": null
+          },
+          {
+            "id": "bldg_1cab6b20-6bb1-409c-af64-6040ba622424",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_local-cos-e2e-20261225-a_multi_ic",
+            "userId": "E89DkroI8a5Odj9YPiaaCHOpbzgVIVn9",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_5ce2d745-0626-4940-8172-2a02f906ca8d",
+            "reservationId": "brsv_c4f709d7-98ec-40af-9918-dab2cd400c82",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "blockedExternalHosts": []
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "preCleanupInspect": {
+    "a": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 3,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 2,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "preCleanup": {
+    "generatedAt": "2026-12-25T16:10:15.751Z",
+    "files": {
+      "a": "base-008-integration-a-pre-cleanup.json",
+      "b": "base-008-integration-b-pre-cleanup.json"
+    }
+  },
+  "cleanup": {
+    "a": {
+      "runId": "local-cos-e2e-20261225-a",
+      "evidenceFile": "base-008-integration-a-pre-cleanup.json",
+      "first": {
+        "status": "ok",
+        "alreadyClean": false,
+        "testRunId": "local-cos-e2e-20261225-a",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 19,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "businessDatabaseDropped": true
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": false,
+          "cleanupDeleted": {
+            "records": 19,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "local-cos-e2e-20261225-a",
+            "spaceId": "rd48038e37bb5",
+            "databaseName": "tc_platform_test_rd48038e37bb5",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:local-cos-e2e-20261225-a"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_d48038e37bb5ef4d",
+          "dropped": true,
+          "alreadyAbsent": false
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:local-cos-e2e-20261225-a"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:local-cos-e2e-20261225-a"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:local-cos-e2e-20261225-a"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:local-cos-e2e-20261225-a"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "second": {
+        "status": "ok",
+        "alreadyClean": true,
+        "testRunId": "local-cos-e2e-20261225-a",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseDropped": false
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": true,
+          "cleanupDeleted": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "local-cos-e2e-20261225-a",
+            "spaceId": "rd48038e37bb5",
+            "databaseName": "tc_platform_test_rd48038e37bb5",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:local-cos-e2e-20261225-a"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_d48038e37bb5ef4d",
+          "dropped": false,
+          "alreadyAbsent": true
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:local-cos-e2e-20261225-a"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:local-cos-e2e-20261225-a"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:local-cos-e2e-20261225-a"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:local-cos-e2e-20261225-a"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "afterFirst": {
+        "own": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-a"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-b",
+            "databaseExists": true,
+            "controlsPass": true,
+            "runtimeCleaned": false,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 2,
+              "platformRecords": 2,
+              "storageRows": 10,
+              "files": 3,
+              "redisKeys": 3
+            },
+            "storageFiles": 3,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-b"
+            },
+            "pass": true
+          }
+        }
+      },
+      "afterSecond": {
+        "own": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-a"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-b",
+            "databaseExists": true,
+            "controlsPass": true,
+            "runtimeCleaned": false,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 2,
+              "platformRecords": 2,
+              "storageRows": 10,
+              "files": 3,
+              "redisKeys": 3
+            },
+            "storageFiles": 3,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-b"
+            },
+            "pass": true
+          }
+        }
+      },
+      "issues": []
+    },
+    "b": {
+      "runId": "local-cos-e2e-20261225-b",
+      "evidenceFile": "base-008-integration-b-pre-cleanup.json",
+      "first": {
+        "status": "ok",
+        "alreadyClean": false,
+        "testRunId": "local-cos-e2e-20261225-b",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 8,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "businessDatabaseDropped": true
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": false,
+          "cleanupDeleted": {
+            "records": 8,
+            "storageRows": 10,
+            "files": 3,
+            "redisKeys": 3
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "local-cos-e2e-20261225-b",
+            "spaceId": "r5baae2dbd8c2",
+            "databaseName": "tc_platform_test_r5baae2dbd8c2",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:local-cos-e2e-20261225-b"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_5baae2dbd8c2b383",
+          "dropped": true,
+          "alreadyAbsent": false
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:local-cos-e2e-20261225-b"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:local-cos-e2e-20261225-b"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:local-cos-e2e-20261225-b"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:local-cos-e2e-20261225-b"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "second": {
+        "status": "ok",
+        "alreadyClean": true,
+        "testRunId": "local-cos-e2e-20261225-b",
+        "target": "local-synthetic",
+        "deleted": {
+          "runtime": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseDropped": false
+        },
+        "runtime": {
+          "cleanupStatus": "ok",
+          "cleanupAlreadyClean": true,
+          "cleanupDeleted": {
+            "records": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "inspect": {
+            "status": "ok",
+            "testRunId": "local-cos-e2e-20261225-b",
+            "spaceId": "r5baae2dbd8c2",
+            "databaseName": "tc_platform_test_r5baae2dbd8c2",
+            "cleaned": true,
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "controlRecords": [
+              "control:keep:local-cos-e2e-20261225-b"
+            ]
+          }
+        },
+        "businessDatabase": {
+          "databaseName": "optisensus_test_int_5baae2dbd8c2b383",
+          "dropped": false,
+          "alreadyAbsent": true
+        },
+        "controls": {
+          "postgres": {
+            "present": true,
+            "note": "keep:local-cos-e2e-20261225-b"
+          },
+          "redis": {
+            "present": true,
+            "value": "keep:local-cos-e2e-20261225-b"
+          },
+          "file": {
+            "present": true,
+            "content": "keep:local-cos-e2e-20261225-b"
+          },
+          "runtimeRecord": {
+            "present": true,
+            "key": "control:keep:local-cos-e2e-20261225-b"
+          },
+          "pass": true
+        },
+        "remaining": {
+          "runtime": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "businessDatabaseExists": false,
+          "controlsPass": true
+        },
+        "failures": []
+      },
+      "afterFirst": {
+        "own": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-b",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-b"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-a"
+            },
+            "pass": true
+          }
+        }
+      },
+      "afterSecond": {
+        "own": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-b",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-b"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-b"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-b"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-b"
+            },
+            "pass": true
+          }
+        },
+        "other": {
+          "summary": {
+            "testRunId": "local-cos-e2e-20261225-a",
+            "databaseExists": false,
+            "controlsPass": true,
+            "runtimeCleaned": true,
+            "runtimeStatus": "ok",
+            "remaining": {
+              "executions": 0,
+              "platformRecords": 0,
+              "storageRows": 0,
+              "files": 0,
+              "redisKeys": 0
+            },
+            "storageFiles": 0,
+            "tmpFiles": 0,
+            "started": false
+          },
+          "controls": {
+            "postgres": {
+              "present": true,
+              "note": "keep:local-cos-e2e-20261225-a"
+            },
+            "redis": {
+              "present": true,
+              "value": "keep:local-cos-e2e-20261225-a"
+            },
+            "file": {
+              "present": true,
+              "content": "keep:local-cos-e2e-20261225-a"
+            },
+            "runtimeRecord": {
+              "present": true,
+              "key": "control:keep:local-cos-e2e-20261225-a"
+            },
+            "pass": true
+          }
+        }
+      },
+      "issues": []
+    }
+  },
+  "finalChecks": {
+    "a": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-a",
+        "databaseExists": false,
+        "controlsPass": true,
+        "runtimeCleaned": true,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "storageFiles": 0,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "local-cos-e2e-20261225-b",
+        "databaseExists": false,
+        "controlsPass": true,
+        "runtimeCleaned": true,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "storageFiles": 0,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:local-cos-e2e-20261225-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:local-cos-e2e-20261225-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:local-cos-e2e-20261225-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:local-cos-e2e-20261225-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "teardown": {
+    "a": {
+      "services": [
+        {
+          "name": "web",
+          "pid": 15830,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "businessApi",
+          "pid": 15829,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformWorker",
+          "pid": 15794,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformApi",
+          "pid": 15793,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        }
+      ],
+      "compose": "down"
+    },
+    "b": {
+      "services": [
+        {
+          "name": "web",
+          "pid": 15877,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "businessApi",
+          "pid": 15868,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformWorker",
+          "pid": 15833,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformApi",
+          "pid": 15832,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        }
+      ],
+      "compose": "down"
+    }
+  }
+}
