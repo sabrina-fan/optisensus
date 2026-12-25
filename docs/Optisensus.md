@@ -700,24 +700,25 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **质量基线**　维护性存量按文件、规则和消息计数，新增问题阻断完整验证。报告展示本地最近 30 次扫描、目录内部连通情况和间接影响。运行 `pnpm perf` 后重建架构报告可查看耗时回退。
 
+**业务构建与发布（2026-12-25）。** `@optisensus/database` 已增加生产构建与 `production` 导出，构建包含 Prisma 生成物；`pnpm build:business` 依次构建 database、api、web，`pnpm verify` 已接入该门禁。发布工具按快照清单切换三端产物，并兼容没有数据库产物的旧快照回退。所有直接启动编译后业务 API 的入口均使用 `node --conditions=production`。快照仍依赖目标机上的 Node 26 和锁文件工作区依赖，不是独立单目录部署包，服务器部署与切换仍由 QA-HOST 单独执行。
+
 ### 当前工程治理缺口
 
-截至 2026-12-24，以下差距按代码现状登记，不能当作已完成：
+截至 2026-12-25，以下差距按代码现状登记，不能当作已完成：
 
-- **业务构建与发布**　`@optisensus/database` 目前只有源码入口，没有生产 `dist` 产物；`pnpm release:build` 仅快照 `apps/api/dist` 和 `apps/web/.next`，未包含数据库包与 Prisma 生成物。`pnpm verify` 和 GitLab CI 也尚未把 database、api、web 的完整 build/test 串成一个必过门禁。
 - **真实表治理**　阶段 0–1 已按 [ADR 0004](adr/0004-real-table-ownership.md) 的 Route A 在 `tools/dev/ownership.json` 登记 `roles.mts` 对应的 21 张真实表（auth 8 张、business 13 张，含 `canvas_projects`）、源码映射与显式管理/测试边界；`ownership.mts` 覆盖 `infrastructure/database/prisma` 两个 schema 与中央迁移并按域校验，一致性测试已纳入 `@optisensus/database` 默认 `test`，核对 `roles.mts`、两个 Prisma schema、迁移建表和最小 DML `GRANT`。空登记、边界类别越位、任意 Prisma 接收者、字面量/动态中括号、客户端风格解构和模板字符串动态 SQL 已被阻断或有明确说明。仍未覆盖 Better Auth 内部适配器的动态访问、显式管理员/测试边界文件、非常量键或别名/间接包装、字符串拼接 SQL 等静态盲区；现有隔离测试只验证登记表与测试账号的 PostgreSQL 授权，不替代真实服务端入口集成验收，不能视为真实表治理已全部完成。
 - **中台平台治理**　`tc-agent-runtime/platform` 尚无统一 lint、格式检查和平台 CI，`boundary.mjs` 的扩展边界白名单仍需补齐。运行时数据库角色已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit`；JWT `jti` 防重放目前只保证单实例。
 
 **维护性与趋势**　`pnpm architecture` 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见[工程说明](../tools/dev/README.md)。
 
-当前 `pnpm test` 运行契约、媒体、React 测试环境和 Python 静态扫描回归测试，`pnpm e2e` 运行离线迁移验证，`pnpm verify` 先同步 Python 环境，再并行执行环境自检、日常检查、Python 严格检查、迁移机制自测、声明与体积检查和 Knip。全部通过后并行执行测试、迁移验证、接口兼容性检查和架构报告。组内任何任务失败都使整体验证失败。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。
+当前 `pnpm test` 运行契约、媒体、React 测试环境和 Python 静态扫描回归测试，`pnpm e2e` 运行离线迁移验证，`pnpm verify` 先同步 Python 环境，再并行执行环境自检、日常检查、Python 严格检查、迁移机制自测、声明与体积检查和 Knip。全部通过后执行 `pnpm build:business`，再并行执行测试、迁移验证、接口兼容性检查和架构报告。组内任何任务失败都使整体验证失败。下表为完整工程的目标覆盖范围。时间为热缓存下的设计目标，落地后分别记录首次及重复运行的耗时。
 
 | 命令 | 适用时机 | 检查范围 | 目标耗时 |
 |---|---|---|---|
 | `pnpm check` | 日常修改后 | Oxlint、Oxfmt 格式检查、TS7 增量类型检查和模块边界（含禁导 `references/`）。自有 Python 脚本运行 Ruff、ty 和 Import Linter。只读检查并行，修复按顺序执行 | 3～10 秒 |
 | `pnpm fix` | 需要自动修复时 | 仅对明确选中的改动文件执行安全修复与格式化。保留人工改动，完成后重跑 check | 1～5 秒 |
 | `pnpm test` | 行为变化后 | Vitest、Testing Library、pytest。覆盖受影响模块及调用方的单元、组件和契约测试 | 5～30 秒 |
-| `pnpm verify` | 合并前 | 已接入 Pyright Strict、Knip、deptry、锁文件与环境检查、现有测试和离线回放。业务生产构建及关键页面冒烟随应用接入 | 1～3 分钟 |
+| `pnpm verify` | 合并前 | 已接入 Pyright Strict、Knip、deptry、锁文件与环境检查、database/api/web 生产构建、现有测试和离线回放 | 1～3 分钟 |
 | `pnpm e2e` | 页面改动或发布前 | Playwright 按工作台和功能编号选场景，保存截图。发布前执行全部关键流程 | 按场景 |
 | `pnpm audit:all` | CI 与发布前 | 并行运行 `pnpm audit` 和独立锁定环境中的 `pip-audit --local --strict`，包含开发依赖，报告受影响的包与版本。联网失败单独报告，不能标为通过 | 取决于网络 |
 
@@ -1128,7 +1129,7 @@ interface MediaPort {
 
 ### 发布、降级与回退
 
-- **独立发布。** 中台先发布向后兼容的候选版本和 SDK，业务锁定兼容版本。按现行中台流程固定 `test` 分支的具体提交，分别记录联调与正式配置。已有应用、联调和正式实例各自发布，禁止覆盖其他服务。当前业务发布快照只覆盖 `apps/api/dist` 和 `apps/web/.next`，补齐数据库包及 Prisma 生成物前不视为可部署版本。
+- **独立发布。** 中台先发布向后兼容的候选版本和 SDK，业务锁定兼容版本。按现行中台流程固定 `test` 分支的具体提交，分别记录联调与正式配置。已有应用、联调和正式实例各自发布，禁止覆盖其他服务。当前业务发布快照覆盖 `infrastructure/database/dist`（含 Prisma 生成物）、`apps/api/dist` 与 `apps/web/.next`，按快照清单切换并兼容旧快照回退；生产启动使用 `node --conditions=production`，确保数据库包加载构建产物。快照仍需目标机的 Node 26 和锁文件工作区依赖，不是独立单目录部署包，服务器部署与切换由 QA-HOST 按授权执行。
 - **统一开放。** 两仓候选版本按第 13 章完成全部验收后，三个工作台同时按授权开放。真实付费测试须独立额度和明确授权，禁止为比对效果重复提交付费任务。
 - **回退。** 发生越权、重复计费或既有服务受影响，停止新流量，回退到兼容版本。保留原执行记录与查单入口，待在途任务结清、历史资产可访问并完成对账后再下线旧版。禁止把未确认任务转给其他提供方重做。
 - **业务上服务器。** 新业务主机先验证到原中台的访问、凭据和 COS 授权，再迁移业务配置及状态。切换时同一批任务只有一个业务投递方。复用上述样片验收，验证开发电脑关机后服务端任务仍可完成，未完成的浏览器上传需用户恢复后继续。联调环境保留测试数据边界，不直接升级为生产数据。
