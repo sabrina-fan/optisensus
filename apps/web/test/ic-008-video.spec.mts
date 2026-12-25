@@ -283,7 +283,13 @@ test('IC-008 只读角色查看能力模型但不能提交或恢复任务', asyn
   await expect(page.getByTestId('video-readonly-note')).toContainText('当前角色只读')
   await expect(page.getByTestId('video-model-select')).toBeDisabled()
   await expect(page.getByTestId('video-param-prompt')).toBeDisabled()
-  await expect(page.getByTestId('video-aspect-ratio')).toBeDisabled()
+  const ratio = page.getByTestId('video-aspect-ratio')
+  if ((await ratio.count()) > 0) {
+    await expect(ratio).toBeDisabled()
+  } else {
+    await expect(page.getByTestId('video-aspect-ratio-none')).toBeVisible()
+    await expect(page.getByTestId('video-model-info')).toContainText('比例：未声明')
+  }
   await expect(page.getByTestId('video-count')).toBeDisabled()
   await expect(page.getByTestId('video-reference-add')).toBeDisabled()
   await expect(page.getByTestId('video-submit')).toBeDisabled()

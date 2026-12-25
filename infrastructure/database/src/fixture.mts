@@ -325,6 +325,14 @@ export function syntheticBatch(label: string): SyntheticBatch {
   }
 }
 
+function imageWorkflowBatchRows(business: SyntheticBatch['business']): Record<string, Row[]> {
+  return {
+    'business.image_workflow_bindings': business.imageWorkflowBindings,
+    'business.image_workflow_runs': business.imageWorkflowRuns,
+    'business.image_workflow_items': business.imageWorkflowItems,
+  }
+}
+
 function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
   return {
     ...authBatchRows(batch.auth),
@@ -360,9 +368,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.workflow_versions': batch.business.workflowVersions,
     'business.workflow_runs': batch.business.workflowRuns,
     'business.workflow_step_runs': batch.business.workflowStepRuns,
-    'business.image_workflow_bindings': batch.business.imageWorkflowBindings,
-    'business.image_workflow_runs': batch.business.imageWorkflowRuns,
-    'business.image_workflow_items': batch.business.imageWorkflowItems,
+    ...imageWorkflowBatchRows(batch.business),
     'business.project_editing_revisions': batch.business.projectEditingRevisions,
     'business.project_animation_snapshots': batch.business.projectAnimationSnapshots,
     'business.project_animation_renders': batch.business.projectAnimationRenders,

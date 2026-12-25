@@ -95,6 +95,66 @@ function DetailUnavailable({ message }: { message: string }) {
   )
 }
 
+type ProjectLink = {
+  className: string
+  href: string
+  testId: string
+  label: string
+}
+
+function projectLinks(workbench: string, projectId: string, query: string): ProjectLink[] {
+  const prefix = `/workbench/${workbench}/projects/${projectId}`
+  const href = (path: string): string => `${prefix}/${path}?workspaceId=${query}`
+  const links: ProjectLink[] = []
+  if (workbench === 'cy') {
+    links.push(
+      {
+        className: 'detail-library-link',
+        href: href('library'),
+        testId: 'detail-library-link',
+        label: '素材库',
+      },
+      {
+        className: 'detail-library-link',
+        href: href('frame-jobs'),
+        testId: 'detail-frame-jobs-link',
+        label: '取帧任务',
+      },
+    )
+  }
+  if (workbench === 'ic') {
+    links.push(
+      {
+        className: 'detail-library-link',
+        href: href('image-workflows'),
+        testId: 'detail-image-workflows-link',
+        label: '图片工作流',
+      },
+      {
+        className: 'detail-library-link',
+        href: href('video'),
+        testId: 'detail-ic-video-link',
+        label: 'AI 视频创作',
+      },
+    )
+  }
+  if (workbench === 'jm') {
+    links.push({
+      className: 'detail-library-link',
+      href: href('narration'),
+      testId: 'detail-jm-narration-link',
+      label: '口播任务',
+    })
+  }
+  links.push({
+    className: 'detail-workflow-link',
+    href: href('workflows'),
+    testId: 'detail-workflow-link',
+    label: '创作工作流',
+  })
+  return links
+}
+
 function ProjectLinks({
   workbench,
   projectId,
@@ -107,58 +167,11 @@ function ProjectLinks({
   const query = encodeURIComponent(workspaceId)
   return (
     <div className="detail-project-links">
-      {workbench === 'cy' ? (
-        <>
-          <a
-            className="detail-library-link"
-            href={`/workbench/cy/projects/${projectId}/library?workspaceId=${query}`}
-            data-testid="detail-library-link"
-          >
-            素材库
-          </a>
-          <a
-            className="detail-library-link"
-            href={`/workbench/cy/projects/${projectId}/frame-jobs?workspaceId=${query}`}
-            data-testid="detail-frame-jobs-link"
-          >
-            取帧任务
-          </a>
-        </>
-      ) : null}
-      {workbench === 'ic' ? (
-        <a
-          className="detail-library-link"
-          href={`/workbench/ic/projects/${projectId}/image-workflows?workspaceId=${query}`}
-          data-testid="detail-image-workflows-link"
-        >
-          图片工作流
+      {projectLinks(workbench, projectId, query).map((link) => (
+        <a key={link.testId} className={link.className} href={link.href} data-testid={link.testId}>
+          {link.label}
         </a>
-      ) : null}
-      {workbench === 'jm' ? (
-        <a
-          className="detail-library-link"
-          href={`/workbench/jm/projects/${projectId}/narration?workspaceId=${query}`}
-          data-testid="detail-jm-narration-link"
-        >
-          口播任务
-        </a>
-      ) : null}
-      {workbench === 'ic' ? (
-        <a
-          className="detail-library-link"
-          href={`/workbench/ic/projects/${projectId}/video?workspaceId=${query}`}
-          data-testid="detail-ic-video-link"
-        >
-          AI 视频创作
-        </a>
-      ) : null}
-      <a
-        className="detail-workflow-link"
-        href={`/workbench/${workbench}/projects/${projectId}/workflows?workspaceId=${query}`}
-        data-testid="detail-workflow-link"
-      >
-        创作工作流
-      </a>
+      ))}
     </div>
   )
 }

@@ -113,6 +113,15 @@ function isSimulatedVersionHold(pathname: string): boolean {
   return /^\/v1\/storage\/assets\/av_sim_[^/]+\/holds(?:\/|$)/u.test(pathname)
 }
 
+function routesToModelSimulator(pathname: string, holdEnabled: boolean): boolean {
+  return (
+    pathname.startsWith('/v1/models/') ||
+    pathname.startsWith('/v1/speech/') ||
+    isSimulatedVersionHold(pathname) ||
+    (holdEnabled && MODEL_SIMULATOR_STORAGE_HOLD.test(pathname))
+  )
+}
+
 export async function startWebPlatformCombined(
   options: WebPlatformOptions = {},
 ): Promise<WebPlatformSupport> {
@@ -133,15 +142,10 @@ export async function startWebPlatformCombined(
   const modelSimulator = await startModelSimulator()
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
-    const modelSimulatorHolds =
-      options.holdsToModelSimulator === true && MODEL_SIMULATOR_STORAGE_HOLD.test(pathname)
     const target =
       pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
         ? simulator.url
-        : pathname.startsWith('/v1/models/') ||
-            pathname.startsWith('/v1/speech/') ||
-            isSimulatedVersionHold(pathname) ||
-            modelSimulatorHolds
+        : routesToModelSimulator(pathname, options.holdsToModelSimulator === true)
           ? modelSimulator.url
           : pathname === '/v1/identity/probe' || pathname === '/ready'
             ? identitySupport.url
