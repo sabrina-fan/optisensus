@@ -79,7 +79,7 @@ test('MP-006 契约版本、摘要与路由路径固定，并与已复制契约�
   }
   const bytes = readFileSync(join(root, 'contracts/mp-006/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.3.0')
+  assert.equal(pin.version, '0.4.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP006_CONTRACT.version, pin.version)
   assert.equal(MP006_CONTRACT.sha256, digest)

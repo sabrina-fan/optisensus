@@ -2,7 +2,7 @@ import { SimHttpError, type SimRequestClaims } from './mp-005-simulator-types.mt
 import { forbidden } from './mp-005-simulator-auth.mts'
 import type { SimSpeechNormalization, SimSpeechSource } from './mp-006-simulator-types.mts'
 
-export const VERSION = '0.3.0'
+export const VERSION = '0.4.0'
 export const SPEECH_SIM_VERSION = VERSION
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u

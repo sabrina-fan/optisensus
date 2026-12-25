@@ -73,7 +73,7 @@ function assertSynthesisSubmitRecord(
   assert.equal(record.traceHeader, traceId)
   assertServiceClaims(record, ns, actorId, 'platform.probe speech.execute')
   assert.deepEqual(record.body, {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',
@@ -343,7 +343,7 @@ test('MP-006 合成鉴权、平台不可用与异常响应按固定映射脱敏�
     'PLATFORM_UNAVAILABLE',
     '中台服务不可用，请稍后重试',
   )
-  harness.simulator.overrideNext(202, { contractVersion: '0.3.0', traceId: 't', synthesis: {} })
+  harness.simulator.overrideNext(202, { contractVersion: '0.4.0', traceId: 't', synthesis: {} })
   assertApiError(
     await synthesisApi(harness, sc, '', { method: 'POST', body: synthesisBody('syn-fault-shape') }),
     502,

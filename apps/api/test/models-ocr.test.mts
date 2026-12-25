@@ -292,7 +292,7 @@ test('MP-005 中台成功但 OCR 输出畸形时返回 502 且不返回字幕', 
   const base = ocrResponseOf(baseResponse, 202)
   const operationsBefore = harness.simulator.operations.length
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     traceId: 'trace-ocr-override-01',
     replayed: false,
     invocation: {

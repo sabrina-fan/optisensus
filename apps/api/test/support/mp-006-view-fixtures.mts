@@ -113,7 +113,7 @@ export function validTranscription(): Record<string, unknown> {
 }
 
 export function responseWith(transcription: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', transcription }
+  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', transcription }
 }
 
 export function validAnalysis(): Record<string, unknown> {
@@ -151,7 +151,7 @@ export function validAnalysis(): Record<string, unknown> {
 }
 
 export function analysisResponseWith(analysis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', analysis }
+  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', analysis }
 }
 
 export function validSynthesis(): Record<string, unknown> {
@@ -187,5 +187,5 @@ export function validSynthesis(): Record<string, unknown> {
 }
 
 export function synthesisResponseWith(synthesis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', synthesis }
+  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', synthesis }
 }

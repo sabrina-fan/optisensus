@@ -77,7 +77,7 @@ test('MP-005 初版提交异步任务，默认参数与服务身份上下文正�
   assert.equal(record.traceHeader, 'trace-models-submit-01')
   assertServiceClaims(record, ns, sc.group.account.userId, 'platform.probe model.execute')
   assert.deepEqual(record.body, {
-    contractVersion: '0.5.0',
+    contractVersion: '0.6.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',
