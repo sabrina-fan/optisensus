@@ -21,6 +21,17 @@ import { ScriptPairingPlatformService } from './script-pairing-platform.service.
 import { ScriptPairingContextService } from './script-pairing-context.service.js'
 import { ScriptPairingHttpService } from './script-pairing-http.service.js'
 import { ScriptPairingDraftService } from './script-pairing-draft.service.js'
+import { ScriptVideoController } from './script-video/controller.js'
+import { ScriptVideoArchivesService } from './script-video/archives.service.js'
+import { ScriptVideoContextService } from './script-video/context.service.js'
+import { ScriptVideoCopiesService } from './script-video/copies.service.js'
+import { ScriptVideoDatabaseService } from './script-video/database.service.js'
+import { ScriptVideoHttpService } from './script-video/http.service.js'
+import { ScriptVideoModelService } from './script-video/model.service.js'
+import { ScriptVideoPlatformService } from './script-video/platform.service.js'
+import { ScriptVideoRenderer } from './script-video/renderer.service.js'
+import { ScriptVideoRendersService } from './script-video/renders.service.js'
+import { ScriptVideoTasksService } from './script-video/tasks.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -176,6 +187,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SoundController,
     ReferenceController,
     ScriptPairingController,
+    ScriptVideoController,
   ],
   providers: [
     IdentityService,
@@ -270,6 +282,16 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ScriptPairingContextService,
     ScriptPairingHttpService,
     ScriptPairingDraftService,
+    ScriptVideoDatabaseService,
+    ScriptVideoContextService,
+    ScriptVideoModelService,
+    ScriptVideoTasksService,
+    ScriptVideoPlatformService,
+    ScriptVideoRenderer,
+    ScriptVideoRendersService,
+    ScriptVideoArchivesService,
+    ScriptVideoCopiesService,
+    ScriptVideoHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })

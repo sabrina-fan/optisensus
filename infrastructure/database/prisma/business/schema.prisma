@@ -1953,3 +1953,109 @@ model ImageWorkflowItem {
   @@map("image_workflow_items")
   @@schema("business")
 }
+
+model ScriptVideoCopy {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  requestKey      String   @map("request_key")
+  requestHash     String   @map("request_hash")
+  sourceExampleId String?  @map("source_example_id")
+  name            String
+  latestVersion   Int      @default(1) @map("latest_version")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, requestKey], map: "script_video_copies_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, updatedAt], map: "script_video_copies_owner_updated_idx")
+  @@map("script_video_copies")
+  @@schema("business")
+}
+
+model ScriptVideoVersion {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  copyId          String   @map("copy_id")
+  version         Int
+  name            String
+  sourceExampleId String?  @map("source_example_id")
+  snapshotJson    Json     @map("snapshot_json")
+  snapshotDigest  String   @map("snapshot_digest")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([copyId, version], map: "script_video_versions_copy_version")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, copyId, version], map: "script_video_versions_scope_idx")
+  @@map("script_video_versions")
+  @@schema("business")
+}
+
+model ScriptVideoTask {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  copyId          String   @map("copy_id")
+  version         Int
+  kind            String
+  itemKey         String   @map("item_key")
+  status          String
+  attempt         Int      @default(1)
+  profileKey      String   @map("profile_key")
+  requestKey      String   @map("request_key")
+  invocationId    String?  @map("invocation_id")
+  resultJson      Json     @map("result_json")
+  errorCode       String?  @map("error_code")
+  errorMessage    String?  @map("error_message")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([copyId, version, kind, itemKey], map: "script_video_tasks_item")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, copyId, version], map: "script_video_tasks_scope_idx")
+  @@map("script_video_tasks")
+  @@schema("business")
+}
+
+model ScriptVideoRender {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  ownerUserId     String   @map("owner_user_id")
+  copyId          String   @map("copy_id")
+  version         Int
+  requestKey      String   @map("request_key")
+  requestHash     String   @map("request_hash")
+  status          String
+  attempt         Int      @default(1)
+  title           String
+  recipeDigest    String   @map("recipe_digest")
+  outputVersionId String?  @map("output_version_id")
+  outputSha256    String?  @map("output_sha256")
+  outputBytes     BigInt?  @map("output_bytes")
+  fileName        String?  @map("file_name")
+  manifestJson    Json     @map("manifest_json")
+  archiveId       String?  @map("archive_id")
+  errorCode       String?  @map("error_code")
+  errorMessage    String?  @map("error_message")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([copyId, requestKey], map: "script_video_renders_request_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, ownerUserId, copyId, createdAt], map: "script_video_renders_scope_idx")
+  @@map("script_video_renders")
+  @@schema("business")
+}

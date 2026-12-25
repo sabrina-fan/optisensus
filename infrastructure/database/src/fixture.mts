@@ -25,7 +25,7 @@ import {
 } from './fixture-auth.mts'
 import { executorFixtureRows } from './fixture-executor.mts'
 import { workflowFixtureRows } from './fixture-workflows.mts'
-import { imageWorkflowFixtureRows } from './fixture-image-workflows.mts'
+import { imageWorkflowBatchRows, imageWorkflowFixtureRows } from './fixture-image-workflows.mts'
 import { editingFixtureRows } from './fixture-editing.mts'
 import { remakeFixtureRows } from './fixture-remake.mts'
 import { animationFixtureRows } from './fixture-animation.mts'
@@ -34,6 +34,7 @@ import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
 import { manuscriptFixtureRows } from './fixture-manuscript.mts'
+import { scriptVideoBatchRows, scriptVideoFixtureRows } from './fixture-script-video.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -60,7 +61,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
   ReturnType<typeof scriptPairingFixtureRows> &
-  ReturnType<typeof manuscriptFixtureRows>
+  ReturnType<typeof manuscriptFixtureRows> &
+  ReturnType<typeof scriptVideoFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -305,6 +307,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...referenceFixtureRows(seed),
     ...scriptPairingFixtureRows(seed),
     ...manuscriptFixtureRows(seed),
+    ...scriptVideoFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -322,14 +325,6 @@ export function syntheticBatch(label: string): SyntheticBatch {
     names,
     auth: authFixtureRows(label, names),
     business: businessRows(label, names),
-  }
-}
-
-function imageWorkflowBatchRows(business: SyntheticBatch['business']): Record<string, Row[]> {
-  return {
-    'business.image_workflow_bindings': business.imageWorkflowBindings,
-    'business.image_workflow_runs': business.imageWorkflowRuns,
-    'business.image_workflow_items': business.imageWorkflowItems,
   }
 }
 
@@ -390,6 +385,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.personal_asset_versions': batch.business.personalAssetVersions,
     'business.personal_asset_references': batch.business.personalAssetReferences,
     'business.personal_asset_sync_states': batch.business.personalAssetSyncStates,
+    ...scriptVideoBatchRows(batch.business),
   }
 }
 

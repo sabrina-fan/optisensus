@@ -113,6 +113,10 @@ export type BusinessModels = {
   remakeFrameBase: RecordDelegate
   depthJob: RecordDelegate
   depthArtifact: RecordDelegate
+  scriptVideoCopy: RecordDelegate
+  scriptVideoVersion: RecordDelegate
+  scriptVideoTask: RecordDelegate
+  scriptVideoRender: RecordDelegate
 }
 
 export type GeneratedClient = {

@@ -118,3 +118,15 @@ export function imageWorkflowFixtureRows(seed: ImageWorkflowSeed): {
     imageWorkflowItems: [itemRow(seed, 0), itemRow(seed, 1)],
   }
 }
+
+export function imageWorkflowBatchRows(business: {
+  imageWorkflowBindings: Row[]
+  imageWorkflowRuns: Row[]
+  imageWorkflowItems: Row[]
+}): Record<string, Row[]> {
+  return {
+    'business.image_workflow_bindings': business.imageWorkflowBindings,
+    'business.image_workflow_runs': business.imageWorkflowRuns,
+    'business.image_workflow_items': business.imageWorkflowItems,
+  }
+}

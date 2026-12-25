@@ -1,0 +1,211 @@
+'use client'
+
+import { profileLabel, SCRIPT_VIDEO_QUALITIES } from '../../../../../../lib/script-video-model.ts'
+import type { ScriptModelProfile, ScriptVideoQuality } from '../../../../../../lib/script-video-types.ts'
+import type { ScriptVideoDraft } from '../../../../../../lib/script-video-model.ts'
+import detailStyles from './script-video-detail.module.css'
+import styles from './script-video.module.css'
+
+function nextProfileKey(
+  checked: boolean,
+  current: string | null,
+  profiles: readonly ScriptModelProfile[],
+): string | null {
+  if (!checked || current !== null) return current
+  return profiles[0]?.profileKey ?? null
+}
+
+function ProfileSelect({
+  testId,
+  label,
+  value,
+  profiles,
+  disabled,
+  onChange,
+}: {
+  testId: string
+  label: string
+  value: string | null
+  profiles: readonly ScriptModelProfile[]
+  disabled: boolean
+  onChange: (value: string | null) => void
+}) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.label}>{label}</span>
+      <select
+        className={styles.select}
+        data-testid={testId}
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
+      >
+        <option value="">请选择模型配置</option>
+        {profiles.map((profile) => (
+          <option key={profile.profileKey} value={profile.profileKey}>
+            {profileLabel(profile)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function StoryboardToggle({
+  settings,
+  storyboardProfiles,
+  videoProfiles,
+  onSettings,
+}: {
+  settings: ScriptVideoDraft['settings']
+  storyboardProfiles: readonly ScriptModelProfile[]
+  videoProfiles: readonly ScriptModelProfile[]
+  onSettings: (changes: Partial<ScriptVideoDraft['settings']>) => void
+}) {
+  return (
+    <div className={detailStyles.toggleGrid}>
+      <label className={detailStyles.checkboxRow}>
+        <input
+          type="checkbox"
+          data-testid="script-video-ai-storyboard"
+          checked={settings.aiStoryboard}
+          onChange={(event) => {
+            const aiStoryboard = event.target.checked
+            onSettings({
+              aiStoryboard,
+              storyboardProfileKey: nextProfileKey(
+                aiStoryboard,
+                settings.storyboardProfileKey,
+                storyboardProfiles,
+              ),
+            })
+          }}
+        />
+        <span>AI 分镜（按条生成拍摄提示词）</span>
+      </label>
+      <label className={detailStyles.checkboxRow}>
+        <input
+          type="checkbox"
+          data-testid="script-video-auto-generate"
+          checked={settings.autoGenerate}
+          onChange={(event) => {
+            const autoGenerate = event.target.checked
+            onSettings({
+              autoGenerate,
+              videoProfileKey: nextProfileKey(autoGenerate, settings.videoProfileKey, videoProfiles),
+            })
+          }}
+        />
+        <span>自动生成（按条生成视频）</span>
+      </label>
+    </div>
+  )
+}
+
+function ModelAndQualityFields({
+  settings,
+  storyboardProfiles,
+  videoProfiles,
+  disabled,
+  onSettings,
+  onQuality,
+}: {
+  settings: ScriptVideoDraft['settings']
+  storyboardProfiles: readonly ScriptModelProfile[]
+  videoProfiles: readonly ScriptModelProfile[]
+  disabled: boolean
+  onSettings: (changes: Partial<ScriptVideoDraft['settings']>) => void
+  onQuality: (quality: ScriptVideoQuality) => void
+}) {
+  return (
+    <div className={detailStyles.formGrid}>
+      <ProfileSelect
+        testId="script-video-storyboard-profile"
+        label="AI 分镜模型配置"
+        value={settings.storyboardProfileKey}
+        profiles={storyboardProfiles}
+        disabled={disabled}
+        onChange={(storyboardProfileKey) => onSettings({ storyboardProfileKey })}
+      />
+      <ProfileSelect
+        testId="script-video-video-profile"
+        label="视频生成模型配置"
+        value={settings.videoProfileKey}
+        profiles={videoProfiles}
+        disabled={disabled}
+        onChange={(videoProfileKey) => onSettings({ videoProfileKey })}
+      />
+      <label className={styles.field}>
+        <span className={styles.label}>视频清晰度</span>
+        <select
+          className={styles.select}
+          data-testid="script-video-quality"
+          value={settings.videoQuality}
+          onChange={(event) => onQuality(event.target.value as ScriptVideoQuality)}
+        >
+          {SCRIPT_VIDEO_QUALITIES.map((quality) => (
+            <option key={quality} value={quality}>
+              {quality}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={detailStyles.checkboxRow}>
+        <input
+          type="checkbox"
+          data-testid="script-video-generate-audio"
+          checked={settings.videoGenerateAudio}
+          onChange={(event) => onSettings({ videoGenerateAudio: event.target.checked })}
+        />
+        <span>视频生成同期声</span>
+      </label>
+    </div>
+  )
+}
+
+export function CopySettingsFields({
+  draft,
+  storyboardProfiles,
+  videoProfiles,
+  disabled,
+  onSettings,
+  onQuality,
+}: {
+  draft: ScriptVideoDraft
+  storyboardProfiles: readonly ScriptModelProfile[]
+  videoProfiles: readonly ScriptModelProfile[]
+  disabled: boolean
+  onSettings: (changes: Partial<ScriptVideoDraft['settings']>) => void
+  onQuality: (quality: ScriptVideoQuality) => void
+}) {
+  const settings = draft.settings
+  return (
+    <fieldset className={detailStyles.settings} data-testid="script-video-settings" disabled={disabled}>
+      <legend>生成设置与模型配置</legend>
+      <label className={styles.field}>
+        <span className={styles.label}>拍摄要求</span>
+        <textarea
+          className={styles.textarea}
+          data-testid="script-video-shooting-requirements"
+          rows={3}
+          value={settings.shootingRequirements}
+          onChange={(event) => onSettings({ shootingRequirements: event.target.value })}
+        />
+      </label>
+      <StoryboardToggle
+        settings={settings}
+        storyboardProfiles={storyboardProfiles}
+        videoProfiles={videoProfiles}
+        onSettings={onSettings}
+      />
+      <ModelAndQualityFields
+        settings={settings}
+        storyboardProfiles={storyboardProfiles}
+        videoProfiles={videoProfiles}
+        disabled={disabled}
+        onSettings={onSettings}
+        onQuality={onQuality}
+      />
+    </fieldset>
+  )
+}

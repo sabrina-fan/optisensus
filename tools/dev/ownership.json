@@ -650,6 +650,34 @@
       "table": "project_reference_states",
       "model": "projectReferenceState",
       "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_copies",
+      "model": "scriptVideoCopy",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_versions",
+      "model": "scriptVideoVersion",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_tasks",
+      "model": "scriptVideoTask",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "script_video_renders",
+      "model": "scriptVideoRender",
+      "role": "project_app"
     }
   ],
   "sources": {
@@ -673,7 +701,8 @@
       "apps/api/src/sound-store.ts",
       "apps/api/src/reference-store.ts",
       "apps/api/src/script-pairing-store.ts",
-      "apps/api/src/manuscript-store.ts"
+      "apps/api/src/manuscript-store.ts",
+      "apps/api/src/script-video/store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -762,7 +791,8 @@
       "infrastructure/database/src/fixture-reference.mts",
       "infrastructure/database/src/fixture-script-pairing.mts",
       "infrastructure/database/src/fixture-manuscript.mts",
-      "infrastructure/database/src/fixture-canvas-assistant.mts"
+      "infrastructure/database/src/fixture-canvas-assistant.mts",
+      "infrastructure/database/src/fixture-script-video.mts"
     ],
     "test": [
       "infrastructure/database/support/",

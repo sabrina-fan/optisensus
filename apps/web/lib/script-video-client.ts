@@ -1,0 +1,289 @@
+import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { parseArchiveEnvelope, parseGrantEnvelope } from './script-video-archive-parsers.ts'
+import {
+  parseCopiesEnvelope,
+  parseCopyEnvelope,
+  parseProfilesEnvelope,
+  parseRenderEnvelope,
+  parseRendersEnvelope,
+} from './script-video-parsers.ts'
+import {
+  parseExampleEnvelope,
+  parseExamplesEnvelope,
+  parsePreviewEnvelope,
+} from './script-video-parse-base.ts'
+import type {
+  ScriptArchive,
+  ScriptCopyDetail,
+  ScriptCopySummary,
+  ScriptDownloadGrant,
+  ScriptExampleDetail,
+  ScriptExampleSummary,
+  ScriptModelProfile,
+  ScriptPreview,
+  ScriptRenderView,
+  ScriptRowSetting,
+  ScriptSettings,
+} from './script-video-types.ts'
+
+export class ScriptVideoApiError extends Error {
+  override readonly name = 'ScriptVideoApiError'
+  readonly code: string
+  readonly status: number
+
+  constructor(code: string, message: string, status: number) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+export function scriptVideoBasePath(workspaceId: string, projectId: string): string {
+  return (
+    `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}` +
+    `/workbenches/ic/projects/${encodeURIComponent(projectId)}/script-videos`
+  )
+}
+
+export type ScriptPreviewInput = {
+  scriptsText: string
+  rowSettings?: ScriptRowSetting[]
+  settings?: ScriptSettings
+}
+
+export type ScriptCreateInput = {
+  requestKey: string
+  name: string
+  sourceExampleId?: string
+  scriptsText?: string
+  rowSettings?: ScriptRowSetting[]
+  settings?: ScriptSettings
+}
+
+export type ScriptPatchInput = {
+  expectedVersion: number
+  requestKey?: string
+  name?: string
+  scriptsText?: string
+  rowSettings?: ScriptRowSetting[]
+  settings?: ScriptSettings
+}
+
+export type ScriptRetryInput = {
+  version?: number
+  kind?: 'storyboard' | 'video'
+  itemKey?: string
+  storyboardProfileKey?: string
+  videoProfileKey?: string
+}
+
+const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' }
+
+function jsonInit(method: 'POST' | 'PATCH', body: unknown): RequestInit {
+  return { body: JSON.stringify(body), method, headers: JSON_HEADERS }
+}
+
+async function requestObject(
+  path: string,
+  init: RequestInit | undefined,
+  fallback: string,
+): Promise<JsonRecord> {
+  const options = Object.assign({ cache: 'no-store', credentials: 'same-origin' }, init)
+  const response = await fetch(path, options)
+  const payload = await readJsonRecord(response)
+  if (response.ok) {
+    if (payload) return payload
+    throw new ScriptVideoApiError('SCRIPT_VIDEO_RESPONSE_INVALID', fallback, response.status)
+  }
+  const code = typeof payload?.code === 'string' ? payload.code : 'SCRIPT_VIDEO_REQUEST_FAILED'
+  throw new ScriptVideoApiError(code, safeErrorMessage(payload, fallback), response.status)
+}
+
+async function parseOrThrow<T>(
+  load: Promise<JsonRecord>,
+  parse: (payload: unknown) => T | undefined,
+  fallback: string,
+): Promise<T> {
+  const parsed = parse(await load)
+  if (parsed !== undefined) return parsed
+  throw new ScriptVideoApiError('SCRIPT_VIDEO_RESPONSE_INVALID', fallback, 200)
+}
+
+export function fetchScriptExamples(base: string): Promise<ScriptExampleSummary[]> {
+  return parseOrThrow(
+    requestObject(`${base}/examples`, undefined, '示例加载失败'),
+    parseExamplesEnvelope,
+    '示例响应异常',
+  )
+}
+
+export function fetchScriptExample(base: string, exampleId: string): Promise<ScriptExampleDetail> {
+  return parseOrThrow(
+    requestObject(`${base}/examples/${encodeURIComponent(exampleId)}`, undefined, '示例详情加载失败'),
+    parseExampleEnvelope,
+    '示例详情响应异常',
+  )
+}
+
+export function previewScript(base: string, input: ScriptPreviewInput): Promise<ScriptPreview> {
+  return parseOrThrow(
+    requestObject(`${base}/preview`, jsonInit('POST', input), '脚本预览失败'),
+    parsePreviewEnvelope,
+    '脚本预览响应异常',
+  )
+}
+
+export function fetchScriptProfiles(base: string, purpose: string): Promise<ScriptModelProfile[]> {
+  const query = new URLSearchParams({ purpose })
+  return parseOrThrow(
+    requestObject(`${base}/model-profiles?${query.toString()}`, undefined, '模型配置加载失败'),
+    parseProfilesEnvelope,
+    '模型配置响应异常',
+  )
+}
+
+export function fetchScriptCopies(base: string): Promise<ScriptCopySummary[]> {
+  return parseOrThrow(
+    requestObject(base, undefined, '脚本副本加载失败'),
+    parseCopiesEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function createScriptCopy(base: string, input: ScriptCreateInput): Promise<ScriptCopyDetail> {
+  return parseOrThrow(
+    requestObject(base, jsonInit('POST', input), '另存个人副本失败'),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function fetchScriptCopy(base: string, copyId: string): Promise<ScriptCopyDetail> {
+  return parseOrThrow(
+    requestObject(`${base}/${encodeURIComponent(copyId)}`, undefined, '脚本副本加载失败'),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function updateScriptCopy(
+  base: string,
+  copyId: string,
+  input: ScriptPatchInput,
+): Promise<ScriptCopyDetail> {
+  return parseOrThrow(
+    requestObject(`${base}/${encodeURIComponent(copyId)}`, jsonInit('PATCH', input), '脚本副本保存失败'),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function retryScriptTasks(
+  base: string,
+  copyId: string,
+  input: ScriptRetryInput,
+): Promise<ScriptCopyDetail> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/tasks/retry`,
+      jsonInit('POST', input),
+      '失败任务重试失败',
+    ),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function fetchScriptRenders(base: string, copyId: string): Promise<ScriptRenderView[]> {
+  return parseOrThrow(
+    requestObject(`${base}/${encodeURIComponent(copyId)}/renders`, undefined, '渲染记录加载失败'),
+    parseRendersEnvelope,
+    '渲染记录响应异常',
+  )
+}
+
+export function createScriptRender(
+  base: string,
+  copyId: string,
+  requestKey: string,
+): Promise<ScriptRenderView> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders`,
+      jsonInit('POST', { requestKey }),
+      '隔离渲染失败',
+    ),
+    parseRenderEnvelope,
+    '渲染响应异常',
+  )
+}
+
+export function retryScriptRender(base: string, copyId: string, renderId: string): Promise<ScriptRenderView> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders/${encodeURIComponent(renderId)}/retry`,
+      jsonInit('POST', {}),
+      '隔离渲染重试失败',
+    ),
+    parseRenderEnvelope,
+    '渲染响应异常',
+  )
+}
+
+export function createScriptArchive(base: string, copyId: string, renderId: string): Promise<ScriptArchive> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders/${encodeURIComponent(renderId)}/archive`,
+      jsonInit('POST', {}),
+      '作品归档失败',
+    ),
+    parseArchiveEnvelope,
+    '归档响应异常',
+  )
+}
+
+export function fetchScriptArchive(base: string, copyId: string, renderId: string): Promise<ScriptArchive> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders/${encodeURIComponent(renderId)}/archive`,
+      undefined,
+      '归档加载失败',
+    ),
+    parseArchiveEnvelope,
+    '归档响应异常',
+  )
+}
+
+export function retryScriptArchive(base: string, copyId: string, renderId: string): Promise<ScriptArchive> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders/${encodeURIComponent(renderId)}/archive/retry`,
+      jsonInit('POST', {}),
+      '归档重试失败',
+    ),
+    parseArchiveEnvelope,
+    '归档响应异常',
+  )
+}
+
+export function grantScriptDownload(
+  base: string,
+  copyId: string,
+  renderId: string,
+): Promise<ScriptDownloadGrant> {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/renders/${encodeURIComponent(renderId)}/archive/download-grants`,
+      jsonInit('POST', {}),
+      '下载授权申请失败',
+    ),
+    parseGrantEnvelope,
+    '下载授权响应异常',
+  )
+}
+
+export function scriptVideoErrorText(cause: unknown, fallback: string): string {
+  if (cause instanceof ScriptVideoApiError) return `${cause.message}（${cause.code}）`
+  if (cause instanceof Error && cause.message.length > 0) return cause.message
+  return fallback
+}
