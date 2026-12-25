@@ -34,10 +34,13 @@ function closeServer(server: Server): Promise<void> {
 
 function failureControls(
   state: ReturnType<typeof createSimulatorState>,
-): Pick<Mp005Simulator, 'failNext' | 'overrideNext'> {
+): Pick<Mp005Simulator, 'failNext' | 'failNextSubmit' | 'overrideNext'> {
   return {
     failNext(status, code) {
       state.failures.push({ status, code })
+    },
+    failNextSubmit(status, code) {
+      state.submitFailures.push({ status, code })
     },
     overrideNext(status, body) {
       state.override = { status, body }

@@ -60,6 +60,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     generate: () => void
     syncTaskAfterTranscription: () => void
     syncTaskAfterSegment: () => void
+    syncTaskAfterGeneration: () => Promise<void>
     clearDeletedTask: (taskId: string) => void
     setField: (field: keyof NarrationForm, value: string) => void
     setTourField: (field: TourSettingsField, value: string | boolean) => void
@@ -179,6 +180,17 @@ async function syncTaskAfterSegmentAction(context: EditorContext): Promise<void>
   }
 }
 
+async function syncTaskAfterGenerationAction(context: EditorContext): Promise<void> {
+  const taskId = context.currentTask?.id
+  if (!taskId) return
+  await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
+    .then(async (task) => {
+      context.setCurrentTask(task)
+      await context.reloadTasks().catch(() => undefined)
+    })
+    .catch(() => undefined)
+}
+
 async function generateAction(context: EditorContext): Promise<void> {
   if (!context.canWrite) return
   if (!context.currentTask) {
@@ -295,6 +307,7 @@ function editorHandlers(context: EditorContext, models: readonly ModelCapability
     generate: () => void generateAction(context),
     syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
+    syncTaskAfterGeneration: () => syncTaskAfterGenerationAction(context),
     clearDeletedTask: (taskId: string) => clearDeletedTaskAction(context, taskId),
     setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
     setTourField: (field: TourSettingsField, value: string | boolean) =>

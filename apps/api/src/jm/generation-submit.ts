@@ -1,0 +1,350 @@
+import { randomUUID } from 'node:crypto'
+import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
+import type { ModelInvocationInput } from '../mp-005-contract.ts'
+import type { ModelInvocationView } from '../mp-005-views.ts'
+import { reserveSegmentBudget } from './budget.ops.ts'
+import { JmError } from './errors.ts'
+import type { GenerationSubmitBodyInput } from './generation-policy.ts'
+import { applyInvocationResult } from './generation-apply.ts'
+import { errorInfo, isUncertainError, runBudgetAction } from './generation-budget.ts'
+import { markRecordFailed, markRecordUncertain } from './generation-marks.ts'
+import { activeVersionFor, buildPlan, segmentPosition } from './generation-plan.ts'
+import { activeGenerationRecord, appendGenerationRecord } from './generation-types.ts'
+import type { JmGenerationMode, JmGenerationRecord, JmGenerationState } from './generation-types.ts'
+import { attemptView, generationView, requestDigest, responseFor, stateOf } from './generation-view.ts'
+import type { GenerationSubmitResult, JmGenerationAttemptView, JmGenerationView } from './generation-view.ts'
+import { normalizeModelParameters } from './model-params.ts'
+import { checkGenerationReady, mediaReady } from './model.ops.ts'
+import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import type { JmSegmentVersionRecord } from './segment-types.ts'
+import { JM_MODEL_PURPOSE, type JmJsonObject, type JmTaskRecord } from './types.ts'
+import type { GenerationPlan } from './generation-plan.ts'
+
+type Replay = { task: JmTaskRecord; state: JmGenerationState; record: JmGenerationRecord }
+
+type PreparedSubmit = {
+  model: { profileKey: string; configVersion: number; modelId: string }
+  position: number
+  baseVersionId: string | null
+  plan: GenerationPlan
+  parameters: JmJsonObject
+}
+
+type AttemptResponse = { generation: JmGenerationView; attempt: JmGenerationAttemptView }
+
+function findReplay(
+  task: JmTaskRecord,
+  state: JmGenerationState,
+  input: GenerationSubmitBodyInput,
+  digest: string,
+): Replay | null {
+  const existing = state.records.find((record) => record.idempotencyKey === input.idempotencyKey)
+  if (!existing) return null
+  if (existing.requestDigest !== digest) {
+    throw new JmError('JM_GENERATION_CONFLICT', '同一幂等键不能用于不同的生成请求')
+  }
+  return { task, state, record: existing }
+}
+
+function assertSubmitAllowed(
+  task: JmTaskRecord,
+  state: JmGenerationState,
+  input: GenerationSubmitBodyInput,
+): void {
+  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
+    throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
+  }
+  if (state.stoppedAt !== null) {
+    throw new JmError('JM_GENERATION_STOPPED', '任务已停止，不能继续生成下一段')
+  }
+  if (activeGenerationRecord(state)) {
+    throw new JmError('JM_GENERATION_IN_PROGRESS', '当前有生成任务正在进行，请先查单或停止')
+  }
+}
+
+function assertSegmentMode(mode: JmGenerationMode, active: JmSegmentVersionRecord | null): void {
+  if (mode === 'generate') {
+    if (active) throw new JmError('JM_GENERATION_CONFLICT', '该片段已有成片，请使用单段替换')
+    return
+  }
+  if (!active) throw new JmError('JM_GENERATION_CONFLICT', '该片段尚无可替换的成片')
+}
+
+async function prepareSubmit(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  mode: JmGenerationMode,
+  input: GenerationSubmitBodyInput,
+): Promise<PreparedSubmit> {
+  const media = await deps.store.taskMediaFor(task.id, context.scope)
+  const { model } = await checkGenerationReady(deps, context, task, media)
+  const readyMedia = mediaReady(task, media)
+  const position = segmentPosition(task, input.segmentIndex)
+  const segment = task.segments[position]!
+  const versions = await deps.store.segmentVersionsForTask(task.id, context.scope)
+  const active = activeVersionFor(versions, position)
+  assertSegmentMode(mode, active)
+  const baseVersionId = mode === 'replace' && active ? active.id : null
+  const plan = await buildPlan({
+    deps,
+    context,
+    task,
+    segment,
+    position,
+    segmentIndex: input.segmentIndex,
+    versions,
+    media: readyMedia,
+  })
+  const normalized = normalizeModelParameters(model.parameters, {
+    ...task.modelParameters,
+    prompt: plan.prompt,
+    durationSec: plan.durationSec,
+  })
+  if (!normalized.ok) {
+    throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
+  }
+  return { model, position, baseVersionId, plan, parameters: normalized.value }
+}
+
+function newAttemptRecord(input: {
+  mode: JmGenerationMode
+  body: GenerationSubmitBodyInput
+  digest: string
+  prepared: PreparedSubmit
+  nowIso: string
+}): JmGenerationRecord {
+  const { mode, body, digest, prepared, nowIso } = input
+  const { model, position, baseVersionId, plan, parameters } = prepared
+  return {
+    attemptId: `jmg_${randomUUID()}`,
+    segmentIndex: body.segmentIndex,
+    position,
+    mode,
+    idempotencyKey: body.idempotencyKey,
+    requestDigest: digest,
+    status: 'submitting',
+    baseVersionId,
+    profileKey: model.profileKey,
+    configVersion: model.configVersion,
+    modelId: model.modelId,
+    resolution: plan.resolution,
+    aspectRatio: plan.aspectRatio,
+    durationSec: plan.durationSec,
+    prompt: plan.prompt,
+    parameters,
+    references: plan.references,
+    continuity: plan.continuity,
+    invocationId: null,
+    providerRequestId: null,
+    modelIdempotencyKey: `jmid_${randomUUID()}`,
+    budgetRequestKey: `jgb_${randomUUID()}`,
+    expectedVersion: body.expectedVersion ?? null,
+    errorCode: null,
+    errorMessage: null,
+    stopRequested: false,
+    versionId: null,
+    versionNumber: null,
+    artifact: null,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    completedAt: null,
+  }
+}
+
+async function createAttempt(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  args: {
+    taskId: string
+    mode: JmGenerationMode
+    input: GenerationSubmitBodyInput
+    digest: string
+    prepared: PreparedSubmit
+  },
+): Promise<{ kind: 'replayed'; replay: Replay } | { kind: 'created'; record: JmGenerationRecord }> {
+  const { taskId, mode, input, digest, prepared } = args
+  return deps.store.withTaskGenerationLock(taskId, context.scope, async (tx) => {
+    const task = await tx.readTask()
+    if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
+    const state = stateOf(task)
+    const raced = findReplay(task, state, input, digest)
+    if (raced) return { kind: 'replayed' as const, replay: raced }
+    assertSubmitAllowed(task, state, input)
+    const now = deps.now()
+    const record = newAttemptRecord({
+      mode,
+      body: input,
+      digest,
+      prepared,
+      nowIso: now.toISOString(),
+    })
+    await tx.saveGenerationState(appendGenerationRecord(state, record), now)
+    return { kind: 'created' as const, record }
+  })
+}
+
+async function reserveAttemptBudget(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  record: JmGenerationRecord,
+): Promise<void> {
+  try {
+    await reserveSegmentBudget(deps, context, taskId, {
+      segmentIndex: record.segmentIndex,
+      idempotencyKey: record.budgetRequestKey,
+    })
+  } catch (error) {
+    const info = errorInfo(error)
+    await markRecordFailed({
+      deps,
+      context,
+      taskId,
+      attemptId: record.attemptId,
+      code: info.code,
+      message: info.message,
+    })
+    throw error
+  }
+}
+
+function invocationInputOf(record: JmGenerationRecord): ModelInvocationInput {
+  return {
+    purpose: JM_MODEL_PURPOSE,
+    profileKey: record.profileKey,
+    idempotencyKey: record.modelIdempotencyKey,
+    parameters: record.parameters,
+    input: {
+      generation: {
+        kind: 'video',
+        references: record.references.map((reference) => ({
+          role: reference.role,
+          sample: {
+            assetVersionId: reference.platformVersionId,
+            digest: reference.digest,
+            mediaType: reference.mediaType,
+          },
+        })),
+        aspectRatio: record.aspectRatio,
+        resolution: record.resolution,
+        count: 1,
+      },
+    },
+  }
+}
+
+async function handleUncertainInvocation(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  record: JmGenerationRecord,
+  error: unknown,
+): Promise<AttemptResponse> {
+  const info = errorInfo(error)
+  await markRecordUncertain({
+    deps,
+    context,
+    taskId,
+    attemptId: record.attemptId,
+    code: info.code,
+    message: info.message,
+  })
+  await runBudgetAction(deps, context, taskId, record, {
+    kind: 'review',
+    reason: `uncertain_${info.code}`.slice(0, 256),
+  })
+  const response = await responseFor(deps, context, taskId, record.attemptId)
+  return { generation: response.generation, attempt: response.attempt }
+}
+
+async function handleRejectedInvocation(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  record: JmGenerationRecord,
+  error: unknown,
+): Promise<void> {
+  const info = errorInfo(error)
+  await markRecordFailed({
+    deps,
+    context,
+    taskId,
+    attemptId: record.attemptId,
+    code: info.code,
+    message: info.message,
+  })
+  await runBudgetAction(deps, context, taskId, record, {
+    kind: 'release',
+    releaseKind: 'released',
+    reason: info.code.slice(0, 256),
+  })
+}
+
+async function runSubmittedInvocation(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  record: JmGenerationRecord,
+): Promise<AttemptResponse> {
+  let invocation: ModelInvocationView
+  try {
+    const submitted = await submitGenerationWithLookup(
+      deps.models,
+      callerOf(context),
+      invocationInputOf(record),
+      deps.traceId,
+    )
+    invocation = submitted.invocation
+  } catch (error) {
+    if (isUncertainError(error)) {
+      return handleUncertainInvocation(deps, context, taskId, record, error)
+    }
+    await handleRejectedInvocation(deps, context, taskId, record, error)
+    throw error
+  }
+  await applyInvocationResult({
+    deps,
+    context,
+    taskId,
+    attemptId: record.attemptId,
+    invocation,
+  })
+  const response = await responseFor(deps, context, taskId, record.attemptId)
+  return { generation: response.generation, attempt: response.attempt }
+}
+
+export async function submitGeneration(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  mode: JmGenerationMode,
+  input: GenerationSubmitBodyInput,
+): Promise<GenerationSubmitResult> {
+  const initialTask = await requireTask(deps.store, taskId, context.scope)
+  const digest = requestDigest(taskId, input.segmentIndex, mode)
+  const initialState = stateOf(initialTask)
+  const replay = findReplay(initialTask, initialState, input, digest)
+  if (replay) {
+    return {
+      replayed: true,
+      generation: generationView(replay.task, replay.state),
+      attempt: attemptView(replay.record),
+    }
+  }
+  assertSubmitAllowed(initialTask, initialState, input)
+  const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
+  const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
+  if (created.kind === 'replayed') {
+    const { replay: raced } = created
+    return {
+      replayed: true,
+      generation: generationView(raced.task, raced.state),
+      attempt: attemptView(raced.record),
+    }
+  }
+  const record = created.record
+  await reserveAttemptBudget(deps, context, taskId, record)
+  const response = await runSubmittedInvocation(deps, context, taskId, record)
+  return { replayed: false, generation: response.generation, attempt: response.attempt }
+}

@@ -42,7 +42,7 @@ export async function pendingUploadOf(
 
 export async function nextSegmentVersionNumber(
   transaction: BusinessModels,
-  input: JmCompleteSegmentUploadStoreInput,
+  input: Pick<JmCompleteSegmentUploadStoreInput, 'taskId' | 'scope' | 'segmentIndex'>,
 ): Promise<number> {
   const latest = await transaction.jmSegmentVersion.findFirst({
     where: {

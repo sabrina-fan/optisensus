@@ -1,0 +1,139 @@
+import { emptyGenerationState, activeGenerationRecord } from './generation-types.ts'
+import type {
+  JmGenerationArtifact,
+  JmGenerationAttemptStatus,
+  JmGenerationContinuity,
+  JmGenerationMode,
+  JmGenerationRecord,
+  JmGenerationReferenceRecord,
+  JmGenerationState,
+} from './generation-types.ts'
+import { JmError } from './errors.ts'
+import { requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import { sha256Hex } from './budget-estimate.ts'
+import type { JmJsonObject, JmTaskRecord } from './types.ts'
+
+export type JmGenerationAttemptView = {
+  attemptId: string
+  segmentIndex: number
+  mode: JmGenerationMode
+  status: JmGenerationAttemptStatus
+  resolution: '480p' | '720p' | '1080p'
+  aspectRatio: '9:16'
+  profileKey: string
+  configVersion: number
+  modelId: string
+  durationSec: number
+  prompt: string
+  parameters: JmJsonObject
+  references: JmGenerationReferenceRecord[]
+  continuity: JmGenerationContinuity | null
+  invocationId: string | null
+  providerRequestId: string | null
+  idempotencyKey: string
+  errorCode: string | null
+  errorMessage: string | null
+  stopRequested: boolean
+  versionId: string | null
+  versionNumber: number | null
+  artifact: JmGenerationArtifact | null
+  createdAt: string
+  updatedAt: string
+  completedAt: string | null
+}
+
+export type JmGenerationView = {
+  taskId: string
+  taskVersion: number
+  stopped: boolean
+  stoppedAt: string | null
+  stopReason: string | null
+  activeAttemptId: string | null
+  attempts: JmGenerationAttemptView[]
+}
+
+export type GenerationSubmitResult = {
+  replayed: boolean
+  generation: JmGenerationView
+  attempt: JmGenerationAttemptView
+}
+
+export function stateOf(task: JmTaskRecord): JmGenerationState {
+  return task.generationState ?? emptyGenerationState()
+}
+
+export function requestDigest(taskId: string, segmentIndex: number, mode: JmGenerationMode): string {
+  return sha256Hex({ taskId, segmentIndex, mode })
+}
+
+function referenceView(reference: JmGenerationReferenceRecord): JmGenerationReferenceRecord {
+  return {
+    role: reference.role,
+    label: reference.label,
+    platformVersionId: reference.platformVersionId,
+    digest: reference.digest,
+    mediaType: reference.mediaType,
+    ...(reference.segmentIndex === undefined ? {} : { segmentIndex: reference.segmentIndex }),
+  }
+}
+
+export function attemptView(record: JmGenerationRecord): JmGenerationAttemptView {
+  return {
+    attemptId: record.attemptId,
+    segmentIndex: record.segmentIndex,
+    mode: record.mode,
+    status: record.status,
+    resolution: record.resolution,
+    aspectRatio: record.aspectRatio,
+    profileKey: record.profileKey,
+    configVersion: record.configVersion,
+    modelId: record.modelId,
+    durationSec: record.durationSec,
+    prompt: record.prompt,
+    parameters: { ...record.parameters },
+    references: record.references.map(referenceView),
+    continuity: record.continuity === null ? null : { ...record.continuity },
+    invocationId: record.invocationId,
+    providerRequestId: record.providerRequestId,
+    idempotencyKey: record.idempotencyKey,
+    errorCode: record.errorCode,
+    errorMessage: record.errorMessage,
+    stopRequested: record.stopRequested,
+    versionId: record.versionId,
+    versionNumber: record.versionNumber,
+    artifact: record.artifact === null ? null : { ...record.artifact },
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    completedAt: record.completedAt,
+  }
+}
+
+export function generationView(task: JmTaskRecord, state: JmGenerationState): JmGenerationView {
+  const active = activeGenerationRecord(state)
+  return {
+    taskId: task.id,
+    taskVersion: task.version,
+    stopped: state.stoppedAt !== null,
+    stoppedAt: state.stoppedAt,
+    stopReason: state.stopReason,
+    activeAttemptId: active?.attemptId ?? null,
+    attempts: state.records.map(attemptView),
+  }
+}
+
+export function recordOfAttempt(state: JmGenerationState, attemptId: string): JmGenerationRecord | null {
+  return state.records.find((record) => record.attemptId === attemptId) ?? null
+}
+
+export async function responseFor(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  attemptId: string,
+): Promise<{ task: JmTaskRecord; generation: JmGenerationView; attempt: JmGenerationAttemptView }> {
+  const task = await requireTask(deps.store, taskId, context.scope)
+  const state = stateOf(task)
+  const record = recordOfAttempt(state, attemptId)
+  if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
+  return { task, generation: generationView(task, state), attempt: attemptView(record) }
+}

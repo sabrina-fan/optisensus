@@ -1012,6 +1012,7 @@
       "apps/api/src/jm-store-recycle-delete.ts",
       "apps/api/src/jm-store-recycle-restore.ts",
       "apps/api/src/jm-store-recycle-purge.ts",
+      "apps/api/src/jm-store-generation.ts",
       "apps/api/test/support/jm-016-recycle-scenario-support.mts",
       "apps/api/test/support/jm-016-recycle-core-a.mts",
       "apps/api/test/support/jm-016-recycle-core-b.mts",

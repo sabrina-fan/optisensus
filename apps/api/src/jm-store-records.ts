@@ -19,6 +19,7 @@ import { normalizeTourSettings } from './jm/tour/settings.ts'
 import { JmError } from './jm/errors.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
 import { storedSegments } from './jm/segments.js'
+import { storedGenerationState } from './jm/generation-types.js'
 import { storedModelParameters } from './jm/task-policy.js'
 import { MP005_PATTERNS } from './mp-005-contract-base.js'
 import type {
@@ -334,6 +335,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     shootingMode: storedShootingMode(row),
     wardrobe: storedWardrobe(row),
     tailFrameState: storedTailFrameState(row),
+    generationState: storedGenerationState(row.generationState ?? null),
     promptHistory: storedPromptHistory(row),
     budgetRequests: storedBudgetRequests(row),
     libraryId: optionalText(row, 'libraryId'),

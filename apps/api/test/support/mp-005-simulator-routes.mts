@@ -198,6 +198,40 @@ async function handleStream(ctx: RouteContext): Promise<void> {
   ctx.response.end()
 }
 
+function publishedProfile(state: SimulatorState, claims: SimRequestClaims, input: SimInvocationInput) {
+  const profile = state.profiles.get(claims.ownerNamespace)?.get(input.profileKey)
+  if (!profile) return null
+  const version = profile.versions.find((item) => item.version === profile.publishedVersion)
+  return { profile, version }
+}
+
+function failedSubmitModelId(found: ReturnType<typeof publishedProfile>, input: SimInvocationInput): string {
+  return found?.version?.config.modelId ?? found?.profile?.draft.modelId ?? input.profileKey
+}
+
+function failedSubmitCredential(found: ReturnType<typeof publishedProfile>): string {
+  return found?.version?.config.credentialAlias ?? found?.profile?.draft.credentialAlias ?? ''
+}
+
+function rejectSubmit(
+  ctx: RouteContext,
+  failure: { status: number; code: string },
+  claims: SimRequestClaims,
+  input: SimInvocationInput,
+): void {
+  const found = publishedProfile(ctx.state, claims, input)
+  ctx.state.operations.push({
+    kind: 'submit',
+    invocationId: `inv_failed_${ctx.state.sequence + 1}`,
+    modelId: failedSubmitModelId(found, input),
+    configVersion: found?.profile?.publishedVersion ?? 0,
+    credentialAlias: failedSubmitCredential(found),
+    providerRequestId: null,
+    outcome: 'failed',
+  })
+  sendProblem(ctx.response, failure.status, failure.code, ctx.trace.value, true)
+}
+
 async function handleSubmit(ctx: RouteContext): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
@@ -206,6 +240,11 @@ async function handleSubmit(ctx: RouteContext): Promise<void> {
   const claims = authenticate(ctx.request, ctx.state, 'model.execute')
   ctx.record.claims = claims
   assertContextMatches(context, claims)
+  const failure = ctx.state.submitFailures.shift()
+  if (failure) {
+    rejectSubmit(ctx, failure, claims, input)
+    return
+  }
   const result = submitInvocation(ctx.state, claims, input, context.traceId)
   if (ctx.state.dropResponseAfterCommit) {
     ctx.state.dropResponseAfterCommit = false

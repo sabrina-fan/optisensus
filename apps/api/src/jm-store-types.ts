@@ -46,6 +46,8 @@ import type {
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
 import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
+import type { JmGenerationState } from './jm/generation-types.js'
+import type { JmTaskGenerationTx } from './jm-store-generation-types.js'
 import type { JmRecycleStore } from './jm-store-recycle-contract.js'
 export type {
   JmCreatePaceMeasurementStoreInput,
@@ -144,6 +146,7 @@ export type JmCreateTaskStoreInput = {
   shootingMode: JmShootingMode
   wardrobe: string
   tailFrameState: JmTailFrameState | null
+  generationState?: JmGenerationState | null
   promptHistory: JmPromptHistoryEntry[]
   budgetRequests: JmBudgetRequestRecord[]
   modelProfileKey: string | null
@@ -355,6 +358,11 @@ export type JmStore = JmRecycleStore & {
     taskId: string,
     scope: JmProjectScope,
     fn: (tx: JmTaskBudgetTx) => Promise<T>,
+  ): Promise<T>
+  withTaskGenerationLock<T>(
+    taskId: string,
+    scope: JmProjectScope,
+    fn: (tx: JmTaskGenerationTx) => Promise<T>,
   ): Promise<T>
   applyPaceCalibration(
     input: JmCalibrateTaskStoreInput,

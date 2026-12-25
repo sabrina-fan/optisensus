@@ -109,6 +109,7 @@ function NarrationEditorPanel({
       onGenerate={editor.generate}
       onTranscriptionSucceeded={editor.syncTaskAfterTranscription}
       onSegmentTaskChanged={editor.syncTaskAfterSegment}
+      onGenerationTaskChanged={editor.syncTaskAfterGeneration}
       onPlan={editor.plan}
       onCalibrate={editor.calibrate}
       onSaveSegments={editor.saveSegments}

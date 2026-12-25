@@ -1150,6 +1150,7 @@ model JmTask {
   shootingMode       String   @default("tripod") @map("shooting_mode")
   wardrobe           String   @default("")
   tailFrameState     Json?    @map("tail_frame_state")
+  generationState    Json?    @map("generation_state")
   promptHistory      Json     @default("[]") @map("prompt_history")
   budgetRequests     Json     @default("[]") @map("budget_requests")
   tourSettings       Json?    @map("tour_settings")

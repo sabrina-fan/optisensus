@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import { expect, test } from '@playwright/test'
+import { blockExternal } from './support/identity-web-support.mts'
+import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
+import {
+  startNarrationWebServices,
+  type NarrationWebServices,
+} from './support/jm-001-narration-web-services.mts'
+import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
+import { resetSegmentReviewScenario } from './support/jm-013-segment-review-web-flow.mts'
+import {
+  assertInitialNarrationPanel,
+  assertOldVersionPreserved,
+  assertSettledBudget,
+  assertStoppedNarration,
+} from './support/jm-010-generation-web-assertions.mts'
+import { finishWebAudit } from './support/jm-010-generation-web-audit.mts'
+import { assertAsyncPersistence } from './support/jm-010-generation-web-async-assertions.mts'
+import {
+  WEB_GEN_ASYNC_PROFILE,
+  WEB_GEN_SEGMENT_1,
+  WEB_GEN_SEGMENT_2,
+  createGenerationTaskViaApi,
+  getGenerationViaApi,
+  openGenerationTask,
+  seedGenerationWebProfiles,
+  seedGenerationWebUsage,
+  submitGenerationViaApi,
+} from './support/jm-010-generation-web-flow.mts'
+import {
+  extractTailFrameForSecondSegment,
+  openNarrationGenerationFlow,
+  refreshAsyncFirstNarrationSegment,
+  replaceSecondNarrationSegment,
+  stopNarrationGeneration,
+  submitAsyncFirstNarrationSegment,
+  submitFirstNarrationSegment,
+  submitSecondNarrationSegment,
+} from './support/jm-010-generation-web-steps.mts'
+
+let services: NarrationWebServices
+
+test.describe.configure({ mode: 'serial' })
+
+test.beforeAll(async () => {
+  services = await startNarrationWebServices({
+    screenshotDir: '.scratch/delivery/evidence/JM-010',
+    label: 'JM-010',
+    batch: 'jm010web',
+    email: 'web-jm-010-owner@example.test',
+    viewerEmail: 'web-jm-010-viewer@example.test',
+    media: true,
+    partSizeBytes: 16_384,
+  })
+  seedGenerationWebProfiles(services)
+  await seedGenerationWebUsage(services)
+})
+
+test.afterEach(() => {
+  resetSegmentReviewScenario(services)
+})
+
+test.afterAll(async () => {
+  await services?.close()
+})
+
+test('口播两段编排：首段720p、确认与尾帧、后续480p、单段替换保留旧版、停止后不再派发', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  const traffic = recordNarrationTraffic(page)
+  const taskId = await openNarrationGenerationFlow(page, services)
+  const panel = page.getByTestId('narration-generation-panel')
+  await assertInitialNarrationPanel(page, panel, services)
+  const attempt1 = await submitFirstNarrationSegment(page, services, taskId, panel)
+  await extractTailFrameForSecondSegment(page, services, taskId, panel, attempt1)
+  const attempt2 = await submitSecondNarrationSegment(page, services, taskId)
+  const attempt3 = await replaceSecondNarrationSegment(page, services, taskId, panel, attempt2)
+  await assertOldVersionPreserved(services, page, taskId, attempt2, attempt3)
+  const stop = await stopNarrationGeneration(page, services, taskId)
+  await assertStoppedNarration(page, services, taskId, panel, stop)
+  await assertSettledBudget(services, taskId, 3, 240)
+  await finishWebAudit(page, traffic, services, blocked)
+})
+
+test('异步供应商任务：提交后保留任务号与待查单，原授权查单成功并激活版本与预算结算', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  const traffic = recordNarrationTraffic(page)
+  const taskId = await createGenerationTaskViaApi(services, {
+    name: 'JM-010 异步查单',
+    profileKey: WEB_GEN_ASYNC_PROFILE,
+    segments: [
+      { text: WEB_GEN_SEGMENT_1, duration: 5 },
+      { text: WEB_GEN_SEGMENT_2, duration: 6 },
+    ],
+  })
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, taskId)
+  const pending = await submitAsyncFirstNarrationSegment(page, services, taskId)
+  const succeeded = await refreshAsyncFirstNarrationSegment(page, services, taskId, pending)
+  await assertAsyncPersistence(services, taskId, pending, succeeded)
+  await finishWebAudit(page, traffic, services, blocked)
+})
+
+test('只读成员可查看生成记录、供应商任务号与版本，但所有写控件禁用且无写请求', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  const traffic = recordNarrationTraffic(page)
+  const taskId = await createGenerationTaskViaApi(services, {
+    name: 'JM-010 只读成员查看',
+    profileKey: 'video-generation',
+    segments: [
+      { text: WEB_GEN_SEGMENT_1, duration: 5 },
+      { text: WEB_GEN_SEGMENT_2, duration: 6 },
+    ],
+  })
+  const attempt = await submitGenerationViaApi(services, taskId, 1, 'web-viewer-gen-1')
+  assert.equal(attempt.status, 'succeeded')
+  assert.equal(attempt.resolution, '720p')
+  const generation = await getGenerationViaApi(services, taskId)
+
+  await loginNarration(page, services, services.viewerEmail)
+  await openNarrationPage(page, services, false)
+  await openGenerationTask(page, services, taskId)
+  const panel = page.getByTestId('narration-generation-panel')
+  await expect(panel).toHaveAttribute('data-can-write', 'false')
+  await expect(panel).toHaveAttribute('data-task-version', String(generation.taskVersion))
+  await expect(page.getByTestId('narration-generation-readonly')).toBeVisible()
+  await expect(page.getByTestId('narration-generation-readonly')).toContainText('只读成员')
+  await expect(page.getByTestId('narration-generation-policy')).toContainText('口播首段按 720p 标准生成')
+  await expect(page.getByTestId('narration-generation-status')).toContainText(
+    `任务 v${generation.taskVersion}`,
+  )
+  await expect(page.getByTestId('narration-generation-state-1')).toHaveAttribute('data-status', 'succeeded')
+  await expect(page.getByTestId('narration-generation-provider-1')).toContainText(attempt.providerRequestId!)
+  await expect(page.getByTestId('narration-generation-version-1')).toContainText('成片版本 v1')
+  await expect(page.getByTestId('narration-generation-version-1')).toContainText(attempt.versionId!)
+  await expect(page.getByTestId('narration-generation-artifact-1')).toHaveAttribute('data-width', '720')
+  await expect(page.getByTestId('narration-generation-artifact-1')).toHaveAttribute('data-height', '1280')
+  await expect(page.getByTestId('narration-generation-reload')).toBeEnabled()
+  await expect(page.getByTestId('narration-generation-stop')).toBeDisabled()
+  await expect(page.getByTestId('narration-generation-stop-reason')).toBeDisabled()
+  await expect(page.getByTestId('narration-generation-replace-1')).toBeDisabled()
+  await expect(page.getByTestId('narration-generation-submit-2')).toBeDisabled()
+  await expect(page.getByTestId('narration-generation-refresh-1')).toHaveCount(0)
+  const writes = traffic.requests.filter(
+    (request) => request.url.includes('/api/workbench/') && request.method !== 'GET',
+  )
+  expect(writes).toEqual([])
+  await services.screenshot(page, '09-viewer-readonly.png')
+  await finishWebAudit(page, traffic, services, blocked)
+})
