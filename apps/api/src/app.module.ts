@@ -41,7 +41,12 @@ import { BookController } from './book-http.controller.js'
 import { BookService } from './book-http.service.js'
 import { CanvasController } from './canvas-http.controller.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
+import { CanvasAssistantController } from './canvas-assistant-http.controller.js'
+import { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
+import { CanvasAssistantService } from './canvas-assistant-http.service.js'
 import { CanvasService } from './canvas-http.service.js'
+import { McpCanvasController } from './mcp-canvas.controller.js'
+import { McpCanvasService } from './mcp-canvas.service.js'
 import { PromptController } from './prompt-http.controller.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
 import { PromptService } from './prompt-http.service.js'
@@ -132,6 +137,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TemplateController,
     CanvasController,
     DepthController,
+    CanvasAssistantController,
+    McpCanvasController,
     PromptController,
     BookController,
     ImportsController,
@@ -173,9 +180,12 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     TemplateDatabaseService,
     TemplateService,
     CanvasDatabaseService,
+    CanvasAssistantDatabaseService,
+    CanvasAssistantService,
     CanvasService,
     DepthDatabaseService,
     DepthService,
+    McpCanvasService,
     PromptDatabaseService,
     PromptService,
     BookDatabaseService,

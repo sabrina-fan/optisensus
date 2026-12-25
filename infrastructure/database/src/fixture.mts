@@ -2,6 +2,7 @@ import type { RuntimeDatabase } from './prisma.mts'
 import { seedSyntheticRows } from './fixture-seeder.mts'
 import { templateFixtureRows } from './fixture-templates.mts'
 import { canvasFixtureRows } from './fixture-canvas.mts'
+import { canvasAssistantBatchRows, canvasAssistantFixtureRows } from './fixture-canvas-assistant.mts'
 import { bookFixtureRows } from './fixture-books.mts'
 import { importsFixtureRows } from './fixture-imports.mts'
 import { deliveryFixtureRows } from './fixture-deliveries.mts'
@@ -36,6 +37,7 @@ import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof canvasFixtureRows> &
+  ReturnType<typeof canvasAssistantFixtureRows> &
   ReturnType<typeof bookFixtureRows> &
   ReturnType<typeof importsFixtureRows> &
   ReturnType<typeof deliveryFixtureRows> &
@@ -278,6 +280,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     holdOutbox: [seedHoldOutbox(seed)],
     ...templateFixtureRows(seed),
     ...canvasFixtureRows(seed),
+    ...canvasAssistantFixtureRows(seed),
     ...bookFixtureRows(seed),
     ...importsFixtureRows(seed),
     ...deliveryFixtureRows(seed),
@@ -335,6 +338,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.templates': batch.business.templates,
     'business.template_versions': batch.business.templateVersions,
     'business.canvas_projects': batch.business.canvasProjects,
+    ...canvasAssistantBatchRows(batch.business),
     'business.books': batch.business.books,
     'business.book_pages': batch.business.bookPages,
     'business.book_page_images': batch.business.bookPageImages,

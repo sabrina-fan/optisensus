@@ -7,6 +7,7 @@ const MAX_REQUEST_BYTES = 92 * 1024 * 1024
 const MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
 const MAX_ARCHIVE_RESPONSE_BYTES = 64 * 1024 * 1024 + 64 * 1024
 const DEFAULT_STANDARD_TIMEOUT_MS = 15_000
+const DEFAULT_ASSISTANT_RUN_TIMEOUT_MS = 60_000
 const DEFAULT_ARCHIVE_TIMEOUT_MS = 120_000
 const DEFAULT_FRAME_TIMEOUT_MS = 60_000
 const ALLOWED_METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const
@@ -67,13 +68,49 @@ function validFrameSegments(decoded: readonly string[]): boolean {
   )
 }
 
-function validateSegments(decoded: readonly string[]): boolean {
-  if (decoded.length < 2 || decoded.length > 5) return false
-  if (decoded[1] !== 'canvases') return false
+const reservedCanvasIds = new Set(['archive', 'import', 'export'])
+const assistantListActions = new Set(['grants', 'run', 'changes', 'audit'])
+const assistantChangeVerbs = new Set(['confirm', 'undo', 'reject'])
+
+function validAssistantList(decoded: readonly string[]): boolean {
+  return assistantListActions.has(decoded[4] ?? '')
+}
+
+function validAssistantChange(decoded: readonly string[]): boolean {
+  return decoded[4] === 'changes' && decoded[5] !== undefined
+}
+
+function validAssistantCommand(decoded: readonly string[]): boolean {
+  if (decoded[5] === undefined) return false
+  if (decoded[4] === 'grants') return decoded[6] === 'revoke'
+  return decoded[4] === 'changes' && assistantChangeVerbs.has(decoded[6] ?? '')
+}
+
+const assistantMatchers = new Map<number, (decoded: readonly string[]) => boolean>([
+  [5, validAssistantList],
+  [6, validAssistantChange],
+  [7, validAssistantCommand],
+])
+
+function validAssistantSegments(decoded: readonly string[]): boolean {
+  if (reservedCanvasIds.has(decoded[2] ?? '')) return false
+  const matcher = assistantMatchers.get(decoded.length)
+  return matcher ? matcher(decoded) : false
+}
+
+function validStandardSegments(decoded: readonly string[]): boolean {
+  if (decoded.length > 5) return false
   if (decoded.length === 5) return validFrameSegments(decoded)
-  if (decoded.length === 3 && decoded[2] === 'archive') return false
-  if (decoded.length !== 4) return true
-  return validFourthSegment(decoded[2] ?? '', decoded[3] ?? '')
+  if (decoded.length === 3) return decoded[2] !== 'archive'
+  if (decoded.length === 4) return validFourthSegment(decoded[2] ?? '', decoded[3] ?? '')
+  return true
+}
+
+function validateSegments(decoded: readonly string[]): boolean {
+  if (decoded.length < 2 || decoded.length > 7) return false
+  if (decoded[1] !== 'canvases') return false
+  if (decoded[3] === 'assistant') return validAssistantSegments(decoded)
+  return validStandardSegments(decoded)
 }
 
 function decodeSegments(rawSegments: readonly string[]): string[] | undefined {
@@ -91,7 +128,7 @@ function parseCanvasSegments(pathname: string): string[] | undefined {
   const tail = pathname.slice(PREFIX.length)
   if (!tail.startsWith('/')) return undefined
   const rawSegments = tail.slice(1).split('/')
-  if (rawSegments.length < 2 || rawSegments.length > 5) return undefined
+  if (rawSegments.length < 2 || rawSegments.length > 7) return undefined
   const decoded = decodeSegments(rawSegments)
   if (decoded === undefined || !validateSegments(decoded)) return undefined
   return decoded
@@ -124,6 +161,9 @@ function timeoutFor(segments: readonly string[]): number {
   const previous = segments[segments.length - 2]
   if (segments.length === 5 && segments[3] === 'media' && segments[4] === 'frame') {
     return DEFAULT_FRAME_TIMEOUT_MS
+  }
+  if (segments[3] === 'assistant' && segments[4] === 'run') {
+    return DEFAULT_ASSISTANT_RUN_TIMEOUT_MS
   }
   if (last === 'archive' || (last === 'import' && previous === 'archive')) {
     return DEFAULT_ARCHIVE_TIMEOUT_MS

@@ -1,22 +1,16 @@
-import type { SimModeOutcome, SimModeStatus, SimUsage } from './mp-005-simulator-types.mts'
+import type { SimModeOutcome, SimUsage } from './mp-005-simulator-types.mts'
 import { invalidRequest, isRecord } from './mp-005-simulator-shared.mts'
 import { depthOutcome, validateDepthShape } from './mp-005-simulator-depth.mts'
 import { generationOutcome, validateGenerationShape } from './mp-005-simulator-generation.mts'
-
-type RawToolCall = Record<string, unknown>
+import { outcome } from './mp-005-simulator-outcome.mts'
+import { matchesSchema, parseJsonText } from './mp-005-simulator-schema.mts'
+import { toolOutcome } from './mp-005-simulator-tools.mts'
 
 const STRUCTURED_USAGE: SimUsage = {
   inputTokens: 13,
   outputTokens: 5,
   totalTokens: 18,
   providerFeeMicros: 23,
-}
-
-const TOOLS_USAGE: SimUsage = {
-  inputTokens: 17,
-  outputTokens: 6,
-  totalTokens: 23,
-  providerFeeMicros: 31,
 }
 
 const OCR_USAGE: SimUsage = {
@@ -113,96 +107,6 @@ export function validateInvocationModes(input: Record<string, unknown>, streamin
   validateModeCombination(input, stream)
 }
 
-function schemaProperties(schema: Record<string, unknown>): Record<string, unknown> {
-  return isRecord(schema.properties) ? schema.properties : {}
-}
-
-function matchesRequired(schema: Record<string, unknown>, value: Record<string, unknown>): boolean {
-  if (!Array.isArray(schema.required)) return true
-  for (const key of schema.required) {
-    if (typeof key === 'string' && !Object.hasOwn(value, key)) return false
-  }
-  return true
-}
-
-function matchesAdditional(schema: Record<string, unknown>, value: Record<string, unknown>): boolean {
-  if (schema.additionalProperties !== false) return true
-  const properties = schemaProperties(schema)
-  return Object.keys(value).every((key) => Object.hasOwn(properties, key))
-}
-
-function matchesProperties(schema: Record<string, unknown>, value: Record<string, unknown>): boolean {
-  const properties = schemaProperties(schema)
-  return Object.entries(value).every(
-    ([key, item]) => !Object.hasOwn(properties, key) || matchesSchema(properties[key], item),
-  )
-}
-
-function matchesObject(schema: Record<string, unknown>, value: unknown): boolean {
-  if (!isRecord(value)) return false
-  return (
-    matchesRequired(schema, value) && matchesAdditional(schema, value) && matchesProperties(schema, value)
-  )
-}
-
-function matchesArray(schema: Record<string, unknown>, value: unknown): boolean {
-  if (!Array.isArray(value)) return false
-  if (typeof schema.minItems === 'number' && value.length < schema.minItems) return false
-  return schema.items === undefined || value.every((item) => matchesSchema(schema.items, item))
-}
-
-function matchesStringSchema(schema: Record<string, unknown>, value: unknown): boolean {
-  if (typeof value !== 'string') return false
-  if (typeof schema.minLength === 'number' && value.length < schema.minLength) return false
-  return typeof schema.maxLength !== 'number' || value.length <= schema.maxLength
-}
-
-function matchesNumberType(type: unknown, value: unknown): boolean {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return false
-  return type !== 'integer' || Number.isSafeInteger(value)
-}
-
-function matchesPrimitiveType(type: unknown, value: unknown): boolean {
-  if (type === 'integer' || type === 'number') return matchesNumberType(type, value)
-  if (type === 'boolean') return typeof value === 'boolean'
-  if (type === 'null') return value === null
-  return true
-}
-
-function matchesEnum(schema: Record<string, unknown>, value: unknown): boolean {
-  return !Array.isArray(schema.enum) || schema.enum.includes(value)
-}
-
-function matchesNumberConstraints(schema: Record<string, unknown>, value: number): boolean {
-  if (typeof schema.minimum === 'number' && value < schema.minimum) return false
-  if (typeof schema.maximum === 'number' && value > schema.maximum) return false
-  return matchesEnum(schema, value)
-}
-
-function matchesPrimitive(schema: Record<string, unknown>, value: unknown): boolean {
-  if (!matchesPrimitiveType(schema.type, value)) return false
-  if (typeof value === 'number') return matchesNumberConstraints(schema, value)
-  return matchesEnum(schema, value)
-}
-
-function matchesSchema(schema: unknown, value: unknown): boolean {
-  if (!isRecord(schema)) return true
-  if (schema.type === 'object') return matchesObject(schema, value)
-  if (schema.type === 'array') return matchesArray(schema, value)
-  if (schema.type === 'string') return matchesStringSchema(schema, value)
-  return matchesPrimitive(schema, value)
-}
-
-function outcome(
-  status: SimModeStatus,
-  output: unknown,
-  usage: SimUsage | null,
-  error: SimModeOutcome['error'] = null,
-  stream: SimModeOutcome['stream'] = null,
-): SimModeOutcome {
-  return { status, output, usage, error, stream }
-}
-
 function invalidStructuredText(format: Record<string, unknown>): string {
   if (format.type === 'json_schema') return JSON.stringify({ title: '', items: [] })
   return JSON.stringify(['not-object'])
@@ -233,14 +137,6 @@ function structuredText(modelId: string, format: Record<string, unknown>): strin
   return JSON.stringify({ title: '合成标题', items: [1, 2] })
 }
 
-function parseJsonText(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 function validStructured(parsed: unknown, format: Record<string, unknown>): boolean {
   if (parsed === undefined) return false
   if (format.type === 'json_object') return isRecord(parsed)
@@ -259,48 +155,6 @@ function formatOutcome(modelId: string, input: Record<string, unknown>): SimMode
     })
   }
   return outcome('succeeded', { text, structured: parsed }, STRUCTURED_USAGE)
-}
-
-function normalizeToolCall(
-  raw: RawToolCall,
-  tools: readonly Record<string, unknown>[],
-): Record<string, unknown> | undefined {
-  const tool = tools.find((item) => item.name === raw.name)
-  if (!tool) return undefined
-  const parsed = typeof raw.arguments === 'string' ? parseJsonText(raw.arguments) : raw.arguments
-  if (!isRecord(parsed)) return undefined
-  if (!matchesSchema(tool.parameters, parsed)) return undefined
-  return { id: 'call-1', name: raw.name, arguments: parsed }
-}
-
-function toolCallFor(modelId: string, firstName: string): RawToolCall {
-  if (modelId.includes('tools-undeclared')) {
-    return { id: 'call-1', name: 'unknown_tool', arguments: { title: '合成标题', count: 2 } }
-  }
-  if (modelId.includes('tools-badjson')) {
-    return { id: 'call-1', name: firstName, arguments: 'not-json' }
-  }
-  if (modelId.includes('tools-invalid')) {
-    return { id: 'call-1', name: firstName, arguments: { title: '', count: 'two' } }
-  }
-  return {
-    id: 'call-1',
-    name: firstName,
-    arguments: JSON.stringify({ title: '合成标题', count: 2 }),
-  }
-}
-
-function toolOutcome(modelId: string, input: Record<string, unknown>): SimModeOutcome {
-  const tools = Array.isArray(input.tools) ? input.tools.filter(isRecord) : []
-  const firstName = typeof tools[0]?.name === 'string' ? tools[0].name : ''
-  const normalized = normalizeToolCall(toolCallFor(modelId, firstName), tools)
-  if (normalized === undefined) {
-    return outcome('failed', { text: '调用工具', toolCalls: [] }, TOOLS_USAGE, {
-      code: 'MODEL_TOOL_ARGUMENTS_INVALID',
-      retryable: false,
-    })
-  }
-  return outcome('succeeded', { text: '调用工具', toolCalls: [normalized] }, TOOLS_USAGE)
 }
 
 function originValid(x: number, y: number): boolean {

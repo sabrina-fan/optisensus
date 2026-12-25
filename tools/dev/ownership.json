@@ -283,6 +283,27 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "canvas_assistant_grants",
+      "model": "canvasAssistantGrant",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_assistant_changes",
+      "model": "canvasAssistantChange",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_assistant_audit",
+      "model": "canvasAssistantAudit",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "prompt_categories",
       "model": "promptCategory",
       "role": "canvas_app"
@@ -637,7 +658,8 @@
       "apps/api/src/prompt-store-entries.ts",
       "apps/api/src/prompt-store-references.ts",
       "apps/api/src/prompt-store-sync.ts",
-      "apps/api/src/depth-store.ts"
+      "apps/api/src/depth-store.ts",
+      "apps/api/src/canvas-assistant-store/"
     ],
     "platform/books": [
       "apps/api/src/book-store.ts"
@@ -695,7 +717,8 @@
       "infrastructure/database/src/fixture-sound.mts",
       "infrastructure/database/src/fixture-reference.mts",
       "infrastructure/database/src/fixture-script-pairing.mts",
-      "infrastructure/database/src/fixture-manuscript.mts"
+      "infrastructure/database/src/fixture-manuscript.mts",
+      "infrastructure/database/src/fixture-canvas-assistant.mts"
     ],
     "test": [
       "infrastructure/database/support/",

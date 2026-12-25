@@ -1,5 +1,6 @@
 import type { OwnedTable } from './role-types.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
+import { CANVAS_OWNERSHIP } from './canvas-ownership.mts'
 import { SOUND_OWNERSHIP } from './sound-ownership.mts'
 import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
@@ -286,14 +287,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'templateVersion',
     role: 'templates_app',
   },
-  {
-    owner: 'platform/canvas',
-    schema: 'business',
-    table: 'canvas_projects',
-    model: 'CanvasProject',
-    delegate: 'canvasProject',
-    role: 'canvas_app',
-  },
+  ...CANVAS_OWNERSHIP,
   {
     owner: 'platform/canvas',
     schema: 'business',

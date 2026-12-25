@@ -235,6 +235,77 @@ model CanvasProject {
   @@schema("business")
 }
 
+model CanvasAssistantGrant {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  userId         String    @map("user_id")
+  canvasId       String    @map("canvas_id")
+  tokenHash      String    @unique @map("token_hash")
+  allowedTools   Json      @map("allowed_tools")
+  allowedNodeIds Json      @map("allowed_node_ids")
+  status         String    @default("active")
+  revision       Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, canvasId, userId])
+  @@index([canvasId, userId, status])
+  @@map("canvas_assistant_grants")
+  @@schema("business")
+}
+
+model CanvasAssistantChange {
+  id             String    @id
+  workspaceId    String    @map("workspace_id")
+  ownerNamespace String    @map("owner_namespace")
+  workbench      String
+  userId         String    @map("user_id")
+  canvasId       String    @map("canvas_id")
+  grantId        String    @map("grant_id")
+  baseVersion    Int       @map("base_version")
+  status         String    @default("pending")
+  summary        String
+  operations     Json
+  beforeDocument Json      @map("before_document")
+  afterDocument  Json      @map("after_document")
+  appliedVersion Int?      @map("applied_version")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  confirmedAt    DateTime? @map("confirmed_at")
+  undoneAt       DateTime? @map("undone_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, canvasId, userId, createdAt])
+  @@index([canvasId, userId, status])
+  @@map("canvas_assistant_changes")
+  @@schema("business")
+}
+
+model CanvasAssistantAudit {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  userId         String   @map("user_id")
+  canvasId       String   @map("canvas_id")
+  grantId        String?  @map("grant_id")
+  changeId       String?  @map("change_id")
+  action         String
+  outcome        String
+  toolName       String?  @map("tool_name")
+  reason         String?
+  details        Json
+  traceId        String?  @map("trace_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, canvasId, userId, createdAt])
+  @@index([canvasId, userId, action])
+  @@map("canvas_assistant_audit")
+  @@schema("business")
+}
+
 model Book {
   id                  String   @id
   workspaceId         String   @map("workspace_id")

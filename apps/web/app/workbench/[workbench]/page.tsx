@@ -233,6 +233,15 @@ function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
         >
           模型配置
         </a>
+        {detail.workbench === 'ic' ? (
+          <a
+            className="os-button os-button--ghost"
+            href={`/ic-010/assistant-lab?workspaceId=${query}`}
+            data-testid="detail-assistant-lab-link"
+          >
+            画布助手
+          </a>
+        ) : null}
         <a className="os-button os-button--ghost back-link" href="/workbench" data-testid="back-to-overview">
           返回总览
         </a>
