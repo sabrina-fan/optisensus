@@ -16,6 +16,10 @@
 
 **写入文件**　Optisensus/.scratch/delivery/issues/QA-RUNTIME.md、Optisensus/.scratch/delivery/evidence/QA-RUNTIME.md、Optisensus/.scratch/delivery/evidence/qa-runtime
 
+**检查点**　核心
+
+**核心证据**　evidence/QA-RUNTIME.md
+
 **原任务归属**　QA-RUNTIME、QA-RENDER
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)

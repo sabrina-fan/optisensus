@@ -114,6 +114,6 @@
 | QA-APP、QA-ACCESS | [QA-APP](issues/QA-APP.md) | 【三个工作台】应用与工作台隔离 | CY-006、ENG-ENV、IC-006、JM-010 | 无 |
 | QA-JM | [QA-JM](issues/QA-JM.md) | 【即梦自动生成工作台】16 项独立验收 | ENG-ENV、JM-011、JM-015、JM-016 | 无 |
 | QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
-| QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME | 无 |
+| QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC、QA-JM | 无 |
 | QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | 无 |

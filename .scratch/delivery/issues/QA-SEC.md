@@ -2,7 +2,7 @@
 
 **What to build:** 按锁定的两仓版本核对下列行为，复用同版本的实测记录，列出缺口与复测结论。
 
-**Blocked by:** ENG-EVAL、QA-APP、QA-RUNTIME
+**Blocked by:** ENG-EVAL、QA-APP、QA-RUNTIME@核心
 
 **Status:** ready-for-agent
 
