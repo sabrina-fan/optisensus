@@ -11,6 +11,7 @@ import { completeExecution, failRecord } from './frame-studio-platform-execution
 import { dispatch } from './frame-studio-platform-http.mts'
 import { sendProblem } from './frame-studio-platform-http-utils.mts'
 import type {
+  ExecutionRecord,
   FrameStudioPlatform,
   PlatformConfig,
   PlatformState,
@@ -30,6 +31,7 @@ type PlatformOptions = {
   readonly partSizeBytes?: number
   readonly readGrantTtlSeconds?: number
   readonly resolveUploadSource?: (info: UploadSourceInfo) => string | undefined
+  readonly outputViaWriteGrant?: boolean
 }
 
 function platformStateOf(
@@ -48,6 +50,7 @@ function platformStateOf(
     probeMutation: undefined,
     resolveUploadSource: options.resolveUploadSource,
     outputMutation: 'none',
+    outputViaWriteGrant: options.outputViaWriteGrant === true,
     executionFaults: [],
     executionDelayMs: 0,
     cancelHold: false,
@@ -88,6 +91,15 @@ function finishCancellation(state: PlatformState, executionId: string): boolean 
   return true
 }
 
+function updateExecution(
+  state: PlatformState,
+  executionId: string,
+  update: (execution: ExecutionRecord) => void,
+): void {
+  const execution = state.executions.get(executionId)
+  if (execution !== undefined) update(execution)
+}
+
 function createPlatformApi(
   state: PlatformState,
   url: string,
@@ -112,6 +124,9 @@ function createPlatformApi(
     setOutputMutation(value) {
       state.outputMutation = value
     },
+    setOutputViaWriteGrant(value) {
+      state.outputViaWriteGrant = value
+    },
     queueExecutionFault(fault) {
       state.executionFaults.push(fault)
     },
@@ -128,16 +143,13 @@ function createPlatformApi(
       return finishCancellation(state, executionId)
     },
     appendEvent(executionId, type, payload) {
-      const execution = state.executions.get(executionId)
-      if (execution !== undefined) appendEvent(execution, type, payload)
+      updateExecution(state, executionId, (execution) => appendEvent(execution, type, payload))
     },
     completeWithOutput(executionId, output) {
-      const execution = state.executions.get(executionId)
-      if (execution !== undefined) void completeExecution(state, execution, output)
+      updateExecution(state, executionId, (execution) => void completeExecution(state, execution, output))
     },
     failExecution(executionId, code, retryable = false) {
-      const execution = state.executions.get(executionId)
-      if (execution !== undefined) failRecord(state, execution, code, retryable)
+      updateExecution(state, executionId, (execution) => failRecord(state, execution, code, retryable))
     },
     async close() {
       server.closeAllConnections()

@@ -161,12 +161,13 @@ test('任务队列与业务表不保存授权链接，中台请求仅在派发�
   assert.ok(submitted, '中台派发请求应临时携带授权链接')
 })
 
+function isHttpsUrl(value: unknown): boolean {
+  return typeof value === 'string' && value.startsWith('https://')
+}
+
 function hasTemporaryGrants(body: unknown): boolean {
   if (typeof body !== 'object' || body === null) return false
   const transfer = (body as { transfer?: { readGrants?: { url?: string }[]; writeGrant?: { url?: string } } })
     .transfer
-  return (
-    transfer?.readGrants?.[0]?.url?.startsWith('https://media-grants.optisensus.invalid/') === true &&
-    transfer.writeGrant?.url?.startsWith('https://media-grants.optisensus.invalid/') === true
-  )
+  return isHttpsUrl(transfer?.readGrants?.[0]?.url) && isHttpsUrl(transfer?.writeGrant?.url)
 }

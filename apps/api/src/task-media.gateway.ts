@@ -1,3 +1,5 @@
+import { AccessError } from './access-policy.js'
+import { issuePlatformWriteGrant } from './asset-preview-write-platform.js'
 import { IdentityConfigError } from './identity-config.js'
 import type { IdentityService } from './identity.service.js'
 import {
@@ -20,128 +22,28 @@ import {
   type MediaCaller,
 } from './mp-003-client-support.js'
 import { PlatformMediaClient } from './mp-003-client.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
 import type { ObservabilityRecorder } from './observability-recorder.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 import { taskRequestOf, type TaskRequest } from './task-policy.js'
 import type { TaskRecord } from './task-records.js'
+import {
+  classifyCancel,
+  classifyEvents,
+  classifyGet,
+  classifyLookup,
+  classifyRenew,
+  classifySubmit,
+  classifyUsage,
+  errorCodeOf,
+  errorObservation,
+  type Observation,
+} from './task-media-observation.js'
 
-const GRANT_HOST = 'https://media-grants.optisensus.invalid'
-
-type Observation = {
-  readonly outcome: 'ok' | 'error'
-  readonly errorCode?: string
-  readonly resultSummary?: Record<string, unknown>
-}
-
-function errorCodeOf(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code
-  return typeof code === 'string' && /^[A-Z0-9_.-]{1,80}$/u.test(code) ? code : 'CLIENT_ERROR'
-}
-
-function errorObservation(code: string, summary: Record<string, unknown> = {}): Observation {
-  return { outcome: 'error', errorCode: code, resultSummary: summary }
-}
-
-function outputSummary(output: unknown): Record<string, unknown> {
-  if (typeof output !== 'object' || output === null || Array.isArray(output)) return {}
-  const record = output as Record<string, unknown>
-  const summary: Record<string, unknown> = {}
-  for (const key of ['contentType', 'sha256', 'byteSize', 'width', 'height']) {
-    const value = record[key]
-    if (typeof value === 'string' || typeof value === 'number') summary[key] = value
-  }
-  return summary
-}
-
-function classifySubmit(outcome: SubmitOutcome): Observation {
-  if (outcome.kind === 'accepted') {
-    return { outcome: 'ok', resultSummary: { executionId: outcome.executionId, status: 'accepted' } }
-  }
-  if (outcome.kind === 'conflict') {
-    return errorObservation(outcome.code, { status: 'conflict' })
-  }
-  if (outcome.kind === 'rate_limited') {
-    return errorObservation('RATE_LIMITED', { status: 'rate_limited', httpStatus: 429 })
-  }
-  if (outcome.kind === 'rejected') {
-    return errorObservation(outcome.code, { status: 'rejected', httpStatus: outcome.status })
-  }
-  return errorObservation('SUBMIT_AMBIGUOUS', { status: outcome.reason })
-}
-
-function classifyLookup(outcome: LookupOutcome): Observation {
-  if (outcome.kind === 'found') {
-    return {
-      outcome: 'ok',
-      resultSummary: {
-        executionId: outcome.execution.executionId,
-        status: outcome.execution.status,
-        progress: outcome.execution.progress,
-        usageId: outcome.execution.usageId,
-      },
-    }
-  }
-  if (outcome.kind === 'authoritative-not-accepted') {
-    return { outcome: 'ok', resultSummary: { status: 'not_accepted', httpStatus: outcome.status } }
-  }
-  if (outcome.kind === 'not-found') {
-    return errorObservation('LOOKUP_NOT_FOUND', { status: 'not_found', httpStatus: outcome.status })
-  }
-  if (outcome.kind === 'unknown') return errorObservation('LOOKUP_UNAVAILABLE', { status: 'unknown' })
-  return errorObservation('LOOKUP_INVALID', { status: 'invalid' })
-}
-
-function classifyGet(outcome: GetOutcome): Observation {
-  if (outcome.kind === 'found') {
-    const execution = outcome.execution
-    return {
-      outcome: 'ok',
-      resultSummary: {
-        executionId: execution.executionId,
-        status: execution.status,
-        progress: execution.progress,
-        usageId: execution.usageId,
-        ...outputSummary(execution.output),
-      },
-    }
-  }
-  if (outcome.kind === 'not_found') {
-    return errorObservation('EXECUTION_NOT_FOUND', { status: 'not_found', httpStatus: 404 })
-  }
-  return errorObservation(outcome.code, {
-    status: 'error',
-    ...(outcome.status === null ? {} : { httpStatus: outcome.status }),
-  })
-}
-
-function classifyCancel(outcome: CancelOutcome): Observation {
-  if (outcome.kind === 'accepted' || outcome.kind === 'not_found') {
-    return { outcome: 'ok', resultSummary: { status: outcome.kind } }
-  }
-  return errorObservation(outcome.code, { status: 'error' })
-}
-
-function classifyEvents(outcome: EventsOutcome): Observation {
-  if (outcome.kind === 'events') {
-    return { outcome: 'ok', resultSummary: { status: 'events', count: outcome.events.length } }
-  }
-  return errorObservation(outcome.code, { status: 'error' })
-}
-
-function classifyRenew(outcome: RenewOutcome): Observation {
-  if (outcome.kind === 'renewed') return { outcome: 'ok', resultSummary: { status: 'renewed' } }
-  return errorObservation(outcome.code, { status: 'error' })
-}
-
-function classifyUsage(outcome: UsageOutcome): Observation {
-  if (outcome.kind === 'found') {
-    return {
-      outcome: 'ok',
-      resultSummary: { usageId: outcome.usage.usageId, status: outcome.usage.state },
-    }
-  }
-  return errorObservation(outcome.code, { status: 'error' })
+type FrameGrants = {
+  readonly readGrant: FrameRequestV2['transfer']['readGrants'][number]
+  readonly writeGrant: FrameRequestV2['transfer']['writeGrant']
 }
 
 export class TaskMediaGateway {
@@ -196,34 +98,101 @@ export class TaskMediaGateway {
     return taskRequestOf(task.requestJson)
   }
 
-  private frameRequest(task: TaskRecord, attemptNumber: number, expiresAt: Date): FrameRequestV2 {
+  private assetsClient(): PlatformAssetsClient {
+    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
+
+  private async frameGrants(task: TaskRecord): Promise<FrameGrants> {
     const request = this.requestOf(task)
-    const context = this.contextOf(task, task.traceId)
+    const caller = { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId }
+    const platform = this.assetsClient()
+    const read = await platform.issueReadGrant(caller, task.sourceVersionId, 'transfer')
+    if (
+      read.versionId !== task.sourceVersionId ||
+      read.method !== 'GET' ||
+      read.url.length === 0 ||
+      read.expiresAt.length === 0
+    ) {
+      throw new AccessError(
+        'PLATFORM_RESPONSE_INVALID',
+        '中台响应异常，请稍后重试',
+        502,
+        'frame_read_grant_invalid',
+      )
+    }
+    const write = await issuePlatformWriteGrant(platform, caller, {
+      contentType: request.write.contentType,
+      maxBytes: request.write.maxBytes,
+      retentionClass: 'result',
+    })
+    if (
+      write.method !== 'PUT' ||
+      write.url.length === 0 ||
+      write.expiresAt.length === 0 ||
+      write.maxBytes !== request.write.maxBytes ||
+      write.contentType.trim().toLowerCase() !== request.write.contentType
+    ) {
+      throw new AccessError(
+        'PLATFORM_RESPONSE_INVALID',
+        '中台响应异常，请稍后重试',
+        502,
+        'frame_write_grant_invalid',
+      )
+    }
+    return {
+      readGrant: {
+        role: 'source',
+        url: read.url,
+        expiresAt: read.expiresAt,
+        sha256: task.sourceSha256,
+        byteSize: task.sourceByteSize,
+        objectVersion: task.sourceObjectVersion,
+      },
+      writeGrant: {
+        url: write.url,
+        expiresAt: write.expiresAt,
+        maxBytes: write.maxBytes,
+        contentType: request.write.contentType,
+      },
+    }
+  }
+
+  private async platformSelection(
+    task: TaskRecord,
+    source: FrameGrants['readGrant'],
+  ): Promise<TaskRequest['selection']> {
+    const selection = this.requestOf(task).selection
+    if (selection.strategy !== 'timestamp') return selection
+    const outcome = await this.probeSource({
+      ownerNamespace: task.ownerNamespace,
+      userId: task.createdByUserId,
+      traceId: task.traceId,
+      assetVersionId: task.sourceVersionId,
+      source,
+    })
+    if (outcome.kind !== 'found' || outcome.value.firstPts <= 0) return selection
+    const pts = selection.point.pts - outcome.value.firstPts
+    if (pts < 0) return selection
+    return { ...selection, point: { ...selection.point, pts } }
+  }
+
+  private frameRequest(
+    task: TaskRecord,
+    grants: FrameGrants,
+    selection: TaskRequest['selection'],
+  ): FrameRequestV2 {
+    const request = this.requestOf(task)
     return {
       contractVersion: MP003_CONTRACT.version,
       operation: 'media.frame',
-      context,
+      context: this.contextOf(task, task.traceId),
       idempotencyKey: task.intentKey,
       assetVersionId: task.sourceVersionId,
       transfer: {
-        readGrants: [
-          {
-            role: 'source',
-            url: `${GRANT_HOST}/source/${encodeURIComponent(task.sourceVersionId)}?task=${encodeURIComponent(task.id)}`,
-            expiresAt: expiresAt.toISOString(),
-            sha256: task.sourceSha256,
-            byteSize: task.sourceByteSize,
-            objectVersion: task.sourceObjectVersion,
-          },
-        ],
-        writeGrant: {
-          url: `${GRANT_HOST}/output/${encodeURIComponent(task.id)}/${attemptNumber}`,
-          expiresAt: expiresAt.toISOString(),
-          maxBytes: request.write.maxBytes,
-          contentType: request.write.contentType,
-        },
+        readGrants: [grants.readGrant],
+        writeGrant: grants.writeGrant,
       },
-      selection: request.selection,
+      selection,
       output: request.output,
     }
   }
@@ -312,7 +281,7 @@ export class TaskMediaGateway {
     })
   }
 
-  async submit(task: TaskRecord, attemptNumber: number, now: Date): Promise<SubmitOutcome> {
+  async submit(task: TaskRecord, _attemptNumber: number, now: Date): Promise<SubmitOutcome> {
     return this.observeExternal(
       task,
       'platform.submit',
@@ -322,7 +291,22 @@ export class TaskMediaGateway {
             task.authorizationState === 'revoked' ? 'AUTHORIZATION_REVOKED' : 'AUTHORIZATION_EXPIRED'
           return { kind: 'rejected', status: 400, code, retryable: false } as SubmitOutcome
         }
-        return this.client(task).submit(this.frameRequest(task, attemptNumber, task.authorizationExpiresAt))
+        try {
+          const grants = await this.frameGrants(task)
+          const selection = await this.platformSelection(task, grants.readGrant)
+          return await this.client(task).submit(this.frameRequest(task, grants, selection))
+        } catch (error) {
+          if (!(error instanceof AccessError)) throw error
+          if (error.status >= 500) {
+            return { kind: 'ambiguous', reason: 'unavailable' } as SubmitOutcome
+          }
+          return {
+            kind: 'rejected',
+            status: error.status,
+            code: error.code,
+            retryable: false,
+          } as SubmitOutcome
+        }
       },
       classifySubmit,
     )
@@ -381,7 +365,7 @@ export class TaskMediaGateway {
     )
   }
 
-  async renew(task: TaskRecord, expiresAt: Date, attemptNumber: number): Promise<RenewOutcome> {
+  async renew(task: TaskRecord, _expiresAt: Date, _attemptNumber: number): Promise<RenewOutcome> {
     return this.observeExternal(
       task,
       'platform.renew',
@@ -389,13 +373,24 @@ export class TaskMediaGateway {
         if (task.executionId === null) {
           return { kind: 'error', status: 404, code: 'NOT_FOUND', retryable: false } as RenewOutcome
         }
-        const request = this.frameRequest(task, attemptNumber, expiresAt)
-        return this.client(task).renewExecution(
-          task.executionId,
-          { context: request.context, transfer: request.transfer },
-          this.callerOf(task),
-          this.tenantId(),
-        )
+        try {
+          const grants = await this.frameGrants(task)
+          const request = this.frameRequest(task, grants, this.requestOf(task).selection)
+          return await this.client(task).renewExecution(
+            task.executionId,
+            { context: request.context, transfer: request.transfer },
+            this.callerOf(task),
+            this.tenantId(),
+          )
+        } catch (error) {
+          if (!(error instanceof AccessError)) throw error
+          return {
+            kind: 'error',
+            status: error.status,
+            code: error.code,
+            retryable: error.status === 503,
+          } as RenewOutcome
+        }
       },
       classifyRenew,
     )

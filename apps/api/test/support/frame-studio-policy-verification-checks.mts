@@ -145,7 +145,7 @@ function assertOutputBoundaryHelpers(): void {
     timeBaseDenominator: 300000,
   })
   assert.equal(parseOutputMediaTime({ pts: -1, timeBaseNumerator: 1, timeBaseDenominator: 1 }), undefined)
-  assert.deepEqual(expectedScreenshotForProbe({ width: 1920, height: 1080, rotation: 90 }), {
+  assert.deepEqual(expectedScreenshotForProbe({ width: 1080, height: 1920, rotation: 90 }), {
     width: 720,
     height: 1280,
   })

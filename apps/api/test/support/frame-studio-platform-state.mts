@@ -146,6 +146,7 @@ export type FrameStudioPlatform = {
   clearSource(versionId: string): void
   setProbeMutation(value: ProbeMutation | undefined): void
   setOutputMutation(value: OutputMutation): void
+  setOutputViaWriteGrant(value: boolean): void
   queueExecutionFault(fault: ExecutionFault): void
   setExecutionDelay(ms: number): void
   setCancelHold(value: boolean): void
@@ -176,6 +177,7 @@ export type PlatformState = {
   probeMutation: ProbeMutation | undefined
   resolveUploadSource: ((info: UploadSourceInfo) => string | undefined) | undefined
   outputMutation: OutputMutation
+  outputViaWriteGrant: boolean
   executionFaults: ExecutionFault[]
   executionDelayMs: number
   cancelHold: boolean

@@ -2,97 +2,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MP003_CONTRACT, MP003_PATHS, MP003_V3_PATHS } from '../../src/mp-003-contract.ts'
 import { appendEvent, contextMatches, keyOf, verifyToken, viewOf } from './frame-studio-platform-auth.mts'
 import { handleSubmit } from './frame-studio-platform-execution.mts'
-import { isRecord, readBody, readJson, sendJson, sendProblem } from './frame-studio-platform-http-utils.mts'
+import { isRecord, readJson, sendJson, sendProblem } from './frame-studio-platform-http-utils.mts'
+import { proxyToAssets } from './frame-studio-platform-http-proxy.mts'
 import { handleProbe } from './frame-studio-platform-probe.mts'
-import type {
-  Claims,
-  ExecutionRecord,
-  MediaContext,
-  PlatformState,
-  UploadSourceInfo,
-} from './frame-studio-platform-state.mts'
-
-function forwardedHeaders(request: IncomingMessage): Record<string, string> {
-  const headers: Record<string, string> = {}
-  for (const name of ['authorization', 'content-type', 'range', 'x-trace-id', 'accept']) {
-    const value = request.headers[name]
-    if (typeof value === 'string') headers[name] = value
-  }
-  return headers
-}
-
-function responseHeadersOf(upstream: Response): Record<string, string> {
-  const responseHeaders: Record<string, string> = {}
-  for (const name of ['content-type', 'content-range', 'content-length', 'accept-ranges', 'cache-control']) {
-    const value = upstream.headers.get(name)
-    if (value !== null) responseHeaders[name] = value
-  }
-  return responseHeaders
-}
-
-function parseUploadedVersion(bytes: Buffer): UploadSourceInfo | undefined {
-  try {
-    const parsed = JSON.parse(bytes.toString('utf8')) as { version?: Record<string, unknown> }
-    const version = parsed.version
-    if (version === undefined) return undefined
-    if (typeof version.versionId !== 'string') return undefined
-    if (typeof version.fileName !== 'string') return undefined
-    if (typeof version.sha256 !== 'string') return undefined
-    if (typeof version.contentType !== 'string') return undefined
-    if (typeof version.byteSize !== 'number') return undefined
-    return {
-      versionId: version.versionId,
-      fileName: version.fileName,
-      sha256: version.sha256,
-      contentType: version.contentType,
-      byteSize: version.byteSize,
-    }
-  } catch {
-    return undefined
-  }
-}
-
-function trackUploadedSource(state: PlatformState, bytes: Buffer): void {
-  const info = parseUploadedVersion(bytes)
-  if (info === undefined) return
-  const resolve = state.resolveUploadSource
-  if (resolve === undefined) return
-  const sourcePath = resolve(info)
-  if (sourcePath !== undefined) state.sources.set(info.versionId, { path: sourcePath })
-}
-
-function shouldTrackUpload(
-  state: PlatformState,
-  method: string,
-  upstream: Response,
-  pathname: string,
-): boolean {
-  if (method !== 'POST') return false
-  if (!upstream.ok) return false
-  if (!/^\/v1\/storage\/uploads\/[^/]+\/complete$/u.test(pathname)) return false
-  return state.resolveUploadSource !== undefined
-}
-
-async function proxyToAssets(
-  state: PlatformState,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> {
-  const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-  const headers = forwardedHeaders(request)
-  const method = request.method ?? 'GET'
-  const body = method === 'GET' || method === 'HEAD' ? undefined : await readBody(request)
-  const upstream = await fetch(`${state.assetsUrl}${url.pathname}${url.search}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: body as unknown as BodyInit }),
-  })
-  const responseHeaders = responseHeadersOf(upstream)
-  const bytes = Buffer.from(await upstream.arrayBuffer())
-  if (shouldTrackUpload(state, method, upstream, url.pathname)) trackUploadedSource(state, bytes)
-  response.writeHead(upstream.status, responseHeaders)
-  response.end(bytes)
-}
+import type { Claims, ExecutionRecord, MediaContext, PlatformState } from './frame-studio-platform-state.mts'
 
 function handleExecutionLookup(
   state: PlatformState,
@@ -245,11 +158,16 @@ function futureIso(value: string): boolean {
   return Number.isFinite(ms) && ms > Date.now()
 }
 
+function grantUrlText(value: unknown): value is string {
+  return typeof value === 'string' && /^https?:\/\/\S+$/u.test(value)
+}
+
 function readGrantMatches(raw: unknown, expected: ReadGrant): boolean {
   if (!isRecord(raw)) return false
   if (raw.objectVersion !== expected.objectVersion) return false
   if (raw.sha256 !== expected.sha256) return false
   if (raw.byteSize !== expected.byteSize) return false
+  if (!grantUrlText(raw.url)) return false
   if (typeof raw.expiresAt !== 'string') return false
   return futureIso(raw.expiresAt)
 }
@@ -284,14 +202,19 @@ function applyRenewTransfer(execution: ExecutionRecord, transfer: unknown): stri
   if (!validReadGrants(parts.readGrants, stored) || !futureIso(parts.expiresAt)) return undefined
   const write = parts.writeGrant
   if (
-    write.url !== stored.writeGrant.url ||
+    !grantUrlText(write.url) ||
     write.contentType !== stored.writeGrant.contentType ||
     write.maxBytes !== stored.writeGrant.maxBytes
   ) {
     return undefined
   }
+  stored.writeGrant.url = write.url
   stored.writeGrant.expiresAt = parts.expiresAt
-  for (const grant of stored.readGrants) grant.expiresAt = parts.expiresAt
+  for (const [index, grant] of stored.readGrants.entries()) {
+    const incoming = parts.readGrants[index] as Record<string, unknown>
+    grant.url = incoming.url as string
+    grant.expiresAt = parts.expiresAt
+  }
   return parts.expiresAt
 }
 

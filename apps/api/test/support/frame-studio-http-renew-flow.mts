@@ -121,6 +121,7 @@ async function inflightRenewalFlow(): Promise<void> {
   const executionId = String(accepted.executionId)
   assert.ok(executionId && executionId !== 'null', JSON.stringify(accepted))
   const executionsBefore = harness().platform.executions.size
+  const beforeGrantUrl = harness().platform.executions.get(executionId)!.request.transfer.writeGrant.url
   const newExpiry = new Date(Date.now() + 900_000).toISOString()
   const renewed = await postJson(sc, `${harness().jobPath(sc)}/${jobId}/authorization`, {
     authorizationExpiresAt: newExpiry,
@@ -131,7 +132,10 @@ async function inflightRenewalFlow(): Promise<void> {
   assert.equal((job.source as Record<string, unknown>).authorizationExpiresAt, newExpiry)
   assert.equal(harness().platform.executions.size, executionsBefore)
   const execution = harness().platform.executions.get(executionId)!
-  assert.equal(execution.request.transfer.writeGrant.expiresAt, newExpiry)
+  const grantExpiry = Date.parse(execution.request.transfer.writeGrant.expiresAt)
+  assert.ok(grantExpiry > Date.now(), '续签应签发未过期的平台写授权')
+  assert.ok(grantExpiry <= Date.parse(newExpiry), '平台写授权有效期不得超过业务授权到期')
+  assert.notEqual(execution.request.transfer.writeGrant.url, beforeGrantUrl, '续签应重新签发平台写授权')
   assert.equal(
     [...harness().platform.executions.values()].filter(
       (entry) => entry.idempotencyKey === 'renew-inflight-job',

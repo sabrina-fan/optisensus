@@ -210,7 +210,13 @@ async function assertPointAndProbeReadiness(sc: StudioScenario, completed: Compl
   assert.equal(unconfirmedView.reason, 'PROBE_UNCONFIRMED')
   harness().platform.setProbeMutation(undefined)
 
-  harness().platform.setProbeMutation({ rotation: 90 })
+  harness().platform.setProbeMutation({
+    width: 1080,
+    height: 1920,
+    codedWidth: 1920,
+    codedHeight: 1080,
+    rotation: 90,
+  })
   const rotated = await readiness(sc, {
     kind: 'version',
     assetId: completed.asset.id,

@@ -93,7 +93,10 @@ test('授权过期不得派发，更新授权恢复派发，执行中续签同�
   assert.equal(renewed.source.authorizationExpiresAt, newExpiry)
   const renewEvents = await h.events(ic, expiredTask.id)
   assert.ok(renewEvents.some((event) => event.type === 'task.authorization_renewed'))
-  assert.equal(h.simulator.executionOf(resumed.executionId!)?.authorizationExpiresAt, newExpiry)
+  const renewedExecution = h.simulator.executionOf(resumed.executionId!)
+  assert.ok(renewedExecution)
+  assert.ok(Date.parse(renewedExecution.authorizationExpiresAt) > Date.now())
+  assert.ok(Date.parse(renewedExecution.authorizationExpiresAt) <= Date.parse(newExpiry))
 })
 
 test('模拟限流拒绝按策略重试，耗尽后阻塞并可恢复执行', async () => {

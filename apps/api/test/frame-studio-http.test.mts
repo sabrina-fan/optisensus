@@ -15,9 +15,11 @@ import {
   harness,
   jobBody,
   mappingOf,
+  outputOf,
   readiness,
   sourceOf,
   usage,
+  waitTerminal,
 } from './support/frame-studio-http-helpers.mts'
 import { runReadinessHttpFlow } from './support/frame-studio-http-readiness-flow.mts'
 import { runExactHttpFlow } from './support/frame-studio-http-exact-flow.mts'
@@ -110,4 +112,57 @@ test('引用未确认与缺失对象时不生成取帧单，也不预留额度',
   assert.equal(codeOf(missingJob), 'SOURCE_NOT_READY')
   const jobsAfter = await get(sc, harness().jobPath(sc))
   assert.equal((jobsAfter.body as { jobs: unknown[] }).jobs.length, 0)
+})
+
+test('平台写授权输出：writeId 完成登记，错摘要不登记不结算', async () => {
+  const sc = await harness().scenario('write-grant-output')
+  await configure(sc)
+  const uploaded = await harness().uploadSource(sc)
+  harness().platform.setOutputViaWriteGrant(true)
+  try {
+    const created = await createJob(sc, jobBody('write-grant-output-ok', uploaded, 0, 12498))
+    assert.equal(created.status, 201, created.text)
+    const jobId = String((created.body as { job: { jobId: string } }).job.jobId)
+    const job = await waitTerminal(sc, jobId)
+    assert.equal(job.status, 'succeeded', JSON.stringify(job))
+    const output = outputOf(job)
+    const outputVersion = String(output.objectVersion)
+    assert.match(outputVersion, /^av_/u)
+    const execution = [...harness().platform.executions.values()].find(
+      (entry) => entry.idempotencyKey === 'write-grant-output-ok',
+    )
+    assert.ok(execution)
+    const executionVersion = execution.output?.objectVersion
+    assert.ok(typeof executionVersion === 'string')
+    assert.match(executionVersion, /^wr_/u)
+    const registration = output.registration as Record<string, unknown>
+    assert.equal(registration.platformVersionId, outputVersion)
+    assert.equal((job.reconciliation as Record<string, unknown>).registration, 'recorded')
+    assert.equal((job.reconciliation as Record<string, unknown>).settlement, 'settled')
+
+    harness().platform.setOutputMutation('wrong_sha')
+    const rejectedCreated = await createJob(sc, jobBody('write-grant-output-wrong-sha', uploaded, 0, 12498))
+    assert.equal(rejectedCreated.status, 201, rejectedCreated.text)
+    const rejectedId = String((rejectedCreated.body as { job: { jobId: string } }).job.jobId)
+    const rejected = await waitTerminal(sc, rejectedId)
+    assert.equal(rejected.status, 'failed', JSON.stringify(rejected))
+    assert.equal((rejected.error as Record<string, unknown>).code, 'DIGEST_MISMATCH')
+    assert.equal(rejected.output, null)
+    assert.equal((rejected.reconciliation as Record<string, unknown>).registration, 'not_executed')
+    assert.equal((rejected.reconciliation as Record<string, unknown>).settlement, 'released')
+    const rejectedExecution = [...harness().platform.executions.values()].find(
+      (entry) => entry.idempotencyKey === 'write-grant-output-wrong-sha',
+    )
+    const rejectedVersion = rejectedExecution?.output?.objectVersion
+    assert.ok(typeof rejectedVersion === 'string')
+    assert.match(rejectedVersion, /^wr_/u)
+    const eventsResponse = await get(sc, `${harness().jobPath(sc)}/${rejectedId}/events`)
+    assert.equal(eventsResponse.status, 200, eventsResponse.text)
+    const rejectedEvents = (eventsResponse.body as { events: { type: string }[] }).events
+    assert.ok(rejectedEvents.some((event) => event.type === 'frame.output_rejected'))
+    assert.ok(!rejectedEvents.some((event) => event.type === 'frame.output_registered'))
+    assert.ok(!rejectedEvents.some((event) => event.type === 'task.budget_settled'))
+  } finally {
+    harness().platform.setOutputViaWriteGrant(false)
+  }
 })

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +18,7 @@ import {
   workerUploadJpeg,
 } from './frame-studio-platform-auth.mts'
 import { sendJson, sendProblem } from './frame-studio-platform-http-utils.mts'
+import { normalizedForValidation } from './mp-003-simulator-grants.mts'
 import type {
   ExecutionFault,
   ExecutionRecord,
@@ -36,8 +37,8 @@ function selectFrame(
   const frameLeftScale = BigInt(point.timeBaseDenominator) * BigInt(data.timeBaseNumerator)
   const target = BigInt(point.pts) * pointLeftScale
   for (const [index, frame] of data.frames.entries()) {
-    const start = BigInt(frame.pts) * frameLeftScale
-    const end = BigInt(frame.end) * frameLeftScale
+    const start = BigInt(frame.pts - data.firstPts) * frameLeftScale
+    const end = BigInt(frame.end - data.firstPts) * frameLeftScale
     if (target >= start && target < end) return { index, frame }
   }
   return undefined
@@ -139,11 +140,35 @@ async function waitExecutionDelay(state: PlatformState, fault: ExecutionFault | 
   }
 }
 
+async function putWriteGrantOutput(
+  request: FrameRequest,
+  bytes: Buffer,
+): Promise<{ versionId: string; byteSize: number; sha256: string } | undefined> {
+  try {
+    const response = await fetch(request.transfer.writeGrant.url, {
+      method: 'PUT',
+      headers: { 'Content-Type': request.transfer.writeGrant.contentType },
+      body: bytes as unknown as BodyInit,
+    })
+    if (!response.ok) return undefined
+    const payload = (await response.json()) as { writeId?: unknown }
+    if (typeof payload.writeId !== 'string' || payload.writeId.length === 0) return undefined
+    return {
+      versionId: payload.writeId,
+      byteSize: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    }
+  } catch {
+    return undefined
+  }
+}
+
 async function uploadExecutionOutput(
   state: PlatformState,
   request: FrameRequest,
   bytes: Buffer,
 ): Promise<{ versionId: string; byteSize: number; sha256: string } | undefined> {
+  if (state.outputViaWriteGrant) return putWriteGrantOutput(request, bytes)
   try {
     return await workerUploadJpeg(state, String(request.context.namespace), bytes)
   } catch {
@@ -264,7 +289,7 @@ export async function handleSubmit(
   if (
     body === undefined ||
     body.contractVersion !== MP003_CONTRACT.version ||
-    validateFrameRequestV2(body).length > 0
+    validateFrameRequestV2(normalizedForValidation(body, true)).length > 0
   ) {
     sendProblem(response, 400, 'INVALID_REQUEST')
     return

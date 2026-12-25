@@ -1,0 +1,424 @@
+{
+  "generatedAt": "2026-12-25T19:09:59.914Z",
+  "remotePlatformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "namespace": "ns_qa_frame_joint_1798225799913",
+  "actorId": "qa-frame-joint",
+  "scopeHash": "386f19da7d82d8e6a9c50610f74459f3",
+  "identity": {
+    "clientId": "optisensus-business-api",
+    "environment": "test",
+    "tenantId": "tc-internal",
+    "keyId": "optisensus-20261225"
+  },
+  "storageBoundary": "remote platform-api with local COS filesystem simulator directory (not real COS)",
+  "checks": [
+    {
+      "name": "mp002.get-version",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "sha256": "f623669c697a8b29f96b1d42666366181c4c831d26f00156bafb1125c828dc03",
+        "byteSize": 126117
+      }
+    },
+    {
+      "name": "mp002.read-grant-issued",
+      "ok": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "mp002.read-full",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "byteSize": 126117
+      }
+    },
+    {
+      "name": "mp002.range-206",
+      "ok": true,
+      "detail": {
+        "status": 206,
+        "contentRange": "bytes 0-99/126117"
+      }
+    },
+    {
+      "name": "mp002.range-416",
+      "ok": true,
+      "detail": {
+        "status": 416
+      }
+    },
+    {
+      "name": "mp002.tampered-grant-denied",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "body": {}
+      }
+    },
+    {
+      "name": "mp002.write-tampered-denied",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "mp002.write-content-type-415",
+      "ok": true,
+      "detail": {
+        "status": 415
+      }
+    },
+    {
+      "name": "mp002.write-oversize-413",
+      "ok": true,
+      "detail": {
+        "status": 413
+      }
+    },
+    {
+      "name": "mp002.write-put",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "mp002.complete-wrong-digest-422",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "ASSET_DIGEST_MISMATCH"
+      }
+    },
+    {
+      "name": "mp002.hold-acquire",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "hold": {
+            "versionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+            "holderId": "qa-joint-hold-1",
+            "state": "active",
+            "createdAt": "2026-12-25T19:10:00.572Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "mp002.cross-namespace-hold-denied",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "mp002.hold-release",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "mp002.cleanup-requires-admin",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "mp002.cleanup-admin-scope",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "cleanup": {
+            "scanned": 2,
+            "markedVersions": 0,
+            "deletedVersions": 0,
+            "deletedObjects": 0,
+            "cleanedUploads": 0,
+            "cleanedWrites": 0,
+            "retained": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "mp001.anonymous-401",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.invalid-token-401",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.expired-token-401",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.wrong-key-401",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.wrong-audience-401",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.missing-required-scope",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mp001.cross-namespace-asset-denied",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "RESOURCE_ACCESS_DENIED"
+      }
+    },
+    {
+      "name": "mp001.header-identity-mismatch-denied",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "name": "mp003.frame-submit",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "body": {
+          "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24"
+        }
+      }
+    },
+    {
+      "name": "mp003.frame-succeeded-actual-pts",
+      "ok": true,
+      "detail": {
+        "status": "succeeded",
+        "actual": {
+          "pts": 500,
+          "timeBaseNumerator": 1,
+          "timeBaseDenominator": 12000
+        }
+      }
+    },
+    {
+      "name": "mp003.idempotent-replay-same-execution",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "same": true
+      }
+    },
+    {
+      "name": "mp003.idempotency-conflict-409",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "IDEMPOTENCY_CONFLICT"
+      }
+    },
+    {
+      "name": "mp004.lookup-by-idempotency-key",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "found": true
+      }
+    },
+    {
+      "name": "mp004.events-list",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 3,
+        "attemptIds": 1
+      }
+    },
+    {
+      "name": "mp004.usage-detail",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "usageId": "usage_70000178-32a4-46d2-9e23-980c494ba868",
+          "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24",
+          "assetVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [],
+          "totals": [
+            {
+              "unit": "provider_fee_micros",
+              "measured": null,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "compute_ms",
+              "measured": null,
+              "estimated": null,
+              "unknownCount": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mp002.output-complete-version",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "versionId": "av_37dc8c62-2bb8-40f3-8fa6-80791da3d213"
+      }
+    },
+    {
+      "name": "sh002.output-holds-protect-reference",
+      "ok": true,
+      "detail": {
+        "hold": 201,
+        "release": 200
+      }
+    },
+    {
+      "name": "mp002.output-readback-digest",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "mp003.output-over-limit-fails",
+      "ok": true,
+      "detail": {
+        "status": "failed",
+        "error": {
+          "code": "OUTPUT_EXCEEDS_MAX_BYTES",
+          "traceId": "qa-joint-qa-joint-limit-1798225801472",
+          "retryable": false
+        },
+        "output": null
+      }
+    },
+    {
+      "name": "mp003.source-digest-mismatch-rejected",
+      "ok": true,
+      "detail": {
+        "outcome": {
+          "executionId": "run_f1949496-a2c5-4338-81f9-1ba2da6593d8",
+          "status": "failed",
+          "progress": 0,
+          "usageId": "usage_92fe9846-0a55-42d4-8962-4b80eb5008a1",
+          "assetVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+          "error": {
+            "code": "GRANT_DIGEST_MISMATCH",
+            "traceId": "qa-joint-qa-joint-digest-1798225801752",
+            "retryable": false
+          }
+        },
+        "submitStatus": 202,
+        "submitCode": null
+      }
+    },
+    {
+      "name": "mp003.corrupt-media-rejected",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "MEDIA_CORRUPT"
+      }
+    },
+    {
+      "name": "mp002.read-grant-expired",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "body": {}
+      }
+    }
+  ],
+  "sections": {
+    "upload": {
+      "sourceVersionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+      "sourceCompleteStatus": 201,
+      "corruptCompleteStatus": 201,
+      "corruptVersionId": "av_93c7409b-1f45-493b-941f-8878b8eb5f48"
+    },
+    "mp001": {
+      "otherNamespace": "ns_qa_frame_joint_other_1798225800788"
+    },
+    "mp002": {
+      "expiringReadGrant": {
+        "grantId": "grt_6d9529d8-0ad8-4acf-ab8b-69dfcf8076d4",
+        "expiresAt": "2026-12-25T19:10:30.667Z",
+        "versionId": "av_fa27be8c-7707-427f-a7f6-bb46e957fdd8",
+        "purpose": "transfer",
+        "urlRedacted": true
+      }
+    },
+    "mp003": {
+      "executionId": "run_c33806e4-f851-4f0b-b036-498be9ab4b24",
+      "usageId": "usage_70000178-32a4-46d2-9e23-980c494ba868",
+      "events": {
+        "count": 3,
+        "attemptIds": 1
+      },
+      "limitExecutionId": "run_da77d0c2-d820-4639-a130-aa781e5dc79a",
+      "corruptProbeStatus": 422,
+      "corruptProbeCode": "MEDIA_CORRUPT"
+    },
+    "mp004": {
+      "cancelAttempts": [
+        {
+          "executionId": "run_648ea4f3-397a-480c-a8e0-30d236d19efc",
+          "cancelStatus": 202,
+          "cancelBody": {
+            "executionId": "run_648ea4f3-397a-480c-a8e0-30d236d19efc"
+          },
+          "finalStatus": "cancelled",
+          "progress": 0,
+          "outputPresent": false,
+          "canceledAt": null
+        }
+      ],
+      "renewed": {
+        "executionId": "run_d3932f54-b84f-4d02-9f82-79bea033c721",
+        "renewStatus": 200,
+        "renewCode": null,
+        "finalStatus": "succeeded"
+      }
+    }
+  },
+  "summary": {
+    "total": 38,
+    "passed": 38,
+    "failed": 0
+  }
+}
