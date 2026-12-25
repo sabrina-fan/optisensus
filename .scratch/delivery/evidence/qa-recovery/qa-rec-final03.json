@@ -1,0 +1,2804 @@
+{
+  "testRunId": "qa-rec-final03",
+  "kind": "qa-recovery-drill",
+  "generatedAt": "2026-12-25T22:32:38.254Z",
+  "environment": {
+    "target": "local-synthetic",
+    "isolation": {
+      "runId": "qa-rec-final03",
+      "postgres": "持久卷临时容器（环回随机端口）",
+      "redis": "持久卷临时容器（环回随机端口）",
+      "objectStorage": "本地 COS 文件系统模拟器（工作区临时目录）",
+      "provider": "本地模拟供应商（合成 JPEG，无真实付费模型）",
+      "identities": "合成测试账号（better-auth 临时库）"
+    },
+    "topology": "B",
+    "ports": {
+      "platformApi": 24290,
+      "platformWorker": 24291,
+      "businessApi": 24292,
+      "web": 24293
+    },
+    "databaseName": "optisensus_test_int_87b726b73e918a8a"
+  },
+  "phases": {
+    "usageConfig": {
+      "budgets": [
+        {
+          "unit": "provider_fee_micros",
+          "status": "ok"
+        },
+        {
+          "unit": "compute_ms",
+          "status": "ok"
+        }
+      ],
+      "rule": {
+        "status": "ok",
+        "rule": {
+          "id": "prul_06aa35f9-092f-4ea5-9362-d95a9f198c48",
+          "workspaceId": "ws_qa-rec-final03_multi",
+          "ownerNamespace": "ns_qa-rec-final03_multi_cy",
+          "workbench": "cy",
+          "taskKind": "clip_frame",
+          "operation": "media.frame",
+          "model": "frame-model-v1",
+          "version": 1,
+          "active": true,
+          "terms": [
+            {
+              "id": "prtm_ff094e82-99f8-43dd-ad78-9f9e6505a05b",
+              "unit": "compute_ms",
+              "estimateAmount": 1000,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "prtm_6ab51e2a-47ce-4d1d-ae2d-57de2d08592d",
+              "unit": "provider_fee_micros",
+              "estimateAmount": 300,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "createdAt": "2026-12-25T22:32:06.920Z"
+        }
+      }
+    },
+    "outageRecovery": {
+      "status": "ok",
+      "frameJ1": "tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+      "executionJ1": "run_d919fffa-a0c5-4edb-bdf6-d3957c26de89",
+      "outputVersionJ1": "av_bf62aea5-3995-4d3c-afe2-627381039bbe",
+      "outputAssetJ1": "ast_tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+      "pendingDraft": "drf_c340e00e-ce2b-48ee-9c51-79bb08466df9",
+      "pendingDraftPublished": true,
+      "completedWhileOffline": true,
+      "duplicateCompletionStatus": 409,
+      "usage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          },
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "provider_fee_micros": 360,
+          "compute_ms": 1200
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      }
+    },
+    "core": {
+      "status": "ok",
+      "scope": {
+        "identityKey": "multi",
+        "workbench": "cy",
+        "ownerNamespace": "ns_qa-rec-final03_multi_cy",
+        "projectId": "proj_qa-rec-final03_multi_cy"
+      },
+      "ids": {
+        "draft1": "drf_92a0a744-be06-4e86-9501-9933c67e2e63",
+        "taskReject": "tsk_ccecc0eb-e64b-4687-b27e-44f352bf4e4f",
+        "taskApprove": "tsk_1168348f-6339-47ce-9eff-d39c6d2961e7",
+        "frameJ1": "tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+        "executionJ1": "run_d919fffa-a0c5-4edb-bdf6-d3957c26de89",
+        "project2": "prj_763c3091-858f-444b-b290-435f2bcb1a4e",
+        "draftPending": "drf_c340e00e-ce2b-48ee-9c51-79bb08466df9",
+        "outputAssetJ1": "ast_tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+        "outputVersionJ1": "av_bf62aea5-3995-4d3c-afe2-627381039bbe"
+      },
+      "requestPoint": {
+        "pts": 0,
+        "timeBaseNumerator": 1,
+        "timeBaseDenominator": 10240
+      },
+      "mapping": {
+        "version": "qa-rec-mapping-v1",
+        "timeBaseNumerator": 1,
+        "timeBaseDenominator": 10240,
+        "frameIndex": 0,
+        "frameStartPts": 0,
+        "frameEndPts": 10240
+      },
+      "probe": {
+        "assetVersionId": "av_1055763a-6018-4027-85eb-033a466b96cb",
+        "sourceObjectVersion": "av_1055763a-6018-4027-85eb-033a466b96cb",
+        "width": 320,
+        "height": 180,
+        "codedWidth": 320,
+        "codedHeight": 180,
+        "rotation": 0,
+        "firstPts": 0,
+        "durationPts": 10240,
+        "timeBaseNumerator": 1,
+        "timeBaseDenominator": 10240,
+        "frameRateNumerator": 10,
+        "frameRateDenominator": 1,
+        "endConfirmed": true,
+        "hasAudio": false,
+        "videoCodec": "h264",
+        "formatName": "mov,mp4,m4a,3gp,3g2,mj2"
+      },
+      "display": {
+        "displayWidth": 320,
+        "displayHeight": 180,
+        "rotation": 0,
+        "screenshotWidth": 320,
+        "screenshotHeight": 180
+      }
+    },
+    "restarts": {
+      "status": "ok",
+      "servicesRestarted": true,
+      "containersRestarted": true,
+      "j1Usage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          },
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "provider_fee_micros": 360,
+          "compute_ms": 1200
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      },
+      "rejectedUsage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "status": "released",
+            "estimatedAmount": 1000,
+            "settledAmount": 0,
+            "measuredQuantity": null,
+            "releaseReason": "approval_rejected"
+          },
+          {
+            "unit": "provider_fee_micros",
+            "status": "released",
+            "estimatedAmount": 300,
+            "settledAmount": 0,
+            "measuredQuantity": null,
+            "releaseReason": "approval_rejected"
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "release": 2
+        },
+        "settledByUnit": {},
+        "releaseLedgerByUnit": {
+          "provider_fee_micros": 300,
+          "compute_ms": 1000
+        },
+        "ledgerCount": 4
+      },
+      "pendingApprovalPreserved": true
+    },
+    "rotation": {
+      "status": "ok",
+      "overlapOld": 200,
+      "overlapRotated": 200,
+      "expired": 401,
+      "replayFirst": 200,
+      "replaySecond": 401,
+      "businessSwitchedToRotated": true,
+      "overlapAfterSwitch": {
+        "old": 200,
+        "rotated": 200
+      }
+    },
+    "tempDiskLoss": {
+      "status": "ok",
+      "tempDirsBefore": [
+        {
+          "dir": "workspace-a/worker-work",
+          "files": 2
+        },
+        {
+          "dir": "workspace-a/preview-cache",
+          "files": 1
+        }
+      ],
+      "storageFilesBefore": 3,
+      "storageFilesAfter": 3,
+      "recreated": [
+        {
+          "dir": "workspace-a/worker-work",
+          "exists": true,
+          "markerExists": false
+        },
+        {
+          "dir": "workspace-a/preview-cache",
+          "exists": true,
+          "markerExists": false
+        }
+      ],
+      "storagePreserved": true
+    },
+    "topologyB": {
+      "status": "ok",
+      "oldDbPorts": {
+        "postgresPort": 24288,
+        "redisPort": 24289
+      },
+      "newDbPorts": {
+        "postgresPort": 24294,
+        "redisPort": 24295
+      },
+      "workspaceBfresh": true,
+      "cutover": {
+        "old": 401,
+        "rotated": 200,
+        "expired": 401
+      },
+      "approveExecutionId": "run_1fc74c08-7467-444d-8ccb-e3bb996a2a55",
+      "approveUsage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          },
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "compute_ms": 1200,
+          "provider_fee_micros": 360
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      },
+      "j1Settled": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          },
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "provider_fee_micros": 360,
+          "compute_ms": 1200
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      }
+    },
+    "missingObjects": {
+      "status": "ok",
+      "missingSource": {
+        "assetId": "ast_8c4185c1-470b-4de0-a6ed-db56313b234c",
+        "readinessState": "failed",
+        "readinessReason": "PROBE_FAILED",
+        "createStatus": 409,
+        "createCode": "SOURCE_NOT_READY",
+        "tasksUnchanged": true,
+        "reservationsUnchanged": true,
+        "restoredState": "locatable"
+      },
+      "unconfirmedOutput": {
+        "jobId": "tsk_1a00ae04-0a8e-438e-832c-4dbe80aa025c",
+        "executionId": "run_6fd2b276-bf2b-454d-89c7-37a6af0a1e09",
+        "rejectedCode": "EVIDENCE_MISSING",
+        "assetStatus": 403,
+        "platformStatus": "succeeded",
+        "released": true
+      }
+    },
+    "cleanupHolds": {
+      "status": "ok",
+      "formalVersionIds": [
+        "av_92d8be8a-5aea-4006-9d7b-b04096258ef1",
+        "av_1055763a-6018-4027-85eb-033a466b96cb",
+        "av_bf62aea5-3995-4d3c-afe2-627381039bbe"
+      ],
+      "tempNoHold": {
+        "versionId": "av_6ea44ace-26c4-4081-964c-7c65205812ac",
+        "afterCleanup1": "deleted",
+        "objectRemoved": true
+      },
+      "tempHeld": {
+        "versionId": "av_15a00230-e7f4-4be0-b894-c8ba59d29e5d",
+        "afterCleanup1": "ready",
+        "afterReleaseCleanup2": "deleted",
+        "objectRemovedAfterRelease": true
+      },
+      "formalRetained": {
+        "afterCleanup1": [
+          "ready",
+          "ready",
+          "ready"
+        ],
+        "afterCleanup2": [
+          "ready",
+          "ready",
+          "ready"
+        ],
+        "outputShaMatches": true,
+        "sourceShaMatches": true
+      },
+      "cleanup1": {
+        "scanned": 6,
+        "markedVersions": 1,
+        "deletedVersions": 1,
+        "deletedObjects": 1,
+        "cleanedUploads": 0,
+        "cleanedWrites": 0,
+        "retained": 6
+      },
+      "cleanup2": {
+        "scanned": 6,
+        "markedVersions": 1,
+        "deletedVersions": 1,
+        "deletedObjects": 1,
+        "cleanedUploads": 0,
+        "cleanedWrites": 0,
+        "retained": 5
+      }
+    },
+    "duplicateDispatch": {
+      "status": "ok",
+      "jobId": "tsk_f539836b-9cfd-4bf3-a8f9-c877d0dcd4a5",
+      "executionId": "run_b0eb8e46-4d76-4617-8858-382e254a6409",
+      "firstSubmitForwarded": 1,
+      "lookupRequests": 1,
+      "resubmitRequests": 0,
+      "adoptedStatus": "accepted",
+      "usage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          },
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "compute_ms": 1200,
+          "provider_fee_micros": 360
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      }
+    },
+    "leaseExpiry": {
+      "status": "ok",
+      "jobId": "tsk_5ddfe1c8-c1c6-4f7a-893f-470e33941c77",
+      "executionId": "run_1b41df65-688a-4138-9ea7-6f2e1032d7c0",
+      "attemptA": {
+        "number": 1,
+        "fencingToken": 1
+      },
+      "attemptB": {
+        "number": 2,
+        "fencingToken": 2
+      },
+      "staleProgress": {
+        "status": 409,
+        "code": "LEASE_LOST"
+      },
+      "staleComplete": {
+        "status": 409,
+        "code": "LEASE_LOST"
+      },
+      "staleAfterSuccess": {
+        "status": 409,
+        "code": "LEASE_LOST"
+      },
+      "lateReceipt": {
+        "status": 200,
+        "code": null
+      },
+      "registeredVersionId": "av_2afe0d22-9c04-401e-8480-2f933a4dc99d",
+      "lateObjectVersion": "wrt_5745cab7-daae-4342-a0a9-e4a8d106184b",
+      "platformEvents": [
+        "accepted",
+        "attempt_started",
+        "lease_expired",
+        "progress",
+        "usage_receipt_recorded",
+        "succeeded"
+      ],
+      "usage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          },
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "provider_fee_micros": 360,
+          "compute_ms": 1200
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      }
+    },
+    "cancel": {
+      "status": "ok",
+      "inFlight": {
+        "jobId": "tsk_e7a82525-e9dc-4190-bed0-5b8d251949e6",
+        "executionId": "run_8dd9d4f9-06f4-4c5c-8fa7-05da3d394189",
+        "status": "cancelled",
+        "lateCompleteStatus": 409,
+        "cleanupRetained": 8,
+        "usage": {
+          "counts": {
+            "accounts": 2,
+            "reservations": 2,
+            "ledgerEntries": 4
+          },
+          "reservations": [
+            {
+              "unit": "provider_fee_micros",
+              "status": "released",
+              "estimatedAmount": 300,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_cancelled"
+            },
+            {
+              "unit": "compute_ms",
+              "status": "released",
+              "estimatedAmount": 1000,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_cancelled"
+            }
+          ],
+          "ledgerKinds": {
+            "reserve": 2,
+            "release": 2
+          },
+          "settledByUnit": {},
+          "releaseLedgerByUnit": {
+            "compute_ms": 1000,
+            "provider_fee_micros": 300
+          },
+          "ledgerCount": 4
+        }
+      },
+      "local": {
+        "jobId": "tsk_9f32da44-9864-43ac-9027-3a5a2b24f197",
+        "status": "cancelled",
+        "usage": {
+          "counts": {
+            "accounts": 2,
+            "reservations": 2,
+            "ledgerEntries": 4
+          },
+          "reservations": [
+            {
+              "unit": "compute_ms",
+              "status": "released",
+              "estimatedAmount": 1000,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "cancelled_before_dispatch"
+            },
+            {
+              "unit": "provider_fee_micros",
+              "status": "released",
+              "estimatedAmount": 300,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "cancelled_before_dispatch"
+            }
+          ],
+          "ledgerKinds": {
+            "reserve": 2,
+            "release": 2
+          },
+          "settledByUnit": {},
+          "releaseLedgerByUnit": {
+            "compute_ms": 1000,
+            "provider_fee_micros": 300
+          },
+          "ledgerCount": 4
+        }
+      }
+    },
+    "authExpiry": {
+      "status": "ok",
+      "jobId": "tsk_c7332fbe-9d7f-4be7-a3c2-fbccd09f2dd2",
+      "blockedStatus": "authorization_blocked",
+      "blockedReason": "AUTHORIZATION_EXPIRED",
+      "renewedStatus": "ready",
+      "executionId": "run_d5e8d7a2-c1a5-426d-87a0-a3fd5b52cf0a",
+      "activeRenew": true,
+      "usage": {
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "reservations": [
+          {
+            "unit": "compute_ms",
+            "status": "settled",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "measuredQuantity": 1200,
+            "releaseReason": null
+          },
+          {
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "measuredQuantity": 360,
+            "releaseReason": null
+          }
+        ],
+        "ledgerKinds": {
+          "reserve": 2,
+          "settle": 2
+        },
+        "settledByUnit": {
+          "compute_ms": 1200,
+          "provider_fee_micros": 360
+        },
+        "releaseLedgerByUnit": {},
+        "ledgerCount": 4
+      }
+    },
+    "timeoutReap": {
+      "status": "ok",
+      "capacityTimeoutMs": 1200,
+      "queue": {
+        "jobId": "tsk_36dda2b1-f227-434c-b148-b0a679950437",
+        "executionId": "run_0463faf4-5e47-4872-b088-fa3fc38739f6",
+        "reaped": [
+          {
+            "executionId": "run_0463faf4-5e47-4872-b088-fa3fc38739f6",
+            "reason": "queue_timeout"
+          }
+        ],
+        "status": "failed",
+        "error": "QUEUE_TIMEOUT",
+        "usage": {
+          "counts": {
+            "accounts": 2,
+            "reservations": 2,
+            "ledgerEntries": 4
+          },
+          "reservations": [
+            {
+              "unit": "compute_ms",
+              "status": "released",
+              "estimatedAmount": 1000,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_failed"
+            },
+            {
+              "unit": "provider_fee_micros",
+              "status": "released",
+              "estimatedAmount": 300,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_failed"
+            }
+          ],
+          "ledgerKinds": {
+            "reserve": 2,
+            "release": 2
+          },
+          "settledByUnit": {},
+          "releaseLedgerByUnit": {
+            "compute_ms": 1000,
+            "provider_fee_micros": 300
+          },
+          "ledgerCount": 4
+        }
+      },
+      "execution": {
+        "jobId": "tsk_0878c14e-7ac0-4a1f-96d4-98d2d48f5b78",
+        "executionId": "run_4347ae51-c024-47ba-b5d5-387e48760815",
+        "reaped": [
+          {
+            "executionId": "run_4347ae51-c024-47ba-b5d5-387e48760815",
+            "reason": "execution_timeout"
+          }
+        ],
+        "status": "failed",
+        "error": "EXECUTION_TIMEOUT",
+        "lateProgressStatus": 409,
+        "lateCompleteStatus": 409,
+        "usage": {
+          "counts": {
+            "accounts": 2,
+            "reservations": 2,
+            "ledgerEntries": 4
+          },
+          "reservations": [
+            {
+              "unit": "provider_fee_micros",
+              "status": "released",
+              "estimatedAmount": 300,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_failed"
+            },
+            {
+              "unit": "compute_ms",
+              "status": "released",
+              "estimatedAmount": 1000,
+              "settledAmount": 0,
+              "measuredQuantity": null,
+              "releaseReason": "execution_failed"
+            }
+          ],
+          "ledgerKinds": {
+            "reserve": 2,
+            "release": 2
+          },
+          "settledByUnit": {},
+          "releaseLedgerByUnit": {
+            "provider_fee_micros": 300,
+            "compute_ms": 1000
+          },
+          "ledgerCount": 4
+        }
+      }
+    },
+    "audit": {
+      "status": "ok",
+      "entries": [
+        {
+          "name": "frameJ1",
+          "taskId": "tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.progress",
+            "frame.output_verified",
+            "frame.output_registered",
+            "task.terminal",
+            "task.budget_settled"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 9
+        },
+        {
+          "name": "approvalRejected",
+          "taskId": "tsk_ccecc0eb-e64b-4687-b27e-44f352bf4e4f",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.rejected",
+            "task.budget_released"
+          ],
+          "platformTypes": [],
+          "businessEventCount": 4
+        },
+        {
+          "name": "approvalApproved",
+          "taskId": "tsk_1168348f-6339-47ce-9eff-d39c6d2961e7",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.approved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.progress",
+            "task.terminal",
+            "task.budget_settled"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 8
+        },
+        {
+          "name": "unconfirmedOutput",
+          "taskId": "tsk_1a00ae04-0a8e-438e-832c-4dbe80aa025c",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.progress",
+            "frame.output_rejected",
+            "task.terminal",
+            "task.budget_released"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 8
+        },
+        {
+          "name": "duplicateDispatch",
+          "taskId": "tsk_f539836b-9cfd-4bf3-a8f9-c877d0dcd4a5",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.receipt_lost",
+            "task.lookup_found",
+            "task.progress",
+            "frame.output_verified",
+            "frame.output_registered",
+            "task.terminal",
+            "task.budget_settled"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 10
+        },
+        {
+          "name": "leaseExpiry",
+          "taskId": "tsk_5ddfe1c8-c1c6-4f7a-893f-470e33941c77",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.progress",
+            "frame.output_verified",
+            "frame.output_registered",
+            "task.terminal",
+            "task.budget_settled"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "lease_expired",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 9
+        },
+        {
+          "name": "cancel",
+          "taskId": "tsk_e7a82525-e9dc-4190-bed0-5b8d251949e6",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.cancel_requested",
+            "task.cancel_accepted",
+            "task.terminal",
+            "task.budget_released",
+            "frame.cleanup_recorded"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "cancelled"
+          ],
+          "businessEventCount": 9
+        },
+        {
+          "name": "authExpiry",
+          "taskId": "tsk_c7332fbe-9d7f-4be7-a3c2-fbccd09f2dd2",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_blocked",
+            "task.authorization_updated",
+            "task.authorization_renewed",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.progress",
+            "frame.output_verified",
+            "frame.output_registered",
+            "task.terminal",
+            "task.budget_settled"
+          ],
+          "platformTypes": [
+            "accepted",
+            "authorization_renewed",
+            "attempt_started",
+            "progress",
+            "usage_receipt_recorded",
+            "succeeded"
+          ],
+          "businessEventCount": 14
+        },
+        {
+          "name": "timeoutQueue",
+          "taskId": "tsk_36dda2b1-f227-434c-b148-b0a679950437",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.terminal",
+            "task.budget_released"
+          ],
+          "platformTypes": [
+            "accepted",
+            "timed_out"
+          ],
+          "businessEventCount": 6
+        },
+        {
+          "name": "timeoutExecution",
+          "taskId": "tsk_0878c14e-7ac0-4a1f-96d4-98d2d48f5b78",
+          "businessTypes": [
+            "task.created",
+            "task.budget_reserved",
+            "task.dispatch_started",
+            "task.submitted",
+            "task.terminal",
+            "task.budget_released"
+          ],
+          "platformTypes": [
+            "accepted",
+            "attempt_started",
+            "timed_out"
+          ],
+          "businessEventCount": 6
+        }
+      ]
+    },
+    "stopServices": {
+      "results": [
+        {
+          "name": "businessApi",
+          "pid": 76539,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformWorker",
+          "pid": 76513,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        },
+        {
+          "name": "platformApi",
+          "pid": 76509,
+          "wasRunning": true,
+          "forced": false,
+          "stopped": true
+        }
+      ],
+      "after": {
+        "alivePids": [],
+        "openServicePorts": []
+      }
+    },
+    "cleanup": {
+      "status": "ok",
+      "alreadyClean": false,
+      "testRunId": "qa-rec-final03",
+      "target": "local-synthetic",
+      "deleted": {
+        "runtime": {
+          "records": 92,
+          "storageRows": 114,
+          "files": 8,
+          "redisKeys": 3
+        },
+        "businessDatabaseDropped": true
+      },
+      "runtime": {
+        "cleanupStatus": "ok",
+        "cleanupAlreadyClean": false,
+        "cleanupDeleted": {
+          "records": 92,
+          "storageRows": 114,
+          "files": 8,
+          "redisKeys": 3
+        },
+        "inspect": {
+          "status": "ok",
+          "testRunId": "qa-rec-final03",
+          "spaceId": "r87b726b73e91",
+          "databaseName": "tc_platform_test_r87b726b73e91",
+          "cleaned": true,
+          "remaining": {
+            "executions": 0,
+            "platformRecords": 0,
+            "storageRows": 0,
+            "files": 0,
+            "redisKeys": 0
+          },
+          "controlRecords": [
+            "control:keep:qa-rec-final03"
+          ]
+        }
+      },
+      "businessDatabase": {
+        "databaseName": "optisensus_test_int_87b726b73e918a8a",
+        "dropped": true,
+        "alreadyAbsent": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qa-rec-final03"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qa-rec-final03"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qa-rec-final03"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qa-rec-final03"
+        },
+        "pass": true
+      },
+      "remaining": {
+        "runtime": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "businessDatabaseExists": false,
+        "controlsPass": true
+      },
+      "failures": []
+    },
+    "finalResources": {
+      "containers": [],
+      "volumes": [],
+      "networks": [],
+      "dbOpenPorts": []
+    },
+    "runRootRemoval": {
+      "removed": true
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-12-25T22:32:07.456Z",
+      "name": "素材 v1 已登记",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:07.475Z",
+      "name": "素材版本历史包含 v1 与 v2",
+      "ok": true,
+      "detail": "versions=2"
+    },
+    {
+      "at": "2026-12-25T22:32:07.947Z",
+      "name": "源素材 v2 精确就绪",
+      "ok": true,
+      "detail": "{\"state\":\"locatable\",\"reason\":null,\"message\":\"素材版本可定位，可精确取帧\",\"probe\":{\"assetVersionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"sourceObjectVersion\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"width\":320,\"height\":180,\"codedWidth\":320,\"codedHeight\":180,\"rotation\":0,\"firstPts\":0,\"durationPts\":10240,\"timeBaseNumerator\":1,\"timeBaseDenominator\":10240,\"frameRateNumerator\":10,\"frameRateDenominator\":1,\"e"
+    },
+    {
+      "at": "2026-12-25T22:32:08.267Z",
+      "name": "草稿发布成功",
+      "ok": true,
+      "detail": "status=published"
+    },
+    {
+      "at": "2026-12-25T22:32:08.680Z",
+      "name": "取帧任务 qa-rec-inflight-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:08.958Z",
+      "name": "在途任务 J1 已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+    },
+    {
+      "at": "2026-12-25T22:32:08.996Z",
+      "name": "断网前模拟供应商认领 J1",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:09.000Z",
+      "name": "断网时业务 /health 仍可用",
+      "ok": true,
+      "detail": "health=true"
+    },
+    {
+      "at": "2026-12-25T22:32:09.000Z",
+      "name": "断网时业务 /ready 返回 503 PLATFORM_UNAVAILABLE",
+      "ok": true,
+      "detail": "status=503 body={\"status\":\"unavailable\",\"workerReady\":false,\"traceId\":\"a3919423-fe65-42d7-9e01-40509e7a02b2\",\"code\":\"PLATFORM_UNAVAILABLE\",\"message\":\"中台服务不可用，请稍后重试\",\"retryable\":true,\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:09.079Z",
+      "name": "断网时历史素材/草稿/任务/账本仍可回查",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:09.098Z",
+      "name": "断网时新上传被拒绝且不返回成功",
+      "ok": true,
+      "detail": "status=503"
+    },
+    {
+      "at": "2026-12-25T22:32:09.173Z",
+      "name": "断网期间跨项目引用草稿进入待确认持有",
+      "ok": true,
+      "detail": "refState=pending_hold pending=1"
+    },
+    {
+      "at": "2026-12-25T22:32:09.206Z",
+      "name": "待确认引用草稿不可发布",
+      "ok": true,
+      "detail": "status=409 code=REFERENCE_PENDING_CONFIRMATION"
+    },
+    {
+      "at": "2026-12-25T22:32:09.291Z",
+      "name": "执行进度上报 tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:09.325Z",
+      "name": "用量回执 tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:09.360Z",
+      "name": "模拟供应商完成执行 tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:09.367Z",
+      "name": "网络恢复后业务 /ready 返回 200",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"91671ace-1d57-4a1a-9674-d449809349fa\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:09.668Z",
+      "name": "断网期间完成的 J1 恢复对账后成功",
+      "ok": true,
+      "detail": "status=succeeded error=null"
+    },
+    {
+      "at": "2026-12-25T22:32:09.668Z",
+      "name": "J1 输出已验证并登记素材与持有",
+      "ok": true,
+      "detail": "output={\"usage\":{\"usageId\":\"usage_62d2a7d8-fb87-4e29-8a96-c3eb5e55af14\",\"settlement\":\"pending\",\"executionId\":\"run_d919fffa-a0c5-4edb-bdf6-d3957c26de89\"},\"width\":320,\"actual\":{\"pts\":0,\"timeBaseNumerator\":1,\"timeBaseDenominator\":10240},\"height\":180,\"sha256\":\"fafd663e60054ff9417579bdf1d3309ea5ea6bcb04debaeb50"
+    },
+    {
+      "at": "2026-12-25T22:32:09.681Z",
+      "name": "J1 审计事件包含受理/验图/登记/结算",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.dispatch_started,task.submitted,task.progress,frame.output_verified,frame.output_registered,task.terminal,task.budget_settled"
+    },
+    {
+      "at": "2026-12-25T22:32:09.694Z",
+      "name": "J1 费用按实测结算一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null},{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"provider_fee_micros\":360,\"compute_ms\":1200},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:09.713Z",
+      "name": "J1 输出登记版本可读且摘要与合成字节一致",
+      "ok": true,
+      "detail": "status=200 sha=fafd663e6005"
+    },
+    {
+      "at": "2026-12-25T22:32:09.728Z",
+      "name": "J1 输出素材可在历史中回查",
+      "ok": true,
+      "detail": "asset=ast_tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11"
+    },
+    {
+      "at": "2026-12-25T22:32:09.763Z",
+      "name": "恢复后待确认引用补登持有并转为 active",
+      "ok": true,
+      "detail": "outbox={\"drained\":1,\"pending\":0} refState=active pending=0"
+    },
+    {
+      "at": "2026-12-25T22:32:09.784Z",
+      "name": "补登持有后草稿可发布",
+      "ok": true,
+      "detail": "status=published"
+    },
+    {
+      "at": "2026-12-25T22:32:09.791Z",
+      "name": "兼容版本 v1 可回查 J1 执行",
+      "ok": true,
+      "detail": "status=200 execution=run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+    },
+    {
+      "at": "2026-12-25T22:32:09.797Z",
+      "name": "兼容版本 v2 可回查 J1 执行",
+      "ok": true,
+      "detail": "status=200 execution=run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+    },
+    {
+      "at": "2026-12-25T22:32:09.798Z",
+      "name": "v3 契约按设计不接受 media.frame 查询",
+      "ok": true,
+      "detail": "status=400 code=INVALID_REQUEST"
+    },
+    {
+      "at": "2026-12-25T22:32:09.809Z",
+      "name": "兼容版本查无执行时返回约定状态",
+      "ok": true,
+      "detail": "v1=404 v2=204"
+    },
+    {
+      "at": "2026-12-25T22:32:09.837Z",
+      "name": "重复完成终态执行被拒绝且不覆盖结果",
+      "ok": true,
+      "detail": "status=409 code=LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:09.843Z",
+      "name": "J1 平台终态与输出保持原结果",
+      "ok": true,
+      "detail": "status=200 body={\"executionId\":\"run_d919fffa-a0c5-4edb-bdf6-d3957c26de89\",\"status\":\"succeeded\",\"progress\":100,\"usageId\":\"usage_62d2a7d8-fb87-4e29-8a96-c3eb5e55af14\",\"assetVersionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"output\":{\"byteSize\":584,\"sha256\":\"fafd663"
+    },
+    {
+      "at": "2026-12-25T22:32:09.898Z",
+      "name": "重复完成后再次对账不覆盖终态且不重复扣费",
+      "ok": true,
+      "detail": "status=succeeded before=4 after=4"
+    },
+    {
+      "at": "2026-12-25T22:32:11.811Z",
+      "name": "服务重启 后业务服务就绪",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"338000a1-e96a-4be9-aee3-ec0aa86c0e19\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:11.954Z",
+      "name": "服务重启后素材版本历史仍完整",
+      "ok": true,
+      "detail": "versions=2"
+    },
+    {
+      "at": "2026-12-25T22:32:12.043Z",
+      "name": "服务重启后已发布草稿仍可回查",
+      "ok": true,
+      "detail": "status=published"
+    },
+    {
+      "at": "2026-12-25T22:32:12.068Z",
+      "name": "服务重启后补登引用草稿仍为已发布",
+      "ok": true,
+      "detail": "status=published"
+    },
+    {
+      "at": "2026-12-25T22:32:12.124Z",
+      "name": "服务重启后在途任务 J1 保持成功与登记输出",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:12.255Z",
+      "name": "服务重启后已登记输出对象仍可读",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:12.290Z",
+      "name": "服务重启后 J1 结算记录保持一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null},{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"provider_fee_micros\":360,\"compute_ms\":1200},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:12.335Z",
+      "name": "服务重启后待审批任务保持等待审批",
+      "ok": true,
+      "detail": "status=awaiting_approval approval=pending"
+    },
+    {
+      "at": "2026-12-25T22:32:12.382Z",
+      "name": "服务重启后待拒绝审批任务保持等待审批",
+      "ok": true,
+      "detail": "status=awaiting_approval approval=pending"
+    },
+    {
+      "at": "2026-12-25T22:32:14.500Z",
+      "name": "数据容器重启后业务 /ready 恢复 200",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"e5449f8a-7b1b-400a-8ab2-2d5bea97e0b6\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.530Z",
+      "name": "数据容器重启后平台终态查询仍成功",
+      "ok": true,
+      "detail": "status=200 execution=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:14.563Z",
+      "name": "数据容器重启后对象版本仍 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:14.597Z",
+      "name": "数据容器重启后历史素材仍可回查",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:14.753Z",
+      "name": "数据容器重启后拒绝审批生效",
+      "ok": true,
+      "detail": "status=failed approval=rejected error={\"code\":\"APPROVAL_REJECTED\",\"retryable\":false}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.771Z",
+      "name": "拒绝审批任务审计完整",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.rejected,task.budget_released"
+    },
+    {
+      "at": "2026-12-25T22:32:14.797Z",
+      "name": "拒绝审批任务释放预算且不结算",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"approval_rejected\"},{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"approval_rejected\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"provider_fee_micros\":300,\"compute_ms\":1000},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.819Z",
+      "name": "轮换前旧主密钥访问平台成功",
+      "ok": true,
+      "detail": "{\"status\":200,\"code\":null}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.829Z",
+      "name": "双密钥重叠期新轮换密钥访问平台成功",
+      "ok": true,
+      "detail": "{\"status\":200,\"code\":null}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.830Z",
+      "name": "过期服务令牌被平台拒绝",
+      "ok": true,
+      "detail": "{\"status\":401,\"code\":\"SERVICE_UNAUTHORIZED\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:14.837Z",
+      "name": "服务令牌重放被平台拒绝",
+      "ok": true,
+      "detail": "first=200 second={\"status\":401,\"code\":\"SERVICE_UNAUTHORIZED\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:16.744Z",
+      "name": "业务服务切换轮换密钥 后业务服务就绪",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"1d0e8263-457e-47cd-b070-006f76434718\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:16.985Z",
+      "name": "业务使用轮换密钥仍可完成源就绪探测",
+      "ok": true,
+      "detail": "{\"state\":\"locatable\",\"reason\":null,\"message\":\"素材版本可定位，可精确取帧\",\"probe\":{\"assetVersionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"sourceObjectVersion\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"width\":320,\"height\":180,\"codedWidth\":320,\"codedHeight\":180,\"rotation\":0,\"firstPts\":0,\"durationPts\":10240,\""
+    },
+    {
+      "at": "2026-12-25T22:32:16.996Z",
+      "name": "业务切换轮换密钥后重叠期旧新密钥均可用",
+      "ok": true,
+      "detail": "old=200 rotated=200"
+    },
+    {
+      "at": "2026-12-25T22:32:16.999Z",
+      "name": "临时盘丢失前正式对象存储与运行密钥存在",
+      "ok": true,
+      "detail": "storageFiles=3"
+    },
+    {
+      "at": "2026-12-25T22:32:17.304Z",
+      "name": "临时工作目录与预览缓存目录已删除",
+      "ok": true,
+      "detail": "deleted=[true,true]"
+    },
+    {
+      "at": "2026-12-25T22:32:18.889Z",
+      "name": "临时盘丢失恢复后业务 /ready 200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:18.889Z",
+      "name": "临时工作目录与预览缓存目录重建且不含旧标记",
+      "ok": true,
+      "detail": "[{\"dir\":\"workspace-a/worker-work\",\"exists\":true,\"markerExists\":false},{\"dir\":\"workspace-a/preview-cache\",\"exists\":true,\"markerExists\":false}]"
+    },
+    {
+      "at": "2026-12-25T22:32:19.135Z",
+      "name": "临时盘丢失后重新探测源素材仍可定位",
+      "ok": true,
+      "detail": "{\"state\":\"locatable\",\"reason\":null,\"message\":\"素材版本可定位，可精确取帧\",\"probe\":{\"assetVersionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"sourceObjectVersion\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"width\":320,\"height\":180,\"codedWidth\":320,\"codedHeight\":180,\"rotation\":0,\"firstPts\":0,\"durationPts\":10240,\""
+    },
+    {
+      "at": "2026-12-25T22:32:19.156Z",
+      "name": "临时盘丢失后正式输出对象仍可读",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:19.174Z",
+      "name": "临时盘丢失后正式源对象仍可读",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:19.248Z",
+      "name": "临时盘丢失后草稿与待审批任务保持可回查",
+      "ok": true,
+      "detail": "draft=published approve=awaiting_approval"
+    },
+    {
+      "at": "2026-12-25T22:32:22.976Z",
+      "name": "拓扑 B 接入同一测试库与对象存储后业务 /ready 200",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"61db1219-f5a2-477a-8e21-03e1238b8a1f\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:22.976Z",
+      "name": "拓扑 B 使用全新本地工作区目录（缓存/临时盘为空）",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:23.007Z",
+      "name": "轮换切流后旧密钥被拒绝、新密钥可用",
+      "ok": true,
+      "detail": "old=401 rotated=200 expired=401"
+    },
+    {
+      "at": "2026-12-25T22:32:23.219Z",
+      "name": "拓扑重建后历史、草稿、拒绝审批与在途成功状态均保留",
+      "ok": true,
+      "detail": "versions=2 d1=published d2=published j1=succeeded reject=failed approve=awaiting_approval"
+    },
+    {
+      "at": "2026-12-25T22:32:23.237Z",
+      "name": "拓扑重建后 J1 已结算费用保持一致",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null},{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"provider_fee_micros\":360,\"compute_ms\":1200},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:23.262Z",
+      "name": "拓扑重建后对象存储中的正式输出可读",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:23.278Z",
+      "name": "拓扑重建后对象存储中的正式源对象可读",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:23.415Z",
+      "name": "拓扑重建后重新探测源素材可定位",
+      "ok": true,
+      "detail": "{\"state\":\"locatable\",\"reason\":null,\"message\":\"素材版本可定位，可精确取帧\",\"probe\":{\"assetVersionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"sourceObjectVersion\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"width\":320,\"height\":180,\"codedWidth\":320,\"codedHeight\":180,\"rotation\":0,\"firstPts\":0,\"durationPts\":10240,\""
+    },
+    {
+      "at": "2026-12-25T22:32:23.425Z",
+      "name": "拓扑重建后兼容版本 v1 仍可回查 J1",
+      "ok": true,
+      "detail": "status=200 execution=run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+    },
+    {
+      "at": "2026-12-25T22:32:23.431Z",
+      "name": "拓扑重建后兼容版本 v2 仍可回查 J1",
+      "ok": true,
+      "detail": "status=200 execution=run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+    },
+    {
+      "at": "2026-12-25T22:32:23.460Z",
+      "name": "拓扑重建后恢复待审批任务并批准",
+      "ok": true,
+      "detail": "status=ready approval=approved"
+    },
+    {
+      "at": "2026-12-25T22:32:23.478Z",
+      "name": "批准审批任务记录 task.approved",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.approved"
+    },
+    {
+      "at": "2026-12-25T22:32:23.718Z",
+      "name": "批准后任务使用轮换密钥提交平台成功",
+      "ok": true,
+      "detail": "status=accepted execution=run_1fc74c08-7467-444d-8ccb-e3bb996a2a55"
+    },
+    {
+      "at": "2026-12-25T22:32:23.750Z",
+      "name": "拓扑重建后模拟供应商认领审批任务执行",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:23.787Z",
+      "name": "执行进度上报 tsk_1168348f-6339-47ce-9eff-d39c6d2961e7",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:23.815Z",
+      "name": "用量回执 tsk_1168348f-6339-47ce-9eff-d39c6d2961e7",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:23.853Z",
+      "name": "模拟供应商完成执行 tsk_1168348f-6339-47ce-9eff-d39c6d2961e7",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:23.912Z",
+      "name": "拓扑重建后审批任务对账成功并登记输出",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:23.917Z",
+      "name": "审批任务按实测结算一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null},{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"compute_ms\":1200,\"provider_fee_micros\":360},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:23.929Z",
+      "name": "审批任务完整审计事件",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.approved,task.dispatch_started,task.submitted,task.progress,task.terminal,task.budget_settled"
+    },
+    {
+      "at": "2026-12-25T22:32:24.125Z",
+      "name": "缺失对象演练源对象文件可定位",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:24.127Z",
+      "name": "清除媒体工作器临时读缓存以模拟缓存未命中",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:24.153Z",
+      "name": "源对象物理缺失时就绪核对不可定位",
+      "ok": true,
+      "detail": "{\"state\":\"failed\",\"reason\":\"PROBE_FAILED\",\"message\":\"素材探测失败，无法确认视频轨\",\"retryable\":true}"
+    },
+    {
+      "at": "2026-12-25T22:32:24.201Z",
+      "name": "源对象缺失时创建取帧任务被拒绝且不分配任务",
+      "ok": true,
+      "detail": "status=409 code=SOURCE_NOT_READY"
+    },
+    {
+      "at": "2026-12-25T22:32:24.218Z",
+      "name": "源对象缺失失败不落任务也不产生预算预留",
+      "ok": true,
+      "detail": "tasks=3->3 reservations=6->6"
+    },
+    {
+      "at": "2026-12-25T22:32:24.315Z",
+      "name": "恢复源对象文件后就绪核对重新可定位",
+      "ok": true,
+      "detail": "{\"state\":\"locatable\",\"reason\":null,\"message\":\"素材版本可定位，可精确取帧\",\"probe\":{\"assetVersionId\":\"av_a5e14906-f6c3-40b9-90e4-81408d7a8442\",\"sourceObjectVersion\":\"av_a5e14906-f6c3-40b9-90e4-81408d7a8442\",\"width\":320,\"height\":180,\"codedWidth\":320,\"codedHeight\":180,\"rotation\":0,\"firstPts\":0,\"durationPts\":6144,\"t"
+    },
+    {
+      "at": "2026-12-25T22:32:24.443Z",
+      "name": "取帧任务 qa-rec-unconfirmed-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:24.576Z",
+      "name": "未确认输出任务已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_6fd2b276-bf2b-454d-89c7-37a6af0a1e09"
+    },
+    {
+      "at": "2026-12-25T22:32:24.587Z",
+      "name": "模拟供应商认领未确认输出任务",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:24.601Z",
+      "name": "未确认输出任务进度上报",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:24.615Z",
+      "name": "未确认输出任务用量回执",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:24.630Z",
+      "name": "平台接受未确认输出的执行完成（业务仍须验图）",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:24.725Z",
+      "name": "缺失输出对象不登记不发布并标记失败",
+      "ok": true,
+      "detail": "status=failed error={\"code\":\"EVIDENCE_MISSING\",\"retryable\":false} output=null"
+    },
+    {
+      "at": "2026-12-25T22:32:24.735Z",
+      "name": "未确认输出记录 output_rejected 且无登记/结算事件",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_started,task.submitted,task.progress,frame.output_rejected,task.terminal,task.budget_released"
+    },
+    {
+      "at": "2026-12-25T22:32:24.759Z",
+      "name": "未确认输出不生成已登记素材",
+      "ok": true,
+      "detail": "status=403 code=ASSET_FORBIDDEN listed=false"
+    },
+    {
+      "at": "2026-12-25T22:32:24.767Z",
+      "name": "业务拒绝未确认输出不覆盖平台终态",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:24.777Z",
+      "name": "未确认输出任务释放预算且不结算",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"},{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"compute_ms\":1000,\"provider_fee_micros\":300},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:24.823Z",
+      "name": "重复对账未确认输出不重复扣费也不登记",
+      "ok": true,
+      "detail": "ledger=4->4 status=403 code=ASSET_FORBIDDEN listed=false"
+    },
+    {
+      "at": "2026-12-25T22:32:24.925Z",
+      "name": "创建无持有/有持有临时对象用于清理核对",
+      "ok": true,
+      "detail": "holdStatus=201"
+    },
+    {
+      "at": "2026-12-25T22:32:24.934Z",
+      "name": "清理前正式版本 ready 且对象文件存在",
+      "ok": true,
+      "detail": "formalReady=true"
+    },
+    {
+      "at": "2026-12-25T22:32:24.998Z",
+      "name": "清理删除无持有临时对象但保留持有临时对象与正式对象",
+      "ok": true,
+      "detail": "tempNoHold=deleted tempHeld=ready formal=ready,ready,ready"
+    },
+    {
+      "at": "2026-12-25T22:32:25.005Z",
+      "name": "释放临时对象持有成功",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:25.069Z",
+      "name": "释放持有后清理删除临时对象且不误删正式对象",
+      "ok": true,
+      "detail": "tempHeld=deleted formal=ready,ready,ready"
+    },
+    {
+      "at": "2026-12-25T22:32:25.185Z",
+      "name": "取帧任务 qa-rec-dup-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:25.313Z",
+      "name": "重复派发丢响应后任务进入待核对而非误判成功",
+      "ok": true,
+      "detail": "status=dispatching outbox={\"id\":\"tout_19550779-f640-459e-919b-54686ee7e478\",\"operation\":\"submit\",\"status\":\"pending\",\"attempts\":1,\"maxAttempts\":4,\"nextAttemptAt\":\"2026-12-25T22:32:25.401Z\",\"lastErrorCode\":\"SUBMIT_UNAVAILABLE\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:25.319Z",
+      "name": "丢回执记录 receipt_lost 且未记 submitted",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_started,task.receipt_lost"
+    },
+    {
+      "at": "2026-12-25T22:32:25.319Z",
+      "name": "代理只转发一次提交并真实丢弃响应",
+      "ok": true,
+      "detail": "submit=1 dropped=1"
+    },
+    {
+      "at": "2026-12-25T22:32:25.323Z",
+      "name": "平台已受理丢回执的提交且可按原幂等键查回",
+      "ok": true,
+      "detail": "status=200 execution=run_b0eb8e46-4d76-4617-8858-382e254a6409"
+    },
+    {
+      "at": "2026-12-25T22:32:25.583Z",
+      "name": "对账先查单接管原执行而不重复提交",
+      "ok": true,
+      "detail": "status=accepted execution=run_b0eb8e46-4d76-4617-8858-382e254a6409"
+    },
+    {
+      "at": "2026-12-25T22:32:25.589Z",
+      "name": "接管原执行记录 lookup_found",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_started,task.receipt_lost,task.lookup_found"
+    },
+    {
+      "at": "2026-12-25T22:32:25.589Z",
+      "name": "恢复对账仅查单一次且未重复提交",
+      "ok": true,
+      "detail": "lookup=1 submit=0"
+    },
+    {
+      "at": "2026-12-25T22:32:25.600Z",
+      "name": "模拟供应商认领查回的执行",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:25.616Z",
+      "name": "执行进度上报 tsk_f539836b-9cfd-4bf3-a8f9-c877d0dcd4a5",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:25.624Z",
+      "name": "用量回执 tsk_f539836b-9cfd-4bf3-a8f9-c877d0dcd4a5",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:25.636Z",
+      "name": "模拟供应商完成执行 tsk_f539836b-9cfd-4bf3-a8f9-c877d0dcd4a5",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:25.742Z",
+      "name": "查回执行完成后对账成功并登记输出",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:25.751Z",
+      "name": "重复派发恢复任务只结算一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null},{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"compute_ms\":1200,\"provider_fee_micros\":360},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:25.875Z",
+      "name": "取帧任务 qa-rec-lease-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:25.998Z",
+      "name": "租约演练任务已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_1b41df65-688a-4138-9ea7-6f2e1032d7c0"
+    },
+    {
+      "at": "2026-12-25T22:32:26.013Z",
+      "name": "旧执行认领短租约成功",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:26.430Z",
+      "name": "租约过期后新执行接管并递增尝试与围栏令牌",
+      "ok": true,
+      "detail": "status=200 attempt={\"attemptId\":\"att_68ca33b9-15f4-4e75-9708-468c2b71ed9f\",\"executionId\":\"run_1b41df65-688a-4138-9ea7-6f2e1032d7c0\",\"attemptNumber\":2,\"status\":\"active\",\"leaseOwner\":\"provider-new\",\"leaseExpiresAt\":\"2026-12-25T22:32:56.417Z\",\"fencingToken\":2,\"progress\":0}"
+    },
+    {
+      "at": "2026-12-25T22:32:26.446Z",
+      "name": "过期旧执行进度上报被拒绝",
+      "ok": true,
+      "detail": "status=409 code=LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:26.450Z",
+      "name": "旧执行迟到完成被拒绝且不覆盖新尝试",
+      "ok": true,
+      "detail": "status=409 code=LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:26.453Z",
+      "name": "旧执行迟到提交后平台仍保持新尝试运行中",
+      "ok": true,
+      "detail": "status=running"
+    },
+    {
+      "at": "2026-12-25T22:32:26.471Z",
+      "name": "执行进度上报 tsk_5ddfe1c8-c1c6-4f7a-893f-470e33941c77",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:26.479Z",
+      "name": "用量回执 tsk_5ddfe1c8-c1c6-4f7a-893f-470e33941c77",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:26.491Z",
+      "name": "模拟供应商完成执行 tsk_5ddfe1c8-c1c6-4f7a-893f-470e33941c77",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:26.498Z",
+      "name": "新尝试成功后旧执行再次迟到完成仍被拒绝",
+      "ok": true,
+      "detail": "status=409 code=LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:26.502Z",
+      "name": "租约接管后的终态保持新尝试输出",
+      "ok": true,
+      "detail": "status=succeeded sha=fafd663e60054ff9417579bdf1d3309ea5ea6bcb04debaeb50ea6a5b76a292ff"
+    },
+    {
+      "at": "2026-12-25T22:32:26.575Z",
+      "name": "租约接管任务对账成功且只登记新输出",
+      "ok": true,
+      "detail": "status=succeeded registered=av_2afe0d22-9c04-401e-8480-2f933a4dc99d"
+    },
+    {
+      "at": "2026-12-25T22:32:26.580Z",
+      "name": "租约接管任务按实测结算一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null},{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"provider_fee_micros\":360,\"compute_ms\":1200},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:26.603Z",
+      "name": "旧执行迟到回执不导致业务重复扣费或新增账本",
+      "ok": true,
+      "detail": "lateReceiptStatus=200 ledger=4->4"
+    },
+    {
+      "at": "2026-12-25T22:32:26.606Z",
+      "name": "租约过期与重新认领审计事件完整",
+      "ok": true,
+      "detail": "types=accepted,attempt_started,lease_expired,progress,usage_receipt_recorded,succeeded attemptStarts=2"
+    },
+    {
+      "at": "2026-12-25T22:32:26.613Z",
+      "name": "旧执行迟到对象未登记为素材",
+      "ok": true
+    },
+    {
+      "at": "2026-12-25T22:32:26.731Z",
+      "name": "取帧任务 qa-rec-cancel-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:26.860Z",
+      "name": "取消演练任务已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_8dd9d4f9-06f4-4c5c-8fa7-05da3d394189"
+    },
+    {
+      "at": "2026-12-25T22:32:26.870Z",
+      "name": "取消演练任务已被模拟供应商认领",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:26.935Z",
+      "name": "取消在途任务返回已取消终态",
+      "ok": true,
+      "detail": "status=cancelled cancelRequested=true"
+    },
+    {
+      "at": "2026-12-25T22:32:26.938Z",
+      "name": "平台执行同步取消",
+      "ok": true,
+      "detail": "status=cancelled"
+    },
+    {
+      "at": "2026-12-25T22:32:26.951Z",
+      "name": "取消后迟到的完成被拒绝且不覆盖取消终态",
+      "ok": true,
+      "detail": "status=409 code=LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:26.954Z",
+      "name": "迟到完成尝试后平台仍为已取消",
+      "ok": true,
+      "detail": "status=cancelled"
+    },
+    {
+      "at": "2026-12-25T22:32:26.960Z",
+      "name": "取消任务审计与清理记录完整",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.dispatch_started,task.submitted,task.cancel_requested,task.cancel_accepted,task.terminal,task.budget_released,frame.cleanup_recorded"
+    },
+    {
+      "at": "2026-12-25T22:32:26.960Z",
+      "name": "取消清理记录保留源对象与历史登记对象且未执行删除",
+      "ok": true,
+      "detail": "cleanup={\"mode\":\"manifest_only\",\"deleted\":[],\"delegate\":\"platform_retention\",\"eligible\":[],\"isolated\":[],\"retained\":[\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"av_qa-rec-final03_multi_cy_v1\",\"av_qa-rec-final03_multi_cy_v2\",\"av_92d8be8a-5aea-4006-9d7b-b04096258ef1\",\"av_bf62aea5-3995-4d3c-afe2-627381039bbe\",\""
+    },
+    {
+      "at": "2026-12-25T22:32:26.964Z",
+      "name": "取消任务释放预算且不结算",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_cancelled\"},{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_cancelled\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"compute_ms\":1000,\"provider_fee_micros\":300},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:26.984Z",
+      "name": "取消任务未登记输出素材",
+      "ok": true,
+      "detail": "status=403 code=ASSET_FORBIDDEN listed=false"
+    },
+    {
+      "at": "2026-12-25T22:32:27.059Z",
+      "name": "取消终态重复对账保持取消且不重复释放",
+      "ok": true,
+      "detail": "ledger=4->4"
+    },
+    {
+      "at": "2026-12-25T22:32:27.242Z",
+      "name": "取帧任务 qa-rec-cancel-local-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:27.328Z",
+      "name": "未派发任务取消直接落取消终态",
+      "ok": true,
+      "detail": "status=cancelled error={\"code\":\"CANCELLED_BEFORE_DISPATCH\",\"retryable\":false}"
+    },
+    {
+      "at": "2026-12-25T22:32:27.335Z",
+      "name": "未派发取消记录审计与清理",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.cancel_requested,task.cancelled,task.budget_released,frame.cleanup_recorded"
+    },
+    {
+      "at": "2026-12-25T22:32:27.342Z",
+      "name": "未派发取消释放预算且不结算",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"cancelled_before_dispatch\"},{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"cancelled_before_dispatch\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"compute_ms\":1000,\"provider_fee_micros\":300},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:27.472Z",
+      "name": "取帧任务 qa-rec-auth-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:30.115Z",
+      "name": "授权过期后任务阻塞在待授权状态",
+      "ok": true,
+      "detail": "status=authorization_blocked error={\"code\":\"AUTHORIZATION_EXPIRED\",\"retryable\":false} execution=null"
+    },
+    {
+      "at": "2026-12-25T22:32:30.125Z",
+      "name": "授权过期记录 dispatch_blocked",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.dispatch_blocked"
+    },
+    {
+      "at": "2026-12-25T22:32:30.130Z",
+      "name": "授权过期阻塞不产生平台执行",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "at": "2026-12-25T22:32:30.136Z",
+      "name": "授权过期阻塞期间预算保持预留",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":2},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"reserved\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":null},{\"unit\":\"provider_fee_micros\",\"status\":\"reserved\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{},\"ledgerCount\":2}"
+    },
+    {
+      "at": "2026-12-25T22:32:30.255Z",
+      "name": "重新授权后本地任务恢复 ready 且授权有效",
+      "ok": true,
+      "detail": "status=ready source={\"assetId\":\"ast_e62b30c6-c7fc-4cc8-be33-2f1af3fcf03e\",\"versionId\":\"av_1055763a-6018-4027-85eb-033a466b96cb\",\"sha256\":\"6b09637c96a78d23f26109f47edb1add977e2858bd970a298d04e03ee96741d6\",\"byteSize\":1797,\"objectVersion\":\"av_1055763a-6018-4027-85eb-033a46"
+    },
+    {
+      "at": "2026-12-25T22:32:30.270Z",
+      "name": "重新授权记录 updated 与 renewed",
+      "ok": true,
+      "detail": "missing=无 types=task.created,task.budget_reserved,task.dispatch_blocked,task.authorization_updated,task.authorization_renewed"
+    },
+    {
+      "at": "2026-12-25T22:32:30.502Z",
+      "name": "续签后可重新提交平台并建立执行",
+      "ok": true,
+      "detail": "status=accepted execution=run_d5e8d7a2-c1a5-426d-87a0-a3fd5b52cf0a"
+    },
+    {
+      "at": "2026-12-25T22:32:30.673Z",
+      "name": "活动执行可向平台续签授权",
+      "ok": true,
+      "detail": "status=accepted expiresAt=2026-12-25T22:52:30.502Z"
+    },
+    {
+      "at": "2026-12-25T22:32:30.690Z",
+      "name": "活动执行续签追加 authorization_renewed 事件",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_blocked,task.authorization_updated,task.authorization_renewed,task.dispatch_started,task.submitted"
+    },
+    {
+      "at": "2026-12-25T22:32:30.717Z",
+      "name": "续签后的执行可被模拟供应商认领",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:30.756Z",
+      "name": "执行进度上报 tsk_c7332fbe-9d7f-4be7-a3c2-fbccd09f2dd2",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:30.777Z",
+      "name": "用量回执 tsk_c7332fbe-9d7f-4be7-a3c2-fbccd09f2dd2",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:30.793Z",
+      "name": "模拟供应商完成执行 tsk_c7332fbe-9d7f-4be7-a3c2-fbccd09f2dd2",
+      "ok": true,
+      "detail": "status=200 code="
+    },
+    {
+      "at": "2026-12-25T22:32:30.941Z",
+      "name": "授权过期恢复任务完成后对账成功",
+      "ok": true,
+      "detail": "status=succeeded"
+    },
+    {
+      "at": "2026-12-25T22:32:30.951Z",
+      "name": "授权过期恢复任务按实测结算一次",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"settled\",\"estimatedAmount\":1000,\"settledAmount\":1200,\"measuredQuantity\":1200,\"releaseReason\":null},{\"unit\":\"provider_fee_micros\",\"status\":\"settled\",\"estimatedAmount\":300,\"settledAmount\":360,\"measuredQuantity\":360,\"releaseReason\":null}],\"ledgerKinds\":{\"reserve\":2,\"settle\":2},\"settledByUnit\":{\"compute_ms\":1200,\"provider_fee_micros\":360},\"releaseLedgerByUnit\":{},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:32.595Z",
+      "name": "超时策略重启平台服务 后业务服务就绪",
+      "ok": true,
+      "detail": "status=200 body={\"status\":\"ready\",\"workerReady\":true,\"traceId\":\"c9a87e18-c402-42dd-b4da-e4869a9bb601\",\"service\":\"optisensus-api\"}"
+    },
+    {
+      "at": "2026-12-25T22:32:32.881Z",
+      "name": "取帧任务 qa-rec-timeout-queue-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:33.079Z",
+      "name": "排队超时演练任务已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_0463faf4-5e47-4872-b088-fa3fc38739f6"
+    },
+    {
+      "at": "2026-12-25T22:32:34.598Z",
+      "name": "队列超时执行被回收为 queue_timeout",
+      "ok": true,
+      "detail": "status=200 reaped=[{\"executionId\":\"run_0463faf4-5e47-4872-b088-fa3fc38739f6\",\"reason\":\"queue_timeout\"}]"
+    },
+    {
+      "at": "2026-12-25T22:32:34.602Z",
+      "name": "队列超时执行终态为 failed/QUEUE_TIMEOUT",
+      "ok": true,
+      "detail": "status=failed error={\"code\":\"QUEUE_TIMEOUT\",\"traceId\":\"trace-unavailable\",\"retryable\":false}"
+    },
+    {
+      "at": "2026-12-25T22:32:34.605Z",
+      "name": "队列超时写入 timed_out 审计事件",
+      "ok": true,
+      "detail": "types=accepted,timed_out"
+    },
+    {
+      "at": "2026-12-25T22:32:34.697Z",
+      "name": "业务对账队列超时为失败且不登记输出",
+      "ok": true,
+      "detail": "status=failed error={\"code\":\"QUEUE_TIMEOUT\",\"traceId\":\"trace-unavailable\",\"retryable\":false} status=403 code=ASSET_FORBIDDEN listed=false"
+    },
+    {
+      "at": "2026-12-25T22:32:34.705Z",
+      "name": "队列超时任务释放预算且不结算",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_started,task.submitted,task.terminal,task.budget_released"
+    },
+    {
+      "at": "2026-12-25T22:32:34.719Z",
+      "name": "队列超时任务预算释放",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"},{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"compute_ms\":1000,\"provider_fee_micros\":300},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:34.728Z",
+      "name": "队列超时终态不可再次认领",
+      "ok": true,
+      "detail": "status=409 code=ALREADY_TERMINAL"
+    },
+    {
+      "at": "2026-12-25T22:32:34.874Z",
+      "name": "取帧任务 qa-rec-timeout-exec-qa-rec-final03 创建为 ready",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "at": "2026-12-25T22:32:35.025Z",
+      "name": "执行超时演练任务已提交平台",
+      "ok": true,
+      "detail": "status=accepted execution=run_4347ae51-c024-47ba-b5d5-387e48760815"
+    },
+    {
+      "at": "2026-12-25T22:32:35.048Z",
+      "name": "执行超时演练任务已认领为 active",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "at": "2026-12-25T22:32:36.579Z",
+      "name": "执行超时被回收为 execution_timeout",
+      "ok": true,
+      "detail": "status=200 reaped=[{\"executionId\":\"run_4347ae51-c024-47ba-b5d5-387e48760815\",\"reason\":\"execution_timeout\"}]"
+    },
+    {
+      "at": "2026-12-25T22:32:36.582Z",
+      "name": "执行超时终态为 failed/EXECUTION_TIMEOUT",
+      "ok": true,
+      "detail": "status=failed error={\"code\":\"EXECUTION_TIMEOUT\",\"traceId\":\"trace-unavailable\",\"retryable\":false}"
+    },
+    {
+      "at": "2026-12-25T22:32:36.616Z",
+      "name": "超时终态后迟到进度与完成均被拒绝",
+      "ok": true,
+      "detail": "progress=409/LEASE_LOST complete=409/LEASE_LOST"
+    },
+    {
+      "at": "2026-12-25T22:32:36.619Z",
+      "name": "执行超时写入 timed_out 审计事件",
+      "ok": true,
+      "detail": "types=accepted,attempt_started,timed_out"
+    },
+    {
+      "at": "2026-12-25T22:32:36.727Z",
+      "name": "业务对账执行超时为失败且不登记输出",
+      "ok": true,
+      "detail": "status=failed error={\"code\":\"EXECUTION_TIMEOUT\",\"traceId\":\"trace-unavailable\",\"retryable\":false} status=403 code=ASSET_FORBIDDEN listed=false"
+    },
+    {
+      "at": "2026-12-25T22:32:36.734Z",
+      "name": "执行超时任务预算释放",
+      "ok": true,
+      "detail": "{\"counts\":{\"accounts\":2,\"reservations\":2,\"ledgerEntries\":4},\"reservations\":[{\"unit\":\"provider_fee_micros\",\"status\":\"released\",\"estimatedAmount\":300,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"},{\"unit\":\"compute_ms\",\"status\":\"released\",\"estimatedAmount\":1000,\"settledAmount\":0,\"measuredQuantity\":null,\"releaseReason\":\"execution_failed\"}],\"ledgerKinds\":{\"reserve\":2,\"release\":2},\"settledByUnit\":{},\"releaseLedgerByUnit\":{\"provider_fee_micros\":300,\"compute_ms\":1000},\"ledgerCount\":4}"
+    },
+    {
+      "at": "2026-12-25T22:32:36.743Z",
+      "name": "执行超时任务释放预算且不结算",
+      "ok": true,
+      "detail": "types=task.created,task.budget_reserved,task.dispatch_started,task.submitted,task.terminal,task.budget_released"
+    },
+    {
+      "at": "2026-12-25T22:32:36.876Z",
+      "name": "关键任务业务与平台审计记录齐全",
+      "ok": true,
+      "detail": "entries=10 incomplete="
+    },
+    {
+      "at": "2026-12-25T22:32:37.182Z",
+      "name": "服务进程全部停止",
+      "ok": true,
+      "detail": "alive=无"
+    },
+    {
+      "at": "2026-12-25T22:32:37.182Z",
+      "name": "服务与代理端口全部关闭",
+      "ok": true,
+      "detail": "open=无"
+    },
+    {
+      "at": "2026-12-25T22:32:37.840Z",
+      "name": "临时测试数据清理通过",
+      "ok": true,
+      "detail": "status=ok"
+    },
+    {
+      "at": "2026-12-25T22:32:38.251Z",
+      "name": "临时容器、卷与网络无残留",
+      "ok": true,
+      "detail": "{\"containers\":[],\"volumes\":[],\"networks\":[]}"
+    },
+    {
+      "at": "2026-12-25T22:32:38.251Z",
+      "name": "数据容器端口关闭无 portproxy 残留",
+      "ok": true,
+      "detail": "open=无"
+    },
+    {
+      "at": "2026-12-25T22:32:38.254Z",
+      "name": "运行工作区与临时盘已移除",
+      "ok": true
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-25T22:32:06.697Z",
+      "phase": "prepare",
+      "event": "services_started",
+      "detail": {
+        "topology": "A",
+        "ports": {
+          "platformApi": 24290,
+          "platformWorker": 24291,
+          "businessApi": 24292,
+          "web": 24293
+        },
+        "platform": "http://127.0.0.1:24290"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:06.785Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:06.940Z",
+      "phase": "usage",
+      "event": "pricing_configured",
+      "detail": {
+        "budgets": 2,
+        "rule": true
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:07.293Z",
+      "phase": "core",
+      "event": "asset_v1_uploaded",
+      "detail": {
+        "assetId": "ast_e62b30c6-c7fc-4cc8-be33-2f1af3fcf03e",
+        "versionId": "av_92d8be8a-5aea-4006-9d7b-b04096258ef1"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:07.456Z",
+      "phase": "core",
+      "event": "asset_v2_uploaded",
+      "detail": {
+        "assetId": "ast_e62b30c6-c7fc-4cc8-be33-2f1af3fcf03e",
+        "versionId": "av_1055763a-6018-4027-85eb-033a466b96cb",
+        "versionNumber": 2
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:07.947Z",
+      "phase": "core",
+      "event": "readiness_locatable",
+      "detail": {
+        "versionId": "av_1055763a-6018-4027-85eb-033a466b96cb",
+        "width": 320,
+        "height": 180
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:08.267Z",
+      "phase": "core",
+      "event": "draft_published",
+      "detail": {
+        "draftId": "drf_92a0a744-be06-4e86-9501-9933c67e2e63",
+        "status": "published"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:08.453Z",
+      "phase": "core",
+      "event": "approval_tasks_created",
+      "detail": {
+        "taskReject": "tsk_ccecc0eb-e64b-4687-b27e-44f352bf4e4f",
+        "taskApprove": "tsk_1168348f-6339-47ce-9eff-d39c6d2961e7"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:08.958Z",
+      "phase": "outage",
+      "event": "inflight_submitted",
+      "detail": {
+        "jobId": "tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+        "executionId": "run_d919fffa-a0c5-4edb-bdf6-d3957c26de89"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:08.996Z",
+      "phase": "outage",
+      "event": "network_offline",
+      "detail": {}
+    },
+    {
+      "at": "2026-12-25T22:32:09.098Z",
+      "phase": "outage",
+      "event": "offline_upload_attempt",
+      "detail": {
+        "status": 503,
+        "code": "PLATFORM_UNAVAILABLE"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:09.173Z",
+      "phase": "outage",
+      "event": "pending_draft_created",
+      "detail": {
+        "draftId": "drf_c340e00e-ce2b-48ee-9c51-79bb08466df9",
+        "refState": "pending_hold",
+        "pendingCount": 1
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:09.360Z",
+      "phase": "outage",
+      "event": "provider_completed_while_business_offline",
+      "detail": {
+        "jobId": "tsk_86e5ed29-7e05-4321-83ed-ed53c6117c11",
+        "executionId": "run_d919fffa-a0c5-4edb-bdf6-d3957c26de89",
+        "outputObjectVersion": "wrt_60b50371-89d7-4ac8-8ea3-f77f666881f9"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:09.367Z",
+      "phase": "outage",
+      "event": "network_restored",
+      "detail": {
+        "readyStatus": 200
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:09.784Z",
+      "phase": "outage",
+      "event": "pending_draft_reconciled_and_published",
+      "detail": {
+        "draftId": "drf_c340e00e-ce2b-48ee-9c51-79bb08466df9",
+        "outbox": {
+          "drained": 1,
+          "pending": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:09.898Z",
+      "phase": "full",
+      "event": "full_stage_started",
+      "detail": {}
+    },
+    {
+      "at": "2026-12-25T22:32:10.200Z",
+      "phase": "restart",
+      "event": "服务重启_stopped",
+      "detail": {
+        "services": [
+          {
+            "name": "businessApi",
+            "pid": 74522,
+            "stopped": true
+          },
+          {
+            "name": "platformWorker",
+            "pid": 74496,
+            "stopped": true
+          },
+          {
+            "name": "platformApi",
+            "pid": 74493,
+            "stopped": true
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:11.678Z",
+      "phase": "restart",
+      "event": "服务重启_started",
+      "detail": {
+        "pids": {
+          "platformApi": 74932,
+          "platformWorker": 74933,
+          "businessApi": 74958
+        }
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:11.794Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:12.382Z",
+      "phase": "restart",
+      "event": "service_restart_verified",
+      "detail": {
+        "versions": 2
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:14.407Z",
+      "phase": "restart",
+      "event": "containers_restarted",
+      "detail": {}
+    },
+    {
+      "at": "2026-12-25T22:32:14.495Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:15.142Z",
+      "phase": "rotation",
+      "event": "业务服务切换轮换密钥_stopped",
+      "detail": {
+        "services": [
+          {
+            "name": "businessApi",
+            "pid": 74958,
+            "stopped": true
+          },
+          {
+            "name": "platformWorker",
+            "pid": 74933,
+            "stopped": true
+          },
+          {
+            "name": "platformApi",
+            "pid": 74932,
+            "stopped": true
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:16.620Z",
+      "phase": "rotation",
+      "event": "业务服务切换轮换密钥_started",
+      "detail": {
+        "pids": {
+          "platformApi": 75115,
+          "platformWorker": 75118,
+          "businessApi": 75171
+        }
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:16.725Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:17.301Z",
+      "phase": "temp-disk",
+      "event": "services_stopped_for_temp_loss",
+      "detail": {
+        "stopped": [
+          {
+            "name": "businessApi",
+            "stopped": true
+          },
+          {
+            "name": "platformWorker",
+            "stopped": true
+          },
+          {
+            "name": "platformApi",
+            "stopped": true
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:18.778Z",
+      "phase": "temp-disk",
+      "event": "services_started_after_temp_loss",
+      "detail": {
+        "pids": {
+          "platformApi": 75241,
+          "platformWorker": 75242,
+          "businessApi": 75269
+        }
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:18.873Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:21.512Z",
+      "phase": "topology-b",
+      "event": "topology_rebuilt_on_fresh_host",
+      "detail": {
+        "oldDbPorts": {
+          "postgresPort": 24288,
+          "redisPort": 24289
+        },
+        "newDbPorts": {
+          "postgresPort": 24294,
+          "redisPort": 24295
+        },
+        "topology": "B",
+        "activeWorkspace": "workspace-b",
+        "platformAuthMode": "rotated-only"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:22.873Z",
+      "phase": "topology-b",
+      "event": "topology_b_services_started",
+      "detail": {
+        "pids": {
+          "platformApi": 75405,
+          "platformWorker": 75407,
+          "businessApi": 75435
+        }
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:22.963Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:24.024Z",
+      "phase": "missing-object",
+      "event": "missing_source_uploaded",
+      "detail": {
+        "assetId": "ast_8c4185c1-470b-4de0-a6ed-db56313b234c",
+        "versionId": "av_a5e14906-f6c3-40b9-90e4-81408d7a8442"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:24.127Z",
+      "phase": "missing-object",
+      "event": "source_object_removed",
+      "detail": {
+        "backupName": "quarantine-12b8f084932c33658f9801816da8397c03ea641c162cdda4a2436475fd653af8.mp4",
+        "casCacheExisted": true
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:24.315Z",
+      "phase": "missing-object",
+      "event": "source_object_restored",
+      "detail": {
+        "assetId": "ast_8c4185c1-470b-4de0-a6ed-db56313b234c"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:31.263Z",
+      "phase": "timeout",
+      "event": "超时策略重启平台服务_stopped",
+      "detail": {
+        "services": [
+          {
+            "name": "businessApi",
+            "pid": 75435,
+            "stopped": true
+          },
+          {
+            "name": "platformWorker",
+            "pid": 75407,
+            "stopped": true
+          },
+          {
+            "name": "platformApi",
+            "pid": 75405,
+            "stopped": true
+          }
+        ],
+        "capacityTimeoutMs": 1200
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:32.495Z",
+      "phase": "timeout",
+      "event": "超时策略重启平台服务_started",
+      "detail": {
+        "pids": {
+          "platformApi": 76509,
+          "platformWorker": 76513,
+          "businessApi": 76539
+        },
+        "capacityTimeoutMs": 1200
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:32.578Z",
+      "phase": "session",
+      "event": "business_login",
+      "detail": {
+        "userId": "jZSrZGscigcm7ToWnSMsauBeTCQiTGEh",
+        "workbench": "cy"
+      }
+    },
+    {
+      "at": "2026-12-25T22:32:36.876Z",
+      "phase": "full",
+      "event": "full_stage_completed",
+      "detail": {
+        "checks": 190
+      }
+    }
+  ],
+  "failure": null,
+  "cleanup": {
+    "status": "ok",
+    "alreadyClean": false,
+    "testRunId": "qa-rec-final03",
+    "target": "local-synthetic",
+    "deleted": {
+      "runtime": {
+        "records": 92,
+        "storageRows": 114,
+        "files": 8,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "runtime": {
+      "cleanupStatus": "ok",
+      "cleanupAlreadyClean": false,
+      "cleanupDeleted": {
+        "records": 92,
+        "storageRows": 114,
+        "files": 8,
+        "redisKeys": 3
+      },
+      "inspect": {
+        "status": "ok",
+        "testRunId": "qa-rec-final03",
+        "spaceId": "r87b726b73e91",
+        "databaseName": "tc_platform_test_r87b726b73e91",
+        "cleaned": true,
+        "remaining": {
+          "executions": 0,
+          "platformRecords": 0,
+          "storageRows": 0,
+          "files": 0,
+          "redisKeys": 0
+        },
+        "controlRecords": [
+          "control:keep:qa-rec-final03"
+        ]
+      }
+    },
+    "businessDatabase": {
+      "databaseName": "optisensus_test_int_87b726b73e918a8a",
+      "dropped": true,
+      "alreadyAbsent": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:qa-rec-final03"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:qa-rec-final03"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:qa-rec-final03"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:qa-rec-final03"
+      },
+      "pass": true
+    },
+    "remaining": {
+      "runtime": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "businessDatabaseExists": false,
+      "controlsPass": true
+    },
+    "failures": []
+  }
+}

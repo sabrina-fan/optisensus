@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    pull_policy: never
+    restart: 'no'
+    network_mode: bridge
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?recovery requires POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      TZ: Asia/Shanghai
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:?recovery requires POSTGRES_PORT}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -h 127.0.0.1']
+      interval: 1s
+      timeout: 3s
+      retries: 90
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    pull_policy: never
+    restart: 'no'
+    network_mode: bridge
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?recovery requires REDIS_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save 60 1 --appendonly yes --dir /data'
+    ports:
+      - '127.0.0.1:${REDIS_PORT:?recovery requires REDIS_PORT}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG']
+      interval: 1s
+      timeout: 3s
+      retries: 90
+
+volumes:
+  pgdata:
+  redisdata:
