@@ -2,9 +2,11 @@
 
 **What to build:** 按锁定的两仓版本核对下列行为，复用同版本的实测记录，列出缺口与复测结论。
 
-**Blocked by:** IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME
+**Blocked by:** IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开
 
 **Status:** ready-for-agent
+
+QA-FRAME 的「重开」检查点已满足，可先复用 `evidence/QA-FRAME.md` 的取帧与跨机重开证据；真实 COS、完整 CY-007/11 与 SH-002/003 联合缺口仍保留在 QA-FRAME。
 
 **原任务归属**　QA-REUSE、QA-IC
 

@@ -103,11 +103,11 @@
 | JM-007 | [JM-007](issues/JM-007.md) | 【即梦自动生成工作台】场景带看与路线规划 · 带看路线与局部优化 | JM-005、MP-005-L | 无 |
 | JM-009 | [JM-009](issues/JM-009.md) | 【即梦自动生成工作台】API 费用估算与预算上限 · 费用估算与预算限制 | JM-005 | 无 |
 | JM-014 | [JM-014](issues/JM-014.md) | 【即梦自动生成工作台】视频合成与保存 · 合成、换片与下载 | JM-013、SH-007 | 无 |
-| QA-REUSE、QA-IC | [QA-IC](issues/QA-IC.md) | 【无限画布】17 项验收与取帧复用 | IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME | 无 |
+| QA-REUSE、QA-IC | [QA-IC](issues/QA-IC.md) | 【无限画布】17 项验收与取帧复用 | IC-001-B、IC-002、IC-003-B、IC-004、IC-005、IC-006、IC-007、IC-008、IC-009、IC-010、IC-011、IC-012、IC-013、IC-015-B、IC-016、IC-017、QA-FRAME@重开 | 无 |
 | CY-015、CY-015-B | [CY-015](issues/CY-015.md) | 【CY·Studio】批量配对、风格轮换与单条补交 | CY-012 | 无 |
 | JM-008、JM-008-B | [JM-008](issues/JM-008.md) | 【即梦自动生成工作台】人物、产品与同服装参考 | JM-007 | 无 |
 | MP-011、JM-010、JM-010-B | [JM-010](issues/JM-010.md) | 【即梦自动生成工作台】口播和带看分段编排、提交及取回 | JM-006、JM-009、MP-005-S、SH-005 | JM-008 |
-| QA-CY | [QA-CY](issues/QA-CY.md) | 【CY·Studio】16 项独立验收 | CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME | 无 |
+| QA-CY | [QA-CY](issues/QA-CY.md) | 【CY·Studio】16 项独立验收 | CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME@重开 | 无 |
 | QA-LOAD | [QA-LOAD](issues/QA-LOAD.md) | 【平台新增】容量与性能 | CY-015、ENG-CACHE、IC-016、QA-HOST | 无 |
 | JM-011、JM-012 | [JM-011](issues/JM-011.md) | 【即梦自动生成工作台】停止、恢复与单段重做 | JM-010 | 无 |
 | JM-015、JM-015-B | [JM-015](issues/JM-015.md) | 【即梦自动生成工作台】草稿、模板复用与复制换装 | JM-010、JM-014 | 无 |

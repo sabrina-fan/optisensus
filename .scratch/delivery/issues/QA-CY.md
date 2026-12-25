@@ -2,9 +2,11 @@
 
 **What to build:** 按锁定的两仓版本核对下列行为，复用同版本的实测记录，列出缺口与复测结论。
 
-**Blocked by:** CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME
+**Blocked by:** CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME@重开
 
 **Status:** ready-for-agent
+
+QA-FRAME 的「重开」检查点已满足，可先复用 `evidence/QA-FRAME.md` 开展本票；真实 COS、完整 CY-007/11 及 SH-002/003 与 MP-001～004 联合缺口仍保留在 QA-FRAME。
 
 **原任务归属**　QA-CY
 

@@ -16,6 +16,10 @@
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
+**检查点**　重开
+
+**重开证据**　evidence/QA-FRAME.md
+
 ## 验收标准
 
 在 tools/migration/cases.json 登记 CY-007 的取帧样例，scope 为 frame。单项通过仍须阻断完整编号。
