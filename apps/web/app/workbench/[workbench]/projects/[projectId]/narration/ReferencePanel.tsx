@@ -3,6 +3,7 @@
 import type { ReferenceRole, ReferenceState } from '../../../../../../lib/jm-reference-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { AppearanceCopySection } from './ReferenceAppearanceCopySection.tsx'
+import { ReferenceReconfirmBar } from './ReferenceReconfirmBar.tsx'
 import { RoleCard } from './ReferenceRoleCard.tsx'
 import { WardrobeSection } from './ReferenceWardrobeSection.tsx'
 import { REFERENCE_ROLES } from './reference-panel-format.ts'
@@ -163,6 +164,12 @@ function ReferencePanelContent(props: ReferencePanelContentProps) {
   const { currentTask, state, reference, disabled, drafts, actions, onOpenTask } = props
   return (
     <>
+      <ReferenceReconfirmBar
+        state={state}
+        disabled={disabled}
+        error={reference.reconfirmError}
+        onReconfirm={reference.reconfirm}
+      />
       <ReferenceRoleCards
         state={state}
         reference={reference}

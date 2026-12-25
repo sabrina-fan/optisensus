@@ -16,6 +16,7 @@ import {
   generationStatusLabel,
   providerSummaryOf,
   referencesSummaryOf,
+  referencesTraceOf,
 } from '../../../../../../lib/jm-generation-format.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
@@ -186,6 +187,9 @@ function SegmentArtifactSummary({
         data-reference-labels={(latest?.references ?? []).map((reference) => reference.label).join(',')}
       >
         {latest ? referencesSummaryOf(latest.references) : '引用：等待提交后记录'}
+      </p>
+      <p className={styles.metaText} data-testid={`narration-generation-reference-trace-${segmentIndex}`}>
+        {latest ? referencesTraceOf(latest.references) : '参考版本：等待提交后记录'}
       </p>
     </>
   )

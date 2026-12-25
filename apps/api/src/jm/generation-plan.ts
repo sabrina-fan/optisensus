@@ -1,5 +1,6 @@
 import { segmentGenerationProfile } from './budget-estimate.ts'
 import { JmError } from './errors.ts'
+import { generationReferences } from './generation-references.ts'
 import type { JmGenerationContinuity, JmGenerationReferenceRecord } from './generation-types.ts'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
 import { promptFor } from './prompt-rules.ts'
@@ -45,28 +46,6 @@ export function activeVersionFor(
   position: number,
 ): JmSegmentVersionRecord | null {
   return versions.find((version) => version.segmentIndex === position && version.isActive) ?? null
-}
-
-function baseReferences(media: {
-  person: JmTaskMediaRecord
-  voice: JmTaskMediaRecord
-}): JmGenerationReferenceRecord[] {
-  return [
-    {
-      role: 'reference',
-      label: 'person',
-      platformVersionId: media.person.platformVersionId,
-      digest: media.person.sha256,
-      mediaType: media.person.contentType,
-    },
-    {
-      role: 'audio_reference',
-      label: 'voice',
-      platformVersionId: media.voice.platformVersionId,
-      digest: media.voice.sha256,
-      mediaType: media.voice.contentType,
-    },
-  ]
 }
 
 type Outfit = { mode: string; custom: string }
@@ -130,7 +109,9 @@ function assertTailMatchesFirst(
   }
 }
 
-function narrationPlan(input: {
+type PlanInput = {
+  deps: JmOperationDeps
+  context: JmProjectContext
   task: JmTaskRecord
   segment: JmSegment
   position: number
@@ -140,9 +121,24 @@ function narrationPlan(input: {
   durationSec: number
   resolution: '480p' | '720p' | '1080p'
   aspectRatio: '9:16'
-  references: JmGenerationReferenceRecord[]
-}): GenerationPlan {
-  const { task, segment, position, segmentIndex, versions, state, references } = input
+  hasActive: boolean
+  media: { person: JmTaskMediaRecord; voice: JmTaskMediaRecord }
+}
+
+function referencesFor(input: PlanInput): Promise<JmGenerationReferenceRecord[]> {
+  return generationReferences({
+    deps: input.deps,
+    context: input.context,
+    task: input.task,
+    segment: input.segment,
+    position: input.position,
+    hasActive: input.hasActive,
+    media: input.media,
+  })
+}
+
+async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
+  const { task, segment, position, segmentIndex, versions, state } = input
   const prompt = promptFor(
     {
       shootingMode: task.shootingMode,
@@ -152,6 +148,7 @@ function narrationPlan(input: {
     },
     { ...segment, index: segmentIndex },
   )
+  let cache: NonNullable<JmTailFrameState['cache']> | null = null
   if (position > 0) {
     requireConfirmedSegment(
       state,
@@ -159,8 +156,11 @@ function narrationPlan(input: {
       `第${position}段需先完成复核确认后才能生成第${segmentIndex}段`,
     )
     requireConfirmedSegment(state, 0, '第1段需先完成复核确认后才能生成后续段')
-    const cache = requireTailCache(task)
+    cache = requireTailCache(task)
     assertTailMatchesFirst(versions, cache)
+  }
+  const references = await referencesFor(input)
+  if (cache !== null) {
     references.push({
       role: 'first_frame',
       label: 'tail_frame',
@@ -249,19 +249,8 @@ function tourContinuity(position: number, context: TourContext): JmGenerationCon
   }
 }
 
-function tourPlan(input: {
-  task: JmTaskRecord
-  segment: JmSegment
-  position: number
-  segmentIndex: number
-  versions: readonly JmSegmentVersionRecord[]
-  state: SegmentState
-  durationSec: number
-  resolution: '480p' | '720p' | '1080p'
-  aspectRatio: '9:16'
-  references: JmGenerationReferenceRecord[]
-}): GenerationPlan {
-  const { task, segment, position, segmentIndex, versions, state, references } = input
+async function tourPlan(input: PlanInput): Promise<GenerationPlan> {
+  const { task, segment, position, segmentIndex, versions, state } = input
   const data = readTourData(segment)
   if (!data) throw new JmError('JM_TOUR_PLAN_INVALID', '本段缺少场景分镜，请保存文案重新规划')
   const context = tourContext({
@@ -272,6 +261,7 @@ function tourPlan(input: {
     outfit: outfitOf(data),
     versions,
   })
+  const references = await referencesFor(input)
   if (position > 0 && context.sameOutfit && context.previousActive) {
     references.push({
       role: 'reference',
@@ -311,8 +301,9 @@ export async function buildPlan(input: {
   const state = segmentStateForTask(task, versions, reviews, confirmations)
   const durationSec = segmentDurationOf(segment)
   const profile = segmentGenerationProfile(task.kind, segmentIndex, task.modelParameters)
-  const references = baseReferences(media)
-  const common = {
+  const common: PlanInput = {
+    deps,
+    context,
     task,
     segment,
     position,
@@ -322,7 +313,8 @@ export async function buildPlan(input: {
     durationSec,
     resolution: profile.resolution,
     aspectRatio: profile.aspectRatio,
-    references,
+    hasActive: activeVersionFor(versions, position) !== null,
+    media,
   }
   if (task.kind === 'narration') return narrationPlan(common)
   return tourPlan(common)

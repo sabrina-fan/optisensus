@@ -18,7 +18,14 @@ export type JmGenerationReferenceRole =
   | 'video_reference'
   | 'audio_reference'
 
-export type JmGenerationReferenceLabel = 'person' | 'voice' | 'tail_frame' | 'previous_segment'
+export type JmGenerationReferenceLabel =
+  | 'person'
+  | 'voice'
+  | 'tail_frame'
+  | 'previous_segment'
+  | 'product'
+  | 'wardrobe'
+  | 'first_segment_wardrobe'
 
 export type JmGenerationReference = {
   role: JmGenerationReferenceRole
@@ -27,6 +34,12 @@ export type JmGenerationReference = {
   digest: string
   mediaType: string
   segmentIndex?: number
+  referenceId?: string
+  referenceRevision?: number
+  extractionId?: string
+  holderId?: string
+  sourceVersionId?: string
+  cropVersion?: string
 }
 
 export type JmGenerationContinuity = {

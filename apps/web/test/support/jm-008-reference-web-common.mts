@@ -25,7 +25,7 @@ export const EXTRACT_CROP_A = { x: '160', y: '320', width: '400', height: '400' 
 export const EXTRACT_CROP_LOW = { x: '120', y: '280', width: '440', height: '440' }
 export const EXTRACT_CROP_CHANGED = { x: '200', y: '300', width: '320', height: '320' }
 
-function recordReferenceTraffic(page: Page, services: NarrationWebServices): NarrationTraffic {
+export function recordReferenceTraffic(page: Page, services: NarrationWebServices): NarrationTraffic {
   const requests: { method: string; url: string }[] = []
   const responses: { url: string; status: number; body: string }[] = []
   const pending: Promise<void>[] = []

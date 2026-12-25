@@ -24,6 +24,7 @@ type Replay = { task: JmTaskRecord; state: JmGenerationState; record: JmGenerati
 
 type PreparedSubmit = {
   model: { profileKey: string; configVersion: number; modelId: string }
+  taskVersion: number
   position: number
   baseVersionId: string | null
   plan: GenerationPlan
@@ -104,7 +105,14 @@ async function prepareSubmit(
   if (!normalized.ok) {
     throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
   }
-  return { model, position, baseVersionId, plan, parameters: normalized.value }
+  return {
+    model,
+    taskVersion: task.version,
+    position,
+    baseVersionId,
+    plan,
+    parameters: normalized.value,
+  }
 }
 
 function newAttemptRecord(input: {
@@ -171,6 +179,9 @@ async function createAttempt(
     const raced = findReplay(task, state, input, digest)
     if (raced) return { kind: 'replayed' as const, replay: raced }
     assertSubmitAllowed(task, state, input)
+    if (task.version !== prepared.taskVersion) {
+      throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
+    }
     const now = deps.now()
     const record = newAttemptRecord({
       mode,

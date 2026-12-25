@@ -12,6 +12,7 @@ import { parseFirstSegmentWardrobe } from './jm-reference-parse-wardrobe.ts'
 import { parseAppearanceCopies } from './jm-reference-parse-appearance.ts'
 import type {
   ReferenceMutationResult,
+  ReferenceReconfirmResult,
   ReferenceState,
   ReferenceUploadGrant,
   ReferenceUploadTicket,
@@ -55,7 +56,8 @@ function parseStateCore(body: JsonRecord): ReferenceState | undefined {
   if (!header) return undefined
   const references = parseReferenceMap(body.references)
   const firstSegmentWardrobe = parseFirstSegmentWardrobe(body.first_segment_wardrobe)
-  if (!references || !firstSegmentWardrobe) return undefined
+  const pending = parseIndexListFields(body, ['pending_reconfirm_segment_indexes'] as const)
+  if (!references || !firstSegmentWardrobe || !pending) return undefined
   const appearanceCopies = parseAppearanceCopies(header.appearanceCopies)
   if (!appearanceCopies) return undefined
   return {
@@ -63,6 +65,7 @@ function parseStateCore(body: JsonRecord): ReferenceState | undefined {
     taskVersion: header.taskVersion,
     references,
     firstSegmentWardrobe,
+    pendingReconfirmSegmentIndexes: pending.pending_reconfirm_segment_indexes,
     appearanceCopies,
   }
 }
@@ -99,6 +102,26 @@ export function parseReferenceMutationEnvelope(payload: unknown): ReferenceMutat
     blockedSegmentIndexes: indexes.blocked_segment_indexes,
     unchangedSegmentIndexes: indexes.unchanged_segment_indexes,
     reference,
+    state,
+  }
+}
+
+export function parseReferenceReconfirmEnvelope(payload: unknown): ReferenceReconfirmResult | undefined {
+  const body = asRecord(payload)
+  if (!body || body.status !== 'ok') return undefined
+  const bools = parseBooleanFields(body, ['changed'] as const)
+  const taskVersion = body.task_version
+  const indexes = parseIndexListFields(body, [
+    'confirmed_segment_indexes',
+    'unchanged_segment_indexes',
+  ] as const)
+  const state = parseStateCore(body)
+  if (!bools || !isPositiveInt(taskVersion) || !indexes || !state) return undefined
+  return {
+    changed: bools.changed,
+    taskVersion,
+    confirmedSegmentIndexes: indexes.confirmed_segment_indexes,
+    unchangedSegmentIndexes: indexes.unchanged_segment_indexes,
     state,
   }
 }

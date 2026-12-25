@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { JmJsonObject } from '../src/jm/types.ts'
 import {
+  pendingReconfirmIndexes,
+  planReferenceReconfirm,
+  type ReferenceReconfirmInput,
+} from '../src/jm/reference-reconfirm.ts'
+import {
   checkPersonTrim,
   checkReferenceCrop,
   cropVersionOf,
@@ -291,4 +296,117 @@ test('首段上衣图: 仅同服装后续段绑定，不同服装不上报使用
   const seg2 = plan.segments[2] as Record<string, unknown>
   assert.equal(seg2.reference_dependencies, undefined)
   assert.equal(plan.applicableIndexes.includes(2), false)
+})
+
+function reconfirmInput(overrides: Partial<ReferenceReconfirmInput> = {}): ReferenceReconfirmInput {
+  const segments = [
+    segment(0, {
+      tour: { outfit_mode: 'base' },
+      reference_dependencies: { person: { revision: 1, stale: true, stale_reason: 'reference_replaced' } },
+    }),
+    segment(1, {
+      tour: { outfit_mode: 'base' },
+      reference_dependencies: {
+        person: {
+          revision: 1,
+          platform_version_id: 'pv_person_1',
+          stale: true,
+          stale_reason: 'reference_replaced',
+          stale_at: 'old',
+        },
+        wardrobe: { revision: 2, platform_version_id: 'pv_wardrobe_2', stale: false },
+        first_segment_wardrobe: {
+          extraction_id: 'ext_old',
+          source_sha256: 'src',
+          platform_version_id: 'pv_ext_old',
+          stale: true,
+          stale_reason: 'first_segment_wardrobe_changed',
+        },
+      },
+    }),
+    segment(2, {
+      tour: { outfit_mode: 'base' },
+      status: 'submitted',
+      file: '/v/seg3.mp4',
+      cost: 5,
+      reference_dependencies: {
+        first_segment_wardrobe: {
+          extraction_id: 'ext_frozen',
+          stale: true,
+          stale_reason: 'first_segment_wardrobe_changed',
+        },
+      },
+    }),
+    segment(3, {
+      tour: { outfit_mode: 'custom', outfit_custom: '红色外套' },
+      reference_dependencies: {
+        person: { revision: 2, platform_version_id: 'pv_person_2', stale: false },
+        wardrobe: { revision: 1, stale: true, stale_reason: 'reference_replaced' },
+      },
+    }),
+  ]
+  return {
+    segments: segments as never,
+    taskKind: 'tour',
+    references: [
+      { role: 'person', revision: 2, status: 'active', processed: { platformVersionId: 'pv_person_2' } },
+      { role: 'wardrobe', revision: 2, status: 'active', processed: { platformVersionId: 'pv_wardrobe_2' } },
+    ] as never,
+    extraction: { id: 'ext_new', platformVersionId: 'pv_ext_new' } as never,
+    sourceSha256: 'src',
+    now: '2026-12-25T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+test('重新确认: 清理受影响未冻结依赖，保护位置0、冻结段、换装段与历史', () => {
+  const input = reconfirmInput()
+  assert.deepEqual(pendingReconfirmIndexes(input), [1])
+  const frozenBefore = JSON.stringify(input.segments[2])
+  const plan = planReferenceReconfirm(input)
+  assert.equal(plan.changed, true)
+  assert.deepEqual(plan.changedIndexes, [1])
+  assert.deepEqual(plan.unchangedIndexes, [0, 2, 3])
+  assert.deepEqual(plan.segments[0], input.segments[0])
+  assert.equal(JSON.stringify(plan.segments[2]), frozenBefore)
+  assert.deepEqual(plan.segments[3], input.segments[3])
+  const deps = (plan.segments[1] as Record<string, unknown>).reference_dependencies as Record<
+    string,
+    Record<string, unknown>
+  >
+  assert.equal(deps.person?.revision, 2)
+  assert.equal(deps.person?.platform_version_id, 'pv_person_2')
+  assert.equal(deps.person?.stale, false)
+  assert.equal(deps.person?.stale_reason, undefined)
+  assert.equal(deps.person?.stale_at, undefined)
+  assert.equal(deps.first_segment_wardrobe?.extraction_id, 'ext_new')
+  assert.equal(deps.first_segment_wardrobe?.source_sha256, 'src')
+  assert.equal(deps.first_segment_wardrobe?.stale, false)
+  assert.equal(deps.first_segment_wardrobe?.stale_reason, undefined)
+  assert.deepEqual(pendingReconfirmIndexes({ ...input, segments: plan.segments }), [])
+})
+
+test('重新确认: 移除参考或首段上衣缺失时拒绝并保留旧依赖，待确认分段仍可识别', () => {
+  const removed = reconfirmInput({ references: [] })
+  assert.deepEqual(pendingReconfirmIndexes(removed), [1, 3])
+  assert.throws(() => planReferenceReconfirm(removed), /已移除.*重新绑定/u)
+  const noExtraction = reconfirmInput({
+    segments: [
+      segment(0, { tour: { outfit_mode: 'base' } }),
+      segment(1, {
+        tour: { outfit_mode: 'base' },
+        reference_dependencies: {
+          first_segment_wardrobe: {
+            extraction_id: 'ext_old',
+            source_sha256: 'src',
+            platform_version_id: 'pv_ext_old',
+            stale: true,
+          },
+        },
+      }),
+    ] as never,
+    extraction: null,
+  })
+  assert.deepEqual(pendingReconfirmIndexes(noExtraction), [1])
+  assert.throws(() => planReferenceReconfirm(noExtraction), /首段上衣参考.*提取/u)
 })

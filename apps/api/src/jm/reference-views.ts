@@ -9,6 +9,7 @@ import type {
 } from './reference-types.js'
 import type { JmAppearanceCopyRecord } from './reference-types.js'
 import { wardrobeUsages, type WardrobeUsage } from './reference-policy.js'
+import { pendingReconfirmIndexes } from './reference-reconfirm.js'
 import type { JmFirstSegmentSource, JmTaskRecord } from './types.js'
 
 type AnyReference = JmTaskReferenceRecord | JmReferenceViewRecord
@@ -249,6 +250,19 @@ export async function referenceStateResponse(
     return record === undefined ? null : referenceResponseOf(record)
   }
   const copies = await store.appearanceCopiesForTask(task.id, scope)
+  const source = task.tailFrameState?.source ?? null
+  const extraction =
+    task.kind === 'tour' && source !== null
+      ? await store.latestWardrobeExtractionForSource(task.id, scope, source.sha256)
+      : null
+  const staleSegmentIndexes = pendingReconfirmIndexes({
+    segments: task.segments,
+    taskKind: task.kind,
+    references: records,
+    extraction,
+    sourceSha256: source?.sha256 ?? null,
+    now: '',
+  })
   return {
     task_id: task.id,
     task_version: task.version,
@@ -258,6 +272,7 @@ export async function referenceStateResponse(
       wardrobe: byRole('wardrobe'),
     },
     first_segment_wardrobe: await firstSegmentWardrobeState(store, task, scope),
+    pending_reconfirm_segment_indexes: staleSegmentIndexes,
     appearance_copies: copies.map((entry) => appearanceCopyResponse(entry)),
   }
 }

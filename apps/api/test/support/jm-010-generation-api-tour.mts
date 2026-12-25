@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
+import { segmentDeps } from './jm-008-reference-http-flow.mts'
 import {
   assertArtifact,
   assertLatestSettled,
@@ -9,6 +10,8 @@ import {
 } from './jm-010-generation-api-checks.mts'
 import {
   attemptOfAttempt,
+  currentTask,
+  extractTourWardrobe,
   invocationSubmitBodies,
   RATE_480,
   readBudget,
@@ -20,7 +23,21 @@ import {
   type GenerationBase,
 } from './jm-010-generation-fixtures.mts'
 
-async function runTourFirstSegment(base: GenerationBase): Promise<GenerationAttemptView> {
+type TourWardrobe = Awaited<ReturnType<typeof extractTourWardrobe>>
+
+function assertFirstSegmentReferences(tour1: GenerationAttemptView): void {
+  assert.deepEqual(
+    tour1.references.map((reference) => [reference.role, reference.label]),
+    [
+      ['reference', 'person'],
+      ['audio_reference', 'voice'],
+    ],
+  )
+}
+
+async function prepareFirstTourSegment(
+  base: GenerationBase,
+): Promise<{ tour1: GenerationAttemptView; wardrobe: TourWardrobe }> {
   await assertSubmitBlocked(base, 2, 'jmg-tour-early', 409, 'JM_SEGMENT_REVIEW_REQUIRED')
   assert.equal(submitOperations(base), 0)
   const tour1 = attemptOfAttempt(await submitCurrent(base, 1, 'jmg-tour-one'))
@@ -33,13 +50,7 @@ async function runTourFirstSegment(base: GenerationBase): Promise<GenerationAtte
   assert.ok(tour1.prompt.includes(TOUR_SEGMENTS[0]!.text))
   assert.equal(tour1.prompt.includes('【换装】'), false)
   assertArtifact(tour1, { width: 496, height: 864 })
-  assert.deepEqual(
-    tour1.references.map((reference) => [reference.role, reference.label]),
-    [
-      ['reference', 'person'],
-      ['audio_reference', 'voice'],
-    ],
-  )
+  assertFirstSegmentReferences(tour1)
   assert.equal(submitOperations(base), 1)
   assertLatestSettled(await readBudget(base), 1, {
     resolution: '480p',
@@ -51,20 +62,33 @@ async function runTourFirstSegment(base: GenerationBase): Promise<GenerationAtte
   assert.equal(submitOperations(base), 1)
   seedGeneratedArtifact(base, tour1)
   await reviewAndConfirmGenerated(base, 0, TOUR_SEGMENTS[0]!.text)
-  return tour1
+  const wardrobe = await extractTourWardrobe(base, tour1.artifact!.platformVersionId)
+  assert.equal(wardrobe.cache_hit, false)
+  assert.deepEqual(wardrobe.used_segment_indexes, [1])
+  assert.deepEqual(wardrobe.stale_segment_indexes, [])
+  return { tour1, wardrobe }
 }
 
-async function runTourSecondSegment(
+function assertFirstWardrobeDependency(
   base: GenerationBase,
+  tour2: GenerationAttemptView,
   tour1: GenerationAttemptView,
-): Promise<GenerationAttemptView> {
-  const tour2 = attemptOfAttempt(await submitCurrent(base, 2, 'jmg-tour-two'))
-  assert.equal(tour2.status, 'succeeded')
-  assert.equal(tour2.resolution, '480p')
-  assert.equal(tour2.durationSec, 22)
-  assert.ok(tour2.prompt.includes(TOUR_SEGMENTS[1]!.text))
-  assert.equal(tour2.prompt.includes('【换装】'), false)
-  assertArtifact(tour2, { width: 496, height: 864 })
+  wardrobe: TourWardrobe,
+): void {
+  const extraction = wardrobe.extraction
+  const firstWardrobe = tour2.references[2]!
+  assert.equal(firstWardrobe.role, 'reference')
+  assert.equal(firstWardrobe.label, 'first_segment_wardrobe')
+  assert.equal(firstWardrobe.platformVersionId, extraction.platform_version_id)
+  assert.equal(firstWardrobe.digest, extraction.image_sha256)
+  assert.equal(firstWardrobe.mediaType, 'image/png')
+  assert.equal(firstWardrobe.extractionId, extraction.id)
+  assert.equal(firstWardrobe.holderId, `jm-wardrobe:${String(extraction.id)}`)
+  assert.equal(firstWardrobe.sourceVersionId, tour1.artifact!.platformVersionId)
+  assert.equal(firstWardrobe.cropVersion, extraction.crop_version)
+}
+
+function assertSecondTourContinuity(tour2: GenerationAttemptView, tour1: GenerationAttemptView): void {
   assert.ok(tour2.continuity)
   assert.equal(tour2.continuity.outfitMode, 'base')
   assert.equal(tour2.continuity.outfitCustom, '')
@@ -79,14 +103,22 @@ async function runTourSecondSegment(
     [
       ['reference', 'person'],
       ['audio_reference', 'voice'],
+      ['reference', 'first_segment_wardrobe'],
       ['reference', 'previous_segment'],
     ],
   )
-  const previousRef = tour2.references[2]!
+  const previousRef = tour2.references[3]!
   assert.equal(previousRef.platformVersionId, tour1.artifact!.platformVersionId)
   assert.equal(previousRef.digest, tour1.artifact!.digest)
   assert.equal(previousRef.mediaType, 'video/mp4')
   assert.equal(previousRef.segmentIndex, 1)
+}
+
+function assertSecondTourRequest(
+  base: GenerationBase,
+  tour1: GenerationAttemptView,
+  wardrobe: TourWardrobe,
+): void {
   assert.equal(submitOperations(base), 2)
   const submitBody2 = invocationSubmitBodies(base)[1]!
   const generation2 = submitBody2.input as {
@@ -96,22 +128,52 @@ async function runTourSecondSegment(
     }
   }
   assert.equal(generation2.generation.resolution, '480p')
-  assert.equal(generation2.generation.references.length, 3)
+  assert.equal(generation2.generation.references.length, 4)
   assert.equal(generation2.generation.references[2]!.role, 'reference')
-  assert.equal(generation2.generation.references[2]!.sample.assetVersionId, tour1.artifact!.platformVersionId)
-  assert.equal(generation2.generation.references[2]!.sample.digest, tour1.artifact!.digest)
+  assert.equal(
+    generation2.generation.references[2]!.sample.assetVersionId,
+    wardrobe.extraction.platform_version_id,
+  )
+  assert.equal(generation2.generation.references[2]!.sample.digest, wardrobe.extraction.image_sha256)
+  assert.equal(generation2.generation.references[2]!.sample.mediaType, 'image/png')
+  assert.equal(generation2.generation.references[3]!.role, 'reference')
+  assert.equal(generation2.generation.references[3]!.sample.assetVersionId, tour1.artifact!.platformVersionId)
+  assert.equal(generation2.generation.references[3]!.sample.digest, tour1.artifact!.digest)
+}
+
+async function prepareSecondTourSegment(
+  base: GenerationBase,
+  tour1: GenerationAttemptView,
+  wardrobe: TourWardrobe,
+): Promise<GenerationAttemptView> {
+  const tour2 = attemptOfAttempt(await submitCurrent(base, 2, 'jmg-tour-two'))
+  assert.equal(tour2.status, 'succeeded')
+  assert.equal(tour2.resolution, '480p')
+  assert.equal(tour2.durationSec, 22)
+  assert.ok(tour2.prompt.includes(TOUR_SEGMENTS[1]!.text))
+  assert.equal(tour2.prompt.includes('【换装】'), false)
+  assertArtifact(tour2, { width: 496, height: 864 })
+  assertSecondTourContinuity(tour2, tour1)
+  assertFirstWardrobeDependency(base, tour2, tour1, wardrobe)
+  assertSecondTourRequest(base, tour1, wardrobe)
   assertLatestSettled(await readBudget(base), 2, {
     resolution: '480p',
     mode: 'draft',
     estimated: RATE_480 * 22,
     measured: 80,
   })
+  const afterSecond = await currentTask(base)
+  assert.equal(
+    (segmentDeps(afterSecond, 1).first_segment_wardrobe as Record<string, unknown>)['extraction_id'],
+    wardrobe.extraction.id,
+  )
+  assert.equal(segmentDeps(afterSecond, 2).first_segment_wardrobe, undefined)
   seedGeneratedArtifact(base, tour2)
   await reviewAndConfirmGenerated(base, 1, TOUR_SEGMENTS[1]!.text)
   return tour2
 }
 
-async function runTourThirdSegment(base: GenerationBase, tour2: GenerationAttemptView): Promise<void> {
+async function runThirdTourSegment(base: GenerationBase, tour2: GenerationAttemptView): Promise<void> {
   const tour3 = attemptOfAttempt(await submitCurrent(base, 3, 'jmg-tour-three'))
   assert.equal(tour3.status, 'succeeded')
   assert.equal(tour3.resolution, '480p')
@@ -135,6 +197,10 @@ async function runTourThirdSegment(base: GenerationBase, tour2: GenerationAttemp
       ['reference', 'person'],
       ['audio_reference', 'voice'],
     ],
+  )
+  assert.equal(
+    tour3.references.some((reference) => reference.label === 'first_segment_wardrobe'),
+    false,
   )
   assert.equal(submitOperations(base), 3)
   const submitBody3 = invocationSubmitBodies(base)[2]!
@@ -162,7 +228,7 @@ export async function runTourRouteScenario(env: ApiHttpTestEnvironment): Promise
   })
   assert.equal(base.task.kind, 'tour')
   assert.equal(base.task.segments.length, 3)
-  const tour1 = await runTourFirstSegment(base)
-  const tour2 = await runTourSecondSegment(base, tour1)
-  await runTourThirdSegment(base, tour2)
+  const { tour1, wardrobe } = await prepareFirstTourSegment(base)
+  const tour2 = await prepareSecondTourSegment(base, tour1, wardrobe)
+  await runThirdTourSegment(base, tour2)
 }

@@ -25,13 +25,28 @@ export const JM_GENERATION_REFERENCE_ROLES = [
 ] as const
 export type JmGenerationReferenceRole = (typeof JM_GENERATION_REFERENCE_ROLES)[number]
 
+export type JmGenerationReferenceLabel =
+  | 'person'
+  | 'voice'
+  | 'tail_frame'
+  | 'previous_segment'
+  | 'product'
+  | 'wardrobe'
+  | 'first_segment_wardrobe'
+
 export type JmGenerationReferenceRecord = {
   role: JmGenerationReferenceRole
-  label: 'person' | 'voice' | 'tail_frame' | 'previous_segment'
+  label: JmGenerationReferenceLabel
   platformVersionId: string
   digest: string
   mediaType: string
   segmentIndex?: number
+  referenceId?: string
+  referenceRevision?: number
+  extractionId?: string
+  holderId?: string
+  sourceVersionId?: string
+  cropVersion?: string
 }
 
 export type JmGenerationContinuity = {

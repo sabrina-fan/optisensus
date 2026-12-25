@@ -21,11 +21,24 @@ export type GenerationBase = {
 
 export type GenerationReferenceView = {
   role: 'reference' | 'first_frame' | 'last_frame' | 'video_reference' | 'audio_reference'
-  label: 'person' | 'voice' | 'tail_frame' | 'previous_segment'
+  label:
+    | 'person'
+    | 'voice'
+    | 'tail_frame'
+    | 'previous_segment'
+    | 'product'
+    | 'wardrobe'
+    | 'first_segment_wardrobe'
   platformVersionId: string
   digest: string
   mediaType: string
   segmentIndex?: number
+  referenceId?: string
+  referenceRevision?: number
+  extractionId?: string
+  holderId?: string
+  sourceVersionId?: string
+  cropVersion?: string
 }
 
 export type GenerationContinuityView = {

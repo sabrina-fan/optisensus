@@ -229,6 +229,7 @@ export function stateFixture(overrides: Record<string, unknown> = {}) {
       wardrobe: wardrobeReferenceFixture(),
     },
     first_segment_wardrobe: wardrobeFixture(),
+    pending_reconfirm_segment_indexes: [],
     appearance_copies: [appearanceCopyFixture()],
     ...overrides,
   }

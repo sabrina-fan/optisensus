@@ -66,6 +66,18 @@ export function requestDigest(taskId: string, segmentIndex: number, mode: JmGene
   return sha256Hex({ taskId, segmentIndex, mode })
 }
 
+function referenceMeta(reference: JmGenerationReferenceRecord): Partial<JmGenerationReferenceRecord> {
+  return {
+    ...(reference.segmentIndex === undefined ? {} : { segmentIndex: reference.segmentIndex }),
+    ...(reference.referenceId === undefined ? {} : { referenceId: reference.referenceId }),
+    ...(reference.referenceRevision === undefined ? {} : { referenceRevision: reference.referenceRevision }),
+    ...(reference.extractionId === undefined ? {} : { extractionId: reference.extractionId }),
+    ...(reference.holderId === undefined ? {} : { holderId: reference.holderId }),
+    ...(reference.sourceVersionId === undefined ? {} : { sourceVersionId: reference.sourceVersionId }),
+    ...(reference.cropVersion === undefined ? {} : { cropVersion: reference.cropVersion }),
+  }
+}
+
 function referenceView(reference: JmGenerationReferenceRecord): JmGenerationReferenceRecord {
   return {
     role: reference.role,
@@ -73,7 +85,7 @@ function referenceView(reference: JmGenerationReferenceRecord): JmGenerationRefe
     platformVersionId: reference.platformVersionId,
     digest: reference.digest,
     mediaType: reference.mediaType,
-    ...(reference.segmentIndex === undefined ? {} : { segmentIndex: reference.segmentIndex }),
+    ...referenceMeta(reference),
   }
 }
 

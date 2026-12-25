@@ -154,7 +154,8 @@ async function applyStoppedSuccess(ctx: ApplyContext, artifact: JmGenerationArti
 }
 
 function tailForActivation(ctx: ApplyContext, artifact: JmGenerationArtifact) {
-  const firstSegment = ctx.task.kind === 'narration' && ctx.record.position === 0
+  const firstSegment =
+    ctx.record.position === 0 && (ctx.task.kind === 'narration' || ctx.task.kind === 'tour')
   if (!firstSegment) return null
   return nextBoundTailState(
     ctx.task.tailFrameState,

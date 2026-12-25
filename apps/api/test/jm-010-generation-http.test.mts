@@ -7,6 +7,9 @@ import { runIsolationScenario } from './support/jm-010-generation-api-isolation.
 import { runReplaceFlowScenario, runStaleGuardScenario } from './support/jm-010-generation-api-replace.mts'
 import { runStopAndTimeoutScenario } from './support/jm-010-generation-api-stop.mts'
 import { runTourRouteScenario } from './support/jm-010-generation-api-tour.mts'
+import { runNarrationReferenceScenario } from './support/jm-010-generation-jm008-narration.mts'
+import { runTourCropReferenceScenario } from './support/jm-010-generation-jm008-tour-crop.mts'
+import { runTourSourceChangeScenario } from './support/jm-010-generation-jm008-tour-source.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -57,4 +60,16 @@ test('带看路线：按路线逐段 480p，同服装引用前段成片，换装
 
 test('跨项目、跨工作空间、篡改与未知任务隔离，不泄露也不触发供应商', async () => {
   await runIsolationScenario(env)
+})
+
+test('JM-008 参考联调（口播）：加工后版本进入请求与记录，替换/移除/裁切使受影响段失效并须重新确认', async () => {
+  await runNarrationReferenceScenario(env)
+})
+
+test('JM-008 参考联调（带看）：同服装使用首段上衣提取与换装标注分离，裁切失效重确认并保护冻结段', async () => {
+  await runTourCropReferenceScenario(env)
+})
+
+test('JM-008 参考联调（带看）：首段替换后旧上衣失效、重提取并重新确认后放行，旧版本保留', async () => {
+  await runTourSourceChangeScenario(env)
 })

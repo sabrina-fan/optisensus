@@ -342,11 +342,7 @@ export type JmStore = JmRecycleStore & {
   completeTranscription(
     input: JmCompleteTranscriptionStoreInput,
   ): Promise<{ task: JmTaskRecord; transcription: JmTranscriptionRecord }>
-  segmentUploadById(
-    uploadId: string,
-    taskId: string,
-    scope: JmProjectScope,
-  ): Promise<JmSegmentUploadRecord | null>
+  segmentUploadById(id: string, taskId: string, scope: JmProjectScope): Promise<JmSegmentUploadRecord | null>
   createSegmentUpload(input: JmCreateSegmentUploadStoreInput): Promise<JmSegmentUploadRecord>
   completeSegmentUpload(input: JmCompleteSegmentUploadStoreInput): Promise<{
     task: JmTaskRecord

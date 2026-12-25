@@ -44,7 +44,7 @@ const SEEDANCE_GENERATION: SimGenerationConfig = {
   resolutions: ['480p', '720p', '1080p'],
   maxCount: 1,
   referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
-  maxReferences: 5,
+  maxReferences: 8,
   workflows: [],
 }
 

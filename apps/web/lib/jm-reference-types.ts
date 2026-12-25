@@ -155,6 +155,7 @@ export type ReferenceState = {
     wardrobe: ReferenceView | null
   }
   firstSegmentWardrobe: FirstSegmentWardrobe
+  pendingReconfirmSegmentIndexes: number[]
   appearanceCopies: AppearanceCopy[]
 }
 
@@ -166,6 +167,14 @@ export type ReferenceMutationResult = {
   blockedSegmentIndexes: number[]
   unchangedSegmentIndexes: number[]
   reference: ReferenceView
+  state: ReferenceState
+}
+
+export type ReferenceReconfirmResult = {
+  changed: boolean
+  taskVersion: number
+  confirmedSegmentIndexes: number[]
+  unchangedSegmentIndexes: number[]
   state: ReferenceState
 }
 

@@ -1,10 +1,10 @@
 import type {
   JmGenerationArtifact,
+  JmGenerationReference,
   JmGenerationAttempt,
   JmGenerationAttemptStatus,
   JmGenerationContinuity,
   JmGenerationMode,
-  JmGenerationReference,
 } from './jm-generation-types.ts'
 
 export function generationStatusLabel(status: JmGenerationAttemptStatus | 'none'): string {
@@ -56,7 +56,30 @@ export function referenceLabelOf(reference: JmGenerationReference): string {
       return '第一段尾帧'
     case 'previous_segment':
       return reference.segmentIndex === undefined ? '前段参考' : `前段 #${reference.segmentIndex}`
+    case 'product':
+      return '产品'
+    case 'wardrobe':
+      return '服装参考'
+    case 'first_segment_wardrobe':
+      return '首段上衣参考'
   }
+}
+
+export function referenceTraceOf(reference: JmGenerationReference): string {
+  const meta: string[] = []
+  if (reference.referenceRevision !== undefined) meta.push(`r${reference.referenceRevision}`)
+  if (reference.referenceId !== undefined) meta.push(reference.referenceId)
+  if (reference.extractionId !== undefined) meta.push(`extract ${reference.extractionId}`)
+  if (reference.holderId !== undefined) meta.push(`holder ${reference.holderId}`)
+  if (reference.sourceVersionId !== undefined) meta.push(`source ${reference.sourceVersionId}`)
+  if (reference.cropVersion !== undefined) meta.push(reference.cropVersion)
+  const detail = meta.length > 0 ? `（${meta.join('，')}）` : ''
+  return `${referenceLabelOf(reference)} ${reference.platformVersionId}${detail}`
+}
+
+export function referencesTraceOf(references: readonly JmGenerationReference[]): string {
+  if (references.length === 0) return '参考版本：无'
+  return `参考版本：${references.map(referenceTraceOf).join('；')}`
 }
 
 export function referencesSummaryOf(references: readonly JmGenerationReference[]): string {

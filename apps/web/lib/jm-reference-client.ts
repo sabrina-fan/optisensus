@@ -3,6 +3,7 @@ import { parseReadGrantEnvelope } from './narration-prompt-parse.ts'
 import { parseTaskEnvelope } from './narration-parse.ts'
 import {
   parseReferenceMutationEnvelope,
+  parseReferenceReconfirmEnvelope,
   parseReferenceStateEnvelope,
   parseReferenceUploadEnvelope,
   parseWardrobeExtractionEnvelope,
@@ -10,6 +11,7 @@ import {
 import type {
   ReferenceCrop,
   ReferenceMutationResult,
+  ReferenceReconfirmResult,
   ReferenceRole,
   ReferenceState,
   ReferenceTrim,
@@ -137,6 +139,21 @@ export function removeReference(
     input,
     parseReferenceMutationEnvelope,
     '移除参考素材响应异常',
+  )
+}
+
+export function reconfirmReferences(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  input: { expectedVersion: number },
+): Promise<ReferenceReconfirmResult> {
+  return requestNarration(
+    `${taskReferencesPath(workspaceId, projectId, taskId)}/reconfirm`,
+    'POST',
+    input,
+    parseReferenceReconfirmEnvelope,
+    '重新确认参考素材响应异常',
   )
 }
 

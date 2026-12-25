@@ -4,6 +4,8 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { BudgetView } from './jm-009-http-fixtures.mts'
 import { getBudget } from './jm-009-http-fixtures.mts'
 import { syntheticPng } from './jm-006-http-fixtures.mts'
+import { extractionOf, type ExtractionBody } from './jm-008-reference-http-assert.mts'
+import { extractWardrobe, type ReferenceBase } from './jm-008-reference-http-flow.mts'
 import {
   REVIEW_BODY,
   confirmSegment,
@@ -157,4 +159,41 @@ export function assertJmErrorBody(response: ApiResponse, expectedStatus: number,
   assert.equal(response.status, expectedStatus, `错误状态不符: ${response.text}`)
   const body = response.body as { code?: string; message?: string }
   assert.equal(body.code, expectedCode, `错误码不符: ${response.text}`)
+}
+
+export function referenceBaseOf(base: GenerationBase): ReferenceBase {
+  return {
+    ctx: base.ctx,
+    group: base.group,
+    project: base.project,
+    simulator: base.models,
+    mediaSimulator: base.media,
+    platform: base.platform,
+  }
+}
+
+export async function extractTourWardrobe(
+  base: GenerationBase,
+  platformVersionId: string,
+  crop: { x: number; y: number; width: number; height: number } = {
+    x: 48,
+    y: 220,
+    width: 400,
+    height: 400,
+  },
+): Promise<ExtractionBody> {
+  base.media.setFrameFixture(platformVersionId, {
+    bytes: syntheticPng(496, 864, [120, 150, 180]),
+    width: 496,
+    height: 864,
+    contentType: 'image/png',
+  })
+  const task = await currentTask(base)
+  const response = await extractWardrobe(referenceBaseOf(base), base.task.id, {
+    expectedVersion: task.version,
+    crop,
+  })
+  const body = extractionOf(response)
+  await currentTask(base)
+  return body
 }

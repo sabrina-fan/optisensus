@@ -13,6 +13,7 @@ import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-ty
 import { useReferenceCopyAction } from './use-reference-copy.ts'
 import { useReferenceLoad } from './use-reference-load.ts'
 import { useReferenceNotices } from './use-reference-notices.ts'
+import { useReferenceReconfirmAction } from './use-reference-reconfirm.ts'
 import { useReferenceRoleActions } from './use-reference-role-actions.ts'
 import { useReferenceStorage, type RoleErrors } from './use-reference-storage.ts'
 import { useReferenceWardrobeActions } from './use-reference-wardrobe-actions.ts'
@@ -40,6 +41,7 @@ export type ReferenceEditorState = {
   wardrobeLastResult: WardrobeExtractionResult | null
   wardrobePreviewUrl: string | null
   copyError: string | null
+  reconfirmError: string | null
   refresh: () => void
   reportError: (role: ReferenceRole, message: string) => void
   reportWardrobeError: (message: string) => void
@@ -55,6 +57,7 @@ export type ReferenceEditorState = {
   preview: (role: ReferenceRole) => void
   extractWardrobe: (crop: ReferenceCrop | null) => void
   previewWardrobe: () => void
+  reconfirm: () => void
   copy: (input: { name: string | null; segmentOutfits: AppearanceCopyRequest['segmentOutfits'] }) => void
 }
 
@@ -64,6 +67,7 @@ export function useReferenceState(options: ReferenceEditorOptions): ReferenceEdi
   const notices = useReferenceNotices(storage, options)
   const roleActions = useReferenceRoleActions(storage, options)
   const wardrobeActions = useReferenceWardrobeActions(storage, options)
+  const reconfirm = useReferenceReconfirmAction(storage, options)
   const copy = useReferenceCopyAction(storage, options)
   return {
     state: storage.state,
@@ -76,10 +80,12 @@ export function useReferenceState(options: ReferenceEditorOptions): ReferenceEdi
     wardrobeLastResult: storage.wardrobeLastResult,
     wardrobePreviewUrl: storage.wardrobePreviewUrl,
     copyError: storage.copyError,
+    reconfirmError: storage.reconfirmError,
     refresh: storage.refresh,
     ...notices,
     ...roleActions,
     ...wardrobeActions,
+    reconfirm,
     copy,
   }
 }

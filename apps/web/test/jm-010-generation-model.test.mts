@@ -11,7 +11,9 @@ import {
   generationStatusLabel,
   providerSummaryOf,
   referenceLabelOf,
+  referenceTraceOf,
   referencesSummaryOf,
+  referencesTraceOf,
 } from '../lib/jm-generation-format.ts'
 import {
   parseGenerationAttemptValue,
@@ -89,6 +91,42 @@ function generationOf(attempts: JmGenerationAttempt[] = []): JmGenerationView {
   }
 }
 
+function jm008References(): JmGenerationAttempt['references'] {
+  return [
+    {
+      role: 'reference',
+      label: 'product',
+      platformVersionId: 'av_product_2',
+      digest: 'd'.repeat(64),
+      mediaType: 'image/png',
+      referenceId: 'jmr_product',
+      referenceRevision: 2,
+      holderId: 'jm-ref:jmr_product:2',
+    },
+    {
+      role: 'reference',
+      label: 'wardrobe',
+      platformVersionId: 'av_wardrobe_1',
+      digest: 'e'.repeat(64),
+      mediaType: 'image/png',
+      referenceId: 'jmr_wardrobe',
+      referenceRevision: 1,
+      holderId: 'jm-ref:jmr_wardrobe:1',
+    },
+    {
+      role: 'reference',
+      label: 'first_segment_wardrobe',
+      platformVersionId: 'av_extract',
+      digest: 'f'.repeat(64),
+      mediaType: 'image/png',
+      extractionId: 'jmwe_one',
+      holderId: 'jm-wardrobe:jmwe_one',
+      sourceVersionId: 'av_first',
+      cropVersion: `crop-${'1'.repeat(16)}`,
+    },
+  ]
+}
+
 test('JM-010 解析生成状态、提交、查单与停止响应，拒绝扁平化或字段缺失的响应', () => {
   const generation = generationOf([attemptOf()])
   assert.deepEqual(parseGenerationReadEnvelope({ status: 'ok', generation }), generation)
@@ -146,6 +184,36 @@ test('JM-010 解析生成状态、提交、查单与停止响应，拒绝扁平�
   assert.equal(parseGenerationAttemptValue(attemptOf())?.segmentIndex, 1)
 })
 
+test('JM-010 解析 JM-008 参考版本元数据并拒绝非法字段', () => {
+  const references = [...attemptOf().references, ...jm008References()]
+  const parsed = parseGenerationReadEnvelope({
+    status: 'ok',
+    generation: generationOf([attemptOf({ references })]),
+  })
+  assert.deepEqual(parsed?.attempts[0]?.references, references)
+
+  const base = jm008References()[0]!
+  const extraction = jm008References()[2]!
+  const invalids = [
+    { ...base, referenceRevision: 0 },
+    { ...base, holderId: '' },
+    { ...extraction, extractionId: 7 },
+    { ...extraction, cropVersion: '' },
+    { ...base, label: 'unknown' },
+    { ...base, segmentIndex: -1 },
+  ]
+  for (const invalid of invalids) {
+    assert.equal(
+      parseGenerationReadEnvelope({
+        status: 'ok',
+        generation: generationOf([attemptOf({ references: [invalid as never] })]),
+      }),
+      undefined,
+      `拒绝非法参考字段：${JSON.stringify(invalid)}`,
+    )
+  }
+})
+
 test('JM-010 生成编排展示文案覆盖口播首段、后续段、带看与引用', () => {
   assert.equal(generationStatusLabel('none'), '尚未提交')
   assert.equal(generationStatusLabel('pending'), '排队中')
@@ -185,6 +253,26 @@ test('JM-010 生成编排展示文案覆盖口播首段、后续段、带看与�
   )
   assert.equal(referencesSummaryOf([]), '引用：无')
   assert.equal(referencesSummaryOf(references), '引用：人物、音色')
+})
+
+test('JM-010 生成编排展示 JM-008 参考标签、版本追踪与非法状态', () => {
+  const extra = jm008References()
+  assert.equal(referenceLabelOf(extra[0]!), '产品')
+  assert.equal(referenceLabelOf(extra[1]!), '服装参考')
+  assert.equal(referenceLabelOf(extra[2]!), '首段上衣参考')
+  assert.equal(
+    referencesSummaryOf([...attemptOf().references, ...extra]),
+    '引用：人物、音色、产品、服装参考、首段上衣参考',
+  )
+  assert.equal(
+    referenceTraceOf(extra[0]!),
+    '产品 av_product_2（r2，jmr_product，holder jm-ref:jmr_product:2）',
+  )
+  assert.equal(
+    referencesTraceOf(extra),
+    `参考版本：产品 av_product_2（r2，jmr_product，holder jm-ref:jmr_product:2）；服装参考 av_wardrobe_1（r1，jmr_wardrobe，holder jm-ref:jmr_wardrobe:1）；首段上衣参考 av_extract（extract jmwe_one，holder jm-wardrobe:jmwe_one，source av_first，crop-${'1'.repeat(16)}）`,
+  )
+  assert.equal(referencesTraceOf([]), '参考版本：无')
 })
 
 test('JM-010 生成编排展示文案覆盖连续性、供应商任务号与路径错误信息', () => {

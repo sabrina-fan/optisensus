@@ -30,6 +30,7 @@ import {
   verifyCompletedUpload,
 } from './reference-media-helpers.js'
 import { planReferenceChange, REFERENCE_LOCK_MESSAGE } from './reference-policy.js'
+import { planReferenceReconfirm } from './reference-reconfirm.js'
 import type { JmReferenceHistoryEntry, JmReferenceUploadView } from './reference-types.js'
 import { referenceStateResponse } from './reference-views.js'
 import { downloadVersionBytes } from './review-media.js'
@@ -294,4 +295,54 @@ export async function issueReferenceReadGrant(
   const grant = await deps.platform.issueReadGrant(callerOf(context), versionId, purpose)
   assertReadGrantResponse({ grant, versionId, purpose, code: 'jm_reference_grant_mismatch' })
   return readGrantView(grant, purpose)
+}
+
+export async function reconfirmReferences(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  input: { expectedVersion: number },
+): Promise<Record<string, unknown>> {
+  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  assertTaskVersion(task, input.expectedVersion)
+  const references = await deps.store.taskReferences(task.id, context.scope)
+  const source = task.tailFrameState?.source ?? null
+  const extraction =
+    source === null
+      ? null
+      : await deps.store.latestWardrobeExtractionForSource(task.id, context.scope, source.sha256)
+  const nowDate = deps.now()
+  const plan = planReferenceReconfirm({
+    segments: task.segments,
+    taskKind: task.kind,
+    references,
+    extraction,
+    sourceSha256: source?.sha256 ?? null,
+    now: nowDate.toISOString(),
+  })
+  if (!plan.changed) {
+    return {
+      changed: false,
+      task_version: task.version,
+      confirmed_segment_indexes: [],
+      unchanged_segment_indexes: plan.unchangedIndexes,
+      ...(await referenceStateResponse(deps.store, task, context.scope)),
+    }
+  }
+  const updated = await deps.store.applyWardrobeExtraction({
+    taskId: task.id,
+    scope: context.scope,
+    expectedVersion: input.expectedVersion,
+    segments: plan.segments,
+    create: null,
+    actorUserId: context.userId,
+    now: nowDate,
+  })
+  return {
+    changed: true,
+    task_version: updated.task.version,
+    confirmed_segment_indexes: plan.changedIndexes,
+    unchanged_segment_indexes: plan.unchangedIndexes,
+    ...(await referenceStateResponse(deps.store, updated.task, context.scope)),
+  }
 }

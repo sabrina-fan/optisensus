@@ -6,15 +6,13 @@ import {
   isPositiveInt,
   isText,
 } from './narration-parse-primitives.ts'
+import { parseReferences } from './jm-generation-parse-reference.ts'
 import type {
   JmGenerationArtifact,
   JmGenerationAttempt,
   JmGenerationAttemptStatus,
   JmGenerationContinuity,
   JmGenerationMode,
-  JmGenerationReference,
-  JmGenerationReferenceLabel,
-  JmGenerationReferenceRole,
   JmGenerationRefreshResult,
   JmGenerationStopResult,
   JmGenerationSubmitResult,
@@ -33,19 +31,6 @@ const STATUSES: readonly JmGenerationAttemptStatus[] = [
   'stopped',
   'superseded',
 ]
-const REFERENCE_ROLES: readonly JmGenerationReferenceRole[] = [
-  'reference',
-  'first_frame',
-  'last_frame',
-  'video_reference',
-  'audio_reference',
-]
-const REFERENCE_LABELS: readonly JmGenerationReferenceLabel[] = [
-  'person',
-  'voice',
-  'tail_frame',
-  'previous_segment',
-]
 const RESOLUTIONS: readonly JmGenerationAttempt['resolution'][] = ['480p', '720p', '1080p']
 
 function oneOf<T extends string>(value: unknown, values: readonly T[]): T | undefined {
@@ -60,37 +45,6 @@ function nullableNonEmpty(value: unknown, max = 1000): string | null | undefined
 function nullableText(value: unknown, max = 1000): string | null | undefined {
   if (value === null) return null
   return isText(value, max) ? value : undefined
-}
-
-function parseReference(value: unknown): JmGenerationReference | undefined {
-  const record = asRecord(value)
-  if (!record) return undefined
-  const role = oneOf(record.role, REFERENCE_ROLES)
-  const label = oneOf(record.label, REFERENCE_LABELS)
-  if (!role || !label) return undefined
-  if (!isNonEmptyText(record.platformVersionId, 128)) return undefined
-  if (!isNonEmptyText(record.digest, 256)) return undefined
-  if (!isNonEmptyText(record.mediaType, 128)) return undefined
-  if (record.segmentIndex !== undefined && !isNonNegativeInt(record.segmentIndex)) return undefined
-  return {
-    role,
-    label,
-    platformVersionId: record.platformVersionId,
-    digest: record.digest,
-    mediaType: record.mediaType,
-    ...(record.segmentIndex === undefined ? {} : { segmentIndex: record.segmentIndex }),
-  }
-}
-
-function parseReferences(value: unknown): JmGenerationReference[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const references: JmGenerationReference[] = []
-  for (const item of value) {
-    const reference = parseReference(item)
-    if (!reference) return undefined
-    references.push(reference)
-  }
-  return references
 }
 
 function continuityOptionalFields(record: JsonRecord):

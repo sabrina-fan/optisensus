@@ -111,6 +111,7 @@ test('viewer 只读查看参考素材与复制换装关系且无写请求', asyn
     'jm-ref-person-attach',
     'jm-ref-person-remove',
     'jm-ref-person-preview',
+    'jm-reference-reconfirm-button',
     'jm-ref-product-preview',
     'jm-ref-wardrobe-preview',
     'jm-wardrobe-crop-x',

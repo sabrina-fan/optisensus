@@ -8,6 +8,7 @@ import {
 } from './support/jm-001-narration-web-services.mts'
 import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
 import { resetSegmentReviewScenario } from './support/jm-013-segment-review-web-flow.mts'
+import { recordReferenceTraffic } from './support/jm-008-reference-web-common.mts'
 import {
   assertInitialNarrationPanel,
   assertOldVersionPreserved,
@@ -27,6 +28,7 @@ import {
   seedGenerationWebUsage,
   submitGenerationViaApi,
 } from './support/jm-010-generation-web-flow.mts'
+import { runGenerationReferenceReconfirmWebScenario } from './support/jm-010-generation-jm008-web.mts'
 import {
   extractTailFrameForSecondSegment,
   openNarrationGenerationFlow,
@@ -103,6 +105,15 @@ test('异步供应商任务：提交后保留任务号与待查单，原授权�
   await finishWebAudit(page, traffic, services, blocked)
 })
 
+test('参考替换失效与重新确认：Web 阻止旧段提交，重新确认后引用加工版本并展示追踪', async ({ page }) => {
+  test.setTimeout(240_000)
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  const traffic = recordReferenceTraffic(page, services)
+  await runGenerationReferenceReconfirmWebScenario(page, services)
+  await finishWebAudit(page, traffic, services, blocked)
+})
+
 test('只读成员可查看生成记录、供应商任务号与版本，但所有写控件禁用且无写请求', async ({ page }) => {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked, [services.assetsBase])
@@ -138,6 +149,7 @@ test('只读成员可查看生成记录、供应商任务号与版本，但所�
   await expect(page.getByTestId('narration-generation-version-1')).toContainText(attempt.versionId!)
   await expect(page.getByTestId('narration-generation-artifact-1')).toHaveAttribute('data-width', '720')
   await expect(page.getByTestId('narration-generation-artifact-1')).toHaveAttribute('data-height', '1280')
+  await expect(page.getByTestId('jm-reference-reconfirm-button')).toBeDisabled()
   await expect(page.getByTestId('narration-generation-reload')).toBeEnabled()
   await expect(page.getByTestId('narration-generation-stop')).toBeDisabled()
   await expect(page.getByTestId('narration-generation-stop-reason')).toBeDisabled()
