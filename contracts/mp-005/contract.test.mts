@@ -319,6 +319,7 @@ test('生成请求固定任务类型、参考角色、比例、数量与工作�
   }
   expect(generationInputSchema({ kind: 'workflow', workflow: { key: 'upscale', version: 'v1' } })).toBe(true)
   expect(generationInputSchema({ kind: 'video', aspectRatio: '9:16', count: 2, references: [] })).toBe(true)
+  expect(generationInputSchema({ kind: 'video', aspectRatio: 'adaptive', references: [] })).toBe(true)
 })
 
 test('生成结果固定产物版本描述、尺寸、时长与类型', () => {
@@ -377,7 +378,7 @@ test('生成配置由配置声明任务类型并规范化默认值', () => {
   expect(
     generationConfigSchema({
       kinds: ['image', 'video', 'workflow'],
-      aspectRatios: ['1:1', '16:9'],
+      aspectRatios: ['1:1', '16:9', 'adaptive'],
       maxCount: 4,
       referenceRoles: ['reference', 'first_frame', 'mask'],
       maxReferences: 3,
@@ -389,6 +390,7 @@ test('生成配置由配置声明任务类型并规范化默认值', () => {
     { kinds: ['image', 'image'] },
     { kinds: ['audio'] },
     { kinds: ['image'], aspectRatios: ['1:0'] },
+    { kinds: ['video'], aspectRatios: ['adaptive-x'] },
     { kinds: ['image'], maxCount: 0 },
     { kinds: ['image'], maxCount: 11 },
     { kinds: ['image'], referenceRoles: ['background'] },

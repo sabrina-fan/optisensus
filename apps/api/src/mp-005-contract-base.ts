@@ -7,7 +7,7 @@ export const MP005_GENERATION_ROLES = [
   'audio_reference',
   'mask',
 ] as const
-export const MP005_GENERATION_ASPECT_RATIO = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/u
+export const MP005_GENERATION_ASPECT_RATIO = /^(?:adaptive|[1-9][0-9]{0,2}:[1-9][0-9]{0,2})$/u
 export const MP005_GENERATION_RESOLUTION = /^[1-9][0-9]{0,3}p$/u
 export const MP005_GENERATION_ASSET_URI = /^asset:\/\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 export const MP005_MEDIA_TYPE = /^(audio|image|video)\/[a-z0-9][a-z0-9.+-]{0,63}$/u
