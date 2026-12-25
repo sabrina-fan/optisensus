@@ -1,0 +1,207 @@
+{
+  "runId": "remote-eng-env-20261225-1620",
+  "ownerNamespace": "ns_remote_remote_eng_env_20261225_1620",
+  "foreignNamespace": "ns_remote_remote_eng_env_20261225_1620_foreign",
+  "actorId": "remote-smoke-remote-eng-env-20261225-1620",
+  "startedAt": "2026-12-25T16:20:20.234Z",
+  "checks": [
+    {
+      "name": "upload.create",
+      "ok": true,
+      "status": 201,
+      "detail": "创建合成 PNG 分片上传会话"
+    },
+    {
+      "name": "grant.create.external_prefix",
+      "ok": true,
+      "status": 201,
+      "detail": "上传授权为带 /platform-api 前缀的 HTTPS 绝对地址"
+    },
+    {
+      "name": "upload.status.read",
+      "ok": true,
+      "status": 200,
+      "detail": "读取上传进度"
+    },
+    {
+      "name": "upload.create.requires_scope",
+      "ok": true,
+      "status": 403,
+      "detail": "缺少 storage.write 被拒绝"
+    },
+    {
+      "name": "upload.part.range_check",
+      "ok": true,
+      "status": 400,
+      "detail": "越界分片号被拒绝"
+    },
+    {
+      "name": "upload.part.put",
+      "ok": true,
+      "status": 200,
+      "detail": "通过公网前缀 PUT 写入分片，62 字节"
+    },
+    {
+      "name": "upload.grant.renew",
+      "ok": true,
+      "status": 200,
+      "detail": "断传续签保留已上传分片"
+    },
+    {
+      "name": "grant.renew.external_prefix",
+      "ok": true,
+      "status": 200,
+      "detail": "续签授权保持外部 HTTPS 前缀"
+    },
+    {
+      "name": "upload.part.content_type",
+      "ok": true,
+      "status": 415,
+      "detail": "错误 Content-Type 被拒绝"
+    },
+    {
+      "name": "upload.complete",
+      "ok": true,
+      "status": 201,
+      "detail": "校验摘要、大小与 PNG 魔数后登记不可变版本"
+    },
+    {
+      "name": "upload.complete.idempotent",
+      "ok": true,
+      "status": 200,
+      "detail": "重复完成返回同一版本"
+    },
+    {
+      "name": "upload.complete.digest_conflict",
+      "ok": true,
+      "status": 422,
+      "detail": "错误摘要不覆盖已登记版本"
+    },
+    {
+      "name": "asset.metadata",
+      "ok": true,
+      "status": 200,
+      "detail": "按版本查询元数据"
+    },
+    {
+      "name": "read_grant.create",
+      "ok": true,
+      "status": 201,
+      "detail": "签发短时预览读取授权"
+    },
+    {
+      "name": "read_grant.range_206",
+      "ok": true,
+      "status": 206,
+      "detail": "Range 读取返回 206 与精确字节"
+    },
+    {
+      "name": "read_grant.accept_ranges",
+      "ok": true,
+      "status": 206,
+      "detail": "响应声明 accept-ranges=bytes"
+    },
+    {
+      "name": "read_grant.full_200",
+      "ok": true,
+      "status": 200,
+      "detail": "完整读取与上传字节一致"
+    },
+    {
+      "name": "read_grant.range_416",
+      "ok": true,
+      "status": 416,
+      "detail": "越界 Range 返回 416"
+    },
+    {
+      "name": "read_grant.method_limited",
+      "ok": true,
+      "status": 403,
+      "detail": "读取授权不接受 PUT"
+    },
+    {
+      "name": "read_grant.signature_checked",
+      "ok": true,
+      "status": 403,
+      "detail": "篡改签名返回 403"
+    },
+    {
+      "name": "isolation.asset_metadata_403",
+      "ok": true,
+      "status": 403,
+      "detail": "另一命名空间读取元数据返回 403"
+    },
+    {
+      "name": "isolation.upload_status_403",
+      "ok": true,
+      "status": 403,
+      "detail": "另一命名空间读取上传会话返回 403"
+    },
+    {
+      "name": "isolation.read_grant_403",
+      "ok": true,
+      "status": 403,
+      "detail": "另一命名空间申请读取授权返回 403"
+    },
+    {
+      "name": "hold.acquire",
+      "ok": true,
+      "status": 201,
+      "detail": "登记引用持有"
+    },
+    {
+      "name": "hold.idempotent",
+      "ok": true,
+      "status": 200,
+      "detail": "重复持有幂等"
+    },
+    {
+      "name": "cleanup.scoped",
+      "ok": true,
+      "status": 200,
+      "detail": "按当前命名空间执行清理扫描"
+    },
+    {
+      "name": "cleanup.protects_held_fresh_version",
+      "ok": true,
+      "status": 200,
+      "detail": "未到期且持有的新版本保持 ready"
+    },
+    {
+      "name": "hold.release_foreign_403",
+      "ok": true,
+      "status": 403,
+      "detail": "另一命名空间释放持有返回 403"
+    },
+    {
+      "name": "hold.release",
+      "ok": true,
+      "status": 200,
+      "detail": "本命名空间释放持有"
+    }
+  ],
+  "uploadId": "upl_6743302c-9d5c-4445-932f-627545d03c4a",
+  "partCount": 1,
+  "grantUrl": {
+    "pathPrefix": "/platform-api/v1/cos/grants/grt_fb7c503a-be05-4f1a-a80e-34e64b00a097/",
+    "hasQuerySignature": true
+  },
+  "versionId": "av_2ce2a459-955e-479e-9955-523dab9e8423",
+  "sha256": "c4813d720e4ddf0a55fa56ad9b197fe6b0652f0b8005bfa85e483dce8e9f96f4",
+  "readGrant": {
+    "pathPrefix": "/platform-api/v1/cos/grants/grt_66a1b268-ee87-47e0-8899-42764b5c62d1/",
+    "hasQuerySignature": true,
+    "grantId": "grt_66a1b268-ee87-47e0-8899-42764b5c62d1"
+  },
+  "cleanup": {
+    "scanned": 1,
+    "markedVersions": 0,
+    "deletedVersions": 0,
+    "deletedObjects": 0,
+    "cleanedUploads": 0,
+    "cleanedWrites": 0,
+    "retained": 1
+  },
+  "status": "ok",
+  "finishedAt": "2026-12-25T16:20:20.989Z"
+}

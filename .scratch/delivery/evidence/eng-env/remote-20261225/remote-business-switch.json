@@ -1,0 +1,42 @@
+{
+  "runId": "remote-switch2-20261225",
+  "target": "remote-platform-with-local-business",
+  "platformBaseUrl": "https://airesp.tongchongpet.cn/platform-api",
+  "traceId": "55555555-5555-4555-8555-555555555555",
+  "status": "ok",
+  "checks": [
+    {
+      "name": "business.ready.remote_platform",
+      "ok": true,
+      "status": 200,
+      "detail": "业务 API /ready 经远端中台 /ready 返回 ready"
+    },
+    {
+      "name": "business.auth.local_session",
+      "ok": true,
+      "status": 200,
+      "detail": "本地业务测试库合成账号登录成功"
+    },
+    {
+      "name": "business.models.capabilities.remote",
+      "ok": true,
+      "status": 200,
+      "detail": "业务 API 以 EdDSA 服务身份调用远端 /v1/models/capabilities，返回 5 个档案"
+    }
+  ],
+  "profileKeys": [
+    "bailian-chat-default",
+    "bailian-file-transcription",
+    "bailian-ocr-default",
+    "bailian-tts-default",
+    "volcengine-realtime-asr-default"
+  ],
+  "failed": [],
+  "serviceStop": {
+    "pid": 29854,
+    "wasRunning": true,
+    "forced": false,
+    "stopped": true
+  },
+  "composeDown": "ok"
+}

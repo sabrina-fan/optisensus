@@ -1,0 +1,41 @@
+{
+  "ticket": "ENG-ENV",
+  "scope": "read-only",
+  "generatedAt": "2026-12-25T16:24:49.216Z",
+  "baseUrlHost": "airesp.tongchongpet.cn",
+  "traceId": "22222222-2222-4222-8222-222222222222",
+  "status": "readonly-pass",
+  "checks": [
+    {
+      "id": "service.health",
+      "status": "pass",
+      "detail": "GET /health 返回 200 且 status=ok"
+    },
+    {
+      "id": "service.version",
+      "status": "pass",
+      "detail": "GET /version 返回 service=platform-api，version=0.1.0，commit=ff502db5c94e"
+    },
+    {
+      "id": "service.ready",
+      "status": "pass",
+      "detail": "GET /ready 返回 200，status=ready、workerReady=true 且 traceId 回显一致"
+    },
+    {
+      "id": "service.auth_rejection",
+      "status": "pass",
+      "detail": "未携带凭据访问 GET /v1/identity/probe 返回 401，匿名访问被拒绝"
+    }
+  ],
+  "blockers": [],
+  "gaps": [
+    {
+      "code": "AUTHENTICATED_IDENTITY_NOT_CHECKED",
+      "detail": "只读脚本不读取服务凭据，未验证授权身份、命名空间隔离与跨应用 403。"
+    },
+    {
+      "code": "LOCAL_COS_SIMULATION_NOT_CHECKED",
+      "detail": "未验证中台本地 COS 文件系统模拟器下的跨机存储、授权、Range 与清理；本轮无真实 COS，真实 COS 联调未验证并留作后续环境项。"
+    }
+  ]
+}

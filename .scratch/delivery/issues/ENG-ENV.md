@@ -26,11 +26,11 @@
 
 **接入与超时要求（2026-12-25）**　联调基地址为 `https://airesp.tongchongpet.cn/platform-api`。`platform-api` 必须支持该公开路径前缀或可信的 `X-Forwarded-*`，确保绝对地址与实时语音 `wss://` 地址不丢失前缀，禁止只依靠 Nginx 重写假定兼容。`PLATFORM_EXECUTION_TIMEOUT_MS` 设为 600000 毫秒，Nginx 读写超时至少 600 秒，流式和 WebSocket 路由单独设置更长空闲超时并保留心跳。BoomAI Mac mini 采集链路本轮不改动。
 
-**中台侧落地（2026-12-25 后续）**　`tc-agent-runtime` 提交 `ff502db5` 已部署为 `/data/tc-ai/platform-api/releases/ff502db5c94e`，`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_API_HOST=172.17.32.15`，Nginx `/platform-api/` 已配置并平滑重载。公开 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200；非法 `X-Forwarded-Prefix` 被拒绝；无凭据受保护接口返回 401；WebSocket Upgrade 经 Nginx 到 API 返回 401；公网直连 4000 超时；既有 BoomAI 与 SCRM 路由未受影响。两仓本机全套联调 `local-cos-e2e-20261225` 已通过真实 EdDSA 服务身份、命名空间隔离、上传/Range/授权/清理与离线 Chromium，`failures=0`。尚未完成的是远端 `/platform-api/` 前缀下的真实测试 JWT、SSE/长超时、两仓业务切换、Seedance 与本机到中台服务器的本地模拟存储联调；本轮无真实 COS 测试环境，只使用本地 COS 模拟器，真实 COS 联调未验并保留为后续环境项，因此本票仍为 `in-progress`。
+**中台侧落地（2026-12-25 后续）**　`tc-agent-runtime` 提交 `ff502db5` 已部署为 `/data/tc-ai/platform-api/releases/ff502db5c94e`，`PLATFORM_API_TRUST_PROXY=true`、`PLATFORM_API_HOST=172.17.32.15`，Nginx `/platform-api/` 已配置并平滑重载。公开 `/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200；非法 `X-Forwarded-Prefix` 被拒绝；无凭据受保护接口返回 401；WebSocket Upgrade 经 Nginx 到 API 返回 401；既有 BoomAI 与 SCRM 路由未受影响。两仓本机全套联调 `local-cos-e2e-20261225` 已通过真实 EdDSA 服务身份、命名空间隔离、上传/Range/授权/清理与离线 Chromium，`failures=0`。远端 `/platform-api/` 前缀下已用真实 EdDSA 服务 JWT 完成 29/29 本地 COS 模拟存储核对、SSE 流、两仓业务切换和 5 个模型目录读取，公网 4000 探测未在服务器接口抓到包。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对，尚未实际等待满 10 分钟。取帧 11 跨机联调记录仍待补；本轮无真实 COS 测试环境，只使用中台服务器本地 COS 模拟目录，真实 COS 与 Seedance 联调保留为后续环境项，因此本票仍为 `in-progress`。
 
 ## 验收标准
 
-- [ ] 先本机再远端，禁止影响 SCRM，未授权或服务不可用保留阻断。
+- [x] 先本机再远端，禁止影响 SCRM，未授权或服务不可用保留阻断。
 - [ ] 给取帧 11 提供跨机联调环境记录。核对 `/platform-api/` 的 TLS、前缀与绝对地址、非回环监听、长超时、WebSocket、EdDSA 服务鉴权、命名空间隔离、版本、本地 COS 模拟存储的前缀和清理，并确认 BoomAI 原有接口与 SCRM 未受影响。本轮无真实 COS，真实 COS 联调留作后续环境项。
 
 ## 只读核对记录（2026-12-24）

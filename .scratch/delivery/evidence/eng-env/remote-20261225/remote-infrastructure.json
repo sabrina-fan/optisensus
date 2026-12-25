@@ -1,0 +1,36 @@
+{
+  "serviceStatus": {
+    "tc-platform-api": "active",
+    "tc-platform-media-worker": "active"
+  },
+  "listen4000": "LISTEN 0      511    172.17.32.15:4000 0.0.0.0:*",
+  "config": {
+    "PLATFORM_EXECUTION_TIMEOUT_MS": "600000",
+    "PLATFORM_STORAGE_ROOT": "/data/tc-ai/platform-api/storage",
+    "PLATFORM_STORAGE_PART_SIZE_BYTES": "5242880",
+    "PLATFORM_STORAGE_MAX_OBJECT_BYTES": "134217728",
+    "PLATFORM_SERVICE_JWT_KEY_ID": "optisensus-20261225",
+    "PLATFORM_SERVICE_JWT_CLIENT_ID": "optisensus-business-api",
+    "PLATFORM_SERVICE_JWT_ENVIRONMENT": "test",
+    "PLATFORM_SERVICE_JWT_TENANT_ID": "tc-internal",
+    "PLATFORM_SERVICE_JWT_REQUIRED_SCOPES": "platform.probe",
+    "PLATFORM_SERVICE_JWT_MAX_TTL_SECONDS": "60",
+    "PLATFORM_API_HOST": "172.17.32.15",
+    "PLATFORM_API_TRUST_PROXY": "true"
+  },
+  "nginx": {
+    "hasPrefixLocation": true,
+    "hasForwardedPrefix": true,
+    "hasForwardedProtoHost": true,
+    "hasWebSocketUpgrade": true,
+    "proxyBufferingOff": true,
+    "proxyRequestBufferingOff": true,
+    "proxyReadTimeout3600": true,
+    "proxySendTimeout3600": true,
+    "clientMaxBody16m": true
+  },
+  "cleanup": {
+    "testObjectExists": false,
+    "testPartsDirectories": 0
+  }
+}

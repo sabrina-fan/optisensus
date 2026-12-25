@@ -1,0 +1,31 @@
+{
+  "runId": "remote-eng-env-20261225-1621",
+  "namespace": "ns_remote_sse_20261225_1621",
+  "traceId": "remote-sse-prefix-20261225",
+  "status": "ok",
+  "events": [
+    {
+      "event": "chunk",
+      "deltaLength": 2
+    },
+    {
+      "event": "completed",
+      "status": "succeeded",
+      "invocationId": "f0a27f22-8ff9-499f-a78f-c576d43a6506",
+      "usage": null,
+      "outputLength": null
+    }
+  ],
+  "httpStatus": 200,
+  "contentType": "text/event-stream; charset=utf-8",
+  "cacheControl": "no-store, no-transform, private, no-store",
+  "xAccelBuffering": null,
+  "traceIdEchoed": true,
+  "invocationId": "f0a27f22-8ff9-499f-a78f-c576d43a6506",
+  "elapsedMs": 393,
+  "firstChunkAtMs": 346,
+  "eventNames": [
+    "chunk",
+    "completed"
+  ]
+}

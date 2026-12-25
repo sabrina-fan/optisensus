@@ -1,0 +1,21 @@
+{
+  "checkedAt": "2026-12-25T16:45:00Z",
+  "target": "124.221.89.232:4000",
+  "serverListener": "172.17.32.15:4000",
+  "serverInputPolicy": "ACCEPT",
+  "serverPacketCaptureDuringProbe": 0,
+  "macProbeResults": [
+    {
+      "mode": "default",
+      "exitCode": 52,
+      "result": "empty_reply_after_connect"
+    },
+    {
+      "mode": "noproxy_connect3_max5",
+      "exitCode": 28,
+      "result": "timeout"
+    }
+  ],
+  "verdict": "not_verified_publicly_reachable",
+  "conclusion": "新中台只监听 172.17.32.15:4000；公网探测未在服务器接口抓到到达数据包，不能作为联调入口。正式入口继续使用 https://airesp.tongchongpet.cn/platform-api。"
+}

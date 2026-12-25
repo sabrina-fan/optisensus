@@ -942,7 +942,7 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 | 2　路径前缀与 Nginx | 已在既有 443 站点增加独立的 `/platform-api/` 路由，去掉前缀后代理到 `http://172.17.32.15:4000`，不占用 `/api/` 等既有路径。保留 `Host` 与 `X-Forwarded-*`，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径 |
 | 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为 `tc-agent-runtime` 服务器内网 IP，不使用 `127.0.0.1`。4000 端口仅允许公司内网访问。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
 | 4　请求与执行超时 | 不设置过短超时。当前 `PLATFORM_EXECUTION_TIMEOUT_MS` 为 600000 毫秒。Nginx `proxy_connect_timeout` 为 10 秒，平台路由 `proxy_read_timeout` 与 `proxy_send_timeout` 均为 3600 秒并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单 |
-| 5　鉴权与验证 | 中台侧已从公网入口验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200，无凭据受保护接口返回 401，WebSocket Upgrade 已透传，BoomAI 原有接口和 SCRM 未受影响，公网无法访问 4000。下一步从开发机和 Optisensus 服务器继续验证带前缀的绝对地址和 `wss://` 地址、授权范围与命名空间隔离、长超时和清理，并记录两仓版本与 `traceId` |
+| 5　鉴权与验证 | 中台侧已从公网入口验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200，无凭据受保护接口返回 401，WebSocket Upgrade 已透传，BoomAI 原有接口和 SCRM 未受影响。远端 `/platform-api/` 下已用真实 EdDSA 服务 JWT 通过 29/29 本地 COS 模拟存储核对，覆盖上传分片、续签、Range、版本、跨命名空间 403、持有保护与清理，并完成 SSE、两仓业务切换和模型目录读取。公网 4000 探测未在服务器抓到包，监听仅在 `172.17.32.15:4000`。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对，尚未实际等待满 10 分钟。取帧 11 跨机联调记录仍待补，本轮不接真实 COS |
 | 6　临时通道 | 正式入口尚未就绪时，可临时使用已授权的 SSH 隧道访问中台内网监听地址。该方式只用于排错，不作为 ENG-ENV、跨机取帧或正式验收入口 |
 
 ```sh
@@ -1017,7 +1017,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 **凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。初始部署 release 为 `21c80b2a7cd6`，随后在 `ff502db5c94e` 补齐可信反代前缀并再次部署；公开 `/version` 返回 `releaseId=ff502db5c94e`、`dirty=false`，带 `X-Trace-Id` 的 `/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
-**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。Seedance 直连 API 凭据仍待负责人提供；本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
+**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。远端 `/platform-api/` 前缀已用真实 EdDSA 服务 JWT 完成 29 项本地 COS 模拟存储、SSE、两仓业务切换与模型目录读取，清理后对象与分片目录均已核对。Seedance 直连 API 凭据仍待负责人提供；本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
 
 下表中的型号仅供配置和验收参考。百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用，百炼深度与独立人声检测仍待核对。缺项单列并提请确认。真实付费调用只在授权的测试环境中进行并单独记录。
 
