@@ -1,6 +1,7 @@
 import {
   MP005_GENERATION_ASPECT_RATIO,
   MP005_GENERATION_KINDS,
+  MP005_GENERATION_RESOLUTION,
   MP005_GENERATION_ROLES,
   MP005_PATTERNS,
   isJsonValue,
@@ -31,6 +32,7 @@ type ModelGenerationRoleView = (typeof MP005_GENERATION_ROLES)[number]
 export type ModelGenerationConfigView = {
   kinds: ModelGenerationKindView[]
   aspectRatios: string[]
+  resolutions: string[]
   maxCount: number
   referenceRoles: ModelGenerationRoleView[]
   maxReferences: number
@@ -156,6 +158,10 @@ function parseRatioItem(value: unknown): string | undefined {
   return typeof value === 'string' && MP005_GENERATION_ASPECT_RATIO.test(value) ? value : undefined
 }
 
+function parseResolutionItem(value: unknown): string | undefined {
+  return typeof value === 'string' && MP005_GENERATION_RESOLUTION.test(value) ? value : undefined
+}
+
 function parseGenerationWorkflowsView(value: unknown): { key: string; versions: string[] }[] | undefined {
   if (!Array.isArray(value) || value.length > 16) return undefined
   const seen = new Set<string>()
@@ -189,6 +195,7 @@ function parseGenerationConfigView(value: unknown): ModelGenerationConfigView | 
   const allowed = new Set([
     'kinds',
     'aspectRatios',
+    'resolutions',
     'maxCount',
     'referenceRoles',
     'maxReferences',
@@ -202,6 +209,7 @@ function parseGenerationConfigView(value: unknown): ModelGenerationConfigView | 
     1,
   )
   const aspectRatios = parseStringArray(value.aspectRatios, 16, parseRatioItem)
+  const resolutions = parseStringArray(value.resolutions, 16, parseResolutionItem)
   const maxCount = parseBoundedViewInt(value.maxCount, 1, 10)
   const referenceRoles = parseStringArray(value.referenceRoles, 6, (item) =>
     parseEnumItem<ModelGenerationRoleView>(MP005_GENERATION_ROLES, item),
@@ -211,6 +219,7 @@ function parseGenerationConfigView(value: unknown): ModelGenerationConfigView | 
   if (
     kinds === undefined ||
     aspectRatios === undefined ||
+    resolutions === undefined ||
     maxCount === undefined ||
     referenceRoles === undefined ||
     maxReferences === undefined ||
@@ -221,6 +230,7 @@ function parseGenerationConfigView(value: unknown): ModelGenerationConfigView | 
   return {
     kinds: kinds as ModelGenerationKindView[],
     aspectRatios,
+    resolutions,
     maxCount,
     referenceRoles: referenceRoles as ModelGenerationRoleView[],
     maxReferences,

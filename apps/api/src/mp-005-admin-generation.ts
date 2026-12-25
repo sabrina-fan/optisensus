@@ -1,6 +1,7 @@
 import {
   MP005_GENERATION_ASPECT_RATIO,
   MP005_GENERATION_KINDS,
+  MP005_GENERATION_RESOLUTION,
   MP005_GENERATION_ROLES,
   MP005_PATTERNS,
   hasExactKeys,
@@ -19,6 +20,7 @@ export type ModelGenerationWorkflowConfigInput = {
 export type ModelGenerationConfigInput = {
   readonly kinds: readonly ModelGenerationKind[]
   readonly aspectRatios: readonly string[]
+  readonly resolutions: readonly string[]
   readonly maxCount: number
   readonly referenceRoles: readonly ModelGenerationRole[]
   readonly maxReferences: number
@@ -28,6 +30,7 @@ export type ModelGenerationConfigInput = {
 const GENERATION_CONFIG_ALLOWED = new Set([
   'kinds',
   'aspectRatios',
+  'resolutions',
   'maxCount',
   'referenceRoles',
   'maxReferences',
@@ -72,6 +75,10 @@ function parseGenerationRatio(value: unknown): string | undefined {
   return typeof value === 'string' && MP005_GENERATION_ASPECT_RATIO.test(value) ? value : undefined
 }
 
+function parseGenerationResolution(value: unknown): string | undefined {
+  return typeof value === 'string' && MP005_GENERATION_RESOLUTION.test(value) ? value : undefined
+}
+
 function parseWorkflowKey(value: unknown): string | undefined {
   return matchesPattern(value, MP005_PATTERNS.profileKey) ? value : undefined
 }
@@ -101,6 +108,10 @@ function parseGenerationConfigParts(value: Record<string, unknown>) {
     kinds: parseUniqueArray(value.kinds, 3, parseGenerationKind, 1),
     aspectRatios:
       value.aspectRatios === undefined ? [] : parseUniqueArray(value.aspectRatios, 16, parseGenerationRatio),
+    resolutions:
+      value.resolutions === undefined
+        ? []
+        : parseUniqueArray(value.resolutions, 16, parseGenerationResolution),
     maxCount: value.maxCount === undefined ? 1 : value.maxCount,
     referenceRoles:
       value.referenceRoles === undefined
@@ -114,12 +125,13 @@ function parseGenerationConfigParts(value: Record<string, unknown>) {
 export function parseGenerationConfigInput(value: unknown): ModelGenerationConfigInput | undefined {
   if (!isGenerationConfigShape(value)) return undefined
   const parts = parseGenerationConfigParts(value)
-  const lists = [parts.kinds, parts.aspectRatios, parts.referenceRoles, parts.workflows]
+  const lists = [parts.kinds, parts.aspectRatios, parts.resolutions, parts.referenceRoles, parts.workflows]
   if (lists.some((item) => item === undefined)) return undefined
   if (!isIntInRange(parts.maxCount, 1, 10) || !isIntInRange(parts.maxReferences, 0, 8)) return undefined
   return {
     kinds: parts.kinds as ModelGenerationKind[],
     aspectRatios: parts.aspectRatios as string[],
+    resolutions: parts.resolutions as string[],
     maxCount: parts.maxCount,
     referenceRoles: parts.referenceRoles as ModelGenerationRole[],
     maxReferences: parts.maxReferences,
