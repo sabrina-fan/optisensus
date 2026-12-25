@@ -15,6 +15,7 @@ import {
   parseCapabilitiesQuery,
   parseDepthBody,
   parseGenerationBody,
+  parseGenerationCollectQuery,
   parseInvocationBody,
   parseInvocationId,
   parseOcrBody,
@@ -276,6 +277,7 @@ export class ModelGatewayService {
   async collectGeneratedArtifacts(
     route: ModelGatewayProjectRoute,
     invocationId: string,
+    query: unknown = {},
   ): Promise<AccessResult> {
     const scope = await this.workbench.authorizeProjectScope(
       {
@@ -287,6 +289,8 @@ export class ModelGatewayService {
       },
       true,
     )
+    const expected = parseGenerationCollectQuery(query)
+    if (expected === undefined) invalidInput()
     const id = parseInvocationId(invocationId)
     if (id === undefined) invalidInput()
     const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
@@ -294,7 +298,7 @@ export class ModelGatewayService {
     let generation: ModelGenerationOutput | null = null
     let registered: GeneratedRegistration[] = []
     if (invocation.status === 'succeeded') {
-      const output = parseGenerationOutput(invocation.output)
+      const output = parseGenerationOutput(invocation.output, expected)
       if (output === undefined) responseInvalid()
       const store = await this.assets.store()
       generation = output

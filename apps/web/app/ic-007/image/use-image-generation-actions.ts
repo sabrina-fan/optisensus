@@ -1,0 +1,175 @@
+'use client'
+
+import { useState, type Dispatch, type SetStateAction } from 'react'
+import { collectImageGeneration, submitImageGeneration } from '../../../lib/image-creation-client.ts'
+import { validateImageCreation } from '../../../lib/image-creation-model.ts'
+import type {
+  ImageCreationAsset,
+  ImageCreationDraft,
+  ImageCreationRequest,
+  ImageCreationTask,
+} from '../../../lib/image-creation-types.ts'
+import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import { nextLocalId, succeededMessage, upsertImageTask } from './image-creation-ui-helpers.ts'
+import type { ImageActionStatus } from './image-creation-ui-types.ts'
+
+type StoreTask = (task: ImageCreationTask) => void
+type SetAction = (status: ImageActionStatus) => void
+
+export type ImageGenerationBindings = {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+  draft: ImageCreationDraft
+  capabilities: readonly ModelCapability[]
+  assets: readonly ImageCreationAsset[]
+  storeTask: StoreTask
+  setAction: SetAction
+  reloadAssets: () => Promise<void>
+}
+
+type SubmitSpec = {
+  taskId: string
+  idempotencyKey: string
+  snapshot: ImageCreationRequest
+  createdAt?: string
+}
+
+function idleWorking(message: string): ImageActionStatus {
+  return { state: 'working', code: '', message }
+}
+
+function actionForTask(task: ImageCreationTask): ImageActionStatus {
+  if (task.status === 'succeeded') {
+    return { state: 'success', code: '', message: succeededMessage(task) }
+  }
+  if (task.status === 'pending') {
+    return {
+      state: 'pending',
+      code: 'IMAGE_PENDING',
+      message: '任务已受理，正在异步生成；请查询结果核对实际张数与归档',
+    }
+  }
+  return {
+    state: 'error',
+    code: task.error?.code ?? 'IMAGE_GENERATION_FAILED',
+    message: task.error?.message ?? '图片生成失败，请重试',
+  }
+}
+
+function rejectedCollectTask(task: ImageCreationTask, error: NonNullable<ImageCreationTask['error']>) {
+  return {
+    ...task,
+    status: 'failed' as const,
+    updatedAt: new Date().toISOString(),
+    error,
+  }
+}
+
+async function runSubmit(
+  bindings: ImageGenerationBindings,
+  spec: SubmitSpec,
+  message: string,
+): Promise<ImageCreationTask> {
+  bindings.setAction(idleWorking(message))
+  const result = await submitImageGeneration({
+    workspaceId: bindings.workspaceId,
+    projectId: bindings.projectId,
+    taskId: spec.taskId,
+    idempotencyKey: spec.idempotencyKey,
+    snapshot: spec.snapshot,
+    ...(spec.createdAt === undefined ? {} : { createdAt: spec.createdAt }),
+  })
+  bindings.storeTask(result.task)
+  bindings.setAction(actionForTask(result.task))
+  if (result.task.status === 'succeeded') void bindings.reloadAssets()
+  return result.task
+}
+
+function blockedStatus(code: string, message: string): ImageActionStatus {
+  return { state: 'blocked', code, message }
+}
+
+export function createStoreTask(
+  setTasks: Dispatch<SetStateAction<ImageCreationTask[]>>,
+  setSelectedTaskId: (id: string) => void,
+): StoreTask {
+  return (task) => {
+    setTasks((current) => upsertImageTask(current, task))
+    setSelectedTaskId(task.id)
+  }
+}
+
+function startGenerate(bound: ImageGenerationBindings): void {
+  if (bound.canWrite !== true || bound.projectId === '') {
+    bound.setAction(blockedStatus('IMAGE_READONLY', '当前账号不可写入该项目，无法派发生成'))
+    return
+  }
+  const validation = validateImageCreation(bound.draft, bound.capabilities, bound.assets)
+  if (!validation.ok) {
+    bound.setAction(blockedStatus(validation.error.code, validation.error.message))
+    return
+  }
+  const taskId = nextLocalId('task')
+  const idempotencyKey = nextLocalId('idem')
+  void runSubmit(
+    bound,
+    { taskId, idempotencyKey, snapshot: validation.request },
+    '正在经统一模型网关生成图片…',
+  )
+}
+
+async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTask): Promise<void> {
+  if (bound.canWrite !== true || bound.projectId === '' || !task.invocationId) return
+  bound.setAction(idleWorking('正在按请求张数与类型核对实际结果并归档…'))
+  const result = await collectImageGeneration({
+    workspaceId: bound.workspaceId,
+    projectId: bound.projectId,
+    task,
+  })
+  if (!result.ok) {
+    const next =
+      result.kind === 'rejected'
+        ? rejectedCollectTask(task, result.error)
+        : { ...task, updatedAt: new Date().toISOString(), error: result.error }
+    bound.storeTask(next)
+    bound.setAction({ state: 'error', code: result.error.code, message: result.error.message })
+    return
+  }
+  bound.storeTask(result.task)
+  bound.setAction(actionForTask(result.task))
+  if (result.task.status === 'succeeded') void bound.reloadAssets()
+}
+
+function recoverTask(bound: ImageGenerationBindings, task: ImageCreationTask): void {
+  if (bound.canWrite !== true || bound.projectId === '') return
+  void runSubmit(
+    bound,
+    {
+      taskId: task.id,
+      idempotencyKey: task.idempotencyKey,
+      snapshot: task.snapshot,
+      createdAt: task.createdAt,
+    },
+    '正在按原幂等键恢复结果，避免重复派发…',
+  )
+}
+
+function retryTask(bound: ImageGenerationBindings, task: ImageCreationTask): void {
+  if (bound.canWrite !== true || bound.projectId === '') return
+  const taskId = nextLocalId('task')
+  const idempotencyKey = nextLocalId('idem')
+  void runSubmit(bound, { taskId, idempotencyKey, snapshot: task.snapshot }, '正在使用新幂等键重试生成…')
+}
+
+export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings, 'setAction'>) {
+  const [action, setAction] = useState<ImageActionStatus>({ state: 'idle', code: '', message: '' })
+  const bound: ImageGenerationBindings = { ...bindings, setAction }
+  return {
+    action,
+    handleGenerate: () => startGenerate(bound),
+    handleCollect: (task: ImageCreationTask) => collectTask(bound, task),
+    handleRecover: (task: ImageCreationTask) => recoverTask(bound, task),
+    handleRetry: (task: ImageCreationTask) => retryTask(bound, task),
+  }
+}

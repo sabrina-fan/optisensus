@@ -409,3 +409,22 @@ export function parseGenerationBody(body: unknown): ModelGenerationSubmission | 
   if (options === undefined) return undefined
   return { ...identity, kind: body.kind, ...options }
 }
+
+export type ModelGenerationCollectQuery = {
+  readonly kind?: ModelGenerationKind
+  readonly count?: number
+}
+
+function validCollectCount(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:[1-9]|10)$/u.test(value)
+}
+
+export function parseGenerationCollectQuery(query: unknown): ModelGenerationCollectQuery | undefined {
+  if (!isRecord(query)) return undefined
+  const keys = Object.keys(query)
+  if (keys.length === 0) return {}
+  if (keys.some((key) => key !== 'kind' && key !== 'count')) return undefined
+  if (!Object.hasOwn(query, 'kind') || !Object.hasOwn(query, 'count')) return undefined
+  if (!isGenerationKind(query.kind) || !validCollectCount(query.count)) return undefined
+  return { kind: query.kind, count: Number(query.count) }
+}

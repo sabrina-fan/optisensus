@@ -1,0 +1,213 @@
+import type { ModelInvocation } from './model-settings-types.ts'
+import { buildImageGenerationBody } from './image-creation-model.ts'
+import {
+  parseImageAssetsEnvelope,
+  parseImageGenerationEnvelope,
+  parseImageProjectsEnvelope,
+  type ParsedImageEnvelope,
+} from './image-creation-parse.ts'
+import {
+  imageCreationProjectBase,
+  imageCreationProjectsPath,
+  requestImageJson,
+} from './image-creation-http.ts'
+import type {
+  ImageCreationAsset,
+  ImageCreationError,
+  ImageCreationGeneration,
+  ImageCreationProjectOption,
+  ImageCreationRegistered,
+  ImageCreationRequest,
+  ImageCreationTask,
+  ImageCreationTaskStatus,
+  ImageCreationUsage,
+} from './image-creation-types.ts'
+
+type ImageRequestError = { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError }
+
+const INVOCATION_ERROR_MESSAGES: Record<string, string> = {
+  MODEL_GENERATION_OUTPUT_INVALID: '模型返回的图片结果异常，未归档任何产物',
+  MODEL_GENERATION_UNSUPPORTED: '当前模型配置不支持该图片生成请求',
+  MODEL_GENERATION_COMBINATION_UNSUPPORTED: '当前模型不支持所选比例、数量或参考图组合',
+  PLATFORM_RESPONSE_INVALID: '中台响应异常，请稍后重试',
+}
+
+function invocationFailure(invocation: ModelInvocation): ImageCreationError {
+  const code = invocation.error?.code ?? 'IMAGE_GENERATION_FAILED'
+  return {
+    code,
+    message: INVOCATION_ERROR_MESSAGES[code] ?? `模型生成失败（${code}），未归档产物`,
+  }
+}
+
+export async function fetchImageProjects(
+  workspaceId: string,
+): Promise<{ ok: true; projects: ImageCreationProjectOption[] } | ImageRequestError> {
+  const reply = await requestImageJson(
+    imageCreationProjectsPath(workspaceId),
+    {},
+    '项目列表加载失败，请稍后重试',
+  )
+  if (!reply.ok) return reply
+  const projects = parseImageProjectsEnvelope(reply.payload)
+  if (!projects) {
+    return {
+      ok: false,
+      kind: 'uncertain',
+      error: { code: 'IMAGE_RESPONSE_INVALID', message: '项目列表响应异常' },
+    }
+  }
+  return { ok: true, projects }
+}
+
+export async function fetchImageAssets(
+  workspaceId: string,
+  projectId: string,
+): Promise<{ ok: true; assets: ImageCreationAsset[] } | ImageRequestError> {
+  const reply = await requestImageJson(
+    `${imageCreationProjectBase(workspaceId, projectId)}/assets`,
+    {},
+    '素材列表加载失败，请稍后重试',
+  )
+  if (!reply.ok) return reply
+  const assets = parseImageAssetsEnvelope(reply.payload)
+  if (!assets) {
+    return {
+      ok: false,
+      kind: 'uncertain',
+      error: { code: 'IMAGE_RESPONSE_INVALID', message: '素材列表响应异常' },
+    }
+  }
+  return { ok: true, assets }
+}
+
+export { fetchImageCapabilities } from './image-creation-capabilities.ts'
+
+function usageOf(invocation: ModelInvocation): ImageCreationUsage | null {
+  return invocation.usage === null ? null : { ...invocation.usage }
+}
+
+type TaskResultParts = {
+  generation?: ImageCreationGeneration
+  registered?: ImageCreationRegistered[]
+  error?: ImageCreationError
+}
+
+function taskFromEnvelope(
+  base: Pick<ImageCreationTask, 'id' | 'idempotencyKey' | 'createdAt' | 'updatedAt' | 'snapshot'>,
+  envelope: ParsedImageEnvelope,
+): ImageCreationTask {
+  const invocation = envelope.invocation
+  const status: ImageCreationTaskStatus =
+    invocation.status === 'succeeded'
+      ? 'succeeded'
+      : invocation.status === 'pending' || invocation.status === 'running'
+        ? 'pending'
+        : 'failed'
+  const parts: TaskResultParts =
+    status === 'succeeded'
+      ? { generation: envelope.generation!, registered: envelope.registered }
+      : status === 'failed'
+        ? { error: invocationFailure(invocation) }
+        : {}
+  return {
+    ...base,
+    status,
+    invocationId: invocation.invocationId,
+    invocation,
+    usage: usageOf(invocation),
+    replayed: envelope.replayed,
+    ...parts,
+  }
+}
+
+function failedTask(
+  base: Pick<ImageCreationTask, 'id' | 'idempotencyKey' | 'createdAt' | 'updatedAt' | 'snapshot'>,
+  error: ImageCreationError,
+  status: 'failed' | 'uncertain' = 'failed',
+): ImageCreationTask {
+  return { ...base, status, error }
+}
+
+export type SubmitGenerationInput = {
+  workspaceId: string
+  projectId: string
+  taskId: string
+  idempotencyKey: string
+  snapshot: ImageCreationRequest
+  createdAt?: string
+}
+
+export async function submitImageGeneration(
+  input: SubmitGenerationInput,
+): Promise<{ task: ImageCreationTask }> {
+  const now = new Date().toISOString()
+  const base = {
+    id: input.taskId,
+    idempotencyKey: input.idempotencyKey,
+    createdAt: input.createdAt ?? now,
+    updatedAt: now,
+    snapshot: input.snapshot,
+  }
+  const reply = await requestImageJson(
+    `${imageCreationProjectBase(input.workspaceId, input.projectId)}/models/generate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildImageGenerationBody(input.snapshot, input.idempotencyKey)),
+    },
+    '图片生成请求失败，请稍后重试',
+  )
+  if (!reply.ok) {
+    return { task: failedTask(base, reply.error, reply.kind === 'uncertain' ? 'uncertain' : 'failed') }
+  }
+  const envelope = parseImageGenerationEnvelope(reply.payload, input.snapshot.count)
+  if (!envelope) {
+    return {
+      task: failedTask(base, {
+        code: 'IMAGE_RESPONSE_INVALID',
+        message: '生成响应与实际张数或归档不一致，未确认成功',
+      }),
+    }
+  }
+  return { task: taskFromEnvelope(base, envelope) }
+}
+
+export type CollectGenerationInput = {
+  workspaceId: string
+  projectId: string
+  task: ImageCreationTask
+}
+
+export async function collectImageGeneration(
+  input: CollectGenerationInput,
+): Promise<{ ok: true; task: ImageCreationTask } | ImageRequestError> {
+  const { task } = input
+  const invocationId = task.invocationId ?? ''
+  const suffix = encodeURIComponent(invocationId)
+  const query = `?kind=image&count=${task.snapshot.count}`
+  const reply = await requestImageJson(
+    `${imageCreationProjectBase(input.workspaceId, input.projectId)}/models/generate/${suffix}${query}`,
+    {},
+    '查询生成结果失败，请稍后重试',
+  )
+  if (!reply.ok) return reply
+  const envelope = parseImageGenerationEnvelope(reply.payload, task.snapshot.count, 'collect')
+  const base = {
+    id: task.id,
+    idempotencyKey: task.idempotencyKey,
+    createdAt: task.createdAt,
+    updatedAt: new Date().toISOString(),
+    snapshot: task.snapshot,
+  }
+  if (!envelope) {
+    return {
+      ok: true,
+      task: failedTask(base, {
+        code: 'IMAGE_RESPONSE_INVALID',
+        message: '实际结果张数或归档与请求不一致，已阻止归档',
+      }),
+    }
+  }
+  return { ok: true, task: taskFromEnvelope(base, envelope) }
+}

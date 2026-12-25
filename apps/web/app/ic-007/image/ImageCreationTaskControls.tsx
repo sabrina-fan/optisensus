@@ -1,0 +1,69 @@
+import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
+import styles from './ImageCreation.module.css'
+
+type ControlsProps = {
+  task: ImageCreationTask
+  canWrite: boolean
+  busy: boolean
+  onCollect: (task: ImageCreationTask) => void
+  onRecover: (task: ImageCreationTask) => void
+  onRetry: (task: ImageCreationTask) => void
+}
+
+function PendingControls({ task, canWrite, busy, onCollect }: ControlsProps) {
+  return (
+    <div className={styles.actionRow} data-testid="image-task-pending">
+      <p>任务已受理，等待异步生成完成；查询时按请求的类型与实际张数核对后再归档。</p>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="image-task-collect"
+        onClick={() => onCollect(task)}
+        disabled={!canWrite || busy}
+      >
+        查询结果并核对归档
+      </button>
+    </div>
+  )
+}
+
+function RecoverControls({ task, canWrite, busy, onRecover }: ControlsProps) {
+  return (
+    <div className={styles.actionRow} data-testid="image-task-uncertain">
+      <p>响应未确认，任务保留原幂等键；恢复结果会先查原单，不会重复派发或扣费。</p>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="image-task-recover"
+        onClick={() => onRecover(task)}
+        disabled={!canWrite || busy}
+      >
+        按原幂等键恢复结果
+      </button>
+    </div>
+  )
+}
+
+function RetryControls({ task, canWrite, busy, onRetry }: ControlsProps) {
+  return (
+    <div className={styles.actionRow} data-testid="image-task-failed">
+      <p>本次生成失败且未归档产物；可保留同一请求快照与参考图，使用新幂等键重试。</p>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="image-task-retry"
+        onClick={() => onRetry(task)}
+        disabled={!canWrite || busy}
+      >
+        重试生成
+      </button>
+    </div>
+  )
+}
+
+export function ImageCreationTaskControls(props: ControlsProps) {
+  if (props.task.status === 'pending') return <PendingControls {...props} />
+  if (props.task.status === 'uncertain') return <RecoverControls {...props} />
+  if (props.task.status === 'failed') return <RetryControls {...props} />
+  return null
+}

@@ -1,0 +1,121 @@
+import type { ModelCapability, ModelInvocation } from './model-settings-types.ts'
+
+export type ImageCreationWorkspaceOption = {
+  id: string
+  name: string
+  role: string
+  canWrite: boolean
+}
+
+export type ImageCreationProjectOption = {
+  id: string
+  name: string
+  updatedAt: string
+  canWrite: boolean
+}
+
+export type ImageCreationAsset = {
+  id: string
+  name: string
+  versionId: string
+  contentType: string
+  byteSize: number
+  digest: string
+}
+
+export type ImageCreationReference = {
+  assetId: string
+  versionId: string
+  name: string
+  contentType: string
+}
+
+export type ImageCreationDraft = {
+  prompt: string
+  profileKey: string
+  aspectRatio: string
+  countInput: string
+  references: ImageCreationReference[]
+}
+
+export type ImageCreationUsage = {
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  providerFeeMicros: number
+}
+
+export type ImageCreationArtifact = {
+  index: number
+  platformVersionId: string
+  digest: string
+  mediaType: string
+  byteSize: number
+  width: number
+  height: number
+}
+
+export type ImageCreationRegistered = {
+  index: number
+  assetId: string
+  assetName: string
+  versionId: string
+  digest: string
+  byteSize: number
+  contentType: string
+  versionNumber: number
+}
+
+export type ImageCreationGeneration = {
+  kind: 'image'
+  artifacts: ImageCreationArtifact[]
+}
+
+export type ImageCreationRequest = {
+  prompt: string
+  profileKey: string
+  aspectRatio: string
+  count: number
+  references: ImageCreationReference[]
+}
+
+export type ImageCreationError = {
+  code: string
+  message: string
+}
+
+export type ImageCreationValidation =
+  | { ok: true; request: ImageCreationRequest; profile: ModelCapability }
+  | { ok: false; error: ImageCreationError }
+
+export type ImageCreationTaskStatus = 'pending' | 'succeeded' | 'failed' | 'uncertain'
+
+export type ImageCreationTask = {
+  id: string
+  idempotencyKey: string
+  status: ImageCreationTaskStatus
+  createdAt: string
+  updatedAt: string
+  snapshot: ImageCreationRequest
+  invocationId?: string
+  invocation?: ModelInvocation
+  generation?: ImageCreationGeneration
+  registered?: ImageCreationRegistered[]
+  usage?: ImageCreationUsage | null
+  error?: ImageCreationError
+  replayed?: boolean
+}
+
+export type ImageCreationOutcome =
+  | { ok: true; task: ImageCreationTask }
+  | { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError }
+
+export type ImageCreationApiResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; kind: 'rejected' | 'uncertain'; error: ImageCreationError }
+
+export type ImageCreationStoredState = {
+  version: 1
+  draft: ImageCreationDraft
+  tasks: ImageCreationTask[]
+}

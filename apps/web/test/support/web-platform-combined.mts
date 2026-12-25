@@ -106,6 +106,10 @@ async function startModelSimulator(): Promise<Mp005Simulator> {
   })
 }
 
+function isSimulatedVersionHold(pathname: string): boolean {
+  return /^\/v1\/storage\/assets\/av_sim_[^/]+\/holds(?:\/|$)/u.test(pathname)
+}
+
 export async function startWebPlatformCombined(
   options: WebPlatformOptions = {},
 ): Promise<WebPlatformSupport> {
@@ -129,7 +133,9 @@ export async function startWebPlatformCombined(
     const target =
       pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
         ? simulator.url
-        : pathname.startsWith('/v1/models/') || pathname.startsWith('/v1/speech/')
+        : pathname.startsWith('/v1/models/') ||
+            pathname.startsWith('/v1/speech/') ||
+            isSimulatedVersionHold(pathname)
           ? modelSimulator.url
           : pathname === '/v1/identity/probe' || pathname === '/ready'
             ? identitySupport.url
