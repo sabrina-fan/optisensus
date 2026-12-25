@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { MP003_CONTRACT, type FrameRequestV2, type PlatformContext } from '../mp-003-contract.ts'
+import { policyFingerprintOf } from '../policy-fingerprint.ts'
 import { JmError } from './errors.ts'
 import type { JmFirstSegmentSource, JmTailFrameEvent, JmTailFrameState } from './types.ts'
 
@@ -58,25 +59,79 @@ function hasValidTailDimensions(
   )
 }
 
+export type JmTailPolicyScope = {
+  readonly ownerNamespace: string
+  readonly workspaceId: string
+  readonly workbench: string
+  readonly projectId: string
+  readonly userId: string
+}
+
+export function tailFramePolicyFingerprint(input: {
+  readonly scope: JmTailPolicyScope
+  readonly source: JmFirstSegmentSource
+}): string {
+  const { source } = input
+  return policyFingerprintOf({
+    schema: { cache: 'jm-tail-frame-v1', mediaContract: MP003_CONTRACT.version },
+    scope: input.scope,
+    media: {
+      kind: 'frame-source',
+      platformVersionId: source.platformVersionId,
+      sha256: source.sha256,
+      byteSize: source.byteSize,
+      width: source.width,
+      height: source.height,
+      contentType: source.contentType,
+    },
+    model: {
+      operation: 'media.frame',
+      contractVersion: MP003_CONTRACT.version,
+      selection: { strategy: 'tail' },
+      output: { format: 'png', sizing: { mode: 'source' } },
+      maxBytes: JM_TAIL_FRAME_MAX_BYTES,
+    },
+    timeGranularity: {
+      unit: 'frame',
+      contractVersion: MP003_CONTRACT.version,
+      selection: 'tail',
+    },
+    authorizationBoundary: {
+      action: 'jm.tail-frame.extract',
+      state: 'active',
+      authorized: true,
+    },
+    recipe: { id: 'tail-frame-v1', contentType: JM_TAIL_FRAME_CONTENT_TYPE },
+  })
+}
+
 export function isTailCacheValid(
   state: JmTailFrameState | null,
   source: JmFirstSegmentSource | null,
+  policyFingerprint?: string,
 ): boolean {
   const cache = state?.cache
   if (!cache || !source) return false
+  const policyMatches = policyFingerprint === undefined || cache.policyFingerprint === policyFingerprint
   return (
     matchesTailSource(cache, source) &&
     hasValidTailDimensions(cache, source) &&
     cache.imageSha256.length === 64 &&
-    cache.platformVersionId.length > 0
+    cache.platformVersionId.length > 0 &&
+    policyMatches
   )
 }
 
-function tailFrameIdempotencyKey(taskId: string, source: JmFirstSegmentSource): string {
-  const digest = createHash('sha256')
-    .update(`${taskId}:${source.platformVersionId}:${source.sha256}`)
-    .digest('hex')
-    .slice(0, 32)
+function tailFrameIdempotencyKey(
+  taskId: string,
+  source: JmFirstSegmentSource,
+  policyFingerprint?: string,
+): string {
+  const material =
+    policyFingerprint === undefined
+      ? `${taskId}:${source.platformVersionId}:${source.sha256}`
+      : `${taskId}:${source.platformVersionId}:${source.sha256}:${policyFingerprint}`
+  const digest = createHash('sha256').update(material).digest('hex').slice(0, 32)
   return `jm-tail-${digest}`
 }
 
@@ -88,6 +143,7 @@ export type BuildTailFrameRequestInput = {
   readGrantExpiresAt: string
   writeGrantUrl: string
   writeGrantExpiresAt: string
+  policyFingerprint?: string
 }
 
 export function buildTailFrameRequestV2(input: BuildTailFrameRequestInput): FrameRequestV2 {
@@ -95,7 +151,7 @@ export function buildTailFrameRequestV2(input: BuildTailFrameRequestInput): Fram
     contractVersion: MP003_CONTRACT.version,
     operation: 'media.frame',
     context: input.context,
-    idempotencyKey: tailFrameIdempotencyKey(input.taskId, input.source),
+    idempotencyKey: tailFrameIdempotencyKey(input.taskId, input.source, input.policyFingerprint),
     assetVersionId: input.source.platformVersionId,
     transfer: {
       readGrants: [

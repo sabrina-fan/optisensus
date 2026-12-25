@@ -4,6 +4,17 @@ import { JmError } from './errors.ts'
 import type { JmPaceAnalysis, JmPaceProfile } from './types.ts'
 
 export const JM_SPEECH_ANALYSIS_PROFILE = 'analysis-default'
+export const JM_PACE_MODEL_PARAMETERS = { language_hints: ['zh'] }
+export const JM_PACE_NORMALIZATION: { sampleRate: number; channels: 1 } = {
+  sampleRate: 16000,
+  channels: 1,
+}
+export const JM_PACE_ANALYSIS = {
+  silence: {
+    noiseDb: -40,
+    minDurationMs: 1500,
+  },
+}
 const JM_PACE_MIN_RATE = 2.5
 const JM_PACE_MAX_RATE = 7
 const JM_PACE_MIN_CHARACTERS = 15
@@ -18,10 +29,12 @@ export function paceIdempotencyKey(
   taskVersion: number,
   voiceSha256: string,
   measurements: readonly PaceKeyMeasurement[],
+  policyFingerprint?: string,
 ): string {
   const knownAnalysis = measurements.find((measurement) => measurement.analysisId !== null)
   const anchor = knownAnalysis?.id ?? 'initial'
-  return `jm_pace_${taskId}_v${taskVersion}_${voiceSha256.slice(0, 12)}_${anchor}`
+  const key = `jm_pace_${taskId}_v${taskVersion}_${voiceSha256.slice(0, 12)}_${anchor}`
+  return policyFingerprint === undefined ? key : `${key}_${policyFingerprint.slice(0, 16)}`
 }
 
 const noVoiceMessage = '未检测到有效人声，请上传包含清晰口播的音色样本后再测量语速'

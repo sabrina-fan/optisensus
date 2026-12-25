@@ -34,13 +34,16 @@ function closeServer(server: Server): Promise<void> {
 
 function failureControls(
   state: ReturnType<typeof createSimulatorState>,
-): Pick<Mp005Simulator, 'failNext' | 'failNextSubmit' | 'overrideNext'> {
+): Pick<Mp005Simulator, 'failNext' | 'failNextSubmit' | 'failNextSpeech' | 'overrideNext'> {
   return {
     failNext(status, code) {
       state.failures.push({ status, code })
     },
     failNextSubmit(status, code) {
       state.submitFailures.push({ status, code })
+    },
+    failNextSpeech(status, code) {
+      state.speechFailures.push({ status, code })
     },
     overrideNext(status, body) {
       state.override = { status, body }
@@ -70,6 +73,9 @@ function simulatorControls(
       setCredentialStatus(state, ownerNamespace, alias, status),
     seedCredential: (ownerNamespace, input) => seedCredential(state, ownerNamespace, input),
     ...failureControls(state),
+    loseNextSpeechResponseAfterCommit() {
+      state.dropSpeechResponseAfterCommit = true
+    },
     setCapabilityExtra(value) {
       state.capabilityExtra = value
     },

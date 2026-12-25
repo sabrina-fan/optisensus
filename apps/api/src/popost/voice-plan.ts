@@ -15,7 +15,7 @@ import {
 } from './narration.ts'
 import type { PopostPlatformService } from './platform.service.ts'
 import type { PopostSpeechService } from './speech.service.ts'
-import type { PopostScene, PopostSpec } from './types.ts'
+import type { PopostHttpScope, PopostScene, PopostSpec } from './types.ts'
 
 export type VoicePlan = {
   index: number
@@ -31,6 +31,7 @@ export type VoicePlanInput = {
   spec: PopostSpec
   snapshotDigest: string
   caller: PlatformCaller
+  scope: PopostHttpScope
   platform: PopostPlatformService
   speech: PopostSpeechService
   assetsDir: string
@@ -166,6 +167,7 @@ async function speechAudioOf(input: VoicePlanInput, index: number, scene: Popost
   if (text.length === 0) throw new PopostError('POPOST_NARRATION_EMPTY', '旁白为空，请填写旁白或正文')
   const synthesis = await input.speech.synthesize({
     caller: input.caller,
+    scope: input.scope,
     text,
     voice: voice.voice,
     profileKey: voice.profileKey,

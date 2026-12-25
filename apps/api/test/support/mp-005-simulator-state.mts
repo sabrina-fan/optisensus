@@ -43,11 +43,13 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     idempotency: new Map(),
     failures: [],
     submitFailures: [],
+    speechFailures: [],
     holds: new Map(),
     override: undefined,
     capabilityExtra: undefined,
     adminExtra: undefined,
     dropResponseAfterCommit: false,
+    dropSpeechResponseAfterCommit: false,
     sequence: 0,
   }
 }

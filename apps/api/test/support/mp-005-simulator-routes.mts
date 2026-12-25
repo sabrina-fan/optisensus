@@ -409,6 +409,13 @@ export async function handleSimulatorRequest(
       sendJson(response, override.status, override.body)
       return
     }
+    if (SPEECH_PATH.test(url.pathname)) {
+      const speechFailure = state.speechFailures.shift()
+      if (speechFailure) {
+        sendProblem(response, speechFailure.status, speechFailure.code, trace.value)
+        return
+      }
+    }
     await dispatch(ctx)
   } catch (error) {
     if (error instanceof SimHttpError) {

@@ -69,6 +69,15 @@ export async function segmentationBase(
 ): Promise<NarrationBase> {
   const group = await createSyntheticGroup(ctx, `jm-005-${slug}`, 'jm')
   const project = await createNamedProject(ctx, group, `JM-005 ${slug} 合成项目`)
+  simulator.seedProfile(group.namespace, {
+    purpose: 'speech.analyze',
+    profileKey: 'analysis-default',
+    displayName: '合成语音分析模型',
+    modelId: 'synthetic-speech-analysis-v1',
+    provider: 'http',
+    capabilities: ['speech.analyze'],
+    parameters: {},
+  })
   return { ctx, group, project, simulator }
 }
 

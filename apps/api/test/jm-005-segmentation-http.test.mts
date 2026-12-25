@@ -11,7 +11,9 @@ import {
 import {
   concurrentPaceCalibrationScenario,
   noValidVoiceScenario,
+  paceAuthorizationPolicyScenario,
   paceCalibrationScenario,
+  paceModelPolicyScenario,
 } from './support/jm-005-http-pace-scenarios.mts'
 import { manualSegmentsScenario } from './support/jm-005-http-manual-scenarios.mts'
 import { segmentationBase } from './support/jm-005-http-flow.mts'
@@ -62,6 +64,14 @@ test('无有效人声明确提示并保留任务，补齐素材后可重试，�
 
 test('并发与重试共用同一语速分析幂等键，只落一条成功记录', async () => {
   await concurrentPaceCalibrationScenario(await baseOf('concurrent'))
+})
+
+test('语速分析模型配置变化后不复用旧幂等结果', async () => {
+  await paceModelPolicyScenario(await baseOf('pace-policy-model'))
+})
+
+test('语速分析授权撤销后拒绝且不提交，恢复后重新校验', async () => {
+  await paceAuthorizationPolicyScenario(await baseOf('pace-policy-auth'))
 })
 
 test('手改单段可回读，重新计算与语速校准保留手改段', async () => {

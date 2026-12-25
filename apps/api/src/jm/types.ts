@@ -33,22 +33,8 @@ export type JmFirstSegmentSource = {
   boundAt: string
 }
 
-export type JmTailFrameCache = {
-  platformVersionId: string
-  holderId: string
-  sourceVersionId: string
-  sourceSha256: string
-  imageSha256: string
-  byteSize: number
-  contentType: 'image/png'
-  width: number
-  height: number
-  extractedAt: string
-  executionId: string
-  actualPts: number
-  actualTimeBaseNumerator: number
-  actualTimeBaseDenominator: number
-}
+import type { JmTailFrameCache } from './tail-frame-types.ts'
+export type { JmTailFrameCache } from './tail-frame-types.ts'
 
 export type JmTailFrameEvent = {
   event: 'source_bound' | 'source_replaced' | 'extracted' | 'cache_reused' | 'cache_invalidated'

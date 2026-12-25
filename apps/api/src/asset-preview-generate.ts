@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { accessFail } from './access-policy.js'
 import {
   previewHolderId,
@@ -18,6 +19,7 @@ import {
   type PreviewWriteGrant,
   type SubmissionOutcome,
 } from './asset-preview-platform.js'
+import { previewPolicyFingerprint, previewEntryMatchesPolicy } from './asset-preview-cache-policy.js'
 import { previewRecipeFor, type PreviewRecipe } from './asset-preview-recipe.js'
 import type { PreviewRun } from './asset-preview-runtime.js'
 import { completePlatformWrite } from './asset-preview-write-platform.js'
@@ -60,13 +62,44 @@ function grantFields(grant: PreviewWriteGrant): NonNullable<PreviewCacheEntry['w
   }
 }
 
-function nextKey(run: PreviewRun, recipeId: string, attempt: number): string {
+function nextKey(
+  run: PreviewRun,
+  recipeId: string,
+  attempt: number,
+  policyFingerprint: string,
+  generation: string,
+): string {
   return previewIdempotencyKey({
     scopeHash: run.scopeHash,
     sourceSha256: run.link.sha256,
     recipeId,
     attempt,
+    policyFingerprint,
+    generation,
   })
+}
+
+function policyFingerprintOf(run: PreviewRun, probe: ProbeResultV3, recipe: PreviewRecipe): string {
+  return previewPolicyFingerprint({
+    scope: run.policyScope,
+    source: run.source,
+    recipe,
+    probe,
+  })
+}
+
+function entryMatches(run: PreviewRun, entry: PreviewCacheEntry): boolean {
+  return previewEntryMatchesPolicy({
+    scope: run.policyScope,
+    source: run.source,
+    maxBytes: run.config.maxBytes,
+    entry,
+  })
+}
+
+async function releaseStalePreview(run: PreviewRun, entry: PreviewCacheEntry): Promise<void> {
+  if (entry.proxyVersionId === undefined || entry.proxyVersionId === run.link.platformVersionId) return
+  await run.platform.releaseHold(run.caller, entry.proxyVersionId, entry.holdHolderId).catch(() => undefined)
 }
 
 function initialEntry(
@@ -76,16 +109,21 @@ function initialEntry(
   grant: PreviewWriteGrant,
   now: number,
 ): PreviewCacheEntry {
+  const policyFingerprint = policyFingerprintOf(run, probe, recipe)
+  const idempotencyGeneration = randomUUID()
   return {
     schemaVersion: 1,
     scopeHash: run.scopeHash,
     sourceSha256: run.link.sha256,
+    sourceVersionId: run.link.platformVersionId,
+    policyFingerprint,
+    idempotencyGeneration,
     recipeId: recipe.id,
     recipe,
     sourceProbe: probe,
     state: 'pending',
     attempt: 1,
-    idempotencyKey: nextKey(run, recipe.id, 1),
+    idempotencyKey: nextKey(run, recipe.id, 1, policyFingerprint, idempotencyGeneration),
     writeId: grant.writeId,
     writeGrant: grantFields(grant),
     holdHolderId: previewHolderId(run.scopeHash, run.link.sha256),
@@ -99,16 +137,21 @@ async function prepareNextAttempt(run: PreviewRun, entry: PreviewCacheEntry): Pr
   const attempt = entry.attempt + 1
   const grant = await issuePreviewWriteGrant(run.platform, run.caller, entry.recipe)
   const now = Date.now()
+  const policyFingerprint = policyFingerprintOf(run, entry.sourceProbe, entry.recipe)
+  const idempotencyGeneration = entry.idempotencyGeneration ?? randomUUID()
   const next: PreviewCacheEntry = {
     schemaVersion: 1,
     scopeHash: entry.scopeHash,
     sourceSha256: entry.sourceSha256,
+    ...(entry.sourceVersionId === undefined ? {} : { sourceVersionId: entry.sourceVersionId }),
+    policyFingerprint,
+    idempotencyGeneration,
     recipeId: entry.recipeId,
     recipe: entry.recipe,
     sourceProbe: entry.sourceProbe,
     state: 'pending',
     attempt,
-    idempotencyKey: nextKey(run, entry.recipeId, attempt),
+    idempotencyKey: nextKey(run, entry.recipeId, attempt, policyFingerprint, idempotencyGeneration),
     writeId: grant.writeId,
     writeGrant: grantFields(grant),
     holdHolderId: entry.holdHolderId,
@@ -164,6 +207,11 @@ function buildReady(
     schemaVersion: 1,
     scopeHash: entry.scopeHash,
     sourceSha256: entry.sourceSha256,
+    ...(entry.sourceVersionId === undefined ? {} : { sourceVersionId: entry.sourceVersionId }),
+    ...(entry.policyFingerprint === undefined ? {} : { policyFingerprint: entry.policyFingerprint }),
+    ...(entry.idempotencyGeneration === undefined
+      ? {}
+      : { idempotencyGeneration: entry.idempotencyGeneration }),
     recipeId: entry.recipeId,
     recipe: entry.recipe,
     sourceProbe: entry.sourceProbe,
@@ -353,10 +401,13 @@ async function createFresh(run: PreviewRun): Promise<EnsureOutcome> {
 export async function ensurePreview(run: PreviewRun): Promise<EnsureOutcome> {
   return withPreviewLock(run, async () => {
     const existing = await run.store.read(run.scopeHash, run.link.sha256)
-    if (existing?.state === 'ready' && existing.proxy !== undefined) {
-      return { entry: await renewReadyLease(run, existing), hit: true, pending: false }
+    if (existing !== undefined && entryMatches(run, existing)) {
+      if (existing.state === 'ready' && existing.proxy !== undefined) {
+        return { entry: await renewReadyLease(run, existing), hit: true, pending: false }
+      }
+      return resumePending(run, existing)
     }
-    if (existing !== undefined) return resumePending(run, existing)
+    if (existing !== undefined) await releaseStalePreview(run, existing)
     return createFresh(run)
   })
 }

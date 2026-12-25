@@ -27,6 +27,9 @@ export type PreviewCacheEntry = {
   readonly schemaVersion: 1
   readonly scopeHash: string
   readonly sourceSha256: string
+  readonly sourceVersionId?: string
+  readonly policyFingerprint?: string
+  readonly idempotencyGeneration?: string
   readonly recipeId: string
   readonly recipe: PreviewRecipe
   readonly sourceProbe: ProbeResultV3
@@ -67,8 +70,14 @@ export function previewScopeHash(parts: {
   readonly workspaceId: string
   readonly ownerNamespace: string
   readonly userId: string
+  readonly workbench?: string
+  readonly projectId?: string
 }): string {
-  return sha256(`preview-v1\u0000${parts.workspaceId}\u0000${parts.ownerNamespace}\u0000${parts.userId}`)
+  const workbench = parts.workbench ?? ''
+  const projectId = parts.projectId ?? ''
+  return sha256(
+    `preview-v2\u0000${parts.workspaceId}\u0000${parts.ownerNamespace}\u0000${parts.userId}\u0000${workbench}\u0000${projectId}`,
+  )
 }
 
 export function previewHolderId(scopeHash: string, sourceSha256: string): string {
@@ -80,9 +89,13 @@ export function previewIdempotencyKey(input: {
   readonly sourceSha256: string
   readonly recipeId: string
   readonly attempt: number
+  readonly policyFingerprint?: string
+  readonly generation?: string
 }): string {
+  const policy = input.policyFingerprint ?? ''
+  const generation = input.generation ?? ''
   const digest = sha256(
-    `${input.scopeHash}\u0000${input.sourceSha256}\u0000${input.recipeId}\u0000${String(input.attempt)}`,
+    `${input.scopeHash}\u0000${input.sourceSha256}\u0000${input.recipeId}\u0000${String(input.attempt)}\u0000${policy}\u0000${generation}`,
   )
   return `preview-${digest.slice(0, 48)}`
 }

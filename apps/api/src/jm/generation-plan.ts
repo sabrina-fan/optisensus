@@ -7,7 +7,7 @@ import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
 import { promptFor } from './prompt-rules.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
 import { segmentStateForTask } from './segment-views.ts'
-import { isTailCacheValid, JM_TAIL_FRAME_CONTENT_TYPE } from './tail-frame.ts'
+import { isTailCacheValid, tailFramePolicyFingerprint, JM_TAIL_FRAME_CONTENT_TYPE } from './tail-frame.ts'
 import { DEFAULTS } from './tour/catalog-options.ts'
 import { buildWork, readTourData } from './tour/segment-model.ts'
 import { buildPrompt } from './tour/rules.ts'
@@ -82,13 +82,26 @@ function tailReferenceError(tail: JmTailFrameState | null): JmError {
   )
 }
 
-function requireTailCache(task: JmTaskRecord): NonNullable<JmTailFrameState['cache']> {
+function requireTailCache(
+  task: JmTaskRecord,
+  context: JmProjectContext,
+): NonNullable<JmTailFrameState['cache']> {
   const tail = task.tailFrameState
   const source = tail?.source ?? null
   if (!source) throw new JmError('JM_TAIL_FRAME_REQUIRED', '请先提取第一段尾帧后再生成后续段')
   const cache = tail?.cache ?? null
   if (!cache) throw tailReferenceError(tail)
-  if (!isTailCacheValid(tail, source)) {
+  const policyFingerprint = tailFramePolicyFingerprint({
+    scope: {
+      ownerNamespace: context.scope.ownerNamespace,
+      workspaceId: context.scope.workspaceId,
+      workbench: context.scope.workbench,
+      projectId: context.scope.projectId,
+      userId: context.userId,
+    },
+    source,
+  })
+  if (!isTailCacheValid(tail, source, policyFingerprint)) {
     throw new JmError('JM_GENERATION_REFERENCE_INVALID', '第一段尾帧缓存已失效，请重新提取尾帧')
   }
   return cache
@@ -159,7 +172,7 @@ async function narrationPlan(input: PlanInput): Promise<GenerationPlan> {
       `第${position}段需先完成复核确认后才能生成第${segmentIndex}段`,
     )
     requireConfirmedSegment(state, 0, '第1段需先完成复核确认后才能生成后续段')
-    cache = requireTailCache(task)
+    cache = requireTailCache(task, input.context)
     assertTailMatchesFirst(versions, cache)
   }
   const references = await referencesFor(input)

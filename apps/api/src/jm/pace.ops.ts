@@ -2,17 +2,23 @@ import { randomUUID } from 'node:crypto'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
 import type { SpeechAnalysisSubmitInput } from '../mp-006-contract.ts'
 import type { JmCalibrateTaskStoreInput, JmUpdateTaskStoreInput } from '../jm-store-types.ts'
+import type { ModelCapabilityView } from '../mp-005-views.ts'
 import { JmError, JmStoreConflictError, storeConflictAsJmError } from './errors.ts'
 import { issueTaskReadGrant } from './media.ops.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import {
   buildPaceProfile,
   buildPaceSnapshot,
+  JM_PACE_ANALYSIS,
+  JM_PACE_MODEL_PARAMETERS,
+  JM_PACE_NORMALIZATION,
   JM_SPEECH_ANALYSIS_PROFILE,
   paceIdempotencyKey,
 } from './pace-calibration.ts'
+import { pacePolicyFingerprint } from './pace-policy.ts'
 import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
 import { planTaskSegments } from './segmentation.ops.ts'
+import { modelAvailabilityError } from './transcription-policy.ts'
 import type {
   JmJsonObject,
   JmPaceAnalysis,
@@ -52,14 +58,32 @@ function speechAnalysisInput(input: SpeechAnalysisInputFields): SpeechAnalysisSu
         objectVersion: voice.platformVersionId,
       },
     },
-    normalization: { sampleRate: 16000, channels: 1 },
+    normalization: JM_PACE_NORMALIZATION,
     model: {
       purpose: 'speech.analyze',
       profileKey: JM_SPEECH_ANALYSIS_PROFILE,
-      parameters: { language_hints: ['zh'] },
+      parameters: JM_PACE_MODEL_PARAMETERS,
     },
-    analysis: { silence: { noiseDb: -40, minDurationMs: 1500 } },
+    analysis: JM_PACE_ANALYSIS,
   }
+}
+
+async function analysisCapability(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+): Promise<ModelCapabilityView> {
+  const profiles = await deps.models.listCapabilities(
+    callerOf(context),
+    { purpose: 'speech.analyze' },
+    deps.traceId,
+  )
+  const profile = profiles.find(
+    (entry) => entry.profileKey === JM_SPEECH_ANALYSIS_PROFILE && entry.purpose === 'speech.analyze',
+  )
+  if (!profile) throw new JmError('JM_MODEL_NOT_FOUND', '语音分析模型不存在或尚未发布')
+  const unavailable = modelAvailabilityError(profile)
+  if (unavailable) throw unavailable
+  return profile
 }
 
 function waitMs(): number {
@@ -156,8 +180,20 @@ async function measureReferencePace(
   const measurements = await deps.store.paceMeasurementsFor(task.id, context.scope)
   let view: SpeechAnalysisView | null = null
   try {
+    const capability = await analysisCapability(deps, context)
+    const policyFingerprint = pacePolicyFingerprint({
+      scope: { ...context.scope, userId: context.userId },
+      voice,
+      capability,
+    })
     const grant = await issueTaskReadGrant(deps, context, task.id, 'voice', 'transfer')
-    const idempotencyKey = paceIdempotencyKey(task.id, task.version, voice.sha256, measurements)
+    const idempotencyKey = paceIdempotencyKey(
+      task.id,
+      task.version,
+      voice.sha256,
+      measurements,
+      policyFingerprint,
+    )
     const submitted = await deps.speech.submitAnalysis(
       callerOf(context),
       speechAnalysisInput({ idempotencyKey, grant, voice }),

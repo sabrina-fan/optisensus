@@ -15,7 +15,7 @@ import { buildRenderZip } from './package.ts'
 import { PopostPlatformService } from './platform.service.ts'
 import { buildPreviewSheet } from './preview-sheet.ts'
 import { captureScenes, type SceneCapture } from './scene-capture.ts'
-import type { PopostEngineId, PopostRenderKind, PopostSpec } from './types.ts'
+import type { PopostEngineId, PopostHttpScope, PopostRenderKind, PopostSpec } from './types.ts'
 import { encodeVideo, type EncodedMovie, type EncodedPage } from './video-encode.ts'
 import { planVisuals, type VisualPlan } from './visual-plan.ts'
 import { planVoiceScenes, type VoicePlanResult } from './voice-plan.ts'
@@ -33,6 +33,7 @@ export type RenderJob = {
   planDigest: string
   recordId: string
   actor: { ownerNamespace: string; userId: string }
+  scope: PopostHttpScope
 }
 
 export type RenderOutcome = {
@@ -163,6 +164,7 @@ export class PopostRenderer {
       spec: job.spec,
       snapshotDigest: job.snapshotDigest,
       caller,
+      scope: job.scope,
       platform: this.platform,
       speech: this.speech,
       assetsDir,
