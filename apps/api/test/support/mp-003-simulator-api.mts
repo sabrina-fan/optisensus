@@ -42,6 +42,7 @@ function submissionLogs(state: SimulatorState, idempotencyKey: string) {
 function progressExecution(state: SimulatorState, executionId: string, value: number): void {
   const execution = state.executions.get(executionId)
   if (execution === undefined || isTerminalStatus(execution.status)) return
+  if (state.lostGrants.has(executionId)) return
   execution.status = 'running'
   execution.progress = Math.max(execution.progress, value)
   state.appendEvent(execution, 'progress', { progress: value, reported: value })
@@ -51,6 +52,7 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   const execution = state.executions.get(executionId)
   assert.ok(execution, `模拟执行不存在: ${executionId}`)
   if (isTerminalStatus(execution.status)) return viewOf(execution)
+  if (state.lostGrants.has(executionId)) return viewOf(execution)
   if (output === undefined) {
     return settleSuccess(state, execution, execution.preparedOutput ?? synthesizeOutput(execution))
   }
@@ -83,6 +85,16 @@ function faultControls(state: SimulatorState) {
   return {
     dropNextReceiptAfterPersist: () => state.faults.submitDrop.push('after-persist'),
     dropNextBeforePersist: () => state.faults.submitDrop.push('before-persist'),
+    delayNextSubmit: (milliseconds: number) => {
+      state.faults.submitDelays.push(Math.max(0, Math.floor(milliseconds)))
+    },
+    loseGrants: (executionId?: string) => {
+      if (executionId !== undefined) {
+        state.lostGrants.add(executionId)
+        return
+      }
+      for (const id of state.executions.keys()) state.lostGrants.add(id)
+    },
     rateLimitNextSubmits: (count: number) => {
       state.faults.rateLimitRemaining += count
     },

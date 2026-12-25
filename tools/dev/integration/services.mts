@@ -4,6 +4,7 @@ import type { BatchSecrets, ServicePorts } from './batch-state.mts'
 import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
 import {
   buildBusinessApiEnv,
+  buildBusinessWorkerEnv,
   buildPlatformApiEnv,
   buildWebEnv,
   buildWorkerEnv,
@@ -45,6 +46,7 @@ export type StartedBatchServices = {
     platformApi: ManagedService
     platformWorker: ManagedService
     businessApi: ManagedService
+    businessWorker: ManagedService
     web: ManagedService
   }
 }
@@ -123,6 +125,7 @@ function buildSpecs(input: BatchServiceInput): Record<string, ServiceSpec> {
     platformApi: platformApiSpec(context),
     platformWorker: platformWorkerSpec(context),
     businessApi: businessApiSpec(context),
+    businessWorker: businessWorkerSpec(context),
     web: webSpec(context),
   }
 }
@@ -188,6 +191,19 @@ function businessApiSpec(context: SpecContext): ServiceSpec {
   }
 }
 
+function businessWorkerSpec(context: SpecContext): ServiceSpec {
+  const { input, target, secrets } = context
+  return {
+    name: 'business-worker',
+    args: ['--conditions=production', resolve(input.repoRoot, 'apps/api/dist/worker.js')],
+    cwd: resolve(input.repoRoot, 'apps/api'),
+    env: buildBusinessWorkerEnv(target),
+    readyLog: '"event":"worker.ready"',
+    timeoutMs: 30_000,
+    secrets,
+  }
+}
+
 function webSpec(context: SpecContext): ServiceSpec {
   const { input, target, urls, secrets } = context
   return {
@@ -216,7 +232,7 @@ async function stopManagedList(services: readonly ManagedService[]): Promise<Pro
 export async function stopStartedServices(
   services: Partial<Record<keyof StartedBatchServices['services'], ManagedService>>,
 ): Promise<Array<ProcessStopResult & { name: string }>> {
-  const names = ['web', 'businessApi', 'platformWorker', 'platformApi'] as const
+  const names = ['web', 'businessWorker', 'businessApi', 'platformWorker', 'platformApi'] as const
   const results: Array<ProcessStopResult & { name: string }> = []
   for (const name of names) {
     const service = services[name]
@@ -253,13 +269,7 @@ export async function startBatchServices(input: BatchServiceInput): Promise<Star
     const platformApi = await launch('platformApi', 2)
     const platformWorker = await launch('platformWorker', 3)
     const businessApi = await launch('businessApi', 4)
-    order.push({
-      order: 5,
-      name: 'business-worker',
-      kind: 'process',
-      status: 'not_applicable',
-      reason: '本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算',
-    })
+    const businessWorker = await launch('businessWorker', 5)
     const web = await launch('web', 6)
     const checks = await collectServiceChecks({
       ports: input.ports,
@@ -273,9 +283,10 @@ export async function startBatchServices(input: BatchServiceInput): Promise<Star
         platformApi: platformApi.pid,
         platformWorker: platformWorker.pid,
         businessApi: businessApi.pid,
+        businessWorker: businessWorker.pid,
         web: web.pid,
       },
-      services: { platformApi, platformWorker, businessApi, web },
+      services: { platformApi, platformWorker, businessApi, businessWorker, web },
     }
   } catch (error) {
     await stopManagedList(started)

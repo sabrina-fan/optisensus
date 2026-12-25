@@ -252,6 +252,15 @@ export type JmStore = JmRecycleStore &
     uploadById(uploadId: string, libraryId: string, scope: JmScope): Promise<JmLibraryUploadRecord | null>
     completeLibraryAsset(input: JmCompleteLibraryAssetInput): Promise<JmCompleteLibraryAssetResult>
     pendingOutbox(scope: JmScope): Promise<JmHoldOutboxRecord[]>
+    claimableOutbox(now: Date, limit: number): Promise<JmHoldOutboxRecord[]>
+    claimOutboxLease(
+      id: string,
+      owner: string,
+      now: Date,
+      expiresAt: Date,
+    ): Promise<JmHoldOutboxRecord | null>
+    renewOutboxLease(id: string, owner: string, now: Date, expiresAt: Date): Promise<boolean>
+    releaseOutboxLease(id: string, owner: string, now: Date): Promise<void>
     markOutboxDone(id: string, now: Date): Promise<void>
     markOutboxAttempt(id: string, now: Date): Promise<void>
     createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord>

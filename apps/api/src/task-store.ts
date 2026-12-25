@@ -47,6 +47,7 @@ import {
   type Row,
   type TaskCreateInput,
 } from './task-store-codec.ts'
+import { taskWorkerStoreOperations } from './task-store-worker.js'
 
 type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
@@ -245,6 +246,10 @@ export type TaskStore = {
     scope: JmLedgerScope,
     ledgerTaskKeys: readonly string[],
   ): Promise<LedgerEntryRecord[]>
+  listWorkerCandidates(input: { readonly now: Date; readonly limit: number }): Promise<TaskRecord[]>
+  claimTaskLease(taskId: string, owner: string, now: Date, expiresAt: Date): Promise<TaskRecord | null>
+  renewTaskLease(taskId: string, owner: string, expiresAt: Date): Promise<boolean>
+  releaseTaskLease(taskId: string, owner: string): Promise<void>
   disconnect(): Promise<void>
 }
 
@@ -353,6 +358,7 @@ function jmBudgetMethods(client: ConnectedBusinessClient) {
 
 function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
   const ops = txOps(client)
+  const worker = taskWorkerStoreOperations(client)
   return {
     createOrGet: (input) => createOrGetTask(client, input),
     findTask: (scope, taskId) => ops.findTask(scope, taskId),
@@ -379,6 +385,7 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     reverseReservation: (input) => reverseReservation(client, input),
     budgetSummary: (filter) => budgetSummary(client, filter),
     ...jmBudgetMethods(client),
+    ...worker,
     disconnect: async () => {
       await client.$disconnect().catch(() => undefined)
     },

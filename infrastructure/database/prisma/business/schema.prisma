@@ -172,12 +172,15 @@ model AssetHoldOutbox {
   operation         String    @default("release")
   status            String    @default("pending")
   attempts          Int       @default(0)
+  leaseOwner        String?   @map("lease_owner")
+  leaseExpiresAt    DateTime? @map("lease_expires_at")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
   completedAt       DateTime? @map("completed_at")
 
   @@index([workspaceId, ownerNamespace, status])
   @@index([status, createdAt])
+  @@index([status, leaseExpiresAt])
   @@map("asset_hold_outbox")
   @@schema("business")
 }
@@ -667,12 +670,16 @@ model BusinessTask {
   sourceByteSize           BigInt    @map("source_byte_size")
   sourceObjectVersion      String    @map("source_object_version")
   version                  Int       @default(1)
+  leaseOwner               String?   @map("lease_owner")
+  leaseExpiresAt           DateTime? @map("lease_expires_at")
+  executionReboundAt       DateTime? @map("execution_rebound_at")
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime  @updatedAt @map("updated_at")
   terminalAt               DateTime? @map("terminal_at")
 
   @@index([workspaceId, ownerNamespace, projectId, status])
   @@index([workspaceId, ownerNamespace, projectId, createdAt])
+  @@index([status, leaseExpiresAt])
   @@map("business_tasks")
   @@schema("business")
 }
@@ -1340,11 +1347,14 @@ model JmHoldOutbox {
   operation         String    @default("release")
   status            String    @default("pending")
   attempts          Int       @default(0)
+  leaseOwner        String?   @map("lease_owner")
+  leaseExpiresAt    DateTime? @map("lease_expires_at")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
   completedAt       DateTime? @map("completed_at")
 
   @@index([workspaceId, ownerNamespace, workbench, status])
+  @@index([status, leaseExpiresAt])
   @@map("jm_hold_outbox")
   @@schema("business")
 }

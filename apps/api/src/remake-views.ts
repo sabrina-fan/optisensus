@@ -1,5 +1,4 @@
 import type { AccessResult } from './access-policy.js'
-import type { AssetContext } from './asset-kernel.js'
 import type { ProbeResultV3 } from './mp-003-contract.js'
 import { remakeDurationSeconds } from './remake-domain.js'
 import type { RemakeFrameRecord, RemakeReferenceRecord, RemakeScope } from './remake-store.js'
@@ -134,7 +133,13 @@ export function frameView(frame: RemakeFrameRecord): Record<string, unknown> {
   }
 }
 
-export function scopeOf(context: AssetContext): RemakeScope {
+export type RemakeScopeContext = {
+  readonly workspace: { readonly id: string }
+  readonly entitlement: { readonly ownerNamespace: string }
+  readonly project: { readonly id: string }
+}
+
+export function scopeOf(context: RemakeScopeContext): RemakeScope {
   return {
     workspaceId: context.workspace.id,
     ownerNamespace: context.entitlement.ownerNamespace,

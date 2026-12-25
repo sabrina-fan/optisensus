@@ -6,7 +6,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { AssetKernel } from './asset-kernel.js'
 import { IdentityService } from './identity.service.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
-import { createRemakeFrame, syncFrame } from './remake-frame.js'
+import { createRemakeFrame, runtimeFrameSyncHooks, syncFrame } from './remake-frame.js'
 import { importRemakeReference } from './remake-import.js'
 import { remakeFrameOutputVerifier } from './remake-output.js'
 import { createRemakeRuntime, type RemakeRuntime } from './remake-runtime.js'
@@ -124,9 +124,10 @@ export class RemakeService {
       }),
     })
     const snapshot = this.runtime.taskSnapshot(reconciled, 200, action, context)
-    const synced = await syncFrame(this.runtime, {
+    const synced = await syncFrame(runtimeFrameSyncHooks(this.runtime, action, context), {
       action,
       context,
+      scope: scopeOf(context),
       store,
       reference,
       probe,

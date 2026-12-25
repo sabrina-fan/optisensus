@@ -93,8 +93,17 @@ function replayExisting(ctx: SimulatorHttp, existing: SimulatedExecution, digest
     rejectHttp(ctx, 409, 'IDEMPOTENCY_CONFLICT')
     return
   }
+  if (ctx.state.lostGrants.delete(existing.executionId)) {
+    ctx.state.appendEvent(existing, 'grants_rebound', { idempotencyKey: existing.idempotencyKey })
+  }
   ctx.state.log('POST', ctx.path, 202, ctx.body, ctx.request)
   sendJson(ctx.response, 202, { executionId: existing.executionId })
+}
+
+async function delaySubmit(ctx: SimulatorHttp): Promise<void> {
+  const milliseconds = ctx.state.faults.submitDelays.shift()
+  if (milliseconds === undefined || milliseconds <= 0) return
+  await new Promise((resolve) => setTimeout(resolve, milliseconds))
 }
 
 function persistExecution(
@@ -165,6 +174,7 @@ export async function handleSubmit(ctx: SimulatorHttp, version: 'v1' | 'v2' | 'v
     dropSubmit(ctx)
     return
   }
+  await delaySubmit(ctx)
   ctx.state.log('POST', ctx.path, 202, ctx.body, ctx.request)
   sendJson(ctx.response, 202, { executionId: execution.executionId })
 }

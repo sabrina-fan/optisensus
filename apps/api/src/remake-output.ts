@@ -1,4 +1,4 @@
-import type { AssetContext } from './asset-kernel.js'
+import type { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveOutputVersion } from './frame-output-write.js'
 import { mapRemakeTime, validateRemakeOutput, type RemakeOutputResult } from './remake-domain.js'
 import type { ProbeResultV3 } from './mp-003-contract.js'
@@ -6,8 +6,14 @@ import type { RemakeFrameRecord, RemakeReferenceRecord } from './remake-store.js
 import type { TaskRuntime, TerminalOutputDecision } from './task-service-shared.js'
 import { isRecord, type TaskSnapshot } from './remake-views.js'
 
+export type RemakeOutputContext = {
+  readonly platform: PlatformAssetsClient
+  readonly entitlement: { readonly ownerNamespace: string }
+  readonly userId: string
+}
+
 export type RemakeFrameOutputInput = {
-  readonly context: AssetContext
+  readonly context: RemakeOutputContext
   readonly reference: RemakeReferenceRecord
   readonly probe: ProbeResultV3
   readonly frame: RemakeFrameRecord

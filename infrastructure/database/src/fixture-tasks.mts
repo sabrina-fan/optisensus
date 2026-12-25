@@ -51,6 +51,9 @@ function taskRow(seed: TaskSeed, taskId: string, ownerNamespace: string): Row {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     terminalAt: null,
+    leaseOwner: null,
+    leaseExpiresAt: null,
+    executionReboundAt: null,
   }
 }
 

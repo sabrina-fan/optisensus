@@ -8,6 +8,7 @@ import { assertIdempotentPrepare, cleanupIssues, inspectSummary } from './run-ch
 import { IntegrationError, readJsonRecord, secretValuesOf } from './safety.mts'
 import {
   buildBusinessApiEnv,
+  buildBusinessWorkerEnv,
   buildPlatformApiEnv,
   buildWebEnv,
   buildWorkerEnv,
@@ -112,6 +113,7 @@ test('服务环境变量按角色注入且敏感值不泄露到其他进程', ()
   const api = buildPlatformApiEnv(target)
   const worker = buildWorkerEnv(target)
   const business = buildBusinessApiEnv(target)
+  const businessWorker = buildBusinessWorkerEnv(target)
   const web = buildWebEnv(target)
   expect(api.PLATFORM_SERVICE_JWT_PUBLIC_KEY).toBe(target.manifest.identity.primary.publicKey)
   expect(Object.values(api).some((value) => value.includes(runtimeSecrets.primaryPrivateKeyPem))).toBe(false)
@@ -136,6 +138,10 @@ test('服务环境变量按角色注入且敏感值不泄露到其他进程', ()
   expect(business.TC_PLATFORM_BASE_URL).toBe('http://127.0.0.1:4101')
   expect(business.TC_PLATFORM_READY_TIMEOUT_MS).toBe('3000')
   expect(business.TC_PLATFORM_REQUEST_TIMEOUT_MS).toBe('30000')
+  expect(businessWorker.OPTISENSUS_SERVICE_JWT_PRIVATE_KEY).toBe(runtimeSecrets.primaryPrivateKeyPem)
+  expect(businessWorker.TC_PLATFORM_BASE_URL).toBe('http://127.0.0.1:4101')
+  expect(businessWorker.OPTISENSUS_API_PORT).toBeUndefined()
+  expect(businessWorker.OPTISENSUS_WORKER_LEASE_MS).toBe('15000')
   expect(web.OPTISENSUS_API_BASE_URL).toBe('http://127.0.0.1:4103')
   expect(web.OPTISENSUS_WEB_PORT).toBe('4104')
   expect(Object.values(web).some((value) => value.includes('PRIVATE KEY'))).toBe(false)

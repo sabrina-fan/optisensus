@@ -89,6 +89,7 @@ async function recordSubmitAccepted(
         executionStatus: 'queued',
         status: 'accepted',
         submissionUnknown: false,
+        executionReboundAt: settledAt,
         errorJson: null,
       },
       settledAt,

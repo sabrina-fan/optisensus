@@ -92,6 +92,7 @@ export async function completeUploadedExecution(state: SimulatorState, execution
   if (execution.status === 'succeeded' || execution.status === 'failed' || execution.status === 'cancelled') {
     return viewOf(execution)
   }
+  if (state.lostGrants.has(executionId)) return viewOf(execution)
   const frameResult = await completeUploadedFrame(state, execution)
   if (frameResult !== undefined) return frameResult
   const fixture = state.transcodeFixtures.get(execution.assetVersionId)

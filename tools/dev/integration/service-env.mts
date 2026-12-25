@@ -119,6 +119,19 @@ export function buildBusinessApiEnv(target: ServiceTarget): Record<string, strin
   }
 }
 
+export function buildBusinessWorkerEnv(target: ServiceTarget): Record<string, string> {
+  const shared = { ...buildBusinessApiEnv(target) }
+  delete shared.OPTISENSUS_API_HOST
+  delete shared.OPTISENSUS_API_PORT
+  return {
+    ...shared,
+    OPTISENSUS_WORKER_POLL_INTERVAL_MS: '1000',
+    OPTISENSUS_WORKER_LEASE_MS: '15000',
+    OPTISENSUS_WORKER_REBIND_INTERVAL_MS: '30000',
+    OPTISENSUS_WORKER_SHUTDOWN_GRACE_MS: '3000',
+  }
+}
+
 export function buildWebEnv(target: ServiceTarget): Record<string, string> {
   const { ports } = target
   const webUrl = `http://127.0.0.1:${ports.web}`

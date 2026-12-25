@@ -41,6 +41,7 @@ export type RemakeStore = {
     referenceId: string,
     requestKey: string,
   ): Promise<RemakeFrameRecord | null>
+  findFrameByTaskId(scope: RemakeScope, taskId: string): Promise<RemakeFrameRecord | null>
   listFrames(scope: RemakeScope, referenceId: string): Promise<RemakeFrameRecord[]>
   createFrame(
     record: RemakeFrameRecord,
@@ -87,7 +88,12 @@ type ReferenceOperations = Pick<
 >
 type FrameOperations = Pick<
   RemakeStore,
-  'findFrame' | 'findFrameByRequestKey' | 'listFrames' | 'createFrame' | 'updatePendingFrame'
+  | 'findFrame'
+  | 'findFrameByRequestKey'
+  | 'findFrameByTaskId'
+  | 'listFrames'
+  | 'createFrame'
+  | 'updatePendingFrame'
 >
 type FrameTarget = {
   readonly scope: RemakeScope
@@ -176,6 +182,17 @@ async function findFrameByRequestKeyRecord(
   return optionalFrame(row)
 }
 
+async function findFrameByTaskIdRecord(
+  ctx: StoreContext,
+  scope: RemakeScope,
+  taskId: string,
+): Promise<RemakeFrameRecord | null> {
+  const row = (await ctx.client.remakeFrameBase.findFirst({
+    where: { taskId, ...scopeWhere(scope) },
+  })) as Row | null
+  return optionalFrame(row)
+}
+
 async function listFrameRecords(
   ctx: StoreContext,
   scope: RemakeScope,
@@ -257,6 +274,7 @@ function frameOperations(ctx: StoreContext): FrameOperations {
     findFrame: (scope, referenceId, frameId) => findFrameRecord(ctx, scope, referenceId, frameId),
     findFrameByRequestKey: (scope, referenceId, requestKey) =>
       findFrameByRequestKeyRecord(ctx, scope, referenceId, requestKey),
+    findFrameByTaskId: (scope, taskId) => findFrameByTaskIdRecord(ctx, scope, taskId),
     listFrames: (scope, referenceId) => listFrameRecords(ctx, scope, referenceId),
     createFrame: (record) => createFrameRecord(ctx, record),
     updatePendingFrame: (scope, referenceId, frameId, patch, now) =>

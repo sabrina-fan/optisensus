@@ -28,6 +28,7 @@ async function adoptFoundExecution(
         status: execution.status === 'running' ? 'running' : 'accepted',
         progress: Math.max(task.progress, Math.min(100, Math.floor(execution.progress))),
         submissionUnknown: false,
+        executionReboundAt: now,
         errorJson: null,
       },
       now,

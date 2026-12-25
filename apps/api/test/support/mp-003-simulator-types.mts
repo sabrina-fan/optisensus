@@ -86,6 +86,7 @@ export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)
 
 export type SimulatorFaults = {
   submitDrop: ('after-persist' | 'before-persist')[]
+  submitDelays: number[]
   submitStatuses: { status: number; code: string; retryable: boolean }[]
   probeStatuses: { status: number; code: string; retryable: boolean }[]
   rateLimitRemaining: number
@@ -110,6 +111,8 @@ export type Mp003Simulator = {
   submissionsFor(idempotencyKey: string): SimulatorRequestLog[]
   dropNextReceiptAfterPersist(): void
   dropNextBeforePersist(): void
+  delayNextSubmit(milliseconds: number): void
+  loseGrants(executionId?: string): void
   rateLimitNextSubmits(count: number): void
   failNextLookup(kind: '404' | '503' | 'timeout'): void
   failAllLookups(kind: '404' | '503' | 'timeout' | undefined): void

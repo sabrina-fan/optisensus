@@ -4,6 +4,7 @@ import { compositionStoreOperations } from './jm-store-compositions.js'
 import { draftStoreOperations } from './jm-store-drafts.js'
 import { generationLockOperations } from './jm-store-generation.js'
 import { libraryStoreOperations } from './jm-store-library.js'
+import { outboxStoreOperations } from './jm-store-outbox.js'
 import { recycleStoreOperations } from './jm-store-recycle.js'
 import { referenceStoreOperations } from './jm-store-references.js'
 import { roundStoreOperations } from './jm-store-rounds.js'
@@ -21,6 +22,7 @@ export async function connectJmStore(jmUrl: string): Promise<JmStore> {
   const dbNull = await businessDbNull()
   return {
     ...libraryStoreOperations(jmClient),
+    ...outboxStoreOperations(jmClient),
     ...taskStoreOperations(jmClient, dbNull),
     ...budgetLockOperations(jmClient),
     ...generationLockOperations(jmClient, dbNull),
