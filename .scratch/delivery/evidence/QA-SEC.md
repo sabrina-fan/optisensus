@@ -4,7 +4,7 @@
 
 复跑　本票新增：`pnpm --filter @optisensus/api build` 后执行 `node --test apps/api/test/qa-sec-log-redaction.test.mts apps/web/test/qa-sec-browser-boundary.test.mts apps/web/test/qa-sec-proxy-boundary.test.mts`（5/5 通过），并执行 `pnpm fix` 定向检查这 3 个文件。业务与平台定向：`apps/api/test` 纯单测组合（identity-config、dependencies、models-boundary、models-admin-boundary、render-sandbox/recipe/license、canvas-package、canvas-archive、imports-archive、editor-delivery-domain）与 `packages/extensions/test` 4 文件（79/79）；`node tools/dev/node-test.mts` 运行身份/权限/管理（10/10）、扩展/观测/评测（13/13）、归档/导入/个人素材（18/18）、交付/历史（15/15）、归属/访问/队列（11/11）、执行器/任务（11/11）、模型管理/扩展服务（22/22）、画布助手（6/6）、渲染追加 5 文件（25/25）；`DOCKER_CONTEXT=colima-optisensus node --test infrastructure/database/test/auth-service.test.mts`（4/4）；`pnpm test:containers`；`pnpm exec vitest run tools/dev/integration/integration.test.mts tools/dev/integration/integration-env.test.mts`（10/10）；`pnpm --filter @optisensus/web build` 后扫描 `apps/web/.next/static`（96 个文件）及 `apps/web/app|lib|public` 的敏感标记；`node --test apps/web/test/delivery-route.test.mts`（2/3，唯一失败见下）。平台只读：`cd /Users/tongchong/Desktop/tc-agent-runtime && pnpm --filter @tongchong/platform-api exec vitest run src/service-auth.test.ts src/resource-auth.test.ts src/storage-dedup-grants.test.ts src/storage-holds-cleanup.test.ts src/storage-media-read.test.ts src/storage-authority.test.ts src/external-url.test.ts src/server.test.ts src/observability.test.ts --maxWorkers=1`（9 文件 90/90）、`node --test platform/scripts/boundary.test.mjs platform/scripts/write-release.test.mjs`（14/14）、`node platform/scripts/boundary.mjs`，执行后 `git status --short` 为空。工作区检查：`pnpm check`、`pnpm architecture --fitness`、`git diff --check` 与提交前 `git diff --cached --check`。
 
-结果　QA-SEC 三项验收标准在现有授权的合成、离线与本地模拟器范围内均已实际复跑并通过：服务身份/短时 JWT、权限与拒绝记录、密钥与凭据脱敏、归档与导出包、脱敏日志、队列、扩展边界、浏览器无服务密钥、评测仅获准批次出口、跨仓导入/沙箱越界/越权副作用阻断、账号首次改密与审核重置/一次性过期、COS 授权签名（单元与本地模拟器）、CORS/同源与对象归属、保留期均取得运行证据；`pnpm check`、`pnpm architecture --fitness`（27/27、`newDebt=0`、可维护性提醒 0、新增重复率 1.72%）与空白检查通过。发现 1 项既有测试期望漂移：`apps/web/test/delivery-route.test.mts:89` 仍期望 `Allow: GET, POST, PUT`，实现已为 `GET, POST, PUT, PATCH`（405 仍有效，不构成安全绕过，未修改该既有测试）。**未执行真实 COS、真实 Langfuse/OTLP、真实模型供应商或付费任务联调，也未声称其通过**；本轮本地 COS 模拟器与离线测试证据按 `ENG-ENV` 本地 COS 边界记录，真实 COS 留作后续环境项。详细核对见下。
+结果　QA-SEC 三项验收标准在现有授权的合成、离线与本地模拟器范围内均已实际复跑并通过：服务身份/短时 JWT、权限与拒绝记录、密钥与凭据脱敏、归档与导出包、脱敏日志、队列、扩展边界、浏览器无服务密钥、评测仅获准批次出口、跨仓导入/沙箱越界/越权副作用阻断、账号首次改密与审核重置/一次性过期、COS 授权签名（单元与本地模拟器）、CORS/同源与对象归属、保留期均取得运行证据；`pnpm check`、`pnpm architecture --fitness`（27/27、`newDebt=0`、可维护性提醒 0、新增重复率 1.72%）与空白检查通过。验收时发现 1 项既有测试期望漂移：`apps/web/test/delivery-route.test.mts:89` 仍期望 `Allow: GET, POST, PUT`，实现已为 `GET, POST, PUT, PATCH`（405 仍有效，不构成安全绕过）；该断言已在本票合入主分支时同步，复跑 `delivery-route.test.mts` 3/3 通过。**未执行真实 COS、真实 Langfuse/OTLP、真实模型供应商或付费任务联调，也未声称其通过**；本轮本地 COS 模拟器与离线测试证据按 `ENG-ENV` 本地 COS 边界记录，真实 COS 留作后续环境项。详细核对见下。
 
 ## 1. 同版复用与前置核对
 
@@ -38,7 +38,7 @@
 
 ### 3.2 浏览器无服务密钥、评测出口、跨仓导入、沙箱越界与越权副作用
 
-- **浏览器无服务密钥**　新增 `qa-sec-browser-boundary.test.mts` 2/2 通过；`pnpm --filter @optisensus/web build` 成功；扫描 `apps/web/.next/static` 96 个文件及 `apps/web/app|lib|public`，未命中服务私钥/会话密钥/管理员令牌/模型凭据主密钥/平台直连地址标记；`qa-sec-proxy-boundary.test.mts` 2/2 验证两个 BFF 仅同源、头白名单且剥离上游 CORS/Cookie；复用 `QA-APP` 离线 Chromium `blockedExternalHosts: []`。既有 Web 路由定向 45/46，通过项覆盖身份、画布归档、交付（除下述既有断言）、帧任务、项目历史、编辑交付、画布助手与状态路由；失败仅因 `delivery-route.test.mts:89` 旧 `Allow` 期望未包含 `PATCH`（见第 5 节）。
+- **浏览器无服务密钥**　新增 `qa-sec-browser-boundary.test.mts` 2/2 通过；`pnpm --filter @optisensus/web build` 成功；扫描 `apps/web/.next/static` 96 个文件及 `apps/web/app|lib|public`，未命中服务私钥/会话密钥/管理员令牌/模型凭据主密钥/平台直连地址标记；`qa-sec-proxy-boundary.test.mts` 2/2 验证两个 BFF 仅同源、头白名单且剥离上游 CORS/Cookie；复用 `QA-APP` 离线 Chromium `blockedExternalHosts: []`。既有 Web 路由定向 45/46，通过项覆盖身份、画布归档、交付（除下述既有断言）、帧任务、项目历史、编辑交付、画布助手与状态路由；失败仅因 `delivery-route.test.mts:89` 旧 `Allow` 期望未包含 `PATCH`（见第 5 节），合入后已同步并复跑 3/3。
 - **评测出口仅获准批次**　`agent-evaluation-http.test.mts` 3/3 通过：默认关闭且存在通用 `LANGFUSE_*`/`OTEL_*` 环境时零出站；未批准内容 400 `EVALUATION_CONTENT_NOT_APPROVED`、未批准批次导出 `EXPORT_NOT_APPROVED` 且零出站；显式启用后仅按 `exportApproved` 批次导出脱敏样例、工具证据、版本/评分、人工复核与离线幂等补传；复用 `ENG-EVAL` 同版结论。
 - **跨仓导入阻断**　`dependencies.test.mts`、`models-boundary.test.mts` 在 79/79 组通过，禁止业务源码/产物导入 `@tongchong/*`、`tc-agent-runtime`、仓外路径与供应商/Express/Mastra 等越界依赖；只读平台 `boundary.mjs` 与 `boundary.test.mjs`、`write-release.test.mjs` 14/14 通过，拒绝第三方/SCRM/Mastra/越出包根目录/未声明包名与 require 导入；仓库 `pnpm check` 的 3 项导入契约 KEPT。
 - **沙箱越界阻断**　`render-sandbox.test.mts`、`render-recipe.test.mts`、`render-license.test.mts` 在纯单测 79/79 组内通过，加上 `render-ast`、`render-inputs`、`render-output-probe`、`render-process`、`render-engine-preflight` 追加 25/25 通过：沙箱固定无网、零凭据、最小挂载、环境变量白名单、只读输入、临时目录 0700 与成功/失败清理、暂存原子发布、拒绝输入/临时目录与符号链接越界、路径/配方/许可门禁与引擎预检。
@@ -72,7 +72,7 @@
 | 渲染追加 | `render-ast`、`render-inputs`、`render-output-probe`、`render-process`、`render-engine-preflight` | 25/25 通过 |
 | 容器 | `pnpm test:containers`（PostgreSQL 三模块、30 次越权拒绝、Redis RPUSH/LPOP） | 通过 |
 | 跨仓联调单测 | `integration.test.mts`、`integration-env.test.mts` | 10/10 通过 |
-| Web 路由既有 | identity/canvas-archive/delivery/frame-jobs/project-history/editor-delivery/ic-010-assistant/status | 45/46，唯一失败为既有 `delivery-route` 旧 Allow 断言 |
+| Web 路由既有 | identity/canvas-archive/delivery/frame-jobs/project-history/editor-delivery/ic-010-assistant/status | 45/46，唯一失败为既有 `delivery-route` 旧 Allow 断言；合入后已修复并复跑 3/3 |
 | 平台只读 | 9 个平台 API 测试文件（含 service-auth、resource-auth、storage-*、observability、server） | 90/90 通过 |
 | 平台边界 | `boundary.mjs`、`boundary.test.mjs`、`write-release.test.mjs` | 14/14 通过，工作区无改动 |
 | 代码质量 | `pnpm check` | 通过（JS/TS 3347、Python 10、TS 7.0.2、导入契约 3 KEPT） |
@@ -81,11 +81,11 @@
 
 ## 5. 缺陷、首败与缺口
 
-- **既有测试期望漂移（唯一失败）**　`apps/web/test/delivery-route.test.mts:89` 断言错误方法的 `Allow` 响应头等于 `GET, POST, PUT`，实际为 `GET, POST, PUT, PATCH`；根因是原 `JM-008` 在 `apps/web/lib/identity-proxy.ts:296` 增加 `PATCH` 支持后未同步该旧测试。最小复现：`node --test apps/web/test/delivery-route.test.mts`（2/3 通过，失败仅此断言）。影响：既有测试失败/CI 噪音，不构成安全绕过——跨站 Origin/Sec-Fetch-Site 仍 403、非法路径仍 400、错误方法仍 405 且 `PATCH` 本身受同源与白名单约束。修复建议：在对应既有测试维护中把期望更新为 `GET, POST, PUT, PATCH`（或由 BFF 导出共享方法常量供路由与测试复用）；本票未修改该既有测试，避免越出本票写入范围。
+- **既有测试期望漂移（唯一失败，已修复）**　`apps/web/test/delivery-route.test.mts:89` 原断言错误方法的 `Allow` 响应头等于 `GET, POST, PUT`，实际为 `GET, POST, PUT, PATCH`；根因是原 `JM-008` 在 `apps/web/lib/identity-proxy.ts:295` 增加 `PATCH` 支持后未同步该旧测试。验收时最小复现为 2/3 通过；合入主分支后已把期望更新为 `GET, POST, PUT, PATCH`，复跑 `node --test apps/web/test/delivery-route.test.mts` 3/3 通过。该漂移只是既有测试失败/CI 噪音，不构成安全绕过——跨站 Origin/Sec-Fetch-Site 仍 403、非法路径仍 400、错误方法仍 405 且 `PATCH` 本身受同源与白名单约束。
 - **真实外部联调缺口（不在现有授权内）**　未连接真实腾讯云 COS、真实 Langfuse/OTLP、真实模型供应商或付费任务；COS 授权签名与清理仅在单元测试及本地 COS 文件系统模拟器中验证，未验证真实 COS 签名 URL/桶策略/跨机行为；评测导出使用本机假 Langfuse/OTLP 接收端与合成数据；模型管理凭据加密仅以合成密钥验证响应/日志零泄露，未配置真实供应商密钥。按 `ENG-ENV` 本地 COS 边界，真实 COS 留作后续具备独立测试桶与测试凭据后的环境项，本证据不得被解读为真实 COS 或真实供应商已验证。
 - **浏览器运行范围**　本票未另行启动 Chromium；浏览器无服务密钥与无越权外联结论由源码/构建扫描、BFF HTTP 测试及 `QA-APP` 同版离线 Chromium 记录共同支持，未进行真实公网跨源浏览器联调。
 - **只读与范围遵守**　`references/` 全程只读未运行/复制/修改；`tc-agent-runtime` 仅执行已有测试/边界脚本，`git status --short` 为空；共享 `docs/`、其他 QA 票与生产配置未改动。
 
 ## 6. 结论
 
-QA-SEC 的三项验收标准已在现有授权、锁定版本、合成数据、临时数据库/Redis、本地 COS 模拟器与离线测试范围内逐项实测通过，并明确区分了实际运行、本地模拟与未验证的外部缺口；唯一测试失败为与安全边界无关的既有 Allow 期望漂移，已在第 5 节记录复现与修复建议。本票全部验收项勾选，状态改为 `done`；真实 COS/真实 Langfuse/真实模型/付费任务仍按现有环境边界留待后续授权环境，不属于本轮已通过范围。
+QA-SEC 的三项验收标准已在现有授权、锁定版本、合成数据、临时数据库/Redis、本地 COS 模拟器与离线测试范围内逐项实测通过，并明确区分了实际运行、本地模拟与未验证的外部缺口；验收时唯一失败为与安全边界无关的既有 Allow 期望漂移，已在第 5 节记录，并在合入主分支后同步复跑通过。本票全部验收项勾选，状态改为 `done`；真实 COS/真实 Langfuse/真实模型/付费任务仍按现有环境边界留待后续授权环境，不属于本轮已通过范围。

@@ -86,7 +86,7 @@ test('工作台 BFF 拒绝跨站、非法路径、错误方法与超限交付请
         'workbench',
       )
       assert.equal(wrongMethod.status, 405)
-      assert.equal(wrongMethod.headers.get('allow'), 'GET, POST, PUT')
+      assert.equal(wrongMethod.headers.get('allow'), 'GET, POST, PUT, PATCH')
       const oversized = await workbenchPostRequest(DELIVERY_PATH, {
         headers: { 'Content-Type': 'application/json' },
         body: 'x'.repeat(1024 * 1024 + 1),
