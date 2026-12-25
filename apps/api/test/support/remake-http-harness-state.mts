@@ -12,6 +12,7 @@ import { createSyntheticGroup } from './projects-http-flow.mts'
 import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { RemakeHarness, RemakeRequestOptions, RemakeScenario } from './remake-http-harness-types.mts'
 import { syntheticVideo } from './remake-http-harness-assertions.mts'
+import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -25,6 +26,7 @@ type HarnessContext = {
   running: RunningProcess | undefined
   base: string
   readonly scenarios: Map<string, RemakeScenario>
+  readonly workers: WorkerProcess[]
 }
 
 let ctx: HarnessContext
@@ -47,13 +49,11 @@ function permissionContext(): PermissionContext {
   }
 }
 
-function apiEnv(port: number): Record<string, string> {
+function baseEnv(): Record<string, string> {
   const env = ctx.space.runtimeEnv
   return {
     ...env,
     NODE_ENV: 'production',
-    OPTISENSUS_API_HOST: '127.0.0.1',
-    OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: ctx.proxy.url,
     TC_PLATFORM_READY_TIMEOUT_MS: '1500',
     OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL!,
@@ -76,6 +76,25 @@ function apiEnv(port: number): Record<string, string> {
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+  }
+}
+
+function apiEnv(port: number): Record<string, string> {
+  return {
+    ...baseEnv(),
+    OPTISENSUS_API_HOST: '127.0.0.1',
+    OPTISENSUS_API_PORT: String(port),
+  }
+}
+
+function workerEnv(overrides: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return {
+    ...baseEnv(),
+    OPTISENSUS_WORKER_POLL_INTERVAL_MS: '50',
+    OPTISENSUS_WORKER_LEASE_MS: '5000',
+    OPTISENSUS_WORKER_REBIND_INTERVAL_MS: '60000',
+    OPTISENSUS_WORKER_SHUTDOWN_GRACE_MS: '1000',
+    ...overrides,
   }
 }
 
@@ -114,6 +133,12 @@ function harnessCleanup(resources?: HarnessCleanup): HarnessCleanup {
 
 export async function closeHarness(resources?: HarnessCleanup): Promise<void> {
   const { simulator, platform, proxy, container } = harnessCleanup(resources)
+  if (ctx?.workers !== undefined) {
+    for (const worker of [...ctx.workers].reverse()) {
+      await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
+    }
+    ctx.workers.length = 0
+  }
   const running = ctx?.running
   if (running !== undefined) await running.stop().catch(() => undefined)
   await proxy.close().catch(() => undefined)
@@ -220,6 +245,21 @@ export function harnessFacade(
         ...options,
       }),
     output: () => ctx.running?.output() ?? '',
+    startWorker: async (options = {}) => {
+      const worker = await startWorkerProcess({
+        env: workerEnv(options.env),
+        ...(options.readyTimeoutMs === undefined ? {} : { readyTimeoutMs: options.readyTimeoutMs }),
+      })
+      ctx.workers.push(worker)
+      return worker
+    },
+    stopWorker: async (worker) => {
+      const target = worker ?? ctx.workers.at(-1)
+      if (target === undefined) return
+      const index = ctx.workers.indexOf(target)
+      if (index >= 0) ctx.workers.splice(index, 1)
+      await target.stop().catch(() => undefined)
+    },
     restart: async () => {
       await ctx.running?.stop()
       await startApi()

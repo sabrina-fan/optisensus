@@ -207,6 +207,8 @@ function seedHoldOutbox(seed: AssetSeed): Row {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     completedAt: null,
+    leaseOwner: null,
+    leaseExpiresAt: null,
   }
 }
 

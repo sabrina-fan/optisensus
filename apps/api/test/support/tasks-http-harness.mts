@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
+import { databaseAdminUrl, provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
 import {
   startTestPostgres,
   type TestPostgres,
@@ -20,6 +20,8 @@ import type { PermissionContext } from './permissions-http-flow.mts'
 import { createSyntheticGroup, type ProjectIdentity, type SyntheticGroup } from './projects-http-flow.mts'
 import { createGroupProject } from './assets-http-flow.mts'
 import { startMp003Simulator, type Mp003Simulator, type SimulatedExecution } from './mp-003-simulator.mts'
+import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
+import { taskApiEnv, taskWorkerEnv, type TaskEnvInput } from './tasks-env.mts'
 
 type TaskOutboxView = {
   operation: string
@@ -84,10 +86,12 @@ type HarnessContext = {
   base: string
   readonly scenarios: Map<string, TaskScenario>
   readonly extraEnv: Readonly<Record<string, string>>
+  readonly workers: WorkerProcess[]
 }
 
 export type TaskHarness = {
   readonly base: string
+  readonly adminUrl: string
   readonly simulator: Mp003Simulator
   readonly space: TestSpace
   scenario(workbench: 'ic' | 'cy' | 'jm'): Promise<TaskScenario>
@@ -104,7 +108,14 @@ export type TaskHarness = {
   events(sc: TaskScenario, taskId: string, after?: number): Promise<TaskEvent[]>
   output(): string
   restart(): Promise<void>
+  startWorker(options?: WorkerStartOptions): Promise<WorkerProcess>
+  stopWorker(worker?: WorkerProcess): Promise<void>
   close(): Promise<void>
+}
+
+type WorkerStartOptions = {
+  readonly env?: Readonly<Record<string, string>>
+  readonly readyTimeoutMs?: number
 }
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -189,34 +200,11 @@ function taskContext(): PermissionContext {
   }
 }
 
-function apiEnv(port: number): Record<string, string> {
-  const env = ctx.space.runtimeEnv
+function envInput(): TaskEnvInput {
   return {
-    NODE_ENV: 'production',
-    OPTISENSUS_API_HOST: '127.0.0.1',
-    OPTISENSUS_API_PORT: String(port),
-    TC_PLATFORM_BASE_URL: ctx.simulator.url,
-    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
-    OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL!,
-    OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL!,
-    OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL!,
-    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL!,
-    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
-    OPTISENSUS_SESSION_SECRET: sessionSecret,
-    OPTISENSUS_ADMIN_TOKEN: adminToken,
-    OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
-    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
-    OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
-    OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
-    OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
-    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
-    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
-    OPTISENSUS_SERVICE_JWT_TENANT_ID: identityConfig.tenantId,
-    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
-    OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
-    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
-    ...ctx.extraEnv,
+    runtimeEnv: ctx.space.runtimeEnv,
+    simulatorUrl: ctx.simulator.url,
+    extraEnv: ctx.extraEnv,
   }
 }
 
@@ -224,7 +212,7 @@ async function startApi(): Promise<void> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => ({ ...process.env, ...apiEnv(port) }),
+    env: (port) => ({ ...process.env, ...taskApiEnv(envInput(), port) }),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: '任务 API',
   })
@@ -300,6 +288,23 @@ async function postAction(
   })
 }
 
+async function startWorker(options: WorkerStartOptions = {}): Promise<WorkerProcess> {
+  const worker = await startWorkerProcess({
+    env: taskWorkerEnv(envInput(), options.env),
+    ...(options.readyTimeoutMs === undefined ? {} : { readyTimeoutMs: options.readyTimeoutMs }),
+  })
+  ctx.workers.push(worker)
+  return worker
+}
+
+async function stopWorker(worker?: WorkerProcess): Promise<void> {
+  const target = worker ?? ctx.workers.at(-1)
+  if (target === undefined) return
+  const index = ctx.workers.indexOf(target)
+  if (index >= 0) ctx.workers.splice(index, 1)
+  await target.stop().catch(() => undefined)
+}
+
 async function taskEvents(sc: TaskScenario, taskId: string, after = 0): Promise<TaskEvent[]> {
   const response = await createApiClient(ctx.base).request(
     `${taskPath(sc)}/${taskId}/events?after=${after}`,
@@ -334,40 +339,25 @@ export function assertNoGrantLinks(value: unknown, label: string): void {
   assert.ok(!text.includes('media-grants'), `${label} 不得包含授权地址`)
 }
 
-export async function startTaskHarness(
-  options: { extraEnv?: Readonly<Record<string, string>> } = {},
-): Promise<TaskHarness> {
-  const simulator = await startMp003Simulator()
-  const container = await startTestPostgres()
-  let space: TestSpace
-  try {
-    space = await provisionTestSpace({
-      adminUrl: container.adminUrl,
-      database: syntheticDatabaseName(),
-      passwords: createRolePasswords(),
-      batch: syntheticBatch('task'),
-    })
-    ctx = {
-      simulator,
-      container,
-      space,
-      running: undefined,
-      base: '',
-      scenarios: new Map(),
-      extraEnv: options.extraEnv ?? {},
-    }
-    await startApi()
-  } catch (error) {
-    await ctx?.running?.stop().catch(() => undefined)
-    await container.stop().catch(() => undefined)
-    await simulator.close().catch(() => undefined)
-    throw error
+async function closeTaskHarness(): Promise<void> {
+  for (const worker of [...ctx.workers].reverse()) {
+    await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
   }
+  ctx.workers.length = 0
+  await ctx.running?.stop().catch(() => undefined)
+  await ctx.container.stop().catch(() => undefined)
+  await ctx.simulator.close().catch(() => undefined)
+}
+
+function taskHarnessView(space: TestSpace): TaskHarness {
   return {
     get base() {
       return ctx.base
     },
-    simulator,
+    get adminUrl() {
+      return databaseAdminUrl(ctx.container.adminUrl, ctx.space.database)
+    },
+    simulator: ctx.simulator,
     space,
     scenario: scenarioFor,
     createTask,
@@ -381,10 +371,44 @@ export async function startTaskHarness(
       await ctx.running?.stop()
       await startApi()
     },
-    close: async () => {
-      await ctx.running?.stop().catch(() => undefined)
-      await ctx.container.stop().catch(() => undefined)
-      await ctx.simulator.close().catch(() => undefined)
-    },
+    startWorker,
+    stopWorker,
+    close: closeTaskHarness,
   }
+}
+
+async function bootTaskHarness(options: { extraEnv?: Readonly<Record<string, string>> }): Promise<TestSpace> {
+  const simulator = await startMp003Simulator()
+  const container = await startTestPostgres()
+  try {
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('task'),
+    })
+    ctx = {
+      simulator,
+      container,
+      space,
+      running: undefined,
+      base: '',
+      scenarios: new Map(),
+      extraEnv: options.extraEnv ?? {},
+      workers: [],
+    }
+    await startApi()
+    return space
+  } catch (error) {
+    await container.stop().catch(() => undefined)
+    await simulator.close().catch(() => undefined)
+    throw error
+  }
+}
+
+export async function startTaskHarness(
+  options: { extraEnv?: Readonly<Record<string, string>> } = {},
+): Promise<TaskHarness> {
+  const space = await bootTaskHarness(options)
+  return taskHarnessView(space)
 }

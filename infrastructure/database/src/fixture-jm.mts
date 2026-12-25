@@ -171,6 +171,8 @@ function seedOutbox(seed: JmSeed, ownerNamespace: string): Row {
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
     completedAt: UPDATED_AT,
+    leaseOwner: null,
+    leaseExpiresAt: null,
   }
 }
 

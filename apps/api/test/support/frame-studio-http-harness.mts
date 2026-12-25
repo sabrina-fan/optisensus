@@ -18,6 +18,7 @@ import {
   sessionSecret,
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
+import { frameStudioApiEnv, frameStudioWorkerEnv, type FrameStudioEnvInput } from './frame-studio-env.mts'
 import {
   createActiveAccount,
   createWorkspace,
@@ -37,6 +38,7 @@ import {
 import { generateSyntheticClip, type SyntheticClip } from './frame-studio-ffmpeg.mts'
 import { startFrameStudioPlatform, type FrameStudioPlatform } from './frame-studio-platform.mts'
 import type { TaskScenario } from './tasks-http-harness.mts'
+import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
 
 export type StudioScenario = TaskScenario
 export type StudioWorkbench = 'ic' | 'cy' | 'jm'
@@ -90,6 +92,11 @@ export type FrameStudioHarness = {
     body?: unknown,
   ): Promise<ApiResponse>
   output(): string
+  startWorker(options?: {
+    env?: Readonly<Record<string, string>>
+    readyTimeoutMs?: number
+  }): Promise<WorkerProcess>
+  stopWorker(worker?: WorkerProcess): Promise<void>
   close(): Promise<void>
 }
 
@@ -102,6 +109,7 @@ type HarnessContext = {
   running: RunningProcess | undefined
   base: string
   readonly scenarios: Map<string, StudioScenario>
+  readonly workers: WorkerProcess[]
 }
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -122,35 +130,11 @@ function permissionContext(): PermissionContext {
   }
 }
 
-function apiEnv(port: number): Record<string, string> {
-  const env = ctx.space.runtimeEnv
+function envInput(): FrameStudioEnvInput {
   return {
-    NODE_ENV: 'production',
-    OPTISENSUS_API_HOST: '127.0.0.1',
-    OPTISENSUS_API_PORT: String(port),
-    TC_PLATFORM_BASE_URL: ctx.platform.url,
-    TC_PLATFORM_READY_TIMEOUT_MS: '1500',
-    OPTISENSUS_AUTH_DATABASE_URL: env.OPTISENSUS_AUTH_DATABASE_URL!,
-    OPTISENSUS_IDENTITY_DATABASE_URL: env.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    OPTISENSUS_PROJECT_DATABASE_URL: env.OPTISENSUS_PROJECT_DATABASE_URL!,
-    OPTISENSUS_ASSETS_DATABASE_URL: env.OPTISENSUS_ASSETS_DATABASE_URL!,
-    OPTISENSUS_TEMPLATES_DATABASE_URL: env.OPTISENSUS_TEMPLATES_DATABASE_URL!,
-    OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
-    OPTISENSUS_SESSION_SECRET: sessionSecret,
-    OPTISENSUS_ADMIN_TOKEN: adminToken,
-    OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
-    OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
-    OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
-    OPTISENSUS_SERVICE_JWT_ISSUER: identityConfig.issuer,
-    OPTISENSUS_SERVICE_JWT_AUDIENCE: identityConfig.audience,
-    OPTISENSUS_SERVICE_JWT_CLIENT_ID: identityConfig.clientId,
-    OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
-    OPTISENSUS_SERVICE_JWT_TENANT_ID: identityConfig.tenantId,
-    OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
-    OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
-    OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
-    OPTISENSUS_FRAME_PREVIEW_TTL_SECONDS: '2',
-    ...ctx.extraEnv,
+    runtimeEnv: ctx.space.runtimeEnv,
+    platformUrl: ctx.platform.url,
+    extraEnv: ctx.extraEnv,
   }
 }
 
@@ -158,7 +142,7 @@ async function startApi(): Promise<void> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => ({ ...process.env, ...apiEnv(port) }),
+    env: (port) => ({ ...process.env, ...frameStudioApiEnv(envInput(), port) }),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: 'FRAME-03 API',
   })
@@ -280,6 +264,83 @@ async function multiScenarioCreator(
   return result
 }
 
+async function harnessUploadSource(
+  sc: StudioScenario,
+  sourceClip: SyntheticClip = ctx.clip,
+  overrides: { fileName?: string; contentType?: string; assetName?: string } = {},
+): Promise<UploadedVideo> {
+  const bytes = await readFile(sourceClip.path)
+  const uploaded = await uploadWith(sc, bytes, {
+    fileName: overrides.fileName ?? 'frame-studio-synthetic-1920x1080.mp4',
+    contentType: overrides.contentType ?? 'video/mp4',
+    ...(overrides.assetName === undefined ? {} : { assetName: overrides.assetName }),
+  })
+  ctx.platform.registerSource(uploaded.version.versionId, sourceClip.path)
+  return uploaded
+}
+
+async function harnessRawGet(
+  sc: StudioScenario,
+  path: string,
+  headers: Record<string, string> = {},
+  cookie: string = sc.group.account.cookie,
+) {
+  const response = await fetch(`${ctx.base}${path}`, {
+    headers: { ...(cookie.length === 0 ? {} : { Cookie: cookie }), ...headers },
+  })
+  const bytes = Buffer.from(await response.arrayBuffer())
+  return {
+    status: response.status,
+    bytes,
+    headers: response.headers,
+    contentType: response.headers.get('content-type') ?? '',
+  }
+}
+
+function harnessUsage(
+  sc: StudioScenario,
+  method: 'GET' | 'PUT' | 'POST',
+  suffix: string,
+  body?: unknown,
+): Promise<ApiResponse> {
+  const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/usage${suffix}`
+  return createApiClient(ctx.base).request(path, {
+    method,
+    cookie: sc.group.account.cookie,
+    ...(body === undefined ? {} : { body }),
+  })
+}
+
+async function startStudioWorker(
+  options: { env?: Readonly<Record<string, string>>; readyTimeoutMs?: number } = {},
+): Promise<WorkerProcess> {
+  const worker = await startWorkerProcess({
+    env: frameStudioWorkerEnv(envInput(), options.env),
+    ...(options.readyTimeoutMs === undefined ? {} : { readyTimeoutMs: options.readyTimeoutMs }),
+  })
+  ctx.workers.push(worker)
+  return worker
+}
+
+async function stopStudioWorker(worker?: WorkerProcess): Promise<void> {
+  const target = worker ?? ctx.workers.at(-1)
+  if (target === undefined) return
+  const index = ctx.workers.indexOf(target)
+  if (index >= 0) ctx.workers.splice(index, 1)
+  await target.stop().catch(() => undefined)
+}
+
+async function closeStudioHarness(): Promise<void> {
+  for (const worker of [...ctx.workers].reverse()) {
+    await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
+  }
+  ctx.workers.length = 0
+  await ctx.running?.stop().catch(() => undefined)
+  await ctx.container.stop().catch(() => undefined)
+  await ctx.platform.close().catch(() => undefined)
+  await ctx.clip.cleanup().catch(() => undefined)
+}
+
 function createHarness(
   platform: FrameStudioPlatform,
   clip: SyntheticClip,
@@ -295,47 +356,15 @@ function createHarness(
     space,
     ...scenarioCreator(scenarios),
     jobPath: jobPathOf,
-    async uploadSource(sc, sourceClip = clip, overrides = {}) {
-      const bytes = await readFile(sourceClip.path)
-      const uploaded = await uploadWith(sc, bytes, {
-        fileName: overrides.fileName ?? 'frame-studio-synthetic-1920x1080.mp4',
-        contentType: overrides.contentType ?? 'video/mp4',
-        ...(overrides.assetName === undefined ? {} : { assetName: overrides.assetName }),
-      })
-      ctx.platform.registerSource(uploaded.version.versionId, sourceClip.path)
-      return uploaded
-    },
-    uploadSourceBytes(sc, bytes, input) {
-      return uploadWith(sc, bytes, input)
-    },
+    uploadSource: harnessUploadSource,
+    uploadSourceBytes: (sc, bytes, input) => uploadWith(sc, bytes, input),
     registerBytes,
-    async rawGet(sc, path, headers = {}, cookie = sc.group.account.cookie) {
-      const response = await fetch(`${ctx.base}${path}`, {
-        headers: { ...(cookie.length === 0 ? {} : { Cookie: cookie }), ...headers },
-      })
-      const bytes = Buffer.from(await response.arrayBuffer())
-      return {
-        status: response.status,
-        bytes,
-        headers: response.headers,
-        contentType: response.headers.get('content-type') ?? '',
-      }
-    },
-    usage(sc, method, suffix, body) {
-      const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/${sc.group.workbench}/usage${suffix}`
-      return createApiClient(ctx.base).request(path, {
-        method,
-        cookie: sc.group.account.cookie,
-        ...(body === undefined ? {} : { body }),
-      })
-    },
+    rawGet: harnessRawGet,
+    usage: harnessUsage,
     output: () => ctx.running?.output() ?? '',
-    async close() {
-      await ctx.running?.stop().catch(() => undefined)
-      await ctx.container.stop().catch(() => undefined)
-      await ctx.platform.close().catch(() => undefined)
-      await ctx.clip.cleanup().catch(() => undefined)
-    },
+    startWorker: startStudioWorker,
+    stopWorker: stopStudioWorker,
+    close: closeStudioHarness,
   }
 }
 
@@ -364,6 +393,7 @@ export async function startFrameStudioHarness(
       running: undefined,
       base: '',
       scenarios: new Map(),
+      workers: [],
     }
     await startApi()
   } catch (error) {

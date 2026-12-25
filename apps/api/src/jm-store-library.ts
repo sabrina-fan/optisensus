@@ -8,7 +8,6 @@ import type {
   JmScope,
 } from './jm-store-types.js'
 import {
-  toJmHoldOutboxRecord,
   toJmLibraryAssetRecord,
   toJmLibraryRecord,
   toJmLibrarySettingRecord,
@@ -17,7 +16,6 @@ import {
 import { insertReleaseOutbox } from './jm-store-outbox.js'
 import { libraryMediaHolderId } from './jm/types.js'
 import type {
-  JmHoldOutboxRecord,
   JmLibraryAssetRecord,
   JmLibraryRecord,
   JmLibrarySettingRecord,
@@ -348,31 +346,6 @@ async function createUploadOp(
   return toJmLibraryUploadRecord(created)
 }
 
-async function pendingOutboxOp(
-  client: ConnectedBusinessClient,
-  scope: JmScope,
-): Promise<JmHoldOutboxRecord[]> {
-  const rows = await client.jmHoldOutbox.findMany({
-    where: { ...scopeFields(scope), status: 'pending' },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  })
-  return rows.map(toJmHoldOutboxRecord)
-}
-
-async function markOutboxDoneOp(client: ConnectedBusinessClient, id: string, now: Date): Promise<void> {
-  await client.jmHoldOutbox.updateMany({
-    where: { id, status: 'pending' },
-    data: { status: 'done', completedAt: now, updatedAt: now },
-  })
-}
-
-async function markOutboxAttemptOp(client: ConnectedBusinessClient, id: string, now: Date): Promise<void> {
-  await client.jmHoldOutbox.updateMany({
-    where: { id, status: 'pending' },
-    data: { attempts: { increment: 1 }, updatedAt: now },
-  })
-}
-
 export function libraryStoreOperations(client: ConnectedBusinessClient) {
   return {
     createLibrary: (input: JmCreateLibraryStoreInput) => createLibraryOp(client, input),
@@ -415,8 +388,5 @@ export function libraryStoreOperations(client: ConnectedBusinessClient) {
       return row ? toJmLibraryUploadRecord(row) : null
     },
     completeLibraryAsset: (input: JmCompleteLibraryAssetInput) => completeLibraryAsset(client, input),
-    pendingOutbox: (scope: JmScope) => pendingOutboxOp(client, scope),
-    markOutboxDone: (id: string, now: Date) => markOutboxDoneOp(client, id, now),
-    markOutboxAttempt: (id: string, now: Date) => markOutboxAttemptOp(client, id, now),
   }
 }

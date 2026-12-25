@@ -107,7 +107,7 @@ export async function readBody(request: IncomingMessage): Promise<unknown> {
 }
 
 export function sendJson(response: ServerResponse, status: number, body?: unknown): void {
-  if (response.writableEnded) return
+  if (response.writableEnded || response.destroyed) return
   if (body === undefined) {
     response.writeHead(status, { 'cache-control': 'no-store' })
     response.end()

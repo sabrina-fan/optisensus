@@ -41,6 +41,9 @@ export type TaskRecord = {
   readonly sourceByteSize: number
   readonly sourceObjectVersion: string
   readonly version: number
+  readonly leaseOwner: string | null
+  readonly leaseExpiresAt: Date | null
+  readonly executionReboundAt: Date | null
   readonly createdAt: Date
   readonly updatedAt: Date
   readonly terminalAt: Date | null

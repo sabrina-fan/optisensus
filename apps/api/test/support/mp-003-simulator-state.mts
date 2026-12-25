@@ -16,6 +16,7 @@ export type SimulatorState = {
   readonly requests: SimulatorRequestLog[]
   readonly executions: Map<string, SimulatedExecution>
   readonly byKey: Map<string, string>
+  readonly lostGrants: Set<string>
   readonly faults: SimulatorFaults
   readonly probes: Map<string, ProbeFixture>
   readonly transcodeFixtures: Map<string, TranscodeFixture>
@@ -36,6 +37,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
   const byKey = new Map<string, string>()
   const faults: SimulatorFaults = {
     submitDrop: [],
+    submitDelays: [],
     submitStatuses: [],
     probeStatuses: [],
     rateLimitRemaining: 0,
@@ -46,6 +48,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
     requests,
     executions,
     byKey,
+    lostGrants: new Set<string>(),
     faults,
     probes: new Map(),
     transcodeFixtures: new Map(),

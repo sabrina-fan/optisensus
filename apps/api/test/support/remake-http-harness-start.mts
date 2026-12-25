@@ -50,6 +50,7 @@ export async function startRemakeHarness(): Promise<RemakeHarness> {
       running: undefined,
       base: '',
       scenarios: new Map(),
+      workers: [],
     })
     await startHarnessApi()
     return harnessFacade(simulator, platform, space)

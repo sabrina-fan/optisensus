@@ -9,7 +9,7 @@ import {
   mapRemakeTime,
   parseRemakeFrameBody,
 } from './remake-domain.js'
-import { checkedFrameOutput, remakeFrameOutputVerifier } from './remake-output.js'
+import { checkedFrameOutput, remakeFrameOutputVerifier, type RemakeOutputContext } from './remake-output.js'
 import type { RemakeRoute, RemakeRuntime } from './remake-runtime.js'
 import { verifyLockedSource } from './remake-source.js'
 import type {
@@ -46,12 +46,18 @@ type FrameReplayInput = {
 
 export type SyncFrameInput = {
   readonly action: string
-  readonly context: AssetContext
+  readonly context: RemakeOutputContext
+  readonly scope: RemakeScope
   readonly store: RemakeStore
   readonly reference: RemakeReferenceRecord
   readonly probe: ProbeResultV3
   readonly frame: RemakeFrameRecord
   readonly snapshot: TaskSnapshot
+}
+
+export type FrameSyncHooks = {
+  readonly frameNotFound: (fields: { readonly referenceId: string; readonly frameId: string }) => never
+  readonly audit: (frame: RemakeFrameRecord) => void
 }
 
 type FramePatchOverrides = Pick<RemakeFramePatch, 'status' | 'resultJson' | 'errorJson' | 'verifiedAt'>
@@ -66,45 +72,49 @@ function framePatch(input: SyncFrameInput, overrides: FramePatchOverrides): Rema
 }
 
 async function applyFramePatch(
-  runtime: RemakeRuntime,
+  hooks: FrameSyncHooks,
   input: SyncFrameInput,
   patch: RemakeFramePatch,
   now: Date,
 ): Promise<RemakeFrameRecord> {
   const updated = await input.store.updatePendingFrame(
-    scopeOf(input.context),
+    input.scope,
     input.reference.id,
     input.frame.id,
     patch,
     now,
   )
   if (updated === null) {
-    runtime.fail(
-      input.action,
-      input.context,
-      { referenceId: input.reference.id, frameId: input.frame.id },
-      {
-        code: 'REMAKE_FRAME_NOT_FOUND',
-        message: '取帧记录不存在或无权访问',
-        status: 404,
-        reason: 'frame_not_found',
-      },
-    )
+    hooks.frameNotFound({ referenceId: input.reference.id, frameId: input.frame.id })
   }
   return updated
 }
 
-function auditFrameSync(runtime: RemakeRuntime, input: SyncFrameInput, frame: RemakeFrameRecord): void {
-  runtime.audit(input.action, input.context, {
-    referenceId: input.reference.id,
-    frameId: frame.id,
-    status: frame.status,
-    taskId: frame.taskId,
-  })
+export function runtimeFrameSyncHooks(
+  runtime: RemakeRuntime,
+  action: string,
+  context: AssetContext,
+): FrameSyncHooks {
+  return {
+    frameNotFound: (fields) =>
+      runtime.fail(action, context, fields, {
+        code: 'REMAKE_FRAME_NOT_FOUND',
+        message: '取帧记录不存在或无权访问',
+        status: 404,
+        reason: 'frame_not_found',
+      }),
+    audit: (frame) =>
+      runtime.audit(action, context, {
+        referenceId: frame.referenceId,
+        frameId: frame.id,
+        status: frame.status,
+        taskId: frame.taskId,
+      }),
+  }
 }
 
 async function syncSucceededFrame(
-  runtime: RemakeRuntime,
+  hooks: FrameSyncHooks,
   input: SyncFrameInput,
   now: Date,
 ): Promise<RemakeFrameRecord> {
@@ -116,12 +126,12 @@ async function syncSucceededFrame(
       errorJson: null,
       verifiedAt: now.toISOString(),
     })
-    const updated = await applyFramePatch(runtime, input, patch, now)
-    auditFrameSync(runtime, input, updated)
+    const updated = await applyFramePatch(hooks, input, patch, now)
+    hooks.audit(updated)
     return updated
   }
   const rejected = await applyFramePatch(
-    runtime,
+    hooks,
     input,
     framePatch(input, {
       status: 'rejected',
@@ -135,17 +145,17 @@ async function syncSucceededFrame(
     }),
     now,
   )
-  auditFrameSync(runtime, input, rejected)
+  hooks.audit(rejected)
   return rejected
 }
 
 async function syncFailedFrame(
-  runtime: RemakeRuntime,
+  hooks: FrameSyncHooks,
   input: SyncFrameInput,
   now: Date,
 ): Promise<RemakeFrameRecord> {
   const rejected = await applyFramePatch(
-    runtime,
+    hooks,
     input,
     framePatch(input, {
       status: 'rejected',
@@ -159,18 +169,18 @@ async function syncFailedFrame(
     }),
     now,
   )
-  auditFrameSync(runtime, input, rejected)
+  hooks.audit(rejected)
   return rejected
 }
 
-export async function syncFrame(runtime: RemakeRuntime, input: SyncFrameInput): Promise<RemakeFrameRecord> {
+export async function syncFrame(hooks: FrameSyncHooks, input: SyncFrameInput): Promise<RemakeFrameRecord> {
   const now = new Date()
-  if (input.snapshot.status === 'succeeded') return syncSucceededFrame(runtime, input, now)
+  if (input.snapshot.status === 'succeeded') return syncSucceededFrame(hooks, input, now)
   if (input.snapshot.status === 'failed' || input.snapshot.status === 'cancelled') {
-    return syncFailedFrame(runtime, input, now)
+    return syncFailedFrame(hooks, input, now)
   }
   return applyFramePatch(
-    runtime,
+    hooks,
     input,
     framePatch(input, { status: 'pending', resultJson: null, errorJson: null, verifiedAt: null }),
     now,
@@ -309,9 +319,10 @@ async function syncCreatedFrame(
     }),
   })
   const snapshot = runtime.taskSnapshot(reconciled, 200, command.action, command.context)
-  const synced = await syncFrame(runtime, {
+  const synced = await syncFrame(runtimeFrameSyncHooks(runtime, command.action, command.context), {
     action: command.action,
     context: command.context,
+    scope: command.scope,
     store: command.store,
     reference: command.reference,
     probe: command.probe,

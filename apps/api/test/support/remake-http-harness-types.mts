@@ -5,6 +5,7 @@ import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import type { ProjectIdentity, SyntheticGroup } from './projects-http-flow.mts'
+import type { WorkerProcess } from './worker-process.mts'
 
 type RemakeProbe = {
   assetVersionId: string
@@ -146,6 +147,11 @@ export type RemakeHarness = {
     options?: RemakeRequestOptions,
   ): Promise<ApiResponse>
   output(): string
+  startWorker(options?: {
+    env?: Readonly<Record<string, string>>
+    readyTimeoutMs?: number
+  }): Promise<WorkerProcess>
+  stopWorker(worker?: WorkerProcess): Promise<void>
   restart(): Promise<void>
   close(): Promise<void>
 }

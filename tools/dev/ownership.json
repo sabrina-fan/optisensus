@@ -1003,7 +1003,8 @@
       "apps/api/src/usage-store.ts",
       "apps/api/src/executor-store.ts",
       "apps/api/src/draft-store.ts",
-      "apps/api/src/personal-assets/"
+      "apps/api/src/personal-assets/",
+      "apps/api/src/task-store-worker.ts"
     ],
     "platform/templates": [
       "apps/api/src/template-store.ts"

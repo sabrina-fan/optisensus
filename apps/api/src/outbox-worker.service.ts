@@ -1,0 +1,159 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { drainAssetOutboxRow } from './asset-outbox-drain.js'
+import type { HoldOutboxRecord } from './asset-records.js'
+import type { AssetStore } from './asset-store.js'
+import { IdentityService } from './identity.service.js'
+import { JmDatabaseService } from './jm-database.service.js'
+import { drainOutboxEntry } from './jm/outbox.js'
+import type { JmStore } from './jm-store-types.js'
+import type { JmHoldOutboxRecord } from './jm/types.js'
+import { logStructured } from './observability-log.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { WORKER_CONFIG, type WorkerConfig } from './worker-config.js'
+import { startLeaseHeartbeat } from './worker-lease-heartbeat.js'
+
+const OUTBOX_ACTOR_ID = 'outbox-worker'
+
+@Injectable()
+export class OutboxWorkerService {
+  constructor(
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(JmDatabaseService) private readonly jm: JmDatabaseService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
+  ) {}
+
+  private platformClient(): PlatformAssetsClient {
+    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  }
+
+  private async claimAssetLease(store: AssetStore, row: HoldOutboxRecord): Promise<HoldOutboxRecord | null> {
+    const now = new Date()
+    return store.claimOutboxLease(
+      row.id,
+      this.config.workerId,
+      now,
+      new Date(now.getTime() + this.config.leaseMs),
+    )
+  }
+
+  private async drainAsset(
+    store: AssetStore,
+    platform: PlatformAssetsClient,
+    row: HoldOutboxRecord,
+  ): Promise<void> {
+    const stopHeartbeat = startLeaseHeartbeat({
+      leaseMs: this.config.leaseMs,
+      renew: () =>
+        store.renewOutboxLease(
+          row.id,
+          this.config.workerId,
+          new Date(),
+          new Date(Date.now() + this.config.leaseMs),
+        ),
+    })
+    try {
+      await drainAssetOutboxRow(
+        {
+          assetStore: store,
+          platform,
+          caller: { ownerNamespace: row.ownerNamespace, actorId: OUTBOX_ACTOR_ID },
+          workspaceId: row.workspaceId,
+          ownerNamespace: row.ownerNamespace,
+        },
+        row,
+      )
+    } finally {
+      stopHeartbeat()
+      await store.releaseOutboxLease(row.id, this.config.workerId).catch(() => undefined)
+    }
+  }
+
+  private async drainJm(
+    store: JmStore,
+    platform: PlatformAssetsClient,
+    row: JmHoldOutboxRecord,
+  ): Promise<void> {
+    const stopHeartbeat = startLeaseHeartbeat({
+      leaseMs: this.config.leaseMs,
+      renew: () =>
+        store.renewOutboxLease(
+          row.id,
+          this.config.workerId,
+          new Date(),
+          new Date(Date.now() + this.config.leaseMs),
+        ),
+    })
+    try {
+      await drainOutboxEntry(
+        { platform, store, now: () => new Date() },
+        {
+          userId: OUTBOX_ACTOR_ID,
+          scope: {
+            workspaceId: row.workspaceId,
+            ownerNamespace: row.ownerNamespace,
+            workbench: row.workbench,
+          },
+        },
+        row,
+      )
+    } finally {
+      stopHeartbeat()
+      await store.releaseOutboxLease(row.id, this.config.workerId, new Date()).catch(() => undefined)
+    }
+  }
+
+  private async tickAsset(shouldStop: () => boolean): Promise<void> {
+    const store = await this.assets.store()
+    const platform = this.platformClient()
+    const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
+    for (const row of rows) {
+      if (shouldStop()) return
+      const claimed = await this.claimAssetLease(store, row)
+      if (claimed === null) continue
+      try {
+        await this.drainAsset(store, platform, claimed)
+      } catch (error) {
+        logStructured('warn', 'worker.asset_outbox_failed', {
+          workerId: this.config.workerId,
+          outboxId: claimed.id,
+          errorName: error instanceof Error ? error.name : 'Unknown',
+        })
+      }
+    }
+  }
+
+  private async tickJm(shouldStop: () => boolean): Promise<void> {
+    const store = await this.jm.store()
+    const platform = this.platformClient()
+    const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
+    for (const row of rows) {
+      if (shouldStop()) return
+      const now = new Date()
+      const claimed = await store.claimOutboxLease(
+        row.id,
+        this.config.workerId,
+        now,
+        new Date(now.getTime() + this.config.leaseMs),
+      )
+      if (claimed === null) continue
+      try {
+        await this.drainJm(store, platform, claimed)
+      } catch (error) {
+        logStructured('warn', 'worker.jm_outbox_failed', {
+          workerId: this.config.workerId,
+          outboxId: claimed.id,
+          errorName: error instanceof Error ? error.name : 'Unknown',
+        })
+      }
+    }
+  }
+
+  async tick(shouldStop: () => boolean): Promise<void> {
+    await this.tickAsset(shouldStop)
+    if (shouldStop()) return
+    await this.tickJm(shouldStop)
+  }
+}

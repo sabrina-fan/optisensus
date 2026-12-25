@@ -12,7 +12,8 @@ export type ServiceSpec = {
   args: string[]
   cwd: string
   env: Record<string, string>
-  ready: () => Promise<boolean>
+  ready?: () => Promise<boolean>
+  readyLog?: string
   timeoutMs?: number
   secrets?: readonly string[]
 }
@@ -145,12 +146,18 @@ function exitedMessage(spec: ServiceSpec, running: RunningChild): string {
     : `${spec.name} 启动失败（${code}）`
 }
 
+async function serviceReady(spec: ServiceSpec, running: RunningChild): Promise<boolean> {
+  if (spec.ready !== undefined) return spec.ready()
+  if (spec.readyLog !== undefined) return running.chunks.join('').includes(spec.readyLog)
+  return true
+}
+
 async function waitUntilReady(spec: ServiceSpec, running: RunningChild): Promise<void> {
   const deadline = Date.now() + (spec.timeoutMs ?? 30_000)
   while (Date.now() < deadline) {
     if (running.state.exited) throw new IntegrationError('SERVICE_START_FAILED', exitedMessage(spec, running))
     try {
-      if (await spec.ready()) return
+      if (await serviceReady(spec, running)) return
     } catch {
       // 服务仍在启动
     }
