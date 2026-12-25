@@ -1,5 +1,6 @@
 import { accessFail } from './access-policy.js'
 import { PreviewCacheStore, previewScopeHash } from './asset-preview-cache.js'
+import { previewEntryMatchesPolicy } from './asset-preview-cache-policy.js'
 import { mapPreviewToSource } from './asset-preview-map.js'
 import { frameIndexAt } from './canvas/index.js'
 import type { FrameMediaRuntime } from './canvas-frame-job.js'
@@ -11,6 +12,9 @@ export type FrameCaptureScope = {
   readonly workspaceId: string
   readonly userId: string
   readonly ownerNamespace: string
+  readonly workbench?: string
+  readonly role?: string
+  readonly canWrite?: boolean
 }
 
 export type FrameSelection = {
@@ -86,14 +90,40 @@ async function previewSelection(input: {
   readonly scope: FrameCaptureScope
   readonly seconds: string | number
 }): Promise<FrameSelection> {
+  const workbench = input.scope.workbench ?? 'ic'
+  const projectId = input.source.asset.projectId ?? ''
   const scopeHash = previewScopeHash({
     workspaceId: input.scope.workspaceId,
     ownerNamespace: input.scope.ownerNamespace,
     userId: input.scope.userId,
+    workbench,
+    projectId,
   })
   const store = new PreviewCacheStore(input.runtime.config.cacheDir)
   const entry = await store.read(scopeHash, input.source.link.sha256)
-  if (!entry || entry.state !== 'ready' || entry.proxy === undefined) {
+  const source = {
+    platformVersionId: input.source.link.platformVersionId,
+    sha256: input.source.link.sha256,
+    byteSize: input.source.link.byteSize,
+    contentType: input.source.link.contentType,
+  }
+  const current =
+    entry !== undefined &&
+    previewEntryMatchesPolicy({
+      scope: {
+        workspaceId: input.scope.workspaceId,
+        ownerNamespace: input.scope.ownerNamespace,
+        workbench,
+        projectId,
+        userId: input.scope.userId,
+        role: input.scope.role ?? 'owner',
+        canWrite: input.scope.canWrite ?? true,
+      },
+      source,
+      maxBytes: input.runtime.config.maxBytes,
+      entry,
+    })
+  if (!entry || !current || entry.state !== 'ready' || entry.proxy === undefined) {
     accessFail(
       'CANVAS_FRAME_PREVIEW_UNAVAILABLE',
       '预览代理尚未就绪，无法按预览时间取帧',

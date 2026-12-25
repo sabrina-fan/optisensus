@@ -18,6 +18,7 @@ import {
   assertTailSourceSize,
   buildTailFrameRequestV2,
   isTailCacheValid,
+  tailFramePolicyFingerprint,
   JM_TAIL_FRAME_CONTENT_TYPE,
   JM_TAIL_FRAME_MAX_BYTES,
   tailFrameView,
@@ -124,6 +125,7 @@ async function executeAndVerifyTailPng(
   context: JmProjectContext,
   taskId: string,
   source: JmFirstSegmentSource,
+  policyFingerprint: string,
 ): Promise<{ execution: ExecutionV2; output: NonNullable<ExecutionV2['output']>; versionId: string }> {
   const caller = callerOf(context)
   const readGrant = await deps.platform.issueReadGrant(caller, source.platformVersionId, 'transfer')
@@ -140,6 +142,7 @@ async function executeAndVerifyTailPng(
     readGrantExpiresAt: readGrant.expiresAt,
     writeGrantUrl: writeGrant.url,
     writeGrantExpiresAt: writeGrant.expiresAt,
+    policyFingerprint,
   })
   const submitted = await deps.media.submit(request)
   if (submitted.kind !== 'accepted') {
@@ -162,11 +165,25 @@ async function executeAndVerifyTailPng(
   return { execution, output, versionId: completed.version.versionId }
 }
 
+function tailPolicyFingerprintOf(context: JmProjectContext, source: JmFirstSegmentSource): string {
+  return tailFramePolicyFingerprint({
+    scope: {
+      ownerNamespace: context.scope.ownerNamespace,
+      workspaceId: context.scope.workspaceId,
+      workbench: context.scope.workbench,
+      projectId: context.scope.projectId,
+      userId: context.userId,
+    },
+    source,
+  })
+}
+
 function buildNextTailState(
   task: JmTaskRecord,
   source: JmFirstSegmentSource,
   result: { execution: ExecutionV2; output: NonNullable<ExecutionV2['output']>; versionId: string },
   nowIso: string,
+  policyFingerprint: string,
 ): { state: JmTailFrameState; cache: JmTailFrameCache; releases: JmTailFrameReleaseItem[] } {
   const holderId = taskTailFrameHolderId(task.id)
   const oldCache = task.tailFrameState?.cache ?? null
@@ -195,6 +212,7 @@ function buildNextTailState(
     actualPts: result.output.actual.pts,
     actualTimeBaseNumerator: result.output.actual.timeBaseNumerator,
     actualTimeBaseDenominator: result.output.actual.timeBaseDenominator,
+    policyFingerprint,
   }
   return {
     cache,
@@ -235,13 +253,14 @@ export async function extractTailFrame(
   const source = task.tailFrameState?.source ?? null
   if (!source) throw new JmError('JM_FIRST_SEGMENT_REQUIRED', '请先上传或绑定首段视频')
   const media = await deps.store.taskMediaFor(taskId, context.scope)
-  if (isTailCacheValid(task.tailFrameState, source)) {
+  const policyFingerprint = tailPolicyFingerprintOf(context, source)
+  if (isTailCacheValid(task.tailFrameState, source, policyFingerprint)) {
     return { task, media, tail_frame: tailFrameView(task.tailFrameState), cacheHit: true }
   }
   assertTailSourceSize({ width: source.width, height: source.height })
-  const extracted = await executeAndVerifyTailPng(deps, context, taskId, source)
+  const extracted = await executeAndVerifyTailPng(deps, context, taskId, source, policyFingerprint)
   const now = deps.now()
-  const next = buildNextTailState(task, source, extracted, now.toISOString())
+  const next = buildNextTailState(task, source, extracted, now.toISOString(), policyFingerprint)
   const caller = callerOf(context)
   await deps.platform.acquireHold(caller, next.cache.platformVersionId, next.cache.holderId)
   let updated: JmTaskRecord
@@ -262,6 +281,13 @@ export async function extractTailFrame(
   return { task: updated, media, tail_frame: tailFrameView(updated.tailFrameState), cacheHit: false }
 }
 
+function validTailCacheForRead(task: JmTaskRecord, context: JmProjectContext): boolean {
+  const source = task.tailFrameState?.source ?? null
+  if (source === null) return false
+  const policyFingerprint = tailPolicyFingerprintOf(context, source)
+  return isTailCacheValid(task.tailFrameState, source, policyFingerprint)
+}
+
 export async function issueTailFrameReadGrant(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -269,11 +295,11 @@ export async function issueTailFrameReadGrant(
   purpose: 'preview' | 'transfer',
 ): Promise<JmReadGrantView> {
   const task = await requireTask(deps.store, taskId, context.scope)
-  const source = task.tailFrameState?.source ?? null
-  if (!isTailCacheValid(task.tailFrameState, source) || !task.tailFrameState?.cache) {
+  if (!validTailCacheForRead(task, context)) {
     throw new JmError('JM_TAIL_FRAME_REQUIRED', '当前尚无有效的第一段 PNG 尾帧缓存')
   }
-  const versionId = task.tailFrameState.cache.platformVersionId
+  const cache = task.tailFrameState!.cache!
+  const versionId = cache.platformVersionId
   const grant = await deps.platform.issueReadGrant(callerOf(context), versionId, purpose)
   const expiresAt = Date.parse(grant.expiresAt)
   if (

@@ -36,6 +36,13 @@ import {
 import { replaceDraftState } from './book-studio-draft-rules.js'
 import { casGet, casKeyOf, casPut } from './book-creation-cas.js'
 import { cachedFilm, type CachedFilm } from './book-studio-film-cache.js'
+import { bookTimelinePolicyFingerprint } from './book-studio-cache-policy.js'
+
+function timelineLikeOf(value: unknown): TimelineLike | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const sentences = (value as { sentences?: unknown }).sentences
+  return Array.isArray(sentences) ? (value as TimelineLike) : null
+}
 
 async function timelineFor(
   runtime: BookStudioRuntime,
@@ -44,17 +51,27 @@ async function timelineFor(
   draftId: string,
   audio: ReturnType<typeof lockableAudio>,
 ): Promise<TimelineLike> {
-  const key = casKeyOf('timeline:v1', [
+  const capability = await runtime.platform.transcriptionCapability(runtime.callerOf(scope))
+  const policyFingerprint = bookTimelinePolicyFingerprint({
+    scope,
+    bookId,
+    draftId,
+    audio,
+    capability,
+  })
+  const key = casKeyOf('timeline:v2', [
     bookId,
     draftId,
     audio.versionId,
     audio.sha256,
     String(audio.byteSize),
+    policyFingerprint,
   ])
   const cached = await casGet(key).catch(() => null)
   if (cached !== null) {
     try {
-      return JSON.parse(cached.toString('utf8')) as TimelineLike
+      const decoded = timelineLikeOf(JSON.parse(cached.toString('utf8')))
+      if (decoded !== null) return decoded
     } catch {
       // 缓存损坏时回源转写。
     }
@@ -260,6 +277,7 @@ async function prepareFinalBundle(input: FinalBundleInput) {
   const palette = PALETTES[approval.option]!
   const rendered = await cachedFilm({
     runtime: input.runtime,
+    scope: input.scope,
     bookId: input.bookId,
     draft: input.draft,
     palette,

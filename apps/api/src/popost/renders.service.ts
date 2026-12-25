@@ -114,6 +114,7 @@ export class PopostRendersService {
         planDigest: record.planDigest,
         recordId: record.id,
         actor: { ownerNamespace: context.scope.ownerNamespace, userId: context.scope.userId },
+        scope: context.scope,
       })
       const uploaded = await this.platform.uploadOutput(
         caller,

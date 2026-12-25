@@ -1,9 +1,10 @@
-import type { LoadedStudio, BookStudioRuntime } from './book-studio-runtime.js'
+import type { LoadedStudio, BookStudioRuntime, ServiceScope } from './book-studio-runtime.js'
 import type { StudioPalette } from './books/studio.js'
 import { filmRenderRequest } from './book-studio-finalize-support.js'
 import { casGet, casKeyOf, casPut } from './book-creation-cas.js'
 import { canonicalJson } from './books/creation-free.js'
 import { sha256Hex } from './book-http-support.js'
+import { bookFilmPolicyFingerprint } from './book-studio-cache-policy.js'
 
 export type CachedFilm = {
   bytes: Buffer
@@ -15,10 +16,11 @@ export type CachedFilm = {
 }
 
 function filmKeyOf(
+  scope: ServiceScope,
   bookId: string,
   draft: LoadedStudio['state']['drafts'][number],
   palette: StudioPalette,
-  audio: { sha256: string; byteSize: number; contentType: string },
+  audio: { versionId: string; sha256: string; byteSize: number; contentType: string },
 ): string {
   const content = canonicalJson({
     bookId,
@@ -30,7 +32,15 @@ function filmKeyOf(
     audio: [audio.sha256, audio.byteSize, audio.contentType],
     palette: palette.option,
   })
-  return casKeyOf('film:v1', [sha256Hex(Buffer.from(content))])
+  const contentDigest = sha256Hex(Buffer.from(content))
+  const policyFingerprint = bookFilmPolicyFingerprint({
+    scope,
+    bookId,
+    contentDigest,
+    audio,
+    paletteOption: palette.option,
+  })
+  return casKeyOf('film:v2', [contentDigest, policyFingerprint])
 }
 
 function decodeFilm(bytes: Buffer): CreationFilmlike | null {
@@ -78,13 +88,14 @@ function encodeFilm(rendered: CreationFilmlike): Buffer {
 
 export async function cachedFilm(input: {
   runtime: BookStudioRuntime
+  scope: ServiceScope
   bookId: string
   draft: LoadedStudio['state']['drafts'][number]
   palette: StudioPalette
   audioBytes: Buffer
 }): Promise<CreationFilmlike> {
   const draft = input.draft
-  const key = filmKeyOf(input.bookId, draft, input.palette, draft.audio!)
+  const key = filmKeyOf(input.scope, input.bookId, draft, input.palette, draft.audio!)
   const cached = await casGet(key).catch(() => null)
   if (cached !== null) {
     const decoded = decodeFilm(cached)

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
+import { policyFingerprintOf } from '../policy-fingerprint.ts'
+import { MP003_CONTRACT } from '../mp-003-contract.ts'
 import { readTourData } from './tour/segment-model.ts'
-import type { JmSegment } from './types.ts'
+import type { JmFirstSegmentSource, JmSegment } from './types.ts'
 
 const JM_REFERENCE_ROLES = ['person', 'product', 'wardrobe'] as const
 export type JmReferenceRole = (typeof JM_REFERENCE_ROLES)[number]
@@ -73,21 +75,88 @@ export function cropVersionOf(region: CropRegion | null | undefined): string {
   return `crop-${createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 16)}`
 }
 
+export type JmWardrobeCacheScope = {
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+  readonly projectId: string
+  readonly workbench?: string
+}
+
 export function wardrobeCacheKey(input: {
   userId: string
-  scope: { workspaceId: string; ownerNamespace: string; projectId: string }
+  scope: JmWardrobeCacheScope
   sourceSha256: string
   cropVersion: string
+  policyFingerprint?: string
 }): string {
   const material = [
     WARDROBE_CACHE_VERSION,
     input.userId,
     input.scope.ownerNamespace,
     input.scope.workspaceId,
+    input.scope.workbench ?? '',
     input.scope.projectId,
     input.sourceSha256,
     input.cropVersion,
+    input.policyFingerprint ?? '',
   ].join('\n')
   const digest = createHash('sha256').update(material, 'utf8').digest('hex')
   return `${WARDROBE_CACHE_VERSION}-${digest}`
+}
+
+export function wardrobePolicyFingerprint(input: {
+  readonly userId: string
+  readonly scope: JmWardrobeCacheScope
+  readonly source: JmFirstSegmentSource
+  readonly cropVersion: string
+  readonly outputWidth: number
+  readonly outputHeight: number
+}): string {
+  const workbench = input.scope.workbench ?? ''
+  return policyFingerprintOf({
+    schema: { cache: 'jm-wardrobe-v1', mediaContract: MP003_CONTRACT.version },
+    scope: {
+      ownerNamespace: input.scope.ownerNamespace,
+      workspaceId: input.scope.workspaceId,
+      workbench,
+      projectId: input.scope.projectId,
+      userId: input.userId,
+    },
+    media: {
+      kind: 'frame-source',
+      sha256: input.source.sha256,
+      byteSize: input.source.byteSize,
+      width: input.source.width,
+      height: input.source.height,
+      contentType: input.source.contentType,
+      cropVersion: input.cropVersion,
+    },
+    model: {
+      operation: 'media.frame',
+      contractVersion: MP003_CONTRACT.version,
+      selection: { strategy: 'head' },
+      output: {
+        format: 'png',
+        sizing: { mode: 'source' },
+        width: input.outputWidth,
+        height: input.outputHeight,
+      },
+    },
+    timeGranularity: {
+      unit: 'frame',
+      contractVersion: MP003_CONTRACT.version,
+      selection: 'head',
+    },
+    authorizationBoundary: {
+      action: 'jm.wardrobe.extract',
+      state: 'active',
+      authorized: true,
+    },
+    recipe: {
+      id: 'wardrobe-extract-v1',
+      cropVersion: input.cropVersion,
+      outputWidth: input.outputWidth,
+      outputHeight: input.outputHeight,
+    },
+  })
 }

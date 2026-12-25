@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { AssetContext, AssetKernel } from './asset-kernel.js'
+import { canWriteRole } from './access-policy.js'
 import { PreviewCacheStore, previewScopeHash } from './asset-preview-cache.js'
+import type { PreviewPolicyScope, PreviewPolicySource } from './asset-preview-cache-policy.js'
 import { resolvePreviewConfig, type PreviewConfig } from './asset-preview-config.js'
 import { PreviewKeyLock } from './asset-preview-lock.js'
 import type { VersionLinkRecord } from './asset-records.js'
@@ -18,6 +20,8 @@ export type PreviewRun = {
   readonly caller: PlatformCaller
   readonly mediaContext: PlatformContext
   readonly scopeHash: string
+  readonly policyScope: PreviewPolicyScope
+  readonly source: PreviewPolicySource
   readonly link: VersionLinkRecord
 }
 
@@ -34,10 +38,21 @@ export function previewRunOf(
   link: VersionLinkRecord,
 ): PreviewRun {
   const config = resolvePreviewConfig(process.env)
-  const scopeHash = previewScopeHash({
+  const policyScope: PreviewPolicyScope = {
     workspaceId: context.workspace.id,
     ownerNamespace: context.entitlement.ownerNamespace,
+    workbench: context.entitlement.workbench,
+    projectId: context.project.id,
     userId: context.userId,
+    role: context.membership.role,
+    canWrite: canWriteRole(context.membership.role),
+  }
+  const scopeHash = previewScopeHash({
+    workspaceId: policyScope.workspaceId,
+    ownerNamespace: policyScope.ownerNamespace,
+    userId: policyScope.userId,
+    workbench: policyScope.workbench,
+    projectId: policyScope.projectId,
   })
   return {
     kernel,
@@ -49,6 +64,13 @@ export function previewRunOf(
     caller: kernel.caller(context),
     mediaContext: kernel.mediaContextOf(context, randomUUID()),
     scopeHash,
+    policyScope,
+    source: {
+      platformVersionId: link.platformVersionId,
+      sha256: link.sha256,
+      byteSize: link.byteSize,
+      contentType: link.contentType,
+    },
     link,
   }
 }

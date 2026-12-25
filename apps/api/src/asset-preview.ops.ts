@@ -2,6 +2,7 @@ import { accessFail, type AccessResult } from './access-policy.js'
 import { assetVersionTarget } from './asset-grant.ops.js'
 import type { AssetContext, AssetKernel } from './asset-kernel.js'
 import { cleanupEligibility, type CleanupEligibility, type PreviewCacheEntry } from './asset-preview-cache.js'
+import { previewEntryMatchesPolicy } from './asset-preview-cache-policy.js'
 import { ensurePreview } from './asset-preview-generate.js'
 import { mapPreviewToSource } from './asset-preview-map.js'
 import { parsePreviewEmptyBody, parsePreviewLeaseBody, parsePreviewMapBody } from './asset-preview-policy.js'
@@ -77,7 +78,15 @@ export async function mapPreviewTimeOp(
   const { link } = await assetVersionTarget(kernel, context, assetId, versionId, mapAction)
   const run = previewRunOf(kernel, context, link)
   const entry = await run.store.read(run.scopeHash, run.link.sha256)
-  if (!entry || entry.state !== 'ready' || entry.proxy === undefined) {
+  const current =
+    entry !== undefined &&
+    previewEntryMatchesPolicy({
+      scope: run.policyScope,
+      source: run.source,
+      maxBytes: run.config.maxBytes,
+      entry,
+    })
+  if (!entry || !current || entry.state !== 'ready' || entry.proxy === undefined) {
     accessFail('PREVIEW_NOT_READY', '预览代理尚未生成，请先请求预览代理。', 409, 'preview_not_ready')
   }
   const mapped = mapPreviewToSource(entry.sourceProbe, entry.proxy, input.seconds)

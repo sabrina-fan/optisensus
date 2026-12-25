@@ -1,0 +1,109 @@
+import { policyFingerprintOf } from './policy-fingerprint.ts'
+import { MP006_CONTRACT } from './mp-006-contract.ts'
+import { STUDIO_FPS, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio-constants.ts'
+import type { ModelCapabilityView } from './mp-005-views.ts'
+
+export type BookCachePolicyScope = {
+  readonly userId: string
+  readonly workspaceId: string
+  readonly workbench: string
+  readonly ownerNamespace: string
+  readonly role: string
+  readonly canWrite: boolean
+}
+
+export type BookTimelineAudio = {
+  readonly versionId: string
+  readonly sha256: string
+  readonly byteSize: number
+}
+
+export function bookTimelinePolicyFingerprint(input: {
+  readonly scope: BookCachePolicyScope
+  readonly bookId: string
+  readonly draftId: string
+  readonly audio: BookTimelineAudio
+  readonly capability: ModelCapabilityView
+}): string {
+  const { capability } = input
+  return policyFingerprintOf({
+    schema: { cache: 'book-timeline-v2', timelineSchema: '1.0' },
+    scope: input.scope,
+    media: {
+      kind: 'audio',
+      bookId: input.bookId,
+      draftId: input.draftId,
+      versionId: input.audio.versionId,
+      sha256: input.audio.sha256,
+      byteSize: input.audio.byteSize,
+    },
+    model: {
+      purpose: capability.purpose,
+      profileKey: capability.profileKey,
+      provider: capability.provider,
+      modelId: capability.modelId,
+      configVersion: capability.configVersion,
+      parametersSchema: capability.parameters,
+      requestParameters: { language_hints: ['zh'], punctuation: true },
+    },
+    timeGranularity: {
+      unit: 'millisecond',
+      contract: MP006_CONTRACT.version,
+      timelineSchema: '1.0',
+    },
+    authorizationBoundary: {
+      action: 'book_studio_lock',
+      state: capability.authorization.state,
+      authorized: capability.authorization.authorized,
+      expiresAt: capability.authorization.expiresAt,
+    },
+    recipe: {
+      id: 'speech-transcribe-default',
+      parameters: { language_hints: ['zh'], punctuation: true },
+    },
+  })
+}
+
+export function bookFilmPolicyFingerprint(input: {
+  readonly scope: BookCachePolicyScope
+  readonly bookId: string
+  readonly contentDigest: string
+  readonly audio: BookTimelineAudio & { readonly contentType: string }
+  readonly paletteOption: number
+}): string {
+  return policyFingerprintOf({
+    schema: { cache: 'book-film-v2', filmCodec: 'studio-film-v1' },
+    scope: input.scope,
+    media: {
+      kind: 'audio',
+      bookId: input.bookId,
+      versionId: input.audio.versionId,
+      sha256: input.audio.sha256,
+      byteSize: input.audio.byteSize,
+      contentType: input.audio.contentType,
+      contentDigest: input.contentDigest,
+    },
+    model: {
+      renderer: 'book-studio-film',
+      width: STUDIO_WIDTH,
+      height: STUDIO_HEIGHT,
+      fps: STUDIO_FPS,
+    },
+    timeGranularity: {
+      unit: 'frame',
+      fps: STUDIO_FPS,
+      width: STUDIO_WIDTH,
+      height: STUDIO_HEIGHT,
+    },
+    authorizationBoundary: {
+      action: 'book_studio_finalize',
+      state: 'active',
+      authorized: input.scope.canWrite,
+      role: input.scope.role,
+    },
+    recipe: {
+      id: 'film-render-v1',
+      paletteOption: input.paletteOption,
+    },
+  })
+}

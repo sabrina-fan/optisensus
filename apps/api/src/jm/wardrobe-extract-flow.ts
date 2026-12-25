@@ -14,6 +14,7 @@ import {
   planFirstSegmentWardrobe,
   validateWardrobeRegion,
   wardrobeCacheKey,
+  wardrobePolicyFingerprint,
   type CropRegion,
   type WardrobePlan,
 } from './reference-policy.js'
@@ -90,15 +91,26 @@ export async function resolveWardrobeCache(
 ): Promise<WardrobeCacheState> {
   const region = regionResult.region
   const cropVersion = cropVersionOf(region)
+  const scope = {
+    workspaceId: context.scope.workspaceId,
+    ownerNamespace: context.scope.ownerNamespace,
+    workbench: context.scope.workbench,
+    projectId: context.scope.projectId,
+  }
+  const policyFingerprint = wardrobePolicyFingerprint({
+    userId: context.userId,
+    scope,
+    source,
+    cropVersion,
+    outputWidth: regionResult.outputWidth,
+    outputHeight: regionResult.outputHeight,
+  })
   const cacheKey = wardrobeCacheKey({
     userId: context.userId,
-    scope: {
-      workspaceId: context.scope.workspaceId,
-      ownerNamespace: context.scope.ownerNamespace,
-      projectId: context.scope.projectId,
-    },
+    scope,
     sourceSha256: source.sha256,
     cropVersion,
+    policyFingerprint,
   })
   const cachedRaw = await deps.store.wardrobeExtractionByCacheKey(cacheKey)
   const cached =

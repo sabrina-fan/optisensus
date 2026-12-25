@@ -7,6 +7,7 @@ import {
   type PlatformWriteGrant,
 } from './asset-preview-write-platform.js'
 import { BookCreationBillingService, type FreeBillingView } from './book-creation-billing.service.js'
+import { requireTranscriptionCapability } from './book-studio-capability.js'
 import {
   generateGatewayText,
   type GatewayTextInput,
@@ -340,6 +341,25 @@ export class BookStudioPlatformService {
       }
       return current.timeline
     } catch (error) {
+      mapPlatformError(error, 'speech')
+    }
+  }
+
+  async transcriptionCapability(caller: BookStudioCaller): Promise<ModelCapabilityView> {
+    try {
+      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
+      const modelCaller: ModelGatewayCaller = {
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+      }
+      const profiles = await client.listCapabilities(
+        modelCaller,
+        { purpose: 'speech.transcribe' },
+        this.trace(),
+      )
+      return requireTranscriptionCapability(profiles)
+    } catch (error) {
+      if (error instanceof BookError) throw error
       mapPlatformError(error, 'speech')
     }
   }
