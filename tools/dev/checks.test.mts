@@ -1,8 +1,18 @@
 import { execFile, type ExecFileOptions } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
 import { playwrightReporter, testReporter } from './test-reporter.mts'
 
@@ -18,6 +28,29 @@ function scratch({ onTestFinished }: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'opti-tools-'))
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   return dir
+}
+
+function placeholderEvidenceLinks(root: string): void {
+  const evidence = join(root, '.scratch/delivery/evidence')
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) {
+        walk(path)
+        continue
+      }
+      if (!entry.name.endsWith('.md')) continue
+      for (const match of readFileSync(path, 'utf8').matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/gu)) {
+        const target = match[1]!
+        if (target.includes('://')) continue
+        const destination = resolve(dirname(path), target)
+        if (!destination.startsWith(evidence) || existsSync(destination)) continue
+        mkdirSync(dirname(destination), { recursive: true })
+        writeFileSync(destination, '')
+      }
+    }
+  }
+  walk(evidence)
 }
 
 test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，独立副本可通过', async (context) => {
@@ -182,9 +215,15 @@ test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async
   ]) {
     cpSync(file, join(cwd, file), {
       recursive: true,
-      filter: (path) => !path.endsWith('.xlsx') && !path.includes('__pycache__'),
+      filter: (path) => {
+        if (path.endsWith('.xlsx') || path.includes('__pycache__')) return false
+        const normalized = path.replaceAll('\\', '/')
+        const evidence = /(?:^|\/)\.scratch\/delivery\/evidence\//u.test(normalized)
+        return !(evidence && !normalized.endsWith('.md') && normalized.split('/').at(-1)?.includes('.'))
+      },
     })
   }
+  placeholderEvidenceLinks(cwd)
   const ticket = '.scratch/delivery/issues/BASE-006.md'
   const doc = join(cwd, ticket)
   const valid = readFileSync(doc, 'utf8') + '\n补充验收说明。\n'
