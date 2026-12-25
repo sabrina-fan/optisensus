@@ -212,6 +212,7 @@ async function generateClips(): Promise<ClipBundle> {
 
 type StudioResources = {
   clips?: ClipBundle
+  additionalClips?: readonly SyntheticClip[]
   platform?: FrameStudioPlatform
   container?: TestPostgres
   api?: RunningProcess
@@ -244,12 +245,13 @@ async function startPlatformAndDatabase(
 ): Promise<{ space: TestSpace; platform: FrameStudioPlatform }> {
   const clipA = clips.clipA
   const clipB = clips.clipB
+  const additionalClips = res.additionalClips ?? []
   const platform = await startFrameStudioPlatform({
     partSizeBytes: 16_384,
     resolveUploadSource: (info) => {
       if (info.sha256 === clipA.sha256) return clipA.path
       if (info.sha256 === clipB.sha256) return clipB.path
-      return undefined
+      return additionalClips.find((clip) => clip.sha256 === info.sha256)?.path
     },
   })
   res.platform = platform
@@ -302,6 +304,7 @@ async function stopStudioResources(res: StudioResources): Promise<void> {
   await res.web?.stop().catch(() => undefined)
   await res.api?.stop().catch(() => undefined)
   await res.platform?.close().catch(() => undefined)
+  for (const clip of res.additionalClips ?? []) await clip.cleanup().catch(() => undefined)
   await res.clips?.clipB.cleanup().catch(() => undefined)
   await res.clips?.clipA.cleanup().catch(() => undefined)
   await res.container?.stop().catch(() => undefined)
@@ -338,9 +341,15 @@ function createServices(ready: StudioReady): FrameStudioWebServices {
   }
 }
 
-export async function startFrameStudioWebServices(): Promise<FrameStudioWebServices> {
+export type FrameStudioWebServicesOptions = {
+  readonly additionalClips?: readonly SyntheticClip[]
+}
+
+export async function startFrameStudioWebServices(
+  options: FrameStudioWebServicesOptions = {},
+): Promise<FrameStudioWebServices> {
   await mkdir(screenshotDir, { recursive: true })
-  const res: StudioResources = {}
+  const res: StudioResources = { additionalClips: options.additionalClips ?? [] }
   try {
     const clips = await generateClips()
     res.clips = clips

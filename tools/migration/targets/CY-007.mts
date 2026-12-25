@@ -15,6 +15,58 @@ import type {
   EditAnnotationRecord,
   RevisionRecipeSnapshot,
 } from '../../../apps/api/src/edit-revision/types.ts'
+import { parseFrameAttachments } from '../../../apps/api/src/frame-attachments.ts'
+import { displayOf } from '../../../apps/api/src/frame-readiness.ts'
+import {
+  savedSecondsOfPoint,
+  secondsToPoint,
+  type StudioProbeTiming,
+} from '../../../apps/web/lib/frame-studio-rational.ts'
+import { resolveProbePoint } from '../../../apps/web/lib/frame-studio-frame-table.ts'
+
+function runFramePointMapCase(input: Record<string, unknown>): unknown {
+  const probe = input.probe as StudioProbeTiming
+  const requests = input.requests as string[]
+  return requests.map((seconds) => {
+    const point = secondsToPoint(seconds, probe)
+    if (!point.ok) return { seconds, ok: false, code: point.code }
+    const resolved = resolveProbePoint(probe, point.point)
+    if (!resolved.ok) return { seconds, ok: false, code: resolved.code }
+    return {
+      seconds,
+      ok: true,
+      frameIndex: resolved.frameIndex,
+      frameStartPts: resolved.frameStartPts,
+      frameEndPts: resolved.frameEndPts,
+      savedSeconds: savedSecondsOfPoint(point.point),
+    }
+  })
+}
+
+function runFrameDisplaysCase(input: Record<string, unknown>): unknown {
+  const probes = input.probes as { width: number; height: number; rotation: 0 | 90 | 180 | 270 }[]
+  return probes.map((probe) => displayOf(probe))
+}
+
+function runFrameAttachmentValidateCase(input: Record<string, unknown>): unknown {
+  const result = parseFrameAttachments(
+    input.attachments,
+    input.context as unknown as Parameters<typeof parseFrameAttachments>[1],
+  )
+  if (!result.ok) return result
+  return {
+    ok: true,
+    attachments: result.attachments.map((item) => ({
+      sequence: item.sequence,
+      savedSeconds: item.savedSeconds,
+      marker: item.marker,
+      label: item.label,
+      width: item.width,
+      height: item.height,
+      contentType: item.contentType,
+    })),
+  }
+}
 
 function runAnnotationRemoveCase(input: Record<string, unknown>): unknown {
   const attachments = prepareAnnotationAttachments(
@@ -61,6 +113,9 @@ function runAnnotationBindCase(input: Record<string, unknown>): unknown {
 
 function runCase(input: Record<string, unknown>): unknown {
   const kind = input.kind
+  if (kind === 'frame_point_map') return runFramePointMapCase(input)
+  if (kind === 'frame_displays') return runFrameDisplaysCase(input)
+  if (kind === 'frame_attachment_validate') return runFrameAttachmentValidateCase(input)
   if (kind === 'annotation_bind') return runAnnotationBindCase(input)
   if (kind === 'annotation_conflict') {
     return checkAnnotationVersionConflict({

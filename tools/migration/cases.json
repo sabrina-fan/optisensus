@@ -295,6 +295,290 @@
   ],
   "CY-007": [
     {
+      "scope": "frame",
+      "name": "24fps 边界 41.66/41.67ms 精确映射与不可表示时间拒绝",
+      "input": {
+        "kind": "frame_point_map",
+        "probe": {
+          "firstPts": 0,
+          "durationPts": 300000,
+          "timeBaseNumerator": 1,
+          "timeBaseDenominator": 300000,
+          "frameRateNumerator": 24,
+          "frameRateDenominator": 1,
+          "endConfirmed": true
+        },
+        "requests": [
+          "0.04166",
+          "0.04167",
+          "0.000001"
+        ]
+      },
+      "expected": {
+        "value": [
+          {
+            "seconds": "0.04166",
+            "ok": true,
+            "frameIndex": 0,
+            "frameStartPts": 0,
+            "frameEndPts": 12500,
+            "savedSeconds": "0.042"
+          },
+          {
+            "seconds": "0.04167",
+            "ok": true,
+            "frameIndex": 1,
+            "frameStartPts": 12500,
+            "frameEndPts": 25000,
+            "savedSeconds": "0.042"
+          },
+          {
+            "seconds": "0.000001",
+            "ok": false,
+            "code": "TIME_NOT_REPRESENTABLE"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "frame",
+      "name": "非零起点首帧前后与尾帧越界不吸附猜帧",
+      "input": {
+        "kind": "frame_point_map",
+        "probe": {
+          "firstPts": 500,
+          "durationPts": 2000,
+          "timeBaseNumerator": 1,
+          "timeBaseDenominator": 1000,
+          "frameRateNumerator": 25,
+          "frameRateDenominator": 1,
+          "endConfirmed": true
+        },
+        "requests": [
+          "0.500",
+          "0.539",
+          "0.540",
+          "1.250",
+          "2.499",
+          "2.500",
+          "0.499"
+        ]
+      },
+      "expected": {
+        "value": [
+          {
+            "seconds": "0.500",
+            "ok": true,
+            "frameIndex": 0,
+            "frameStartPts": 500,
+            "frameEndPts": 540,
+            "savedSeconds": "0.500"
+          },
+          {
+            "seconds": "0.539",
+            "ok": true,
+            "frameIndex": 0,
+            "frameStartPts": 500,
+            "frameEndPts": 540,
+            "savedSeconds": "0.539"
+          },
+          {
+            "seconds": "0.540",
+            "ok": true,
+            "frameIndex": 1,
+            "frameStartPts": 540,
+            "frameEndPts": 580,
+            "savedSeconds": "0.540"
+          },
+          {
+            "seconds": "1.250",
+            "ok": true,
+            "frameIndex": 18,
+            "frameStartPts": 1220,
+            "frameEndPts": 1260,
+            "savedSeconds": "1.250"
+          },
+          {
+            "seconds": "2.499",
+            "ok": true,
+            "frameIndex": 49,
+            "frameStartPts": 2460,
+            "frameEndPts": 2500,
+            "savedSeconds": "2.499"
+          },
+          {
+            "seconds": "2.500",
+            "ok": false,
+            "code": "POINT_OUT_OF_FRAME"
+          },
+          {
+            "seconds": "0.499",
+            "ok": false,
+            "code": "POINT_OUT_OF_FRAME"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "frame",
+      "name": "旋转调换展示方向且 JPEG 长边最多 1280 不放大",
+      "input": {
+        "kind": "frame_displays",
+        "probes": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "rotation": 90
+          },
+          {
+            "width": 1080,
+            "height": 1920,
+            "rotation": 270
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "rotation": 0
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "rotation": 180
+          }
+        ]
+      },
+      "expected": {
+        "value": [
+          {
+            "displayWidth": 1080,
+            "displayHeight": 1920,
+            "rotation": 90,
+            "screenshotWidth": 720,
+            "screenshotHeight": 1280
+          },
+          {
+            "displayWidth": 1920,
+            "displayHeight": 1080,
+            "rotation": 270,
+            "screenshotWidth": 1280,
+            "screenshotHeight": 720
+          },
+          {
+            "displayWidth": 640,
+            "displayHeight": 360,
+            "rotation": 0,
+            "screenshotWidth": 640,
+            "screenshotHeight": 360
+          },
+          {
+            "displayWidth": 1920,
+            "displayHeight": 1080,
+            "rotation": 180,
+            "screenshotWidth": 1280,
+            "screenshotHeight": 720
+          }
+        ]
+      }
+    },
+    {
+      "scope": "frame",
+      "name": "静态图与当前帧附件序号标记标签和尺寸校验",
+      "input": {
+        "kind": "frame_attachment_validate",
+        "context": {
+          "versionId": "video-v1",
+          "fileName": "clip.mp4",
+          "requestPoint": {
+            "pts": 12498,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 300000
+          },
+          "sourceWidth": 1920,
+          "sourceHeight": 1080
+        },
+        "attachments": [
+          {
+            "sequence": 1,
+            "seconds": "0.04166",
+            "versionId": "video-v1",
+            "contentType": "image/png",
+            "byteSize": 5000,
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "sequence": 2,
+            "seconds": "0.04166",
+            "versionId": "video-v1",
+            "contentType": "image/jpeg",
+            "byteSize": 1200,
+            "width": 1280,
+            "height": 720
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "ok": true,
+          "attachments": [
+            {
+              "sequence": 1,
+              "savedSeconds": "0.042",
+              "marker": "[cy-frame seq=1 seconds=0.042 version=video-v1]",
+              "label": "0.04s · clip.mp4",
+              "width": 1920,
+              "height": 1080,
+              "contentType": "image/png"
+            },
+            {
+              "sequence": 2,
+              "savedSeconds": "0.042",
+              "marker": "[cy-frame seq=2 seconds=0.042 version=video-v1]",
+              "label": "0.04s · clip.mp4",
+              "width": 1280,
+              "height": 720,
+              "contentType": "image/jpeg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scope": "frame",
+      "name": "当前帧截图尺寸不符合长边 1280 规格时拒绝",
+      "input": {
+        "kind": "frame_attachment_validate",
+        "context": {
+          "versionId": "video-v1",
+          "fileName": "clip.mp4",
+          "requestPoint": {
+            "pts": 12498,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 300000
+          },
+          "sourceWidth": 1920,
+          "sourceHeight": 1080
+        },
+        "attachments": [
+          {
+            "sequence": 1,
+            "seconds": "0.04166",
+            "versionId": "video-v1",
+            "contentType": "image/jpeg",
+            "byteSize": 1200,
+            "width": 1920,
+            "height": 1080
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "ok": false,
+          "code": "SCREENSHOT_DIMENSIONS_INVALID"
+        }
+      }
+    },
+    {
       "scope": "annotation",
       "name": "批注绑定历史帧与版本标记",
       "input": {

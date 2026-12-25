@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "platform": "win32",
+  "browserVersion": "161.0.8219.4",
+  "url": "http://127.0.0.1:58963",
+  "checks": [
+    {
+      "name": "login",
+      "detail": ""
+    },
+    {
+      "name": "history-list",
+      "detail": "3 jobs"
+    },
+    {
+      "name": "rotated-reopen",
+      "detail": "720x1280 marker=[cy-frame seq=1 seconds=0.042 version=av_1d23cb6c-66d7-410c-877c-3234f636ee08] pixel=254,0,0,255"
+    },
+    {
+      "name": "nonzero-reopen",
+      "detail": "1280x720 pts=237500 marker=[cy-frame seq=1 seconds=0.792 version=av_3f45953b-b77f-40d3-9c30-48cea548daaa] pixel=0,255,0,255"
+    },
+    {
+      "name": "failed-reopen",
+      "detail": "DIGEST_MISMATCH + reservations released"
+    },
+    {
+      "name": "existing-assets-recheck",
+      "detail": "rotated+nonzero registered versions"
+    }
+  ],
+  "external": [],
+  "screenshotPath": "C:/Users/m1594/AppData/Local/Temp/qa-frame-windows-reopen.png",
+  "screenshotSha256": "31df344c75eb1e2c33212a97a6ac3af58b178e87726b27c3961d83ec1b34cf80"
+}
