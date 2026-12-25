@@ -128,6 +128,7 @@ export type Mp003Simulator = {
   fail(executionId: string, code: string, retryable?: boolean): void
   cancel(executionId: string): void
   setUsageTotals(executionId: string, totals: readonly SimulatorUsageTotal[]): void
+  setUsageDetailDelay(milliseconds: number): void
   setReverseEvents(reverse: boolean): void
   resetRequests(): void
   close(): Promise<void>

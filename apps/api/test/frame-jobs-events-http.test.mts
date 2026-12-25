@@ -4,6 +4,7 @@ import {
   createFrameJob,
   frameBody,
   frameEvents,
+  getFrameJob,
   jobOf,
   jobOfBody,
   listFrameEvents,
@@ -12,6 +13,7 @@ import {
   type SseEvent,
 } from './support/frame-jobs-http.mts'
 import { startTaskHarness, type TaskHarness, type TaskScenario } from './support/tasks-http-harness.mts'
+import { usageClient } from './support/usage-http-harness.mts'
 
 let h: TaskHarness
 
@@ -151,4 +153,43 @@ test('终态后延迟乱序事件不回退，终端结束帧按游标只发 end'
   const onlyEnd = await replayTerminal.next()
   await replayTerminal.close()
   assert.equal(onlyEnd.event, 'end')
+})
+
+test('SSE 等待成功任务的预算终态，避免页面在实测结算写入前收到 end', async () => {
+  const sc = await h.scenario('cy')
+  const usage = usageClient(h)
+  await usage.configure(sc, {
+    model: 'frame-model-stream-settle',
+    taskKind: 'clip_frame',
+    limits: { fee: 10_000, duration: 10_000 },
+    terms: { feeEstimate: 300, durationEstimate: 1000 },
+  })
+  const created = jobOfBody(await createFrameJob(h, sc, frameBody('sse-budget-settle')), 201).job
+  assert.equal(created.reconciliation.settlement, 'reserved')
+  const accepted = jobOf(await reconcileFrameJob(h, sc, created.jobId), 200)
+  const executionId = accepted.executionId
+  assert.ok(executionId)
+  const reader = await openFrameSse(h, sc, created.jobId)
+  h.simulator.setUsageDetailDelay(600)
+  h.simulator.complete(executionId)
+  const completion = reconcileFrameJob(h, sc, created.jobId)
+  let terminalVisible = false
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const current = jobOf(await getFrameJob(h, sc, created.jobId), 200)
+    if (current.status === 'succeeded') {
+      terminalVisible = true
+      break
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 15))
+  }
+  assert.ok(terminalVisible, '业务终态应在实测用量返回前可见')
+  const beforeSettlement = await frameEvents(h, sc, created.jobId)
+  assert.ok(beforeSettlement.some((event) => event.type === 'task.terminal'))
+  assert.ok(!beforeSettlement.some((event) => event.type === 'task.budget_settled'))
+  const replay = await readUntilEnd(reader)
+  await reader.close()
+  assert.equal((await completion).status, 200)
+  const replayTypes = replay.tasks.map((event) => eventData(event).type)
+  assert.ok(replayTypes.includes('task.budget_settled'), 'SSE 应补发结算事件后再结束')
+  assert.equal(replayTypes.at(-1), 'task.budget_settled')
 })

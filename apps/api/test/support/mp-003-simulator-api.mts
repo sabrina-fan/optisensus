@@ -129,6 +129,9 @@ function stateControls(state: SimulatorState) {
       if (execution === undefined) return
       execution.usageTotals = totals.map((entry) => ({ ...entry }))
     },
+    setUsageDetailDelay: (milliseconds: number) => {
+      state.usageDetailDelayMs = Math.max(0, Math.floor(milliseconds))
+    },
     setReverseEvents: (reverse: boolean) => {
       state.reverseEvents = reverse
     },

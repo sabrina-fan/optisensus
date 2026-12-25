@@ -162,7 +162,7 @@ export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
     return
   }
   ctx.state.log('GET', ctx.path, 200, undefined, ctx.request)
-  sendJson(ctx.response, 200, {
+  const body = {
     usageId,
     executionId: execution.executionId,
     assetVersionId: execution.assetVersionId,
@@ -170,7 +170,12 @@ export function handleUsageDetail(ctx: SimulatorHttp, usageId: string): void {
     quantity: execution.usageState === 'settled' ? 1 : 0,
     receipts: [],
     totals: execution.usageTotals,
-  })
+  }
+  if (ctx.state.usageDetailDelayMs > 0) {
+    setTimeout(() => sendJson(ctx.response, 200, body), ctx.state.usageDetailDelayMs)
+    return
+  }
+  sendJson(ctx.response, 200, body)
 }
 
 function respondGetFault(ctx: SimulatorHttp): boolean {

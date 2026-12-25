@@ -12,9 +12,23 @@ const RESTING_STATUSES = new Set([
   'awaiting_approval',
   'rate_limited',
 ])
+const BUDGET_TERMINAL_EVENTS = new Set([
+  'task.budget_settled',
+  'task.budget_review_required',
+  'task.budget_released',
+])
 
-function streamShouldEnd(task: TaskRecord): boolean {
-  return isTerminalTaskStatus(task.status) || RESTING_STATUSES.has(task.status)
+async function successBudgetResolved(plan: FrameJobStreamPlan, task: TaskRecord): Promise<boolean> {
+  if (task.status !== 'succeeded') return true
+  const reservations = await plan.store.listReservations(plan.taskId)
+  if (reservations.length === 0) return true
+  const events = await plan.store.listEvents(plan.runtime.scope, plan.taskId, 0)
+  return events.some((event) => BUDGET_TERMINAL_EVENTS.has(event.type))
+}
+
+async function streamShouldEnd(plan: FrameJobStreamPlan, task: TaskRecord): Promise<boolean> {
+  if (!isTerminalTaskStatus(task.status) && !RESTING_STATUSES.has(task.status)) return false
+  return successBudgetResolved(plan, task)
 }
 
 function writeChunk(reply: FastifyReply, chunk: string): boolean {
@@ -77,7 +91,7 @@ async function streamEvents(
     if (!chunk.sent) return
     const task = await plan.store.findTask(plan.runtime.scope, plan.taskId)
     if (task === null) break
-    if (streamShouldEnd(task)) {
+    if (await streamShouldEnd(plan, task)) {
       if (!(await plan.stillAuthorized())) return
       writeTerminalEnd(reply, task, last)
       return

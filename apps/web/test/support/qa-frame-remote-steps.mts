@@ -4,7 +4,11 @@ import { writeFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { attachCurrent, locate, waitForJobTerminal } from './qa-frame-reopen-ui.mts'
 import { screenshot } from './qa-frame-reopen-evidence.mts'
-import { collectRemoteReconciliation, writeRemoteJson } from './qa-frame-remote-evidence.mts'
+import {
+  assertReleasedReconciliation,
+  collectRemoteReconciliation,
+  writeRemoteJson,
+} from './qa-frame-remote-evidence.mts'
 import { REMOTE_PLATFORM_BASE_URL } from './qa-frame-remote-identity.mts'
 import { startQaFrameWindowsForward, type QaFrameRemoteServices } from './qa-frame-remote-services.mts'
 
@@ -53,6 +57,7 @@ export async function runWrongDigestStep(
     await expect(page.getByTestId('studio-preview-issue')).toBeDisabled()
     await screenshot(page, evidenceDir, 'remote-mac-08-wrong-digest-failed.png')
     const reconciliation = await collectRemoteReconciliation(services, projectId, failedJobId)
+    assertReleasedReconciliation(reconciliation, '错摘要失败单')
     jobsOf(report).wrongDigest = {
       ...reconciliation,
       tamper: {

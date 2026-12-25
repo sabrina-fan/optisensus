@@ -23,6 +23,7 @@ export type SimulatorState = {
   readonly allowLoopbackHttpGrants: boolean
   probeOverride?: SimulatorProbeOverride
   eventSeq: number
+  usageDetailDelayMs: number
   reverseEvents: boolean
   appendEvent(execution: SimulatedExecution, type: string, payload: Row, attemptId?: string | null): void
   log(method: string, path: string, status: number | 'dropped', body: unknown, request: IncomingMessage): void
@@ -50,6 +51,7 @@ export function createSimulatorState(options: Mp003SimulatorOptions = {}): Simul
     frameFixtures: new Map(),
     allowLoopbackHttpGrants: options.allowLoopbackHttpGrants === true,
     eventSeq: 0,
+    usageDetailDelayMs: 0,
     reverseEvents: false,
     appendEvent(execution, type, payload, attemptId = null) {
       state.eventSeq += 1

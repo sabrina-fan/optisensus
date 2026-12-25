@@ -15,6 +15,82 @@ function eventsOf(value: unknown): Json[] {
   return Array.isArray(record.events) ? (record.events as Json[]) : []
 }
 
+function eventsFromReconciliation(reconciliation: Json): Json[] {
+  return eventsOf(reconciliation.events)
+}
+
+function reservationsFromReconciliation(reconciliation: Json): Json[] {
+  const usage = recordOf(reconciliation.usageSummary)
+  return Array.isArray(usage.reservations) ? (usage.reservations as Json[]) : []
+}
+
+function usageDetailFromReconciliation(reconciliation: Json): Json {
+  const platform = recordOf(reconciliation.platform)
+  return recordOf(recordOf(platform.usage).body)
+}
+
+export function assertMeasuredSettlement(reconciliation: Json, label: string): void {
+  const usage = recordOf(reconciliation.usageSummary)
+  const totals = recordOf(usage.totals)
+  assert.equal(totals.reservedAmount, 0, `${label} 不应残留预留`)
+  assert.ok(Number(totals.settledAmount) > 0, `${label} 应结算实测用量`)
+  const reservations = reservationsFromReconciliation(reconciliation)
+  assert.equal(reservations.length, 2, `${label} 应有两笔业务预留`)
+  assert.ok(
+    reservations.every((reservation) => reservation.status === 'settled'),
+    `${label} 两笔业务预留都应结算`,
+  )
+  const events = eventsFromReconciliation(reconciliation)
+  assert.ok(
+    events.some((event) => event.type === 'task.budget_settled'),
+    `${label} 应写入 task.budget_settled`,
+  )
+  assert.ok(
+    !events.some((event) => event.type === 'task.budget_review_required'),
+    `${label} 不应进入人工核对`,
+  )
+  const usageDetail = usageDetailFromReconciliation(reconciliation)
+  const receipts = Array.isArray(usageDetail.receipts) ? (usageDetail.receipts as Json[]) : []
+  assert.ok(receipts.length > 0, `${label} 平台应返回实测回执`)
+  const meters = receipts.flatMap((receipt) =>
+    Array.isArray(receipt.meters) ? (receipt.meters as Json[]) : [],
+  )
+  assert.ok(
+    meters.some(
+      (meter) => meter.unit === 'compute_ms' && meter.source === 'measured' && Number(meter.quantity) > 0,
+    ),
+    `${label} 应记录正数 compute_ms 实测量`,
+  )
+  assert.ok(
+    meters.some((meter) => meter.unit === 'provider_fee_micros' && meter.source === 'measured'),
+    `${label} 应记录 provider_fee_micros 实测量`,
+  )
+  const job = recordOf(recordOf(reconciliation.job).job)
+  assert.equal(recordOf(job.reconciliation).settlement, 'settled', `${label} 对账应为已结算`)
+}
+
+export function assertReleasedReconciliation(reconciliation: Json, label: string): void {
+  const reservations = reservationsFromReconciliation(reconciliation)
+  assert.equal(reservations.length, 2, `${label} 应有两笔业务预留`)
+  assert.ok(
+    reservations.every(
+      (reservation) => reservation.status === 'released' && Number(reservation.settledAmount) === 0,
+    ),
+    `${label} 两笔业务预留都应释放且零结算`,
+  )
+  const events = eventsFromReconciliation(reconciliation)
+  assert.ok(
+    events.some((event) => event.type === 'task.budget_released'),
+    `${label} 应写入 task.budget_released`,
+  )
+  assert.ok(
+    !events.some((event) => event.type === 'task.budget_settled'),
+    `${label} 不应写入 task.budget_settled`,
+  )
+  const job = recordOf(recordOf(reconciliation.job).job)
+  assert.equal(recordOf(job.reconciliation).settlement, 'released', `${label} 对账应为已释放`)
+}
+
 function attemptIdsOf(events: readonly Json[]): string[] {
   const ids = new Set<string>()
   for (const event of events) {

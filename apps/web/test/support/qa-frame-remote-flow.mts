@@ -15,6 +15,7 @@ import {
 } from './qa-frame-reopen-ui.mts'
 import { screenshot } from './qa-frame-reopen-evidence.mts'
 import {
+  assertMeasuredSettlement,
   collectRemoteBackendSummary,
   collectRemoteReconciliation,
   writeRemoteJson,
@@ -88,6 +89,24 @@ async function verifyRotatedOutput(page: Page, versionId: string, marker: string
   return outputVersionId
 }
 
+async function waitForMeasuredSettlement(page: Page): Promise<void> {
+  const reservations = page.locator('[data-testid="studio-reservation"]')
+  await expect(reservations).toHaveCount(2, { timeout: 15_000 })
+  await expect
+    .poll(async () =>
+      reservations.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-status'))),
+    )
+    .toEqual(['settled', 'settled'])
+  await expect
+    .poll(async () =>
+      reservations.evaluateAll((nodes) =>
+        nodes.map((node) => /^\d+$/u.test(node.getAttribute('data-measured') ?? '')),
+      ),
+    )
+    .toEqual([true, true])
+  await expect(page.locator('[data-testid="studio-event"][data-type="task.budget_settled"]')).toHaveCount(1)
+}
+
 async function runRotatedStep(
   page: Page,
   services: QaFrameRemoteServices,
@@ -114,9 +133,12 @@ async function runRotatedStep(
     color: 'red',
   })
   const jobId = await waitForJobTerminal(page, '', 'succeeded')
+  await waitForMeasuredSettlement(page)
   const outputVersionId = await verifyRotatedOutput(page, versionId, marker)
   await screenshot(page, evidenceDir, 'remote-mac-02-rotated-job.png')
-  jobsOf(report).rotated = await collectRemoteReconciliation(services, projectId, jobId)
+  const reconciliation = await collectRemoteReconciliation(services, projectId, jobId)
+  assertMeasuredSettlement(reconciliation, '旋转 90° 成功单')
+  jobsOf(report).rotated = reconciliation
   await writeRemoteJson(evidenceDir, 'reconciliation-remote.json', report)
   return { jobId, versionId, outputVersionId, marker }
 }
@@ -180,10 +202,13 @@ async function runNonzeroStep(input: NonzeroInput): Promise<JobRef> {
   })
   await screenshot(page, evidenceDir, 'remote-mac-04-nonzero-boundary.png')
   const jobId = await waitForJobTerminal(page, rotated.jobId, 'succeeded')
+  await waitForMeasuredSettlement(page)
   const outputVersionId = await verifyNonzeroOutput(page, versionId, marker)
   assert.notEqual(outputVersionId, rotated.outputVersionId)
   await screenshot(page, evidenceDir, 'remote-mac-05-nonzero-job.png')
-  jobsOf(report).nonzero = await collectRemoteReconciliation(services, projectId, jobId)
+  const reconciliation = await collectRemoteReconciliation(services, projectId, jobId)
+  assertMeasuredSettlement(reconciliation, '非零首 PTS 成功单')
+  jobsOf(report).nonzero = reconciliation
   await writeRemoteJson(evidenceDir, 'reconciliation-remote.json', report)
   return { jobId, versionId, outputVersionId, marker }
 }
