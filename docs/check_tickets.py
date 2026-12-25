@@ -246,7 +246,7 @@ def schedule(
     order: list[str],
 ) -> str:
     reviews = [k for k in order if k.startswith("QA-")]
-    scope = []
+    scope: list[str] = []
     if pending:
         scope.append(f"{len(pending)} 项待确认")
     if rejected:
