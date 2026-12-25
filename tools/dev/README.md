@@ -25,7 +25,7 @@ pnpm verify
 | `pnpm test` | 并行运行契约与 React 测试、媒体验证及 Python 测试。契约组先生成并编译类型。 |
 | `pnpm test:python` | pytest 串行运行，适合当前小规模用例。 |
 | `pnpm test:python:parallel` | pytest-xdist 使用两个进程。新增测试应隔离临时目录和外部资源。 |
-| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。 |
+| `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。成功时只显示摘要与日志路径，失败保留尾部诊断；完整日志见 `.cache/verify/<ID>/run.log`。 |
 | `pnpm audit:all` | 并行联网审计 Node 与 Python 的生产及开发依赖。pip-audit 使用 uv 按锁文件创建的独立环境。发现漏洞或任一审计未完成都会失败。 |
 | `pnpm e2e` | 重新生成迁移报告并执行离线浏览器场景，包含回放和机制自测。 |
 | `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务、表访问隔离和 Redis 队列检查，不使用业务数据库。 |
@@ -215,6 +215,8 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 ## 统一验证
 
 `pnpm verify` 仍运行原工程检查。用 `pnpm verify --help` 查所有命令与副作用。原有脚本可单独运行。示例均在仓库根目录执行。
+
+长输出默认在非交互终端精简：Node 测试入口（API、Web、数据库、扩展、存储驱动、媒体与迁移自测）和 Playwright 使用 `dot`。`OPTISENSUS_TEST_REPORTER=spec` 恢复逐条列表，CI 与交互终端保持完整列表；`pnpm verify --verbose` 显示本轮完整日志。
 
 ```sh
 pnpm verify quick

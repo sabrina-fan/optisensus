@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test --test-concurrency=1 --test-timeout=30000 test/*.test.mts"
+    "test": "node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=30000 test/*.test.mts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

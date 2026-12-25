@@ -131,11 +131,33 @@ const fitness = deep || mode === '--fitness'
 const suites = ['architecture', 'cycles', 'governance', 'ownership', 'patterns', 'review'].map(
   (name) => 'tools/dev/' + name + '.test.mts',
 )
+function commandOutput(error: unknown): string {
+  if (!error || typeof error !== 'object') return ''
+  const output = error as Record<string, unknown>
+  return ['stdout', 'stderr']
+    .map((key) => output[key])
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trimEnd())
+    .filter(Boolean)
+    .join('\n')
+}
 async function testRules() {
-  const result = await execute(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...suites], {
-    timeout: 60000,
-  })
-  console.log(result.stdout)
+  try {
+    const result = await execute(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...suites], {
+      timeout: 60000,
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    if (process.env.ARCH_VERBOSE === '1' || process.stdout.isTTY) {
+      console.log(result.stdout.trimEnd())
+    } else {
+      const passed = result.stdout.match(/\bTests\s+(\d+)\s+passed\s+\(\d+\)/u)?.[1]
+      console.log(passed ? `架构测试 ${passed} 项通过` : `架构测试 ${suites.length} 个套件通过`)
+    }
+  } catch (error) {
+    const output = commandOutput(error)
+    if (output) console.error(output)
+    throw error
+  }
 }
 const pending = Promise.all([
   diagnostics(),

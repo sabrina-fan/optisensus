@@ -4,6 +4,7 @@ import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
+import { playwrightReporter, testReporter } from './test-reporter.mts'
 
 function invoke(command: string, args: string[], opts: ExecFileOptions) {
   return new Promise<{ status: number; stdout: string; stderr: string }>((resolve, reject) => {
@@ -168,7 +169,7 @@ test
 
 test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async (context) => {
   const cwd = scratch(context)
-  const git = (...args: string[]) => invoke('git', args, { cwd, timeout: 4000 })
+  const git = (...args: string[]) => invoke('git', args, { cwd, timeout: 10000 })
   await git('init', '-q')
   for (const file of [
     '.scratch/delivery',
@@ -205,8 +206,48 @@ test('纯文档提交只看暂存版本，不能被未暂存修正掩盖', async
   await git('add', ticket)
   writeFileSync(doc, valid)
   const check = () =>
-    invoke(process.execPath, [resolve('tools/dev/quality.mts'), 'staged'], { cwd, timeout: 5000 })
+    invoke(process.execPath, [resolve('tools/dev/quality.mts'), 'staged'], { cwd, timeout: 10000 })
   expect((await check()).stderr).toContain('失效链接 BASE-006.md')
   await git('add', ticket)
   expect((await check()).status).toBe(0)
+})
+
+test.concurrent('测试启动器在精简模式只打点，失败仍显示具体用例，显式参数可恢复逐条列表', async (context) => {
+  const dir = scratch(context)
+  writeFileSync(join(dir, 'pass.test.mjs'), "import test from 'node:test'; test('visible pass', () => {});\n")
+  writeFileSync(
+    join(dir, 'fail.test.mjs'),
+    "import test from 'node:test'; import assert from 'node:assert/strict'; test('visible failure', () => assert.equal(1, 2));\n",
+  )
+  const run = (file: string, reporter: 'dot' | 'spec') =>
+    invoke(process.execPath, [resolve('tools/dev/node-test.mts'), file], {
+      cwd: dir,
+      env: { ...process.env, CI: '', OPTISENSUS_TEST_REPORTER: reporter },
+      encoding: 'utf8',
+      timeout: 5000,
+    })
+  const compact = await run('pass.test.mjs', 'dot')
+  expect(compact.status).toBe(0)
+  expect(compact.stdout).toContain('.')
+  expect(compact.stdout).not.toContain('visible pass')
+  const verbose = await run('pass.test.mjs', 'spec')
+  expect(verbose.status).toBe(0)
+  expect(verbose.stdout).toContain('visible pass')
+  const failed = await run('fail.test.mjs', 'dot')
+  expect(failed.status).toBe(1)
+  expect(failed.stdout + failed.stderr).toContain('visible failure')
+})
+
+test('测试 reporter 默认精简，CI、交互终端和显式配置保持完整列表', () => {
+  expect(testReporter({}, false)).toBe('dot')
+  expect(testReporter({}, true)).toBe('spec')
+  expect(testReporter({ CI: 'true' }, false)).toBe('spec')
+  expect(testReporter({ CI: '1' }, false)).toBe('spec')
+  expect(testReporter({ CI: 'false' }, false)).toBe('dot')
+  expect(testReporter({ CI: 'true', OPTISENSUS_TEST_REPORTER: 'dot' }, false)).toBe('dot')
+  expect(playwrightReporter({}, false)).toBe('dot')
+  expect(playwrightReporter({}, true)).toBe('list')
+  expect(playwrightReporter({ CI: 'true' }, false)).toBe('list')
+  expect(playwrightReporter({ CI: 'true', OPTISENSUS_TEST_REPORTER: 'dot' }, false)).toBe('dot')
+  expect(playwrightReporter({ OPTISENSUS_TEST_REPORTER: 'spec' }, false)).toBe('list')
 })

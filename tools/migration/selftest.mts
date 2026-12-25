@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
+import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { base } from './contracts.mts'
 function start() {
   return promisify(execFile)(
     process.execPath,
     [
-      '--test',
+      resolve(base, '../dev/node-test.mts'),
       '--test-concurrency=3',
       '--test-timeout=20000',
       `${base}/contracts.test.mts`,

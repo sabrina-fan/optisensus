@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { playwrightReporter } from '../dev/test-reporter.mts'
 
 export default defineConfig({
   testDir: '.',
@@ -8,7 +9,7 @@ export default defineConfig({
   workers: 2,
   fullyParallel: true,
   retries: 0,
-  reporter: 'list',
+  reporter: playwrightReporter(),
   outputDir: '../../.cache/migration/browser',
   use: {
     browserName: 'chromium',

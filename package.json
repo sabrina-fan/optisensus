@@ -25,7 +25,7 @@
     "test:containers": "node tools/dev/containers.mts",
     "typecheck": "tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
     "preview": "node devices/media/preview.mts",
-    "test:media": "node --test --test-timeout=60000 devices/media/preview.test.mts",
+    "test:media": "node tools/dev/node-test.mts --test-timeout=60000 devices/media/preview.test.mts",
     "migration:plan": "node tools/migration/run.mts plan",
     "migration:verify": "node tools/migration/run.mts verify",
     "migration:gate": "node tools/migration/run.mts gate",

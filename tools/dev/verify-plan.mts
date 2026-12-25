@@ -47,12 +47,12 @@ export const codes = {
 }
 export const help = {
   usage:
-    'pnpm verify [命令] [参数] [--dry-run] [--json]，预演只读计划，不运行检查或写入证据。执行记录见 .cache/verify/。机器调用用 pnpm --silent verify 命令 --json',
+    'pnpm verify [命令] [参数] [--dry-run] [--json] [--verbose]，预演只读计划，不运行检查或写入证据。执行记录见 .cache/verify/。机器调用用 pnpm --silent verify 命令 --json',
   commands,
   codes,
 }
 export function plan(args: string[]) {
-  const positional = args.filter((a) => !['--dry-run', '--json'].includes(a))
+  const positional = args.filter((a) => !['--dry-run', '--json', '--verbose'].includes(a))
   const [key = 'full', value = '', ...extra] = positional
   const name = key === '--help' || key === '-h' ? 'list' : key
   assert(Object.hasOwn(commands, name) && !extra.length, '未知命令或多余参数，见 pnpm verify --help')

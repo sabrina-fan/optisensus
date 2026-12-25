@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { playwrightReporter } from '../../tools/dev/test-reporter.mts'
 
 export default defineConfig({
   testDir: './test',
@@ -7,7 +8,7 @@ export default defineConfig({
   globalTimeout: 600000,
   workers: 1,
   retries: 0,
-  reporter: 'list',
+  reporter: playwrightReporter(),
   outputDir: '../../.cache/base-001/playwright',
   snapshotPathTemplate: '{testDir}/visual-baselines/ui-001/{platform}/{arg}.png',
   expect: {

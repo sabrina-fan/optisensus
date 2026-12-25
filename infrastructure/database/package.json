@@ -11,7 +11,7 @@
     "migrate": "node scripts/migrate.mts",
     "start": "node scripts/start.mts",
     "typecheck": "node scripts/generate.mts && tsc --noEmit -p tsconfig.json",
-    "test": "node scripts/generate.mts && node --test --test-concurrency=1 --test-timeout=180000 test/config.test.mts test/database.test.mts test/rebuild.test.mts test/auth-service.test.mts test/ownership-registry.test.mts"
+    "test": "node scripts/generate.mts && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/config.test.mts test/database.test.mts test/rebuild.test.mts test/auth-service.test.mts test/ownership-registry.test.mts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
