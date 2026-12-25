@@ -124,6 +124,8 @@ export type BusinessModels = {
   jmSegmentVersion: RecordDelegate
   jmSegmentReview: RecordDelegate
   jmSegmentConfirmation: RecordDelegate
+  jmTourRouteVersion: RecordDelegate
+  jmTourOperation: RecordDelegate
   jmHoldOutbox: RecordDelegate
   workflow: RecordDelegate
   workflowVersion: RecordDelegate

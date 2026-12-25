@@ -3,6 +3,7 @@ import { budgetLockOperations } from './jm-store-budget.js'
 import { libraryStoreOperations } from './jm-store-library.js'
 import { segmentStoreOperations } from './jm-store-segments.js'
 import { taskStoreOperations } from './jm-store-task.js'
+import { tourStoreOperations } from './jm-store-tour.js'
 import { transcriptionStoreOperations } from './jm-store-transcription.js'
 import type { JmStore } from './jm-store-types.js'
 
@@ -17,6 +18,7 @@ export async function connectJmStore(jmUrl: string): Promise<JmStore> {
     ...budgetLockOperations(jmClient),
     ...transcriptionStoreOperations(jmClient, dbNull),
     ...segmentStoreOperations(jmClient, dbNull),
+    ...tourStoreOperations(jmClient),
     async disconnect() {
       await jmClient.$disconnect().catch(() => undefined)
     },

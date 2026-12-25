@@ -29,6 +29,10 @@ import {
   type JmTaskRecord,
   type JmTiming,
 } from './types.js'
+import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from '../jm-store-tour-types.ts'
+import { jsonObjectOf } from './tour/json.ts'
+import { buildTourRouteSnapshot } from './tour/summary.ts'
+import type { TourSettings } from './tour/types.ts'
 import { taskSummaryView, type JmTaskSummaryView } from './views.js'
 
 export type AppliedTaskResult = {
@@ -52,6 +56,7 @@ export type CreateTaskOpInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  tourSettings?: TourSettings | null
   shootingMode?: JmShootingMode
   wardrobe?: string
   tailFrameState?: JmTailFrameState | null
@@ -74,6 +79,8 @@ export type UpdateTaskOpInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  tourSettings?: TourSettings | null
+  tour?: JmTourUpdateStoreInput
   shootingMode?: JmShootingMode
   wardrobe?: string
   tailFrameState?: JmTailFrameState | null
@@ -85,13 +92,72 @@ export type UpdateTaskOpInput = {
 
 type AcquiredHold = { versionId: string; holderId: string }
 
+function tourInitialState(
+  input: CreateTaskOpInput,
+  taskId: string,
+  context: JmProjectContext,
+  settings: TourSettings,
+): JmTourInitialStateStoreInput | undefined {
+  const snapshot = buildTourRouteSnapshot({
+    taskId,
+    taskVersion: 1,
+    routeVersion: 1,
+    source: 'initial',
+    settings,
+    script: input.script,
+    segments: input.segments,
+  })
+  return {
+    routeVersionId: `jmtv_${randomUUID()}`,
+    operationId: `jmto_${randomUUID()}`,
+    snapshot: jsonObjectOf(snapshot),
+    snapshotDigest: snapshot.digest,
+    updatedSegments: input.segments.map((_, position) => position),
+    unchangedSegments: [],
+    summary: { source: 'initial', segment_count: input.segments.length },
+    createdByUserId: context.userId,
+  }
+}
+
+function taskTimingDefaults(input: CreateTaskOpInput) {
+  return {
+    durationSource: input.durationSource ?? 'auto',
+    expectedSeconds: input.expectedSeconds ?? null,
+    timing: input.timing ?? null,
+    paceProfile: input.paceProfile ?? null,
+    paceAnalysis: input.paceAnalysis ?? null,
+  }
+}
+
+function taskStyleDefaults(input: CreateTaskOpInput) {
+  return {
+    shootingMode: input.shootingMode ?? 'tripod',
+    wardrobe: input.wardrobe ?? '',
+    tailFrameState: input.tailFrameState ?? null,
+    promptHistory: input.promptHistory ?? [],
+  }
+}
+
+function tourCreateFields(
+  input: CreateTaskOpInput,
+  taskId: string,
+  context: JmProjectContext,
+): { tourSettings: TourSettings | null; tour?: JmTourInitialStateStoreInput } {
+  if (input.kind !== 'tour') return { tourSettings: null }
+  const tourSettings = input.tourSettings ?? null
+  const tour = tourSettings ? tourInitialState(input, taskId, context, tourSettings) : undefined
+  return { tourSettings, ...(tour === undefined ? {} : { tour }) }
+}
+
 export async function createTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
   input: CreateTaskOpInput,
 ): Promise<JmTaskRecord> {
+  const id = `jmt_${randomUUID()}`
+  const tourFields = tourCreateFields(input, id, context)
   return deps.store.createTask({
-    id: `jmt_${randomUUID()}`,
+    id,
     scope: context.scope,
     name: input.name,
     kind: input.kind,
@@ -101,15 +167,9 @@ export async function createTaskRecord(
     budget: input.budget,
     spent: input.spent,
     segments: input.segments,
-    durationSource: input.durationSource ?? 'auto',
-    expectedSeconds: input.expectedSeconds ?? null,
-    timing: input.timing ?? null,
-    paceProfile: input.paceProfile ?? null,
-    paceAnalysis: input.paceAnalysis ?? null,
-    shootingMode: input.shootingMode ?? 'tripod',
-    wardrobe: input.wardrobe ?? '',
-    tailFrameState: input.tailFrameState ?? null,
-    promptHistory: input.promptHistory ?? [],
+    ...taskTimingDefaults(input),
+    ...tourFields,
+    ...taskStyleDefaults(input),
     budgetRequests: [],
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
@@ -141,6 +201,8 @@ type TaskUpdateExtras = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  tourSettings?: TourSettings | null
+  tour?: JmTourUpdateStoreInput
   shootingMode?: JmShootingMode
   wardrobe?: string
   tailFrameState?: JmTailFrameState | null
@@ -167,6 +229,13 @@ function promptUpdatePatch(input: UpdateTaskOpInput): TaskUpdateExtras {
   }
 }
 
+function tourUpdatePatch(input: UpdateTaskOpInput): TaskUpdateExtras {
+  return {
+    ...(input.tourSettings === undefined ? {} : { tourSettings: input.tourSettings }),
+    ...(input.tour === undefined ? {} : { tour: input.tour }),
+  }
+}
+
 export async function updateTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -184,6 +253,7 @@ export async function updateTaskRecord(
     budget: input.budget,
     ...timingUpdatePatch(input),
     ...promptUpdatePatch(input),
+    ...tourUpdatePatch(input),
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,

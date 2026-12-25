@@ -1152,6 +1152,7 @@ model JmTask {
   tailFrameState     Json?    @map("tail_frame_state")
   promptHistory      Json     @default("[]") @map("prompt_history")
   budgetRequests     Json     @default("[]") @map("budget_requests")
+  tourSettings       Json?    @map("tour_settings")
   libraryId          String?  @map("library_id")
   libraryName        String?  @map("library_name")
   materialRevision   String?  @map("material_revision")
@@ -2861,5 +2862,55 @@ model AgentEvaluationRecord {
   @@index([workspaceId, ownerNamespace, workbench, userId, batchId], map: "agent_evaluation_records_scope_batch_idx")
   @@index([workspaceId, ownerNamespace, workbench, exportStatus], map: "agent_evaluation_records_metrics_idx")
   @@map("agent_evaluation_records")
+  @@schema("business")
+}
+
+model JmTourRouteVersion {
+  id              String   @id
+  taskId          String   @map("task_id")
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  routeVersion    Int      @map("route_version")
+  taskVersion     Int      @map("task_version")
+  source          String
+  snapshot        Json
+  snapshotDigest  String   @map("snapshot_digest")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([taskId, routeVersion])
+  @@index([taskId, routeVersion])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_tour_route_versions")
+  @@schema("business")
+}
+
+model JmTourOperation {
+  id                 String   @id
+  taskId             String   @map("task_id")
+  workspaceId        String   @map("workspace_id")
+  ownerNamespace     String   @map("owner_namespace")
+  workbench          String
+  projectId          String   @map("project_id")
+  sequence           Int
+  kind               String
+  beforeTaskVersion  Int      @map("before_task_version")
+  afterTaskVersion   Int      @map("after_task_version")
+  beforeRouteVersion Int?     @map("before_route_version")
+  afterRouteVersion  Int      @map("after_route_version")
+  beforeSnapshot     Json?    @map("before_snapshot")
+  afterSnapshot      Json     @map("after_snapshot")
+  updatedSegments    Json     @map("updated_segments")
+  unchangedSegments  Json     @map("unchanged_segments")
+  summary            Json
+  createdByUserId    String   @map("created_by_user_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@unique([taskId, sequence])
+  @@index([taskId, sequence])
+  @@index([workspaceId, ownerNamespace, workbench, projectId])
+  @@map("jm_tour_operations")
   @@schema("business")
 }

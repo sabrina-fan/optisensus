@@ -9,6 +9,8 @@ import type {
   JmTaskMediaRecord,
   JmTaskRecord,
 } from './types.ts'
+import type { TourSettings } from './tour/types.ts'
+import { tourTaskSummary, type JmTourTaskSummaryView } from '../jm-tour-views.ts'
 
 type JmMediaView = {
   role: JmMediaRole
@@ -67,6 +69,8 @@ export type JmTaskView = {
   timing: JmTaskRecord['timing']
   pace_profile: JmTaskRecord['paceProfile']
   pace_analysis: JmTaskRecord['paceAnalysis']
+  tour_settings: TourSettings | null
+  tour: JmTourTaskSummaryView
   shooting_mode: JmTaskRecord['shootingMode']
   wardrobe: string
   tail_frame: JmTailFrameView
@@ -221,6 +225,8 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     timing: task.timing,
     pace_profile: task.paceProfile,
     pace_analysis: task.paceAnalysis,
+    tour_settings: task.tourSettings,
+    tour: tourTaskSummary(task),
     shooting_mode: task.shootingMode,
     wardrobe: task.wardrobe,
     tail_frame: tailFrameView(task.tailFrameState),

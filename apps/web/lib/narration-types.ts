@@ -1,4 +1,5 @@
 import type { ModelCapability } from './model-settings-types.ts'
+import type { JmTourTaskSummary, TourSettings } from './narration-tour-types.ts'
 
 export type JmRole = 'person' | 'voice'
 
@@ -256,6 +257,8 @@ export type JmTask = {
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: Record<string, unknown>
+  tour_settings: TourSettings | null
+  tour: JmTourTaskSummary
   media: { person: JmTaskMedia | null; voice: JmTaskMedia | null }
   version: number
   createdAt: string
@@ -329,7 +332,15 @@ export type NarrationTimingFields = {
   expected_seconds?: number | null
 }
 
-export type NarrationCreatePayload = NarrationTaskCore & NarrationTimingFields & { kind: 'narration' }
-export type NarrationUpdatePayload = NarrationTaskCore & NarrationTimingFields & { expectedVersion: number }
+export type NarrationCreatePayload = NarrationTaskCore &
+  NarrationTimingFields & {
+    kind: 'narration' | 'tour'
+    tour_settings?: TourSettings
+  }
+export type NarrationUpdatePayload = NarrationTaskCore &
+  NarrationTimingFields & {
+    expectedVersion: number
+    tour_settings?: TourSettings
+  }
 
 export type NarrationSegmentInput = { text: string; duration: number }

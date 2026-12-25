@@ -70,6 +70,10 @@ export type JmErrorCode =
   | 'JM_REVERSAL_EXCEEDS_SETTLED'
   | 'JM_LEDGER_IDEMPOTENCY_CONFLICT'
   | 'JM_STATE_INCONSISTENT'
+  | 'JM_TOUR_OPTIONS_INVALID'
+  | 'JM_TOUR_PLAN_INVALID'
+  | 'JM_TOUR_NOT_ENABLED'
+  | 'JM_TOUR_NO_PENDING'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
 
@@ -145,6 +149,10 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_REVERSAL_EXCEEDS_SETTLED: 409,
   JM_LEDGER_IDEMPOTENCY_CONFLICT: 409,
   JM_STATE_INCONSISTENT: 409,
+  JM_TOUR_OPTIONS_INVALID: 400,
+  JM_TOUR_PLAN_INVALID: 400,
+  JM_TOUR_NOT_ENABLED: 409,
+  JM_TOUR_NO_PENDING: 409,
 }
 
 export function jmFailureStatus(code: JmErrorCode): number {

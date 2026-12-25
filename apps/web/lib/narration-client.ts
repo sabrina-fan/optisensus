@@ -69,8 +69,12 @@ function narrationLibrariesPath(workspaceId: string): string {
   return `${narrationWorkspacePath(workspaceId)}/jm/library`
 }
 
+export function narrationProjectPath(workspaceId: string, projectId: string): string {
+  return `${narrationWorkspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/jm`
+}
+
 function narrationTasksPath(workspaceId: string, projectId: string): string {
-  return `${narrationWorkspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/jm/tasks`
+  return `${narrationProjectPath(workspaceId, projectId)}/tasks`
 }
 
 function requestInit(method: string, body: unknown, timeoutMs: number): RequestInit {
@@ -109,7 +113,7 @@ async function send(
   return { status: response.status, payload }
 }
 
-async function request<T>(
+export async function requestNarration<T>(
   path: string,
   method: string,
   body: unknown,
@@ -131,7 +135,7 @@ export function errorMessageOf(error: unknown): string {
 }
 
 export function fetchNarrationModels(workspaceId: string): Promise<JmModels> {
-  return request(
+  return requestNarration(
     narrationModelsPath(workspaceId),
     'GET',
     undefined,
@@ -141,7 +145,7 @@ export function fetchNarrationModels(workspaceId: string): Promise<JmModels> {
 }
 
 export function fetchNarrationLibraries(workspaceId: string): Promise<JmLibraries> {
-  return request(
+  return requestNarration(
     narrationLibrariesPath(workspaceId),
     'GET',
     undefined,
@@ -151,7 +155,7 @@ export function fetchNarrationLibraries(workspaceId: string): Promise<JmLibrarie
 }
 
 export function fetchNarrationTasks(workspaceId: string, projectId: string): Promise<JmTaskSummary[]> {
-  return request(
+  return requestNarration(
     narrationTasksPath(workspaceId, projectId),
     'GET',
     undefined,
@@ -161,7 +165,7 @@ export function fetchNarrationTasks(workspaceId: string, projectId: string): Pro
 }
 
 export function fetchNarrationTask(workspaceId: string, projectId: string, taskId: string): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}`,
     'GET',
     undefined,
@@ -175,7 +179,7 @@ export function createNarrationTask(
   projectId: string,
   input: NarrationCreatePayload,
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     narrationTasksPath(workspaceId, projectId),
     'POST',
     input,
@@ -190,7 +194,7 @@ export function updateNarrationTask(
   taskId: string,
   input: NarrationUpdatePayload,
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}`,
     'PUT',
     input,
@@ -205,7 +209,7 @@ export function applyNarrationLibrary(
   taskId: string,
   libraryId: string,
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/apply-library`,
     'POST',
     { libraryId },
@@ -220,7 +224,7 @@ export function generateNarrationTask(
   taskId: string,
   expectedVersion: number,
 ): Promise<JmGenerateResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/generate`,
     'POST',
     { expectedVersion },
@@ -235,7 +239,7 @@ export function planNarrationTask(
   taskId: string,
   expectedVersion: number,
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/plan`,
     'POST',
     { expectedVersion },
@@ -251,7 +255,7 @@ export function saveNarrationSegments(
   expectedVersion: number,
   segments: readonly NarrationSegmentInput[],
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/segments`,
     'PUT',
     { expectedVersion, segments },
@@ -266,7 +270,7 @@ export function calibrateNarrationPace(
   taskId: string,
   expectedVersion: number,
 ): Promise<JmTask> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/calibrate`,
     'POST',
     { expectedVersion },
@@ -280,7 +284,7 @@ export function fetchNarrationPrompts(
   projectId: string,
   taskId: string,
 ): Promise<JmTaskPrompts> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/prompts`,
     'GET',
     undefined,
@@ -300,7 +304,7 @@ export function saveNarrationPrompts(
     edits: { index: number; text: string }[]
   },
 ): Promise<JmTaskPrompts> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/prompts`,
     'PUT',
     input,
@@ -315,7 +319,7 @@ export function createFirstSegmentUpload(
   taskId: string,
   input: { fileName: string; contentType: string; byteSize: number },
 ): Promise<JmFirstSegmentUpload> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/first-segment/uploads`,
     'POST',
     input,
@@ -330,7 +334,7 @@ export function completeFirstSegmentUpload(
   taskId: string,
   input: { expectedVersion: number; uploadId: string; sha256: string },
 ): Promise<JmFirstSegmentCompleteResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/first-segment/complete`,
     'POST',
     input,
@@ -345,7 +349,7 @@ export function extractNarrationTailFrame(
   taskId: string,
   expectedVersion: number,
 ): Promise<JmTailFrameResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/tail-frame`,
     'POST',
     { expectedVersion },
@@ -359,7 +363,7 @@ export function fetchTailFrameReadGrant(
   projectId: string,
   taskId: string,
 ): Promise<JmReadGrant> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/tail-frame/read-grant`,
     'POST',
     { purpose: 'preview' },
@@ -373,7 +377,7 @@ export function fetchNarrationBudget(
   projectId: string,
   taskId: string,
 ): Promise<JmTaskBudgetMutationResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget`,
     'GET',
     undefined,
@@ -388,7 +392,7 @@ export function updateNarrationBudgetCap(
   taskId: string,
   input: { expectedVersion: number; budget: number },
 ): Promise<JmTaskBudgetMutationResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget`,
     'PUT',
     input,
@@ -403,7 +407,7 @@ export function reserveNarrationSegmentBudget(
   taskId: string,
   input: { segmentIndex: number; idempotencyKey: string; expectedQuoteSignature?: string },
 ): Promise<JmTaskBudgetMutationResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget/reserve`,
     'POST',
     input,
@@ -419,7 +423,7 @@ export function releaseNarrationSegmentBudget(
   requestId: string,
   input: { reason: string; kind?: 'released' | 'cancelled'; confirmedNotCharged?: boolean },
 ): Promise<JmTaskBudgetMutationResult> {
-  return request(
+  return requestNarration(
     `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/budget/requests/${encodeURIComponent(requestId)}/release`,
     'POST',
     input,

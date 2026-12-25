@@ -128,6 +128,7 @@ export type CreateTaskInput = {
   wardrobe?: string
   modelProfileKey: string | null
   modelParameters: JmJsonObject
+  tourSettingsRaw?: unknown
 }
 
 type TaskStyleFields = {
@@ -177,7 +178,12 @@ const createTaskKeys = [
   'wardrobe',
   'modelProfileKey',
   'modelParameters',
+  'tour_settings',
 ]
+
+function tourSettingsField(record: Record<string, unknown>): { tourSettingsRaw?: unknown } {
+  return Object.hasOwn(record, 'tour_settings') ? { tourSettingsRaw: record.tour_settings } : {}
+}
 
 export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
   const record = recordOf(body)
@@ -208,6 +214,7 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
       ...style.value,
       modelProfileKey: selection.value.modelProfileKey,
       modelParameters: selection.value.modelParameters,
+      ...tourSettingsField(record),
     },
   }
 }
@@ -226,6 +233,7 @@ export type UpdateTaskInput = {
   segments?: ManualSegmentInput[]
   modelProfileKey?: string | null
   modelParameters?: JmJsonObject
+  tourSettingsRaw?: unknown
 }
 
 const updateTaskKeys = [
@@ -242,6 +250,7 @@ const updateTaskKeys = [
   'segments',
   'modelProfileKey',
   'modelParameters',
+  'tour_settings',
 ]
 
 function parseUpdateSelection(
@@ -306,6 +315,7 @@ export function parseUpdateTaskBody(body: unknown): JmParsed<UpdateTaskInput> {
       ...style.value,
       ...(segments.value === undefined ? {} : { segments: segments.value }),
       ...selection.value,
+      ...tourSettingsField(record),
     },
   }
 }

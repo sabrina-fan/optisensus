@@ -143,6 +143,24 @@ export function updateTimingFields(
   }
 }
 
+export function tourUpdateInput(
+  input: UpdateTaskInput,
+  timing: ReturnType<typeof updateTimingFields>,
+  task: JmTaskRecord,
+) {
+  return {
+    mode: 'update' as const,
+    source: 'update_task' as const,
+    kind: 'update_task' as const,
+    nextScript: timing.script,
+    nextSpeed: input.speed,
+    proposedSegments: timing.segments ?? task.segments,
+    segmentsProvided: timing.segments !== undefined,
+    hasTourSettings: input.tourSettingsRaw !== undefined,
+    ...(input.tourSettingsRaw === undefined ? {} : { tourSettingsRaw: input.tourSettingsRaw }),
+  }
+}
+
 export function promptsEnvelopeBody(
   payload: {
     task: JmTaskRecord

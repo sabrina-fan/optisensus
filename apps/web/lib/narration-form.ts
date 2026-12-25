@@ -4,9 +4,12 @@ import {
   type ModelCapability,
   type ModelParameterField,
 } from './model-settings-model.ts'
+import { fallbackTourSettings, type TourSettings } from './narration-tour-types.ts'
 import type { JmDurationSource, JmTask, NarrationTaskCore, NarrationTimingFields } from './narration-types.ts'
 
 export type NarrationForm = {
+  kind: 'narration' | 'tour'
+  tourSettings: TourSettings
   name: string
   script: string
   scene: string
@@ -29,6 +32,8 @@ export type NarrationFormResult<T> = { ok: true; value: T } | { ok: false; messa
 
 export function emptyNarrationForm(): NarrationForm {
   return {
+    kind: 'narration',
+    tourSettings: fallbackTourSettings(),
     name: '',
     script: '',
     scene: '',
@@ -65,23 +70,43 @@ export function selectedModelOf(
   return profileKey.length === 0 ? undefined : models.find((model) => model.profileKey === profileKey)
 }
 
+function expectedSecondsOf(task: JmTask): string {
+  return task.expected_seconds === null ? '' : String(task.expected_seconds)
+}
+
+function timingTouchedOf(task: JmTask): boolean {
+  return (
+    task.timing !== null ||
+    task.pace_profile !== null ||
+    task.duration_source !== 'auto' ||
+    task.expected_seconds !== null
+  )
+}
+
+function optionalTextOf(value: string | null): string {
+  return value ?? ''
+}
+
+function tourSettingsOf(task: JmTask): TourSettings {
+  return task.tour_settings ?? fallbackTourSettings()
+}
+
 export function formFromTask(task: JmTask, models: readonly ModelCapability[]): NarrationForm {
-  const model = selectedModelOf(models, task.modelProfileKey ?? '')
+  const profileKey = optionalTextOf(task.modelProfileKey)
+  const model = selectedModelOf(models, profileKey)
   return {
+    kind: task.kind === 'tour' ? 'tour' : 'narration',
+    tourSettings: tourSettingsOf(task),
     name: task.name,
     script: task.script,
     scene: task.scene,
     speed: String(task.speed),
     budget: String(task.budget),
     durationSource: task.duration_source,
-    expectedSeconds: task.expected_seconds === null ? '' : String(task.expected_seconds),
-    timingTouched:
-      task.timing !== null ||
-      task.pace_profile !== null ||
-      task.duration_source !== 'auto' ||
-      task.expected_seconds !== null,
-    libraryId: task.libraryId ?? '',
-    modelProfileKey: task.modelProfileKey ?? '',
+    expectedSeconds: expectedSecondsOf(task),
+    timingTouched: timingTouchedOf(task),
+    libraryId: optionalTextOf(task.libraryId),
+    modelProfileKey: profileKey,
     parameterValues: model ? valuesFromStored(model.parameters, task.modelParameters) : {},
   }
 }

@@ -701,6 +701,20 @@
       "role": "jm_app"
     },
     {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_tour_route_versions",
+      "model": "jmTourRouteVersion",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
+      "table": "jm_tour_operations",
+      "model": "jmTourOperation",
+      "role": "jm_app"
+    },
+    {
       "owner": "platform/workflows",
       "schema": "business",
       "table": "workflows",
@@ -967,6 +981,7 @@
       "apps/api/src/jm-store.ts",
       "apps/api/src/jm-store-library.ts",
       "apps/api/src/jm-store-task.ts",
+      "apps/api/src/jm-store-task-crud.ts",
       "apps/api/src/jm-store-budget.ts",
       "apps/api/src/jm-store-outbox.ts",
       "apps/api/src/jm-store-transcription.ts",
@@ -974,7 +989,8 @@
       "apps/api/src/jm-store-segments.ts",
       "apps/api/src/jm-store-segment-records.ts",
       "apps/api/src/jm-store-segment-guards.ts",
-      "apps/api/src/jm-store-segment-reads.ts"
+      "apps/api/src/jm-store-segment-reads.ts",
+      "apps/api/src/jm-store-tour.ts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",

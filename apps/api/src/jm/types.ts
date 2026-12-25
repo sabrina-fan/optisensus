@@ -1,3 +1,5 @@
+import type { TourSettings } from './tour/types.ts'
+
 export const JM_WORKBENCH = 'jm' as const
 export type JmWorkbench = typeof JM_WORKBENCH
 
@@ -252,6 +254,7 @@ export type JmTaskRecord = {
   timing: JmTiming | null
   paceProfile: JmPaceProfile | null
   paceAnalysis: JmPaceAnalysis | null
+  tourSettings: TourSettings | null
   shootingMode: JmShootingMode
   wardrobe: string
   tailFrameState: JmTailFrameState | null

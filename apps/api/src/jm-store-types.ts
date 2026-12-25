@@ -38,11 +38,14 @@ import type {
   JmSegmentUploadRecord,
   JmSegmentVersionRecord,
 } from './jm/segment-types.js'
+import type { JmTourOperationRecord, JmTourRouteVersionRecord } from './jm/tour-records.js'
+import type { TourSettings } from './jm/tour/types.js'
 import type {
   JmCreatePaceMeasurementStoreInput,
   JmTaskBudgetTx,
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
+import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
 
 export type {
   JmCreatePaceMeasurementStoreInput,
@@ -50,6 +53,7 @@ export type {
   JmTaskBudgetTx,
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
+export type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
 
 export type JmScope = {
   workspaceId: string
@@ -140,6 +144,8 @@ export type JmCreateTaskStoreInput = {
   timing: JmTiming | null
   paceProfile: JmPaceProfile | null
   paceAnalysis: JmPaceAnalysis | null
+  tourSettings: TourSettings | null
+  tour?: JmTourInitialStateStoreInput
   shootingMode: JmShootingMode
   wardrobe: string
   tailFrameState: JmTailFrameState | null
@@ -167,6 +173,8 @@ export type JmUpdateTaskStoreInput = {
   timing?: JmTiming | null
   paceProfile?: JmPaceProfile | null
   paceAnalysis?: JmPaceAnalysis | null
+  tourSettings?: TourSettings | null
+  tour?: JmTourUpdateStoreInput
   shootingMode?: JmShootingMode
   wardrobe?: string
   tailFrameState?: JmTailFrameState | null
@@ -402,5 +410,7 @@ export type JmStore = {
     task: JmTaskRecord
     version: JmSegmentVersionRecord
   }>
+  tourRouteVersionsFor(taskId: string, scope: JmProjectScope): Promise<JmTourRouteVersionRecord[]>
+  tourOperationsFor(taskId: string, scope: JmProjectScope): Promise<JmTourOperationRecord[]>
   disconnect(): Promise<void>
 }

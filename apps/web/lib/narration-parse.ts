@@ -13,6 +13,7 @@ import {
 import { parseTaskSummary } from './narration-summary-parse.ts'
 import { parseTaskTiming } from './narration-timing-parse.ts'
 import { parseShootingMode, parseTailFrameView } from './narration-prompt-parse.ts'
+import { parseTourSettings, parseTourTaskSummary } from './narration-tour-types.ts'
 import type {
   JmAuthorization,
   JmBudget,
@@ -78,6 +79,11 @@ function parseMedia(value: unknown): JmMedia | undefined {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
+}
+
+function parseTaskTour(value: unknown): JmTask['tour_settings'] {
+  if (value === undefined || value === null) return null
+  return parseTourSettings(value) ?? null
 }
 
 function parseNullableMedia(value: unknown): JmMedia | null | undefined {
@@ -311,31 +317,44 @@ function parseTaskStyle(
   return { shooting_mode: shootingMode, wardrobe, tail_frame: tailFrame }
 }
 
+function parseTaskMediaBundle(record: Record<string, unknown>): JmTask['media'] | undefined {
+  const mediaRecord = asRecord(record.media)
+  if (!mediaRecord) return undefined
+  const person = parseNullableTaskMedia(mediaRecord.person)
+  const voice = parseNullableTaskMedia(mediaRecord.voice)
+  if (person === undefined || voice === undefined) return undefined
+  return { person, voice }
+}
+
+function parseTaskParts(record: Record<string, unknown>) {
+  const core = parseTaskCore(record)
+  const timing = parseTaskTiming(record)
+  const style = parseTaskStyle(record)
+  const media = parseTaskMediaBundle(record)
+  if (!core || !timing || !style || !media || !Array.isArray(record.segments)) return undefined
+  return { core, timing, style, media }
+}
+
+function tourSettingsValid(raw: unknown, parsed: JmTask['tour_settings']): boolean {
+  return raw === undefined || raw === null || parsed !== null
+}
+
 function parseTask(value: unknown): JmTask | undefined {
   const record = asRecord(value)
   if (!record) return undefined
-  const core = parseTaskCore(record)
-  const mediaRecord = asRecord(record.media)
-  const person = mediaRecord ? parseNullableTaskMedia(mediaRecord.person) : undefined
-  const voice = mediaRecord ? parseNullableTaskMedia(mediaRecord.voice) : undefined
-  const timing = parseTaskTiming(record)
-  const style = parseTaskStyle(record)
-  if (
-    !core ||
-    !timing ||
-    !style ||
-    !Array.isArray(record.segments) ||
-    person === undefined ||
-    voice === undefined
-  ) {
-    return undefined
-  }
+  const parts = parseTaskParts(record)
+  if (!parts) return undefined
+  const tourSettings = parseTaskTour(record.tour_settings)
+  if (!tourSettingsValid(record.tour_settings, tourSettings)) return undefined
+  const segments = record.segments as JmTask['segments']
   return {
-    ...core,
-    ...timing,
-    ...style,
-    segments: record.segments as JmTask['segments'],
-    media: { person, voice },
+    ...parts.core,
+    ...parts.timing,
+    ...parts.style,
+    segments,
+    tour_settings: tourSettings,
+    tour: parseTourTaskSummary(record.tour, segments.length),
+    media: parts.media,
   }
 }
 
@@ -345,6 +364,10 @@ export function parseTaskEnvelope(payload: unknown): JmTask | undefined {
 }
 
 export { parseTask }
+
+export function parseTaskValue(value: unknown): JmTask | undefined {
+  return parseTask(value)
+}
 
 export function parseTasksEnvelope(payload: unknown): JmTaskSummary[] | undefined {
   const body = asRecord(payload)

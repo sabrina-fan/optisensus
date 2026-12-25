@@ -4,6 +4,7 @@ import type { ModelCapability } from '../../../../../../lib/model-settings-model
 import { selectedModelOf, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import { libraryAuthorizationText, libraryOptionLabel } from '../../../../../../lib/narration-format.ts'
 import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
+import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type {
   JmLibrary,
   JmShootingMode,
@@ -16,20 +17,35 @@ import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEd
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { TourPlanPanel } from './TourPlanPanel.tsx'
+import { TourSettingsFields } from './TourSettingsFields.tsx'
+import type { TourEditorState } from './use-tour-state.ts'
 import type { SegmentDraft } from './use-narration-segmentation.ts'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
 
-function EditorHeader({ currentTask, formError }: { currentTask: JmTask | null; formError: string | null }) {
+function EditorHeader({
+  currentTask,
+  formError,
+  tourMode,
+}: {
+  currentTask: JmTask | null
+  formError: string | null
+  tourMode: boolean
+}) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>口播任务草稿</h2>
+        <h2>{tourMode ? '场景带看草稿' : '口播任务草稿'}</h2>
         <p className={styles.metaText}>
-          {currentTask
-            ? `任务 ${currentTask.id} · 人物、音色、文案、场景和模型参数均可编辑后保存。`
-            : '填写人物、音色、文案、场景与模型参数，先保存草稿再套用素材或发起生成。'}
+          {tourMode
+            ? currentTask
+              ? `任务 ${currentTask.id} · 按风格、区域、动线、动作与声音编排带看路线；已生成片段锁定并保留原视频与摘要。`
+              : '先选择场景带看类型并保存草稿，完成分段后即可编排路线与局部优化。'
+            : currentTask
+              ? `任务 ${currentTask.id} · 人物、音色、文案、场景和模型参数均可编辑后保存。`
+              : '填写人物、音色、文案、场景与模型参数，先保存草稿再套用素材或发起生成。'}
         </p>
       </div>
       <span className={styles.badge} data-testid="narration-task-version">
@@ -209,6 +225,8 @@ type NarrationEditorProps = {
   onCalibrate: () => void
   onSaveSegments: () => void
   onSegmentTaskChanged: () => void
+  tour: TourEditorState
+  onTourFieldChange: (field: TourSettingsField, value: string | boolean) => void
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
   wardrobe: string
@@ -255,6 +273,31 @@ function EditorPromptsAndBudget({ props }: { props: EditorFieldsProps }) {
   )
 }
 
+function TourFieldsSection(props: EditorFieldsProps) {
+  const { form, currentTask, disabled } = props
+  return (
+    <>
+      {form.kind === 'tour' ? (
+        <TourSettingsFields
+          form={form}
+          catalog={props.tour.catalog}
+          catalogError={props.tour.catalogError}
+          disabled={disabled}
+          onTourFieldChange={props.onTourFieldChange}
+        />
+      ) : null}
+      {form.kind === 'tour' || currentTask?.kind === 'tour' ? (
+        <TourPlanPanel
+          tour={props.tour}
+          currentTask={currentTask}
+          canWrite={props.canWrite}
+          busy={props.busy}
+        />
+      ) : null}
+    </>
+  )
+}
+
 function EditorFields(props: EditorFieldsProps) {
   const { models, libraries, form, currentTask, disabled } = props
   const selected = selectedModelOf(models, form.modelProfileKey)
@@ -264,7 +307,13 @@ function EditorFields(props: EditorFieldsProps) {
     field === 'modelProfileKey' ? props.onModelChange(value) : props.onFieldChange(field, value)
   return (
     <>
-      <BasicsFields form={form} disabled={disabled} onFieldChange={props.onFieldChange} />
+      <BasicsFields
+        form={form}
+        disabled={disabled}
+        kindLocked={currentTask !== null}
+        onFieldChange={props.onFieldChange}
+      />
+      <TourFieldsSection {...props} />
       <NarrationTimingPanel
         form={form}
         currentTask={currentTask}
@@ -305,11 +354,13 @@ function EditorFields(props: EditorFieldsProps) {
 }
 
 export function NarrationEditor(props: NarrationEditorProps) {
-  const disabled = props.busy || !props.canWrite
+  const tourMode = props.form.kind === 'tour' || props.currentTask?.kind === 'tour'
+  const tourLocked = props.form.kind === 'tour' && props.tour.detail?.locked === true
+  const disabled = props.busy || !props.canWrite || tourLocked
   const { formError, onSave, onGenerate, ...fieldProps } = props
   return (
     <section className={styles.panel} data-testid="narration-editor">
-      <EditorHeader currentTask={props.currentTask} formError={formError} />
+      <EditorHeader currentTask={props.currentTask} formError={formError} tourMode={tourMode} />
       <EditorFields {...fieldProps} disabled={disabled} />
       <EditorActions
         currentTask={props.currentTask}

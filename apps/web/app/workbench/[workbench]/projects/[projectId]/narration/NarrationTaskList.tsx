@@ -22,13 +22,17 @@ function TaskItem({
         data-testid="narration-task-item"
         data-task-id={task.id}
         data-version={task.version}
+        data-kind={task.kind}
         data-active={String(active)}
         disabled={busy}
         onClick={() => onOpen(task.id)}
       >
         <span className={styles.taskItemHead}>
           <strong>{task.name}</strong>
-          <span className={styles.badge}>v{task.version}</span>
+          <span className={styles.taskItemHead}>
+            {task.kind === 'tour' ? <span className={styles.okBadge}>场景带看</span> : null}
+            <span className={styles.badge}>v{task.version}</span>
+          </span>
         </span>
         <span className={styles.taskItemMeta}>
           {task.modelProfileKey ?? '未选择模型'}

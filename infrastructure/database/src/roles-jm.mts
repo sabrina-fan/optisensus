@@ -120,4 +120,20 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
     delegate: 'jmSegmentConfirmation',
     role: 'jm_app',
   },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_tour_route_versions',
+    model: 'JmTourRouteVersion',
+    delegate: 'jmTourRouteVersion',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
+    table: 'jm_tour_operations',
+    model: 'JmTourOperation',
+    delegate: 'jmTourOperation',
+    role: 'jm_app',
+  },
 ] as const

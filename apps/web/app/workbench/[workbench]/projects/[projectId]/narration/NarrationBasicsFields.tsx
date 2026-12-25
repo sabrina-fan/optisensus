@@ -8,12 +8,26 @@ type FieldChange = (field: keyof NarrationForm, value: string) => void
 type BasicsFieldProps = {
   form: NarrationForm
   disabled: boolean
+  kindLocked?: boolean
   onFieldChange: FieldChange
 }
 
-function BasicsTopFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
+function BasicsTopFields({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
   return (
     <>
+      <label className={styles.field}>
+        <span>任务类型</span>
+        <select
+          className={styles.select}
+          data-testid="narration-task-kind"
+          value={form.kind}
+          disabled={disabled || kindLocked === true}
+          onChange={(event) => onFieldChange('kind', event.target.value)}
+        >
+          <option value="narration">口播任务</option>
+          <option value="tour">场景带看</option>
+        </select>
+      </label>
       <label className={styles.field}>
         <span>任务名称</span>
         <input

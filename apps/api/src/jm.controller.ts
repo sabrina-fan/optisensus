@@ -2,16 +2,22 @@ import { Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, routeParam } from './http-result.js'
 import { JmNarrationService } from './jm-narration.service.js'
+import { JmPromptService } from './jm-prompt.service.js'
 import { jmLibraryBase, jmLibraryRouteOf, jmModelsBase, jmProjectRouteOf, jmTaskBase } from './jm-route.js'
 import { JmService } from './jm.service.js'
+import { JmTourService } from './jm-tour.service.js'
 import { JmTranscriptionService } from './jm-transcription.service.js'
+
+const jmProjectBase = jmTaskBase.slice(0, -'/tasks'.length)
 
 @Controller()
 export class JmController {
   constructor(
     @Inject(JmService) private readonly jm: JmService,
     @Inject(JmNarrationService) private readonly narration: JmNarrationService,
+    @Inject(JmPromptService) private readonly prompts: JmPromptService,
     @Inject(JmTranscriptionService) private readonly transcription: JmTranscriptionService,
+    @Inject(JmTourService) private readonly tour: JmTourService,
   ) {}
 
   @Get(jmLibraryBase)
@@ -191,21 +197,21 @@ export class JmController {
   @Get(`${jmTaskBase}/:taskId/prompts`)
   getPrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.getPrompts(jmProjectRouteOf(request), routeParam(request, 'taskId')),
+      this.prompts.getPrompts(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 
   @Put(`${jmTaskBase}/:taskId/prompts`)
   savePrompts(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.savePrompts(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.prompts.savePrompts(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Post(`${jmTaskBase}/:taskId/first-segment/uploads`)
   createFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.createFirstSegmentUpload(
+      this.prompts.createFirstSegmentUpload(
         jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
@@ -216,7 +222,7 @@ export class JmController {
   @Post(`${jmTaskBase}/:taskId/first-segment/complete`)
   completeFirstSegmentUpload(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.completeFirstSegmentUpload(
+      this.prompts.completeFirstSegmentUpload(
         jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
@@ -227,14 +233,14 @@ export class JmController {
   @Post(`${jmTaskBase}/:taskId/tail-frame`)
   extractTailFrame(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.extractTailFrame(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+      this.prompts.extractTailFrame(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
     )
   }
 
   @Post(`${jmTaskBase}/:taskId/tail-frame/read-grant`)
   issueTailFrameReadGrant(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
-      this.narration.issueTailFrameReadGrant(
+      this.prompts.issueTailFrameReadGrant(
         jmProjectRouteOf(request),
         routeParam(request, 'taskId'),
         request.body,
@@ -329,6 +335,39 @@ export class JmController {
         routeParam(request, 'taskId'),
         request.body,
       ),
+    )
+  }
+
+  @Get(`${jmProjectBase}/tour/catalog`)
+  tourCatalog(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () => this.tour.catalog(jmProjectRouteOf(request)))
+  }
+
+  @Get(`${jmTaskBase}/:taskId/tour`)
+  readTour(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.tour.readTour(jmProjectRouteOf(request), routeParam(request, 'taskId')),
+    )
+  }
+
+  @Put(`${jmTaskBase}/:taskId/tour`)
+  saveTourPlan(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.tour.savePlan(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Post(`${jmTaskBase}/:taskId/tour/optimize`)
+  optimizeTourPending(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.tour.optimizePending(jmProjectRouteOf(request), routeParam(request, 'taskId'), request.body),
+    )
+  }
+
+  @Get(`${jmTaskBase}/:taskId/tour/history`)
+  readTourHistory(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.tour.readHistory(jmProjectRouteOf(request), routeParam(request, 'taskId')),
     )
   }
 }

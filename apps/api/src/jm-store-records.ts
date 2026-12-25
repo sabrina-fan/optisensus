@@ -14,6 +14,9 @@ import {
   type JmTailFrameState,
   type JmTiming,
 } from './jm/types.js'
+import type { TourSettings } from './jm/tour/types.ts'
+import { normalizeTourSettings } from './jm/tour/settings.ts'
+import { JmError } from './jm/errors.js'
 import { isJmPurpose, isMediaRole, storedAuthorization } from './jm/policy.js'
 import { storedSegments } from './jm/segments.js'
 import { storedModelParameters } from './jm/task-policy.js'
@@ -28,9 +31,9 @@ import type {
   JmTaskRecord,
 } from './jm/types.js'
 
-type Row = Record<string, unknown>
+export type Row = Record<string, unknown>
 
-function text(row: Row, key: string): string {
+export function text(row: Row, key: string): string {
   const value = row[key]
   if (typeof value === 'string') return value
   throw new Error(`JM 记录字段 ${key} 损坏`)
@@ -43,14 +46,14 @@ function optionalText(row: Row, key: string): string | null {
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function numberValue(row: Row, key: string): number {
+export function numberValue(row: Row, key: string): number {
   const value = row[key]
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (typeof value === 'bigint') return Number(value)
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function optionalNumber(row: Row, key: string): number | null {
+export function optionalNumber(row: Row, key: string): number | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -58,7 +61,7 @@ function optionalNumber(row: Row, key: string): number | null {
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function dateValue(row: Row, key: string): string {
+export function dateValue(row: Row, key: string): string {
   const value = row[key]
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'string') return value
@@ -73,7 +76,7 @@ function optionalDate(row: Row, key: string): string | null {
   throw new Error(`JM 记录时间 ${key} 损坏`)
 }
 
-function jsonObject(row: Row, key: string): Record<string, unknown> | null {
+export function jsonObject(row: Row, key: string): Record<string, unknown> | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
@@ -158,6 +161,17 @@ function storedPaceAnalysis(row: Row): JmPaceAnalysis | null {
   }
 }
 
+function storedTourSettings(row: Row): TourSettings | null {
+  const raw = jsonObject(row, 'tourSettings')
+  if (raw === null) return null
+  try {
+    return normalizeTourSettings(raw)
+  } catch (error) {
+    if (error instanceof JmError) throw new Error('JM 任务场景带看设置损坏')
+    throw error
+  }
+}
+
 function storedShootingMode(row: Row): JmShootingMode {
   const value = row.shootingMode === undefined ? 'tripod' : row.shootingMode
   if (typeof value === 'string' && (JM_SHOOTING_MODES as readonly string[]).includes(value)) {
@@ -191,7 +205,7 @@ function storedBudgetRequests(row: Row): JmBudgetRequestRecord[] {
   throw new Error('JM 预算预留记录损坏')
 }
 
-function workbenchValue(row: Row): typeof JM_WORKBENCH {
+export function workbenchValue(row: Row): typeof JM_WORKBENCH {
   if (text(row, 'workbench') !== JM_WORKBENCH) throw new Error('JM 记录工作台损坏')
   return JM_WORKBENCH
 }
@@ -316,6 +330,7 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     timing: storedTiming(row),
     paceProfile: storedPaceProfile(row),
     paceAnalysis: storedPaceAnalysis(row),
+    tourSettings: storedTourSettings(row),
     shootingMode: storedShootingMode(row),
     wardrobe: storedWardrobe(row),
     tailFrameState: storedTailFrameState(row),

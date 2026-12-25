@@ -1,3 +1,5 @@
+import { seedTourOperation, seedTourRouteVersion } from './fixture-jm-tour.mts'
+
 type Row = Record<string, unknown>
 
 type JmSeed = {
@@ -109,6 +111,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
     tailFrameState: null,
     promptHistory: [],
     budgetRequests: [],
+    tourSettings: null,
     libraryId: `jm-library-${seed.label}`,
     libraryName: '合成人物与音色',
     materialRevision: 'c'.repeat(16),
@@ -356,6 +359,8 @@ export type JmFixtureRows = {
   jmSegmentVersions: Row[]
   jmSegmentReviews: Row[]
   jmSegmentConfirmations: Row[]
+  jmTourRouteVersions: Row[]
+  jmTourOperations: Row[]
 }
 
 export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
@@ -381,6 +386,8 @@ export function jmFixtureRows(seed: JmSeed): JmFixtureRows {
     jmSegmentVersions: [seedSegmentVersion(seed, ownerNamespace)],
     jmSegmentReviews: [seedSegmentReview(seed, ownerNamespace)],
     jmSegmentConfirmations: [seedSegmentConfirmation(seed, ownerNamespace)],
+    jmTourRouteVersions: [seedTourRouteVersion(seed, ownerNamespace)],
+    jmTourOperations: [seedTourOperation(seed, ownerNamespace)],
   }
 }
 
@@ -400,5 +407,7 @@ export function jmBatchRows(business: JmFixtureRows): Record<string, Row[]> {
     'business.jm_segment_versions': business.jmSegmentVersions,
     'business.jm_segment_reviews': business.jmSegmentReviews,
     'business.jm_segment_confirmations': business.jmSegmentConfirmations,
+    'business.jm_tour_route_versions': business.jmTourRouteVersions,
+    'business.jm_tour_operations': business.jmTourOperations,
   }
 }

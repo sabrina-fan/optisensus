@@ -3,27 +3,37 @@ import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmLibraryRoute, type JmProjectRoute } from './jm-access.js'
 import { JmError } from './jm/errors.js'
 import { issueTaskReadGrant as issueTaskReadGrantOp } from './jm/media.ops.js'
-import { checkGenerationReady, listJmModels, resolveTaskModel } from './jm/model.ops.js'
-import { activeLibrary, requireMediaRole, requireTask } from './jm/ops-shared.js'
+import {
+  checkGenerationReady,
+  listJmModels,
+  resolveTaskModel,
+  type ResolvedTaskModel,
+} from './jm/model.ops.js'
+import {
+  activeLibrary,
+  requireMediaRole,
+  requireTask,
+  type JmOperationDeps,
+  type JmProjectContext,
+} from './jm/ops-shared.js'
 import { calibrateTaskPace } from './jm/pace.ops.js'
 import {
   assertVersion,
   baseUpdateInput,
   createTiming,
-  promptsEnvelopeBody,
   selectionForUpdate,
+  tourUpdateInput,
   updateTimingFields,
   withRefreshedPrompts,
 } from './jm/narration-plan-fields.js'
 import { parseManualSegmentsBody, parseVersionBody } from './jm/planning-policy.js'
 import { parseJm, parseReadGrantBody } from './jm/policy.js'
 import {
-  parseFirstSegmentCompleteBody,
-  parseFirstSegmentUploadBody,
-  parseSavePromptsBody,
-} from './jm/prompt-policy.js'
-import { readTaskPrompts, saveTaskPrompts } from './jm/prompts.ops.js'
-import { isTaskLocked } from './jm/segments.js'
+  JM_TOUR_LOCKED_MESSAGE,
+  buildTourTaskUpdate,
+  prepareTourCreate,
+  taskLocked,
+} from './jm/tour-task.ops.js'
 import {
   JM_CALIBRATE_LOCKED_MESSAGE,
   JM_LOCKED_MESSAGE,
@@ -31,17 +41,12 @@ import {
   replanStoredTask,
 } from './jm/segmentation.ops.js'
 import {
-  completeFirstSegmentUpload,
-  createFirstSegmentUpload,
-  extractTailFrame,
-  issueTailFrameReadGrant,
-} from './jm/tail-frame.ops.js'
-import {
   parseApplyLibraryBody,
   parseCreateTaskBody,
   parseGenerateTaskBody,
   parseUpdateTaskBody,
 } from './jm/task-policy.js'
+import type { UpdateTaskInput } from './jm/task-policy.js'
 import {
   applyDefaultLibrary,
   applyLibraryCore,
@@ -51,7 +56,61 @@ import {
   updateTaskRecord,
 } from './jm/task.ops.js'
 import { requireSegmentReviewReady } from './jm/segment-review.ops.js'
+import type { JmTaskRecord } from './jm/types.js'
 import { paceMeasurementView, taskView } from './jm/views.js'
+
+function updateLockedMessage(task: JmTaskRecord): string {
+  return task.kind === 'tour' ? JM_TOUR_LOCKED_MESSAGE : JM_LOCKED_MESSAGE
+}
+
+function updatedTaskStyle(input: UpdateTaskInput) {
+  return {
+    ...(input.shootingMode === undefined ? {} : { shootingMode: input.shootingMode }),
+    ...(input.wardrobe === undefined ? {} : { wardrobe: input.wardrobe }),
+  }
+}
+
+function tourPatch(tour: Awaited<ReturnType<typeof buildTourTaskUpdate>> | null) {
+  if (tour === null) return {}
+  return { tourSettings: tour.tourSettings, ...(tour.tour === undefined ? {} : { tour: tour.tour }) }
+}
+
+async function updatedTaskInput(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: UpdateTaskInput,
+  selection: ResolvedTaskModel,
+) {
+  const timing = updateTimingFields(task, input)
+  const tour =
+    task.kind === 'tour'
+      ? await buildTourTaskUpdate(
+          deps,
+          context,
+          {
+            ...task,
+            shootingMode: input.shootingMode ?? task.shootingMode,
+            wardrobe: input.wardrobe ?? task.wardrobe,
+            scene: input.scene,
+          },
+          tourUpdateInput(input, timing, task),
+        )
+      : null
+  const segments = tour?.segments ?? timing.segments
+  return {
+    ...baseUpdateInput(task, input.expectedVersion),
+    ...timing,
+    ...(segments === undefined ? {} : { segments }),
+    name: input.name,
+    scene: input.scene,
+    speed: input.speed,
+    budget: input.budget,
+    ...updatedTaskStyle(input),
+    ...selection,
+    ...tourPatch(tour),
+  }
+}
 
 @Injectable()
 export class JmNarrationService {
@@ -73,10 +132,19 @@ export class JmNarrationService {
         modelParameters: input.modelParameters,
       })
       const timing = createTiming(input)
+      const tour = prepareTourCreate({
+        kind: input.kind,
+        script: input.script,
+        speed: input.speed,
+        ...(input.tourSettingsRaw === undefined ? {} : { tourSettingsRaw: input.tourSettingsRaw }),
+        segments: timing.segments,
+      })
       const created = await createTaskRecord(deps, context, {
         ...input,
         ...timing,
         ...selection,
+        segments: tour.segments,
+        tourSettings: tour.tourSettings,
       })
       const outcome = await applyDefaultLibrary(deps, context, created)
       this.access.audit(action, context, {
@@ -106,19 +174,14 @@ export class JmNarrationService {
       const input = parseJm(parseUpdateTaskBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
       assertVersion(task, input.expectedVersion)
-      if (isTaskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
+      if (taskLocked(task)) throw new JmError('JM_TASK_LOCKED', updateLockedMessage(task))
       const selection = await selectionForUpdate(deps, context, task, input)
-      const result = await updateTaskRecord(deps, context, task, {
-        ...baseUpdateInput(task, input.expectedVersion),
-        ...updateTimingFields(task, input),
-        name: input.name,
-        scene: input.scene,
-        speed: input.speed,
-        budget: input.budget,
-        ...(input.shootingMode === undefined ? {} : { shootingMode: input.shootingMode }),
-        ...(input.wardrobe === undefined ? {} : { wardrobe: input.wardrobe }),
-        ...selection,
-      })
+      const result = await updateTaskRecord(
+        deps,
+        context,
+        task,
+        await updatedTaskInput(deps, context, task, input, selection),
+      )
       this.access.audit(action, context, {
         taskId: result.task.id,
         version: result.task.version,
@@ -133,13 +196,29 @@ export class JmNarrationService {
       const input = parseJm(parseVersionBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
       assertVersion(task, input.expectedVersion)
-      if (isTaskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
+      if (taskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
       const planned = replanStoredTask(task)
-      const segments = withRefreshedPrompts(task, task.segments, planned.segments)
+      const tour =
+        task.kind === 'tour'
+          ? await buildTourTaskUpdate(deps, context, task, {
+              mode: 'plan',
+              source: 'replan',
+              kind: 'replan',
+              nextScript: task.script,
+              nextSpeed: task.speed,
+              proposedSegments: planned.segments,
+              segmentsProvided: true,
+              hasTourSettings: false,
+            })
+          : null
+      const segments =
+        tour === null ? withRefreshedPrompts(task, task.segments, planned.segments) : tour.segments
       const result = await updateTaskRecord(deps, context, task, {
         ...baseUpdateInput(task, input.expectedVersion),
         segments,
         timing: planned.timing,
+        ...(tour === null ? {} : { tourSettings: tour.tourSettings }),
+        ...(tour?.tour === undefined ? {} : { tour: tour.tour }),
       })
       this.access.audit(action, context, {
         taskId: result.task.id,
@@ -155,7 +234,7 @@ export class JmNarrationService {
       const input = parseJm(parseManualSegmentsBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
       assertVersion(task, input.expectedVersion)
-      if (isTaskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
+      if (taskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_LOCKED_MESSAGE)
       const outcome = manualSegmentsUpdate(task, input.segments)
       if (!outcome.changed) {
         return {
@@ -163,12 +242,28 @@ export class JmNarrationService {
           body: { status: 'ok', task: taskView(task, await deps.store.taskMediaFor(task.id, context.scope)) },
         }
       }
-      const segments = withRefreshedPrompts(task, task.segments, outcome.segments)
+      const tour =
+        task.kind === 'tour'
+          ? await buildTourTaskUpdate(deps, context, task, {
+              mode: 'segments',
+              source: 'save_segments',
+              kind: 'save_segments',
+              nextScript: outcome.script,
+              nextSpeed: task.speed,
+              proposedSegments: outcome.segments,
+              segmentsProvided: true,
+              hasTourSettings: false,
+            })
+          : null
+      const segments =
+        tour === null ? withRefreshedPrompts(task, task.segments, outcome.segments) : tour.segments
       const result = await updateTaskRecord(deps, context, task, {
         ...baseUpdateInput(task, input.expectedVersion),
         script: outcome.script,
         segments,
         timing: outcome.timing,
+        ...(tour === null ? {} : { tourSettings: tour.tourSettings }),
+        ...(tour?.tour === undefined ? {} : { tour: tour.tour }),
       })
       this.access.audit(action, context, {
         taskId: result.task.id,
@@ -185,7 +280,9 @@ export class JmNarrationService {
       const input = parseJm(parseVersionBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
       assertVersion(task, input.expectedVersion)
-      if (isTaskLocked(task)) throw new JmError('JM_TASK_LOCKED', JM_CALIBRATE_LOCKED_MESSAGE)
+      if (taskLocked(task)) {
+        throw new JmError('JM_TASK_LOCKED', JM_CALIBRATE_LOCKED_MESSAGE)
+      }
       const result = await calibrateTaskPace(deps, context, task)
       this.access.audit(action, context, {
         taskId: result.task.id,
@@ -223,8 +320,13 @@ export class JmNarrationService {
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const libraryId = parseJm(parseApplyLibraryBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
-      if (isTaskLocked(task)) {
-        throw new JmError('JM_TASK_LOCKED', '已有生成结果，请先点击“在当前任务重新制作”，再更换人物')
+      if (taskLocked(task)) {
+        throw new JmError(
+          'JM_TASK_LOCKED',
+          task.kind === 'tour'
+            ? JM_TOUR_LOCKED_MESSAGE
+            : '已有生成结果，请先点击“在当前任务重新制作”，再更换人物',
+        )
       }
       const library = await activeLibrary(deps.store, libraryId, context.scope)
       const result = await applyLibraryCore(deps, context, task, library)
@@ -264,99 +366,6 @@ export class JmNarrationService {
           message: '生成前检查通过；实际分段提交由 JM-010 接入',
         },
       }
-    })
-  }
-
-  async getPrompts(route: JmProjectRoute, taskId: string): Promise<AccessResult> {
-    return this.access.withProjectScope(route, 'read_jm_prompts', false, async (context, deps) => {
-      const payload = await readTaskPrompts(deps, context, taskId)
-      return { status: 200, body: promptsEnvelopeBody(payload, taskView) }
-    })
-  }
-
-  async savePrompts(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
-    const action = 'save_jm_prompts'
-    return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const input = parseJm(parseSavePromptsBody(body))
-      const payload = await saveTaskPrompts(deps, context, taskId, input)
-      this.access.audit(action, context, {
-        taskId: payload.task.id,
-        version: payload.task.version,
-        shootingMode: payload.shooting_mode,
-      })
-      return { status: 200, body: promptsEnvelopeBody(payload, taskView) }
-    })
-  }
-
-  async createFirstSegmentUpload(
-    route: JmProjectRoute,
-    taskId: string,
-    body: unknown,
-  ): Promise<AccessResult> {
-    const action = 'create_jm_first_segment_upload'
-    return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const input = parseJm(parseFirstSegmentUploadBody(body))
-      const upload = await createFirstSegmentUpload(deps, context, taskId, input)
-      this.access.audit(action, context, { taskId, uploadId: upload.uploadId })
-      return { status: 201, body: { status: 'ok', upload } }
-    })
-  }
-
-  async completeFirstSegmentUpload(
-    route: JmProjectRoute,
-    taskId: string,
-    body: unknown,
-  ): Promise<AccessResult> {
-    const action = 'complete_jm_first_segment_upload'
-    return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const input = parseJm(parseFirstSegmentCompleteBody(body))
-      const outcome = await completeFirstSegmentUpload(deps, context, taskId, input)
-      this.access.audit(action, context, {
-        taskId,
-        version: outcome.task.version,
-        cacheInvalidated: outcome.cacheInvalidated,
-      })
-      return {
-        status: 200,
-        body: {
-          status: 'ok',
-          task: taskView(outcome.task, outcome.media),
-          tail_frame: outcome.tail_frame,
-          cache_invalidated: outcome.cacheInvalidated,
-        },
-      }
-    })
-  }
-
-  async extractTailFrame(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
-    const action = 'extract_jm_tail_frame'
-    return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const input = parseJm(parseVersionBody(body))
-      const outcome = await extractTailFrame(deps, context, taskId, input.expectedVersion)
-      this.access.audit(action, context, {
-        taskId,
-        version: outcome.task.version,
-        cacheHit: outcome.cacheHit,
-      })
-      return {
-        status: 200,
-        body: {
-          status: 'ok',
-          task: taskView(outcome.task, outcome.media),
-          tail_frame: outcome.tail_frame,
-          cache_hit: outcome.cacheHit,
-        },
-      }
-    })
-  }
-
-  async issueTailFrameReadGrant(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
-    const action = 'issue_jm_tail_frame_read_grant'
-    return this.access.withProjectScope(route, action, false, async (context, deps) => {
-      const purpose = parseJm(parseReadGrantBody(body))
-      const grant = await issueTailFrameReadGrant(deps, context, taskId, purpose)
-      this.access.audit(action, context, { taskId, purpose })
-      return { status: 200, body: { status: 'ok', grant } }
     })
   }
 

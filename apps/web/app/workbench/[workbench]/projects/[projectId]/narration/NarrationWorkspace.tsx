@@ -111,6 +111,8 @@ function NarrationEditorPanel({
       onPlan={editor.plan}
       onCalibrate={editor.calibrate}
       onSaveSegments={editor.saveSegments}
+      tour={editor.tour}
+      onTourFieldChange={editor.setTourField}
       {...editorPromptProps(editor)}
       {...editorBudgetProps(editor)}
     />

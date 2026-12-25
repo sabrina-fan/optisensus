@@ -57,6 +57,7 @@ function sampleTask(overrides: Partial<JmTaskRecord> = {}): JmTaskRecord {
     createdAt: '2026-12-25T00:00:00.000Z',
     updatedAt: '2026-12-25T00:00:00.000Z',
     ...overrides,
+    tourSettings: overrides.tourSettings ?? null,
   }
 }
 

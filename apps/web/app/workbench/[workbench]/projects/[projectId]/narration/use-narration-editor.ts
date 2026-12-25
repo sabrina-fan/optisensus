@@ -17,10 +17,13 @@ import {
   snapshotOfTask,
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
+import { applyTourSettingsField, tourStyleOptions } from '../../../../../../lib/narration-tour-form.ts'
+import type { TourCatalog, TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { useNarrationBudget, type NarrationBudgetState } from './use-narration-budget.ts'
 import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
+import { useTourState, type TourEditorState } from './use-tour-state.ts'
 
 export type NarrationEditorOptions = {
   workspaceId: string
@@ -45,6 +48,7 @@ type EditorContext = NarrationEditorOptions & {
 export type NarrationEditorState = NarrationSegmentationState &
   NarrationPromptsState &
   NarrationBudgetState & {
+    tour: TourEditorState
     form: NarrationForm
     currentTask: JmTask | null
     busy: boolean
@@ -57,6 +61,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     syncTaskAfterTranscription: () => void
     syncTaskAfterSegment: () => void
     setField: (field: keyof NarrationForm, value: string) => void
+    setTourField: (field: TourSettingsField, value: string | boolean) => void
     setModel: (profileKey: string) => void
     setParameter: (name: string, value: string | boolean) => void
   }
@@ -69,7 +74,10 @@ async function openTaskAction(context: EditorContext, taskId: string): Promise<v
     const task = await fetchNarrationTask(context.workspaceId, context.projectId, taskId)
     context.setCurrentTask(task)
     context.setForm(formFromTask(task, context.models))
-    context.setNotice({ tone: 'ok', text: `已打开口播任务（v${task.version}）` })
+    context.setNotice({
+      tone: 'ok',
+      text: `已打开${task.kind === 'tour' ? '场景带看' : '口播'}任务（v${task.version}）`,
+    })
   } catch (error) {
     context.setNotice({ tone: 'error', text: errorMessageOf(error) })
   } finally {
@@ -88,15 +96,18 @@ async function saveAction(context: EditorContext): Promise<void> {
     return
   }
   context.setBusy(true)
+  const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
   try {
     const task = context.currentTask
       ? await updateNarrationTask(context.workspaceId, context.projectId, context.currentTask.id, {
           ...payload.value,
+          ...tourFields,
           expectedVersion: context.currentTask.version,
         })
       : await createNarrationTask(context.workspaceId, context.projectId, {
           ...payload.value,
-          kind: 'narration',
+          ...tourFields,
+          kind: context.form.kind,
         })
     context.setCurrentTask(task)
     context.setForm(formFromTask(task, context.models))
@@ -196,7 +207,16 @@ async function generateAction(context: EditorContext): Promise<void> {
 }
 
 function changeField(context: EditorContext, field: keyof NarrationForm, value: string): void {
+  if (field === 'tourSettings') return
   context.setFormError(null)
+  if (field === 'kind') {
+    if (context.currentTask) return
+    context.setForm((previous) => ({
+      ...previous,
+      kind: value === 'tour' ? 'tour' : 'narration',
+    }))
+    return
+  }
   context.setForm((previous) => {
     if (field === 'durationSource') {
       const durationSource: JmDurationSource = value === 'text' || value === 'benchmark' ? value : 'auto'
@@ -211,6 +231,25 @@ function changeField(context: EditorContext, field: keyof NarrationForm, value: 
       return { ...previous, expectedSeconds: value, timingTouched: true }
     }
     return { ...previous, [field]: value }
+  })
+}
+
+function changeTourFieldAction(
+  context: EditorContext,
+  catalog: TourCatalog | null,
+  field: TourSettingsField,
+  value: string | boolean,
+): void {
+  context.setFormError(null)
+  context.setForm((previous) => {
+    let settings = applyTourSettingsField(previous.tourSettings, field, value)
+    if (field === 'theme') {
+      const styles = tourStyleOptions(catalog, settings.theme)
+      if (!styles.some((option) => option.value === settings.style)) {
+        settings = { ...settings, style: styles[0]?.value ?? settings.style }
+      }
+    }
+    return { ...previous, tourSettings: settings }
   })
 }
 
@@ -239,7 +278,7 @@ function changeParameterAction(context: EditorContext, name: string, value: stri
   }))
 }
 
-function editorHandlers(context: EditorContext, models: readonly ModelCapability[]) {
+function editorHandlers(context: EditorContext, models: readonly ModelCapability[], tour: TourEditorState) {
   return {
     startNew: () => startNewAction(context),
     openTask: (taskId: string) => void openTaskAction(context, taskId),
@@ -249,6 +288,8 @@ function editorHandlers(context: EditorContext, models: readonly ModelCapability
     syncTaskAfterTranscription: () => void syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => void syncTaskAfterSegmentAction(context),
     setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
+    setTourField: (field: TourSettingsField, value: string | boolean) =>
+      changeTourFieldAction(context, tour.catalog, field, value),
     setModel: (profileKey: string) => changeModelAction(context, profileKey, models),
     setParameter: (name: string, value: string | boolean) => changeParameterAction(context, name, value),
   }
@@ -272,6 +313,15 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
   const segmentation = useNarrationSegmentation({ ...options, currentTask, setBusy, setForm, setCurrentTask })
   const promptsState = useNarrationPrompts({ ...options, currentTask, setCurrentTask, setBusy })
   const budgetState = useNarrationBudget({ ...options, currentTask, setBusy, setCurrentTask })
+  const tour = useTourState({
+    ...options,
+    currentTask,
+    form,
+    busy,
+    setForm,
+    setCurrentTask,
+    setBusy,
+  })
   return {
     form,
     currentTask,
@@ -280,6 +330,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     ...segmentation,
     ...promptsState,
     ...budgetState,
-    ...editorHandlers(context, options.models),
+    tour,
+    ...editorHandlers(context, options.models, tour),
   }
 }
