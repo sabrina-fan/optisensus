@@ -285,8 +285,16 @@ export class IdentityService implements OnModuleDestroy {
     }
   }
 
+  hasAdminCredential(authorization?: string, adminHeader?: string): boolean {
+    return (authorization?.trim().length ?? 0) > 0 || (adminHeader?.trim().length ?? 0) > 0
+  }
+
   serviceJwtConfig() {
     return this.config().serviceJwt
+  }
+
+  platformAdminJwtConfig() {
+    return this.config().platformAdminJwt
   }
 
   async onModuleDestroy(): Promise<void> {

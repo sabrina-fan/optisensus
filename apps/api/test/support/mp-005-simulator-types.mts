@@ -12,6 +12,10 @@ export type SimulatorOptions = {
   readonly audience: string
   readonly publicKey: KeyObject
   readonly baseScope: string
+  readonly adminClientId?: string
+  readonly adminKeyId?: string
+  readonly adminPublicKey?: KeyObject
+  readonly catalogClientId?: string
 }
 
 export type SimRequestClaims = {
@@ -21,6 +25,7 @@ export type SimRequestClaims = {
   readonly ownerNamespace: string
   readonly actorId: string
   readonly scope: string
+  readonly catalogClientId?: string
 }
 
 export type SimRequestRecord = {

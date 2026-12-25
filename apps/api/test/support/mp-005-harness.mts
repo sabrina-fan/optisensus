@@ -12,6 +12,9 @@ import { createApiClient, type ApiResponse, type RequestOptions } from './identi
 import {
   adminToken,
   identityConfig,
+  platformAdminIdentityConfig,
+  platformAdminPrivatePem,
+  platformAdminPublicKey,
   privatePem,
   publicKey,
   sessionSecret,
@@ -91,7 +94,32 @@ function apiEnv(space: TestSpace, port: number, platformUrl: string): NodeJS.Pro
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: platformAdminPrivatePem,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: platformAdminIdentityConfig.keyId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: platformAdminIdentityConfig.clientId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: identityConfig.tenantId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: platformAdminIdentityConfig.scope,
   }
+}
+
+async function openHarnessPostgres(): Promise<TestPostgres> {
+  const override = process.env.OPTISENSUS_TEST_ADMIN_URL
+  if (override !== undefined && override.length > 0) {
+    const parsed = new URL(override)
+    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost' && parsed.hostname !== '::1') {
+      throw new Error('OPTISENSUS_TEST_ADMIN_URL 仅允许本机回环地址')
+    }
+    return {
+      adminUrl: override,
+      host: parsed.hostname,
+      port: Number(parsed.port || 5432),
+      project: 'temp-loopback-pg',
+      containerName: 'temp-loopback-pg',
+      stop: async () => undefined,
+    }
+  }
+  return startTestPostgres()
 }
 
 type HarnessResources = {
@@ -147,8 +175,12 @@ async function bootHarnessResources(): Promise<HarnessResources> {
     audience: identityConfig.audience,
     publicKey,
     baseScope: identityConfig.scope,
+    adminClientId: platformAdminIdentityConfig.clientId,
+    adminKeyId: platformAdminIdentityConfig.keyId,
+    adminPublicKey: platformAdminPublicKey,
+    catalogClientId: identityConfig.clientId,
   })
-  const container = await startTestPostgres()
+  const container = await openHarnessPostgres()
   try {
     const space = await provisionTestSpace({
       adminUrl: container.adminUrl,

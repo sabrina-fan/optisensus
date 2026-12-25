@@ -6,7 +6,7 @@
 
 - 业务模块只通过中台 `/v1/models/*` 提交用途、配置键、幂等键与参数/输入，不直接调用供应商 SDK，不接触供应商密钥，也不在业务代码写死模型 ID 或供应商地址。
 - 模型、供应商、参数模式、限流与端点来自配置，支持加密凭据（服务端 AES-256-GCM 解密，仅保存在中台）与本地模拟凭据（`mode: mock`）。
-- 能力查询按调用作用域（clientId/environment/tenantId/ownerNamespace）与用途过滤，只返回已发布配置的版本、模型、能力、参数模式、限流、授权与可用性；不返回凭据、密文、供应商端点或供应商私有选项。
+- 能力查询按租户共享目录（clientId/environment/tenantId）与用途过滤；调用、幂等键、输入输出、媒体、资产与用量仍按（clientId/environment/tenantId/ownerNamespace）隔离，只返回已发布配置的版本、模型、能力、参数模式、限流、授权与可用性；不返回凭据、密文、供应商端点或供应商私有选项。
 - 发布 A→B 后新任务使用 B；回退生成新的不可变版本并只影响新任务。原任务查单与取消使用受理时固定版本中的模型、参数、凭据引用与 `providerRequestId`，不受后续发布、回退、停用或授权变更影响。
 - 停用、授权撤销/过期、凭据撤销、非法参数、未发布、用途不符与限流会拒绝新任务并给出稳定错误码；同幂等键同请求重放原记录，不重复调用供应商；同键换参返回 `409 MODEL_IDEMPOTENCY_CONFLICT`。
 - 上游显式拒绝/失败记为 `failed`；网络错误、超时或非法成功响应记为 `unknown` + `UPSTREAM_RESULT_UNKNOWN`，不自动重试、不自动切换模型、不重复计费。
@@ -27,4 +27,6 @@
 ## 验证
 
 - 中台行为测试：`pnpm --filter @tongchong/platform-api test`（真实临时 PostgreSQL、本机模拟供应商 HTTP/WebSocket 服务与合成数据）。
-- 两仓契约核对：Optisensus 工作树运行 `pnpm contract:compare /Users/tongchong/Desktop/worktrees/tc-agent-runtime/mp-006-r/platform`。
+- 两仓契约核对：Optisensus 工作树运行 `pnpm contract:compare /Users/tongchong/Desktop/tc-agent-runtime/platform`。
+
+- **MP-005-C 共享目录与作用域白名单**：`model_credentials`、`model_profiles` 与 `model_profile_versions` 按 `(clientId, environment, tenantId)` 共享且同一租户不复制凭据；限流窗口按共享档案计数。服务 JWT 强制校验 `allowedScopes` 白名单，业务身份即使声明 `model.admin` 也会被 401 拒绝；共享目录管理接口仅接受具备独立 `clientId`、独立 Ed25519 密钥和 `model.admin` scope 的平台管理员身份（目录归属由管理员 grant 的 `catalogClientId` 绑定，可选请求头 `X-Catalog-Client-Id` 不匹配返回 403）。带时间戳迁移 `20261225060000_shared_model_catalog` 在变更索引前显式检查冲突并阻断，禁止静默合并或改写历史。

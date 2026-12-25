@@ -2,33 +2,28 @@
 
 import { useEffect, useState } from 'react'
 import {
-  fetchAdminCredentials,
-  fetchAdminProfiles,
   fetchModelCapabilities,
+  fetchModelSelections,
   modelSettingsBase,
 } from '../../../../lib/model-settings-client.ts'
-import type {
-  ModelAdminProfile,
-  ModelCapability,
-  ModelCredential,
-} from '../../../../lib/model-settings-model.ts'
+import type { ModelCapability, ModelWorkbenchSelection } from '../../../../lib/model-settings-model.ts'
 import { ROLE_LABELS, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
-import { ModelAdminPanel } from './ModelAdminPanel.tsx'
 import { ModelMemberPanel } from './ModelMemberPanel.tsx'
+import { ModelSelectionPanel } from './ModelSelectionPanel.tsx'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage, type ModelNotice } from './model-settings-ui.ts'
 
 type LoadedData = {
   capabilities: ModelCapability[]
-  profiles: ModelAdminProfile[]
-  credentials: ModelCredential[]
+  selections: ModelWorkbenchSelection[]
 }
 
-async function loadModelSettings(base: string, canManage: boolean): Promise<LoadedData> {
-  const capabilities = await fetchModelCapabilities(base)
-  if (!canManage) return { capabilities, profiles: [], credentials: [] }
-  const [profiles, credentials] = await Promise.all([fetchAdminProfiles(base), fetchAdminCredentials(base)])
-  return { capabilities, profiles, credentials }
+async function loadModelSettings(base: string): Promise<LoadedData> {
+  const [capabilities, selections] = await Promise.all([
+    fetchModelCapabilities(base),
+    fetchModelSelections(base),
+  ])
+  return { capabilities, selections }
 }
 
 function isModelManager(detail: WorkbenchDetail): boolean {
@@ -85,19 +80,15 @@ function NoticeBanner({ notice }: { notice: ModelNotice | null }) {
   )
 }
 
-function useModelSettingsData(base: string, canManage: boolean) {
-  const [data, setData] = useState<LoadedData>({
-    capabilities: [],
-    profiles: [],
-    credentials: [],
-  })
+function useModelSettingsData(base: string) {
+  const [data, setData] = useState<LoadedData>({ capabilities: [], selections: [] })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
     setLoading(true)
-    loadModelSettings(base, canManage)
+    loadModelSettings(base)
       .then((loaded) => {
         if (!active) return
         setData(loaded)
@@ -112,10 +103,10 @@ function useModelSettingsData(base: string, canManage: boolean) {
     return () => {
       active = false
     }
-  }, [base, canManage])
+  }, [base])
 
   async function refreshData(): Promise<void> {
-    const loaded = await loadModelSettings(base, canManage)
+    const loaded = await loadModelSettings(base)
     setData(loaded)
     setLoadError(null)
   }
@@ -152,7 +143,7 @@ function PanelBody({
   refreshData: () => Promise<void>
   setNotice: (notice: ModelNotice | null) => void
 }) {
-  const showInitialLoading = loading && data.capabilities.length === 0 && data.profiles.length === 0
+  const showInitialLoading = loading && data.capabilities.length === 0
   return (
     <>
       {showInitialLoading ? (
@@ -161,22 +152,23 @@ function PanelBody({
         </p>
       ) : null}
       {canManage ? (
-        <ModelAdminPanel
+        <ModelSelectionPanel
           base={base}
-          profiles={data.profiles}
-          credentials={data.credentials}
+          capabilities={data.capabilities}
+          selections={data.selections}
           onRefresh={refreshData}
           onNotice={setNotice}
         />
       ) : (
         <p className={styles.hint} data-testid="model-settings-role-hint">
           当前角色为{ROLE_LABELS[detail.role]}
-          ，仅可查看并选择已授权的模型配置；配置管理需所有者或管理员。越权修改会被服务端拒绝并记录审计。
+          ，仅可查看并选择已授权的模型配置；工作台默认选择需所有者或管理员维护，共享模型目录仅限平台管理员维护。越权修改会被服务端拒绝并记录审计。
         </p>
       )}
       <ModelMemberPanel
         base={base}
         capabilities={data.capabilities}
+        selections={data.selections}
         canWrite={detail.canWrite}
         onNotice={setNotice}
         onRefresh={refreshData}
@@ -188,7 +180,7 @@ function PanelBody({
 export function ModelSettingsPanel({ detail }: { detail: WorkbenchDetail }) {
   const base = modelSettingsBase(detail.workspace.id, detail.workbench)
   const canManage = isModelManager(detail)
-  const state = useModelSettingsData(base, canManage)
+  const state = useModelSettingsData(base)
   const [notice, setNotice] = useState<ModelNotice | null>(null)
 
   async function manualRefresh(): Promise<void> {

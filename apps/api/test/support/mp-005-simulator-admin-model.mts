@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { addProfileVersion, credentialMap, profileMap, requireProfile } from './mp-005-simulator-state.mts'
 import {
   SimHttpError,
@@ -185,4 +186,80 @@ export function listAdminCredentials(state: SimulatorState, ownerNamespace: stri
   return [...credentials.values()]
     .sort((left, right) => left.alias.localeCompare(right.alias))
     .map((credential) => adminCredentialView(state, credential))
+}
+
+function fingerprintOf(material: string): string {
+  return createHash('sha256').update(material, 'utf8').digest('hex').slice(0, 16)
+}
+
+export function createAdminCredential(
+  state: SimulatorState,
+  ownerNamespace: string,
+  input: {
+    alias: string
+    provider: string
+    mode: 'mock' | 'encrypted'
+    secret?: string
+    actorId: string
+    now: string
+  },
+): SimCredential {
+  const credentials = credentialMap(state, ownerNamespace)
+  if (credentials.has(input.alias)) throw new SimHttpError(409, 'MODEL_CREDENTIAL_EXISTS')
+  const secret = input.mode === 'mock' ? '' : (input.secret ?? '')
+  const credential: SimCredential = {
+    alias: input.alias,
+    provider: input.provider,
+    mode: input.mode,
+    secret,
+    status: 'active',
+    keyId: input.mode === 'mock' ? null : 'synthetic-key-1',
+    fingerprint: fingerprintOf(`${input.alias}:${input.provider}:${input.mode}:${secret}`),
+    createdBy: input.actorId,
+    updatedBy: input.actorId,
+    createdAt: input.now,
+    updatedAt: input.now,
+  }
+  credentials.set(credential.alias, credential)
+  return credential
+}
+
+export function rotateAdminCredential(
+  state: SimulatorState,
+  ownerNamespace: string,
+  alias: string,
+  input: {
+    mode: 'mock' | 'encrypted'
+    secret?: string
+    actorId: string
+    now: string
+  },
+): SimCredential {
+  const credential = credentialMap(state, ownerNamespace).get(alias)
+  if (!credential) throw new SimHttpError(404, 'MODEL_CREDENTIAL_NOT_FOUND')
+  const secret = input.mode === 'mock' ? '' : (input.secret ?? '')
+  credential.mode = input.mode
+  credential.secret = secret
+  credential.status = 'active'
+  credential.keyId = input.mode === 'mock' ? null : 'synthetic-key-2'
+  credential.fingerprint = fingerprintOf(
+    `${alias}:${credential.provider}:${input.mode}:${secret}:${input.now}`,
+  )
+  credential.updatedBy = input.actorId
+  credential.updatedAt = input.now
+  return credential
+}
+
+export function revokeAdminCredential(
+  state: SimulatorState,
+  ownerNamespace: string,
+  alias: string,
+  meta: AdminMutationMeta,
+): SimCredential {
+  const credential = credentialMap(state, ownerNamespace).get(alias)
+  if (!credential) throw new SimHttpError(404, 'MODEL_CREDENTIAL_NOT_FOUND')
+  credential.status = 'revoked'
+  credential.updatedBy = meta.actorId
+  credential.updatedAt = meta.now
+  return credential
 }

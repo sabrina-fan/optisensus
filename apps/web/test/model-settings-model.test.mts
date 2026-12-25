@@ -13,6 +13,8 @@ import {
   parseModelConfig,
   parseModelInvocation,
   parseProfilesEnvelope,
+  parseSelectionEnvelope,
+  parseSelectionsEnvelope,
   parameterConstraintLabels,
   unavailableReasonLabel,
 } from '../lib/model-settings-model.ts'
@@ -267,4 +269,26 @@ test('调用记录解析固定版本、状态与脱敏输出，且提交信封�
 
 test('模型设置代理基址编码工作空间与工作台标识', () => {
   assert.equal(modelSettingsBase('ws a', 'ic'), '/api/workbench/workspaces/ws%20a/workbenches/ic/models')
+})
+
+test('MP-005-C 工作台模型选择信封解析并剥离敏感默认参数', () => {
+  const selection = {
+    purpose: 'text.generate',
+    profileKey: 'shared-chat',
+    defaultParameters: { temperature: 0.6, apiKey: SECRET_MARKER },
+    updatedByUserId: 'user-owner',
+    updatedAt: '2026-12-25T00:00:00.000Z',
+    secret: SECRET_MARKER,
+  }
+  const single = parseSelectionEnvelope({ status: 'ok', selection })
+  assert.ok(single)
+  assert.equal(single.profileKey, 'shared-chat')
+  assert.deepEqual(single.defaultParameters, { temperature: 0.6 })
+  assert.ok(!JSON.stringify(single).includes(SECRET_MARKER))
+
+  const list = parseSelectionsEnvelope({ status: 'ok', selections: [selection] })
+  assert.ok(list)
+  assert.equal(list.length, 1)
+  assert.equal(parseSelectionEnvelope({ status: 'failed', selection }), undefined)
+  assert.equal(parseSelectionsEnvelope({ status: 'ok', selections: 'bad' }), undefined)
 })

@@ -138,6 +138,8 @@ import { ModelConfigController } from './model-config.controller.js'
 import { ModelConfigService } from './model-config.service.js'
 import { ModelGatewayController } from './model-gateway.controller.js'
 import { ModelGatewayService } from './model-gateway.service.js'
+import { ModelSelectionController } from './model-selection.controller.js'
+import { ModelSelectionService } from './model-selection.service.js'
 import { SpeechGatewayController } from './speech-gateway.controller.js'
 import { SpeechGatewayService } from './speech-gateway.service.js'
 import { ObservabilityController } from './observability.controller.js'
@@ -202,6 +204,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ImageWorkflowController,
     ModelGatewayController,
     ModelConfigController,
+    ModelSelectionController,
     SpeechGatewayController,
     AnimationController,
     SoundController,
@@ -286,6 +289,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ImageWorkflowService,
     ModelGatewayService,
     ModelConfigService,
+    ModelSelectionService,
     SpeechGatewayService,
     AnimationDatabaseService,
     EditApprovalDatabaseService,

@@ -26,7 +26,10 @@ export {
 } from './mp-005-contract-base.ts'
 export {
   isSensitiveConfigKey,
+  parseAliasParam,
   parseAuthorizationBody,
+  parseCredentialCreateBody,
+  parseCredentialRotateBody,
   parseProfileConfigInput,
   parseProfileCreateBody,
   parseProfileKeyParam,
@@ -36,6 +39,8 @@ export {
 } from './mp-005-admin-contract.ts'
 export type {
   ModelAuthorizationInput,
+  ModelCredentialCreateInput,
+  ModelCredentialRotateInput,
   ModelProfileConfigInput,
   ModelProfileCreateInput,
   ModelProfileUpdateInput,
@@ -45,7 +50,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.6.0',
-  sha256: '326605f64f916eaf1859b7ac4e0bc9dc695af4de3ea1b35d8d3e6fd68b22f162',
+  sha256: '013a86fb60e54cd35df42db878b3e1124596e2b4564f4d49166550637c3afe5d',
 } as const
 
 export const MP005_PATHS = {
@@ -65,6 +70,8 @@ export const MP005_PATHS = {
     `/v1/models/profiles/${encodeURIComponent(profileKey)}/authorization`,
   profileVersions: (profileKey: string) => `/v1/models/profiles/${encodeURIComponent(profileKey)}/versions`,
   credentials: '/v1/models/credentials',
+  credentialRotate: (alias: string) => `/v1/models/credentials/${encodeURIComponent(alias)}/rotate`,
+  credentialRevoke: (alias: string) => `/v1/models/credentials/${encodeURIComponent(alias)}/revoke`,
 } as const
 
 export function platformTraceId(candidate: string | undefined): string {

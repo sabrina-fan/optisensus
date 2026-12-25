@@ -1,5 +1,14 @@
-import { createPrivateKey, type KeyObject } from 'node:crypto'
+import type { KeyObject } from 'node:crypto'
 import { resolveAuthRuntimeUrl, resolveRuntimeUrl } from '@optisensus/database'
+import {
+  parseEd25519Key,
+  resolvePlatformAdminJwtConfig,
+  type PlatformAdminJwtConfig,
+} from './platform-admin-config.ts'
+
+export type { PlatformAdminJwtConfig }
+
+const MODEL_ADMIN_SCOPE = 'model.admin'
 
 export type ServiceJwtConfig = {
   privateKey: KeyObject
@@ -25,6 +34,7 @@ export type IdentityConfig = {
     resetTtlSeconds: number
   }
   serviceJwt: ServiceJwtConfig | undefined
+  platformAdminJwt: PlatformAdminJwtConfig | undefined
   access: {
     identityDatabaseUrl: string | undefined
     projectDatabaseUrl: string | undefined
@@ -140,6 +150,25 @@ function keyIdValue(raw: string | undefined): string {
   return value
 }
 
+const configHelpers = {
+  configError,
+  nonEmpty,
+  optionalLabel,
+  integerValue,
+  decodePrivateKey,
+}
+
+function readBusinessScope(env: Env): string {
+  const scope = nonEmpty(env.OPTISENSUS_SERVICE_JWT_SCOPE, 'OPTISENSUS_SERVICE_JWT_SCOPE', 'platform.probe')
+  if (scope.split(/\s+/u).includes(MODEL_ADMIN_SCOPE)) {
+    configError(
+      'OPTISENSUS_SERVICE_JWT_SCOPE',
+      '业务服务身份禁止配置 model.admin，请使用独立的平台管理员身份',
+    )
+  }
+  return scope
+}
+
 function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
   const ttlSeconds = integerValue(
     env.OPTISENSUS_SERVICE_JWT_TTL_SECONDS,
@@ -155,20 +184,7 @@ function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
   const raw =
     env.OPTISENSUS_SERVICE_JWT_PRIVATE_KEY_BASE64?.trim() || env.OPTISENSUS_SERVICE_JWT_PRIVATE_KEY?.trim()
   if (!raw) return undefined
-  const pem = decodePrivateKey(raw)
-  if (!pem.includes('-----BEGIN PRIVATE KEY-----')) {
-    configError('OPTISENSUS_SERVICE_JWT_PRIVATE_KEY', '须为 Ed25519 私钥 PEM 或 Base64 编码的 PEM')
-  }
-  let privateKey: KeyObject
-  try {
-    privateKey = createPrivateKey(pem)
-  } catch {
-    return configError('OPTISENSUS_SERVICE_JWT_PRIVATE_KEY', '无法解析 Ed25519 私钥')
-  }
-  if (privateKey.asymmetricKeyType !== 'ed25519') {
-    configError('OPTISENSUS_SERVICE_JWT_PRIVATE_KEY', '仅支持 Ed25519 私钥')
-  }
-  const scope = nonEmpty(env.OPTISENSUS_SERVICE_JWT_SCOPE, 'OPTISENSUS_SERVICE_JWT_SCOPE', 'platform.probe')
+  const privateKey = parseEd25519Key(raw, 'OPTISENSUS_SERVICE_JWT_PRIVATE_KEY', configHelpers)
   return {
     privateKey,
     keyId: keyIdValue(env.OPTISENSUS_SERVICE_JWT_KEY_ID),
@@ -194,7 +210,7 @@ function serviceJwtConfig(env: Env): ServiceJwtConfig | undefined {
       'OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE',
       'synthetic-owner',
     ),
-    scope,
+    scope: readBusinessScope(env),
     ttlSeconds,
   }
 }
@@ -280,9 +296,11 @@ function buildAuthConfig(env: Env, baseUrl: string): IdentityConfig['auth'] {
 
 export function resolveIdentityConfig(env: Env = process.env): IdentityConfig {
   const baseUrl = webBaseUrl(env)
+  const serviceJwt = serviceJwtConfig(env)
   return {
     auth: buildAuthConfig(env, baseUrl),
-    serviceJwt: serviceJwtConfig(env),
+    serviceJwt,
+    platformAdminJwt: resolvePlatformAdminJwtConfig(env, serviceJwt, configHelpers),
     access: {
       identityDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_IDENTITY_DATABASE_URL', 'identity'),
       projectDatabaseUrl: optionalModuleUrl(env, 'OPTISENSUS_PROJECT_DATABASE_URL', 'project'),

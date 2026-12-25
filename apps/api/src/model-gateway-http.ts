@@ -9,7 +9,7 @@ export type ModelGatewayCaller = {
   readonly actorId: string
 }
 
-type GatewayScope = 'model.read' | 'model.execute' | 'model.admin'
+type GatewayScope = 'model.read' | 'model.execute'
 
 export type GatewayRequestOptions = {
   readonly scope: GatewayScope
@@ -47,7 +47,9 @@ const FAILURE_RULES: readonly FailureRule[] = [
   [404, 'MODEL_PROFILE_NOT_FOUND', 404, 'MODEL_PROFILE_NOT_FOUND', '模型配置不存在'],
   [404, 'MODEL_VERSION_NOT_FOUND', 404, 'MODEL_VERSION_NOT_FOUND', '模型版本不存在'],
   [404, 'MODEL_INVOCATION_NOT_FOUND', 404, 'MODEL_INVOCATION_NOT_FOUND', '模型调用不存在'],
+  [404, 'MODEL_CREDENTIAL_NOT_FOUND', 404, 'MODEL_CREDENTIAL_NOT_FOUND', '模型凭据不存在'],
   [409, 'MODEL_PROFILE_EXISTS', 409, 'MODEL_PROFILE_EXISTS', '模型配置已存在'],
+  [409, 'MODEL_CREDENTIAL_EXISTS', 409, 'MODEL_CREDENTIAL_EXISTS', '模型凭据已存在'],
   [409, 'MODEL_PROFILE_NOT_PUBLISHED', 409, 'MODEL_PROFILE_NOT_PUBLISHED', '模型配置尚未发布'],
   [409, 'MODEL_IDEMPOTENCY_CONFLICT', 409, 'MODEL_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求'],
   [409, 'MODEL_INVOCATION_NOT_CANCELLABLE', 409, 'MODEL_INVOCATION_NOT_CANCELLABLE', '模型调用不可取消'],
@@ -95,7 +97,7 @@ function matchRule(status: number, code: string): FailureRule | undefined {
   return FAILURE_RULES.find((item) => item[0] === status && item[1] === code)
 }
 
-function upstreamFailure(status: number, payload: unknown, policy: FailurePolicy): never {
+export function failModelUpstream(status: number, payload: unknown, policy: FailurePolicy): never {
   const code = problemCode(payload)
   if (policy === 'execution' && status === 400 && code === 'MODEL_CONFIG_INVALID') {
     accessFail('MODEL_CONFIG_UNAVAILABLE', '模型配置暂不可用', 503, 'model_config_unavailable')
@@ -117,8 +119,22 @@ function upstreamFailure(status: number, payload: unknown, policy: FailurePolicy
 }
 
 function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
-  const scopes = new Set([...config.scope.split(/\s+/u), scope])
-  scopes.delete('')
+  if ((scope as string) !== 'model.read' && (scope as string) !== 'model.execute') {
+    throw new IdentityConfigError(
+      'SERVICE_IDENTITY_SCOPE_FORBIDDEN',
+      '业务服务身份禁止签发 model.admin 作用域',
+      500,
+    )
+  }
+  const configured = config.scope.split(/\s+/u).filter(Boolean)
+  if (configured.includes('model.admin')) {
+    throw new IdentityConfigError(
+      'SERVICE_IDENTITY_SCOPE_FORBIDDEN',
+      '业务服务身份配置禁止包含 model.admin',
+      500,
+    )
+  }
+  const scopes = new Set([...configured, scope])
   return [...scopes].join(' ')
 }
 
@@ -176,7 +192,7 @@ export class ModelGatewayTransport {
   }
 
   failUpstream(status: number, payload: unknown): never {
-    upstreamFailure(status, payload, this.failurePolicy)
+    failModelUpstream(status, payload, this.failurePolicy)
   }
 
   streamFailure(code: string): { readonly code: string; readonly message: string } {

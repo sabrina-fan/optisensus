@@ -377,3 +377,57 @@ export function isSensitiveConfigKey(key: string): boolean {
 export function parseProfileKeyParam(value: unknown): string | undefined {
   return matchesPattern(value, MP005_PATTERNS.profileKey) ? value : undefined
 }
+
+export type ModelCredentialCreateInput = {
+  readonly alias: string
+  readonly provider: string
+  readonly mode: 'encrypted' | 'mock'
+  readonly secret?: string
+}
+
+export type ModelCredentialRotateInput = {
+  readonly mode: 'encrypted' | 'mock'
+  readonly secret?: string
+}
+
+function parseCredentialSecret(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length < 8 || value.length > 4096 || hasControlCharacter(value)) {
+    return undefined
+  }
+  return value
+}
+
+function parseCredentialModeAndSecret(
+  record: Record<string, unknown>,
+): ModelCredentialRotateInput | undefined {
+  const mode = record.mode
+  if (mode === 'mock') {
+    return Object.hasOwn(record, 'secret') ? undefined : { mode: 'mock' }
+  }
+  if (mode !== 'encrypted') return undefined
+  const secret = parseCredentialSecret(record.secret)
+  return secret === undefined ? undefined : { mode: 'encrypted', secret }
+}
+
+export function parseAliasParam(value: unknown): string | undefined {
+  return matchesPattern(value, MP005_PATTERNS.profileKey) ? value : undefined
+}
+
+export function parseCredentialCreateBody(body: unknown): ModelCredentialCreateInput | undefined {
+  if (!isRecord(body)) return undefined
+  const allowed = new Set(['alias', 'provider', 'mode', 'secret'])
+  if (Object.keys(body).some((key) => !allowed.has(key))) return undefined
+  if (!['alias', 'provider', 'mode'].every((key) => Object.hasOwn(body, key))) return undefined
+  if (!matchesPattern(body.alias, MP005_PATTERNS.profileKey)) return undefined
+  if (!matchesPattern(body.provider, MP005_PATTERNS.provider)) return undefined
+  const material = parseCredentialModeAndSecret(body)
+  return material === undefined ? undefined : { alias: body.alias, provider: body.provider, ...material }
+}
+
+export function parseCredentialRotateBody(body: unknown): ModelCredentialRotateInput | undefined {
+  if (!isRecord(body)) return undefined
+  const allowed = new Set(['mode', 'secret'])
+  if (Object.keys(body).some((key) => !allowed.has(key))) return undefined
+  if (!Object.hasOwn(body, 'mode')) return undefined
+  return parseCredentialModeAndSecret(body)
+}

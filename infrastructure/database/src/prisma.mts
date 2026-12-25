@@ -32,6 +32,7 @@ export type BusinessModels = {
   membership: RecordDelegate
   invitation: RecordDelegate
   workbenchEntitlement: RecordDelegate
+  workbenchModelSelection: RecordDelegate
   project: RecordDelegate
   projectEditingRevision: RecordDelegate
   projectHandoff: RecordDelegate

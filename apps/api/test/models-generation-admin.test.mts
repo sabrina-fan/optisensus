@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { adminToken } from './support/identity-http-fixtures.mts'
+import { PLATFORM_ADMIN_BASE } from './support/mp-005-admin-http-context.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
 import * as gen from './support/mp-005-generation-asserts.mts'
 import { assertApiError } from './support/mp-005-test-support.mts'
 
 let fx: flow.GenerationFixture
+
+function platformAdmin(suffix: string, options: Parameters<typeof fx.harness.request>[1] = {}) {
+  return fx.harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
+    ...options,
+    headers: { 'x-admin-token': adminToken, ...options.headers },
+  })
+}
 
 async function createCustomGenerationProfile(): Promise<{
   readonly createdStatus: number
@@ -21,7 +30,7 @@ async function createCustomGenerationProfile(): Promise<{
     providerOptions: {},
     generation: { kinds: ['image'], maxCount: 2 },
   }
-  const created = await fx.harness.api(fx.sc, '/admin/profiles', {
+  const created = await platformAdmin('/profiles', {
     method: 'POST',
     body: {
       profileKey: 'generation-custom',
@@ -83,7 +92,7 @@ test('MP-005-I 管理端规范化生成配置并用于能力组合校验', async
   assert.equal(profile.profileKey, 'generation-custom')
   assert.equal(adminRecord.path, '/v1/models/profiles')
   assert.deepEqual((adminRecord.body as Record<string, unknown>).config, draft)
-  const published = await fx.harness.api(fx.sc, '/admin/profiles/generation-custom/publish', {
+  const published = await platformAdmin('/profiles/generation-custom/publish', {
     method: 'POST',
     body: {},
   })
@@ -104,7 +113,7 @@ test('MP-005-I 管理端规范化生成配置并用于能力组合校验', async
     assert.equal(artifact.height, 1024)
   }
   await assertCustomGenerationRejections()
-  const malformed = await fx.harness.api(fx.sc, '/admin/profiles', {
+  const malformed = await platformAdmin('/profiles', {
     method: 'POST',
     body: {
       profileKey: 'generation-invalid-config',
@@ -125,7 +134,7 @@ test('MP-005-I 管理端规范化生成配置并用于能力组合校验', async
 })
 
 test('MP-005-I 管理端校验并规范化生成分辨率档位配置', async () => {
-  const created = await fx.harness.api(fx.sc, '/admin/profiles', {
+  const created = await platformAdmin('/profiles', {
     method: 'POST',
     body: {
       profileKey: 'generation-resolution',
@@ -155,7 +164,7 @@ test('MP-005-I 管理端校验并规范化生成分辨率档位配置', async ()
     ['720p', '720p'],
     Array.from({ length: 17 }, (_, index) => `${index + 1}p`),
   ]) {
-    const rejected = await fx.harness.api(fx.sc, '/admin/profiles', {
+    const rejected = await platformAdmin('/profiles', {
       method: 'POST',
       body: {
         profileKey: `generation-resolution-bad-${resolutions.length}-${String(resolutions[0])}`,

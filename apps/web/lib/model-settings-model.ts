@@ -20,6 +20,8 @@ export {
   parseProfileEnvelope,
   parseProfilesEnvelope,
   parsePublishEnvelope,
+  parseSelectionEnvelope,
+  parseSelectionsEnvelope,
   parseVersionsEnvelope,
 } from './model-settings-envelopes.ts'
 

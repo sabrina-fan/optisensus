@@ -1,20 +1,14 @@
 import { readJsonRecord, safeErrorMessage } from './identity-client.ts'
 import {
   parseCapabilitiesEnvelope,
-  parseCredentialsEnvelope,
   parseErrorEnvelope,
   parseInvocationEnvelope,
   parseInvocationSubmitEnvelope,
-  parseProfileEnvelope,
-  parseProfilesEnvelope,
-  parsePublishEnvelope,
-  parseVersionsEnvelope,
-  type ModelAdminProfile,
+  parseSelectionEnvelope,
+  parseSelectionsEnvelope,
   type ModelCapability,
-  type ModelConfigInput,
-  type ModelCredential,
   type ModelInvocation,
-  type ModelVersion,
+  type ModelWorkbenchSelection,
 } from './model-settings-model.ts'
 
 class ModelSettingsError extends Error {
@@ -86,10 +80,6 @@ async function request<T>(
   return parsed
 }
 
-function profilePath(base: string, profileKey: string): string {
-  return `${base}/admin/profiles/${encodeURIComponent(profileKey)}`
-}
-
 export function fetchModelCapabilities(base: string, purpose?: string): Promise<ModelCapability[]> {
   const search = purpose ? `?purpose=${encodeURIComponent(purpose)}` : ''
   return request(
@@ -98,126 +88,6 @@ export function fetchModelCapabilities(base: string, purpose?: string): Promise<
     undefined,
     parseCapabilitiesEnvelope,
     '模型能力响应异常',
-  )
-}
-
-export function fetchAdminProfiles(base: string, purpose?: string): Promise<ModelAdminProfile[]> {
-  const search = purpose ? `?purpose=${encodeURIComponent(purpose)}` : ''
-  return request(
-    `${base}/admin/profiles${search}`,
-    'GET',
-    undefined,
-    parseProfilesEnvelope,
-    '模型配置响应异常',
-  )
-}
-
-export function fetchAdminCredentials(base: string): Promise<ModelCredential[]> {
-  return request(`${base}/admin/credentials`, 'GET', undefined, parseCredentialsEnvelope, '模型凭据响应异常')
-}
-
-export function fetchModelVersions(base: string, profileKey: string): Promise<ModelVersion[]> {
-  return request(
-    `${profilePath(base, profileKey)}/versions`,
-    'GET',
-    undefined,
-    parseVersionsEnvelope,
-    '模型版本响应异常',
-  )
-}
-
-export type CreateProfileInput = {
-  profileKey: string
-  purpose: string
-  displayName?: string
-  config: ModelConfigInput
-}
-
-export function createAdminProfile(
-  base: string,
-  input: CreateProfileInput,
-): Promise<{ profile: ModelAdminProfile }> {
-  return request(
-    `${base}/admin/profiles`,
-    'POST',
-    input,
-    (payload) => {
-      const profile = parseProfileEnvelope(payload)
-      return profile ? { profile } : undefined
-    },
-    '新建模型配置响应异常',
-  )
-}
-
-export function updateAdminDraft(
-  base: string,
-  profileKey: string,
-  config: ModelConfigInput,
-): Promise<ModelAdminProfile> {
-  return request(
-    profilePath(base, profileKey),
-    'PUT',
-    { config },
-    parseProfileEnvelope,
-    '保存模型草稿响应异常',
-  )
-}
-
-export function publishAdminProfile(
-  base: string,
-  profileKey: string,
-  changeSummary: string | null,
-): Promise<{ profile: ModelAdminProfile; version: ModelVersion }> {
-  return request(
-    `${profilePath(base, profileKey)}/publish`,
-    'POST',
-    { changeSummary },
-    parsePublishEnvelope,
-    '发布模型版本响应异常',
-  ) as Promise<{ profile: ModelAdminProfile; version: ModelVersion }>
-}
-
-export function rollbackAdminProfile(
-  base: string,
-  profileKey: string,
-  targetVersion: number,
-  changeSummary: string | null,
-): Promise<{ profile: ModelAdminProfile; version: ModelVersion }> {
-  return request(
-    `${profilePath(base, profileKey)}/rollback`,
-    'POST',
-    { targetVersion, changeSummary },
-    parsePublishEnvelope,
-    '回退模型版本响应异常',
-  ) as Promise<{ profile: ModelAdminProfile; version: ModelVersion }>
-}
-
-export function setAdminProfileEnabled(
-  base: string,
-  profileKey: string,
-  enabled: boolean,
-): Promise<ModelAdminProfile> {
-  return request(
-    `${profilePath(base, profileKey)}/${enabled ? 'enable' : 'disable'}`,
-    'POST',
-    {},
-    parseProfileEnvelope,
-    '更新模型启停状态响应异常',
-  )
-}
-
-export function setAdminProfileAuthorization(
-  base: string,
-  profileKey: string,
-  state: 'active' | 'revoked',
-  expiresAt: string | null,
-): Promise<ModelAdminProfile> {
-  return request(
-    `${profilePath(base, profileKey)}/authorization`,
-    'POST',
-    { state, expiresAt },
-    parseProfileEnvelope,
-    '更新模型授权响应异常',
   )
 }
 
@@ -250,4 +120,32 @@ export function fetchModelInvocation(base: string, invocationId: string): Promis
     parseInvocationEnvelope,
     '模型调用查单响应异常',
   )
+}
+
+export function fetchModelSelections(base: string): Promise<ModelWorkbenchSelection[]> {
+  return request(`${base}/selections`, 'GET', undefined, parseSelectionsEnvelope, '工作台模型选择响应异常')
+}
+
+export function saveModelSelection(
+  base: string,
+  purpose: string,
+  input: { profileKey: string; defaultParameters: Record<string, unknown> },
+): Promise<ModelWorkbenchSelection> {
+  return request(
+    `${base}/selections/${encodeURIComponent(purpose)}`,
+    'PUT',
+    input,
+    parseSelectionEnvelope,
+    '保存工作台模型选择响应异常',
+  )
+}
+
+export function resetModelSelection(base: string, purpose: string): Promise<void> {
+  return request(
+    `${base}/selections/${encodeURIComponent(purpose)}/reset`,
+    'POST',
+    {},
+    (payload) => (payload && typeof payload === 'object' ? true : undefined),
+    '重置工作台模型选择响应异常',
+  ).then(() => undefined)
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
+import { adminToken, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
+import { PLATFORM_ADMIN_BASE } from './support/mp-005-admin-http-context.mts'
 import {
   modelsPath,
   startModelHarness,
@@ -17,11 +18,7 @@ import {
   waitForModelLogs,
 } from './support/mp-005-admin-test-support.mts'
 import { capabilitiesOf, invocationOf, seedCredential, submitBody } from './support/mp-005-test-support.mts'
-import {
-  roleForbiddenBody,
-  workbenchForbiddenBody,
-  type ActiveAccount,
-} from './support/permissions-http-flow.mts'
+import { workbenchForbiddenBody, type ActiveAccount } from './support/permissions-http-flow.mts'
 import type { ApiResponse } from './support/identity-http-client.mts'
 
 let harness: ModelHarness
@@ -32,14 +29,21 @@ let viewer: ActiveAccount
 
 const ALLOWED = 'allowed-default'
 const REVOKED = 'revoked-model'
-
-function adminApi(options: Parameters<ModelHarness['api']>[2] = {}, suffix: string) {
-  return harness.api(sc, `/admin${suffix}`, options)
+const platformAdminForbiddenBody = {
+  code: 'PLATFORM_ADMIN_FORBIDDEN',
+  message: '共享模型目录仅限平台管理员管理',
 }
 
-function assertRoleDenied(response: ApiResponse, expectedRequests: number): void {
+function adminApi(options: Parameters<ModelHarness['api']>[2] = {}, suffix: string) {
+  return harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
+    ...options,
+    headers: { 'x-admin-token': adminToken, ...options.headers },
+  })
+}
+
+function assertPlatformAdminDenied(response: ApiResponse, expectedRequests: number): void {
   assert.equal(response.status, 403, response.text)
-  assert.deepEqual(response.body, roleForbiddenBody)
+  assert.deepEqual(response.body, platformAdminForbiddenBody)
   assertNoLeak(response, [ns, member.cookie, member.email, viewer.cookie, viewer.email])
   assert.equal(harness.simulator.requests.length, expectedRequests)
 }
@@ -88,14 +92,14 @@ async function assertRouteRoleDenied(
     ...(route.body === undefined ? {} : { body: route.body }),
     headers: { 'x-trace-id': trace },
   })
-  assertRoleDenied(response, requestsBefore)
+  assertPlatformAdminDenied(response, requestsBefore)
   const logs = await waitForModelLogs(harness, (entries) =>
     entries.some(
       (entry) =>
         entry.traceId === trace &&
         entry.event === 'models.audit' &&
         entry.outcome === 'denied' &&
-        entry.reason === 'role_forbidden' &&
+        entry.reason === 'platform_admin_required' &&
         entry.userId === actor.userId,
     ),
   )
@@ -105,12 +109,12 @@ async function assertRouteRoleDenied(
         entry.traceId === trace &&
         entry.event === 'access.decision' &&
         entry.outcome === 'denied' &&
-        entry.reason === 'role_forbidden',
+        entry.reason === 'platform_admin_required',
     ),
   )
 }
 
-test('SH-004 普通成员与只读成员访问管理端点均返回角色拒绝且留审计、不触达中台', async () => {
+test('MP-005-C 工作空间所有者、普通成员与只读成员访问共享目录管理端点均返回平台管理员拒绝', async () => {
   const requestsBefore = harness.simulator.requests.length
   const routes: AdminRoute[] = [
     { suffix: '/profiles', method: 'GET' },
@@ -134,14 +138,14 @@ test('SH-004 普通成员与只读成员访问管理端点均返回角色拒绝�
     { suffix: '/credentials', method: 'GET' },
   ]
   let index = 0
-  for (const actor of [member, viewer]) {
+  for (const actor of [sc.group.account, member, viewer]) {
     for (const route of routes) {
       index += 1
-      const trace = `trace-sh004-role-${String(index).padStart(2, '0')}`
+      const trace = `trace-mp005c-role-${String(index).padStart(2, '0')}`
       await assertRouteRoleDenied(actor, route, trace, requestsBefore)
     }
   }
-  assert.equal(index, 22)
+  assert.equal(index, 33)
   const output = harness.output()
   for (const secret of [member.cookie, viewer.cookie, sessionSecret, privatePem, ns]) {
     assert.ok(!output.includes(secret), `审计日志不得包含敏感值 ${secret.slice(0, 16)}`)
@@ -184,6 +188,16 @@ test('SH-004 未登录与跨工作台管理请求被拒且不泄露命名空间'
   )
   assert.equal(crossDetail.status, 403)
   assert.deepEqual(crossDetail.body, workbenchForbiddenBody)
+  const deniedPlatform = await harness.request(`${PLATFORM_ADMIN_BASE}/profiles`, {
+    headers: { 'x-admin-token': 'wrong-admin-token' },
+  })
+  assert.equal(deniedPlatform.status, 401)
+  assertNoLeak(deniedPlatform, [ns])
+
+  const anonymousPlatform = await harness.request(`${PLATFORM_ADMIN_BASE}/profiles`)
+  assert.equal(anonymousPlatform.status, 401)
+  assertNoLeak(anonymousPlatform, [ns])
+
   assert.equal(harness.simulator.requests.length, requestsBefore)
 })
 
@@ -232,24 +246,24 @@ test('SH-004 普通成员只可选择已发布授权模型，越权修改被拒�
   })
 })
 
-test('SH-004 普通成员越权修改配置被拒、不触达中台且配置状态不变', async () => {
+test('MP-005-C 工作空间成员与所有者越权修改配置被拒、不触达中台且配置状态不变', async () => {
   const requestsBefore = harness.simulator.requests.length
-  for (const action of ['disable', 'enable']) {
-    const denied = await adminApi(
-      { cookie: member.cookie, method: 'POST', body: {} },
-      `/profiles/${ALLOWED}/${action}`,
-    )
-    assertRoleDenied(denied, requestsBefore)
-  }
-  const deniedDraft = await adminApi(
-    {
-      cookie: member.cookie,
+  for (const actor of [sc.group.account, member]) {
+    for (const action of ['disable', 'enable']) {
+      const denied = await harness.api(sc, `/admin/profiles/${ALLOWED}/${action}`, {
+        cookie: actor.cookie,
+        method: 'POST',
+        body: {},
+      })
+      assertPlatformAdminDenied(denied, requestsBefore)
+    }
+    const deniedDraft = await harness.api(sc, `/admin/profiles/${ALLOWED}`, {
+      cookie: actor.cookie,
       method: 'PUT',
       body: { config: { ...configBase, modelId: 'vendor-a-async-v9' } },
-    },
-    `/profiles/${ALLOWED}`,
-  )
-  assertRoleDenied(deniedDraft, requestsBefore)
+    })
+    assertPlatformAdminDenied(deniedDraft, requestsBefore)
+  }
   const ownerView = profileOf(await adminApi({}, `/profiles/${ALLOWED}`))
   assert.equal(ownerView.draft.modelId, 'vendor-a-async-v1')
   assert.equal(ownerView.publishedVersion, 1)

@@ -6,6 +6,7 @@ import {
   contextApi,
   startAdminHttpContext,
   ADMIN_PROFILE_KEY,
+  PLATFORM_ADMIN_ACTOR,
   type AdminHttpContext,
 } from './support/mp-005-admin-http-context.mts'
 import {
@@ -21,7 +22,7 @@ import {
   VERSION_KEYS,
   versionsOf,
   waitForModelLogs,
-  waitForModelTrace,
+  type AdminCredential,
 } from './support/mp-005-admin-test-support.mts'
 import {
   capabilitiesOf,
@@ -64,8 +65,8 @@ test('SH-004 管理端创建配置返回草稿并发送管理员服务身份', a
   assert.equal(profile.publishedVersion, null)
   assert.equal(profile.enabled, true)
   assert.deepEqual(profile.authorization, { state: 'active', authorized: true, expiresAt: null })
-  assert.equal(profile.createdBy, ctx.ownerId)
-  assert.equal(profile.draftUpdatedBy, ctx.ownerId)
+  assert.equal(profile.createdBy, PLATFORM_ADMIN_ACTOR)
+  assert.equal(profile.draftUpdatedBy, PLATFORM_ADMIN_ACTOR)
   assertNoLeak(response, [ctx.ns])
   const record = ctx.harness.simulator.requests.at(-1)
   assertRecordedAdminRequest(ctx, record, 'POST', '/v1/models/profiles', 'trace-sh004-create-01')
@@ -118,7 +119,7 @@ test('SH-004 发布初版后任务固定 v1 且记录发布审计', async () => 
   assert.deepEqual(Object.keys(first.version).sort(), VERSION_KEYS)
   assert.deepEqual(first.version.config, ctx.configA)
   assert.equal(first.version.changeSummary, '初始版本')
-  assert.equal(first.version.actorId, ctx.ownerId)
+  assert.equal(first.version.actorId, PLATFORM_ADMIN_ACTOR)
   assertRecordedAdminRequest(
     ctx,
     ctx.harness.simulator.requests.at(-1),
@@ -127,19 +128,24 @@ test('SH-004 发布初版后任务固定 v1 且记录发布审计', async () => 
     trace,
   )
   assert.deepEqual(ctx.harness.simulator.requests.at(-1)?.body, { changeSummary: '初始版本' })
-  const records = await waitForModelTrace(ctx.harness, ctx.sc, trace, (rows) =>
-    rows.some((row) => row.action === 'models.profiles.publish' && row.category === 'audit'),
+  const logs = await waitForModelLogs(ctx.harness, (entries) =>
+    entries.some(
+      (entry) =>
+        entry.traceId === trace &&
+        entry.event === 'models.audit' &&
+        entry.action === 'models.profiles.publish' &&
+        entry.outcome === 'ok' &&
+        entry.profileKey === PROFILE_KEY &&
+        entry.version === 1,
+    ),
   )
-  const audit = records.find((row) => row.action === 'models.profiles.publish')
-  assert.equal(audit?.resourceType, 'model_profile')
-  assert.equal(audit?.resourceId, PROFILE_KEY)
-  assert.equal(audit?.resourceVersion, 1)
-  assert.deepEqual(audit?.resultSummary, {
-    name: '合成网页默认模型',
-    version: 1,
-    authorizationState: 'active',
-    sourceVersion: null,
-  })
+  const audit = logs.find(
+    (entry) =>
+      entry.traceId === trace && entry.action === 'models.profiles.publish' && entry.outcome === 'ok',
+  )
+  assert.equal(audit?.actorId, PLATFORM_ADMIN_ACTOR)
+  assert.equal(audit?.name, '合成网页默认模型')
+  assert.equal(audit?.authorizationState, undefined)
   task1 = invocationOf(
     await ctx.harness.api(ctx.sc, '/invocations', {
       method: 'POST',
@@ -278,4 +284,52 @@ test('SH-004 配置键格式非法由本地拒绝并记录拒绝审计', async (
       (entry) => entry.traceId === traceId && entry.event === 'access.decision' && entry.outcome === 'denied',
     ),
   )
+})
+
+test('MP-005-C 平台管理员可创建、轮换与吊销共享凭据且响应和日志零密钥泄露', async () => {
+  const createSecret = 'SYNTHETIC_CRED_SECRET_mp005c_create'
+  const rotateSecret = 'SYNTHETIC_CRED_SECRET_mp005c_rotate'
+  const created = await contextApi(ctx, '/credentials', {
+    method: 'POST',
+    body: { alias: 'vendor-c', provider: 'http', mode: 'encrypted', secret: createSecret },
+    headers: { 'x-trace-id': 'trace-mp005c-cred-create' },
+  })
+  assert.equal(created.status, 201, created.text)
+  const createdView = (created.body as { status: string; credential: AdminCredential }).credential
+  assert.deepEqual(Object.keys(createdView).sort(), CREDENTIAL_KEYS)
+  assert.equal(createdView.alias, 'vendor-c')
+  assert.equal(createdView.status, 'active')
+  assertNoLeak(created, [createSecret, ctx.ns])
+  assertRecordedAdminRequest(
+    ctx,
+    ctx.harness.simulator.requests.at(-1),
+    'POST',
+    '/v1/models/credentials',
+    'trace-mp005c-cred-create',
+  )
+
+  const rotated = await contextApi(ctx, '/credentials/vendor-c/rotate', {
+    method: 'POST',
+    body: { mode: 'encrypted', secret: rotateSecret },
+    headers: { 'x-trace-id': 'trace-mp005c-cred-rotate' },
+  })
+  assert.equal(rotated.status, 200, rotated.text)
+  const rotatedView = (rotated.body as { status: string; credential: AdminCredential }).credential
+  assert.equal(rotatedView.status, 'active')
+  assert.notEqual(rotatedView.fingerprint, createdView.fingerprint)
+  assertNoLeak(rotated, [createSecret, rotateSecret, ctx.ns])
+
+  const revoked = await contextApi(ctx, '/credentials/vendor-c/revoke', {
+    method: 'POST',
+    body: {},
+    headers: { 'x-trace-id': 'trace-mp005c-cred-revoke' },
+  })
+  assert.equal(revoked.status, 200, revoked.text)
+  const revokedView = (revoked.body as { status: string; credential: AdminCredential }).credential
+  assert.equal(revokedView.status, 'revoked')
+  assertNoLeak(revoked, [createSecret, rotateSecret, ctx.ns])
+
+  const output = ctx.harness.output()
+  assert.ok(!output.includes(createSecret), '日志不得包含创建凭据明文')
+  assert.ok(!output.includes(rotateSecret), '日志不得包含轮换凭据明文')
 })

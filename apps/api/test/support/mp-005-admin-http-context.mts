@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { adminToken, identityConfig, platformAdminIdentityConfig } from './identity-http-fixtures.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './mp-005-harness.mts'
 import { baseAdminConfig, type AdminConfig } from './mp-005-admin-test-support.mts'
-import { assertIdentityHeaders, assertServiceClaims, seedCredential } from './mp-005-test-support.mts'
+import { seedCredential } from './mp-005-test-support.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 
 export const ADMIN_PROFILE_KEY = 'web-default'
+export const PLATFORM_ADMIN_ACTOR = 'platform-admin'
+export const PLATFORM_ADMIN_BASE = '/v1/platform/models/admin'
 
 export type AdminHttpContext = {
   harness: ModelHarness
@@ -64,7 +67,13 @@ export function contextApi(
   suffix: string,
   options: Parameters<ModelHarness['api']>[2] = {},
 ): Promise<ApiResponse> {
-  return ctx.harness.api(ctx.sc, `/admin${suffix}`, options)
+  return ctx.harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
+    ...options,
+    headers: {
+      'x-admin-token': adminToken,
+      ...options.headers,
+    },
+  })
 }
 
 export function assertRecordedAdminRequest(
@@ -78,8 +87,21 @@ export function assertRecordedAdminRequest(
   if (record.method !== method) throw new Error('中台请求方法不匹配')
   if (record.path !== path) throw new Error('中台请求路径不匹配')
   if (record.traceHeader !== traceId) throw new Error('中台请求追踪号不匹配')
-  assertServiceClaims(record, ctx.ns, ctx.ownerId, 'platform.probe model.admin')
-  assertIdentityHeaders(record, ctx.ns, ctx.ownerId)
+  assert.deepEqual(record.claims, {
+    clientId: platformAdminIdentityConfig.clientId,
+    environment: 'test',
+    tenantId: identityConfig.tenantId,
+    ownerNamespace: PLATFORM_ADMIN_ACTOR,
+    actorId: PLATFORM_ADMIN_ACTOR,
+    scope: 'model.admin',
+    catalogClientId: identityConfig.clientId,
+  })
+  assert.deepEqual(record.headers, {
+    tenantId: identityConfig.tenantId,
+    namespace: PLATFORM_ADMIN_ACTOR,
+    actorId: PLATFORM_ADMIN_ACTOR,
+    catalogClientId: identityConfig.clientId,
+  })
 }
 
 export async function closeAdminHttpContext(ctx: AdminHttpContext | undefined): Promise<void> {

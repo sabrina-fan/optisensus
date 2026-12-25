@@ -50,38 +50,45 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
   }
 }
 
-export function profileMap(state: SimulatorState, ownerNamespace: string): Map<string, SimProfile> {
-  let map = state.profiles.get(ownerNamespace)
+export function catalogKeyOf(state: SimulatorState): string {
+  const clientId = state.options.catalogClientId ?? state.options.clientId
+  return `${clientId}|${state.options.environment}|${state.options.tenantId}`
+}
+
+export function profileMap(state: SimulatorState, _ownerNamespace?: string): Map<string, SimProfile> {
+  const key = catalogKeyOf(state)
+  let map = state.profiles.get(key)
   if (!map) {
     map = new Map()
-    state.profiles.set(ownerNamespace, map)
+    state.profiles.set(key, map)
   }
   return map
 }
 
-export function credentialMap(state: SimulatorState, ownerNamespace: string): Map<string, SimCredential> {
-  let map = state.credentials.get(ownerNamespace)
+export function credentialMap(state: SimulatorState, _ownerNamespace?: string): Map<string, SimCredential> {
+  const key = catalogKeyOf(state)
+  let map = state.credentials.get(key)
   if (!map) {
     map = new Map()
-    state.credentials.set(ownerNamespace, map)
+    state.credentials.set(key, map)
   }
   return map
 }
 
 export function getProfile(
   state: SimulatorState,
-  ownerNamespace: string,
+  _ownerNamespace: string,
   profileKey: string,
 ): SimProfile | undefined {
-  return state.profiles.get(ownerNamespace)?.get(profileKey)
+  return state.profiles.get(catalogKeyOf(state))?.get(profileKey)
 }
 
 export function getCredential(
   state: SimulatorState,
-  ownerNamespace: string,
+  _ownerNamespace: string,
   alias: string,
 ): SimCredential | undefined {
-  return state.credentials.get(ownerNamespace)?.get(alias)
+  return state.credentials.get(catalogKeyOf(state))?.get(alias)
 }
 
 function generationFromInput(input: SimProfileInput): SimGenerationConfig | undefined {

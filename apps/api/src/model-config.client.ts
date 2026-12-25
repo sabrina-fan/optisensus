@@ -1,13 +1,18 @@
-import type { ServiceJwtConfig } from './identity-config.js'
+import { accessFail } from './access-policy.js'
+import { IdentityConfigError, type PlatformAdminJwtConfig } from './identity-config.js'
 import {
   MP005_PATHS,
+  platformTraceId,
   type ModelAuthorizationInput,
+  type ModelCredentialCreateInput,
+  type ModelCredentialRotateInput,
   type ModelProfileCreateInput,
   type ModelProfileUpdateInput,
   type ModelPublishInput,
   type ModelRollbackInput,
 } from './mp-005-contract.js'
 import {
+  parseCredentialResponse,
   parseCredentialsResponse,
   parseProfileResponse,
   parseProfilesResponse,
@@ -18,35 +23,92 @@ import {
   type ModelPublishResultView,
   type ModelVersionView,
 } from './mp-005-admin-views.js'
-import { ModelGatewayTransport, responseInvalid, type ModelGatewayCaller } from './model-gateway-http.js'
+import { failModelUpstream, responseInvalid } from './model-gateway-http.js'
 import type { PlatformConfig } from './platform-readiness.js'
+import { createServiceToken } from './service-token.js'
+
+export type PlatformAdminCaller = {
+  readonly actorId: string
+  readonly ownerNamespace?: string
+}
 
 export class ModelConfigClient {
-  private readonly transport: ModelGatewayTransport
+  private readonly platform: PlatformConfig
+  private readonly adminConfig: PlatformAdminJwtConfig | undefined
 
-  constructor(platform: PlatformConfig, tokenConfig: ServiceJwtConfig | undefined) {
-    this.transport = new ModelGatewayTransport(platform, tokenConfig)
+  constructor(platform: PlatformConfig, adminConfig: PlatformAdminJwtConfig | undefined) {
+    this.platform = platform
+    this.adminConfig = adminConfig
+  }
+
+  private requireConfig(): PlatformAdminJwtConfig {
+    const config = this.adminConfig
+    if (!config || config.environment === undefined || config.environment.length === 0) {
+      throw new IdentityConfigError(
+        'PLATFORM_ADMIN_IDENTITY_NOT_CONFIGURED',
+        '平台管理员服务身份未配置独立密钥、clientId 或运行环境',
+        503,
+      )
+    }
+    if (config.scope !== 'model.admin') {
+      throw new IdentityConfigError(
+        'PLATFORM_ADMIN_SCOPE_INVALID',
+        '平台管理员服务身份仅允许 model.admin 作用域',
+        500,
+      )
+    }
+    return config
   }
 
   private async request(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     traceId: string,
     method: 'GET' | 'POST' | 'PUT',
     path: string,
     body?: unknown,
   ): Promise<{ readonly status: number; readonly payload: unknown }> {
-    const { config } = this.transport.contextOf(caller)
-    return this.transport.request(method, path, {
+    const config = this.requireConfig()
+    const resolvedTrace = platformTraceId(traceId)
+    const namespace = caller.ownerNamespace ?? config.ownerNamespace
+    const { token } = createServiceToken(config, {
+      ownerNamespace: namespace,
+      actorId: caller.actorId,
       scope: 'model.admin',
-      caller,
-      traceId,
-      ...(body === undefined ? {} : { body }),
-      headers: this.transport.identityHeaders(caller, config),
     })
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+      'X-Trace-Id': resolvedTrace,
+      'X-Tenant-ID': config.tenantId,
+      'X-Namespace': namespace,
+      'X-Actor-ID': caller.actorId,
+      'X-Catalog-Client-Id': config.catalogClientId,
+    }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    let response: Response
+    try {
+      response = await fetch(`${this.platform.baseUrl}${path}`, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.platform.timeoutMs),
+      })
+    } catch {
+      accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+    }
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      responseInvalid()
+    }
+    if (!response.ok) failModelUpstream(response.status, payload, 'validation')
+    return { status: response.status, payload }
   }
 
   async listProfiles(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     purpose: string | undefined,
     traceId: string,
   ): Promise<ModelProfileAdminView[]> {
@@ -58,7 +120,7 @@ export class ModelConfigClient {
   }
 
   async createProfile(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     input: ModelProfileCreateInput,
     traceId: string,
   ): Promise<ModelProfileAdminView> {
@@ -75,7 +137,7 @@ export class ModelConfigClient {
   }
 
   async getProfile(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     traceId: string,
   ): Promise<ModelProfileAdminView> {
@@ -86,7 +148,7 @@ export class ModelConfigClient {
   }
 
   async updateProfileDraft(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     input: ModelProfileUpdateInput,
     traceId: string,
@@ -98,7 +160,7 @@ export class ModelConfigClient {
   }
 
   async publishProfile(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     input: ModelPublishInput,
     traceId: string,
@@ -110,7 +172,7 @@ export class ModelConfigClient {
   }
 
   async rollbackProfile(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     input: ModelRollbackInput,
     traceId: string,
@@ -122,7 +184,7 @@ export class ModelConfigClient {
   }
 
   async setProfileEnabled(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     enabled: boolean,
     traceId: string,
@@ -135,7 +197,7 @@ export class ModelConfigClient {
   }
 
   async setProfileAuthorization(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     input: ModelAuthorizationInput,
     traceId: string,
@@ -153,7 +215,7 @@ export class ModelConfigClient {
   }
 
   async listVersions(
-    caller: ModelGatewayCaller,
+    caller: PlatformAdminCaller,
     profileKey: string,
     traceId: string,
   ): Promise<ModelVersionView[]> {
@@ -163,10 +225,44 @@ export class ModelConfigClient {
     return versions
   }
 
-  async listCredentials(caller: ModelGatewayCaller, traceId: string): Promise<ModelCredentialView[]> {
+  async listCredentials(caller: PlatformAdminCaller, traceId: string): Promise<ModelCredentialView[]> {
     const result = await this.request(caller, traceId, 'GET', MP005_PATHS.credentials)
     const credentials = result.status === 200 ? parseCredentialsResponse(result.payload) : undefined
     if (credentials === undefined) responseInvalid()
     return credentials
+  }
+
+  async createCredential(
+    caller: PlatformAdminCaller,
+    input: ModelCredentialCreateInput,
+    traceId: string,
+  ): Promise<ModelCredentialView> {
+    const result = await this.request(caller, traceId, 'POST', MP005_PATHS.credentials, input)
+    const credential = result.status === 201 ? parseCredentialResponse(result.payload) : undefined
+    if (credential === undefined) responseInvalid()
+    return credential
+  }
+
+  async rotateCredential(
+    caller: PlatformAdminCaller,
+    alias: string,
+    input: ModelCredentialRotateInput,
+    traceId: string,
+  ): Promise<ModelCredentialView> {
+    const result = await this.request(caller, traceId, 'POST', MP005_PATHS.credentialRotate(alias), input)
+    const credential = result.status === 200 ? parseCredentialResponse(result.payload) : undefined
+    if (credential === undefined) responseInvalid()
+    return credential
+  }
+
+  async revokeCredential(
+    caller: PlatformAdminCaller,
+    alias: string,
+    traceId: string,
+  ): Promise<ModelCredentialView> {
+    const result = await this.request(caller, traceId, 'POST', MP005_PATHS.credentialRevoke(alias), {})
+    const credential = result.status === 200 ? parseCredentialResponse(result.payload) : undefined
+    if (credential === undefined) responseInvalid()
+    return credential
   }
 }

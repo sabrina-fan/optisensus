@@ -6,6 +6,7 @@ import {
   contextApi,
   startAdminHttpContext,
   ADMIN_PROFILE_KEY,
+  PLATFORM_ADMIN_ACTOR,
   type AdminHttpContext,
 } from './support/mp-005-admin-http-context.mts'
 import {
@@ -90,7 +91,7 @@ function assertRollbackVersion(rolled: ReturnType<typeof publishOf>): void {
   assert.equal(rolled.version.sourceVersion, 1)
   assert.deepEqual(rolled.version.config, ctx.configA)
   assert.equal(rolled.version.changeSummary, '回退 A 版本')
-  assert.equal(rolled.version.actorId, ctx.ownerId)
+  assert.equal(rolled.version.actorId, PLATFORM_ADMIN_ACTOR)
 }
 
 async function assertTasksFixedAfterRollback(): Promise<void> {
@@ -150,7 +151,7 @@ test('SH-004 回退生成新版本且不改草稿，旧任务保持原版本与�
   assert.deepEqual(versions[0]?.config, ctx.configA)
   for (const version of versions) {
     assert.deepEqual(Object.keys(version).sort(), VERSION_KEYS)
-    assert.equal(version.actorId, ctx.ownerId)
+    assert.equal(version.actorId, PLATFORM_ADMIN_ACTOR)
   }
 })
 

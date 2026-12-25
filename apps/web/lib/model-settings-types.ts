@@ -127,6 +127,14 @@ export type ConfigFormValues = {
 
 export type ModelFormResult<T> = { ok: true; value: T } | { ok: false; message: string }
 
+export type ModelWorkbenchSelection = {
+  purpose: string
+  profileKey: string
+  defaultParameters: Record<string, unknown>
+  updatedByUserId: string
+  updatedAt: string
+}
+
 export type ModelErrorPayload = { code: string; message: string }
 
 export const MODEL_SENSITIVE_KEY =

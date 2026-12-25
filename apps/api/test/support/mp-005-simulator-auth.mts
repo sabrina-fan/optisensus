@@ -93,13 +93,68 @@ function claimsOf(state: SimulatorState, payload: Record<string, unknown>): SimR
   return { clientId, environment, tenantId, ownerNamespace, actorId, scope }
 }
 
+function verifyAdminToken(request: IncomingMessage, state: SimulatorState): Record<string, unknown> {
+  const { adminClientId, adminKeyId, adminPublicKey } = state.options
+  if (!adminClientId || !adminKeyId || !adminPublicKey) unauthenticated()
+  const [headerPart, payloadPart, signature] = tokenSegments(bearerToken(request))
+  const tokenHeader = decodeSegment(headerPart)
+  const payload = decodeSegment(payloadPart)
+  if (!tokenHeader || !payload) unauthenticated()
+  if (tokenHeader.alg !== 'EdDSA' || tokenHeader.kid !== adminKeyId) unauthenticated()
+  const valid = verifyToken(`${headerPart}.${payloadPart}`, signature, adminPublicKey)
+  if (!valid) unauthenticated()
+  return payload
+}
+
+function adminClaimsOf(
+  request: IncomingMessage,
+  state: SimulatorState,
+  payload: Record<string, unknown>,
+): SimRequestClaims {
+  const adminClientId = state.options.adminClientId
+  if (!adminClientId) unauthenticated()
+  const clientId = textClaim(payload, 'clientId')
+  const environment = textClaim(payload, 'environment')
+  const tenantId = textClaim(payload, 'tenantId')
+  const ownerNamespace = textClaim(payload, 'ownerNamespace')
+  const actorId = textClaim(payload, 'actorId')
+  const scope = textClaim(payload, 'scope')
+  if (payload.iss !== state.options.issuer || payload.aud !== state.options.audience) unauthenticated()
+  if (
+    clientId !== adminClientId ||
+    environment !== state.options.environment ||
+    tenantId !== state.options.tenantId
+  ) {
+    unauthenticated()
+  }
+  if (actorId.length === 0 || ownerNamespace.length === 0) forbidden()
+  const scopes = scope.split(/\s+/u).filter((item) => item.length > 0)
+  if (!scopes.includes('model.admin') || scopes.some((item) => item !== 'model.admin')) forbidden()
+  const expectedCatalog = state.options.catalogClientId ?? state.options.clientId
+  const catalogHeader = header(request, 'x-catalog-client-id')
+  if (catalogHeader !== undefined && catalogHeader !== expectedCatalog) forbidden()
+  return {
+    clientId,
+    environment,
+    tenantId,
+    ownerNamespace,
+    actorId,
+    scope,
+    catalogClientId: expectedCatalog,
+  }
+}
+
 export function authenticate(
   request: IncomingMessage,
   state: SimulatorState,
   requiredScope: RequiredScope,
 ): SimRequestClaims {
+  if (requiredScope === 'model.admin') {
+    return adminClaimsOf(request, state, verifyAdminToken(request, state))
+  }
   const claims = claimsOf(state, parseTokenPayload(request, state))
   const scopes = claims.scope.split(/\s+/u).filter((item) => item.length > 0)
+  if (scopes.includes('model.admin')) unauthenticated()
   const baseScopes = state.options.baseScope.split(/\s+/u).filter((item) => item.length > 0)
   if (!baseScopes.every((item) => scopes.includes(item)) || !scopes.includes(requiredScope)) {
     forbidden()

@@ -51,7 +51,7 @@ function safeJson(value: unknown, depth = 0): unknown {
   return sanitizeRecord(value, depth)
 }
 
-function safeRecord(value: unknown): Record<string, unknown> | undefined {
+export function safeRecord(value: unknown): Record<string, unknown> | undefined {
   const sanitized = safeJson(value)
   return isRecord(sanitized) ? sanitized : undefined
 }

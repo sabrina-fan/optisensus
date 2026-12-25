@@ -131,6 +131,19 @@ export type AccessStore = WorkspaceTransaction & {
     ownerNamespace: string,
     projectId: string,
   ): Promise<boolean>
+  modelSelectionsFor(workspaceId: string, ownerNamespace: string): Promise<Record<string, unknown>[]>
+  upsertModelSelection(input: {
+    id: string
+    workspaceId: string
+    ownerNamespace: string
+    workbench: string
+    purpose: string
+    profileKey: string
+    defaultParametersJson: string
+    updatedByUserId: string
+    now: Date
+  }): Promise<Record<string, unknown>>
+  deleteModelSelection(workspaceId: string, ownerNamespace: string, purpose: string): Promise<number>
   disconnect(): Promise<void>
 }
 
@@ -206,6 +219,66 @@ function entitlementOperations(businessClient: ConnectedBusinessClient) {
   }
 }
 
+function modelSelectionOperations(businessClient: ConnectedBusinessClient) {
+  return {
+    modelSelectionsFor: (workspaceId: string, ownerNamespace: string) =>
+      businessClient.workbenchModelSelection.findMany({
+        where: { workspaceId, ownerNamespace },
+        orderBy: { purpose: 'asc' },
+      }),
+    async upsertModelSelection(input: {
+      id: string
+      workspaceId: string
+      ownerNamespace: string
+      workbench: string
+      purpose: string
+      profileKey: string
+      defaultParametersJson: string
+      updatedByUserId: string
+      now: Date
+    }) {
+      const existing = await businessClient.workbenchModelSelection.findFirst({
+        where: {
+          workspaceId: input.workspaceId,
+          ownerNamespace: input.ownerNamespace,
+          purpose: input.purpose,
+        },
+      })
+      if (existing) {
+        return businessClient.workbenchModelSelection.update({
+          where: { id: String(existing.id) },
+          data: {
+            profileKey: input.profileKey,
+            defaultParametersJson: input.defaultParametersJson,
+            updatedByUserId: input.updatedByUserId,
+            updatedAt: input.now,
+          },
+        })
+      }
+      return businessClient.workbenchModelSelection.create({
+        data: {
+          id: input.id,
+          workspaceId: input.workspaceId,
+          ownerNamespace: input.ownerNamespace,
+          workbench: input.workbench,
+          purpose: input.purpose,
+          profileKey: input.profileKey,
+          defaultParametersJson: input.defaultParametersJson,
+          updatedByUserId: input.updatedByUserId,
+          createdAt: input.now,
+          updatedAt: input.now,
+        },
+      })
+    },
+    async deleteModelSelection(workspaceId: string, ownerNamespace: string, purpose: string) {
+      const result = await businessClient.workbenchModelSelection.deleteMany({
+        where: { workspaceId, ownerNamespace, purpose },
+      })
+      return result.count
+    },
+  }
+}
+
 export async function connectAccessStore(identityUrl: string, projectUrl: string): Promise<AccessStore> {
   const identityClient = await connectGeneratedClient('business', identityUrl)
   let projectClient: ConnectedBusinessClient
@@ -220,6 +293,7 @@ export async function connectAccessStore(identityUrl: string, projectUrl: string
     ...entitlementOperations(identityClient),
     ...invitationOperations(identityClient),
     ...projectOperations(projectClient),
+    ...modelSelectionOperations(identityClient),
     async disconnect() {
       await Promise.all([
         identityClient.$disconnect().catch(() => undefined),

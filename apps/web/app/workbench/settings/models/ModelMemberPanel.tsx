@@ -6,6 +6,7 @@ import {
   initialMemberValues,
   type ModelCapability,
   type ModelInvocation,
+  type ModelWorkbenchSelection,
 } from '../../../../lib/model-settings-model.ts'
 import { CapabilityList } from './ModelMemberFields.tsx'
 import { InvocationForm } from './ModelMemberForm.tsx'
@@ -16,6 +17,7 @@ import { errorMessage, uniquePurposes, type ModelNotice } from './model-settings
 type Props = {
   base: string
   capabilities: readonly ModelCapability[]
+  selections?: readonly ModelWorkbenchSelection[]
   canWrite: boolean
   onNotice: (notice: ModelNotice | null) => void
   onRefresh: () => Promise<void>
@@ -167,10 +169,11 @@ function MemberSectionHead({
 }
 
 export function ModelMemberPanel(props: Props) {
-  const { base, capabilities, canWrite, onNotice, onRefresh } = props
+  const { base, capabilities, selections = [], canWrite, onNotice, onRefresh } = props
   const selection = useMemberSelection(capabilities)
   const history = useInvocationHistory(base, onNotice)
   const [busy, setBusy] = useState(false)
+  const defaultKeys = selections.map((item) => item.profileKey)
 
   async function refreshCapabilities(): Promise<void> {
     setBusy(true)
@@ -195,6 +198,7 @@ export function ModelMemberPanel(props: Props) {
       />
       <CapabilityList
         profiles={selection.visible}
+        defaultKeys={defaultKeys}
         selectedKey={selection.selectedKey}
         disabled={busy}
         onSelect={selection.selectProfile}

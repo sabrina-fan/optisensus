@@ -85,6 +85,13 @@
       "role": "identity_app"
     },
     {
+      "owner": "platform/identity",
+      "schema": "business",
+      "table": "workbench_model_selections",
+      "model": "workbenchModelSelection",
+      "role": "identity_app"
+    },
+    {
       "owner": "platform/project",
       "schema": "business",
       "table": "projects",

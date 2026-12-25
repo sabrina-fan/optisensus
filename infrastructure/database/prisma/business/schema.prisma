@@ -2235,6 +2235,24 @@ model PopostProject {
   @@schema("business")
 }
 
+model WorkbenchModelSelection {
+  id                    String   @id
+  workspaceId           String   @map("workspace_id")
+  ownerNamespace        String   @map("owner_namespace")
+  workbench             String
+  purpose               String
+  profileKey            String   @map("profile_key")
+  defaultParametersJson String   @map("default_parameters_json") @db.Text
+  updatedByUserId       String   @map("updated_by_user_id")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, ownerNamespace, purpose], map: "workbench_model_selections_scope_purpose_key")
+  @@index([workspaceId, ownerNamespace], map: "workbench_model_selections_scope_idx")
+  @@map("workbench_model_selections")
+  @@schema("business")
+}
+
 model PopostVersion {
   id              String   @id
   workspaceId     String   @map("workspace_id")

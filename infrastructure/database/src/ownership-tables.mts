@@ -115,6 +115,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'identity_app',
   },
   {
+    owner: 'platform/identity',
+    schema: 'business',
+    table: 'workbench_model_selections',
+    model: 'WorkbenchModelSelection',
+    delegate: 'workbenchModelSelection',
+    role: 'identity_app',
+  },
+  {
     owner: 'platform/project',
     schema: 'business',
     table: 'projects',

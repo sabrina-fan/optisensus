@@ -40,6 +40,15 @@ export const identity: PlatformIdentity = {
 
 export const keyPair = generateKeyPairSync('ed25519')
 export const otherKeyPair = generateKeyPairSync('ed25519')
+export const platformAdminKeyPair = generateKeyPairSync('ed25519')
+export const platformAdminPrivatePem = platformAdminKeyPair.privateKey
+  .export({ type: 'pkcs8', format: 'pem' })
+  .toString()
+export const platformAdminIdentity = {
+  keyId: 'optisensus-platform-admin-web-2026',
+  clientId: 'optisensus-platform-admin',
+  scope: 'model.admin',
+} as const
 export const privatePem = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
 export const publicPem = keyPair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
 export const sessionSecret = 'synthetic-session-secret-base003-2026'

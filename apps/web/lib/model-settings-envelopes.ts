@@ -5,6 +5,7 @@ import {
   parseModelCredential,
   parseModelInvocation,
   parseModelVersion,
+  safeRecord,
 } from './model-settings-parse.ts'
 import type {
   ModelAdminProfile,
@@ -13,6 +14,7 @@ import type {
   ModelErrorPayload,
   ModelInvocation,
   ModelVersion,
+  ModelWorkbenchSelection,
 } from './model-settings-types.ts'
 
 function arrayOf<T>(value: unknown, parse: (item: unknown) => T | undefined): T[] | undefined {
@@ -79,6 +81,40 @@ export function parseInvocationEnvelope(payload: unknown): ModelInvocation | und
   const body = asRecord(payload)
   if (body?.status !== 'ok') return undefined
   return parseModelInvocation(body.invocation)
+}
+
+function parseSelectionRecord(value: unknown): ModelWorkbenchSelection | undefined {
+  const item = asRecord(value)
+  if (
+    !item ||
+    typeof item.purpose !== 'string' ||
+    typeof item.profileKey !== 'string' ||
+    typeof item.updatedByUserId !== 'string' ||
+    typeof item.updatedAt !== 'string'
+  ) {
+    return undefined
+  }
+  const defaultParameters = safeRecord(item.defaultParameters)
+  if (!defaultParameters) return undefined
+  return {
+    purpose: item.purpose,
+    profileKey: item.profileKey,
+    defaultParameters,
+    updatedByUserId: item.updatedByUserId,
+    updatedAt: item.updatedAt,
+  }
+}
+
+export function parseSelectionsEnvelope(payload: unknown): ModelWorkbenchSelection[] | undefined {
+  const body = asRecord(payload)
+  if (body?.status !== 'ok') return undefined
+  return arrayOf(body.selections, parseSelectionRecord)
+}
+
+export function parseSelectionEnvelope(payload: unknown): ModelWorkbenchSelection | undefined {
+  const body = asRecord(payload)
+  if (body?.status !== 'ok') return undefined
+  return parseSelectionRecord(body.selection)
 }
 
 export function parseErrorEnvelope(payload: unknown): ModelErrorPayload | undefined {

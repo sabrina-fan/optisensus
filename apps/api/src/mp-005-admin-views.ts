@@ -355,3 +355,8 @@ export function parseVersionsResponse(value: unknown): ModelVersionView[] | unde
 export function parseCredentialsResponse(value: unknown): ModelCredentialView[] | undefined {
   return parseList(value, 'credentials', parseCredential)
 }
+
+export function parseCredentialResponse(value: unknown): ModelCredentialView | undefined {
+  const envelope = parseEnvelope(value)
+  return envelope === undefined ? undefined : parseCredential(envelope.credential)
+}

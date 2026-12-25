@@ -24,6 +24,17 @@ const keyPair = generateKeyPairSync('ed25519')
 export const privatePem = keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
 export const publicKey = keyPair.publicKey
 
+const platformAdminKeyPair = generateKeyPairSync('ed25519')
+export const platformAdminPrivatePem = platformAdminKeyPair.privateKey
+  .export({ type: 'pkcs8', format: 'pem' })
+  .toString()
+export const platformAdminPublicKey = platformAdminKeyPair.publicKey
+export const platformAdminIdentityConfig = {
+  keyId: 'optisensus-platform-admin-http-2026',
+  clientId: 'client-platform-admin-synthetic',
+  scope: 'model.admin',
+} as const
+
 export type FlowContext = {
   client: ApiClient
   authUrl: string

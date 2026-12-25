@@ -117,13 +117,18 @@ export function ParameterFields({
   )
 }
 
-function CapabilityBadges({ profile }: { profile: ModelCapability }) {
+function CapabilityBadges({ profile, isDefault }: { profile: ModelCapability; isDefault: boolean }) {
   return (
     <div className={styles.row}>
       <span className={profile.available ? styles.okBadge : styles.dangerBadge}>
         {profile.available ? '可用' : '不可用'}
       </span>
       <span className={styles.badge}>v{profile.configVersion}</span>
+      {isDefault ? (
+        <span className={styles.okBadge} data-testid={`model-profile-default-${profile.profileKey}`}>
+          本工作台默认
+        </span>
+      ) : null}
       {profile.capabilities.map((capability) => (
         <span key={capability} className={styles.badge}>
           {capability}
@@ -135,11 +140,13 @@ function CapabilityBadges({ profile }: { profile: ModelCapability }) {
 
 function CapabilityOption({
   profile,
+  isDefault,
   selected,
   disabled,
   onSelect,
 }: {
   profile: ModelCapability
+  isDefault: boolean
   selected: boolean
   disabled: boolean
   onSelect: () => void
@@ -173,7 +180,7 @@ function CapabilityOption({
             ? ` · 限流 ${profile.rateLimit.maxRequests} 次 / ${profile.rateLimit.windowMs}ms`
             : ''}
         </p>
-        <CapabilityBadges profile={profile} />
+        <CapabilityBadges profile={profile} isDefault={isDefault} />
         {!profile.available ? (
           <p className={styles.noticeError} data-testid={`model-profile-unavailable-${profile.profileKey}`}>
             {unavailableReasonLabel(profile.unavailableReason)}
@@ -186,11 +193,13 @@ function CapabilityOption({
 
 export function CapabilityList({
   profiles,
+  defaultKeys = [],
   selectedKey,
   disabled,
   onSelect,
 }: {
   profiles: readonly ModelCapability[]
+  defaultKeys?: readonly string[]
   selectedKey: string
   disabled: boolean
   onSelect: (profile: ModelCapability) => void
@@ -208,6 +217,7 @@ export function CapabilityList({
         <CapabilityOption
           key={profile.profileKey}
           profile={profile}
+          isDefault={defaultKeys.includes(profile.profileKey)}
           selected={selectedKey === profile.profileKey}
           disabled={disabled}
           onSelect={() => onSelect(profile)}

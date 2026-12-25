@@ -25,6 +25,9 @@ import {
   apiEntry,
   identity,
   keyPair,
+  platformAdminIdentity,
+  platformAdminKeyPair,
+  platformAdminPrivatePem,
   privatePem,
   root,
   sessionSecret,
@@ -90,7 +93,32 @@ function apiEnv(port: number, space: TestSpace, simulatorUrl: string, webPort: n
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identity.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identity.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_PRIVATE_KEY: platformAdminPrivatePem,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_KEY_ID: platformAdminIdentity.keyId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_CLIENT_ID: platformAdminIdentity.clientId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: identity.environment ?? 'test',
+    OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: identity.tenantId,
+    OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: platformAdminIdentity.scope,
   }
+}
+
+async function openWebPostgres(): Promise<TestPostgres> {
+  const override = process.env.OPTISENSUS_TEST_ADMIN_URL
+  if (override !== undefined && override.length > 0) {
+    const parsed = new URL(override)
+    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost' && parsed.hostname !== '::1') {
+      throw new Error('OPTISENSUS_TEST_ADMIN_URL 仅允许本机回环地址')
+    }
+    return {
+      adminUrl: override,
+      host: parsed.hostname,
+      port: Number(parsed.port || 5432),
+      project: 'temp-loopback-pg',
+      containerName: 'temp-loopback-pg',
+      stop: async () => undefined,
+    }
+  }
+  return startTestPostgres()
 }
 
 function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
@@ -226,8 +254,12 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
     audience: identity.audience,
     publicKey: keyPair.publicKey,
     baseScope: identity.scope,
+    adminClientId: platformAdminIdentity.clientId,
+    adminKeyId: platformAdminIdentity.keyId,
+    adminPublicKey: platformAdminKeyPair.publicKey,
+    catalogClientId: identity.clientId,
   })
-  const container = await startTestPostgres()
+  const container = await openWebPostgres()
   let api: Started | undefined
   let web: Started | undefined
   try {

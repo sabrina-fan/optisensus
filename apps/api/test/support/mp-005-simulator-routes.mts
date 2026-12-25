@@ -142,6 +142,9 @@ function recordOf(
       tenantId: header(request, 'x-tenant-id'),
       namespace: header(request, 'x-namespace'),
       actorId: header(request, 'x-actor-id'),
+      ...(header(request, 'x-catalog-client-id') === undefined
+        ? {}
+        : { catalogClientId: header(request, 'x-catalog-client-id') }),
     },
   }
   state.requests.push(record)

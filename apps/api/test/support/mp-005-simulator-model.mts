@@ -12,7 +12,7 @@ import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-mo
 import { validateGenerationRequest } from './mp-005-simulator-generation.mts'
 import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './mp-005-simulator-complete.mts'
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
-import { getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
+import { catalogKeyOf, getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 import { authorizationOf, capabilityView } from './mp-005-simulator-capability.mts'
 
 export type SimInvocationInput = {
@@ -29,8 +29,8 @@ export type SimSubmitResult = {
   readonly invocation: SimInvocation
 }
 
-export function capabilityViews(state: SimulatorState, ownerNamespace: string, purpose: string | undefined) {
-  const profiles = state.profiles.get(ownerNamespace)
+export function capabilityViews(state: SimulatorState, _ownerNamespace: string, purpose: string | undefined) {
+  const profiles = state.profiles.get(catalogKeyOf(state))
   if (!profiles) return []
   const views = []
   for (const profile of [...profiles.values()].sort((left, right) =>

@@ -191,7 +191,7 @@ function SettingsMeta({ detail }: { detail: WorkbenchDetail }) {
         <dt>配置权限</dt>
         <dd data-testid="model-settings-permission" data-can-manage={String(canManage)}>
           {canManage
-            ? '所有者 / 管理员可管理配置'
+            ? '可维护本工作台选择与业务参数（共享目录仅限平台管理员）'
             : `仅可选择授权模型（${permissionLabel(detail.canWrite)}）`}
         </dd>
       </div>
@@ -225,7 +225,7 @@ function WorkbenchSettingsView({
             <p className="eyebrow">WORKBENCH · 系统设置</p>
             <h1>模型配置</h1>
             <p className="lede">
-              按工作空间、工作台和用途管理模型接入、默认值、参数、启停、授权、发布与回退。页面与接口响应只展示凭据别名与状态，不包含任何密钥。
+              查看当前工作台已授权的共享模型，维护本工作台默认选择及允许的业务参数。共享模型目录、凭据与版本发布由平台管理员统一维护，页面与接口响应不包含任何密钥。
             </p>
           </div>
           <div className="detail-header-actions">
