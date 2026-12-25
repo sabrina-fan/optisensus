@@ -1,7 +1,7 @@
 import type { KeyObject } from 'node:crypto'
 import type { SimSpeechState } from './mp-006-simulator-types.mts'
 
-export const SIM005_VERSION = '0.3.0'
+export const SIM005_VERSION = '0.4.0'
 
 export type SimulatorOptions = {
   readonly clientId: string
@@ -46,6 +46,24 @@ export type SimParameterField = {
 
 export type SimRateLimit = { maxRequests: number; windowMs: number }
 
+export type SimGenerationKind = 'image' | 'video' | 'workflow'
+export type SimGenerationRole =
+  | 'reference'
+  | 'first_frame'
+  | 'last_frame'
+  | 'video_reference'
+  | 'audio_reference'
+  | 'mask'
+
+export type SimGenerationConfig = {
+  kinds: SimGenerationKind[]
+  aspectRatios: string[]
+  maxCount: number
+  referenceRoles: SimGenerationRole[]
+  maxReferences: number
+  workflows: { key: string; versions: string[] }[]
+}
+
 export type SimProfileConfig = {
   provider: string
   modelId: string
@@ -54,6 +72,7 @@ export type SimProfileConfig = {
   parameters: Record<string, SimParameterField>
   rateLimit: SimRateLimit | null
   providerOptions: Record<string, unknown>
+  generation?: SimGenerationConfig
 }
 
 export type SimProfileInput = {
@@ -67,6 +86,7 @@ export type SimProfileInput = {
   parameters?: Record<string, SimParameterField>
   rateLimit?: SimRateLimit | null
   providerOptions?: Record<string, unknown>
+  generation?: SimGenerationConfig
   published?: boolean
 }
 
@@ -79,6 +99,7 @@ export type SimProfileChange = {
   parameters?: Record<string, SimParameterField>
   rateLimit?: SimRateLimit | null
   providerOptions?: Record<string, unknown>
+  generation?: SimGenerationConfig
 }
 
 export type SimVersion = {
@@ -143,6 +164,16 @@ export type SimUsage = {
   providerFeeMicros: number
 }
 
+export type SimModeStatus = 'succeeded' | 'failed' | 'interrupted'
+
+export type SimModeOutcome = {
+  readonly status: SimModeStatus
+  readonly output: unknown
+  readonly error: { readonly code: string; readonly retryable: boolean } | null
+  readonly usage: SimUsage | null
+  readonly stream: { readonly complete: boolean; readonly chunkCount: number } | null
+}
+
 export type SimInvocationError = { code: string; retryable: boolean }
 
 export type SimInvocation = {
@@ -161,6 +192,7 @@ export type SimInvocation = {
   parameters: Record<string, unknown>
   inputDigest: string
   depth?: unknown
+  generation?: unknown
   providerRequestId: string | null
   status: SimInvocationStatus
   cancelRequested: boolean
@@ -211,9 +243,11 @@ export type SimulatorState = {
   readonly invocations: Map<string, SimInvocation>
   readonly idempotency: Map<string, SimInvocation>
   readonly failures: SimFailure[]
+  readonly holds: Map<string, { versionId: string; holderId: string; ownerNamespace: string }>
   override: SimOverride | undefined
   capabilityExtra: Record<string, unknown> | undefined
   adminExtra: SimAdminExtra | undefined
+  dropResponseAfterCommit: boolean
   sequence: number
 }
 
@@ -252,6 +286,7 @@ export type SimulatorControls = {
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
   setAdminExtra(value: SimAdminExtra | undefined): void
   setSpeechExtra(value: Record<string, unknown> | undefined): void
+  loseNextResponseAfterCommit(): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>
 }

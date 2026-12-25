@@ -1,16 +1,7 @@
-import type { SimUsage } from './mp-005-simulator-types.mts'
+import type { SimModeOutcome, SimModeStatus, SimUsage } from './mp-005-simulator-types.mts'
 import { invalidRequest, isRecord } from './mp-005-simulator-shared.mts'
 import { depthOutcome, validateDepthShape } from './mp-005-simulator-depth.mts'
-
-type SimModeStatus = 'succeeded' | 'failed' | 'interrupted'
-
-export type SimModeOutcome = {
-  readonly status: SimModeStatus
-  readonly output: unknown
-  readonly error: { readonly code: string; readonly retryable: boolean } | null
-  readonly usage: SimUsage | null
-  readonly stream: { readonly complete: boolean; readonly chunkCount: number } | null
-}
+import { generationOutcome, validateGenerationShape } from './mp-005-simulator-generation.mts'
 
 type RawToolCall = Record<string, unknown>
 
@@ -79,6 +70,7 @@ function validateModeShape(input: Record<string, unknown>): void {
   if (input.tools !== undefined) validateTools(input.tools)
   if (input.ocr !== undefined) validateOcrShape(input.ocr)
   if (input.depth !== undefined) validateDepthShape(input.depth)
+  if (input.generation !== undefined) validateGenerationShape(input.generation)
 }
 
 const MODE_CONFLICTS: readonly (readonly [string, string])[] = [
@@ -86,9 +78,14 @@ const MODE_CONFLICTS: readonly (readonly [string, string])[] = [
   ['ocr', 'responseFormat'],
   ['ocr', 'tools'],
   ['ocr', 'depth'],
+  ['ocr', 'generation'],
   ['depth', 'stream'],
   ['depth', 'responseFormat'],
   ['depth', 'tools'],
+  ['depth', 'generation'],
+  ['generation', 'stream'],
+  ['generation', 'responseFormat'],
+  ['generation', 'tools'],
   ['responseFormat', 'tools'],
   ['stream', 'tools'],
 ]
@@ -100,6 +97,7 @@ function selectedModes(input: Record<string, unknown>, stream: boolean): Set<str
   if (input.tools !== undefined) modes.add('tools')
   if (input.ocr !== undefined) modes.add('ocr')
   if (input.depth !== undefined) modes.add('depth')
+  if (input.generation !== undefined) modes.add('generation')
   return modes
 }
 
@@ -422,7 +420,9 @@ function streamOutcome(modelId: string): SimModeOutcome {
 export function buildModeOutcome(
   input: Record<string, unknown>,
   modelId: string,
+  parameters: Record<string, unknown> = {},
 ): SimModeOutcome | undefined {
+  if (input.generation !== undefined) return generationOutcome(input, modelId, parameters)
   if (input.depth !== undefined) return depthOutcome(modelId, input)
   if (input.ocr !== undefined) return ocrOutcome(modelId, input)
   if (input.responseFormat !== undefined) return formatOutcome(modelId, input)

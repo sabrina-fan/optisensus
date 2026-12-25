@@ -85,3 +85,17 @@ export type OutboxInput = StoreInput & {
 export type CreatePendingReferenceInput = CreateReferenceInput & {
   outboxId: string
 }
+
+export type RegisterGeneratedArtifactInput = StoreInput & {
+  projectId: string
+  assetId: string
+  linkId: string
+  assetName: string
+  category: string
+  purpose: string
+  platformVersionId: string
+  digest: string
+  byteSize: number
+  mediaType: string
+  fileName: string
+}

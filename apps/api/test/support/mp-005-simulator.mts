@@ -68,6 +68,9 @@ export async function startMp005Simulator(options: SimulatorOptions): Promise<Mp
     setSpeechExtra(value) {
       state.speech.extra = value
     },
+    loseNextResponseAfterCommit() {
+      state.dropResponseAfterCommit = true
+    },
     invocation: (ownerNamespace, invocationId) => {
       const invocation = state.invocations.get(invocationId)
       return invocation?.ownerNamespace === ownerNamespace ? invocation : undefined

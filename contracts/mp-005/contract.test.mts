@@ -1,36 +1,8 @@
 import SwaggerParser from '@apidevtools/swagger-parser'
-import { Ajv2020 } from 'ajv/dist/2020.js'
-import { fullFormats } from 'ajv-formats/dist/formats.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-
-type Body = {
-  content: { 'application/json': { schema: object; examples: Record<string, { value: object }> } }
-}
-type Operation = { operationId: string; requestBody?: Body; responses: Record<string, Body> }
-const file = 'contracts/mp-005/openapi.json'
-const raw = readFileSync(file, 'utf8')
-const doc = JSON.parse(raw) as {
-  info: { version: string }
-  components: { schemas: Record<string, object> }
-  paths: Record<string, Record<string, Operation>>
-}
-const contractId = 'https://contract.local/mp-005/openapi.json'
-const ajv = new Ajv2020({ formats: fullFormats, allErrors: true, strict: false })
-ajv.addSchema({ $id: contractId, components: doc.components })
-let inlineCount = 0
-
-function compileNamed(name: string) {
-  return ajv.compile({ $ref: `${contractId}#/components/schemas/${name}` })
-}
-
-function compileBody(schema: object) {
-  inlineCount += 1
-  const id = `https://contract.local/mp-005/inline-${inlineCount}.json`
-  ajv.addSchema({ $id: id, components: doc.components, ...schema })
-  return ajv.compile({ $ref: id })
-}
+import { ajv, compileBody, compileNamed, doc, file, invocationExample } from './contract-fixture.mts'
 
 test('OpenAPI 文档结构合法', async () => {
   await SwaggerParser.validate(file, { resolve: { external: false } })
@@ -45,7 +17,7 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
 
 test('提交调用请求固定当前契约版本', () => {
   expect(doc.components.schemas.InvocationRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.3.0' } },
+    properties: { contractVersion: { const: '0.4.0' } },
   })
 })
 
@@ -127,9 +99,7 @@ test('调用上下文必须完整且拒绝未知字段', () => {
 
 const capabilityExample = doc.paths['/v1/models/capabilities']!.get!.responses['200']!.content[
   'application/json'
-].examples.capabilities!.value as {
-  profiles: Record<string, unknown>[]
-}
+].examples.capabilities!.value as { profiles: Record<string, unknown>[] }
 const capabilitySchema = compileNamed('Capability')
 
 test('能力项限定停用原因、授权状态与参数边界', () => {
@@ -159,9 +129,6 @@ test('能力项限定停用原因、授权状态与参数边界', () => {
 })
 
 const invocationSchema = compileNamed('InvocationView')
-const invocationExample = doc.paths['/v1/models/invocations/{invocationId}']!.get!.responses['200']!.content[
-  'application/json'
-].examples.invocation!.value as { invocation: Record<string, unknown> }
 
 test('调用记录状态、错误与用量遵守固定形状', () => {
   const invocation = invocationExample.invocation
@@ -206,7 +173,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(streamStateSchema({ complete: true, chunkCount: 1, extra: true })).toBe(false)
 
   const chunk = {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-stream-01',
     invocationId: 'inv-1',
     index: 0,
@@ -219,7 +186,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(chunkEventSchema({ ...chunk, extra: true })).toBe(false)
 
   const completed = {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-stream-01',
     replayed: false,
     invocation: { ...invocationExample.invocation, stream: { complete: true, chunkCount: 2 } },
@@ -231,7 +198,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(completedEventSchema({ ...completed, invocation: missingStream })).toBe(false)
 
   const failure = {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-stream-01',
     code: 'MODEL_STREAM_INTERRUPTED',
     message: 'MODEL_STREAM_INTERRUPTED',
@@ -307,4 +274,152 @@ test('深度回片固定连续帧、归一化输出与调用记录示例', () =>
   expect(invocationSchema(depthView.invocation)).toBe(true)
   expect(depthOutputSchema(depthView.invocation.output)).toBe(true)
   expect(depthView.invocation).toMatchObject({ purpose: 'vision.depth', status: 'succeeded', stream: null })
+})
+
+const generationInputSchema = compileNamed('GenerationInput')
+const generationArtifactSchema = compileNamed('GenerationArtifact')
+const generationOutputSchema = compileNamed('GenerationOutput')
+const generationConfigSchema = compileNamed('GenerationConfig')
+const mediaSampleSchema = compileNamed('MediaSample')
+
+const generationSubmit = doc.paths['/v1/models/invocations']!.post!.requestBody!.content['application/json']
+  .examples.submitGeneration!.value as { input: { generation: Record<string, unknown> } }
+const generationInput = generationSubmit.input.generation
+const sample = (generationInput.references as Record<string, unknown>[])[0]!.sample as Record<string, unknown>
+
+test('生成请求固定任务类型、参考角色、比例、数量与工作流版本', () => {
+  expect(generationInputSchema(generationInput)).toBe(true)
+  expect(mediaSampleSchema(sample)).toBe(true)
+  expect(mediaSampleSchema({ ...sample, mediaType: 'application/octet-stream' })).toBe(false)
+  expect(mediaSampleSchema({ ...sample, mediaType: 'IMAGE/PNG' })).toBe(false)
+  expect(mediaSampleSchema({ ...sample, digest: 'A'.repeat(64) })).toBe(false)
+  expect(mediaSampleSchema({ ...sample, extra: true })).toBe(false)
+  const reference = (generationInput.references as Record<string, unknown>[])[0]!
+  expect(
+    generationInputSchema({ ...generationInput, references: [{ ...reference, role: 'background' }] }),
+  ).toBe(false)
+  expect(
+    generationInputSchema({ ...generationInput, references: [reference, { ...reference, role: 'mask' }] }),
+  ).toBe(true)
+  expect(
+    generationInputSchema({ ...generationInput, references: Array.from({ length: 9 }, () => reference) }),
+  ).toBe(false)
+  for (const bad of [
+    { ...generationInput, kind: 'audio' },
+    { ...generationInput, aspectRatio: '16x9' },
+    { ...generationInput, aspectRatio: '0:1' },
+    { ...generationInput, count: 0 },
+    { ...generationInput, count: 11 },
+    { ...generationInput, count: 1.5 },
+    { ...generationInput, workflow: { key: 'upscale', version: 'v1', extra: true } },
+    { ...generationInput, workflow: { key: '', version: 'v1' } },
+    { ...generationInput, extra: true },
+  ]) {
+    expect(generationInputSchema(bad)).toBe(false)
+  }
+  expect(generationInputSchema({ kind: 'workflow', workflow: { key: 'upscale', version: 'v1' } })).toBe(true)
+  expect(generationInputSchema({ kind: 'video', aspectRatio: '9:16', count: 2, references: [] })).toBe(true)
+})
+
+test('生成结果固定产物版本描述、尺寸、时长与类型', () => {
+  const artifact = {
+    index: 0,
+    platformVersionId: 'pv_generated_001',
+    digest: 'd'.repeat(64),
+    mediaType: 'image/png',
+    byteSize: 204800,
+    width: 1024,
+    height: 576,
+  }
+  const output = { kind: 'image', artifacts: [artifact] }
+  expect(generationArtifactSchema(artifact)).toBe(true)
+  expect(generationOutputSchema(output)).toBe(true)
+  expect(generationOutputSchema({ kind: 'image', artifacts: [artifact, { ...artifact, index: 1 }] })).toBe(
+    true,
+  )
+  expect(
+    generationOutputSchema({
+      kind: 'video',
+      artifacts: [{ ...artifact, mediaType: 'video/mp4', durationMs: 5000 }],
+    }),
+  ).toBe(true)
+  expect(
+    generationOutputSchema({ kind: 'workflow', artifacts: [{ ...artifact, mediaType: 'video/mp4' }] }),
+  ).toBe(true)
+  for (const bad of [
+    { ...artifact, index: -1 },
+    { ...artifact, index: 10 },
+    { ...artifact, platformVersionId: '' },
+    { ...artifact, digest: 'D'.repeat(64) },
+    { ...artifact, mediaType: 'audio/mpeg' },
+    { ...artifact, mediaType: 'IMAGE/PNG' },
+    { ...artifact, byteSize: 0 },
+    { ...artifact, width: 0 },
+    { ...artifact, height: 16385 },
+    { ...artifact, durationMs: 0 },
+    { ...artifact, durationMs: 3_600_001 },
+    { ...artifact, extra: true },
+  ]) {
+    expect(generationArtifactSchema(bad)).toBe(false)
+  }
+  for (const bad of [
+    { ...output, kind: 'audio' },
+    { ...output, artifacts: [] },
+    { ...output, artifacts: Array.from({ length: 11 }, (_, index) => ({ ...artifact, index })) },
+    { ...output, extra: true },
+  ]) {
+    expect(generationOutputSchema(bad)).toBe(false)
+  }
+})
+
+test('生成配置由配置声明任务类型并规范化默认值', () => {
+  expect(generationConfigSchema({ kinds: ['image'] })).toBe(true)
+  expect(
+    generationConfigSchema({
+      kinds: ['image', 'video', 'workflow'],
+      aspectRatios: ['1:1', '16:9'],
+      maxCount: 4,
+      referenceRoles: ['reference', 'first_frame', 'mask'],
+      maxReferences: 3,
+      workflows: [{ key: 'upscale', versions: ['v1', 'v2'] }],
+    }),
+  ).toBe(true)
+  for (const bad of [
+    { kinds: [] },
+    { kinds: ['image', 'image'] },
+    { kinds: ['audio'] },
+    { kinds: ['image'], aspectRatios: ['1:0'] },
+    { kinds: ['image'], maxCount: 0 },
+    { kinds: ['image'], maxCount: 11 },
+    { kinds: ['image'], referenceRoles: ['background'] },
+    { kinds: ['image'], maxReferences: 9 },
+    { kinds: ['image'], workflows: [{ key: 'upscale', versions: [] }] },
+    { kinds: ['image'], workflows: [{ key: 'upscale', versions: ['v1'], extra: true }] },
+    { kinds: ['image'], extra: true },
+    {},
+  ]) {
+    expect(generationConfigSchema(bad)).toBe(false)
+  }
+})
+
+test('按幂等键查询调用记录路径与样例固定为 GET 且不提交新任务', () => {
+  const lookup = doc.paths['/v1/models/invocations/lookup']!.get!
+  expect(lookup.operationId).toBe('lookupModelInvocation')
+  expect(lookup.parameters).toEqual([
+    {
+      name: 'idempotencyKey',
+      in: 'query',
+      required: true,
+      schema: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' },
+    },
+  ])
+  const found = lookup.responses['200']!.content['application/json'].examples.generationSucceeded!.value as {
+    invocation: Record<string, unknown>
+  }
+  expect(invocationSchema(found.invocation)).toBe(true)
+  expect(generationOutputSchema(found.invocation.output)).toBe(true)
+  expect(found.invocation).toMatchObject({ purpose: 'media.generate', status: 'succeeded' })
+  expect(lookup.responses.default!.content['application/json'].examples.notFound!.value).toMatchObject({
+    code: 'MODEL_INVOCATION_NOT_FOUND',
+  })
 })

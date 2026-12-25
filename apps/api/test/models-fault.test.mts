@@ -32,7 +32,7 @@ function capabilities() {
 
 function validEnvelope(invocation: InvocationView, replayed: boolean) {
   return {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-override-01',
     replayed,
     invocation,
@@ -106,7 +106,7 @@ test('MP-005 中台能力或查单响应结构异常时不透传并返回 502', 
   })
   assertApiError(await capabilities(), 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
   harness.simulator.overrideNext(200, {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-override-01',
     invocation: null,
   })
@@ -154,7 +154,7 @@ test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态
     (operation) => operation.kind === 'cancel',
   ).length
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.3.0',
+    contractVersion: '0.4.0',
     traceId: 'trace-override-01',
     invocation: { ...pending, cancelRequested: 'not-bool' },
   })

@@ -3,11 +3,18 @@ import { accessFail, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { IdentityService } from './identity.service.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import {
+  registerGeneratedArtifacts,
+  submitGenerationWithLookup,
+  type GeneratedRegistration,
+  type RegistrationScope,
+} from './model-gateway-generation.js'
 import type { ModelRoute } from './model-route.js'
 import {
   isEmptyActionBody,
   parseCapabilitiesQuery,
   parseDepthBody,
+  parseGenerationBody,
   parseInvocationBody,
   parseInvocationId,
   parseOcrBody,
@@ -15,9 +22,16 @@ import {
   platformTraceId,
 } from './mp-005-contract.js'
 import { parseDepthOutput, resolveDepthInput, type ModelDepthOutput } from './mp-005-depth.js'
+import {
+  effectiveGenerationCount,
+  parseGenerationOutput,
+  resolveGenerationInput,
+  type ModelGenerationOutput,
+} from './mp-005-generation.js'
 import { parseOcrOutput, resolveOcrInput, type ModelOcrOutput } from './mp-005-ocr.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
 import { currentTraceId } from './observability-context.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
@@ -62,6 +76,10 @@ export class ModelGatewayService {
 
   private trace(): string {
     return platformTraceId(currentTraceId())
+  }
+
+  private platformAssets(): PlatformAssetsClient {
+    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
   }
 
   async capabilities(route: ModelGatewayRoute, query: unknown): Promise<AccessResult> {
@@ -191,6 +209,106 @@ export class ModelGatewayService {
     return {
       status: result.replayed ? 200 : 202,
       body: { status: 'ok', replayed: result.replayed, invocation: result.invocation, depth },
+    }
+  }
+
+  async generateProjectArtifacts(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
+    const scope = await this.workbench.authorizeProjectScope(
+      {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action: 'models.invocations.generate',
+      },
+      true,
+    )
+    const parsed = parseGenerationBody(body)
+    if (parsed === undefined) invalidInput()
+    const store = await this.assets.store()
+    const registrationScope: RegistrationScope = {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      projectId: scope.project.id,
+    }
+    const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+    const result = await submitGenerationWithLookup(
+      this.client(),
+      caller,
+      {
+        purpose: parsed.purpose,
+        profileKey: parsed.profileKey,
+        idempotencyKey: parsed.idempotencyKey,
+        parameters: parsed.parameters,
+        input: await resolveGenerationInput(store, registrationScope, parsed),
+      },
+      this.trace(),
+    )
+    let generation: ModelGenerationOutput | null = null
+    let registered: GeneratedRegistration[] = []
+    if (result.invocation.status === 'succeeded') {
+      const output = parseGenerationOutput(result.invocation.output, {
+        kind: parsed.kind,
+        count: effectiveGenerationCount(parsed),
+      })
+      if (output === undefined) responseInvalid()
+      generation = output
+      registered = await registerGeneratedArtifacts(
+        store,
+        this.platformAssets(),
+        caller,
+        registrationScope,
+        output,
+      )
+    }
+    return {
+      status: result.replayed ? 200 : 202,
+      body: {
+        status: 'ok',
+        replayed: result.replayed,
+        invocation: result.invocation,
+        generation,
+        registered,
+      },
+    }
+  }
+
+  async collectGeneratedArtifacts(
+    route: ModelGatewayProjectRoute,
+    invocationId: string,
+  ): Promise<AccessResult> {
+    const scope = await this.workbench.authorizeProjectScope(
+      {
+        workspaceId: route.workspaceId,
+        workbench: route.workbench,
+        projectId: route.projectId,
+        cookieHeader: route.cookieHeader,
+        action: 'models.invocations.generate.collect',
+      },
+      true,
+    )
+    const id = parseInvocationId(invocationId)
+    if (id === undefined) invalidInput()
+    const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+    const invocation = await this.client().getInvocation(caller, id, this.trace())
+    let generation: ModelGenerationOutput | null = null
+    let registered: GeneratedRegistration[] = []
+    if (invocation.status === 'succeeded') {
+      const output = parseGenerationOutput(invocation.output)
+      if (output === undefined) responseInvalid()
+      const store = await this.assets.store()
+      generation = output
+      registered = await registerGeneratedArtifacts(
+        store,
+        this.platformAssets(),
+        caller,
+        { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, projectId: scope.project.id },
+        output,
+      )
+    }
+    return {
+      status: 200,
+      body: { status: 'ok', invocation, generation, registered },
     }
   }
 

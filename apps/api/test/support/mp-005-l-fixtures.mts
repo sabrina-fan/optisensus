@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
-import type { SimParameterField } from './mp-005-simulator-types.mts'
+import type {
+  SimGenerationConfig,
+  SimGenerationKind,
+  SimGenerationRole,
+  SimParameterField,
+} from './mp-005-simulator-types.mts'
 import { seedCredential } from './mp-005-test-support.mts'
 
 export type ModelSseEvent = { event: string; data: Record<string, unknown> }
@@ -32,6 +37,7 @@ export type LProfileSeed = {
   readonly credentialAlias?: string
   readonly capabilities?: string[]
   readonly parameters?: Record<string, SimParameterField>
+  readonly generation?: SimGenerationConfig
 }
 
 export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProfileSeed): void {
@@ -51,9 +57,10 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
       input.parameters ??
       (purpose === 'vision.ocr'
         ? { language: { type: 'string', default: 'zh' } }
-        : purpose === 'vision.depth'
+        : purpose === 'vision.depth' || purpose === 'media.generate'
           ? {}
           : { prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 } }),
+    ...(input.generation === undefined ? {} : { generation: input.generation }),
   })
 }
 
@@ -81,6 +88,96 @@ function depthSeeds(): LProfileSeed[] {
       credentialAlias: 'vendor-depth-bailian',
       capabilities: ['vision.depth', 'depth.frame-sequence'],
     },
+  ]
+}
+
+const allRoles: SimGenerationRole[] = [
+  'reference',
+  'first_frame',
+  'last_frame',
+  'video_reference',
+  'audio_reference',
+  'mask',
+]
+
+const imageGeneration: SimGenerationConfig = {
+  kinds: ['image'],
+  aspectRatios: ['1:1', '16:9', '9:16'],
+  maxCount: 4,
+  referenceRoles: ['reference', 'mask'],
+  maxReferences: 3,
+  workflows: [],
+}
+
+const videoGeneration: SimGenerationConfig = {
+  kinds: ['video'],
+  aspectRatios: ['16:9', '9:16'],
+  maxCount: 2,
+  referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
+  maxReferences: 4,
+  workflows: [],
+}
+
+const workflowGeneration: SimGenerationConfig = {
+  kinds: ['workflow'],
+  aspectRatios: ['16:9'],
+  maxCount: 1,
+  referenceRoles: ['reference', 'first_frame', 'last_frame', 'mask'],
+  maxReferences: 3,
+  workflows: [
+    { key: 'upscale', versions: ['v1', 'v2'] },
+    { key: 'restyle', versions: ['v1'] },
+  ],
+}
+
+const broadGeneration: SimGenerationConfig = {
+  kinds: ['image', 'video', 'workflow'] as SimGenerationKind[],
+  aspectRatios: ['1:1', '16:9'],
+  maxCount: 10,
+  referenceRoles: allRoles,
+  maxReferences: 8,
+  workflows: [{ key: 'upscale', versions: ['v1'] }],
+}
+
+function generationSeed(
+  profileKey: string,
+  modelId: string,
+  generation?: SimGenerationConfig,
+  extra: Partial<LProfileSeed> = {},
+): LProfileSeed {
+  return {
+    profileKey,
+    modelId,
+    purpose: 'media.generate',
+    capabilities:
+      generation === undefined ? ['media.generate'] : generation.kinds.map((kind) => `generation.${kind}`),
+    ...(generation === undefined ? {} : { generation }),
+    ...extra,
+  }
+}
+
+function generationSeeds(): LProfileSeed[] {
+  return [
+    generationSeed('image-default', 'vendor-l-image-v1', imageGeneration),
+    generationSeed('video-default', 'vendor-l-video-v1', videoGeneration),
+    generationSeed('workflow-default', 'vendor-l-workflow-v1', workflowGeneration),
+    generationSeed('workflow-video', 'vendor-l-workflow-video-v1', workflowGeneration),
+    generationSeed('generation-broad', 'vendor-l-generation-broad-v1', broadGeneration),
+    generationSeed('image-async', 'vendor-l-image-async-v1', imageGeneration),
+    generationSeed('generation-noconfig', 'vendor-l-image-v1', undefined),
+    generationSeed('generation-bailian', 'vendor-l-image-bailian-v1', imageGeneration, {
+      provider: 'bailian',
+      credentialAlias: 'vendor-gen-bailian',
+    }),
+    generationSeed('generation-text', 'vendor-l-generation-text-v1', imageGeneration),
+    generationSeed('generation-short', 'vendor-l-generation-short-v1', imageGeneration),
+    generationSeed('generation-bad-type', 'vendor-l-generation-bad-type-v1', imageGeneration),
+    generationSeed('generation-bad-version', 'vendor-l-generation-bad-version-v1', imageGeneration),
+    generationSeed('generation-bad-digest', 'vendor-l-generation-bad-digest-v1', imageGeneration),
+    generationSeed('generation-dupe-version', 'vendor-l-generation-dupe-version-v1', imageGeneration),
+    generationSeed('generation-gap', 'vendor-l-generation-gap-v1', imageGeneration),
+    generationSeed('generation-duration', 'vendor-l-generation-duration-v1', imageGeneration),
+    generationSeed('generation-async-invalid', 'vendor-l-generation-text-async-v1', imageGeneration),
   ]
 }
 
@@ -132,6 +229,7 @@ export function seedLProfiles(simulator: Mp005Simulator, ns: string): void {
       credentialAlias: 'vendor-ocr',
     },
     ...depthSeeds(),
+    ...generationSeeds(),
   ]
   for (const profile of profiles) seedLProfile(simulator, ns, profile)
 }

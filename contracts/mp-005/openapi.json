@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MP-005 统一模型网关协议",
-    "version": "0.3.0",
-    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。支持流式输出（SSE 实时分块并落库）、结构化 JSON 结果与工具参数校验、授权样片 OCR，以及统一用量记录；断流保留 interrupted 状态与已收分块，非法工具参数不执行，结构化/工具/OCR 字段不足或质量不足保留阻断，不自动换模。支持授权视频样片逐帧深度请求与回片映射：连续帧和归一化深度值经校验，普通视频描述或缺失/错序帧以 422/失败码显式阻断，不具备 depth.frame-sequence 能力的适配器（如百炼）拒绝深度请求且不转发到其他路由。"
+    "version": "0.4.0",
+    "description": "统一模型调用入口、能力发现、配置草稿/发布版本/回退、授权、限流、加密或模拟凭据元数据、调用记录与供应商适配。业务调用方只按用途和配置键提交，不下发或接触供应商密钥，不在业务代码写死模型或供应商 SDK。发布、回退、停用与授权变更只影响新任务；原任务按受理时固定的配置版本、模型、参数与凭据引用查单和取消。同幂等键同请求返回原记录，同键换参返回 409 MODEL_IDEMPOTENCY_CONFLICT；上游结果不明时记录 unknown，不自动重试或切换模型。支持流式输出（SSE 实时分块并落库）、结构化 JSON 结果与工具参数校验、授权样片 OCR，以及统一用量记录；断流保留 interrupted 状态与已收分块，非法工具参数不执行，结构化/工具/OCR 字段不足或质量不足保留阻断，不自动换模。支持授权视频样片逐帧深度请求与回片映射：连续帧和归一化深度值经校验，普通视频描述或缺失/错序帧以 422/失败码显式阻断，不具备 depth.frame-sequence 能力的适配器（如百炼）拒绝深度请求且不转发到其他路由。支持图片、视频与工作流生成：输入按配置声明任务类型、参考图/首尾帧/蒙版/视频或音频参考（顺序与角色固定）、比例、数量与工作流版本；能力由配置驱动，未声明或与媒体类型/角色/数量/比例/工作流版本不兼容的组合以 422 MODEL_GENERATION_COMBINATION_UNSUPPORTED 拒绝，适配器未声明 generation.* 能力时以 422 MODEL_GENERATION_UNSUPPORTED 拒绝且不转发，不写死模型、供应商或端点。异步生成产物校验为 {kind,artifacts:[{index,platformVersionId,digest,mediaType,byteSize,width,height,durationMs?}]} 后落库；输入快照随调用记录保存，查单复核输出。超时或结果不明时按原 `idempotencyKey` 查询调用记录（GET /v1/models/invocations/lookup）或原调用记录确认，不盲目重新提交。"
   },
   "security": [
     {
@@ -37,7 +37,7 @@
                 "examples": {
                   "capabilities": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -134,7 +134,7 @@
                 "examples": {
                   "profiles": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profiles": [
                         {
@@ -275,7 +275,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -380,7 +380,7 @@
                 "examples": {
                   "profile": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -527,7 +527,7 @@
                 "examples": {
                   "updated": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -649,7 +649,7 @@
                 "examples": {
                   "published": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -813,7 +813,7 @@
                 "examples": {
                   "rolledBack": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -974,7 +974,7 @@
                 "examples": {
                   "disabled": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1094,7 +1094,7 @@
                 "examples": {
                   "enabled": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1222,7 +1222,7 @@
                 "examples": {
                   "authorized": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "profile": {
                         "profileKey": "chat-default",
@@ -1327,7 +1327,7 @@
                 "examples": {
                   "versions": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "versions": [
                         {
@@ -1416,7 +1416,7 @@
                 "examples": {
                   "credentials": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "credentials": [
                         {
@@ -1501,7 +1501,7 @@
                 "examples": {
                   "created": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1588,7 +1588,7 @@
                 "examples": {
                   "rotated": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1672,7 +1672,7 @@
                 "examples": {
                   "revoked": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "credential": {
                         "alias": "vendor-primary",
@@ -1729,7 +1729,7 @@
               "examples": {
                 "submit": {
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1752,7 +1752,7 @@
                 "submitDepth": {
                   "summary": "提交逐帧深度请求",
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1777,6 +1777,41 @@
                       }
                     }
                   }
+                },
+                "submitGeneration": {
+                  "summary": "提交图片生成请求（参考图、比例与数量）",
+                  "value": {
+                    "contractVersion": "0.4.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-generation-1"
+                    },
+                    "purpose": "media.generate",
+                    "profileKey": "image-generation-default",
+                    "idempotencyKey": "generation-001",
+                    "parameters": {},
+                    "input": {
+                      "generation": {
+                        "kind": "image",
+                        "references": [
+                          {
+                            "role": "reference",
+                            "sample": {
+                              "assetVersionId": "pv_demo_001",
+                              "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                              "mediaType": "image/png"
+                            }
+                          }
+                        ],
+                        "aspectRatio": "16:9",
+                        "count": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1793,7 +1828,7 @@
                 "examples": {
                   "accepted": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "replayed": false,
                       "invocation": {
@@ -1836,7 +1871,7 @@
                 "examples": {
                   "replayed": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "replayed": true,
                       "invocation": {
@@ -1913,7 +1948,7 @@
               "examples": {
                 "submitStream": {
                   "value": {
-                    "contractVersion": "0.3.0",
+                    "contractVersion": "0.4.0",
                     "context": {
                       "clientId": "optisensus-business-api",
                       "environment": "test",
@@ -1964,6 +1999,102 @@
                       "message": "INVALID_REQUEST",
                       "retryable": false,
                       "traceId": "trace-1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/invocations/lookup": {
+      "get": {
+        "operationId": "lookupModelInvocation",
+        "summary": "按原请求幂等键查询调用记录（超时对账，不重新提交、不调用供应商）",
+        "parameters": [
+          {
+            "name": "idempotencyKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "调用记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvocationResponse"
+                },
+                "examples": {
+                  "generationSucceeded": {
+                    "value": {
+                      "contractVersion": "0.4.0",
+                      "traceId": "trace-generation-1",
+                      "invocation": {
+                        "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
+                        "status": "succeeded",
+                        "purpose": "media.generate",
+                        "profileKey": "image-generation-default",
+                        "configVersion": 1,
+                        "provider": "http",
+                        "modelId": "vendor-image-model-v1",
+                        "credentialAlias": "vendor-primary",
+                        "parameters": {},
+                        "inputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        "providerRequestId": "vendor-task-generation-1",
+                        "cancelRequested": false,
+                        "output": {
+                          "kind": "image",
+                          "artifacts": [
+                            {
+                              "index": 0,
+                              "platformVersionId": "pv_generated_001",
+                              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                              "mediaType": "image/png",
+                              "byteSize": 204800,
+                              "width": 1024,
+                              "height": 576
+                            }
+                          ]
+                        },
+                        "error": null,
+                        "usage": {
+                          "inputTokens": 0,
+                          "outputTokens": 0,
+                          "totalTokens": 0,
+                          "providerFeeMicros": 0
+                        },
+                        "stream": null,
+                        "createdAt": "2026-12-24T08:00:00.000Z",
+                        "updatedAt": "2026-12-24T08:00:02.000Z",
+                        "completedAt": "2026-12-24T08:00:02.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "错误响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "notFound": {
+                    "value": {
+                      "code": "MODEL_INVOCATION_NOT_FOUND",
+                      "message": "MODEL_INVOCATION_NOT_FOUND",
+                      "retryable": false,
+                      "traceId": "trace-generation-1"
                     }
                   }
                 }
@@ -2035,7 +2166,7 @@
                 "examples": {
                   "invocation": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -2073,7 +2204,7 @@
                   "depthSucceeded": {
                     "summary": "逐帧深度回片",
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -2253,7 +2384,7 @@
                 "examples": {
                   "cancelled": {
                     "value": {
-                      "contractVersion": "0.3.0",
+                      "contractVersion": "0.4.0",
                       "traceId": "trace-1",
                       "invocation": {
                         "invocationId": "0b6f3d3c-2a1e-4d76-9d6f-6d2e4b0a9c11",
@@ -2522,6 +2653,9 @@
           "providerOptions": {
             "type": "object",
             "additionalProperties": true
+          },
+          "generation": {
+            "$ref": "#/components/schemas/GenerationConfig"
           }
         },
         "required": [
@@ -3202,7 +3336,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -3247,7 +3381,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3270,7 +3404,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3290,7 +3424,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3313,7 +3447,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3336,7 +3470,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3360,7 +3494,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3380,7 +3514,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3403,7 +3537,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3423,7 +3557,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string"
@@ -3464,7 +3598,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string",
@@ -3499,7 +3633,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string",
@@ -3525,7 +3659,7 @@
         "additionalProperties": false,
         "properties": {
           "contractVersion": {
-            "const": "0.3.0"
+            "const": "0.4.0"
           },
           "traceId": {
             "type": "string",
@@ -3679,6 +3813,274 @@
           "frameCount",
           "frameIntervalMs",
           "frames"
+        ]
+      },
+      "MediaSample": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "授权媒体样片版本引用；业务端解析资产后传入，中台不接触素材内容。",
+        "properties": {
+          "assetVersionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^(audio|image|video)/[a-z0-9][a-z0-9.+-]{0,63}$"
+          }
+        },
+        "required": [
+          "assetVersionId",
+          "digest",
+          "mediaType"
+        ]
+      },
+      "GenerationReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "enum": [
+              "reference",
+              "first_frame",
+              "last_frame",
+              "video_reference",
+              "audio_reference",
+              "mask"
+            ]
+          },
+          "sample": {
+            "$ref": "#/components/schemas/MediaSample"
+          }
+        },
+        "required": [
+          "role",
+          "sample"
+        ]
+      },
+      "GenerationWorkflow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          }
+        },
+        "required": [
+          "key",
+          "version"
+        ]
+      },
+      "GenerationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "图片/视频/工作流生成请求输入；参考项最多 8 个且保持顺序，first_frame/last_frame/mask 各至多 1 个；kind=workflow 必须提供 workflow，其他类型不得提供 workflow；count 限 1..10。",
+        "properties": {
+          "kind": {
+            "enum": [
+              "image",
+              "video",
+              "workflow"
+            ]
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/GenerationReference"
+            }
+          },
+          "aspectRatio": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/GenerationWorkflow"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "GenerationArtifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "生成产物版本描述；platformVersionId 指向已登记的平台产物版本，digest 为内容摘要。image 只允许 image/* 且禁止 durationMs；video 只允许 video/* 且必须提供 1..3600000 的 durationMs；workflow 允许 image/* 或 video/* 且 durationMs 可选。",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "platformVersionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^(image|video)/[a-z0-9][a-z0-9.+-]{0,63}$"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000000
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "index",
+          "platformVersionId",
+          "digest",
+          "mediaType",
+          "byteSize",
+          "width",
+          "height"
+        ]
+      },
+      "GenerationOutput": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "生成结果：artifacts 数量必须等于请求 count（缺省 1），index 从 0 连续递增，platformVersionId 不可重复。输出不合规记为 failed + MODEL_GENERATION_OUTPUT_INVALID 并清空 output。",
+        "properties": {
+          "kind": {
+            "enum": [
+              "image",
+              "video",
+              "workflow"
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/GenerationArtifact"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "artifacts"
+        ]
+      },
+      "GenerationWorkflowConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "versions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "versions"
+        ]
+      },
+      "GenerationConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "配置驱动的生成能力；省略的数组与数值字段在保存时规范化为默认值（aspectRatios=[]、maxCount=1、referenceRoles=[]、maxReferences=0、workflows=[]）。",
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "image",
+                "video",
+                "workflow"
+              ]
+            }
+          },
+          "aspectRatios": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$"
+            }
+          },
+          "maxCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "referenceRoles": {
+            "type": "array",
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "reference",
+                "first_frame",
+                "last_frame",
+                "video_reference",
+                "audio_reference",
+                "mask"
+              ]
+            }
+          },
+          "maxReferences": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "workflows": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/GenerationWorkflowConfig"
+            }
+          }
+        },
+        "required": [
+          "kinds"
         ]
       }
     }

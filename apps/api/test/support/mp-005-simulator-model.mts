@@ -9,6 +9,7 @@ import {
   type SimulatorState,
 } from './mp-005-simulator-types.mts'
 import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-modes.mts'
+import { validateGenerationRequest } from './mp-005-simulator-generation.mts'
 import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './mp-005-simulator-complete.mts'
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
@@ -216,30 +217,38 @@ function syncResult(active: ActiveVersion, parameters: Record<string, unknown>):
   }
 }
 
-function resultFor(
+function isAsyncProvider(config: SimProfileConfig): boolean {
+  return config.providerOptions.async === true || config.modelId.includes('async')
+}
+
+function invocationResult(
+  input: Record<string, unknown>,
   outcome: ReturnType<typeof buildModeOutcome>,
   active: ActiveVersion,
   parameters: Record<string, unknown>,
-  input: Record<string, unknown>,
-  asyncTask: boolean,
 ): InvocationResult {
+  const asyncProvider = isAsyncProvider(active.config)
+  const hasModeInput = input.depth !== undefined || input.generation !== undefined
+  if (hasModeInput && asyncProvider) return pendingResult(input)
   const mode = modeResult(outcome)
   if (mode !== undefined) return mode
-  return asyncTask ? pendingResult(input) : syncResult(active, parameters)
+  return asyncProvider ? pendingResult(input) : syncResult(active, parameters)
+}
+
+function modeInputFields(input: Record<string, unknown>) {
+  return {
+    ...(input.depth === undefined ? {} : { depth: input.depth }),
+    ...(input.generation === undefined ? {} : { generation: structuredClone(input.generation) }),
+  }
 }
 
 function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvocation {
   const { claims, input, active, parameters, credential } = seed
   const now = new Date().toISOString()
-  const outcome = buildModeOutcome(input.input, active.config.modelId)
-  const depth = input.input.depth
-  const asyncProvider =
-    active.config.providerOptions.async === true || active.config.modelId.includes('async')
-  const asyncDepth = depth !== undefined && asyncProvider
-  const asyncTask = asyncDepth || (outcome === undefined && asyncProvider)
-  const result = asyncDepth
-    ? pendingResult(input.input)
-    : resultFor(outcome, active, parameters, input.input, asyncTask)
+  const outcome = buildModeOutcome(input.input, active.config.modelId, parameters)
+  const hasMode = input.input.depth !== undefined || input.input.generation !== undefined
+  const asyncTask = isAsyncProvider(active.config) && (hasMode || outcome === undefined)
+  const result = invocationResult(input.input, outcome, active, parameters)
   const providerRequestId = `provider-${++state.sequence}`
   const invocation: SimInvocation = {
     id: randomUUID(),
@@ -255,7 +264,7 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
     modelId: active.config.modelId,
     credentialAlias: credential.alias,
     parameters,
-    ...(depth === undefined ? {} : { depth }),
+    ...modeInputFields(input.input),
     inputDigest: sha256(input.input),
     providerRequestId,
     status: result.status,
@@ -308,6 +317,9 @@ export function submitInvocation(
   const active = activeVersion(profile, input)
   if (input.input.depth !== undefined && active.config.provider === 'bailian') {
     throw new SimHttpError(422, 'MODEL_DEPTH_UNSUPPORTED')
+  }
+  if (input.input.generation !== undefined) {
+    validateGenerationRequest(active.config.generation, active.config.provider, input.input)
   }
   const parameters = normalizeParameters(active.config.parameters, input.parameters)
   if (parameters === undefined) throw new SimHttpError(400, 'MODEL_INVALID_PARAMETERS')

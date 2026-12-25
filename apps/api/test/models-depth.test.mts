@@ -246,7 +246,7 @@ test('MP-005-D 中台成功但深度输出为视频描述、版本不符或帧�
   ]
   for (const [index, output] of malformedOutputs.entries()) {
     fx.harness.simulator.overrideNext(202, {
-      contractVersion: '0.3.0',
+      contractVersion: '0.4.0',
       traceId: `trace-depth-override-0${index + 1}`,
       replayed: false,
       invocation: { ...base.invocation, output },

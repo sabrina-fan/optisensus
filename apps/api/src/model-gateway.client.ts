@@ -237,6 +237,24 @@ export class ModelGatewayClient {
     return invocation
   }
 
+  async lookupInvocation(
+    caller: ModelGatewayCaller,
+    idempotencyKey: string,
+    traceId: string,
+  ): Promise<ModelInvocationView> {
+    const { config } = this.transport.contextOf(caller)
+    const path = `${MP005_PATHS.invocationLookup}?idempotencyKey=${encodeURIComponent(idempotencyKey)}`
+    const result = await this.transport.request('GET', path, {
+      scope: 'model.execute',
+      caller,
+      traceId,
+      headers: this.transport.identityHeaders(caller, config),
+    })
+    const invocation = result.status === 200 ? parseInvocationResponse(result.payload) : undefined
+    if (invocation === undefined) responseInvalid()
+    return invocation
+  }
+
   async cancelInvocation(
     caller: ModelGatewayCaller,
     invocationId: string,

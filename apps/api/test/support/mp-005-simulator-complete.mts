@@ -25,7 +25,10 @@ export function completePendingInvocation(
   configVersion: number,
 ): SimInvocation['status'] {
   const depth = invocation.depth
-  const outcome = depth === undefined ? undefined : buildModeOutcome({ depth }, config.modelId)
+  const generation = invocation.generation
+  const modeInput = generation !== undefined ? { generation } : depth !== undefined ? { depth } : undefined
+  const outcome =
+    modeInput === undefined ? undefined : buildModeOutcome(modeInput, config.modelId, invocation.parameters)
   if (outcome === undefined) {
     invocation.status = 'succeeded'
     invocation.output = syntheticOutput(config, configVersion, invocation.parameters)

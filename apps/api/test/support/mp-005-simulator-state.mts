@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
+import { parseGenerationConfigInput } from './mp-005-simulator-generation.mts'
 import {
   SimHttpError,
   type SimCredential,
+  type SimGenerationConfig,
   type SimVersion,
   type SimProfile,
   type SimProfileChange,
@@ -26,9 +28,11 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     invocations: new Map(),
     idempotency: new Map(),
     failures: [],
+    holds: new Map(),
     override: undefined,
     capabilityExtra: undefined,
     adminExtra: undefined,
+    dropResponseAfterCommit: false,
     sequence: 0,
   }
 }
@@ -67,7 +71,15 @@ export function getCredential(
   return state.credentials.get(ownerNamespace)?.get(alias)
 }
 
+function generationFromInput(input: SimProfileInput): SimGenerationConfig | undefined {
+  if (input.generation === undefined) return undefined
+  const generation = parseGenerationConfigInput(input.generation)
+  if (generation === undefined) throw new Error('合成生成配置不合法')
+  return generation
+}
+
 export function configFromInput(input: SimProfileInput): SimProfileConfig {
+  const generation = generationFromInput(input)
   return {
     provider: input.provider ?? 'http',
     modelId: input.modelId,
@@ -76,6 +88,7 @@ export function configFromInput(input: SimProfileInput): SimProfileConfig {
     parameters: input.parameters ?? {},
     rateLimit: input.rateLimit ?? null,
     providerOptions: clone(input.providerOptions ?? {}),
+    ...(generation === undefined ? {} : { generation }),
   }
 }
 
@@ -168,6 +181,7 @@ function changedConfig(base: SimProfileConfig, change: SimProfileChange): SimPro
   if (change.parameters !== undefined) next.parameters = clone(change.parameters)
   if (change.rateLimit !== undefined) next.rateLimit = clone(change.rateLimit)
   if (change.providerOptions !== undefined) next.providerOptions = clone(change.providerOptions)
+  if (change.generation !== undefined) next.generation = clone(change.generation)
   return next
 }
 

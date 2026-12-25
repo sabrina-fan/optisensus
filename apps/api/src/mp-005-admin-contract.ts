@@ -5,6 +5,18 @@ import {
   isRecord,
   matchesPattern,
 } from './mp-005-contract-base.ts'
+import {
+  isIntInRange,
+  parseGenerationConfigInput,
+  type ModelGenerationConfigInput,
+} from './mp-005-admin-generation.ts'
+
+export type {
+  ModelGenerationConfigInput,
+  ModelGenerationKind,
+  ModelGenerationRole,
+  ModelGenerationWorkflowConfigInput,
+} from './mp-005-admin-generation.ts'
 
 type ModelParameterFieldType = 'string' | 'number' | 'integer' | 'boolean' | 'enum'
 
@@ -29,6 +41,7 @@ export type ModelProfileConfigInput = {
   readonly parameters: Readonly<Record<string, ModelParameterFieldInput>>
   readonly rateLimit: ModelRateLimitInput | null
   readonly providerOptions: Record<string, unknown>
+  readonly generation?: ModelGenerationConfigInput
 }
 
 export type ModelProfileCreateInput = {
@@ -48,7 +61,7 @@ export type ModelAuthorizationInput = {
 
 const CONFIG_KEYS = ['provider', 'modelId', 'credentialAlias', 'capabilities', 'parameters']
 
-const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions'])
+const CONFIG_ALLOWED = new Set([...CONFIG_KEYS, 'rateLimit', 'providerOptions', 'generation'])
 
 const FIELD_ALLOWED = new Set(['type', 'required', 'default', 'min', 'max', 'minLength', 'maxLength', 'enum'])
 const FIELD_TYPE_KEYS: Readonly<Record<ModelParameterFieldType, readonly string[]>> = {
@@ -207,10 +220,6 @@ function parseCapabilityInputs(value: unknown): string[] | undefined {
   return value as string[]
 }
 
-function isIntInRange(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-}
-
 function parseRateLimitInput(value: unknown): ModelRateLimitInput | null | undefined {
   if (value === undefined || value === null) return null
   if (!isRecord(value) || !hasExactKeys(value, ['maxRequests', 'windowMs'])) return undefined
@@ -246,19 +255,43 @@ function parseConfigRefs(value: Record<string, unknown>):
   return { provider, modelId, credentialAlias }
 }
 
-export function parseProfileConfigInput(value: unknown): ModelProfileConfigInput | undefined {
-  if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => !CONFIG_ALLOWED.has(key))) return undefined
-  if (CONFIG_KEYS.some((key) => !Object.hasOwn(value, key))) return undefined
-  const refs = parseConfigRefs(value)
-  if (refs === undefined) return undefined
+type ProfileConfigCore = Pick<
+  ModelProfileConfigInput,
+  'capabilities' | 'parameters' | 'rateLimit' | 'providerOptions'
+>
+
+function parseConfigCore(value: Record<string, unknown>): ProfileConfigCore | undefined {
   const capabilities = parseCapabilityInputs(value.capabilities)
   const parameters = parseParameterInputs(value.parameters)
   if (capabilities === undefined || parameters === undefined) return undefined
   const rateLimit = parseRateLimitInput(value.rateLimit)
   const providerOptions = parseProviderOptionsInput(value.providerOptions)
   if (rateLimit === undefined || providerOptions === undefined) return undefined
-  return { ...refs, capabilities, parameters, rateLimit, providerOptions }
+  return { capabilities, parameters, rateLimit, providerOptions }
+}
+
+function parseOptionalGeneration(
+  value: Record<string, unknown>,
+): ModelGenerationConfigInput | null | undefined {
+  if (value.generation === undefined) return null
+  return parseGenerationConfigInput(value.generation)
+}
+
+export function parseProfileConfigInput(value: unknown): ModelProfileConfigInput | undefined {
+  if (!isRecord(value)) return undefined
+  if (Object.keys(value).some((key) => !CONFIG_ALLOWED.has(key))) return undefined
+  if (CONFIG_KEYS.some((key) => !Object.hasOwn(value, key))) return undefined
+  const refs = parseConfigRefs(value)
+  if (refs === undefined) return undefined
+  const core = parseConfigCore(value)
+  if (core === undefined) return undefined
+  const generation = parseOptionalGeneration(value)
+  if (generation === undefined) return undefined
+  return {
+    ...refs,
+    ...core,
+    ...(generation === null ? {} : { generation }),
+  }
 }
 
 function parseDisplayNameInput(value: unknown): string | undefined {
