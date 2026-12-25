@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  billingSummary,
+  buildCreationRequest,
+  confirmationBodyOf,
+  modeNameOf,
+  sandboxEvidenceLines,
+  type CreationFormValues,
+} from '../app/workbench/[workbench]/projects/[projectId]/books/studio-creation-model.ts'
+import type { CreationFreeMeta } from '../lib/book-studio-creation-client.ts'
+
+function valuesOf(patch: Partial<CreationFormValues>): CreationFormValues {
+  return {
+    mode: 'smart',
+    styleIds: [],
+    sourceExportId: '',
+    brief: '',
+    profileKey: '',
+    ...patch,
+  }
+}
+
+const EVIDENCE_META: CreationFreeMeta = {
+  model: {
+    profileKey: 'free-default',
+    purpose: 'book.free',
+    displayName: '合成模型',
+    provider: 'http',
+    modelId: 'synthetic-book-free',
+    configVersion: 1,
+    capabilities: ['book.free'],
+    available: true,
+    unavailableReason: null,
+    authorization: { state: 'authorized', authorized: true, expiresAt: null },
+  },
+  billing: {
+    taskKind: 'book_free',
+    operation: 'book.free',
+    model: 'synthetic-book-free',
+    pricingRuleId: 'rule-1',
+    pricingRuleVersion: 1,
+    terms: [
+      {
+        unit: 'provider_fee_micros',
+        estimateAmount: 2400,
+        multiplierNumerator: 1,
+        multiplierDenominator: 1,
+      },
+    ],
+    description: '定价规则 v1',
+    digest: 'a'.repeat(64),
+  },
+  confirmation: { id: 'c1', digest: 'd1', confirmedAt: '2026-12-24T00:00:00.000Z' },
+  ast: { fingerprint: 'f'.repeat(64), nodes: 12, exports: ['Creative', 'CaptionArt'] },
+  sandbox: {
+    sandboxProfile: 'free-offline',
+    frames: 252,
+    blockedRequests: 0,
+    scratchCleaned: true,
+    publishableFiles: 0,
+  },
+}
+
+test('CY-012 Web 创作表单模型：五种模式请求、1～30 款风格与自由创作确认摘要', () => {
+  assert.equal(buildCreationRequest(valuesOf({ mode: 'smart' }), 30).ok, true)
+  assert.equal(buildCreationRequest(valuesOf({ mode: 'random' }), 30).ok, true)
+  const pickEmpty = buildCreationRequest(valuesOf({ mode: 'pick' }), 30)
+  assert.equal(pickEmpty.ok, false)
+  const pickOver = buildCreationRequest(
+    valuesOf({ mode: 'pick', styleIds: Array.from({ length: 31 }, (_, i) => `STY-${i}`) }),
+    30,
+  )
+  assert.equal(pickOver.ok, false)
+  const pickMax = buildCreationRequest(
+    valuesOf({ mode: 'pick', styleIds: Array.from({ length: 30 }, (_, i) => `STY-${i}`) }),
+    30,
+  )
+  assert.deepEqual(pickMax, {
+    ok: true,
+    request: { mode: 'pick', styleIds: Array.from({ length: 30 }, (_, i) => `STY-${i}`) },
+  })
+  assert.equal(buildCreationRequest(valuesOf({ mode: 'follow' }), 30).ok, false)
+  assert.deepEqual(buildCreationRequest(valuesOf({ mode: 'follow', sourceExportId: 'exp-1' }), 30), {
+    ok: true,
+    request: { mode: 'follow', sourceExportId: 'exp-1' },
+  })
+  assert.equal(buildCreationRequest(valuesOf({ mode: 'free', brief: '   ', profileKey: 'p' }), 30).ok, false)
+  assert.equal(
+    buildCreationRequest(valuesOf({ mode: 'free', brief: '字'.repeat(501), profileKey: 'p' }), 30).ok,
+    false,
+  )
+  assert.equal(
+    buildCreationRequest(valuesOf({ mode: 'free', brief: '字'.repeat(500), profileKey: 'p' }), 30).ok,
+    true,
+  )
+  assert.equal(buildCreationRequest(valuesOf({ mode: 'free', brief: '画面', profileKey: '' }), 30).ok, false)
+  const freeOk = buildCreationRequest(valuesOf({ mode: 'free', brief: ' 画面 ', profileKey: 'p' }), 30)
+  assert.deepEqual(freeOk, { ok: true, request: { mode: 'free', brief: ' 画面 ', profileKey: 'p' } })
+  assert.equal(modeNameOf('follow'), '爆款延续')
+  assert.deepEqual(confirmationBodyOf(null), null)
+  assert.deepEqual(confirmationBodyOf({ id: 'c1', digest: 'd1', confirmedAt: null }), {
+    confirmationId: 'c1',
+    billingDigest: 'd1',
+    confirmed: true,
+  })
+})
+
+test('CY-012 Web 创作摘要：展示模型、计费、AST 指纹与沙箱清理证据', () => {
+  const lines = sandboxEvidenceLines(EVIDENCE_META)
+  const joined = lines.join('\n')
+  assert.match(joined, /synthetic-book-free/u)
+  assert.match(joined, /计费摘要值/u)
+  assert.match(joined, /AST：Creative \/ CaptionArt/u)
+  assert.match(joined, /临时目录已清理 true/u)
+  assert.match(joined, /可发布文件 0/u)
+  assert.equal(billingSummary(undefined), '未提供计费条件')
+  assert.equal(
+    billingSummary({
+      taskKind: 'book_free',
+      operation: 'book.free',
+      model: 'm',
+      pricingRuleId: null,
+      pricingRuleVersion: null,
+      terms: [],
+      description: '无规则描述',
+      digest: 'd',
+    }),
+    '无规则描述',
+  )
+})

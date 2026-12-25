@@ -66,6 +66,42 @@ export const bookFailureByCode: Readonly<Record<BookErrorCode, { status: number;
   BOOK_APPROVAL_INVALID: { status: 400, message: '请选择排版。' },
   BOOK_RENDER_FAILED: { status: 500, message: '成片渲染失败，请稍后重试。' },
   BOOK_PLATFORM_FAILED: { status: 502, message: '中台服务暂不可用，请稍后重试。' },
+  BOOK_CREATION_MODE_INVALID: { status: 400, message: '请选择图书创作模式。' },
+  BOOK_CREATION_STYLE_INVALID: { status: 400, message: '请从可用风格中选择 1 至 30 个不同风格。' },
+  BOOK_CREATION_BRIEF_INVALID: { status: 400, message: '自由创作请填写不超过 500 字的创作要求。' },
+  BOOK_CREATION_SOURCE_INVALID: { status: 400, message: '请选择本书的历史成片。' },
+  BOOK_CREATION_SOURCE_UNAVAILABLE: {
+    status: 409,
+    message: '这条历史成片缺少可用分镜或已移除，无法延续，请重新选择本书成片。',
+  },
+  BOOK_CREATION_CONFIRMATION_REQUIRED: {
+    status: 409,
+    message: '自由创作需要先确认模型与计费条件。',
+  },
+  BOOK_CREATION_CONFIRMATION_INVALID: {
+    status: 409,
+    message: '自由创作确认已失效，请重新确认模型与计费条件。',
+  },
+  BOOK_CREATION_MODEL_UNAVAILABLE: {
+    status: 422,
+    message: '自由创作模型不可用，请更换模型或稍后重试。',
+  },
+  BOOK_CREATION_AST_REJECTED: { status: 422, message: 'TSX 片段未通过白名单校验。' },
+  BOOK_CREATION_TIMEOUT: {
+    status: 504,
+    message: '自由创作渲染超时，已清理临时目录且未生成可发布文件。',
+  },
+  BOOK_CREATION_RENDER_FAILED: { status: 500, message: '自由创作渲染失败，未生成可发布文件。' },
+  BOOK_CREATION_NETWORK_BLOCKED: {
+    status: 403,
+    message: '自由创作渲染尝试访问外部网络，已拒绝。',
+  },
+  BOOK_CREATION_RUN_NOT_FOUND: { status: 404, message: '创作记录不存在。' },
+  BOOK_CREATION_FINGERPRINT_DUPLICATE: {
+    status: 409,
+    message: '画面结构与本书已完成作品重复，请重新构思。',
+  },
+  BOOK_CREATION_STATE_INVALID: { status: 409, message: '创作记录已更新，请刷新后重试。' },
 }
 
 export function bookScopeOf(scope: BookHttpScope): BookScope {

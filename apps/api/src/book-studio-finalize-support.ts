@@ -12,6 +12,7 @@ import {
   type StudioPalette,
 } from './books/studio.js'
 import { zipAudioName } from './book-studio-audio-support.js'
+import type { StudioCreationExport } from './books/creation-types.js'
 import type { BookStudioCaller, BookStudioPlatformService } from './book-studio-platform.service.js'
 import type { FilmRenderInput, FilmRenderOutput } from './book-studio-renderer.js'
 
@@ -172,6 +173,7 @@ export function buildExportEntry(input: {
   names: { film: string; srt: string; project: string }
   versions: { film: string; srt: string; zip: string }
   now: Date
+  creation?: StudioCreationExport
 }): StudioExport {
   const draft = input.draft
   return {
@@ -198,5 +200,6 @@ export function buildExportEntry(input: {
     width: STUDIO_WIDTH,
     height: STUDIO_HEIGHT,
     fps: STUDIO_FPS,
+    ...(input.creation === undefined ? {} : { creation: input.creation }),
   }
 }

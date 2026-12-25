@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 import { bookStudioBasePath } from '../../../../../../lib/book-studio-client.ts'
+import { StudioCreationPanel } from './StudioCreationPanel.tsx'
 import { StudioDraftPanel } from './StudioDraftPanel.tsx'
 import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
 import { StudioShelfPanel } from './StudioShelfPanel.tsx'
@@ -9,15 +10,7 @@ import { StudioStatusMessages } from './StudioStatusMessages.tsx'
 import { useBookStudio } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
-export function BookStudioWorkspace({
-  workspaceId,
-  canWrite,
-}: {
-  workspaceId: string
-  projectId: string
-  canWrite: boolean
-}) {
-  const base = useMemo(() => bookStudioBasePath(workspaceId), [workspaceId])
+function BookStudioContent({ base, canWrite }: { base: string; canWrite: boolean }) {
   const { shelf, form, run, uploadPdf, selectDraft } = useBookStudio(base, canWrite)
   return (
     <div
@@ -62,8 +55,27 @@ export function BookStudioWorkspace({
             form={form}
             onSelectDraft={selectDraft}
           />
+          <StudioCreationPanel
+            base={base}
+            book={shelf.book}
+            draft={form.draft}
+            canWrite={canWrite}
+            onApplyBook={shelf.applyBook}
+          />
         </>
       ) : null}
     </div>
   )
+}
+
+export function BookStudioWorkspace({
+  workspaceId,
+  canWrite,
+}: {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+}) {
+  const base = useMemo(() => bookStudioBasePath(workspaceId), [workspaceId])
+  return <BookStudioContent base={base} canWrite={canWrite} />
 }

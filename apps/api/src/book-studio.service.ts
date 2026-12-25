@@ -13,6 +13,13 @@ import {
   oneClickDraftOperation,
 } from './book-studio-production-operations.js'
 import { generateIdeasOperation, selectIdeaOperation } from './book-studio-ideas-operations.js'
+import {
+  creationBatchOperation,
+  creationCatalogOperation,
+  creationConfirmOperation,
+  creationCreateOperation,
+  creationPlanOperation,
+} from './book-creation-operations.js'
 import { updateDraftOperation, uploadAudioOperation } from './book-studio-draft-operations.js'
 import type { BookStudioAudioPayload, BookStudioRoute } from './book-studio-runtime.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
@@ -107,5 +114,40 @@ export class BookStudioService {
     body: unknown,
   ): Promise<AccessResult> {
     return oneClickDraftOperation(this.runtime, route, bookId, draftId, body)
+  }
+
+  async creationCatalog(route: BookStudioRoute, bookId: string): Promise<AccessResult> {
+    return creationCatalogOperation(this.runtime, route, bookId)
+  }
+
+  async creationPlan(
+    route: BookStudioRoute,
+    bookId: string,
+    draftId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationPlanOperation(this.runtime, route, bookId, draftId, body)
+  }
+
+  async creationCreate(
+    route: BookStudioRoute,
+    bookId: string,
+    draftId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationCreateOperation(this.runtime, route, bookId, draftId, body)
+  }
+
+  async creationConfirm(
+    route: BookStudioRoute,
+    bookId: string,
+    runId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationConfirmOperation(this.runtime, route, bookId, runId, body)
+  }
+
+  async creationBatch(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {
+    return creationBatchOperation(this.runtime, route, bookId, body)
   }
 }

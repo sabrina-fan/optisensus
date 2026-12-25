@@ -6,6 +6,7 @@ import {
 } from '@optisensus/database'
 import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
 import { settleBudgetTransaction, budgetOps, type BudgetTxOps } from './budget-lifecycle.ts'
+import { findActivePricingRule } from './budget-access.ts'
 import {
   findActiveJmPricingRules,
   listJmLedgerEntriesByTaskKeys,
@@ -226,6 +227,12 @@ export type TaskStore = {
   settleTaskBudget(taskId: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
   setBudgetAccount(input: SetBudgetAccountInput): Promise<BudgetAccountRecord>
   createPricingRule(input: CreatePricingRuleInput): Promise<PricingRuleRecord>
+  findPricingRule(
+    scope: Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>,
+    taskKind: string,
+    operation: string,
+    model?: string,
+  ): Promise<PricingRuleRecord | null>
   reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
   budgetSummary(filter: BudgetSummaryFilter): Promise<BudgetSummary>
   findActiveJmPricingRules(scope: JmLedgerScope): Promise<PricingRuleRecord[]>
@@ -367,6 +374,8 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
     setBudgetAccount: (input) => setBudgetAccount(client, input),
     createPricingRule: (input) => createPricingRule(client, input),
+    findPricingRule: (scope, taskKind, operation, model) =>
+      findActivePricingRule(client, scope, taskKind, operation, model),
     reverseReservation: (input) => reverseReservation(client, input),
     budgetSummary: (filter) => budgetSummary(client, filter),
     ...jmBudgetMethods(client),

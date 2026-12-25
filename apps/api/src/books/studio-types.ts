@@ -1,3 +1,5 @@
+import type { StudioCreationExport } from './creation-types.ts'
+
 export type StudioCategory = 'code' | 'mixed' | 'live' | 'pages'
 type StudioStage = 'script' | 'layout' | 'review' | 'done'
 
@@ -113,6 +115,7 @@ export type StudioExport = {
   width: number
   height: number
   fps: number
+  creation?: StudioCreationExport
 }
 
 export type StudioDraft = {

@@ -1,0 +1,184 @@
+import { createHash } from 'node:crypto'
+import type { BookStore } from './book-store.js'
+import type { LoadedStudio, ServiceScope } from './book-studio-runtime.js'
+import type { BookStudioRuntime } from './book-studio-runtime.js'
+import { BookError } from './books/errors.js'
+import { canonicalJson } from './books/creation-free.js'
+import { creationSourceOf } from './books/creation-follow.js'
+import { resolveCreationPlan } from './books/creation-selection.js'
+import type { CreationPlan, CreationRequest, CreationRunRecord } from './books/creation-types.js'
+import { randomHexId } from './books/studio.js'
+import { bookScopeOf } from './book-http-support.js'
+import type { FreeBillingView } from './book-creation-billing.service.js'
+import {
+  batchUsedOfRuns,
+  freeModelSnapshot,
+  historyOfRuns,
+  planRecordOf,
+  type FreeModelView,
+} from './book-creation-support.js'
+
+export type CreationContext = {
+  runtime: BookStudioRuntime
+  store: BookStore
+  scope: ServiceScope
+  loaded: LoadedStudio
+  bookId: string
+}
+
+export type CreationPlanResult = {
+  plan: CreationPlan
+  draftId: string
+  runs: CreationRunRecord[]
+}
+
+export type FreeSelection = {
+  model: FreeModelView
+  billing: FreeBillingView
+}
+
+function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function contextTextOf(draft: LoadedStudio['state']['drafts'][number]): string {
+  return [draft.title, draft.script, draft.tags.join(' '), draft.adaptation].join('\n')
+}
+
+function sourceOf(ctx: CreationContext, request: CreationRequest) {
+  if (request.mode !== 'follow') return undefined
+  const lookup = creationSourceOf(ctx.loaded.state.drafts, request.sourceExportId ?? '')
+  if (!lookup.ok) throw new BookError(lookup.code, lookup.message)
+  return lookup.source
+}
+
+function seedSourceOf(bookId: string, draftId: string, request: CreationRequest): string {
+  return canonicalJson({ bookId, draftId, request: request.original })
+}
+
+export async function planForRequest(
+  ctx: CreationContext,
+  draftId: string,
+  request: CreationRequest,
+): Promise<CreationPlanResult> {
+  const index = ctx.runtime.draftIndex(ctx.loaded.state, draftId)
+  const draft = ctx.loaded.state.drafts[index]!
+  const runs = await ctx.store.listRuns(bookScopeOf(ctx.scope), ctx.bookId)
+  const source = sourceOf(ctx, request)
+  const plan = resolveCreationPlan({
+    request,
+    seedSource: seedSourceOf(ctx.bookId, draft.id, request),
+    history: historyOfRuns(runs),
+    batchUsed: batchUsedOfRuns(runs, request.batchId),
+    contextText: request.mode === 'smart' ? contextTextOf(draft) : '',
+    ...(source === undefined ? {} : { source }),
+  })
+  return { plan, draftId: draft.id, runs }
+}
+
+export function freeModelRecord(model: FreeModelView): Record<string, unknown> {
+  return {
+    ...model,
+    capabilities: [...model.capabilities],
+    authorization: { ...model.authorization },
+  }
+}
+
+export function billingRecord(billing: FreeBillingView): Record<string, unknown> {
+  return {
+    ...billing,
+    terms: billing.terms.map((term) => ({ ...term })),
+  }
+}
+
+export async function freeSelectionFor(
+  ctx: CreationContext,
+  request: CreationRequest,
+): Promise<FreeSelection> {
+  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.runtime.callerOf(ctx.scope))
+  const selected =
+    request.profileKey === undefined
+      ? capabilities.find((entry) => entry.available)
+      : capabilities.find((entry) => entry.profileKey === request.profileKey)
+  if (selected === undefined || !selected.available) {
+    throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
+  }
+  const model = freeModelSnapshot(selected)
+  const billing = await ctx.runtime.platform.freeBilling(ctx.scope, model.modelId)
+  return { model, billing }
+}
+
+export function confirmationDigestOf(input: {
+  bookId: string
+  draftId: string
+  request: CreationRequest
+  plan: CreationPlan
+  model: FreeModelView
+  billing: FreeBillingView
+}): string {
+  return sha256(
+    canonicalJson({
+      bookId: input.bookId,
+      draftId: input.draftId,
+      request: input.request.original,
+      plan: planRecordOf(input.plan),
+      model: freeModelRecord(input.model),
+      billing: billingRecord(input.billing),
+    }),
+  )
+}
+
+export function confirmationRecordOf(digest: string, now: Date): Record<string, unknown> {
+  return {
+    id: `bcf_${randomHexId()}`,
+    digest,
+    createdAt: now.toISOString(),
+    confirmedAt: null,
+    confirmedByUserId: null,
+  }
+}
+
+export async function prepareFreeRun(
+  ctx: CreationContext,
+  draftId: string,
+  request: CreationRequest,
+  kind: 'single' | 'batch',
+): Promise<CreationRunRecord> {
+  const planned = await planForRequest(ctx, draftId, request)
+  const selection = await freeSelectionFor(ctx, request)
+  const now = new Date()
+  const digest = confirmationDigestOf({
+    bookId: ctx.bookId,
+    draftId: planned.draftId,
+    request,
+    plan: planned.plan,
+    model: selection.model,
+    billing: selection.billing,
+  })
+  const plan = planned.plan
+  return ctx.store.createRun(bookScopeOf(ctx.scope), {
+    id: `bcr_${randomHexId()}`,
+    bookId: ctx.bookId,
+    workspaceId: ctx.scope.workspaceId,
+    ownerNamespace: ctx.scope.ownerNamespace,
+    workbench: 'cy',
+    draftId: planned.draftId,
+    kind,
+    mode: 'free',
+    status: 'awaiting-confirmation',
+    batchId: request.batchId ?? null,
+    batchIndex: request.batchIndex ?? null,
+    request: { ...request.original },
+    plan: planRecordOf(plan),
+    model: freeModelRecord(selection.model),
+    billing: billingRecord(selection.billing),
+    confirmation: confirmationRecordOf(digest, now),
+    render: null,
+    styleId: plan.styleId,
+    layoutOption: plan.layout,
+    sourceExportId: null,
+    draftExportId: null,
+    errorCode: null,
+    createdByUserId: ctx.scope.userId,
+  })
+}

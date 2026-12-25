@@ -80,11 +80,15 @@ export class BookStudioRuntime {
     return { detail: loaded.detail, version, state: next }
   }
 
-  async respond(scope: ServiceScope, loaded: LoadedStudio): Promise<AccessResult> {
-    const book = await this.studioView.view(scope, loaded.detail, {
+  async bookView(scope: ServiceScope, loaded: LoadedStudio): Promise<Record<string, unknown>> {
+    return this.studioView.view(scope, loaded.detail, {
       version: loaded.version,
       state: loaded.state,
     })
+  }
+
+  async respond(scope: ServiceScope, loaded: LoadedStudio): Promise<AccessResult> {
+    const book = await this.bookView(scope, loaded)
     return { status: 200, body: { status: 'ok', book } }
   }
 

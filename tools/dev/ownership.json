@@ -435,6 +435,13 @@
       "role": "books_app"
     },
     {
+      "owner": "platform/books",
+      "schema": "business",
+      "table": "book_creation_runs",
+      "model": "bookCreationRun",
+      "role": "books_app"
+    },
+    {
       "owner": "platform/imports",
       "schema": "business",
       "table": "import_preflights",
@@ -907,7 +914,8 @@
       "apps/api/src/canvas-assistant-store/"
     ],
     "platform/books": [
-      "apps/api/src/book-store.ts"
+      "apps/api/src/book-store.ts",
+      "apps/api/src/book-creation-store.ts"
     ],
     "platform/imports": [
       "apps/api/src/imports-store.ts"

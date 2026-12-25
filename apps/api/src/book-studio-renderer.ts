@@ -12,6 +12,12 @@ import {
 } from './render/chromium.js'
 import { RenderError, isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
+import {
+  renderFreeSandbox,
+  type FreeSandboxInput,
+  type FreeSandboxOptions,
+  type FreeSandboxOutput,
+} from './render/free-sandbox.js'
 import { probeMediaFile } from './render/media.js'
 import { runSandboxCommand } from './render/process.js'
 import { buildSandboxEnv } from './render/sandbox-policy.js'
@@ -292,6 +298,10 @@ export class BookStudioRenderer {
       if (chromium !== undefined) await chromium.close().catch(() => undefined)
       if (scratch !== undefined) await cleanupSandboxScratch(scratch).catch(() => undefined)
     }
+  }
+
+  renderFreeFragment(input: FreeSandboxInput, options?: FreeSandboxOptions): Promise<FreeSandboxOutput> {
+    return renderFreeSandbox(input, options)
   }
 
   async renderFilm(input: FilmRenderInput): Promise<FilmRenderOutput> {

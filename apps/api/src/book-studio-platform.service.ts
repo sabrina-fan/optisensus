@@ -6,11 +6,18 @@ import {
   issuePlatformWriteGrant,
   type PlatformWriteGrant,
 } from './asset-preview-write-platform.js'
+import { BookCreationBillingService, type FreeBillingView } from './book-creation-billing.service.js'
+import {
+  generateGatewayText,
+  type GatewayTextInput,
+  type GatewayTextResult,
+} from './book-studio-gateway-text.js'
 import { normalizedContentType } from './book-gateway-support.js'
 import { BookError } from './books/errors.js'
 import { IdentityService } from './identity.service.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import { platformTraceId } from './mp-005-contract.js'
+import type { ModelCapabilityView } from './mp-005-views.js'
 import type { SpeechTranscriptionView } from './mp-006-views.js'
 import { currentTraceId } from './observability-context.js'
 import {
@@ -185,7 +192,20 @@ async function waitTranscription(
 
 @Injectable()
 export class BookStudioPlatformService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(BookCreationBillingService) private readonly billing: BookCreationBillingService,
+  ) {}
+
+  freeBilling(
+    scope: { workspaceId: string; ownerNamespace: string },
+    model: string,
+  ): Promise<FreeBillingView> {
+    return this.billing.billingFor(
+      { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: 'cy' },
+      model,
+    )
+  }
 
   private config() {
     return resolveApiConfig(process.env).platform
@@ -308,54 +328,57 @@ export class BookStudioPlatformService {
     }
   }
 
-  async generateIdeasText(
-    caller: BookStudioCaller,
-    input: {
-      profileKey: string
-      idempotencyKey: string
-      parameters: Record<string, unknown>
-      input: Record<string, unknown>
-    },
-  ): Promise<string> {
+  async listFreeCapabilities(caller: BookStudioCaller): Promise<ModelCapabilityView[]> {
     try {
       const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
       const modelCaller: ModelGatewayCaller = {
         ownerNamespace: caller.ownerNamespace,
         actorId: caller.actorId,
       }
-      const submitted = await client.submitInvocation(
-        modelCaller,
-        {
-          purpose: 'book.ideas',
-          profileKey: input.profileKey,
-          idempotencyKey: input.idempotencyKey,
-          parameters: input.parameters,
-          input: input.input,
-        },
-        this.trace(),
-      )
-      const deadline = Date.now() + 60_000
-      let invocation = submitted.invocation
-      while (invocation.status === 'pending' || invocation.status === 'running') {
-        if (Date.now() >= deadline) {
-          throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件超时，请稍后重试。')
-        }
-        await delay(100)
-        invocation = await client.getInvocation(modelCaller, invocation.invocationId, this.trace())
+      return await client.listCapabilities(modelCaller, { purpose: 'book.free' }, this.trace())
+    } catch (error) {
+      mapPlatformError(error, 'platform')
+    }
+  }
+
+  async generateFreeText(caller: BookStudioCaller, input: GatewayTextInput): Promise<GatewayTextResult> {
+    try {
+      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
+      const modelCaller: ModelGatewayCaller = {
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
       }
-      if (
-        invocation.status !== 'succeeded' ||
-        typeof invocation.output !== 'object' ||
-        invocation.output === null ||
-        Array.isArray(invocation.output)
-      ) {
-        throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。')
+      return await generateGatewayText({
+        client,
+        caller: modelCaller,
+        traceId: this.trace(),
+        purpose: 'book.free',
+        input,
+        timeoutMessage: '自由创作模型调用超时，请稍后重试。',
+        failedMessage: '自由创作模型调用失败，请稍后重试。',
+      })
+    } catch (error) {
+      mapPlatformError(error, 'ai')
+    }
+  }
+
+  async generateIdeasText(caller: BookStudioCaller, input: GatewayTextInput): Promise<string> {
+    try {
+      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
+      const modelCaller: ModelGatewayCaller = {
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
       }
-      const output = invocation.output as Record<string, unknown>
-      if (typeof output.text !== 'string') {
-        throw new BookError('BOOK_AI_INVALID_OUTPUT', 'AI 返回的稿件格式不符合要求，请重试。')
-      }
-      return output.text
+      const result = await generateGatewayText({
+        client,
+        caller: modelCaller,
+        traceId: this.trace(),
+        purpose: 'book.ideas',
+        input,
+        timeoutMessage: 'AI 生成稿件超时，请稍后重试。',
+        failedMessage: 'AI 生成稿件失败，请稍后重试。',
+      })
+      return result.text
     } catch (error) {
       mapPlatformError(error, 'ai')
     }

@@ -70,6 +70,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { AssetService } from './asset.service.js'
 import { AppController } from './app.controller.js'
 import { BookAssetGateway } from './book-asset-gateway.js'
+import { BookCreationBillingService } from './book-creation-billing.service.js'
 import { BookDatabaseService } from './book-database.service.js'
 import { BookController } from './book-http.controller.js'
 import { BookService } from './book-http.service.js'
@@ -267,6 +268,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     PromptDatabaseService,
     PromptService,
     BookDatabaseService,
+    BookCreationBillingService,
     BookAssetGateway,
     BookService,
     BookStudioPlatformService,

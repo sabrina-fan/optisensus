@@ -97,11 +97,54 @@ function seedBookStudioState(seed: BookSeed, bookId: string): Row {
   }
 }
 
+function seedBookCreationRun(seed: BookSeed, bookId: string): Row {
+  const request = { mode: 'smart' }
+  const plan = {
+    mode: 'smart',
+    styleId: 'STY-01',
+    styleName: '纸感编辑长文',
+    layout: 0,
+    layoutName: '纸感编辑排版',
+    reason: 'fixture',
+    seed: '0000000000000000',
+    request,
+  }
+  return {
+    id: `book-creation-${seed.label}-1`,
+    bookId,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('cy'),
+    workbench: 'cy',
+    draftId: '0123456789abcdef',
+    kind: 'single',
+    mode: 'smart',
+    status: 'completed',
+    batchId: null,
+    batchIndex: null,
+    request,
+    plan,
+    model: null,
+    billing: null,
+    confirmation: null,
+    render: null,
+    styleId: 'STY-01',
+    layoutOption: 0,
+    sourceExportId: null,
+    draftExportId: null,
+    errorCode: null,
+    createdByUserId: `user-${seed.label}`,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    version: 1,
+  }
+}
+
 export function bookFixtureRows(seed: BookSeed): {
   books: Row[]
   bookPages: Row[]
   bookPageImages: Row[]
   bookStudioStates: Row[]
+  bookCreationRuns: Row[]
 } {
   const id = fixtureBookId(seed.label)
   return {
@@ -109,5 +152,6 @@ export function bookFixtureRows(seed: BookSeed): {
     bookPages: [seedBookPage(seed, id)],
     bookPageImages: [seedBookPageImage(seed, id)],
     bookStudioStates: [seedBookStudioState(seed, id)],
+    bookCreationRuns: [seedBookCreationRun(seed, id)],
   }
 }

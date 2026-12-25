@@ -171,6 +171,56 @@ export class BookController {
     )
   }
 
+  @Get(`${base}/:bookId/creation`)
+  creationCatalog(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationCatalog(routeOf(request), routeParam(request, 'bookId')),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/creation/plan`)
+  creationPlan(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationPlan(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/drafts/:draftId/creation`)
+  creationCreate(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationCreate(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'draftId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/creation/runs/:runId/confirm`)
+  creationConfirm(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationConfirm(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'runId'),
+        request.body,
+      ),
+    )
+  }
+
+  @Post(`${base}/:bookId/creation/batch`)
+  creationBatch(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatch(routeOf(request), routeParam(request, 'bookId'), request.body),
+    )
+  }
+
   @Get(`${base}/:bookId/pages/:page/image`)
   getPageImage(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>

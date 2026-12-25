@@ -202,6 +202,10 @@ export async function launchSandboxChromium(options: ChromiumLaunchOptions): Pro
     client = await CdpClient.connect(launched.wsUrl, options.timeoutMs)
   } catch (error) {
     terminateProcessTree(launched.child)
+    const message = error instanceof Error ? error.message : ''
+    if (message.includes('超时')) {
+      return renderFail('RENDER_TIMEOUT', '连接 Chromium 调试端口超时', message)
+    }
     return renderFail(
       'RENDER_FAILED',
       '无法连接 Chromium 调试端口',

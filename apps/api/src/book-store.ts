@@ -4,6 +4,7 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
+import { connectCreationRunStore, type CreationRunStore } from './book-creation-store.js'
 import { BookError } from './books/errors.js'
 import type { StudioState } from './books/studio.js'
 import type { ConfigureBookInput } from './books/policy.js'
@@ -48,7 +49,7 @@ export type BookStore = {
   studio(scope: BookScope, bookId: string): Promise<StudioRow | null>
   saveStudio(scope: BookScope, bookId: string, expectedVersion: number, state: StudioState): Promise<number>
   disconnect(): Promise<void>
-}
+} & CreationRunStore
 
 function checkedScope(scope: BookScope): BookScope {
   if (scope.workbench !== 'cy' || scope.workspaceId.length === 0 || scope.ownerNamespace.length === 0) {
@@ -279,7 +280,9 @@ async function saveStudioState(
 
 export async function connectBookStore(booksUrl: string): Promise<BookStore> {
   const client = await connectGeneratedClient('business', booksUrl)
+  const creationRuns = await connectCreationRunStore(client)
   return {
+    ...creationRuns,
     list: (scope) => listBooks(client, scope),
     detail: (scope, bookId) => bookDetail(client, scope, bookId),
     create: (input) => createBook(client, input),

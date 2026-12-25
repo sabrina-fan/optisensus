@@ -2,6 +2,7 @@ import type { AccessResult } from './access-policy.js'
 import type { BookStore } from './book-store.js'
 import { BookError } from './books/errors.js'
 import { parseStudioApproveBody, parseStudioEmptyBody } from './books/studio-policy.js'
+import type { StudioCreationExport } from './books/creation-types.js'
 import {
   buildScenes,
   PALETTES,
@@ -9,6 +10,8 @@ import {
   STUDIO_FPS,
   STUDIO_HEIGHT,
   STUDIO_WIDTH,
+  type StudioPalette,
+  type StudioScene,
 } from './books/studio.js'
 import {
   buildExportEntry,
@@ -32,7 +35,7 @@ import {
 } from './book-studio-transition-rules.js'
 import { replaceDraftState } from './book-studio-draft-rules.js'
 
-async function lockCore(
+export async function lockCore(
   runtime: BookStudioRuntime,
   store: BookStore,
   scope: ServiceScope,
@@ -77,19 +80,33 @@ export async function lockDraftOperation(
   })
 }
 
-async function layoutsCore(
+export type LayoutsCoreInput = {
+  draftId: string
+  scenes?: readonly StudioScene[]
+}
+
+export async function layoutsCore(
   runtime: BookStudioRuntime,
   store: BookStore,
   scope: ServiceScope,
   loaded: LoadedStudio,
-  draftId: string,
+  input: LayoutsCoreInput,
 ): Promise<LoadedStudio> {
+  const draftId = input.draftId
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const locked = currentLayoutLock(draft)
-  const built = buildScenes(locked, draft.pageRefs)
-  if (!built.ok) throw new BookError(built.code, built.message)
-  const scenes = built.value
+  let scenes: StudioScene[]
+  if (input.scenes === undefined) {
+    const built = buildScenes(locked, draft.pageRefs)
+    if (!built.ok) throw new BookError(built.code, built.message)
+    scenes = built.value
+  } else {
+    if (input.scenes.length === 0) {
+      throw new BookError('BOOK_RENDER_FAILED', '延续分镜为空，无法生成排版。')
+    }
+    scenes = input.scenes.map((scene) => ({ ...scene, tokens: [...scene.tokens] }))
+  }
   const previewFrame = layoutPreviewFrame(scenes)
   const previews = await runtime.renderer.renderLayoutPreviews({
     scenes,
@@ -133,12 +150,12 @@ export async function generateLayoutsOperation(
     runtime.input(parseStudioEmptyBody(body))
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await layoutsCore(runtime, store, scope, loaded, draftId)
+    const saved = await layoutsCore(runtime, store, scope, loaded, { draftId })
     return runtime.respond(scope, saved)
   })
 }
 
-async function approveCore(
+export async function approveCore(
   runtime: BookStudioRuntime,
   store: BookStore,
   scope: ServiceScope,
@@ -182,55 +199,109 @@ export async function approveDraftOperation(
   })
 }
 
-async function finalizeCore(
+export type CreationFinalizeContext = {
+  draft: LoadedStudio['state']['drafts'][number]
+  palette: StudioPalette
+  rendered: {
+    bytes: Buffer
+    duration: number
+    frames: number
+    width: number
+    height: number
+    fps: number
+  }
+  unique: number
+  exportId: string
+  now: Date
+}
+
+export type CreationExportBuilder = (context: CreationFinalizeContext) => StudioCreationExport
+
+export type FinalizeCoreInput = {
+  draftId: string
+  creation?: CreationExportBuilder
+}
+
+type FinalBundleInput = {
+  runtime: BookStudioRuntime
+  scope: ServiceScope
+  draftId: string
+  draft: LoadedStudio['state']['drafts'][number]
+  bookId: string
+}
+
+async function prepareFinalBundle(input: FinalBundleInput) {
+  const { approval, audio } = finalApprovalOf(input.draft)
+  const unique = motionCheckOf(input.draft)
+  const caller = input.runtime.callerOf(input.scope)
+  const audioBytes = await verifiedSourceAudio(input.runtime.platform, caller, audio)
+  const palette = PALETTES[approval.option]!
+  const rendered = await input.runtime.renderer.renderFilm(
+    filmRenderRequest(input.draft, palette, audioBytes),
+  )
+  const { srtBytes, zipBytes } = exportBundle(input.draft, input.bookId, palette, audioBytes)
+  const now = new Date()
+  const exportId = `final-${randomHexId()}`
+  const names = exportNames(input.draft)
+  const versions = await uploadExportArtifacts(input.runtime.platform, caller, {
+    bookId: input.bookId,
+    draftId: input.draftId,
+    exportId,
+    names,
+    rendered,
+    srtBytes,
+    zipBytes,
+  })
+  return { approval, audio, unique, palette, rendered, srtBytes, zipBytes, now, exportId, names, versions }
+}
+
+export async function finalizeCore(
   runtime: BookStudioRuntime,
   store: BookStore,
   scope: ServiceScope,
   loaded: LoadedStudio,
-  draftId: string,
+  input: FinalizeCoreInput,
 ): Promise<LoadedStudio> {
+  const draftId = input.draftId
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
-  const { approval, audio } = finalApprovalOf(draft)
-  const unique = motionCheckOf(draft)
-  const caller = runtime.callerOf(scope)
-  const audioBytes = await verifiedSourceAudio(runtime.platform, caller, audio)
-  const palette = PALETTES[approval.option]!
-  const rendered = await runtime.renderer.renderFilm(filmRenderRequest(draft, palette, audioBytes))
-  const { srtBytes, zipBytes } = exportBundle(draft, loaded.detail.book.id, palette, audioBytes)
-  const now = new Date()
-  const exportId = `final-${randomHexId()}`
-  const names = exportNames(draft)
-  const versions = await uploadExportArtifacts(runtime.platform, caller, {
-    bookId: loaded.detail.book.id,
+  const bundle = await prepareFinalBundle({
+    runtime,
+    scope,
     draftId,
-    exportId,
-    names,
-    rendered,
-    srtBytes,
-    zipBytes,
+    draft,
+    bookId: loaded.detail.book.id,
+  })
+  const creation = input.creation?.({
+    draft,
+    palette: bundle.palette,
+    rendered: bundle.rendered,
+    unique: bundle.unique,
+    exportId: bundle.exportId,
+    now: bundle.now,
   })
   const entry = buildExportEntry({
     draft,
-    palette,
-    audioVersionId: audio.versionId,
-    rendered,
-    unique,
-    srtBytes,
-    zipBytes,
-    exportId,
-    names,
-    versions,
-    now,
+    palette: bundle.palette,
+    audioVersionId: bundle.audio.versionId,
+    rendered: bundle.rendered,
+    unique: bundle.unique,
+    srtBytes: bundle.srtBytes,
+    zipBytes: bundle.zipBytes,
+    exportId: bundle.exportId,
+    names: bundle.names,
+    versions: bundle.versions,
+    now: bundle.now,
+    ...(creation === undefined ? {} : { creation }),
   })
   const updated = { ...draft, stage: 'done' as const, exports: [...draft.exports, entry] }
   const state = replaceDraftState(loaded.state, index, updated)
-  const saved = await runtime.save(store, scope, loaded, state, now)
+  const saved = await runtime.save(store, scope, loaded, state, bundle.now)
   runtime.audit(scope, 'book_studio_final', loaded.detail.book.id, {
     draftId,
-    exportId,
+    exportId: bundle.exportId,
     revision: draft.revision,
-    palette: approval.option,
+    palette: bundle.approval.option,
   })
   return saved
 }
@@ -247,7 +318,7 @@ export async function finalizeDraftOperation(
     runtime.input(parseStudioEmptyBody(body))
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await finalizeCore(runtime, store, scope, loaded, draftId)
+    const saved = await finalizeCore(runtime, store, scope, loaded, { draftId })
     return runtime.respond(scope, saved)
   })
 }
@@ -265,14 +336,14 @@ export async function oneClickDraftOperation(
     const store = await runtime.database.store()
     let loaded = await runtime.loaded(store, scope, bookId)
     loaded = await lockCore(runtime, store, scope, loaded, draftId)
-    loaded = await layoutsCore(runtime, store, scope, loaded, draftId)
+    loaded = await layoutsCore(runtime, store, scope, loaded, { draftId })
     const index = runtime.draftIndex(loaded.state, draftId)
     loaded = await approveCore(runtime, store, scope, loaded, {
       draftId,
       revision: loaded.state.drafts[index]!.revision,
       option: 0,
     })
-    loaded = await finalizeCore(runtime, store, scope, loaded, draftId)
+    loaded = await finalizeCore(runtime, store, scope, loaded, { draftId })
     runtime.audit(scope, 'book_studio_one_click', bookId, { draftId })
     return runtime.respond(scope, loaded)
   })

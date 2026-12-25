@@ -391,6 +391,41 @@ model BookStudioState {
   @@schema("business")
 }
 
+model BookCreationRun {
+  id             String   @id
+  bookId         String   @map("book_id")
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  draftId        String   @map("draft_id")
+  kind           String
+  mode           String
+  status         String
+  batchId        String?  @map("batch_id")
+  batchIndex     Int?     @map("batch_index")
+  request        Json
+  plan           Json
+  model          Json?
+  billing        Json?
+  confirmation   Json?
+  render         Json?
+  styleId        String?  @map("style_id")
+  layoutOption   Int?     @map("layout_option")
+  sourceExportId String?  @map("source_export_id")
+  draftExportId  String?  @map("draft_export_id")
+  errorCode      String?  @map("error_code")
+  createdByUserId String  @map("created_by_user_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  version        Int      @default(1)
+
+  @@index([bookId, createdAt])
+  @@index([workspaceId, ownerNamespace, workbench])
+  @@index([bookId, batchId])
+  @@map("book_creation_runs")
+  @@schema("business")
+}
+
 model ImportPreflight {
   id                 String   @id
   workspaceId        String   @map("workspace_id")

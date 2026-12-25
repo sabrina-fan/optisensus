@@ -90,6 +90,7 @@ export type BusinessModels = {
   bookPage: RecordDelegate
   bookPageImage: RecordDelegate
   bookStudioState: RecordDelegate
+  bookCreationRun: RecordDelegate
   importPreflight: RecordDelegate
   projectImport: RecordDelegate
   deliveryArchive: RecordDelegate

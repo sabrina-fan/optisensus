@@ -45,6 +45,7 @@ export async function findActivePricingRule(
   scope: Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>,
   taskKind: string,
   operation: string,
+  model?: string,
 ): Promise<PricingRuleRecord | null> {
   const row = await client.pricingRule.findFirst({
     where: {
@@ -53,6 +54,7 @@ export async function findActivePricingRule(
       workbench: scope.workbench,
       taskKind,
       operation,
+      ...(model === undefined ? {} : { model }),
       active: true,
     },
     orderBy: { version: 'desc' },

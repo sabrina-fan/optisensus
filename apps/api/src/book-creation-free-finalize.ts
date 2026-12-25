@@ -1,0 +1,185 @@
+import type { CreationRunRecord, FreeModelOutput, StudioCreationExport } from './books/creation-types.js'
+import { PALETTES, randomHexId, type StudioDraft, type StudioScene } from './books/studio.js'
+import type { FreeSandboxOutput } from './render/free-sandbox.js'
+import { buildFreeExport, freeRunRenderOf, freeSceneOf } from './book-creation-free-export.js'
+import { bookScopeOf } from './book-http-support.js'
+import type { CreationContext } from './book-creation-planner.js'
+import {
+  buildExportEntry,
+  exportBundle,
+  exportNames,
+  uploadExportArtifacts,
+} from './book-studio-finalize-support.js'
+import { replaceDraftState } from './book-studio-draft-rules.js'
+
+export type ConfirmedCreation = {
+  loaded: CreationContext['loaded']
+  run: CreationRunRecord
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  return value as Record<string, unknown>
+}
+
+export type FreeRenderContext = {
+  ctx: CreationContext
+  run: CreationRunRecord
+  loaded: CreationContext['loaded']
+  output: FreeModelOutput
+  confirmation: Record<string, unknown>
+  invocationId: string
+  usage: Record<string, unknown> | null
+  brief: string
+}
+
+export type FreePrepared = {
+  current: CreationContext['loaded']
+  draft: StudioDraft
+  locked: NonNullable<StudioDraft['locked']>
+  audioBytes: Buffer
+  index: number
+}
+
+type FreeUploadBundle = {
+  exportId: string
+  names: ReturnType<typeof exportNames>
+  versions: Awaited<ReturnType<typeof uploadExportArtifacts>>
+  srtBytes: Buffer
+  zipBytes: Buffer
+}
+
+async function uploadFreeBundle(
+  ctx: CreationContext,
+  run: CreationRunRecord,
+  baseDraft: StudioDraft,
+  rendered: FreeSandboxOutput,
+  audioBytes: Buffer,
+): Promise<FreeUploadBundle> {
+  const palette = PALETTES[0]!
+  const { srtBytes, zipBytes } = exportBundle(baseDraft, ctx.bookId, palette, audioBytes)
+  const exportId = `final-${randomHexId()}`
+  const names = exportNames(baseDraft)
+  const versions = await uploadExportArtifacts(ctx.runtime.platform, ctx.runtime.callerOf(ctx.scope), {
+    bookId: ctx.bookId,
+    draftId: run.draftId,
+    exportId,
+    names,
+    rendered,
+    srtBytes,
+    zipBytes,
+  })
+  return { exportId, names, versions, srtBytes, zipBytes }
+}
+
+type FreeEntryInput = {
+  input: FreeRenderContext
+  prepared: FreePrepared
+  rendered: FreeSandboxOutput
+  baseDraft: StudioDraft
+  scene: StudioScene
+  upload: FreeUploadBundle
+  now: Date
+}
+
+function freeExportEntryOf(args: FreeEntryInput): {
+  entry: ReturnType<typeof buildExportEntry>
+  creation: StudioCreationExport
+} {
+  const { input, prepared, rendered, baseDraft, scene, upload, now } = args
+  const creation = buildFreeExport({
+    run: input.run,
+    draft: baseDraft,
+    scene,
+    output: input.output,
+    rendered,
+    confirmation: input.confirmation,
+    invocationId: input.invocationId,
+    usage: input.usage,
+    brief: input.brief,
+  })
+  const entry = buildExportEntry({
+    draft: baseDraft,
+    palette: PALETTES[0]!,
+    audioVersionId: prepared.draft.audio!.versionId,
+    rendered,
+    unique: 1,
+    srtBytes: upload.srtBytes,
+    zipBytes: upload.zipBytes,
+    exportId: upload.exportId,
+    names: upload.names,
+    versions: upload.versions,
+    now,
+    creation,
+  })
+  return { entry, creation }
+}
+
+function freeBaseDraft(
+  input: FreeRenderContext,
+  prepared: FreePrepared,
+  now: Date,
+): { baseDraft: StudioDraft; scene: StudioScene } {
+  const scene = freeSceneOf(prepared.draft, input.output, prepared.locked.frames)
+  const layoutVersion = `free-${input.run.id}`
+  const baseDraft: StudioDraft = {
+    ...prepared.draft,
+    scenes: [scene],
+    layoutVersion,
+    layouts: [],
+    approved: {
+      option: 0,
+      revision: prepared.draft.revision,
+      layoutVersion,
+      created: now.toISOString(),
+    },
+    stage: 'done',
+  }
+  return { baseDraft, scene }
+}
+
+export async function finalizeFreeRender(
+  input: FreeRenderContext,
+  prepared: FreePrepared,
+  rendered: FreeSandboxOutput,
+): Promise<ConfirmedCreation> {
+  const { ctx, run } = input
+  const now = new Date()
+  const { baseDraft, scene } = freeBaseDraft(input, prepared, now)
+  const upload = await uploadFreeBundle(ctx, run, baseDraft, rendered, prepared.audioBytes)
+  const { entry, creation } = freeExportEntryOf({
+    input,
+    prepared,
+    rendered,
+    baseDraft,
+    scene,
+    upload,
+    now,
+  })
+  const updatedDraft: StudioDraft = { ...baseDraft, exports: [...baseDraft.exports, entry] }
+  const state = replaceDraftState(prepared.current.state, prepared.index, updatedDraft)
+  const saved = await ctx.runtime.save(ctx.store, ctx.scope, prepared.current, state, now)
+  const updatedRun = await ctx.store.updateRun(bookScopeOf(ctx.scope), ctx.bookId, run.id, run.version, {
+    status: 'completed',
+    draftExportId: upload.exportId,
+    confirmation: input.confirmation,
+    errorCode: null,
+    render: freeRunRenderOf({
+      exportId: upload.exportId,
+      output: input.output,
+      rendered,
+      invocationId: input.invocationId,
+      usage: input.usage,
+      creation,
+      model: run.model,
+      billing: run.billing,
+    }),
+  })
+  ctx.runtime.audit(ctx.scope, 'book_creation_free', ctx.bookId, {
+    runId: run.id,
+    exportId: upload.exportId,
+    modelId: recordOf(run.model)?.modelId ?? null,
+    invocationId: input.invocationId,
+  })
+  return { loaded: saved, run: updatedRun }
+}

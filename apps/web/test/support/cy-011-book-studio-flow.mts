@@ -17,6 +17,7 @@ import {
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 import { closeParts, startEditorRuntime } from './editor-web-infra.mts'
+import { seedFreeCreation } from './studio-free-seed.mts'
 import { root } from './identity-fixtures.mts'
 
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/cy-011')
@@ -32,7 +33,13 @@ export type StudioWebServices = {
   close: () => Promise<void>
 }
 
-export async function startStudioWebServices(): Promise<StudioWebServices> {
+export type StudioWebStartOptions = {
+  free?: boolean
+}
+
+export async function startStudioWebServices(
+  options: StudioWebStartOptions = {},
+): Promise<StudioWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const runtime = await startEditorRuntime({
     models: true,
@@ -46,7 +53,10 @@ export async function startStudioWebServices(): Promise<StudioWebServices> {
     const email = 'web-cy-011-owner@example.test'
     const account = await createSessionAccount(runtime.api.base, email, 'CY-011 图书工作室用户')
     const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-011 图书工作室空间')
-    await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+    const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+    if (options.free === true) {
+      await seedFreeCreation(runtime, namespace, account.cookie, workspaceId)
+    }
     const project = await createProject(
       runtime.api.base,
       account.cookie,
@@ -94,7 +104,7 @@ async function screenshot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
 }
 
-async function uploadPdf(page: Page): Promise<void> {
+export async function uploadPdf(page: Page): Promise<void> {
   await page.getByTestId('book-studio-pdf-input').setInputFiles({
     name: '合成图书.pdf',
     mimeType: 'application/pdf',
@@ -105,11 +115,11 @@ async function uploadPdf(page: Page): Promise<void> {
   await expect(page.getByTestId('book-studio-error')).toHaveCount(0)
 }
 
-async function uploadAudio(page: Page): Promise<void> {
+export async function uploadAudio(page: Page, bytes: Buffer = syntheticSpeechWav()): Promise<void> {
   await page.getByTestId('book-studio-audio-input').setInputFiles({
     name: '合成配音.wav',
     mimeType: 'audio/wav',
-    buffer: syntheticSpeechWav(),
+    buffer: bytes,
   })
   const audio = page.getByTestId('book-studio-audio')
   await expect(audio).toBeVisible()
@@ -117,7 +127,7 @@ async function uploadAudio(page: Page): Promise<void> {
   await expect(page.getByTestId('book-studio-error')).toHaveCount(0)
 }
 
-async function verifyFilmPlaying(
+export async function verifyFilmPlaying(
   card: Locator,
   expectedRevision: string,
   expectedOption: string,
@@ -217,7 +227,7 @@ async function selectAndApproveLayout(page: Page, option: '0' | '1' | '2'): Prom
   await expect(page.getByTestId('book-studio-error')).toHaveCount(0)
 }
 
-async function openStudio(page: Page, services: StudioWebServices): Promise<void> {
+export async function openStudio(page: Page, services: StudioWebServices): Promise<void> {
   await login(page, services)
   await page.goto(`${services.webBase}/workbench/cy?workspaceId=${services.workspaceId}`, {
     waitUntil: 'domcontentloaded',

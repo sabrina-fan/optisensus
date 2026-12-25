@@ -1,7 +1,9 @@
 'use client'
 
+import type { CreationExportMeta } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioExport } from '../../../../../../lib/book-studio-client.ts'
 import { layoutLabel } from './book-studio-format.ts'
+import { modeNameOf, sandboxEvidenceLines } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
 
 function ExportHeader({ entry }: { entry: StudioExport }) {
@@ -73,6 +75,53 @@ function ExportLinks({ entry }: { entry: StudioExport }) {
   )
 }
 
+type ExportWithCreation = StudioExport & { creation?: CreationExportMeta }
+
+function ExportCreation({ entry }: { entry: ExportWithCreation }) {
+  const creation = entry.creation
+  if (creation === undefined) return null
+  const freeLines = sandboxEvidenceLines(creation.free)
+  return (
+    <div
+      className={styles.exportCreation}
+      data-testid="book-studio-export-creation"
+      data-run-id={creation.runId}
+      data-mode={creation.mode}
+      data-style-id={creation.styleId}
+      data-layout={creation.layout}
+      data-seed={creation.seed}
+    >
+      <strong>
+        创作模式：{modeNameOf(creation.mode)} · {creation.styleId} {creation.styleName}
+      </strong>
+      <p className={styles.hint}>
+        版式 {creation.layout} {creation.layoutName} · 随机种子 {creation.seed} · 切镜节奏{' '}
+        {creation.rhythm.length} 段
+      </p>
+      <p className={styles.hint}>匹配原因：{creation.reason}</p>
+      {creation.brief ? <p className={styles.hint}>自由创作要求：{creation.brief}</p> : null}
+      {creation.batchId ? (
+        <p className={styles.hint} data-testid="book-studio-export-batch">
+          批量：{creation.batchId} · 第 {creation.batchIndex ?? '-'} 条
+        </p>
+      ) : null}
+      {creation.source ? (
+        <p className={styles.hint} data-testid="book-studio-export-source">
+          延续源：{creation.source.exportId} · {creation.source.styleId} {creation.source.styleName} ·{' '}
+          {creation.source.layoutName} · 节奏 {creation.source.rhythm.length} 段
+        </p>
+      ) : null}
+      {freeLines.length > 0 ? (
+        <div className={styles.exportEvidence} data-testid="book-studio-export-evidence">
+          {freeLines.map((line, index) => (
+            <span key={index}>{line}</span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function StudioExportCard({ entry }: { entry: StudioExport }) {
   return (
     <article
@@ -84,6 +133,7 @@ export function StudioExportCard({ entry }: { entry: StudioExport }) {
       data-sha256={entry.sha256}
     >
       <ExportHeader entry={entry} />
+      <ExportCreation entry={entry as ExportWithCreation} />
       <ExportMedia entry={entry} />
       <ExportLinks entry={entry} />
     </article>

@@ -15,6 +15,7 @@ const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
   jm_tasks: ['timing', 'paceProfile', 'paceAnalysis', 'tailFrameState'],
   jm_pace_measurements: ['evidence'],
   agent_evaluation_cases: ['document'],
+  book_creation_runs: ['model', 'billing', 'confirmation', 'render'],
 }
 
 function seederOf(client: object, name: string): Seeder {
