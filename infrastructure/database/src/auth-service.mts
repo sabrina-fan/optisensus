@@ -4,6 +4,7 @@ import {
   changePassword,
   createUser,
   findUserByEmail,
+  findUsersByIds,
   getSession,
   requestPasswordReset,
   requireWorkbenchAccess,
@@ -90,6 +91,7 @@ export async function createAuthService(config: AuthServiceConfig): Promise<Auth
     return {
       createUser: (input) => createUser(deps, input),
       findUserByEmail: (email) => findUserByEmail(deps, email),
+      findUsersByIds: (ids) => findUsersByIds(deps, ids),
       signIn: (input) => signIn(deps, input),
       getSession: (cookieHeader) => getSession(deps, cookieHeader),
       signOut: (cookieHeader) => signOut(deps, cookieHeader),

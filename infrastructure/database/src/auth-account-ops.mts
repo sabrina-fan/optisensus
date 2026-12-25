@@ -69,6 +69,13 @@ export async function findUserByEmail(deps: AuthDeps, rawEmail: string): Promise
   return row ? betterAuthUserView(row) : null
 }
 
+export async function findUsersByIds(deps: AuthDeps, ids: readonly string[]): Promise<AuthUser[]> {
+  const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))]
+  if (unique.length === 0) return []
+  const rows = await deps.client.user.findMany({ where: { id: { in: unique } } })
+  return rows.map(betterAuthUserView)
+}
+
 type SignInResult = {
   headers: Headers
   response: { token: string }

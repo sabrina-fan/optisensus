@@ -247,6 +247,11 @@ export class IdentityService implements OnModuleDestroy {
     return service.findUserByEmail(email)
   }
 
+  async findUsersByIds(ids: readonly string[]): Promise<AuthUser[]> {
+    const { service } = await this.auth()
+    return service.findUsersByIds(ids)
+  }
+
   accessDatabaseUrls(): {
     identityUrl: string | undefined
     projectUrl: string | undefined

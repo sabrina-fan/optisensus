@@ -170,3 +170,10 @@ export function parseProjectNameBody(body: unknown): ParsedValue<string> {
   if (!validName(parsed.record.name)) return { ok: false, tampered: false }
   return { ok: true, value: parsed.record.name }
 }
+
+export function parseWorkspaceSettingsBody(body: unknown): ParsedValue<string> {
+  const parsed = exactRecord(body, ['name'])
+  if (!parsed.ok) return parsed
+  if (!validName(parsed.record.name)) return { ok: false, tampered: false }
+  return { ok: true, value: parsed.record.name }
+}

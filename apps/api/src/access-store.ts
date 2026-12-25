@@ -26,6 +26,7 @@ import {
   membershipFor,
   membershipsForWorkspace,
   updateMembershipRole,
+  updateWorkspaceName,
   workspaceById,
   workspacesForUser,
 } from './access-workspace-store.js'
@@ -58,6 +59,7 @@ export type WorkspaceTransaction = {
     role: WorkspaceRole,
   ): Promise<MembershipRecord | null>
   deleteMembership(workspaceId: string, userId: string): Promise<boolean>
+  updateWorkspaceName(workspaceId: string, name: string): Promise<WorkspaceRecord | null>
   createEntitlement(input: {
     id: string
     workspaceId: string
@@ -138,6 +140,7 @@ function workspaceTransaction(businessClient: BusinessModels): WorkspaceTransact
     updateMembershipRole: (workspaceId, userId, role) =>
       updateMembershipRole(businessClient, workspaceId, userId, role),
     deleteMembership: (workspaceId, userId) => deleteMembership(businessClient, workspaceId, userId),
+    updateWorkspaceName: (workspaceId, name) => updateWorkspaceName(businessClient, workspaceId, name),
     createEntitlement: (input) => createEntitlement(businessClient, input),
     deleteEntitlement: (workspaceId, workbench) => deleteEntitlement(businessClient, workspaceId, workbench),
     invitationById: (invitationId) => invitationById(businessClient, invitationId),

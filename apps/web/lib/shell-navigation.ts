@@ -1,5 +1,5 @@
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
-import { permissionLabel, ROLE_LABELS, type WorkspaceEntry } from './workbench-model.ts'
+import { isManagerRole, permissionLabel, ROLE_LABELS, type WorkspaceEntry } from './workbench-model.ts'
 
 export function overviewNavigationKey(): string {
   return 'overview'
@@ -7,6 +7,14 @@ export function overviewNavigationKey(): string {
 
 export function workbenchNavigationKey(workspaceId: string, workbench: string): string {
   return `workbench:${workspaceId}:${workbench}`
+}
+
+export function adminNavigationKey(workspaceId: string): string {
+  return `admin:${workspaceId}`
+}
+
+export function adminNavigationHref(workspaceId: string): string {
+  return `/workbench/admin?workspaceId=${encodeURIComponent(workspaceId)}`
 }
 
 function workbenchHref(workspaceId: string, workbench: string): string {
@@ -29,4 +37,26 @@ export function buildShellNavigation(workspaces: readonly WorkspaceEntry[]): She
       meta: permissionLabel(entry.canWrite),
     })),
   }))
+}
+
+/**
+ * 管理后台导航复用同一工作区列表，只给所有者/管理员追加后台入口。
+ */
+export function buildAdminShellNavigation(workspaces: readonly WorkspaceEntry[]): ShellWorkspaceGroup[] {
+  return buildShellNavigation(workspaces).map((group, index) => {
+    const source = workspaces[index]
+    if (!source || !isManagerRole(source.role)) return group
+    return {
+      ...group,
+      workbenches: [
+        ...group.workbenches,
+        {
+          key: adminNavigationKey(group.id),
+          label: '管理后台',
+          href: adminNavigationHref(group.id),
+          meta: '设置',
+        },
+      ],
+    }
+  })
 }

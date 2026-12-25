@@ -44,6 +44,7 @@ export type AuthServiceConfig = {
 export type AuthService = {
   createUser(input: { email: string; name?: string; password: string }): Promise<AuthUser>
   findUserByEmail(email: string): Promise<AuthUser | null>
+  findUsersByIds(ids: readonly string[]): Promise<AuthUser[]>
   signIn(input: { email: string; password: string }): Promise<
     AuthSessionResult & {
       setCookie: string[]
