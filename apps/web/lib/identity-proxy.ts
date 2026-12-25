@@ -12,6 +12,7 @@ const RESPONSE_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
 }
 const UPSTREAM_TIMEOUT_MS = 5000
 const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
+const EDIT_APPROVAL_TIMEOUT_MS = 120_000
 const MAX_USER_AGENT_LENGTH = 512
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -228,9 +229,9 @@ type ForwardContext = {
 }
 
 function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
-  if (kind === 'workbench' && /\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) {
-    return EDITOR_DELIVERY_TIMEOUT_MS
-  }
+  if (kind !== 'workbench') return UPSTREAM_TIMEOUT_MS
+  if (/\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) return EDITOR_DELIVERY_TIMEOUT_MS
+  if (/\/edits(?:\/|$)/u.test(pathname)) return EDIT_APPROVAL_TIMEOUT_MS
   return UPSTREAM_TIMEOUT_MS
 }
 

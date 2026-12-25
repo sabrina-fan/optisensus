@@ -1,0 +1,111 @@
+import type {
+  EditBinding,
+  EditCandidate,
+  EditFrameCandidate,
+  EditLayoutCandidate,
+} from './edit-approval-types.ts'
+import {
+  MODES,
+  isRecord,
+  nullableStr,
+  num,
+  oneOf,
+  parseInterval,
+  parsePlaybackField,
+  pickStrings,
+  strList,
+  type Rec,
+} from './edit-approval-parser-primitives.ts'
+
+function parseReferenceSource(value: unknown): EditBinding['referenceSource'] | undefined {
+  if (value === null) return null
+  if (!isRecord(value)) return undefined
+  const strings = pickStrings(value, ['assetId', 'versionId', 'fileName', 'sha256', 'durationSeconds'])
+  return strings ?? undefined
+}
+
+export function parseBinding(value: unknown): EditBinding | undefined {
+  if (!isRecord(value)) return undefined
+  const strings = pickStrings(value, [
+    'animationSnapshotId',
+    'animationSnapshotDigest',
+    'animationTitle',
+    'proposalId',
+    'proposalBindingKey',
+    'proposalTitle',
+    'proposalLayoutKey',
+  ])
+  const proposalRevision = num(value.proposalRevision)
+  const proposalKind = oneOf(value.proposalKind, MODES)
+  const analysisId = nullableStr(value.analysisId)
+  const referenceInterval = value.referenceInterval === null ? null : parseInterval(value.referenceInterval)
+  const referenceSource = parseReferenceSource(value.referenceSource)
+  if (
+    !strings ||
+    proposalRevision === undefined ||
+    !proposalKind ||
+    analysisId === undefined ||
+    referenceInterval === undefined ||
+    referenceSource === undefined
+  ) {
+    return undefined
+  }
+  return {
+    ...strings,
+    proposalRevision,
+    proposalKind,
+    analysisId,
+    referenceInterval,
+    referenceSource,
+  }
+}
+
+export function parseLayoutCandidate(value: Rec): EditLayoutCandidate | undefined {
+  const slot = oneOf(value.slot, ['A', 'B', 'C'] as const)
+  const strings = pickStrings(value, ['id', 'layoutKey', 'name', 'family', 'description', 'typography'])
+  const palette = strList(value.palette)
+  const motionNotes = strList(value.motionNotes)
+  const variant = num(value.variant)
+  if (!slot || !strings || !palette || !motionNotes || variant === undefined) return undefined
+  return { kind: 'layout', slot, ...strings, palette, motionNotes, variant }
+}
+
+export function parseFrameCandidate(value: unknown): EditFrameCandidate | undefined {
+  if (!isRecord(value)) return undefined
+  const strings = pickStrings(value, [
+    'id',
+    'requestedSeconds',
+    'pointSeconds',
+    'actualSeconds',
+    'versionId',
+    'fileName',
+    'sha256',
+  ])
+  const index = num(value.index)
+  const fraction = num(value.fraction)
+  const byteSize = num(value.byteSize)
+  const width = num(value.width)
+  const height = num(value.height)
+  const range = parseInterval(value.range)
+  const playback = parsePlaybackField(value.playback)
+  if (
+    !strings ||
+    index === undefined ||
+    fraction === undefined ||
+    byteSize === undefined ||
+    width === undefined ||
+    height === undefined ||
+    !range ||
+    !playback
+  ) {
+    return undefined
+  }
+  return { kind: 'frame', index, fraction, ...strings, byteSize, width, height, range, ...playback }
+}
+
+export function parseCandidate(value: unknown): EditCandidate | undefined {
+  if (!isRecord(value)) return undefined
+  if (value.kind === 'layout') return parseLayoutCandidate(value)
+  if (value.kind === 'frame') return parseFrameCandidate(value)
+  return undefined
+}

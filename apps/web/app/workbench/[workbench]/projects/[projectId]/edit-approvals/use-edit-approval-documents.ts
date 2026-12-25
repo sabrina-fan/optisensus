@@ -1,0 +1,265 @@
+'use client'
+
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  editApprovalErrorText,
+  fetchEditApprovalDetail,
+  fetchEditApprovalFlows,
+  fetchEditApprovalOptions,
+} from '../../../../../../lib/edit-approval-client.ts'
+import { editApprovalSummaryOf } from '../../../../../../lib/edit-approval-model.ts'
+import type {
+  EditApprovalDetail,
+  EditApprovalOptions,
+  EditApprovalSummary,
+} from '../../../../../../lib/edit-approval-types.ts'
+
+export type EditApprovalDocuments = {
+  options: EditApprovalOptions | null
+  flows: EditApprovalSummary[]
+  selectedId: string | null
+  detail: EditApprovalDetail | null
+  loading: boolean
+  detailLoading: boolean
+  busy: string | null
+  loadError: string | null
+  error: string | null
+  notice: string | null
+  setBusy: Dispatch<SetStateAction<string | null>>
+  setError: Dispatch<SetStateAction<string | null>>
+  setNotice: Dispatch<SetStateAction<string | null>>
+  select: (editId: string) => void
+  refresh: () => void
+  applyDetail: (detail: EditApprovalDetail) => void
+}
+
+type LoadedWorkspace = {
+  options: EditApprovalOptions
+  flows: EditApprovalSummary[]
+}
+
+type InitialInput = {
+  setLoading: (value: boolean) => void
+  setOptions: (options: EditApprovalOptions) => void
+  setFlows: (flows: EditApprovalSummary[]) => void
+  setLoadError: (message: string | null) => void
+  loadDetail: (targetBase: string, editId: string) => Promise<void>
+}
+
+type RefreshActions = {
+  setOptions: (options: EditApprovalOptions) => void
+  setFlows: (flows: EditApprovalSummary[]) => void
+  setSelectedId: (id: string | null) => void
+  setBusy: (busy: string | null) => void
+  setError: (message: string | null) => void
+  setNotice: (message: string | null) => void
+  loadDetail: (targetBase: string, editId: string) => Promise<void>
+}
+
+type DocumentState = {
+  options: EditApprovalOptions | null
+  flows: EditApprovalSummary[]
+  selectedId: string | null
+  detail: EditApprovalDetail | null
+  loading: boolean
+  detailLoading: boolean
+  busy: string | null
+  loadError: string | null
+  error: string | null
+  notice: string | null
+  setOptions: Dispatch<SetStateAction<EditApprovalOptions | null>>
+  setFlows: Dispatch<SetStateAction<EditApprovalSummary[]>>
+  setSelectedId: Dispatch<SetStateAction<string | null>>
+  setDetail: Dispatch<SetStateAction<EditApprovalDetail | null>>
+  setLoading: Dispatch<SetStateAction<boolean>>
+  setDetailLoading: Dispatch<SetStateAction<boolean>>
+  setBusy: Dispatch<SetStateAction<string | null>>
+  setLoadError: Dispatch<SetStateAction<string | null>>
+  setError: Dispatch<SetStateAction<string | null>>
+  setNotice: Dispatch<SetStateAction<string | null>>
+}
+
+async function loadWorkspace(base: string): Promise<LoadedWorkspace> {
+  const [options, flows] = await Promise.all([fetchEditApprovalOptions(base), fetchEditApprovalFlows(base)])
+  return { options, flows }
+}
+
+function useInitialWorkspace(base: string, input: InitialInput): void {
+  const { setLoading, setOptions, setFlows, setLoadError, loadDetail } = input
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    void loadWorkspace(base)
+      .then((data) => {
+        if (!active) return
+        setOptions(data.options)
+        setFlows(data.flows)
+        setLoadError(null)
+        setLoading(false)
+        const first = data.flows.at(-1)?.editId
+        if (first) void loadDetail(base, first)
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        setLoadError(editApprovalErrorText(cause, '审批选项与流程列表加载失败'))
+        setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [base, setLoading, setOptions, setFlows, setLoadError, loadDetail])
+}
+
+async function runRefresh(base: string, selectedId: string | null, actions: RefreshActions): Promise<void> {
+  actions.setBusy('refresh')
+  actions.setError(null)
+  actions.setNotice(null)
+  try {
+    const data = await loadWorkspace(base)
+    actions.setOptions(data.options)
+    actions.setFlows(data.flows)
+    const nextId =
+      data.flows.find((entry) => entry.editId === selectedId)?.editId ?? data.flows.at(-1)?.editId ?? null
+    actions.setSelectedId(nextId)
+    if (nextId) await actions.loadDetail(base, nextId)
+    actions.setNotice('已刷新审批选项与流程列表。')
+  } catch (cause) {
+    actions.setError(editApprovalErrorText(cause, '审批流程刷新失败'))
+  } finally {
+    actions.setBusy(null)
+  }
+}
+
+function useDocumentState(): DocumentState {
+  const [options, setOptions] = useState<EditApprovalOptions | null>(null)
+  const [flows, setFlows] = useState<EditApprovalSummary[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<EditApprovalDetail | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  return {
+    options,
+    flows,
+    selectedId,
+    detail,
+    loading,
+    detailLoading,
+    busy,
+    loadError,
+    error,
+    notice,
+    setOptions,
+    setFlows,
+    setSelectedId,
+    setDetail,
+    setLoading,
+    setDetailLoading,
+    setBusy,
+    setLoadError,
+    setError,
+    setNotice,
+  }
+}
+
+function useDetailLoader(state: DocumentState) {
+  const { setDetail, setSelectedId, setDetailLoading, setError } = state
+  return useCallback(
+    async (targetBase: string, editId: string) => {
+      setDetailLoading(true)
+      setError(null)
+      try {
+        const loaded = await fetchEditApprovalDetail(targetBase, editId)
+        setDetail(loaded)
+        setSelectedId(loaded.editId)
+      } catch (cause) {
+        setError(editApprovalErrorText(cause, '审批流程详情加载失败'))
+      } finally {
+        setDetailLoading(false)
+      }
+    },
+    [setDetail, setSelectedId, setDetailLoading, setError],
+  )
+}
+
+function useApplyDetail(state: DocumentState) {
+  const { setDetail, setSelectedId, setFlows } = state
+  return useCallback(
+    (next: EditApprovalDetail) => {
+      setDetail(next)
+      setSelectedId(next.editId)
+      const summary = editApprovalSummaryOf(next)
+      setFlows((current) =>
+        current.some((entry) => entry.editId === next.editId)
+          ? current.map((entry) => (entry.editId === next.editId ? summary : entry))
+          : [...current, summary],
+      )
+    },
+    [setDetail, setSelectedId, setFlows],
+  )
+}
+
+function useSelectAction(
+  base: string,
+  state: DocumentState,
+  loadDetail: (targetBase: string, editId: string) => Promise<void>,
+) {
+  const { selectedId, detail, setError, setNotice, setSelectedId, setDetail } = state
+  return useCallback(
+    (editId: string) => {
+      if (editId === selectedId && detail) return
+      setError(null)
+      setNotice(null)
+      setSelectedId(editId)
+      setDetail(null)
+      void loadDetail(base, editId)
+    },
+    [base, selectedId, detail, setError, setNotice, setSelectedId, setDetail, loadDetail],
+  )
+}
+
+function useRefreshAction(
+  base: string,
+  state: DocumentState,
+  loadDetail: (targetBase: string, editId: string) => Promise<void>,
+) {
+  return useCallback(() => {
+    void runRefresh(base, state.selectedId, { ...state, loadDetail })
+  }, [base, state, loadDetail])
+}
+
+export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
+  const state = useDocumentState()
+  const loadDetail = useDetailLoader(state)
+  const applyDetail = useApplyDetail(state)
+  useInitialWorkspace(base, {
+    setLoading: state.setLoading,
+    setOptions: state.setOptions,
+    setFlows: state.setFlows,
+    setLoadError: state.setLoadError,
+    loadDetail,
+  })
+  const select = useSelectAction(base, state, loadDetail)
+  const refresh = useRefreshAction(base, state, loadDetail)
+  return {
+    options: state.options,
+    flows: state.flows,
+    selectedId: state.selectedId,
+    detail: state.detail,
+    loading: state.loading,
+    detailLoading: state.detailLoading,
+    busy: state.busy,
+    loadError: state.loadError,
+    error: state.error,
+    notice: state.notice,
+    setBusy: state.setBusy,
+    setError: state.setError,
+    setNotice: state.setNotice,
+    select,
+    refresh,
+    applyDetail,
+  }
+}

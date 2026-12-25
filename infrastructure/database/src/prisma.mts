@@ -44,6 +44,8 @@ export type BusinessModels = {
   projectReferenceAnalysis: RecordDelegate
   projectStyleProposal: RecordDelegate
   projectReferenceState: RecordDelegate
+  projectEditApprovalFlow: RecordDelegate
+  projectEditApprovalEvent: RecordDelegate
   projectScriptDocument: RecordDelegate
   projectScriptVideo: RecordDelegate
   projectScriptDraft: RecordDelegate

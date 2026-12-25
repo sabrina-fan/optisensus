@@ -2117,3 +2117,55 @@ model ScriptVideoRender {
   @@map("script_video_renders")
   @@schema("business")
 }
+
+model ProjectEditApprovalFlow {
+  id                      String   @id
+  workspaceId             String   @map("workspace_id")
+  ownerNamespace          String   @map("owner_namespace")
+  workbench               String
+  projectId               String   @map("project_id")
+  animationSnapshotId     String   @map("animation_snapshot_id")
+  animationSnapshotDigest String   @map("animation_snapshot_digest")
+  proposalId              String   @map("proposal_id")
+  proposalRevision        Int      @map("proposal_revision")
+  proposalBindingKey      String   @map("proposal_binding_key")
+  screenshotMode          String   @map("screenshot_mode")
+  stage                   String
+  version                 Int
+  stateJson               Json     @map("state_json")
+  createdByUserId         String   @map("created_by_user_id")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedByUserId         String   @map("updated_by_user_id")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+  events                  ProjectEditApprovalEvent[]
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_approval_flows_scope_created_idx")
+  @@map("project_edit_approval_flows")
+  @@schema("business")
+}
+
+model ProjectEditApprovalEvent {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  workbench      String
+  projectId      String   @map("project_id")
+  flowId         String   @map("flow_id")
+  flowVersion    Int      @map("flow_version")
+  stage          String
+  action         String
+  outcome        String
+  actorUserId    String   @map("actor_user_id")
+  reason         String?
+  snapshotDigest String?  @map("snapshot_digest")
+  sampleRenderId String?  @map("sample_render_id")
+  finalRenderId  String?  @map("final_render_id")
+  detailJson     Json     @map("detail_json")
+  createdAt      DateTime @default(now()) @map("created_at")
+  flow           ProjectEditApprovalFlow @relation(fields: [flowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([flowId, createdAt, id], map: "project_edit_approval_events_flow_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_edit_approval_events_scope_created_idx")
+  @@map("project_edit_approval_events")
+  @@schema("business")
+}

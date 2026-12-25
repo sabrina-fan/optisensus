@@ -16,7 +16,6 @@ import { personalAssetFixtureRows } from './fixture-personal-assets.mts'
 import { usageBatchRows, usageFixtureRows } from './fixture-usage.mts'
 import {
   CREATED_AT,
-  INVITEE_EMAIL,
   UPDATED_AT,
   authBatchRows,
   authFixtureRows,
@@ -32,9 +31,11 @@ import { animationFixtureRows } from './fixture-animation.mts'
 import { depthFixtureRows } from './fixture-depth.mts'
 import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
+import { editApprovalBatchRows, editApprovalFixtureRows } from './fixture-edit-approval.mts'
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
 import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 import { scriptVideoBatchRows, scriptVideoFixtureRows } from './fixture-script-video.mts'
+import { assertLabel, businessWorkspaceRows } from './fixture-workspace.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -60,6 +61,7 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof depthFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
+  ReturnType<typeof editApprovalFixtureRows> &
   ReturnType<typeof scriptPairingFixtureRows> &
   ReturnType<typeof manuscriptFixtureRows> &
   ReturnType<typeof scriptVideoFixtureRows>
@@ -84,45 +86,6 @@ export type SyntheticBatch = {
 }
 
 const OWNER_NAMESPACE_PREFIX = 'synthetic-owner'
-
-function assertLabel(label: string): void {
-  if (!/^[a-z0-9]+$/.test(label)) throw new Error(`合成批次标签无效: ${label}`)
-}
-
-function businessWorkspaceRows(
-  label: string,
-  workspaceName: string,
-): { workspace: Row; membership: Row; invitation: Row } {
-  const workspaceId = `workspace-${label}`
-  const userId = `user-${label}`
-  const workspace: Row = {
-    id: workspaceId,
-    name: workspaceName,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const membership: Row = {
-    id: `membership-${label}`,
-    workspaceId,
-    userId,
-    role: 'owner',
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
-  }
-  const invitation: Row = {
-    id: `business-invitation-${label}`,
-    workspaceId,
-    email: INVITEE_EMAIL,
-    role: 'member',
-    status: 'pending',
-    invitedByUserId: userId,
-    createdAt: CREATED_AT,
-    acceptedAt: null,
-    acceptedByUserId: null,
-    revokedAt: null,
-  }
-  return { workspace, membership, invitation }
-}
 
 type BusinessSeed = {
   label: string
@@ -305,6 +268,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...depthFixtureRows(seed),
     ...soundFixtureRows(seed),
     ...referenceFixtureRows(seed),
+    ...editApprovalFixtureRows(seed),
     ...scriptPairingFixtureRows(seed),
     ...manuscriptFixtureRows(seed),
     ...scriptVideoFixtureRows(seed),
@@ -404,6 +368,7 @@ function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_exports': batch.business.projectExports,
     'business.project_export_items': batch.business.projectExportItems,
     ...jmBatchRows(batch.business),
+    ...editApprovalBatchRows(batch.business),
   }
 }
 
