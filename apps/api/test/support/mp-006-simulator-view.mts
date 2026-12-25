@@ -1,4 +1,4 @@
-import type { SimSpeechRecord, SimSpeechState } from './mp-006-simulator-types.mts'
+import type { SimSpeechRecord, SimSpeechState, SimSpeechSynthesisRecord } from './mp-006-simulator-types.mts'
 
 type SimWord = {
   readonly index: number
@@ -133,6 +133,45 @@ export function speechView(record: SimSpeechRecord, state: SimSpeechState): Reco
     normalizationExecutionId: record.status === 'cancelled' ? null : 'run_sim_0001',
     modelInvocationId: withModel ? 'inv_sim_0001' : null,
     timeline: succeeded ? simulatedTimeline() : null,
+    error: record.error,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    completedAt: record.completedAt,
+    ...state.extra,
+  }
+}
+
+export function speechSynthesisView(
+  record: SimSpeechSynthesisRecord,
+  state: SimSpeechState,
+): Record<string, unknown> {
+  return {
+    synthesisId: record.id,
+    status: record.status,
+    purpose: record.purpose,
+    profileKey: record.profileKey,
+    parameters: record.parameters,
+    text: record.text,
+    voice: record.voice,
+    rate: record.rate,
+    modelInvocationId: 'inv_sim_synthesis_0001',
+    audio: {
+      versionId: 'av_sim_synthesis_0001',
+      format: 'wav',
+      contentType: 'audio/wav',
+      sha256: 'b'.repeat(64),
+      byteSize: 32044,
+      durationPts: 28800,
+      timeBaseNumerator: 1,
+      timeBaseDenominator: 24000,
+      sampleRate: 24000,
+      channels: 1,
+      codec: 'pcm_s16le',
+    },
+    metering: {
+      characters: record.characters,
+      providerCharacters: record.providerCharacters,
+    },
     error: record.error,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

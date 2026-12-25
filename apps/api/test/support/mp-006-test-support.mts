@@ -60,6 +60,35 @@ export type SpeechTranscription = {
 
 export type SpeechResponse = { status: string; transcription: SpeechTranscription }
 
+export type SpeechSynthesis = {
+  synthesisId: string
+  status: string
+  purpose: string
+  profileKey: string
+  parameters: Record<string, unknown>
+  text: string
+  voice: string
+  rate: number
+  modelInvocationId: string | null
+  audio: {
+    versionId: string
+    format: string
+    contentType: string
+    sha256: string
+    byteSize: number
+    durationPts: number
+    timeBaseNumerator: number
+    timeBaseDenominator: number
+    sampleRate: number
+    channels: number
+    codec: string
+  } | null
+  metering: { characters: number; providerCharacters: number | null }
+  error: { code: string; retryable: boolean } | null
+}
+
+export type SpeechSynthesisResponse = { status: string; synthesis: SpeechSynthesis }
+
 export const sourceSha = 'a'.repeat(64)
 export const sourceUrl = 'http://127.0.0.1:9/synthetic/source.wav'
 
@@ -258,4 +287,54 @@ export function analysisOf(response: ApiResponse, expectedStatus: number): Speec
   assert.equal(body.status, 'ok')
   assert.ok(body.analysis)
   return body.analysis
+}
+
+export function synthesisPath(sc: ModelScenario, suffix = ''): string {
+  const { workspaceId, workbench } = sc.group
+  return `/v1/workbench/workspaces/${workspaceId}/workbenches/${workbench}/speech/syntheses${suffix}`
+}
+
+export function synthesisApi(
+  harness: ModelHarness,
+  sc: ModelScenario,
+  suffix: string,
+  options: RequestOptions = {},
+): Promise<ApiResponse> {
+  return harness.request(synthesisPath(sc, suffix), {
+    cookie: sc.group.account.cookie,
+    ...options,
+  })
+}
+
+export function synthesisBody(
+  key: string,
+  overrides: {
+    text?: string
+    voice?: string
+    rate?: number
+    model?: Record<string, unknown>
+  } = {},
+): Record<string, unknown> {
+  return {
+    idempotencyKey: key,
+    synthesis: {
+      text: overrides.text ?? '你好，欢迎使用语音合成。',
+      voice: overrides.voice ?? 'authorized-voice-a',
+      ...(overrides.rate === undefined ? {} : { rate: overrides.rate }),
+    },
+    model: overrides.model ?? {
+      purpose: 'speech.synthesize',
+      profileKey: 'synthesis-default',
+      parameters: {},
+    },
+  }
+}
+
+export function synthesisOf(response: ApiResponse, expectedStatus: number): SpeechSynthesis {
+  assert.equal(response.status, expectedStatus, response.text)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const body = response.body as SpeechSynthesisResponse
+  assert.equal(body.status, 'ok')
+  assert.ok(body.synthesis)
+  return body.synthesis
 }

@@ -51,7 +51,7 @@ test('MP-006 提交转写携带当前契约、身份上下文、来源授权和�
   assert.equal(submitRecord.traceHeader, traceId)
   assertServiceClaims(submitRecord, ns, sc.group.account.userId, 'platform.probe speech.execute')
   assert.deepEqual(submitRecord.body, {
-    contractVersion: '0.2.0',
+    contractVersion: '0.3.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',
@@ -236,7 +236,7 @@ test('MP-006 本地拒绝非法来源、模型、编号与篡改字段且不触�
   const grant = (valid.source as { readGrant: Record<string, unknown> }).readGrant
   const variants: unknown[] = [
     { ...valid, context: { actorId: 'spoofed' } },
-    { ...valid, contractVersion: '0.1.0' },
+    { ...valid, contractVersion: '0.2.0' },
     { ...valid, namespace: ns },
     { ...valid, actorId: 'spoofed' },
     { ...valid, secret: 'synthetic-secret-injected' },
@@ -373,7 +373,7 @@ test('MP-006 中台鉴权、平台不可用与异常响应按固定映射脱敏�
     'PLATFORM_RESPONSE_INVALID',
     '中台响应异常，请稍后重试',
   )
-  harness.simulator.overrideNext(200, { contractVersion: '0.1.0', traceId: 't', transcription: {} })
+  harness.simulator.overrideNext(200, { contractVersion: '0.2.0', traceId: 't', transcription: {} })
   assertApiError(
     await speechApi(harness, sc, `/${created.transcriptionId}`),
     502,

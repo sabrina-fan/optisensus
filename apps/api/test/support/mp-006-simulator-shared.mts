@@ -2,9 +2,13 @@ import { SimHttpError, type SimRequestClaims } from './mp-005-simulator-types.mt
 import { forbidden } from './mp-005-simulator-auth.mts'
 import type { SimSpeechNormalization, SimSpeechSource } from './mp-006-simulator-types.mts'
 
-export const VERSION = '0.2.0'
+export const VERSION = '0.3.0'
+export const SPEECH_SIM_VERSION = VERSION
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
+export const SPEECH_PURPOSE = PURPOSE
+export const SPEECH_KEY = KEY
+export const SPEECH_VOICE = /^[A-Za-z0-9._:-]{1,128}$/u
 const SHA256 = /^[0-9a-f]{64}$/u
 const CONTEXT_KEYS = ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']
 const GRANT_KEYS = ['url', 'expiresAt', 'sha256', 'byteSize', 'objectVersion']
@@ -44,12 +48,12 @@ function text(value: unknown): string {
   return value
 }
 
-function pattern(value: unknown, regex: RegExp): string {
+export function pattern(value: unknown, regex: RegExp): string {
   if (typeof value !== 'string' || !regex.test(value)) invalid()
   return value
 }
 
-function parseContext(value: unknown): Record<string, string> {
+export function parseContext(value: unknown): Record<string, string> {
   if (!isRecord(value) || !exactKeys(value, CONTEXT_KEYS)) invalid()
   const context: Record<string, string> = {}
   for (const key of CONTEXT_KEYS) context[key] = text(value[key])

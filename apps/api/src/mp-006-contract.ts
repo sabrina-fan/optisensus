@@ -1,8 +1,8 @@
 import { isJsonValue, isRecord, platformTraceId } from './mp-005-contract.ts'
 
 export const MP006_CONTRACT = {
-  version: '0.2.0',
-  sha256: '22dee3a5a1988f07efad7b156817755ed1a27a39067a723964aaaca25f0491d5',
+  version: '0.3.0',
+  sha256: 'afb1755210fe4b93ed6fd12051a8b7c0ce7f4e94d55ce970f60ef17ac462b369',
 } as const
 
 export const MP006_PATHS = {
@@ -14,6 +14,8 @@ export const MP006_PATHS = {
   analyses: '/v1/speech/analyses',
   analysis: (analysisId: string) => `/v1/speech/analyses/${encodeURIComponent(analysisId)}`,
   analysisCancel: (analysisId: string) => `/v1/speech/analyses/${encodeURIComponent(analysisId)}/cancel`,
+  syntheses: '/v1/speech/syntheses',
+  synthesis: (synthesisId: string) => `/v1/speech/syntheses/${encodeURIComponent(synthesisId)}`,
 } as const
 
 export const MP006_PATTERNS = {
@@ -22,6 +24,8 @@ export const MP006_PATTERNS = {
   idempotencyKey: /^[A-Za-z0-9._:-]{1,128}$/u,
   transcriptionId: /^spc_[A-Za-z0-9._:-]{1,124}$/u,
   analysisId: /^spa_[A-Za-z0-9._:-]{1,124}$/u,
+  synthesisId: /^syn_[A-Za-z0-9._:-]{1,124}$/u,
+  voice: /^[A-Za-z0-9._:-]{1,128}$/u,
   sha256: /^[0-9a-f]{64}$/u,
   traceId: /^[A-Za-z0-9._:-]{1,64}$/u,
 } as const
@@ -74,6 +78,16 @@ export type SpeechAnalysisOptions = {
 
 export type SpeechAnalysisSubmitInput = SpeechSubmitInput & {
   readonly analysis?: SpeechAnalysisOptions
+}
+
+export type SpeechSynthesisRequest = {
+  readonly idempotencyKey: string
+  readonly synthesis: {
+    readonly text: string
+    readonly voice: string
+    readonly rate?: number
+  }
+  readonly model: SpeechModelSelection
 }
 
 const SUBMIT_KEYS = ['idempotencyKey', 'source', 'model'] as const
@@ -290,6 +304,40 @@ export function parseTranscriptionId(value: unknown): string | undefined {
 
 export function parseAnalysisId(value: unknown): string | undefined {
   return matches(value, MP006_PATTERNS.analysisId)
+}
+
+function parseSynthesisText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const length = Array.from(value).length
+  return length >= 1 && length <= 2000 ? value : undefined
+}
+
+function parseSynthesisRate(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return value >= 0.5 && value <= 2 ? value : undefined
+}
+
+function parseSynthesis(value: unknown): SpeechSynthesisRequest['synthesis'] | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, ['text', 'voice'], ['rate'])) return undefined
+  const text = parseSynthesisText(value.text)
+  const voice = matches(value.voice, MP006_PATTERNS.voice)
+  if (text === undefined || voice === undefined) return undefined
+  if (!Object.hasOwn(value, 'rate')) return { text, voice }
+  const rate = parseSynthesisRate(value.rate)
+  return rate === undefined ? undefined : { text, voice, rate }
+}
+
+export function parseSpeechSynthesisBody(body: unknown): SpeechSynthesisRequest | undefined {
+  if (!isRecord(body) || !hasExactKeys(body, ['idempotencyKey', 'synthesis', 'model'])) return undefined
+  const idempotencyKey = matches(body.idempotencyKey, MP006_PATTERNS.idempotencyKey)
+  const synthesis = parseSynthesis(body.synthesis)
+  const model = parseModel(body.model)
+  if (idempotencyKey === undefined || synthesis === undefined || model === undefined) return undefined
+  return { idempotencyKey, synthesis, model }
+}
+
+export function parseSynthesisId(value: unknown): string | undefined {
+  return matches(value, MP006_PATTERNS.synthesisId)
 }
 
 export function isEmptySpeechActionBody(body: unknown): boolean {

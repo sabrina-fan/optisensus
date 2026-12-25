@@ -5,6 +5,7 @@ import { SpeechGatewayService, type SpeechGatewayRoute } from './speech-gateway.
 
 const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/speech/transcriptions'
 const analysesBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/speech/analyses'
+const synthesesBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/speech/syntheses'
 
 function routeOf(request: FastifyRequest): SpeechGatewayRoute {
   return {
@@ -57,6 +58,20 @@ export class SpeechGatewayController {
   cancelAnalysis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'speech.request_failed', () =>
       this.speech.cancelAnalysis(routeOf(request), routeParam(request, 'analysisId'), request.body),
+    )
+  }
+
+  @Post(synthesesBase)
+  submitSynthesis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.submitSynthesis(routeOf(request), request.body),
+    )
+  }
+
+  @Get(`${synthesesBase}/:synthesisId`)
+  getSynthesis(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.getSynthesis(routeOf(request), routeParam(request, 'synthesisId')),
     )
   }
 }

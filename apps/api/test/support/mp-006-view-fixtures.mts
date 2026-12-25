@@ -113,7 +113,7 @@ export function validTranscription(): Record<string, unknown> {
 }
 
 export function responseWith(transcription: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.2.0', traceId: 'trace-boundary-1', transcription }
+  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', transcription }
 }
 
 export function validAnalysis(): Record<string, unknown> {
@@ -151,5 +151,41 @@ export function validAnalysis(): Record<string, unknown> {
 }
 
 export function analysisResponseWith(analysis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.2.0', traceId: 'trace-boundary-1', analysis }
+  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', analysis }
+}
+
+export function validSynthesis(): Record<string, unknown> {
+  return {
+    synthesisId: 'syn_test_001',
+    status: 'succeeded',
+    purpose: 'speech.synthesize',
+    profileKey: 'synthesis-default',
+    parameters: {},
+    text: '你好，世界',
+    voice: 'authorized-voice-a',
+    rate: 1.25,
+    modelInvocationId: 'inv_1',
+    audio: {
+      versionId: 'av_tts_1',
+      format: 'wav',
+      contentType: 'audio/wav',
+      sha256: sha,
+      byteSize: 48044,
+      durationPts: 19200,
+      timeBaseNumerator: 1,
+      timeBaseDenominator: 48000,
+      sampleRate: 48000,
+      channels: 2,
+      codec: 'pcm_s16le',
+    },
+    metering: { characters: 5, providerCharacters: 5 },
+    error: null,
+    createdAt: '2026-12-24T10:00:00.000Z',
+    updatedAt: '2026-12-24T10:00:01.000Z',
+    completedAt: '2026-12-24T10:00:01.000Z',
+  }
+}
+
+export function synthesisResponseWith(synthesis: Record<string, unknown>): Record<string, unknown> {
+  return { contractVersion: '0.3.0', traceId: 'trace-boundary-1', synthesis }
 }

@@ -20,6 +20,8 @@ const speechSourceFiles = [
   'apps/api/src/mp-006-contract.ts',
   'apps/api/src/mp-006-views.ts',
   'apps/api/src/mp-006-analysis-views.ts',
+  'apps/api/src/mp-006-view-primitives.ts',
+  'apps/api/src/mp-006-synthesis-views.ts',
   'apps/api/src/speech-gateway.client.ts',
   'apps/api/src/speech-gateway.controller.ts',
   'apps/api/src/speech-gateway.service.ts',
@@ -77,7 +79,7 @@ test('MP-006 契约版本、摘要与路由路径固定，并与已复制契约�
   }
   const bytes = readFileSync(join(root, 'contracts/mp-006/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.2.0')
+  assert.equal(pin.version, '0.3.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP006_CONTRACT.version, pin.version)
   assert.equal(MP006_CONTRACT.sha256, digest)
@@ -93,6 +95,8 @@ test('MP-006 契约版本、摘要与路由路径固定，并与已复制契约�
     '/v1/speech/analyses',
     '/v1/speech/analyses/{analysisId}',
     '/v1/speech/analyses/{analysisId}/cancel',
+    '/v1/speech/syntheses',
+    '/v1/speech/syntheses/{synthesisId}',
   ]) {
     assert.ok(Object.hasOwn(document.paths, template), template)
   }
@@ -104,6 +108,9 @@ test('MP-006 契约版本、摘要与路由路径固定，并与已复制契约�
   assert.equal(MP006_PATHS.analysis('spa_1'), '/v1/speech/analyses/spa_1')
   assert.equal(MP006_PATHS.analysisCancel('spa_1'), '/v1/speech/analyses/spa_1/cancel')
   assert.equal(MP006_PATHS.analysis('spa_a/b'), '/v1/speech/analyses/spa_a%2Fb')
+  assert.equal(MP006_PATHS.syntheses, '/v1/speech/syntheses')
+  assert.equal(MP006_PATHS.synthesis('syn_1'), '/v1/speech/syntheses/syn_1')
+  assert.equal(MP006_PATHS.synthesis('syn_a/b'), '/v1/speech/syntheses/syn_a%2Fb')
 })
 
 function validSubmit(): Record<string, unknown> & {
@@ -277,7 +284,7 @@ test('MP-006 响应解析处理待处理与失败状态并拒绝非法时间轴�
   assert.deepEqual(failed.error, { code: 'MODEL_PROVIDER_ERROR', retryable: false })
   const timelineBase = base.timeline as Record<string, unknown>
   const invalidVariants: unknown[] = [
-    { ...responseWith(base), contractVersion: '0.1.0' },
+    { ...responseWith(base), contractVersion: '0.2.0' },
     { ...responseWith(base), traceId: 'bad trace' },
     responseWith({ ...base, status: 'queued' }),
     responseWith({ ...base, transcriptionId: 'bad' }),

@@ -10,6 +10,7 @@ import { assertIdentityHeaders, authenticate } from './mp-005-simulator-auth.mts
 import type { SimSpeechRecord } from './mp-006-simulator-types.mts'
 import { speechView } from './mp-006-simulator-view.mts'
 import { handleAnalysisSimulatorRequest } from './mp-006-simulator-analysis-routes.mts'
+import { handleSynthesisGet, handleSynthesisSubmit } from './mp-006-synthesis-simulator-routes.mts'
 import {
   VERSION,
   assertContextMatches,
@@ -177,6 +178,22 @@ type SpeechRouteInput = {
   readonly method: string
 }
 
+async function routeSynthesis(ctx: SpeechRouteInput): Promise<boolean> {
+  const { state, request, response, url, record, method } = ctx
+  if (url.pathname === '/v1/speech/syntheses') {
+    requireMethod(method, 'POST')
+    await handleSynthesisSubmit(state, request, response, record)
+    return true
+  }
+  const synthesis = /^\/v1\/speech\/syntheses\/([^/]+)$/u.exec(url.pathname)
+  if (synthesis !== null) {
+    requireMethod(method, 'GET')
+    handleSynthesisGet(state, request, response, record, decodeId(synthesis[1] ?? ''))
+    return true
+  }
+  return false
+}
+
 async function routeSpeech(ctx: SpeechRouteInput): Promise<void> {
   const { state, request, response, url, record, method } = ctx
   if (url.pathname === '/v1/speech/analyses' || url.pathname.startsWith('/v1/speech/analyses/')) {
@@ -200,5 +217,6 @@ async function routeSpeech(ctx: SpeechRouteInput): Promise<void> {
     await handleCancel(state, request, response, record, decodeId(cancel[1] ?? ''))
     return
   }
+  if (await routeSynthesis(ctx)) return
   throw new SimHttpError(404, 'NOT_FOUND')
 }
