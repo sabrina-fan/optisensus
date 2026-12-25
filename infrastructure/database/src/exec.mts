@@ -1,12 +1,14 @@
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { sanitizedEnv } from './env.mts'
 
 const execFileAsync = promisify(execFile)
-const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const moduleDirectory = dirname(fileURLToPath(import.meta.url))
+const built = basename(dirname(moduleDirectory)) === 'dist'
+const packageRoot = built ? resolve(moduleDirectory, '../..') : resolve(moduleDirectory, '..')
 const require = createRequire(import.meta.url)
 
 export function packageRootDirectory(): string {

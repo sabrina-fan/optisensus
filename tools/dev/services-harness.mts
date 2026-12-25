@@ -30,6 +30,12 @@ export type StartOptions = {
   timeoutMs?: number
 }
 
+export function businessApiArgs(args: readonly string[]): string[] {
+  const targetsBusinessApi = args.some((arg) => arg.replaceAll('\\', '/').endsWith('/apps/api/dist/main.js'))
+  if (!targetsBusinessApi || args.includes('--conditions=production')) return [...args]
+  return ['--conditions=production', ...args]
+}
+
 export function startProcess(
   command: string,
   args: string[],
@@ -90,7 +96,7 @@ export async function waitForHttp(
 }
 
 export async function startOnPort(port: number, options: StartOptions): Promise<RunningProcess> {
-  const running = startProcess(process.execPath, options.args, {
+  const running = startProcess(process.execPath, businessApiArgs(options.args), {
     cwd: options.cwd,
     env: options.env(port),
   })

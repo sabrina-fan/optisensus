@@ -9,6 +9,7 @@
     "doctor": "node tools/dev/doctor.mts",
     "doctor:local": "node tools/dev/doctor.mts --full --report",
     "hooks:install": "node tools/dev/hooks.mts",
+    "build:business": "pnpm --filter @optisensus/database build && pnpm --filter @optisensus/api build && pnpm --filter @optisensus/web build",
     "check": "node tools/dev/quality.mts check",
     "fix": "node tools/dev/quality.mts fix",
     "knip": "turbo run unused:check --cache=local:rw",

@@ -179,7 +179,7 @@ function businessApiSpec(context: SpecContext): ServiceSpec {
   const { input, target, urls, secrets } = context
   return {
     name: 'business-api',
-    args: [resolve(input.repoRoot, 'apps/api/dist/main.js')],
+    args: ['--conditions=production', resolve(input.repoRoot, 'apps/api/dist/main.js')],
     cwd: resolve(input.repoRoot, 'apps/api'),
     env: buildBusinessApiEnv(target),
     ready: () => requestReady(`${urls.businessApi}/health`, 'optisensus-api'),

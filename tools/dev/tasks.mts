@@ -25,6 +25,7 @@ async function verify() {
   ])
   await group([selftest(), prepared])
   assert(verified() && !process.exitCode, '工作区检查未通过')
+  await launch('build:business')
   await group([
     test(),
     launch('contract:breaking'),

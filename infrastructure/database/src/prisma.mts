@@ -197,8 +197,14 @@ type GeneratedClientModule = {
 }
 
 const generatedClientUrls: Record<'auth' | 'business', URL> = {
-  auth: new URL('../generated/auth/client.ts', import.meta.url),
-  business: new URL('../generated/business/client.ts', import.meta.url),
+  auth: new URL(
+    `../generated/auth/client.${import.meta.url.endsWith('.mjs') ? 'js' : 'ts'}`,
+    import.meta.url,
+  ),
+  business: new URL(
+    `../generated/business/client.${import.meta.url.endsWith('.mjs') ? 'js' : 'ts'}`,
+    import.meta.url,
+  ),
 }
 
 async function loadGenerated(module: 'auth' | 'business'): Promise<GeneratedClientModule> {

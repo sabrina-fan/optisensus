@@ -195,16 +195,20 @@ async function exists(path: string): Promise<boolean> {
 
 async function checkArtifacts(root: string, runtimeRoot: string): Promise<ArtifactCheck[]> {
   const expected: { path: string; abs: string }[] = [
+    {
+      path: 'infrastructure/database/dist/src/index.mjs',
+      abs: resolve(root, 'infrastructure/database/dist/src/index.mjs'),
+    },
+    {
+      path: 'infrastructure/database/dist/generated/auth/client.js',
+      abs: resolve(root, 'infrastructure/database/dist/generated/auth/client.js'),
+    },
+    {
+      path: 'infrastructure/database/dist/generated/business/client.js',
+      abs: resolve(root, 'infrastructure/database/dist/generated/business/client.js'),
+    },
     { path: 'apps/api/dist/main.js', abs: resolve(root, 'apps/api/dist/main.js') },
     { path: 'apps/web/.next/BUILD_ID', abs: resolve(root, 'apps/web/.next/BUILD_ID') },
-    {
-      path: 'infrastructure/database/generated/auth/client.ts',
-      abs: resolve(root, 'infrastructure/database/generated/auth/client.ts'),
-    },
-    {
-      path: 'infrastructure/database/generated/business/client.ts',
-      abs: resolve(root, 'infrastructure/database/generated/business/client.ts'),
-    },
     {
       path: 'runtime/platform/database/dist/index.js',
       abs: resolve(runtimeRoot, 'platform/database/dist/index.js'),

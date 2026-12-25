@@ -15,16 +15,48 @@ import { dirname, resolve } from 'node:path'
 
 const root = process.cwd()
 const store = resolve(root, '.cache/releases/optisensus')
+const databaseActive = resolve(root, 'infrastructure/database/dist')
 const apiActive = resolve(root, 'apps/api/dist')
 const webActive = resolve(root, 'apps/web/.next')
 const statePath = resolve(store, 'state.json')
 const pattern = /^[a-z0-9][a-z0-9._-]{0,63}$/
+const legacyArtifactKeys: readonly ArtifactKey[] = ['api', 'web']
+
+type ArtifactKey = 'database' | 'api' | 'web'
+
+type Artifact = {
+  readonly key: ArtifactKey
+  readonly active: string
+  readonly validate: (directory: string) => boolean
+}
+
+const artifacts: readonly Artifact[] = [
+  {
+    key: 'database',
+    active: databaseActive,
+    validate: (directory) =>
+      ['src/index.mjs', 'generated/auth/client.js', 'generated/business/client.js'].every((file) =>
+        existsSync(resolve(directory, file)),
+      ),
+  },
+  {
+    key: 'api',
+    active: apiActive,
+    validate: (directory) => existsSync(resolve(directory, 'main.js')),
+  },
+  {
+    key: 'web',
+    active: webActive,
+    validate: (directory) => existsSync(resolve(directory, 'BUILD_ID')),
+  },
+]
 
 type Manifest = {
   releaseId: string
   createdAt: string
   head: string
   dirty: boolean
+  artifacts?: ArtifactKey[]
 }
 
 type State = {
@@ -32,7 +64,7 @@ type State = {
   previous?: string
 }
 
-type Swapped = { apiOld: boolean; apiNew: boolean; webOld: boolean; webNew: boolean }
+type ArtifactState = Record<ArtifactKey, { old: boolean; new: boolean }>
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T
@@ -81,18 +113,40 @@ function releaseRoot(id: string) {
   return resolve(store, id)
 }
 
-function apiSnapshot(id: string) {
-  return resolve(releaseRoot(id), 'api')
+function snapshotDirectory(id: string, key: ArtifactKey) {
+  return resolve(releaseRoot(id), key)
 }
 
-function webSnapshot(id: string) {
-  return resolve(releaseRoot(id), 'web')
+function artifactPaths(token: string, label: string, selected: readonly Artifact[] = artifacts) {
+  return Object.fromEntries(
+    selected.map((artifact) => [artifact.key, `${artifact.active}.${label}-${token}`]),
+  ) as Record<ArtifactKey, string>
+}
+
+function stagePaths(token: string, selected: readonly Artifact[] = artifacts) {
+  return Object.fromEntries(
+    selected.map((artifact) => [artifact.key, resolve(dirname(artifact.active), `.release-stage-${token}`)]),
+  ) as Record<ArtifactKey, string>
 }
 
 function manifest(id: string): Manifest {
   const path = resolve(releaseRoot(id), 'manifest.json')
   assert(existsSync(path), `版本不存在 ${id}`)
   return readJson<Manifest>(path)
+}
+
+function releaseArtifacts(id: string, record = manifest(id)): readonly Artifact[] {
+  const declared = record.artifacts
+  const keys = declared === undefined ? legacyArtifactKeys : declared
+  assert(Array.isArray(keys) && keys.length > 0, `版本 ${id} 的产物清单无效`)
+  assert(new Set(keys).size === keys.length, `版本 ${id} 的产物清单包含重复项`)
+  for (const key of keys) {
+    assert(
+      artifacts.some((artifact) => artifact.key === key),
+      `版本 ${id} 包含未知产物 ${String(key)}`,
+    )
+  }
+  return artifacts.filter((artifact) => keys.includes(artifact.key))
 }
 
 function readState(): State | undefined {
@@ -110,11 +164,12 @@ function readState(): State | undefined {
   return previous === undefined ? { active } : { active, previous }
 }
 
-function stageRelease(id: string, apiStage: string, webStage: string) {
-  assert(existsSync(resolve(apiSnapshot(id), 'main.js')), `版本 ${id} 缺少 API 构建产物`)
-  assert(existsSync(resolve(webSnapshot(id), 'BUILD_ID')), `版本 ${id} 缺少 Web 构建产物`)
-  cpSync(apiSnapshot(id), apiStage, { recursive: true })
-  cpSync(webSnapshot(id), webStage, { recursive: true })
+function stageRelease(id: string, selected: readonly Artifact[], stages: Record<ArtifactKey, string>) {
+  for (const artifact of selected) {
+    const snapshot = snapshotDirectory(id, artifact.key)
+    assert(artifact.validate(snapshot), `版本 ${id} 缺少 ${artifact.key} 构建产物`)
+    cpSync(snapshot, stages[artifact.key], { recursive: true })
+  }
 }
 
 function tryStep(errors: unknown[], step: () => void) {
@@ -127,90 +182,107 @@ function tryStep(errors: unknown[], step: () => void) {
   }
 }
 
-function restoreSide(errors: unknown[], active: string, backup: string, old: boolean, fresh: boolean) {
-  const removed = !fresh || tryStep(errors, () => rmSync(active, { recursive: true, force: true }))
-  if (old && removed) tryStep(errors, () => renameSync(backup, active))
+function emptyState(): ArtifactState {
+  return {
+    database: { old: false, new: false },
+    api: { old: false, new: false },
+    web: { old: false, new: false },
+  }
 }
 
 function rollbackSwapped(
-  swapped: Swapped,
-  apiStage: string,
-  webStage: string,
-  apiBackup: string,
-  webBackup: string,
+  selected: readonly Artifact[],
+  swapped: ArtifactState,
+  stages: Record<ArtifactKey, string>,
+  backups: Record<ArtifactKey, string>,
 ) {
   const errors: unknown[] = []
-  restoreSide(errors, apiActive, apiBackup, swapped.apiOld, swapped.apiNew)
-  restoreSide(errors, webActive, webBackup, swapped.webOld, swapped.webNew)
-  tryStep(errors, () => rmSync(apiStage, { recursive: true, force: true }))
-  tryStep(errors, () => rmSync(webStage, { recursive: true, force: true }))
+  for (const artifact of selected) {
+    const state = swapped[artifact.key]
+    const restored =
+      !state.new || tryStep(errors, () => rmSync(artifact.active, { recursive: true, force: true }))
+    if (state.old && restored) {
+      tryStep(errors, () => renameSync(backups[artifact.key], artifact.active))
+    }
+    tryStep(errors, () => rmSync(stages[artifact.key], { recursive: true, force: true }))
+  }
   return errors
 }
 
-function swapAndPersist(apiStage: string, webStage: string, token: string, next: State) {
-  const apiBackup = `${apiActive}.release-backup-${token}`
-  const webBackup = `${webActive}.release-backup-${token}`
-  const swapped: Swapped = { apiOld: false, apiNew: false, webOld: false, webNew: false }
+function swapAndPersist(
+  selected: readonly Artifact[],
+  stages: Record<ArtifactKey, string>,
+  token: string,
+  next: State,
+) {
+  const backups = artifactPaths(token, 'release-backup', selected)
+  const swapped = emptyState()
   try {
-    if (existsSync(apiActive)) {
-      renameSync(apiActive, apiBackup)
-      swapped.apiOld = true
+    for (const artifact of selected) {
+      if (existsSync(artifact.active)) {
+        renameSync(artifact.active, backups[artifact.key])
+        swapped[artifact.key].old = true
+      }
+      renameSync(stages[artifact.key], artifact.active)
+      swapped[artifact.key].new = true
     }
-    renameSync(apiStage, apiActive)
-    swapped.apiNew = true
-    if (existsSync(webActive)) {
-      renameSync(webActive, webBackup)
-      swapped.webOld = true
-    }
-    renameSync(webStage, webActive)
-    swapped.webNew = true
     writeJson(statePath, next)
   } catch (error) {
-    const rollbackErrors = rollbackSwapped(swapped, apiStage, webStage, apiBackup, webBackup)
+    const rollbackErrors = rollbackSwapped(selected, swapped, stages, backups)
     if (rollbackErrors.length) throw new AggregateError([error, ...rollbackErrors], '发布切换与回滚均失败')
     throw error
   }
-  rmSync(apiBackup, { recursive: true, force: true })
-  rmSync(webBackup, { recursive: true, force: true })
+  for (const artifact of selected) rmSync(backups[artifact.key], { recursive: true, force: true })
 }
 
 function placeActive(id: string, next: State) {
+  const selected = releaseArtifacts(id)
   const token = randomUUID()
-  const apiStage = resolve(dirname(apiActive), `.release-stage-${token}`)
-  const webStage = resolve(dirname(webActive), `.release-stage-${token}`)
+  const stages = stagePaths(token, selected)
   try {
-    stageRelease(id, apiStage, webStage)
-    swapAndPersist(apiStage, webStage, token, next)
+    stageRelease(id, selected, stages)
+    swapAndPersist(selected, stages, token, next)
   } catch (error) {
-    rmSync(apiStage, { recursive: true, force: true })
-    rmSync(webStage, { recursive: true, force: true })
+    for (const stage of Object.values(stages)) rmSync(stage, { recursive: true, force: true })
     throw error
   }
 }
 
-function moveActiveToBackups(apiBackup: string, webBackup: string) {
-  const moved = { api: false, web: false }
+function moveActiveToBackups(
+  selected: readonly Artifact[],
+  backups: Record<ArtifactKey, string>,
+): Record<ArtifactKey, boolean> {
+  const moved: Record<ArtifactKey, boolean> = { database: false, api: false, web: false }
+  const movedOrder: ArtifactKey[] = []
   try {
-    if (existsSync(apiActive)) {
-      renameSync(apiActive, apiBackup)
-      moved.api = true
-    }
-    if (existsSync(webActive)) {
-      renameSync(webActive, webBackup)
-      moved.web = true
+    for (const artifact of selected) {
+      if (!existsSync(artifact.active)) continue
+      renameSync(artifact.active, backups[artifact.key])
+      moved[artifact.key] = true
+      movedOrder.push(artifact.key)
     }
   } catch (error) {
-    if (moved.web) renameSync(webBackup, webActive)
-    if (moved.api) renameSync(apiBackup, apiActive)
+    for (const key of movedOrder.reverse()) {
+      const active = artifacts.find((artifact) => artifact.key === key)?.active
+      if (active) renameSync(backups[key], active)
+    }
     throw error
   }
   return moved
 }
 
-function restoreActive(moved: { api: boolean; web: boolean }, apiBackup: string, webBackup: string) {
+function restoreActive(
+  selected: readonly Artifact[],
+  moved: Record<ArtifactKey, boolean>,
+  backups: Record<ArtifactKey, string>,
+) {
   const errors: unknown[] = []
-  restoreSide(errors, apiActive, apiBackup, moved.api, true)
-  restoreSide(errors, webActive, webBackup, moved.web, true)
+  for (const artifact of selected) {
+    const removed = tryStep(errors, () => rmSync(artifact.active, { recursive: true, force: true }))
+    if (moved[artifact.key] && removed) {
+      tryStep(errors, () => renameSync(backups[artifact.key], artifact.active))
+    }
+  }
   if (errors.length === 1) throw errors[0]
   if (errors.length > 1) throw new AggregateError(errors, '恢复活动版本失败')
 }
@@ -219,10 +291,10 @@ function writeSnapshot(id: string, target: string, record: Manifest) {
   const staging = resolve(store, `.staging-${id}-${randomUUID()}`)
   try {
     mkdirSync(staging, { recursive: true })
-    cpSync(apiActive, resolve(staging, 'api'), { recursive: true })
-    cpSync(webActive, resolve(staging, 'web'), { recursive: true })
-    writeJson(resolve(staging, 'api/release.json'), { releaseId: id })
-    writeJson(resolve(staging, 'web/release.json'), { releaseId: id })
+    for (const artifact of artifacts) {
+      cpSync(artifact.active, resolve(staging, artifact.key), { recursive: true })
+      writeJson(resolve(staging, artifact.key, 'release.json'), { releaseId: id })
+    }
     writeJson(resolve(staging, 'manifest.json'), record)
     renameSync(staging, target)
   } catch (error) {
@@ -235,29 +307,37 @@ async function build(id: string) {
   const target = releaseRoot(id)
   assert(!existsSync(target), `版本已存在 ${id}`)
   const token = randomUUID()
-  const apiBackup = `${apiActive}.release-build-${token}`
-  const webBackup = `${webActive}.release-build-${token}`
-  const moved = moveActiveToBackups(apiBackup, webBackup)
+  const backups = artifactPaths(token, 'release-build')
+  const moved = moveActiveToBackups(artifacts, backups)
   const errors: unknown[] = []
   try {
+    console.log('构建数据库包…')
+    await execute('pnpm', ['--filter', '@optisensus/database', 'build'])
     console.log('构建业务 API…')
     await execute('pnpm', ['--filter', '@optisensus/api', 'build'])
     console.log('构建 Web…')
     await execute('pnpm', ['--filter', '@optisensus/web', 'build'], {
       env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
     })
-    assert(existsSync(resolve(apiActive, 'main.js')), '缺少 API 构建产物 apps/api/dist/main.js')
-    assert(existsSync(resolve(webActive, 'BUILD_ID')), '缺少 Web 构建产物 apps/web/.next/BUILD_ID')
+    for (const artifact of artifacts) {
+      assert(artifact.validate(artifact.active), `缺少 ${artifact.key} 构建产物`)
+    }
     const head = (await execute('git', ['rev-parse', 'HEAD'])).trim()
     const dirty = (await execute('git', ['status', '--porcelain'])).trim().length > 0
-    const record: Manifest = { releaseId: id, createdAt: new Date().toISOString(), head, dirty }
+    const record: Manifest = {
+      releaseId: id,
+      createdAt: new Date().toISOString(),
+      head,
+      dirty,
+      artifacts: artifacts.map((artifact) => artifact.key),
+    }
     writeSnapshot(id, target, record)
     console.log(JSON.stringify({ event: 'release.built', ...record }))
   } catch (error) {
     errors.push(error)
   }
   try {
-    restoreActive(moved, apiBackup, webBackup)
+    restoreActive(artifacts, moved, backups)
   } catch (error) {
     errors.push(error)
   }

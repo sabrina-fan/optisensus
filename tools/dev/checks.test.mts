@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
 import { playwrightReporter, testReporter } from './test-reporter.mts'
+import { businessApiArgs } from './services-harness.mts'
 
 function invoke(command: string, args: string[], opts: ExecFileOptions) {
   return new Promise<{ status: number; stdout: string; stderr: string }>((resolve, reject) => {
@@ -53,6 +54,22 @@ function placeholderEvidenceLinks(root: string): void {
   }
   walk(evidence)
 }
+
+test('测试启动器为编译后的业务 API 自动加载 production 导出', () => {
+  expect(businessApiArgs(['/repo/apps/api/dist/main.js'])).toEqual([
+    '--conditions=production',
+    '/repo/apps/api/dist/main.js',
+  ])
+  expect(businessApiArgs(['C:\\repo\\apps\\api\\dist\\main.js'])).toEqual([
+    '--conditions=production',
+    'C:\\repo\\apps\\api\\dist\\main.js',
+  ])
+  expect(businessApiArgs(['--conditions=production', '/repo/apps/api/dist/main.js'])).toEqual([
+    '--conditions=production',
+    '/repo/apps/api/dist/main.js',
+  ])
+  expect(businessApiArgs(['/repo/platform/api/dist/main.js'])).toEqual(['/repo/platform/api/dist/main.js'])
+})
 
 test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，独立副本可通过', async (context) => {
   const dir = scratch(context)

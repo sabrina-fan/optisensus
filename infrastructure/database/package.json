@@ -4,9 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.mts"
+    ".": {
+      "types": "./src/index.mts",
+      "production": "./dist/src/index.mjs",
+      "default": "./src/index.mts"
+    }
   },
   "scripts": {
+    "build": "node scripts/build.mts",
     "generate": "node scripts/generate.mts",
     "migrate": "node scripts/migrate.mts",
     "start": "node scripts/start.mts",
