@@ -113,6 +113,20 @@
       "role": "project_app"
     },
     {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_sound_revisions",
+      "model": "projectSoundRevision",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_sound_exports",
+      "model": "projectSoundExport",
+      "role": "project_app"
+    },
+    {
       "owner": "platform/assets",
       "schema": "business",
       "table": "assets",
@@ -528,7 +542,8 @@
     "platform/project": [
       "apps/api/src/access-project-store.ts",
       "apps/api/src/editor-store.ts",
-      "apps/api/src/animation-store.ts"
+      "apps/api/src/animation-store.ts",
+      "apps/api/src/sound-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -607,7 +622,8 @@
       "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts",
       "infrastructure/database/src/fixture-editing.mts",
-      "infrastructure/database/src/fixture-animation.mts"
+      "infrastructure/database/src/fixture-animation.mts",
+      "infrastructure/database/src/fixture-sound.mts"
     ],
     "test": [
       "infrastructure/database/support/",

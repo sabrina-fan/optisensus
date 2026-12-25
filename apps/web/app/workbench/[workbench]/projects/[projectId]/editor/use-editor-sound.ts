@@ -1,0 +1,87 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import { draftFromPlan } from '../../../../../../lib/sound-model.ts'
+import type { SoundState } from '../../../../../../lib/sound-types.ts'
+import { useSoundCommands } from './use-editor-sound-commands.ts'
+import {
+  useSoundActivity,
+  useSoundDocuments,
+  useSoundDraft,
+  useSoundSelection,
+  type ActivityApi,
+  type DocumentsApi,
+  type SelectionApi,
+} from './use-editor-sound-state.ts'
+
+function editorSoundStateOf(input: {
+  docs: DocumentsApi
+  activity: ActivityApi
+  draftApi: ReturnType<typeof useSoundDraft>
+  selection: SelectionApi
+  commands: ReturnType<typeof useSoundCommands>
+  sound: SoundState | null
+}) {
+  const { docs, activity, draftApi, selection, commands, sound } = input
+  const exports = sound?.exports ?? []
+  const selectedExport =
+    exports.find((entry) => entry.id === selection.selectedExportId) ?? exports.at(-1) ?? null
+  return {
+    sound,
+    plan: sound?.plan ?? null,
+    loading: docs.loading,
+    loadError: docs.loadError,
+    busy: activity.busy,
+    error: activity.error,
+    notice: activity.notice,
+    draft: draftApi.draft,
+    exports,
+    selectedExport,
+    selectExport: selection.setSelectedExportId,
+    leftExportId: selection.leftExportId,
+    rightExportId: selection.rightExportId,
+    selectCompareLeft: selection.selectCompareLeft,
+    selectCompareRight: selection.selectCompareRight,
+    comparison: selection.comparison,
+    setProfile: draftApi.setProfile,
+    toggleShot: draftApi.toggleShot,
+    addExternal: draftApi.addExternal,
+    updateExternal: draftApi.updateExternal,
+    removeExternal: draftApi.removeExternal,
+    save: commands.save,
+    exportLatest: commands.exportLatest,
+    verify: commands.verify,
+    compare: commands.compare,
+    reload: commands.reload,
+  }
+}
+
+export function useEditorSound(base: string, editorRevision: number) {
+  const docs = useSoundDocuments(base, editorRevision)
+  const activity = useSoundActivity()
+  const draftApi = useSoundDraft()
+  const selection = useSoundSelection()
+  const { sound, resetKey } = docs
+  const { reset: resetDraft } = draftApi
+  const { reset: resetSelection } = selection
+  const soundRef = useRef(sound)
+  soundRef.current = sound
+  useEffect(() => {
+    const current = soundRef.current
+    resetDraft(draftFromPlan(current?.plan ?? null))
+    resetSelection(current?.exports ?? [])
+  }, [resetKey, resetDraft, resetSelection])
+  const commands = useSoundCommands({
+    base,
+    docs,
+    activity,
+    draft: draftApi.draft,
+    editorRevision,
+    sound,
+    selection,
+    resetDraft,
+  })
+  return editorSoundStateOf({ docs, activity, draftApi, selection, commands, sound })
+}
+
+export type EditorSoundState = ReturnType<typeof useEditorSound>

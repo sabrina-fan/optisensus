@@ -314,12 +314,12 @@ type PlatformStack = {
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(readGrantTtlSeconds?: number): Promise<PlatformStack> {
+async function startPlatformStack(readGrantTtlSeconds?: number, partSizeBytes = 8): Promise<PlatformStack> {
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
-    partSizeBytes: 8,
+    partSizeBytes,
     ...(readGrantTtlSeconds === undefined ? {} : { readGrantTtlSeconds }),
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
@@ -332,13 +332,17 @@ async function startPlatformStack(readGrantTtlSeconds?: number): Promise<Platfor
 
 export type EditorRuntimeOptions = {
   readGrantTtlSeconds?: number
+  partSizeBytes?: number
   extraEnv?: Record<string, string>
   apiLabel?: string
   batchLabel?: string
 }
 
 export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Promise<EditorRuntime> {
-  const { platform, simulator, gateway } = await startPlatformStack(options.readGrantTtlSeconds)
+  const { platform, simulator, gateway } = await startPlatformStack(
+    options.readGrantTtlSeconds,
+    options.partSizeBytes,
+  )
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))
   const container = await startTestPostgres()
   let api: Started | undefined

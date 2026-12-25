@@ -1,5 +1,7 @@
 import type { OwnedTable } from './role-types.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
+import { SOUND_OWNERSHIP } from './sound-ownership.mts'
+import { LIBRARY_OWNERSHIP } from './library-ownership.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
 import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
 import { JM_OWNERSHIP } from './roles-jm.mts'
@@ -377,24 +379,10 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'deliveryDownloadGrant',
     role: 'delivery_app',
   },
-  {
-    owner: 'platform/library',
-    schema: 'business',
-    table: 'library_items',
-    model: 'LibraryItem',
-    delegate: 'libraryItem',
-    role: 'library_app',
-  },
-  {
-    owner: 'platform/library',
-    schema: 'business',
-    table: 'library_jobs',
-    model: 'LibraryJob',
-    delegate: 'libraryJob',
-    role: 'library_app',
-  },
+  ...LIBRARY_OWNERSHIP,
   ...GALLERY_OBSERVABILITY_OWNERSHIP,
   ...JM_OWNERSHIP,
   ...WORKFLOW_OWNED_TABLES,
   ...ANIMATION_OWNERSHIP,
+  ...SOUND_OWNERSHIP,
 ]

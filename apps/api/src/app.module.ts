@@ -2,6 +2,13 @@ import { Module } from '@nestjs/common'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { AccessController } from './access.controller.js'
 import { AnimationController } from './animation-http.controller.js'
+import { SoundController } from './sound-http.controller.js'
+import { SoundContextService } from './sound-context.service.js'
+import { SoundDatabaseService } from './sound-database.service.js'
+import { SoundHttpService } from './sound-http.service.js'
+import { SoundMediaService } from './sound-media.service.js'
+import { SoundPlatformService } from './sound-platform.service.js'
+import { SoundRenderService } from './sound-render.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationHttpService } from './animation-http.service.js'
@@ -124,6 +131,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     ModelConfigController,
     SpeechGatewayController,
     AnimationController,
+    SoundController,
   ],
   providers: [
     IdentityService,
@@ -186,6 +194,12 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     SandboxAnimationRenderer,
     AnimationRenderService,
     AnimationHttpService,
+    SoundDatabaseService,
+    SoundContextService,
+    SoundPlatformService,
+    SoundMediaService,
+    SoundRenderService,
+    SoundHttpService,
     { provide: APP_INTERCEPTOR, useClass: ObservabilityInterceptor },
   ],
 })
