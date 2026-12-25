@@ -31,6 +31,7 @@ import { depthFixtureRows } from './fixture-depth.mts'
 import { soundFixtureRows } from './fixture-sound.mts'
 import { referenceBatchRows, referenceFixtureRows } from './fixture-reference.mts'
 import { scriptPairingBatchRows, scriptPairingFixtureRows } from './fixture-script-pairing.mts'
+import { manuscriptFixtureRows } from './fixture-manuscript.mts'
 
 type Row = Record<string, unknown>
 type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
@@ -54,7 +55,8 @@ type GeneratedFixtureRows = ReturnType<typeof templateFixtureRows> &
   ReturnType<typeof depthFixtureRows> &
   ReturnType<typeof soundFixtureRows> &
   ReturnType<typeof referenceFixtureRows> &
-  ReturnType<typeof scriptPairingFixtureRows>
+  ReturnType<typeof scriptPairingFixtureRows> &
+  ReturnType<typeof manuscriptFixtureRows>
 
 export type SyntheticBatch = {
   label: string
@@ -296,6 +298,7 @@ function businessRows(label: string, names: SyntheticBatch['names']): SyntheticB
     ...soundFixtureRows(seed),
     ...referenceFixtureRows(seed),
     ...scriptPairingFixtureRows(seed),
+    ...manuscriptFixtureRows(seed),
     observabilityRecords: [observabilityRecordRow(seed)],
   }
 }
@@ -357,6 +360,7 @@ function primaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.project_sound_exports': batch.business.projectSoundExports,
     ...referenceBatchRows(batch.business),
     ...scriptPairingBatchRows(batch.business),
+    'business.project_manuscript_revisions': batch.business.projectManuscriptRevisions,
     'business.executor_jobs': batch.business.executorJobs,
     ...usageBatchRows(batch.business),
     'business.gallery_entries': batch.business.galleryEntries,

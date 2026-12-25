@@ -148,6 +148,13 @@
       "role": "project_app"
     },
     {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_manuscript_revisions",
+      "model": "projectManuscriptRevision",
+      "role": "project_app"
+    },
+    {
       "owner": "platform/assets",
       "schema": "business",
       "table": "assets",
@@ -601,7 +608,8 @@
       "apps/api/src/animation-store.ts",
       "apps/api/src/sound-store.ts",
       "apps/api/src/reference-store.ts",
-      "apps/api/src/script-pairing-store.ts"
+      "apps/api/src/script-pairing-store.ts",
+      "apps/api/src/manuscript-store.ts"
     ],
     "platform/assets": [
       "apps/api/src/asset-store-tx.ts",
@@ -686,7 +694,8 @@
       "infrastructure/database/src/fixture-seeder.mts",
       "infrastructure/database/src/fixture-sound.mts",
       "infrastructure/database/src/fixture-reference.mts",
-      "infrastructure/database/src/fixture-script-pairing.mts"
+      "infrastructure/database/src/fixture-script-pairing.mts",
+      "infrastructure/database/src/fixture-manuscript.mts"
     ],
     "test": [
       "infrastructure/database/support/",

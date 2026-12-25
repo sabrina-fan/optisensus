@@ -3,6 +3,7 @@ import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
 import { SOUND_OWNERSHIP } from './sound-ownership.mts'
 import { REFERENCE_OWNERSHIP } from './reference-ownership.mts'
 import { SCRIPT_PAIRING_OWNERSHIP } from './script-pairing-ownership.mts'
+import { MANUSCRIPT_OWNERSHIP } from './manuscript-ownership.mts'
 import { LIBRARY_OWNERSHIP } from './library-ownership.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
 import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
@@ -391,4 +392,5 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   ...SOUND_OWNERSHIP,
   ...REFERENCE_OWNERSHIP,
   ...SCRIPT_PAIRING_OWNERSHIP,
+  ...MANUSCRIPT_OWNERSHIP,
 ]
