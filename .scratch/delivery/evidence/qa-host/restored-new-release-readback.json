@@ -1,0 +1,13 @@
+{
+  "assetsCount": 4,
+  "versionLinks": 4,
+  "jobsCount": 4,
+  "jobStatuses": [
+    "succeeded",
+    "succeeded",
+    "succeeded",
+    "failed"
+  ],
+  "reservations": 8,
+  "ledgerEntries": 16
+}

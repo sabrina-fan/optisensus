@@ -1,0 +1,38 @@
+{
+  "capturedAt": "2026-12-25T20:09:46.597334+00:00",
+  "services": [
+    "active",
+    "active",
+    "active",
+    "active"
+  ],
+  "business": {
+    "assets": "3",
+    "asset_version_links": "3",
+    "asset_upload_intents": "4",
+    "business_tasks": "1",
+    "business_task_intents": "1",
+    "business_task_outbox": "1",
+    "budget_reservations": "2",
+    "ledger_entries": "4"
+  },
+  "platform": {
+    "media_executions": "295",
+    "execution_attempts": "295",
+    "usage_records": "295",
+    "usage_receipts": "0",
+    "usage_meter_entries": "0"
+  },
+  "health": {
+    "status": "ok",
+    "service": "optisensus-api",
+    "release": "qa-host-846610c7"
+  },
+  "ready": {
+    "status": "ready",
+    "workerReady": true,
+    "traceId": "cc22cfa2-eb8e-49ca-afb6-98b0478126f1",
+    "service": "optisensus-api"
+  },
+  "webStatus": 200
+}

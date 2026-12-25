@@ -1,0 +1,106 @@
+{
+  "capturedAt": "2026-12-25T20:33:24Z",
+  "host": "ubuntu@124.221.89.232",
+  "releases": {
+    "optisensus": {
+      "commit": "b6b0b6e5b73d1e0bede05e95ba94b209e01a5d05",
+      "releaseId": "qa-host-b6b0b6e5",
+      "path": "/data/tc-ai/optisensus-test/releases/qa-host-b6b0b6e5/workspace"
+    },
+    "platform": {
+      "commit": "254c672c5bb1bb00791f7261e974fc44765d6327",
+      "releaseId": "254c672c5bb1",
+      "path": "/data/tc-ai/platform-api/releases/254c672c5bb1"
+    }
+  },
+  "timezoneRegression": {
+    "serverDefault": "Asia/Shanghai",
+    "runtimeSession": "UTC",
+    "beforeFix": {
+      "executionId": "run_9128a82d-548c-47b8-aced-523dfe80311c",
+      "actualUtc": "2026-12-25T20:14:19Z",
+      "storedTimestamptz": "2026-12-25 12:14:19+00",
+      "offsetSeconds": -28800
+    },
+    "afterFix": {
+      "jobId": "tsk_20f90a02-39ee-4cf7-8ec7-eda8c097ad02",
+      "executionId": "run_bf1972ca-8a23-4fc4-9f71-93e52b19e648",
+      "usageId": "usage_156168cf-4830-4967-96af-226607af796e",
+      "businessCreatedAtUtc": "2026-12-25T20:31:12.590Z",
+      "platformCreatedAtUtc": "2026-12-25T20:31:18.030Z",
+      "platformTerminalAtUtc": "2026-12-25T20:31:18.313Z",
+      "businessSettledAtUtc": "2026-12-25T20:31:19.166Z"
+    }
+  },
+  "disconnectContinuation": {
+    "jobId": "tsk_c59910b5-3334-4aad-a7c8-95bd0c9209d8",
+    "executionId": "run_110e96dd-3ede-48b8-aa51-8dfcb16259cd",
+    "usageId": "usage_ec8de5d5-b807-4d72-b01c-921838691824",
+    "acceptedAtUtc": "2026-12-25T20:32:24.034Z",
+    "platformCreatedAtUtc": "2026-12-25T20:32:24.021Z",
+    "platformTerminalAtUtc": "2026-12-25T20:32:24.228Z",
+    "reconciledAfterReconnectAtUtc": "2026-12-25T20:32:52.662Z",
+    "status": "succeeded",
+    "usageReceipts": 1,
+    "usageMeterEntries": [
+      {
+        "unit": "compute_ms",
+        "quantity": 179
+      },
+      {
+        "unit": "provider_fee_micros",
+        "quantity": 0
+      }
+    ]
+  },
+  "interruptedUploadFinalRerun": {
+    "abandonedUploadStatus": "pending",
+    "abandonedUploadedParts": 1,
+    "abandonedPartCount": 2,
+    "reselectedUploadId": "upl_0614bd22-a4a0-4d26-bce0-2c078b9fa7a0",
+    "assetId": "ast_c70459a3-0344-4598-8930-b3f66f25fa1e",
+    "versionId": "av_f9f46ebf-63df-4c87-80d6-4f133b4e9c8a",
+    "byteSize": 5500000,
+    "sha256": "ff9bb7f2420d46137b8783c4f8aa1ff3e073b66c38e8a0cea2371f06c1d465d2"
+  },
+  "idempotentReplay": {
+    "httpStatus": 200,
+    "replayed": true,
+    "jobId": "tsk_20f90a02-39ee-4cf7-8ec7-eda8c097ad02",
+    "attempts": 1,
+    "executionId": "run_bf1972ca-8a23-4fc4-9f71-93e52b19e648",
+    "settlement": "settled"
+  },
+  "counts": {
+    "business": {
+      "assets": 5,
+      "asset_version_links": 5,
+      "asset_upload_intents": 8,
+      "business_tasks": 6,
+      "business_task_intents": 6,
+      "business_task_outbox": 6,
+      "budget_reservations": 12,
+      "ledger_entries": 24
+    },
+    "platform": {
+      "media_executions": 300,
+      "execution_attempts": 300,
+      "usage_records": 300,
+      "usage_receipts": 5,
+      "usage_meter_entries": 10
+    }
+  },
+  "services": {
+    "tc-platform-api": "active",
+    "tc-platform-media-worker": "active",
+    "optisensus-test-api": "active",
+    "optisensus-test-web": "active"
+  },
+  "boundaries": {
+    "realCos": false,
+    "storageMode": "platform-server-local-cos-filesystem-emulator",
+    "scrmConfigurationChanged": false,
+    "nginxChanged": false,
+    "referencesDeployed": false
+  }
+}

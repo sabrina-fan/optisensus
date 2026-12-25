@@ -1,0 +1,15 @@
+{
+  "assetsRead": {
+    "httpStatus": 200,
+    "count": 4
+  },
+  "historicalJobRead": {
+    "httpStatus": 200,
+    "status": "succeeded"
+  },
+  "platformDependentWrite": {
+    "httpStatus": 503,
+    "code": "PLATFORM_UNAVAILABLE"
+  },
+  "rawUploadBody": "{\"code\":\"PLATFORM_UNAVAILABLE\",\"message\":\"中台服务不可用，请稍后重试\"}"
+}

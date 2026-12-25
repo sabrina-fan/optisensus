@@ -1,0 +1,69 @@
+{
+  "first": {
+    "httpStatus": 200,
+    "status": "dispatching",
+    "error": {
+      "code": "SUBMIT_UNAVAILABLE",
+      "retryable": true
+    },
+    "executionId": null,
+    "usageId": null,
+    "reconciliation": {
+      "businessTask": "recorded",
+      "businessAttempts": 1,
+      "platformExecution": "unknown",
+      "platformAttempts": "unknown",
+      "attachments": {
+        "before": 0,
+        "attached": 1,
+        "total": 1,
+        "limit": 3
+      },
+      "registration": "unknown",
+      "settlement": "reserved"
+    },
+    "outbox": [
+      {
+        "id": "tout_20221b13-eabc-4fa8-aefe-4dbf007becd5",
+        "operation": "submit",
+        "status": "pending",
+        "attempts": 1,
+        "maxAttempts": 4,
+        "nextAttemptAt": "2026-12-25T20:15:02.962Z",
+        "lastErrorCode": "SUBMIT_UNAVAILABLE"
+      }
+    ]
+  },
+  "second": {
+    "httpStatus": 200,
+    "status": "succeeded",
+    "error": null,
+    "executionId": "run_2f902da2-bb22-44a1-a342-a9bf3f0e7a23",
+    "usageId": "usage_8120be75-e50e-419c-8607-07858d07e019",
+    "reconciliation": {
+      "businessTask": "recorded",
+      "businessAttempts": 1,
+      "platformExecution": "recorded",
+      "platformAttempts": "unknown",
+      "attachments": {
+        "before": 0,
+        "attached": 1,
+        "total": 1,
+        "limit": 3
+      },
+      "registration": "recorded",
+      "settlement": "settled"
+    },
+    "outbox": [
+      {
+        "id": "tout_20221b13-eabc-4fa8-aefe-4dbf007becd5",
+        "operation": "submit",
+        "status": "done",
+        "attempts": 1,
+        "maxAttempts": 4,
+        "nextAttemptAt": null,
+        "lastErrorCode": null
+      }
+    ]
+  }
+}

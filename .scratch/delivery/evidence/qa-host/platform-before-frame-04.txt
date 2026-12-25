@@ -1,0 +1,7 @@
+{"event":"listening","listenPort":15998,"upstream":"https://airesp.tongchongpet.cn","mode":"drop-response","delayMs":0}
+{"status":"ready","workerReady":true,"traceId":"4bf6f5b8-1b3b-4cff-9a0b-48de665b6ed2","service":"optisensus-api"}
+media_executions=297
+execution_attempts=297
+usage_records=297
+usage_receipts=2
+usage_meter_entries=4
