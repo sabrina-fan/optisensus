@@ -5,6 +5,7 @@ import { bindStudioHttp } from './support/frame-studio-http-helpers.mts'
 import { runAccessHttpFlow } from './support/frame-studio-http-access-flow.mts'
 import { runRevocationHttpFlow } from './support/frame-studio-http-revocation-flow.mts'
 import { runStreamRevocationFlow } from './support/frame-studio-http-stream-revocation.mts'
+import { runQaAccessHttpFlow } from './support/qa-access-http-flow.mts'
 
 let h: FrameStudioHarness
 
@@ -27,4 +28,8 @@ test('撤权窗口：移除成员与撤销 CY 权益立即拒绝新签发与操�
 
 test('撤权即时停止推送：成员移除与撤销权益关闭事件流且不再发送结束事件或后续事件', async () => {
   await runStreamRevocationFlow()
+})
+
+test('QA-ACCESS：三单台与多台账号同名项目/素材/任务/SSE/取消/下载交叉拒绝，撤权停新授权且旧窗口到期', async () => {
+  await runQaAccessHttpFlow()
 })

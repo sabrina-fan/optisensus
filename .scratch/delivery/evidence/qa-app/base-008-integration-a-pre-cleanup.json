@@ -1,0 +1,1476 @@
+{
+  "testRunId": "qaapp-1225d-a",
+  "target": "local-synthetic",
+  "kind": "optisensus-integration-pre-cleanup-evidence",
+  "generatedAt": "2026-12-25T17:25:51.827Z",
+  "baseRunId": "qaapp-1225d",
+  "batch": "a",
+  "resources": {
+    "testRunId": "qaapp-1225d-a",
+    "target": "local-synthetic",
+    "databaseName": "optisensus_test_int_0860331e74a2f578",
+    "batchLabel": "int0860331e74a2",
+    "postgresPort": 39826,
+    "redisPort": 39825,
+    "servicePorts": {
+      "platformApi": 56296,
+      "platformWorker": 56297,
+      "businessApi": 56298,
+      "web": 56299
+    },
+    "runtimeDatabaseName": "tc_platform_test_r0860331e74a2",
+    "runtime": {
+      "queuePrefix": "platform:test:qaapp-1225d-a:",
+      "namespacePrefix": "ns_qaapp-1225d-a_",
+      "objectPrefix": "runtime/storage/objects/qaapp-1225d-a/",
+      "recordPrefix": "integration:qaapp-1225d-a:",
+      "storageRoot": "runtime/storage/objects/qaapp-1225d-a",
+      "tmpDir": "runtime/tmp/qaapp-1225d-a"
+    },
+    "workspaceControlFile": "control/keep-qaapp-1225d-a.txt",
+    "scopes": [
+      {
+        "identityKey": "ic",
+        "email": "test-ic-owner@example.test",
+        "userId": "p8PJZFkOntC6pKJ4PgXna9b1Gu9PEZo2",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_ic",
+        "workspaceName": "合成联调空间·ic",
+        "ownerNamespace": "ns_qaapp-1225d-a_ic_ic",
+        "projectId": "proj_qaapp-1225d-a_ic_ic",
+        "projectName": "联调项目·ic·ic",
+        "assetId": "asset_qaapp-1225d-a_ic_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_ic_ic_v1",
+            "sha256": "15595fe97abf7175b7a005d7bca56c00a4f42c3ed5f692646bebd1111bcbcaca",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_ic_ic_v2",
+            "sha256": "b2287fb04e305dfffd190749d118637e2ae2e5a540dbf61176e55eb75d5c7d09",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-ic-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_ic_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_ic_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_ic_ic_v1"
+      },
+      {
+        "identityKey": "cy",
+        "email": "test-cy-owner@example.test",
+        "userId": "p15Wz45mqumRAukNbNBJ9VIc6DrPyJxa",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_cy",
+        "workspaceName": "合成联调空间·cy",
+        "ownerNamespace": "ns_qaapp-1225d-a_cy_cy",
+        "projectId": "proj_qaapp-1225d-a_cy_cy",
+        "projectName": "联调项目·cy·cy",
+        "assetId": "asset_qaapp-1225d-a_cy_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_cy_cy_v1",
+            "sha256": "3b682a88f795e3ce765f8046bf0fe99dc23d2b899826abb26a258fb134676e2e",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_cy_cy_v2",
+            "sha256": "b7233354abde5e5ed0ee653443b9189aac081d7dc2f486174cb80251b1410446",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-cy-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_cy_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_cy_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_cy_cy_v1"
+      },
+      {
+        "identityKey": "jm",
+        "email": "test-jm-owner@example.test",
+        "userId": "ZaZjKLmk9GBrLjg3FoAN3Hs3hBSHWfFe",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_jm",
+        "workspaceName": "合成联调空间·jm",
+        "ownerNamespace": "ns_qaapp-1225d-a_jm_jm",
+        "projectId": "proj_qaapp-1225d-a_jm_jm",
+        "projectName": "联调项目·jm·jm",
+        "assetId": "asset_qaapp-1225d-a_jm_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_jm_jm_v1",
+            "sha256": "b8413660f4690a40e4acebbc7bdd365a5e17d023ae6ebe9dd7136dceb8c6cfe9",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_jm_jm_v2",
+            "sha256": "3a70fb6fded118e57e6258b69d42ee73fe0ee8bde4931e900f8a29231b27e9b9",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-jm-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_jm_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_jm_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_jm_jm_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+        "workbench": "ic",
+        "workbenchLabel": "IC 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+        "projectId": "proj_qaapp-1225d-a_multi_ic",
+        "projectName": "联调项目·multi·ic",
+        "assetId": "asset_qaapp-1225d-a_multi_ic",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_multi_ic_v1",
+            "sha256": "eb709319cb90ec9124c6657f94a0becfd5dc02bb35388ae27007e4a028e258ee",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_multi_ic_v2",
+            "sha256": "bf9a14e409c5d2af33f8e2db873db422398ec5a7b491c5a355567966334b10ff",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-ic-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_multi_ic_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_multi_ic_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_multi_ic_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+        "workbench": "cy",
+        "workbenchLabel": "CY 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_qaapp-1225d-a_multi_cy",
+        "projectId": "proj_qaapp-1225d-a_multi_cy",
+        "projectName": "联调项目·multi·cy",
+        "assetId": "asset_qaapp-1225d-a_multi_cy",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_multi_cy_v1",
+            "sha256": "22b7b670d7408c4503ff3f04a2bff3a47abbcdb5ea906b8bedc0e75eab2a04fe",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_multi_cy_v2",
+            "sha256": "6f352166b8845670ee1e36dbc6da64b26818a89e4d151edac8eda51d7775580f",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-cy-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_multi_cy_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_multi_cy_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_multi_cy_v1"
+      },
+      {
+        "identityKey": "multi",
+        "email": "test-multi-owner@example.test",
+        "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+        "workbench": "jm",
+        "workbenchLabel": "JM 工作台",
+        "workspaceId": "ws_qaapp-1225d-a_multi",
+        "workspaceName": "合成联调空间·multi",
+        "ownerNamespace": "ns_qaapp-1225d-a_multi_jm",
+        "projectId": "proj_qaapp-1225d-a_multi_jm",
+        "projectName": "联调项目·multi·jm",
+        "assetId": "asset_qaapp-1225d-a_multi_jm",
+        "assetName": "合成样片·同名异版",
+        "versions": [
+          {
+            "versionNumber": 1,
+            "versionId": "av_qaapp-1225d-a_multi_jm_v1",
+            "sha256": "2f06f2558e3fde4922de743e7a29fbe1be8516ce6cfac83b3f817f14906592da",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v1.png"
+          },
+          {
+            "versionNumber": 2,
+            "versionId": "av_qaapp-1225d-a_multi_jm_v2",
+            "sha256": "71aaa555d5e14ee8ab0fccbbe5b17bc6bdc90ddebf18c793aab2c9ed24c62b3c",
+            "byteSize": 24,
+            "contentType": "image/png",
+            "fileName": "synthetic-multi-jm-v2.png"
+          }
+        ],
+        "budgetAccountIds": [
+          {
+            "unit": "provider_fee_micros",
+            "id": "bacct_qaapp-1225d-a_multi_jm_provider_fee_micros"
+          },
+          {
+            "unit": "compute_ms",
+            "id": "bacct_qaapp-1225d-a_multi_jm_compute_ms"
+          }
+        ],
+        "pricingRuleId": "prule_qaapp-1225d-a_multi_jm_v1"
+      }
+    ],
+    "users": {
+      "ic": "p8PJZFkOntC6pKJ4PgXna9b1Gu9PEZo2",
+      "cy": "p15Wz45mqumRAukNbNBJ9VIc6DrPyJxa",
+      "jm": "ZaZjKLmk9GBrLjg3FoAN3Hs3hBSHWfFe",
+      "multi": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV"
+    }
+  },
+  "idempotency": {
+    "testRunId": "qaapp-1225d-a",
+    "reused": true,
+    "firstRuntimeReused": false,
+    "createdAuthUsers": 0,
+    "createdTotal": 0,
+    "createdRows": {
+      "workspaces": 0,
+      "memberships": 0,
+      "workbenchEntitlements": 0,
+      "projects": 0,
+      "assets": 0,
+      "assetVersionLinks": 0,
+      "assetReferences": 0,
+      "budgetAccounts": 0,
+      "pricingRules": 0,
+      "pricingRuleTerms": 0
+    },
+    "countsUnchanged": true,
+    "countsAfter": {
+      "authUsers": 5,
+      "workspaces": 5,
+      "memberships": 5,
+      "workbenchEntitlements": 9,
+      "projects": 8,
+      "assets": 8,
+      "assetVersionLinks": 14,
+      "assetReferences": 8,
+      "budgetAccounts": 14,
+      "pricingRules": 7,
+      "pricingRuleTerms": 14,
+      "businessTasks": 1,
+      "businessTaskEvents": 1,
+      "budgetReservations": 2,
+      "ledgerEntries": 5
+    },
+    "portsStable": true,
+    "databaseStable": true,
+    "runtimeStable": true,
+    "databaseName": "optisensus_test_int_0860331e74a2f578"
+  },
+  "services": {
+    "order": [
+      {
+        "order": 1,
+        "name": "data-services",
+        "kind": "compose",
+        "status": "ready"
+      },
+      {
+        "order": 2,
+        "name": "platform-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 14573
+      },
+      {
+        "order": 3,
+        "name": "platform-worker",
+        "kind": "process",
+        "status": "started",
+        "pid": 14577
+      },
+      {
+        "order": 4,
+        "name": "business-api",
+        "kind": "process",
+        "status": "started",
+        "pid": 14603
+      },
+      {
+        "order": 5,
+        "name": "business-worker",
+        "kind": "process",
+        "status": "not_applicable",
+        "reason": "本仓无独立业务 Worker 进程；业务任务由业务 API 在 reconcile 时同步调度与结算"
+      },
+      {
+        "order": 6,
+        "name": "optisensus-web",
+        "kind": "process",
+        "status": "started",
+        "pid": 14604
+      }
+    ],
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+          "releaseId": "ff502db5c94e",
+          "dirty": false,
+          "builtAt": "2026-12-25T15:25:23.136Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "9a1504396c79826d4b81c5717cfa0f8189864fa6",
+            "releaseId": "9a1504396c79",
+            "dirty": true,
+            "builtAt": "2026-12-25T17:24:54.079Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "urls": {
+      "platformApi": "http://127.0.0.1:56296",
+      "platformWorker": "http://127.0.0.1:56297",
+      "businessApi": "http://127.0.0.1:56298",
+      "web": "http://127.0.0.1:56299"
+    },
+    "pids": {
+      "platformApi": 14573,
+      "platformWorker": 14577,
+      "businessApi": 14603,
+      "web": 14604
+    }
+  },
+  "verification": {
+    "status": "ok",
+    "testRunId": "qaapp-1225d-a",
+    "checks": {
+      "platformApi": {
+        "healthStatus": 200,
+        "version": {
+          "service": "platform-api",
+          "version": "0.1.0",
+          "commit": "ff502db5c94e396c38977f3d84125617dc2ee9a1",
+          "releaseId": "ff502db5c94e",
+          "dirty": false,
+          "builtAt": "2026-12-25T15:25:23.136Z"
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "traceEcho": true
+        }
+      },
+      "platformWorker": {
+        "healthStatus": 200,
+        "version": {
+          "release": {
+            "service": "platform-media-worker",
+            "version": "0.1.0",
+            "commit": "9a1504396c79826d4b81c5717cfa0f8189864fa6",
+            "releaseId": "9a1504396c79",
+            "dirty": true,
+            "builtAt": "2026-12-25T17:24:54.079Z"
+          },
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        },
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "platform-media-worker",
+          "traceEcho": true,
+          "tools": {
+            "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+            "ffprobe": "ffprobe version 9.1 Copyright (c) 2007-2026 the FFmpeg developers"
+          }
+        }
+      },
+      "businessApi": {
+        "healthStatus": 200,
+        "release": "local",
+        "readyStatus": 200,
+        "ready": {
+          "status": "ready",
+          "workerReady": true,
+          "service": "optisensus-api"
+        }
+      },
+      "web": {
+        "healthStatus": 200,
+        "release": "local"
+      }
+    },
+    "identity": {
+      "probe": {
+        "anonymousStatus": 401,
+        "anonymousCode": "SERVICE_UNAUTHORIZED",
+        "subject": {
+          "issuer": "optisensus-api",
+          "audience": "tc-agent-runtime",
+          "clientId": "optisensus-business-api",
+          "environment": "test",
+          "tenantId": "synthetic-tenant",
+          "ownerNamespace": "ns_qaapp-1225d-a_primary",
+          "actorId": "synthetic-primary-actor",
+          "scope": "platform.probe"
+        },
+        "probeOnlyStorageStatus": 403,
+        "probeOnlyStorageCode": "SERVICE_SCOPE_FORBIDDEN"
+      },
+      "primaryExecutionId": "run_6aaa73a3-4531-4ed3-afd6-896e79d90c4a",
+      "secondExecutionId": "run_3ab4f6fb-3c65-4ee8-a864-a79c789d4046",
+      "replaySameExecution": true,
+      "secondAppDistinctExecution": true,
+      "sharedAsset": {
+        "assetVersionId": "av_iso_qaapp-1225d-a_shared",
+        "objectVersion": "obj_iso_qaapp-1225d-a_shared",
+        "primaryAssetVersionId": "av_iso_qaapp-1225d-a_shared",
+        "secondAssetVersionId": "av_iso_qaapp-1225d-a_shared"
+      },
+      "usageAccounts": {
+        "primaryUsageId": "usage_82370d24-dd28-4eb5-b140-51365227ff66",
+        "secondUsageId": "usage_8850f456-e561-4157-b049-5ee5ef694533",
+        "distinct": true
+      },
+      "ownReadStatus": 200,
+      "crossReadStatuses": {
+        "secondReadsPrimary": 403,
+        "primaryReadsSecond": 403
+      },
+      "crossMutation": {
+        "secondClaimPrimary": 403,
+        "primaryClaimSecond": 403,
+        "secondCancelPrimary": 403,
+        "primaryCancelSecond": 403,
+        "a1Attempts": 0,
+        "b1Attempts": 0
+      },
+      "crossQuery": {
+        "crossEvents": {
+          "secondReadsPrimary": 403,
+          "primaryReadsSecond": 403
+        },
+        "crossUsage": {
+          "secondReadsPrimary": 404,
+          "primaryReadsSecond": 404
+        },
+        "crossUsageDetail": {
+          "secondReadsPrimary": 404,
+          "primaryReadsSecond": 404
+        },
+        "ownA1": {
+          "usageId": "usage_82370d24-dd28-4eb5-b140-51365227ff66",
+          "executionId": "run_6aaa73a3-4531-4ed3-afd6-896e79d90c4a",
+          "assetVersionId": "av_iso_qaapp-1225d-a_shared",
+          "state": "reserved",
+          "quantity": 1,
+          "detailReadable": true
+        },
+        "ownB1": {
+          "usageId": "usage_8850f456-e561-4157-b049-5ee5ef694533",
+          "executionId": "run_3ab4f6fb-3c65-4ee8-a864-a79c789d4046",
+          "assetVersionId": "av_iso_qaapp-1225d-a_shared",
+          "state": "reserved",
+          "quantity": 1,
+          "detailReadable": true
+        }
+      },
+      "capacity": {
+        "a3": "run_117812aa-941b-48ae-b51b-e4b4f60d387f",
+        "attemptNumber": 1,
+        "fencingToken": 1,
+        "a1Attempts": 1,
+        "a3Attempts": 0,
+        "queueFullStatus": 429,
+        "capacityLimitedStatus": 429
+      },
+      "secondUnaffected": {
+        "b2": "run_f018657f-c7c3-4954-ad2d-ede7e4cdc18b",
+        "b1AttemptNumber": 1,
+        "b2AttemptNumber": 1,
+        "b1Attempts": 1,
+        "b2Attempts": 1
+      },
+      "forged": {
+        "rejectedCount": 18,
+        "statusBefore": "running",
+        "statusAfter": "running",
+        "attemptsBefore": 1,
+        "attemptsAfter": 1,
+        "ownUsageReadable": 200
+      },
+      "release": {
+        "a1Status": "cancelled",
+        "a3AttemptNumber": 1,
+        "a3Attempts": 1
+      },
+      "cleanup": {
+        "statuses": {
+          "a3": "cancelled",
+          "b1": "cancelled",
+          "b2": "cancelled"
+        },
+        "ownA1": {
+          "usageId": "usage_82370d24-dd28-4eb5-b140-51365227ff66",
+          "executionId": "run_6aaa73a3-4531-4ed3-afd6-896e79d90c4a",
+          "assetVersionId": "av_iso_qaapp-1225d-a_shared",
+          "state": "released",
+          "quantity": 0,
+          "detailReadable": true
+        },
+        "ownB1": {
+          "usageId": "usage_8850f456-e561-4157-b049-5ee5ef694533",
+          "executionId": "run_3ab4f6fb-3c65-4ee8-a864-a79c789d4046",
+          "assetVersionId": "av_iso_qaapp-1225d-a_shared",
+          "state": "released",
+          "quantity": 0,
+          "detailReadable": true
+        }
+      }
+    },
+    "storage": {
+      "upload": {
+        "status": "ready",
+        "partSizeBytes": 8,
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "27e26dd896b21652e6181b097b9c3ed88e79115a96482c8ab0be4fb3529ca366",
+        "versionId": "av_2f0d9417-d257-499c-977a-3a3c025aea69",
+        "replayStatus": 200,
+        "replaySameVersion": true,
+        "replayDeduplicated": false
+      },
+      "secondUpload": {
+        "status": "ready",
+        "partSizes": [
+          8,
+          8,
+          8
+        ],
+        "sha256": "eb6262461b5efc8d8f73ca8e09737fefa27e4e0576c5d32d8011facfcb2c0549",
+        "versionId": "av_8d44274c-accb-4f81-adb6-82f3168ec34e"
+      },
+      "read": {
+        "fullStatus": 200,
+        "fullMatches": true,
+        "rangeStatus": 206,
+        "rangeContentRange": "bytes 2-9/24",
+        "rangeMatches": true,
+        "outOfRangeStatus": 416,
+        "outOfRangeContentRange": "bytes */24",
+        "metadataStatus": 200,
+        "metadataState": "ready"
+      },
+      "write": {
+        "putStatus": 200,
+        "completeStatus": 201,
+        "versionId": "av_e122fd68-d189-41ba-8f0f-a9fc3ce99d6e",
+        "status": "ready"
+      },
+      "cross": {
+        "secondReadsPrimaryStatus": 403,
+        "secondReadsPrimaryCode": "RESOURCE_ACCESS_DENIED",
+        "primaryReadsSecondStatus": 403,
+        "primaryReadsSecondCode": "RESOURCE_ACCESS_DENIED",
+        "crossUploadStatus": 403,
+        "probeUploadStatus": 403,
+        "probeUploadCode": "SERVICE_SCOPE_FORBIDDEN"
+      }
+    }
+  },
+  "preflight": {
+    "status": "ok",
+    "missingChecks": [],
+    "doctor": {
+      "ok": true,
+      "exitCode": 0,
+      "failedChecks": [],
+      "checks": [
+        {
+          "name": "Node.js",
+          "detail": "26.14.0",
+          "ok": true
+        },
+        {
+          "name": "pnpm",
+          "detail": "11.21.0",
+          "ok": true
+        },
+        {
+          "name": "TypeScript",
+          "detail": "7.0.2",
+          "ok": true
+        },
+        {
+          "name": "开发依赖",
+          "detail": "Oxlint · Oxfmt · Knip · Pyright · Vitest · Turbo",
+          "ok": true
+        },
+        {
+          "name": "Python 工具环境",
+          "detail": "uv 0.13.15 (Homebrew 2026-12-12 aarch64-apple-darwin) · Python 3.12.16",
+          "ok": true
+        },
+        {
+          "name": "Python 系统脚本",
+          "detail": "Python 3.9.6",
+          "ok": true
+        },
+        {
+          "name": "FFmpeg / FFprobe",
+          "detail": "9.1 / 9.1",
+          "ok": true
+        },
+        {
+          "name": "Chromium",
+          "detail": "161.0.8219.4",
+          "ok": true
+        }
+      ]
+    },
+    "contract": {
+      "ok": true,
+      "exitCode": 0
+    },
+    "artifacts": [
+      {
+        "path": "apps/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "apps/web/.next/BUILD_ID",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/auth/client.ts",
+        "ok": true
+      },
+      {
+        "path": "infrastructure/database/generated/business/client.ts",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/database/dist/index.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/api/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/workers/media/dist/main.js",
+        "ok": true
+      },
+      {
+        "path": "runtime/platform/scripts/integration.mjs",
+        "ok": true
+      }
+    ]
+  },
+  "isolation": {
+    "isolated": true,
+    "fields": [
+      "workspace",
+      "databaseName",
+      "runtimeDatabaseName",
+      "postgresPort",
+      "redisPort",
+      "servicePorts",
+      "queuePrefix",
+      "namespacePrefix",
+      "objectPrefix",
+      "recordPrefix",
+      "storageRoot",
+      "tmpDir",
+      "identityUserIds",
+      "scopes"
+    ],
+    "uniqueIdCounts": {
+      "workspaceIds": 8,
+      "projectIds": 12,
+      "assetIds": 12,
+      "ownerNamespaces": 12,
+      "pricingRuleIds": 12,
+      "versionIds": 24,
+      "budgetAccountIds": 24,
+      "identityUserIds": 8
+    },
+    "ports": {
+      "a": {
+        "service": [
+          56296,
+          56297,
+          56298,
+          56299
+        ],
+        "postgres": 39826,
+        "redis": 39825
+      },
+      "b": {
+        "service": [
+          56387,
+          56388,
+          56389,
+          56390
+        ],
+        "postgres": 39828,
+        "redis": 39827
+      }
+    }
+  },
+  "refusals": {
+    "status": "ok",
+    "allRejected": true,
+    "count": 8,
+    "failedNames": [],
+    "cases": [
+      {
+        "name": "target_production_prepare",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_missing_prepare",
+        "expectedCode": "RUN_ID_REQUIRED",
+        "exitCode": 1,
+        "code": "RUN_ID_REQUIRED",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "run_id_invalid_prepare",
+        "expectedCode": "RUN_ID_INVALID",
+        "exitCode": 1,
+        "code": "RUN_ID_INVALID",
+        "rejected": true,
+        "noSideEffectPath": true
+      },
+      {
+        "name": "cleanup_evidence_missing_argument",
+        "expectedCode": "EVIDENCE_REQUIRED",
+        "exitCode": 1,
+        "code": "EVIDENCE_REQUIRED",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_missing_file",
+        "expectedCode": "EVIDENCE_MISSING",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISSING",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_evidence_mismatch",
+        "expectedCode": "EVIDENCE_MISMATCH",
+        "exitCode": 1,
+        "code": "EVIDENCE_MISMATCH",
+        "rejected": true
+      },
+      {
+        "name": "cleanup_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true
+      },
+      {
+        "name": "run_target_production",
+        "expectedCode": "PRODUCTION_TARGET_REJECTED",
+        "exitCode": 1,
+        "code": "PRODUCTION_TARGET_REJECTED",
+        "rejected": true,
+        "noSideEffectPath": true
+      }
+    ]
+  },
+  "afterRefusals": {
+    "a": {
+      "summary": {
+        "testRunId": "qaapp-1225d-a",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 5,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qaapp-1225d-a"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qaapp-1225d-a"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qaapp-1225d-a"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qaapp-1225d-a"
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "summary": {
+        "testRunId": "qaapp-1225d-b",
+        "databaseExists": true,
+        "controlsPass": true,
+        "runtimeCleaned": false,
+        "runtimeStatus": "ok",
+        "remaining": {
+          "executions": 4,
+          "platformRecords": 2,
+          "storageRows": 10,
+          "files": 3,
+          "redisKeys": 3
+        },
+        "storageFiles": 3,
+        "tmpFiles": 0,
+        "started": false
+      },
+      "controls": {
+        "postgres": {
+          "present": true,
+          "note": "keep:qaapp-1225d-b"
+        },
+        "redis": {
+          "present": true,
+          "value": "keep:qaapp-1225d-b"
+        },
+        "file": {
+          "present": true,
+          "content": "keep:qaapp-1225d-b"
+        },
+        "runtimeRecord": {
+          "present": true,
+          "key": "control:keep:qaapp-1225d-b"
+        },
+        "pass": true
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "scope": {
+      "identityKey": "multi",
+      "email": "test-multi-owner@example.test",
+      "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+      "workspaceId": "ws_qaapp-1225d-a_multi",
+      "workbench": "ic",
+      "projectId": "proj_qaapp-1225d-a_multi_ic",
+      "assetId": "asset_qaapp-1225d-a_multi_ic",
+      "assetName": "合成样片·同名异版",
+      "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+      "versions": [
+        {
+          "versionNumber": 1,
+          "versionId": "av_qaapp-1225d-a_multi_ic_v1",
+          "sha256": "eb709319cb90ec9124c6657f94a0becfd5dc02bb35388ae27007e4a028e258ee",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v1.png"
+        },
+        {
+          "versionNumber": 2,
+          "versionId": "av_qaapp-1225d-a_multi_ic_v2",
+          "sha256": "bf9a14e409c5d2af33f8e2db873db422398ec5a7b491c5a355567966334b10ff",
+          "byteSize": 24,
+          "contentType": "image/png",
+          "fileName": "synthetic-multi-ic-v2.png"
+        }
+      ]
+    },
+    "screenshots": {
+      "initial": "base-008-integration-initial.png",
+      "succeeded": "base-008-integration-succeeded.png"
+    },
+    "snapshot": {
+      "identity": {
+        "text": "测试·多工作台负责人（test-multi-owner@example.test）",
+        "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV"
+      },
+      "workspace": {
+        "text": "合成联调空间·multi · ws_qaapp-1225d-a_multi",
+        "id": "ws_qaapp-1225d-a_multi"
+      },
+      "workbench": {
+        "text": "IC 工作台 · ic",
+        "key": "ic"
+      },
+      "project": {
+        "text": "联调项目·multi·ic · proj_qaapp-1225d-a_multi_ic",
+        "id": "proj_qaapp-1225d-a_multi_ic"
+      },
+      "asset": {
+        "text": "合成样片·同名异版image · reference · 状态 active2 个版本v1synthetic-multi-ic-v1.pngav_qaapp-1225d-a_multi_ic_v1sha256 · eb709319cb90ec9124c6657f94a0becfd5dc02bb35388ae27007e4a028e258ee24 字节 · image/pngv2synthetic-multi-ic-v2.png当前引用av_qaapp-1225d-a_multi_ic_v2sha256 · bf9a14e409c5d2af33f8e2db873db422398ec5a7b491c5a355567966334b10ff24 字节 · image/png",
+        "id": "asset_qaapp-1225d-a_multi_ic"
+      },
+      "versions": {
+        "v1": {
+          "text": "v1synthetic-multi-ic-v1.pngav_qaapp-1225d-a_multi_ic_v1sha256 · eb709319cb90ec9124c6657f94a0becfd5dc02bb35388ae27007e4a028e258ee24 字节 · image/png",
+          "versionId": "av_qaapp-1225d-a_multi_ic_v1"
+        },
+        "v2": {
+          "text": "v2synthetic-multi-ic-v2.png当前引用av_qaapp-1225d-a_multi_ic_v2sha256 · bf9a14e409c5d2af33f8e2db873db422398ec5a7b491c5a355567966334b10ff24 字节 · image/png",
+          "versionId": "av_qaapp-1225d-a_multi_ic_v2"
+        }
+      }
+    },
+    "task": {
+      "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+      "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+      "statusAfterDispatch": "accepted",
+      "usageIdAfterDispatch": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62",
+      "handoff": {
+        "sourceObjectVersion": "obj-av_qaapp-1225d-a_multi_ic_v2",
+        "writeContentType": "image/png",
+        "writeMaxBytes": 65536
+      }
+    },
+    "preProviderUsage": {
+      "status": "ok",
+      "totals": {
+        "limitAmount": 200000,
+        "reservedAmount": 1300,
+        "settledAmount": 0,
+        "reversedAmount": 0,
+        "availableAmount": 198700
+      },
+      "counts": {
+        "accounts": 2,
+        "reservations": 2,
+        "ledgerEntries": 2
+      },
+      "accounts": [
+        {
+          "id": "bacct_qaapp-1225d-a_multi_ic_compute_ms",
+          "unit": "compute_ms",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "limitAmount": 100000,
+          "reservedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99000
+        },
+        {
+          "id": "bacct_qaapp-1225d-a_multi_ic_provider_fee_micros",
+          "unit": "provider_fee_micros",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "limitAmount": 100000,
+          "reservedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "availableAmount": 99700
+        }
+      ],
+      "reservations": [
+        {
+          "id": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+          "unit": "compute_ms",
+          "status": "reserved",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "estimatedAmount": 1000,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        },
+        {
+          "id": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+          "unit": "provider_fee_micros",
+          "status": "reserved",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "estimatedAmount": 300,
+          "settledAmount": 0,
+          "reversedAmount": 0,
+          "measuredQuantity": null,
+          "executionId": null,
+          "usageId": null
+        }
+      ],
+      "ledgerEntries": [
+        {
+          "id": "bldg_4a7b31e0-266c-4aea-899a-0801065d8a85",
+          "unit": "provider_fee_micros",
+          "kind": "reserve",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "reservedDelta": 300,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+          "reservationId": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+          "reason": null
+        },
+        {
+          "id": "bldg_eace2f16-f9ee-4f67-a177-8e9d83268587",
+          "unit": "compute_ms",
+          "kind": "reserve",
+          "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+          "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+          "reservedDelta": 1000,
+          "settledDelta": 0,
+          "reversedDelta": 0,
+          "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+          "reservationId": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+          "reason": null
+        }
+      ]
+    },
+    "provider": {
+      "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+      "status": "succeeded",
+      "progress": 100,
+      "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62",
+      "attemptStatus": "active",
+      "progressStatus": "running",
+      "receipt": {
+        "duplicate": true,
+        "duplicateReplay": true
+      },
+      "output": {
+        "byteSize": 24,
+        "sha256": "0a9cc2a9b7058597d5914be475b958e66d47cf50d01fe7945caec43e73b6d163",
+        "contentType": "image/png",
+        "objectVersion": "out_qaapp-1225d-a_0e7dfb",
+        "sourceObjectVersion": "obj-av_qaapp-1225d-a_multi_ic_v2",
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "settled": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_qaapp-1225d-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_qaapp-1225d-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+            "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62"
+          },
+          {
+            "id": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+            "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_4a7b31e0-266c-4aea-899a-0801065d8a85",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "reason": null
+          },
+          {
+            "id": "bldg_eace2f16-f9ee-4f67-a177-8e9d83268587",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "reason": null
+          },
+          {
+            "id": "bldg_c6d9bc23-6367-4b73-9599-2761a07e6935",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "reason": null
+          },
+          {
+            "id": "bldg_cda668ec-3e06-4d44-b228-0535282e7646",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "repeated": {
+      "status": "succeeded",
+      "ledgerCount": "4",
+      "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62",
+      "usageSummary": {
+        "status": "ok",
+        "totals": {
+          "limitAmount": 200000,
+          "reservedAmount": 0,
+          "settledAmount": 1560,
+          "reversedAmount": 0,
+          "availableAmount": 198440
+        },
+        "counts": {
+          "accounts": 2,
+          "reservations": 2,
+          "ledgerEntries": 4
+        },
+        "accounts": [
+          {
+            "id": "bacct_qaapp-1225d-a_multi_ic_compute_ms",
+            "unit": "compute_ms",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "availableAmount": 98800
+          },
+          {
+            "id": "bacct_qaapp-1225d-a_multi_ic_provider_fee_micros",
+            "unit": "provider_fee_micros",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "limitAmount": 100000,
+            "reservedAmount": 0,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "availableAmount": 99640
+          }
+        ],
+        "reservations": [
+          {
+            "id": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "unit": "compute_ms",
+            "status": "settled",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "estimatedAmount": 1000,
+            "settledAmount": 1200,
+            "reversedAmount": 0,
+            "measuredQuantity": 1200,
+            "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+            "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62"
+          },
+          {
+            "id": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "unit": "provider_fee_micros",
+            "status": "settled",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "estimatedAmount": 300,
+            "settledAmount": 360,
+            "reversedAmount": 0,
+            "measuredQuantity": 360,
+            "executionId": "run_df54dc5c-389e-4ba9-b258-ed28c70e7dfb",
+            "usageId": "usage_1dd28e0c-05d0-4d3c-869b-7c7f30074f62"
+          }
+        ],
+        "ledgerEntries": [
+          {
+            "id": "bldg_4a7b31e0-266c-4aea-899a-0801065d8a85",
+            "unit": "provider_fee_micros",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": 300,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "reason": null
+          },
+          {
+            "id": "bldg_eace2f16-f9ee-4f67-a177-8e9d83268587",
+            "unit": "compute_ms",
+            "kind": "reserve",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": 1000,
+            "settledDelta": 0,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "reason": null
+          },
+          {
+            "id": "bldg_c6d9bc23-6367-4b73-9599-2761a07e6935",
+            "unit": "compute_ms",
+            "kind": "settle",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": -1000,
+            "settledDelta": 1200,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e219fad0-fe1a-45a2-953b-9e501861ec67",
+            "reason": null
+          },
+          {
+            "id": "bldg_cda668ec-3e06-4d44-b228-0535282e7646",
+            "unit": "provider_fee_micros",
+            "kind": "settle",
+            "ownerNamespace": "ns_qaapp-1225d-a_multi_ic",
+            "userId": "pCha8MnE2ZSY1QnPZwUZ4qgDhfftHBIV",
+            "reservedDelta": -300,
+            "settledDelta": 360,
+            "reversedDelta": 0,
+            "taskId": "tsk_f7674210-1171-4595-89cc-e2d9bd0c4721",
+            "reservationId": "brsv_e62cc4a4-4376-4096-b62d-449efa7ad482",
+            "reason": null
+          }
+        ]
+      }
+    },
+    "blockedExternalHosts": []
+  },
+  "preCleanupInspect": {
+    "summary": {
+      "testRunId": "qaapp-1225d-a",
+      "databaseExists": true,
+      "controlsPass": true,
+      "runtimeCleaned": false,
+      "runtimeStatus": "ok",
+      "remaining": {
+        "executions": 5,
+        "platformRecords": 2,
+        "storageRows": 10,
+        "files": 3,
+        "redisKeys": 3
+      },
+      "storageFiles": 3,
+      "tmpFiles": 0,
+      "started": false
+    },
+    "controls": {
+      "postgres": {
+        "present": true,
+        "note": "keep:qaapp-1225d-a"
+      },
+      "redis": {
+        "present": true,
+        "value": "keep:qaapp-1225d-a"
+      },
+      "file": {
+        "present": true,
+        "content": "keep:qaapp-1225d-a"
+      },
+      "runtimeRecord": {
+        "present": true,
+        "key": "control:keep:qaapp-1225d-a"
+      },
+      "pass": true
+    }
+  },
+  "inspectedAt": "2026-12-25T17:25:51.827Z",
+  "failures": []
+}

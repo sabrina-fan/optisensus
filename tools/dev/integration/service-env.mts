@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { buildRuntimeEnv } from '../../../infrastructure/database/src/index.mts'
 import type { BatchSecrets, ServicePorts } from './batch-state.mts'
+import { primaryNamespaceOf } from './identity-token.mts'
 import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
 
 export type ServiceTarget = {
@@ -55,6 +56,9 @@ export function buildPlatformApiEnv(target: ServiceTarget): Record<string, strin
     PLATFORM_WORKER_URL: `http://127.0.0.1:${ports.platformWorker}`,
     PLATFORM_WORKER_PROBE_TIMEOUT_MS: '1500',
     PLATFORM_EXECUTION_DISPATCH: 'external',
+    PLATFORM_CAPACITY_POLICY: JSON.stringify({
+      apps: { [primaryNamespaceOf(target.runId)]: { maxActive: 1, maxQueued: 1 } },
+    }),
     PLATFORM_WORKER_TOKEN: secrets.workerToken,
     PLATFORM_DATABASE_URL: runtimeSecrets.runtimeUrl,
     PLATFORM_STORAGE_ROOT: resolve(workspace, manifest.storageRoot),

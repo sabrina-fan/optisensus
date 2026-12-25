@@ -1,208 +1,47 @@
-import { randomUUID } from 'node:crypto'
-import { FULL_SERVICE_SCOPE, signActorToken } from './identity-token.mts'
 import { bearer, errorCodeOf, requestJson } from './platform-http.mts'
-import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
-import { IntegrationError, isRecord } from './safety.mts'
+import { IntegrationError } from './safety.mts'
+import {
+  asRecordOrThrow,
+  expectProblem,
+  expectStatus,
+  getExecution,
+  tokenFor,
+  type IdentityTarget,
+} from './identity-verify-http.mts'
+import {
+  executionIdFrom,
+  executionSnapshot,
+  submitScoped,
+  type IsolationContext,
+  type Namespaces,
+  type SharedAsset,
+} from './identity-verify-context.mts'
+import {
+  assertCrossMutationDenied,
+  assertCrossQueryDenied,
+  assertCrossReadDenied,
+} from './identity-verify-cross.mts'
+import {
+  claimPrimaryAndExhaust,
+  claimSecondWhilePrimaryLimited,
+  cleanupOwned,
+  releasePrimaryCapacity,
+} from './identity-verify-capacity.mts'
+import { verifyForgedIdentity } from './identity-forgery.mts'
 
 const PRIMARY_NAMESPACE_SUFFIX = 'primary'
-const PRIMARY_ACTOR = 'synthetic-primary-actor'
-const SECOND_ACTOR = 'synthetic-second-actor'
-const FAR_EXPIRY_MS = 10 * 60_000
 const PNG_CONTENT_TYPE = 'image/png'
-const SOURCE_SHA = 'a'.repeat(64)
 
-export type IdentityVerifyInput = {
-  manifest: RuntimeManifest
-  runtimeSecrets: RuntimeSecrets
-  platformBaseUrl: string
-  runId: string
-}
-
-function expectStatus(label: string, status: number, expected: number, json: unknown): void {
-  if (status !== expected) {
-    const code = errorCodeOf(json) ?? 'UNKNOWN'
-    throw new IntegrationError(
-      'IDENTITY_VERIFY_FAILED',
-      `${label} 预期状态 ${expected}，实际 ${status}（${code}）`,
-    )
-  }
-}
-
-function asRecordOrThrow(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw new IntegrationError('IDENTITY_VERIFY_FAILED', `${label} 响应不是对象`)
-  }
-  return value
-}
-
-function actorContext(
-  input: IdentityVerifyInput,
-  actor: 'primary' | 'second',
-  namespace: string,
-  actorId: string,
-  traceId: string,
-) {
-  const grant = actor === 'second' ? input.manifest.identity.second : input.manifest.identity.primary
-  return {
-    clientId: grant.clientId,
-    environment: input.manifest.identity.environment,
-    tenantId: input.manifest.identity.tenantId,
-    namespace,
-    actorId,
-    traceId,
-  }
-}
-
-function frameSubmitBody(input: {
-  context: ReturnType<typeof actorContext>
-  idempotencyKey: string
-  assetVersionId: string
-  objectVersion: string
-}) {
-  const expiresAt = new Date(Date.now() + FAR_EXPIRY_MS).toISOString()
-  return {
-    contractVersion: '0.2.0',
-    context: input.context,
-    idempotencyKey: input.idempotencyKey,
-    assetVersionId: input.assetVersionId,
-    transfer: {
-      readGrants: [
-        {
-          role: 'source',
-          url: 'https://media-grants.optisensus.invalid/source/synthetic',
-          expiresAt,
-          sha256: SOURCE_SHA,
-          byteSize: 24,
-          objectVersion: input.objectVersion,
-        },
-      ],
-      writeGrant: {
-        url: 'https://media-grants.optisensus.invalid/output/synthetic',
-        expiresAt,
-        maxBytes: 65_536,
-        contentType: PNG_CONTENT_TYPE,
-      },
-    },
-    selection: { strategy: 'timestamp', point: { pts: 0, timeBaseNumerator: 1, timeBaseDenominator: 1000 } },
-    output: { format: 'png', sizing: { mode: 'long-edge', maxLongEdge: 1280 } },
-    operation: 'media.frame',
-  }
-}
-
-function traceHeaders(ownerNamespace: string, actorId: string, tenantId: string) {
-  return {
-    'x-tenant-id': tenantId,
-    'x-namespace': ownerNamespace,
-    'x-actor-id': actorId,
-    'x-trace-id': randomUUID(),
-  }
-}
-
-async function submitJob(
-  input: IdentityVerifyInput,
-  actor: 'primary' | 'second',
-  namespace: string,
-  actorId: string,
-  idempotencyKey: string,
-): Promise<{ executionId: string }> {
-  const body = frameSubmitBody({
-    context: actorContext(input, actor, namespace, actorId, randomUUID()),
-    idempotencyKey,
-    assetVersionId: `av_iso_${input.runId}_${actor}`,
-    objectVersion: `obj_iso_${input.runId}_${actor}`,
-  })
-  const { token } = signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor,
-    ownerNamespace: namespace,
-    actorId,
-    scope: FULL_SERVICE_SCOPE,
-  })
-  const response = await requestJson(`${input.platformBaseUrl}/v2/media/frame-jobs`, {
-    method: 'POST',
-    headers: bearer(token),
-    bodyJson: body,
-  })
-  expectStatus(`${actor} 提交执行`, response.status, 202, response.json)
-  const record = asRecordOrThrow(response.json, `${actor} 提交执行`)
-  const executionId = record.executionId
-  if (typeof executionId !== 'string' || executionId.length === 0) {
-    throw new IntegrationError('IDENTITY_VERIFY_FAILED', '提交执行未返回 executionId')
-  }
-  return { executionId }
-}
-
-async function getExecution(
-  input: IdentityVerifyInput,
-  actor: 'primary' | 'second',
-  namespace: string,
-  actorId: string,
-  executionId: string,
-): Promise<{ status: number; json: unknown }> {
-  const { token } = signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor,
-    ownerNamespace: namespace,
-    actorId,
-    scope: FULL_SERVICE_SCOPE,
-  })
-  const headers = {
-    ...bearer(token),
-    ...traceHeaders(namespace, actorId, input.manifest.identity.tenantId),
-  }
-  const response = await requestJson(`${input.platformBaseUrl}/v2/executions/${executionId}`, {
-    headers,
-  })
-  return { status: response.status, json: response.json }
-}
-
-async function crossClaim(
-  input: IdentityVerifyInput,
-  namespace: string,
-  actorId: string,
-  executionId: string,
-): Promise<{ status: number; json: unknown }> {
-  const { token } = signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor: 'second',
-    ownerNamespace: namespace,
-    actorId,
-    scope: FULL_SERVICE_SCOPE,
-  })
-  const response = await requestJson(`${input.platformBaseUrl}/v2/executions/${executionId}/claim`, {
-    method: 'POST',
-    headers: bearer(token),
-    bodyJson: { leaseOwner: 'intruder-second-app', leaseTtlMs: 30_000 },
-  })
-  return { status: response.status, json: response.json }
-}
+export type IdentityVerifyInput = IdentityTarget
 
 async function verifyProbe(input: IdentityVerifyInput, primaryNamespace: string) {
   const anonymous = await requestJson(`${input.platformBaseUrl}/v1/identity/probe`)
   expectStatus('匿名访问身份探针', anonymous.status, 401, anonymous.json)
-  const probeToken = signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor: 'primary',
-    ownerNamespace: primaryNamespace,
-    actorId: PRIMARY_ACTOR,
-    scope: 'platform.probe',
-  })
+  const probeToken = tokenFor(input, 'primary', primaryNamespace, { scope: 'platform.probe' })
   const probe = await requestJson(`${input.platformBaseUrl}/v1/identity/probe`, {
-    headers: bearer(probeToken.token),
+    headers: bearer(probeToken),
   })
   expectStatus('主客户端身份探针', probe.status, 200, probe.json)
-  const deniedToken = signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor: 'primary',
-    ownerNamespace: primaryNamespace,
-    actorId: PRIMARY_ACTOR,
-    scope: 'platform.probe',
-  })
   const probeRecord = asRecordOrThrow(probe.json, '主客户端身份探针')
   const subject = asRecordOrThrow(probeRecord.subject, '主客户端身份探针 subject')
   const expectedSubject = {
@@ -212,7 +51,7 @@ async function verifyProbe(input: IdentityVerifyInput, primaryNamespace: string)
     environment: input.manifest.identity.environment,
     tenantId: input.manifest.identity.tenantId,
     ownerNamespace: primaryNamespace,
-    actorId: PRIMARY_ACTOR,
+    actorId: 'synthetic-primary-actor',
     scope: 'platform.probe',
   }
   for (const [key, expected] of Object.entries(expectedSubject)) {
@@ -220,9 +59,10 @@ async function verifyProbe(input: IdentityVerifyInput, primaryNamespace: string)
       throw new IntegrationError('IDENTITY_VERIFY_FAILED', `主客户端身份探针 subject.${key} 不符`)
     }
   }
+  const deniedToken = tokenFor(input, 'primary', primaryNamespace, { scope: 'platform.probe' })
   const denied = await requestJson(`${input.platformBaseUrl}/v1/storage/uploads`, {
     method: 'POST',
-    headers: bearer(deniedToken.token),
+    headers: bearer(deniedToken),
     bodyJson: { fileName: 'denied.png', contentType: PNG_CONTENT_TYPE, byteSize: 24 },
   })
   expectStatus('仅探针令牌调用存储写接口', denied.status, 403, denied.json)
@@ -238,54 +78,150 @@ async function verifyProbe(input: IdentityVerifyInput, primaryNamespace: string)
   }
 }
 
-export async function verifyIdentityIsolation(input: IdentityVerifyInput) {
-  const primaryNamespace = `ns_${input.runId}_${PRIMARY_NAMESPACE_SUFFIX}`
-  const secondNamespace = `ns_${input.runId}_second`
-  const idempotencyKey = `iso-${input.runId}`
-  const probe = await verifyProbe(input, primaryNamespace)
-  const primarySubmit = await submitJob(input, 'primary', primaryNamespace, PRIMARY_ACTOR, idempotencyKey)
-  const replaySubmit = await submitJob(input, 'primary', primaryNamespace, PRIMARY_ACTOR, idempotencyKey)
-  const secondSubmit = await submitJob(input, 'second', secondNamespace, SECOND_ACTOR, idempotencyKey)
-  if (primarySubmit.executionId !== replaySubmit.executionId) {
+async function openPrimaryExecution(input: IdentityVerifyInput, namespace: string, shared: SharedAsset) {
+  const key = `iso-${input.runId}`
+  const first = await submitScoped(input, 'primary', namespace, key, shared)
+  const a1 = executionIdFrom(first, '主应用提交执行')
+  const replay = await submitScoped(input, 'primary', namespace, key, shared)
+  const replayId = executionIdFrom(replay, '主应用同键重放')
+  if (replayId !== a1) {
     throw new IntegrationError('IDENTITY_VERIFY_FAILED', '同幂等键重放未复用同一 executionId')
   }
-  if (secondSubmit.executionId === primarySubmit.executionId) {
+  const queueFull = await submitScoped(input, 'primary', namespace, `${key}-a2`, shared)
+  expectProblem('主应用排队满拒绝新键', queueFull, 429, 'QUEUE_FULL', [namespace])
+  const snapshot = executionSnapshot(
+    await getExecution(input, 'primary', namespace, a1),
+    '主应用读取自身执行',
+  )
+  return { key, a1, replayId, snapshot }
+}
+
+async function openSecondExecution(
+  input: IdentityVerifyInput,
+  namespace: string,
+  shared: SharedAsset,
+  key: string,
+) {
+  const submit = await submitScoped(input, 'second', namespace, key, shared)
+  const b1 = executionIdFrom(submit, '第二应用同键提交执行')
+  const snapshot = executionSnapshot(
+    await getExecution(input, 'second', namespace, b1),
+    '第二应用读取自身执行',
+  )
+  return { b1, snapshot }
+}
+
+function assertDistinctExecutions(
+  primary: { a1: string; snapshot: { usageId: string; assetVersionId: string } },
+  second: { b1: string; snapshot: { usageId: string; assetVersionId: string } },
+  sharedAsset: SharedAsset,
+) {
+  if (second.b1 === primary.a1) {
     throw new IntegrationError('IDENTITY_VERIFY_FAILED', '第二测试应用与主应用共享了幂等结果')
   }
-  const own = await getExecution(input, 'primary', primaryNamespace, PRIMARY_ACTOR, primarySubmit.executionId)
-  expectStatus('主应用读取自身执行', own.status, 200, own.json)
-  const crossSecondReadsPrimary = await getExecution(
+  if (
+    primary.snapshot.assetVersionId !== sharedAsset.assetVersionId ||
+    second.snapshot.assetVersionId !== sharedAsset.assetVersionId
+  ) {
+    throw new IntegrationError('IDENTITY_VERIFY_FAILED', '两应用同键任务的对象归属不符')
+  }
+  if (primary.snapshot.usageId === second.snapshot.usageId) {
+    throw new IntegrationError('IDENTITY_VERIFY_FAILED', '两应用共享了用量账本')
+  }
+}
+
+async function openIsolation(input: IdentityVerifyInput) {
+  const namespaces: Namespaces = {
+    primary: `ns_${input.runId}_${PRIMARY_NAMESPACE_SUFFIX}`,
+    second: `ns_${input.runId}_second`,
+  }
+  const sharedAsset: SharedAsset = {
+    assetVersionId: `av_iso_${input.runId}_shared`,
+    objectVersion: `obj_iso_${input.runId}_shared`,
+  }
+  const probe = await verifyProbe(input, namespaces.primary)
+  const primary = await openPrimaryExecution(input, namespaces.primary, sharedAsset)
+  const second = await openSecondExecution(input, namespaces.second, sharedAsset, primary.key)
+  assertDistinctExecutions(primary, second, sharedAsset)
+  const ctx: IsolationContext = {
     input,
-    'second',
-    secondNamespace,
-    SECOND_ACTOR,
-    primarySubmit.executionId,
-  )
-  expectStatus('第二应用读取主应用执行', crossSecondReadsPrimary.status, 403, crossSecondReadsPrimary.json)
-  const crossPrimaryReadsSecond = await getExecution(
-    input,
-    'primary',
-    primaryNamespace,
-    PRIMARY_ACTOR,
-    secondSubmit.executionId,
-  )
-  expectStatus('主应用读取第二应用执行', crossPrimaryReadsSecond.status, 403, crossPrimaryReadsSecond.json)
-  const crossClaimResult = await crossClaim(input, secondNamespace, SECOND_ACTOR, primarySubmit.executionId)
-  expectStatus('第二应用认领主应用执行', crossClaimResult.status, 403, crossClaimResult.json)
-  const ownRecord = asRecordOrThrow(own.json, '主应用读取自身执行')
+    namespaces,
+    sharedAsset,
+    a1: primary.a1,
+    b1: second.b1,
+    usageA1: primary.snapshot.usageId,
+    usageB1: second.snapshot.usageId,
+  }
+  return { probe, primary, second, sharedAsset, ctx }
+}
+
+type IsolationSetup = Awaited<ReturnType<typeof openIsolation>>
+type IsolationResults = {
+  crossRead: Awaited<ReturnType<typeof assertCrossReadDenied>>
+  crossMutation: Awaited<ReturnType<typeof assertCrossMutationDenied>>
+  crossQuery: Awaited<ReturnType<typeof assertCrossQueryDenied>>
+  capacity: Awaited<ReturnType<typeof claimPrimaryAndExhaust>>
+  secondUnaffected: Awaited<ReturnType<typeof claimSecondWhilePrimaryLimited>>
+  forged: Awaited<ReturnType<typeof verifyForgedIdentity>>
+  release: Awaited<ReturnType<typeof releasePrimaryCapacity>>
+  cleanup: Awaited<ReturnType<typeof cleanupOwned>>
+}
+
+function buildResult(setup: IsolationSetup, results: IsolationResults) {
+  const { probe, primary, second, sharedAsset, ctx } = setup
   return {
     probe,
-    primaryExecutionId: primarySubmit.executionId,
-    secondExecutionId: secondSubmit.executionId,
+    primaryExecutionId: primary.a1,
+    secondExecutionId: second.b1,
     replaySameExecution: true,
     secondAppDistinctExecution: true,
-    ownReadStatus: own.status,
-    ownExecutionStatus: typeof ownRecord.status === 'string' ? ownRecord.status : null,
-    crossReadStatuses: {
-      secondReadsPrimary: crossSecondReadsPrimary.status,
-      primaryReadsSecond: crossPrimaryReadsSecond.status,
+    sharedAsset: {
+      assetVersionId: sharedAsset.assetVersionId,
+      objectVersion: sharedAsset.objectVersion,
+      primaryAssetVersionId: primary.snapshot.assetVersionId,
+      secondAssetVersionId: second.snapshot.assetVersionId,
     },
-    crossClaimStatus: crossClaimResult.status,
-    crossClaimCode: errorCodeOf(crossClaimResult.json) ?? null,
+    usageAccounts: {
+      primaryUsageId: ctx.usageA1,
+      secondUsageId: ctx.usageB1,
+      distinct: ctx.usageA1 !== ctx.usageB1,
+    },
+    ownReadStatus: 200,
+    crossReadStatuses: results.crossRead,
+    crossMutation: results.crossMutation,
+    crossQuery: results.crossQuery,
+    capacity: results.capacity,
+    secondUnaffected: results.secondUnaffected,
+    forged: results.forged,
+    release: results.release,
+    cleanup: results.cleanup,
   }
+}
+
+export async function verifyIdentityIsolation(input: IdentityVerifyInput) {
+  const setup = await openIsolation(input)
+  const { ctx } = setup
+  const crossRead = await assertCrossReadDenied(ctx)
+  const crossMutation = await assertCrossMutationDenied(ctx)
+  const crossQuery = await assertCrossQueryDenied(ctx)
+  const capacity = await claimPrimaryAndExhaust(ctx)
+  const secondUnaffected = await claimSecondWhilePrimaryLimited(ctx)
+  const forged = await verifyForgedIdentity(input, {
+    primaryNamespace: ctx.namespaces.primary,
+    secondNamespace: ctx.namespaces.second,
+    primaryExecutionId: ctx.a1,
+    primaryUsageId: ctx.usageA1,
+  })
+  const release = await releasePrimaryCapacity(ctx, capacity.a3)
+  const cleanup = await cleanupOwned(ctx, capacity.a3, secondUnaffected.b2)
+  return buildResult(setup, {
+    crossRead,
+    crossMutation,
+    crossQuery,
+    capacity,
+    secondUnaffected,
+    forged,
+    release,
+    cleanup,
+  })
 }
