@@ -96,7 +96,7 @@ async function assertCompositionFresh(
   input: JmCreateFinalCompositionStoreInput,
 ): Promise<void> {
   const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   if (numberValue(task as Row, 'version') !== input.expectedVersion) {

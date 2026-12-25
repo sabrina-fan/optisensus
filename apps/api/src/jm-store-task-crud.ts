@@ -88,7 +88,7 @@ async function applyLibraryTransaction(
   input: JmApplyLibraryTaskInput,
 ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
   const taskRow = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...input.scope },
+    where: { id: input.taskId, ...input.scope, deletedAt: null },
   })
   if (!taskRow) throw new JmStoreConflictError('task_not_found')
   if (Number(taskRow.version) !== input.expectedTaskVersion) {
@@ -105,7 +105,7 @@ async function applyLibraryTransaction(
   }
   if (libraryRow.status !== 'active') throw new JmStoreConflictError('library_deleted')
   const updated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...input.scope, version: input.expectedTaskVersion },
+    where: { id: input.taskId, ...input.scope, deletedAt: null, version: input.expectedTaskVersion },
     data: {
       libraryId: input.libraryId,
       libraryName: input.libraryName,
@@ -122,7 +122,9 @@ async function applyLibraryTransaction(
     await applyMediaRows(transaction, input, existingRows, media)
   }
   const [latestTask, latestMedia] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({
+      where: { id: input.taskId, ...input.scope, deletedAt: null },
+    }),
     transaction.jmTaskMedia.findMany({
       where: { taskId: input.taskId, ...input.scope },
       orderBy: [{ role: 'asc' }, { id: 'asc' }],
@@ -183,12 +185,12 @@ async function updateTaskTransaction(
   dbNull: object,
 ): Promise<JmTaskRecord> {
   const updated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...input.scope, version: input.expectedVersion },
+    where: { id: input.taskId, ...input.scope, deletedAt: null, version: input.expectedVersion },
     data: taskUpdateData(input, dbNull),
   })
   if (updated.count !== 1) {
     const existing = await transaction.jmTask.findFirst({
-      where: { id: input.taskId, ...input.scope },
+      where: { id: input.taskId, ...input.scope, deletedAt: null },
       select: { id: true },
     })
     throw new JmStoreConflictError(existing ? 'task_conflict' : 'task_not_found')
@@ -204,7 +206,7 @@ async function updateTaskTransaction(
     })
   }
   const row = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...input.scope },
+    where: { id: input.taskId, ...input.scope, deletedAt: null },
   })
   return toJmTaskRecord(requiredRow(row))
 }
@@ -215,12 +217,14 @@ export function taskCreateOperations(client: ConnectedBusinessClient, dbNull: ob
       return client.$transaction((transaction) => createTaskTransaction(transaction, input, dbNull))
     },
     async taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null> {
-      const row = await client.jmTask.findFirst({ where: { id: taskId, ...scope } })
+      const row = await client.jmTask.findFirst({
+        where: { id: taskId, ...scope, deletedAt: null },
+      })
       return row ? toJmTaskRecord(row) : null
     },
     async tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]> {
       const rows = await client.jmTask.findMany({
-        where: { ...scope },
+        where: { ...scope, deletedAt: null },
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       })
       return rows.map(toJmTaskRecord)

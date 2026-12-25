@@ -148,6 +148,51 @@ export function parseDeleteLibraryBody(body: unknown): JmParsed<true> {
   return { ok: true, value: true }
 }
 
+export type JmTaskRecycleBodyInput = {
+  expectedVersion?: number
+}
+
+function validTaskVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1_000_000
+}
+
+function parseTaskRecycleVersion(record: Record<string, unknown>): JmParsed<JmTaskRecycleBodyInput> {
+  if (!Object.hasOwn(record, 'expectedVersion')) return { ok: true, value: {} }
+  if (!validTaskVersion(record.expectedVersion)) return failure()
+  return { ok: true, value: { expectedVersion: record.expectedVersion } }
+}
+
+function confirmedTaskBody(body: unknown, allowed: readonly string[]): JmParsed<Record<string, unknown>> {
+  const record = body === undefined ? {} : recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, allowed)
+  if (!shape.ok) return failure(shape.tampered)
+  if (record.confirmed !== true) {
+    return failure(false, 'JM_DELETE_CONFIRM_REQUIRED', '请先确认要删除的任务名称')
+  }
+  return { ok: true, value: record }
+}
+
+export function parseDeleteTaskBody(body: unknown): JmParsed<JmTaskRecycleBodyInput> {
+  const confirmed = confirmedTaskBody(body, ['confirmed', 'expectedVersion'])
+  if (!confirmed.ok) return confirmed
+  return parseTaskRecycleVersion(confirmed.value)
+}
+
+export function parseRestoreTaskBody(body: unknown): JmParsed<JmTaskRecycleBodyInput> {
+  const record = body === undefined ? {} : recordOf(body)
+  if (!record) return failure()
+  const shape = checkAllowed(record, ['expectedVersion'])
+  if (!shape.ok) return failure(shape.tampered)
+  return parseTaskRecycleVersion(record)
+}
+
+export function parsePurgeTaskBody(body: unknown): JmParsed<JmTaskRecycleBodyInput> {
+  const confirmed = confirmedTaskBody(body, ['confirmed', 'expectedVersion'])
+  if (!confirmed.ok) return confirmed
+  return parseTaskRecycleVersion(confirmed.value)
+}
+
 export function parseEmptyBody(body: unknown): JmParsed<Record<string, never>> {
   if (body === undefined) return { ok: true, value: {} }
   const record = recordOf(body)

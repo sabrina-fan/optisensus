@@ -46,7 +46,7 @@ class NarrationClientError extends Error {
   }
 }
 
-type Parser<T> = (payload: unknown) => T | undefined
+export type Parser<T> = (payload: unknown) => T | undefined
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const PACE_CALIBRATION_TIMEOUT_MS = 30_000
@@ -73,7 +73,7 @@ export function narrationProjectPath(workspaceId: string, projectId: string): st
   return `${narrationWorkspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/jm`
 }
 
-function narrationTasksPath(workspaceId: string, projectId: string): string {
+export function narrationTasksPath(workspaceId: string, projectId: string): string {
   return `${narrationProjectPath(workspaceId, projectId)}/tasks`
 }
 

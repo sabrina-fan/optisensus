@@ -1,3 +1,4 @@
+import type { JmTaskDeletionRecord } from './recycle-types.ts'
 import type { PlatformUpload } from '../platform-assets.client.ts'
 import { tailFrameView, type JmTailFrameView } from './tail-frame.ts'
 import type {
@@ -184,6 +185,56 @@ export function libraryView(
     },
     createdAt: library.createdAt,
     updatedAt: library.updatedAt,
+  }
+}
+
+export type JmTaskDeletionTraceView = {
+  action: 'deleted' | 'restored' | 'purged'
+  at: string
+  version: number
+}
+
+export type JmTaskTrashEntryView = {
+  id: string
+  projectId: string
+  name: string
+  deletedAt: string
+  version: number
+  summary: JmTaskSummaryView
+  trace: JmTaskDeletionTraceView[]
+}
+
+export type JmCleanupReportView = {
+  scanned: number
+  markedVersions: number
+  deletedVersions: number
+  deletedObjects: number
+  cleanedUploads: number
+  cleanedWrites: number
+  retained: number
+}
+
+export type JmPurgeResultView = {
+  taskId: string
+  alreadyPurged: boolean
+  releasedHolds: number
+  cleanup: JmCleanupReportView | null
+  purgedAt: string
+}
+
+export function taskTrashEntryView(deletion: JmTaskDeletionRecord): JmTaskTrashEntryView {
+  return {
+    id: deletion.taskId,
+    projectId: deletion.projectId,
+    name: deletion.summary.name,
+    deletedAt: deletion.deletedAt,
+    version: deletion.summary.version,
+    summary: deletion.summary,
+    trace: deletion.trace.map((item) => ({
+      action: item.action,
+      at: item.at,
+      version: item.version,
+    })),
   }
 }
 

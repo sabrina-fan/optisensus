@@ -9,6 +9,7 @@ import { NarrationTaskList } from './NarrationTaskList.tsx'
 import styles from './narration.module.css'
 import { useNarrationData } from './use-narration-data.ts'
 import { useNarrationEditor } from './use-narration-editor.ts'
+import { useNarrationRecycle } from './use-narration-recycle.ts'
 
 type NarrationDataState = ReturnType<typeof useNarrationData>
 type EditorState = ReturnType<typeof useNarrationEditor>
@@ -119,6 +120,64 @@ function NarrationEditorPanel({
   )
 }
 
+type RecycleState = ReturnType<typeof useNarrationRecycle>
+
+function WorkspaceContent({
+  workspaceId,
+  projectId,
+  canWrite,
+  notice,
+  setNotice,
+  data,
+  editor,
+  recycle,
+}: {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+  notice: NarrationNotice | null
+  setNotice: (notice: NarrationNotice | null) => void
+  data: NarrationDataState
+  editor: EditorState
+  recycle: RecycleState
+}) {
+  const models = data.models?.models ?? []
+  return (
+    <div className={styles.page} data-testid="narration-workspace">
+      <NoticeBar notice={notice} />
+      <WorkspaceStatus loading={data.loading} error={data.error} />
+      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+      <div className={styles.layout}>
+        <NarrationTaskList
+          tasks={data.tasks}
+          trash={data.trash}
+          activeTaskId={editor.currentTask?.id ?? null}
+          canWrite={canWrite}
+          busy={editor.busy || recycle.recycleBusy}
+          trashOpen={recycle.trashOpen}
+          pending={recycle.pending}
+          onNew={editor.startNew}
+          onOpen={editor.openTask}
+          onToggleTrash={recycle.toggleTrash}
+          onRequestDelete={recycle.requestDelete}
+          onRequestRestore={recycle.requestRestore}
+          onRequestPurge={recycle.requestPurge}
+          onConfirm={recycle.confirmRecycle}
+          onCancelConfirm={recycle.cancelConfirm}
+        />
+        <NarrationEditorPanel
+          workspaceId={workspaceId}
+          projectId={projectId}
+          models={models}
+          libraries={data.libraries}
+          canWrite={canWrite}
+          editor={editor}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function NarrationWorkspace({
   workspaceId,
   projectId,
@@ -140,29 +199,26 @@ export function NarrationWorkspace({
     reloadTasks: data.reloadTasks,
     reloadModels: data.reloadModels,
   })
+  const recycle = useNarrationRecycle({
+    workspaceId,
+    projectId,
+    canWrite,
+    busy: editor.busy,
+    setNotice,
+    reloadTasks: data.reloadTasks,
+    reloadTrash: data.reloadTrash,
+    clearDeletedTask: editor.clearDeletedTask,
+  })
   return (
-    <div className={styles.page} data-testid="narration-workspace">
-      <NoticeBar notice={notice} />
-      <WorkspaceStatus loading={data.loading} error={data.error} />
-      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
-      <div className={styles.layout}>
-        <NarrationTaskList
-          tasks={data.tasks}
-          activeTaskId={editor.currentTask?.id ?? null}
-          canWrite={canWrite}
-          busy={editor.busy}
-          onNew={editor.startNew}
-          onOpen={editor.openTask}
-        />
-        <NarrationEditorPanel
-          workspaceId={workspaceId}
-          projectId={projectId}
-          models={models}
-          libraries={data.libraries}
-          canWrite={canWrite}
-          editor={editor}
-        />
-      </div>
-    </div>
+    <WorkspaceContent
+      workspaceId={workspaceId}
+      projectId={projectId}
+      canWrite={canWrite}
+      notice={notice}
+      setNotice={setNotice}
+      data={data}
+      editor={editor}
+      recycle={recycle}
+    />
   )
 }

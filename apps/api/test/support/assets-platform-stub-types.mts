@@ -113,7 +113,7 @@ export type HoldEvent = {
   outcome: string
 }
 
-export type FaultKind = 'hold' | 'release' | 'complete' | 'writeComplete'
+export type FaultKind = 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup'
 
 export type StubState = {
   config: AssetsPlatformStubConfig
@@ -147,6 +147,8 @@ export type AssetsPlatformStub = {
     activeHolds: string[]
   } | null
   markPendingDelete(versionId: string): boolean
+  ageVersion(versionId: string, ageMs: number): boolean
+  seedHold(versionId: string, holderId: string): boolean
   seedUnregisteredVersion(input: {
     ownerNamespace: string
     versionId?: string

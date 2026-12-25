@@ -230,3 +230,37 @@ export type UploadMediaInput = {
   contentType: string
   bytes: Buffer
 }
+
+export type JmTaskDeletionTraceView = {
+  action: 'deleted' | 'restored' | 'purged'
+  at: string
+  version: number
+}
+
+export type JmTaskTrashEntryView = {
+  id: string
+  projectId: string
+  name: string
+  deletedAt: string
+  version: number
+  summary: JmTaskSummaryView
+  trace: JmTaskDeletionTraceView[]
+}
+
+export type JmCleanupReportView = {
+  scanned: number
+  markedVersions: number
+  deletedVersions: number
+  deletedObjects: number
+  cleanedUploads: number
+  cleanedWrites: number
+  retained: number
+}
+
+export type JmPurgeResultView = {
+  taskId: string
+  alreadyPurged: boolean
+  releasedHolds: number
+  cleanup: JmCleanupReportView | null
+  purgedAt: string
+}

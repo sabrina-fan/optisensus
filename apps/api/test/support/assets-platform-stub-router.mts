@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleAssetVersion } from './assets-platform-stub-assets.mts'
+import { handleCleanupRun } from './assets-platform-stub-cleanup.mts'
 import { handleCosGrant } from './assets-platform-stub-cos.mts'
 import { sendError } from './assets-platform-stub-http.mts'
 import type { StubState } from './assets-platform-stub-types.mts'
@@ -15,6 +16,10 @@ export async function dispatchStubRequest(
   const method = request.method ?? 'GET'
   if (url.pathname.startsWith('/v1/cos/grants/')) {
     await handleCosGrant(state, { request, response, url, pathname: url.pathname, method })
+    return
+  }
+  if (url.pathname === '/v1/storage/cleanup/run') {
+    await handleCleanupRun(state, request, response, method)
     return
   }
   if (url.pathname === '/v1/storage/uploads') {

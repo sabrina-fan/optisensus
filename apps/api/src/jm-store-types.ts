@@ -29,7 +29,6 @@ import type {
   JmTranscriptionTimelineSummaryRecord,
   JmTranscribeModel,
   JmDurationSource,
-  JmWorkbench,
 } from './jm/types.js'
 import type {
   JmSegmentConfirmationRecord,
@@ -47,7 +46,7 @@ import type {
   JmUpdateTailFrameStoreInput,
 } from './jm-store-task-aux-types.js'
 import type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
-
+import type { JmRecycleStore } from './jm-store-recycle-contract.js'
 export type {
   JmCreatePaceMeasurementStoreInput,
   JmTailFrameReleaseItem,
@@ -56,13 +55,8 @@ export type {
 } from './jm-store-task-aux-types.js'
 export type { JmTourInitialStateStoreInput, JmTourUpdateStoreInput } from './jm-store-tour-types.js'
 
-export type JmScope = {
-  workspaceId: string
-  ownerNamespace: string
-  workbench: JmWorkbench
-}
-
-export type JmProjectScope = JmScope & { projectId: string }
+export type { JmProjectScope, JmScope } from './jm-store-scope.js'
+import type { JmProjectScope, JmScope } from './jm-store-scope.js'
 
 export type JmCreateLibraryStoreInput = {
   id: string
@@ -333,7 +327,7 @@ export type JmRestoreSegmentVersionStoreInput = {
   now: Date
 }
 
-export type JmStore = {
+export type JmStore = JmRecycleStore & {
   createLibrary(input: JmCreateLibraryStoreInput): Promise<JmLibraryRecord>
   libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null>
   librariesFor(scope: JmScope, status: JmLibraryRecord['status']): Promise<JmLibraryRecord[]>

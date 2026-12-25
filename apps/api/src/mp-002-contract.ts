@@ -16,4 +16,5 @@ export const MP002_PATHS = {
   writeGrants: '/v1/storage/write-grants',
   writeComplete: (writeId: string) => `/v1/storage/write-grants/${encodeURIComponent(writeId)}/complete`,
   cosGrant: (grantId: string) => `/v1/cos/grants/${encodeURIComponent(grantId)}`,
+  cleanupRun: '/v1/storage/cleanup/run',
 } as const

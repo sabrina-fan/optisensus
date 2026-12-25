@@ -106,7 +106,7 @@ async function beginTranscriptionTransaction(
   dbNull: object,
 ): Promise<Row> {
   const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   const existing = await transaction.jmTranscription.findFirst({
@@ -164,7 +164,7 @@ async function completeTranscriptionTransaction(
   dbNull: object,
 ): Promise<{ task: Row; transcription: Row; alreadyCompleted: boolean }> {
   const task = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   const existing = await transaction.jmTranscription.findFirst({
@@ -199,12 +199,12 @@ async function completeTranscriptionTransaction(
   })
   if (updated.count !== 1) throw new JmStoreConflictError('state_conflict')
   const taskUpdated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...scopeFields(input.scope) },
+    where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null },
     data: { script: input.originalText, version: { increment: 1 }, updatedAt: input.now },
   })
   if (taskUpdated.count !== 1) throw new JmStoreConflictError('task_not_found')
   const [latestTask, latestTranscription] = await Promise.all([
-    transaction.jmTask.findUnique({ where: { id: input.taskId } }),
+    transaction.jmTask.findFirst({ where: { id: input.taskId, deletedAt: null } }),
     transaction.jmTranscription.findUnique({ where: { id: String(existing.id) } }),
   ])
   return {

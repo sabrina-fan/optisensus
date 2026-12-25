@@ -640,6 +640,13 @@
     {
       "owner": "platform/jm",
       "schema": "business",
+      "table": "jm_task_deletions",
+      "model": "jmTaskDeletion",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
       "table": "jm_task_media",
       "model": "jmTaskMedia",
       "role": "jm_app"
@@ -998,7 +1005,21 @@
       "apps/api/src/jm-store-segment-guards.ts",
       "apps/api/src/jm-store-segment-reads.ts",
       "apps/api/src/jm-store-tour.ts",
-      "apps/api/src/jm-store-compositions.ts"
+      "apps/api/src/jm-store-compositions.ts",
+      "apps/api/src/jm-store-recycle.ts",
+      "apps/api/test/support/jm-016-recycle-scenarios.mts",
+      "apps/api/src/jm-store-recycle-shared.ts",
+      "apps/api/src/jm-store-recycle-delete.ts",
+      "apps/api/src/jm-store-recycle-restore.ts",
+      "apps/api/src/jm-store-recycle-purge.ts",
+      "apps/api/test/support/jm-016-recycle-scenario-support.mts",
+      "apps/api/test/support/jm-016-recycle-core-a.mts",
+      "apps/api/test/support/jm-016-recycle-core-b.mts",
+      "apps/api/test/support/jm-016-recycle-core-access.mts",
+      "apps/api/test/support/jm-016-recycle-core-scenario.mts",
+      "apps/api/test/support/jm-016-recycle-failure-scenario.mts",
+      "apps/api/test/support/jm-016-recycle-purge-scenario.mts",
+      "apps/api/test/support/jm-016-recycle-concurrent-scenario.mts"
     ],
     "platform/workflows": [
       "apps/api/src/workflow-store.ts",
@@ -1023,6 +1044,7 @@
       "infrastructure/database/src/fixture-usage.mts",
       "infrastructure/database/src/fixture-executor.mts",
       "infrastructure/database/src/fixture-jm.mts",
+      "infrastructure/database/src/fixture-jm-recycle.mts",
       "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts",
       "infrastructure/database/src/fixture-editing.mts",

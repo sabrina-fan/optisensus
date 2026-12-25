@@ -33,6 +33,7 @@ async function applyPaceCalibrationTransaction(
     where: {
       id: input.update.taskId,
       ...input.update.scope,
+      deletedAt: null,
       version: input.update.expectedVersion,
     },
     data: taskUpdateData(input.update, dbNull),
@@ -46,7 +47,7 @@ async function applyPaceCalibrationTransaction(
     },
   })
   const taskRow = await transaction.jmTask.findFirst({
-    where: { id: input.update.taskId, ...input.update.scope },
+    where: { id: input.update.taskId, ...input.update.scope, deletedAt: null },
   })
   return {
     task: toJmTaskRecord(requiredRow(taskRow)),
@@ -60,7 +61,7 @@ async function updateTailFrameTransaction(
   dbNull: object,
 ): Promise<JmTaskRecord> {
   const updated = await transaction.jmTask.updateMany({
-    where: { id: input.taskId, ...input.scope, version: input.expectedVersion },
+    where: { id: input.taskId, ...input.scope, deletedAt: null, version: input.expectedVersion },
     data: {
       tailFrameState: jsonOrNull(input.tailFrameState, dbNull),
       version: { increment: 1 },
@@ -69,7 +70,7 @@ async function updateTailFrameTransaction(
   })
   if (updated.count !== 1) {
     const existing = await transaction.jmTask.findFirst({
-      where: { id: input.taskId, ...input.scope },
+      where: { id: input.taskId, ...input.scope, deletedAt: null },
       select: { id: true },
     })
     throw new JmStoreConflictError(existing ? 'task_conflict' : 'task_not_found')
@@ -83,7 +84,9 @@ async function updateTailFrameTransaction(
       now: input.now,
     })
   }
-  const row = await transaction.jmTask.findFirst({ where: { id: input.taskId, ...input.scope } })
+  const row = await transaction.jmTask.findFirst({
+    where: { id: input.taskId, ...input.scope, deletedAt: null },
+  })
   return toJmTaskRecord(requiredRow(row))
 }
 

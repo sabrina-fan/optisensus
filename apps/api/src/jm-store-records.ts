@@ -39,7 +39,7 @@ export function text(row: Row, key: string): string {
   throw new Error(`JM 记录字段 ${key} 损坏`)
 }
 
-function optionalText(row: Row, key: string): string | null {
+export function optionalText(row: Row, key: string): string | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (typeof value === 'string') return value
@@ -68,7 +68,7 @@ export function dateValue(row: Row, key: string): string {
   throw new Error(`JM 记录时间 ${key} 损坏`)
 }
 
-function optionalDate(row: Row, key: string): string | null {
+export function optionalDate(row: Row, key: string): string | null {
   const value = row[key]
   if (value === null || value === undefined) return null
   if (value instanceof Date) return value.toISOString()
@@ -344,6 +344,8 @@ export function toJmTaskRecord(row: Row): JmTaskRecord {
     version: numberValue(row, 'version'),
     createdAt: dateValue(row, 'createdAt'),
     updatedAt: dateValue(row, 'updatedAt'),
+    deletedAt: optionalDate(row, 'deletedAt'),
+    deletedByUserId: optionalText(row, 'deletedByUserId'),
   }
 }
 

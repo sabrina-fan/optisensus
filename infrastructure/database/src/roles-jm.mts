@@ -51,6 +51,14 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
   {
     owner: 'platform/jm',
     schema: 'business',
+    table: 'jm_task_deletions',
+    model: 'JmTaskDeletion',
+    delegate: 'jmTaskDeletion',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
     table: 'jm_task_media',
     model: 'JmTaskMedia',
     delegate: 'jmTaskMedia',
