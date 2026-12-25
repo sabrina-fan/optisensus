@@ -75,6 +75,14 @@ export const JM_OWNERSHIP: readonly JmOwnedTable[] = [
   {
     owner: 'platform/jm',
     schema: 'business',
+    table: 'jm_pace_measurements',
+    model: 'JmPaceMeasurement',
+    delegate: 'jmPaceMeasurement',
+    role: 'jm_app',
+  },
+  {
+    owner: 'platform/jm',
+    schema: 'business',
     table: 'jm_hold_outbox',
     model: 'JmHoldOutbox',
     delegate: 'jmHoldOutbox',

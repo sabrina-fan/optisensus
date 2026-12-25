@@ -1092,6 +1092,11 @@ model JmTask {
   budget             Float
   spent              Float    @default(0)
   segments           Json
+  durationSource     String   @default("auto") @map("duration_source")
+  expectedSeconds    Float?   @map("expected_seconds")
+  timing             Json?
+  paceProfile        Json?    @map("pace_profile")
+  paceAnalysis       Json?    @map("pace_analysis")
   libraryId          String?  @map("library_id")
   libraryName        String?  @map("library_name")
   materialRevision   String?  @map("material_revision")
@@ -1189,6 +1194,30 @@ model JmTranscription {
 
   @@index([workspaceId, ownerNamespace, workbench, projectId])
   @@map("jm_transcriptions")
+  @@schema("business")
+}
+
+model JmPaceMeasurement {
+  id               String   @id
+  taskId           String   @map("task_id")
+  workspaceId      String   @map("workspace_id")
+  ownerNamespace   String   @map("owner_namespace")
+  workbench        String
+  projectId        String   @map("project_id")
+  analysisId       String?  @map("analysis_id")
+  status           String
+  profileKey       String   @map("profile_key")
+  speed            Float?
+  spokenCharacters Int?     @map("spoken_characters")
+  effectiveMs      Int?     @map("effective_ms")
+  errorCode        String?  @map("error_code")
+  errorMessage     String?  @map("error_message")
+  evidence         Json?
+  createdByUserId  String   @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, taskId, createdAt], map: "jm_pace_measurements_scope_task_idx")
+  @@map("jm_pace_measurements")
   @@schema("business")
 }
 

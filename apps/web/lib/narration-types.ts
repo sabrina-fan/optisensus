@@ -38,6 +38,53 @@ export type JmTaskMedia = JmMedia & {
   sourceLibraryRevision: number
 }
 
+export type JmDurationSource = 'auto' | 'text' | 'benchmark'
+
+export type JmTiming = {
+  source: string
+  total_seconds: number
+  segments: number
+  speech_rate: number
+}
+
+export type JmPaceProfile = {
+  speed: number
+  sample_seconds: number
+  spoken_characters: number
+  source: string
+  note: string
+  analysis_id: string
+  profile_key: string
+}
+
+export type JmPaceAnalysis = {
+  analysis_id: string
+  profile_key: string
+  evidence: Record<string, unknown>
+}
+
+export type JmTaskSegment = Record<string, unknown> & {
+  index?: number
+  text?: string
+  duration?: number
+  speech_rate?: number
+  manual?: boolean
+}
+
+export type JmPaceMeasurement = {
+  id: string
+  taskId: string
+  analysisId: string | null
+  status: 'succeeded' | 'rejected' | 'failed'
+  profileKey: string
+  speed: number | null
+  spokenCharacters: number | null
+  effectiveMs: number | null
+  errorCode: string | null
+  errorMessage: string | null
+  createdAt: string
+}
+
 export type JmTask = {
   id: string
   projectId: string
@@ -48,7 +95,12 @@ export type JmTask = {
   speed: number
   budget: number
   spent: number
-  segments: Record<string, unknown>[]
+  segments: JmTaskSegment[]
+  duration_source: JmDurationSource
+  expected_seconds: number | null
+  timing: JmTiming | null
+  pace_profile: JmPaceProfile | null
+  pace_analysis: JmPaceAnalysis | null
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
@@ -123,5 +175,12 @@ export type NarrationTaskCore = {
   modelParameters: Record<string, unknown>
 }
 
-export type NarrationCreatePayload = NarrationTaskCore & { kind: 'narration' }
-export type NarrationUpdatePayload = NarrationTaskCore & { expectedVersion: number }
+export type NarrationTimingFields = {
+  duration_source?: JmDurationSource
+  expected_seconds?: number | null
+}
+
+export type NarrationCreatePayload = NarrationTaskCore & NarrationTimingFields & { kind: 'narration' }
+export type NarrationUpdatePayload = NarrationTaskCore & NarrationTimingFields & { expectedVersion: number }
+
+export type NarrationSegmentInput = { text: string; duration: number }

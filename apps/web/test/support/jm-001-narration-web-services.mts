@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { isAbsolute, resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
   provisionTestSpace,
@@ -45,11 +45,21 @@ export type NarrationWebServices = NarrationAccounts & {
   assetsBase: string
   simulator: Mp005Simulator
   password: string
+  screenshotDir: string
+  screenshot: (page: Page, name: string) => Promise<void>
   apiOutput: () => string
   close: () => Promise<void>
 }
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/JM-001')
+export type NarrationWebServiceOptions = {
+  screenshotDir?: string
+  label?: string
+  batch?: string
+  email?: string
+  viewerEmail?: string
+}
+
+const defaultScreenshotDir = resolve(root, '.scratch/delivery/evidence/JM-001')
 
 function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
@@ -94,24 +104,29 @@ function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
 
 type Started = { process: RunningProcess; base: string }
 
-async function startApi(space: TestSpace, platformUrl: string, webPort: number): Promise<Started> {
+async function startApi(
+  space: TestSpace,
+  platformUrl: string,
+  webPort: number,
+  label: string,
+): Promise<Started> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
     env: (port) => apiEnv(port, space, platformUrl, webPort),
     health: (port) => `http://127.0.0.1:${port}/health`,
-    label: 'JM-001 业务 API',
+    label: `${label} 业务 API`,
   })
   return { process: started.running, base: `http://127.0.0.1:${started.port}` }
 }
 
-async function startWeb(webPort: number, apiBase: string): Promise<Started> {
+async function startWeb(webPort: number, apiBase: string, label: string): Promise<Started> {
   const running = await startOnPort(webPort, {
     args: [webEntry],
     cwd: webDir,
     env: (port) => webEnv(port, apiBase),
     health: (port) => `http://127.0.0.1:${port}/api/health`,
-    label: 'JM-001 Web',
+    label: `${label} Web`,
   })
   return { process: running, base: `http://127.0.0.1:${webPort}` }
 }
@@ -166,7 +181,11 @@ async function startModelPlatform(): Promise<{
   return { assets, simulator, gateway }
 }
 
-export async function startNarrationWebServices(): Promise<NarrationWebServices> {
+export async function startNarrationWebServices(
+  options: NarrationWebServiceOptions = {},
+): Promise<NarrationWebServices> {
+  const screenshotDir = screenshotDirectory(options.screenshotDir)
+  const label = options.label ?? 'JM-001'
   await mkdir(screenshotDir, { recursive: true })
   const { assets, simulator, gateway } = await startModelPlatform()
   simulator.setCapabilityExtra({
@@ -183,19 +202,25 @@ export async function startNarrationWebServices(): Promise<NarrationWebServices>
       adminUrl: container.adminUrl,
       database: databaseName(),
       passwords,
-      batch: syntheticBatch('jm001web'),
+      batch: syntheticBatch(options.batch ?? 'jm001web'),
     })
     const webPort = await freePort()
-    api = await startApi(space, gateway.url, webPort)
-    web = await startWeb(webPort, api.base)
-    const owner = await prepareNarrationAccounts(api.base, simulator)
+    api = await startApi(space, gateway.url, webPort, label)
+    web = await startWeb(webPort, api.base, label)
+    const owner = await prepareNarrationAccounts(api.base, simulator, options)
     let closed = false
     const apiProcess = api.process
+    const screenshot = async (page: Page, name: string): Promise<void> => {
+      await mkdir(screenshotDir, { recursive: true })
+      await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
+    }
     return {
       apiBase: api.base,
       webBase: web.base,
       assetsBase: assets.url,
       simulator,
+      screenshotDir,
+      screenshot,
       ...owner,
       password: permissionPasswords.changed,
       apiOutput: () => apiProcess.output(),
@@ -203,6 +228,7 @@ export async function startNarrationWebServices(): Promise<NarrationWebServices>
         if (closed) return
         closed = true
         simulator.setCapabilityExtra(undefined)
+        simulator.setAnalysisOutcome(undefined)
         await cleanup({ web, api, gateway, simulator, assets, container })
       },
     }
@@ -212,7 +238,12 @@ export async function startNarrationWebServices(): Promise<NarrationWebServices>
   }
 }
 
+function screenshotDirectory(selected: string | undefined): string {
+  if (selected === undefined) return defaultScreenshotDir
+  return isAbsolute(selected) ? selected : resolve(root, selected)
+}
+
 export async function narrationWebScreenshot(page: Page, name: string): Promise<void> {
-  await mkdir(screenshotDir, { recursive: true })
-  await page.screenshot({ path: resolve(screenshotDir, name), fullPage: true })
+  await mkdir(defaultScreenshotDir, { recursive: true })
+  await page.screenshot({ path: resolve(defaultScreenshotDir, name), fullPage: true })
 }

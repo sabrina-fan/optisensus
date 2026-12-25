@@ -102,7 +102,7 @@ const DRAFT = {
 export async function createDraft(page: Page): Promise<string> {
   await page.getByTestId('narration-task-new').click()
   await expect(page.getByTestId('narration-task-version')).toHaveText('未保存')
-  await expectDraftFields(page, { name: '', script: '', scene: '', speed: '1', budget: '100' })
+  await expectDraftFields(page, { name: '', script: '', scene: '', speed: '6.3', budget: '100' })
   await page.getByTestId('narration-task-name').fill(DRAFT.name)
   await page.getByTestId('narration-task-script').fill(DRAFT.script)
   await page.getByTestId('narration-task-scene').fill(DRAFT.scene)

@@ -32,7 +32,8 @@ function BasicsTopFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
             data-testid="narration-task-speed"
             type="number"
             step="0.1"
-            min="0"
+            min="2"
+            max="9"
             value={form.speed}
             disabled={disabled}
             onChange={(event) => onFieldChange('speed', event.target.value)}

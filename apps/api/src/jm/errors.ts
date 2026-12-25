@@ -35,6 +35,12 @@ export type JmErrorCode =
   | 'JM_TRANSCRIPTION_OPTIONS_INVALID'
   | 'JM_TRANSCRIPTION_EMPTY'
   | 'JM_SCRIPT_INVALID'
+  | 'JM_PLAN_FAILED'
+  | 'JM_SEGMENTS_INVALID'
+  | 'JM_VOICE_REQUIRED'
+  | 'JM_NO_VALID_VOICE'
+  | 'JM_PACE_UNRELIABLE'
+  | 'JM_PACE_MEASURE_FAILED'
   | 'JM_STATE_INCONSISTENT'
 
 export type JmErrorReason = 'identity_tampering' | 'invalid_jm_input' | 'jm_rule' | 'jm_store_conflict'
@@ -76,6 +82,12 @@ const failureStatus: Readonly<Record<JmErrorCode, number>> = {
   JM_TRANSCRIPTION_OPTIONS_INVALID: 400,
   JM_TRANSCRIPTION_EMPTY: 422,
   JM_SCRIPT_INVALID: 400,
+  JM_PLAN_FAILED: 422,
+  JM_SEGMENTS_INVALID: 422,
+  JM_VOICE_REQUIRED: 409,
+  JM_NO_VALID_VOICE: 422,
+  JM_PACE_UNRELIABLE: 422,
+  JM_PACE_MEASURE_FAILED: 502,
   JM_STATE_INCONSISTENT: 409,
 }
 

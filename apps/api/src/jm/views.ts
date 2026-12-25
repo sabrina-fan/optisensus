@@ -4,6 +4,7 @@ import type {
   JmLibraryRecord,
   JmLibraryUploadRecord,
   JmMediaRole,
+  JmPaceMeasurementRecord,
   JmTaskMediaRecord,
   JmTaskRecord,
 } from './types.ts'
@@ -60,6 +61,11 @@ export type JmTaskView = {
   budget: number
   spent: number
   segments: JmTaskRecord['segments']
+  duration_source: JmTaskRecord['durationSource']
+  expected_seconds: JmTaskRecord['expectedSeconds']
+  timing: JmTaskRecord['timing']
+  pace_profile: JmTaskRecord['paceProfile']
+  pace_analysis: JmTaskRecord['paceAnalysis']
   libraryId: string | null
   libraryName: string | null
   materialRevision: string | null
@@ -206,6 +212,11 @@ export function taskView(task: JmTaskRecord, media: readonly JmTaskMediaRecord[]
     budget: task.budget,
     spent: task.spent,
     segments: task.segments,
+    duration_source: task.durationSource,
+    expected_seconds: task.expectedSeconds,
+    timing: task.timing,
+    pace_profile: task.paceProfile,
+    pace_analysis: task.paceAnalysis,
     libraryId: task.libraryId,
     libraryName: task.libraryName,
     materialRevision: task.materialRevision,
@@ -294,5 +305,35 @@ export function readGrantView(
     expiresAt: grant.expiresAt,
     purpose,
     versionId: grant.versionId,
+  }
+}
+
+export type JmPaceMeasurementView = {
+  id: string
+  taskId: string
+  analysisId: string | null
+  status: JmPaceMeasurementRecord['status']
+  profileKey: string
+  speed: number | null
+  spokenCharacters: number | null
+  effectiveMs: number | null
+  errorCode: string | null
+  errorMessage: string | null
+  createdAt: string
+}
+
+export function paceMeasurementView(record: JmPaceMeasurementRecord): JmPaceMeasurementView {
+  return {
+    id: record.id,
+    taskId: record.taskId,
+    analysisId: record.analysisId,
+    status: record.status,
+    profileKey: record.profileKey,
+    speed: record.speed,
+    spokenCharacters: record.spokenCharacters,
+    effectiveMs: record.effectiveMs,
+    errorCode: record.errorCode,
+    errorMessage: record.errorMessage,
+    createdAt: record.createdAt,
   }
 }

@@ -15,12 +15,16 @@ import { evaluateAuthorization } from './policy.js'
 import { isTaskLocked } from './segments.js'
 import {
   taskMediaHolderId,
+  type JmDurationSource,
   type JmJsonObject,
   type JmLibraryRecord,
+  type JmPaceAnalysis,
+  type JmPaceProfile,
   type JmPurpose,
   type JmSegment,
   type JmTaskMediaRecord,
   type JmTaskRecord,
+  type JmTiming,
 } from './types.js'
 import { taskSummaryView, type JmTaskSummaryView } from './views.js'
 
@@ -40,6 +44,11 @@ export type CreateTaskOpInput = {
   budget: number
   spent: number
   segments: JmSegment[]
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+  timing?: JmTiming | null
+  paceProfile?: JmPaceProfile | null
+  paceAnalysis?: JmPaceAnalysis | null
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -52,6 +61,12 @@ export type UpdateTaskOpInput = {
   scene: string
   speed: number
   budget: number
+  segments?: JmSegment[]
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+  timing?: JmTiming | null
+  paceProfile?: JmPaceProfile | null
+  paceAnalysis?: JmPaceAnalysis | null
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -75,6 +90,11 @@ export async function createTaskRecord(
     budget: input.budget,
     spent: input.spent,
     segments: input.segments,
+    durationSource: input.durationSource ?? 'auto',
+    expectedSeconds: input.expectedSeconds ?? null,
+    timing: input.timing ?? null,
+    paceProfile: input.paceProfile ?? null,
+    paceAnalysis: input.paceAnalysis ?? null,
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,
@@ -113,6 +133,12 @@ export async function updateTaskRecord(
     scene: input.scene,
     speed: input.speed,
     budget: input.budget,
+    ...(input.segments === undefined ? {} : { segments: input.segments }),
+    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
+    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
+    ...(input.timing === undefined ? {} : { timing: input.timing }),
+    ...(input.paceProfile === undefined ? {} : { paceProfile: input.paceProfile }),
+    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: input.paceAnalysis }),
     modelProfileKey: input.modelProfileKey,
     modelConfigVersion: input.modelConfigVersion,
     modelParameters: input.modelParameters,

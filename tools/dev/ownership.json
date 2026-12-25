@@ -591,6 +591,13 @@
     {
       "owner": "platform/jm",
       "schema": "business",
+      "table": "jm_pace_measurements",
+      "model": "jmPaceMeasurement",
+      "role": "jm_app"
+    },
+    {
+      "owner": "platform/jm",
+      "schema": "business",
       "table": "jm_hold_outbox",
       "model": "jmHoldOutbox",
       "role": "jm_app"

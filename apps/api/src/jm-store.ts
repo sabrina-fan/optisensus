@@ -11,7 +11,7 @@ export async function connectJmStore(jmUrl: string): Promise<JmStore> {
   const dbNull = await businessDbNull()
   return {
     ...libraryStoreOperations(jmClient),
-    ...taskStoreOperations(jmClient),
+    ...taskStoreOperations(jmClient, dbNull),
     ...transcriptionStoreOperations(jmClient, dbNull),
     async disconnect() {
       await jmClient.$disconnect().catch(() => undefined)

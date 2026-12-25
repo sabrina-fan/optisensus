@@ -1,0 +1,87 @@
+import { asRecord, type JsonRecord } from './identity-client.ts'
+import {
+  isFiniteNumber,
+  isNonEmptyText,
+  isNonNegativeInt,
+  isNonNegativeNumber,
+  isPositiveInt,
+  parseOptionalText,
+  parseOptionalVersion,
+} from './narration-parse-primitives.ts'
+import type { JmTaskSummary } from './narration-types.ts'
+
+function isTaskSummaryIdentity(record: JsonRecord): boolean {
+  return (
+    isNonEmptyText(record.id, 128) &&
+    isNonEmptyText(record.projectId, 128) &&
+    isNonEmptyText(record.name, 80) &&
+    isNonEmptyText(record.kind, 64) &&
+    isNonNegativeInt(record.scriptLength) &&
+    isNonNegativeInt(record.sceneLength)
+  )
+}
+
+function isTaskSummaryNumbers(record: JsonRecord): boolean {
+  return (
+    isFiniteNumber(record.speed) &&
+    isNonNegativeNumber(record.budget) &&
+    isNonNegativeNumber(record.spent) &&
+    isPositiveInt(record.version)
+  )
+}
+
+function isTaskSummaryMedia(record: JsonRecord, media: JsonRecord): boolean {
+  return (
+    typeof media.person === 'boolean' &&
+    typeof media.voice === 'boolean' &&
+    isNonEmptyText(record.createdAt, 64) &&
+    isNonEmptyText(record.updatedAt, 64)
+  )
+}
+
+function parseTaskSummaryOptional(record: JsonRecord) {
+  const libraryId = parseOptionalText(record.libraryId, 128)
+  const libraryName = parseOptionalText(record.libraryName, 200)
+  const modelProfileKey = parseOptionalText(record.modelProfileKey, 128)
+  const modelConfigVersion = parseOptionalVersion(record.modelConfigVersion)
+  if (
+    libraryId === undefined ||
+    libraryName === undefined ||
+    modelProfileKey === undefined ||
+    modelConfigVersion === undefined
+  ) {
+    return undefined
+  }
+  return { libraryId, libraryName, modelProfileKey, modelConfigVersion }
+}
+
+export function parseTaskSummary(value: unknown): JmTaskSummary | undefined {
+  const record = asRecord(value)
+  if (!record) return undefined
+  const mediaRecord = asRecord(record.media)
+  const optional = parseTaskSummaryOptional(record)
+  if (!mediaRecord || !optional) return undefined
+  if (
+    !isTaskSummaryIdentity(record) ||
+    !isTaskSummaryNumbers(record) ||
+    !isTaskSummaryMedia(record, mediaRecord)
+  ) {
+    return undefined
+  }
+  return {
+    id: record.id as string,
+    projectId: record.projectId as string,
+    name: record.name as string,
+    kind: record.kind as string,
+    scriptLength: record.scriptLength as number,
+    sceneLength: record.sceneLength as number,
+    speed: record.speed as number,
+    budget: record.budget as number,
+    spent: record.spent as number,
+    version: record.version as number,
+    ...optional,
+    media: { person: mediaRecord.person as boolean, voice: mediaRecord.voice as boolean },
+    createdAt: record.createdAt as string,
+    updatedAt: record.updatedAt as string,
+  }
+}

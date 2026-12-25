@@ -14,6 +14,7 @@ import type {
   JmTask,
   JmTaskSummary,
   NarrationCreatePayload,
+  NarrationSegmentInput,
   NarrationUpdatePayload,
 } from './narration-types.ts'
 
@@ -31,6 +32,15 @@ class NarrationClientError extends Error {
 
 type Parser<T> = (payload: unknown) => T | undefined
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
+const PACE_CALIBRATION_TIMEOUT_MS = 30_000
+
+export function narrationRequestTimeoutMs(path: string): number {
+  return /\/jm\/tasks\/[^/]+\/calibrate$/u.test(path)
+    ? PACE_CALIBRATION_TIMEOUT_MS
+    : DEFAULT_REQUEST_TIMEOUT_MS
+}
+
 function narrationWorkspacePath(workspaceId: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/jm`
 }
@@ -47,7 +57,7 @@ function narrationTasksPath(workspaceId: string, projectId: string): string {
   return `${narrationWorkspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/jm/tasks`
 }
 
-function requestInit(method: string, body?: unknown): RequestInit {
+function requestInit(method: string, body: unknown, timeoutMs: number): RequestInit {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   return {
@@ -56,7 +66,7 @@ function requestInit(method: string, body?: unknown): RequestInit {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   }
 }
 
@@ -67,7 +77,7 @@ async function send(
 ): Promise<{ status: number; payload: JsonRecord | undefined }> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body))
+    response = await fetch(path, requestInit(method, body, narrationRequestTimeoutMs(path)))
   } catch {
     throw new NarrationClientError('NARRATION_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
   }
@@ -200,5 +210,51 @@ export function generateNarrationTask(
     { expectedVersion },
     parseGenerateEnvelope,
     '发起生成响应异常',
+  )
+}
+
+export function planNarrationTask(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  expectedVersion: number,
+): Promise<JmTask> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/plan`,
+    'POST',
+    { expectedVersion },
+    parseTaskEnvelope,
+    '均衡分段响应异常',
+  )
+}
+
+export function saveNarrationSegments(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  expectedVersion: number,
+  segments: readonly NarrationSegmentInput[],
+): Promise<JmTask> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/segments`,
+    'PUT',
+    { expectedVersion, segments },
+    parseTaskEnvelope,
+    '保存分段响应异常',
+  )
+}
+
+export function calibrateNarrationPace(
+  workspaceId: string,
+  projectId: string,
+  taskId: string,
+  expectedVersion: number,
+): Promise<JmTask> {
+  return request(
+    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/calibrate`,
+    'POST',
+    { expectedVersion },
+    parseTaskEnvelope,
+    '语速校准响应异常',
   )
 }

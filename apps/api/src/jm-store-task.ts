@@ -1,16 +1,23 @@
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
-import { toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
+import { toJmPaceMeasurementRecord, toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
 import { insertReleaseOutbox } from './jm-store-outbox.js'
 import type {
   JmApplyLibraryMediaInput,
   JmApplyLibraryTaskInput,
+  JmCalibrateTaskStoreInput,
+  JmCreatePaceMeasurementStoreInput,
   JmCreateTaskStoreInput,
   JmProjectScope,
   JmUpdateTaskStoreInput,
 } from './jm-store-types.js'
-import { taskMediaHolderId, type JmTaskMediaRecord, type JmTaskRecord } from './jm/types.js'
+import {
+  taskMediaHolderId,
+  type JmPaceMeasurementRecord,
+  type JmTaskMediaRecord,
+  type JmTaskRecord,
+} from './jm/types.js'
 
 type Row = Record<string, unknown>
 
@@ -133,7 +140,89 @@ async function applyLibraryTransaction(
   }
 }
 
-function taskCreateOperations(client: ConnectedBusinessClient) {
+function jsonOrNull(value: unknown, dbNull: object): unknown {
+  return value === null ? dbNull : value
+}
+
+function taskTimingData(input: JmCreateTaskStoreInput, dbNull: object): Row {
+  return {
+    durationSource: input.durationSource,
+    expectedSeconds: input.expectedSeconds,
+    timing: jsonOrNull(input.timing, dbNull),
+    paceProfile: jsonOrNull(input.paceProfile, dbNull),
+    paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull),
+  }
+}
+
+function taskUpdateData(input: JmUpdateTaskStoreInput, dbNull: object): Row {
+  return {
+    name: input.name,
+    script: input.script,
+    scene: input.scene,
+    speed: input.speed,
+    budget: input.budget,
+    ...(input.segments === undefined ? {} : { segments: [...input.segments] }),
+    ...(input.durationSource === undefined ? {} : { durationSource: input.durationSource }),
+    ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
+    ...(input.timing === undefined ? {} : { timing: jsonOrNull(input.timing, dbNull) }),
+    ...(input.paceProfile === undefined ? {} : { paceProfile: jsonOrNull(input.paceProfile, dbNull) }),
+    ...(input.paceAnalysis === undefined ? {} : { paceAnalysis: jsonOrNull(input.paceAnalysis, dbNull) }),
+    modelProfileKey: input.modelProfileKey,
+    modelConfigVersion: input.modelConfigVersion,
+    modelParameters: input.modelParameters,
+    version: { increment: 1 },
+    updatedAt: input.now,
+  }
+}
+
+function calibratedMeasurementData(input: JmCalibrateTaskStoreInput['measurement'], dbNull: object): Row {
+  return {
+    id: input.id,
+    analysisId: input.analysisId,
+    status: 'succeeded',
+    profileKey: input.profileKey,
+    speed: input.speed,
+    spokenCharacters: input.spokenCharacters,
+    effectiveMs: input.effectiveMs,
+    errorCode: null,
+    errorMessage: null,
+    evidence: jsonOrNull(input.evidence, dbNull),
+    createdByUserId: input.createdByUserId,
+    createdAt: input.now,
+  }
+}
+
+async function applyPaceCalibrationTransaction(
+  transaction: BusinessModels,
+  input: JmCalibrateTaskStoreInput,
+  dbNull: object,
+): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }> {
+  const updated = await transaction.jmTask.updateMany({
+    where: {
+      id: input.update.taskId,
+      ...input.update.scope,
+      version: input.update.expectedVersion,
+    },
+    data: taskUpdateData(input.update, dbNull),
+  })
+  if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
+  const measurementRow = await transaction.jmPaceMeasurement.create({
+    data: {
+      ...calibratedMeasurementData(input.measurement, dbNull),
+      taskId: input.update.taskId,
+      ...input.update.scope,
+    },
+  })
+  const taskRow = await transaction.jmTask.findFirst({
+    where: { id: input.update.taskId, ...input.update.scope },
+  })
+  return {
+    task: toJmTaskRecord(requiredRow(taskRow)),
+    measurement: toJmPaceMeasurementRecord(measurementRow),
+  }
+}
+
+function taskCreateOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     async createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord> {
       const created = await client.jmTask.create({
@@ -148,6 +237,7 @@ function taskCreateOperations(client: ConnectedBusinessClient) {
           budget: input.budget,
           spent: input.spent,
           segments: [...input.segments],
+          ...taskTimingData(input, dbNull),
           libraryId: null,
           libraryName: null,
           materialRevision: null,
@@ -190,23 +280,12 @@ function taskCreateOperations(client: ConnectedBusinessClient) {
   }
 }
 
-function taskEditOperations(client: ConnectedBusinessClient) {
+function taskEditOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     async updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord> {
       const updated = await client.jmTask.updateMany({
         where: { id: input.taskId, ...input.scope, version: input.expectedVersion },
-        data: {
-          name: input.name,
-          script: input.script,
-          scene: input.scene,
-          speed: input.speed,
-          budget: input.budget,
-          modelProfileKey: input.modelProfileKey,
-          modelConfigVersion: input.modelConfigVersion,
-          modelParameters: input.modelParameters,
-          version: { increment: 1 },
-          updatedAt: input.now,
-        },
+        data: taskUpdateData(input, dbNull),
       })
       if (updated.count !== 1) {
         const existing = await client.jmTask.findFirst({
@@ -217,6 +296,35 @@ function taskEditOperations(client: ConnectedBusinessClient) {
       }
       const row = await client.jmTask.findFirst({ where: { id: input.taskId, ...input.scope } })
       return toJmTaskRecord(requiredRow(row))
+    },
+    async createPaceMeasurement(input: JmCreatePaceMeasurementStoreInput): Promise<JmPaceMeasurementRecord> {
+      const row = await client.jmPaceMeasurement.create({
+        data: {
+          id: input.id,
+          taskId: input.taskId,
+          ...input.scope,
+          analysisId: input.analysisId,
+          status: input.status,
+          profileKey: input.profileKey,
+          speed: input.speed,
+          spokenCharacters: input.spokenCharacters,
+          effectiveMs: input.effectiveMs,
+          errorCode: input.errorCode,
+          errorMessage: input.errorMessage,
+          evidence: jsonOrNull(input.evidence, dbNull),
+          createdByUserId: input.createdByUserId,
+          createdAt: input.now,
+        },
+      })
+      return toJmPaceMeasurementRecord(row)
+    },
+    async paceMeasurementsFor(taskId: string, scope: JmProjectScope): Promise<JmPaceMeasurementRecord[]> {
+      const rows = await client.jmPaceMeasurement.findMany({
+        where: { taskId, ...scope },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 20,
+      })
+      return rows.map(toJmPaceMeasurementRecord)
     },
     async applyLibraryToTask(
       input: JmApplyLibraryTaskInput,
@@ -231,6 +339,20 @@ function taskEditOperations(client: ConnectedBusinessClient) {
   }
 }
 
-export function taskStoreOperations(client: ConnectedBusinessClient) {
-  return { ...taskCreateOperations(client), ...taskEditOperations(client) }
+function paceEditOperations(client: ConnectedBusinessClient, dbNull: object) {
+  return {
+    async applyPaceCalibration(
+      input: JmCalibrateTaskStoreInput,
+    ): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }> {
+      return client.$transaction((transaction) => applyPaceCalibrationTransaction(transaction, input, dbNull))
+    },
+  }
+}
+
+export function taskStoreOperations(client: ConnectedBusinessClient, dbNull: object) {
+  return {
+    ...taskCreateOperations(client, dbNull),
+    ...taskEditOperations(client, dbNull),
+    ...paceEditOperations(client, dbNull),
+  }
 }

@@ -223,8 +223,9 @@ async function createLibrary(
 export async function prepareNarrationAccounts(
   apiBase: string,
   simulator: Mp005Simulator,
+  options: { email?: string; viewerEmail?: string } = {},
 ): Promise<NarrationAccounts> {
-  const email = 'web-jm-001-owner@example.test'
+  const email = options.email ?? 'web-jm-001-owner@example.test'
   const account = await createSessionAccount(apiBase, email, 'JM-001 所有者')
   const workspaceId = await createWorkspace(apiBase, email, 'JM-001 口播空间')
   const namespace = await grantEntitlement(apiBase, account.cookie, workspaceId, 'jm')
@@ -253,7 +254,7 @@ export async function prepareNarrationAccounts(
     name: expiredLibraryName,
     validUntil: '2020-01-01T00:00:00.000Z',
   })
-  const viewerEmail = 'web-jm-001-viewer@example.test'
+  const viewerEmail = options.viewerEmail ?? 'web-jm-001-viewer@example.test'
   const viewer = await createSessionAccount(apiBase, viewerEmail, 'JM-001 只读成员')
   const invitationId = await inviteMember(apiBase, account.cookie, workspaceId, viewerEmail, 'viewer')
   await acceptInvitation(apiBase, viewer.cookie, invitationId)

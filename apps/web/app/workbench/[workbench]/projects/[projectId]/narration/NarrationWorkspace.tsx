@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { NarrationEditor } from './NarrationEditor.tsx'
 import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
@@ -8,6 +9,9 @@ import { NarrationTaskList } from './NarrationTaskList.tsx'
 import styles from './narration.module.css'
 import { useNarrationData } from './use-narration-data.ts'
 import { useNarrationEditor } from './use-narration-editor.ts'
+
+type NarrationDataState = ReturnType<typeof useNarrationData>
+type EditorState = ReturnType<typeof useNarrationEditor>
 
 function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
   if (!notice) return null
@@ -35,6 +39,48 @@ function WorkspaceStatus({ loading, error }: { loading: boolean; error: string |
     <p className={styles.noticeError} data-testid="narration-load-error">
       {error}
     </p>
+  )
+}
+
+function NarrationEditorPanel({
+  workspaceId,
+  projectId,
+  models,
+  libraries,
+  canWrite,
+  editor,
+}: {
+  workspaceId: string
+  projectId: string
+  models: readonly ModelCapability[]
+  libraries: NarrationDataState['libraries']
+  canWrite: boolean
+  editor: EditorState
+}) {
+  return (
+    <NarrationEditor
+      workspaceId={workspaceId}
+      projectId={projectId}
+      models={models}
+      libraries={libraries}
+      form={editor.form}
+      currentTask={editor.currentTask}
+      segmentDrafts={editor.segmentDrafts}
+      busy={editor.busy}
+      formError={editor.formError}
+      canWrite={canWrite}
+      onFieldChange={editor.setField}
+      onModelChange={editor.setModel}
+      onParameterChange={editor.setParameter}
+      onSegmentFieldChange={editor.setSegmentField}
+      onSave={editor.save}
+      onApplyLibrary={editor.applyLibrary}
+      onGenerate={editor.generate}
+      onTranscriptionSucceeded={editor.syncTaskAfterTranscription}
+      onPlan={editor.plan}
+      onCalibrate={editor.calibrate}
+      onSaveSegments={editor.saveSegments}
+    />
   )
 }
 
@@ -72,23 +118,13 @@ export function NarrationWorkspace({
           onNew={editor.startNew}
           onOpen={editor.openTask}
         />
-        <NarrationEditor
+        <NarrationEditorPanel
           workspaceId={workspaceId}
           projectId={projectId}
           models={models}
           libraries={data.libraries}
-          form={editor.form}
-          currentTask={editor.currentTask}
-          busy={editor.busy}
-          formError={editor.formError}
           canWrite={canWrite}
-          onFieldChange={editor.setField}
-          onModelChange={editor.setModel}
-          onParameterChange={editor.setParameter}
-          onSave={editor.save}
-          onApplyLibrary={editor.applyLibrary}
-          onGenerate={editor.generate}
-          onTranscriptionSucceeded={editor.syncTaskAfterTranscription}
+          editor={editor}
         />
       </div>
     </div>

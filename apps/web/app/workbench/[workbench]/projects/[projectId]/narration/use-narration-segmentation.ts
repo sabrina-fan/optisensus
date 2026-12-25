@@ -1,0 +1,125 @@
+'use client'
+
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import {
+  calibrateNarrationPace,
+  errorMessageOf,
+  planNarrationTask,
+  saveNarrationSegments,
+} from '../../../../../../lib/narration-client.ts'
+import { formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
+import type { JmTask, NarrationNotice, NarrationSegmentInput } from '../../../../../../lib/narration-types.ts'
+
+export type SegmentDraft = { text: string; duration: string }
+
+export type SegmentationOptions = {
+  workspaceId: string
+  projectId: string
+  models: readonly ModelCapability[]
+  canWrite: boolean
+  currentTask: JmTask | null
+  setBusy: (busy: boolean) => void
+  setNotice: (notice: NarrationNotice | null) => void
+  setForm: Dispatch<SetStateAction<NarrationForm>>
+  setCurrentTask: (task: JmTask | null) => void
+  reloadTasks: () => Promise<void>
+}
+
+export type NarrationSegmentationState = {
+  segmentDrafts: SegmentDraft[]
+  setSegmentField: (index: number, field: keyof SegmentDraft, value: string) => void
+  plan: () => void
+  calibrate: () => void
+  saveSegments: () => void
+}
+
+function draftsFromTask(task: JmTask | null): SegmentDraft[] {
+  if (!task) return []
+  return task.segments.map((segment) => ({
+    text: typeof segment.text === 'string' ? segment.text : '',
+    duration: typeof segment.duration === 'number' ? String(segment.duration) : '',
+  }))
+}
+
+function segmentInputsOf(drafts: readonly SegmentDraft[]): NarrationSegmentInput[] {
+  return drafts.map((row) => {
+    const trimmed = row.duration.trim()
+    return { text: row.text, duration: trimmed.length === 0 ? 0 : Number(trimmed) }
+  })
+}
+
+async function applyTask(options: SegmentationOptions, task: JmTask, successText: string): Promise<void> {
+  options.setCurrentTask(task)
+  options.setForm(formFromTask(task, options.models))
+  await options.reloadTasks().catch(() => undefined)
+  options.setNotice({ tone: 'ok', text: `${successText}（v${task.version}）` })
+}
+
+async function runAction(
+  options: SegmentationOptions,
+  action: (task: JmTask) => Promise<JmTask>,
+  successText: string,
+): Promise<void> {
+  const task = options.currentTask
+  if (!options.canWrite || !task) return
+  options.setNotice(null)
+  options.setBusy(true)
+  try {
+    await applyTask(options, await action(task), successText)
+  } catch (error) {
+    options.setNotice({ tone: 'error', text: errorMessageOf(error) })
+  } finally {
+    options.setBusy(false)
+  }
+}
+
+export function useNarrationSegmentation(options: SegmentationOptions): NarrationSegmentationState {
+  const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>(() =>
+    draftsFromTask(options.currentTask),
+  )
+  const task = options.currentTask
+  useEffect(() => {
+    setSegmentDrafts(draftsFromTask(task))
+  }, [task])
+
+  function setSegmentField(index: number, field: keyof SegmentDraft, value: string): void {
+    setSegmentDrafts((previous) =>
+      previous.map((row, position) => (position === index ? { ...row, [field]: value } : row)),
+    )
+  }
+
+  return {
+    segmentDrafts,
+    setSegmentField,
+    plan: () => {
+      void runAction(
+        options,
+        (current) => planNarrationTask(options.workspaceId, options.projectId, current.id, current.version),
+        '已按目标时长完成均衡分段',
+      )
+    },
+    calibrate: () => {
+      void runAction(
+        options,
+        (current) =>
+          calibrateNarrationPace(options.workspaceId, options.projectId, current.id, current.version),
+        '参考语速已校准并应用',
+      )
+    },
+    saveSegments: () => {
+      void runAction(
+        options,
+        (current) =>
+          saveNarrationSegments(
+            options.workspaceId,
+            options.projectId,
+            current.id,
+            current.version,
+            segmentInputsOf(segmentDrafts),
+          ),
+        '分段已保存',
+      )
+    },
+  }
+}

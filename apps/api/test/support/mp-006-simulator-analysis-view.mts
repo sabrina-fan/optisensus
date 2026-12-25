@@ -2,18 +2,23 @@ import type { SimAnalysisRecord } from './mp-006-simulator-types.mts'
 import { reviewAnalysisEvidence, speechAnalysisEvidence } from './mp-006-analysis-fixtures.mts'
 import { normalizedAudio } from './mp-006-simulator-view.mts'
 
-function simulatedEvidence(record: SimAnalysisRecord): Record<string, unknown> {
+function simulatedEvidence(
+  record: SimAnalysisRecord,
+  outcome?: 'speech' | 'review',
+): Record<string, unknown> {
   const options = {
     silence: record.analysisOptions.silence,
     voice: record.analysisOptions.voice,
     normalized: record.normalization,
   }
-  return record.profileKey.includes('review')
-    ? reviewAnalysisEvidence(options)
-    : speechAnalysisEvidence(options)
+  const review = outcome === 'review' || (outcome === undefined && record.profileKey.includes('review'))
+  return review ? reviewAnalysisEvidence(options) : speechAnalysisEvidence(options)
 }
 
-export function analysisView(record: SimAnalysisRecord): Record<string, unknown> {
+export function analysisView(
+  record: SimAnalysisRecord,
+  outcome?: 'speech' | 'review',
+): Record<string, unknown> {
   const succeeded = record.status === 'succeeded'
   const cancelled = record.status === 'cancelled'
   return {
@@ -37,7 +42,7 @@ export function analysisView(record: SimAnalysisRecord): Record<string, unknown>
     normalizedAudio: succeeded ? normalizedAudio(record, 96000) : null,
     normalizationExecutionId: cancelled ? null : 'run_sim_0001',
     modelInvocationId: succeeded ? 'inv_sim_0001' : null,
-    analysis: succeeded ? simulatedEvidence(record) : null,
+    analysis: succeeded ? simulatedEvidence(record, outcome) : null,
     error: record.error,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

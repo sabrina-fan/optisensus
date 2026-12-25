@@ -7,11 +7,16 @@ import type {
   JmLibrarySettingRecord,
   JmLibraryUploadRecord,
   JmMediaRole,
+  JmPaceAnalysis,
+  JmPaceMeasurementRecord,
+  JmPaceMeasurementStatus,
+  JmPaceProfile,
   JmPurpose,
   JmSegment,
   JmTaskBenchmarkRecord,
   JmTaskMediaRecord,
   JmTaskRecord,
+  JmTiming,
   JmTranscriptionErrorRecord,
   JmTranscriptionProgressRecord,
   JmTranscriptionRecord,
@@ -20,6 +25,7 @@ import type {
   JmPunctuationChangeRecord,
   JmTranscriptionTimelineSummaryRecord,
   JmTranscribeModel,
+  JmDurationSource,
   JmWorkbench,
 } from './jm/types.js'
 
@@ -107,6 +113,11 @@ export type JmCreateTaskStoreInput = {
   budget: number
   spent: number
   segments: readonly JmSegment[]
+  durationSource: JmDurationSource
+  expectedSeconds: number | null
+  timing: JmTiming | null
+  paceProfile: JmPaceProfile | null
+  paceAnalysis: JmPaceAnalysis | null
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -123,6 +134,12 @@ export type JmUpdateTaskStoreInput = {
   scene: string
   speed: number
   budget: number
+  segments?: readonly JmSegment[]
+  durationSource?: JmDurationSource
+  expectedSeconds?: number | null
+  timing?: JmTiming | null
+  paceProfile?: JmPaceProfile | null
+  paceAnalysis?: JmPaceAnalysis | null
   modelProfileKey: string | null
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
@@ -192,6 +209,38 @@ export type JmCompleteTranscriptionStoreInput = {
   now: Date
 }
 
+export type JmCreatePaceMeasurementStoreInput = {
+  id: string
+  taskId: string
+  scope: JmProjectScope
+  analysisId: string | null
+  status: JmPaceMeasurementStatus
+  profileKey: string
+  speed: number | null
+  spokenCharacters: number | null
+  effectiveMs: number | null
+  errorCode: string | null
+  errorMessage: string | null
+  evidence: JmJsonObject | null
+  createdByUserId: string
+  now: Date
+}
+
+export type JmCalibrateTaskStoreInput = {
+  update: JmUpdateTaskStoreInput
+  measurement: {
+    id: string
+    analysisId: string
+    profileKey: string
+    speed: number
+    spokenCharacters: number | null
+    effectiveMs: number | null
+    evidence: JmJsonObject | null
+    createdByUserId: string
+    now: Date
+  }
+}
+
 export type JmStore = {
   createLibrary(input: JmCreateLibraryStoreInput): Promise<JmLibraryRecord>
   libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null>
@@ -215,6 +264,11 @@ export type JmStore = {
   taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   taskMediaForProject(scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
   updateTask(input: JmUpdateTaskStoreInput): Promise<JmTaskRecord>
+  applyPaceCalibration(
+    input: JmCalibrateTaskStoreInput,
+  ): Promise<{ task: JmTaskRecord; measurement: JmPaceMeasurementRecord }>
+  createPaceMeasurement(input: JmCreatePaceMeasurementStoreInput): Promise<JmPaceMeasurementRecord>
+  paceMeasurementsFor(taskId: string, scope: JmProjectScope): Promise<JmPaceMeasurementRecord[]>
   applyLibraryToTask(
     input: JmApplyLibraryTaskInput,
   ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }>
