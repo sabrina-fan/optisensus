@@ -1,0 +1,265 @@
+'use client'
+
+import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
+import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import type { AssistantGrant, AssistantRunResponse, AssistantToolResult } from './assistant-types.ts'
+import { useRunPanelState } from './use-run-panel.ts'
+import styles from './AssistantLab.module.css'
+
+type Props = {
+  workspaceId: string
+  canvas: CanvasProject | null
+  grants: readonly AssistantGrant[]
+  canWrite: boolean
+  onMutated: () => void
+}
+
+function formatUsage(usage: unknown): string {
+  if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) return '—'
+  const total = (usage as Record<string, unknown>).totalTokens
+  return typeof total === 'number' ? `${total} tokens` : '—'
+}
+
+function ToolResults({ results }: { results: readonly AssistantToolResult[] }) {
+  if (results.length === 0) {
+    return (
+      <p className={styles.muted} data-testid="tool-results-empty">
+        本次调用未执行画布工具。
+      </p>
+    )
+  }
+  return (
+    <ul className={styles.list} data-testid="tool-results">
+      {results.map((result, index) => (
+        <li key={result.callId} data-testid={`tool-result-${index}`} data-tool={result.name}>
+          <span className={styles.mono}>{result.name}</span>（{result.kind === 'read' ? '读取' : '写入提案'}）
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function RunResult({ result }: { result: AssistantRunResponse }) {
+  const { invocation } = result
+  return (
+    <div data-testid="run-result">
+      <div className={styles.card}>
+        <div className={styles.row}>
+          <span className={styles.badge} data-outcome="ok">
+            模型回复
+          </span>
+          <strong data-testid="run-reply">{result.reply}</strong>
+        </div>
+        <div className={styles.muted} data-testid="run-invocation">
+          {invocation.profileKey} · {invocation.provider} / {invocation.modelId} · {invocation.status} ·{' '}
+          {formatUsage(invocation.usage)}
+        </div>
+        <ToolResults results={result.toolResults} />
+        {result.change ? (
+          <p className={styles.muted} data-testid="run-change" data-change-id={result.change.id}>
+            已保存待确认变更 <span className={styles.mono}>{result.change.id}</span>：{result.change.summary}
+            （未自动应用，画布仍为 v{result.canvasVersion}）
+          </p>
+        ) : (
+          <p className={styles.muted} data-testid="run-no-change">
+            本次调用未生成画布变更。
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ProfileField(props: {
+  capabilities: readonly ModelCapability[]
+  profileKey: string
+  running: boolean
+  onProfileChange: (value: string) => void
+}) {
+  return (
+    <label className={styles.field} htmlFor="assistant-profile">
+      模型配置
+      <select
+        id="assistant-profile"
+        className={styles.select}
+        data-testid="model-profile-select"
+        value={props.profileKey}
+        onChange={(event) => props.onProfileChange(event.target.value)}
+        disabled={props.running || props.capabilities.length === 0}
+      >
+        {props.capabilities.length === 0 ? <option value="">暂无可用文本模型</option> : null}
+        {props.capabilities.map((item) => (
+          <option key={item.profileKey} value={item.profileKey}>
+            {item.profileKey} · {item.modelId}（{item.provider}）
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function GrantField(props: {
+  activeGrants: readonly AssistantGrant[]
+  selectedGrantId: string
+  running: boolean
+  onGrantChange: (value: string) => void
+}) {
+  return (
+    <label className={styles.field} htmlFor="assistant-grant">
+      授权
+      <select
+        id="assistant-grant"
+        className={styles.select}
+        data-testid="grant-select"
+        value={props.selectedGrantId}
+        onChange={(event) => props.onGrantChange(event.target.value)}
+        disabled={props.running}
+      >
+        <option value="">不使用授权（普通对话）</option>
+        {props.activeGrants.map((grant) => (
+          <option key={grant.id} value={grant.id}>
+            {grant.id}（{grant.revision}）
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function MessageField(props: { message: string; onMessageChange: (value: string) => void }) {
+  return (
+    <>
+      <label className={styles.muted} htmlFor="assistant-message">
+        助手消息
+      </label>
+      <textarea
+        id="assistant-message"
+        className={styles.textarea}
+        data-testid="assistant-message"
+        value={props.message}
+        maxLength={4000}
+        onChange={(event) => props.onMessageChange(event.target.value)}
+      />
+    </>
+  )
+}
+
+function RunControls(props: {
+  disabled: boolean
+  running: boolean
+  profileKey: string
+  message: string
+  onRun: () => void
+}) {
+  const disabled = props.disabled || props.running || !props.profileKey || props.message.trim().length === 0
+  return (
+    <div className={styles.row}>
+      <button
+        type="button"
+        className={styles.primaryButton}
+        data-testid="assistant-run"
+        disabled={disabled}
+        onClick={props.onRun}
+      >
+        {props.running ? '调用中…' : '运行画布助手'}
+      </button>
+      <span className={styles.muted}>经中台统一模型网关调用；未连接授权时仅返回普通对话。</span>
+    </div>
+  )
+}
+
+function RunForm(props: {
+  capabilities: readonly ModelCapability[]
+  profileKey: string
+  message: string
+  activeGrants: readonly AssistantGrant[]
+  selectedGrantId: string
+  running: boolean
+  disabled: boolean
+  onProfileChange: (value: string) => void
+  onMessageChange: (value: string) => void
+  onGrantChange: (value: string) => void
+  onRun: () => void
+}) {
+  const selected = props.capabilities.find((item) => item.profileKey === props.profileKey)
+  return (
+    <div data-testid="run-form">
+      <div className={styles.row}>
+        <ProfileField
+          capabilities={props.capabilities}
+          profileKey={props.profileKey}
+          running={props.running}
+          onProfileChange={props.onProfileChange}
+        />
+        <GrantField
+          activeGrants={props.activeGrants}
+          selectedGrantId={props.selectedGrantId}
+          running={props.running}
+          onGrantChange={props.onGrantChange}
+        />
+      </div>
+      {selected ? (
+        <p className={styles.muted} data-testid="model-capability-meta">
+          网关动态模型：{selected.provider} / {selected.modelId} · 配置版本 {selected.configVersion}
+        </p>
+      ) : (
+        <p className={styles.hint} data-testid="model-empty">
+          当前工作空间没有已发布且可用的 text.generate 模型配置，请先在模型设置发布或等待管理员配置。
+        </p>
+      )}
+      <MessageField message={props.message} onMessageChange={props.onMessageChange} />
+      <RunControls
+        disabled={props.disabled}
+        running={props.running}
+        profileKey={props.profileKey}
+        message={props.message}
+        onRun={props.onRun}
+      />
+    </div>
+  )
+}
+
+export function RunPanel(props: Props) {
+  const { canvas, canWrite } = props
+  const state = useRunPanelState({
+    workspaceId: props.workspaceId,
+    canvasId: canvas?.id ?? '',
+    grants: props.grants,
+    onMutated: props.onMutated,
+  })
+  return (
+    <section className={styles.panel} data-testid="assistant-run-panel">
+      <div className={styles.panelHeader}>
+        <h2 className={styles.panelTitle}>3. 画布助手与工具调用</h2>
+        <span className={styles.muted}>模型与参数来自 SH-004 能力目录</span>
+      </div>
+      <p className={styles.hint}>
+        助手通过中台统一模型网关读取已发布配置，不写死供应商或模型；只声明当前授权允许的工具，执行前再次校验工具与目标节点。
+      </p>
+      {state.capabilityError ? (
+        <p className={styles.errorBanner} role="alert" data-testid="model-error">
+          {state.capabilityError}
+        </p>
+      ) : null}
+      <RunForm
+        capabilities={state.capabilities}
+        profileKey={state.profileKey}
+        message={state.message}
+        activeGrants={state.activeGrants}
+        selectedGrantId={state.selectedGrantId}
+        running={state.running}
+        disabled={!canvas || !canWrite}
+        onProfileChange={state.setProfileKey}
+        onMessageChange={state.setMessage}
+        onGrantChange={state.setSelectedGrantId}
+        onRun={state.run}
+      />
+      {state.error ? (
+        <p className={styles.status} data-state="error" data-testid="run-error" data-code={state.error.code}>
+          执行被拒绝：{state.error.message}（{state.error.code}）
+        </p>
+      ) : null}
+      {state.result ? <RunResult result={state.result} /> : null}
+    </section>
+  )
+}

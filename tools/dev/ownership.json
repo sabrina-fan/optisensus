@@ -241,6 +241,27 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "canvas_assistant_grants",
+      "model": "canvasAssistantGrant",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_assistant_changes",
+      "model": "canvasAssistantChange",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_assistant_audit",
+      "model": "canvasAssistantAudit",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "prompt_categories",
       "model": "promptCategory",
       "role": "canvas_app"
@@ -555,7 +576,8 @@
       "apps/api/src/prompt-store-categories.ts",
       "apps/api/src/prompt-store-entries.ts",
       "apps/api/src/prompt-store-references.ts",
-      "apps/api/src/prompt-store-sync.ts"
+      "apps/api/src/prompt-store-sync.ts",
+      "apps/api/src/canvas-assistant-store/"
     ],
     "platform/books": [
       "apps/api/src/book-store.ts"
@@ -607,7 +629,8 @@
       "infrastructure/database/src/fixture-workflows.mts",
       "infrastructure/database/src/fixture-drafts.mts",
       "infrastructure/database/src/fixture-editing.mts",
-      "infrastructure/database/src/fixture-animation.mts"
+      "infrastructure/database/src/fixture-animation.mts",
+      "infrastructure/database/src/fixture-canvas-assistant.mts"
     ],
     "test": [
       "infrastructure/database/support/",

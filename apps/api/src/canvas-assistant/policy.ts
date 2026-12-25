@@ -1,0 +1,247 @@
+import { isJsonValue } from '../mp-005-contract.js'
+import { isAssistantToolName } from './catalog.js'
+import type { AssistantChangeStatus } from './types.ts'
+
+type RecordValue = Record<string, unknown>
+
+export type AssistantParseResult<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
+
+export type CreateGrantPayload = { allowedTools: string[]; allowedNodeIds: string[] }
+export type RevokeGrantPayload = { expectedRevision?: number }
+type AssistantMessage = { role: 'user' | 'assistant'; content: string }
+export type RunAssistantPayload = {
+  grantId?: string
+  purpose: string
+  profileKey: string
+  idempotencyKey?: string
+  parameters: Record<string, unknown>
+  messages: AssistantMessage[]
+}
+export type ChangeActionPayload = { expectedVersion?: number }
+export type ListChangesQuery = { status?: AssistantChangeStatus; limit: number }
+export type ListAuditQuery = { action?: string; outcome?: 'ok' | 'denied' | 'error'; limit: number }
+
+const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
+const purposePattern = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
+const profileKeyPattern = /^[A-Za-z0-9._:-]{1,128}$/u
+const identityFields = new Set([
+  'actorId',
+  'role',
+  'workspaceId',
+  'ownerNamespace',
+  'workspace_id',
+  'owner_namespace',
+  'projectId',
+  'workbench',
+  'userId',
+  'user_id',
+  'clientId',
+  'tenantId',
+  'namespace',
+  'environment',
+])
+
+function recordOf(value: unknown): RecordValue | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as RecordValue)
+    : undefined
+}
+
+function allowedRecord(value: unknown, allowed: readonly string[]): AssistantParseResult<RecordValue> {
+  const record = recordOf(value)
+  if (!record) return { ok: false, tampered: false }
+  const extra = Object.keys(record).filter((key) => !allowed.includes(key))
+  if (extra.length > 0) return { ok: false, tampered: extra.some((key) => identityFields.has(key)) }
+  return { ok: true, value: record }
+}
+
+function exact(
+  value: unknown,
+  allowed: readonly string[],
+  required: readonly string[] = [],
+): AssistantParseResult<RecordValue> {
+  const parsed = allowedRecord(value, allowed)
+  if (!parsed.ok) return parsed
+  if (!required.every((key) => Object.hasOwn(parsed.value, key))) return { ok: false, tampered: false }
+  return parsed
+}
+
+function identifier(value: unknown): value is string {
+  return typeof value === 'string' && identifierPattern.test(value)
+}
+
+function uniqueStrings(value: unknown, max: number, check: (item: string) => boolean): string[] | undefined {
+  if (!Array.isArray(value) || value.length > max) return undefined
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (typeof item !== 'string' || !check(item) || seen.has(item)) return undefined
+    seen.add(item)
+  }
+  return value as string[]
+}
+
+export function parseCreateGrantBody(body: unknown): AssistantParseResult<CreateGrantPayload> {
+  const parsed = exact(body, ['allowedTools', 'allowedNodeIds'], ['allowedTools'])
+  if (!parsed.ok) return parsed
+  const allowedTools = uniqueStrings(parsed.value.allowedTools, 32, isAssistantToolName)
+  if (!allowedTools || allowedTools.length === 0) return { ok: false, tampered: false }
+  const rawNodes = Object.hasOwn(parsed.value, 'allowedNodeIds') ? parsed.value.allowedNodeIds : []
+  const allowedNodeIds = uniqueStrings(rawNodes, 100, identifier)
+  if (!allowedNodeIds) return { ok: false, tampered: false }
+  return { ok: true, value: { allowedTools, allowedNodeIds } }
+}
+
+function optionalExpectedRevision(record: RecordValue): number | undefined | null {
+  if (!Object.hasOwn(record, 'expectedRevision')) return undefined
+  const value = record.expectedRevision
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) return null
+  return value
+}
+
+export function parseRevokeGrantBody(body: unknown): AssistantParseResult<RevokeGrantPayload> {
+  const parsed = exact(body ?? {}, ['expectedRevision'])
+  if (!parsed.ok) return parsed
+  const expectedRevision = optionalExpectedRevision(parsed.value)
+  if (expectedRevision === null) return { ok: false, tampered: false }
+  return { ok: true, value: expectedRevision === undefined ? {} : { expectedRevision } }
+}
+
+function parseMessage(value: unknown): AssistantMessage | undefined {
+  const record = recordOf(value)
+  if (!record) return undefined
+  const allowedKeys = Object.keys(record).every((key) => key === 'role' || key === 'content')
+  if (!allowedKeys) return undefined
+  if (record.role !== 'user' && record.role !== 'assistant') return undefined
+  if (typeof record.content !== 'string') return undefined
+  if (record.content.trim().length === 0 || record.content.length > 4000) return undefined
+  return { role: record.role, content: record.content }
+}
+
+function parseMessages(value: unknown): AssistantMessage[] | undefined {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 20) return undefined
+  const messages = value.map(parseMessage)
+  if (messages.some((item) => item === undefined)) return undefined
+  return messages as AssistantMessage[]
+}
+
+function parseRunParameters(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  if (!isJsonValue(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (JSON.stringify(record).length > 16_384) return undefined
+  return record
+}
+
+function patternString(value: unknown, pattern: RegExp): string | undefined {
+  return typeof value === 'string' && pattern.test(value) ? value : undefined
+}
+
+function optionalPatternString(value: unknown, pattern: RegExp): string | undefined | null {
+  if (value === undefined) return undefined
+  const parsed = patternString(value, pattern)
+  return parsed === undefined ? null : parsed
+}
+
+function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
+  const purpose = patternString(record.purpose, purposePattern)
+  const profileKey = patternString(record.profileKey, profileKeyPattern)
+  if (!purpose || !profileKey) return undefined
+  const grantId = optionalPatternString(record.grantId, identifierPattern)
+  const idempotencyKey = optionalPatternString(record.idempotencyKey, profileKeyPattern)
+  if (grantId === null || idempotencyKey === null) return undefined
+  const parameters = parseRunParameters(record.parameters)
+  const messages = parseMessages(record.messages)
+  if (!parameters || !messages) return undefined
+  return {
+    ...(grantId === undefined ? {} : { grantId }),
+    purpose,
+    profileKey,
+    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+    parameters,
+    messages,
+  }
+}
+
+export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAssistantPayload> {
+  const parsed = exact(
+    body,
+    ['grantId', 'purpose', 'profileKey', 'idempotencyKey', 'parameters', 'messages'],
+    ['purpose', 'profileKey', 'parameters', 'messages'],
+  )
+  if (!parsed.ok) return parsed
+  const value = parseRunFields(parsed.value)
+  if (!value) return { ok: false, tampered: false }
+  return { ok: true, value }
+}
+
+export function parseChangeActionBody(body: unknown): AssistantParseResult<ChangeActionPayload> {
+  const parsed = exact(body ?? {}, ['expectedVersion'])
+  if (!parsed.ok) return parsed
+  if (!Object.hasOwn(parsed.value, 'expectedVersion')) return { ok: true, value: {} }
+  const value = parsed.value.expectedVersion
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    return { ok: false, tampered: false }
+  }
+  return { ok: true, value: { expectedVersion: value } }
+}
+
+function parseLimit(record: RecordValue): number | undefined {
+  if (!Object.hasOwn(record, 'limit')) return 50
+  const value = record.limit
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 100) return value
+  if (typeof value === 'string' && /^\d{1,3}$/u.test(value)) {
+    const parsed = Number(value)
+    if (parsed >= 1 && parsed <= 100) return parsed
+  }
+  return undefined
+}
+
+const changeStatuses: readonly AssistantChangeStatus[] = ['pending', 'applied', 'rejected', 'undone']
+
+export function parseListChangesQuery(query: unknown): AssistantParseResult<ListChangesQuery> {
+  const parsed = allowedRecord(query ?? {}, ['status', 'limit'])
+  if (!parsed.ok) return parsed
+  const limit = parseLimit(parsed.value)
+  if (limit === undefined) return { ok: false, tampered: false }
+  if (!Object.hasOwn(parsed.value, 'status')) return { ok: true, value: { limit } }
+  const status = parsed.value.status
+  if (typeof status !== 'string' || !(changeStatuses as readonly string[]).includes(status)) {
+    return { ok: false, tampered: false }
+  }
+  return { ok: true, value: { status: status as AssistantChangeStatus, limit } }
+}
+
+const auditActionPattern = /^[a-z][a-z0-9._-]{0,63}$/u
+const auditOutcomes = new Set(['ok', 'denied', 'error'])
+
+function optionalAuditAction(record: RecordValue): string | undefined | null {
+  if (!Object.hasOwn(record, 'action')) return undefined
+  const action = record.action
+  if (typeof action !== 'string' || !auditActionPattern.test(action)) return null
+  return action
+}
+
+function optionalAuditOutcome(record: RecordValue): ListAuditQuery['outcome'] | null {
+  if (!Object.hasOwn(record, 'outcome')) return undefined
+  const outcome = record.outcome
+  if (typeof outcome !== 'string' || !auditOutcomes.has(outcome)) return null
+  return outcome as ListAuditQuery['outcome']
+}
+
+export function parseListAuditQuery(query: unknown): AssistantParseResult<ListAuditQuery> {
+  const parsed = allowedRecord(query ?? {}, ['action', 'outcome', 'limit'])
+  if (!parsed.ok) return parsed
+  const limit = parseLimit(parsed.value)
+  if (limit === undefined) return { ok: false, tampered: false }
+  const action = optionalAuditAction(parsed.value)
+  const outcome = optionalAuditOutcome(parsed.value)
+  if (action === null || outcome === null) return { ok: false, tampered: false }
+  return {
+    ok: true,
+    value: {
+      limit,
+      ...(action === undefined ? {} : { action }),
+      ...(outcome === undefined ? {} : { outcome }),
+    },
+  }
+}

@@ -8,6 +8,10 @@ export function CanvasArchiveHeader() {
       <h1>画布项目管理 · 归档往返</h1>
       <p className={styles.lede}>
         导入定制版 v3 画布归档后核对节点关系、分组、媒体摘要与画布版本；缺媒体时展示报告且保留原项目继续编辑。
+        <a href="/ic-010/assistant-lab" data-testid="canvas-assistant-link">
+          {' '}
+          打开画布助手
+        </a>
       </p>
     </header>
   )
