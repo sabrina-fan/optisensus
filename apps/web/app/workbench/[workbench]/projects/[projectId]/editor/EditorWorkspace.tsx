@@ -6,9 +6,12 @@ import { editorBasePath } from '../../../../../../lib/editor-client.ts'
 import { editorAssetOptions } from '../../../../../../lib/editor-model.ts'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
 import { EditorDraftPanel } from './EditorDraftPanel.tsx'
+import { EditorExportPanel } from './EditorExportPanel.tsx'
+import { EditorHandoffPanel } from './EditorHandoffPanel.tsx'
 import { EditorHistoryPanel } from './EditorHistoryPanel.tsx'
 import { EditorPreviewPanel } from './EditorPreviewPanel.tsx'
 import { EditorSetupPanel } from './EditorSetupPanel.tsx'
+import { useEditorDelivery } from './use-editor-delivery.ts'
 import { useEditorWorkspace } from './use-editor-workspace.ts'
 import styles from './editor.module.css'
 
@@ -138,15 +141,18 @@ function EditorContent({
 export function EditorWorkspace({
   workspaceId,
   projectId,
+  projectName,
   canWrite,
 }: {
   workspaceId: string
   projectId: string
+  projectName: string
   canWrite: boolean
 }) {
   const base = editorBasePath(workspaceId, projectId)
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
   const state = useEditorWorkspace(base, assetsBase)
+  const delivery = useEditorDelivery(base)
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (
     <div className={styles.page} data-testid="editor-workspace" data-can-write={String(canWrite)}>
@@ -157,6 +163,23 @@ export function EditorWorkspace({
         </p>
       ) : null}
       <EditorContent state={state} assetOptions={assetOptions} assetsBase={assetsBase} canWrite={canWrite} />
+      {state.editor ? (
+        <>
+          <EditorHandoffPanel
+            workspaceId={workspaceId}
+            projectName={projectName}
+            assets={assetOptions}
+            state={delivery}
+            canWrite={canWrite}
+          />
+          <EditorExportPanel
+            state={delivery}
+            canWrite={canWrite}
+            currentRevision={state.editor.currentRevision}
+            editorBusy={state.busy}
+          />
+        </>
+      ) : null}
     </div>
   )
 }

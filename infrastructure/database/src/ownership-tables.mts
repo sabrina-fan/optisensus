@@ -1,5 +1,6 @@
 import type { OwnedTable } from './role-types.mts'
 import { ANIMATION_OWNERSHIP } from './animation-ownership.mts'
+import { PROJECT_EDITING_OWNERSHIP } from './editor-delivery-ownership.mts'
 import { GALLERY_OBSERVABILITY_OWNERSHIP } from './ownership-gallery.mts'
 import { REMAKE_OWNERSHIP } from './remake-ownership.mts'
 import { JM_OWNERSHIP } from './roles-jm.mts'
@@ -111,14 +112,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'project',
     role: 'project_app',
   },
-  {
-    owner: 'platform/project',
-    schema: 'business',
-    table: 'project_editing_revisions',
-    model: 'ProjectEditingRevision',
-    delegate: 'projectEditingRevision',
-    role: 'project_app',
-  },
+  ...PROJECT_EDITING_OWNERSHIP,
   {
     owner: 'platform/assets',
     schema: 'business',

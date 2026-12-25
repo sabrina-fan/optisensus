@@ -1412,6 +1412,76 @@ model ProjectEditingRevision {
   @@schema("business")
 }
 
+model ProjectHandoff {
+  id                String   @id
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  sourceKind        String   @map("source_kind")
+  sourceId          String   @map("source_id")
+  sourceVersion     Int      @map("source_version")
+  sourceTitle       String   @map("source_title")
+  sourceProjectId   String   @map("source_project_id")
+  sourceAssetId     String   @map("source_asset_id")
+  sourceVersionId   String   @map("source_version_id")
+  sourceFileName    String   @map("source_file_name")
+  sourceAssetJson   Json     @map("source_asset_json")
+  targetProjectId   String   @map("target_project_id")
+  targetProjectName String   @map("target_project_name")
+  metadataJson      Json     @map("metadata_json")
+  createdByUserId   String   @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, ownerNamespace, workbench, sourceKind, sourceId, sourceVersion], map: "project_handoffs_source_key")
+  @@index([workspaceId, ownerNamespace, workbench, sourceProjectId, createdAt], map: "project_handoffs_source_project_created_idx")
+  @@index([workspaceId, ownerNamespace, workbench, targetProjectId, createdAt], map: "project_handoffs_target_project_created_idx")
+  @@map("project_handoffs")
+  @@schema("business")
+}
+
+model ProjectExport {
+  id              String   @id
+  workspaceId     String   @map("workspace_id")
+  ownerNamespace  String   @map("owner_namespace")
+  workbench       String
+  projectId       String   @map("project_id")
+  revision        Int
+  snapshotJson    Json     @map("snapshot_json")
+  summaryJson     Json     @map("summary_json")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_exports_scope_created_idx")
+  @@map("project_exports")
+  @@schema("business")
+}
+
+model ProjectExportItem {
+  id                String   @id
+  exportId          String   @map("export_id")
+  workspaceId       String   @map("workspace_id")
+  ownerNamespace    String   @map("owner_namespace")
+  workbench         String
+  projectId         String   @map("project_id")
+  kind              String
+  status            String
+  fileName          String   @map("file_name")
+  contentType       String   @map("content_type")
+  byteSize          BigInt?  @map("byte_size")
+  sha256            String?
+  platformVersionId String?  @map("platform_version_id")
+  errorCode         String?  @map("error_code")
+  errorMessage      String?  @map("error_message")
+  attemptCount      Int      @default(0) @map("attempt_count")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([exportId, kind], map: "project_export_items_export_kind_key")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, createdAt], map: "project_export_items_scope_created_idx")
+  @@map("project_export_items")
+  @@schema("business")
+}
+
 model ProjectAnimationSnapshot {
   id              String   @id
   workspaceId     String   @map("workspace_id")

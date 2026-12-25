@@ -1,7 +1,7 @@
 export type EditorAssetKind = 'image' | 'video'
 type EditorEndMode = 'loop' | 'hold'
 
-type EditorAssetRef = {
+export type EditorAssetRef = {
   assetId: string
   versionId: string
   name: string

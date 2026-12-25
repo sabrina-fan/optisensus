@@ -259,6 +259,37 @@ export async function uploadCyAsset(
   return { assetId: body.asset.id, versionId: body.version.versionId, sha256 }
 }
 
+export function configureDeliveryFixtures(
+  simulator: Mp003Simulator,
+  versionId: string,
+  mediaBytes: Buffer,
+): void {
+  simulator.setProbe(versionId, {
+    width: 320,
+    height: 568,
+    codedWidth: 320,
+    codedHeight: 568,
+    rotation: 0,
+    firstPts: 0,
+    durationPts: 2000,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 1000,
+    frameRateNumerator: 24,
+    frameRateDenominator: 1,
+    endConfirmed: true,
+    hasAudio: true,
+    videoCodec: 'h264',
+    audioCodec: 'aac',
+    formatName: 'mp4',
+  })
+  simulator.setTranscodeFixture(versionId, {
+    bytes: mediaBytes,
+    durationPts: 2000,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 1000,
+  })
+}
+
 export function configureFixtures(simulator: Mp003Simulator, versionId: string, proxyBytes: Buffer): void {
   simulator.setProbe(versionId, {
     width: 1080,
@@ -314,13 +345,20 @@ type PlatformStack = {
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(readGrantTtlSeconds?: number): Promise<PlatformStack> {
+type PlatformStackOptions = {
+  readGrantTtlSeconds?: number
+  partSizeBytes: number
+}
+
+async function startPlatformStack(options: PlatformStackOptions): Promise<PlatformStack> {
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
-    partSizeBytes: 8,
-    ...(readGrantTtlSeconds === undefined ? {} : { readGrantTtlSeconds }),
+    partSizeBytes: options.partSizeBytes,
+    ...(options.readGrantTtlSeconds === undefined
+      ? {}
+      : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
   })
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
   const gateway = await startPlatformGateway({
@@ -332,13 +370,19 @@ async function startPlatformStack(readGrantTtlSeconds?: number): Promise<Platfor
 
 export type EditorRuntimeOptions = {
   readGrantTtlSeconds?: number
+  partSizeBytes?: number
   extraEnv?: Record<string, string>
   apiLabel?: string
   batchLabel?: string
 }
 
 export async function startEditorRuntime(options: EditorRuntimeOptions = {}): Promise<EditorRuntime> {
-  const { platform, simulator, gateway } = await startPlatformStack(options.readGrantTtlSeconds)
+  const { platform, simulator, gateway } = await startPlatformStack({
+    partSizeBytes: options.partSizeBytes ?? 8,
+    ...(options.readGrantTtlSeconds === undefined
+      ? {}
+      : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
+  })
   const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-editor-web-'))
   const container = await startTestPostgres()
   let api: Started | undefined

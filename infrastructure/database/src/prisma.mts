@@ -34,6 +34,9 @@ export type BusinessModels = {
   workbenchEntitlement: RecordDelegate
   project: RecordDelegate
   projectEditingRevision: RecordDelegate
+  projectHandoff: RecordDelegate
+  projectExport: RecordDelegate
+  projectExportItem: RecordDelegate
   projectAnimationSnapshot: RecordDelegate
   projectAnimationRender: RecordDelegate
   asset: RecordDelegate

@@ -1,9 +1,15 @@
+import {
+  proxyEditorDeliveryDownload,
+  isEditorDeliveryDownloadPath,
+} from '../../../../lib/editor-delivery-proxy.ts'
 import { proxyToBusinessApi } from '../../../../lib/identity-proxy.ts'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  if (isEditorDeliveryDownloadPath(url.pathname)) return proxyEditorDeliveryDownload(request)
   return proxyToBusinessApi(request, 'workbench')
 }
 

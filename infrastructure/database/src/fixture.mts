@@ -372,6 +372,9 @@ function secondaryBatchRows(batch: SyntheticBatch): Record<string, Row[]> {
     'business.asset_draft_render_requests': batch.business.assetDraftRenderRequests,
     'business.remake_references': batch.business.remakeReferences,
     'business.remake_frame_bases': batch.business.remakeFrameBases,
+    'business.project_handoffs': batch.business.projectHandoffs,
+    'business.project_exports': batch.business.projectExports,
+    'business.project_export_items': batch.business.projectExportItems,
     ...jmBatchRows(batch.business),
   }
 }

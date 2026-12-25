@@ -11,6 +11,7 @@ const RESPONSE_BODY_LIMITS: Readonly<Record<ProxyKind, number>> = {
   workbench: 256 * 1024,
 }
 const UPSTREAM_TIMEOUT_MS = 5000
+const EDITOR_DELIVERY_TIMEOUT_MS = 120_000
 const MAX_USER_AGENT_LENGTH = 512
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -217,12 +218,20 @@ async function readProxyBody(request: Request, kind: ProxyKind, method: string):
 }
 
 type ForwardContext = {
+  kind: ProxyKind
   baseUrl: string
   url: URL
   path: string
   method: string
   request: Request
   body: ArrayBuffer | undefined
+}
+
+function upstreamTimeoutMs(kind: ProxyKind, pathname: string): number {
+  if (kind === 'workbench' && /\/editor\/(?:handoffs|exports)(?:\/|$)/u.test(pathname)) {
+    return EDITOR_DELIVERY_TIMEOUT_MS
+  }
+  return UPSTREAM_TIMEOUT_MS
 }
 
 async function forwardToUpstream(context: ForwardContext): Promise<Response | undefined> {
@@ -233,7 +242,7 @@ async function forwardToUpstream(context: ForwardContext): Promise<Response | un
       ...(context.body === undefined ? {} : { body: context.body }),
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(upstreamTimeoutMs(context.kind, context.url.pathname)),
     })
   } catch {
     return undefined
@@ -265,6 +274,7 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   const bodyResult = await readProxyBody(request, kind, method)
   if (!bodyResult.ok) return bodyResult.response
   const upstream = await forwardToUpstream({
+    kind,
     baseUrl,
     url,
     path,

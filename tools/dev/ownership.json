@@ -101,6 +101,27 @@
     {
       "owner": "platform/project",
       "schema": "business",
+      "table": "project_handoffs",
+      "model": "projectHandoff",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_exports",
+      "model": "projectExport",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
+      "table": "project_export_items",
+      "model": "projectExportItem",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
       "table": "project_animation_snapshots",
       "model": "projectAnimationSnapshot",
       "role": "project_app"
@@ -528,6 +549,7 @@
     "platform/project": [
       "apps/api/src/access-project-store.ts",
       "apps/api/src/editor-store.ts",
+      "apps/api/src/editor-delivery-store.ts",
       "apps/api/src/animation-store.ts"
     ],
     "platform/assets": [
