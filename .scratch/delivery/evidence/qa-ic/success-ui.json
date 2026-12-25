@@ -1,0 +1,36 @@
+{
+  "kind": "real-local-platform-success-ui",
+  "generatedAt": "2026-12-25T21:20:57.535Z",
+  "icRemake": {
+    "referenceId": "rr_5d4ceff5-b033-4de6-9370-1e07888bc127",
+    "frameId": "rfb_cd2a9c0b-07c8-4e9e-bc8d-1539436942bb",
+    "taskId": "tsk_55b33cfc-efd7-45f5-9dce-fa846fb34bfd",
+    "status": "ready",
+    "outputSha256": "c49e29b660e81bff036e4f172d4960465905df17ef97471334e42768972b7574",
+    "outputObjectVersion": "av_7e43884f-f0aa-485d-ad01-b81995090cb3",
+    "screenshots": [
+      "ic-015-remake-ready.png",
+      "ic-015-remake-ready-page.png"
+    ]
+  },
+  "cyFrameStudio": {
+    "jobId": "tsk_6eacd045-281a-4032-9c6e-94e07d672f70",
+    "status": "succeeded",
+    "attachmentCount": 1,
+    "outputObjectVersion": "av_61b882c4-d98d-4929-9e7e-ad88a1c55073",
+    "platformVersionRegistered": true,
+    "verified": true,
+    "events": [
+      "frame.output_verified",
+      "frame.output_registered"
+    ],
+    "screenshots": [
+      "cy-007-write-complete.png",
+      "cy-007-write-complete-page.png"
+    ]
+  },
+  "browserBoundary": {
+    "externalRequestsBlocked": true,
+    "pageErrors": []
+  }
+}

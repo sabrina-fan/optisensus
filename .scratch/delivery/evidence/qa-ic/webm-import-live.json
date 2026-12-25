@@ -1,0 +1,145 @@
+{
+  "kind": "real-local-platform-webm-import-browser",
+  "generatedAt": "2026-12-25T21:21:00.747Z",
+  "environment": {
+    "runId": "qaic-r1",
+    "web": "http://127.0.0.1:64614",
+    "businessApi": "http://127.0.0.1:64613",
+    "platformProxy": "https://127.0.0.1:54221",
+    "browser": "Playwright Chromium 161 (macOS), all external requests blocked",
+    "persistence": "LocalFsObjectStore + temporary PostgreSQL/Redis",
+    "boundary": "Local COS emulator, not Tencent Cloud COS; synthetic/public repository fixture only."
+  },
+  "fixture": {
+    "path": "apps/web/public/ic-003/fixtures/cfr30-sample.webm",
+    "byteSize": 41193,
+    "sha256": "cff801cf3e3c629ccceecc186d210564a6ef6c6947a048c4f86dad041b97068a",
+    "contentType": "video/webm",
+    "packageByteSize": 42033,
+    "packageSha256": "c5015198e15a34182b2712897c6d34b900e4aada042179be8fb3f7339bb5002b"
+  },
+  "import": {
+    "httpStatus": 201,
+    "importedCount": 1,
+    "fileCount": 1,
+    "entryCountAfterImport": 1,
+    "noticeText": "已导入 1 条素材，条目 ID 独立生成。",
+    "noticeTone": "success",
+    "receiptRevision": "5"
+  },
+  "entry": {
+    "id": "cae_9047d684-7b1d-40cf-97d3-096c4a267fca",
+    "assetVersionId": "av_0b9bacdf-916f-470e-bb36-6c428fac9b7b",
+    "title": "公开版 0.8.6·WebM 样例",
+    "fileText": "cfr30-sample.webm · video/webm · 40.2 KB",
+    "sha256": "cff801cf3e3c629ccceecc186d210564a6ef6c6947a048c4f86dad041b97068a",
+    "byteSize": 41193,
+    "contentType": "video/webm"
+  },
+  "verification": {
+    "videoDecodedInBrowser": true,
+    "persistedAfterReload": true,
+    "readGrantStatus": 201,
+    "downloadedBytes": 41193,
+    "downloadedShaMatch": true,
+    "syncMissing": {}
+  },
+  "proxyTrace": [
+    {
+      "ts": "2026-12-25T21:20:59.523Z",
+      "method": "POST",
+      "path": "/v1/storage/uploads",
+      "status": 201,
+      "durationMs": 5,
+      "traceId": "cfbf4f8b-34f3-47b8-8790-982e5b958b3e"
+    },
+    {
+      "ts": "2026-12-25T21:20:59.533Z",
+      "method": "PUT",
+      "path": "/v1/cos/grants/grt_d939327b-bdec-47a5-b390-a3a07e53ea54",
+      "status": 200,
+      "durationMs": 8,
+      "traceId": null
+    },
+    {
+      "ts": "2026-12-25T21:20:59.542Z",
+      "method": "POST",
+      "path": "/v1/storage/uploads/upl_fc0538db-4d7b-4221-91e3-b949b1010259/complete",
+      "status": 201,
+      "durationMs": 9,
+      "traceId": "2c7ff5eb-3129-4a6b-869d-0c8867b92311"
+    },
+    {
+      "ts": "2026-12-25T21:20:59.549Z",
+      "method": "POST",
+      "path": "/v1/storage/assets/av_0b9bacdf-916f-470e-bb36-6c428fac9b7b/holds",
+      "status": 201,
+      "durationMs": 6,
+      "traceId": "4fef2ee4-4075-451e-b3a8-2eddee8c250e"
+    },
+    {
+      "ts": "2026-12-25T21:20:59.590Z",
+      "method": "POST",
+      "path": "/v1/storage/assets/av_0b9bacdf-916f-470e-bb36-6c428fac9b7b/read-grants",
+      "status": 201,
+      "durationMs": 5,
+      "traceId": "fe991f3b-b882-493c-93e3-a222aa84b8e2"
+    },
+    {
+      "ts": "2026-12-25T21:20:59.611Z",
+      "method": "GET",
+      "path": "/v1/cos/grants/grt_70f22568-ffe1-4ee9-8de8-2f4cc93696d8",
+      "status": 206,
+      "durationMs": 8,
+      "traceId": null
+    },
+    {
+      "ts": "2026-12-25T21:21:00.157Z",
+      "method": "POST",
+      "path": "/v1/storage/assets/av_0b9bacdf-916f-470e-bb36-6c428fac9b7b/read-grants",
+      "status": 201,
+      "durationMs": 4,
+      "traceId": "140c77c7-6038-4bb1-bcfc-c9a756183086"
+    },
+    {
+      "ts": "2026-12-25T21:21:00.163Z",
+      "method": "GET",
+      "path": "/v1/cos/grants/grt_de670159-fe5d-4b4a-acb3-96ee68988885",
+      "status": 206,
+      "durationMs": 3,
+      "traceId": null
+    },
+    {
+      "ts": "2026-12-25T21:21:00.717Z",
+      "method": "POST",
+      "path": "/v1/storage/assets/av_0b9bacdf-916f-470e-bb36-6c428fac9b7b/read-grants",
+      "status": 201,
+      "durationMs": 6,
+      "traceId": "ac4cd91d-de44-4196-bfb2-1d1d2e712af5"
+    },
+    {
+      "ts": "2026-12-25T21:21:00.730Z",
+      "method": "GET",
+      "path": "/v1/cos/grants/grt_6d8de75b-baf0-4563-b45d-9a6537172b6f",
+      "status": 200,
+      "durationMs": 7,
+      "traceId": null
+    },
+    {
+      "ts": "2026-12-25T21:21:00.746Z",
+      "method": "GET",
+      "path": "/v1/storage/assets/av_0b9bacdf-916f-470e-bb36-6c428fac9b7b",
+      "status": 200,
+      "durationMs": 4,
+      "traceId": "01de505e-b2f6-42c6-9c79-7d69b974d1fb"
+    }
+  ],
+  "browserBoundary": {
+    "blockedExternal": [],
+    "pageErrors": []
+  },
+  "screenshots": [
+    "webm-import-success.png",
+    "webm-import-success-page.png"
+  ]
+}

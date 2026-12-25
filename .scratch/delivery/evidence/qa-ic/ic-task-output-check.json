@@ -1,0 +1,21 @@
+{
+  "status": "succeeded",
+  "executionStatus": "succeeded",
+  "output": {
+    "width": 64,
+    "actual": {
+      "pts": 75000,
+      "timeBaseNumerator": 1,
+      "timeBaseDenominator": 300000
+    },
+    "height": 64,
+    "sha256": "c49e29b660e81bff036e4f172d4960465905df17ef97471334e42768972b7574",
+    "byteSize": 247,
+    "contentType": "image/png",
+    "objectVersion": "av_7e43884f-f0aa-485d-ad01-b81995090cb3",
+    "sourceObjectVersion": "av_84e985b6-5ad7-4769-a2ff-c155f1f246da"
+  },
+  "outputObjectVersion": "av_7e43884f-f0aa-485d-ad01-b81995090cb3",
+  "basisObjectVersion": "av_7e43884f-f0aa-485d-ad01-b81995090cb3",
+  "basisChosen": true
+}
