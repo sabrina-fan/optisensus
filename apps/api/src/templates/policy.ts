@@ -1,4 +1,3 @@
-import { TemplateError } from './errors.ts'
 import { parseTemplateSnapshot } from './snapshot.ts'
 import type { JsonValue, TemplateKind } from './types.ts'
 
@@ -91,15 +90,8 @@ function isVersion(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 }
 
-export function isTemplateKind(value: unknown): value is TemplateKind {
+function isTemplateKind(value: unknown): value is TemplateKind {
   return typeof value === 'string' && (kinds as readonly string[]).includes(value)
-}
-
-export function templateKind(value: unknown): TemplateKind {
-  if (!isTemplateKind(value)) {
-    throw new TemplateError('INVALID_TEMPLATE_INPUT', 'template kind is invalid')
-  }
-  return value
 }
 
 export function parseCreateTemplateBody(body: unknown): TemplateParseResult<TemplateCreatePayload> {

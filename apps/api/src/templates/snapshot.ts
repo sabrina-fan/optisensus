@@ -50,7 +50,7 @@ function cloneObject(value: object, state: WalkState, depth: number): { [key: st
   return Object.fromEntries(entries) as { [key: string]: JsonValue }
 }
 
-export function canonicalSnapshot(value: JsonValue): string {
+function canonicalSnapshot(value: JsonValue): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(canonicalSnapshot).join(',')}]`
   const keys = Object.keys(value).sort()

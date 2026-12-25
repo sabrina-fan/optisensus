@@ -8,7 +8,7 @@ import {
 } from '../access-policy.ts'
 import { extensionPermissionsForRole } from './permissions.ts'
 
-export type ExtensionGuardFailure = {
+type ExtensionGuardFailure = {
   readonly code: string
   readonly message: string
   readonly status?: number
@@ -24,19 +24,19 @@ export type ExtensionGuardPort = {
   log(event: string, fields: Readonly<Record<string, unknown>>): void
 }
 
-export type ExtensionMembership = {
+type ExtensionMembership = {
   readonly id: string
   readonly workspaceId: string
   readonly userId: string
   readonly role: WorkspaceRole
 }
 
-export type ExtensionWorkspace = {
+type ExtensionWorkspace = {
   readonly id: string
   readonly name: string
 }
 
-export type ExtensionEntitlement = {
+type ExtensionEntitlement = {
   readonly id: string
   readonly workspaceId: string
   readonly ownerNamespace: string
@@ -71,7 +71,7 @@ export type ExtensionScope = {
   readonly caller: ExtensionCaller
 }
 
-export type ExtensionScopeRequest = {
+type ExtensionScopeRequest = {
   readonly workspaceId: string
   readonly workbench: string
   readonly cookieHeader: string | undefined

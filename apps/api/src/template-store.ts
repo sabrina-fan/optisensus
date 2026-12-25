@@ -24,7 +24,7 @@ export type TemplateStoreScope = {
   workbench: Workbench
 }
 
-export type TemplateCreateInput = {
+type TemplateCreateInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   name: string
@@ -32,7 +32,7 @@ export type TemplateCreateInput = {
   createdByUserId: string
 }
 
-export type TemplateUpdateInput = {
+type TemplateUpdateInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   templateId: string
@@ -41,7 +41,7 @@ export type TemplateUpdateInput = {
   createdByUserId: string
 }
 
-export type TemplateCopyInput = {
+type TemplateCopyInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   sourceTemplateId: string
@@ -50,7 +50,7 @@ export type TemplateCopyInput = {
   createdByUserId: string
 }
 
-export type TemplateReadInput = {
+type TemplateReadInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   templateId: string
@@ -58,13 +58,13 @@ export type TemplateReadInput = {
   purpose: 'historical' | 'new-run'
 }
 
-export type TemplateListInput = {
+type TemplateListInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   includeRetired: boolean
 }
 
-export type TemplateRetireInput = {
+type TemplateRetireInput = {
   scope: TemplateStoreScope
   kind: TemplateKind
   templateId: string

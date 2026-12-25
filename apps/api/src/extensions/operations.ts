@@ -2,7 +2,6 @@ import {
   createExtensionRegistry,
   exampleExtensions,
   type ExtensionDefinition,
-  type ExtensionQuery,
   type ExtensionRegistry,
 } from '@optisensus/extensions'
 import { canWriteRole, type AccessResult } from '../access-policy.ts'
@@ -16,7 +15,7 @@ import {
 } from './scope.ts'
 import { parseExtensionQuery, parseInvokeBody, parseUpgradeBody } from './validation.ts'
 
-export type ExtensionOperationsDeps = ExtensionScopePorts & {
+type ExtensionOperationsDeps = ExtensionScopePorts & {
   readonly registry?: ExtensionRegistry
   readonly ledger?: ExtensionOutputLedger
 }
@@ -144,5 +143,3 @@ export class ExtensionOperations {
     }
   }
 }
-
-export type { ExtensionQuery }
