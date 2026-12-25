@@ -22,7 +22,7 @@
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
-**当前阻塞（2026-12-25）**　本票保持 `in-progress`，未勾选验收项，不能改 `done`：真实抽检确认 TTS 默认音色 403 `SPEECH_VOICE_UNAVAILABLE`（平台缺陷 QA-AI-DEFECT-1，需中台修复后重测）；缺原版授权样片/原版回放、预固定容差、人工听感评分与具名复核人；缺真实 COS 与 Seedance 授权/档案；费用口径与留存期限在 capabilities 未暴露；`policyFingerprint` 未接入业务缓存链路且未在远端执行模型/音色/授权切换；未做三工作台逐台人工复核。已取得的真实文本、OCR、MP3/WAV 文件转写、WebSocket 实时转写与离线回归证据见 `evidence/QA-AI.md`。
+**当前阻塞（2026-12-25）**　本票保持 `in-progress`，未勾选验收项，不能改 `done`：首次真实 TTS 暴露的平台档案配置缺陷 QA-AI-DEFECT-1 已修复，配置版本 2 的真实合成与归档校验通过；仍缺原版授权样片/原版回放、预固定容差、人工听感评分与具名复核人；缺真实 COS 与 Seedance 授权/档案；费用口径与留存期限未完整暴露；`policyFingerprint` 未接入业务缓存链路且远端未完整执行模型/音色/授权切换；未做三工作台逐台人工复核。已取得的真实文本、TTS 修复复测、OCR、MP3/WAV 文件转写、WebSocket 实时转写与离线回归证据见 `evidence/QA-AI.md`。
 
 ## 验收标准
 
