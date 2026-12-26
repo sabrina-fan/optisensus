@@ -1,7 +1,7 @@
 import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
-import { listReservations, updateCallAttempts } from './budget-access.js'
+import { updateCallAttempts } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 import { toReservation, type BudgetReservationRecord } from './budget-records.js'
 import { requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
@@ -16,32 +16,29 @@ export async function bindReservationReferences(
     readonly now: Date
   },
 ): Promise<BudgetReservationRecord[]> {
-  const reservations = await requireScopedReservations(client, taskId, scope)
-  if (input.executionId === null && input.usageId === null) return reservations
-  for (const reservation of reservations) {
-    if (
-      (reservation.executionId !== null &&
-        input.executionId !== null &&
-        reservation.executionId !== input.executionId) ||
-      (reservation.usageId !== null && input.usageId !== null && reservation.usageId !== input.usageId)
-    ) {
-      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '平台用量引用与已有预留不一致')
+  // 结算待核对时，缺失的执行号可能以空串传回。
+  const fields = (['executionId', 'usageId'] as const).filter((field) => input[field])
+  async function readCompatible() {
+    const rows = await requireScopedReservations(client, taskId, scope)
+    for (const row of rows) {
+      if (fields.some((field) => row[field] !== null && row[field] !== input[field])) {
+        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '平台用量引用与已有预留不一致')
+      }
     }
+    return rows
   }
-  await client.budgetReservation.updateMany({
-    where: {
-      taskId,
-      status: 'reserved',
-      executionId: null,
-      usageId: null,
-    },
-    data: {
-      executionId: input.executionId,
-      usageId: input.usageId,
-      updatedAt: input.now,
-    },
-  })
-  return listReservations(client, taskId)
+  const reservations = await readCompatible()
+  let changed = false
+  for (const field of fields) {
+    const missing = reservations.filter((row) => row.status === 'reserved' && row[field] === null)
+    if (!missing.length) continue
+    await client.budgetReservation.updateMany({
+      where: { id: { in: missing.map((row) => row.id) }, status: 'reserved', [field]: null },
+      data: { [field]: input[field], updatedAt: input.now },
+    })
+    changed = true
+  }
+  return changed ? readCompatible() : reservations
 }
 
 function lostModelReceipt(reason: string) {
