@@ -5,7 +5,7 @@ import { normalizedContentType } from './animation/values.js'
 import { previewDurationSeconds } from './mp-003-preview.js'
 import { formatRational } from './remake-rational.js'
 import { ReferenceError } from './reference-proposals/errors.js'
-import { NO_REFERENCE_BINDING } from './reference-proposals/interval.js'
+import { matchesStoredInterval, NO_REFERENCE_BINDING } from './reference-proposals/interval.js'
 import type {
   ModelInvocationTrace,
   ProposalContent,
@@ -100,8 +100,7 @@ export function analysisReplayMatches(
   return (
     existing.source.assetId === input.assetId &&
     existing.source.versionId === input.versionId &&
-    existing.interval.startSeconds === input.startSeconds &&
-    existing.interval.endSeconds === input.endSeconds
+    matchesStoredInterval(existing.probe, existing.interval, input)
   )
 }
 

@@ -20,6 +20,8 @@ const FRAME_PLAN = [
   { fraction: 0.82, n: 82n, d: 100n },
 ] as const
 
+const END_TOLERANCE = { n: 40n, d: 1000n } as const
+const TAIL_MARGIN = { n: 1n, d: 10n } as const
 const MIN_LENGTH = { n: 35n, d: 100n } as const
 
 export const FRAME_FRACTIONS: readonly number[] = FRAME_PLAN.map((entry) => entry.fraction)
@@ -27,53 +29,66 @@ export const NO_REFERENCE_BINDING = createHash('sha256')
   .update('optisensus.cy.reference@1:no-reference')
   .digest('hex')
 
-export function precheckInterval(startSeconds: number, endSeconds: number): ReferenceError | undefined {
-  if (
-    !Number.isFinite(startSeconds) ||
-    !Number.isFinite(endSeconds) ||
-    startSeconds < 0 ||
-    endSeconds <= startSeconds
-  ) {
+function requestedInterval({ startSeconds, endSeconds }: ReferenceInterval) {
+  const start = parsePreviewSeconds(startSeconds)
+  const end = parsePreviewSeconds(endSeconds)
+  if (!start || !end || start.n < 0n || compareRational(end, start) <= 0) {
     return new ReferenceError('CY_REFERENCE_INTERVAL_INVALID', '分析区间起点和终点不合法')
   }
-  if (endSeconds - startSeconds < 0.35) {
+  if (compareRational(subtractRational(end, start), MIN_LENGTH) < 0) {
     return new ReferenceError('CY_REFERENCE_INTERVAL_TOO_SHORT', '分析区间不能短于 0.35 秒')
   }
-  return undefined
+  return { start, end }
 }
 
-function parseIntervalRationals(interval: ReferenceInterval): { start: Rational; end: Rational } | undefined {
-  const start = parsePreviewSeconds(String(interval.startSeconds))
-  const end = parsePreviewSeconds(String(interval.endSeconds))
-  return start === undefined || end === undefined ? undefined : { start, end }
+export function precheckInterval(startSeconds: number, endSeconds: number): ReferenceError | undefined {
+  const result = requestedInterval({ startSeconds, endSeconds })
+  return result instanceof ReferenceError ? result : undefined
 }
 
-function lengthOf(start: Rational, end: Rational): Rational {
-  return reduce(end.n * start.d - start.n * end.d, end.d * start.d)
+function resolveInterval(probe: ProbeResultV3, interval: ReferenceInterval) {
+  // 原版先判断请求是否满 350 ms，再把容差内的终点截到实际片尾。
+  const requested = requestedInterval(interval)
+  if (requested instanceof ReferenceError) return requested
+  const duration = previewDurationSeconds(probe)
+  if (!duration) return new ReferenceError('CY_REFERENCE_INTERVAL_INVALID', '分析区间起点和终点不合法')
+  const overrun = subtractRational(requested.end, duration)
+  if (compareRational(overrun, END_TOLERANCE) > 0) {
+    return new ReferenceError('CY_REFERENCE_INTERVAL_OUT_OF_RANGE', '分析区间超出参考片时长')
+  }
+  // 数据库以浮点秒保存区间。重新打开时，片尾仍用探针的精确分数规划。
+  const durationSeconds = Number(duration.n) / Number(duration.d)
+  const atEnd = overrun.n >= 0n || interval.endSeconds === durationSeconds
+  return {
+    interval: {
+      startSeconds: interval.startSeconds,
+      endSeconds: atEnd ? durationSeconds : interval.endSeconds,
+    },
+    start: requested.start,
+    end: atEnd ? duration : requested.end,
+    latest: subtractRational(duration, TAIL_MARGIN),
+  }
+}
+
+export function matchesStoredInterval(
+  probe: ProbeResultV3,
+  stored: ReferenceInterval,
+  input: ReferenceInterval,
+): boolean {
+  const resolved = resolveInterval(probe, input)
+  return (
+    !(resolved instanceof ReferenceError) &&
+    stored.startSeconds === resolved.interval.startSeconds &&
+    stored.endSeconds === resolved.interval.endSeconds
+  )
 }
 
 export function checkIntervalAgainstDuration(
   probe: ProbeResultV3,
   interval: ReferenceInterval,
 ): ReferenceError | undefined {
-  const duration = previewDurationSeconds(probe)
-  const rationals = parseIntervalRationals(interval)
-  if (duration === undefined || rationals === undefined) {
-    return new ReferenceError('CY_REFERENCE_INTERVAL_INVALID', '分析区间起点和终点不合法')
-  }
-  if (
-    compareRational(rationals.start, { n: 0n, d: 1n }) < 0 ||
-    compareRational(rationals.end, rationals.start) <= 0
-  ) {
-    return new ReferenceError('CY_REFERENCE_INTERVAL_INVALID', '分析区间起点和终点不合法')
-  }
-  if (compareRational(rationals.end, duration) > 0) {
-    return new ReferenceError('CY_REFERENCE_INTERVAL_OUT_OF_RANGE', '分析区间超出参考片时长')
-  }
-  if (compareRational(lengthOf(rationals.start, rationals.end), MIN_LENGTH) < 0) {
-    return new ReferenceError('CY_REFERENCE_INTERVAL_TOO_SHORT', '分析区间不能短于 0.35 秒')
-  }
-  return undefined
+  const result = resolveInterval(probe, interval)
+  return result instanceof ReferenceError ? result : undefined
 }
 
 function requestedAt(start: Rational, length: Rational, fraction: { n: bigint; d: bigint }): Rational {
@@ -82,13 +97,17 @@ function requestedAt(start: Rational, length: Rational, fraction: { n: bigint; d
 }
 
 export function planFrames(probe: ProbeResultV3, interval: ReferenceInterval): ReferenceFramePlan[] {
-  const rationals = parseIntervalRationals(interval)
-  if (rationals === undefined) {
-    throw new ReferenceError('CY_REFERENCE_INTERVAL_INVALID', '分析区间起点和终点不合法')
-  }
-  const length = lengthOf(rationals.start, rationals.end)
-  return FRAME_PLAN.map((entry, index) => {
-    const requested = requestedAt(rationals.start, length, entry)
+  return planReferenceAnalysis(probe, interval).plans
+}
+
+export function planReferenceAnalysis(probe: ProbeResultV3, interval: ReferenceInterval) {
+  const resolved = resolveInterval(probe, interval)
+  if (resolved instanceof ReferenceError) throw resolved
+  const { start, end, latest } = resolved
+  const length = subtractRational(end, start)
+  const plans = FRAME_PLAN.map((entry, index) => {
+    const target = requestedAt(start, length, entry)
+    const requested = compareRational(target, latest) > 0 ? latest : target
     const mapped = mapPreviewTime(probe, formatRational(requested))
     if (!mapped.ok) {
       if (mapped.code === 'OUT_OF_RANGE') {
@@ -97,11 +116,7 @@ export function planFrames(probe: ProbeResultV3, interval: ReferenceInterval): R
       throw new ReferenceError('CY_REFERENCE_FRAME_PLAN_INVALID', '关键帧时间点无法映射')
     }
     const point = parsePreviewSeconds(mapped.pointSeconds)
-    if (
-      point === undefined ||
-      compareRational(point, rationals.start) < 0 ||
-      compareRational(point, rationals.end) >= 0
-    ) {
+    if (point === undefined || compareRational(point, start) < 0 || compareRational(point, end) >= 0) {
       throw new ReferenceError('CY_REFERENCE_FRAME_PLAN_INVALID', '关键帧时间点超出分析区间')
     }
     return {
@@ -112,6 +127,7 @@ export function planFrames(probe: ProbeResultV3, interval: ReferenceInterval): R
       selection: mapped.selection,
     }
   })
+  return { interval: resolved.interval, plans }
 }
 
 export function actualSecondsText(actual: MediaTime): string {
