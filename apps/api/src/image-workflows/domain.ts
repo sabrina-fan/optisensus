@@ -161,7 +161,12 @@ export function parseImageWorkflowTemplate(snapshot: unknown): ImageWorkflowTemp
 }
 
 function renderText(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(PLACEHOLDER, (_match, key: string) => values[key] ?? '')
+  return template.replace(PLACEHOLDER, (_match, key: string) => {
+    if (!Object.hasOwn(values, key)) {
+      fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项引用了未声明变量')
+    }
+    return values[key] ?? ''
+  })
 }
 
 function renderParameters(value: unknown, values: Readonly<Record<string, string>>): unknown {
@@ -208,6 +213,7 @@ export function renderImageWorkflowItem(
   template: ImageWorkflowTemplate,
   config: ImageWorkflowConfig,
   variables: unknown,
+  acceptsPrompt = true,
 ): RenderedImageWorkflowItem {
   if (!isRecord(variables)) {
     fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项变量必须是对象')
@@ -221,7 +227,12 @@ export function renderImageWorkflowItem(
   if (!isRecord(rendered)) {
     fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项参数不合法')
   }
-  return { variables: resolved, prompt, parameters: rendered }
+  const current = rendered.prompt
+  const parameters =
+    acceptsPrompt && (current === undefined || (typeof current === 'string' && !current.trim()))
+      ? { ...rendered, prompt }
+      : rendered
+  return { variables: resolved, prompt, parameters }
 }
 
 export function deriveImageWorkflowProgress(

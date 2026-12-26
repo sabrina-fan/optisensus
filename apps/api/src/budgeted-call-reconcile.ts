@@ -42,3 +42,15 @@ export function preferOutcome(
 ): BudgetedReconcileOutcome {
   return next.kind === 'noop' || next.kind === 'no_budget' ? current : next
 }
+
+export function groupByTaskId(
+  reservations: readonly BudgetReservationRecord[],
+): Map<string, BudgetReservationRecord[]> {
+  const grouped = new Map<string, BudgetReservationRecord[]>()
+  for (const reservation of reservations) {
+    const list = grouped.get(reservation.taskId)
+    if (list) list.push(reservation)
+    else grouped.set(reservation.taskId, [reservation])
+  }
+  return grouped
+}

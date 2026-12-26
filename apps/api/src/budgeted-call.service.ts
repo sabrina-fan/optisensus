@@ -20,7 +20,13 @@ import {
   terminalReviewReason,
 } from './budgeted-call-errors.ts'
 import { TaskDatabaseService } from './task-database.service.js'
-import { groupHandle, groupReference, preferOutcome, referenceQuery } from './budgeted-call-reconcile.ts'
+import {
+  groupByTaskId,
+  groupHandle,
+  groupReference,
+  preferOutcome,
+  referenceQuery,
+} from './budgeted-call-reconcile.ts'
 import {
   UNIFIED_USAGE_UNITS,
   measuredMapOf,
@@ -329,6 +335,29 @@ export class BudgetedCallService {
     return { kind: 'review', reason }
   }
 
+  // 只找发起人的原预留。恢复时不为当前查单人另建预留，也不覆盖已关联的用量。
+  async recoverModelInvocation(
+    call: Omit<BudgetedCallInput, 'taskKind' | 'model'>,
+    lookup: () => Promise<ModelInvocationView>,
+    readDetail: UsageDetailReader,
+  ): Promise<ModelInvocationView | null> {
+    const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
+    const store = await this.store()
+    const reservations = await store.listScopedReservations(taskId, call.scope)
+    let invocation: ModelInvocationView
+    try {
+      invocation = await lookup()
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+      if (reservations.some((r) => r.usageId || r.executionId || r.status !== 'reserved')) throw error
+      return null
+    }
+    if (reservations.some((r) => r.status === 'reserved' && !r.usageId && !r.executionId)) {
+      await this.wrapInvocationResponse({ handle: groupHandle(taskId, reservations), invocation, readDetail })
+    }
+    return invocation
+  }
+
   async wrapInvocationResponse(input: {
     readonly handle: BudgetedCallHandle
     readonly invocation: ModelInvocationView
@@ -401,16 +430,4 @@ export class BudgetedCallService {
   settledUnitsSupported(): readonly string[] {
     return UNIFIED_USAGE_UNITS
   }
-}
-
-function groupByTaskId(
-  reservations: readonly BudgetReservationRecord[],
-): Map<string, BudgetReservationRecord[]> {
-  const grouped = new Map<string, BudgetReservationRecord[]>()
-  for (const reservation of reservations) {
-    const list = grouped.get(reservation.taskId)
-    if (list) list.push(reservation)
-    else grouped.set(reservation.taskId, [reservation])
-  }
-  return grouped
 }

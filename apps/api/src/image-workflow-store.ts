@@ -1,5 +1,4 @@
 import { businessDbNull, connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
-import type { ImageWorkflowItemStatus } from './image-workflows/domain.js'
 import {
   bindingData,
   bindingRecord,
@@ -41,13 +40,7 @@ export type ImageWorkflowStore = {
   findRun(scope: ImageWorkflowScope, runId: string): Promise<ImageWorkflowRunRecord | null>
   listRuns(scope: ImageWorkflowScope): Promise<ImageWorkflowRunRecord[]>
   listItems(scope: ImageWorkflowScope, runId: string): Promise<ImageWorkflowItemRecord[]>
-  updateItem(
-    scope: ImageWorkflowScope,
-    runId: string,
-    itemId: string,
-    fromStatuses: readonly ImageWorkflowItemStatus[],
-    patch: ImageWorkflowItemPatch,
-  ): Promise<ImageWorkflowItemRecord | null>
+  updateItem(item: ImageWorkflowItemRecord, patch: ImageWorkflowItemPatch): Promise<boolean>
   updateRun(
     scope: ImageWorkflowScope,
     runId: string,
@@ -174,21 +167,19 @@ function updateOperations(
   client: ConnectedBusinessClient,
 ): Pick<ImageWorkflowStore, 'updateItem' | 'updateRun' | 'disconnect'> {
   return {
-    async updateItem(scope, runId, itemId, fromStatuses, patch) {
+    async updateItem(item, patch) {
+      // 无调用号的本地操作必须仍持有原快照。有回执时只允许同一调用推进非终态。
+      const condition = patch.invocationId
+        ? {
+            status: { in: ['pending', 'running'] },
+            OR: [{ invocationId: null }, { invocationId: patch.invocationId }],
+          }
+        : { status: item.status, invocationId: null, updatedAt: new Date(item.updatedAt) }
       const updated = await client.imageWorkflowItem.updateMany({
-        where: {
-          id: itemId,
-          runId,
-          ...scopeWhere(scope),
-          status: { in: [...fromStatuses] },
-        },
+        where: { id: item.id, runId: item.runId, ...scopeWhere(item), ...condition },
         data: itemPatchData(patch, ctx.dbNull),
       })
-      if (updated.count === 0) return null
-      const row = await client.imageWorkflowItem.findFirst({
-        where: { id: itemId, runId, ...scopeWhere(scope) },
-      })
-      return row === null ? null : itemRecord(row)
+      return updated.count === 1
     },
     async updateRun(scope, runId, patch) {
       const updated = await client.imageWorkflowRun.updateMany({
