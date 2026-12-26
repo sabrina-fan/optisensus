@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import {
   dateValue,
   numberValue,
@@ -10,6 +10,7 @@ import {
   type Row,
 } from './jm-store-records.js'
 import type { JmScope } from './jm-store-types.js'
+import { mediaLease, mediaLeaseOwner } from './jm/task-media-lease.js'
 import type { JmHoldOutboxRecord } from './jm/types.js'
 
 function toJmHoldOutboxRecord(row: Row): JmHoldOutboxRecord {
@@ -105,17 +106,18 @@ async function claimOutboxLeaseOp(
   now: Date,
   expiresAt: Date,
 ): Promise<JmHoldOutboxRecord | null> {
+  const leaseToken = randomUUID()
   const changed = await client.jmHoldOutbox.updateMany({
     where: { id, status: 'pending', AND: [leaseFree(now), dueWhere(now)] },
     data: {
       leaseOwner: owner,
-      leaseToken: randomUUID(),
+      leaseToken,
       leaseExpiresAt: expiresAt,
       updatedAt: now,
     },
   })
   if (changed.count !== 1) return null
-  const row = await client.jmHoldOutbox.findUnique({ where: { id } })
+  const row = await client.jmHoldOutbox.findFirst({ where: { id, leaseOwner: owner, leaseToken } })
   return row === null ? null : toJmHoldOutboxRecord(row)
 }
 
@@ -254,8 +256,45 @@ async function requeueOutboxOp(client: ConnectedBusinessClient, id: string, now:
   return changed.count === 1
 }
 
+// 只串行化任务素材的预留和提交，外部调用依靠已提交的租约互斥。
+export async function lockTaskMedia(tx: BusinessTransaction, taskId: string): Promise<void> {
+  await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_task_media:${taskId}`})::bigint)::text)`
+}
+
 export function outboxStoreOperations(client: ConnectedBusinessClient) {
   return {
+    async reserveTaskMediaRelease(taskId: string, entry: JmHoldOutboxRecord) {
+      return client.$transaction(async (tx) => {
+        await lockTaskMedia(tx, taskId)
+        const key = {
+          ...scopeFields(entry),
+          holderId: entry.holderId,
+          platformVersionId: entry.platformVersionId,
+        }
+        const busy = await tx.jmHoldOutbox.findFirst({
+          where: { ...key, id: { not: entry.id }, status: 'pending', leaseOwner: mediaLeaseOwner },
+        })
+        if (busy) return null
+        // 同步快照必须仍可领取，Worker 必须仍有原令牌。换成独立令牌后旧心跳和 finally 均失效。
+        const now = new Date()
+        const source =
+          entry.leaseOwner === null
+            ? leaseFree(now)
+            : {
+                leaseOwner: entry.leaseOwner,
+                leaseToken: entry.leaseToken,
+                leaseExpiresAt: { gt: now },
+              }
+        const lease = mediaLease()
+        const claimed = await tx.jmHoldOutbox.updateMany({
+          where: { ...key, id: entry.id, status: 'pending', ...source },
+          data: lease,
+        })
+        if (!claimed.count) return null
+        const referenced = await tx.jmTaskMedia.findFirst({ where: { ...key, taskId } })
+        return { release: !referenced, owner: lease.leaseOwner, token: lease.leaseToken }
+      })
+    },
     pendingOutbox: (scope: JmScope) => pendingOutboxOp(client, scope),
     claimableOutbox: (now: Date, limit: number) => claimableOutboxOp(client, now, limit),
     claimOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date) =>
@@ -282,6 +321,7 @@ export async function insertReleaseOutbox(
     scope: JmScope
     platformVersionId: string
     holderId: string
+    lease?: ReturnType<typeof mediaLease>
     now: Date
   },
 ): Promise<void> {
@@ -293,6 +333,7 @@ export async function insertReleaseOutbox(
       workbench: input.scope.workbench,
       platformVersionId: input.platformVersionId,
       holderId: input.holderId,
+      ...input.lease,
       operation: 'release',
       status: 'pending',
       attempts: 0,

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import { keepMediaLease, lateCompensationId, mediaLease, mediaLeaseExpiry } from './jm/task-media-lease.js'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmPaceMeasurementRecord, toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
 import { createTourInitialRows, createTourUpdateRows } from './jm-store-tour.js'
-import { insertReleaseOutbox } from './jm-store-outbox.js'
+import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
 import { jsonOrNull, requiredRow, taskTimingData, taskUpdateData, type Row } from './jm-store-task-values.js'
 import type {
   JmApplyLibraryMediaInput,
@@ -83,17 +84,115 @@ async function applyMediaRows(
   }
 }
 
+async function requireApplyVersion(tx: BusinessModels, input: JmApplyLibraryTaskInput) {
+  const task = await tx.jmTask.findFirst({
+    where: { id: input.taskId, ...input.scope, deletedAt: null },
+    select: { version: true },
+  })
+  if (!task) throw new JmStoreConflictError('task_not_found')
+  if (Number(task.version) !== input.expectedTaskVersion) throw new JmStoreConflictError('task_conflict')
+}
+
+// 预留即失败补偿。短事务只决定谁可操作这个版本，发起平台请求前已经提交。
+async function stageApplyHolds(client: ConnectedBusinessClient, input: JmApplyLibraryTaskInput) {
+  return client.$transaction(async (tx) => {
+    await lockTaskMedia(tx, input.taskId)
+    await requireApplyVersion(tx, input)
+    const current = await tx.jmTaskMedia.findMany({ where: { taskId: input.taskId, ...input.scope } })
+    const changes = input.media.filter(
+      (m) => !current.some((row) => row.role === m.role && row.platformVersionId === m.platformVersionId),
+    )
+    const lease = mediaLease()
+    for (const media of changes) {
+      const holderId = taskMediaHolderId(input.taskId, media.role)
+      const key = { holderId, platformVersionId: media.platformVersionId }
+      const busy = await tx.jmHoldOutbox.findFirst({
+        where: { ...key, status: 'pending', leaseOwner: { not: null } },
+      })
+      if (busy) throw new JmStoreConflictError('task_conflict')
+      await insertReleaseOutbox(tx, {
+        id: media.compensationOutboxId,
+        scope: input.scope,
+        ...key,
+        now: input.now,
+        lease,
+      })
+    }
+    const ids = changes.map((m) => m.compensationOutboxId)
+    const fence = { leaseOwner: lease.leaseOwner, leaseToken: lease.leaseToken, status: 'pending' }
+    return { changes, ids, fence, attempted: new Set<string>() }
+  })
+}
+
+type ApplyHolds = Awaited<ReturnType<typeof stageApplyHolds>>
+
+function liveHolds(holds: ApplyHolds) {
+  return { ...holds.fence, id: { in: holds.ids }, leaseExpiresAt: { gt: new Date() } }
+}
+
+async function acquireApplyHolds(
+  client: ConnectedBusinessClient,
+  input: JmApplyLibraryTaskInput,
+  holds: ApplyHolds,
+) {
+  if (!holds.ids.length) return
+  const renew = async (leaseExpiresAt: Date) => {
+    const updated = await client.jmHoldOutbox.updateMany({
+      where: liveHolds(holds),
+      data: { leaseExpiresAt },
+    })
+    return updated.count === holds.ids.length
+  }
+  const stop = keepMediaLease(renew)
+  try {
+    for (const media of holds.changes) {
+      if (!(await renew(mediaLeaseExpiry()))) throw new JmStoreConflictError('task_conflict')
+      holds.attempted.add(media.compensationOutboxId)
+      await input.acquireHold(media.platformVersionId, taskMediaHolderId(input.taskId, media.role))
+    }
+  } finally {
+    stop()
+  }
+}
+
+async function rollbackApplyHolds(
+  client: ConnectedBusinessClient,
+  input: JmApplyLibraryTaskInput,
+  holds: ApplyHolds,
+) {
+  await client.$transaction(async (tx) => {
+    await lockTaskMedia(tx, input.taskId)
+    for (const media of holds.changes) {
+      const id = media.compensationOutboxId
+      const where = { ...holds.fence, id }
+      if (!holds.attempted.has(id)) {
+        await tx.jmHoldOutbox.deleteMany({ where })
+        continue
+      }
+      const changed = await tx.jmHoldOutbox.updateMany({
+        where,
+        data: { leaseOwner: null, leaseToken: null, leaseExpiresAt: null },
+      })
+      // 租约被接管后，旧补偿可能早于迟到的获取完成。另记补偿，不覆盖接管者。
+      if (!changed.count) {
+        await insertReleaseOutbox(tx, {
+          id: lateCompensationId(id),
+          scope: input.scope,
+          now: new Date(),
+          platformVersionId: media.platformVersionId,
+          holderId: taskMediaHolderId(input.taskId, media.role),
+        })
+      }
+    }
+  })
+}
+
 async function applyLibraryTransaction(
   transaction: BusinessModels,
   input: JmApplyLibraryTaskInput,
+  holds: ApplyHolds,
 ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
-  const taskRow = await transaction.jmTask.findFirst({
-    where: { id: input.taskId, ...input.scope, deletedAt: null },
-  })
-  if (!taskRow) throw new JmStoreConflictError('task_not_found')
-  if (Number(taskRow.version) !== input.expectedTaskVersion) {
-    throw new JmStoreConflictError('task_conflict')
-  }
+  await requireApplyVersion(transaction, input)
   const libraryRow = await transaction.jmLibrary.findUnique({ where: { id: input.libraryId } })
   if (
     !libraryRow ||
@@ -118,6 +217,8 @@ async function applyLibraryTransaction(
   const existingRows = await transaction.jmTaskMedia.findMany({
     where: { taskId: input.taskId, ...input.scope },
   })
+  const consumed = await transaction.jmHoldOutbox.deleteMany({ where: liveHolds(holds) })
+  if (consumed.count !== holds.ids.length) throw new JmStoreConflictError('task_conflict')
   for (const media of input.media) {
     await applyMediaRows(transaction, input, existingRows, media)
   }
@@ -290,9 +391,15 @@ export function taskEditOperations(client: ConnectedBusinessClient, dbNull: obje
     async applyLibraryToTask(
       input: JmApplyLibraryTaskInput,
     ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
+      const holds = await stageApplyHolds(client, input)
       try {
-        return await client.$transaction((transaction) => applyLibraryTransaction(transaction, input))
+        await acquireApplyHolds(client, input, holds)
+        return await client.$transaction(async (transaction) => {
+          await lockTaskMedia(transaction, input.taskId)
+          return applyLibraryTransaction(transaction, input, holds)
+        })
       } catch (error) {
+        await rollbackApplyHolds(client, input, holds).catch(() => undefined)
         if (isUniqueViolation(error)) throw new JmStoreConflictError('state_conflict')
         throw error
       }
