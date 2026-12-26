@@ -6,6 +6,7 @@ import {
   expectProblem,
   expectStatus,
   getExecution,
+  tokenFor,
   usageDetail,
   usageRecord,
   type ActorName,
@@ -26,6 +27,10 @@ export async function assertCrossReadDenied(ctx: IsolationContext) {
 export async function assertCrossMutationDenied(ctx: IsolationContext) {
   const { input, namespaces, a1, b1 } = ctx
   const secrets = secretsOf(ctx)
+  const businessClaim = await claimExecution(input, 'primary', namespaces.primary, a1, {
+    token: tokenFor(input, 'primary', namespaces.primary),
+  })
+  expectProblem('业务令牌认领本应用执行', businessClaim, 403, 'FORBIDDEN', secrets)
   const secondClaimA1 = await claimExecution(input, 'second', namespaces.second, a1, {
     leaseOwner: 'intruder-second-app',
   })

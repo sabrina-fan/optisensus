@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { chromium, type Browser, type Page, type Route } from '@playwright/test'
 import { ensureDir, IntegrationError, redactSecrets, type JsonRecord } from './safety.mts'
 import { simulateSyntheticProvider } from './provider.mts'
-import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
+import type { RuntimeManifest } from './runtime-files.mts'
 import { nestedRecord, fieldOf } from './browser-record.mts'
 import { assertReservedUsage, assertSettledUsage, assertUsageScope, safeUsageOf } from './browser-usage.mts'
 import {
@@ -19,11 +19,12 @@ const SUCCEEDED_SCREENSHOT = 'base-008-integration-succeeded.png'
 const FAILURE_SCREENSHOT = 'base-008-integration-failure.png'
 
 export type BrowserFlowInput = {
+  versions: readonly { versionId: string; sha256: string }[]
   webUrl: string
   platformBaseUrl: string
   runId: string
   manifest: RuntimeManifest
-  runtimeSecrets: RuntimeSecrets
+  workerPrivateKey: string
   workspaceId: string
   workbench: string
   projectId: string
@@ -69,6 +70,7 @@ async function waitForResult(
       const element = document.querySelector('[data-testid="integration-result"]')
       if (!element) return false
       if (element.getAttribute('data-busy') !== 'false') return false
+      if (element.getAttribute('data-status') === 'failed') return want.status === null
       if (want.status !== null && element.getAttribute('data-status') !== want.status) return false
       if (want.ledger !== null && element.getAttribute('data-ledger-count') !== want.ledger) return false
       if (want.requireExecution && !element.getAttribute('data-execution-id')) return false
@@ -154,13 +156,18 @@ async function createAndDispatch(page: Page, input: BrowserFlowInput) {
   if (attrs.error.length > 0) {
     throw new IntegrationError('BROWSER_CREATE_FAILED', `创建联调任务返回错误：${attrs.error}`)
   }
-  if (attrs.taskId.length === 0 || attrs.executionId.length === 0) {
+  if (attrs.taskId.length === 0) {
     throw new IntegrationError('BROWSER_CREATE_FAILED', '创建联调任务后缺少任务或执行标识')
   }
   const taskPath = `/api/workbench/workspaces/${encodeURIComponent(input.workspaceId)}/workbenches/${encodeURIComponent(input.workbench)}/projects/${encodeURIComponent(input.projectId)}/tasks/${encodeURIComponent(attrs.taskId)}`
   const detail = await pageJson(page, taskPath)
   if (detail.status !== 200) {
     throw new IntegrationError('BROWSER_TASK_DETAIL_INVALID', `读取任务详情失败（${detail.status}）`)
+  }
+  if (attrs.status === 'failed' || !attrs.executionId) {
+    const code = nestedRecord(nestedRecord(detail.payload, 'task'), 'error')?.code
+    const safeCode = typeof code === 'string' && /^[A-Z_]{1,64}$/u.test(code) ? code : 'UNKNOWN'
+    throw new IntegrationError('BROWSER_CREATE_FAILED', `联调任务未受理（${safeCode}）`)
   }
   return {
     taskId: attrs.taskId,
@@ -253,13 +260,18 @@ async function runFlow(page: Page, context: { blocked: Set<string>; input: Brows
   await loginAndOpen(page, input)
   const snapshot = await readSnapshot(page)
   verifySnapshot(snapshot, input)
+  for (const [index, card] of [snapshot.versions.v1, snapshot.versions.v2].entries()) {
+    const expected = input.versions[index]
+    if (!expected || card.versionId !== expected.versionId || !card.text.includes(expected.sha256))
+      throw new IntegrationError('BROWSER_ASSET_INVALID', '页面合成版本与中台回读不一致')
+  }
   await page.screenshot({ path: resolve(input.evidenceDir, INITIAL_SCREENSHOT), fullPage: true })
   const created = await createAndDispatch(page, input)
   const preProviderUsage = await fetchSafeUsage(page, input, created.taskId)
   assertReservedUsage(preProviderUsage)
   const provider = await simulateSyntheticProvider({
     manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
+    workerPrivateKey: input.workerPrivateKey,
     platformBaseUrl: input.platformBaseUrl,
     runId: input.runId,
     executionId: created.executionId,

@@ -119,10 +119,7 @@ test('服务环境变量按角色注入且敏感值不泄露到其他进程', ()
   expect(Object.values(api).some((value) => value.includes(runtimeSecrets.primaryPrivateKeyPem))).toBe(false)
   expect(Object.keys(api).some((key) => key.includes('PRIVATE_KEY'))).toBe(false)
   expect(primaryPublicPem).toBe(target.manifest.identity.primary.publicKey)
-  const clients = parseJson<Array<Record<string, unknown>>>(api.PLATFORM_SERVICE_JWT_CLIENTS ?? '')
-  expect(clients).toHaveLength(1)
-  expect(clients[0]?.ownerNamespace).toBe('ns_unit-run_second')
-  expect(clients[0]?.clientId).toBe('second-client')
+  expect(JSON.stringify([api, worker, web])).not.toContain('PRIVATE KEY')
   expect(api.PLATFORM_EXECUTION_DISPATCH).toBe('external')
   expect(parseJson<Record<string, unknown>>(api.PLATFORM_CAPACITY_POLICY ?? '')).toEqual({
     apps: { 'ns_unit-run_primary': { maxActive: 1, maxQueued: 1 } },
@@ -307,4 +304,27 @@ test('清理校验器识别首次、重复清理与失败残留', () => {
       true,
     ).length,
   ).toBeGreaterThan(0)
+})
+
+test('执行身份按命名空间隔离且仅授予 media.worker', () => {
+  const target = serviceTarget()
+  const api = buildPlatformApiEnv(target)
+  const primaryPublicPem = target.manifest.identity.primary.publicKey
+  const clients = parseJson<Array<Record<string, unknown>>>(api.PLATFORM_SERVICE_JWT_CLIENTS ?? '')
+  const workers = clients.filter((item) => item.identityType === 'media-worker')
+  expect(new Set(workers.map((item) => item.ownerNamespace))).toEqual(
+    new Set(['ns_unit-run_multi_ic', 'ns_unit-run_primary', 'ns_unit-run_second']),
+  )
+  expect(clients).toHaveLength(4)
+  expect(
+    new Set([...clients.map((item) => item.clientId), target.manifest.identity.primary.clientId]).size,
+  ).toBe(5)
+  expect(new Set([...clients.map((item) => item.publicKey), primaryPublicPem]).size).toBe(5)
+  for (const grant of workers) {
+    expect(grant.requiredScopes).toEqual(['media.worker'])
+    expect(grant.allowedScopes).toEqual(['media.worker'])
+    expect(grant.publicKey).toMatch(/^-----BEGIN PUBLIC KEY-----/u)
+  }
+  expect(clients[0]?.ownerNamespace).toBe('ns_unit-run_second')
+  expect(clients[0]?.clientId).toBe('second-client')
 })

@@ -1,3 +1,4 @@
+import { generateWorkerKeys, type WorkerKeys } from './worker-identity.mts'
 import { randomBytes } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -30,6 +31,7 @@ export type BatchSecrets = {
   identityPasswords: Record<IdentityKey, string>
   sessionSecret: string
   adminToken: string
+  workerPrivateKeys?: WorkerKeys
   workerToken: string
   storageSigningSecret: string
 }
@@ -94,6 +96,7 @@ export function generateBatchSecrets(runId: string, adminUrl: string, redisUrl: 
     identityPasswords,
     sessionSecret: randomPassword(),
     adminToken: randomPassword(),
+    workerPrivateKeys: generateWorkerKeys(),
     workerToken: randomPassword(),
     storageSigningSecret: randomPassword(),
   }
@@ -105,6 +108,24 @@ function requireString(record: JsonRecord, key: string): string {
     throw new IntegrationError('SECRETS_INVALID', `本地测试密钥字段 ${key} 缺失`)
   }
   return value
+}
+
+export function requireWorkerKeys(secrets: BatchSecrets): WorkerKeys {
+  if (!secrets.workerPrivateKeys)
+    throw new IntegrationError('SECRETS_INVALID', '缺少独立执行身份，请使用新批次')
+  return secrets.workerPrivateKeys
+}
+
+function parseWorkerKeys(keys: unknown): Pick<BatchSecrets, 'workerPrivateKeys'> {
+  if (keys === undefined) return {}
+  if (!isRecord(keys)) throw new IntegrationError('SECRETS_INVALID', '联调执行身份无效')
+  return {
+    workerPrivateKeys: {
+      primary: requireString(keys, 'primary'),
+      second: requireString(keys, 'second'),
+      browser: requireString(keys, 'browser'),
+    },
+  }
 }
 
 function parseSecrets(record: JsonRecord, runId: string): BatchSecrets {
@@ -148,6 +169,7 @@ function parseSecrets(record: JsonRecord, runId: string): BatchSecrets {
     identityPasswords: identities,
     sessionSecret: requireString(record, 'sessionSecret'),
     adminToken: requireString(record, 'adminToken'),
+    ...parseWorkerKeys(record.workerPrivateKeys),
     workerToken: requireString(record, 'workerToken'),
     storageSigningSecret: requireString(record, 'storageSigningSecret'),
   }

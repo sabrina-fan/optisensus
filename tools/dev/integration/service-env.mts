@@ -1,3 +1,5 @@
+import { requireWorkerKeys } from './batch-state.mts'
+import { workerGrants } from './worker-identity.mts'
 import { resolve } from 'node:path'
 import { buildRuntimeEnv } from '../../../infrastructure/database/src/index.mts'
 import type { BatchSecrets, ServicePorts } from './batch-state.mts'
@@ -74,7 +76,10 @@ export function buildPlatformApiEnv(target: ServiceTarget): Record<string, strin
     PLATFORM_SERVICE_JWT_TENANT_ID: manifest.identity.tenantId,
     PLATFORM_SERVICE_JWT_REQUIRED_SCOPES: manifest.identity.primary.requiredScopes.join(' '),
     PLATFORM_SERVICE_JWT_MAX_TTL_SECONDS: '60',
-    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([secondClientGrant(target)]),
+    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([
+      secondClientGrant(target),
+      ...workerGrants(target.runId, manifest, requireWorkerKeys(secrets)),
+    ]),
   }
 }
 

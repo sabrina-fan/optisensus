@@ -1,3 +1,4 @@
+import { startBrowserProxy } from './browser-proxy.mts'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
 import type { BatchSecrets, ServicePorts } from './batch-state.mts'
@@ -34,10 +35,12 @@ export type BatchServiceInput = {
   secrets: BatchSecrets
   manifest: RuntimeManifest
   runtimeSecrets: RuntimeSecrets
+  browserProxy?: boolean
   mode?: StartMode
 }
 
 export type StartedBatchServices = {
+  closeProxy?: () => Promise<void>
   order: JsonRecord[]
   checks: JsonRecord
   urls: ReturnType<typeof serviceUrls>
@@ -113,7 +116,7 @@ function asTarget(input: BatchServiceInput): ServiceTarget {
   }
 }
 
-function buildSpecs(input: BatchServiceInput): Record<string, ServiceSpec> {
+function buildSpecs(input: BatchServiceInput): Record<keyof StartedBatchServices['services'], ServiceSpec> {
   const urls = serviceUrls(input.ports)
   const context: SpecContext = {
     input,
@@ -217,21 +220,10 @@ function webSpec(context: SpecContext): ServiceSpec {
   }
 }
 
-async function stopManagedList(services: readonly ManagedService[]): Promise<ProcessStopResult[]> {
-  const results: ProcessStopResult[] = []
-  for (const service of [...services].reverse()) {
-    try {
-      results.push(await service.stop())
-    } catch {
-      results.push({ pid: service.pid, wasRunning: true, forced: false, stopped: false })
-    }
-  }
-  return results
-}
-
 export async function stopStartedServices(
   services: Partial<Record<keyof StartedBatchServices['services'], ManagedService>>,
-): Promise<Array<ProcessStopResult & { name: string }>> {
+  closeProxy?: () => Promise<void>,
+) {
   const names = ['web', 'businessWorker', 'businessApi', 'platformWorker', 'platformApi'] as const
   const results: Array<ProcessStopResult & { name: string }> = []
   for (const name of names) {
@@ -243,14 +235,34 @@ export async function stopStartedServices(
       results.push({ name, pid: service.pid, wasRunning: true, forced: false, stopped: false })
     }
   }
-  return results
+  try {
+    await closeProxy?.()
+    return { services: results }
+  } catch (proxyError) {
+    return { services: results, proxyError }
+  }
+}
+
+async function rollbackStartup(
+  error: unknown,
+  handles: Partial<StartedBatchServices['services']>,
+  closeProxy?: () => Promise<void>,
+): Promise<never> {
+  const stopped = await stopStartedServices(handles, closeProxy)
+  const failures: unknown[] = [error]
+  if ('proxyError' in stopped) failures.push(stopped.proxyError)
+  for (const item of stopped.services) {
+    if (!item.stopped) failures.push(new IntegrationError('SERVICE_STOP_FAILED', item.name + ' 未停止'))
+  }
+  if (failures.length > 1)
+    throw new AggregateError(failures, '服务启动失败，部分资源未释放', { cause: error })
+  throw error
 }
 
 export async function startBatchServices(input: BatchServiceInput): Promise<StartedBatchServices> {
   const mode: StartMode = input.mode ?? 'managed'
   const specs = buildSpecs(input)
   const order: JsonRecord[] = [{ order: 1, name: 'data-services', kind: 'compose', status: 'ready' }]
-  const started: ManagedService[] = []
   const handles: Partial<Record<keyof StartedBatchServices['services'], ManagedService>> = {}
   const launch = async (
     key: keyof StartedBatchServices['services'],
@@ -260,12 +272,22 @@ export async function startBatchServices(input: BatchServiceInput): Promise<Star
     if (spec === undefined) throw new IntegrationError('SERVICE_SPEC_MISSING', `缺少服务配置 ${key}`)
     if (key === 'platformWorker') await ensureDir(workerWorkDir(input.workspace))
     const service = await startManagedService(spec, mode)
-    started.push(service)
     handles[key] = service
     order.push({ order: orderIndex, name: spec.name, kind: 'process', status: 'started', pid: service.pid })
     return service
   }
+  const proxy =
+    input.browserProxy && mode === 'managed'
+      ? await startBrowserProxy(input.workspace, serviceUrls(input.ports).platformApi)
+      : undefined
   try {
+    if (proxy) {
+      specs.platformApi.env.PLATFORM_API_TRUST_PROXY = 'true'
+      for (const spec of [specs.businessApi, specs.businessWorker]) {
+        spec.env.TC_PLATFORM_BASE_URL = proxy.url
+        spec.env.NODE_EXTRA_CA_CERTS = proxy.certPath
+      }
+    }
     const platformApi = await launch('platformApi', 2)
     const platformWorker = await launch('platformWorker', 3)
     const businessApi = await launch('businessApi', 4)
@@ -276,6 +298,7 @@ export async function startBatchServices(input: BatchServiceInput): Promise<Star
       workerToken: input.secrets.workerToken,
     })
     return {
+      ...(proxy ? { closeProxy: proxy.close } : {}),
       order,
       checks,
       urls: serviceUrls(input.ports),
@@ -289,8 +312,7 @@ export async function startBatchServices(input: BatchServiceInput): Promise<Star
       services: { platformApi, platformWorker, businessApi, businessWorker, web },
     }
   } catch (error) {
-    await stopManagedList(started)
-    throw error
+    return rollbackStartup(error, handles, proxy?.close)
   }
 }
 

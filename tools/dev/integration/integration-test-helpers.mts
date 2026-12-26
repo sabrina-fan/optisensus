@@ -1,3 +1,4 @@
+import { generateWorkerKeys } from './worker-identity.mts'
 import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -81,6 +82,7 @@ export function testBatchSecrets(runId = 'unit-run'): BatchSecrets {
     },
     sessionSecret: 'session-secret-value',
     adminToken: 'admin-token-value',
+    workerPrivateKeys: generateWorkerKeys(),
     workerToken: 'worker-token-value',
     storageSigningSecret: 'storage-signing-secret',
   }

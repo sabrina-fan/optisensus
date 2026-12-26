@@ -163,13 +163,14 @@ export async function cleanupAndVerify(state: RunState): Promise<void> {
 async function stopBatchServices(state: RunState, letter: BatchLetter): Promise<JsonRecord> {
   const started = state.services[letter]
   if (started === undefined) return { services: [], compose: 'not_started' }
-  try {
-    const results = await stopStartedServices(started.services)
-    return { services: results }
-  } catch (error) {
-    state.failures.push(errorRecord('teardown', `${letter}.services`, error, state.secretList))
-    return { services: [], error: true }
+  const stopped = await stopStartedServices(started.services, started.closeProxy)
+  for (const result of stopped.services) {
+    if (!result.stopped)
+      state.failures.push({ phase: 'teardown', resource: letter + '.' + result.name, message: '服务未停止' })
   }
+  if ('proxyError' in stopped)
+    state.failures.push(errorRecord('teardown', letter + '.proxy', stopped.proxyError, state.secretList))
+  return { services: stopped.services }
 }
 
 async function downCompose(state: RunState, letter: BatchLetter): Promise<JsonRecord> {

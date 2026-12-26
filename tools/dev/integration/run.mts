@@ -1,3 +1,5 @@
+import { requireWorkerKeys } from './batch-state.mts'
+import { prepareBrowserVersions } from './browser-fixture.mts'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
 import { inspectBatch } from './cleanup-ops.mts'
@@ -126,7 +128,11 @@ async function preparePhase(state: RunState): Promise<void> {
   }
 }
 
-async function startOne(state: RunState, letter: BatchLetter): Promise<StartedBatchServices> {
+async function startOne(
+  state: RunState,
+  letter: BatchLetter,
+  browserProxy: boolean,
+): Promise<StartedBatchServices> {
   const context = contextOf(state, letter)
   const started = await startBatchServices({
     runId: context.runId,
@@ -138,16 +144,17 @@ async function startOne(state: RunState, letter: BatchLetter): Promise<StartedBa
     secrets: context.secrets,
     manifest: context.manifest,
     runtimeSecrets: context.runtimeSecrets,
+    browserProxy,
     mode: 'managed',
   })
   state.services[letter] = started
   return started
 }
 
-async function startPhase(state: RunState): Promise<void> {
+async function startPhase(state: RunState, browser: boolean): Promise<void> {
   const services: JsonRecord = {}
   for (const letter of BATCH_LETTERS) {
-    const started = await startOne(state, letter)
+    const started = await startOne(state, letter, browser && letter === 'a')
     services[letter] = {
       order: started.order,
       checks: started.checks,
@@ -176,12 +183,14 @@ async function browserPhase(state: RunState, skip: boolean): Promise<void> {
   const scope = context.state.scopes.find((item) => item.identityKey === 'multi' && item.workbench === 'ic')
   if (scope === undefined) throw new IntegrationError('SCOPE_MISSING', '缺少多工作台 IC 合成范围')
   const urls = serviceUrls(context.state.ports)
+  const versions = await prepareBrowserVersions(context, scope, urls.platformApi)
   const flow = await runBrowserFlow({
+    versions,
     webUrl: urls.web,
     platformBaseUrl: urls.platformApi,
     runId: context.runId,
     manifest: context.manifest,
-    runtimeSecrets: context.runtimeSecrets,
+    workerPrivateKey: requireWorkerKeys(context.secrets).browser,
     workspaceId: scope.workspaceId,
     workbench: scope.workbench,
     projectId: scope.projectId,
@@ -204,7 +213,7 @@ async function browserPhase(state: RunState, skip: boolean): Promise<void> {
       assetId: scope.assetId,
       assetName: scope.assetName,
       ownerNamespace: scope.ownerNamespace,
-      versions: scope.versions,
+      versions,
     },
     ...flow,
   }
@@ -283,7 +292,7 @@ export async function runIntegration(input: RunIntegrationInput): Promise<JsonRe
   await ensureDir(state.workdir, 0o700)
   try {
     await preparePhase(state)
-    await startPhase(state)
+    await startPhase(state, !input.skipBrowser)
     await verifyPhase(state)
     await browserPhase(state, input.skipBrowser === true)
     await refusalsPhase(state)

@@ -393,3 +393,19 @@ export async function verifyStorage(input: StorageVerifyInput): Promise<Record<s
     cross,
   }
 }
+
+export async function uploadBrowserVersion(
+  input: StorageVerifyInput,
+  namespace: string,
+  actorId: string,
+  fileName: string,
+  marker: string,
+) {
+  const mint = tokenMinter(input, 'primary', namespace, actorId)
+  const payload = syntheticPng(marker)
+  const upload = await uploadWithParts(input, mint, fileName, payload)
+  const read = await verifyReadFlow(input, mint, upload.versionId, payload)
+  if (!read.fullMatches || !read.rangeMatches || read.metadataState !== 'ready')
+    throw new IntegrationError('STORAGE_VERIFY_FAILED', '联调样片回读与上传内容不一致')
+  return upload
+}

@@ -1,3 +1,4 @@
+import { requireWorkerKeys } from './batch-state.mts'
 import { IntegrationError, isRecord, type JsonRecord } from './safety.mts'
 import type { BatchContext } from './prepare-ops.mts'
 import { serviceUrls } from './service-env.mts'
@@ -11,8 +12,10 @@ export type BatchVerifyInput = { context: BatchContext }
 export async function verifyBatch(input: BatchVerifyInput): Promise<JsonRecord> {
   const { runId, secrets, state, manifest, runtimeSecrets } = input.context
   const urls = serviceUrls(state.ports)
+  const workerPrivateKeys = requireWorkerKeys(secrets)
   const checks = await collectServiceChecks({ ports: state.ports, workerToken: secrets.workerToken })
   const identity = await verifyIdentityIsolation({
+    workerPrivateKeys,
     manifest,
     runtimeSecrets,
     platformBaseUrl: urls.platformApi,

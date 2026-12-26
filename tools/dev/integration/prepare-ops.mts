@@ -1,3 +1,4 @@
+import { requireWorkerKeys } from './batch-state.mts'
 import { resolve } from 'node:path'
 import type { BatchSecrets, BatchState, ServicePorts } from './batch-state.mts'
 import {
@@ -178,6 +179,7 @@ async function openCompose(
 ): Promise<{ secrets: BatchSecrets; compose: Awaited<ReturnType<typeof startComposeProject>> }> {
   const existing = await readOptionalBatchSecrets(workspace, runId)
   const baseSecrets = existing ?? generateBatchSecrets(runId, PLACEHOLDER_ADMIN, PLACEHOLDER_REDIS)
+  requireWorkerKeys(baseSecrets)
   const compose = await startComposeProject(runId, {
     postgresPassword: baseSecrets.postgresPassword,
     redisPassword: baseSecrets.redisPassword,

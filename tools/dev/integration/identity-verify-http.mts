@@ -1,3 +1,4 @@
+import { signWorkerToken, type WorkerKeys } from './worker-identity.mts'
 import { randomUUID } from 'node:crypto'
 import { FULL_SERVICE_SCOPE, signActorToken, type ActorTokenInput } from './identity-token.mts'
 import { bearer, errorCodeOf, requestJson, type JsonResponse } from './platform-http.mts'
@@ -11,6 +12,7 @@ const SOURCE_SHA = 'a'.repeat(64)
 export type ActorName = 'primary' | 'second'
 
 export type IdentityTarget = {
+  workerPrivateKeys: Pick<WorkerKeys, ActorName>
   manifest: RuntimeManifest
   runtimeSecrets: RuntimeSecrets
   platformBaseUrl: string
@@ -284,7 +286,9 @@ export async function claimExecution(
   executionId: string,
   options: { leaseOwner?: string; token?: string } = {},
 ): Promise<JsonResponse> {
-  const token = options.token ?? tokenFor(input, actor, namespace)
+  const token =
+    options.token ??
+    signWorkerToken(input, actor, input.workerPrivateKeys[actor], actorIdOf(actor), namespace)
   return requestJson(`${input.platformBaseUrl}/v2/executions/${executionId}/claim`, {
     method: 'POST',
     headers: bearer(token),

@@ -1,6 +1,6 @@
-import { FULL_SERVICE_SCOPE, signActorToken } from './identity-token.mts'
+import { signWorkerToken } from './worker-identity.mts'
 import { bearer, errorCodeOf, requestJson } from './platform-http.mts'
-import type { RuntimeManifest, RuntimeSecrets } from './runtime-files.mts'
+import type { RuntimeManifest } from './runtime-files.mts'
 import { IntegrationError, isRecord, type JsonRecord } from './safety.mts'
 import { sha256Hex, syntheticPng } from './storage-verify.mts'
 
@@ -13,7 +13,7 @@ const OUTPUT_MARKER = 'base008-output!!'
 
 export type SimulateProviderInput = {
   manifest: RuntimeManifest
-  runtimeSecrets: RuntimeSecrets
+  workerPrivateKey: string
   platformBaseUrl: string
   runId: string
   executionId: string
@@ -39,17 +39,6 @@ function expectStatus(label: string, status: number, expected: number, json: unk
   }
 }
 
-function workerToken(input: SimulateProviderInput): string {
-  return signActorToken({
-    manifest: input.manifest,
-    runtimeSecrets: input.runtimeSecrets,
-    actor: 'primary',
-    ownerNamespace: input.ownerNamespace,
-    actorId: input.actorId,
-    scope: FULL_SERVICE_SCOPE,
-  }).token
-}
-
 async function postWorker(
   input: SimulateProviderInput,
   path: string,
@@ -58,7 +47,9 @@ async function postWorker(
 ): Promise<Record<string, unknown>> {
   const response = await requestJson(`${input.platformBaseUrl}${path}`, {
     method: 'POST',
-    headers: bearer(workerToken(input)),
+    headers: bearer(
+      signWorkerToken(input, 'browser', input.workerPrivateKey, input.actorId, input.ownerNamespace),
+    ),
     bodyJson,
   })
   expectStatus(label, response.status, 200, response.json)
