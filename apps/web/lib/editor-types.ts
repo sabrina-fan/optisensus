@@ -271,6 +271,7 @@ export type DraftReplacementRow = {
   versionId: string
   fromFrame: number
   toFrame: number
+  timing?: Pick<EditorReplacement, 'sourceIn' | 'sourceFrames' | 'endMode'> | undefined
 }
 
 export type DraftSubtitleRow = {

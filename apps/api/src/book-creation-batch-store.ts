@@ -1,4 +1,4 @@
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { BookError } from './books/errors.js'
 import type { BookScope } from './books/types.js'
 import { scopeWhere, type Row } from './books/records.js'
@@ -13,12 +13,46 @@ import {
   type CreationBatchRecord,
 } from './books/creation-batch-types.js'
 
+export type BookWriteScope = BookScope & {
+  batchFence?: { batchId: string; token: string }
+}
+
+function validLease(value: unknown, token: string): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'token' in value &&
+    value.token === token &&
+    'expiresAt' in value &&
+    typeof value.expiresAt === 'number' &&
+    value.expiresAt > Date.now()
+  )
+}
+
+export async function lockBatchWrite(
+  transaction: BusinessTransaction,
+  scope: BookWriteScope,
+  bookId: string,
+): Promise<void> {
+  const fence = scope.batchFence
+  if (!fence) return
+  // Prisma 的原子更新取得行锁，保持批次业务版本不变。失效时整个事务回滚。
+  const row = await transaction.bookCreationBatch.update({
+    where: { id: fence.batchId, bookId, ...scopeWhere(scope) },
+    data: { version: { increment: 0 } },
+  })
+  const lease = recordOf(row.summary, 'summary').lease
+  if (!validLease(lease, fence.token)) {
+    throw new BookError('BOOK_CREATION_BATCH_RUNNING', '批次执行权已失效，请刷新后重试。')
+  }
+}
+
 export type CreationBatchStore = {
   listBatches(scope: BookScope, bookId: string): Promise<CreationBatchRecord[]>
   findBatch(scope: BookScope, bookId: string, batchId: string): Promise<CreationBatchRecord | null>
   createBatch(scope: BookScope, input: CreationBatchCreateInput): Promise<CreationBatchRecord>
   updateBatch(
-    scope: BookScope,
+    scope: BookWriteScope,
     bookId: string,
     batchId: string,
     expectedVersion: number,
@@ -165,7 +199,7 @@ async function createBatch(
 }
 
 type UpdateBatchInput = {
-  scope: BookScope
+  scope: BookWriteScope
   bookId: string
   batchId: string
   expectedVersion: number
@@ -181,6 +215,7 @@ async function updateBatch(
   const now = new Date()
   return client.$transaction(async (transaction) => {
     await requireBook(transaction, checked, bookId)
+    await lockBatchWrite(transaction, input.scope, bookId)
     const data: Row = { updatedAt: now, version: expectedVersion + 1 }
     if (patch.status !== undefined) data.status = patch.status
     if (patch.items !== undefined) data.items = patch.items

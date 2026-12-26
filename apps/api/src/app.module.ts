@@ -126,6 +126,8 @@ import { LibraryAssetGateway } from './library-asset-gateway.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { LibraryService } from './library-http.service.js'
 import { ModelConfigService } from './model-config.service.js'
+import { BudgetedCallService } from './budgeted-call.service.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { ModelSelectionService } from './model-selection.service.js'
 import { SpeechGatewayService } from './speech-gateway.service.js'
@@ -246,6 +248,8 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     WorkflowService,
     ImageWorkflowDatabaseService,
     ImageWorkflowService,
+    BudgetedCallService,
+    PlatformGatewayService,
     ModelGatewayService,
     ModelConfigService,
     ModelSelectionService,

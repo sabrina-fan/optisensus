@@ -1,5 +1,6 @@
+import { parseSourceTime } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
-import type { FrameMappingContext } from './frame-context.js'
+import { parseFrameMapping, pointInFrameMapping, type FrameMappingContext } from './frame-context.js'
 import type { MediaTime } from './mp-003-contract.js'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -22,44 +23,6 @@ function exactKeys(
   )
 }
 
-const MAPPING_KEYS = [
-  'version',
-  'timeBaseNumerator',
-  'timeBaseDenominator',
-  'frameIndex',
-  'frameStartPts',
-  'frameEndPts',
-]
-const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
-
-function parseStudioMapping(value: unknown): FrameMappingContext | undefined {
-  if (!isRecord(value) || !exactKeys(value, MAPPING_KEYS)) return undefined
-  if (!isIdentifier(value.version)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined
-  if (!intInRange(value.frameIndex, 0)) return undefined
-  if (!intInRange(value.frameStartPts, 0) || !intInRange(value.frameEndPts, 1)) return undefined
-  if (value.frameEndPts <= value.frameStartPts) return undefined
-  return {
-    version: value.version,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-    frameIndex: value.frameIndex,
-    frameStartPts: value.frameStartPts,
-    frameEndPts: value.frameEndPts,
-  }
-}
-
-function parseStudioPoint(value: unknown): MediaTime | undefined {
-  if (!isRecord(value) || !exactKeys(value, POINT_KEYS)) return undefined
-  if (!intInRange(value.pts, 0)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
-}
-
 export type ReadinessBody =
   | {
       readonly kind: 'upload'
@@ -75,15 +38,22 @@ export type ReadinessBody =
       readonly requestPoint?: MediaTime
     }
 
+function requestPointAllowed(point: MediaTime, mapping: FrameMappingContext | undefined): boolean {
+  return point.pts >= 0 || (mapping !== undefined && pointInFrameMapping(point, mapping))
+}
+
 function parseOptionalTiming(
   body: Record<string, unknown>,
 ):
   | { readonly ok: true; readonly mapping?: FrameMappingContext; readonly requestPoint?: MediaTime }
   | { readonly ok: false } {
-  const mapping = body.mapping === undefined ? undefined : parseStudioMapping(body.mapping)
+  const mapping = parseFrameMapping(body.mapping)
   if (body.mapping !== undefined && mapping === undefined) return { ok: false }
-  const requestPoint = body.requestPoint === undefined ? undefined : parseStudioPoint(body.requestPoint)
+  const requestPoint = parseSourceTime(body.requestPoint)
   if (body.requestPoint !== undefined && requestPoint === undefined) return { ok: false }
+  if (requestPoint && !requestPointAllowed(requestPoint, mapping)) {
+    return { ok: false }
+  }
   return {
     ok: true,
     ...(mapping === undefined ? {} : { mapping }),

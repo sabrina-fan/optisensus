@@ -1,14 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith('.js') && specifier.startsWith('.') && context.parentURL?.includes('/apps/api/')) {
-      return nextResolve(`${specifier.slice(0, -3)}.ts`, context)
-    }
-    return nextResolve(specifier, context)
-  },
-})
+import { runAdapter } from '../adapter.mts'
 
 const [draftOps, restartPolicy, roundViews, appearanceHelpers, editScriptExport] = await Promise.all([
   import('../../../apps/api/src/jm/editor-draft.ops.ts'),
@@ -369,13 +359,10 @@ async function runCase(input: Record<string, unknown>): Promise<unknown> {
   throw new Error(`UNKNOWN_CASE_KIND:${kind}`)
 }
 
-const inputs = JSON.parse(readFileSync(0, 'utf8')) as Record<string, unknown>[]
-const results = []
-for (const item of inputs) {
+await runAdapter(async (item: Record<string, unknown>) => {
   try {
-    results.push({ value: await runCase(item) })
+    return { value: await runCase(item) }
   } catch (error) {
-    results.push({ error: errorCode(error) })
+    return { error: errorCode(error) }
   }
-}
-console.log(JSON.stringify(results))
+})

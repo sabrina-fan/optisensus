@@ -10,6 +10,7 @@ import {
   verifyForbiddenAndRevoke,
   verifyViewerIsolation,
 } from './support/ic-010-assistant-web-flow.mts'
+import { permissionApiRequest } from './support/permissions-web-api.mts'
 
 let services: AssistantWebServices
 let ownerGrantId = ''
@@ -80,6 +81,19 @@ test('IC-010 所有者授权、调用网关、确认撤销、越界拒绝与撤�
   expect(apiBodies).not.toContain('owner_namespace')
   expect(apiBodies).not.toContain('synthetic-secret-vendor-l')
   expect(blocked).toEqual([])
+  const usage = await permissionApiRequest(
+    services.apiBase,
+    `/v1/workbench/workspaces/${services.workspaceId}/workbenches/ic/usage/summary`,
+    { cookie: services.ownerCookie },
+  )
+  expect(usage.status).toBe(200)
+  const reservations = usage.body.reservations as { userId: string; model: string; unit: string }[]
+  expect(
+    reservations
+      .filter((row) => row.userId === services.ownerUserId && row.unit === 'provider_fee_micros')
+      .map((row) => row.model)
+      .sort(),
+  ).toEqual(['vendor-l-canvas-update-forbidden-v1', 'vendor-l-canvas-update-v1'])
 })
 
 test('IC-010 只读成员看不到他人授权与审计，写操作入口不可用', async ({ page }) => {

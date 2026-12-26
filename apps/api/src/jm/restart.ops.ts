@@ -1,3 +1,4 @@
+import { withBudgetTaskLock } from './budget-settle.ops.js'
 import { randomUUID } from 'node:crypto'
 import { roundHalfEven, weightedCount } from './balanced-segments.js'
 import { JmError } from './errors.js'
@@ -94,11 +95,22 @@ function draftSegment(
   } as JmSegment
 }
 
-function restartSegments(task: JmTaskRecord, input: RestartInput, style: StyleOf): JmSegment[] {
+function restartSegments(
+  task: JmTaskRecord,
+  input: RestartInput,
+  style: StyleOf,
+  script: string,
+): JmSegment[] {
   const rows = restartRows(task, input)
   const built = rows.map((row, position) => draftSegment(task.segments[position], row, position))
   const carried = carryPromptOverrides(task.segments, built)
-  return refreshSegmentPrompts({ ...style, segments: carried })
+  return refreshSegmentPrompts({
+    kind: task.kind,
+    script,
+    tourSettings: task.tourSettings,
+    ...style,
+    segments: carried,
+  })
 }
 
 function restartScript(task: JmTaskRecord, input: RestartInput): string {
@@ -130,7 +142,7 @@ function restartUpdate(task: JmTaskRecord, input: RestartInput): JmRestartTaskUp
     scene: input.scene ?? task.scene,
   }
   const script = restartScript(task, input)
-  const segments = restartSegments(task, input, style)
+  const segments = restartSegments(task, input, style, script)
   const durationSource = input.durationSource ?? task.durationSource
   const expectedSeconds = input.expectedSeconds !== undefined ? input.expectedSeconds : task.expectedSeconds
   const timing = segments.length > 0 ? restartTiming(segments, script) : task.timing
@@ -236,6 +248,21 @@ export async function restartTaskOp(
   if (input.id !== null && input.id !== task.id) {
     throw new JmError('INVALID_JM_INPUT', '重新制作任务标识不匹配', 'invalid_jm_input')
   }
+  return withBudgetTaskLock(
+    deps,
+    context,
+    taskId,
+    async (_tx, latest) => restartLocked(deps, context, latest, input),
+    { lockGeneration: true },
+  )
+}
+
+async function restartLocked(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  input: RestartInput,
+): Promise<RestartOutcome> {
   const existing = await deps.store.roundByRequestKey(task.id, input.requestKey, context.scope)
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   if (existing) {

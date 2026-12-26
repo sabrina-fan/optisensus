@@ -1,4 +1,5 @@
 import { readJsonRecord, safeErrorMessage } from './identity-client.ts'
+import { partBoundsOf, sha256HexOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import type { ConflictResolution, RevisionWorkspaceData } from './edit-revision-types.ts'
 
 export class EditRevisionApiError extends Error {
@@ -158,11 +159,14 @@ export async function undoRevision(
   return (await requestWorkspace(`${base}/revisions/undo`, postInit(input), '撤销修订失败')).workspace
 }
 
-async function sha256OfBytes(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength)
-  copy.set(bytes)
-  const digest = await crypto.subtle.digest('SHA-256', copy.buffer)
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
+type UploadSource = Blob | Uint8Array
+
+function uploadSourceSize(source: UploadSource): number {
+  return source instanceof Blob ? source.size : source.byteLength
+}
+
+function sha256OfSource(source: UploadSource): Promise<string> {
+  return source instanceof Blob ? sha256OfBlob(source) : Promise.resolve(sha256HexOf(source))
 }
 
 export type UploadedProjectImage = {
@@ -176,17 +180,31 @@ export type UploadedProjectImage = {
 
 async function uploadImageParts(
   upload: { uploadGrant: { url: string }; partSizeBytes: number; partCount: number },
-  bytes: Uint8Array,
+  source: UploadSource,
   contentType: string,
 ): Promise<void> {
+  const byteSize = uploadSourceSize(source)
+  if (totalPartCount(byteSize, upload.partSizeBytes) !== upload.partCount) {
+    throw new EditRevisionApiError('UPLOAD_FAILED', '上传会话响应异常', 502)
+  }
   for (let index = 0; index < upload.partCount; index += 1) {
-    const chunk = bytes.subarray(index * upload.partSizeBytes, (index + 1) * upload.partSizeBytes)
+    const partNumber = index + 1
+    const bounds = partBoundsOf(byteSize, upload.partSizeBytes, partNumber)
+    if (bounds === undefined) {
+      throw new EditRevisionApiError('UPLOAD_FAILED', '上传会话响应异常', 502)
+    }
+    const chunk =
+      source instanceof Blob
+        ? source.slice(bounds.start, bounds.end)
+        : source.subarray(bounds.start, bounds.end)
+    const body = chunk instanceof Blob ? chunk : chunk.slice().buffer
     const sep = upload.uploadGrant.url.includes('?') ? '&' : '?'
-    const putResp = await fetch(`${upload.uploadGrant.url}${sep}partNumber=${index + 1}`, {
+    const putResp = await fetch(`${upload.uploadGrant.url}${sep}partNumber=${partNumber}`, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
-      body: chunk.slice().buffer,
+      body,
     })
+    await putResp.body?.cancel().catch(() => undefined)
     if (!putResp.ok) throw new EditRevisionApiError('UPLOAD_PUT_FAILED', '分片上传失败', putResp.status)
   }
 }
@@ -194,9 +212,9 @@ async function uploadImageParts(
 async function completeImageUpload(
   base: string,
   uploadId: string,
-  input: { bytes: Uint8Array; fileName: string; contentType: string; name: string },
+  input: { source: UploadSource; fileName: string; contentType: string; name: string },
 ): Promise<UploadedProjectImage> {
-  const sha256 = await sha256OfBytes(input.bytes)
+  const sha256 = await sha256OfSource(input.source)
   const doneResp = await fetch(`${base}/uploads/${encodeURIComponent(uploadId)}/complete`, {
     ...postInit({ sha256, name: input.name, category: 'image', purpose: 'reference' }),
     credentials: 'same-origin',
@@ -217,7 +235,7 @@ async function completeImageUpload(
     versionId: version.versionId,
     fileName: input.fileName,
     sha256,
-    byteSize: input.bytes.byteLength,
+    byteSize: uploadSourceSize(input.source),
     contentType: input.contentType,
   }
 }
@@ -225,14 +243,14 @@ async function completeImageUpload(
 export async function uploadProjectImage(
   workspaceId: string,
   projectId: string,
-  input: { bytes: Uint8Array; fileName: string; contentType: string; name: string },
+  input: { bytes: UploadSource; fileName: string; contentType: string; name: string },
 ): Promise<UploadedProjectImage> {
   const base = projectAssetsBasePath(workspaceId, projectId)
   const startResp = await fetch(`${base}/uploads`, {
     ...postInit({
       fileName: input.fileName,
       contentType: input.contentType,
-      byteSize: input.bytes.byteLength,
+      byteSize: uploadSourceSize(input.bytes),
     }),
     credentials: 'same-origin',
     cache: 'no-store',
@@ -252,7 +270,12 @@ export async function uploadProjectImage(
     partCount: number
   }
   await uploadImageParts(upload, input.bytes, input.contentType)
-  return completeImageUpload(base, upload.uploadId, input)
+  return completeImageUpload(base, upload.uploadId, {
+    source: input.bytes,
+    fileName: input.fileName,
+    contentType: input.contentType,
+    name: input.name,
+  })
 }
 
 export function revisionErrorText(error: unknown, fallback: string): string {

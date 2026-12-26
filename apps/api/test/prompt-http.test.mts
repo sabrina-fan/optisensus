@@ -4,7 +4,7 @@ import { startCanvasApiHarness, type CanvasApiHarness } from './support/canvas-h
 import { createPromptGroup } from './support/prompt-http-fixtures.mts'
 import { verifyPromptLibrary } from './support/prompt-http-library.mts'
 import { verifyGenerationSnapshots, verifySnapshotRestored } from './support/prompt-http-snapshots.mts'
-import { verifyExternalSync } from './support/prompt-http-sync.mts'
+import { verifyExternalSync, verifyMovingExternalPrompt } from './support/prompt-http-sync.mts'
 import { verifyPromptIsolation } from './support/prompt-http-isolation.mts'
 import { createCategory, createPrompt, createReference } from './support/prompt-http-client.mts'
 
@@ -52,4 +52,9 @@ test('IC-009 权限隔离、只读角色与篡改输入拒绝', async () => {
     count: 1,
   })
   await verifyPromptIsolation(ctx, group, { prompt, reference })
+})
+
+test('IC-009 移动外部提示词后原分类不能复活副本，同名目标分类能独立同步和翻页', async () => {
+  const group = await createPromptGroup(ctx, 'move')
+  await verifyMovingExternalPrompt(ctx, group)
 })

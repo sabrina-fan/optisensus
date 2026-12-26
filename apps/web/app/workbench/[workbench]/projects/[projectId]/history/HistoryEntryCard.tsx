@@ -3,15 +3,14 @@
 import {
   historyDigestShort,
   historyEntryStateLabel,
-  historyExpiryLabel,
+  historyExpiryFact,
   historyOutputSummary,
+  historyPresentedAccess,
   historyReferenceCountLabel,
   historyVersionLabel,
+  type HistoryAccessGrant,
 } from '../../../../../../lib/project-history-model.ts'
-import type {
-  ProjectHistoryAccess,
-  ProjectHistoryEntry,
-} from '../../../../../../lib/project-history-types.ts'
+import type { ProjectHistoryEntry } from '../../../../../../lib/project-history-types.ts'
 import { HistoryAccessPanel } from './HistoryAccessPanel.tsx'
 import styles from './history.module.css'
 
@@ -83,13 +82,7 @@ function EntryFacts({ entry }: { entry: ProjectHistoryEntry }) {
       </div>
       <div>
         <dt>到期</dt>
-        <dd data-testid="history-entry-expiry">
-          {entry.purged
-            ? `已到期清理${entry.purgedAt ? `（${historyExpiryLabel(entry.purgedAt)}）` : ''}`
-            : entry.deleted
-              ? historyExpiryLabel(entry.expiresAt)
-              : '未删除，满 60 天后清理'}
-        </dd>
+        <dd data-testid="history-entry-expiry">{historyExpiryFact(entry)}</dd>
       </div>
       <div>
         <dt>引用</dt>
@@ -220,12 +213,13 @@ export function HistoryEntryCard({
 }: {
   entry: ProjectHistoryEntry
   now: Date
-  access: ProjectHistoryAccess | undefined
+  access: HistoryAccessGrant | undefined
   busy: string | null
   canWrite: boolean
   selected: boolean
   handlers: HistoryEntryHandlers
 }) {
+  const accessShown = historyPresentedAccess(entry, access, now)
   return (
     <article
       className={styles.entry}
@@ -241,7 +235,7 @@ export function HistoryEntryCard({
       <EntryHeader entry={entry} now={now} selected={selected} onSelect={handlers.onSelect} />
       <EntryFacts entry={entry} />
       <EntryActions entry={entry} busy={busy} canWrite={canWrite} handlers={handlers} />
-      {access ? <HistoryAccessPanel entry={entry} access={access} /> : null}
+      {accessShown ? <HistoryAccessPanel entry={entry} access={accessShown} /> : null}
     </article>
   )
 }

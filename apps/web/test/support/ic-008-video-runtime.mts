@@ -16,6 +16,7 @@ import { seedLProfile, seedLProfiles } from '../../../api/test/support/mp-005-l-
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import {
   acceptInvitation,
   createProject,
@@ -37,6 +38,12 @@ export const IC008_MODELS = {
   limited: 'video-limited',
   async: 'video-async',
   fail: 'video-fail',
+} as const
+
+const VIDEO_MODEL_IDS = {
+  full: 'vendor-l-video-ic-v1',
+  async: 'vendor-l-video-async-v1',
+  fail: 'vendor-l-video-generation-text-v1',
 } as const
 
 export const IC008_ASSETS = {
@@ -121,7 +128,7 @@ function seedIc008Profiles(simulator: Mp005Simulator, namespace: string): void {
   seedLProfiles(simulator, namespace)
   seedLProfile(simulator, namespace, {
     profileKey: IC008_MODELS.full,
-    modelId: 'vendor-l-video-ic-v1',
+    modelId: VIDEO_MODEL_IDS.full,
     purpose: 'media.generate',
     capabilities: FULL_CAPABILITIES,
     parameters: VIDEO_PARAMS,
@@ -153,7 +160,7 @@ function seedIc008Profiles(simulator: Mp005Simulator, namespace: string): void {
   })
   seedLProfile(simulator, namespace, {
     profileKey: IC008_MODELS.async,
-    modelId: 'vendor-l-video-async-v1',
+    modelId: VIDEO_MODEL_IDS.async,
     purpose: 'media.generate',
     capabilities: FULL_CAPABILITIES,
     parameters: VIDEO_PARAMS,
@@ -161,7 +168,7 @@ function seedIc008Profiles(simulator: Mp005Simulator, namespace: string): void {
   })
   seedLProfile(simulator, namespace, {
     profileKey: IC008_MODELS.fail,
-    modelId: 'vendor-l-video-generation-text-v1',
+    modelId: VIDEO_MODEL_IDS.fail,
     purpose: 'media.generate',
     capabilities: FULL_CAPABILITIES,
     parameters: VIDEO_PARAMS,
@@ -200,6 +207,23 @@ async function seedVideoAssets(target: VideoSeedTarget): Promise<void> {
   }
 }
 
+async function prepareVideoModels(
+  services: WebServices,
+  namespace: string,
+  owner: SessionAccount,
+  workspaceId: string,
+): Promise<void> {
+  seedIc008Profiles(services.modelSimulator, namespace)
+  for (const model of Object.values(VIDEO_MODEL_IDS)) {
+    await configureWebModelBudget(services.apiBase, owner, {
+      workspaceId,
+      workbench: 'ic',
+      operation: 'media.generate',
+      model,
+    })
+  }
+}
+
 export async function setupVideoRuntime(): Promise<VideoRuntime> {
   const services = await startWebServices({ holdsToModelSimulator: true })
   let assets: ConnectedBusinessClient | undefined
@@ -227,7 +251,7 @@ export async function setupVideoRuntime(): Promise<VideoRuntime> {
       'viewer',
     )
     await acceptInvitation(services.apiBase, viewer.cookie, invitationId)
-    seedIc008Profiles(services.modelSimulator, namespace)
+    await prepareVideoModels(services, namespace, owner, workspaceId)
     assets = await connectGeneratedClient('business', services.assetsDatabaseUrl)
     const base = {
       services,

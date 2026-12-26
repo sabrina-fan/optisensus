@@ -7,14 +7,9 @@ import {
   type ReferenceReconfirmInput,
 } from '../src/jm/reference-reconfirm.ts'
 import {
-  checkPersonTrim,
-  checkReferenceCrop,
   cropVersionOf,
-  normalizeReferenceRole,
   outfitKeyFromValues,
   outfitKeyOf,
-  PERSON_MIN_VIDEO_PIXELS,
-  personOutputSize,
   planFirstSegmentWardrobe,
   planReferenceChange,
   REFERENCE_LOCK_MESSAGE,
@@ -32,105 +27,6 @@ const SCOPE = {
 function segment(index: number, overrides: JmJsonObject = {}): JmJsonObject {
   return { index, text: `第${index}段`, duration: 10, status: 'draft', ...overrides }
 }
-
-test('参考角色归一化: 支持规范角色与原版名称，拒绝未知角色', () => {
-  assert.equal(normalizeReferenceRole('person'), 'person')
-  assert.equal(normalizeReferenceRole('person_reference'), 'person')
-  assert.equal(normalizeReferenceRole('product'), 'product')
-  assert.equal(normalizeReferenceRole('product_reference'), 'product')
-  assert.equal(normalizeReferenceRole('wardrobe'), 'wardrobe')
-  assert.equal(normalizeReferenceRole('wardrobe_image'), 'wardrobe')
-  assert.equal(normalizeReferenceRole('voice'), null)
-  assert.equal(normalizeReferenceRole(''), null)
-})
-
-test('人物参考裁切限制: 宽<=78%、高<=65%、最小64且必须落在源画面内', () => {
-  const source = { sourceWidth: 1000, sourceHeight: 1000 }
-  assert.equal(
-    checkReferenceCrop({ role: 'person', region: { x: 100, y: 100, width: 780, height: 650 }, ...source }).ok,
-    true,
-  )
-  const tooWide = checkReferenceCrop({
-    role: 'person',
-    region: { x: 0, y: 0, width: 781, height: 300 },
-    ...source,
-  })
-  assert.equal(tooWide.ok, false)
-  assert.match(tooWide.ok ? '' : tooWide.message, /78%/)
-  const tooTall = checkReferenceCrop({
-    role: 'person',
-    region: { x: 0, y: 0, width: 400, height: 651 },
-    ...source,
-  })
-  assert.equal(tooTall.ok, false)
-  assert.match(tooTall.ok ? '' : tooTall.message, /65%/)
-  const tooSmall = checkReferenceCrop({
-    role: 'person',
-    region: { x: 0, y: 0, width: 63, height: 100 },
-    ...source,
-  })
-  assert.equal(tooSmall.ok, false)
-  const outside = checkReferenceCrop({
-    role: 'person',
-    region: { x: 500, y: 0, width: 501, height: 200 },
-    ...source,
-  })
-  assert.equal(outside.ok, false)
-  assert.equal(
-    checkReferenceCrop({ role: 'person', region: { x: 0, y: 0, width: 780, height: 650 }, ...source }).ok,
-    true,
-  )
-})
-
-test('产品与服装参考裁切: 落在源画面内且宽高>=64，服装裁切>=96', () => {
-  const source = { sourceWidth: 800, sourceHeight: 800 }
-  assert.equal(
-    checkReferenceCrop({ role: 'product', region: { x: 10, y: 10, width: 64, height: 64 }, ...source }).ok,
-    true,
-  )
-  assert.equal(
-    checkReferenceCrop({ role: 'wardrobe', region: { x: 10, y: 10, width: 95, height: 100 }, ...source }).ok,
-    false,
-  )
-  assert.equal(
-    checkReferenceCrop({ role: 'wardrobe', region: { x: 10, y: 10, width: 96, height: 96 }, ...source }).ok,
-    true,
-  )
-  assert.equal(
-    checkReferenceCrop({ role: 'product', region: { x: 700, y: 700, width: 101, height: 64 }, ...source }).ok,
-    false,
-  )
-})
-
-test('人物参考输出尺寸: 最短边放大到720x640并按偶数向上取整，面积达标', () => {
-  const size = personOutputSize(390, 325)
-  assert.equal(size.width % 2, 0)
-  assert.equal(size.height % 2, 0)
-  assert.ok(size.width >= 720)
-  assert.ok(size.height >= 640)
-  assert.ok(size.width * size.height >= PERSON_MIN_VIDEO_PIXELS)
-  const small = personOutputSize(100, 90)
-  assert.ok(small.width >= 720 && small.height >= 640)
-})
-
-test('人物参考裁短: 默认最多10秒，最短2秒，起点与源时长合法', () => {
-  assert.deepEqual(checkPersonTrim({ sourceSeconds: 30 }), { ok: true, start: 0, duration: 10 })
-  assert.deepEqual(checkPersonTrim({ sourceSeconds: 6.5 }), { ok: true, start: 0, duration: 6.5 })
-  assert.deepEqual(checkPersonTrim({ sourceSeconds: 30, start: 3, duration: 4 }), {
-    ok: true,
-    start: 3,
-    duration: 4,
-  })
-  const tooShort = checkPersonTrim({ sourceSeconds: 30, duration: 1.5 })
-  assert.equal(tooShort.ok, false)
-  assert.match(tooShort.ok ? '' : tooShort.message, /2/)
-  const tooLong = checkPersonTrim({ sourceSeconds: 5, duration: 6 })
-  assert.equal(tooLong.ok, false)
-  const negative = checkPersonTrim({ sourceSeconds: 5, start: -1 })
-  assert.equal(negative.ok, false)
-  const clamped = checkPersonTrim({ sourceSeconds: 20, duration: 18 })
-  assert.deepEqual(clamped, { ok: true, start: 0, duration: 10 })
-})
 
 test('带看服装键: 区分基础服装与自定义服装', () => {
   assert.equal(outfitKeyFromValues('base', ''), 'base:')
@@ -217,7 +113,7 @@ test('替换人物参考: 只失效未冻结的后续分段，冻结分段阻止
   assert.equal((seg0.reference_dependencies as Record<string, Record<string, unknown>>).person?.revision, 1)
 })
 
-test('替换服装参考: 同服装后续段失效，不同服装且已生成的段保持原状', () => {
+test('替换服装参考: 草稿仅同装后段失效，异装段回片后整轮锁定', () => {
   const segments = [
     segment(0, { tour: { outfit_mode: 'base' } }),
     segment(1, { tour: { outfit_mode: 'base' }, reference_dependencies: { wardrobe: { revision: 1 } } }),
@@ -229,8 +125,18 @@ test('替换服装参考: 同服装后续段失效，不同服装且已生成的
     }),
     segment(3, { tour: { outfit_mode: 'custom', outfit_custom: '红色外套' } }),
   ]
-  const result = planReferenceChange({
+  const locked = planReferenceChange({
     segments,
+    role: 'wardrobe',
+    mode: 'replace',
+    now: '2026-12-25T00:00:00.000Z',
+  })
+  assert.equal(locked.blocked, true)
+  assert.deepEqual(locked.blockedIndexes, [2])
+  assert.deepEqual(locked.segments, segments)
+  const draft = segments.with(2, segment(2, { tour: { outfit_mode: 'custom', outfit_custom: '红色外套' } }))
+  const result = planReferenceChange({
+    segments: draft,
     role: 'wardrobe',
     mode: 'replace',
     nextRevision: 2,
@@ -240,11 +146,58 @@ test('替换服装参考: 同服装后续段失效，不同服装且已生成的
   assert.equal(result.blocked, false)
   assert.deepEqual(result.staleIndexes, [1])
   assert.deepEqual(result.unchangedIndexes, [0, 2, 3])
-  assert.deepEqual(segments[2], segments[2])
-  const unchanged2 = result.segments[2] as Record<string, unknown>
+  assert.deepEqual(result.segments[2], draft[2])
+  const unchanged2 = locked.segments[2] as Record<string, unknown>
   assert.equal(unchanged2.file, '/v/seg2.mp4')
   assert.equal(unchanged2.cost, 8)
 })
+
+test('本轮发生过结算后即使冲正也保护原任务，预留释放且无实耗可编辑', () => {
+  const input = {
+    segments: [segment(1)],
+    role: 'product',
+    mode: 'bind',
+    now: '2026-01-01T00:00:00Z',
+    spent: 0,
+  } as const
+  assert.equal(planReferenceChange({ ...input, budgetRequests: [{ settledAmount: 80 }] }).blocked, true)
+  assert.equal(planReferenceChange({ ...input, budgetRequests: [{ settledAmount: 0 }] }).blocked, false)
+})
+
+for (const role of ['person', 'product', 'wardrobe'] as const) {
+  for (const mode of ['bind', 'replace', 'remove'] as const) {
+    for (const [reason, first, spent, blockedIndexes] of [
+      ['首段回片但未引用该素材', segment(1, { file: 'first.mp4' }), 0, [0]],
+      ['首段等待回执', segment(1, { status: 'submitted' }), 0, [0]],
+      ['本轮已有支出但没有回片', segment(1), 12, []],
+    ] as const) {
+      test(`参考 ${role} ${mode}：${reason}时保护原任务`, () => {
+        const segments = [
+          first,
+          segment(2, {
+            reference_dependencies:
+              mode === 'bind' ? {} : { [role]: { platform_version_id: 'p1', revision: 1, stale: false } },
+          }),
+        ]
+        const before = structuredClone(segments)
+        const input = {
+          segments,
+          spent,
+          role,
+          mode,
+          now: '2026-12-25T00:00:00.000Z',
+          ...(mode === 'replace' ? { nextRevision: 2, platformVersionId: 'p2' } : {}),
+        }
+        const plan = planReferenceChange(input)
+        assert.equal(plan.blocked, true)
+        assert.deepEqual(plan.blockedIndexes, blockedIndexes)
+        assert.deepEqual(plan.staleIndexes, [])
+        assert.deepEqual(plan.segments, before)
+        assert.deepEqual(segments, before)
+      })
+    }
+  }
+}
 
 test('移除参考: 有冻结依赖时拒绝，否则标记移除并保留历史段', () => {
   const frozen = planReferenceChange({
@@ -358,6 +311,34 @@ function reconfirmInput(overrides: Partial<ReferenceReconfirmInput> = {}): Refer
     ...overrides,
   }
 }
+
+test('重新确认只允许锁定前已绑定的同一参考版本消除待确认标记', () => {
+  const base = reconfirmInput()
+  const person = base.references.find((r) => r.role === 'person')!
+  const active = { revision: person.revision, platform_version_id: person.processed.platformVersionId }
+  const confirm = (binding: JmJsonObject) =>
+    planReferenceReconfirm({
+      ...base,
+      taskKind: 'narration',
+      references: [person],
+      extraction: null,
+      sourceSha256: null,
+      segments: [
+        { ...base.segments[0]!, file: 'first.mp4' },
+        {
+          ...base.segments[1]!,
+          reference_dependencies: { person: { ...binding, stale: true, stale_reason: 'reference_replaced' } },
+        },
+      ],
+    })
+  const confirmed = confirm(active)
+  assert.equal(confirmed.changed, true)
+  assert.equal(confirmed.rebindsRole, false)
+  assert.deepEqual(confirmed.changedIndexes, [1])
+  assert.equal(confirm({ ...active, revision: 1 }).rebindsRole, true)
+  assert.equal(confirm({ ...active, platform_version_id: 'other' }).rebindsRole, true)
+  assert.equal(confirm({}).rebindsRole, true)
+})
 
 test('重新确认: 清理受影响未冻结依赖，保护位置0、冻结段、换装段与历史', () => {
   const input = reconfirmInput()

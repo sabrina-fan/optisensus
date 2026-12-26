@@ -1,3 +1,4 @@
+import { verifyPartialRestore, verifyReplay } from './support/jm-016-recycle-failure-scenario.mts'
 import { after, before, test } from 'node:test'
 import { databaseAdminUrl } from '@optisensus/database'
 import { createApiClient } from './support/identity-http-client.mts'
@@ -57,4 +58,16 @@ test('仍被项目或其他任务引用的媒体受 hold 保护，释放后清�
 
 test('并发删除、恢复与清理保持幂等且只产生一次清理和版本递增', async () => {
   await runRecycleConcurrentScenario(recycleBase())
+})
+
+test('恢复后旧删除请求不能再删，编辑后重放保留新内容，跨轮请求冲突', async () => {
+  await verifyReplay(recycleBase())
+})
+
+test('任务已恢复时并发重试只补一次回收追溯', async () => {
+  await verifyPartialRestore(recycleBase(), true)
+})
+
+test('追溯已恢复时并发重试只恢复任务一次', async () => {
+  await verifyPartialRestore(recycleBase(), false)
 })

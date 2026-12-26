@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { businessDbNull, type BusinessModels, type ConnectedBusinessClient } from '@optisensus/database'
+import { lockBatchWrite, type BookWriteScope } from './book-creation-batch-store.js'
 import { BookError } from './books/errors.js'
 import type { CreationRunRecord } from './books/creation-types.js'
 import type { BookScope } from './books/types.js'
@@ -27,10 +28,10 @@ type CreationRunPatch = Partial<
 
 export type CreationRunStore = {
   listRuns(scope: BookScope, bookId: string): Promise<CreationRunRecord[]>
-  createRun(scope: BookScope, input: CreationRunInput): Promise<CreationRunRecord>
+  createRun(scope: BookWriteScope, input: CreationRunInput): Promise<CreationRunRecord>
   findRun(scope: BookScope, bookId: string, runId: string): Promise<CreationRunRecord | null>
   updateRun(
-    scope: BookScope,
+    scope: BookWriteScope,
     bookId: string,
     runId: string,
     expectedVersion: number,
@@ -152,13 +153,14 @@ function createData(input: CreationRunInput, dbNull: object, now: Date): Row {
 async function createRun(
   client: ConnectedBusinessClient,
   dbNull: object,
-  scope: BookScope,
+  scope: BookWriteScope,
   input: CreationRunInput,
 ): Promise<CreationRunRecord> {
   const checked = checkedScope(scope)
   const now = new Date()
   return client.$transaction(async (transaction) => {
     await requireBook(transaction, checked, input.bookId)
+    await lockBatchWrite(transaction, scope, input.bookId)
     const row = await transaction.bookCreationRun.create({
       data: createData(
         {
@@ -209,7 +211,7 @@ function patchData(patch: CreationRunPatch, dbNull: object, now: Date): Row {
 }
 
 type UpdateRunInput = {
-  scope: BookScope
+  scope: BookWriteScope
   bookId: string
   runId: string
   expectedVersion: number
@@ -226,6 +228,7 @@ async function updateRun(
   const where = { id: input.runId, bookId: input.bookId, ...scopeWhere(checked) }
   return client.$transaction(async (transaction) => {
     await requireBook(transaction, checked, input.bookId)
+    await lockBatchWrite(transaction, input.scope, input.bookId)
     const updated = await transaction.bookCreationRun.updateMany({
       where: { ...where, version: input.expectedVersion },
       data: { ...patchData(input.patch, dbNull, now), version: input.expectedVersion + 1 },

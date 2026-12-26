@@ -68,7 +68,7 @@ export function mappingFromProbe(probe: JsonRecord): MappingView {
   }
 }
 
-export function savedSecondsOf(point: {
+function savedSecondsOf(point: {
   pts: number
   timeBaseNumerator: number
   timeBaseDenominator: number

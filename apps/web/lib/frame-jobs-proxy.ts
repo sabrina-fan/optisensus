@@ -1,9 +1,19 @@
 import { resolveBusinessApiBase } from './api-base.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
+import { binaryHeaders, binaryStatusOk } from './frame-jobs-binary.ts'
 import { targetForUrl, type ProxyTarget } from './frame-jobs-route.ts'
+import {
+  cancelBody,
+  declaredLengthExceeds,
+  openBoundedRequestBody,
+  readBoundedResponseText,
+  readBoundedStream,
+  requestSignalWithTimeout,
+  streamingInit,
+} from './proxy-body.ts'
+import { resolveWebUploadLimits } from './upload-limits.ts'
 
-const MAX_JSON_BYTES = 1024 * 1024
-const MAX_PART_BYTES = 64 * 1024 * 1024
+const STREAM_PREFIX_BYTES = 256 * 1024
 const SAFE_RESPONSE_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
@@ -12,10 +22,6 @@ const STREAM_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
   'Cache-Control': 'no-store, no-transform',
   'X-Accel-Buffering': 'no',
-  ...SAFE_RESPONSE_HEADERS,
-} as const
-const BINARY_CACHE_HEADERS = {
-  'Cache-Control': 'no-store',
   ...SAFE_RESPONSE_HEADERS,
 } as const
 
@@ -57,22 +63,26 @@ function upstreamHeaders(
 
 type BodyRead = { ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }
 
-async function readBody(request: Request, method: string, target: ProxyTarget): Promise<BodyRead> {
+async function readBody(request: Request, method: string): Promise<BodyRead> {
   if (method !== 'POST') return { ok: true, body: undefined }
-  const limit = target.kind === 'part' ? MAX_PART_BYTES : MAX_JSON_BYTES
-  const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > limit) {
+  const limit = resolveWebUploadLimits().frameJobsJsonBytes
+  if (declaredLengthExceeds(request, limit)) {
+    await request.body?.cancel().catch(() => undefined)
     return { ok: false, response: jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大') }
   }
-  try {
-    const body = await request.arrayBuffer()
-    if (body.byteLength > limit) {
-      return { ok: false, response: jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大') }
+  const result = await readBoundedStream(request.body, limit)
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: result.tooLarge
+        ? jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大')
+        : jsonError(400, 'FRAME_JOB_BODY_UNREADABLE', '请求内容无法读取'),
     }
-    return { ok: true, body: body.byteLength === 0 ? undefined : body }
-  } catch {
-    return { ok: false, response: jsonError(400, 'FRAME_JOB_BODY_UNREADABLE', '请求内容无法读取') }
   }
+  if (result.bytes.byteLength === 0) return { ok: true, body: undefined }
+  const copy = new ArrayBuffer(result.bytes.byteLength)
+  new Uint8Array(copy).set(result.bytes)
+  return { ok: true, body: copy }
 }
 
 function jsonHeaders(): Headers {
@@ -111,12 +121,11 @@ function stripUploadGrant(text: string): string | undefined {
 
 async function proxyJson(upstream: Response, stripGrant = false): Promise<Response> {
   if (upstream.status >= 500) {
+    await cancelBody(upstream)
     return jsonError(503, 'FRAME_JOB_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
-  let text: string
-  try {
-    text = await upstream.text()
-  } catch {
+  const text = await readBoundedResponseText(upstream, resolveWebUploadLimits().frameJobsJsonBytes)
+  if (text === undefined) {
     return jsonError(502, 'FRAME_JOB_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
   }
   if (!validJsonObject(text)) {
@@ -134,47 +143,6 @@ function proxyStream(upstream: Response): Response {
     return jsonError(503, 'FRAME_JOB_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
   return new Response(upstream.body, { status: 200, headers: new Headers(STREAM_HEADERS) })
-}
-
-const SAFE_BINARY_TYPE =
-  /^(?:video\/[A-Za-z0-9.+-]+|image\/(?:jpeg|png|webp)|application\/octet-stream)(?:\s*;.*)?$/iu
-const SAFE_CONTENT_RANGE = /^bytes (?:(\d+)-(\d+)|\*)\/(\d+)$/u
-const SAFE_CONTENT_LENGTH = /^\d{1,12}$/u
-const SAFE_DISPOSITION = /^inline(?:; filename="[A-Za-z0-9._-]{1,120}")?$/u
-
-type HeaderRule = {
-  readonly source: string
-  readonly target: string
-  readonly pattern: RegExp
-  readonly fixed?: string
-}
-
-const BINARY_HEADER_RULES: readonly HeaderRule[] = [
-  { source: 'accept-ranges', target: 'Accept-Ranges', pattern: /^bytes$/iu, fixed: 'bytes' },
-  { source: 'content-range', target: 'Content-Range', pattern: SAFE_CONTENT_RANGE },
-  { source: 'content-length', target: 'Content-Length', pattern: SAFE_CONTENT_LENGTH },
-  { source: 'content-disposition', target: 'Content-Disposition', pattern: SAFE_DISPOSITION },
-]
-
-function copyBinaryHeader(headers: Headers, upstream: Response, rule: HeaderRule): void {
-  const value = upstream.headers.get(rule.source)?.trim()
-  if (value === undefined || !rule.pattern.test(value)) return
-  headers.set(rule.target, rule.fixed ?? value)
-}
-
-function binaryHeaders(upstream: Response): Headers | undefined {
-  const contentType = upstream.headers.get('content-type') ?? ''
-  if (!SAFE_BINARY_TYPE.test(contentType)) return undefined
-  const headers = new Headers({
-    'Content-Type': contentType.split(';', 1)[0]!.trim().toLowerCase(),
-    ...BINARY_CACHE_HEADERS,
-  })
-  for (const rule of BINARY_HEADER_RULES) copyBinaryHeader(headers, upstream, rule)
-  return headers
-}
-
-function binaryStatusOk(status: number): boolean {
-  return status === 200 || status === 206 || status === 416
 }
 
 async function proxyBinary(upstream: Response): Promise<Response> {
@@ -231,9 +199,15 @@ type UploadPartInput = {
   readonly request: Request
   readonly baseUrl: string
   readonly path: string
-  readonly body: ArrayBuffer
+  readonly body: ArrayBuffer | ReadableStream<Uint8Array> | undefined
+  readonly streaming: boolean
+  readonly tooLarge: () => boolean
   readonly uploadId: string
   readonly partNumber: number
+}
+
+async function cancelOpenedBody(body: UploadPartInput['body']): Promise<void> {
+  if (body instanceof ReadableStream) await body.cancel().catch(() => undefined)
 }
 
 function upstreamError(): Response {
@@ -251,15 +225,17 @@ async function grantAttemptFor(input: UploadPartInput): Promise<GrantAttempt> {
     headers: upstreamHeaders(input.request, false, false),
     redirect: 'error',
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    signal: requestSignalWithTimeout(input.request, 15_000),
   })
   if (!response.ok) {
     if (response.status >= 500) return { kind: 'response', response: unavailableResponse() }
     return { kind: 'response', response: await proxyJson(response) }
   }
+  const text = await readBoundedResponseText(response, resolveWebUploadLimits().frameJobsJsonBytes)
+  if (text === undefined) return { kind: 'response', response: upstreamError() }
   let payload: unknown
   try {
-    payload = await response.json()
+    payload = JSON.parse(text)
   } catch {
     return { kind: 'response', response: upstreamError() }
   }
@@ -274,22 +250,32 @@ function uploadUrlOf(grantUrl: string, partNumber: number): string {
 }
 
 async function uploadErrorResponse(uploaded: Response): Promise<Response> {
-  const text = await uploaded.text().catch(() => '')
-  if (!validJsonObject(text)) return upstreamError()
+  const text = await readBoundedResponseText(uploaded, resolveWebUploadLimits().partResponseBytes)
+  if (text === undefined || !validJsonObject(text)) return upstreamError()
   return new Response(text, { status: uploaded.status, headers: jsonHeaders() })
 }
 
 async function pushUploadPart(input: UploadPartInput, grant: UploadGrant): Promise<Response> {
-  const uploaded = await fetch(uploadUrlOf(grant.url, input.partNumber), {
-    method: 'PUT',
-    headers: { 'Content-Type': grant.contentType },
-    body: input.body as unknown as BodyInit,
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (uploaded.status >= 500) return unavailableResponse()
+  const uploaded = await fetch(
+    uploadUrlOf(grant.url, input.partNumber),
+    streamingInit(
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': grant.contentType },
+        body: (input.body ?? new Uint8Array()) as unknown as BodyInit,
+        redirect: 'error',
+        cache: 'no-store',
+        signal: requestSignalWithTimeout(input.request, 30_000),
+      },
+      input.streaming,
+    ),
+  )
+  if (uploaded.status >= 500) {
+    await cancelBody(uploaded)
+    return unavailableResponse()
+  }
   if (!uploaded.ok) return uploadErrorResponse(uploaded)
+  await cancelBody(uploaded)
   return new Response(
     JSON.stringify({ status: 'ok', partNumber: input.partNumber, uploadId: input.uploadId }),
     {
@@ -302,9 +288,16 @@ async function pushUploadPart(input: UploadPartInput, grant: UploadGrant): Promi
 async function uploadPartWithBase(input: UploadPartInput): Promise<Response> {
   try {
     const attempt = await grantAttemptFor(input)
-    if (attempt.kind === 'response') return attempt.response
+    if (attempt.kind === 'response') {
+      await cancelOpenedBody(input.body)
+      return attempt.response
+    }
     return await pushUploadPart(input, attempt.grant)
   } catch {
+    await cancelOpenedBody(input.body)
+    if (input.tooLarge()) {
+      return jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大')
+    }
     if (input.request.signal.aborted) return jsonError(499, 'FRAME_JOB_ABORTED', '请求已取消')
     return unavailableResponse()
   }
@@ -316,6 +309,35 @@ async function relayTargetResponse(target: ProxyTarget, upstream: Response): Pro
   return proxyJson(upstream, target.stripUploadGrant === true)
 }
 
+async function forwardPart(
+  request: Request,
+  baseUrl: string,
+  target: ProxyTarget,
+  uploadId: string,
+  partNumber: number,
+): Promise<Response> {
+  const limit = resolveWebUploadLimits().frameJobsPartBytes
+  let tooLarge = false
+  const opened = await openBoundedRequestBody(request, limit, STREAM_PREFIX_BYTES, () => {
+    tooLarge = true
+  })
+  if (!opened.ok) {
+    return opened.tooLarge
+      ? jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大')
+      : jsonError(400, 'FRAME_JOB_BODY_UNREADABLE', '请求内容无法读取')
+  }
+  return uploadPartWithBase({
+    request,
+    baseUrl,
+    path: target.path,
+    body: opened.body,
+    streaming: opened.streaming,
+    tooLarge: () => tooLarge,
+    uploadId,
+    partNumber,
+  })
+}
+
 async function forward(
   request: Request,
   baseUrl: string,
@@ -323,28 +345,21 @@ async function forward(
   search: string,
   body: ArrayBuffer | undefined,
 ): Promise<Response> {
-  if (target.kind === 'part') {
-    if (target.uploadId === undefined || target.partNumber === undefined) {
-      return jsonError(400, 'FRAME_JOB_INVALID_PATH', '请求路径不合法')
-    }
-    return uploadPartWithBase({
-      request,
-      baseUrl,
-      path: target.path,
-      body: body ?? new ArrayBuffer(0),
-      uploadId: target.uploadId,
-      partNumber: target.partNumber,
-    })
-  }
   try {
-    const upstream = await fetch(`${baseUrl}${target.path}${search}`, {
-      method: request.method.toUpperCase(),
-      headers: upstreamHeaders(request, body !== undefined, target.kind === 'stream'),
-      ...(body === undefined ? {} : { body }),
-      redirect: 'error',
-      cache: 'no-store',
-      signal: target.kind === 'stream' ? request.signal : AbortSignal.timeout(30_000),
-    })
+    const upstream = await fetch(
+      `${baseUrl}${target.path}${search}`,
+      streamingInit(
+        {
+          method: request.method.toUpperCase(),
+          headers: upstreamHeaders(request, body !== undefined, target.kind === 'stream'),
+          ...(body === undefined ? {} : { body }),
+          redirect: 'error',
+          cache: 'no-store',
+          signal: target.kind === 'stream' ? request.signal : requestSignalWithTimeout(request, 30_000),
+        },
+        false,
+      ),
+    )
     return await relayTargetResponse(target, upstream)
   } catch {
     if (request.signal.aborted) return jsonError(499, 'FRAME_JOB_ABORTED', '请求已取消')
@@ -365,6 +380,18 @@ function methodGate(request: Request, method: string, target: ProxyTarget): Resp
   return undefined
 }
 
+async function forwardPartRequest(request: Request, baseUrl: string, target: ProxyTarget): Promise<Response> {
+  if (target.uploadId === undefined || target.partNumber === undefined) {
+    return jsonError(400, 'FRAME_JOB_INVALID_PATH', '请求路径不合法')
+  }
+  const limit = resolveWebUploadLimits().frameJobsPartBytes
+  if (declaredLengthExceeds(request, limit)) {
+    await request.body?.cancel().catch(() => undefined)
+    return jsonError(413, 'FRAME_JOB_PAYLOAD_TOO_LARGE', '请求内容过大')
+  }
+  return forwardPart(request, baseUrl, target, target.uploadId, target.partNumber)
+}
+
 export async function proxyFrameJobsToBusinessApi(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const method = request.method.toUpperCase()
@@ -377,7 +404,8 @@ export async function proxyFrameJobsToBusinessApi(request: Request): Promise<Res
   if (blocked) return blocked
   const baseUrl = resolveBusinessApiBase()
   if (!baseUrl) return unavailableResponse()
-  const body = await readBody(request, method, target)
+  if (target.kind === 'part') return forwardPartRequest(request, baseUrl, target)
+  const body = await readBody(request, method)
   if (!body.ok) return body.response
   return forward(request, baseUrl, target, url.search, body.body)
 }

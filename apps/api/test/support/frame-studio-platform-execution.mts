@@ -218,6 +218,11 @@ async function executeWithSource(
       timeBaseNumerator: 1,
       timeBaseDenominator: data.timeBaseDenominator,
     },
+    frameInterval: {
+      index: selected.index,
+      firstPts: data.firstPts,
+      endPts: selected.frame.end,
+    },
     sourceObjectVersion: request.assetVersionId,
     objectVersion: uploaded.versionId,
     width: dims.width,

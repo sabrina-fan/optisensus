@@ -16,6 +16,7 @@ import {
   type PlatformVersion,
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { readBoundedResponseBytes } from './platform-upload.ts'
 
 const DOWNLOAD_TIMEOUT_MS = 60_000
 const UPLOAD_TIMEOUT_MS = 60_000
@@ -91,13 +92,8 @@ async function fetchGranted(
     await cancel(response)
     throw failure(missingCode)
   }
-  let bytes: Buffer
-  try {
-    bytes = Buffer.from(await response.arrayBuffer())
-  } catch {
-    throw failure(missingCode)
-  }
-  if (bytes.length > maxBytes) throw failure(missingCode)
+  const bytes = await readBoundedResponseBytes(response, maxBytes)
+  if (bytes === undefined) throw failure(missingCode)
   return bytes
 }
 

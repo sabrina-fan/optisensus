@@ -1,3 +1,4 @@
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -41,6 +42,12 @@ import {
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 export type WorkflowWorkbench = 'ic' | 'cy' | 'jm'
+const workflowTasks = {
+  ic: ['node_frame'],
+  cy: ['clip_frame', 'clip_sample'],
+  jm: ['narration_tail_frame', 'narration_compose'],
+} as const
+
 const WORKFLOW_BENCHES = ['ic', 'cy', 'jm'] as const
 
 const PROJECT_NAMES: Readonly<Record<WorkflowWorkbench, string>> = {
@@ -166,6 +173,15 @@ async function prepareOwner(apiBase: string): Promise<{
       PROJECT_NAMES[workbench],
     )
     projects[workbench] = project.id
+    for (const taskKind of workflowTasks[workbench]) {
+      await configureWebModelBudget(apiBase, account, {
+        workspaceId,
+        workbench,
+        taskKind,
+        operation: 'media.frame',
+        model: 'frame-model-v1',
+      })
+    }
   }
   return { email, cookie: account.cookie, workspaceId, projects, namespaces }
 }

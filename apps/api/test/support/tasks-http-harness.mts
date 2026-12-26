@@ -22,6 +22,7 @@ import { createGroupProject } from './assets-http-flow.mts'
 import { startMp003Simulator, type Mp003Simulator, type SimulatedExecution } from './mp-003-simulator.mts'
 import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
 import { taskApiEnv, taskWorkerEnv, type TaskEnvInput } from './tasks-env.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 type TaskOutboxView = {
   operation: string
@@ -341,13 +342,14 @@ export function assertNoGrantLinks(value: unknown, label: string): void {
 }
 
 async function closeTaskHarness(): Promise<void> {
-  for (const worker of [...ctx.workers].reverse()) {
-    await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
-  }
+  const workers = [...ctx.workers].reverse()
   ctx.workers.length = 0
-  await ctx.running?.stop().catch(() => undefined)
-  await ctx.container.stop().catch(() => undefined)
-  await ctx.simulator.close().catch(() => undefined)
+  await closeResources([
+    ...workers.map((worker) => () => worker.stop({ timeoutMs: 8000 }).then(() => undefined)),
+    () => ctx.running?.stop(),
+    () => ctx.container.stop(),
+    () => ctx.simulator.close(),
+  ])
 }
 
 function taskHarnessView(space: TestSpace): TaskHarness {
@@ -374,23 +376,27 @@ function taskHarnessView(space: TestSpace): TaskHarness {
     },
     startWorker,
     stopWorker,
-    close: closeTaskHarness,
+    close: onceCleanup(closeTaskHarness),
   }
 }
 
 async function bootTaskHarness(options: { extraEnv?: Readonly<Record<string, string>> }): Promise<TestSpace> {
-  const simulator = await startMp003Simulator()
-  const container = await startTestPostgres()
+  let simulator: Mp003Simulator | undefined
+  let container: TestPostgres | undefined
   try {
+    const startedSimulator = await startMp003Simulator()
+    simulator = startedSimulator
+    const startedContainer = await startTestPostgres()
+    container = startedContainer
     const space = await provisionTestSpace({
-      adminUrl: container.adminUrl,
+      adminUrl: startedContainer.adminUrl,
       database: syntheticDatabaseName(),
       passwords: createRolePasswords(),
       batch: syntheticBatch('task'),
     })
     ctx = {
-      simulator,
-      container,
+      simulator: startedSimulator,
+      container: startedContainer,
       space,
       running: undefined,
       base: '',
@@ -401,9 +407,11 @@ async function bootTaskHarness(options: { extraEnv?: Readonly<Record<string, str
     await startApi()
     return space
   } catch (error) {
-    await container.stop().catch(() => undefined)
-    await simulator.close().catch(() => undefined)
-    throw error
+    return failWithCleanup(error, [
+      () => ctx?.running?.stop(),
+      () => container?.stop(),
+      () => simulator?.close(),
+    ])
   }
 }
 

@@ -55,7 +55,7 @@ async function updatedTour(
 
 function updatedSegments(
   base: UpdateContext,
-  style: UpdateStyle,
+  style: UpdateStyle & Pick<JmTaskRecord, 'script' | 'kind' | 'tourSettings'>,
   initialSegments: JmTaskRecord['segments'] | undefined,
 ): { segments?: JmTaskRecord['segments']; promptHistory?: JmTaskRecord['promptHistory'] } {
   const { deps, context, task, input } = base
@@ -90,7 +90,16 @@ export async function updatedTaskInput(
   const timing = updateTimingFields(task, input)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
-  const segments = updatedSegments(base, style, tour?.segments ?? timing.segments)
+  const segments = updatedSegments(
+    base,
+    {
+      ...style,
+      kind: task.kind,
+      script: timing.script,
+      tourSettings: tour?.tourSettings ?? task.tourSettings,
+    },
+    tour?.segments ?? timing.segments,
+  )
   return {
     ...baseUpdateInput(task, input.expectedVersion),
     ...timing,

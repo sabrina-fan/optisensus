@@ -3,7 +3,15 @@ import type { ImageInfo, ImageInfoResult } from './frame-image-info.ts'
 import { sha256Hex } from './mp-003-contract.ts'
 import { parseImageContentType } from './frame-image-info.ts'
 import type { FrameMappingContext } from './frame-context.ts'
-import type { MediaTime } from './mp-003-contract.ts'
+import type { MediaTime, ProbeResultV3 } from './mp-003-contract.ts'
+import { compareRational } from './remake-rational.ts'
+import {
+  matchesFrameOrigin,
+  mediaTimeSeconds,
+  parseSourceTime,
+  probeStartSeconds,
+  validateFrameInterval,
+} from './media-clock.ts'
 
 export type OutputFailureCode =
   | 'ATTEMPT_MISMATCH'
@@ -49,6 +57,8 @@ export type OutputVerificationInput = {
   readonly authorizationState: string
   readonly nowMs: number
   readonly mapping: FrameMappingContext
+  readonly requestPoint?: MediaTime | undefined
+  readonly probe?: ProbeResultV3 | undefined
   readonly output: Record<string, unknown>
   readonly outputObject?:
     | {
@@ -82,10 +92,6 @@ function fail(code: OutputFailureCode): OutputVerificationResult {
   return { ok: false, code, message: OUTPUT_FAILURE_MESSAGES[code] }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isInt(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
 }
@@ -94,35 +100,11 @@ function isSha256(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
 }
 
-export function parseOutputMediaTime(value: unknown): MediaTime | undefined {
-  if (!isRecord(value)) return undefined
-  if (!isInt(value.pts, 0)) return undefined
-  if (!isInt(value.timeBaseNumerator, 1) || !isInt(value.timeBaseDenominator, 1)) return undefined
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
-}
-
-function rationalEqual(left: MediaTime, right: MediaTime): boolean {
-  return (
-    BigInt(left.pts) * BigInt(left.timeBaseNumerator) * BigInt(right.timeBaseDenominator) ===
-    BigInt(right.pts) * BigInt(right.timeBaseNumerator) * BigInt(left.timeBaseDenominator)
-  )
-}
-
-function actualMatchesMapping(actual: MediaTime, mapping: FrameMappingContext): boolean {
-  if (
-    !rationalEqual(actual, {
-      pts: mapping.frameStartPts,
-      timeBaseNumerator: mapping.timeBaseNumerator,
-      timeBaseDenominator: mapping.timeBaseDenominator,
-    })
-  ) {
-    return false
-  }
-  return true
+export function parseOutputMediaTime(value: unknown, sourceFirstPts = 0): MediaTime | undefined {
+  const actual = parseSourceTime(value)
+  if (actual && actual.pts < 0 && !(Number.isSafeInteger(sourceFirstPts) && sourceFirstPts < 0))
+    return undefined
+  return actual
 }
 
 function attemptFailure(input: OutputVerificationInput): OutputFailureCode | undefined {
@@ -155,6 +137,76 @@ function outputBaseFailure(
   return undefined
 }
 
+type FrameClockInput = Pick<OutputVerificationInput, 'mapping' | 'requestPoint' | 'probe' | 'output'>
+
+function segmentSeconds(pts: number, timeBase: Omit<MediaTime, 'pts'>): ReturnType<typeof mediaTimeSeconds> {
+  return mediaTimeSeconds({
+    pts,
+    timeBaseNumerator: timeBase.timeBaseNumerator,
+    timeBaseDenominator: timeBase.timeBaseDenominator,
+  })
+}
+
+function mappingClockFailure(input: FrameClockInput, actual: MediaTime): OutputFailureCode | undefined {
+  const { mapping, requestPoint, probe } = input
+  const { frameIndex, frameStartPts, frameEndPts, sourceFirstPts } = mapping
+  const start = segmentSeconds(frameStartPts, mapping)
+  if (compareRational(mediaTimeSeconds(actual), start) !== 0) return 'WRONG_FRAME'
+  if (probe !== undefined) {
+    const origin = probeStartSeconds(probe)
+    const order = compareRational(start, origin)
+    if (order < 0 || (frameIndex === 0) !== (order === 0)) return 'WRONG_FRAME'
+    if (
+      sourceFirstPts !== undefined &&
+      compareRational(segmentSeconds(sourceFirstPts, mapping), origin) !== 0
+    ) {
+      return 'WRONG_FRAME'
+    }
+  }
+  if (requestPoint !== undefined) {
+    const point = mediaTimeSeconds(requestPoint)
+    const end = segmentSeconds(frameEndPts, mapping)
+    if (compareRational(point, start) < 0 || compareRational(point, end) >= 0) {
+      return 'WRONG_FRAME'
+    }
+  }
+  return undefined
+}
+
+export function verifyFrameOutputClock(input: FrameClockInput): OutputFailureCode | undefined {
+  const { frameIndex, frameStartPts, sourceFirstPts } = input.mapping
+  if (sourceFirstPts !== undefined && !matchesFrameOrigin(frameIndex, frameStartPts, sourceFirstPts)) {
+    return 'WRONG_FRAME'
+  }
+  const actual = parseOutputMediaTime(
+    input.output.actual,
+    input.probe?.firstPts ?? input.mapping.sourceFirstPts,
+  )
+  if (actual === undefined) return 'ACTUAL_PTS_UNPROVEN'
+  const failure = mappingClockFailure(input, actual)
+  if (failure !== undefined || input.output.frameInterval === undefined) return failure
+  return intervalClockFailure(input, actual)
+}
+
+function intervalClockFailure(input: FrameClockInput, actual: MediaTime): OutputFailureCode | undefined {
+  const checked = validateFrameInterval({
+    interval: input.output.frameInterval,
+    actual,
+    ...(input.probe === undefined ? {} : { probe: input.probe }),
+  })
+  if (!checked.ok) {
+    return checked.reason === 'frame_interval_invalid' ? 'ACTUAL_PTS_UNPROVEN' : 'WRONG_FRAME'
+  }
+  const { interval } = checked
+  const { mapping } = input
+  if (interval.index !== mapping.frameIndex) return 'WRONG_FRAME'
+  const end = segmentSeconds(mapping.frameEndPts, mapping)
+  if (compareRational(segmentSeconds(interval.endPts, actual), end) !== 0) return 'WRONG_FRAME'
+  if (mapping.sourceFirstPts === undefined) return input.probe ? undefined : 'ACTUAL_PTS_UNPROVEN'
+  const first = segmentSeconds(mapping.sourceFirstPts, mapping)
+  return compareRational(segmentSeconds(interval.firstPts, actual), first) === 0 ? undefined : 'WRONG_FRAME'
+}
+
 function outputMediaFailure(
   input: OutputVerificationInput,
   output: Record<string, unknown>,
@@ -164,10 +216,7 @@ function outputMediaFailure(
   if (!isInt(output.width, 1, 65_535) || !isInt(output.height, 1, 65_535)) {
     return 'DIMENSIONS_MISMATCH'
   }
-  const actual = parseOutputMediaTime(output.actual)
-  if (actual === undefined) return 'ACTUAL_PTS_UNPROVEN'
-  if (!actualMatchesMapping(actual, input.mapping)) return 'WRONG_FRAME'
-  return undefined
+  return verifyFrameOutputClock(input)
 }
 
 function outputShapeCheck(
@@ -219,7 +268,7 @@ export function verifyFrameOutput(input: OutputVerificationInput): OutputVerific
     decodedShapeCheck(input, input.output)
   if (failure !== undefined) return fail(failure)
   const output = input.output
-  const actual = parseOutputMediaTime(output.actual)!
+  const actual = parseOutputMediaTime(output.actual, input.probe?.firstPts ?? input.mapping.sourceFirstPts)!
   const decoded = input.decoded as { ok: true; info: ImageInfo }
   return {
     ok: true,

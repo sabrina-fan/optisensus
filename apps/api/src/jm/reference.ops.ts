@@ -6,7 +6,7 @@ import { drainOutbox } from './outbox.js'
 import { normalizedContentType } from './policy.js'
 import { assertReadGrantResponse } from './read-grant.js'
 import {
-  assertReplaceAllowed,
+  withEditableReferences,
   assertTaskVersion,
   commitReferenceBinding,
   currentReferencePair,
@@ -29,7 +29,7 @@ import {
   uploadReferenceSource,
   verifyCompletedUpload,
 } from './reference-media-helpers.js'
-import { planReferenceChange, REFERENCE_LOCK_MESSAGE } from './reference-policy.js'
+import { assertReferenceEditable, planReferenceChange, REFERENCE_LOCK_MESSAGE } from './reference-policy.js'
 import { planReferenceReconfirm } from './reference-reconfirm.js'
 import type { JmReferenceHistoryEntry, JmReferenceUploadView } from './reference-types.js'
 import { referenceStateResponse } from './reference-views.js'
@@ -98,7 +98,8 @@ export async function createReferenceUpload(
   role: 'person' | 'product' | 'wardrobe',
   input: ReferenceUploadCreateInput,
 ): Promise<JmReferenceUploadView & Record<string, unknown>> {
-  await requireReferenceTask(deps.store, taskId, context.scope)
+  const task = await requireReferenceTask(deps.store, taskId, context.scope)
+  assertReferenceEditable(task)
   const upload = await deps.platform.createUpload(callerOf(context), {
     fileName: input.fileName,
     contentType: input.contentType,
@@ -106,17 +107,19 @@ export async function createReferenceUpload(
     retentionClass: 'original',
   })
   assertUploadTicket(upload, input)
-  await deps.store.createReferenceUpload({
-    id: upload.uploadId,
-    taskId,
-    scope: context.scope,
-    role,
-    fileName: input.fileName,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
-    createdByUserId: context.userId,
-    now: deps.now(),
-  })
+  await withEditableReferences(deps, context, task, () =>
+    deps.store.createReferenceUpload({
+      id: upload.uploadId,
+      taskId,
+      scope: context.scope,
+      role,
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      createdByUserId: context.userId,
+      now: deps.now(),
+    }),
+  )
   return { role, ...uploadTicketView(upload) } as JmReferenceUploadView & Record<string, unknown>
 }
 
@@ -130,7 +133,7 @@ export async function completeReferenceUpload(
   const { current, active } = await currentReferencePair(deps, task, context, role)
   const nowDate = deps.now()
   const nowIso = nowDate.toISOString()
-  if (active !== null) assertReplaceAllowed(task, role, nowIso)
+  assertReferenceEditable(task)
   const caller = callerOf(context)
   const { remoteContentType, version } = await verifyCompletedUpload({
     deps,
@@ -195,7 +198,7 @@ export async function attachReference(
   }
   const nowDate = deps.now()
   const nowIso = nowDate.toISOString()
-  if (active !== null) assertReplaceAllowed(task, role, nowIso)
+  assertReferenceEditable(task)
   const media = await resolveAttachMedia({
     deps,
     context,
@@ -252,6 +255,7 @@ export async function removeReference(
   const nowIso = nowDate.toISOString()
   const plan = planReferenceChange({
     segments: task.segments,
+    spent: task.spent,
     role,
     mode: 'remove',
     now: nowIso,
@@ -264,16 +268,18 @@ export async function removeReference(
     ...active.history,
     removedHistoryEntry(active, nowIso, plan.staleIndexes),
   ]
-  const result = await deps.store.removeReference({
-    taskId: task.id,
-    scope: context.scope,
-    expectedVersion: input.expectedVersion,
-    role,
-    history,
-    segments: plan.segments,
-    actorUserId: context.userId,
-    now: nowDate,
-  })
+  const result = await withEditableReferences(deps, context, task, () =>
+    deps.store.removeReference({
+      taskId: task.id,
+      scope: context.scope,
+      expectedVersion: input.expectedVersion,
+      role,
+      history,
+      segments: plan.segments,
+      actorUserId: context.userId,
+      now: nowDate,
+    }),
+  )
   await drainOutbox(deps, context)
   return referenceChangeResult(deps, context, result, false, plan)
 }
@@ -329,15 +335,17 @@ export async function reconfirmReferences(
       ...(await referenceStateResponse(deps.store, task, context.scope)),
     }
   }
-  const updated = await deps.store.applyWardrobeExtraction({
-    taskId: task.id,
-    scope: context.scope,
-    expectedVersion: input.expectedVersion,
-    segments: plan.segments,
-    create: null,
-    actorUserId: context.userId,
-    now: nowDate,
-  })
+  const write = () =>
+    deps.store.applyWardrobeExtraction({
+      taskId: task.id,
+      scope: context.scope,
+      expectedVersion: input.expectedVersion,
+      segments: plan.segments,
+      create: null,
+      actorUserId: context.userId,
+      now: nowDate,
+    })
+  const updated = plan.rebindsRole ? await withEditableReferences(deps, context, task, write) : await write()
   return {
     changed: true,
     task_version: updated.task.version,

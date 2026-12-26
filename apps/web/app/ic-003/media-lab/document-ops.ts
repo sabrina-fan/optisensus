@@ -44,6 +44,12 @@ function nextEdgeId(doc: LabDocument): string {
   return `edge-${serial}`
 }
 
+export function disconnectLabEdge(doc: LabDocument, edgeId: string): ConnectResult {
+  const edge = doc.edges.find((item) => item.id === edgeId)
+  if (!edge) return { ok: false, reason: '连线不存在：' + edgeId }
+  return { ok: true, edge, document: { ...doc, edges: doc.edges.filter((item) => item !== edge) } }
+}
+
 export function connectLabNodes(doc: LabDocument, input: LabConnectionInput): ConnectResult {
   const resolved = resolveConnection(doc, input)
   if (!resolved.ok) return resolved

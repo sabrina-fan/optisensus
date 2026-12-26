@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { checkBehavior, type Sample, type Suites } from './scenarios.mts'
+export type { Suites } from './scenarios.mts'
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -48,10 +50,16 @@ export function reportCommandFailure(error: unknown) {
   process.exitCode = 1
 }
 
-export function run(name: string, params: string[], input = '', timeout = 30000) {
+export function run(
+  name: string,
+  params: string[],
+  input = '',
+  timeout = 30000,
+  overrides: Record<string, string | undefined> = {},
+) {
   const { command, args, env } = localCommand(name, params)
   return execFileSync(command, args, {
-    env,
+    env: { ...env, ...overrides },
     encoding: 'utf8',
     input,
     timeout,
@@ -117,8 +125,6 @@ export function catalog() {
 }
 
 export type Task = ReturnType<typeof catalog>[number]
-export type Sample = { scope?: string; name: string; input: unknown; expected: unknown }
-export type Suites = Record<string, Sample[]>
 
 export const probes: Record<string, { path: string; digest: string; fn: string }> = {
   'IC-006': {
@@ -150,15 +156,21 @@ export function validate(tasks: Task[], suites: Suites, targets = `${base}/targe
     const task = tasks.find((t) => t.id === id)
     assert(task && !task.pending, `未知或待定编号 ${id}`)
     assert(Array.isArray(samples) && samples.length, `空样例集 ${id}`)
-    const seen = new Set<string>()
-    for (const s of samples) {
-      assert(typeof s.name === 'string' && s.name.trim() && !seen.has(s.name), `样例名为空或重复 ${id}`)
-      checkScope(id, s)
-      seen.add(s.name)
-      assert(Object.hasOwn(s, 'input') && Object.hasOwn(s, 'expected'), `样例不完整 ${id} ${s.name}`)
-    }
+    validateSamples(id, samples)
   }
   validateTargets(targets, suites)
+}
+
+function validateSamples(id: string, samples: Sample[]) {
+  const seen = new Set<string>()
+  for (const s of samples) {
+    assert(typeof s.name === 'string' && s.name.trim() && !seen.has(s.name), `样例名为空或重复 ${id}`)
+    checkScope(id, s)
+    checkBehavior(id, s)
+    assert(!s.replay || Object.hasOwn(probes, id), id + ' 无原版探针')
+    seen.add(s.name)
+    assert(Object.hasOwn(s, 'input') && Object.hasOwn(s, 'expected'), `样例不完整 ${id} ${s.name}`)
+  }
 }
 
 function validateTargets(targets: string, suites: Suites) {
@@ -232,31 +244,50 @@ export function targetPath(id: string) {
   return `${base}/targets/${id}.mts`
 }
 
-export function checkTask(task: Task, samples: Sample[] = [], target = targetPath(task.id)) {
+export function checkTask(
+  task: Task,
+  samples: Sample[] = [],
+  target = targetPath(task.id),
+  apiBuild?: string,
+) {
   const { id, pending } = task
-  const inputs = samples.map((s) => s.input)
-  if (!samples.length) {
-    assert(!existsSync(target), `${id} 有适配器但没有样例`)
-    return { ...task, count: 0, source: undefined, state: pending ? 'pending' : 'empty' }
-  }
+
+  for (const sample of samples) checkBehavior(id, sample)
+  const baseline = samples.filter((sample) => sample.replay)
+  const current = samples.filter((sample) => sample.kind !== 'historical')
   const source = probes[id]?.path
-  const row = { ...task, count: samples.length, source }
-  if (source) {
-    const differences = compare(samples, replay(id, inputs))
-    if (differences.length) return { ...row, state: 'drift', differences }
+  const row = { ...task, count: current.length, replayCount: baseline.length, source }
+  if (!samples.length) {
+    assert(!existsSync(target), id + ' 有适配器但没有样例')
+    return { ...row, state: pending ? 'pending' : 'empty' }
   }
-  return checkTarget(row, target, samples, inputs)
+  if (source) {
+    assert(baseline.length, id + ' 缺少原版回放样例')
+    const differences = compare(
+      baseline,
+      replay(
+        id,
+        baseline.map((s) => s.input),
+      ),
+    )
+    if (differences.length) return { ...row, state: 'drift', differences }
+  } else assert(!baseline.length, id + ' 无原版探针')
+  if (!current.length) return { ...row, state: 'waiting' }
+  return checkTarget(row, target, current, apiBuild)
 }
 
 function checkTarget(
-  row: Task & { count: number; source: string | undefined },
+  row: Task & { count: number; replayCount: number; source: string | undefined },
   target: string,
   samples: Sample[],
-  inputs: unknown[],
+  apiBuild: string | undefined,
 ) {
   const { id } = row
   if (!existsSync(target)) return { ...row, state: 'waiting' }
-  const actual: unknown = JSON.parse(run(process.execPath, [target], JSON.stringify(inputs), 10000))
+  const inputs = samples.map((sample) => sample.input)
+  const actual: unknown = JSON.parse(
+    run(process.execPath, [target], JSON.stringify(inputs), 10000, { OPTISENSUS_MIGRATION_BUILD: apiBuild }),
+  )
   const differences = compare(samples, actual)
   if (differences.length) return { ...row, state: 'failed', differences }
   if (id === 'CY-007') {
@@ -266,11 +297,14 @@ function checkTarget(
   return { ...row, state: 'matched', differences }
 }
 
-export type Row = ReturnType<typeof checkTask> & { missing?: string[] }
+export type Row = Omit<ReturnType<typeof checkTask>, 'replayCount'> & {
+  replayCount?: number
+  missing?: string[]
+}
 export function gate(rows: Row[], id?: string) {
   const selection = id ? rows.filter((row) => row.id === id) : rows
   assert(selection.length, `未找到编号 ${id}`)
-  const blocked = selection.filter((row) => row.state !== 'matched')
+  const blocked = selection.filter((row) => row.pending || row.count <= 0 || row.state !== 'matched')
   assert(
     !blocked.length,
     `样例对照未通过 ${blocked.length}/${selection.length}，${blocked.map((row) => row.id).join(' ')}`,

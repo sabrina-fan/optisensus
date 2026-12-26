@@ -1,6 +1,10 @@
 'use client'
 
-import { assetKindLabel, type EditorAssetOption } from '../../../../../../lib/editor-model.ts'
+import {
+  assetKindLabel,
+  replacementAssetChange,
+  type EditorAssetOption,
+} from '../../../../../../lib/editor-model.ts'
 import type { DraftReplacementRow } from '../../../../../../lib/editor-types.ts'
 import styles from './editor.module.css'
 
@@ -26,7 +30,10 @@ function ReplacementAssetField({
 }) {
   const selectAsset = (assetId: string) => {
     const asset = assets.find((entry) => entry.id === assetId)
-    onChange(row.key, { assetId, versionId: asset?.versionId ?? '' })
+    onChange(
+      row.key,
+      replacementAssetChange(row, asset ? { id: asset.id, versionId: asset.versionId } : undefined),
+    )
   }
   return (
     <label className={`${styles.compactField} ${styles.grow}`}>

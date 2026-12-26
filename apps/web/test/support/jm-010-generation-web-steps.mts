@@ -22,6 +22,7 @@ import {
   WEB_GEN_SEGMENT_1,
   WEB_GEN_SEGMENT_2,
   createGenerationTaskViaUi,
+  getTaskViaApi,
   reloadAndOpenGenerationTask,
   saveSegmentsViaApi,
   seedGeneratedArtifact,
@@ -132,6 +133,10 @@ export async function extractTailFrameForSecondSegment(
   await expect(page.getByTestId('segment-version-0-1')).toHaveAttribute('data-active', 'true')
   await expect(page.getByTestId('segment-state-0')).toHaveAttribute('data-state', 'unreviewed')
   await reviewAndConfirmSegment(page, services, taskId, 0, WEB_GEN_SEGMENT_1)
+  const confirmedTask = await getTaskViaApi(services, taskId)
+  assert.ok(typeof confirmedTask.version === 'number' && Number.isSafeInteger(confirmedTask.version))
+  await expect(page.getByTestId('narration-task-version')).toHaveText(`v${confirmedTask.version}`)
+  await expect(panel).toHaveAttribute('data-task-version', String(confirmedTask.version))
   await expect(page.getByTestId('segment-version-0-1')).toHaveAttribute('data-confirmed', 'true')
   await expect(page.getByTestId('narration-extract-tail-frame')).toBeEnabled()
   await expect(page.getByTestId('narration-tail-frame-source')).toContainText('generated-')

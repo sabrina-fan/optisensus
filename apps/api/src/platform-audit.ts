@@ -4,8 +4,8 @@ import { IdentityConfigError } from './identity-config.js'
 import { requestDigestOf } from './observability-digest.js'
 import { logStructured } from './observability-log.js'
 
-export type PlatformAuditActorType = 'platform_admin' | 'session' | 'bootstrap' | 'anonymous'
-export type PlatformAuditOutcome = 'ok' | 'denied' | 'error'
+type PlatformAuditActorType = 'platform_admin' | 'session' | 'bootstrap' | 'anonymous'
+type PlatformAuditOutcome = 'ok' | 'denied' | 'error'
 
 export type PlatformAuditActor = {
   readonly actorType: PlatformAuditActorType

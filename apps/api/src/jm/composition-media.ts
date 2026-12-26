@@ -10,6 +10,7 @@ import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
 import type { SandboxJob } from '../render/sandbox-types.ts'
+import { concatArgs } from './composition-media-args.ts'
 import { JM_COMPOSITION_FORMAT } from './composition-policy.ts'
 import {
   compositionTimingOf,
@@ -108,9 +109,46 @@ function audioProbeOf(audio: ProbedMedia['audio']): AudioClipFields {
   }
 }
 
-function clipProbeOf(probe: ProbedMedia): CompositionClipProbe {
-  const durationSeconds = round3(probe.durationSeconds)
+type StreamStarts = Pick<CompositionClipProbe, 'videoStartSeconds' | 'audioStartSeconds'>
+
+// 共用媒体探测只返回时长。单独读取起点，让两个流共用画面的时间原点。
+async function streamStarts(path: string, context: CompositionContext): Promise<StreamStarts> {
+  const result = await runSandboxCommand({
+    command: context.tools.ffprobePath,
+    toolRole: 'ffprobe',
+    job: context.job,
+    args: [
+      '-v',
+      'error',
+      '-protocol_whitelist',
+      'file',
+      '-show_entries',
+      'stream=codec_type,start_time',
+      '-of',
+      'csv=p=0',
+      path,
+    ],
+    env: context.env,
+    timeoutMs: PROBE_TIMEOUT_MS,
+    label: '合成音画起点探测',
+    failureCode: 'RENDER_INPUT_MISMATCH',
+  })
+  const rows = result.stdout.toString('utf8').split('\n')
+  function startOf(kind: string): number | null {
+    const raw = rows.find((row) => row.startsWith(kind + ','))?.split(',')[1]
+    return raw && Number.isFinite(Number(raw)) ? Number(raw) : null
+  }
+  const videoStartSeconds = startOf('video')
+  if (videoStartSeconds === null) throw new Error('无法确定画面起点')
+  return { videoStartSeconds, audioStartSeconds: startOf('audio') }
+}
+
+function clipProbeOf(probe: ProbedMedia, starts: StreamStarts): CompositionClipProbe {
+  const durationSeconds = round3(probe.video?.durationSeconds ?? 0)
   return {
+    ...starts,
+    containerDurationSeconds: probe.durationSeconds,
+    audioDurationSeconds: probe.audio?.durationSeconds ?? null,
     durationSeconds,
     ...videoProbeOf(probe.video, durationSeconds),
     ...audioProbeOf(probe.audio),
@@ -139,7 +177,7 @@ async function probeSource(
   context: CompositionContext,
 ): Promise<CompositionClipProbe> {
   try {
-    return clipProbeOf(await probeFile(path, context, false))
+    return clipProbeOf(await probeFile(path, context, false), await streamStarts(path, context))
   } catch (error) {
     if (
       isRenderError(error) &&
@@ -172,56 +210,6 @@ async function prepareSource(input: {
   return { version, path, clip }
 }
 
-function filterGraphOf(count: number): string {
-  const parts: string[] = []
-  for (let index = 0; index < count; index += 1) {
-    parts.push(
-      `[${index}:v]scale=720:1280:force_original_aspect_ratio=decrease,` +
-        `pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p[v${index}]`,
-    )
-    parts.push(
-      `[${index}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=mono,` +
-        `asetpts=PTS-STARTPTS[a${index}]`,
-    )
-  }
-  const concatInputs = Array.from({ length: count }, (_, index) => `[v${index}][a${index}]`).join('')
-  parts.push(`${concatInputs}concat=n=${count}:v=1:a=1[v][a]`)
-  return parts.join(';')
-}
-
-function concatArgs(inputPaths: readonly string[], outputPath: string): string[] {
-  const args: string[] = ['-v', 'error', '-nostdin', '-y']
-  for (const path of inputPaths) args.push('-i', path)
-  args.push(
-    '-filter_complex',
-    filterGraphOf(inputPaths.length),
-    '-map',
-    '[v]',
-    '-map',
-    '[a]',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-pix_fmt',
-    'yuv420p',
-    '-r',
-    '24',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-ar',
-    '44100',
-    '-ac',
-    '1',
-    '-movflags',
-    '+faststart',
-    outputPath,
-  )
-  return args
-}
-
 async function decodeOutput(outputPath: string, context: CompositionContext): Promise<void> {
   await runSandboxCommand({
     command: context.tools.ffmpegPath,
@@ -236,7 +224,7 @@ async function decodeOutput(outputPath: string, context: CompositionContext): Pr
 }
 
 async function runConcat(
-  inputPaths: readonly string[],
+  sources: readonly PreparedSource[],
   outputPath: string,
   context: CompositionContext,
 ): Promise<void> {
@@ -245,7 +233,7 @@ async function runConcat(
       command: context.tools.ffmpegPath,
       toolRole: 'ffmpeg',
       job: context.job,
-      args: concatArgs(inputPaths, outputPath),
+      args: concatArgs(sources, outputPath),
       env: context.env,
       timeoutMs: CONCAT_TIMEOUT_MS,
       label: '成片视频合成',
@@ -265,16 +253,17 @@ async function readOutput(
 ): Promise<ComposedMedia> {
   let bytes: Buffer
   let probe: ProbedMedia
+  let outputClip: CompositionClipProbe
   try {
     bytes = await readFile(outputPath)
     probe = await probeFile(outputPath, context, true)
+    outputClip = clipProbeOf(probe, await streamStarts(outputPath, context))
   } catch {
     throw new JmError('JM_COMPOSITION_FAILED', '成片文件读取失败，请稍后重试')
   }
   if (bytes.length === 0 || bytes.length > MAX_SOURCE_BYTES) {
     throw new JmError('JM_COMPOSITION_FAILED', '成片文件大小异常')
   }
-  const outputClip = clipProbeOf(probe)
   const validation = validateCompositionOutput(
     outputClip,
     sources.map((source) => source.clip),
@@ -387,11 +376,7 @@ export async function composeSegmentMedia(input: {
       throw new JmError('JM_COMPOSITION_MEDIA_INVALID', '片段总时长无效')
     }
     const outputPath = join(context.workDir, 'final.mp4')
-    await runConcat(
-      sources.map((source) => source.path),
-      outputPath,
-      context,
-    )
+    await runConcat(sources, outputPath, context)
     return await readOutput(outputPath, sources, context)
   } catch (error) {
     if (isRenderError(error)) {

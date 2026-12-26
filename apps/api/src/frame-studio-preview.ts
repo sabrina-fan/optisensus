@@ -9,6 +9,8 @@ import {
 import { isRecord, resolvePreviewSecret } from './frame-studio-types.js'
 import type { HttpResult } from './http-result.js'
 import type { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiUploadLimits } from './upload-limits.ts'
+import { readBoundedResponse } from './platform-upload.ts'
 import type { TaskScope, TaskRecord } from './task-records.js'
 import type { TaskStore } from './task-store.js'
 import { taskRequestOf } from './task-policy.js'
@@ -335,7 +337,17 @@ function previewHeaders(jobId: string): Record<string, string> {
 
 async function previewResponse(upstream: Response, jobId: string): Promise<HttpResult> {
   const partial = upstream.status === 416
-  const bytes = partial ? Buffer.alloc(0) : Buffer.from(await upstream.arrayBuffer())
+  let bytes: Buffer
+  if (partial) {
+    await upstream.body?.cancel().catch(() => undefined)
+    bytes = Buffer.alloc(0)
+  } else {
+    const read = await readBoundedResponse(upstream, resolveApiUploadLimits().binaryBytes)
+    if (!read.ok) {
+      accessFail('PREVIEW_UPSTREAM_FAILED', '预览对象暂不可用，请稍后重试', 502, 'upstream_failed')
+    }
+    bytes = read.bytes
+  }
   const headers = previewHeaders(jobId)
   const contentRange = upstream.headers.get('content-range')
   if (contentRange !== null) headers['Content-Range'] = contentRange

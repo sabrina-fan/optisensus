@@ -33,6 +33,7 @@ import {
   webDir,
   webEntry,
 } from './identity-fixtures.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import {
   acceptInvitation,
   createProject,
@@ -171,6 +172,14 @@ async function prepareOwner(apiBase: string): Promise<{
   const workspaceId = await createWorkspace(apiBase, email, 'IC-006 创研空间')
   const namespace = await grantEntitlement(apiBase, account.cookie, workspaceId, 'ic')
   const project = await createProject(apiBase, account.cookie, workspaceId, 'ic', 'IC-006 图片工作流项目')
+  for (const model of ['vendor-l-image-v1', 'vendor-l-image-async-v1']) {
+    await configureWebModelBudget(apiBase, account, {
+      workspaceId,
+      workbench: 'ic',
+      operation: 'media.generate',
+      model,
+    })
+  }
   return { email, cookie: account.cookie, workspaceId, projectId: project.id, namespace }
 }
 

@@ -13,6 +13,7 @@ import {
   type PlatformVersion,
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { readBoundedResponseBytes } from './platform-upload.ts'
 import { SOUND_MAX_OUTPUT_BYTES } from './sound/constants.js'
 import { SoundError, type SoundErrorCode } from './sound/errors.js'
 import type { SoundScope } from './sound/types.js'
@@ -79,13 +80,8 @@ async function fetchGrantedBytes(url: string, maxBytes: number, errorCode: Sound
     await cancelBody(response)
     throw failureOf(errorCode)
   }
-  let bytes: Buffer
-  try {
-    bytes = Buffer.from(await response.arrayBuffer())
-  } catch {
-    throw failureOf(errorCode)
-  }
-  if (bytes.length > maxBytes) throw failureOf(errorCode)
+  const bytes = await readBoundedResponseBytes(response, maxBytes)
+  if (bytes === undefined) throw failureOf(errorCode)
   return bytes
 }
 

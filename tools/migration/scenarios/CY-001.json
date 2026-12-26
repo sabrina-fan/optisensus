@@ -1,0 +1,209 @@
+[
+  {
+    "behavior": "替换画面后保留原音轨、旧版与字幕时序，拒绝越界及重叠",
+    "kind": "retained",
+    "basis": "CY 1.3.0 references/CY-Studio/app/project_editor.py:148-164 同一实例半开帧区间允许相接。docs/baseline/original-behavior.md:124,265 的 CY-01-WIN-editor.json 与 CY-extra-media.json 记录首秒换图、119 帧及原音保留。按 docs/to-do-list.md:492 用新版预览表示，字幕第 15 至 60 帧按 30 fps 换秒，仅核对轨道引用。",
+    "samples": [
+      {
+        "name": "首秒换图后回到原画",
+        "input": {
+          "source": {
+            "assetId": "film",
+            "versionId": "v1",
+            "name": "原片",
+            "kind": "video",
+            "contentType": "video/mp4",
+            "fileName": "film.mp4",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byteSize": 10000
+          },
+          "assets": [
+            {
+              "assetId": "grid",
+              "versionId": "v1",
+              "name": "格子",
+              "kind": "image",
+              "contentType": "image/png",
+              "fileName": "grid.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 10000
+            }
+          ],
+          "timeline": { "width": 1080, "height": 1920, "fps": 30, "frameCount": 119, "subtitles": [] },
+          "revision": {
+            "replacements": [{ "fromFrame": 0, "toFrame": 30, "assetId": "grid", "versionId": "v1" }],
+            "subtitles": [{ "text": "旁白", "fromFrame": 15, "toFrame": 60 }]
+          }
+        },
+        "expected": {
+          "original": [["film", 0, 119]],
+          "segments": [
+            ["grid", 0, 30],
+            ["film", 30, 119]
+          ],
+          "audio": ["film", "v1", true],
+          "subtitles": [["旁白", 0.5, 2]]
+        }
+      },
+      {
+        "name": "相接且刚好覆盖末帧",
+        "input": {
+          "source": {
+            "assetId": "film",
+            "versionId": "v1",
+            "name": "原片",
+            "kind": "video",
+            "contentType": "video/mp4",
+            "fileName": "film.mp4",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byteSize": 10000
+          },
+          "assets": [
+            {
+              "assetId": "grid",
+              "versionId": "v1",
+              "name": "格子",
+              "kind": "image",
+              "contentType": "image/png",
+              "fileName": "grid.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 10000
+            }
+          ],
+          "timeline": { "width": 1080, "height": 1920, "fps": 30, "frameCount": 119, "subtitles": [] },
+          "revision": {
+            "replacements": [
+              { "fromFrame": 0, "toFrame": 30, "assetId": "grid", "versionId": "v1" },
+              { "fromFrame": 30, "toFrame": 119, "assetId": "grid", "versionId": "v1" }
+            ],
+            "subtitles": [{ "text": "旁白", "fromFrame": 15, "toFrame": 60 }]
+          }
+        },
+        "expected": {
+          "original": [["film", 0, 119]],
+          "segments": [
+            ["grid", 0, 30],
+            ["grid", 30, 119]
+          ],
+          "audio": ["film", "v1", true],
+          "subtitles": [["旁白", 0.5, 2]]
+        }
+      },
+      {
+        "name": "重叠一帧",
+        "input": {
+          "source": {
+            "assetId": "film",
+            "versionId": "v1",
+            "name": "原片",
+            "kind": "video",
+            "contentType": "video/mp4",
+            "fileName": "film.mp4",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byteSize": 10000
+          },
+          "assets": [
+            {
+              "assetId": "grid",
+              "versionId": "v1",
+              "name": "格子",
+              "kind": "image",
+              "contentType": "image/png",
+              "fileName": "grid.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 10000
+            }
+          ],
+          "timeline": { "width": 1080, "height": 1920, "fps": 30, "frameCount": 119, "subtitles": [] },
+          "revision": {
+            "replacements": [
+              { "fromFrame": 0, "toFrame": 30, "assetId": "grid", "versionId": "v1" },
+              { "fromFrame": 29, "toFrame": 119, "assetId": "grid", "versionId": "v1" }
+            ],
+            "subtitles": [{ "text": "旁白", "fromFrame": 15, "toFrame": 60 }]
+          }
+        },
+        "expected": { "original": [["film", 0, 119]], "error": "EDITOR_REPLACEMENT_OVERLAP" }
+      },
+      {
+        "name": "超过片尾一帧",
+        "input": {
+          "source": {
+            "assetId": "film",
+            "versionId": "v1",
+            "name": "原片",
+            "kind": "video",
+            "contentType": "video/mp4",
+            "fileName": "film.mp4",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byteSize": 10000
+          },
+          "assets": [
+            {
+              "assetId": "grid",
+              "versionId": "v1",
+              "name": "格子",
+              "kind": "image",
+              "contentType": "image/png",
+              "fileName": "grid.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 10000
+            }
+          ],
+          "timeline": { "width": 1080, "height": 1920, "fps": 30, "frameCount": 119, "subtitles": [] },
+          "revision": {
+            "replacements": [{ "fromFrame": 0, "toFrame": 120, "assetId": "grid", "versionId": "v1" }],
+            "subtitles": [{ "text": "旁白", "fromFrame": 15, "toFrame": 60 }]
+          }
+        },
+        "expected": { "original": [["film", 0, 119]], "error": "EDITOR_REPLACEMENT_INVALID" }
+      }
+    ]
+  },
+  {
+    "behavior": "两段静音生成待确认剪辑点",
+    "kind": "adjusted",
+    "basis": "references/CY-Studio/app/engine.py:242 shorter_pauses 两端各留 0.2 秒。docs/baseline/original-behavior.md:224 的 gaps.mp4 保留区间取补集后乘 30 fps。按 .scratch/delivery/issues/CY-001-B.md 验收标准，Web 仅提出待确认剪辑点。",
+    "samples": [
+      {
+        "name": "六秒含一秒和两秒停顿",
+        "input": {
+          "source": { "fps": 30, "frameCount": 180 },
+          "evidence": {
+            "schemaVersion": "1.0",
+            "timeBase": "milliseconds",
+            "audio": { "original": { "durationMs": 6000 } },
+            "silence": {
+              "intervals": [
+                { "beginMs": 1000, "endMs": 2000 },
+                { "beginMs": 3000, "endMs": 5000 }
+              ]
+            },
+            "voice": {
+              "intervals": [
+                { "beginMs": 0, "endMs": 1000 },
+                { "beginMs": 2000, "endMs": 3000 },
+                { "beginMs": 5000, "endMs": 6000 }
+              ],
+              "totalMs": 3000
+            },
+            "localVoice": {
+              "intervals": [
+                { "beginMs": 0, "endMs": 1000 },
+                { "beginMs": 2000, "endMs": 3000 },
+                { "beginMs": 5000, "endMs": 6000 }
+              ],
+              "totalMs": 3000
+            },
+            "voiceComparison": { "consistent": true },
+            "review": { "required": false, "reasons": [] }
+          }
+        },
+        "expected": [
+          [36, 54, "pending"],
+          [96, 144, "pending"]
+        ]
+      }
+    ]
+  }
+]

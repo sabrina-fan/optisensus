@@ -1,4 +1,4 @@
-import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
+import { LedgerAbort, type BudgetReservationRecord, type SettleBudgetResult } from './budget-records.js'
 import type { UsageDetail } from './mp-003-client-support.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 import type { TaskRuntime } from './task-service-shared.js'
@@ -47,112 +47,139 @@ function measuredMapOf(detail: UsageDetail): Readonly<Record<string, number>> {
   return measured
 }
 
-async function hasBudgetEvent(
-  runtime: TaskRuntime,
-  taskId: string,
+function eventMatches(
+  event: { readonly type: string; readonly payload: unknown },
   type: string,
   reason?: string,
-): Promise<boolean> {
-  const events = await runtime.store.listEvents(runtime.scope, taskId, 0)
-  return events.some((event) => {
-    if (event.type !== type) return false
-    if (reason === undefined) return true
-    const payload = event.payload as { reason?: unknown } | null
-    return typeof payload === 'object' && payload !== null && payload.reason === reason
-  })
+): boolean {
+  if (event.type !== type) return false
+  if (reason === undefined) return true
+  const payload = event.payload as { reason?: unknown } | null
+  return typeof payload === 'object' && payload !== null && payload.reason === reason
 }
 
-async function recordBudgetReview(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  reason: string,
-  now: Date,
-): Promise<void> {
-  if (await hasBudgetEvent(runtime, task.id, 'task.budget_review_required', reason)) return
-  await runtime.store.transaction(async (tx) => {
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.budget_review_required',
-      { reason, executionId: task.executionId, usageId: task.usageId },
-      now,
-    )
-  })
-}
+type SettlementDecision =
+  | { readonly kind: 'review'; readonly reason: string }
+  | { readonly kind: 'measured'; readonly usage: MeasuredUsage }
+  | { readonly kind: 'already_settled' }
 
-async function recordBudgetSettled(
-  runtime: TaskRuntime,
-  task: TaskRecord,
-  reservations: readonly BudgetReservationRecord[],
-  now: Date,
-): Promise<void> {
-  if (await hasBudgetEvent(runtime, task.id, 'task.budget_settled')) return
-  await runtime.store.transaction(async (tx) => {
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.budget_settled',
-      {
-        executionId: task.executionId,
-        usageId: task.usageId,
-        reservations: reservations.map(reservationEventView),
-      },
-      now,
-    )
-  })
-}
-
-async function recordSettlementResult(
+async function appendSettlementEvent(
+  tx: TaskTx,
   runtime: TaskRuntime,
   task: TaskRecord,
   result: SettleBudgetResult,
   now: Date,
 ): Promise<void> {
-  if (result.kind === 'settled') {
-    await recordBudgetSettled(runtime, task, result.reservations, now)
+  if (result.kind === 'skipped') return
+  const reference = { executionId: task.executionId, usageId: task.usageId }
+  if (result.kind === 'review') {
+    const type = 'task.budget_review_required'
+    const events = await tx.listEvents(runtime.scope, task.id, 0)
+    if (events.some((event) => eventMatches(event, type, result.reason))) return
+    await tx.insertEvent(runtime.scope, task.id, type, { ...reference, reason: result.reason }, now)
     return
   }
-  if (result.kind === 'already_settled') {
-    const reservations = await runtime.store.listReservations(task.id)
-    await recordBudgetSettled(runtime, task, reservations, now)
-    return
-  }
-  if (result.kind === 'review') await recordBudgetReview(runtime, task, result.reason, now)
+  const reservations = result.kind === 'settled' ? result.reservations : await tx.listReservations(task.id)
+  if (!reservations.every((entry) => entry.status === 'settled')) return
+  await tx.insertEvent(
+    runtime.scope,
+    task.id,
+    'task.budget_settled',
+    { ...reference, reservations: reservations.map(reservationEventView) },
+    now,
+  )
 }
 
 function usageValueOf(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-export async function settleTaskUsage(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
-  if (isTerminalConflictFrozen(task)) return
-  const reservations = await runtime.store.listReservations(task.id)
-  if (reservations.length === 0) return
-  if (reservations.every((entry) => entry.status === 'settled')) {
-    await recordBudgetSettled(runtime, task, reservations, now)
-    return
-  }
-  if (reservations.some((entry) => entry.status !== 'reserved')) return
+function leaseHeldByRuntime(task: TaskRecord, runtime: TaskRuntime): boolean {
+  if (runtime.lease === undefined) return true
+  return (
+    task.leaseOwner === runtime.lease.owner &&
+    task.leaseToken === runtime.lease.token &&
+    task.leaseExpiresAt !== null &&
+    task.leaseExpiresAt.getTime() > Date.now()
+  )
+}
+
+async function freshSucceededTask(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  store: Pick<TaskTx, 'findTask'> = runtime.store,
+): Promise<TaskRecord | null> {
+  const current = await store.findTask(runtime.scope, task.id)
+  if (current === null || current.status !== 'succeeded') return null
+  if (!leaseHeldByRuntime(current, runtime)) return null
+  return current
+}
+
+type MeasuredUsage = {
+  readonly executionId: string
+  readonly usageId: string
+  readonly measured: Readonly<Record<string, number>>
+}
+
+async function loadMeasuredUsage(runtime: TaskRuntime, task: TaskRecord): Promise<SettlementDecision> {
   const usageId = usageValueOf(task.usageId)
   const executionId = usageValueOf(task.executionId)
   if (usageId === null || executionId === null) {
-    await recordBudgetReview(runtime, task, 'usage_reference_missing', now)
-    return
+    return { kind: 'review', reason: 'usage_reference_missing' }
   }
   const outcome = await runtime.gateway.usageDetail(task)
   if (outcome.kind !== 'found') {
-    await recordBudgetReview(runtime, task, `usage_detail_unavailable:${outcome.code}`, now)
-    return
+    return { kind: 'review', reason: `usage_detail_unavailable:${outcome.code}` }
   }
   if (outcome.detail.usageId !== usageId || outcome.detail.executionId !== executionId) {
-    await recordBudgetReview(runtime, task, 'usage_reference_mismatch', now)
+    return { kind: 'review', reason: 'usage_reference_mismatch' }
+  }
+  return { kind: 'measured', usage: { executionId, usageId, measured: measuredMapOf(outcome.detail) } }
+}
+
+async function commitSettlement(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  decision: SettlementDecision,
+  now: Date,
+): Promise<void> {
+  await runtime.store.transaction(async (tx) => {
+    const fresh = await freshSucceededTask(runtime, task, tx)
+    if (fresh === null) return
+    if (fresh.executionId !== task.executionId || fresh.usageId !== task.usageId) return
+    const events = await tx.listEvents(runtime.scope, task.id, 0)
+    if (events.some((event) => eventMatches(event, 'task.budget_settled'))) return
+    if (
+      decision.kind === 'review' &&
+      events.some((event) => eventMatches(event, 'task.budget_review_required', decision.reason))
+    ) {
+      return
+    }
+    const claimed = await tx.claimTask(fresh.id, fresh.version, {}, now, runtime.lease)
+    if (claimed === null) return
+    const result =
+      decision.kind === 'measured' ? await tx.settleBudget(task.id, { ...decision.usage, now }) : decision
+    await appendSettlementEvent(tx, runtime, claimed, result, now)
+  })
+}
+
+export async function settleTaskUsage(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  if (isTerminalConflictFrozen(task)) return
+  const current = await freshSucceededTask(runtime, task)
+  if (current === null) return
+  const reservations = await runtime.store.listReservations(current.id)
+  if (reservations.length === 0) return
+  if (reservations.every((entry) => entry.status === 'settled')) {
+    await commitSettlement(runtime, current, { kind: 'already_settled' }, now)
     return
   }
-  const result = await runtime.store.settleTaskBudget(task.id, {
-    executionId,
-    usageId,
-    measured: measuredMapOf(outcome.detail),
-    now,
-  })
-  await recordSettlementResult(runtime, task, result, now)
+  if (reservations.some((entry) => entry.status !== 'reserved')) return
+  const decision = await loadMeasuredUsage(runtime, current)
+  try {
+    await commitSettlement(runtime, current, decision, new Date())
+  } catch (error) {
+    // An abort may follow a partial account update. Record review only after the rollback.
+    if (!(error instanceof LedgerAbort)) throw error
+    await commitSettlement(runtime, current, { kind: 'review', reason: error.reason }, new Date())
+  }
 }

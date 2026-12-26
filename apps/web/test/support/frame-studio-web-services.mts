@@ -37,7 +37,7 @@ import {
 } from './permissions-web-api.mts'
 
 const STUDIO_MODEL = 'frame-model-studio'
-const WORKER_SCOPE = 'storage.read storage.write media.execute media.worker platform.probe'
+const SERVICE_SCOPE = 'storage.read storage.write media.execute platform.probe'
 export const FEE = 'provider_fee_micros'
 export const DURATION = 'compute_ms'
 
@@ -90,7 +90,7 @@ function apiEnv(port: number, space: TestSpace, platformUrl: string, webPort: nu
     OPTISENSUS_SERVICE_JWT_ENVIRONMENT: 'test',
     OPTISENSUS_SERVICE_JWT_TENANT_ID: platformIdentity.tenantId,
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: platformIdentity.ownerNamespace,
-    OPTISENSUS_SERVICE_JWT_SCOPE: 'storage.read storage.write media.execute media.worker platform.probe',
+    OPTISENSUS_SERVICE_JWT_SCOPE: SERVICE_SCOPE,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
     OPTISENSUS_FRAME_PREVIEW_TTL_SECONDS: '2',
   }
@@ -336,7 +336,7 @@ async function launchStudioWorker(ready: StudioReady): Promise<WorkerProcess> {
     env: frameStudioWorkerEnv({
       runtimeEnv: ready.space.runtimeEnv,
       platformUrl: ready.platform.url,
-      extraEnv: { OPTISENSUS_SERVICE_JWT_SCOPE: WORKER_SCOPE },
+      extraEnv: { OPTISENSUS_SERVICE_JWT_SCOPE: SERVICE_SCOPE },
     }),
   })
   ready.workers.push(worker)

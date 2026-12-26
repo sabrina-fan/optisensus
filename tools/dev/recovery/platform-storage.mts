@@ -1,14 +1,5 @@
 import { IntegrationError, isRecord, type JsonRecord } from '../integration/safety.mts'
-import {
-  errorCodeOf,
-  platformRequest,
-  sha256Hex,
-  signActor,
-  type PlatformAuth,
-  type PlatformCaller,
-  type PlatformResponse,
-  type TokenOverride,
-} from './platform-http.mts'
+import { errorCodeOf, platformRequest, sha256Hex, type PlatformResponse } from './platform-http.mts'
 
 export type StorageVersionView = {
   readonly versionId: string
@@ -214,7 +205,7 @@ export async function createCompletedWriteVersion(
   return completeVersion(input, grant, bytes, options)
 }
 
-export async function acquireHold(
+async function acquireHold(
   input: StorageTokenInput,
   versionId: string,
   holderId: string,
@@ -256,28 +247,6 @@ export async function runStorageCleanup(
     )
   }
   return response.json.cleanup
-}
-
-export function scopeTokenInput(input: {
-  readonly auth: PlatformAuth
-  readonly baseUrl: string
-  readonly scope: PlatformCaller
-  readonly override?: TokenOverride
-  readonly actor?: 'primary' | 'second'
-  readonly tokenScope?: string
-}): StorageTokenInput {
-  return {
-    baseUrl: input.baseUrl,
-    nextToken: () =>
-      signActor({
-        auth: input.auth,
-        ownerNamespace: input.scope.ownerNamespace,
-        actorId: input.scope.actorId,
-        ...(input.actor === undefined ? {} : { actor: input.actor }),
-        ...(input.tokenScope === undefined ? {} : { scope: input.tokenScope }),
-        ...(input.override === undefined ? {} : { override: input.override }),
-      }),
-  }
 }
 
 export function decodeCompleteWrite(response: PlatformResponse): string | undefined {

@@ -68,25 +68,29 @@ async function assertRoundReadGrants(setup: HistorySetup, round: RoundHistoryVie
   assert.equal(fullGrant.status, 200, fullGrant.text)
   const full = (fullGrant.body as { grant: { versionId: string } }).grant
   assert.equal(full.versionId, setup.compositionVersionId)
-  const segmentGrant = await roundReadGrant(setup.base, setup.task.id, round.round_key, {
-    kind: 'segment',
-    segment_index: 1,
-    purpose: 'transfer',
-  })
-  assert.equal(segmentGrant.status, 200, segmentGrant.text)
-  const segmentView = (
-    segmentGrant.body as {
-      grant: {
-        url: string
-        method: 'GET'
-        expiresAt: string
-        purpose: 'preview' | 'transfer'
-        versionId: string
+  async function transferredSha(segmentIndex: number): Promise<string> {
+    const response = await roundReadGrant(setup.base, setup.task.id, round.round_key, {
+      kind: 'segment',
+      segment_index: segmentIndex,
+      purpose: 'transfer',
+    })
+    assert.equal(response.status, 200, response.text)
+    const grant = (
+      response.body as {
+        grant: {
+          url: string
+          method: 'GET'
+          expiresAt: string
+          purpose: 'preview' | 'transfer'
+          versionId: string
+        }
       }
-    }
-  ).grant
-  const fetched = await fetchGrant(segmentView)
-  assert.equal(sha256Hex(fetched.bytes), setup.segmentSha[1])
+    ).grant
+    const fetched = await fetchGrant(grant)
+    return sha256Hex(fetched.bytes)
+  }
+  assert.equal(await transferredSha(1), setup.segmentSha[0])
+  assert.equal(await transferredSha(2), setup.segmentSha[1])
   assertJmError(
     await roundReadGrant(setup.base, setup.task.id, 'rk-missing', { kind: 'full_video' }),
     setup.base.group,

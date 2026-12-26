@@ -13,6 +13,8 @@ import {
   groupCanvasDoc,
   listAudit,
   listChanges,
+  mcpCall,
+  rpc,
   openAssistantCanvas,
   runAssistant,
   undoChange,
@@ -296,4 +298,81 @@ test('IC-010 确认落库按变更文档重新校验授权，不信任旧差异�
   assert.deepEqual(unchanged.document, groupCanvasDoc())
   const changes = await listChanges(harness, sc, canvas.id)
   assert.equal(changes.find((change) => change.id === changeId)?.status, 'pending')
+})
+
+async function propose(token: string, name: string, args: Record<string, unknown>) {
+  const response = await mcpCall(suite.harness, rpc('tools/call', { name, arguments: args }), token)
+  assert.equal(response.status, 200, response.text)
+  const { result } = response.body as {
+    result: { structuredContent: { change: GroupRunBody['change'] } | { code: string } }
+  }
+  return result.structuredContent
+}
+
+test('IC-010 按多选顺序整理，显式成员单独定位，其余成员随组移动，旧提案失效', async () => {
+  const { harness } = suite
+  const sc = await suite.next()
+  const canvas = await createGroupAssistantCanvas(harness, sc)
+  const args = { nodeIds: ['node-b', 'group-g'], columns: 1 }
+  const partial = await createGrant(harness, sc, canvas.id, {
+    allowedTools: ['arrange_nodes'],
+    allowedNodeIds: args.nodeIds,
+  })
+  const denied = await propose(partial.token, 'arrange_nodes', args)
+  assert.ok('code' in denied)
+  assert.equal(denied.code, 'ASSISTANT_TARGET_FORBIDDEN')
+  assert.deepEqual(await listChanges(harness, sc, canvas.id), [])
+  const { token } = await createGrant(harness, sc, canvas.id, {
+    allowedTools: ['arrange_nodes', 'update_node'],
+    allowedNodeIds: ['group-g', 'node-a', 'node-b'],
+  })
+  const older = await propose(token, 'update_node', { nodeId: 'group-g', position: { x: 10, y: 20 } })
+  assert.ok('change' in older)
+  assert.deepEqual(older.change.preview.updatedNodeIds, ['node-a', 'node-b', 'group-g'])
+  const arranged = await propose(token, 'arrange_nodes', args)
+  assert.ok('change' in arranged)
+  assert.deepEqual(arranged.change.operations[0]?.targetIds, ['node-b', 'group-g', 'node-a'])
+  const applied = await confirmChange(harness, sc, canvas.id, arranged.change.id)
+  assert.equal(applied.status, 200, applied.text)
+  const stale = await confirmChange(harness, sc, canvas.id, older.change.id)
+  assertAssistantError(stale, 409, 'ASSISTANT_CHANGE_STALE')
+  const current = await openAssistantCanvas(harness, sc, canvas.id)
+  assert.deepEqual(
+    current.document.nodes.map((node) => node.position),
+    [
+      { x: 0, y: 360 },
+      { x: -40, y: -40 },
+      { x: -40, y: 320 },
+    ],
+  )
+  await assertUndoRestores(sc, canvas.id, arranged.change.id, canvas.version + 2)
+})
+
+test('IC-010 撤销时即使版本相同，应用快照不符也保留当前画布与已应用状态', async () => {
+  const { harness } = suite
+  const sc = await suite.next()
+  const canvas = await createGroupAssistantCanvas(harness, sc)
+  const { token } = await createGrant(harness, sc, canvas.id, {
+    allowedTools: ['update_node'],
+    allowedNodeIds: ['group-g', 'node-a', 'node-b'],
+  })
+  const proposal = await propose(token, 'update_node', { nodeId: 'group-g', position: { x: 10, y: 20 } })
+  assert.ok('change' in proposal)
+  const changeId = proposal.change.id
+  const confirmed = await confirmChange(harness, sc, canvas.id, changeId)
+  assert.equal(confirmed.status, 200, confirmed.text)
+  const applied = await openAssistantCanvas(harness, sc, canvas.id)
+  assert.deepEqual(
+    applied.document.nodes.map((node) => node.position),
+    [
+      { x: 50, y: 60 },
+      { x: 470, y: 60 },
+      { x: 10, y: 20 },
+    ],
+  )
+  assert.equal(await overwriteChangeDocuments(harness.adminUrl, changeId, groupCanvasDoc()), 1)
+  const undo = await undoChange(harness, sc, canvas.id, changeId)
+  assertAssistantError(undo, 409, 'ASSISTANT_CHANGE_STALE')
+  assert.deepEqual(await openAssistantCanvas(harness, sc, canvas.id), applied)
+  assert.equal((await listChanges(harness, sc, canvas.id))[0]?.status, 'applied')
 })

@@ -247,52 +247,55 @@ async function renderInScratch(
   deps: RenderDeps,
   deadline: number,
 ): Promise<RenderOutputInfo> {
-  return withStagedOutput(outputPath, 'final.mp4', async (stagePath, stageDir) => {
-    const scratch = await createSandboxScratch()
-    try {
-      const job = createSandboxJob(scratch, {
-        extraMounts: [{ hostPath: stageDir, sandboxPath: '/work/stage-out', readOnly: false }],
-      })
-      const tools = renderToolsOf({
-        chromiumPath: deps.chromiumPath,
-        ffmpegPath: deps.ffmpegPath,
-        ffprobePath: deps.ffprobePath,
-      })
-      const env = sandboxEnvOf(scratch)
-      const mediaDeps: MediaDeps = {
-        ffmpegPath: tools.ffmpegPath,
-        ffprobePath: tools.ffprobePath,
-        timeoutMs: remainingMs(deadline),
-        sandbox: { job, env },
-      }
-      await verifyMediaTools(mediaDeps, 'RENDER_TIMEOUT')
-      const fontInfo = await captureProgramFrames({
-        program,
-        scratch,
-        job,
-        env,
-        chromiumPath: tools.chromiumPath,
-        deadline,
-      })
-      await encodeFrames({
-        program,
-        framesDir: scratch.framesDir,
-        stagePath,
-        ffmpegPath: tools.ffmpegPath,
-        env,
-        job,
-        deadline,
-      })
-      const probed = await inspectMedia(stagePath, {
-        ...mediaDeps,
-        timeoutMs: remainingMs(deadline),
-      })
-      assertRenderSpec(program, probed)
-      return readOutputInfo(program, outputPath, stagePath, probed, fontInfo)
-    } finally {
-      await cleanupSandboxScratch(scratch).catch(() => undefined)
-    }
-  })
+  const scratch = await createSandboxScratch()
+  try {
+    return await withStagedOutput(
+      outputPath,
+      'final.mp4',
+      async (stagePath) => {
+        const job = createSandboxJob(scratch)
+        const tools = renderToolsOf({
+          chromiumPath: deps.chromiumPath,
+          ffmpegPath: deps.ffmpegPath,
+          ffprobePath: deps.ffprobePath,
+        })
+        const env = sandboxEnvOf(scratch)
+        const mediaDeps: MediaDeps = {
+          ffmpegPath: tools.ffmpegPath,
+          ffprobePath: tools.ffprobePath,
+          timeoutMs: remainingMs(deadline),
+          sandbox: { job, env },
+        }
+        await verifyMediaTools(mediaDeps, 'RENDER_TIMEOUT')
+        const fontInfo = await captureProgramFrames({
+          program,
+          scratch,
+          job,
+          env,
+          chromiumPath: tools.chromiumPath,
+          deadline,
+        })
+        await encodeFrames({
+          program,
+          framesDir: scratch.framesDir,
+          stagePath,
+          ffmpegPath: tools.ffmpegPath,
+          env,
+          job,
+          deadline,
+        })
+        const probed = await inspectMedia(stagePath, {
+          ...mediaDeps,
+          timeoutMs: remainingMs(deadline),
+        })
+        assertRenderSpec(program, probed)
+        return readOutputInfo(program, outputPath, stagePath, probed, fontInfo)
+      },
+      { stageRoot: scratch.stageDir },
+    )
+  } finally {
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
+  }
 }
 
 async function renderProgramUnsafe(

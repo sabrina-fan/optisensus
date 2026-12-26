@@ -58,6 +58,11 @@ export type ReferenceRecord = {
   updatedAt: string
 }
 
+export type OutboxLeaseFence = {
+  readonly owner: string
+  readonly token: string | null
+}
+
 export type HoldOutboxRecord = {
   id: string
   workspaceId: string
@@ -67,6 +72,13 @@ export type HoldOutboxRecord = {
   operation: string
   status: string
   attempts: number
+  maxAttempts: number
+  leaseOwner: string | null
+  leaseToken: string | null
+  leaseExpiresAt: string | null
+  nextAttemptAt: string | null
+  lastErrorCode: string | null
+  deadLetteredAt: string | null
   createdAt: string
   updatedAt: string
   completedAt: string | null
@@ -184,6 +196,13 @@ export function toHoldOutboxRecord(row: Row): HoldOutboxRecord {
     operation: rowText(row, 'operation'),
     status: rowText(row, 'status'),
     attempts: rowNumber(row, 'attempts'),
+    maxAttempts: rowNumber(row, 'maxAttempts') || 3,
+    leaseOwner: rowOptionalText(row, 'leaseOwner'),
+    leaseToken: rowOptionalText(row, 'leaseToken'),
+    leaseExpiresAt: rowOptionalDate(row, 'leaseExpiresAt'),
+    nextAttemptAt: rowOptionalDate(row, 'nextAttemptAt'),
+    lastErrorCode: rowOptionalText(row, 'lastErrorCode'),
+    deadLetteredAt: rowOptionalDate(row, 'deadLetteredAt'),
     createdAt: rowDate(row, 'createdAt'),
     updatedAt: rowDate(row, 'updatedAt'),
     completedAt: rowOptionalDate(row, 'completedAt'),

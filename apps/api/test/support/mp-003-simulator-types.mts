@@ -58,6 +58,8 @@ export type FrameFixture = {
   width?: number
   height?: number
   actual?: MediaTime
+  frameInterval?: { index: number; firstPts: number; endPts: number }
+  onHeld?: (execution: SimulatedExecution) => void
   hold?: boolean
   fail?: { code: string; retryable?: boolean }
 }
@@ -87,6 +89,7 @@ export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)
 export type SimulatorFaults = {
   submitDrop: ('after-persist' | 'before-persist')[]
   submitDelays: number[]
+  holdNextRenewReceipt?: (send: () => void) => void
   submitStatuses: { status: number; code: string; retryable: boolean }[]
   probeStatuses: { status: number; code: string; retryable: boolean }[]
   rateLimitRemaining: number

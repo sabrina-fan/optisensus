@@ -5,7 +5,7 @@ import { harnessAdminRequest } from './platform-admin-http.mts'
 
 export type LogEntry = Record<string, unknown>
 
-export function entriesOf(target: ModelHarness): LogEntry[] {
+function entriesOf(target: ModelHarness): LogEntry[] {
   return target
     .output()
     .split('\n')

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { speechProfileParameters } from '../../../api/test/support/jm-004-transcription-fixtures.mts'
 import {
   acceptInvitation,
@@ -28,11 +29,18 @@ export type NarrationAccounts = {
 }
 
 const PRIMARY_PARAMS = {
-  prompt: { type: 'string' as const, required: true, minLength: 1, maxLength: 40 },
+  prompt: { type: 'string' as const, required: true, minLength: 1, maxLength: 4000 },
   duration: { type: 'integer' as const, required: false, min: 5, max: 30, default: 10 },
+  durationSec: { type: 'integer' as const, required: false, min: 1, max: 30 },
   ratio: { type: 'enum' as const, required: false, enum: ['720p', '480p'], default: '720p' },
   seed: { type: 'number' as const, required: false, min: 0, max: 1 },
   muted: { type: 'boolean' as const, required: false, default: false },
+  draft: { type: 'boolean' as const, required: false },
+  omniReferenceTaskType: {
+    type: 'enum' as const,
+    required: false,
+    enum: ['auto', 'reference', 'edit', 'extend'],
+  },
 }
 
 function seedProfiles(simulator: Mp005Simulator, namespace: string): void {
@@ -51,6 +59,15 @@ function seedProfiles(simulator: Mp005Simulator, namespace: string): void {
     credentialAlias: 'vendor-video',
     capabilities: ['video.generate'],
     parameters: PRIMARY_PARAMS,
+    generation: {
+      kinds: ['video'],
+      aspectRatios: ['9:16', '16:9'],
+      resolutions: ['480p', '720p', '1080p'],
+      maxCount: 1,
+      referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
+      maxReferences: 8,
+      workflows: [],
+    },
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
   })
   for (const [profileKey, displayName, modelId] of [
@@ -81,12 +98,41 @@ function seedProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.setAuthorization(namespace, 'video-expired', 'active', '2020-01-01T00:00:00.000Z')
 }
 
+const speechModels = {
+  'speech.transcribe': 'synthetic-speech-v1',
+  'speech.analyze': 'synthetic-speech-analysis-v1',
+} as const
+
+export async function configureNarrationSpeechBudget(
+  services: NarrationAccounts & { apiBase: string },
+  operation: keyof typeof speechModels,
+): Promise<void> {
+  await configureWebModelBudget(
+    services.apiBase,
+    { cookie: services.ownerCookie, userId: services.ownerUserId },
+    {
+      workspaceId: services.workspaceId,
+      workbench: 'jm',
+      model: speechModels[operation],
+      operation,
+      taskKind: 'speech',
+    },
+  )
+}
+
+export async function configureSegmentReviewBudgets(
+  services: NarrationAccounts & { apiBase: string },
+): Promise<void> {
+  await configureNarrationSpeechBudget(services, 'speech.transcribe')
+  await configureNarrationSpeechBudget(services, 'speech.analyze')
+}
+
 function seedSpeechTranscribeProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.seedProfile(namespace, {
     purpose: 'speech.transcribe',
     profileKey: 'speech-primary',
     displayName: '合成语音转写模型',
-    modelId: 'synthetic-speech-v1',
+    modelId: speechModels['speech.transcribe'],
     provider: 'http',
     credentialAlias: 'vendor-speech',
     capabilities: ['speech.transcribe'],
@@ -113,17 +159,25 @@ function seedSpeechTranscribeProfiles(simulator: Mp005Simulator, namespace: stri
   simulator.setProfileEnabled(namespace, 'speech-disabled', false)
 }
 
-function seedSpeechAnalysisProfiles(simulator: Mp005Simulator, namespace: string): void {
+export function seedSpeechAnalysisProfile(
+  simulator: Mp005Simulator,
+  namespace: string,
+  profileKey: 'speech-analysis-primary' | 'analysis-default',
+): void {
   simulator.seedProfile(namespace, {
     purpose: 'speech.analyze',
-    profileKey: 'speech-analysis-primary',
+    profileKey,
     displayName: '合成语音分析模型',
-    modelId: 'synthetic-speech-analysis-v1',
+    modelId: speechModels['speech.analyze'],
     provider: 'http',
     credentialAlias: 'vendor-speech',
     capabilities: ['speech.analyze'],
     parameters: {},
   })
+}
+
+function seedSpeechAnalysisProfiles(simulator: Mp005Simulator, namespace: string): void {
+  seedSpeechAnalysisProfile(simulator, namespace, 'speech-analysis-primary')
   for (const [profileKey, displayName, modelId] of [
     ['speech-analysis-revoked', '合成撤权语音分析模型', 'synthetic-speech-analysis-revoked'],
     ['speech-analysis-disabled', '合成停用语音分析模型', 'synthetic-speech-analysis-disabled'],

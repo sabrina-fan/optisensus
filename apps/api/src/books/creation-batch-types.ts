@@ -42,7 +42,15 @@ export type BatchConcurrencySummary = {
 
 export type BatchCasSummary = Record<string, number>
 
+export type BatchLease = {
+  token: string
+  hostname: string
+  pid: number
+  expiresAt: number
+}
+
 export type BatchSummary = {
+  lease?: BatchLease
   total: number
   completed: number
   failed: number
@@ -148,6 +156,7 @@ export function summariseBatch(input: {
     ? Math.max(0, input.now.getTime() - new Date(input.createdAt).getTime())
     : Math.max(0, input.now.getTime() - new Date(input.createdAt).getTime())
   return {
+    ...(input.previous.lease && { lease: input.previous.lease }),
     total: input.items.length,
     completed: counts.completed,
     failed: counts.failed,
@@ -165,6 +174,8 @@ export function summariseBatch(input: {
 }
 
 export function batchView(batch: CreationBatchRecord): Record<string, unknown> {
+  const summary = { ...batch.summary }
+  delete summary.lease
   return {
     id: batch.id,
     bookId: batch.bookId,
@@ -173,7 +184,7 @@ export function batchView(batch: CreationBatchRecord): Record<string, unknown> {
     requestDigest: batch.requestDigest,
     items: batch.items.map((item) => ({ ...item, enroll: item.enroll === null ? null : { ...item.enroll } })),
     summary: {
-      ...batch.summary,
+      ...summary,
       concurrency: { ...batch.summary.concurrency },
       cas: batch.summary.cas === null ? null : { ...batch.summary.cas },
     },

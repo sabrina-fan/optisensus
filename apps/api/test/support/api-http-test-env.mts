@@ -21,6 +21,7 @@ import {
 import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
 import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
 import { startPlatformGateway, type PlatformGateway } from './platform-gateway.mts'
+import { closeResources, failWithCleanup, onceCleanup, type CleanupStep } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -81,6 +82,7 @@ function apiEnv(
     // 测试 API 显式启用受控本机沙箱；生产 NODE_ENV 与未配置驱动的 fail-closed 由 render-runtime 测试覆盖。
     NODE_ENV: 'test',
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: input.platformUrl,
@@ -147,23 +149,36 @@ async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string)
       previewCacheDir: undefined,
     }
   }
-  const simulator = options.media ? await startMp003Simulator({ allowLoopbackHttpGrants: true }) : undefined
-  const modelsSimulator = options.models ? await startMp005Simulator(modelSimulatorOptions()) : undefined
-  const routes: { prefix: string; target: string }[] = []
-  if (simulator) {
-    routes.push({ prefix: '/v3/', target: simulator.url }, { prefix: '/v2/', target: simulator.url })
+  let simulator: Mp003Simulator | undefined
+  let modelsSimulator: Mp005Simulator | undefined
+  let gateway: PlatformGateway | undefined
+  let previewCacheDir: string | undefined
+  try {
+    simulator = options.media ? await startMp003Simulator({ allowLoopbackHttpGrants: true }) : undefined
+    modelsSimulator = options.models ? await startMp005Simulator(modelSimulatorOptions()) : undefined
+    const routes: { prefix: string; target: string }[] = []
+    if (simulator) {
+      routes.push({ prefix: '/v3/', target: simulator.url }, { prefix: '/v2/', target: simulator.url })
+    }
+    if (modelsSimulator) {
+      routes.push(
+        { prefix: '/v1/models/', target: modelsSimulator.url },
+        { prefix: '/v1/speech/', target: modelsSimulator.url },
+        { prefix: '/v1/usage/', target: modelsSimulator.url },
+      )
+    }
+    gateway = await startPlatformGateway({ routes, fallback: platformUrl })
+    previewCacheDir = options.media ? await mkdtemp(join(tmpdir(), 'optisensus-preview-test-')) : undefined
+    return { simulator, modelsSimulator, gateway, previewCacheDir }
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => gateway?.close(),
+      () => modelsSimulator?.close(),
+      () => simulator?.close(),
+      () =>
+        previewCacheDir === undefined ? undefined : rm(previewCacheDir, { recursive: true, force: true }),
+    ])
   }
-  if (modelsSimulator) {
-    routes.push(
-      { prefix: '/v1/models/', target: modelsSimulator.url },
-      { prefix: '/v1/speech/', target: modelsSimulator.url },
-    )
-  }
-  const gateway = await startPlatformGateway({ routes, fallback: platformUrl })
-  const previewCacheDir = options.media
-    ? await mkdtemp(join(tmpdir(), 'optisensus-preview-test-'))
-    : undefined
-  return { simulator, modelsSimulator, gateway, previewCacheDir }
 }
 
 type EnvironmentParts = {
@@ -177,15 +192,18 @@ type EnvironmentParts = {
 }
 
 async function stopEnvironment(parts: EnvironmentParts): Promise<void> {
-  await parts.started.stop().catch(() => undefined)
-  await parts.gateway?.close().catch(() => undefined)
-  await parts.container.stop().catch(() => undefined)
-  await parts.simulator?.close().catch(() => undefined)
-  await parts.modelsSimulator?.close().catch(() => undefined)
-  await parts.platform.close().catch(() => undefined)
-  if (parts.previewCacheDir !== undefined) {
-    await rm(parts.previewCacheDir, { recursive: true, force: true }).catch(() => undefined)
-  }
+  await closeResources([
+    () => parts.started.stop(),
+    () => parts.gateway?.close(),
+    () => parts.container.stop(),
+    () => parts.simulator?.close(),
+    () => parts.modelsSimulator?.close(),
+    () => parts.platform.close(),
+    () =>
+      parts.previewCacheDir === undefined
+        ? undefined
+        : rm(parts.previewCacheDir, { recursive: true, force: true }),
+  ])
 }
 
 type ApiResources = {
@@ -233,9 +251,45 @@ type EnvironmentAssembly = {
   label: string
 }
 
+type StartupParts = {
+  resources: ApiResources | undefined
+  gateway: PlatformGateway | undefined
+  container: TestPostgres | undefined
+  simulator: Mp003Simulator | undefined
+  modelsSimulator: Mp005Simulator | undefined
+  platform: AssetsPlatformStub | undefined
+  previewCacheDir: string | undefined
+}
+
+function startupCleanupSteps(parts: StartupParts): CleanupStep[] {
+  return [
+    () => parts.resources?.running.stop(),
+    () => parts.gateway?.close(),
+    () => parts.container?.stop(),
+    () => parts.simulator?.close(),
+    () => parts.modelsSimulator?.close(),
+    () => parts.platform?.close(),
+    () =>
+      parts.previewCacheDir === undefined
+        ? undefined
+        : rm(parts.previewCacheDir, { recursive: true, force: true }),
+  ]
+}
+
 function assembleEnvironment(input: EnvironmentAssembly): ApiHttpTestEnvironment {
   const { platform, simulator, modelsSimulator, previewCacheDir, container, space, resources, startApi } =
     input
+  const stop = onceCleanup(() =>
+    stopEnvironment({
+      started: resources.running,
+      gateway: input.gateway,
+      container,
+      simulator,
+      modelsSimulator,
+      platform,
+      previewCacheDir,
+    }),
+  )
   return {
     platform,
     ...(simulator === undefined ? {} : { simulator }),
@@ -256,57 +310,75 @@ function assembleEnvironment(input: EnvironmentAssembly): ApiHttpTestEnvironment
       resources.running = next.running
       resources.base = next.base
     },
-    stop: () =>
-      stopEnvironment({
-        started: resources.running,
-        gateway: input.gateway,
+    stop,
+  }
+}
+
+function provisionEnvironmentSpace(adminUrl: string, options: ApiHttpTestOptions): Promise<TestSpace> {
+  const passwords: RolePasswords = createRolePasswords()
+  return provisionTestSpace({
+    adminUrl,
+    database: syntheticDatabaseName(),
+    passwords,
+    batch: syntheticBatch(options.batch),
+  })
+}
+
+export async function startApiHttpTestEnvironment(
+  options: ApiHttpTestOptions,
+): Promise<ApiHttpTestEnvironment> {
+  let platform: AssetsPlatformStub | undefined
+  let simulator: Mp003Simulator | undefined
+  let modelsSimulator: Mp005Simulator | undefined
+  let gateway: PlatformGateway | undefined
+  let previewCacheDir: string | undefined
+  let container: TestPostgres | undefined
+  let resources: ApiResources | undefined
+  try {
+    platform = await startAssetsPlatformStub({
+      ...identityConfig,
+      environment: 'test',
+      publicKey,
+      partSizeBytes: options.partSizeBytes ?? 8,
+      ...(options.readGrantTtlSeconds === undefined
+        ? {}
+        : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
+    })
+    const media = await startMediaParts(options, platform.url)
+    simulator = media.simulator
+    modelsSimulator = media.modelsSimulator
+    gateway = media.gateway
+    previewCacheDir = media.previewCacheDir
+    container = await startTestPostgres()
+    const space = await provisionEnvironmentSpace(container.adminUrl, options)
+    const previewEnv = previewEnvOf(options, previewCacheDir)
+    const platformUrl = gateway?.url ?? platform.url
+    const startApi = apiStarter(space, options, platformUrl, previewEnv)
+    resources = await startApi(options.label)
+    return assembleEnvironment({
+      platform,
+      simulator,
+      modelsSimulator,
+      previewCacheDir,
+      container,
+      space,
+      resources,
+      startApi,
+      gateway,
+      label: options.label,
+    })
+  } catch (error) {
+    return failWithCleanup(
+      error,
+      startupCleanupSteps({
+        resources,
+        gateway,
         container,
         simulator,
         modelsSimulator,
         platform,
         previewCacheDir,
       }),
+    )
   }
-}
-
-export async function startApiHttpTestEnvironment(
-  options: ApiHttpTestOptions,
-): Promise<ApiHttpTestEnvironment> {
-  const platform = await startAssetsPlatformStub({
-    ...identityConfig,
-    environment: 'test',
-    publicKey,
-    partSizeBytes: options.partSizeBytes ?? 8,
-    ...(options.readGrantTtlSeconds === undefined
-      ? {}
-      : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
-  })
-  const { simulator, modelsSimulator, gateway, previewCacheDir } = await startMediaParts(
-    options,
-    platform.url,
-  )
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch(options.batch),
-  })
-  const previewEnv = previewEnvOf(options, previewCacheDir)
-  const platformUrl = gateway?.url ?? platform.url
-  const startApi = apiStarter(space, options, platformUrl, previewEnv)
-  const resources = { ...(await startApi(options.label)) }
-  return assembleEnvironment({
-    platform,
-    simulator,
-    modelsSimulator,
-    previewCacheDir,
-    container,
-    space,
-    resources,
-    startApi,
-    gateway,
-    label: options.label,
-  })
 }

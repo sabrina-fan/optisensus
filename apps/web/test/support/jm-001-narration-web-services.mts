@@ -74,7 +74,8 @@ function apiEnv(port: number, space: TestSpace, platformUrl: string, webPort: nu
   return {
     ...process.env,
     ...space.runtimeEnv,
-    NODE_ENV: 'production',
+    NODE_ENV: 'test',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: platformUrl,
@@ -192,6 +193,7 @@ async function startModelPlatform(
         ]
       : []),
     { prefix: '/v1/models/', target: simulator.url },
+    { prefix: '/v1/usage/', target: simulator.url },
     { prefix: '/v1/speech/', target: simulator.url },
   ]
   const gateway = await startPlatformGateway({ routes, fallback: assets.url })

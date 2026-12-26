@@ -39,15 +39,13 @@ export function editingActionsFor(input: EditingInput) {
   const uploadAudio = (file: File): void => {
     void run(
       'audio',
-      async () => {
-        const bytes = await file.arrayBuffer()
-        return uploadStudioAudio(base, bookId, draft.id, {
+      async () =>
+        uploadStudioAudio(base, bookId, draft.id, {
           revision: draft.revision,
-          bytes,
+          bytes: file,
           fileName: file.name,
           contentType: file.type || 'audio/wav',
-        })
-      },
+        }),
       '配音已绑定到当前文案版本，请重新对齐字幕并确认排版。',
     )
   }

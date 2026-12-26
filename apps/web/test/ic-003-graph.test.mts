@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { graphPorts } from '../app/ic-003/media-lab/graph-actions.ts'
 import { initialLabDocument } from '../app/ic-003/media-lab/document.ts'
 import { connectionViolation } from '../app/ic-003/media-lab/connection-rules.ts'
-import { connectLabNodes, deleteLabNodes, deriveLabMedia } from '../app/ic-003/media-lab/document-ops.ts'
+import { parseGraphSnapshot } from '../app/ic-003/media-lab/graph-snapshot.ts'
+import {
+  connectLabNodes,
+  disconnectLabEdge,
+  deleteLabNodes,
+  deriveLabMedia,
+} from '../app/ic-003/media-lab/document-ops.ts'
 
 test('画布初始媒体节点、摘要和素材引用固定，端口与文件类型匹配', () => {
   const doc = initialLabDocument()
@@ -171,4 +178,80 @@ test('删除原片后仍被派生节点使用的媒体与素材引用继续保�
   assert.equal(noop.document.nodes.length, 5)
   assert.deepEqual(noop.deletedMediaKeys, [])
   assert.throws(() => deleteLabNodes(doc, ['missing']), /不存在/)
+})
+
+test('IC-003｜只断开指定连线，保留共享端点、素材和其他边，重连仍校验重复', () => {
+  const pair = { fromNodeId: 'video-1', toNodeId: 'audio-1' }
+  const first = connectLabNodes(initialLabDocument(), pair)
+  assert.ok(first.ok)
+  const second = connectLabNodes(first.document, { ...pair, toNodeId: 'image-1' })
+  assert.ok(second.ok)
+  const third = connectLabNodes(second.document, { ...pair, fromNodeId: 'text-1' })
+  assert.ok(third.ok)
+  const before = structuredClone(third.document)
+  const removed = disconnectLabEdge(third.document, first.edge.id)
+  assert.ok(removed.ok)
+  assert.deepEqual(third.document, before)
+  assert.deepEqual(removed.document, { ...before, edges: before.edges.slice(1) })
+  const missing = disconnectLabEdge(removed.document, first.edge.id)
+  assert.ok(!missing.ok)
+  assert.match(missing.reason, /连线不存在/)
+  const reconnected = connectLabNodes(removed.document, pair)
+  assert.ok(reconnected.ok)
+  assert.equal(new Set(reconnected.document.edges.map((edge) => edge.id)).size, 3)
+  const duplicate = connectLabNodes(reconnected.document, pair)
+  assert.ok(!duplicate.ok)
+  assert.match(duplicate.reason, /重复/)
+})
+
+test('IC-003｜重载恢复图谱与引用，拒绝损坏或非法的连线', () => {
+  const doc = initialLabDocument()
+  const pair = { fromNodeId: 'video-1', toNodeId: 'audio-1' }
+  const connected = connectLabNodes(doc, pair)
+  assert.ok(connected.ok)
+  assert.deepEqual(parseGraphSnapshot(JSON.stringify(connected.document)), connected.document)
+  assert.equal(parseGraphSnapshot('{'), null)
+  const invalid = { ...connected.edge, toNodeId: 'video-1' }
+  assert.equal(parseGraphSnapshot(JSON.stringify({ ...doc, edges: [invalid] })), null)
+  assert.equal(parseGraphSnapshot(JSON.stringify({ ...doc, edges: [connected.edge, connected.edge] })), null)
+  assert.equal(parseGraphSnapshot(JSON.stringify({ ...doc, media: [] })), null)
+})
+
+test('IC-003｜删除选中端口后保留另一端并回退到可连接项，不覆盖主动选择', () => {
+  const doc = initialLabDocument()
+  const selected = graphPorts(doc, 'video-1:out', 'video-1:in')
+  assert.equal(selected.toValue, 'video-1:in')
+  const noAudio = deleteLabNodes(doc, ['audio-1']).document
+  const target = graphPorts(noAudio, 'video-1:out', 'audio-1:in')
+  assert.equal(target.fromValue, 'video-1:out')
+  assert.equal(target.toValue, 'image-1:in')
+  const noVideo = deleteLabNodes(noAudio, ['video-1']).document
+  const source = graphPorts(noVideo, target.fromValue, target.toValue)
+  assert.equal(source.fromValue, 'text-1:out')
+  assert.equal(source.toValue, 'image-1:in')
+  const empty = graphPorts({ nodes: [], edges: [], media: [] }, source.fromValue, source.toValue)
+  assert.equal(empty.fromValue, '')
+  assert.equal(empty.toValue, '')
+})
+
+test('IC-003｜断开最后一条派生连线再重载，原片和派生素材引用仍有效', () => {
+  const doc = initialLabDocument()
+  const derived = deriveLabMedia(doc, {
+    sourceNodeId: 'video-1',
+    nodeId: 'audio-extract-1',
+    edgeId: 'edge-audio-extract-1',
+    title: '合成音轨',
+    type: 'audio',
+    media: { storageKey: 'audio:extract-1', path: 'derived/sample.wav', mimeType: 'audio/wav', bytes: 128 },
+  })
+  assert.ok(derived.ok)
+  const removed = disconnectLabEdge(derived.document, derived.edge.id)
+  assert.ok(removed.ok)
+  const restored = parseGraphSnapshot(JSON.stringify(removed.document))
+  assert.ok(restored)
+  assert.deepEqual(restored, { ...derived.document, edges: [] })
+  const deleted = deleteLabNodes(restored, ['video-1'])
+  assert.deepEqual(deleted.deletedEdgeIds, [])
+  assert.deepEqual(deleted.protectedMediaKeys, ['video:cfr30'])
+  assert.deepEqual(deleted.protectedAssetReferences, ['ref_synth_video'])
 })

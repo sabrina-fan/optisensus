@@ -4,15 +4,15 @@ import type { RuntimeManifest, RuntimeSecrets } from '../integration/runtime-fil
 import type { RecoveryComposePorts, RecoveryComposeSecrets } from './compose.mts'
 import type { FaultProxy } from './proxy.mts'
 
-export type RotatedKey = {
+export type RecoveryKey = {
   readonly keyId: string
   readonly clientId: string
   readonly privateKeyPem: string
   readonly publicKeyPem: string
 }
 
-export type PlatformAuthMode = 'old-dual' | 'rotated-only'
-export type ServiceAuthKeyMode = 'old' | 'rotated'
+type PlatformAuthMode = 'old-dual' | 'rotated-only'
+type ServiceAuthKeyMode = 'old' | 'rotated'
 
 export type RecoveryTls = {
   readonly certPath: string
@@ -47,7 +47,9 @@ export type RecoveryEnvironment = {
   readonly evidenceDir: string
   readonly storageRoot: string
   readonly passwords: RecoveryComposeSecrets
-  readonly rotatedKey: RotatedKey
+  readonly rotatedKey: RecoveryKey
+  readonly workerKey: RecoveryKey
+  readonly cleanupKey: RecoveryKey
   readonly tls: RecoveryTls
   secrets: BatchSecrets
   manifest: RuntimeManifest

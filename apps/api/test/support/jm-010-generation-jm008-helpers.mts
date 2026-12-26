@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { assertNormalizedGenerationParameters } from './jm-010-generation-api-checks.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 import {
   currentTask,
+  invocationSubmitBodies,
+  submitOperations,
   referenceBaseOf,
   type GenerationAttemptView,
   type GenerationBase,
@@ -101,6 +104,7 @@ export async function sendReconfirmJmReferences(
 export async function readJmReferences(base: GenerationBase): Promise<{
   task_id: string
   task_version: number
+  locked: boolean
   references: Record<string, Record<string, unknown> | null>
   first_segment_wardrobe: Record<string, unknown>
   appearance_copies: Record<string, unknown>[]
@@ -128,4 +132,32 @@ export function assertProcessedReference(
   assert.equal(reference.referenceRevision, revision)
   assert.match(String(reference.referenceId), /^jmr_/u)
   assert.equal(reference.holderId, `jm-ref:${String(reference.referenceId)}:${revision}`)
+}
+
+export function assertSecondRequestMatches(base: GenerationBase, attempt: GenerationAttemptView): void {
+  const body = invocationSubmitBodies(base).at(-1)!
+  assertNormalizedGenerationParameters(body.parameters as Record<string, unknown>, true)
+  const generation = (
+    body.input as {
+      generation: {
+        resolution: string
+        aspectRatio: string
+        references: { role: string; sample: { assetVersionId: string; digest: string; mediaType: string } }[]
+      }
+    }
+  ).generation
+  assert.equal(generation.resolution, '480p')
+  assert.equal(generation.aspectRatio, '9:16')
+  assert.deepEqual(
+    generation.references,
+    attempt.references.map((reference) => ({
+      role: reference.role,
+      sample: {
+        assetVersionId: reference.platformVersionId,
+        digest: reference.digest,
+        mediaType: reference.mediaType,
+      },
+    })),
+  )
+  assert.equal(submitOperations(base), 2)
 }

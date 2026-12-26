@@ -155,7 +155,7 @@ export async function reconcileJob(
   return jobOfResponse(response, `对账取帧任务 ${jobId}`, expected)
 }
 
-export async function usageForTask(state: DrillState, taskId: string): Promise<JsonRecord> {
+async function usageForTask(state: DrillState, taskId: string): Promise<JsonRecord> {
   return usageSummary(state.biz, `?taskId=${encodeURIComponent(taskId)}`)
 }
 

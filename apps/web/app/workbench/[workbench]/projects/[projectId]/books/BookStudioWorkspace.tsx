@@ -77,5 +77,5 @@ export function BookStudioWorkspace({
   canWrite: boolean
 }) {
   const base = useMemo(() => bookStudioBasePath(workspaceId), [workspaceId])
-  return <BookStudioContent base={base} canWrite={canWrite} />
+  return <BookStudioContent key={base} base={base} canWrite={canWrite} />
 }

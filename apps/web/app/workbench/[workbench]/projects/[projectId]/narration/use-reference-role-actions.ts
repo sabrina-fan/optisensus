@@ -16,7 +16,8 @@ import type {
   ReferenceTrim,
 } from '../../../../../../lib/jm-reference-types.ts'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
-import { sha256HexOf, uploadParts } from '../../../../../../lib/narration-upload.ts'
+import { uploadParts } from '../../../../../../lib/narration-upload.ts'
+import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import type { ReferenceStorage } from './use-reference-storage.ts'
 
@@ -81,17 +82,16 @@ function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutati
       void runRoleMutation(
         role,
         async () => {
-          const bytes = new Uint8Array(await file.arrayBuffer())
           const contentType = file.type.length > 0 ? file.type : 'application/octet-stream'
           const ticket = await createReferenceUpload(workspaceId, projectId, currentTask.id, role, {
             fileName: file.name,
             contentType,
-            byteSize: bytes.byteLength,
+            byteSize: file.size,
           })
           const { uploadGrant } = ticket
           if (!uploadGrant) throw new Error('上传凭证缺失')
           await uploadParts(
-            bytes,
+            file,
             {
               partSizeBytes: ticket.partSizeBytes,
               partCount: ticket.partCount,
@@ -102,7 +102,7 @@ function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutati
           )
           return completeReferenceUpload(workspaceId, projectId, currentTask.id, role, ticket.uploadId, {
             expectedVersion: currentTask.version,
-            sha256: await sha256HexOf(bytes),
+            sha256: await sha256OfBlob(file),
             crop,
             trim,
           })
@@ -176,9 +176,18 @@ function usePreviewAction(storage: ReferenceStorage, options: RoleActionOptions)
 }
 
 export function useReferenceRoleActions(storage: ReferenceStorage, options: RoleActionOptions) {
-  const runRoleMutation = useRoleMutation(storage, options)
-  const upload = useUploadAction(options, runRoleMutation)
-  const { attach, remove } = useAttachRemoveActions(options, runRoleMutation)
+  const task = options.currentTask
+  // 服务端还会核对未决生成记录与账本。切换任务或刷新参考列表期间，任务本身的锁仍生效。
+  const locked =
+    task !== null &&
+    ((storage.state?.taskId === task.id && storage.state.locked) ||
+      task.tour.locked ||
+      task.spent > 0 ||
+      task.segments.some((segment) => Boolean(segment.file)))
+  const writeOptions = { ...options, canWrite: options.canWrite && !locked }
+  const runRoleMutation = useRoleMutation(storage, writeOptions)
+  const upload = useUploadAction(writeOptions, runRoleMutation)
+  const { attach, remove } = useAttachRemoveActions(writeOptions, runRoleMutation)
   const preview = usePreviewAction(storage, options)
-  return { upload, attach, remove, preview }
+  return { locked, upload, attach, remove, preview }
 }

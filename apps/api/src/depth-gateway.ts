@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { AccessError } from './access-policy.js'
-import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelGatewayApi } from './platform-gateway.service.js'
 import { platformTraceId, type ModelInvocationInput } from './mp-005-contract.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
@@ -136,7 +137,7 @@ function cancelFailure(error: unknown): string {
 }
 
 async function cancelOne(
-  client: ModelGatewayClient,
+  client: ModelGatewayApi,
   caller: ModelGatewayCaller,
   entry: DepthInvocationRecord,
   trace: string,
@@ -151,7 +152,7 @@ async function cancelOne(
 }
 
 export async function cancelInvocations(
-  client: ModelGatewayClient,
+  client: ModelGatewayApi,
   caller: ModelGatewayCaller,
   invocations: readonly DepthInvocationRecord[],
   trace: string,

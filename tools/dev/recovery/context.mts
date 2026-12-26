@@ -13,8 +13,8 @@ import {
   type ServicePorts,
 } from '../integration/batch-state.mts'
 import { ensureBatchControls } from '../integration/controls.mts'
-import { workerWorkDir } from '../integration/service-env.mts'
-import { ensureDir, IntegrationError, secretValuesOf, validateRunId } from '../integration/safety.mts'
+
+import { ensureDir, IntegrationError, validateRunId } from '../integration/safety.mts'
 import { buildFixturePlan } from '../integration/fixture-rows.mts'
 import { provisionAndSeedBusiness } from '../integration/fixtures.mts'
 import { invokeRuntimeCli } from '../integration/runtime-cli.mts'
@@ -26,7 +26,7 @@ import {
   type RecoveryComposePorts,
   type RecoveryComposeSecrets,
 } from './compose.mts'
-import type { PrepareInput, RecoveryEnvironment, RecoveryTls, RotatedKey } from './context-types.mts'
+import type { PrepareInput, RecoveryEnvironment, RecoveryTls, RecoveryKey } from './context-types.mts'
 
 export * from './context-types.mts'
 export * from './context-env.mts'
@@ -45,7 +45,7 @@ function portAvailable(port: number): Promise<boolean> {
   })
 }
 
-export async function allocateDistinctPorts(count: number, used: Set<number>): Promise<number[]> {
+async function allocateDistinctPorts(count: number, used: Set<number>): Promise<number[]> {
   const out: number[] = []
   const offset = process.pid % PORT_RANGE_SIZE
   for (let scanned = 0; out.length < count && scanned < PORT_RANGE_SIZE; scanned += 1) {
@@ -70,12 +70,12 @@ function composeUrls(
   return { adminUrl, redisUrl }
 }
 
-function createRotatedKey(clientId: string, runId: string): RotatedKey {
+function createRecoveryKey(clientId: string, runId: string, role: string): RecoveryKey {
   const pair = generateKeyPairSync('ed25519')
   const privateKeyPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString()
   return {
-    keyId: `qa-rec-${runId.slice(-6)}-rot`,
+    keyId: `qa-rec-${runId.slice(-6)}-${role}`,
     clientId,
     privateKeyPem,
     publicKeyPem,
@@ -194,7 +194,7 @@ type SeededWorkspace = {
   readonly runtimeSecrets: Awaited<ReturnType<typeof readRuntimeSecrets>>
   readonly state: BatchState
   readonly storageRoot: string
-  readonly rotatedKey: RotatedKey
+  readonly rotatedKey: RecoveryKey
 }
 
 async function seedInitialWorkspace(
@@ -235,7 +235,7 @@ async function seedInitialWorkspace(
     runtimeSecrets,
     state,
     storageRoot: resolve(paths.workspaceA, manifest.storageRoot),
-    rotatedKey: createRotatedKey(manifest.identity.primary.clientId, runId),
+    rotatedKey: createRecoveryKey(manifest.identity.primary.clientId, runId, 'rot'),
   }
 }
 
@@ -287,6 +287,8 @@ export async function prepareRecoveryEnvironment(input: PrepareInput): Promise<R
     state: seeded.state,
     storageRoot: seeded.storageRoot,
     rotatedKey: seeded.rotatedKey,
+    workerKey: createRecoveryKey('qa-rec-worker', runId, 'worker'),
+    cleanupKey: createRecoveryKey('qa-rec-cleanup', runId, 'cleanup'),
     activeWorkspace: paths.workspaceA,
     topologyLabel: 'A',
     authMode: 'old',
@@ -325,10 +327,7 @@ function replacePort(raw: string, port: number): string {
   return url.toString()
 }
 
-export async function rewriteDatabaseEndpoints(
-  env: RecoveryEnvironment,
-  next: RecoveryComposePorts,
-): Promise<void> {
+async function rewriteDatabaseEndpoints(env: RecoveryEnvironment, next: RecoveryComposePorts): Promise<void> {
   const urls = composeUrls(next, env.passwords)
   env.secrets = { ...env.secrets, adminUrl: urls.adminUrl, redisUrl: urls.redisUrl }
   await writeBatchSecrets(env.workspaceA, env.secrets)
@@ -347,12 +346,4 @@ export async function rewriteDatabaseEndpoints(
   env.state = { ...env.state, postgresPort: next.postgresPort, redisPort: next.redisPort }
   await writeBatchState(env.workspaceA, env.state)
   env.dbPorts = next
-}
-
-export function workerWorkDirOf(env: RecoveryEnvironment): string {
-  return workerWorkDir(env.workspaceA)
-}
-
-export function encryptedSecretsHint(env: RecoveryEnvironment): string[] {
-  return secretValuesOf(env.secrets, env.runtimeSecrets, env.rotatedKey)
 }

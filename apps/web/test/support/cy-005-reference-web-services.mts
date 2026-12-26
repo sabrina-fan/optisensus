@@ -23,6 +23,7 @@ import {
   createWorkspace,
   grantEntitlement,
 } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 const execFileAsync = promisify(execFile)
@@ -119,6 +120,8 @@ function configureFrameFixture(simulator: Mp003Simulator, versionId: string, byt
   return sha256Of(bytes)
 }
 
+const proposalModel = 'vendor-l-style-proposal-v1'
+
 type SeedContext = {
   email: string
   cookie: string
@@ -139,6 +142,12 @@ async function seedReferenceContext(runtime: EditorRuntime): Promise<SeedContext
     'cy',
     'CY-005 参考片研究项目',
   )
+  await configureWebModelBudget(runtime.api.base, account, {
+    workbench: 'cy',
+    workspaceId,
+    model: proposalModel,
+    operation: 'style.propose',
+  })
   return { email, cookie: account.cookie, workspaceId, projectId: project.id, ownerNamespace }
 }
 
@@ -193,7 +202,7 @@ export async function startReferenceWebServices(): Promise<ReferenceWebServices>
     const context = await seedReferenceContext(runtime)
     seedLProfile(runtime.modelsSimulator, context.ownerNamespace, {
       profileKey: 'style-default',
-      modelId: 'vendor-l-style-proposal-v1',
+      modelId: proposalModel,
       purpose: 'style.propose',
       parameters: { tone: { type: 'string', default: 'clean', minLength: 1, maxLength: 20 } },
       capabilities: ['style.propose'],

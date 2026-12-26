@@ -27,6 +27,8 @@ async function cdpCall(
     const reply = await chromium.client.send(method, params, sessionId, remainingMs(deadline))
     return isObject(reply) ? reply : {}
   } catch (error) {
+    const failure = chromium.failure()
+    if (failure?.code === 'RENDER_TIMEOUT') renderFail('RENDER_TIMEOUT', '渲染超过时限')
     const message = error instanceof Error ? error.message : ''
     if (message.includes('超时') || Date.now() >= deadline) {
       renderFail('RENDER_TIMEOUT', '渲染超过时限')

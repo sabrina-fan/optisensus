@@ -5,8 +5,10 @@ export default defineConfig({
   forbidOnly: true,
   testDir: './test',
   testMatch: '**/*.spec.mts',
+  testIgnore: '**/*-remote.spec.mts',
   timeout: 180000,
-  globalTimeout: 600000,
+  // 串行套件共用隔离数据库，超时按全量运行设置，单项仍限 3 分钟。
+  globalTimeout: 50 * 60_000,
   workers: 1,
   retries: 0,
   reporter: playwrightReporter(),

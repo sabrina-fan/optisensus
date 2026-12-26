@@ -13,6 +13,8 @@ import type {
   DepthVideoDownload,
 } from './depth-types.ts'
 import { asRecord } from './remake-values.ts'
+import { readBoundedStream } from './proxy-body.ts'
+import { WEB_UPLOAD_DEFAULTS } from './upload-limits.ts'
 
 type JsonReply =
   | { ok: true; status: number; payload: Record<string, unknown> }
@@ -34,10 +36,19 @@ function failureOf(status: number, payload: unknown): DepthFailure {
 }
 
 async function readJson(response: Response): Promise<unknown> {
-  const raw = await response.text().catch(() => '')
-  if (raw.length === 0) return undefined
+  const result = await readBoundedStream(response.body, WEB_UPLOAD_DEFAULTS.depthJsonBytes)
+  if (!result.ok || result.bytes.byteLength === 0) return undefined
   try {
-    return JSON.parse(raw)
+    return JSON.parse(new TextDecoder().decode(result.bytes))
+  } catch {
+    return undefined
+  }
+}
+
+async function sha256Of(bytes: Uint8Array): Promise<string | undefined> {
+  try {
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes as BufferSource)
+    return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
   } catch {
     return undefined
   }
@@ -168,16 +179,38 @@ function readSha256(response: Response): string | undefined {
   return sha !== null && SHA256_PATTERN.test(sha) ? sha : undefined
 }
 
-function downloadHeaders(response: Response): VideoDownloadMeta | undefined {
-  if (!contentTypeOf(response).startsWith('video/x-msvideo')) return undefined
+type VideoDownloadHeaders = VideoDownloadMeta & { readonly byteLength: number }
+
+function declaredVideoSize(headers: Headers): number | undefined {
+  const transportLength = headers.get('content-length')
+  const videoLength = headers.get('x-depth-bytes')
+  if (transportLength !== null && videoLength !== null && transportLength !== videoLength) return undefined
+  const size = positiveInteger(videoLength ?? transportLength)
+  return size !== undefined && size <= WEB_UPLOAD_DEFAULTS.depthVideoBytes ? size : undefined
+}
+
+function downloadHeaders(response: Response): VideoDownloadHeaders | undefined {
+  if (response.status !== 200 || response.headers.has('content-range')) return undefined
+  if (contentTypeOf(response).split(';', 1)[0]?.trim() !== 'video/x-msvideo') return undefined
   const fileName = fileNameOf(response)
   const frames = positiveInteger(response.headers.get('x-depth-frames'))
   const intervalMs = positiveInteger(response.headers.get('x-depth-interval-ms'))
   const sha256 = readSha256(response)
-  if (!fileName || frames === undefined || intervalMs === undefined || sha256 === undefined) {
+  const byteLength = declaredVideoSize(response.headers)
+  if (
+    !fileName ||
+    frames === undefined ||
+    intervalMs === undefined ||
+    sha256 === undefined ||
+    byteLength === undefined
+  ) {
     return undefined
   }
-  return { fileName, frames, intervalMs, sha256 }
+  return { fileName, frames, intervalMs, sha256, byteLength }
+}
+
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined)
 }
 
 function aviHeaderValid(bytes: Uint8Array): boolean {
@@ -224,16 +257,30 @@ export async function fetchDepthVideo(
   }
   if (!response.ok) return { ok: false, error: await videoDownloadFailure(response) }
   const meta = downloadHeaders(response)
-  if (!meta) return invalidVideo(response.status, '深度视频响应异常，请稍后重试')
-  const buffer = await response.arrayBuffer().catch(() => undefined)
-  if (!buffer) return invalidVideo(response.status, '深度视频读取失败，请稍后重试')
-  const bytes = new Uint8Array(buffer)
+  if (!meta) {
+    await discardBody(response)
+    return invalidVideo(response.status, '深度视频响应异常，请稍后重试')
+  }
+  const read = await readBoundedStream(response.body, meta.byteLength)
+  if (!read.ok) {
+    return invalidVideo(response.status, '深度视频读取失败，请稍后重试')
+  }
+  const bytes = read.bytes
+  if (bytes.byteLength !== meta.byteLength) {
+    return invalidVideo(response.status, '深度视频响应异常，请稍后重试')
+  }
   if (!aviHeaderValid(bytes)) return invalidVideo(response.status, '深度视频内容不是有效 AVI')
+  const digest = await sha256Of(bytes)
+  if (digest === undefined || digest !== meta.sha256) {
+    return invalidVideo(response.status, '深度视频摘要不匹配，请稍后重试')
+  }
+  const payload = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(payload).set(bytes)
   return {
     ok: true,
     status: response.status,
     value: {
-      blob: new Blob([buffer], { type: 'video/x-msvideo' }),
+      blob: new Blob([payload], { type: 'video/x-msvideo' }),
       bytes,
       contentType: 'video/x-msvideo',
       fileName: meta.fileName,

@@ -5,7 +5,7 @@ import type { FrameStudioService } from './frame-studio.service.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { currentTraceId } from './observability-context.js'
 import { taskRequestOf, type TaskRequest } from './task-policy.js'
-import { applyAuthorizationUpdate, recordRenewal } from './task-authorization.js'
+import { applyAuthorizationUpdate } from './task-authorization.js'
 import { lookupAndResume } from './task-lookup.js'
 import { recordLookupFailure } from './task-lookup-retry.js'
 import { isTerminalConflictFrozen } from './task-terminal-guard.js'
@@ -128,10 +128,7 @@ async function renewExecutionAuthorization(
     if (isTerminalTaskStatus(refreshed.status)) failure('TASK_ALREADY_TERMINAL')
     failure('AUTHORIZATION_CONFLICT')
   }
-  const renewedTask: TaskRecord = { ...task, authorizationExpiresAt: expiresAt }
-  const outcome = await input.runtime.gateway.renew(renewedTask, expiresAt, Math.max(1, task.localAttempts))
-  await recordRenewal(input.runtime, task, { expiresAt, state: 'active' }, outcome, now)
-  if (outcome.kind !== 'renewed') failure('AUTHORIZATION_CONFLICT')
+  await applyAuthorizationUpdate(input.runtime, task, { expiresAt, state: 'active' }, now)
 }
 
 export async function renewFrameAuthorization(

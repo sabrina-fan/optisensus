@@ -1,3 +1,4 @@
+import { withEditableReferences } from './reference-binding-helpers.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { JmError, JmStoreConflictError } from './errors.js'
 import type { ReadyLibraryMedia } from './media.ops.js'
@@ -5,16 +6,15 @@ import { loadReadyLibraryAssets } from './media.ops.js'
 import {
   activeLibrary,
   callerOf,
-  releaseQuietly,
   requireTask,
   type JmOperationDeps,
   type JmProjectContext,
 } from './ops-shared.js'
+import { lateCompensationId } from './task-media-lease.js'
 import { drainOutbox } from './outbox.js'
 import { evaluateAuthorization } from './policy.js'
 import { isTaskLocked } from './segments.js'
 import {
-  taskMediaHolderId,
   type JmDurationSource,
   type JmJsonObject,
   type JmLibraryRecord,
@@ -89,8 +89,6 @@ export type UpdateTaskOpInput = {
   modelConfigVersion: number | null
   modelParameters: JmJsonObject
 }
-
-type AcquiredHold = { versionId: string; holderId: string }
 
 function tourInitialState(
   input: CreateTaskOpInput,
@@ -242,23 +240,30 @@ export async function updateTaskRecord(
   task: JmTaskRecord,
   input: UpdateTaskOpInput,
 ): Promise<AppliedTaskResult> {
-  const updated = await deps.store.updateTask({
-    taskId: task.id,
-    expectedVersion: input.expectedVersion,
-    scope: context.scope,
-    name: input.name,
-    script: input.script,
-    scene: input.scene,
-    speed: input.speed,
-    budget: input.budget,
-    ...timingUpdatePatch(input),
-    ...promptUpdatePatch(input),
-    ...tourUpdatePatch(input),
-    modelProfileKey: input.modelProfileKey,
-    modelConfigVersion: input.modelConfigVersion,
-    modelParameters: input.modelParameters,
-    now: deps.now(),
-  })
+  const styleChanged =
+    (input.shootingMode ?? task.shootingMode) !== task.shootingMode ||
+    (input.wardrobe ?? task.wardrobe) !== task.wardrobe
+  const userPlan = input.tour !== undefined && input.tour.source !== 'optimize_pending'
+  const write = () =>
+    deps.store.updateTask({
+      taskId: task.id,
+      expectedVersion: input.expectedVersion,
+      scope: context.scope,
+      name: input.name,
+      script: input.script,
+      scene: input.scene,
+      speed: input.speed,
+      budget: input.budget,
+      ...timingUpdatePatch(input),
+      ...promptUpdatePatch(input),
+      ...tourUpdatePatch(input),
+      modelProfileKey: input.modelProfileKey,
+      modelConfigVersion: input.modelConfigVersion,
+      modelParameters: input.modelParameters,
+      now: deps.now(),
+    })
+  const updated =
+    styleChanged || userPlan ? await withEditableReferences(deps, context, task, write) : await write()
   const media = await deps.store.taskMediaFor(updated.id, context.scope)
   return { task: updated, media }
 }
@@ -271,39 +276,6 @@ export async function readTaskRecord(
   const task = await requireTask(deps.store, taskId, context.scope)
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   return { task, media }
-}
-
-async function releaseAcquired(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  acquired: readonly AcquiredHold[],
-): Promise<void> {
-  for (const hold of [...acquired].reverse()) {
-    await releaseQuietly(deps.platform, callerOf(context), hold.versionId, hold.holderId)
-  }
-}
-
-async function acquireTaskHolds(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  taskId: string,
-  assets: ReadyLibraryMedia,
-  existing: readonly JmTaskMediaRecord[],
-): Promise<AcquiredHold[]> {
-  const acquired: AcquiredHold[] = []
-  for (const asset of [assets.person, assets.voice]) {
-    const current = existing.find((entry) => entry.role === asset.role)
-    if (current && current.platformVersionId === asset.platformVersionId) continue
-    const holderId = taskMediaHolderId(taskId, asset.role)
-    try {
-      await deps.platform.acquireHold(callerOf(context), asset.platformVersionId, holderId)
-    } catch (error) {
-      await releaseAcquired(deps, context, acquired)
-      throw error
-    }
-    acquired.push({ versionId: asset.platformVersionId, holderId })
-  }
-  return acquired
 }
 
 function applyInputOf(
@@ -327,6 +299,7 @@ function applyInputOf(
       contentType: asset.contentType,
       byteSize: asset.byteSize,
       sha256: asset.sha256,
+      compensationOutboxId: `obx_${randomUUID()}`,
       releaseOutboxId: `obx_${randomUUID()}`,
     })),
     scope: context.scope,
@@ -349,13 +322,18 @@ export async function applyLibraryCore(
     projectId: context.scope.projectId,
     nowMs: deps.now().getTime(),
   })
-  const existing = await deps.store.taskMediaFor(task.id, context.scope)
-  const acquired = await acquireTaskHolds(deps, context, task.id, assets, existing)
+  const input = applyInputOf(context, task, library, assets, deps.now())
   let result: AppliedTaskResult
   try {
-    result = await deps.store.applyLibraryToTask(applyInputOf(context, task, library, assets, deps.now()))
+    result = await deps.store.applyLibraryToTask({
+      ...input,
+      acquireHold: (versionId, holderId) => deps.platform.acquireHold(callerOf(context), versionId, holderId),
+    })
   } catch (error) {
-    await releaseAcquired(deps, context, acquired)
+    const compensation = new Set(
+      input.media.flatMap(({ compensationOutboxId: id }) => [id, lateCompensationId(id)]),
+    )
+    await drainOutbox(deps, context, compensation).catch(() => undefined)
     throw error
   }
   await drainOutbox(deps, context)

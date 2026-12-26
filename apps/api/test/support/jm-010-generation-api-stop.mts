@@ -158,8 +158,35 @@ async function runTimeoutUncertainScenario(env: ApiHttpTestEnvironment): Promise
   await assertTimeoutUncertainStays(timeout, uncertain.attemptId)
 }
 
+async function runRateLimitedUncertainScenario(env: ApiHttpTestEnvironment): Promise<void> {
+  const limited = await narrationBase(env, 'rate-limited-uncertain', { segments: FIRST_TWO_SEGMENTS })
+  const taskBefore = await currentTask(limited)
+  limited.models.failNextSubmit(429, 'MODEL_RATE_LIMITED')
+  const uncertain = attemptOfAttempt(
+    await submitGeneration(limited, {
+      segmentIndex: 1,
+      expectedVersion: taskBefore.version,
+      idempotencyKey: 'jmg-rate-limited-one',
+    }),
+  )
+  assert.equal(uncertain.status, 'uncertain')
+  assert.equal(uncertain.errorCode, 'MODEL_RATE_LIMITED')
+  assert.equal(uncertain.invocationId, null)
+  assert.equal(uncertain.versionId, null)
+  assert.equal(submitOperations(limited), 1)
+  const budget = await readBudget(limited)
+  const request = requestsOf(budget, 1)[0]!
+  assert.equal(request.status, 'review_required')
+  assert.ok(request.review_reason && request.review_reason.length > 0)
+  assert.equal(request.reserved_amount, RATE_720 * 5)
+  assert.equal(request.settled_amount, 0)
+  assert.equal(request.release_reason, null)
+  assert.equal(budget.reconciliation.balanced, true)
+}
+
 export async function runStopAndTimeoutScenario(env: ApiHttpTestEnvironment): Promise<void> {
   await runStopCancelScenario(env)
   await runStopNoCancelScenario(env)
   await runTimeoutUncertainScenario(env)
+  await runRateLimitedUncertainScenario(env)
 }

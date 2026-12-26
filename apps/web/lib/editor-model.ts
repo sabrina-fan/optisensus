@@ -70,6 +70,15 @@ export function draftFromSnapshot(snapshot: EditorSnapshot): EditorDraft {
       versionId: entry.asset.versionId,
       fromFrame: entry.fromFrame,
       toFrame: entry.toFrame,
+      ...(entry.sourceIn === undefined
+        ? {}
+        : {
+            timing: {
+              sourceIn: entry.sourceIn,
+              ...(entry.sourceFrames === undefined ? {} : { sourceFrames: entry.sourceFrames }),
+              ...(entry.endMode === undefined ? {} : { endMode: entry.endMode }),
+            },
+          }),
     })),
     subtitles: snapshot.subtitles.map((entry) => ({
       key: entry.id,
@@ -114,6 +123,7 @@ export function savePayloadOf(
       toFrame: row.toFrame,
       assetId: row.assetId,
       versionId: row.versionId,
+      ...row.timing,
     })),
     subtitles: draft.subtitles.map((row) => ({
       ...(row.id === undefined ? {} : { id: row.id }),
@@ -212,9 +222,30 @@ export function initPayloadOf(form: InitEditorForm, source: EditorAssetOption | 
   }
 }
 
+const FRAME_MICROS = 1_000_000
+
+export function replacementAssetChange(
+  row: DraftReplacementRow,
+  asset: { id: string; versionId: string } | undefined,
+): Partial<DraftReplacementRow> {
+  if (asset && asset.id === row.assetId && asset.versionId === row.versionId) {
+    return { assetId: row.assetId, versionId: row.versionId }
+  }
+  return {
+    assetId: asset?.id ?? '',
+    versionId: asset?.versionId ?? '',
+    timing: undefined,
+  }
+}
+
 export function frameAtTime(seconds: number, fps: number, frameCount: number): number {
-  if (!Number.isFinite(seconds) || !Number.isFinite(fps) || fps <= 0) return 0
-  return Math.max(0, Math.min(frameCount - 1, Math.floor(seconds * fps)))
+  if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(fps) || fps <= 0 || frameCount < 1) {
+    return 0
+  }
+  // Server timeline entries publish the frame start rounded to a microsecond.
+  const current = Math.min(frameCount - 1, Math.floor(seconds * fps))
+  const nextStart = Math.round(((current + 1) / fps) * FRAME_MICROS) / FRAME_MICROS
+  return current + 1 < frameCount && seconds >= nextStart ? current + 1 : current
 }
 
 export function activeReplacementAt(snapshot: EditorSnapshot, frame: number) {

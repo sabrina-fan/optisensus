@@ -42,6 +42,28 @@ function roundCreateData(input: JmCreateTaskRoundStoreInput, dbNull: object): Ro
   }
 }
 
+function hasBudgetLines(value: unknown): value is { budget_requests: readonly unknown[] } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'budget_requests' in value &&
+    Array.isArray(value.budget_requests)
+  )
+}
+
+// 只有旧账本缺少显式轮号时才查询历史。仅向对账逻辑返回原先归档的用量，不暴露完整任务快照。
+export function archivedBudgetReader(client: Pick<BusinessModels, 'jmTaskRound'>) {
+  return async (task: JmProjectScope & { id: string; roundNumber: number }): Promise<unknown[]> => {
+    const rounds = await client.jmTaskRound.findMany({
+      where: { taskId: task.id, ...scopeFields(task), roundNumber: { lt: task.roundNumber } },
+      select: { snapshot: true },
+    })
+    return rounds.flatMap<unknown>(({ snapshot }) =>
+      hasBudgetLines(snapshot) ? snapshot.budget_requests : [],
+    )
+  }
+}
+
 async function roundsOf(
   client: Pick<BusinessModels, 'jmTaskRound'>,
   taskId: string,

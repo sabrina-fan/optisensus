@@ -46,18 +46,24 @@ const ASSISTANT_TOOLS: readonly AssistantToolDefinition[] = [
     properties: { nodeId: nodeIdSchema },
     required: ['nodeId'],
   }),
-  tool('create_text_node', 'write', '在授权画布上创建文本节点变更', {
-    type: 'object',
-    additionalProperties: false,
-    properties: {
-      title: { type: 'string', minLength: 1, maxLength: 200 },
-      content: { type: 'string', maxLength: 8000 },
-      position: positionSchema,
-      width: { type: 'number', minimum: 1, maximum: 4000 },
-      height: { type: 'number', minimum: 1, maximum: 4000 },
+  tool(
+    'create_text_node',
+    'write',
+    '创建文本节点，可用临时 nodeId 在同批后续操作中引用，永久 ID 由服务端分配',
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        content: { type: 'string', maxLength: 8000 },
+        nodeId: nodeIdSchema,
+        position: positionSchema,
+        width: { type: 'number', minimum: 1, maximum: 4000 },
+        height: { type: 'number', minimum: 1, maximum: 4000 },
+      },
+      required: ['title', 'content', 'position'],
     },
-    required: ['title', 'content', 'position'],
-  }),
+  ),
   tool('update_text_node', 'write', '更新授权范围内文本节点的标题或正文', {
     type: 'object',
     additionalProperties: false,

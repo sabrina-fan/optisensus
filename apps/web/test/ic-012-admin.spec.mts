@@ -3,6 +3,7 @@ import { blockExternal } from './support/identity-web-support.mts'
 import {
   ADMIN_UPDATED_NAME,
   adminWebScreenshot,
+  assertAdminModels,
   assertOwnerSections,
   openAdminFromOverview,
   seedAdminFixtures,
@@ -39,12 +40,11 @@ test('所有者从总览进入管理后台查看各区块并更新设置留下�
   await adminWebScreenshot(page, '01-admin-console-owner.png')
 
   await switchAdminWorkbench(page, 'cy')
-  await expect(page.getByTestId('admin-model-credential-row')).toHaveCount(1)
-  await expect(page.getByTestId('admin-model-credential-row').filter({ hasText: 'vendor-cy' })).toHaveCount(1)
+  await assertAdminModels(page, 'cy')
   await expect(page.getByTestId('admin-prompt-skip')).toBeVisible()
   await adminWebScreenshot(page, '02-admin-console-cy.png')
   await switchAdminWorkbench(page, 'ic')
-  await expect(page.getByTestId('admin-model-credential-row')).toHaveCount(2)
+  await assertAdminModels(page, 'ic')
 
   await updateSettingsViaUi(page, services, ADMIN_UPDATED_NAME)
   await verifyAuditViaApi(services, ADMIN_UPDATED_NAME)
@@ -55,6 +55,12 @@ test('所有者从总览进入管理后台查看各区块并更新设置留下�
   expect(pageText).not.toContain(services.namespaces.ic)
   expect(pageText).not.toContain(services.namespaces.cy)
   expect(pageText).not.toContain('ownerNamespace')
+  for (const response of traffic.responses) {
+    const path = new URL(response.url).pathname
+    expect(path).not.toMatch(/\/models\/credentials(?:\/|$)/u)
+    if (path.includes('/models/'))
+      expect(response.body).not.toMatch(/"credentialAlias"|"credentials"|"fingerprint"/u)
+  }
   const adminResponses = traffic.responses.filter((response) =>
     new URL(response.url).pathname.includes('/admin/'),
   )

@@ -104,7 +104,7 @@ export class RemakePlanAnalysisService {
   constructor(@Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService) {}
 
   private async runOptionalSpeech(input: {
-    actor: { ownerNamespace: string; userId: string }
+    actor: RemakePlanHttpScope
     reference: RemakeReferenceRecord
     hasAudio: boolean
     speechProfileKey?: string
@@ -151,7 +151,7 @@ export class RemakePlanAnalysisService {
   }
 
   private async runOptionalOcr(input: {
-    actor: { ownerNamespace: string; userId: string }
+    actor: RemakePlanHttpScope
     profileKey: string | undefined
     videoPath: string
     shots: RemakeShot[]
@@ -244,7 +244,7 @@ export class RemakePlanAnalysisService {
   }
 
   private async runPipeline(input: {
-    actor: { ownerNamespace: string; userId: string }
+    actor: RemakePlanHttpScope
     scope: RemakePlanHttpScope
     reference: RemakeReferenceRecord
     cuts?: readonly number[]
@@ -311,7 +311,7 @@ export class RemakePlanAnalysisService {
     ocrProfileKey?: string
     speechOptions?: Record<string, unknown>
   }): Promise<ReferenceAnalysisResult> {
-    const actor = { ownerNamespace: input.scope.ownerNamespace, userId: input.scope.userId }
+    const actor: RemakePlanHttpScope = input.scope
     const sourceProbe = await this.platform.probeSource(actor, input.reference)
     const downloaded = await this.platform.assets.downloadInput(
       this.platform.assets.callerOf(actor),

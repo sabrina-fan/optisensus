@@ -4,9 +4,10 @@ import {
   validateFrameRequestV1,
   type FrameRequestV2,
   type JobRequestV3,
+  type MediaTime,
 } from '../../src/mp-003-contract.ts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
-import type { Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
+import type { ProbeFixture, Row, SimulatedExecution, SimulatedRequest } from './mp-003-simulator-types.mts'
 
 export function v2View(execution: SimulatedExecution): Row {
   return {
@@ -83,14 +84,200 @@ function outputDimensions(request: FrameRequestV2): { width: number; height: num
   return { width: 1920, height: 1080 }
 }
 
-function synthesizeFrameOutput(execution: SimulatedExecution, request: FrameRequestV2): Row {
+type SimInterval = {
+  readonly index: number
+  readonly firstPts: number
+  readonly endPts: number
+}
+
+type SimTiming = {
+  readonly actual: MediaTime
+  readonly frameInterval?: SimInterval
+}
+
+function safePositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+}
+
+function safeNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function safeProbe(probe: ProbeFixture | undefined):
+  | {
+      firstPts: number
+      durationPts: number
+      tbNum: number
+      tbDen: number
+      fpsNum: number
+      fpsDen: number
+    }
+  | undefined {
+  if (probe === undefined) return undefined
+  const {
+    firstPts,
+    durationPts,
+    timeBaseNumerator,
+    timeBaseDenominator,
+    frameRateNumerator,
+    frameRateDenominator,
+  } = probe
+  const valid =
+    safeNonNegativeInt(firstPts) &&
+    safePositiveInt(durationPts) &&
+    safePositiveInt(timeBaseNumerator) &&
+    safePositiveInt(timeBaseDenominator) &&
+    safePositiveInt(frameRateNumerator) &&
+    safePositiveInt(frameRateDenominator)
+  if (!valid) return undefined
+  return {
+    firstPts,
+    durationPts,
+    tbNum: timeBaseNumerator,
+    tbDen: timeBaseDenominator,
+    fpsNum: frameRateNumerator,
+    fpsDen: frameRateDenominator,
+  }
+}
+
+type SafeProbe = NonNullable<ReturnType<typeof safeProbe>>
+
+type TimingGeometry = {
+  readonly probe: SafeProbe
+  readonly tb: { readonly timeBaseNumerator: number; readonly timeBaseDenominator: number }
+  readonly duration: bigint
+  readonly cfr: boolean
+  readonly step: bigint
+}
+
+function timingGeometry(probe: SafeProbe): TimingGeometry {
+  const stepNumerator = BigInt(probe.tbDen) * BigInt(probe.fpsDen)
+  const stepDenominator = BigInt(probe.tbNum) * BigInt(probe.fpsNum)
+  const cfr = stepNumerator % stepDenominator === 0n
+  return {
+    probe,
+    tb: { timeBaseNumerator: probe.tbNum, timeBaseDenominator: probe.tbDen },
+    duration: BigInt(probe.durationPts),
+    cfr,
+    step: cfr ? stepNumerator / stepDenominator : 0n,
+  }
+}
+
+function floorDiv(numerator: bigint, denominator: bigint): bigint {
+  return numerator / denominator
+}
+
+function frameIntervalAt(geometry: TimingGeometry, index: bigint, endRel: bigint): SimInterval {
+  return {
+    index: Number(index),
+    firstPts: geometry.probe.firstPts,
+    endPts: geometry.probe.firstPts + Number(endRel),
+  }
+}
+
+function legacyTiming(selection: FrameRequestV2['selection']): SimTiming {
+  if (selection.strategy === 'timestamp') return { actual: selection.point }
+  return {
+    actual:
+      selection.strategy === 'tail'
+        ? { pts: 999, timeBaseNumerator: 1, timeBaseDenominator: 1000 }
+        : { pts: 0, timeBaseNumerator: 1, timeBaseDenominator: 1000 },
+  }
+}
+
+function headTiming(geometry: TimingGeometry): SimTiming {
+  const { probe, tb, duration, cfr, step } = geometry
+  const fixedRate = cfr && step > 0n
+  const endRel = fixedRate && step < duration ? step : duration
+  return {
+    actual: { pts: probe.firstPts, ...tb },
+    ...(fixedRate ? { frameInterval: frameIntervalAt(geometry, 0n, endRel) } : {}),
+  }
+}
+
+function tailTiming(geometry: TimingGeometry): SimTiming {
+  const { probe, tb, duration, cfr, step } = geometry
+  if (cfr && step > 0n) {
+    const full = duration / step
+    const index = full >= 1n ? full - 1n : 0n
+    return {
+      actual: { pts: probe.firstPts + Number(index * step), ...tb },
+      frameInterval: frameIntervalAt(geometry, index, duration),
+    }
+  }
+  return { actual: { pts: probe.firstPts + Number(duration - 1n), ...tb } }
+}
+
+function outOfRangeRel(geometry: TimingGeometry, relNumerator: bigint, relDenominator: bigint): boolean {
+  return relNumerator < 0n || relDenominator <= 0n || relNumerator >= geometry.duration * relDenominator
+}
+
+function outOfRangeTiming(geometry: TimingGeometry, relNumerator: bigint, relDenominator: bigint): SimTiming {
+  const floor = floorDiv(relNumerator, relDenominator)
+  const pts = geometry.probe.firstPts + Number(floor > 0n ? floor : 0n)
+  return { actual: { pts, ...geometry.tb } }
+}
+
+function fixedRateTimestampTiming(
+  geometry: TimingGeometry,
+  relNumerator: bigint,
+  relDenominator: bigint,
+): SimTiming {
+  const { probe, tb, duration, step } = geometry
+  const index = relNumerator / (relDenominator * step)
+  const startRel = index * step
+  const endRel = (index + 1n) * step < duration ? (index + 1n) * step : duration
+  const exactTicks = relNumerator % relDenominator === 0n
+  const actualRel = exactTicks ? relNumerator / relDenominator : startRel
+  return {
+    actual: { pts: probe.firstPts + Number(actualRel), ...tb },
+    frameInterval: frameIntervalAt(geometry, index, endRel),
+  }
+}
+
+function timestampTiming(
+  geometry: TimingGeometry,
+  selection: Extract<FrameRequestV2['selection'], { strategy: 'timestamp' }>,
+): SimTiming {
+  const { probe, tb, cfr, step } = geometry
+  const point = selection.point
+  const relNumerator = BigInt(point.pts) * BigInt(point.timeBaseNumerator) * BigInt(probe.tbDen)
+  const relDenominator = BigInt(point.timeBaseDenominator) * BigInt(probe.tbNum)
+  if (outOfRangeRel(geometry, relNumerator, relDenominator)) {
+    return outOfRangeTiming(geometry, relNumerator, relDenominator)
+  }
+  if (!(cfr && step > 0n)) {
+    const absTicks = BigInt(probe.firstPts) + floorDiv(relNumerator, relDenominator)
+    return { actual: { pts: Number(absTicks), ...tb } }
+  }
+  return fixedRateTimestampTiming(geometry, relNumerator, relDenominator)
+}
+
+export function syntheticFrameTiming(
+  probeInput: ProbeFixture | undefined,
+  selection: FrameRequestV2['selection'],
+): SimTiming {
+  const probe = safeProbe(probeInput)
+  if (probe === undefined) return legacyTiming(selection)
+  const geometry = timingGeometry(probe)
+  if (selection.strategy === 'head') return headTiming(geometry)
+  if (selection.strategy === 'tail') return tailTiming(geometry)
+  return timestampTiming(geometry, selection)
+}
+
+function synthesizeFrameOutput(
+  execution: SimulatedExecution,
+  request: FrameRequestV2,
+  probe?: ProbeFixture,
+): Row {
   const { width, height } = outputDimensions(request)
-  const point = request.selection.strategy === 'timestamp' ? request.selection.point : undefined
+  const timing = syntheticFrameTiming(probe, request.selection)
   return {
     byteSize: 128,
     sha256: createHash('sha256').update(`${execution.executionId}:${request.idempotencyKey}`).digest('hex'),
     contentType: request.transfer.writeGrant.contentType,
-    actual: point ?? { pts: 0, timeBaseNumerator: 1, timeBaseDenominator: 1000 },
+    actual: timing.actual,
+    ...(timing.frameInterval === undefined ? {} : { frameInterval: timing.frameInterval }),
     sourceObjectVersion: request.transfer.readGrants[0].objectVersion,
     objectVersion: `out-${execution.executionId}`,
     width,
@@ -129,10 +316,10 @@ function synthesizeV3Output(execution: SimulatedExecution, request: JobRequestV3
   }
 }
 
-export function synthesizeOutput(execution: SimulatedExecution): Row {
+export function synthesizeOutput(execution: SimulatedExecution, probe?: ProbeFixture): Row {
   const request = execution.request
   return request.operation === 'media.frame'
-    ? synthesizeFrameOutput(execution, request)
+    ? synthesizeFrameOutput(execution, request, probe)
     : synthesizeV3Output(execution, request)
 }
 

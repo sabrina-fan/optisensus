@@ -19,6 +19,9 @@ export function frameSummaryOf(frame: ReferenceFrame): ReferenceFrameSummary {
     requestedSeconds: frame.requestedSeconds,
     pointSeconds: frame.pointSeconds,
     actualSeconds: frame.actualSeconds,
+    ...(frame.frameInterval === undefined
+      ? {}
+      : { frameInterval: frame.frameInterval, frameIndex: frame.frameIndex }),
     versionId: frame.versionId,
     fileName: frame.fileName,
     output: {
@@ -67,6 +70,9 @@ function frameView(frame: ReferenceFrame, playbacks: FramePlaybacks): Record<str
     requestedSeconds: frame.requestedSeconds,
     pointSeconds: frame.pointSeconds,
     actualSeconds: frame.actualSeconds,
+    ...(frame.frameInterval === undefined
+      ? {}
+      : { frameInterval: frame.frameInterval, frameIndex: frame.frameIndex }),
     versionId: frame.versionId,
     fileName: frame.fileName,
     output: {

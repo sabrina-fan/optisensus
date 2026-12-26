@@ -37,7 +37,7 @@ export async function generateIdeasOperation(
         bookTitle: loaded.detail.book.title,
         pages: evidence,
       })
-      const text = await runtime.platform.generateIdeasText(runtime.callerOf(scope), ai.request)
+      const text = await runtime.platform.generateIdeasText(scope, ai.request)
       ideas = aiIdeasOrThrow(text, ai.allowedPages, now)
     }
     const state = { ...loaded.state, ideas: [...ideas, ...loaded.state.ideas] }

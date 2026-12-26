@@ -4,12 +4,10 @@ import { AccessGuard } from '../access-guard.js'
 import type { AccessResult } from '../access-policy.js'
 import type { EvaluationMetrics } from '../agent-evaluation-store/index.js'
 import type { EvaluationBatch, EvaluationCase, EvaluationRecord } from '../agent-evaluation-store/index.js'
-import { IdentityService } from '../identity.service.js'
-import { ModelGatewayClient } from '../model-gateway.client.js'
 import { platformTraceId } from '../mp-005-contract.js'
 import { currentTraceId } from '../observability-context.js'
 import { ObservabilityRecorder } from '../observability-recorder.js'
-import { resolveApiConfig } from '../platform-readiness.js'
+import { PlatformGatewayService } from '../platform-gateway.service.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from '../workbench-access.service.js'
 import { AgentEvaluationDatabaseService } from './database.service.js'
 import { resolveEvaluationExportConfig } from './config.js'
@@ -51,7 +49,7 @@ export class AgentEvaluationService {
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(AgentEvaluationDatabaseService) private readonly database: AgentEvaluationDatabaseService,
-    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
   ) {}
 
@@ -245,9 +243,14 @@ export class AgentEvaluationService {
     existing: Map<string, EvaluationRecord>,
   ): Promise<{ records: EvaluationRecord[]; newRecords: EvaluationRecord[] }> {
     const store = await this.database.store()
-    const gateway = new ModelGatewayClient(
-      resolveApiConfig(process.env).platform,
-      this.identity.serviceJwtConfig(),
+    const gateway = this.gateway.forModel(
+      {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: 'ic',
+        projectId: '',
+      },
+      scope.userId,
     )
     const traceId = platformTraceId(currentTraceId())
     const records: EvaluationRecord[] = []

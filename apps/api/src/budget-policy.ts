@@ -1,0 +1,18 @@
+export type BudgetUnconfiguredMode = 'deny' | 'allow'
+
+const BUDGET_UNCONFIGURED_MODE_ENV = 'OPTISENSUS_BUDGET_UNCONFIGURED_MODE'
+
+export function resolveBudgetUnconfiguredMode(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): BudgetUnconfiguredMode {
+  const raw = env[BUDGET_UNCONFIGURED_MODE_ENV]?.trim()
+  if (raw === undefined || raw === 'deny') return 'deny'
+  if (raw === 'allow') return 'allow'
+  throw new Error(`配置错误 ${BUDGET_UNCONFIGURED_MODE_ENV}: 仅支持 deny 或 allow`)
+}
+
+export function unconfiguredBudgetAllowed(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return resolveBudgetUnconfiguredMode(env) === 'allow'
+}

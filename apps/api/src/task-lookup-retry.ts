@@ -109,6 +109,7 @@ export async function recordLookupFailure(input: LookupFailureInput): Promise<vo
         errorJson: plan.errorJson,
       },
       now,
+      runtime.lease,
     )
     if (claimed === null) return
     if (input.via === 'key') {

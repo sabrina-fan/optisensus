@@ -300,3 +300,22 @@ test('待核对、授权阻塞与恢复事件映射且终态状态标签一致',
     'exe_2',
   )
 })
+
+test('FRAME-03｜历史任务保留负起点、请求点和实际帧', () => {
+  const mapping = {
+    ...FRAME_MAPPING,
+    sourceFirstPts: -960,
+    frameIndex: 0,
+    frameStartPts: -960,
+    frameEndPts: -480,
+  }
+  const requestPoint = { ...FRAME_REQUEST_POINT, pts: -720 }
+  const actual = { ...requestPoint, pts: -960 }
+  const job = jobOf({
+    intentContext: { ...jobOf().intentContext, mapping, requestPoint },
+    output: { actual },
+  })
+  assert.deepEqual(job.intentContext.mapping, mapping)
+  assert.deepEqual(job.intentContext.requestPoint, requestPoint)
+  assert.deepEqual(job.output?.actual, actual)
+})

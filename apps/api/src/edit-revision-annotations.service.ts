@@ -73,7 +73,7 @@ function frameJobMetaOf(task: TaskRecord): FrameJobViewItem | null {
     jobId: task.id,
     sourceVersionId: task.sourceVersionId,
     fileName: meta.fileName || `${task.sourceVersionId}.mp4`,
-    requestedSeconds: framePointSavedSeconds(requestPoint),
+    requestedSeconds: framePointSavedSeconds(requestPoint, request.frameContext?.mapping.sourceFirstPts ?? 0),
     pts: String(requestPoint.pts),
     timeBaseNumerator: requestPoint.timeBaseNumerator,
     timeBaseDenominator: requestPoint.timeBaseDenominator,

@@ -9,7 +9,7 @@ import {
   terminateProcessTree,
   type Capture,
 } from './sandbox-capture.ts'
-import { runDockerCommand } from './sandbox-docker.ts'
+import { runSandboxCommandViaWorker } from './worker-client.ts'
 import type { SandboxCommandInput, SandboxCommandResult, SandboxJob } from './sandbox-types.ts'
 
 export { terminateProcessTree }
@@ -76,7 +76,7 @@ export async function runSandboxCommandInJob(
   const mappedArgs = job.mapArgs(options.args)
   const cap = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES
   if (job.config.driver === 'docker') {
-    return runDockerCommand(job, options, mappedArgs, cap)
+    return runSandboxCommandViaWorker(job, options, mappedArgs, cap)
   }
   return runLocalCommand(options, mappedArgs, cap)
 }

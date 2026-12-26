@@ -1,0 +1,105 @@
+[
+  {
+    "behavior": "费用和渲染时长分别按实测量计价，缺项整单待核对",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/BASE-007.md PL-002 与 .scratch/delivery/evidence/BASE-007.md「预留、结算、释放与核对」规定独立单位、有理倍率向上取整、未知不补零。apps/api/test/tasks-usage-ledger-http.test.mts 缺测核对原因。独立算例 7×3/2 进为 11，1001×1/4 进为 251。仅比较结算计划。",
+    "samples": [
+      {
+        "name": "异序实耗仍按各自单位进位",
+        "input": {
+          "terms": [
+            ["provider_fee_micros", 3, 2],
+            ["compute_ms", 1, 4]
+          ],
+          "measured": { "compute_ms": 1001, "provider_fee_micros": 7 }
+        },
+        "expected": [
+          { "unit": "provider_fee_micros", "charge": 11 },
+          { "unit": "compute_ms", "charge": 251 }
+        ]
+      },
+      {
+        "name": "实测零费用允许结算且整除不多扣",
+        "input": {
+          "terms": [
+            ["provider_fee_micros", 3, 2],
+            ["compute_ms", 1, 4]
+          ],
+          "measured": { "provider_fee_micros": 0, "compute_ms": 1000 }
+        },
+        "expected": [
+          { "unit": "provider_fee_micros", "charge": 0 },
+          { "unit": "compute_ms", "charge": 250 }
+        ]
+      },
+      {
+        "name": "有费用缺时长不能部分结算",
+        "input": {
+          "terms": [
+            ["provider_fee_micros", 3, 2],
+            ["compute_ms", 1, 4]
+          ],
+          "measured": { "provider_fee_micros": 7 }
+        },
+        "expected": { "review": "measured_usage_missing:compute_ms" }
+      },
+      {
+        "name": "只有时长不能推算费用",
+        "input": { "terms": [["provider_fee_micros", 3, 2]], "measured": { "compute_ms": 88 } },
+        "expected": { "review": "measured_usage_missing:provider_fee_micros" }
+      }
+    ]
+  },
+  {
+    "behavior": "可用额度扣除预留和已结算金额并加回冲正",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/BASE-007.md「预留、结算、释放与核对」占用规则及 apps/api/test/tasks-usage-ledger-http.test.mts availableAmount 验收。限额 100，预留 40、已结算 60 时用尽，冲正 15 后可用 15。仅验账户视图，不写账本。",
+    "samples": [
+      {
+        "name": "恰好用完",
+        "input": { "limitAmount": 100, "reservedAmount": 40, "settledAmount": 60, "reversedAmount": 0 },
+        "expected": { "availableAmount": 0 }
+      },
+      {
+        "name": "部分冲正恢复余额",
+        "input": { "limitAmount": 100, "reservedAmount": 40, "settledAmount": 60, "reversedAmount": 15 },
+        "expected": { "availableAmount": 15 }
+      }
+    ]
+  },
+  {
+    "behavior": "项目预留不能跨工作空间或命名空间用于结算",
+    "kind": "added",
+    "basis": "docs/Optisensus.md PL-002 和 .scratch/delivery/issues/BASE-007.md PL-002 分账要求，apps/api/test/tasks-usage-ledger-http.test.mts RESERVATION_NOT_FOUND 拒绝语义。以 w1、ns1、cy、p1 的预留逐维核对，仅验作用域守卫。",
+    "samples": [
+      {
+        "name": "同范围预留可用",
+        "input": {
+          "scope": { "workspaceId": "w1", "ownerNamespace": "ns1", "workbench": "cy", "projectId": "p1" }
+        },
+        "expected": { "allowed": true }
+      },
+      {
+        "name": "空间不同",
+        "input": {
+          "scope": { "workspaceId": "w2", "ownerNamespace": "ns1", "workbench": "cy", "projectId": "p1" }
+        },
+        "expected": { "code": "RESERVATION_NOT_FOUND" }
+      },
+      {
+        "name": "同空间命名空间不同",
+        "input": {
+          "scope": { "workspaceId": "w1", "ownerNamespace": "ns2", "workbench": "cy", "projectId": "p1" }
+        },
+        "expected": { "code": "RESERVATION_NOT_FOUND" }
+      },
+      {
+        "name": "同空间项目不同",
+        "input": {
+          "scope": { "workspaceId": "w1", "ownerNamespace": "ns1", "workbench": "cy", "projectId": "p2" }
+        },
+        "expected": { "code": "RESERVATION_NOT_FOUND" }
+      }
+    ]
+  }
+]

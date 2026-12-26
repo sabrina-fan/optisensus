@@ -11,6 +11,8 @@ export type WorkerConfig = {
   readonly shutdownGraceMs: number
   readonly taskLimit: number
   readonly outboxLimit: number
+  readonly taskConcurrency: number
+  readonly outboxConcurrency: number
 }
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -52,5 +54,7 @@ export function resolveWorkerConfig(env: Env = process.env): WorkerConfig {
     shutdownGraceMs: integerValue(env, 'OPTISENSUS_WORKER_SHUTDOWN_GRACE_MS', 5000, 0, 60_000),
     taskLimit: integerValue(env, 'OPTISENSUS_WORKER_TASK_LIMIT', 25, 1, 100),
     outboxLimit: integerValue(env, 'OPTISENSUS_WORKER_OUTBOX_LIMIT', 25, 1, 100),
+    taskConcurrency: integerValue(env, 'OPTISENSUS_WORKER_TASK_CONCURRENCY', 4, 1, 100),
+    outboxConcurrency: integerValue(env, 'OPTISENSUS_WORKER_OUTBOX_CONCURRENCY', 4, 1, 100),
   }
 }

@@ -4,22 +4,26 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
-import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
-import { settleBudgetTransaction, budgetOps, type BudgetTxOps } from './budget-lifecycle.ts'
-import { findActivePricingRule } from './budget-access.ts'
+import type {
+  EventRecord,
+  OutboxRecord,
+  TaskLeaseFence,
+  TaskLeaseRenewOptions,
+  TaskRecord,
+  TaskScope,
+} from './task-records.ts'
 import {
-  findActiveJmPricingRules,
-  listJmLedgerEntriesByTaskKeys,
-  listJmReservationsByTaskKeys,
-  reserveJmBudgetTransaction,
-  type JmLedgerScope,
-  type ReserveJmBudgetInput,
-  type ReserveJmBudgetResult,
-} from './jm-budget-ledger.ts'
+  listReservationsInScope,
+  settleBudgetTransaction,
+  budgetOps,
+  type BudgetTxOps,
+  type ReservationScope,
+} from './budget-lifecycle.ts'
+import { findActivePricingRule } from './budget-access.ts'
+import { jmBudgetMethods, type JmBudgetStore } from './task-store-jm-budget.js'
 import type {
   BudgetAccountRecord,
   BudgetReservationRecord,
-  LedgerEntryRecord,
   MeasuredUsageInput,
   PricingRuleRecord,
   SettleBudgetResult,
@@ -39,6 +43,7 @@ import {
 import {
   intentCreateData,
   taskCreateData,
+  taskLeaseFenceWhere,
   taskScopeWhere,
   toEvent,
   toOutbox,
@@ -47,40 +52,49 @@ import {
   type Row,
   type TaskCreateInput,
 } from './task-store-codec.ts'
-import { taskWorkerStoreOperations } from './task-store-worker.js'
+import { renewalOps } from './task-store-authorization.ts'
+import { taskWorkerStoreOperations, type WorkerTaskInput } from './task-store-worker.js'
+import { taskCallBudgetMethods, type TaskCallBudgetStore } from './task-budget-call-ops.ts'
 
 type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
   | { readonly kind: 'conflict' }
 
-export type TaskTx = BudgetTxOps & {
-  findIntent(
-    scope: TaskScope,
-    operation: string,
-    intentKey: string,
-  ): Promise<{ readonly taskId: string } | null>
-  findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
-  updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
-  claimTask(taskId: string, expectedVersion: number, data: Row, now: Date): Promise<TaskRecord | null>
-  insertEvent(
-    scope: TaskScope,
-    taskId: string,
-    type: string,
-    payload: unknown,
-    now: Date,
-  ): Promise<EventRecord>
-  listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
-  listOutbox(taskId: string): Promise<OutboxRecord[]>
-  findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
-  createOutbox(input: {
-    readonly taskId: string
-    readonly scope: TaskScope
-    readonly operation: string
-    readonly maxAttempts: number
-    readonly now: Date
-  }): Promise<OutboxRecord>
-  updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
-}
+export type TaskTx = BudgetTxOps &
+  ReturnType<typeof renewalOps> & {
+    findIntent(
+      scope: TaskScope,
+      operation: string,
+      intentKey: string,
+    ): Promise<{ readonly taskId: string } | null>
+    findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+    updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
+    claimTask(
+      taskId: string,
+      expectedVersion: number,
+      data: Row,
+      now: Date,
+      fence?: TaskLeaseFence,
+    ): Promise<TaskRecord | null>
+    insertEvent(
+      scope: TaskScope,
+      taskId: string,
+      type: string,
+      payload: unknown,
+      now: Date,
+    ): Promise<EventRecord>
+    listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
+    listOutbox(taskId: string): Promise<OutboxRecord[]>
+    findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
+    createOutbox(input: {
+      readonly taskId: string
+      readonly scope: TaskScope
+      readonly operation: string
+      readonly maxAttempts: number
+      readonly now: Date
+    }): Promise<OutboxRecord>
+    updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
+  }
 
 function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
   return {
@@ -114,9 +128,9 @@ function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask'
       })
       return toTask(row)
     },
-    async claimTask(taskId, expectedVersion, data, now) {
+    async claimTask(taskId, expectedVersion, data, now, fence) {
       const changed = await taskDelegate.updateMany({
-        where: { id: taskId, version: expectedVersion },
+        where: { id: taskId, version: expectedVersion, ...taskLeaseFenceWhere(fence) },
         data: { ...data, updatedAt: now, version: { increment: 1 } },
       })
       if (changed.count === 0) return null
@@ -210,48 +224,41 @@ function txOps(client: BusinessModels): TaskTx {
   return {
     ...intentOps(client),
     ...taskOps(client),
+    ...renewalOps(client.businessTask),
     ...eventOps(client),
     ...outboxOps(client),
     ...budgetOps(client),
   }
 }
 
-export type TaskStore = {
-  createOrGet(input: TaskCreateInput): Promise<CreateResult>
-  findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
-  findIntent(scope: TaskScope, operation: string, intentKey: string): Promise<string | null>
-  listTasks(scope: TaskScope): Promise<TaskRecord[]>
-  listOutbox(taskId: string): Promise<OutboxRecord[]>
-  listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
-  transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>
-  listReservations(taskId: string): Promise<BudgetReservationRecord[]>
-  settleTaskBudget(taskId: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
-  setBudgetAccount(input: SetBudgetAccountInput): Promise<BudgetAccountRecord>
-  createPricingRule(input: CreatePricingRuleInput): Promise<PricingRuleRecord>
-  findPricingRule(
-    scope: Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>,
-    taskKind: string,
-    operation: string,
-    model?: string,
-  ): Promise<PricingRuleRecord | null>
-  reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
-  budgetSummary(filter: BudgetSummaryFilter): Promise<BudgetSummary>
-  findActiveJmPricingRules(scope: JmLedgerScope): Promise<PricingRuleRecord[]>
-  reserveJmBudget(input: ReserveJmBudgetInput): Promise<ReserveJmBudgetResult>
-  listJmReservationsByTaskKeys(
-    scope: JmLedgerScope,
-    ledgerTaskKeys: readonly string[],
-  ): Promise<BudgetReservationRecord[]>
-  listJmLedgerEntriesByTaskKeys(
-    scope: JmLedgerScope,
-    ledgerTaskKeys: readonly string[],
-  ): Promise<LedgerEntryRecord[]>
-  listWorkerCandidates(input: { readonly now: Date; readonly limit: number }): Promise<TaskRecord[]>
-  claimTaskLease(taskId: string, owner: string, now: Date, expiresAt: Date): Promise<TaskRecord | null>
-  renewTaskLease(taskId: string, owner: string, expiresAt: Date): Promise<boolean>
-  releaseTaskLease(taskId: string, owner: string): Promise<void>
-  disconnect(): Promise<void>
-}
+export type TaskStore = TaskCallBudgetStore &
+  JmBudgetStore & {
+    createOrGet(input: TaskCreateInput): Promise<CreateResult>
+    findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+    findIntent(scope: TaskScope, operation: string, intentKey: string): Promise<string | null>
+    listTasks(scope: TaskScope): Promise<TaskRecord[]>
+    listOutbox(taskId: string): Promise<OutboxRecord[]>
+    listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
+    transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>
+    listReservations(taskId: string): Promise<BudgetReservationRecord[]>
+    listScopedReservations(taskId: string, scope: ReservationScope): Promise<BudgetReservationRecord[]>
+    settleTaskBudget(taskId: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
+    setBudgetAccount(input: SetBudgetAccountInput): Promise<BudgetAccountRecord>
+    createPricingRule(input: CreatePricingRuleInput): Promise<PricingRuleRecord>
+    findPricingRule(
+      scope: Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>,
+      taskKind: string,
+      operation: string,
+      model?: string,
+    ): Promise<PricingRuleRecord | null>
+    reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
+    budgetSummary(filter: BudgetSummaryFilter): Promise<BudgetSummary>
+    listWorkerCandidates(input: WorkerTaskInput): Promise<TaskRecord[]>
+    claimTaskLease(taskId: string, owner: string, now: Date, expiresAt: Date): Promise<TaskRecord | null>
+    renewTaskLease(id: string, owner: string, at: Date, opts?: TaskLeaseRenewOptions): Promise<boolean>
+    releaseTaskLease(taskId: string, owner: string, token?: string | null): Promise<void>
+    disconnect(): Promise<void>
+  }
 
 async function findExistingTask(tx: TaskTx, input: TaskCreateInput): Promise<CreateResult | null> {
   const intent = await tx.findIntent(input.scope, input.request.operation, input.intentKey)
@@ -345,17 +352,6 @@ async function createOrGetTask(
   }
 }
 
-function jmBudgetMethods(client: ConnectedBusinessClient) {
-  return {
-    findActiveJmPricingRules: (scope: JmLedgerScope) => findActiveJmPricingRules(client, scope),
-    reserveJmBudget: (input: ReserveJmBudgetInput) => reserveJmBudgetTransaction(client, input),
-    listJmReservationsByTaskKeys: (scope: JmLedgerScope, keys: readonly string[]) =>
-      listJmReservationsByTaskKeys(client, scope, keys),
-    listJmLedgerEntriesByTaskKeys: (scope: JmLedgerScope, keys: readonly string[]) =>
-      listJmLedgerEntriesByTaskKeys(client, scope, keys),
-  }
-}
-
 function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
   const ops = txOps(client)
   const worker = taskWorkerStoreOperations(client)
@@ -377,6 +373,8 @@ function connectTaskStore(client: ConnectedBusinessClient): TaskStore {
     listEvents: (scope, taskId, after) => ops.listEvents(scope, taskId, after),
     transaction: (fn) => client.$transaction(async (transaction) => fn(txOps(transaction))),
     listReservations: (taskId) => ops.listReservations(taskId),
+    listScopedReservations: (taskId, scope) => listReservationsInScope(client, taskId, scope),
+    ...taskCallBudgetMethods(client),
     settleTaskBudget: (taskId, input) => settleBudgetTransaction(client, taskId, input),
     setBudgetAccount: (input) => setBudgetAccount(client, input),
     createPricingRule: (input) => createPricingRule(client, input),

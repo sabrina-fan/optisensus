@@ -5,8 +5,10 @@ import {
 } from '@optisensus/database'
 import type { LibraryCategory, LibraryPurpose } from './library/categories.js'
 import { LibraryError } from './library/errors.js'
+import { matchPathGroup, libraryPathKey } from './library/path.js'
 import {
   itemCreateRow,
+  itemUpdateRow,
   jobCreateRow,
   libraryItemRecord,
   libraryJobRecord,
@@ -146,10 +148,22 @@ async function findItemByPath(
   scope: LibraryScope,
   relativePath: string,
 ): Promise<LibraryItemRecord | null> {
+  const checked = checkedScope(scope)
   const row = await client.libraryItem.findFirst({
-    where: { relativePath, ...scopeWhere(checkedScope(scope)) },
+    where: { relativePath, ...scopeWhere(checked) },
   })
-  return row ? libraryItemRecord(row) : null
+  if (row) return libraryItemRecord(row)
+  const paths = await client.libraryItem.findMany({
+    where: scopeWhere(checked),
+    select: { id: true, relativePath: true },
+  })
+  const key = libraryPathKey(relativePath)
+  const group = paths.flatMap(({ id, relativePath: path }) => {
+    if (typeof id !== 'string' || typeof path !== 'string') throw new Error('素材路径记录损坏')
+    return libraryPathKey(path) === key ? [{ id, relativePath: path }] : []
+  })
+  const match = matchPathGroup(group, relativePath)
+  return match ? findItem(client, checked, match.id) : null
 }
 
 async function replaceItem(
@@ -160,15 +174,21 @@ async function replaceItem(
 ): Promise<ReplaceItemResult> {
   const checked = checkedScope(scope)
   return client.$transaction(async (tx) => {
-    await lockKey(tx, lockName(checked, 'item', draft.relativePath))
-    const existingRow = await tx.libraryItem.findFirst({
-      where: { relativePath: draft.relativePath, ...scopeWhere(checked) },
-    })
-    const previous = existingRow ? libraryItemRecord(existingRow) : null
-    if (previous) {
-      await tx.libraryItem.deleteMany({ where: { id: previous.id, ...scopeWhere(checked) } })
+    await lockKey(tx, lockName(checked, 'item', libraryPathKey(draft.relativePath)))
+    const previous = await findItemByPath(tx, checked, draft.relativePath)
+    if (!previous) {
+      const row = await tx.libraryItem.create({ data: itemCreateRow({ ...draft, scope: checked }, now) })
+      return { item: libraryItemRecord(row), previous: null }
     }
-    const row = await tx.libraryItem.create({ data: itemCreateRow({ ...draft, scope: checked }, now) })
+    const updated = await tx.libraryItem.updateMany({
+      where: { id: previous.id, ...scopeWhere(checked) },
+      data: itemUpdateRow(draft, now),
+    })
+    if (updated.count !== 1) {
+      throw new LibraryError('LIBRARY_ITEM_CONFLICT', '素材状态已变化，请刷新后重试。')
+    }
+    const row = await selectItem(tx, checked, previous.id)
+    if (!row) throw new LibraryError('LIBRARY_ITEM_CONFLICT', '素材状态已变化，请刷新后重试。')
     return { item: libraryItemRecord(row), previous }
   })
 }

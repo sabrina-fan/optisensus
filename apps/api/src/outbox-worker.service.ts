@@ -18,6 +18,29 @@ import { startLeaseHeartbeat } from './worker-lease-heartbeat.js'
 
 const OUTBOX_ACTOR_ID = 'outbox-worker'
 
+function errorCodeOf(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' && /^[A-Z0-9_.:-]{1,80}$/u.test(code) ? code : undefined
+}
+
+async function runBounded<T>(
+  items: readonly T[],
+  shouldStop: () => boolean,
+  concurrency: number,
+  run: (item: T) => Promise<void>,
+): Promise<void> {
+  const queue = [...items]
+  const width = Math.min(Math.max(1, concurrency), Math.max(1, queue.length))
+  const worker = async (): Promise<void> => {
+    while (!shouldStop()) {
+      const item = queue.shift()
+      if (item === undefined) return
+      await run(item)
+    }
+  }
+  await Promise.all(Array.from({ length: width }, () => worker()))
+}
+
 @Injectable()
 export class OutboxWorkerService {
   constructor(
@@ -55,6 +78,7 @@ export class OutboxWorkerService {
           this.config.workerId,
           new Date(),
           new Date(Date.now() + this.config.leaseMs),
+          row.leaseToken,
         ),
     })
     try {
@@ -70,7 +94,7 @@ export class OutboxWorkerService {
       )
     } finally {
       stopHeartbeat()
-      await store.releaseOutboxLease(row.id, this.config.workerId).catch(() => undefined)
+      await store.releaseOutboxLease(row.id, this.config.workerId, row.leaseToken).catch(() => undefined)
     }
   }
 
@@ -87,6 +111,7 @@ export class OutboxWorkerService {
           this.config.workerId,
           new Date(),
           new Date(Date.now() + this.config.leaseMs),
+          row.leaseToken,
         ),
     })
     try {
@@ -104,7 +129,9 @@ export class OutboxWorkerService {
       )
     } finally {
       stopHeartbeat()
-      await store.releaseOutboxLease(row.id, this.config.workerId, new Date()).catch(() => undefined)
+      await store
+        .releaseOutboxLease(row.id, this.config.workerId, new Date(), row.leaseToken)
+        .catch(() => undefined)
     }
   }
 
@@ -144,10 +171,9 @@ export class OutboxWorkerService {
     const store = await this.assets.store()
     const platform = this.platformClient()
     const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
-    for (const row of rows) {
-      if (shouldStop()) return
+    await runBounded(rows, shouldStop, this.config.outboxConcurrency, async (row) => {
       const claimed = await this.claimAssetLease(store, row)
-      if (claimed === null) continue
+      if (claimed === null) return
       try {
         await this.drainAsset(store, platform, claimed)
       } catch (error) {
@@ -155,17 +181,17 @@ export class OutboxWorkerService {
           workerId: this.config.workerId,
           outboxId: claimed.id,
           errorName: error instanceof Error ? error.name : 'Unknown',
+          ...(errorCodeOf(error) === undefined ? {} : { errorCode: errorCodeOf(error) }),
         })
       }
-    }
+    })
   }
 
   private async tickJm(shouldStop: () => boolean): Promise<void> {
     const store = await this.jm.store()
     const platform = this.platformClient()
     const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
-    for (const row of rows) {
-      if (shouldStop()) return
+    await runBounded(rows, shouldStop, this.config.outboxConcurrency, async (row) => {
       const now = new Date()
       const claimed = await store.claimOutboxLease(
         row.id,
@@ -173,7 +199,7 @@ export class OutboxWorkerService {
         now,
         new Date(now.getTime() + this.config.leaseMs),
       )
-      if (claimed === null) continue
+      if (claimed === null) return
       try {
         await this.drainJm(store, platform, claimed)
       } catch (error) {
@@ -181,9 +207,10 @@ export class OutboxWorkerService {
           workerId: this.config.workerId,
           outboxId: claimed.id,
           errorName: error instanceof Error ? error.name : 'Unknown',
+          ...(errorCodeOf(error) === undefined ? {} : { errorCode: errorCodeOf(error) }),
         })
       }
-    }
+    })
   }
 
   private async tickDepth(shouldStop: () => boolean): Promise<void> {
@@ -207,16 +234,27 @@ export class OutboxWorkerService {
           workerId: this.config.workerId,
           outboxId: claimed.id,
           errorName: error instanceof Error ? error.name : 'Unknown',
+          ...(errorCodeOf(error) === undefined ? {} : { errorCode: errorCodeOf(error) }),
         })
       }
     }
   }
 
   async tick(shouldStop: () => boolean): Promise<void> {
-    await this.tickAsset(shouldStop)
-    if (shouldStop()) return
-    await this.tickJm(shouldStop)
-    if (shouldStop()) return
-    await this.tickDepth(shouldStop)
+    const kinds: readonly [string, () => Promise<void>][] = [
+      ['asset', () => this.tickAsset(shouldStop)],
+      ['jm', () => this.tickJm(shouldStop)],
+      ['depth', () => this.tickDepth(shouldStop)],
+    ]
+    const results = await Promise.allSettled(kinds.map(([, run]) => run()))
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') return
+      const error: unknown = result.reason
+      logStructured('warn', `worker.${kinds[index]?.[0] ?? 'outbox'}_tick_failed`, {
+        workerId: this.config.workerId,
+        errorName: error instanceof Error ? error.name : 'Unknown',
+        ...(errorCodeOf(error) === undefined ? {} : { errorCode: errorCodeOf(error) }),
+      })
+    })
   }
 }

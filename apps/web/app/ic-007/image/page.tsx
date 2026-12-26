@@ -3,6 +3,7 @@ import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import type { ImageCreationWorkspaceOption } from '../../../lib/image-creation-types.ts'
+import { selectToolWorkspaces, type ToolPageProps } from '../../../lib/ic-tool-workspaces.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { ImageCreationWorkbench } from './ImageCreationWorkbench.tsx'
 import styles from './ImageCreation.module.css'
@@ -42,7 +43,7 @@ function icWorkspacesOf(
   })
 }
 
-export default async function ImageCreationPage() {
+export default async function ImageCreationPage({ searchParams }: ToolPageProps) {
   const cookie = readSessionCookie(await cookies())
   if (!cookie) {
     redirect('/login')
@@ -81,7 +82,7 @@ export default async function ImageCreationPage() {
       />
     )
   }
-  const workspaces = icWorkspacesOf(listed) ?? []
+  const workspaces = selectToolWorkspaces(icWorkspacesOf(listed) ?? [], (await searchParams).workspaceId)
   if (workspaces.length === 0) {
     return (
       <CreationNotice

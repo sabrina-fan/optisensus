@@ -1,0 +1,365 @@
+[
+  {
+    "behavior": "按调用与回执关联消费统一用量，实测才结算，未知待核对，确认取消释放",
+    "kind": "added",
+    "basis": "docs/to-do-list.md:225、.scratch/delivery/issues/BASE-007.md 验收标准、.scratch/foundation/issues/07-usage.md 验收标准和 .scratch/delivery/evidence/JM-009.md:58。新增业务端消费，原单 call-a / job-a / usage-a，27毫秒与费用分列，异单不结算，回执错挂拒收。待核对原因参照 apps/api/test/support/jm-010-generation-api-usage.mts 的 review_reason、apps/api/test/budgeted-call-failure-http.test.mts 的 usage_reference_mismatch。只观察决策，未写账。",
+    "samples": [
+      {
+        "name": "实测费用与计算时长分列",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "measured",
+                  "quantity": 83
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": 83,
+              "estimated": null,
+              "unknownCount": 0
+            }
+          ]
+        },
+        "expected": {
+          "action": "settle",
+          "feeMicros": 83,
+          "measured": {
+            "compute_ms": 27,
+            "provider_fee_micros": 83
+          }
+        }
+      },
+      {
+        "name": "明确零费用仍是实测",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "measured",
+                  "quantity": 0
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": 0,
+              "estimated": null,
+              "unknownCount": 0
+            }
+          ]
+        },
+        "expected": {
+          "action": "settle",
+          "feeMicros": 0,
+          "measured": {
+            "compute_ms": 27,
+            "provider_fee_micros": 0
+          }
+        }
+      },
+      {
+        "name": "估算不得代扣",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "estimated",
+                  "quantity": 83
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": null,
+              "estimated": 83,
+              "unknownCount": 0
+            }
+          ]
+        },
+        "expected": {
+          "action": "review",
+          "reason": "measured_usage_missing:provider_fee_micros",
+          "measured": null
+        }
+      },
+      {
+        "name": "缺费用不得用时长替代",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "unknown",
+                  "quantity": null
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": null,
+              "estimated": null,
+              "unknownCount": 1
+            }
+          ]
+        },
+        "expected": {
+          "action": "review",
+          "reason": "measured_usage_missing:provider_fee_micros",
+          "measured": null
+        }
+      },
+      {
+        "name": "已确认释放的取消单",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "released",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "cancelled",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "unknown",
+                  "quantity": null
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": null,
+              "estimated": null,
+              "unknownCount": 1
+            }
+          ]
+        },
+        "expected": {
+          "action": "release",
+          "measured": null
+        }
+      },
+      {
+        "name": "另一调用的费用不得结算原单",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-b",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-a",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "measured",
+                  "quantity": 83
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": 83,
+              "estimated": null,
+              "unknownCount": 0
+            }
+          ]
+        },
+        "expected": {
+          "action": "review",
+          "reason": "usage_reference_mismatch",
+          "measured": {
+            "compute_ms": 27,
+            "provider_fee_micros": 83
+          }
+        }
+      },
+      {
+        "name": "回执挂到其他用量编号",
+        "input": {
+          "usageId": "usage-a",
+          "subjectKind": "model_invocation",
+          "subjectId": "call-a",
+          "executionId": "job-a",
+          "state": "settled",
+          "quantity": 1,
+          "receipts": [
+            {
+              "receiptId": "receipt-a",
+              "usageId": "usage-b",
+              "sequence": 1,
+              "outcome": "succeeded",
+              "meters": [
+                {
+                  "unit": "provider_fee_micros",
+                  "source": "measured",
+                  "quantity": 83
+                },
+                {
+                  "unit": "compute_ms",
+                  "source": "measured",
+                  "quantity": 27
+                }
+              ]
+            }
+          ],
+          "totals": [
+            {
+              "unit": "compute_ms",
+              "measured": 27,
+              "estimated": null,
+              "unknownCount": 0
+            },
+            {
+              "unit": "provider_fee_micros",
+              "measured": 83,
+              "estimated": null,
+              "unknownCount": 0
+            }
+          ]
+        },
+        "expected": {
+          "accepted": false
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,169 @@
+[
+  {
+    "behavior": "节点、剪辑和口播进度不倒退，终态拒绝迟到更新",
+    "kind": "added",
+    "basis": "docs/baseline/original-behavior.md:45,69,97 原版分别为工作流、停后续作、口播中断恢复。按 .scratch/delivery/issues/BASE-006.md SH-003、.scratch/delivery/evidence/BASE-006.md:13-15 与 apps/api/test/tasks-history-http.test.mts:40-84，乱序低进度只留忽略事件，重复序号不重复推进，成功终态保持100。从已读创建事件 Last-Event-ID=1 补发，依据 docs/Optisensus.md:375。仅核验业务侧合成回执。",
+    "samples": [
+      {
+        "name": "ic逆序重复",
+        "input": {
+          "workbench": "ic",
+          "taskKind": "node_frame",
+          "status": "running",
+          "progress": 20,
+          "reports": [
+            [3, 65],
+            [2, 30],
+            [3, 65]
+          ]
+        },
+        "expected": {
+          "status": "running",
+          "progress": 65,
+          "events": ["task.progress", "task.platform_event_ignored"]
+        }
+      },
+      {
+        "name": "ic迟到进度",
+        "input": {
+          "workbench": "ic",
+          "taskKind": "node_frame",
+          "status": "succeeded",
+          "progress": 100,
+          "reports": [[9, 5]]
+        },
+        "expected": {
+          "status": "succeeded",
+          "progress": 100,
+          "events": []
+        }
+      },
+      {
+        "name": "cy逆序重复",
+        "input": {
+          "workbench": "cy",
+          "taskKind": "clip_frame",
+          "status": "running",
+          "progress": 20,
+          "reports": [
+            [3, 40],
+            [2, 30],
+            [3, 40]
+          ]
+        },
+        "expected": {
+          "status": "running",
+          "progress": 40,
+          "events": ["task.progress", "task.platform_event_ignored"]
+        }
+      },
+      {
+        "name": "cy迟到进度",
+        "input": {
+          "workbench": "cy",
+          "taskKind": "clip_frame",
+          "status": "succeeded",
+          "progress": 100,
+          "reports": [[9, 5]]
+        },
+        "expected": {
+          "status": "succeeded",
+          "progress": 100,
+          "events": []
+        }
+      },
+      {
+        "name": "jm逆序重复",
+        "input": {
+          "workbench": "jm",
+          "taskKind": "narration_tail_frame",
+          "status": "running",
+          "progress": 20,
+          "reports": [
+            [3, 50],
+            [2, 30],
+            [3, 50]
+          ]
+        },
+        "expected": {
+          "status": "running",
+          "progress": 50,
+          "events": ["task.progress", "task.platform_event_ignored"]
+        }
+      },
+      {
+        "name": "jm迟到进度",
+        "input": {
+          "workbench": "jm",
+          "taskKind": "narration_tail_frame",
+          "status": "succeeded",
+          "progress": 100,
+          "reports": [[9, 5]]
+        },
+        "expected": {
+          "status": "succeeded",
+          "progress": 100,
+          "events": []
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "派发前取消两次只释放一次预算并关闭提交",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/BASE-006.md SH-003、apps/api/test/support/frame-studio-http-cancel-flow.mts:38-76 和 apps/api/test/tasks-usage-http.test.mts:188-210。三台共用取消机制，待审剪辑与未派发节点、口播都不能再提交，重复取消只留忽略记录。只核对预算释放请求。",
+    "samples": [
+      {
+        "name": "ic重复取消",
+        "input": {
+          "workbench": "ic",
+          "taskKind": "node_frame",
+          "status": "ready",
+          "cancel": 2
+        },
+        "expected": {
+          "status": "cancelled",
+          "cancelState": "completed",
+          "requested": true,
+          "submit": "done",
+          "release": ["job"],
+          "events": ["task.cancel_requested", "task.cancelled", "task.cancel_ignored"]
+        }
+      },
+      {
+        "name": "cy重复取消",
+        "input": {
+          "workbench": "cy",
+          "taskKind": "clip_frame",
+          "status": "awaiting_approval",
+          "cancel": 2
+        },
+        "expected": {
+          "status": "cancelled",
+          "cancelState": "completed",
+          "requested": true,
+          "submit": "done",
+          "release": ["job"],
+          "events": ["task.cancel_requested", "task.cancelled", "task.cancel_ignored"]
+        }
+      },
+      {
+        "name": "jm重复取消",
+        "input": {
+          "workbench": "jm",
+          "taskKind": "narration_tail_frame",
+          "status": "ready",
+          "cancel": 2
+        },
+        "expected": {
+          "status": "cancelled",
+          "cancelState": "completed",
+          "requested": true,
+          "submit": "done",
+          "release": ["job"],
+          "events": ["task.cancel_requested", "task.cancelled", "task.cancel_ignored"]
+        }
+      }
+    ]
+  }
+]

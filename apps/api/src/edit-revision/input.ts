@@ -180,7 +180,7 @@ function parseReplacementAsset(value: unknown): { assetId: string; versionId: st
 function parseAnnotationIds(value: unknown): string[] {
   if (value === undefined) return []
   if (!Array.isArray(value) || value.length > 20) invalid('annotationIds 格式无效')
-  return value.map((item) => requiredId(item, 'annotationId'))
+  return [...new Set(value.map((item) => requiredId(item, 'annotationId')))]
 }
 
 function parseParameters(value: unknown): Record<string, unknown> {

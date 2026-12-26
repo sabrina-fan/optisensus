@@ -9,6 +9,7 @@ import {
   type PlatformVersion,
 } from '../platform-assets.client.js'
 import { resolveApiConfig } from '../platform-readiness.js'
+import { readBoundedResponseBytes } from '../platform-upload.ts'
 import { ScriptVideoError } from './errors.ts'
 import type { PlaybackView } from './views.ts'
 
@@ -47,8 +48,8 @@ async function fetchBytes(url: string, maxBytes: number): Promise<Buffer> {
     await response.body?.cancel().catch(() => undefined)
     throw platformFailure('平台存储读取失败')
   }
-  const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length > maxBytes) throw platformFailure('平台存储读取失败')
+  const bytes = await readBoundedResponseBytes(response, maxBytes)
+  if (bytes === undefined) throw platformFailure('平台存储读取失败')
   return bytes
 }
 

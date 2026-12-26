@@ -1,3 +1,4 @@
+import { kinds, type Sample } from './scenarios.mts'
 import type { inventory, Row, Suites } from './contracts.mts'
 
 const labels: Record<string, string> = {
@@ -24,18 +25,31 @@ function label(row: Row) {
   return labels[row.state] + suffix
 }
 
+function behaviorDetails(samples: Sample[]) {
+  const groups = new Map<string, string[]>()
+  for (const sample of samples) {
+    const title = escape(kinds[sample.kind] + ' · ' + sample.behavior + ' ｜ ' + sample.basis)
+    const labels = groups.get(title) ?? []
+    labels.push(escape(sample.name))
+    groups.set(title, labels)
+  }
+  return [...groups]
+    .map(([title, labels]) => '<p><b>' + title + '</b><br>' + labels.join(' · ') + '</p>')
+    .join('')
+}
+
 function tableRows(rows: Row[], suites: Suites) {
   return [...rows]
     .sort((a, b) => Number(!!b.count) - Number(!!a.count))
     .map((row) => {
-      const names = (suites[row.id] ?? []).map((s) => escape(s.name))
-      const status = row.source ? (row.state === 'drift' ? '输出变化' : `${row.count} 条通过`) : '—'
+      const details = behaviorDetails(suites[row.id] ?? [])
+      const status = row.source ? (row.state === 'drift' ? '输出变化' : `${row.replayCount} 条通过`) : '—'
       return `<tr data-state="${row.state}">
       <td><code>${row.id}</code></td><td><details><summary>${escape(row.name)}</summary>
-      <p>${escape(row.acceptance ?? '')}</p>${names.length ? '<p>' + names.join(' · ') + '</p>' : ''}
+      <p>${escape(row.acceptance ?? '')}</p>${details}
       <a href="../../docs/Optisensus.html#${row.backend ? 's16' : row.id}">查看设计</a> · 待办第 ${row.line} 行</details></td>
       <td class="${row.source && row.state !== 'drift' ? 'ok' : ''}">${status}</td>
-      <td><span class="${row.state}">${label(row)}</span></td></tr>`
+      <td><span class="${row.state}">${label(row)}</span>${row.count ? ' · ' + row.count + ' 条' : ''}</td></tr>`
     })
     .join('')
 }
@@ -44,7 +58,7 @@ export function render(rows: Row[], snapshot: ReturnType<typeof inventory>, time
   const total = (state: string) => rows.filter((row) => row.state === state).length
   const features = rows.filter((r) => !r.backend).length
   const recorded = rows.filter((r) => r.source)
-  const count = recorded.reduce((sum, r) => sum + r.count, 0)
+  const count = recorded.reduce((sum, r) => sum + (r.replayCount ?? 0), 0)
   const entries = tableRows(rows, suites)
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Optisensus 迁移验收</title>
@@ -59,7 +73,7 @@ em{font-style:normal;font-size:16px;color:#647889}.sheet{overflow:auto}nav{paddi
 input,select{border-radius:7px;border:1px solid #cbd6e1;padding:8px 10px;background:#fff;color:inherit;font:inherit}
 table{border-collapse:collapse;width:100%;min-width:640px;table-layout:fixed}td,th{text-align:left;padding:13px 20px;border-top:1px solid #e2e8ef}
 th{background:#f7f9fc;font-size:13px}th:first-child{width:16%}th:nth-child(3){width:16%}th:last-child{width:22%}
-summary{cursor:pointer}p{font-size:14px}a{color:#345bb2}span{display:inline-block;padding:3px 10px;border-radius:6px;background:#eff2f6;color:#586b80;font-size:14px}
+summary{cursor:pointer}details{overflow-wrap:anywhere}details b{font:600 13px system-ui,sans-serif}p{font-size:14px}a{color:#345bb2}span{display:inline-block;padding:3px 10px;border-radius:6px;background:#eff2f6;color:#586b80;font-size:14px}
 .waiting{color:#2756a1;background:#eaf1ff}.partial,.pending{color:#865b19;background:#fff1cd}.ok,.matched{color:#00785f}.failed,.drift{color:#ad2424;background:#ffe5df}
 </style>
 <main><header><div><b>OPTISENSUS　/　MIGRATION</b><h1>迁移验收清单</h1></div>

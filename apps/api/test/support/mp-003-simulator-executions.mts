@@ -345,7 +345,15 @@ export function handleExecutionRenew(ctx: SimulatorHttp, executionId: string): v
   }
   execution.authorizationExpiresAt = expiresAt
   ctx.state.log('POST', ctx.path, 200, ctx.body, ctx.request)
-  sendJson(ctx.response, 200, { executionId, authorizationExpiresAt: expiresAt })
+  sendRenewalReceipt(ctx, executionId, expiresAt)
+}
+
+function sendRenewalReceipt(ctx: SimulatorHttp, executionId: string, expiresAt: string): void {
+  const send = () => sendJson(ctx.response, 200, { executionId, authorizationExpiresAt: expiresAt })
+  const hold = ctx.state.faults.holdNextRenewReceipt
+  delete ctx.state.faults.holdNextRenewReceipt
+  if (hold) hold(send)
+  else send()
 }
 
 export function handleExecutionEvents(ctx: SimulatorHttp, executionId: string): void {

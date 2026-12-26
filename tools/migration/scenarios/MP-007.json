@@ -1,0 +1,348 @@
+[
+  {
+    "behavior": "固定卡片配方仅放行白名单、许可引擎与受控字体",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/MP-007.md 验收标准及 .scratch/delivery/evidence/MP-007.md 固定配方与模板、AST 白名单、ENG-RIGHTS#04。仅准备配方，不执行片段或启动引擎。",
+    "samples": [
+      {
+        "name": "合法双槽卡片",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          }
+        },
+        "expected": {
+          "executable": true,
+          "durationSeconds": 0.3,
+          "exports": ["Creative", "CaptionArt"]
+        }
+      },
+      {
+        "name": "禁止环境读取",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{process.env.HOME}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          }
+        },
+        "expected": {
+          "error": "RENDER_AST_REJECTED"
+        }
+      },
+      {
+        "name": "未授权引擎",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "remotion",
+            "template": {
+              "id": "remotion-card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          }
+        },
+        "expected": {
+          "error": "RENDER_LICENSE_BLOCKED"
+        }
+      },
+      {
+        "name": "清单外字体",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Microsoft YaHei"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          }
+        },
+        "expected": {
+          "error": "RENDER_FONT_FORBIDDEN"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "核对成片探测回执与固定配方的帧数和静音轨",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/MP-007.md 验收覆盖第 22 行及 apps/api/test/render-output-probe.test.mts 输出校验。3 帧除以 10fps 为 0.3 秒，静音仍须 AAC 双声道。仅验证合成探测回执。",
+    "samples": [
+      {
+        "name": "静音成片合规",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          },
+          "probe": {
+            "formatName": "mp4",
+            "durationSeconds": 0.3,
+            "sizeBytes": 8192,
+            "video": {
+              "codec": "h264",
+              "width": 320,
+              "height": 180,
+              "frameRate": 10,
+              "rational": "10/1",
+              "frameCount": 3,
+              "durationSeconds": 0.3,
+              "pixelFormat": "yuv420p"
+            },
+            "audio": {
+              "codec": "aac",
+              "sampleRate": 48000,
+              "channels": 2,
+              "durationSeconds": 0.3
+            }
+          }
+        },
+        "expected": {
+          "width": 320,
+          "height": 180,
+          "fps": 10,
+          "frames": 3,
+          "durationSeconds": 0.3,
+          "videoCodec": "h264",
+          "pixelFormat": "yuv420p",
+          "audio": {
+            "mode": "silent",
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "durationSeconds": 0.3
+          }
+        }
+      },
+      {
+        "name": "时长正常但少一帧",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          },
+          "probe": {
+            "formatName": "mp4",
+            "durationSeconds": 0.3,
+            "sizeBytes": 8192,
+            "video": {
+              "codec": "h264",
+              "width": 320,
+              "height": 180,
+              "frameRate": 10,
+              "rational": "10/1",
+              "frameCount": 2,
+              "durationSeconds": 0.3,
+              "pixelFormat": "yuv420p"
+            },
+            "audio": {
+              "codec": "aac",
+              "sampleRate": 48000,
+              "channels": 2,
+              "durationSeconds": 0.3
+            }
+          }
+        },
+        "expected": {
+          "error": "RENDER_FRAME_MISMATCH"
+        }
+      },
+      {
+        "name": "静音轨缺失",
+        "input": {
+          "recipe": {
+            "format": "optisensus.render-recipe@1",
+            "version": 1,
+            "engine": "chromium-static",
+            "template": {
+              "id": "card",
+              "version": 1
+            },
+            "input": {
+              "path": "frame.png",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "bytes": 512,
+              "kind": "image"
+            },
+            "output": {
+              "width": 320,
+              "height": 180,
+              "fps": 10,
+              "frames": 3
+            },
+            "audio": {
+              "mode": "silent"
+            },
+            "font": {
+              "family": "Noto Sans CJK SC"
+            },
+            "title": "雪",
+            "fragment": "import React from 'react';\nimport {AbsoluteFill, Easing, interpolate, spring} from 'remotion';\nexport const Creative = ({media, f}) => <div>{media}{f}</div>;\nexport const CaptionArt = ({children, t}) => <div>{children}{t}</div>;"
+          },
+          "probe": {
+            "formatName": "mp4",
+            "durationSeconds": 0.3,
+            "sizeBytes": 8192,
+            "video": {
+              "codec": "h264",
+              "width": 320,
+              "height": 180,
+              "frameRate": 10,
+              "rational": "10/1",
+              "frameCount": 3,
+              "durationSeconds": 0.3,
+              "pixelFormat": "yuv420p"
+            },
+            "audio": null
+          }
+        },
+        "expected": {
+          "error": "RENDER_AUDIO_INVALID"
+        }
+      }
+    ]
+  }
+]

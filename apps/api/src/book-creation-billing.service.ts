@@ -6,6 +6,7 @@ import { TaskDatabaseService } from './task-database.service.js'
 
 const FREE_BILLING_TASK_KIND = 'book_free'
 const FREE_BILLING_OPERATION = 'book.free'
+const MODEL_BILLING_TASK_KIND = 'model_invocation'
 
 export type FreeBillingScope = {
   workspaceId: string
@@ -59,7 +60,8 @@ function descriptionOf(rule: PricingRuleRecord | null, model: string): string {
   }
   const terms = termsOf(rule)
   const detail = terms.length === 0 ? '无计费项' : terms.map(termText).join('；')
-  return `定价规则 v${rule.version}：${detail}。确认后按中台实际用量计量。`
+  const prefix = rule.taskKind === MODEL_BILLING_TASK_KIND ? `未配置 ${model} 的专属定价规则，使用通用` : ''
+  return `${prefix}定价规则 v${rule.version}：${detail}。确认后按中台实际用量计量。`
 }
 
 function digestOf(view: Omit<FreeBillingView, 'digest'>): string {
@@ -72,9 +74,11 @@ export class BookCreationBillingService {
 
   async billingFor(scope: FreeBillingScope, model: string): Promise<FreeBillingView> {
     const store = await this.tasks.store()
-    const rule = await store.findPricingRule(scope, FREE_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model)
+    const rule =
+      (await store.findPricingRule(scope, FREE_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model)) ??
+      (await store.findPricingRule(scope, MODEL_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model))
     const base = {
-      taskKind: FREE_BILLING_TASK_KIND,
+      taskKind: rule?.taskKind ?? FREE_BILLING_TASK_KIND,
       operation: FREE_BILLING_OPERATION,
       model,
       pricingRuleId: rule?.id ?? null,

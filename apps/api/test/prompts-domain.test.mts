@@ -139,7 +139,7 @@ function verifySearchFacets(fixture: ReturnType<typeof searchFixture>): void {
     ['prm_1', 'prm_2'],
   )
   assert.deepEqual(all.categories, ['scene', 'style'])
-  assert.deepEqual(all.tags, ['公园', '油画', '湖边'])
+  assert.deepEqual(all.tags, ['公园', '湖边', '油画'])
 
   const byKeyword = searchPromptLibrary({ entries, categories, query: query({ keyword: '湖边' }) })
   assert.deepEqual(
@@ -166,7 +166,7 @@ function verifySearchFacets(fixture: ReturnType<typeof searchFixture>): void {
     byTags.items.map((item) => item.id),
     ['prm_1', 'prm_2'],
   )
-  assert.deepEqual(byTags.tags, ['公园', '油画', '湖边'])
+  assert.deepEqual(byTags.tags, ['公园', '湖边', '油画'])
   const excluded = searchPromptLibrary({
     entries,
     categories,
@@ -190,6 +190,28 @@ function verifySearchFacets(fixture: ReturnType<typeof searchFixture>): void {
 
 test('分类检索按标题或正文关键字、分类与标签或匹配，标签面不受标签过滤影响', () => {
   verifySearchFacets(searchFixture())
+})
+
+test('标签按完整检索结果首次出现排序，乱序输入、同时间、标签过滤和翻页不改变次序', () => {
+  const entries = [
+    entry({ id: 'b', title: '风景乙', tags: ['湖边', '', '公园'] }),
+    entry({ id: 'a', title: '风景甲', tags: ['清晨', '湖边'] }),
+    entry({ id: 'c', title: '人像', tags: ['肖像'] }),
+    entry({ id: 'z', title: '风景丙', tags: ['雪山', '雾'], updatedAt: '2026-01-02T00:00:00.000Z' }),
+  ]
+  for (const rows of [entries, entries.toReversed()]) {
+    const result = searchPromptLibrary({
+      entries: rows,
+      categories: [category({ code: 'scene' })],
+      query: query({ keyword: '风景', tags: ['湖边'], page: 2, pageSize: 1 }),
+    })
+    assert.equal(result.total, 2)
+    assert.deepEqual(
+      result.items.map((item) => item.id),
+      ['b'],
+    )
+    assert.deepEqual(result.tags, ['雪山', '雾', '清晨', '湖边', '公园'])
+  }
 })
 
 function verifyCategoryInputValidation(): void {

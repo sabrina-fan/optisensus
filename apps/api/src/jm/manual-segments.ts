@@ -168,61 +168,78 @@ function planWithTiming(
   return { segments, timing }
 }
 
-function preserveExact(base: ScriptPlan, manuals: readonly JmSegment[], script: string) {
-  const kept: JmSegment[] = base.segments.map((segment) => ({ ...segment }))
-  let cursor = 0
-  for (const manual of manuals) {
-    const text = typeof manual.text === 'string' ? manual.text : ''
-    const at = kept.findIndex((segment, index) => index >= cursor && segment.text === text)
-    if (at < 0) return null
-    kept[at] = preservedSegment(manual, at + 1)
-    cursor = at + 1
-  }
-  return planWithTiming(kept, script, base.timing)
+function segmentText(segment: JmSegment): string {
+  return typeof segment.text === 'string' ? segment.text : ''
 }
 
 type ManualPlacement = { start: number; end: number; manual: JmSegment }
 
-function locateManuals(script: string, manuals: readonly JmSegment[]): ManualPlacement[] | null {
+function locateManuals(script: string, previous: readonly JmSegment[]): ManualPlacement[] | null {
   const placements: ManualPlacement[] = []
   let cursor = 0
-  for (const manual of manuals) {
-    const text = typeof manual.text === 'string' ? manual.text : ''
+  // Unedited rows also consume their span. Otherwise an identical earlier line steals a manual edit.
+  for (const row of previous) {
+    const text = segmentText(row)
     const start = script.indexOf(text, cursor)
-    if (start < 0) return null
-    placements.push({ start, end: start + text.length, manual })
+    const manual = manualEligible(row)
+    if (start < 0) {
+      if (manual) return null
+      continue
+    }
     cursor = start + text.length
+    if (manual) placements.push({ start, end: cursor, manual: row })
   }
-  return placements
+  return placements.length > 0 ? placements : null
 }
 
-function appendGap(output: JmSegment[], gap: string, speed: number): void {
-  if (weightedCount(gap) === 0) return
-  const planned = splitScript({ text: gap, seconds: 30, speed, totalSeconds: null })
-  for (const segment of planned) output.push({ ...segment })
+function preserveExact(input: PreserveManualInput, placements: readonly ManualPlacement[]) {
+  const atOffset = new Map(placements.map(({ start, manual }) => [start, manual]))
+  let offset = 0
+  const kept = input.base.segments.map((segment, index) => {
+    const manual = atOffset.get(offset)
+    const start = offset
+    offset += segment.text.length
+    if (!manual || manual.text !== segment.text) return { ...segment }
+    atOffset.delete(start)
+    return preservedSegment(manual, index + 1)
+  })
+  return atOffset.size === 0 ? planWithTiming(kept, input.script, input.base.timing) : null
 }
 
-function preserveSubstring(input: PreserveManualInput, manuals: readonly JmSegment[]) {
-  const placements = locateManuals(input.script, manuals)
-  if (!placements) return null
+function appendGap(output: JmSegment[], gap: string, speed: number): string {
+  if (weightedCount(gap) === 0) {
+    const last = output.at(-1)
+    if (!last) return gap
+    last.text = segmentText(last) + gap
+    return ''
+  }
+  // splitScript trims its input. Put the original boundary whitespace back on the adjoining rows.
+  const planned = splitScript({ text: gap, seconds: 30, speed })
+  const first = planned[0]!
+  const last = planned.at(-1)!
+  first.text = gap.slice(0, gap.length - gap.trimStart().length) + first.text
+  last.text += gap.slice(gap.trimEnd().length)
+  output.push(...planned)
+  return ''
+}
+
+function preserveSubstring(input: PreserveManualInput, placements: readonly ManualPlacement[]) {
   const output: JmSegment[] = []
   let cursor = 0
-  for (const placement of placements) {
-    appendGap(output, input.script.slice(cursor, placement.start), input.speed)
-    output.push(preservedSegment(placement.manual, 0))
-    cursor = placement.end
+  for (const { start, end, manual } of placements) {
+    const prefix = appendGap(output, input.script.slice(cursor, start), input.speed)
+    const preserved = preservedSegment(manual, output.length + 1)
+    preserved.text = prefix + segmentText(preserved)
+    output.push(preserved)
+    cursor = end
   }
   appendGap(output, input.script.slice(cursor), input.speed)
   const renumbered = output.map((segment, index) => ({ ...segment, index: index + 1 }))
   return planWithTiming(renumbered, input.script, input.base.timing)
 }
 
-export function preserveManualSegments(input: PreserveManualInput): ScriptPlan {
-  const manuals = input.previous.filter(manualEligible)
-  if (manuals.length === 0) return input.base
-  const exact = preserveExact(input.base, manuals, input.script)
-  if (exact) return exact as unknown as ScriptPlan
-  const substring = preserveSubstring(input, manuals)
-  if (substring) return substring as unknown as ScriptPlan
-  return input.base
+export function preserveManualSegments(input: PreserveManualInput) {
+  const placements = locateManuals(input.script, input.previous)
+  if (!placements) return input.base
+  return preserveExact(input, placements) ?? preserveSubstring(input, placements)
 }

@@ -13,37 +13,29 @@ export type StudioRun = (
   options?: { selectActive?: boolean },
 ) => Promise<void>
 
-type RunnerHost = {
-  applyBook: (detail: StudioBookDetail, preferredDraftId?: string | null) => void
-  setBusy: (value: string | null) => void
-  setError: (value: string | null) => void
-  setNotice: (value: string | null) => void
-}
-
-function useStudioRunner(
-  canWrite: boolean,
-  applyBook: RunnerHost['applyBook'],
-  setBusy: RunnerHost['setBusy'],
-  setError: RunnerHost['setError'],
-  setNotice: RunnerHost['setNotice'],
-): StudioRun {
+function useStudioRunner(canWrite: boolean, shelf: ReturnType<typeof useStudioShelf>): StudioRun {
+  const { applyBook, intent, setBusy, setError, setNotice, settleShelfSelection } = shelf
   return useCallback(
     async (label, action, successMessage, options = {}) => {
       if (!canWrite) return
+      const token = intent.start()
       setBusy(label)
       setError(null)
       setNotice(null)
       try {
         const detail = await action()
+        if (!intent.isCurrent(token)) return
         applyBook(detail, options.selectActive ? detail.activeDraft : undefined)
         setNotice(successMessage)
       } catch (caught) {
+        if (!intent.isCurrent(token)) return
         setError(errorText(caught))
+        await settleShelfSelection()
       } finally {
-        setBusy(null)
+        if (intent.isCurrent(token)) setBusy(null)
       }
     },
-    [applyBook, canWrite, setBusy, setError, setNotice],
+    [applyBook, canWrite, intent, setBusy, setError, setNotice, settleShelfSelection],
   )
 }
 
@@ -52,10 +44,7 @@ function usePdfUpload(base: string, run: StudioRun): (file: File) => Promise<voi
     async (file: File) => {
       await run(
         'pdf',
-        async () => {
-          const bytes = await file.arrayBuffer()
-          return importStudioPdf(base, bytes, file.name)
-        },
+        async () => importStudioPdf(base, file, file.name),
         `已导入《${file.name}》并提取书页。`,
       )
     },
@@ -66,7 +55,7 @@ function usePdfUpload(base: string, run: StudioRun): (file: File) => Promise<voi
 export function useBookStudio(base: string, canWrite: boolean) {
   const shelf = useStudioShelf(base)
   const form = useStudioDraftForm(shelf.book, shelf.draftId)
-  const run = useStudioRunner(canWrite, shelf.applyBook, shelf.setBusy, shelf.setError, shelf.setNotice)
+  const run = useStudioRunner(canWrite, shelf)
   const uploadPdf = usePdfUpload(base, run)
   const selectDraft = (nextId: string): void => {
     shelf.setDraftId(nextId)

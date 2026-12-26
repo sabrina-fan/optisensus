@@ -1,6 +1,7 @@
 'use client'
 
 import type { PromptEntryView } from '../../../lib/prompt-library-client.ts'
+import { promptPageWindow } from './prompt-panel-utils.ts'
 import type { PromptController } from './use-prompt-controller.ts'
 import styles from './PromptPanel.module.css'
 
@@ -13,7 +14,7 @@ function EntryActions({ entry, controller }: { entry: PromptEntryView; controlle
         className={styles.smallButton}
         data-testid="prompt-select"
         data-prompt-id={entry.id}
-        onClick={() => controller.setSelectedPromptId(entry.id)}
+        onClick={() => controller.selectPrompt(entry)}
       >
         用于生成
       </button>
@@ -27,7 +28,7 @@ function EntryActions({ entry, controller }: { entry: PromptEntryView; controlle
             disabled={busy}
             onClick={() => {
               controller.setEditing(entry)
-              controller.setSelectedPromptId(entry.id)
+              controller.selectPrompt(entry)
             }}
           >
             编辑
@@ -83,6 +84,37 @@ function EntryItem({ entry, controller }: { entry: PromptEntryView; controller: 
   )
 }
 
+function PromptListPager({ controller }: { controller: PromptController }) {
+  const { total, pageSize } = controller.entries.result
+  const pageWindow = promptPageWindow(controller.filterApi.page, total, pageSize)
+  if (!pageWindow.hasPrevious && !pageWindow.hasNext) return null
+  return (
+    <div className={styles.actions} data-testid="prompt-list-pager">
+      <button
+        type="button"
+        className={styles.smallButton}
+        data-testid="prompt-page-previous"
+        disabled={!pageWindow.hasPrevious || controller.entries.loading}
+        onClick={() => controller.filterApi.setPage(pageWindow.page - 1)}
+      >
+        上一页
+      </button>
+      <span data-testid="prompt-page-status">
+        {pageWindow.page} / {pageWindow.pageCount}
+      </span>
+      <button
+        type="button"
+        className={styles.smallButton}
+        data-testid="prompt-page-next"
+        disabled={!pageWindow.hasNext || controller.entries.loading}
+        onClick={() => controller.filterApi.setPage(pageWindow.page + 1)}
+      >
+        下一页
+      </button>
+    </div>
+  )
+}
+
 export function PromptEntryList({ controller }: { controller: PromptController }) {
   const { items, total } = controller.entries.result
   return (
@@ -108,6 +140,7 @@ export function PromptEntryList({ controller }: { controller: PromptController }
           ))}
         </ul>
       )}
+      <PromptListPager controller={controller} />
     </div>
   )
 }

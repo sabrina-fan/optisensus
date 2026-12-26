@@ -1,0 +1,171 @@
+[
+  {
+    "behavior": "25 fps 下分别选择 Hypit 下一帧与画布显示帧",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:194-197 和 docs/baseline/usage-issues.md 同一时刻取帧不同，frame-comparison.json 的 0.750 秒分别选 19 和 18，只比选帧语义。",
+    "samples": [
+      {
+        "name": "帧间时刻",
+        "input": {
+          "frameRate": 25,
+          "durationSeconds": 2,
+          "at": 0.75
+        },
+        "expected": {
+          "hypit": {
+            "frameIndex": 19,
+            "at": 0.76
+          },
+          "canvas": {
+            "frameIndex": 18,
+            "at": 0.72
+          }
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "授权来源与媒体边界在离线入口拦截",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-013.md 验收标准、docs/to-do-list.md 本人上传和拒绝代取凭据，apps/api/test/hypit-source-media.test.mts 的 unauthorized、credentialed、outOfRange。新版只允许白名单，拒绝时不得请求。",
+    "samples": [
+      {
+        "name": "非授权站点",
+        "input": {
+          "url": "https://other.invalid/a.mp4"
+        },
+        "expected": {
+          "error": "SOURCE_UNAUTHORIZED",
+          "requests": 0
+        }
+      },
+      {
+        "name": "允许域也不代取凭据",
+        "input": {
+          "url": "https://synthetic@allowed.invalid/a.mp4"
+        },
+        "expected": {
+          "error": "SOURCE_CREDENTIALS",
+          "requests": 0
+        }
+      },
+      {
+        "name": "片尾无下一帧",
+        "input": {
+          "frameRate": 25,
+          "durationSeconds": 2,
+          "at": 2
+        },
+        "expected": {
+          "error": "MEDIA_OUT_OF_RANGE"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "自研预览编译离线计划并检查同轨时间窗冲突",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:208-218，Hypit 0.3.8 visual-track/src/program.ts:103、113 与 IC-13-svml-comparison.json。合成同窗双片段，计划六次本地零供应商，5 秒乘 30 fps，按历史失败和分轨对照分别验门禁。错误码见 apps/api/test/hypit-svml-compile.test.mts。原例待决定，未运行上游或渲染。",
+    "samples": [
+      {
+        "name": "同轨可计划但阻止出片",
+        "input": {
+          "runFile": "job.svrun",
+          "authorFile": "scene.svml",
+          "svrun": "<?svml using=\"@hypit/markup/run@1\"?><svrun version=\"1\"><author source=\"./scene.svml\"/><target output=\"final.video\"/></svrun>",
+          "recipes": "<?svml using=\"@hypit/recipe@1\"?><sheet version=\"1\">look { background: #123456; } card { clip: frame; }</sheet>",
+          "svml": "<?svml using=\"@hypit/markup@1\"?><svml><import as=\"recipes\" source=\"./recipes.svs\"/><space:Canvas id=\"c\" width=\"720\" height=\"1280\"/><time:Clock id=\"fps\" frame-rate=\"30\"/><space:Frame id=\"box\" within={c.bounds} left=\"0%\" top=\"0%\" right=\"100%\" bottom=\"100%\"/><space:Extent id=\"size\" width=\"100\" height=\"100\"/><media:Image id=\"pic\" src=\"./test.png\"/><mediaop:StillVideo id=\"s\" source={pic} duration=\"5s\" clock={fps}/><mediaop:Normalize id=\"n\" source={s.video} clock={fps}/><time:Timeline id=\"t\" clock={fps} end=\"slot.end\"><time:Window id=\"slot\" from=\"start\" for={n.extent}/></time:Timeline><visual:Track id=\"layer0\" timeline={t.timeline}><visual:Clip id=\"a\" image={pic} extent={size} during={t.window} frame={box} z=\"1\" fit=\"contain\" treatment={recipes.card}/><visual:Clip id=\"b\" image={pic} extent={size} during={t.window} frame={box} z=\"2\" fit=\"contain\" treatment={recipes.card}/></visual:Track><film:Film id=\"f\" canvas={c.canvas} timeline={t.timeline} appearance={recipes.look}><film:Track source={layer0.visual}/></film:Film><html:Video id=\"final\" composition={f.composition} timeline={t.timeline}/></svml>"
+        },
+        "expected": {
+          "targets": ["final.video"],
+          "local": 6,
+          "provider": 0,
+          "frames": 150,
+          "tracks": 1,
+          "gate": {
+            "error": "SVML_BUILD_FAILED",
+            "outputs": 0
+          }
+        }
+      },
+      {
+        "name": "分轨可进入下一步",
+        "input": {
+          "runFile": "job.svrun",
+          "authorFile": "scene.svml",
+          "svrun": "<?svml using=\"@hypit/markup/run@1\"?><svrun version=\"1\"><author source=\"./scene.svml\"/><target output=\"final.video\"/></svrun>",
+          "recipes": "<?svml using=\"@hypit/recipe@1\"?><sheet version=\"1\">look { background: #123456; } card { clip: frame; }</sheet>",
+          "svml": "<?svml using=\"@hypit/markup@1\"?><svml><import as=\"recipes\" source=\"./recipes.svs\"/><space:Canvas id=\"c\" width=\"720\" height=\"1280\"/><time:Clock id=\"fps\" frame-rate=\"30\"/><space:Frame id=\"box\" within={c.bounds} left=\"0%\" top=\"0%\" right=\"100%\" bottom=\"100%\"/><space:Extent id=\"size\" width=\"100\" height=\"100\"/><media:Image id=\"pic\" src=\"./test.png\"/><mediaop:StillVideo id=\"s\" source={pic} duration=\"5s\" clock={fps}/><mediaop:Normalize id=\"n\" source={s.video} clock={fps}/><time:Timeline id=\"t\" clock={fps} end=\"slot.end\"><time:Window id=\"slot\" from=\"start\" for={n.extent}/></time:Timeline><visual:Track id=\"layer0\" timeline={t.timeline}><visual:Clip id=\"a\" image={pic} extent={size} during={t.window} frame={box} z=\"1\" fit=\"contain\" treatment={recipes.card}/></visual:Track><visual:Track id=\"layer1\" timeline={t.timeline}><visual:Clip id=\"b\" image={pic} extent={size} during={t.window} frame={box} z=\"2\" fit=\"contain\" treatment={recipes.card}/></visual:Track><film:Film id=\"f\" canvas={c.canvas} timeline={t.timeline} appearance={recipes.look}><film:Track source={layer0.visual}/><film:Track source={layer1.visual}/></film:Film><html:Video id=\"final\" composition={f.composition} timeline={t.timeline}/></svml>"
+        },
+        "expected": {
+          "targets": ["final.video"],
+          "local": 6,
+          "provider": 0,
+          "frames": 150,
+          "tracks": 2,
+          "gate": {
+            "ok": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "本人上传与授权链接导入保留原字节，拒绝跨域重定向",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-013.md 验收标准和 apps/api/test/hypit-source-media.test.mts 中 accepted、allowed、redirect 的来源、摘要及拒绝契约。只向本地注入合成 HTTP 响应，用 abc 的标准 SHA-256 验证。",
+    "samples": [
+      {
+        "name": "本人上传",
+        "input": {
+          "upload": "a.mp4",
+          "content": "abc"
+        },
+        "expected": {
+          "kind": "upload",
+          "origin": "upload:local",
+          "bytes": 3,
+          "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "requests": 0
+        }
+      },
+      {
+        "name": "白名单链接",
+        "input": {
+          "url": "https://allowed.invalid/a.mp4",
+          "response": {
+            "status": 200,
+            "headers": {
+              "content-type": "video/mp4"
+            },
+            "body": "abc"
+          }
+        },
+        "expected": {
+          "kind": "link",
+          "origin": "https://allowed.invalid",
+          "bytes": 3,
+          "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "requests": 1
+        }
+      },
+      {
+        "name": "拒绝跟随重定向",
+        "input": {
+          "url": "https://allowed.invalid/go",
+          "response": {
+            "status": 302,
+            "headers": {
+              "location": "https://other.invalid/a.mp4"
+            },
+            "body": ""
+          }
+        },
+        "expected": {
+          "error": "SOURCE_REDIRECT",
+          "requests": 1
+        }
+      }
+    ]
+  }
+]

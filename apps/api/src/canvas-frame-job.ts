@@ -13,7 +13,8 @@ import {
   type PlatformContext,
   type SelectionPolicy,
 } from './mp-003-contract.js'
-import type { ExecutionV2 } from './mp-003-contract.js'
+import type { ExecutionV2, ProbeResultV3 } from './mp-003-contract.js'
+import { frameSelectionFailure } from './media-clock.js'
 import type { VersionLinkRecord } from './asset-records.js'
 import type { PlatformAssetsClient, PlatformCaller, PlatformVersion } from './platform-assets.client.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
@@ -215,7 +216,8 @@ function validateOutput(
   if (!output) {
     accessFail('CANVAS_FRAME_OUTPUT_INVALID', '取帧结果缺少输出信息', 502, 'frame_output_missing')
   }
-  const errors = validateOutputForRequest(output, request, sourceSize)
+  const { frameInterval: _frameInterval, ...protocolOutput } = output
+  const errors = validateOutputForRequest(protocolOutput, request, sourceSize)
   if (errors.length > 0) {
     accessFail('CANVAS_FRAME_OUTPUT_INVALID', '取帧输出不符合要求', 502, errors.join(','))
   }
@@ -267,6 +269,7 @@ export async function runFrameJob(input: {
   readonly sourceSize: { readonly width: number; readonly height: number }
   readonly fileName: string
   readonly waitMs: number
+  readonly probe: ProbeResultV3
 }): Promise<FrameJobResult> {
   const readGrant = await sourceReadGrant(input.runtime.platform, input.runtime.caller, input.link)
   const writeGrant = await writeGrantOf(input.runtime)
@@ -281,6 +284,10 @@ export async function runFrameJob(input: {
   if (submitted.kind !== 'accepted') submitFailure(submitted)
   const execution = await pollExecution(input.runtime, submitted.executionId, input.waitMs)
   const output = validateOutput(execution, request, input.sourceSize)
+  const failure = frameSelectionFailure(output, request.selection, input.probe)
+  if (failure !== undefined) {
+    accessFail('CANVAS_FRAME_UNLOCATABLE', '无法定位目标帧：平台返回时间点与请求帧不一致', 422, failure)
+  }
   const version = await completeWrite(input.runtime, writeGrant.writeId, output, input.fileName)
   return { output, version }
 }

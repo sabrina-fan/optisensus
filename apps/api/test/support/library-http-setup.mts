@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
-import { startTestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
@@ -15,6 +18,7 @@ import {
   syntheticDatabaseName,
   type FlowContext,
 } from './identity-http-fixtures.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -49,6 +53,7 @@ function serviceEnv(platform: AssetsPlatformStub): Record<string, string> {
 function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
@@ -97,36 +102,46 @@ function envFor(space: TestSpace, leaseMs: number): Record<string, string> {
 }
 
 export async function startLibraryApiHarness(): Promise<LibraryApiHarness> {
-  const platform = await startAssetsPlatformStub({
-    ...identityConfig,
-    environment: 'test',
-    publicKey,
-    partSizeBytes: 512,
-  })
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch('library'),
-  })
-  let leaseMs = 30_000
-  let started = await startLibraryApi(envFor(space, leaseMs), platform)
-  return {
-    ctx: contextFor(started.base, space, started.running),
-    platform,
-    space,
-    async restart(options = {}) {
-      if (options.leaseMs !== undefined) leaseMs = options.leaseMs
-      await started.running.stop()
-      started = await startLibraryApi(envFor(space, leaseMs), platform)
-      return contextFor(started.base, space, started.running)
-    },
-    async stop() {
-      await started.running.stop().catch(() => undefined)
-      await container.stop().catch(() => undefined)
-      await platform.close().catch(() => undefined)
-    },
+  let platform: AssetsPlatformStub | undefined
+  let container: TestPostgres | undefined
+  let started: StartedApi | undefined
+  try {
+    platform = await startAssetsPlatformStub({
+      ...identityConfig,
+      environment: 'test',
+      publicKey,
+      partSizeBytes: 512,
+    })
+    container = await startTestPostgres()
+    const passwords: RolePasswords = createRolePasswords()
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords,
+      batch: syntheticBatch('library'),
+    })
+    let leaseMs = 30_000
+    started = await startLibraryApi(envFor(space, leaseMs), platform)
+    const stop = onceCleanup(() =>
+      closeResources([() => started?.running.stop(), () => container?.stop(), () => platform?.close()]),
+    )
+    return {
+      ctx: contextFor(started.base, space, started.running),
+      platform,
+      space,
+      async restart(options = {}) {
+        if (options.leaseMs !== undefined) leaseMs = options.leaseMs
+        await started!.running.stop()
+        started = await startLibraryApi(envFor(space, leaseMs), platform!)
+        return contextFor(started.base, space, started.running)
+      },
+      stop,
+    }
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => started?.running.stop(),
+      () => container?.stop(),
+      () => platform?.close(),
+    ])
   }
 }

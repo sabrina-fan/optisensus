@@ -21,7 +21,7 @@ export function platformBaseUrlOf(env: RecoveryEnvironment): string {
   return `http://127.0.0.1:${env.servicePorts.platformApi}`
 }
 
-export function authOf(env: RecoveryEnvironment): PlatformAuth {
+function authOf(env: RecoveryEnvironment): PlatformAuth {
   return { manifest: env.manifest, runtimeSecrets: env.runtimeSecrets }
 }
 
@@ -41,7 +41,7 @@ function rotatedKeyOverride(env: RecoveryEnvironment): TokenOverride {
   }
 }
 
-export function tokenOverrideOf(
+function tokenOverrideOf(
   env: RecoveryEnvironment,
   key: KeyChoice,
   extras: {
@@ -60,7 +60,7 @@ export function tokenOverrideOf(
   }
 }
 
-export function defaultProviderKey(env: RecoveryEnvironment): KeyChoice {
+function defaultProviderKey(env: RecoveryEnvironment): KeyChoice {
   return env.platformAuthMode === 'rotated-only' ? 'rotated' : 'old'
 }
 
@@ -85,6 +85,16 @@ export function providerToken(
   })
 }
 
+export function workerToken(env: RecoveryEnvironment, caller: ProviderCaller): string {
+  return signActor({
+    auth: authOf(env),
+    ownerNamespace: caller.ownerNamespace,
+    actorId: caller.actorId,
+    scope: 'media.worker',
+    override: env.workerKey,
+  })
+}
+
 export function storageTokenInput(
   env: RecoveryEnvironment,
   caller: ProviderCaller,
@@ -96,17 +106,16 @@ export function storageTokenInput(
   }
 }
 
-export function storageAdminTokenInput(
-  env: RecoveryEnvironment,
-  caller: ProviderCaller,
-  options: ProviderTokenOptions = {},
-): StorageTokenInput {
+export function storageAdminTokenInput(env: RecoveryEnvironment, caller: ProviderCaller): StorageTokenInput {
   return {
     baseUrl: platformBaseUrlOf(env),
     nextToken: () =>
-      providerToken(env, caller, {
-        ...options,
-        scope: `${FULL_SERVICE_SCOPE} storage.admin`,
+      signActor({
+        auth: authOf(env),
+        ownerNamespace: caller.ownerNamespace,
+        actorId: caller.actorId,
+        scope: 'storage.admin',
+        override: env.cleanupKey,
       }),
   }
 }

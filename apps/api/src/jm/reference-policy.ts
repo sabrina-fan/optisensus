@@ -12,13 +12,7 @@ export {
   wardrobeCacheKey,
   wardrobePolicyFingerprint,
 } from './reference-policy-base.ts'
-export type {
-  CropRegion,
-  JmReferenceRole,
-  JmReferenceStatus,
-  JmWardrobeCacheScope,
-  TrimRange,
-} from './reference-policy-base.ts'
+export type { CropRegion, JmReferenceRole, JmReferenceStatus, TrimRange } from './reference-policy-base.ts'
 export {
   checkPersonTrim,
   checkReferenceCrop,
@@ -28,6 +22,8 @@ export {
 } from './reference-policy-crop.ts'
 export type { WardrobeRegionResult } from './reference-policy-crop.ts'
 export {
+  assertReferenceEditable,
+  referencesLocked,
   planFirstSegmentWardrobe,
   planReferenceChange,
   segmentDependency,

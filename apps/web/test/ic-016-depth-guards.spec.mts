@@ -166,7 +166,16 @@ test('百炼逐帧深度能力显式阻断：无模型操作、不回写画布',
   })
   assertFailedJob(await depthJobById(runtime, jobId), 'MODEL_DEPTH_UNSUPPORTED')
   assert.equal(runtime.services.modelSimulator.operations.length, operationsBefore)
-  assert.equal(runtime.services.modelSimulator.requests.length, requestsBefore + 1)
+  const calls = runtime.services.modelSimulator.requests.slice(requestsBefore)
+  assert.deepEqual(
+    calls.map(({ method, path }) => [method, path]),
+    [
+      ['GET', '/v1/models/capabilities'],
+      ['POST', '/v1/models/invocations'],
+    ],
+  )
+  assert.equal(new URLSearchParams(calls[0]!.search).get('purpose'), 'vision.depth')
+  assert.equal((calls[1]!.body as { purpose: string }).purpose, 'vision.depth')
   await expectUntouchedCanvas(page, runtime, canvas.id)
   await captureScreenshot(page, '11-canvas-bailian-blocked.png')
   expect(blocked).toEqual([])

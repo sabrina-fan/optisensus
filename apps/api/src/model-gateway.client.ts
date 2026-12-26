@@ -22,6 +22,13 @@ import {
   type ModelInvocationView,
 } from './mp-005-views.js'
 import { ModelGatewayTransport, responseInvalid, type ModelGatewayCaller } from './model-gateway-http.js'
+import {
+  UNIFIED_USAGE_PATHS,
+  parseUnifiedUsage,
+  parseUnifiedUsageDetail,
+  type UnifiedUsageDetail,
+  type UnifiedUsageView,
+} from './unified-usage.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 
 export type { ModelGatewayCaller } from './model-gateway-http.js'
@@ -253,6 +260,36 @@ export class ModelGatewayClient {
     const invocation = result.status === 200 ? parseInvocationResponse(result.payload) : undefined
     if (invocation === undefined) responseInvalid()
     return invocation
+  }
+
+  async getUsage(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<UnifiedUsageView> {
+    const { config } = this.transport.contextOf(caller)
+    const result = await this.transport.request('GET', UNIFIED_USAGE_PATHS.usage(usageId), {
+      scope: 'model.read',
+      caller,
+      traceId,
+      headers: this.transport.identityHeaders(caller, config),
+    })
+    const usage = result.status === 200 ? parseUnifiedUsage(result.payload) : undefined
+    if (usage === undefined) responseInvalid()
+    return usage
+  }
+
+  async getUsageDetail(
+    caller: ModelGatewayCaller,
+    usageId: string,
+    traceId: string,
+  ): Promise<UnifiedUsageDetail> {
+    const { config } = this.transport.contextOf(caller)
+    const result = await this.transport.request('GET', UNIFIED_USAGE_PATHS.detail(usageId), {
+      scope: 'model.read',
+      caller,
+      traceId,
+      headers: this.transport.identityHeaders(caller, config),
+    })
+    const detail = result.status === 200 ? parseUnifiedUsageDetail(result.payload) : undefined
+    if (detail === undefined) responseInvalid()
+    return detail
   }
 
   async cancelInvocation(

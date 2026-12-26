@@ -1,0 +1,733 @@
+[
+  {
+    "behavior": "按分段模式核价及预算拦截",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md JM-009 旧版 686 积分；docs/Optisensus.md 第13章改按 API 费用，生成计划与分段验收、.scratch/delivery/issues/JM-009.md 要求改时长重报、缺价或超额暂停。合成微元单价 720p 每秒11、480p 每秒3。口播 5×11+6×3=73，后段加一秒多3，带看全程样片为33。只核对报价决策。",
+    "samples": [
+      {
+        "name": "任务额度刚好",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "narration",
+            "script": "甲乙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 73,
+            "spent": 0,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 6
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "480p",
+              "taskKind": "jm_video_480p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 3,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 100
+          },
+          "ledgerTotals": {
+            "reserved": 0,
+            "settled": 0,
+            "reversed": 0,
+            "entryCount": 0
+          }
+        },
+        "expected": {
+          "rows": [
+            ["720p", 55, 0, 0],
+            ["480p", 18, 0, 0]
+          ],
+          "remaining": 73,
+          "total": 73,
+          "shortfall": 0,
+          "paused": false,
+          "reason": null,
+          "balanced": true
+        }
+      },
+      {
+        "name": "后段延长一秒",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "narration",
+            "script": "甲乙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 73,
+            "spent": 0,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 7
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "480p",
+              "taskKind": "jm_video_480p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 3,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 100
+          },
+          "ledgerTotals": {
+            "reserved": 0,
+            "settled": 0,
+            "reversed": 0,
+            "entryCount": 0
+          }
+        },
+        "expected": {
+          "rows": [
+            ["720p", 55, 0, 0],
+            ["480p", 21, 0, 0]
+          ],
+          "remaining": 76,
+          "total": 76,
+          "shortfall": 3,
+          "paused": true,
+          "reason": "TASK_BUDGET_EXCEEDED",
+          "balanced": true
+        }
+      },
+      {
+        "name": "账户差一微元",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "narration",
+            "script": "甲乙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 73,
+            "spent": 0,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 6
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "480p",
+              "taskKind": "jm_video_480p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 3,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 72,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 72
+          },
+          "ledgerTotals": {
+            "reserved": 0,
+            "settled": 0,
+            "reversed": 0,
+            "entryCount": 0
+          }
+        },
+        "expected": {
+          "rows": [
+            ["720p", 55, 0, 0],
+            ["480p", 18, 0, 0]
+          ],
+          "remaining": 73,
+          "total": 73,
+          "shortfall": 1,
+          "paused": true,
+          "reason": "ACCOUNT_BUDGET_EXCEEDED",
+          "balanced": true
+        }
+      },
+      {
+        "name": "带看两段样片",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "tour",
+            "script": "甲乙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 73,
+            "spent": 0,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 6
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "480p",
+              "taskKind": "jm_video_480p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 3,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 100
+          },
+          "ledgerTotals": {
+            "reserved": 0,
+            "settled": 0,
+            "reversed": 0,
+            "entryCount": 0
+          }
+        },
+        "expected": {
+          "rows": [
+            ["480p", 15, 0, 0],
+            ["480p", 18, 0, 0]
+          ],
+          "remaining": 33,
+          "total": 33,
+          "shortfall": 0,
+          "paused": false,
+          "reason": null,
+          "balanced": true
+        }
+      },
+      {
+        "name": "后段未定价",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "narration",
+            "script": "甲乙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 73,
+            "spent": 0,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 6
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0,
+            "availableAmount": 100
+          },
+          "ledgerTotals": {
+            "reserved": 0,
+            "settled": 0,
+            "reversed": 0,
+            "entryCount": 0
+          }
+        },
+        "expected": {
+          "rows": [
+            ["720p", 55, 0, 0],
+            ["480p", null, 0, 0]
+          ],
+          "remaining": null,
+          "total": null,
+          "shortfall": null,
+          "paused": true,
+          "reason": "PRICING_RULE_MISSING",
+          "balanced": true
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "已结算与已预留不再计入待支出",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/JM-009.md 逐段估算、预留及实耗分列，docs/to-do-list.md MP-010 业务账本与对账。首段实耗50替代报价55，次段占额18，末段待付15，共83，账户剩32；仅核对账本快照，不执行真实预留。",
+    "samples": [
+      {
+        "name": "三段三种状态",
+        "input": {
+          "task": {
+            "id": "task",
+            "workspaceId": "ws",
+            "ownerNamespace": "qa",
+            "workbench": "jm",
+            "projectId": "project",
+            "name": "报价",
+            "kind": "narration",
+            "script": "甲乙丙",
+            "scene": "书房",
+            "speed": 5,
+            "budget": 83,
+            "spent": 68,
+            "segments": [
+              {
+                "index": 1,
+                "text": "甲",
+                "duration": 5
+              },
+              {
+                "index": 2,
+                "text": "乙",
+                "duration": 6
+              },
+              {
+                "index": 3,
+                "text": "丙",
+                "duration": 5
+              }
+            ],
+            "durationSource": "text",
+            "expectedSeconds": null,
+            "timing": null,
+            "paceProfile": null,
+            "paceAnalysis": null,
+            "tourSettings": null,
+            "shootingMode": "tripod",
+            "wardrobe": "",
+            "tailFrameState": null,
+            "generationState": null,
+            "promptHistory": [],
+            "budgetRequests": [
+              {
+                "idempotencyKey": "one",
+                "requestDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "ledgerTaskKey": "r1",
+                "reservationId": "res1",
+                "segmentIndex": 1,
+                "durationSec": 5,
+                "resolution": "720p",
+                "aspectRatio": "9:16",
+                "mode": "standard",
+                "quoteSignature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "pricingRuleId": "720p",
+                "pricingRuleVersion": 1,
+                "ratePerSecond": 11,
+                "modelProfileKey": "synthetic",
+                "modelConfigVersion": 1,
+                "modelId": "synthetic",
+                "unit": "provider_fee_micros",
+                "providerRequestId": "provider1",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "status": "settled",
+                "estimatedAmount": 55,
+                "reservedAmount": 55,
+                "settledAmount": 50,
+                "reversedAmount": 0,
+                "measuredQuantity": 5,
+                "executionId": "exec",
+                "usageId": "usage",
+                "reviewReason": null,
+                "releaseReason": null,
+                "updatedAt": "2026-01-01T00:00:00Z",
+                "settledAt": "2026-01-01T00:00:00Z",
+                "releasedAt": null
+              },
+              {
+                "idempotencyKey": "two",
+                "requestDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "ledgerTaskKey": "r2",
+                "reservationId": "res2",
+                "segmentIndex": 2,
+                "durationSec": 6,
+                "resolution": "480p",
+                "aspectRatio": "9:16",
+                "mode": "draft",
+                "quoteSignature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "pricingRuleId": "480p",
+                "pricingRuleVersion": 1,
+                "ratePerSecond": 3,
+                "modelProfileKey": "synthetic",
+                "modelConfigVersion": 1,
+                "modelId": "synthetic",
+                "unit": "provider_fee_micros",
+                "providerRequestId": null,
+                "createdAt": "2026-01-01T00:00:00Z",
+                "status": "reserved",
+                "estimatedAmount": 18,
+                "reservedAmount": 18,
+                "settledAmount": 0,
+                "reversedAmount": 0,
+                "measuredQuantity": null,
+                "executionId": null,
+                "usageId": null,
+                "reviewReason": null,
+                "releaseReason": null,
+                "updatedAt": "2026-01-01T00:00:00Z",
+                "settledAt": null,
+                "releasedAt": null
+              }
+            ],
+            "libraryId": null,
+            "libraryName": null,
+            "materialRevision": null,
+            "modelProfileKey": "synthetic",
+            "modelConfigVersion": 1,
+            "modelParameters": {},
+            "createdByUserId": "user",
+            "version": 1,
+            "roundNumber": 1,
+            "roundKey": "r",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z"
+          },
+          "modelId": "synthetic",
+          "rules": [
+            {
+              "id": "720p",
+              "taskKind": "jm_video_720p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 11,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            },
+            {
+              "id": "480p",
+              "taskKind": "jm_video_480p",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "version": 1,
+              "active": true,
+              "unit": "provider_fee_micros",
+              "ratePerSecond": 3,
+              "multiplierNumerator": 1,
+              "multiplierDenominator": 1
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 18,
+            "settledAmount": 50,
+            "reversedAmount": 0,
+            "availableAmount": 32
+          },
+          "ledgerTotals": {
+            "reserved": 18,
+            "settled": 50,
+            "reversed": 0,
+            "entryCount": 3
+          }
+        },
+        "expected": {
+          "rows": [
+            ["720p", 55, 0, 50],
+            ["480p", 18, 18, 0],
+            ["480p", 15, 0, 0]
+          ],
+          "remaining": 15,
+          "total": 83,
+          "shortfall": 0,
+          "paused": false,
+          "reason": null,
+          "balanced": true
+        }
+      }
+    ]
+  }
+]

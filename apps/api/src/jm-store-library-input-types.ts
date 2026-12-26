@@ -52,6 +52,7 @@ export type JmCompleteLibraryAssetResult = {
 }
 
 export type JmApplyLibraryMediaInput = {
+  compensationOutboxId: string
   role: JmMediaRole
   platformVersionId: string
   fileName: string
@@ -64,6 +65,7 @@ export type JmApplyLibraryMediaInput = {
 export type JmApplyLibraryTaskInput = {
   taskId: string
   expectedTaskVersion: number
+  acquireHold(versionId: string, holderId: string): Promise<void>
   libraryId: string
   libraryName: string
   libraryRevision: number

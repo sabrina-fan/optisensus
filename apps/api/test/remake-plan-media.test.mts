@@ -312,3 +312,64 @@ test('真实 FFmpeg：分镜识别、单镜替换、真实运镜与转场、音�
     await cleanupSandboxScratch(scratch)
   }
 })
+
+type TransitionFixture = Awaited<ReturnType<typeof prepareFixtureSnapshot>>
+
+async function checkDissolve(
+  fixture: TransitionFixture,
+  ctx: MediaContext,
+  workDir: string,
+  mode: 'original' | 'image' | 'longVideo',
+) {
+  const { snapshot, normalized, repPngPath } = fixture
+  const [first, second, third] = snapshot.shots
+  assert.ok(first && second && third && second.replacement)
+  const replacementFiles = new Map<number, string>()
+  const shots = [first, second, third]
+  if (mode === 'image') replacementFiles.set(1, repPngPath)
+  else shots[1] = { ...second, replacement: null }
+  if (mode === 'longVideo') {
+    // 替换视频的第二秒是红色，本镜只应该使用第一秒的蓝色画面。
+    replacementFiles.set(0, normalized.path)
+    shots[0] = {
+      ...first,
+      replacement: { ...second.replacement, kind: 'video', contentType: 'video/mp4', fileName: 'long.mp4' },
+    }
+  }
+  const encoded = await renderReplicaMovie({
+    snapshot: { ...snapshot, shots },
+    sourceVideoPath: normalized.path,
+    hasSourceAudio: true,
+    replacementFiles,
+    workDir,
+    ctx,
+  })
+  const probe = await probeMedia(ctx, encoded.moviePath, true)
+  assert.equal(probe.video?.frameCount, snapshot.frames)
+  const raw = await decodeAnalysisFrames(encoded.moviePath, workDir, ctx, 'dissolve-' + mode)
+  const before = meanRgb(frameAt(raw, second.startFrame - 1))
+  const middle = meanRgb(frameAt(raw, second.startFrame + second.transitionFrames / 2))
+  const after = meanRgb(frameAt(raw, second.startFrame + second.transitionFrames))
+  assert.ok(before[2] > before[0] + 60, mode + ' 应从上一镜蓝色进入')
+  assert.ok(after[0] > 120 && (mode === 'image' ? after[2] > 120 : after[2] < 100), mode + ' 下一镜画面错误')
+  for (const [channel, actual] of middle.entries()) {
+    const expected = (before[channel]! + after[channel]!) / 2
+    assert.ok(
+      Math.abs(actual - expected) < 35,
+      mode + ' 溶解中点应包含两镜画面 ' + JSON.stringify({ before, middle, after }),
+    )
+  }
+}
+
+test('分镜溶解只混合上一镜尾帧与新镜画面，排除原片和替换视频的镜外帧', async () => {
+  const scratch = await createSandboxScratch()
+  try {
+    const ctx = makeCtx(scratch)
+    const fixture = await prepareFixtureSnapshot(scratch.workDir, ctx)
+    for (const mode of ['original', 'image', 'longVideo'] as const) {
+      await checkDissolve(fixture, ctx, scratch.workDir, mode)
+    }
+  } finally {
+    await cleanupSandboxScratch(scratch)
+  }
+})

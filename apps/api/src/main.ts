@@ -1,48 +1,14 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify'
-import type { FastifyInstance } from 'fastify'
 import { AppModule } from './app.module.js'
 import { installObservabilityHooks } from './observability-http-hooks.js'
 import { logStructured } from './observability-log.js'
+import { resolveBudgetUnconfiguredMode } from './budget-policy.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readRelease } from './release.js'
-
-function addBufferParser(fastify: FastifyInstance, contentType: string | string[], bodyLimit: number): void {
-  fastify.addContentTypeParser(contentType, { parseAs: 'buffer', bodyLimit }, (_request, body, done) => {
-    done(null, body)
-  })
-}
-
-function registerBodyParsers(fastify: FastifyInstance): void {
-  addBufferParser(fastify, ['application/pdf'], 160_000_000)
-  addBufferParser(
-    fastify,
-    [
-      'audio/wav',
-      'audio/x-wav',
-      'audio/mpeg',
-      'audio/mp4',
-      'audio/aac',
-      'audio/ogg',
-      'audio/flac',
-      'audio/webm',
-      'audio/opus',
-    ],
-    120_000_000,
-  )
-  for (const contentType of [
-    'application/octet-stream',
-    'video/mp4',
-    'video/quicktime',
-    'video/webm',
-    'image/png',
-    'image/jpeg',
-    'image/webp',
-  ]) {
-    addBufferParser(fastify, contentType, 300_000_000)
-  }
-}
+import { registerApiBodyParsers } from './request-body-parser.ts'
+import { resolveApiUploadLimits } from './upload-limits.ts'
 
 function installShutdown(app: NestFastifyApplication): void {
   let stopping = false
@@ -71,12 +37,15 @@ function installShutdown(app: NestFastifyApplication): void {
 }
 
 async function bootstrap() {
+  resolveBudgetUnconfiguredMode(process.env)
   const config = resolveApiConfig(process.env)
-  const adapter = new FastifyAdapter({ logger: false, bodyLimit: 100 * 1024 * 1024, maxParamLength: 2048 })
+  const limits = resolveApiUploadLimits(process.env)
+  const adapter = new FastifyAdapter({ logger: false, bodyLimit: limits.json, maxParamLength: 2048 })
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
     logger: ['error', 'warn'],
+    bodyParser: false,
   })
-  registerBodyParsers(adapter.getInstance())
+  registerApiBodyParsers(adapter.getInstance(), limits)
   installObservabilityHooks(adapter.getInstance())
   await app.listen(config.port, config.host)
   logStructured('info', 'api.ready', {

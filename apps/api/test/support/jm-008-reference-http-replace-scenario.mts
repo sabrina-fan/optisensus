@@ -1,10 +1,14 @@
+import { putPart, sha256Hex, splitParts } from './assets-http-flow.mts'
 import assert from 'node:assert/strict'
 import type { JmTaskView } from './jm-http-types.mts'
 import { assertJmError } from './jm-http-flow.mts'
 import { errorMessage, getTourTask } from './jm-007-tour-http-flow.mts'
 import { PERSON_CROP, WARDROBE_CROP, processedOf } from './jm-008-reference-http-assert.mts'
 import {
+  savePrompts,
   attachReference,
+  createReferenceUpload,
+  completeReferenceUpload,
   createTourWithOutfits,
   freezeSegment,
   readReferences,
@@ -57,30 +61,28 @@ async function setupReplaceScenario(base: ReferenceBase): Promise<ReplaceSetup> 
   return { task, personA, personB, personVersion, wardrobeB, wardrobeAProcessed }
 }
 
-type ReplaceFrozen = ReplaceSetup & { frozenVersion: number }
+type VersionedSetup = ReplaceSetup & { version: number }
 
-async function freezeSecondSegment(base: ReferenceBase, setup: ReplaceSetup): Promise<ReplaceFrozen> {
+async function freezeSecondSegment(base: ReferenceBase, setup: ReplaceSetup): Promise<VersionedSetup> {
   const beforeFreeze = await getTourTask(base, setup.task.id)
-  assert.equal(beforeFreeze.version, 4)
+  assert.equal(beforeFreeze.version, 6)
   const frozen = await freezeSegment(base, beforeFreeze, 2)
-  const frozenVersion = frozen.version
-  assert.ok(frozenVersion > 4)
-  return { ...setup, frozenVersion }
+  const version = frozen.version
+  assert.ok(version > 6)
+  return { ...setup, version }
 }
 
-async function assertFrozenPersonBlocked(base: ReferenceBase, state: ReplaceFrozen): Promise<void> {
-  const blockedPerson = await sendReferenceUpload(base, state.task.id, 'person', {
-    expectedVersion: state.frozenVersion,
+async function assertFrozenPersonBlocked(base: ReferenceBase, state: VersionedSetup): Promise<void> {
+  const blockedPerson = await createReferenceUpload(base, state.task.id, 'person', {
     fileName: '人物B.mp4',
     contentType: 'video/mp4',
-    bytes: state.personB,
-    crop: PERSON_CROP,
+    byteSize: state.personB.length,
   })
-  assertJmError(blockedPerson.response, base.group, 409, 'JM_TASK_LOCKED')
-  assert.match(errorMessage(blockedPerson.response), /在当前任务重新制作/u)
-  assert.match(errorMessage(blockedPerson.response), /原视频会保留/u)
+  assertJmError(blockedPerson, base.group, 409, 'JM_TASK_LOCKED')
+  assert.match(errorMessage(blockedPerson), /在当前任务重新制作/u)
+  assert.match(errorMessage(blockedPerson), /原视频会保留/u)
   const afterBlocked = referencesOf(await readReferences(base, state.task.id))
-  assert.equal(afterBlocked.task_version, state.frozenVersion)
+  assert.equal(afterBlocked.task_version, state.version)
   assert.equal(
     processedOf(afterBlocked.references.person as Record<string, unknown>).platform_version_id,
     state.personVersion,
@@ -88,11 +90,11 @@ async function assertFrozenPersonBlocked(base: ReferenceBase, state: ReplaceFroz
   assert.equal((afterBlocked.references.person as Record<string, unknown>).revision, 1)
 }
 
-type ReplaceState = ReplaceFrozen & { wardrobeBProcessed: unknown }
+type ReplaceState = VersionedSetup & { wardrobeBProcessed: unknown }
 
-async function replaceWardrobeReference(base: ReferenceBase, state: ReplaceFrozen): Promise<ReplaceState> {
+async function replaceWardrobeReference(base: ReferenceBase, state: VersionedSetup): Promise<ReplaceState> {
   const replaceWardrobe = await sendReferenceUpload(base, state.task.id, 'wardrobe', {
-    expectedVersion: state.frozenVersion,
+    expectedVersion: state.version,
     fileName: '服装B.png',
     contentType: 'image/png',
     bytes: state.wardrobeB,
@@ -101,7 +103,7 @@ async function replaceWardrobeReference(base: ReferenceBase, state: ReplaceFroze
   const replaceWardrobeBody = referenceBodyOf(replaceWardrobe.response, 200)
   assert.equal(replaceWardrobeBody.changed, true)
   assert.equal(replaceWardrobeBody.replaced, true)
-  assert.equal(replaceWardrobeBody.task_version, state.frozenVersion + 1)
+  assert.equal(replaceWardrobeBody.task_version, state.version + 1)
   assert.deepEqual(replaceWardrobeBody.stale_segment_indexes, [1])
   assert.deepEqual(replaceWardrobeBody.unchanged_segment_indexes, [0, 2])
   const wardrobeRef2 = replaceWardrobeBody.reference as Record<string, unknown>
@@ -121,7 +123,7 @@ async function replaceWardrobeReference(base: ReferenceBase, state: ReplaceFroze
 
 async function assertWardrobeReplacementEffects(base: ReferenceBase, state: ReplaceState): Promise<void> {
   const afterReplace = await getTourTask(base, state.task.id)
-  assert.equal(afterReplace.version, state.frozenVersion + 1)
+  assert.equal(afterReplace.version, state.version + 1)
   const seg1Wardrobe = segmentDeps(afterReplace, 1).wardrobe as Record<string, unknown>
   assert.equal(seg1Wardrobe.revision, 2)
   assert.equal(seg1Wardrobe.platform_version_id, state.wardrobeBProcessed)
@@ -138,11 +140,11 @@ async function assertWardrobeReplacementEffects(base: ReferenceBase, state: Repl
 
 async function removeWardrobeReference(base: ReferenceBase, state: ReplaceState): Promise<void> {
   const removeWardrobe = await removeReference(base, state.task.id, 'wardrobe', {
-    expectedVersion: state.frozenVersion + 1,
+    expectedVersion: state.version + 1,
   })
   const removeBody = referenceBodyOf(removeWardrobe, 200)
   assert.equal(removeBody.changed, true)
-  assert.equal(removeBody.task_version, state.frozenVersion + 2)
+  assert.equal(removeBody.task_version, state.version + 2)
   assert.deepEqual(removeBody.stale_segment_indexes, [1])
   assert.deepEqual(removeBody.unchanged_segment_indexes, [0, 2])
   const removedRef = removeBody.reference as Record<string, unknown>
@@ -156,7 +158,7 @@ async function removeWardrobeReference(base: ReferenceBase, state: ReplaceState)
 
 async function assertWardrobeRemoved(base: ReferenceBase, state: ReplaceState): Promise<void> {
   const refsAfterRemove = referencesOf(await readReferences(base, state.task.id))
-  assert.equal(refsAfterRemove.task_version, state.frozenVersion + 2)
+  assert.equal(refsAfterRemove.task_version, state.version + 2)
   assert.equal((refsAfterRemove.references.wardrobe as Record<string, unknown>).status, 'removed')
   assertJmError(
     await referenceReadGrant(base, state.task.id, 'wardrobe'),
@@ -165,7 +167,7 @@ async function assertWardrobeRemoved(base: ReferenceBase, state: ReplaceState): 
     'JM_REFERENCE_NOT_FOUND',
   )
   assertJmError(
-    await removeReference(base, state.task.id, 'wardrobe', { expectedVersion: state.frozenVersion + 2 }),
+    await removeReference(base, state.task.id, 'wardrobe', { expectedVersion: state.version + 2 }),
     base.group,
     404,
     'JM_REFERENCE_NOT_FOUND',
@@ -176,13 +178,81 @@ async function assertWardrobeRemoved(base: ReferenceBase, state: ReplaceState): 
   assert.equal(seg1Removed.stale_reason, 'reference_removed')
   assert.equal(seg1Removed.platform_version_id, state.wardrobeBProcessed)
   assert.equal(afterRemove.spent, 0)
+}
 
+async function assertLockedStyle(base: ReferenceBase, state: VersionedSetup) {
+  const { task, version: expectedVersion } = state
+  const current = await getTourTask(base, task.id)
+  const sameStyle = {
+    expectedVersion,
+    wardrobe: current.wardrobe,
+    shooting_mode: current.shooting_mode,
+    edits: current.segments.map((segment, index) => ({
+      index: index + 1,
+      text: segment.prompt_override ?? '',
+    })),
+  }
+  assert.equal((await savePrompts(base, task.id, sameStyle)).status, 200)
+  for (const update of [
+    { wardrobe: '新服装' },
+    { shooting_mode: current.shooting_mode === 'tripod' ? 'selfie' : 'tripod' },
+  ]) {
+    assertJmError(
+      await savePrompts(base, task.id, {
+        ...sameStyle,
+        ...update,
+        edits: [{ index: 1, text: '不能部分写入' }],
+      }),
+      base.group,
+      409,
+      'JM_TASK_LOCKED',
+    )
+  }
+}
+
+async function assertLockedReferences(base: ReferenceBase, state: VersionedSetup, uploadId: string) {
+  const { task, version: expectedVersion } = state
+  const before = referencesOf(await readReferences(base, task.id))
+  const holds = structuredClone(base.platform.holdEvents)
+  await assertFrozenPersonBlocked(base, state)
+  await assertLockedStyle(base, state)
+  for (const role of ['person', 'product', 'wardrobe']) {
+    assertJmError(
+      await attachReference(base, task.id, role, {
+        expectedVersion,
+        platformVersionId: state.wardrobeAProcessed,
+      }),
+      base.group,
+      409,
+      'JM_TASK_LOCKED',
+    )
+  }
   assertJmError(
-    await removeReference(base, state.task.id, 'person', { expectedVersion: state.frozenVersion + 2 }),
+    await removeReference(base, task.id, 'person', { expectedVersion }),
     base.group,
     409,
     'JM_TASK_LOCKED',
   )
+  assertJmError(
+    await completeReferenceUpload(base, task.id, 'product', uploadId, {
+      expectedVersion,
+      sha256: sha256Hex(state.wardrobeB),
+    }),
+    base.group,
+    409,
+    'JM_TASK_LOCKED',
+  )
+  const same = referenceBodyOf(
+    await attachReference(base, task.id, 'person', {
+      expectedVersion,
+      platformVersionId: state.personVersion,
+    }),
+    200,
+  )
+  assert.equal(same.changed, false)
+  assert.deepEqual(referencesOf(await readReferences(base, task.id)), before)
+  assert.deepEqual(base.platform.holdEvents, holds)
+  assert.equal((await getTourTask(base, task.id)).version, expectedVersion)
 }
 
 type SecondTaskState = {
@@ -267,12 +337,25 @@ async function assertSecondTaskAttachAndRemoval(base: ReferenceBase, second: Sec
 
 export async function replaceReferenceScenario(base: ReferenceBase): Promise<void> {
   const setup = await setupReplaceScenario(base)
-  const frozen = await freezeSecondSegment(base, setup)
-  await assertFrozenPersonBlocked(base, frozen)
-  const replaced = await replaceWardrobeReference(base, frozen)
+  const replaced = await replaceWardrobeReference(base, { ...setup, version: 4 })
   await assertWardrobeReplacementEffects(base, replaced)
   await removeWardrobeReference(base, replaced)
   await assertWardrobeRemoved(base, replaced)
+  const pending = await createReferenceUpload(base, setup.task.id, 'product', {
+    fileName: '产品.png',
+    contentType: 'image/png',
+    byteSize: setup.wardrobeB.length,
+  })
+  assert.equal(pending.status, 201)
+  const { upload } = pending.body as {
+    upload: { uploadId: string; partSizeBytes: number; uploadGrant: { url: string } }
+  }
+  for (const [i, bytes] of splitParts(setup.wardrobeB, upload.partSizeBytes).entries()) {
+    const put = await putPart(upload.uploadGrant.url, i + 1, bytes, 'image/png')
+    assert.ok(put.status >= 200 && put.status < 300)
+  }
+  const frozen = await freezeSecondSegment(base, setup)
+  await assertLockedReferences(base, frozen, upload.uploadId)
   const second = await setupSecondReplaceTask(base, setup)
   await assertSecondTaskAttachAndRemoval(base, second)
 }

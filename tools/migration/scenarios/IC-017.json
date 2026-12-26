@@ -1,0 +1,96 @@
+[
+  {
+    "behavior": "关闭自动生成时两段文案预览和创建保持图规模与逐段设置",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:56，定制版 /script-video 的 IC-17-created.png。两段分别竖屏 8 秒、横屏 12 秒，关 AI 与自动生成，预览及创建均 6 节点 4 连线。只验创建快照与图，不验重进。",
+    "samples": [
+      {
+        "name": "双段混合画幅",
+        "input": {
+          "scriptsText": "文案一：竖屏 8 秒\n小舟靠岸。\n---\n文案二：横屏 12 秒\n港灯亮起。",
+          "settings": {
+            "aiStoryboard": false,
+            "autoGenerate": false
+          }
+        },
+        "expected": {
+          "preview": [6, 4],
+          "created": [6, 4],
+          "rows": [
+            ["9:16", 8],
+            ["16:9", 12]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "另存示例后独立修改副本",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-017.md 验收标准及 .scratch/delivery/evidence/IC-017.md:54-59。Web 示例只读，四段另存两次，其中一份改成两段，原示例、旧版与另一份内容不变。缺失示例不能创建。仅快照隔离。",
+    "samples": [
+      {
+        "name": "两份中仅修改一份",
+        "input": {
+          "exampleId": "pet-four-scripts",
+          "scriptsText": "文案一：竖屏 8 秒\n小舟靠岸。\n---\n文案二：横屏 12 秒\n港灯亮起。"
+        },
+        "expected": {
+          "original": [12, 8],
+          "edited": [6, 4],
+          "originalUnchanged": true,
+          "priorUnchanged": true,
+          "otherUnchanged": true
+        }
+      },
+      {
+        "name": "示例已不存在",
+        "input": {
+          "exampleId": "not-present",
+          "scriptsText": "文案一：竖屏 8 秒\n小舟靠岸。\n---\n文案二：横屏 12 秒\n港灯亮起。"
+        },
+        "expected": {
+          "error": "SCRIPT_VIDEO_EXAMPLE_NOT_FOUND"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "按文案回填成功分镜，失败分镜不能替代拍摄要求",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-017.md 复用核对及 .scratch/delivery/evidence/IC-017.md:61-65。合成分镜回执按文案归属，第二条失败不得显示成功或沿用失败草稿。只对照图回显。",
+    "samples": [
+      {
+        "name": "乱序且一条失败",
+        "input": {
+          "scriptsText": "文案一：竖屏 8 秒\n小舟靠岸。\n---\n文案二：横屏 12 秒\n港灯亮起。",
+          "settings": {
+            "aiStoryboard": true,
+            "storyboardProfileKey": "qa-text",
+            "shootingRequirements": "固定机位"
+          },
+          "tasks": [
+            {
+              "itemKey": "02",
+              "status": "failed",
+              "result": {
+                "promptText": "无效草稿"
+              }
+            },
+            {
+              "itemKey": "01",
+              "status": "succeeded",
+              "result": {
+                "promptText": "远景，船入港"
+              }
+            }
+          ]
+        },
+        "expected": [
+          [0, "远景，船入港"],
+          [1, "固定机位"]
+        ]
+      }
+    ]
+  }
+]

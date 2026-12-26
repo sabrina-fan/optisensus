@@ -73,12 +73,7 @@ async function buildPromptsPayload(
   return {
     task,
     media,
-    segments: buildPromptSegmentsView({
-      shootingMode: task.shootingMode,
-      wardrobe: task.wardrobe,
-      scene: task.scene,
-      segments: task.segments,
-    }),
+    segments: buildPromptSegmentsView(task),
     shooting_mode: task.shootingMode,
     wardrobe: task.wardrobe,
     effective_wardrobe: task.wardrobe.trim().length > 0 ? task.wardrobe.trim() : JM_DEFAULT_WARDROBE,
@@ -111,25 +106,13 @@ export async function saveTaskPrompts(
   const nextMode = input.shootingMode ?? task.shootingMode
   const nextWardrobe = input.wardrobe ?? task.wardrobe
   const styleChanged = nextMode !== task.shootingMode || nextWardrobe !== task.wardrobe
-  const editOutcome = applyPromptEdits(
-    {
-      shootingMode: nextMode,
-      wardrobe: nextWardrobe,
-      scene: task.scene,
-      segments: task.segments,
-    },
-    input.edits,
-  )
+  const promptTask = { ...task, shootingMode: nextMode, wardrobe: nextWardrobe }
+  const editOutcome = applyPromptEdits(promptTask, input.edits)
   if (!styleChanged && !editOutcome.changed) {
     const media = await deps.store.taskMediaFor(task.id, context.scope)
     return buildPromptsPayload(deps, context, task, media)
   }
-  const nextSegments = refreshSegmentPrompts({
-    shootingMode: nextMode,
-    wardrobe: nextWardrobe,
-    scene: task.scene,
-    segments: editOutcome.segments,
-  })
+  const nextSegments = refreshSegmentPrompts({ ...promptTask, segments: editOutcome.segments })
   const nextHistory =
     editOutcome.changes.length > 0
       ? appendPromptHistory(task.promptHistory, editOutcome.changes, {

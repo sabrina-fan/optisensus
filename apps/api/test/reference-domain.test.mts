@@ -20,8 +20,11 @@ import {
   NO_REFERENCE_BINDING,
   bindingKeyOf,
   checkIntervalAgainstDuration,
+  matchesStoredInterval,
   planFrames,
+  planReferenceAnalysis,
   precheckInterval,
+  validateFrameTiming,
 } from '../src/reference-proposals/interval.ts'
 import {
   LAYOUT_KEYS,
@@ -36,6 +39,7 @@ import {
   proposalReplayConflicts,
   syntheticState,
 } from '../src/reference-proposals/policy.ts'
+import { referenceAnalysisRecord, referenceAnalysisRow } from '../src/reference-proposals/records.ts'
 import type { ProposalContent, ProposalRecord, ReferenceSource } from '../src/reference-proposals/types.ts'
 
 const PROBE: ProbeResultV3 = {
@@ -86,13 +90,17 @@ test('分析区间预检拒绝负值、倒置和过短区间', () => {
   assert.equal(precheckInterval(1, 1)?.code, 'CY_REFERENCE_INTERVAL_INVALID')
   assert.equal(precheckInterval(0, 0.34)?.code, 'CY_REFERENCE_INTERVAL_TOO_SHORT')
   assert.equal(precheckInterval(0, 0.35), undefined)
+  assert.equal(precheckInterval(1.1, 1.45), undefined)
+  assert.equal(precheckInterval(1.1, 1.449999)?.code, 'CY_REFERENCE_INTERVAL_TOO_SHORT')
 })
 
 test('探测时长核对拒绝越界和过短区间并放行合法区间', () => {
   assert.equal(checkIntervalAgainstDuration(PROBE, { startSeconds: 0.5, endSeconds: 2 }), undefined)
   assert.equal(checkIntervalAgainstDuration(PROBE, { startSeconds: 1, endSeconds: 3 }), undefined)
+  assert.equal(checkIntervalAgainstDuration(PROBE, { startSeconds: 2.5, endSeconds: 3.01 }), undefined)
+  assert.equal(checkIntervalAgainstDuration(PROBE, { startSeconds: 2.5, endSeconds: 3.04 }), undefined)
   assert.equal(
-    checkIntervalAgainstDuration(PROBE, { startSeconds: 2.5, endSeconds: 3.01 })?.code,
+    checkIntervalAgainstDuration(PROBE, { startSeconds: 2.5, endSeconds: 3.040001 })?.code,
     'CY_REFERENCE_INTERVAL_OUT_OF_RANGE',
   )
   assert.equal(
@@ -103,6 +111,74 @@ test('探测时长核对拒绝越界和过短区间并放行合法区间', () =>
     checkIntervalAgainstDuration(PROBE, { startSeconds: -1, endSeconds: 1 })?.code,
     'CY_REFERENCE_INTERVAL_INVALID',
   )
+})
+
+// CY·Studio 1.3.0 engine.py reference_info 先检查请求长度，再截断终点并限制取帧位置。
+test('片尾容差不改变实际片长，350 毫秒请求按截断后的区间取帧', () => {
+  const interval = { startSeconds: 2.69, endSeconds: 3.04 }
+  assert.deepEqual(
+    planFrames(PROBE, interval).map((plan) => plan.requestedSeconds),
+    ['3409/1250', '13977/5000', '719/250', '29/10'],
+  )
+  assert.equal(
+    intervalError(() => planFrames(PROBE, { startSeconds: 0, endSeconds: 3.040001 })),
+    'CY_REFERENCE_INTERVAL_OUT_OF_RANGE',
+  )
+})
+
+test('末帧限位使用展示时长，非零首 PTS 下按实际帧覆盖校验', () => {
+  const probe = { ...PROBE, firstPts: 50 }
+  const last = planFrames(probe, { startSeconds: 2.6, endSeconds: 3 })[3]!
+  assert.equal(last.requestedSeconds, '29/10')
+  assert.equal(last.pointSeconds, '72/25')
+  const actual = { pts: 122, timeBaseNumerator: 1, timeBaseDenominator: 25 }
+  const span = { index: 72, firstPts: 50, endPts: 123 }
+  assert.equal(validateFrameTiming(probe, last, actual, span), undefined)
+  assert.equal(
+    validateFrameTiming(probe, last, { ...actual, pts: 123 }, { ...span, endPts: 124 }),
+    'actual_after_requested',
+  )
+  assert.equal(
+    validateFrameTiming(probe, last, { ...actual, pts: 121 }, { ...span, endPts: 122 }),
+    'actual_frame_not_covering_point',
+  )
+})
+
+test('截断后的区间和绑定键与直接选到片尾一致，重开分数时长不丢精度', () => {
+  const probe = { ...PROBE, durationPts: 100, timeBaseDenominator: 30, frameRateNumerator: 30 }
+  const source = { ...SOURCE, durationSeconds: '10/3' }
+  const selected = { startSeconds: 0, endSeconds: 10 / 3 }
+  const { interval, plans } = planReferenceAnalysis(probe, { startSeconds: 0, endSeconds: 3.36 })
+  assert.deepEqual(interval, selected)
+  assert.equal(bindingKeyOf(source, interval), bindingKeyOf(source, selected))
+  assert.deepEqual(
+    plans.map((plan) => plan.requestedSeconds),
+    ['2/5', '17/15', '2', '41/15'],
+  )
+  assert.deepEqual(planFrames(probe, interval), plans)
+})
+
+test('分析记录写入再读后原请求可重放，变更区间或超容差不能命中', () => {
+  const request = { startSeconds: 2.69, endSeconds: 3.04 }
+  const { interval } = planReferenceAnalysis(PROBE, request)
+  const row = referenceAnalysisRow({
+    id: 'analysis',
+    scope: { workspaceId: 'w', ownerNamespace: 'n', workbench: 'cy', projectId: 'p' },
+    requestKey: 'tail',
+    bindingKey: bindingKeyOf(SOURCE, interval),
+    source: SOURCE,
+    interval,
+    probe: PROBE,
+    frames: [],
+    createdByUserId: 'editor',
+    createdAt: '2026-01-01T00:00:00Z',
+  })
+  const saved = referenceAnalysisRecord(row)
+  assert.deepEqual(saved.interval, { startSeconds: 2.69, endSeconds: 3 })
+  assert.equal(saved.bindingKey, bindingKeyOf(saved.source, saved.interval))
+  assert.ok(matchesStoredInterval(saved.probe, saved.interval, request))
+  assert.equal(matchesStoredInterval(saved.probe, saved.interval, { ...request, startSeconds: 2.6 }), false)
+  assert.equal(matchesStoredInterval(saved.probe, saved.interval, { ...request, endSeconds: 3.041 }), false)
 })
 
 test('关键帧计划为四个分数点且都落在区间内并保持顺序', () => {

@@ -10,6 +10,7 @@ type PackageAsset = {
   asset: EditorAssetRef
   role: 'source' | 'replacement'
   path: string
+  fileName: string
   bytes: Buffer
 }
 
@@ -37,14 +38,17 @@ function sha256(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-function safeNameOf(asset: EditorAssetRef): string {
-  const raw = asset.fileName.split(/[\\/]/u).pop() ?? ''
+function machinePath(value: string): boolean {
+  return value.startsWith('/') || value.includes('\\') || /^[A-Za-z]:/u.test(value)
+}
+
+function portableFileName(asset: EditorAssetRef, value = asset.fileName): string {
+  const raw = value.split(/[\\/]/u).at(-1) ?? ''
   const cleaned = raw
     .replace(/[^A-Za-z0-9._-]+/gu, '_')
-    .replace(/^\.+/u, '')
     .replace(/_+/gu, '_')
     .slice(0, 80)
-  if (cleaned.length > 0 && !cleaned.toLowerCase().endsWith('.log')) return cleaned
+  if (safeZipName(cleaned)) return cleaned
   return asset.kind === 'image' ? 'image.png' : 'video.mp4'
 }
 
@@ -70,11 +74,13 @@ function collectAssets(input: ProjectPackageInput): PackageAsset[] {
   const source = snapshot.source.asset
   const collected = new Map<string, PackageAsset>()
   const sourceKey = editorAssetKey(source.assetId, source.versionId)
+  const sourceFileName = portableFileName(source)
   collected.set(sourceKey, {
     key: sourceKey,
     asset: source,
     role: 'source',
-    path: `assets/source/${safeNameOf(source)}`,
+    path: `assets/source/${sourceFileName}`,
+    fileName: sourceFileName,
     bytes: requiredBytes(snapshot, assets, source),
   })
   for (const [index, replacement] of snapshot.replacements.entries()) {
@@ -82,11 +88,13 @@ function collectAssets(input: ProjectPackageInput): PackageAsset[] {
     const key = editorAssetKey(ref.assetId, ref.versionId)
     if (collected.has(key)) continue
     if (!hasKey(assets, key)) throw new Error('缺失替换素材')
+    const fileName = portableFileName(ref)
     collected.set(key, {
       key,
       asset: ref,
       role: 'replacement',
-      path: `assets/replacements/replacement-${index + 1}-${safeNameOf(ref)}`,
+      path: `assets/replacements/replacement-${index + 1}-${fileName}`,
+      fileName,
       bytes: requiredBytes(snapshot, assets, ref),
     })
   }
@@ -98,7 +106,7 @@ function manifestAssetOf(entry: PackageAsset): ManifestAsset {
     assetId: entry.asset.assetId,
     versionId: entry.asset.versionId,
     roles: [entry.role],
-    fileName: entry.asset.fileName,
+    fileName: entry.fileName,
     contentType: entry.asset.contentType,
     sha256: entry.asset.sha256,
     byteSize: entry.asset.byteSize,
@@ -107,7 +115,12 @@ function manifestAssetOf(entry: PackageAsset): ManifestAsset {
 }
 
 function withPath(entry: PackageAsset): SnapshotAsset {
-  return { ...entry.asset, relativePath: entry.path }
+  return {
+    ...entry.asset,
+    fileName: entry.fileName,
+    name: machinePath(entry.asset.name) ? portableFileName(entry.asset, entry.asset.name) : entry.asset.name,
+    relativePath: entry.path,
+  }
 }
 
 function snapshotWithPaths(
@@ -118,7 +131,7 @@ function snapshotWithPaths(
   return {
     ...snapshot,
     source: { ...snapshot.source, asset: withPath(source) },
-    audio: { ...snapshot.audio, relativePath: source.path },
+    audio: { ...snapshot.audio, fileName: source.fileName, relativePath: source.path },
     replacements: snapshot.replacements.map((replacement) => ({
       ...replacement,
       asset: withPath(byKey.get(editorAssetKey(replacement.asset.assetId, replacement.asset.versionId))!),

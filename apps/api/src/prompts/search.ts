@@ -19,9 +19,11 @@ function matchesKeyword(entry: PromptEntry, needle: string): boolean {
 function distinctTags(entries: readonly PromptEntry[]): string[] {
   const tags = new Set<string>()
   for (const entry of entries) {
-    for (const tag of entry.tags) tags.add(tag)
+    for (const tag of entry.tags) {
+      if (tag !== '') tags.add(tag)
+    }
   }
-  return [...tags].sort(compareText)
+  return [...tags]
 }
 
 function compareEntries(left: PromptEntry, right: PromptEntry): number {
@@ -45,8 +47,8 @@ function categoryFiltered(
   )
 }
 
-function tagFiltered(entries: readonly PromptEntry[], tags: readonly string[]): PromptEntry[] {
-  if (tags.length === 0) return [...entries]
+function tagFiltered(entries: readonly PromptEntry[], tags: readonly string[]): readonly PromptEntry[] {
+  if (tags.length === 0) return entries
   const selected = new Set(tags)
   return entries.filter((entry) => entry.tags.some((tag) => selected.has(tag)))
 }
@@ -58,8 +60,8 @@ export function searchPromptLibrary(input: PromptSearchInput): PromptListResult 
   )
   const excluded = new Set(query.excludeCategories)
   const categoryCodes = [...enabledCodes].filter((code) => !excluded.has(code)).sort(compareText)
-  const base = categoryFiltered(entries, enabledCodes, excluded, query)
-  const filtered = tagFiltered(base, query.tags).sort(compareEntries)
+  const base = categoryFiltered(entries, enabledCodes, excluded, query).sort(compareEntries)
+  const filtered = tagFiltered(base, query.tags)
   const start = (query.page - 1) * query.pageSize
   return {
     items: filtered.slice(start, start + query.pageSize),

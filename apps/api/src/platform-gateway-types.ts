@@ -1,0 +1,68 @@
+import type { ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
+import type { ModelCapabilityView, ModelInvocationSubmitResult, ModelInvocationView } from './mp-005-views.js'
+import type { SpeechAnalysisView } from './mp-006-analysis-views.js'
+import type {
+  SpeechAnalysisSubmitInput,
+  SpeechSubmitInput,
+  SpeechSynthesisRequest,
+} from './mp-006-contract.js'
+import type { SpeechSynthesisView } from './mp-006-synthesis-views.js'
+import type { SpeechTranscriptionView } from './mp-006-views.js'
+import type { SpeechGatewayCaller } from './speech-gateway.client.js'
+import type { UnifiedUsageDetail } from './unified-usage.js'
+
+export type PlatformGatewayScope = {
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+  readonly workbench: string
+  readonly projectId?: string
+}
+
+export type ModelGatewayApi = {
+  listCapabilities(
+    caller: ModelGatewayCaller,
+    query: ModelCapabilitiesQuery,
+    traceId: string,
+  ): Promise<ModelCapabilityView[]>
+  submitInvocation(
+    caller: ModelGatewayCaller,
+    input: ModelInvocationInput,
+    traceId: string,
+  ): Promise<ModelInvocationSubmitResult>
+  lookupInvocation(caller: ModelGatewayCaller, key: string, traceId: string): Promise<ModelInvocationView>
+  getInvocation(caller: ModelGatewayCaller, id: string, traceId: string): Promise<ModelInvocationView>
+  cancelInvocation(caller: ModelGatewayCaller, id: string, traceId: string): Promise<ModelInvocationView>
+  getUsageDetail(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<UnifiedUsageDetail>
+}
+
+export type SpeechGatewayApi = {
+  submitTranscription(
+    caller: SpeechGatewayCaller,
+    input: SpeechSubmitInput,
+    traceId: string,
+  ): Promise<SpeechTranscriptionView>
+  getTranscription(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechTranscriptionView>
+  cancelTranscription(
+    caller: SpeechGatewayCaller,
+    id: string,
+    traceId: string,
+  ): Promise<SpeechTranscriptionView>
+  submitAnalysis(
+    caller: SpeechGatewayCaller,
+    input: SpeechAnalysisSubmitInput,
+    traceId: string,
+  ): Promise<SpeechAnalysisView>
+  getAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
+  cancelAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
+  submitSynthesis(
+    caller: SpeechGatewayCaller,
+    input: SpeechSynthesisRequest,
+    traceId: string,
+  ): Promise<SpeechSynthesisView>
+  getSynthesis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechSynthesisView>
+}
+
+export function speechTerminal(status: string): boolean {
+  return status !== 'normalizing' && status !== 'transcribing' && status !== 'analyzing'
+}

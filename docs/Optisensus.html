@@ -1534,7 +1534,7 @@ tc-agent-runtime/     平台工作区
 </ol>
 </section><section id="s14"><h2><small>14</small>快速检查与回归测试</h2><p>按 <a href="pstack.md">Pstack 验收路线</a> 选择检查。输入性质测试用 <code>pnpm test:properties</code>。MP-003 幂等、撤权、结算或模型变更另跑 <code>pnpm formal</code>。业务接入后仍须验证网页、后台与实际用量。</p>
 <p><strong>代码同步与 CI</strong>　日常推送 GitLab，仅维护 GitLab CI，执行 <code>pnpm verify</code>。GitHub 按需批量同步同一提交历史。见<a href="../tools/dev/README.md#%E6%8E%A8%E9%80%81%E4%B8%8E-ci">工程说明</a>。</p>
-<p><strong>多 Agent 分工</strong>　工单实现由 Claude Code 的 DeepSeek V4.1 Flash 完成，统一使用 OpenCode Go、Max，不再使用 Volcengine Ark Agent Plan 的 DeepSeek。全仓代码分析、架构与文档/代码一致性分析、工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 <code>opencode-go/subq-savant-1.5</code>（Max）；任务须先核对实际代码和 <code>references/</code> 原版依据，再核对文档与工单，默认只读并输出带证据的优先级结论。复杂底层实现、关键架构问题和周期性架构审查由 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问模式，不启用 Plan 模式）独立分析。每个写入范围同一时间只保留一个写入方，分析线程不直接修改共享代码或文档，除非另行授权；已在运行的线程沿用启动时的模型。</p>
+<p><strong>多 Agent 分工</strong>　实现由本机 Codex（GPT-6.3 Astra，Medium）执行。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围复现业务错误，修复确定性根因，主线程复核、测试并本地提交。全仓分析、文档和代码核对、原版功能一致性及工单建议由 Claude Code 的 <code>opencode-go/subq-savant-1.5</code>（Max）只读核对，先读实际代码和原版依据，再核对文档。agy 只做架构与底层审查。每个写入范围只交给一个线程，交接时附上证据。每条线程都应能按风险选用 pstack，详见开发待办的 Agent 提示词。</p>
 <h3>按结果选择测试方法</h3>
 <table>
 <thead>
@@ -1569,7 +1569,7 @@ tc-agent-runtime/     平台工作区
 <p><strong>黄金样本管理</strong>　预期值必须来自独立证据。变更样本需保留旧版、说明字段差异、影响编号、确认依据及新版本。禁止从新版实际输出直接刷新期望、放宽容差或删除失败样例来取得通过。大型媒体用受控位置与摘要追踪，不提交私人原片、密钥或临时签名 URL。</p>
 <p><strong>效果对比</strong>　测试前按功能确定主指标、允许误差、样本构成和复核方法。确定性行为看正确性与边界。模型行为保留重复运行的全部结果，以独立原稿、标注和匿名对照评审判断提升。报告每个工作台的得分、退步样本、失败率和实际使用成本。原版已正确的样本继续要求正确，已确认的误识别另设纠错用例。仅有供应商调用成功、单次优选结果或一项平均分提高时，效果结论保留待核对。</p>
 <p><strong>现有检查与发布判定</strong>　<code>pnpm migration:plan JM-005</code> 查看范围，<code>pnpm migration:verify</code> 回放已有样例，<code>pnpm migration:gate JM-005</code> 严格检查指定编号。前两者及 <code>pnpm verify</code> 通过均不能证明新版功能完成。严格检查只证明已登记的样例一致，仍需验证未覆盖的用户流程。缺少证据或有未批准差异时，保留未完成状态。详见<a href="../tools/migration/README.md">迁移工具说明</a>。</p>
-<p>当前工具按编号严格比较全部登记样例，尚未按行为分开历史回放与交付验收。未指定编号的严格检查也包含待定项。开发中按编号报告阻断原因，不能以工具限制为由跳过失败或重建已暂缓功能。分离历史样例、自动回归受影响调用方和按确认范围汇总放行仍是待办。</p>
+<p>迁移工具按行为分别统计历史回放和新版对照。保留行为按原版证据验收，已调整和新增行为按确认规格验收。IC-006 的旧节点格式与 CY-011 的旧对标来源仅留作历史回放。缺少分类、验收依据或必验样例会阻断检查。未指定编号时，严格检查仍包含 CY-017 至 CY-020 四个待定项。交付评审逐项列出已确认范围的结果与缺口，另列待定项。</p>
 <p><strong>取帧验收边界</strong>　FRAME-02 的像素条码视频和全量帧表只是合成夹具，不能说明生产播放器已适配任意无条码视频，也不能说明真实服务端 FFmpeg 解码已经接入。真实无条码视频的浏览器定位、服务端精确取帧、结果回显、COS 上传和用量对账由 FRAME-03 及后续联调验收。</p>
 <p><strong>UI 与视觉回归</strong>　UI-001 位于第 5 批并前置 BASE-004，先锁定设计令牌、主题、响应式壳层和截至 BASE-004 已存在的真实页面与状态；它不新建 IC、CY、JM 占位业务页。页面改动用 Playwright 在 Windows 与 macOS 的 Chromium 中核对 1440、768、390 视口及浅色、深色主题，比较人工确认后的截图、可访问名称和焦点顺序。共享 UI 变化回归公共组件调用方和后续三个工作台的真实代表页面；各代表页由对应页面工单接入并补视觉回归，QA-FINAL 统一核对，视觉基线不得用新版结果直接覆盖，更新前须说明原因并人工核对。</p>
 <p><strong>日常先用 <code>pnpm check</code>，改了业务逻辑再用 <code>pnpm test</code>，合并前用 <code>pnpm verify</code>。</strong> 页面改动另跑相关的浏览器场景。只有 <code>pnpm fix</code> 主动修改源码。</p>

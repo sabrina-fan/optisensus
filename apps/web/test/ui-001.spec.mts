@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startOnFreePort } from '../../../tools/dev/services-harness.mts'
 import { webDir, webEntry } from './support/identity-fixtures.mts'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
@@ -20,6 +20,8 @@ import {
   permissionWorkspaceNames,
 } from './support/permissions-web-fixtures.mts'
 import { prepareWebPermissions, type WebPermissionData } from './support/permissions-web-setup.mts'
+import { UI001_VIEWPORTS } from './support/ui-001-catalog.mts'
+import { assertPageHealthy } from './support/ui-001-layout-audit.mts'
 import {
   auditUi001ViewportsAndThemes,
   loginUi001FirstTime,
@@ -173,6 +175,49 @@ test('UI-001 响应式审计：登录、会话过期、注册关闭与首次改�
   await auditUi001ViewportsAndThemes(page, '首次改密页')
 })
 
+async function expectKeyboardFocus(control: Locator) {
+  await expect(control).toBeFocused()
+  await expect(control).not.toHaveCSS('outline-style', 'none')
+  await expect(control).not.toHaveCSS('outline-width', '0px')
+}
+
+async function auditCreationLinks(page: Page) {
+  const row = page.getByTestId('detail-project-item')
+  const more = row.locator('details')
+  const summary = more.locator('summary')
+  const names = ['工程剪辑', '历史与回收', '参考片研究', '原片配稿', '原稿校对', '代码动画']
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    for (const { width, height } of Object.values(UI001_VIEWPORTS)) {
+      await page.setViewportSize({ width, height })
+      await expect(more.getByRole('link')).toHaveCount(0)
+      await row.getByRole('link', { name: '创作工作流' }).press('Tab')
+      await expectKeyboardFocus(summary)
+      await expect(summary).toHaveText('更多创作')
+      await page.keyboard.press('Enter')
+      try {
+        await expect(more.getByRole('link')).toHaveCount(names.length)
+        await more.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+        await expect(summary).toBeInViewport({ ratio: 1 })
+        await page.screenshot({ path: test.info().outputPath(`creation-${theme}-${width}.png`) })
+        await assertPageHealthy(page, `更多创作 / ${theme} / ${width}px`, theme)
+        for (const name of names) {
+          const link = more.getByRole('link', { name, exact: true })
+          await page.keyboard.press('Tab')
+          await expectKeyboardFocus(link)
+          await expect(link).toBeInViewport({ ratio: 1 })
+          await link.click({ trial: true })
+        }
+      } finally {
+        await summary.press('Enter')
+        await expect(more.getByRole('link')).toHaveCount(0)
+        await page.evaluate(() => window.scrollTo(0, 0))
+      }
+    }
+  }
+}
+
 test('UI-001 响应式审计：工作区总览、详情、空状态、无权限与空项目', async ({ page }) => {
   await blockExternal(page, services.webBase, services.blocked)
 
@@ -191,6 +236,7 @@ test('UI-001 响应式审计：工作区总览、详情、空状态、无权限�
   await expect(projectName).toHaveText(permissionProjectNames.multiCy)
   expect(await projectName.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(60)
   await auditUi001ViewportsAndThemes(page, '工作台详情')
+  await auditCreationLinks(page)
 
   await resetUi001Viewport(page)
   await loginBrowserAccount(page, services.webBase, permissionEmails.ic)

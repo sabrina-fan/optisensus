@@ -14,11 +14,18 @@ const SECRET_MARKERS = [
 ]
 
 const PRIMARY_PARAMS = {
-  prompt: { type: 'string' as const, required: true, minLength: 1, maxLength: 40 },
+  prompt: { type: 'string' as const, required: true, minLength: 1, maxLength: 4000 },
   duration: { type: 'integer' as const, required: false, min: 5, max: 30, default: 10 },
+  durationSec: { type: 'integer' as const, required: false, min: 1, max: 30 },
   ratio: { type: 'enum' as const, required: false, enum: ['720p', '480p'], default: '720p' },
   seed: { type: 'number' as const, required: false, min: 0, max: 1 },
   muted: { type: 'boolean' as const, required: false, default: false },
+  draft: { type: 'boolean' as const, required: false },
+  omniReferenceTaskType: {
+    type: 'enum' as const,
+    required: false,
+    enum: ['auto', 'reference', 'edit', 'extend'],
+  },
 }
 
 export type NarrationBase = {
@@ -68,6 +75,15 @@ export function seedBaseProfiles(simulator: Mp005Simulator, namespace: string): 
     credentialAlias: 'vendor-video',
     capabilities: ['video.generate'],
     parameters: PRIMARY_PARAMS,
+    generation: {
+      kinds: ['video'],
+      aspectRatios: ['9:16', '16:9'],
+      resolutions: ['480p', '720p', '1080p'],
+      maxCount: 1,
+      referenceRoles: ['reference', 'first_frame', 'last_frame', 'video_reference', 'audio_reference'],
+      maxReferences: 8,
+      workflows: [],
+    },
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
   })
   simulator.seedProfile(namespace, {

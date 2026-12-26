@@ -40,9 +40,9 @@ import {
   type ProxyLogEntry,
 } from './qa-cy-local-stack-types.mts'
 
-export type ResolvedOptions = LocalStackOptions & { keepWorkspaceOnClose: boolean }
+type ResolvedOptions = LocalStackOptions & { keepWorkspaceOnClose: boolean }
 
-export type LocalStackSetup = {
+type LocalStackSetup = {
   runId: string
   workspace: string
   runtimeRoot: string
@@ -60,7 +60,7 @@ type ManagedChild = { name: string; child: ChildProcess }
 type ProviderRuntime = Awaited<ReturnType<typeof createProviderServer>>
 type ProxyRuntime = Awaited<ReturnType<typeof createLocalProxy>>
 
-export type StackRuntime = {
+type StackRuntime = {
   provider: ProviderRuntime
   proxy: ProxyRuntime
   proxyLogs: ProxyLogEntry[]
@@ -69,7 +69,7 @@ export type StackRuntime = {
   children: ManagedChild[]
 }
 
-export async function prepareLocalStack(options: LocalStackOptions = {}): Promise<LocalStackSetup> {
+async function prepareLocalStack(options: LocalStackOptions = {}): Promise<LocalStackSetup> {
   const runtimeRoot = options.runtimeRoot ?? process.env.OPTISENSUS_RUNTIME_ROOT ?? runtimeRootDefault
   const runId = options.runId ?? `qacy${randomBytes(4).toString('hex')}`
   assert.match(runId, /^[a-z0-9][a-z0-9-]{2,31}$/u)
@@ -115,6 +115,8 @@ function platformApiEnv(setup: LocalStackSetup, adminPublic: string): Record<str
   return {
     ...buildPlatformApiEnv(setup.target),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
+    // 合成模型提供方与素材代理均由该测试批次在回环接口启动。
+    PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
     PLATFORM_API_TRUST_PROXY: 'true',
     PLATFORM_STORAGE_PART_SIZE_BYTES: '1048576',
     PLATFORM_STORAGE_MAX_OBJECT_BYTES: '1073741824',
@@ -138,6 +140,7 @@ function businessApiEnv(setup: LocalStackSetup, tlsProxyBase: string): Record<st
     OPTISENSUS_SERVICE_JWT_SCOPE: FULL_SERVICE_SCOPE,
     OPTISENSUS_SERVICE_JWT_MAX_TTL_SECONDS: '60',
     NODE_EXTRA_CA_CERTS: setup.certs.caPath,
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
     OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
     OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
@@ -188,7 +191,12 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
     name: 'platformWorker',
     entry: resolve(runtimeRoot, 'platform/workers/media/dist/main.js'),
     cwd: runtimeRoot,
-    env: { ...buildWorkerEnv(target), NODE_EXTRA_CA_CERTS: setup.certs.caPath },
+    env: {
+      ...buildWorkerEnv(target),
+      // 此合成批次的媒体代理只监听回环地址。
+      PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
+      NODE_EXTRA_CA_CERTS: setup.certs.caPath,
+    },
   })
   spawnService({
     children,
@@ -209,7 +217,7 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
   return children
 }
 
-export async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
+async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
   const provider = await createProviderServer()
   const proxyLogs: ProxyLogEntry[] = []
   const failState: FailState = { remaining: 0 }
@@ -233,7 +241,7 @@ function statusAcceptor(accepted: readonly string[]): (response: Response) => Pr
   }
 }
 
-export async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
+async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
   const { state, secrets } = setup
   await waitHealthy(`http://127.0.0.1:${state.ports.platformApi}/health`, statusAcceptor(['ok']), 30000)
   await waitHealthy(
@@ -274,7 +282,7 @@ async function stopChildren(children: readonly ManagedChild[]): Promise<void> {
   signalChildren(children, 'SIGKILL')
 }
 
-export async function teardownStack(setup: LocalStackSetup, runtime: StackRuntime): Promise<void> {
+async function teardownStack(setup: LocalStackSetup, runtime: StackRuntime): Promise<void> {
   await stopChildren(runtime.children)
   await runtime.proxy.close()
   await runtime.provider.close()
@@ -305,7 +313,7 @@ function createStop(setup: LocalStackSetup, runtime: StackRuntime): () => Promis
   }
 }
 
-export function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): LocalStack {
+function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): LocalStack {
   const clients = createPlatformClients({
     platformApiBase: `http://127.0.0.1:${setup.state.ports.platformApi}`,
     manifest: setup.manifest,

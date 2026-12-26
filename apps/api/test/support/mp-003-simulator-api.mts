@@ -54,7 +54,11 @@ function completeExecution(state: SimulatorState, executionId: string, output?: 
   if (isTerminalStatus(execution.status)) return viewOf(execution)
   if (state.lostGrants.has(executionId)) return viewOf(execution)
   if (output === undefined) {
-    return settleSuccess(state, execution, execution.preparedOutput ?? synthesizeOutput(execution))
+    return settleSuccess(
+      state,
+      execution,
+      execution.preparedOutput ?? synthesizeOutput(execution, state.probes.get(execution.assetVersionId)),
+    )
   }
   const preparedVersion = execution.preparedOutput?.objectVersion
   const settled =

@@ -30,8 +30,9 @@ const templateLiteral = /`(?:\\[\s\S]|[^`\\])*`/g
 const dynamicSql =
   /\b(?:select|insert\s+into|delete\s+from|truncate(?:\s+table)?|(?:create|alter|drop)\s+table|update\s+[\w".]+(?:\s+(?:as\s+)?\w+)?\s+set)\b/i
 const unsafeRaw = /\$(?:queryRawUnsafe|executeRawUnsafe)\s*\(/
+// 限定 SQL 关键字边界，避免把 input.update 等成员名与下一行标识符当成表访问。
 const sql =
-  /\b(?:insert\s+into|update|delete\s+from|join|truncate(?:\s+table)?|(?:create|alter|drop)\s+table|references|from(?=\s+"?[\w]+))\s+(?:(?:if\s+(?:not\s+)?exists|only)\s+)?(?!cascade\b|restrict\b|set\s+null\b|set\s+default\b|no\s+action\b)("[^"]+"|\w+)(?:\s*\.\s*("[^"]+"|\w+))?/gi
+  /(?<!\.)\b(?:insert\s+into|update|delete\s+from|join|truncate(?:\s+table)?|(?:create|alter|drop)\s+table|references|from(?=\s+"?[\w]+))\s+(?:(?:if\s+(?:not\s+)?exists|only)\s+)?(?!cascade\b|restrict\b|set\s+null\b|set\s+default\b|no\s+action\b)("[^"]+"|\w+)(?:\s*\.\s*("[^"]+"|\w+))?/gi
 const sqlGate =
   /\b(select|insert\s+into|update\s+[\w".]+(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|truncate|(?:create|alter|drop)\s+table)\b/i
 

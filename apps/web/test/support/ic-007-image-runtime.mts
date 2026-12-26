@@ -11,6 +11,7 @@ import { seedLProfile, type LProfileSeed } from '../../../api/test/support/mp-00
 import type { SimGenerationConfig } from '../../../api/test/support/mp-005-simulator-types.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import {
   acceptInvitation,
   createProject,
@@ -165,6 +166,15 @@ export async function setupImageCreationRuntime(): Promise<ImageCreationRuntime>
     services = await startWebServices()
     const seed = await createOwnerSeed(services.apiBase)
     seedImageProfiles(services, seed.namespace)
+    const models = new Set(PROFILE_MODELS.filter(([, , withPrompt]) => withPrompt).map(([, model]) => model))
+    for (const model of models) {
+      await configureWebModelBudget(services.apiBase, seed.owner, {
+        workspaceId: seed.workspaceId,
+        workbench: 'ic',
+        operation: 'media.generate',
+        model,
+      })
+    }
     assetsDb = await connectGeneratedClient('business', services.assetsDatabaseUrl)
     await seedImageAssets(assetsDb, seed)
     return {

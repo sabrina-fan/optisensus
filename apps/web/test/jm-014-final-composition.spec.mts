@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
 import {
@@ -55,6 +56,7 @@ test.beforeAll(async () => {
     label: 'JM-014 成片合成 Web',
     batch: 'jm014web',
   })
+  await configureSegmentReviewBudgets(services)
   clips = {
     red4: syntheticClip({ color: 'red', seconds: 4 }),
     blue4: syntheticClip({ color: 'blue', seconds: 4 }),

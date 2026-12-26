@@ -32,6 +32,7 @@ async function adoptFoundExecution(
         errorJson: null,
       },
       now,
+      runtime.lease,
     )
     if (updated === null) return (await tx.findTask(runtime.scope, task.id)) ?? task
     await markOutboxDone(tx, task.id, 'submit', null, now)
@@ -77,6 +78,7 @@ async function cancelAfterNotAccepted(runtime: TaskRuntime, task: TaskRecord, no
         terminalAt: now,
       },
       now,
+      runtime.lease,
     )
     if (claimed === null) return
     await markOutboxDone(tx, task.id, 'submit', 'CANCELLED_AUTHORITATIVE_NOT_ACCEPTED', now)
@@ -105,6 +107,7 @@ async function prepareNotAcceptedResubmit(
       task.version,
       { status: 'ready', submissionUnknown: false, errorJson: null },
       now,
+      runtime.lease,
     )
     if (updated === null) return
     claimed = true

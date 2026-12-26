@@ -108,6 +108,9 @@ test(
         templateId: template.templateId,
         templateVersion: template.version,
         annotationId,
+        modelSubmits: () =>
+          env.modelsSimulator!.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/invocations'))
+            .length,
       })
       const r2TemplateVersion = await runApplyAndConflictChecks(ctx, target, {
         editId,

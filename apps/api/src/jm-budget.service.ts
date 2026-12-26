@@ -160,25 +160,32 @@ export class JmBudgetService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'reverse_jm_budget'
-    return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const input = parseJm(parseReverseBudgetBody(body))
-      const outcome = await reverseSegmentBudget(deps, context, taskId, requestId, input)
-      this.access.audit(action, context, {
-        taskId,
-        requestId,
-        amount: input.amount,
-        replayed: outcome.replayed ?? false,
-      })
-      return {
-        status: 200,
-        body: {
-          status: 'ok',
+    return this.access.withProjectScope(
+      route,
+      action,
+      true,
+      async (context, deps) => {
+        const input = parseJm(parseReverseBudgetBody(body))
+        const outcome = await reverseSegmentBudget(deps, context, taskId, requestId, input)
+        this.access.audit(action, context, {
+          taskId,
+          requestId,
+          targetUserId: outcome.targetUserId ?? null,
+          amount: input.amount,
           replayed: outcome.replayed ?? false,
-          request: outcome.request,
-          task: taskView(outcome.task, outcome.media),
-          budget: outcome.budget,
-        },
-      }
-    })
+        })
+        return {
+          status: 200,
+          body: {
+            status: 'ok',
+            replayed: outcome.replayed ?? false,
+            request: outcome.request,
+            task: taskView(outcome.task, outcome.media),
+            budget: outcome.budget,
+          },
+        }
+      },
+      { managerOnly: true },
+    )
   }
 }

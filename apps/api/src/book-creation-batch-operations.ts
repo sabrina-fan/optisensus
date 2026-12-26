@@ -1,20 +1,16 @@
+import { batchOwned } from './book-creation-batch-lease.js'
 import type { AccessResult } from './access-policy.js'
 import type { CreationContext } from './book-creation-planner.js'
 import { preplanBatch, itemRecordOf, batchDigestOf } from './book-creation-batch-preplan.js'
-import { runBatchItems } from './book-creation-batch-runner.js'
+import { reconcileAwaiting, runBatchItems } from './book-creation-batch-runner.js'
 import { casStats, creationWorkStatus } from './book-creation-cas.js'
 import { creationScheduler, creationSchedulerStatus, estimateItemBytes } from './book-creation-scheduler.js'
 import { creationRunView } from './book-creation-support.js'
 import {
-  activeRunOf,
   batchKeyOf,
-  clearActiveRun,
+  batchRunning,
   findBatchOrThrow,
-  isBatchActive,
-  markBatchActive,
-  mutateBatch,
-  setActiveRun,
-  unmarkBatchActive,
+  isBatchLocked,
   withBatchLock,
   type BatchContext,
 } from './book-creation-batch-sync.js'
@@ -71,25 +67,6 @@ function baseOf(
   return { runtime, store, scope, bookId, batchId }
 }
 
-async function runActive(
-  base: BatchContext & { batchId: string },
-  targets?: readonly number[],
-): Promise<void> {
-  const key = batchKeyOf(base.scope, base.bookId, base.batchId)
-  markBatchActive(key)
-  const run = runBatchItems(base, targets)
-  setActiveRun(
-    key,
-    run.catch(() => undefined),
-  )
-  try {
-    await run
-  } finally {
-    unmarkBatchActive(key)
-    clearActiveRun(key)
-  }
-}
-
 function estimateFor(loaded: LoadedStudio, items: readonly BatchItemRecord[]): number {
   let total = 0
   for (const item of items) {
@@ -109,9 +86,10 @@ async function resumeStale(
   const loaded = await services.runtime.loaded(services.store, scope, services.bookId)
   const release = await creationScheduler().reserve(estimateFor(loaded, stale))
   try {
-    await runActive(
+    await runBatchItems(
       baseOf(services.runtime, services.store, scope, services.bookId, batch.id),
-      stale.map((item) => item.index),
+      batch,
+      stale,
     )
   } finally {
     release()
@@ -131,14 +109,9 @@ async function duplicateResult(
   if (existing.requestDigest !== digest) {
     throw new BookError('BOOK_CREATION_BATCH_CONFLICT', '批次编号已用于其他创作请求。')
   }
-  const key = batchKeyOf(scope, services.bookId, existing.id)
-  const running = activeRunOf(key)
-  if (running !== undefined) await running.catch(() => undefined)
-  let batch = await findBatchOrThrow(
-    baseOf(services.runtime, services.store, scope, services.bookId, existing.id),
-    existing.id,
-  )
-  if (!isBatchActive(key)) batch = await resumeStale(services, scope, batch)
+  if (batchOwned(existing)) return batchResponse(services, scope, existing)
+  const base = baseOf(services.runtime, services.store, scope, services.bookId, existing.id)
+  const batch = await resumeStale(services, scope, await reconcileAwaiting(base, existing))
   return batchResponse(services, scope, batch)
 }
 
@@ -184,7 +157,7 @@ async function createAndRun(
       bookScopeOf(scope),
       newBatchRecord({ parsed, preplan, scope, bookId }),
     )
-    await runActive(baseOf(runtime, services.store, scope, bookId, batch.id))
+    await runBatchItems(baseOf(runtime, services.store, scope, bookId, batch.id), batch)
     const final = await findBatchOrThrow(baseOf(runtime, services.store, scope, bookId, batch.id), batch.id)
     runtime.audit(scope, 'book_creation_batch', bookId, {
       batchId: final.id,
@@ -240,22 +213,6 @@ function retryableItems(batch: CreationBatchRecord): BatchItemRecord[] {
   )
 }
 
-function retryReset(item: BatchItemRecord): BatchItemRecord {
-  if (item.status !== 'failed') return { ...item }
-  return {
-    ...item,
-    status: 'pending',
-    runId: null,
-    exportId: null,
-    errorCode: null,
-    errorMessage: null,
-    stage: null,
-    enroll: null,
-    startedAt: null,
-    finishedAt: null,
-  }
-}
-
 type RetryInput = {
   runtime: BookStudioRuntime
   services: BatchServices
@@ -269,32 +226,25 @@ async function performRetry(input: RetryInput): Promise<AccessResult> {
   const { runtime, services, scope, bookId, batchId, requested } = input
   const { store } = services
   const base = baseOf(runtime, store, scope, bookId, batchId)
-  const batch = await findBatchOrThrow(base, batchId)
-  if (requested?.some((index) => !batch.items.some((item) => item.index === index))) {
+  const initial = await findBatchOrThrow(base, batchId)
+  if (requested?.some((index) => !initial.items.some((item) => item.index === index))) {
     throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
   }
-  const pool = retryableItems(batch)
-  const targets = pool.filter((item) => requested === undefined || requested.includes(item.index))
+  if (batchOwned(initial)) throw batchRunning()
+  const batch = await reconcileAwaiting(base, initial, requested)
+  const targets = retryableItems(batch).filter(
+    (item) => requested === undefined || requested.includes(item.index),
+  )
   if (targets.length === 0) return batchResponse(services, scope, batch)
   const loaded = await runtime.loaded(store, scope, bookId)
   const release = await creationScheduler().reserve(estimateFor(loaded, targets))
   try {
-    const targetSet = new Set(targets.map((item) => item.index))
-    await mutateBatch(
-      base,
-      batchId,
-      (items) => items.map((item) => (targetSet.has(item.index) ? retryReset(item) : { ...item })),
-      { retried: targets.length },
-    )
-    await runActive(
-      base,
-      targets.map((item) => item.index),
-    )
+    await runBatchItems(base, batch, targets, true)
     const final = await findBatchOrThrow(base, batchId)
     runtime.audit(scope, 'book_creation_batch_retry', bookId, {
       batchId,
       indexes: targets.map((item) => item.index),
-      retried: targets.length,
+      retried: final.summary.retried - batch.summary.retried,
     })
     return batchResponse(services, scope, final)
   } finally {
@@ -315,13 +265,10 @@ export async function creationBatchRetryOperation(
     const store = await runtime.database.store()
     const services: BatchServices = { runtime, store, bookId }
     const key = batchKeyOf(scope, bookId, batchId)
-    if (isBatchActive(key)) {
-      throw new BookError('BOOK_CREATION_BATCH_RUNNING', '批次仍在执行，请等待完成后再补交。')
+    if (isBatchLocked(key)) {
+      throw batchRunning()
     }
     return withBatchLock(key, async () => {
-      if (isBatchActive(key)) {
-        throw new BookError('BOOK_CREATION_BATCH_RUNNING', '批次仍在执行，请等待完成后再补交。')
-      }
       return performRetry({ runtime, services, scope, bookId, batchId, requested: parsed.items })
     })
   })

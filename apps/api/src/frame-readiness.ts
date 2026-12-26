@@ -1,3 +1,4 @@
+import { matchesFrameOrigin } from './media-clock.ts'
 import { screenshotDimensions } from './frame-attachments.ts'
 import type { FrameMappingContext } from './frame-context.ts'
 import type { ProbeResultV3 } from './mp-003-contract.ts'
@@ -208,9 +209,8 @@ function timebaseEqual(
 }
 
 function mappingInsideTimeline(mapping: FrameMappingContext, probe: ProbeResultV3): boolean {
-  if (mapping.frameIndex < 0 || mapping.frameStartPts < 0 || mapping.frameEndPts <= mapping.frameStartPts)
-    return false
-  if (mapping.frameStartPts < probe.firstPts) return false
+  if (mapping.frameEndPts <= mapping.frameStartPts) return false
+  if (!matchesFrameOrigin(mapping.frameIndex, mapping.frameStartPts, probe.firstPts)) return false
   return mapping.frameEndPts <= probe.firstPts + probe.durationPts
 }
 
@@ -232,6 +232,9 @@ function mappingFailure(
       },
     )
   ) {
+    return 'MAPPING_MISMATCH'
+  }
+  if (mapping.sourceFirstPts !== undefined && mapping.sourceFirstPts !== probe.firstPts) {
     return 'MAPPING_MISMATCH'
   }
   if (!mappingInsideTimeline(mapping, probe)) return 'MAPPING_MISMATCH'

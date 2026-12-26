@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
+import type { WindowsCheck } from './qa-windows-browser.mts'
 import type { PreviewWebServices } from './preview-web-services.mts'
 
 type JsonResponse = { status: number; text: string; body: Record<string, unknown> }
@@ -21,6 +22,7 @@ async function apiCall(
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(`${services.apiBase}${path}`, {
     method: options.method ?? 'GET',
+    redirect: 'error',
     headers,
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   })
@@ -93,7 +95,7 @@ async function readGrant(services: PreviewWebServices, versionId: string): Promi
   )
 }
 
-export async function verifyOriginalProtected(
+async function verifyOriginalProtected(
   services: PreviewWebServices,
   initialHolds: readonly string[],
   proxyVersionId?: string,
@@ -104,7 +106,15 @@ export async function verifyOriginalProtected(
   assert.equal(grantResponse.status, 201, grantResponse.text)
   const grant = grantResponse.body.grant as { url: string; versionId: string }
   assert.equal(grant.versionId, services.versionId)
-  const fetched = await fetch(grant.url)
+  const source = new URL(grant.url)
+  assert.ok(
+    source.hostname === '127.0.0.1' &&
+      !source.username &&
+      !source.password &&
+      source.origin === new URL(services.platform.url).origin,
+    '原片授权必须指向本次合成存储',
+  )
+  const fetched = await fetch(source, { redirect: 'error' })
   assert.equal(fetched.status, 200)
   const bytes = Buffer.from(await fetched.arrayBuffer())
   const digest = createHash('sha256').update(bytes).digest('hex')
@@ -221,19 +231,37 @@ export async function runPreviewEngineFlow(
   engine: string,
   services: PreviewWebServices,
   initialHolds: readonly string[],
+  windows?: WindowsCheck,
 ): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-  const page = await context.newPage()
-  const blocked: string[] = []
-  const localOrigins = [new URL(services.platform.url).origin, new URL(services.simulator.url).origin]
-  await blockExternal(page, new URL(services.webBase).origin, blocked, localOrigins)
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    serviceWorkers: windows ? 'block' : 'allow',
+  })
   try {
+    const page = await context.newPage()
+    const blocked: string[] = []
+    const step = windows?.step ?? (() => undefined)
+    if (windows) {
+      page.setDefaultTimeout(20000)
+      await windows.setup(page, blocked)
+    } else {
+      const localOrigins = [new URL(services.platform.url).origin, new URL(services.simulator.url).origin]
+      await blockExternal(page, new URL(services.webBase).origin, blocked, localOrigins)
+    }
+    step('打开预览')
     await openPreview(page, services)
+    if (windows) assert.equal(await page.evaluate(() => navigator.platform), 'Win32')
+    step('生成预览')
     await ensureReady(page)
+    step('核对原片')
     await verifyProtectionUi(page, services, initialHolds)
+    step('播放')
     await verifyPlayback(page)
+    step('截图')
     await screenshot(page, `${engine}-01-preview-ready-original-protection.png`)
+    step('清理预览')
     await cleanupAndVerify(page, services, initialHolds, engine)
+    step('外联检查')
     assert.deepEqual(blocked, [])
     assert.equal(await page.getByTestId('preview-error').count(), 0)
   } finally {

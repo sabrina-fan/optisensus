@@ -13,12 +13,10 @@ import type { DepthDeps, DepthAccess } from './depth-service-types.js'
 import type { DepthJobRecord, DepthInvocationRecord } from './depth-store-types.js'
 import { jobView } from './depth-views.js'
 import { planDepthSegments } from './depth/segments.js'
-import { IdentityService } from './identity.service.js'
 import { openVideoStream, type DepthVideoStream } from './depth-video-source.js'
-import { PlatformAssetsClient } from './platform-assets.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 
 export type { DepthRoute } from './depth-context.js'
 
@@ -107,12 +105,12 @@ export class DepthService {
 
   constructor(
     @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
-    @Inject(IdentityService) identity: IdentityService,
+    @Inject(PlatformGatewayService) gateway: PlatformGatewayService,
     @Inject(AssetDatabaseService) assets: AssetDatabaseService,
     @Inject(RemakeDatabaseService) remakes: RemakeDatabaseService,
     @Inject(DepthDatabaseService) depthDb: DepthDatabaseService,
   ) {
-    this.deps = { workbench, identity, assets, remakes, depthDb }
+    this.deps = { workbench, gateway, assets, remakes, depthDb }
   }
 
   async submit(route: DepthRoute, body: unknown): Promise<AccessResult> {
@@ -192,10 +190,7 @@ export class DepthService {
       if (!artifact) {
         accessFail('DEPTH_ARTIFACT_NOT_FOUND', '深度视频不存在', 404, 'artifact_not_found')
       }
-      const platform = new PlatformAssetsClient(
-        resolveApiConfig(process.env).platform,
-        this.deps.identity.serviceJwtConfig(),
-      )
+      const platform = this.deps.gateway.forAssets()
       const grant = await platform.issueReadGrant(access.caller, artifact.platformVersionId, 'transfer')
       return openVideoStream(job.id, artifact, grant, signal)
     })
@@ -224,7 +219,7 @@ async function cancelPendingJob(
   access: DepthAccess,
   job: DepthJobRecord,
 ): Promise<DepthJobRecord> {
-  const client = depthGateway(deps.identity)
+  const client = depthGateway(deps.gateway, access)
   const invocations = await cancelInvocations(client, access.caller, job.invocations, traceOf())
   const now = new Date()
   const store = await deps.depthDb.store()

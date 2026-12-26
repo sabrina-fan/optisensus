@@ -5,7 +5,7 @@ import type { StudioCaption } from './studio-types.ts'
 type MatchingBlock = { a: number; b: number; size: number }
 
 type MatchRange = { alo: number; ahi: number; blo: number; bhi: number }
-type MatchContext = { a: string; b2j: Map<string, number[]> }
+type MatchContext = { a: readonly string[]; b2j: Map<string, number[]> }
 
 function collapseBlocks(blocks: MatchingBlock[]): MatchingBlock[] {
   const sorted = [...blocks].sort((left, right) => left.a - right.a || left.b - right.b)
@@ -45,7 +45,7 @@ function longestMatch(context: MatchContext, range: MatchRange): MatchingBlock {
   return { a: bestI, b: bestJ, size: bestSize }
 }
 
-function indexPositions(b: string): Map<string, number[]> {
+function indexPositions(b: readonly string[]): Map<string, number[]> {
   const b2j = new Map<string, number[]>()
   for (let index = 0; index < b.length; index += 1) {
     const char = b[index]!
@@ -56,7 +56,7 @@ function indexPositions(b: string): Map<string, number[]> {
   return b2j
 }
 
-function matchingBlocks(a: string, b: string): MatchingBlock[] {
+function matchingBlocks(a: readonly string[], b: readonly string[]): MatchingBlock[] {
   const context: MatchContext = { a, b2j: indexPositions(b) }
   const queue: MatchRange[] = [{ alo: 0, ahi: a.length, blo: 0, bhi: b.length }]
   const blocks: MatchingBlock[] = []
@@ -77,7 +77,10 @@ function matchingBlocks(a: string, b: string): MatchingBlock[] {
   return collapseBlocks(blocks)
 }
 
-function sequenceRatio(a: string, b: string): { ratio: number; blocks: MatchingBlock[] } {
+function sequenceRatio(
+  a: readonly string[],
+  b: readonly string[],
+): { ratio: number; blocks: MatchingBlock[] } {
   if (a.length === 0 && b.length === 0) return { ratio: 1, blocks: [] }
   const blocks = matchingBlocks(a, b)
   const matched = blocks.reduce((sum, block) => sum + block.size, 0)
@@ -216,9 +219,9 @@ export function alignScript(
   timeline: TimelineLike,
   durationSeconds: number,
 ): AlignmentResult {
-  const wanted = normalizedText(script)
+  const wanted = Array.from(normalizedText(script))
   const clocks = characterClock(timeline, durationSeconds)
-  const heard = clocks.map((clock) => clock.char).join('')
+  const heard = clocks.map((clock) => clock.char)
   const { ratio, blocks } = sequenceRatio(wanted, heard)
   if (ratio < 0.64) {
     return {
@@ -227,15 +230,15 @@ export function alignScript(
       message: '配音与当前文案差异较大，不能绑定。请核对文案或重新生成配音。',
     }
   }
-  const anchors = blocks.filter((block) => block.size >= Math.max(6, wanted.length * 0.55))
-  if (anchors.length === 0 || wanted.length === 0) {
+  // 匹配块在原稿上互不重叠，每个有时钟的匹配字位贡献一个锚点。
+  const points = timingPoints(blocks, clocks)
+  if (points.length < Math.max(6, wanted.length * 0.55)) {
     return {
       ok: false,
       code: 'BOOK_ALIGNMENT_ANCHORS',
       message: '没有找到足够的配音时间锚点，请检查配音。',
     }
   }
-  const points = timingPoints(blocks, clocks)
   const frames = Math.max(1, Math.ceil(durationSeconds * STUDIO_FPS))
   const captions = buildCaptions(
     script,
@@ -257,8 +260,8 @@ export function alignScript(
       captions,
       frames,
       match: Math.round(ratio * 1000) / 1000,
-      anchors: blocks.reduce((sum, block) => sum + block.size, 0),
-      heard,
+      anchors: points.length,
+      heard: heard.join(''),
     },
   }
 }

@@ -1,0 +1,391 @@
+[
+  {
+    "behavior": "素材读授权限定工作台、项目及原版本，拒绝时不签发",
+    "kind": "added",
+    "basis": "docs/baseline/original-behavior.md:50,63,88 分别为画布复用文件、剪辑按书筛选、口播素材副本。按 docs/Optisensus.md:127,811、.scratch/delivery/issues/BASE-005.md 验收标准和 .scratch/delivery/evidence/BASE-005.md:11-15，授权范围不随去重扩大，旧版仍可读。apps/api/test/support/preview-http-scenarios.mts 的 proxyAsAssetVersion 禁止用代理替代原版本。合成命名空间依 IC、CY、JM 顺序为 ns7、ns2、ns9。local 当前 v2，旧版 v1 与另一条目的 duplicate 同摘要。只观察业务状态与签发请求。",
+    "samples": [
+      {
+        "name": "ic原版本",
+        "input": {
+          "workbench": "ic",
+          "asset": "local",
+          "version": "v1",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 201,
+          "grants": [["ns7", "v1", "preview"]]
+        }
+      },
+      {
+        "name": "ic同文件另一条目",
+        "input": {
+          "workbench": "ic",
+          "asset": "local",
+          "version": "duplicate",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "ic他台版本",
+        "input": {
+          "workbench": "ic",
+          "asset": "local",
+          "version": "foreign",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "ic无引用的其他项目",
+        "input": {
+          "workbench": "ic",
+          "asset": "private",
+          "version": "private-v",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "ic代理冒充原件",
+        "input": {
+          "workbench": "ic",
+          "asset": "local",
+          "version": "proxy",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "cy原版本",
+        "input": {
+          "workbench": "cy",
+          "asset": "local",
+          "version": "v1",
+          "purpose": "transfer"
+        },
+        "expected": {
+          "status": 201,
+          "grants": [["ns2", "v1", "transfer"]]
+        }
+      },
+      {
+        "name": "cy同文件另一条目",
+        "input": {
+          "workbench": "cy",
+          "asset": "local",
+          "version": "duplicate",
+          "purpose": "transfer"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "cy他台版本",
+        "input": {
+          "workbench": "cy",
+          "asset": "local",
+          "version": "foreign",
+          "purpose": "transfer"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "cy无引用的其他项目",
+        "input": {
+          "workbench": "cy",
+          "asset": "private",
+          "version": "private-v",
+          "purpose": "transfer"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "cy代理冒充原件",
+        "input": {
+          "workbench": "cy",
+          "asset": "local",
+          "version": "proxy",
+          "purpose": "transfer"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "jm原版本",
+        "input": {
+          "workbench": "jm",
+          "asset": "local",
+          "version": "v1",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 201,
+          "grants": [["ns9", "v1", "preview"]]
+        }
+      },
+      {
+        "name": "jm同文件另一条目",
+        "input": {
+          "workbench": "jm",
+          "asset": "local",
+          "version": "duplicate",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "jm他台版本",
+        "input": {
+          "workbench": "jm",
+          "asset": "local",
+          "version": "foreign",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "jm无引用的其他项目",
+        "input": {
+          "workbench": "jm",
+          "asset": "private",
+          "version": "private-v",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      },
+      {
+        "name": "jm代理冒充原件",
+        "input": {
+          "workbench": "jm",
+          "asset": "local",
+          "version": "proxy",
+          "purpose": "preview"
+        },
+        "expected": {
+          "status": 403,
+          "grants": []
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "代理预览按原片时基换算并提示尾部缺帧",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-002-P.md 验收标准、.scratch/delivery/evidence/SH-002-P.md:14-15。三台共用映射，独立算例为原片4秒、代理3秒，向下取整，3秒起缺帧，4秒越界。此组只验证共用映射。",
+    "samples": [
+      {
+        "name": "毫秒以下截断",
+        "input": {
+          "seconds": "1.2349"
+        },
+        "expected": {
+          "pts": 1234
+        }
+      },
+      {
+        "name": "缺帧左端",
+        "input": {
+          "seconds": "3"
+        },
+        "expected": {
+          "code": "MISSING_FRAME",
+          "gap": ["3", "4"]
+        }
+      },
+      {
+        "name": "原片右端",
+        "input": {
+          "seconds": "4"
+        },
+        "expected": {
+          "code": "OUT_OF_RANGE",
+          "gap": null
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "素材重关联拒绝越域，旧版本冲突补偿释放候选持有",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/BASE-005.md SH-002、.scratch/delivery/evidence/BASE-005.md:13 和 apps/api/test/support/assets-candidate-scenarios.mts 的 assertForeignAndMissingRejected、av_stale_expectation。三台用同一持有协议，重选原版无新持有，外域拒绝，过期比较版本返回409，撤销新持有且原引用不变。",
+    "samples": [
+      {
+        "name": "ic原版重选",
+        "input": {
+          "workbench": "ic",
+          "replace": {
+            "candidateVersionId": "v1",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "ic外域候选",
+        "input": {
+          "workbench": "ic",
+          "replace": {
+            "candidateVersionId": "foreign",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 403,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "ic旧版冲突",
+        "input": {
+          "workbench": "ic",
+          "replace": {
+            "candidateVersionId": "v2",
+            "expectedCurrentVersionId": "stale"
+          }
+        },
+        "expected": {
+          "status": 409,
+          "version": "v1",
+          "holds": [
+            ["acquire", "v2", "ref:r"],
+            ["release", "v2", "ref:r"]
+          ]
+        }
+      },
+      {
+        "name": "cy原版重选",
+        "input": {
+          "workbench": "cy",
+          "replace": {
+            "candidateVersionId": "v1",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "cy外域候选",
+        "input": {
+          "workbench": "cy",
+          "replace": {
+            "candidateVersionId": "foreign",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 403,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "cy旧版冲突",
+        "input": {
+          "workbench": "cy",
+          "replace": {
+            "candidateVersionId": "v2",
+            "expectedCurrentVersionId": "stale"
+          }
+        },
+        "expected": {
+          "status": 409,
+          "version": "v1",
+          "holds": [
+            ["acquire", "v2", "ref:r"],
+            ["release", "v2", "ref:r"]
+          ]
+        }
+      },
+      {
+        "name": "jm原版重选",
+        "input": {
+          "workbench": "jm",
+          "replace": {
+            "candidateVersionId": "v1",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "jm外域候选",
+        "input": {
+          "workbench": "jm",
+          "replace": {
+            "candidateVersionId": "foreign",
+            "expectedCurrentVersionId": "v1"
+          }
+        },
+        "expected": {
+          "status": 403,
+          "version": "v1",
+          "holds": []
+        }
+      },
+      {
+        "name": "jm旧版冲突",
+        "input": {
+          "workbench": "jm",
+          "replace": {
+            "candidateVersionId": "v2",
+            "expectedCurrentVersionId": "stale"
+          }
+        },
+        "expected": {
+          "status": 409,
+          "version": "v1",
+          "holds": [
+            ["acquire", "v2", "ref:r"],
+            ["release", "v2", "ref:r"]
+          ]
+        }
+      }
+    ]
+  }
+]

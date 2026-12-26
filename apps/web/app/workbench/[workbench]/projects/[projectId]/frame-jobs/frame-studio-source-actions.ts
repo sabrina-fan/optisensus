@@ -9,7 +9,7 @@ import {
 } from '../../../../../../lib/frame-studio-api.ts'
 import { EMPTY_ATTACHMENT_STATE } from '../../../../../../lib/frame-studio-attachments.ts'
 import type { StudioSourceKind } from '../../../../../../lib/frame-studio-job.ts'
-import { secondsToPoint } from '../../../../../../lib/frame-studio-rational.ts'
+import { displaySecondsToSourcePoint } from '../../../../../../lib/frame-studio-rational.ts'
 import { resolveProbePoint } from '../../../../../../lib/frame-studio-frame-table.ts'
 import type { StudioAttachmentActions } from './frame-studio-attachment-actions.ts'
 import { kindLabel, type SourceSelection } from './frame-studio-workspace-model.ts'
@@ -93,7 +93,7 @@ async function verifyDefaultPoint(
     deps.player.setMappingError('尚未取得视频探测结果，无法确定显示帧')
     return
   }
-  const checkPoint = secondsToPoint('0', baseProbe)
+  const checkPoint = displaySecondsToSourcePoint('0', baseProbe)
   if (!checkPoint.ok) {
     deps.player.setMappingError(checkPoint.message)
     return

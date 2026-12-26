@@ -2,6 +2,8 @@ import { accessFail, isIdentifier } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
 import type { HttpResult } from './http-result.js'
 import type { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiUploadLimits } from './upload-limits.ts'
+import { readBoundedResponse } from './platform-upload.ts'
 
 type SourceDeps = {
   readonly assetStore: AssetStore
@@ -96,7 +98,17 @@ async function sourceResponse(
   versionId: string,
 ): Promise<HttpResult> {
   const partial = upstream.status === 416
-  const bytes = partial ? Buffer.alloc(0) : Buffer.from(await upstream.arrayBuffer())
+  let bytes: Buffer
+  if (partial) {
+    await upstream.body?.cancel().catch(() => undefined)
+    bytes = Buffer.alloc(0)
+  } else {
+    const read = await readBoundedResponse(upstream, resolveApiUploadLimits().binaryBytes)
+    if (!read.ok) {
+      accessFail('FRAME_SOURCE_UPSTREAM_FAILED', '素材对象暂不可用', 502, 'upstream_failed')
+    }
+    bytes = read.bytes
+  }
   const headers = sourceHeaders(versionId)
   const contentRange = upstream.headers.get('content-range')
   if (contentRange !== null) headers['Content-Range'] = contentRange

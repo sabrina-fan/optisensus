@@ -1,0 +1,167 @@
+[
+  {
+    "behavior": "同名副本改名删除与过期写保护",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-001.md 验收标准与 .scratch/delivery/evidence/IC-001.md:13-16 版本契约。副本独立从 1 起算，旧版本改名冲突不得覆盖已保存名称。",
+    "samples": [
+      {
+        "name": "删除已改名副本后重开原件",
+        "input": { "title": "原画", "rename": "副本" },
+        "expected": {
+          "distinct": true,
+          "before": ["原画", "原画"],
+          "copy": ["副本", 2],
+          "deleted": "deleted",
+          "remaining": ["原画"],
+          "original": ["原画", 1]
+        }
+      },
+      {
+        "name": "过期改名后重开副本",
+        "input": { "title": "原画", "rename": "副本", "stale": "旧写" },
+        "expected": { "error": "CANVAS_VERSION_CONFLICT", "copy": ["副本", 2], "original": ["原画", 1] }
+      }
+    ]
+  },
+  {
+    "behavior": "v3 工程导入导出再导入保留图谱与媒体摘要",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:17,40,263 定制 0.8.5 → 公开 7db82413 IC-01-portable-vs-public.json，references/InfiniteCanvas/upstream/web/src/app/(user)/canvas/utils/canvas-export.ts:11-31。按 IC-001-B 以合成拓扑独立列明成员、方向和摘要，仅核对清单，不证明 ZIP 或媒体字节。",
+    "samples": [
+      {
+        "name": "六节点两边四媒体重开",
+        "input": {
+          "pack": {
+            "app": "infinite-canvas",
+            "version": 3,
+            "exportedAt": "2026-01-01T00:00:00Z",
+            "projects": [
+              {
+                "project": {
+                  "id": "p",
+                  "title": "场记",
+                  "createdAt": "2026-01-01T00:00:00Z",
+                  "updatedAt": "2026-01-01T00:00:00Z",
+                  "nodes": [
+                    {
+                      "type": "group",
+                      "id": "g",
+                      "title": "group",
+                      "position": { "x": 0, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": {}
+                    },
+                    {
+                      "type": "text",
+                      "id": "t",
+                      "title": "text",
+                      "position": { "x": 100, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": { "groupId": "g" }
+                    },
+                    {
+                      "type": "audio",
+                      "id": "a",
+                      "title": "audio",
+                      "position": { "x": 200, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": { "groupId": "g", "storageKey": "a" }
+                    },
+                    {
+                      "type": "image",
+                      "id": "i",
+                      "title": "image",
+                      "position": { "x": 300, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": { "storageKey": "i" }
+                    },
+                    {
+                      "type": "video",
+                      "id": "v",
+                      "title": "video",
+                      "position": { "x": 400, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": { "storageKey": "v" }
+                    },
+                    {
+                      "type": "image",
+                      "id": "f",
+                      "title": "image",
+                      "position": { "x": 500, "y": 10 },
+                      "width": 90,
+                      "height": 70,
+                      "metadata": { "storageKey": "f" }
+                    }
+                  ],
+                  "connections": [
+                    { "id": "e1", "fromNodeId": "t", "fromPortId": "out", "toNodeId": "i", "toPortId": "in" },
+                    { "id": "e2", "fromNodeId": "v", "fromPortId": "out", "toNodeId": "f", "toPortId": "in" }
+                  ],
+                  "viewport": { "x": -50, "y": 20, "k": 2 }
+                },
+                "files": [
+                  {
+                    "storageKey": "a",
+                    "path": "a.wav",
+                    "mimeType": "audio/wav",
+                    "bytes": 1,
+                    "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+                  },
+                  {
+                    "storageKey": "i",
+                    "path": "i.png",
+                    "mimeType": "image/png",
+                    "bytes": 1,
+                    "sha256": "de7d1b721a1e0632b7cf04edf5032c8ecffa9f9a08492152b926f1a5a7e765d7"
+                  },
+                  {
+                    "storageKey": "v",
+                    "path": "v.mp4",
+                    "mimeType": "video/mp4",
+                    "bytes": 1,
+                    "sha256": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"
+                  },
+                  {
+                    "storageKey": "f",
+                    "path": "f.png",
+                    "mimeType": "image/png",
+                    "bytes": 1,
+                    "sha256": "252f10c83610ebca1a059c0bae8255eba2f95be4d1d7bcfa89d7248a82d9f111"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "expected": {
+          "version": 3,
+          "title": "场记",
+          "nodes": [
+            ["g", "group", null, null],
+            ["t", "text", "g", null],
+            ["a", "audio", "g", "a"],
+            ["i", "image", null, "i"],
+            ["v", "video", null, "v"],
+            ["f", "image", null, "f"]
+          ],
+          "links": [
+            ["t", "out", "i", "in"],
+            ["v", "out", "f", "in"]
+          ],
+          "viewport": { "x": -50, "y": 20, "k": 2 },
+          "digests": [
+            ["a", "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],
+            ["i", "de7d1b721a1e0632b7cf04edf5032c8ecffa9f9a08492152b926f1a5a7e765d7"],
+            ["v", "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"],
+            ["f", "252f10c83610ebca1a059c0bae8255eba2f95be4d1d7bcfa89d7248a82d9f111"]
+          ]
+        }
+      }
+    ]
+  }
+]

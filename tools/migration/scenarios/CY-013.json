@@ -1,0 +1,168 @@
+[
+  {
+    "behavior": "浏览器导入三种文档与损坏回退",
+    "kind": "adjusted",
+    "basis": "references/CY-Studio/app/book_animation.py:19–44 read_copy 及 docs/baseline/original-behavior.md CY-013。按 .scratch/delivery/issues/CY-013.md 总要求改在浏览器端解析，保留两段顺序、中文标点、短读拒绝和坏文档粘贴恢复。",
+    "samples": [
+      {
+        "name": "docx两段",
+        "input": {
+          "file": "park.docx",
+          "paragraphs": ["公园入口，向左走。", "沿河看桥！"]
+        },
+        "expected": ["公园入口，向左走。", "沿河看桥！"]
+      },
+      {
+        "name": "txt两段",
+        "input": {
+          "file": "park.txt",
+          "text": "﻿公园入口，向左走。\n沿河看桥！"
+        },
+        "expected": ["公园入口，向左走。", "沿河看桥！"]
+      },
+      {
+        "name": "md两段",
+        "input": {
+          "file": "park.md",
+          "text": "﻿公园入口，向左走。\n沿河看桥！"
+        },
+        "expected": ["公园入口，向左走。", "沿河看桥！"]
+      },
+      {
+        "name": "损坏后粘贴",
+        "input": {
+          "file": "bad.docx",
+          "text": "broken",
+          "paste": "  正文，恢复。 "
+        },
+        "expected": {
+          "error": "docx-unreadable",
+          "recovered": ["正文，恢复。"]
+        }
+      },
+      {
+        "name": "短读",
+        "input": {
+          "file": "short.md",
+          "text": "a",
+          "size": 2
+        },
+        "expected": {
+          "error": "short-read"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "按原稿纠正同音字并接受人工修订",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md CY-013 Windows 公圆校对为公园，.scratch/delivery/issues/CY-013.md 总要求。Web 快照分别保留自动校对与人工结果。",
+    "samples": [
+      {
+        "name": "人工定稿",
+        "input": {
+          "file": "park.txt",
+          "text": "今天我们游览公园。",
+          "heard": "今天我们游览公圆",
+          "fps": 30,
+          "frames": 180,
+          "edit": "今天一起游览公园！"
+        },
+        "expected": {
+          "auto": "今天我们游览公园。",
+          "final": "今天一起游览公园！",
+          "edited": true
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "定时插图切分原片并拒绝超时",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/book_story.py:280–306 cut_list（1.3.0），docs/baseline/original-behavior.md CY-013。零基 30 fps，默认 3.24 秒取 97 帧，剩余不足 0.65 秒延至片尾，起点等于总时长拒绝。",
+    "samples": [
+      {
+        "name": "一秒插图",
+        "input": {
+          "file": "park.txt",
+          "text": "今天我们游览公园。",
+          "heard": "今天我们游览公圆",
+          "fps": 30,
+          "frames": 180,
+          "at": 1
+        },
+        "expected": [
+          ["source", 0, 30],
+          ["insertion", 30, 127],
+          ["source", 127, 180]
+        ]
+      },
+      {
+        "name": "四分之一秒偏移",
+        "input": {
+          "file": "park.txt",
+          "text": "今天我们游览公园。",
+          "heard": "今天我们游览公圆",
+          "fps": 30,
+          "frames": 180,
+          "at": 1.25
+        },
+        "expected": [
+          ["source", 0, 38],
+          ["insertion", 38, 135],
+          ["source", 135, 180]
+        ]
+      },
+      {
+        "name": "短尾合入截图",
+        "input": {
+          "file": "park.txt",
+          "text": "今天我们游览公园。",
+          "heard": "今天我们游览公圆",
+          "fps": 30,
+          "frames": 180,
+          "at": 2.5
+        },
+        "expected": [
+          ["source", 0, 75],
+          ["insertion", 75, 180]
+        ]
+      },
+      {
+        "name": "起点等于片尾",
+        "input": {
+          "file": "park.txt",
+          "text": "今天我们游览公园。",
+          "heard": "今天我们游览公圆",
+          "fps": 30,
+          "frames": 180,
+          "at": 6
+        },
+        "expected": {
+          "error": "MANUSCRIPT_INSERTION_TIME_EXCEEDED"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "按 30 帧每秒换算插图落帧",
+    "kind": "adjusted",
+    "basis": "5d8b7f49 tools/migration/cases.json CY-013，图文插入点按秒转为最近一帧。与原版回放分开统计。",
+    "samples": [
+      {
+        "name": "CY-01-WIN-decoded · 1 秒插图首帧",
+        "input": {
+          "atSeconds": 1
+        },
+        "expected": 30
+      },
+      {
+        "name": "1.25 秒插图首帧",
+        "input": {
+          "atSeconds": 1.25
+        },
+        "expected": 38
+      }
+    ]
+  }
+]

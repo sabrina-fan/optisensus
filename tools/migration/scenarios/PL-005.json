@@ -1,0 +1,179 @@
+[
+  {
+    "behavior": "配置修改导出仅保留审计白名单与请求摘要",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/MP-012.md PL-005 验收标准，.scratch/delivery/evidence/MP-012.md 验收覆盖。平台新增，按审计导出 17 字段及 apps/api/test/observability-http.test.mts 的 update_template 验收，保留操作者、版本、耗时，剔除命名空间、快照与凭据。请求 {\"version\":2} 的 SHA-256 用 shasum -a 256 独立计算。",
+    "samples": [
+      {
+        "name": "模板升级导出脱敏",
+        "input": {
+          "request": { "version": 2 },
+          "row": {
+            "id": "audit-2",
+            "traceId": "trace-demo-02",
+            "category": "audit",
+            "action": "update_template",
+            "outcome": "ok",
+            "actorId": "editor",
+            "workspaceId": "ws",
+            "workbench": "cy",
+            "projectId": "book",
+            "resourceType": "template",
+            "resourceId": "cover",
+            "resourceVersion": 2,
+            "resultSummary": {
+              "version": 2,
+              "cookie": "demo",
+              "prompt": "hidden",
+              "url": "https://example.invalid/?sig=demo"
+            },
+            "errorCode": null,
+            "durationMs": 13,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "ownerNamespace": "hidden",
+            "snapshot": { "title": "private" }
+          }
+        },
+        "expected": {
+          "id": "audit-2",
+          "traceId": "trace-demo-02",
+          "category": "audit",
+          "action": "update_template",
+          "outcome": "ok",
+          "actorId": "editor",
+          "workspaceId": "ws",
+          "workbench": "cy",
+          "projectId": "book",
+          "resourceType": "template",
+          "resourceId": "cover",
+          "resourceVersion": 2,
+          "resultSummary": { "version": 2 },
+          "errorCode": null,
+          "durationMs": 13,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "requestDigest": "732322c128ed67841ef5aa42c7cd04ffcd74a61b2d17d710cd502b713d62930d"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "任务对账审计导出保留成片元数据",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/MP-012.md 第12行及 apps/api/test/observability-http.test.mts:208-221 要求任务审计包含进度和成片类型、摘要、字节数。用 shasum -a 256 独立计算请求和合成内容 clip 的摘要。仅验导出。",
+    "samples": [
+      {
+        "name": "对账成功保留成片摘要并剔除素材",
+        "input": {
+          "request": { "taskId": "t42" },
+          "row": {
+            "id": "audit-3",
+            "traceId": "trace-task-42",
+            "category": "audit",
+            "action": "reconcile_task",
+            "outcome": "ok",
+            "actorId": "editor",
+            "workspaceId": "ws",
+            "workbench": "cy",
+            "projectId": "book",
+            "resourceType": "task",
+            "resourceId": "t42",
+            "resourceVersion": 3,
+            "resultSummary": {
+              "status": "succeeded",
+              "progress": 100,
+              "contentType": "video/mp4",
+              "byteSize": 4,
+              "sha256": "67905ad3cc2dd52b1f5f6a6d2814de0396618b29b4238b9af5207aeb69936e6d",
+              "bytes": "clip",
+              "token": "demo"
+            },
+            "errorCode": null,
+            "durationMs": 19,
+            "createdAt": "2026-12-01T00:01:00.000Z"
+          }
+        },
+        "expected": {
+          "id": "audit-3",
+          "traceId": "trace-task-42",
+          "category": "audit",
+          "action": "reconcile_task",
+          "outcome": "ok",
+          "actorId": "editor",
+          "workspaceId": "ws",
+          "workbench": "cy",
+          "projectId": "book",
+          "resourceType": "task",
+          "resourceId": "t42",
+          "resourceVersion": 3,
+          "resultSummary": {
+            "status": "succeeded",
+            "progress": 100,
+            "contentType": "video/mp4",
+            "byteSize": 4,
+            "sha256": "67905ad3cc2dd52b1f5f6a6d2814de0396618b29b4238b9af5207aeb69936e6d"
+          },
+          "errorCode": null,
+          "durationMs": 19,
+          "createdAt": "2026-12-01T00:01:00.000Z",
+          "requestDigest": "94f79ab47849e34d738c2dafcbc3a0bc2dd76adf0f4106ab92513a604e086c1d"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "异步任务日志关联请求并隔离敏感内容",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/MP-012.md PL-005 验收标准，.scratch/delivery/evidence/MP-012.md 验收覆盖。平台新增，按结构化日志脱敏与 traceId 关联要求，外部失败和成片事件共享请求标识，移除嵌套凭据与私密对话。仅忽略日志生成时间。日志可保留与审计一致的非负安全整数 byteSize。原始字节、非数值与敏感字段须过滤，见 apps/api/test/observability-log.test.mts。",
+    "samples": [
+      {
+        "name": "同一任务的失败与恢复",
+        "input": {
+          "traceId": "trace-task-42",
+          "events": [
+            {
+              "event": "external_request",
+              "fields": {
+                "taskId": "t42",
+                "durationMs": 18,
+                "errorCode": "TIMEOUT",
+                "authorization": "Bearer demo",
+                "details": { "cookie": "demo", "attempt": 1 }
+              }
+            },
+            {
+              "event": "task.completed",
+              "fields": {
+                "taskId": "t42",
+                "executionId": "e2",
+                "byteSize": 321,
+                "prompt": "private",
+                "snapshot": { "secret": "demo" }
+              }
+            }
+          ]
+        },
+        "expected": [
+          {
+            "level": "info",
+            "service": "optisensus-api",
+            "event": "external_request",
+            "traceId": "trace-task-42",
+            "taskId": "t42",
+            "durationMs": 18,
+            "errorCode": "TIMEOUT",
+            "details": { "attempt": 1 }
+          },
+          {
+            "level": "info",
+            "service": "optisensus-api",
+            "event": "task.completed",
+            "traceId": "trace-task-42",
+            "taskId": "t42",
+            "executionId": "e2",
+            "byteSize": 321
+          }
+        ]
+      }
+    ]
+  }
+]

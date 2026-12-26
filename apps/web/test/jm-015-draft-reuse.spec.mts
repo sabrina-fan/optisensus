@@ -1,4 +1,5 @@
 import { test } from '@playwright/test'
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import {
   runBudgetHistoryScenario,
   runDraftConflictScenario,
@@ -16,6 +17,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   state = await setupJm015ReuseState()
+  await configureSegmentReviewBudgets(state.services)
 })
 
 test.afterAll(async () => {

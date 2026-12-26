@@ -4,6 +4,7 @@ import {
   SOUND_LICENSE_OPTIONS,
   createExternalDraft,
   draftFromPlan,
+  effectiveActionsOf,
   formatByteSize,
   formatDb,
   formatSeconds,
@@ -86,6 +87,30 @@ test('单镜关闭切换、外部音效增改删与保存请求整理', () => {
   assert.equal(payload.externalSounds[0]?.author, '作者')
   assert.equal(payload.externalSounds[1]?.author, undefined)
   assert.equal(payload.externalSounds[1]?.license, 'UNLICENSED')
+})
+
+test('草稿撤掉外部音效后，动作与预览回到内置音效而不是继续显示已删除素材', () => {
+  const draft = draftFromPlan(plan)
+  const removed = { ...draft, externalSounds: [] }
+  const action = effectiveActionsOf(plan, removed).find((entry) => entry.id === 'act-0-1')
+  assert.ok(action)
+  assert.equal(action.builtin, true)
+  assert.equal(action.catalogId, 'builtin-tap@1')
+  assert.equal(action.source, 'builtin:synthetic-tap@1')
+  assert.equal(action.author, 'Optisensus 洁净室合成')
+  assert.equal(action.license, 'CC0-1.0')
+  assert.equal(action.asset, undefined)
+  const cue = previewCuesOf(plan, removed).find((entry) => entry.actionId === 'act-0-1')
+  assert.ok(cue)
+  assert.equal(cue.builtin, true)
+  assert.equal(cue.source, 'builtin:synthetic-tap@1')
+  assert.equal(cue.license, 'CC0-1.0')
+  assert.equal(cue.asset, undefined)
+  assert.equal(cue.durationSeconds, 0.16)
+  const kept = effectiveActionsOf(plan, draft).find((entry) => entry.id === 'act-0-1')
+  assert.equal(kept?.builtin, false)
+  assert.equal(kept?.source, '合成外部音效库')
+  assert.equal(previewCuesOf(plan, draft)[0]?.durationSeconds, 0.2)
 })
 
 test('自动、轻柔、关闭模式的预览音效位置与增益', () => {

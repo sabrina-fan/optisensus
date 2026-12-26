@@ -9,7 +9,6 @@ import { importStudioBook } from './book-studio-http-client.mts'
 import { studioPdf } from './book-studio-fixture.mts'
 import { createDraftWithAudio, freshAudioBytes } from './book-studio-creation-http-support.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
-import { prepareLoadPricing } from './qa-load-pricing.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
 
 const execute = promisify(execFile)
@@ -250,7 +249,6 @@ async function prepareCanvases(
 }
 
 export async function prepareQaLoadFixtures(env: QaLoadEnvironment): Promise<QaLoadFixtures> {
-  await prepareLoadPricing(env)
   const mediaDir = resolve(env.workspace, 'fixtures', 'media')
   await mkdir(mediaDir, { recursive: true, mode: 0o700 })
   const icScope = env.context.state.scopes.find((s) => s.identityKey === 'ic' && s.workbench === 'ic')

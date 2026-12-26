@@ -1,16 +1,13 @@
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError } from '../access-policy.js'
-import { IdentityService } from '../identity.service.js'
-import { ModelGatewayClient } from '../model-gateway.client.js'
 import { MP006_CONTRACT, platformTraceId } from '../mp-006-contract.js'
 import type { SpeechSynthesisView } from '../mp-006-synthesis-views.js'
 import type { ModelCapabilityView } from '../mp-005-views.js'
 import { currentTraceId } from '../observability-context.js'
 import type { PlatformCaller } from '../platform-assets.client.js'
 import { policyFingerprintOf } from '../policy-fingerprint.ts'
-import { resolveApiConfig } from '../platform-readiness.js'
-import { SpeechGatewayClient } from '../speech-gateway.client.js'
+import { PlatformGatewayService, type SpeechGatewayApi } from '../platform-gateway.service.js'
 import { PopostError } from './errors.ts'
 import type { PopostHttpScope } from './types.ts'
 
@@ -72,24 +69,21 @@ function voiceAllowed(profile: ModelCapabilityView, voice: string): boolean {
 
 @Injectable()
 export class PopostSpeechService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
-
-  private client(): SpeechGatewayClient {
-    return new SpeechGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
-  }
+  constructor(@Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService) {}
 
   private trace(): string {
     return platformTraceId(currentTraceId())
   }
 
   private async waitForAudio(
+    speech: Pick<SpeechGatewayApi, 'getSynthesis'>,
     caller: PlatformCaller,
     initial: SpeechSynthesisView,
   ): Promise<SpeechSynthesisView> {
     let current = initial
     for (let attempt = 0; attempt < POLL_ATTEMPTS && current.status === 'synthesizing'; attempt += 1) {
       await delay(POLL_DELAY_MS)
-      current = await this.client().getSynthesis(caller, current.synthesisId, this.trace())
+      current = await speech.getSynthesis(caller, current.synthesisId, this.trace())
     }
     if (current.status === 'synthesizing') {
       throw new PopostError('POPOST_TIMEOUT', '授权语音合成等待超时，请稍后重试')
@@ -104,12 +98,9 @@ export class PopostSpeechService {
   }
 
   private async synthesisCapability(input: SynthesizeInput, trace: string): Promise<ModelCapabilityView> {
-    const client = new ModelGatewayClient(
-      resolveApiConfig(process.env).platform,
-      this.identity.serviceJwtConfig(),
-    )
-    const profiles = await client.listCapabilities(
-      { ownerNamespace: input.caller.ownerNamespace, actorId: input.caller.actorId },
+    const profiles = await this.gateway.listCapabilities(
+      input.scope,
+      input.scope.userId,
       { purpose: 'speech.synthesize' },
       trace,
     )
@@ -156,11 +147,12 @@ export class PopostSpeechService {
   async synthesize(input: SynthesizeInput): Promise<SpeechSynthesisView> {
     let synthesis: SpeechSynthesisView
     const trace = this.trace()
+    const speech = this.gateway.forSpeech(input.scope, input.scope.userId)
     try {
       const capability = await this.synthesisCapability(input, trace)
       const policy = this.policyFingerprint(input, capability)
       const idempotencyKey = `${input.idempotencyKey}-${policy.slice(0, 32)}`
-      synthesis = await this.client().submitSynthesis(
+      synthesis = await speech.submitSynthesis(
         input.caller,
         {
           idempotencyKey,
@@ -173,7 +165,7 @@ export class PopostSpeechService {
         },
         trace,
       )
-      synthesis = await this.waitForAudio(input.caller, synthesis)
+      synthesis = await this.waitForAudio(speech, input.caller, synthesis)
     } catch (error) {
       throw mapSpeechError(error)
     }

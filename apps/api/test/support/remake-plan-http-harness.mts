@@ -4,33 +4,32 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
-import {
-  startTestPostgres,
-  type TestPostgres,
-} from '../../../../infrastructure/database/support/container.mts'
+import type { TestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import { openTestPostgresWithOverride } from '../../../../infrastructure/database/support/loopback-admin.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { resolveTools } from '../../src/render/engine-support.ts'
-import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
+import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import { assetsPath, createGroupProject, uploadNewAsset, type UploadedAsset } from './assets-http-flow.mts'
 import { createApiClient, type ApiResponse } from './identity-http-client.mts'
 import {
   adminToken,
   identityConfig,
   privatePem,
-  publicKey,
   sessionSecret,
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
 import { seedLProfiles } from './mp-005-l-fixtures.mts'
-import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
+import type { Mp005Simulator } from './mp-005-simulator.mts'
 import { seedCredential } from './mp-005-test-support.mts'
-import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
+import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
 import { createSyntheticGroup } from './projects-http-flow.mts'
 import type { RemakeScenario } from './remake-http-harness-types.mts'
-import { startLocalTlsGrantProxy, type LocalTlsGrantProxy } from './local-tls-grant-proxy.mts'
+import type { LocalTlsGrantProxy } from './local-tls-grant-proxy.mts'
 import { generateSyntheticMultiShotMp4 } from './remake-plan-media-fixtures.mts'
+import { startPlanSimulators } from './remake-plan-simulators.mts'
+import { closeResources, failWithCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -146,14 +145,6 @@ export function assertNoPlanLeaks(value: unknown, label = '响应'): void {
   }
 }
 
-function isModelPath(pathname: string): boolean {
-  return (
-    pathname.startsWith('/v1/models/') ||
-    pathname.startsWith('/v1/speech/') ||
-    pathname.startsWith('/v1/storage/assets/av_sim_')
-  )
-}
-
 function buildApiEnv(
   space: TestSpace,
   proxyUrl: string,
@@ -191,40 +182,9 @@ function buildApiEnv(
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...extraEnv,
   }
-}
-
-async function startSimulators() {
-  const simulator = await startMp003Simulator()
-  const modelSimulator = await startMp005Simulator({
-    clientId: identityConfig.clientId,
-    tenantId: identityConfig.tenantId,
-    environment: 'test',
-    keyId: identityConfig.keyId,
-    issuer: identityConfig.issuer,
-    audience: identityConfig.audience,
-    publicKey,
-    baseScope: identityConfig.scope,
-  })
-  const platform = await startAssetsPlatformStub({
-    ...identityConfig,
-    environment: 'test',
-    publicKey,
-    partSizeBytes: 4096,
-    readGrantTtlSeconds: 60,
-    readGrantScheme: 'http',
-  })
-  const proxy = await startLocalTlsGrantProxy(
-    (pathname) =>
-      pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
-        ? simulator.url
-        : isModelPath(pathname)
-          ? modelSimulator.url
-          : platform.url,
-    platform.url,
-  )
-  return { simulator, modelSimulator, platform, proxy }
 }
 
 function seedSpeech(modelSimulator: Mp005Simulator, ns: string): void {
@@ -259,15 +219,14 @@ async function closeAll(input: {
   modelSimulator: Mp005Simulator
   simulator: Mp003Simulator
 }): Promise<void> {
-  await input
-    .getState()
-    .running?.stop()
-    .catch(() => undefined)
-  await input.proxy.close().catch(() => undefined)
-  await input.container.stop().catch(() => undefined)
-  await input.platform.close().catch(() => undefined)
-  await input.modelSimulator.close().catch(() => undefined)
-  await input.simulator.close().catch(() => undefined)
+  await closeResources([
+    () => input.getState().running?.stop(),
+    () => input.proxy.close(),
+    () => input.container.stop(),
+    () => input.platform.close(),
+    () => input.modelSimulator.close(),
+    () => input.simulator.close(),
+  ])
 }
 
 function sendReq(
@@ -364,33 +323,42 @@ function buildFacade(input: {
 }
 
 export async function startRemakePlanHarness(): Promise<RemakePlanHarness> {
-  const sims = await startSimulators()
-  const overrideAdminUrl = process.env.OPTISENSUS_TEST_POSTGRES_ADMIN_URL
-  const container: Pick<TestPostgres, 'adminUrl' | 'stop'> = overrideAdminUrl
-    ? { adminUrl: overrideAdminUrl, stop: async () => undefined }
-    : await startTestPostgres()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords: createRolePasswords(),
-    batch: syntheticBatch('rmp'),
-  })
+  const sims = await startPlanSimulators()
+  let container: Pick<TestPostgres, 'adminUrl' | 'stop'> | undefined
   const state: { running: RunningProcess | undefined; base: string } = { running: undefined, base: '' }
-  const startApi = async (extraEnv: Record<string, string> = {}) => {
-    const started = await startOnFreePort({
-      args: [apiEntry],
-      cwd: root,
-      env: (port) => ({
-        ...process.env,
-        NODE_EXTRA_CA_CERTS: sims.proxy.caCertPath,
-        ...buildApiEnv(space, sims.proxy.proxyUrl, port, extraEnv),
-      }),
-      health: (port) => `http://127.0.0.1:${port}/health`,
-      label: 'IC-015-B API',
+  try {
+    container = await openTestPostgresWithOverride('OPTISENSUS_TEST_POSTGRES_ADMIN_URL')
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('rmp'),
     })
-    state.running = started.running
-    state.base = `http://127.0.0.1:${started.port}`
+    const startApi = async (extraEnv: Record<string, string> = {}) => {
+      const started = await startOnFreePort({
+        args: [apiEntry],
+        cwd: root,
+        env: (port) => ({
+          ...process.env,
+          NODE_EXTRA_CA_CERTS: sims.proxy.caCertPath,
+          ...buildApiEnv(space, sims.proxy.proxyUrl, port, extraEnv),
+        }),
+        health: (port) => `http://127.0.0.1:${port}/health`,
+        label: 'IC-015-B API',
+      })
+      state.running = started.running
+      state.base = `http://127.0.0.1:${started.port}`
+    }
+    await startApi()
+    return buildFacade({ ...sims, container, space, getState: () => state, startApi })
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => state.running?.stop(),
+      () => sims.proxy.close(),
+      () => container?.stop(),
+      () => sims.platform.close(),
+      () => sims.modelSimulator.close(),
+      () => sims.simulator.close(),
+    ])
   }
-  await startApi()
-  return buildFacade({ ...sims, container, space, getState: () => state, startApi })
 }

@@ -7,8 +7,9 @@ import {
   type AudioTrimOutputState,
   type TrimRange,
 } from './audio-trim-runtime.ts'
+import type { LabNode } from './model.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
-import { clamp, validateTrimInput, type TrimInputResult } from './timing.ts'
+import { clamp, normalizeTrimRange, validateTrimInput, type TrimInputResult } from './timing.ts'
 
 export type TrimFeedback = { state: 'ok' | 'error' | 'idle'; text: string }
 
@@ -21,10 +22,6 @@ const CANCELLED_STATUS: TrimFeedback = {
   text: '已取消裁剪：原始音频 audio-1 与 media:audio:pace 保持完整，未创建派生节点',
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
 export function useTrimSelection(duration: number) {
   const [range, setRangeState] = useState<TrimRange | null>(null)
   const [current, setCurrent] = useState(0)
@@ -32,8 +29,7 @@ export function useTrimSelection(duration: number) {
   const apply = useCallback(
     (next: TrimRange) => {
       if (duration <= 0) return
-      const start = round2(clamp(next.start, 0, Math.max(0, duration - 0.5)))
-      const end = round2(clamp(next.end, Math.min(duration, start + 0.5), duration))
+      const { start, end } = normalizeTrimRange(duration, next)
       setRangeState({ start, end })
       setCurrent((value) => clamp(value, start, end))
     },
@@ -134,44 +130,91 @@ async function performAudioTrim(
       },
     })
     if (!result.ok) return { ok: false, reason: result.reason }
-    const url = URL.createObjectURL(new Blob([trimmed.slice.wav], { type: 'audio/wav' }))
-    return {
-      ok: true,
-      output: {
-        url,
-        sampleRate: trimmed.slice.sampleRate,
-        channels: trimmed.slice.channels,
-        sampleCount: trimmed.slice.sampleCount,
-        bytes: trimmed.slice.wav.byteLength,
-        durationSeconds: trimmed.slice.durationSeconds,
-        sha256: trimmed.sha256,
-      },
-    }
+    return { ok: true, output: outputOf(trimmed) }
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) }
   }
 }
 
-export function useAudioTrimJob(onDerive: (input: DeriveInput) => DeriveResult) {
-  const [status, setStatus] = useState<TrimFeedback>(READY_STATUS)
+function outputOf({ slice, sha256 }: Awaited<ReturnType<typeof buildTrimmedWav>>): AudioTrimOutputState {
+  return {
+    url: URL.createObjectURL(new Blob([slice.wav], { type: 'audio/wav' })),
+    sampleRate: slice.sampleRate,
+    channels: slice.channels,
+    sampleCount: slice.sampleCount,
+    bytes: slice.wav.byteLength,
+    durationSeconds: slice.durationSeconds,
+    sha256,
+  }
+}
+
+async function restoreAudioTrim(raw: unknown, digest: string | undefined) {
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    !('start' in raw && 'end' in raw) ||
+    typeof raw.start !== 'number' ||
+    typeof raw.end !== 'number' ||
+    !digest
+  ) {
+    throw new Error('裁剪记录不完整')
+  }
+  const rebuilt = await buildTrimmedWav({ start: raw.start, end: raw.end })
+  if (rebuilt.sha256 !== digest) throw new Error('裁剪音频与已保存的版本不一致')
+  return rebuilt
+}
+
+function useTrimOutput(
+  node: LabNode | undefined,
+  digest: string | undefined,
+  setStatus: (feedback: TrimFeedback) => void,
+) {
   const [output, setOutput] = useState<AudioTrimOutputState | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [committed, setCommitted] = useState(false)
-  const outputUrlRef = useRef<string | null>(null)
-  const clearOutput = useCallback(() => {
-    if (outputUrlRef.current !== null) {
-      URL.revokeObjectURL(outputUrlRef.current)
-      outputUrlRef.current = null
+  useEffect(() => {
+    if (!node) {
+      setOutput(null)
+      setStatus(READY_STATUS)
+      return
     }
-    setOutput(null)
-    setCommitted(false)
-  }, [])
+    if (output && output.sha256 === digest) return
+    // 会话只保存选区与摘要，重开后须从合成原片重新切片并核对内容。
+    let current = true
+    void restoreAudioTrim(node.metadata.trim, digest).then(
+      (rebuilt) => {
+        if (!current) return
+        setOutput(outputOf(rebuilt))
+        setStatus({ state: 'ok', text: '已核对并恢复裁剪音频，原始音频保留' })
+      },
+      (error: unknown) => {
+        if (!current) return
+        setStatus({
+          state: 'error',
+          text: '恢复失败：' + (error instanceof Error ? error.message : '请检查原片'),
+        })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [node, digest, output, setStatus])
   useEffect(
     () => () => {
-      if (outputUrlRef.current !== null) URL.revokeObjectURL(outputUrlRef.current)
+      if (output) URL.revokeObjectURL(output.url)
     },
-    [],
+    [output],
   )
+  return { output, setOutput }
+}
+
+export function useAudioTrimJob(
+  node: LabNode | undefined,
+  digest: string | undefined,
+  onDerive: (input: DeriveInput) => DeriveResult,
+) {
+  const [status, setStatus] = useState<TrimFeedback>(READY_STATUS)
+  const { output, setOutput } = useTrimOutput(node, digest, setStatus)
+  const [busy, setBusy] = useState(false)
+  const committed = node !== undefined
   const confirm = useCallback(
     async (range: TrimRange) => {
       setBusy(true)
@@ -182,10 +225,7 @@ export function useAudioTrimJob(onDerive: (input: DeriveInput) => DeriveResult) 
         setBusy(false)
         return
       }
-      if (outputUrlRef.current !== null) URL.revokeObjectURL(outputUrlRef.current)
-      outputUrlRef.current = result.output.url
       setOutput(result.output)
-      setCommitted(true)
       setStatus({
         state: 'ok',
         text: `已生成裁剪音频 audio-trim-1：${result.output.sampleCount} 采样；原始音频 audio-1 与 media:audio:pace 保留`,
@@ -194,15 +234,17 @@ export function useAudioTrimJob(onDerive: (input: DeriveInput) => DeriveResult) 
     },
     [onDerive],
   )
-  const cancel = useCallback(
-    (afterReset: () => void) => {
-      clearOutput()
-      setStatus(CANCELLED_STATUS)
-      afterReset()
-    },
-    [clearOutput],
-  )
-  return { status, setStatus, output, busy, committed, confirm, cancel, clearOutput }
+  const cancel = () => {
+    setStatus(
+      committed
+        ? {
+            state: 'ok',
+            text: '已重置选区：原始音频 audio-1 与 media:audio:pace 保留，已创建的裁剪节点保持在图中',
+          }
+        : CANCELLED_STATUS,
+    )
+  }
+  return { status, setStatus, output, busy, committed, confirm, cancel }
 }
 
 type SelectionController = ReturnType<typeof useTrimSelection>
@@ -217,7 +259,6 @@ export function useAudioTrimActions(
 ) {
   const handleRangeChange = (next: TrimRange): void => {
     playback.pause()
-    job.clearOutput()
     selection.apply(next)
     job.setStatus(READY_STATUS)
   }
@@ -228,7 +269,6 @@ export function useAudioTrimActions(
       job.setStatus({ state: 'error', text: `拒绝裁剪范围：${result.reason}，选区保持不变` })
       return
     }
-    job.clearOutput()
     job.setStatus(READY_STATUS)
   }
   const handleSeek = (time: number): void => {
@@ -261,7 +301,8 @@ export function useAudioTrimActions(
   }
   const handleCancel = (): void => {
     playback.pause()
-    job.cancel(selection.reset)
+    selection.reset()
+    job.cancel()
   }
   return { handleRangeChange, handleTimeInput, handleSeek, handlePlay, handleConfirm, handleCancel }
 }

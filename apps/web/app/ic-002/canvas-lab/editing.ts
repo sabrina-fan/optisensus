@@ -1,13 +1,6 @@
 import { mediaKindForMime } from './clipboard.ts'
 import { getNodeBounds } from './geometry.ts'
-import {
-  expandDragIds,
-  findContainingGroupId,
-  findGroupDropTarget,
-  snapNodesIntoGroup,
-  withGroupId,
-  withoutGroupId,
-} from './grouping.ts'
+import { expandDragIds, settleMovedNodes, withoutGroupId } from './grouping.ts'
 import { allocateNodeId, nextNodeId } from './ids.ts'
 import {
   cloneJsonObject,
@@ -140,19 +133,7 @@ export function applyNodeMove(
 
 export function finishNodeMove(input: FinishNodeMoveInput): CanvasLabNode[] {
   const moved = applyNodeMove(input.nodes, input.initial, input.offset)
-  const dropGroup = findGroupDropTarget(input.movedIds, moved)
-  const snapped = dropGroup === null ? moved : snapNodesIntoGroup(moved, input.movedIds, dropGroup)
-  return snapped.map((node) => {
-    if (!input.movedIds.has(node.id) || node.type === 'group') {
-      return node
-    }
-    const containing = findContainingGroupId(node, snapped)
-    const currentGroup = metadataString(node, 'groupId')
-    if (containing === undefined) {
-      return currentGroup === undefined ? node : withoutGroupId(node)
-    }
-    return containing === currentGroup ? node : withGroupId(node, containing)
-  })
+  return settleMovedNodes(moved, input.movedIds)
 }
 
 export function deleteNodes(document: CanvasLabDocument, ids: ReadonlySet<string>): DeleteNodesResult {

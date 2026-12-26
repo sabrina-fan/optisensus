@@ -78,3 +78,46 @@ export async function listReservations(
   })
   return rows.map(toReservation)
 }
+
+export function canReserve(account: BudgetAccountRecord, estimate: number): boolean {
+  return (
+    account.reservedAmount + estimate + account.settledAmount - account.reversedAmount <= account.limitAmount
+  )
+}
+
+export async function requirePayableRule(
+  client: BusinessModels,
+  scope: TaskScope,
+  userId: string,
+  request: { readonly taskKind: string; readonly operation: string },
+): Promise<void> {
+  const { workspaceId, ownerNamespace, workbench } = scope
+  const key = { workspaceId, ownerNamespace, workbench }
+  const rules = await client.pricingRule.findMany({
+    where: { ...key, ...request, active: true },
+    select: { id: true, model: true },
+  })
+  if (!rules.length) throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
+  const [termRows, accountRows] = await Promise.all([
+    client.pricingRuleTerm.findMany({ where: { ruleId: { in: rules.map((r) => String(r.id)) } } }),
+    client.budgetAccount.findMany({
+      where: { ...key, userId, model: { in: rules.map((r) => String(r.model)) } },
+    }),
+  ])
+  const terms = termRows.map(toPricingRuleTerm)
+  const accounts = accountRows.map(toAccount)
+  let insufficient = false
+  for (const rule of rules) {
+    const prices = terms.filter((t) => t.ruleId === rule.id)
+    if (!prices.length) continue
+    const balances = accounts.filter((a) => a.model === rule.model)
+    if (!prices.every((term) => balances.some((a) => a.unit === term.unit))) continue
+    if (
+      prices.every((term) => balances.some((a) => a.unit === term.unit && canReserve(a, term.estimateAmount)))
+    )
+      return
+    insufficient = true
+  }
+  if (insufficient) throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
+  throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+}

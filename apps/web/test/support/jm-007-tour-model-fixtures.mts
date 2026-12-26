@@ -63,6 +63,7 @@ export function segment(overrides: Partial<TourSegmentSummary> = {}): TourSegmen
     camera: 'follow',
     outfit_mode: 'base',
     outfit_custom: '',
+    notes: '',
     ending_pose: 'auto',
     action: '边走边介绍',
     sound: '环境声',

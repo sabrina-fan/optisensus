@@ -91,43 +91,50 @@ function buildSeedRequest(input: SeedFrameJobInput): Record<string, unknown> {
 }
 
 export async function seedCompletedFrameJob(assetsUrl: string, input: SeedFrameJobInput): Promise<string> {
-  const { connectTaskDatabase, parseFrameJobInput, frameIntentDigest } = await loadBuiltTaskHelpers()
-  const store = await connectTaskDatabase(assetsUrl)
+  const previousMode = process.env.OPTISENSUS_BUDGET_UNCONFIGURED_MODE
+  process.env.OPTISENSUS_BUDGET_UNCONFIGURED_MODE = 'allow'
   try {
-    const now = new Date()
-    const parsed = parseFrameJobInput(buildSeedRequest(input))
-    const taskId = `tsk_seed_${randomUUID()}`
-    await store.createOrGet({
-      taskId,
-      scope: {
-        workspaceId: input.workspaceId,
-        ownerNamespace: input.ownerNamespace,
-        projectId: input.projectId,
-        workbench: 'cy',
-      },
-      userId: input.userId,
-      intentKey: parsed.intentKey,
-      request: parsed.request,
-      digest: frameIntentDigest(parsed.request),
-      traceId: `trace-${input.intentPrefix}`,
-      now,
-    })
-    await store.transaction((tx) =>
-      tx.updateTask(
+    const { connectTaskDatabase, parseFrameJobInput, frameIntentDigest } = await loadBuiltTaskHelpers()
+    const store = await connectTaskDatabase(assetsUrl)
+    try {
+      const now = new Date()
+      const parsed = parseFrameJobInput(buildSeedRequest(input))
+      const taskId = `tsk_seed_${randomUUID()}`
+      await store.createOrGet({
         taskId,
-        {
-          status: 'succeeded',
-          progress: 100,
-          executionId: `exe_${randomUUID()}`,
-          executionStatus: 'succeeded',
-          outputJson: buildSeedOutput(input.fileName, `out-${input.intentPrefix}-1`),
-          terminalAt: now,
+        scope: {
+          workspaceId: input.workspaceId,
+          ownerNamespace: input.ownerNamespace,
+          projectId: input.projectId,
+          workbench: 'cy',
         },
+        userId: input.userId,
+        intentKey: parsed.intentKey,
+        request: parsed.request,
+        digest: frameIntentDigest(parsed.request),
+        traceId: `trace-${input.intentPrefix}`,
         now,
-      ),
-    )
-    return taskId
+      })
+      await store.transaction((tx) =>
+        tx.updateTask(
+          taskId,
+          {
+            status: 'succeeded',
+            progress: 100,
+            executionId: `exe_${randomUUID()}`,
+            executionStatus: 'succeeded',
+            outputJson: buildSeedOutput(input.fileName, `out-${input.intentPrefix}-1`),
+            terminalAt: now,
+          },
+          now,
+        ),
+      )
+      return taskId
+    } finally {
+      await store.disconnect()
+    }
   } finally {
-    await store.disconnect()
+    if (previousMode === undefined) delete process.env.OPTISENSUS_BUDGET_UNCONFIGURED_MODE
+    else process.env.OPTISENSUS_BUDGET_UNCONFIGURED_MODE = previousMode
   }
 }

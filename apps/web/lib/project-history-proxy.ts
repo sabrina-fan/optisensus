@@ -1,11 +1,16 @@
 import { createHash } from 'node:crypto'
 import { resolveBusinessApiBase } from './api-base.ts'
 import { jsonError } from './identity-proxy.ts'
+import {
+  cancelBody,
+  readBoundedResponseText,
+  readBoundedStream,
+  requestSignalWithTimeout,
+} from './proxy-body.ts'
+import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/workbench/'
 const MAX_SEGMENT_LENGTH = 256
-const MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024 + 64 * 1024
-const MAX_ERROR_BYTES = 256 * 1024
 const DOWNLOAD_TIMEOUT_MS = 120_000
 const SAFE_RESPONSE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -94,7 +99,8 @@ function validDisposition(raw: string | null): string | undefined {
 function lengthOf(raw: string | null): number | undefined {
   if (!raw || !/^\d{1,12}$/u.test(raw)) return undefined
   const length = Number(raw)
-  if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_DOWNLOAD_BYTES) return undefined
+  if (!Number.isSafeInteger(length) || length <= 0 || length > resolveWebUploadLimits().downloadBytes)
+    return undefined
   return length
 }
 
@@ -118,38 +124,6 @@ function accessMetaOf(headers: Headers): AccessMeta | undefined {
   return { contentDisposition, length, sha256, expiresAt }
 }
 
-async function readLimited(
-  body: ReadableStream<Uint8Array> | null,
-  limit: number,
-): Promise<Uint8Array | undefined> {
-  if (body === null) return undefined
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > limit) {
-        await reader.cancel().catch(() => undefined)
-        return undefined
-      }
-      chunks.push(value)
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined)
-    return undefined
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return bytes
-}
-
 function invalidUpstream(): Response {
   return jsonError(502, 'WORKBENCH_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
 }
@@ -159,8 +133,8 @@ function unavailable(): Response {
 }
 
 async function errorResponseOf(upstream: Response): Promise<Response> {
-  const text = await upstream.text().catch(() => undefined)
-  if (text === undefined || text.length > MAX_ERROR_BYTES) return invalidUpstream()
+  const text = await readBoundedResponseText(upstream, resolveWebUploadLimits().errorBytes)
+  if (text === undefined) return invalidUpstream()
   try {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -179,8 +153,10 @@ async function errorResponseOf(upstream: Response): Promise<Response> {
 }
 
 async function binaryResponseOf(upstream: Response, meta: AccessMeta): Promise<Response> {
-  const bytes = await readLimited(upstream.body, MAX_DOWNLOAD_BYTES)
-  if (bytes === undefined || bytes.byteLength !== meta.length) return invalidUpstream()
+  const result = await readBoundedStream(upstream.body, resolveWebUploadLimits().downloadBytes)
+  if (!result.ok) return invalidUpstream()
+  const { bytes } = result
+  if (bytes.byteLength !== meta.length) return invalidUpstream()
   const digest = createHash('sha256').update(bytes).digest('hex')
   if (digest !== meta.sha256) return invalidUpstream()
   const payload = new ArrayBuffer(bytes.byteLength)
@@ -223,19 +199,19 @@ export async function proxyProjectHistoryAccess(request: Request): Promise<Respo
       headers: upstreamHeadersOf(request),
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+      signal: requestSignalWithTimeout(request, DOWNLOAD_TIMEOUT_MS),
     })
   } catch {
     return unavailable()
   }
   if (upstream.status >= 500) {
-    await upstream.body?.cancel().catch(() => undefined)
+    await cancelBody(upstream)
     return unavailable()
   }
   if (upstream.status !== 200) return errorResponseOf(upstream)
   const meta = accessMetaOf(upstream.headers)
   if (!meta) {
-    await upstream.body?.cancel().catch(() => undefined)
+    await cancelBody(upstream)
     return invalidUpstream()
   }
   return binaryResponseOf(upstream, meta)

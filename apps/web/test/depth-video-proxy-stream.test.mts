@@ -94,6 +94,7 @@ function assertVideoHeaders(response: Response, length: number): void {
   assert.equal(response.headers.get('content-type'), 'video/x-msvideo')
   assert.equal(response.headers.get('content-disposition'), 'attachment; filename="depth-job-1.avi"')
   assert.equal(response.headers.get('content-length'), String(length))
+  assert.equal(response.headers.get('x-depth-bytes'), String(length))
   assert.equal(response.headers.get('x-depth-frames'), '2')
   assert.equal(response.headers.get('x-depth-interval-ms'), '100')
   assert.equal(response.headers.get('x-depth-sha256'), SHA)
@@ -129,7 +130,7 @@ test('深度视频 BFF 在收到上游首块后即返回响应并流式透传完
   await withServer(
     (request, response) => {
       seen = seenOf(request)
-      response.writeHead(200, videoHeaders(video.length))
+      response.writeHead(200, videoHeaders(video.length, { 'X-Depth-Bytes': '999' }))
       response.write(video.subarray(0, 8))
       void released.then(() => {
         response.end(video.subarray(8))
@@ -199,6 +200,9 @@ test('深度视频 BFF 拒绝缺少必填响应头或时基不完整的上游响
     ['缺少帧数', { 'X-Depth-Frames': undefined }],
     ['摘要非法', { 'X-Depth-Sha256': 'zz' }],
     ['时基仅一半', { 'X-Depth-Timebase-Denominator': undefined }],
+    ['不接受近似类型', { 'Content-Type': 'video/x-msvideo-extra' }],
+    ['超限', { 'Content-Length': '999999999' }],
+    ['片段冒充整片', { 'Content-Range': 'bytes 0-11/24' }],
     ['类型不符', { 'Content-Type': 'text/plain' }],
   ]
   for (const [label, overrides] of cases) {
@@ -247,6 +251,24 @@ test('深度视频 BFF 上游中途断流时向消费者传播错误并结束响
         }
       }
       assert.equal(failed, true)
+    },
+  )
+})
+
+test('IC-016 完整下载不把上游 206 片段当成可校验的整片', async () => {
+  const fragment = Buffer.from('RIFF')
+  await withServer(
+    (_request, response) => {
+      response.writeHead(206, videoHeaders(fragment.length))
+      response.end(fragment)
+    },
+    async () => {
+      const response = await proxyDepthVideoToBusinessApi(jsonRequest(PATH))
+      assert.equal(response.status, 502)
+      assert.equal(response.headers.get('x-depth-bytes'), null)
+      const payload: unknown = await response.json()
+      assert.ok(payload && typeof payload === 'object' && 'code' in payload)
+      assert.equal(payload.code, 'DEPTH_VIDEO_RESPONSE_INVALID')
     },
   )
 })

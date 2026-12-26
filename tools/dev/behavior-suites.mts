@@ -40,7 +40,7 @@ export const behaviorSuites: Record<string, string[]> = {
   'JM-005': ['api/jm-005-pace-domain', 'api/jm-005-segmentation-domain'],
   'JM-006': ['api/jm-006-prompts-domain'],
   'JM-007': ['api/jm-007-tour-domain'],
-  'JM-008': ['api/jm-008-reference-domain'],
+  'JM-008': ['api/jm-008-reference-domain', 'api/jm-008-reference-crop'],
   'JM-009': ['api/jm-009-budget-domain'],
   'JM-010': ['web/jm-010-generation-model'],
   'JM-011': ['api/jm-011-recovery-http'],

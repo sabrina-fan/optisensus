@@ -1,5 +1,9 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { resolveRenderWorkerConfig } from '../../src/render/worker-config.ts'
+import { startRenderWorkerServer } from '../../src/render/worker-server.ts'
 
 const SANDBOX_ENV_KEYS = [
   'OPTISENSUS_RENDER_SANDBOX_DRIVER',
@@ -11,6 +15,8 @@ const SANDBOX_ENV_KEYS = [
   'OPTISENSUS_RENDER_SANDBOX_FFPROBE',
   'OPTISENSUS_RENDER_SANDBOX_UID',
   'OPTISENSUS_RENDER_SANDBOX_GID',
+  'OPTISENSUS_RENDER_WORK_ROOT',
+  'OPTISENSUS_RENDER_WORKER_SOCKET',
 ] as const
 
 export function cleanRuntimeEnv(overrides: Record<string, string | undefined> = {}): {
@@ -27,6 +33,8 @@ export function cleanRuntimeEnv(overrides: Record<string, string | undefined> = 
     OPTISENSUS_RENDER_SANDBOX_FFPROBE: undefined,
     OPTISENSUS_RENDER_SANDBOX_UID: undefined,
     OPTISENSUS_RENDER_SANDBOX_GID: undefined,
+    OPTISENSUS_RENDER_WORK_ROOT: undefined,
+    OPTISENSUS_RENDER_WORKER_SOCKET: undefined,
     ...overrides,
   }
   return env as { NODE_ENV: string | undefined } & Record<string, string | undefined>
@@ -95,18 +103,39 @@ export function tokenAfter(tokens: readonly string[], flag: string): string | un
   return index === -1 ? undefined : tokens[index + 1]
 }
 
-export async function withDockerRuntime(script: string, fn: () => Promise<void> | void): Promise<void> {
-  await withRuntimeEnv(
-    cleanRuntimeEnv({
-      NODE_ENV: 'production',
-      OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
-      OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
-      OPTISENSUS_RENDER_SANDBOX_DOCKER_CONTEXT: 'colima-optisensus',
-      OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN: script,
-      OPTISENSUS_RENDER_SANDBOX_CHROMIUM_PATH: '/opt/test/chromium',
-      AWS_SECRET_ACCESS_KEY: 'host-aws-secret',
-      OPTISENSUS_SESSION_SECRET: 'host-session-secret',
-    }),
-    fn,
-  )
+export type DockerRuntimeOptions = {
+  workerEnv?: Record<string, string | undefined>
+  workRoot?: string
+}
+
+export async function withDockerRuntime(
+  script: string,
+  fn: () => Promise<void> | void,
+  options: DockerRuntimeOptions = {},
+): Promise<void> {
+  const ownsWorkRoot = options.workRoot === undefined
+  const workRoot = options.workRoot ?? (await mkdtemp(join(tmpdir(), 'optisensus-rw-')))
+  const socketPath = join(workRoot, 'worker.sock')
+  const base = {
+    NODE_ENV: 'production',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
+    OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
+    OPTISENSUS_RENDER_SANDBOX_DOCKER_CONTEXT: 'colima-optisensus',
+    OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN: script,
+    OPTISENSUS_RENDER_SANDBOX_CHROMIUM_PATH: '/opt/test/chromium',
+    OPTISENSUS_RENDER_WORK_ROOT: workRoot,
+    OPTISENSUS_RENDER_WORKER_SOCKET: socketPath,
+    AWS_SECRET_ACCESS_KEY: 'host-aws-secret',
+    OPTISENSUS_SESSION_SECRET: 'host-session-secret',
+  }
+  const workerEnv: Record<string, string | undefined> = { ...base, ...options.workerEnv }
+  const server = await startRenderWorkerServer(resolveRenderWorkerConfig(workerEnv))
+  try {
+    await withRuntimeEnv(cleanRuntimeEnv({ ...base, ...options.workerEnv }), fn)
+  } finally {
+    await server.close({ graceMs: 1_000 }).catch(() => undefined)
+    if (ownsWorkRoot) {
+      await rm(workRoot, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+    }
+  }
 }

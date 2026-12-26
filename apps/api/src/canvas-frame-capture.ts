@@ -5,7 +5,6 @@ import type { AssetStore } from './asset-store.js'
 import {
   CanvasError,
   captureVideoFrame,
-  frameIndexAt,
   type CanvasDocument,
   type CanvasFrameCaptureInput,
   type CanvasMediaSummary,
@@ -118,15 +117,6 @@ function placeholderCapture(context: CaptureContext): ReturnType<typeof captureV
     }
     throw error
   }
-}
-
-function actualFrameValid(
-  actual: { readonly pts: number; readonly timeBaseNumerator: number; readonly timeBaseDenominator: number },
-  expectedFrame: number,
-  context: CaptureContext,
-): boolean {
-  const seconds = (actual.pts * actual.timeBaseNumerator) / actual.timeBaseDenominator
-  return frameIndexAt(seconds, context.fps, context.durationSeconds) === expectedFrame
 }
 
 function frameMetadata(
@@ -302,12 +292,6 @@ async function persistFrameCapture(
   prep: CapturePreparation,
   job: FrameJob,
 ): Promise<SavedCanvas> {
-  if (
-    prep.selected.selection.strategy === 'timestamp' &&
-    !actualFrameValid(job.output.actual, prep.frameIndex, prep.context)
-  ) {
-    return frameFailure('无法定位当前帧：平台返回时间点不在目标帧内', 'frame_actual_mismatch')
-  }
   const finalCapture = captureVideoFrame(
     prep.canvas.document,
     captureInputOf(prep.context, {
@@ -318,6 +302,8 @@ async function persistFrameCapture(
       sha256: job.output.sha256,
     }),
   )
+  const authoritativeIndex = job.output.frameInterval?.index ?? prep.frameIndex
+  finalCapture.node.metadata.frameIndex = authoritativeIndex
   frameMetadata(finalCapture.node, {
     width: prep.probed.geometry.width,
     height: prep.probed.geometry.height,
@@ -352,7 +338,7 @@ function frameResponse(prep: CapturePreparation, job: FrameJob, saved: SavedCanv
         edgeId: prep.ids.edgeId,
         title: prep.ids.title,
         position: prep.request.frame,
-        frameIndex: prep.frameIndex,
+        frameIndex: job.output.frameInterval?.index ?? prep.frameIndex,
         timeSeconds: prep.timeSeconds,
         fps: prep.context.fps,
         durationSeconds: prep.context.durationSeconds,
@@ -378,6 +364,7 @@ export async function captureCanvasFrame(input: CaptureInput): Promise<AccessRes
     sourceSize: { width: prep.probed.geometry.width, height: prep.probed.geometry.height },
     fileName: `${prep.ids.nodeId}.png`,
     waitMs: prep.runtime.config.waitMs,
+    probe: prep.probed.probe,
   })
   const saved = await persistFrameCapture(input, prep, job)
   return frameResponse(prep, job, saved)

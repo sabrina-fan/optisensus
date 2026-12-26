@@ -7,9 +7,15 @@ import {
   type BudgetPricingRule,
 } from './budget-estimate.ts'
 import { budgetDetailView, ledgerTotalsOf, type JmBudgetDetailView } from './budget-views.ts'
+import type { ReserveBudgetBodyInput } from './budget-policy.ts'
 import { JmError } from './errors.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
-import { JM_MODEL_PURPOSE, type JmBudgetRequestRecord, type JmTaskRecord } from './types.ts'
+import {
+  JM_MODEL_PURPOSE,
+  type JmBudgetRequestMetadata,
+  type JmBudgetRequestRecord,
+  type JmTaskRecord,
+} from './types.ts'
 
 export function mapTaskBudgetError(error: unknown): never {
   if (!(error instanceof TaskError)) throw error
@@ -134,15 +140,6 @@ export async function loadBudgetDetail(
   return budgetDetailView(estimate, task.budgetRequests, ledgerEntries)
 }
 
-export function replaceRequest(
-  requests: readonly JmBudgetRequestRecord[],
-  next: JmBudgetRequestRecord,
-): JmBudgetRequestRecord[] {
-  const index = requests.findIndex((item) => item.idempotencyKey === next.idempotencyKey)
-  if (index < 0) return [...requests, next]
-  return requests.map((item, position) => (position === index ? next : item))
-}
-
 export function requireRequest(task: JmTaskRecord, requestId: string): JmBudgetRequestRecord {
   const found = task.budgetRequests.find((entry) => entry.idempotencyKey === requestId)
   if (!found) throw new JmError('JM_BUDGET_REQUEST_NOT_FOUND', '未找到对应的预算预留记录')
@@ -155,4 +152,43 @@ export async function loadTaskWithMedia(
   task: JmTaskRecord,
 ) {
   return { task, media: await deps.store.taskMediaFor(task.id, context.scope) }
+}
+
+export type BuildRequestInput = {
+  task: JmTaskRecord
+  body: ReserveBudgetBodyInput
+  digest: string
+  ledgerTaskKey: string
+  durationSec: number
+  modelId: string
+  modelConfigVersion: number
+  profile: { resolution: '480p' | '720p' | '1080p'; aspectRatio: '9:16'; mode: 'standard' | 'draft' }
+  rule: { id: string; version: number; ratePerSecond: number }
+  signature: string
+  reservation: { id: string }
+  nowIso: string
+}
+
+export function buildRequestMetadata(input: BuildRequestInput): JmBudgetRequestMetadata {
+  return {
+    idempotencyKey: input.body.idempotencyKey,
+    requestDigest: input.digest,
+    ledgerTaskKey: input.ledgerTaskKey,
+    reservationId: input.reservation.id,
+    segmentIndex: input.body.segmentIndex,
+    durationSec: input.durationSec,
+    resolution: input.profile.resolution,
+    aspectRatio: input.profile.aspectRatio,
+    mode: input.profile.mode,
+    quoteSignature: input.signature,
+    pricingRuleId: input.rule.id,
+    pricingRuleVersion: input.rule.version,
+    ratePerSecond: input.rule.ratePerSecond,
+    modelProfileKey: input.task.modelProfileKey ?? '',
+    modelConfigVersion: input.modelConfigVersion,
+    modelId: input.modelId,
+    unit: JM_BUDGET_UNIT,
+    providerRequestId: null,
+    createdAt: input.nowIso,
+  }
 }

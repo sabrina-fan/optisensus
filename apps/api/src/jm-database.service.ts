@@ -10,12 +10,12 @@ export class JmDatabaseService implements OnModuleDestroy {
   constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
 
   async store(): Promise<JmStore> {
-    const { jmUrl } = this.identity.accessDatabaseUrls()
+    const { jmUrl, assetsUrl } = this.identity.accessDatabaseUrls()
     if (!jmUrl) {
       accessFail('JM_NOT_CONFIGURED', '即梦素材库未配置数据库连接', 503, 'jm_not_configured')
     }
     if (!this.storePromise) {
-      this.storePromise = connectJmStore(jmUrl).catch((error: unknown) => {
+      this.storePromise = connectJmStore(jmUrl, assetsUrl).catch((error: unknown) => {
         this.storePromise = undefined
         throw error
       })

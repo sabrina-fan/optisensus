@@ -88,7 +88,7 @@ export function useStudioPlayerState() {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const observationWaitersRef = useRef<PreviewWaiters[]>([])
   const lastObservationRef = useRef<FrameObservation | null>(null)
-  const observationCounterRef = useRef(0)
+  const firstMediaTimeRef = useRef<number | null>(null)
   const locateTokenRef = useRef(0)
   return {
     pointInput,
@@ -112,7 +112,7 @@ export function useStudioPlayerState() {
     videoRef,
     observationWaitersRef,
     lastObservationRef,
-    observationCounterRef,
+    firstMediaTimeRef,
     locateTokenRef,
   }
 }

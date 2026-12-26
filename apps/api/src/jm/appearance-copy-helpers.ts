@@ -130,7 +130,13 @@ export function copySegmentsOf(
     const outfit = outfitByPosition.get(position)
     return outfit === undefined ? clone : withOutfit(clone, outfit.outfitMode, outfit.outfitCustom)
   })
-  return refreshSegmentPrompts({ ...style, segments: cleaned as JmSegment[] })
+  return refreshSegmentPrompts({
+    kind: task.kind,
+    script: task.script,
+    tourSettings: task.tourSettings,
+    ...style,
+    segments: cleaned as JmSegment[],
+  })
 }
 
 async function canCopyReference(

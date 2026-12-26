@@ -6,6 +6,12 @@ import type {
   PlatformUpload,
 } from '../platform-assets.client.js'
 import { PLATFORM_CONTENT_TYPE_NOT_ALLOWED } from '../platform-upstream-failures.js'
+import {
+  discardResponseBody,
+  partRange,
+  readBoundedResponseBytes,
+  uploadGrantUrl,
+} from '../platform-upload.js'
 import { sha256Hex } from './canonical.js'
 import { PersonalAssetError } from './errors.js'
 import type {
@@ -45,17 +51,20 @@ function mappedError(error: unknown): PersonalAssetError {
 
 function uploadShapeValid(upload: PlatformUpload): boolean {
   const grant = upload.uploadGrant
-  if (!grant || grant.method !== 'PUT' || grant.url.length === 0) return false
+  if (!grant || grant.method !== 'PUT' || uploadGrantUrl(grant.url, 1) === undefined) {
+    return false
+  }
   if (!Number.isSafeInteger(upload.partSizeBytes) || upload.partSizeBytes < 1) return false
   if (!Number.isSafeInteger(upload.partCount) || upload.partCount < 1) return false
   return Math.ceil(upload.byteSize / upload.partSizeBytes) === upload.partCount
 }
 
 async function putPart(url: string, partNumber: number, bytes: Buffer, contentType: string): Promise<void> {
-  const separator = url.includes('?') ? '&' : '?'
+  const target = uploadGrantUrl(url, partNumber)
+  if (target === undefined) throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
   let response: Response
   try {
-    response = await fetch(`${url}${separator}partNumber=${partNumber}`, {
+    response = await fetch(target, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
       body: bytes as unknown as BodyInit,
@@ -65,7 +74,7 @@ async function putPart(url: string, partNumber: number, bytes: Buffer, contentTy
   } catch {
     throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
   }
-  await response.arrayBuffer().catch(() => undefined)
+  await discardResponseBody(response)
   if (response.status === 415) {
     throw new PersonalAssetError('PERSONAL_ASSET_FORMAT_UNSUPPORTED')
   }
@@ -75,10 +84,22 @@ async function putPart(url: string, partNumber: number, bytes: Buffer, contentTy
 }
 
 async function putAllParts(upload: PlatformUpload, bytes: Buffer, contentType: string): Promise<void> {
+  if (bytes.length !== upload.byteSize) {
+    throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
+  }
+  let uploaded = 0
   for (let partNumber = 1; partNumber <= upload.partCount; partNumber += 1) {
-    const start = (partNumber - 1) * upload.partSizeBytes
-    const end = Math.min(bytes.length, start + upload.partSizeBytes)
-    await putPart(upload.uploadGrant!.url, partNumber, bytes.subarray(start, end), contentType)
+    const { start, end } = partRange(upload.byteSize, upload.partSizeBytes, partNumber)
+    const part = bytes.subarray(start, end)
+    const expected = Math.min(upload.partSizeBytes, upload.byteSize - start)
+    if (part.length !== expected || expected <= 0) {
+      throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
+    }
+    await putPart(upload.uploadGrant!.url, partNumber, part, contentType)
+    uploaded += part.length
+  }
+  if (uploaded !== upload.byteSize) {
+    throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
   }
 }
 
@@ -168,9 +189,11 @@ export async function fetchPersonalVersionBytes(
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     })
     if (response.status !== 200) {
+      await discardResponseBody(response)
       throw new PersonalAssetError('PERSONAL_ASSET_STORAGE_FAILED')
     }
-    const bytes = Buffer.from(await response.arrayBuffer())
+    const bytes = await readBoundedResponseBytes(response, Math.max(1, file.byteSize))
+    if (bytes === undefined) throw new PersonalAssetError('PERSONAL_ASSET_FILE_INTEGRITY')
     if (bytes.length !== file.byteSize || sha256Hex(bytes) !== file.sha256) {
       throw new PersonalAssetError('PERSONAL_ASSET_FILE_INTEGRITY')
     }

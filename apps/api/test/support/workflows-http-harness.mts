@@ -26,114 +26,27 @@ import {
   type ActiveAccount,
   type PermissionContext,
 } from './permissions-http-flow.mts'
-import {
-  createNamedProject,
-  createSyntheticGroup,
-  type ProjectIdentity,
-  type SyntheticGroup,
-} from './projects-http-flow.mts'
+import { createNamedProject, createSyntheticGroup, type ProjectIdentity } from './projects-http-flow.mts'
 import { createGroupProject } from './assets-http-flow.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
+import type {
+  TaskSummary,
+  WorkflowHarness,
+  WorkflowRunView,
+  WorkflowSampleView,
+  WorkflowScenario,
+  WorkflowStepView,
+  WorkflowView,
+} from './workflows-http-types.mts'
 
-type WorkflowDefinitionView = {
-  kind: string
-  inputs: { name: string; type: string }[]
-  steps: {
-    id: string
-    title: string
-    type: string
-    action: string
-    dependsOn: string[]
-    requires: string[]
-  }[]
-}
-
-export type WorkflowView = {
-  workflowId: string
-  name: string
-  kind: string
-  workbench: string
-  latestVersion: number
-  definition: WorkflowDefinitionView
-  definitionHash: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type WorkflowSampleView = {
-  workbench: string
-  kind: string
-  label: string
-  title: string
-  description: string
-  name: string
-  definition: WorkflowDefinitionView
-  inputs: Record<string, unknown>
-}
-
-type StepAttemptView = {
-  attempt: number
-  taskId: string | null
-  status: string
-  taskStatus?: string
-  output?: unknown
-  error?: unknown
-  startedAt: string
-  completedAt: string | null
-}
-
-export type WorkflowStepView = {
-  stepId: string
-  title: string
-  type: string
-  action: string
-  dependsOn: string[]
-  requires: string[]
-  status: string
-  attempt: number
-  taskId: string | null
-  taskStatus: string | null
-  output: unknown
-  error: unknown
-  decision: { decision: string; decidedBy: string; decidedAt: string } | null
-  attempts: StepAttemptView[]
-  startedAt: string | null
-  completedAt: string | null
-}
-
-export type WorkflowRunView = {
-  runId: string
-  workflowId: string
-  workflowVersion: number
-  name: string
-  kind: string
-  workbench: string
-  status: string
-  inputs: Record<string, unknown>
-  progress: {
-    total: number
-    succeeded: number
-    running: number
-    waitingConfirmation: number
-    pending: number
-    failed: number
-  }
-  steps: WorkflowStepView[]
-  createdAt: string
-  updatedAt: string
-  completedAt: string | null
-}
-
-type TaskSummary = {
-  id: string
-  intentKey: string
-  taskKind: string
-  status: string
-}
-
-export type WorkflowScenario = {
-  readonly group: SyntheticGroup
-  readonly project: ProjectIdentity
-}
+export type {
+  WorkflowHarness,
+  WorkflowRunView,
+  WorkflowSampleView,
+  WorkflowScenario,
+  WorkflowStepView,
+  WorkflowView,
+} from './workflows-http-types.mts'
 
 type HarnessContext = {
   readonly simulator: Mp003Simulator
@@ -142,38 +55,6 @@ type HarnessContext = {
   running: RunningProcess | undefined
   base: string
   readonly scenarios: Map<string, WorkflowScenario>
-}
-
-export type WorkflowHarness = {
-  readonly base: string
-  readonly simulator: Mp003Simulator
-  readonly space: TestSpace
-  scenario(workbench: 'ic' | 'cy' | 'jm'): Promise<WorkflowScenario>
-  newScenario(workbench: 'ic' | 'cy' | 'jm'): Promise<WorkflowScenario>
-  createProject(sc: WorkflowScenario, name: string): Promise<ProjectIdentity>
-  createWorkbenchProject(
-    sc: WorkflowScenario,
-    workbench: 'ic' | 'cy' | 'jm',
-    name: string,
-  ): Promise<ProjectIdentity>
-  addViewer(sc: WorkflowScenario): Promise<ActiveAccount>
-  request(path: string, options?: RequestOptions): Promise<ApiResponse>
-  api(sc: WorkflowScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>
-  samples(sc: WorkflowScenario): Promise<ApiResponse>
-  createWorkflow(sc: WorkflowScenario, body: unknown): Promise<ApiResponse>
-  listWorkflows(sc: WorkflowScenario): Promise<ApiResponse>
-  getWorkflow(sc: WorkflowScenario, workflowId: string): Promise<ApiResponse>
-  updateWorkflow(sc: WorkflowScenario, workflowId: string, body: unknown): Promise<ApiResponse>
-  createRun(sc: WorkflowScenario, workflowId: string, inputs: unknown): Promise<ApiResponse>
-  listRuns(sc: WorkflowScenario): Promise<ApiResponse>
-  getRun(sc: WorkflowScenario, runId: string): Promise<ApiResponse>
-  advance(sc: WorkflowScenario, runId: string): Promise<ApiResponse>
-  resume(sc: WorkflowScenario, runId: string): Promise<ApiResponse>
-  decide(sc: WorkflowScenario, runId: string, stepId: string, body: unknown): Promise<ApiResponse>
-  listTasks(sc: WorkflowScenario): Promise<TaskSummary[]>
-  execution(sc: WorkflowScenario, intentKey: string): SimulatedExecution | undefined
-  restart(): Promise<void>
-  close(): Promise<void>
 }
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -247,6 +128,7 @@ function harnessContext(): PermissionContext {
 function apiEnv(env: Record<string, string>, port: number): Record<string, string> {
   return {
     NODE_ENV: 'production',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: ctx.simulator.url,
@@ -351,9 +233,11 @@ type HarnessResources = {
 }
 
 async function stopHarnessResources(resources: HarnessResources): Promise<void> {
-  await resources.running?.stop().catch(() => undefined)
-  await resources.container.stop().catch(() => undefined)
-  await resources.simulator.close().catch(() => undefined)
+  await closeResources([
+    () => resources.running?.stop(),
+    () => resources.container.stop(),
+    () => resources.simulator.close(),
+  ])
 }
 
 function executionFor(
@@ -372,23 +256,11 @@ function executionFor(
   )
 }
 
-export async function startWorkflowHarness(): Promise<WorkflowHarness> {
-  const simulator = await startMp003Simulator()
-  const container = await startTestPostgres()
-  let space: TestSpace
-  try {
-    space = await provisionTestSpace({
-      adminUrl: container.adminUrl,
-      database: syntheticDatabaseName(),
-      passwords: createRolePasswords(),
-      batch: syntheticBatch('workflow'),
-    })
-    ctx = { simulator, container, space, running: undefined, base: '', scenarios: new Map() }
-    await startApi()
-  } catch (error) {
-    await stopHarnessResources({ simulator, container, running: ctx?.running })
-    throw error
-  }
+function workflowHarnessView(
+  simulator: Mp003Simulator,
+  container: TestPostgres,
+  space: TestSpace,
+): WorkflowHarness {
   return {
     get base() {
       return ctx.base
@@ -421,6 +293,39 @@ export async function startWorkflowHarness(): Promise<WorkflowHarness> {
       await ctx.running?.stop()
       await startApi()
     },
-    close: () => stopHarnessResources({ simulator, container, running: ctx?.running }),
+    close: onceCleanup(() => stopHarnessResources({ simulator, container, running: ctx.running })),
+  }
+}
+
+export async function startWorkflowHarness(): Promise<WorkflowHarness> {
+  let simulator: Mp003Simulator | undefined
+  let container: TestPostgres | undefined
+  try {
+    const startedSimulator = await startMp003Simulator()
+    simulator = startedSimulator
+    const startedContainer = await startTestPostgres()
+    container = startedContainer
+    const space = await provisionTestSpace({
+      adminUrl: startedContainer.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('workflow'),
+    })
+    ctx = {
+      simulator: startedSimulator,
+      container: startedContainer,
+      space,
+      running: undefined,
+      base: '',
+      scenarios: new Map(),
+    }
+    await startApi()
+    return workflowHarnessView(startedSimulator, startedContainer, space)
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => ctx?.running?.stop(),
+      () => container?.stop(),
+      () => simulator?.close(),
+    ])
   }
 }

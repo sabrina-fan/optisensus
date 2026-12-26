@@ -5,7 +5,8 @@ import type { SpeechTranscriptionView } from './mp-006-views.js'
 import { currentTraceId } from './observability-context.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
-import { SpeechGatewayClient, type SpeechGatewayCaller } from './speech-gateway.client.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
+import type { SpeechGatewayCaller } from './speech-gateway.client.js'
 import type { ScriptPairingHttpScope } from './script-pairing-http-support.js'
 import { ScriptPairingError } from './script-pairing/errors.js'
 
@@ -20,7 +21,10 @@ function transferUrlValid(url: string): boolean {
 
 @Injectable()
 export class ScriptPairingPlatformService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
+  ) {}
 
   callerOf(scope: ScriptPairingHttpScope): SpeechGatewayCaller {
     return { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
@@ -51,23 +55,23 @@ export class ScriptPairingPlatformService {
     return { url: grant.url, expiresAt: grant.expiresAt }
   }
 
-  private speech(): SpeechGatewayClient {
-    return new SpeechGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
-  }
-
   submitTranscription(
-    caller: SpeechGatewayCaller,
+    scope: ScriptPairingHttpScope,
     input: SpeechSubmitInput,
     traceId: string,
   ): Promise<SpeechTranscriptionView> {
-    return this.speech().submitTranscription(caller, input, traceId)
+    return this.gateway
+      .forSpeech(scope, scope.userId)
+      .submitTranscription(this.callerOf(scope), input, traceId)
   }
 
   getTranscription(
-    caller: SpeechGatewayCaller,
+    scope: ScriptPairingHttpScope,
     transcriptionId: string,
     traceId: string,
   ): Promise<SpeechTranscriptionView> {
-    return this.speech().getTranscription(caller, transcriptionId, traceId)
+    return this.gateway
+      .forSpeech(scope, scope.userId)
+      .getTranscription(this.callerOf(scope), transcriptionId, traceId)
   }
 }

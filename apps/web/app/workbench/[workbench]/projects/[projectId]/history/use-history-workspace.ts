@@ -13,12 +13,13 @@ import {
 } from '../../../../../../lib/project-history-client.ts'
 import {
   HISTORY_RETENTION_DAYS,
+  historyAccessAfterMutation,
   historyAccessSummary,
   historyDigestVerificationText,
   historyExpiryLabel,
+  type HistoryAccessGrant,
 } from '../../../../../../lib/project-history-model.ts'
 import type {
-  ProjectHistoryAccess,
   ProjectHistoryDetail,
   ProjectHistoryDigestVerification,
   ProjectHistoryEntry,
@@ -45,7 +46,7 @@ type HistoryState = {
   list: ProjectHistoryList | null
   detail: ProjectHistoryDetail | null
   selectedId: string | null
-  accessByHistory: Record<string, ProjectHistoryAccess | undefined>
+  accessByHistory: Record<string, HistoryAccessGrant | undefined>
   loadingList: boolean
   loadingDetail: boolean
   busy: string | null
@@ -57,7 +58,7 @@ type HistoryState = {
   setList: Dispatch<SetStateAction<ProjectHistoryList | null>>
   setDetail: Dispatch<SetStateAction<ProjectHistoryDetail | null>>
   setSelectedId: Dispatch<SetStateAction<string | null>>
-  setAccessByHistory: Dispatch<SetStateAction<Record<string, ProjectHistoryAccess | undefined>>>
+  setAccessByHistory: Dispatch<SetStateAction<Record<string, HistoryAccessGrant | undefined>>>
   setLoadingList: Dispatch<SetStateAction<boolean>>
   setLoadingDetail: Dispatch<SetStateAction<boolean>>
   setBusy: Dispatch<SetStateAction<string | null>>
@@ -93,12 +94,36 @@ function beginAction(state: HistoryState, label: string): void {
   state.setNotice(null)
 }
 
+function useHistoryAccessCache() {
+  const [accessByHistory, setAccessByHistory] = useState<HistoryState['accessByHistory']>({})
+  useEffect(() => {
+    const deadlines = Object.values(accessByHistory)
+      .map((grant) => (grant ? Date.parse(grant.expiresAt) : NaN))
+      .filter(Number.isFinite)
+    if (!deadlines.length) return
+    const next = Math.min(...deadlines)
+    const timeout = window.setTimeout(
+      () => {
+        const now = Date.now()
+        setAccessByHistory((current) =>
+          Object.fromEntries(
+            Object.entries(current).filter(([, grant]) => grant && Date.parse(grant.expiresAt) > now),
+          ),
+        )
+      },
+      Math.max(0, next - Date.now()),
+    )
+    return () => window.clearTimeout(timeout)
+  }, [accessByHistory])
+  return { accessByHistory, setAccessByHistory }
+}
+
 function useHistoryState(): HistoryState {
   const [query, setQuery] = useState<HistoryQuery>(initialQuery)
   const [list, setList] = useState<ProjectHistoryList | null>(null)
   const [detail, setDetail] = useState<ProjectHistoryDetail | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [accessByHistory, setAccessByHistory] = useState<Record<string, ProjectHistoryAccess | undefined>>({})
+  const { accessByHistory, setAccessByHistory } = useHistoryAccessCache()
   const [loadingList, setLoadingList] = useState(false)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -215,10 +240,15 @@ function useHistorySelection(base: string, state: HistoryState) {
 
 function useHistoryAccess(base: string, state: HistoryState) {
   const createAccess = async (historyId: string, purpose: 'preview' | 'download'): Promise<void> => {
+    const entry = state.list?.entries.find((item) => item.historyId === historyId)
+    if (!entry || entry.deleted || entry.purged) return
     beginAction(state, `access:${purpose}:${historyId}`)
     try {
       const access = await createProjectHistoryAccess(base, historyId, { purpose })
-      state.setAccessByHistory((current) => ({ ...current, [historyId]: access }))
+      state.setAccessByHistory((current) => ({
+        ...current,
+        [historyId]: { ...access, historyUpdatedAt: entry.updatedAt },
+      }))
       state.setNotice(historyAccessSummary(access))
     } catch (cause) {
       state.setError(historyErrorText(cause, '访问链接生成失败'))
@@ -289,6 +319,7 @@ function useHistoryRecycle(
       const outcome = await recycleProjectHistory(base, historyId, true)
       state.setDeleteTarget(null)
       state.setRestoreSummary(null)
+      state.setAccessByHistory((current) => historyAccessAfterMutation(current, historyId))
       if (state.selectedId === historyId) state.setDetail(outcome.history)
       await loadList(state.query)
       state.setNotice(deletedNotice(outcome.recycle.expiresAt))
@@ -312,6 +343,8 @@ function useHistoryRestore(
     try {
       const outcome = await restoreProjectHistory(base, historyId)
       state.setRestoreSummary(restoreSummaryOf(historyId, outcome.digestVerification))
+      if (outcome.restored)
+        state.setAccessByHistory((current) => historyAccessAfterMutation(current, historyId))
       if (state.selectedId === historyId) state.setDetail(outcome.history)
       await loadList(state.query)
       state.setNotice(

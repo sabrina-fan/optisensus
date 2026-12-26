@@ -13,14 +13,17 @@ async function recordCancelIgnored(
   reason = 'terminal',
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
+    const claimed = await tx.claimTask(task.id, task.version, {}, now, runtime.lease)
+    if (claimed === null) return
     await tx.insertEvent(runtime.scope, task.id, 'task.cancel_ignored', { reason, status: task.status }, now)
   })
 }
 
 async function cancelBeforeDispatch(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         cancelRequested: true,
         cancelState: 'completed',
@@ -29,7 +32,9 @@ async function cancelBeforeDispatch(runtime: TaskRuntime, task: TaskRecord, now:
         terminalAt: now,
       },
       now,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -48,13 +53,20 @@ async function cancelBeforeDispatch(runtime: TaskRuntime, task: TaskRecord, now:
   })
 }
 
-async function markCancelRequested(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<TaskRecord> {
+async function markCancelRequested(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  now: Date,
+): Promise<TaskRecord | null> {
   return runtime.store.transaction(async (tx) => {
-    const updated = await tx.updateTask(
+    const updated = await tx.claimTask(
       task.id,
+      task.version,
       { cancelRequested: true, cancelState: task.cancelState ?? 'requested' },
       now,
+      runtime.lease,
     )
+    if (updated === null) return null
     const cancelOutbox = await ensureOutbox({
       tx,
       scope: runtime.scope,
@@ -114,6 +126,7 @@ export async function performCancel(runtime: TaskRuntime, task: TaskRecord, now:
     return
   }
   const requested = await markCancelRequested(runtime, task, now)
+  if (requested === null) return
   if (requested.executionId !== null) {
     await continueRequestedCancel(runtime, requested, now)
     return

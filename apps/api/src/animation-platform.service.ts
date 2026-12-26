@@ -16,6 +16,7 @@ import {
   type PlatformVersion,
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { readBoundedResponseBytes } from './platform-upload.ts'
 
 const VIDEO_MP4 = 'video/mp4'
 const DOWNLOAD_TIMEOUT_MS = 60_000
@@ -86,13 +87,8 @@ async function fetchGrantedBytes(
     await cancelBody(response)
     throw failureOf(errorCode)
   }
-  let bytes: Buffer
-  try {
-    bytes = Buffer.from(await response.arrayBuffer())
-  } catch {
-    throw failureOf(errorCode)
-  }
-  if (bytes.length > maxBytes) throw failureOf(errorCode)
+  const bytes = await readBoundedResponseBytes(response, maxBytes)
+  if (bytes === undefined) throw failureOf(errorCode)
   return bytes
 }
 

@@ -21,6 +21,7 @@ import {
 } from './generation-reconcile-marks.js'
 import { invocationInputOf } from './generation-submit.js'
 import { isGenerationActive, type JmGenerationRecord } from './generation-types.js'
+import { processRecordBudgetIntent } from './generation-budget-intent.js'
 import { recordOfAttempt, stateOf } from './generation-view.js'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import type { JmTaskRecord } from './types.js'
@@ -277,7 +278,13 @@ export async function reconcileGenerationRecord(input: {
   const state = stateOf(task)
   const record = recordOfAttempt(state, attemptId)
   if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
-  if (!isGenerationActive(record.status)) return { task, state, record }
+  if (!isGenerationActive(record.status)) {
+    if (record.budgetIntent !== null) {
+      await processRecordBudgetIntent({ deps, context, taskId: task.id, attemptId })
+      return loadOutcome(deps, context, task.id, attemptId)
+    }
+    return { task, state, record }
+  }
   const original = originalContextOf(task, record, context)
   const caller = callerOf(original)
   const stopped = state.stoppedAt !== null || record.stopRequested
@@ -308,18 +315,22 @@ export async function reconcileGenerationRecord(input: {
 export async function recoverTaskGenerations(deps: JmOperationDeps, task: JmTaskRecord): Promise<void> {
   const scopeContext = taskContextOf(task)
   const attemptIds = stateOf(task)
-    .records.filter((record) => isGenerationActive(record.status))
+    .records.filter((record) => isGenerationActive(record.status) || record.budgetIntent !== null)
     .map((record) => record.attemptId)
   for (const attemptId of attemptIds) {
     const fresh = await deps.store.taskById(task.id, scopeContext.scope)
     if (!fresh) return
     const record = recordOfAttempt(stateOf(fresh), attemptId)
-    if (!record || !isGenerationActive(record.status)) continue
-    await reconcileGenerationRecord({
-      deps,
-      task: fresh,
-      attemptId,
-      context: scopeContext,
-    })
+    if (!record) continue
+    if (isGenerationActive(record.status)) {
+      await reconcileGenerationRecord({
+        deps,
+        task: fresh,
+        attemptId,
+        context: scopeContext,
+      })
+    } else if (record.budgetIntent !== null) {
+      await processRecordBudgetIntent({ deps, context: scopeContext, taskId: fresh.id, attemptId })
+    }
   }
 }

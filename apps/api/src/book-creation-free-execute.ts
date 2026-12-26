@@ -1,3 +1,4 @@
+import type { FreeBillingView } from './book-creation-billing.service.js'
 import type { CreationConfirmBody } from './books/creation-api.js'
 import { BookError } from './books/errors.js'
 import { parseFreeModelOutput } from './books/creation-free.js'
@@ -75,7 +76,7 @@ async function freshCapabilitySnapshot(
   ctx: CreationContext,
   profileKey: string,
 ): Promise<Record<string, unknown>> {
-  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.runtime.callerOf(ctx.scope))
+  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.scope)
   const current = capabilities.find((entry) => entry.profileKey === profileKey)
   if (current === undefined || !current.available) {
     throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
@@ -93,7 +94,7 @@ function modelSnapshotMatches(model: Record<string, unknown>, snapshot: Record<s
 async function ensureFreshSelection(
   ctx: CreationContext,
   run: CreationRunRecord,
-): Promise<Record<string, unknown>> {
+): Promise<{ profileKey: string; billing: FreeBillingView }> {
   const model = recordOf(run.model)
   if (model === null || typeof model.profileKey !== 'string') {
     throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
@@ -107,7 +108,7 @@ async function ensureFreshSelection(
   if (storedBilling === null || storedBilling.digest !== billing.digest) {
     throw confirmationInvalid('计费条件已变化，请重新确认模型与计费条件。')
   }
-  return model
+  return { profileKey: model.profileKey, billing }
 }
 
 type FragmentResult = {
@@ -119,15 +120,16 @@ type FragmentResult = {
 async function generateFragment(
   ctx: CreationContext,
   run: CreationRunRecord,
-  model: Record<string, unknown>,
+  selection: Awaited<ReturnType<typeof ensureFreshSelection>>,
 ): Promise<FragmentResult> {
   const index = ctx.runtime.draftIndex(ctx.loaded.state, run.draftId)
   const draft = ctx.loaded.state.drafts[index]!
   const brief = typeof run.plan.brief === 'string' ? run.plan.brief : ''
   let generated: Awaited<ReturnType<typeof ctx.runtime.platform.generateFreeText>>
   try {
-    generated = await ctx.runtime.platform.generateFreeText(ctx.runtime.callerOf(ctx.scope), {
-      profileKey: String(model.profileKey),
+    generated = await ctx.runtime.platform.generateFreeText(ctx.scope, {
+      profileKey: selection.profileKey,
+      billing: selection.billing,
       idempotencyKey: `book-free-${run.id}`,
       parameters: {},
       input: {
@@ -143,6 +145,7 @@ async function generateFragment(
       },
     })
   } catch (error) {
+    if (error instanceof BookError && error.code === 'BOOK_CREATION_CONFIRMATION_INVALID') throw error
     return recordFreeFailure(ctx, run, 'model', error)
   }
   let output: FreeModelOutput
@@ -270,8 +273,8 @@ export async function confirmFreeCreation(
   if (run.status === 'failed') {
     throw new BookError('BOOK_CREATION_STATE_INVALID', '创作记录已结束，请重新发起自由创作。')
   }
-  const model = await ensureFreshSelection(ctx, run)
-  const fragment = await generateFragment(ctx, run, model)
+  const selection = await ensureFreshSelection(ctx, run)
+  const fragment = await generateFragment(ctx, run, selection)
   const duplicate = await duplicateOf(ctx, run, fragment.output.check.fingerprint)
   if (duplicate !== null) {
     return recordFreeFailure(

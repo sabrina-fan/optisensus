@@ -36,18 +36,6 @@ type CardProps = {
   onSaveCorrections: (videoId: string, sentences: ScriptDraftCorrectionSentence[]) => void
 }
 
-function scriptOptions(video: ScriptPairingVideoView, scripts: readonly ScriptDocumentView[]) {
-  const list = video.pairing.candidates.map((item) => ({
-    scriptId: item.scriptId,
-    fileName: item.fileName,
-  }))
-  const selected = video.scriptId ? scripts.find((script) => script.scriptId === video.scriptId) : undefined
-  if (selected && !list.some((item) => item.scriptId === selected.scriptId)) {
-    list.push({ scriptId: selected.scriptId, fileName: selected.fileName })
-  }
-  return list
-}
-
 function ChoiceRow({
   video,
   scripts,
@@ -74,7 +62,7 @@ function ChoiceRow({
       >
         <option value="auto">{autoName ? `自动配对：${autoName}` : '自动配对（按同名）'}</option>
         <option value="none">不使用文案</option>
-        {scriptOptions(video, scripts).map((option) => (
+        {scripts.map((option) => (
           <option key={option.scriptId} value={`script:${option.scriptId}`}>
             {`选择文案：${option.fileName}`}
           </option>

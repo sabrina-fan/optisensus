@@ -1,9 +1,27 @@
-import { JmError } from './errors.js'
-import { runBudgetAction } from './generation-budget.js'
-import { markRecordStopped, markRecordUncertain } from './generation-marks.js'
-import type { JmGenerationRecord } from './generation-types.js'
-import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
-import type { JmTaskRecord } from './types.js'
+import { releaseBudgetIntent, reviewBudgetIntent } from './budget-receipt.ts'
+import { JmError } from './errors.ts'
+import { processRecordBudgetIntent } from './generation-budget-intent.ts'
+import { markRecordStopped, markRecordUncertain } from './generation-marks.ts'
+import type { JmGenerationRecord } from './generation-types.ts'
+import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
+import type { JmTaskRecord } from './types.ts'
+
+async function processReviewIntent(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  attemptId: string,
+): Promise<void> {
+  try {
+    await processRecordBudgetIntent({ deps, context, taskId, attemptId })
+  } catch (error) {
+    const alreadyReviewed =
+      error instanceof JmError &&
+      (error.code === 'JM_BUDGET_STATE_INVALID' || error.code === 'JM_BUDGET_REQUEST_NOT_FOUND')
+    if (alreadyReviewed) return
+    throw error
+  }
+}
 
 export async function reviewBudget(input: {
   deps: JmOperationDeps
@@ -13,19 +31,21 @@ export async function reviewBudget(input: {
   code: string
   providerRequestId: string | null
 }): Promise<void> {
-  try {
-    await runBudgetAction(input.deps, input.context, input.taskId, input.record, {
-      kind: 'review',
+  const { deps, context, taskId, record } = input
+  await markRecordUncertain({
+    deps,
+    context,
+    taskId,
+    attemptId: record.attemptId,
+    code: record.errorCode ?? input.code,
+    message: record.errorMessage ?? `供应商结果待核对：${input.code}`,
+    providerRequestId: input.providerRequestId,
+    budgetIntent: reviewBudgetIntent({
       reason: `uncertain_${input.code}`.slice(0, 256),
-      ...(input.providerRequestId === null ? {} : { providerRequestId: input.providerRequestId }),
-    })
-  } catch (error) {
-    const alreadyReviewed =
-      error instanceof JmError &&
-      (error.code === 'JM_BUDGET_STATE_INVALID' || error.code === 'JM_BUDGET_REQUEST_NOT_FOUND')
-    if (alreadyReviewed) return
-    throw error
-  }
+      providerRequestId: input.providerRequestId,
+    }),
+  })
+  await processReviewIntent(deps, context, taskId, record.attemptId)
 }
 
 type UncertainInput = {
@@ -59,21 +79,19 @@ function uncertainFields(input: UncertainInput): {
 export async function markUncertainAndReview(input: UncertainInput): Promise<void> {
   const { deps, task, record, context } = input
   const fields = uncertainFields(input)
+  const budgetIntent = reviewBudgetIntent({
+    reason: `uncertain_${fields.code}`.slice(0, 256),
+    providerRequestId: fields.providerRequestId,
+  })
   await markRecordUncertain({
     deps,
     context,
     taskId: task.id,
     attemptId: record.attemptId,
     ...fields,
+    budgetIntent,
   })
-  await reviewBudget({
-    deps,
-    context,
-    taskId: task.id,
-    record,
-    code: fields.code,
-    providerRequestId: fields.providerRequestId,
-  })
+  await processReviewIntent(deps, context, task.id, record.attemptId)
 }
 
 export async function markMismatch(input: {
@@ -108,10 +126,7 @@ export async function stopUnacceptedSubmission(input: {
     attemptId: record.attemptId,
     code: 'JM_GENERATION_STOPPED',
     message: '任务已停止，供应商未受理本次提交',
+    budgetIntent: releaseBudgetIntent('cancelled', 'JM_GENERATION_STOPPED'),
   })
-  await runBudgetAction(deps, context, task.id, record, {
-    kind: 'release',
-    releaseKind: 'cancelled',
-    reason: 'JM_GENERATION_STOPPED',
-  })
+  await processRecordBudgetIntent({ deps, context, taskId: task.id, attemptId: record.attemptId })
 }

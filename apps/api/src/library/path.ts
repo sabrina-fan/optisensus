@@ -1,3 +1,4 @@
+import { LibraryError } from './errors.ts'
 import { LIBRARY_KINDS, MAX_RELATIVE_PATH, type LibraryKind } from './categories.ts'
 
 export type NormalizedPath =
@@ -43,4 +44,18 @@ export function mediaTypeOf(fileName: string): { kind: LibraryKind; contentType:
 export function fileStem(fileName: string): string {
   const index = fileName.lastIndexOf('.')
   return index <= 0 ? fileName : fileName.slice(0, index)
+}
+
+export function libraryPathKey(path: string): string {
+  return path.normalize('NFC').toLowerCase()
+}
+
+export function matchPathGroup<T extends { relativePath: string }>(
+  group: readonly T[],
+  path: string,
+): T | undefined {
+  if (group.length <= 1) return group[0]
+  const exact = group.find((item) => item.relativePath === path)
+  if (!exact) throw new LibraryError('LIBRARY_ITEM_CONFLICT', '存在多个同名素材，请使用原路径。')
+  return exact
 }

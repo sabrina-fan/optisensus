@@ -1,4 +1,5 @@
 import type { MediaTime, ProbeResultV3, SelectionPolicy } from '../mp-003-contract.ts'
+import type { FrameInterval } from '../media-clock.ts'
 
 export type ReferenceScope = {
   workspaceId: string
@@ -66,6 +67,8 @@ export type ReferenceFramePlan = {
 export type ReferenceFrame = ReferenceFramePlan & {
   actual: MediaTime
   actualSeconds: string
+  frameInterval?: FrameInterval
+  frameIndex?: number
   output: {
     sha256: string
     byteSize: number
@@ -84,6 +87,8 @@ export type ReferenceFrameSummary = Pick<
   ReferenceFrame,
   'index' | 'fraction' | 'requestedSeconds' | 'pointSeconds' | 'actualSeconds' | 'versionId' | 'fileName'
 > & {
+  frameInterval?: FrameInterval
+  frameIndex?: number
   output: Pick<ReferenceFrame['output'], 'sha256' | 'byteSize' | 'contentType' | 'width' | 'height'>
 }
 

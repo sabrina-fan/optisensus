@@ -547,9 +547,9 @@ code {
 }
 
 .detail-project-list li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
   min-width: 0;
@@ -567,6 +567,7 @@ code {
 }
 
 .detail-project-links {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -1135,14 +1136,6 @@ code {
 
   .probe-result {
     padding: 14px 16px;
-  }
-
-  .detail-project-list li {
-    flex-wrap: wrap;
-  }
-
-  .detail-project-list li > span:first-child {
-    flex: 1 1 auto;
   }
 
   .detail-project-links {

@@ -5,7 +5,6 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { assetLibraryHolderId, referenceHolderId, type UploadIntentRecord } from './asset-records.js'
 import { AssetStoreConflict, type AssetStore } from './asset-store.js'
 import {
-  appendQuery,
   linkMatches,
   normalizedContentType,
   referenceMatches,
@@ -25,6 +24,12 @@ import {
   type PlatformUpload,
   type PlatformVersion,
 } from './platform-assets.client.js'
+import {
+  discardResponseBody,
+  readBoundedResponseBytes,
+  uploadGrantUrl,
+  uploadPartPlanMatches,
+} from './platform-upload.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 
 export type BookGatewayContext = {
@@ -85,17 +90,17 @@ export class BookAssetGateway {
   }
 
   private validateUpload(upload: PlatformUpload, fileName: string, byteSize: number): void {
-    const valid =
-      upload.uploadGrant !== undefined &&
-      upload.uploadGrant.method === 'PUT' &&
-      upload.fileName === fileName &&
-      normalizedContentType(upload.contentType) === SOURCE_CONTENT_TYPE &&
-      upload.byteSize === byteSize &&
-      upload.partSizeBytes > 0 &&
-      upload.partCount >= 1
-    if (!valid) {
+    const grant = upload.uploadGrant
+    const invalid = (): never =>
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_upload_mismatch')
-    }
+    if (grant === undefined || grant.method !== 'PUT' || uploadGrantUrl(grant.url, 1) === undefined) invalid()
+    if (upload.fileName !== fileName || normalizedContentType(upload.contentType) !== SOURCE_CONTENT_TYPE)
+      invalid()
+    if (
+      upload.byteSize !== byteSize ||
+      !uploadPartPlanMatches(byteSize, upload.partSizeBytes, upload.partCount)
+    )
+      invalid()
   }
 
   private async uploadParts(upload: PlatformUpload, bytes: Buffer): Promise<void> {
@@ -112,9 +117,13 @@ export class BookAssetGateway {
   }
 
   private async putPart(url: string, partNumber: number, bytes: Buffer): Promise<void> {
+    const target = uploadGrantUrl(url, partNumber)
+    if (target === undefined) {
+      accessFail('PLATFORM_UPLOAD_FAILED', '素材上传失败，请稍后重试', 502, 'platform_part_upload_failed')
+    }
     let response: Response
     try {
-      response = await fetch(appendQuery(url, 'partNumber', String(partNumber)), {
+      response = await fetch(target, {
         method: 'PUT',
         headers: { 'Content-Type': SOURCE_CONTENT_TYPE },
         body: bytes as unknown as BodyInit,
@@ -124,7 +133,7 @@ export class BookAssetGateway {
     } catch {
       accessFail('PLATFORM_UPLOAD_FAILED', '素材上传失败，请稍后重试', 502, 'platform_part_upload_failed')
     }
-    await response.arrayBuffer().catch(() => undefined)
+    await discardResponseBody(response)
     if (!response.ok) {
       accessFail('PLATFORM_UPLOAD_FAILED', '素材上传失败，请稍后重试', 502, 'platform_part_upload_failed')
     }
@@ -323,17 +332,14 @@ export class BookAssetGateway {
       return sourceUnavailable()
     }
     if (!response.ok) {
+      await discardResponseBody(response)
       if (response.status === 403 || response.status === 404 || response.status === 409) {
         sourceMismatch()
       }
       return sourceUnavailable()
     }
-    let bytes: Buffer
-    try {
-      bytes = Buffer.from(await response.arrayBuffer())
-    } catch {
-      return sourceUnavailable()
-    }
+    const bytes = await readBoundedResponseBytes(response, Math.max(1, source.byteSize))
+    if (bytes === undefined) return sourceMismatch()
     if (bytes.length !== source.byteSize || sha256Hex(bytes) !== source.sha256) sourceMismatch()
     return bytes
   }

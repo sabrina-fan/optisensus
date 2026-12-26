@@ -2,6 +2,8 @@ import type { Mesh } from './geometry.ts'
 import {
   basisFromTransform,
   cameraBasis,
+  clipPolygonNear,
+  clipTriangleNear,
   dot3,
   normalize3,
   objectVertexToWorld,
@@ -126,26 +128,24 @@ function drawShadows(ctx: CanvasRenderingContext2D, input: SceneRenderInput): vo
     const asset = input.project.assets.find((entry) => entry.id === object.assetId)
     if (!asset || !input.meshes.has(asset.id)) continue
     const radius = 0.42 * Math.max(object.transform.scale[0], object.transform.scale[2])
-    ctx.beginPath()
-    let started = false
-    let visible = true
+    const samples: [number, number, number][] = []
     for (let index = 0; index < 16; index += 1) {
       const angle = (index / 16) * Math.PI * 2
-      const point: [number, number, number] = [
+      samples.push([
         object.transform.position[0] + Math.cos(angle) * radius,
         ground,
         object.transform.position[2] + Math.sin(angle) * radius * 0.72,
-      ]
-      const projected = projectPoint(point, input.basis, input.width, input.height)
-      if (!projected.visible) {
-        visible = false
-        break
-      }
-      if (started) ctx.lineTo(projected.x, projected.y)
-      else ctx.moveTo(projected.x, projected.y)
-      started = true
+      ])
     }
-    if (!visible) continue
+    const clipped = clipPolygonNear(samples, input.basis)
+    if (clipped.length < 3) continue
+    ctx.beginPath()
+    const first = projectPoint(clipped[0]!, input.basis, input.width, input.height)
+    ctx.moveTo(first.x, first.y)
+    for (let index = 1; index < clipped.length; index += 1) {
+      const projected = projectPoint(clipped[index]!, input.basis, input.width, input.height)
+      ctx.lineTo(projected.x, projected.y)
+    }
     ctx.closePath()
     ctx.fillStyle = 'rgba(2, 6, 14, 0.34)'
     ctx.fill()
@@ -164,34 +164,35 @@ function collectObjectTriangles(
   result: DrawTriangle[],
 ): void {
   const world = mesh.vertices.map((vertex) => objectVertexToWorld(vertex, object))
-  const projected = world.map((vertex) => projectPoint(vertex, input.basis, input.width, input.height))
   for (const [ia, ib, ic] of mesh.triangles) {
-    const pa = projected[ia]
-    const pb = projected[ib]
-    const pc = projected[ic]
-    if (!pa || !pb || !pc || !pa.visible || !pb.visible || !pc.visible) continue
-    const wa = world[ia]!
-    const wb = world[ib]!
-    const wc = world[ic]!
-    const normal = triangleNormal(wa, wb, wc)
-    const center: [number, number, number] = [
-      (wa[0] + wb[0] + wc[0]) / 3,
-      (wa[1] + wb[1] + wc[1]) / 3,
-      (wa[2] + wb[2] + wc[2]) / 3,
-    ]
-    const toCamera = sub3(input.basis.position, center)
-    const facing = dot3(normal, toCamera) < 0 ? -1 : 1
-    const lit = Math.max(0, dot3(normal, LIGHT_DIRECTION) * facing)
-    const intensity = Math.min(1.16, 0.36 + lit * 0.66 + 0.06)
-    result.push({
-      fill: shadeHex(color, intensity),
-      depth: (pa.depth + pb.depth + pc.depth) / 3,
-      points: [
-        { x: pa.x, y: pa.y },
-        { x: pb.x, y: pb.y },
-        { x: pc.x, y: pc.y },
-      ],
-    })
+    const wa = world[ia]
+    const wb = world[ib]
+    const wc = world[ic]
+    if (!wa || !wb || !wc) continue
+    for (const [a, b, c] of clipTriangleNear(wa, wb, wc, input.basis)) {
+      const pa = projectPoint(a, input.basis, input.width, input.height)
+      const pb = projectPoint(b, input.basis, input.width, input.height)
+      const pc = projectPoint(c, input.basis, input.width, input.height)
+      const normal = triangleNormal(a, b, c)
+      const center: [number, number, number] = [
+        (a[0] + b[0] + c[0]) / 3,
+        (a[1] + b[1] + c[1]) / 3,
+        (a[2] + b[2] + c[2]) / 3,
+      ]
+      const toCamera = sub3(input.basis.position, center)
+      const facing = dot3(normal, toCamera) < 0 ? -1 : 1
+      const lit = Math.max(0, dot3(normal, LIGHT_DIRECTION) * facing)
+      const intensity = Math.min(1.16, 0.36 + lit * 0.66 + 0.06)
+      result.push({
+        fill: shadeHex(color, intensity),
+        depth: (pa.depth + pb.depth + pc.depth) / 3,
+        points: [
+          { x: pa.x, y: pa.y },
+          { x: pb.x, y: pb.y },
+          { x: pc.x, y: pc.y },
+        ],
+      })
+    }
   }
 }
 

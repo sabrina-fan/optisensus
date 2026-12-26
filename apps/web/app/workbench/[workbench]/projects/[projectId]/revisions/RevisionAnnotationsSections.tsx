@@ -159,7 +159,7 @@ function SavedAnnotationItem({
           <span className={styles.tagMuted}>{formatIso(ann.createdAt)}</span>
         </div>
       </div>
-      <p className={styles.note} data-testid="rev-saved-annotation-body">
+      <p className={styles.annotationBody} data-testid="rev-saved-annotation-body">
         {ann.body}
       </p>
       <div className={styles.chipList}>

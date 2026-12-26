@@ -422,6 +422,11 @@
   color: var(--os-color-text-muted);
 }
 
+.field input[type='file'] {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .input,
 .textarea,
 .select {
@@ -501,6 +506,12 @@
   gap: 10px;
 }
 
+.actions .dangerBadge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: var(--os-radius-sm);
+}
+
 .primaryButton,
 .ghostButton {
   display: inline-flex;
@@ -567,7 +578,6 @@
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-xs);
 }
-
 
 .taskRow {
   display: grid;

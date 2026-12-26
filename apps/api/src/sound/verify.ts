@@ -130,18 +130,15 @@ export function compareDecodedAudio(input: CompareInput): {
   totalDiffRmsDb: number | null
   shots: SoundCompareShot[]
 } {
-  const samplesCompared = Math.min(
-    Math.floor(input.left.length / SOUND_CHANNELS),
-    Math.floor(input.right.length / SOUND_CHANNELS),
-  )
+  const samplesCompared = Math.floor(Math.max(input.left.length, input.right.length) / SOUND_CHANNELS)
+  // Compare the entire decoded tracks exactly once, including speech beyond the final video shot.
+  const { diffSum: totalDiff, count } = accumulate(input, 0, samplesCompared)
   const accumulators = shotAccumulators(input, samplesCompared)
-  const totalDiff = accumulators.reduce((sum, entry) => sum + entry.acc.diffSum, 0)
-  const totalCount = accumulators.reduce((sum, entry) => sum + entry.acc.count, 0) || 1
   const shots = accumulators.map((entry) => compareShotOf(entry, totalDiff))
   const dominant = dominantOf(accumulators)
   const identical = totalDiff === 0
-  const dominantShot = identical ? null : (dominant?.index ?? null)
-  const totalDiffRms = round6(Math.sqrt(totalDiff / totalCount))
+  const dominantShot = identical || dominant === null || dominant.diff <= 0 ? null : dominant.index
+  const totalDiffRms = round6(Math.sqrt(totalDiff / Math.max(count, 1)))
   return {
     samplesCompared,
     identical,

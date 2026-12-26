@@ -52,15 +52,14 @@ async function startWaveC(wave: WaveContext) {
     `reap 未回收执行超时项: ${JSON.stringify(reapC.reaped)}`,
   )
   // 在任何状态轮询、缓存摘要计算或后续 ensure 之前截取第一份现场。
-  const [processes, entries, reservation, workerCas] = await Promise.all([
+  const [processes, entries, reservation, workerCas, execution, queue] = await Promise.all([
     workspaceProcesses(env.workspace),
     readdir(env.dirs.workerWork),
     activeReservationOf(env),
     inspectWorkerCas(env.dirs.workerWork),
+    executionById(env, exec5.row.id),
+    queueRowById(env, exec5.row.id),
   ])
-  // 回收现场共用一个 PostgreSQL 连接，后续状态查询依次执行。
-  const execution = await executionById(env, exec5.row.id)
-  const queue = await queueRowById(env, exec5.row.id)
   const workEntries = entries.filter((name) => name !== '.platform-cas-cache').length
   assertImmediateReclaim({ reservation, processes, workEntries, tmpFiles: workerCas.tmpFiles })
   assert.equal(workerCas.workEntries, 0)

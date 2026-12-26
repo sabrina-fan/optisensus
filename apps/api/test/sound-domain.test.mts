@@ -272,6 +272,43 @@ test('口播长于时间线时完整保留且配乐时长仍与画面一致', ()
   assert.equal(mixed.analysis.voicePaddedSamples, 0)
 })
 
+test('口播长于画面时，尾部被抹掉或成片被截短都不能算两版混音一致', () => {
+  const plan = planOf({ profile: 'off' })
+  const full = voiceTrack(2.4)
+  const silencedTail = Float32Array.from(full)
+  const timelineSamples = plan.music.samples
+  for (let index = timelineSamples * 2; index < silencedTail.length; index++) silencedTail[index] = 0
+  const compared = {
+    shots: plan.shots,
+    fps: plan.music.fps,
+    sampleRate: plan.music.sampleRate,
+  }
+  const tail = compareDecodedAudio({ ...compared, left: full, right: silencedTail })
+  assert.equal(tail.identical, false)
+  assert.ok(tail.totalDiffRms > 0)
+  assert.equal(tail.samplesCompared, full.length / 2)
+  assert.equal(tail.dominantShot, null)
+  assert.equal(
+    tail.shots.every((shot) => shot.diffRms === 0),
+    true,
+  )
+  const truncated = compareDecodedAudio({
+    ...compared,
+    left: full,
+    right: full.slice(0, timelineSamples * 2),
+  })
+  assert.equal(truncated.identical, false)
+  assert.ok(truncated.totalDiffRms > 0)
+  assert.equal(truncated.samplesCompared, full.length / 2)
+  const kept = compareDecodedAudio({ ...compared, left: full, right: Float32Array.from(full) })
+  assert.equal(kept.identical, true)
+  const voice = voiceTrack(2)
+  const padded = new Float32Array(full.length)
+  padded.set(voice)
+  const trailingSilence = compareDecodedAudio({ ...compared, left: padded, right: voice })
+  assert.equal(trailingSilence.identical, true)
+})
+
 test('音频对比定位首镜差异并保持后续镜头相关性与旁白配乐检查', () => {
   const plan = planOf({ profile: 'natural' })
   const left = voiceTrack(2)

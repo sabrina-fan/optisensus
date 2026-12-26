@@ -16,6 +16,7 @@ import {
   syntheticDatabaseName,
   type FlowContext,
 } from './identity-http-fixtures.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -33,6 +34,7 @@ export type GalleryApiHarness = {
 function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
@@ -70,27 +72,31 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
 }
 
 export async function startGalleryApiHarness(options: { batch?: string } = {}): Promise<GalleryApiHarness> {
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch(options.batch ?? 'gallery'),
-  })
-  let started = await startApi(space.runtimeEnv)
-  return {
-    ctx: contextFor(started.base, space, started.running),
-    space,
-    container,
-    async restart() {
-      await started.running.stop()
-      started = await startApi(space.runtimeEnv)
-      return contextFor(started.base, space, started.running)
-    },
-    async stop() {
-      await started.running.stop().catch(() => undefined)
-      await container.stop().catch(() => undefined)
-    },
+  let container: TestPostgres | undefined
+  let started: StartedApi | undefined
+  try {
+    container = await startTestPostgres()
+    const passwords: RolePasswords = createRolePasswords()
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords,
+      batch: syntheticBatch(options.batch ?? 'gallery'),
+    })
+    started = await startApi(space.runtimeEnv)
+    const stop = onceCleanup(() => closeResources([() => started?.running.stop(), () => container?.stop()]))
+    return {
+      ctx: contextFor(started.base, space, started.running),
+      space,
+      container,
+      async restart() {
+        await started!.running.stop()
+        started = await startApi(space.runtimeEnv)
+        return contextFor(started.base, space, started.running)
+      },
+      stop,
+    }
+  } catch (error) {
+    return failWithCleanup(error, [() => started?.running.stop(), () => container?.stop()])
   }
 }

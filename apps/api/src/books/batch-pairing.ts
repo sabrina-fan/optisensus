@@ -165,7 +165,6 @@ type KeyFunction = (name: string) => string | null
 const KEY_FUNCTIONS: readonly KeyFunction[] = [stemOf, uniqueNumberOf]
 
 function autoSide(
-  kind: 'script' | 'insert',
   audioName: string,
   files: readonly PairingFile[],
   rows: readonly { audioId: string; audioName: string }[],
@@ -209,22 +208,22 @@ function choiceMapOf(choices: readonly PairingChoice[] | undefined): Map<string,
   return map
 }
 
-type SideResolutionInput = {
-  kind: 'script' | 'insert'
-  files: readonly PairingFile[]
-  rows: readonly { audioId: string; audioName: string }[]
-  choices: Map<string, PairingChoice>
-  used: Set<string>
-}
-
-function sideFor(input: SideResolutionInput, row: { audioId: string; audioName: string }): PairingSide {
-  const choice = input.choices.get(row.audioId)
-  const selection = input.kind === 'script' ? choice?.scriptId : choice?.insertId
-  const explicit = explicitSide(selection, input.files, input.used)
-  if (explicit !== null) return explicit
-  const resolved = autoSide(input.kind, row.audioName, input.files, input.rows)
-  if (resolved.status === 'matched' && resolved.fileId !== null) input.used.add(resolved.fileId)
-  return resolved
+function resolveSides(
+  rows: readonly { audioId: string; audioName: string }[],
+  files: readonly PairingFile[],
+  choices: Map<string, PairingChoice>,
+  field: 'scriptId' | 'insertId',
+) {
+  const used = new Set<string>()
+  const explicit = rows.map((row) => explicitSide(choices.get(row.audioId)?.[field], files, used))
+  const open = rows.filter((_, index) => explicit[index] === null)
+  const pool = files.filter((file) => !used.has(file.id))
+  const sides = rows.map((row, index) => {
+    const side = explicit[index] ?? autoSide(row.audioName, pool, open)
+    if (side.fileId !== null) used.add(side.fileId)
+    return side
+  })
+  return { sides, unused: pool.filter((file) => !used.has(file.id)) }
 }
 
 export function pairBatchFiles(input: PairingInput): PairingResult {
@@ -233,22 +232,18 @@ export function pairBatchFiles(input: PairingInput): PairingResult {
   const scripts = admitAttachments('script', input.scripts ?? [], rejected)
   const inserts = admitAttachments('insert', input.inserts ?? [], rejected)
   const choices = choiceMapOf(input.choices)
-  const usedScripts = new Set<string>()
-  const usedInserts = new Set<string>()
-  const rows: PairingRow[] = admitted.rows.map((row) => ({
-    audioId: row.audioId,
-    audioName: row.audioName,
-    script: sideFor({ kind: 'script', files: scripts, rows: admitted.rows, choices, used: usedScripts }, row),
-    insert: sideFor({ kind: 'insert', files: inserts, rows: admitted.rows, choices, used: usedInserts }, row),
+  const script = resolveSides(admitted.rows, scripts, choices, 'scriptId')
+  const insert = resolveSides(admitted.rows, inserts, choices, 'insertId')
+  const rows: PairingRow[] = admitted.rows.map((row, index) => ({
+    ...row,
+    script: script.sides[index]!,
+    insert: insert.sides[index]!,
   }))
   return {
     maxItems: BATCH_MAX_ITEMS,
     rows,
     rejected,
-    unused: {
-      scripts: scripts.filter((file) => !usedScripts.has(file.id)),
-      inserts: inserts.filter((file) => !usedInserts.has(file.id)),
-    },
+    unused: { scripts: script.unused, inserts: insert.unused },
     counts: {
       accepted: rows.length,
       rejected: rejected.length,

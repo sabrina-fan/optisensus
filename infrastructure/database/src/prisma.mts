@@ -164,7 +164,7 @@ export type GeneratedClient = {
   $disconnect(): Promise<void>
 }
 
-export type RawQueryClient = {
+type RawQueryClient = {
   $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>
 }
 

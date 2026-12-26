@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   listStudioBooks,
   openStudioBook,
@@ -8,40 +8,9 @@ import {
   type StudioBookSummary,
 } from '../../../../../../lib/book-studio-client.ts'
 import { errorText, mergeBookSummary, resolveStudioDraftId } from './book-studio-format.ts'
+import { createShelfIntent, loadInitialShelf } from './book-shelf-hydration.ts'
 
-function useInitialStudioLoad(
-  base: string,
-  applyBook: (detail: StudioBookDetail, preferredDraftId?: string | null) => void,
-  setBooks: Dispatch<SetStateAction<StudioBookSummary[]>>,
-  setError: Dispatch<SetStateAction<string | null>>,
-  setLoading: Dispatch<SetStateAction<boolean>>,
-): void {
-  useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const listed = await listStudioBooks(base)
-        if (!active) return
-        setBooks(listed)
-        const first = listed[0]
-        if (first) {
-          const detail = await openStudioBook(base, first.id)
-          if (!active) return
-          applyBook(detail)
-        }
-      } catch (caught) {
-        if (active) setError(errorText(caught))
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
-    }
-  }, [applyBook, base, setBooks, setError, setLoading])
-}
-
-export function useStudioShelf(base: string) {
+function useShelfState() {
   const [books, setBooks] = useState<StudioBookSummary[]>([])
   const [book, setBook] = useState<StudioBookDetail | null>(null)
   const [draftId, setDraftId] = useState<string | null>(null)
@@ -50,34 +19,22 @@ export function useStudioShelf(base: string) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const booksRef = useRef<StudioBookSummary[]>([])
+  const bookIdRef = useRef<string | null>(null)
+  const [intent] = useState(createShelfIntent)
 
   const applyBook = useCallback((detail: StudioBookDetail, preferredDraftId?: string | null) => {
+    const nextBooks = mergeBookSummary(booksRef.current, detail)
+    booksRef.current = nextBooks
+    bookIdRef.current = detail.id
+    setBooks(nextBooks)
     setBook(detail)
-    setBooks((current) => mergeBookSummary(current, detail))
     setDraftId((current) => resolveStudioDraftId(current, detail, preferredDraftId))
   }, [])
 
-  const loadBook = useCallback(
-    async (bookId: string, label: string) => {
-      setBusy(label)
-      setError(null)
-      setNotice(null)
-      try {
-        const detail = await openStudioBook(base, bookId)
-        applyBook(detail)
-      } catch (caught) {
-        setError(errorText(caught))
-      } finally {
-        setBusy(null)
-      }
-    },
-    [applyBook, base],
-  )
-
-  useInitialStudioLoad(base, applyBook, setBooks, setError, setLoading)
-
   return {
     books,
+    setBooks,
     book,
     draftId,
     setDraftId,
@@ -86,11 +43,76 @@ export function useStudioShelf(base: string) {
     busy,
     setBusy,
     loading,
+    setLoading,
     error,
     notice,
     setError,
     setNotice,
     applyBook,
-    loadBook,
+    intent,
+    booksRef,
+    bookIdRef,
   }
+}
+
+type ShelfState = ReturnType<typeof useShelfState>
+
+function useInitialShelf(base: string, state: ShelfState) {
+  const { applyBook, booksRef, bookIdRef, setBooks, setError, setLoading, intent } = state
+  useEffect(() => {
+    let active = true
+    void loadInitialShelf({
+      active: () => active,
+      intent,
+      books: () => booksRef.current,
+      selectedId: () => bookIdRef.current,
+      replaceBooks: (next) => {
+        booksRef.current = next
+        setBooks(next)
+      },
+      applyBook,
+      list: () => listStudioBooks(base),
+      open: (bookId) => openStudioBook(base, bookId),
+    })
+      .catch((caught: unknown) => {
+        if (active) setError(errorText(caught))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+      intent.start()
+    }
+  }, [applyBook, base, booksRef, bookIdRef, setBooks, setError, setLoading, intent])
+}
+
+export function useStudioShelf(base: string) {
+  const state = useShelfState()
+  useInitialShelf(base, state)
+  const { applyBook, booksRef, bookIdRef, setBusy, setError, setNotice, intent } = state
+  const loadBook = useCallback(
+    async (bookId: string, label: string, fallback = false) => {
+      const token = intent.start()
+      setBusy(label)
+      if (!fallback) {
+        setError(null)
+        setNotice(null)
+      }
+      try {
+        const detail = await openStudioBook(base, bookId)
+        if (intent.isCurrent(token)) applyBook(detail)
+      } catch (caught) {
+        if (intent.isCurrent(token) && !fallback) setError(errorText(caught))
+      } finally {
+        if (intent.isCurrent(token)) setBusy(null)
+      }
+    },
+    [applyBook, base, intent, setBusy, setError, setNotice],
+  )
+  const settleShelfSelection = useCallback(async () => {
+    const first = booksRef.current[0]
+    if (bookIdRef.current === null && first) await loadBook(first.id, 'book', true)
+  }, [booksRef, bookIdRef, loadBook])
+  return { ...state, loadBook, settleShelfSelection }
 }

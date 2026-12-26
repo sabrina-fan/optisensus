@@ -1,6 +1,6 @@
 import type { CropRegionV3, MediaTime, ProbeResultV3, SelectionPolicy } from './mp-003-contract.ts'
-
-type Rational = { readonly n: bigint; readonly d: bigint }
+import { parseClockSeconds, probeDurationSeconds } from './media-clock.ts'
+import { compareRational, formatRational, type Rational } from './remake-rational.ts'
 
 export type PreviewGeometry = {
   readonly ok: true
@@ -31,67 +31,7 @@ export type PreviewTimeMapping = {
   readonly geometry: PreviewGeometry
 }
 
-function abs(value: bigint): bigint {
-  return value < 0n ? -value : value
-}
-
-function gcd(left: bigint, right: bigint): bigint {
-  let a = abs(left)
-  let b = abs(right)
-  while (b !== 0n) {
-    const next = a % b
-    a = b
-    b = next
-  }
-  return a
-}
-
-function reduce(n: bigint, d: bigint): Rational {
-  if (d === 0n) return { n: 0n, d: 1n }
-  const divisor = gcd(n, d)
-  const sign = d < 0n ? -1n : 1n
-  return { n: (n / divisor) * sign, d: abs(d / divisor) }
-}
-
-function formatRational(value: Rational): string {
-  const reduced = reduce(value.n, value.d)
-  return reduced.d === 1n ? reduced.n.toString() : `${reduced.n}/${reduced.d}`
-}
-
-function previewText(value: string | number): string {
-  return typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : value.trim()
-}
-
-function parseFractionText(text: string): Rational | undefined {
-  const fraction = /^(-?)(\d+)\/(\d+)$/u.exec(text)
-  if (fraction === null) return undefined
-  const denominator = BigInt(fraction[3]!)
-  if (denominator === 0n) return undefined
-  const numerator = BigInt(fraction[2]!)
-  return reduce(fraction[1] === '-' ? -numerator : numerator, denominator)
-}
-
-function parseDecimalText(text: string): Rational | undefined {
-  const decimal = /^(-?)(\d+)(?:\.(\d+))?$/u.exec(text)
-  if (decimal === null) return undefined
-  const whole = BigInt(decimal[2]!)
-  const fractionalDigits = decimal[3] ?? ''
-  const denominator = 10n ** BigInt(fractionalDigits.length)
-  const fractional = fractionalDigits.length === 0 ? 0n : BigInt(fractionalDigits)
-  const numerator = whole * denominator + fractional
-  return reduce(decimal[1] === '-' ? -numerator : numerator, denominator)
-}
-
-export function parsePreviewSeconds(value: string | number): Rational | undefined {
-  const text = previewText(value)
-  if (text.length === 0) return undefined
-  return parseFractionText(text) ?? parseDecimalText(text)
-}
-
-function compare(left: Rational, right: Rational): number {
-  const value = left.n * right.d - right.n * left.d
-  return value < 0n ? -1 : value > 0n ? 1 : 0
-}
+export const parsePreviewSeconds = parseClockSeconds
 
 function validPositiveInt(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= max
@@ -179,10 +119,7 @@ export function previewGeometryOf(
 export function previewDurationSeconds(probe: ProbeResultV3): Rational | undefined {
   const geometry = previewGeometryOf(probe)
   if (!geometry.ok) return undefined
-  return reduce(
-    BigInt(probe.durationPts) * BigInt(probe.timeBaseNumerator),
-    BigInt(probe.timeBaseDenominator),
-  )
+  return probeDurationSeconds(probe)
 }
 
 export function mapPreviewTime(
@@ -198,11 +135,8 @@ export function mapPreviewTime(
   if (requested.n < 0n) {
     return { ok: false, code: 'OUT_OF_RANGE', reason: '预览时间点为负' }
   }
-  const duration = reduce(
-    BigInt(probe.durationPts) * BigInt(probe.timeBaseNumerator),
-    BigInt(probe.timeBaseDenominator),
-  )
-  if (compare(requested, duration) >= 0) {
+  const duration = probeDurationSeconds(probe)
+  if (compareRational(requested, duration) >= 0) {
     return { ok: false, code: 'OUT_OF_RANGE', reason: '预览时间点超出可判定区间' }
   }
   const ticks =

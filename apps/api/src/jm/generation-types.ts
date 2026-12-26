@@ -76,6 +76,26 @@ type JmGenerationOrigin = {
   projectId: string
 }
 
+export type JmBudgetReleaseKind = 'released' | 'cancelled'
+
+export type JmBudgetIntent =
+  | {
+      kind: 'platform'
+      invocationId: string
+      providerRequestId: string | null
+      usageId: string | null
+      releaseKind: JmBudgetReleaseKind
+      reason: string
+    }
+  | { kind: 'release'; releaseKind: JmBudgetReleaseKind; reason: string }
+  | {
+      kind: 'review'
+      reason: string
+      providerRequestId: string | null
+      executionId: string | null
+      usageId: string | null
+    }
+
 export type JmGenerationRecord = {
   attemptId: string
   segmentIndex: number
@@ -105,6 +125,7 @@ export type JmGenerationRecord = {
   errorCode: string | null
   errorMessage: string | null
   stopRequested: boolean
+  budgetIntent: JmBudgetIntent | null
   versionId: string | null
   versionNumber: number | null
   artifact: JmGenerationArtifact | null
@@ -253,12 +274,89 @@ function storedReservedAmount(reserved: unknown): number | null {
   return reserved
 }
 
+function validReleaseKind(value: unknown): value is JmBudgetReleaseKind {
+  return value === 'released' || value === 'cancelled'
+}
+
+function nullableText(value: unknown): string | null | undefined {
+  if (value === null) return null
+  return validString(value) ? value : undefined
+}
+
+function parsePlatformIntent(value: Record<string, unknown>): JmBudgetIntent | null {
+  const providerRequestId = nullableText(value.providerRequestId)
+  const usageId = nullableText(value.usageId)
+  if (
+    !validString(value.invocationId) ||
+    !validString(value.reason) ||
+    !validReleaseKind(value.releaseKind) ||
+    providerRequestId === undefined ||
+    usageId === undefined
+  ) {
+    return null
+  }
+  return {
+    kind: 'platform',
+    invocationId: value.invocationId,
+    providerRequestId,
+    usageId,
+    releaseKind: value.releaseKind,
+    reason: value.reason,
+  }
+}
+
+function parseReviewIntent(value: Record<string, unknown>): JmBudgetIntent | null {
+  const providerRequestId = nullableText(value.providerRequestId)
+  const executionId = nullableText(value.executionId)
+  const usageId = nullableText(value.usageId)
+  if (
+    !validString(value.reason) ||
+    providerRequestId === undefined ||
+    executionId === undefined ||
+    usageId === undefined
+  ) {
+    return null
+  }
+  return {
+    kind: 'review',
+    reason: value.reason,
+    providerRequestId,
+    executionId,
+    usageId,
+  }
+}
+
+function parseReleaseIntent(value: Record<string, unknown>): JmBudgetIntent | null {
+  if (!validReleaseKind(value.releaseKind) || !validString(value.reason)) return null
+  return { kind: 'release', releaseKind: value.releaseKind, reason: value.reason }
+}
+
+function parseIntentByKind(raw: Record<string, unknown>): JmBudgetIntent | null {
+  if (raw.kind === 'platform') return parsePlatformIntent(raw)
+  if (raw.kind === 'review') return parseReviewIntent(raw)
+  if (raw.kind === 'release') return parseReleaseIntent(raw)
+  return null
+}
+
+function storedBudgetIntent(raw: unknown): JmBudgetIntent | null {
+  if (raw === undefined || raw === null) return null
+  if (!isObject(raw)) throw new Error('JM 生成账务意图损坏')
+  const intent = parseIntentByKind(raw)
+  if (intent !== null) return intent
+  throw new Error('JM 生成账务意图损坏')
+}
+
 function normalizeStoredRecord(record: JmGenerationRecord): JmGenerationRecord {
-  const raw = record as JmGenerationRecord & { origin?: unknown; reservedAmount?: unknown }
+  const raw = record as JmGenerationRecord & {
+    origin?: unknown
+    reservedAmount?: unknown
+    budgetIntent?: unknown
+  }
   return {
     ...record,
     origin: storedOrigin(raw.origin),
     reservedAmount: storedReservedAmount(raw.reservedAmount),
+    budgetIntent: storedBudgetIntent(raw.budgetIntent),
   }
 }
 

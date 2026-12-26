@@ -24,6 +24,8 @@ export type UsageRoute = {
   readonly cookieHeader: string | undefined
 }
 
+type UsageAccess = 'read' | 'write' | 'manage'
+
 @Injectable()
 export class UsageService {
   private readonly guard = new AccessGuard()
@@ -33,19 +35,44 @@ export class UsageService {
     @Inject(TaskDatabaseService) private readonly database: TaskDatabaseService,
   ) {}
 
-  private async withScope<T extends AccessResult>(
+  private async authorize(
     route: UsageRoute,
     action: string,
-    writable: boolean,
-    operation: (authorized: AuthorizedWorkbenchScope, store: TaskStore) => Promise<T>,
-  ): Promise<T> {
+    access: UsageAccess,
+  ): Promise<AuthorizedWorkbenchScope> {
     const authorized = await this.workbench.authorizeScope(
       route.workspaceId,
       route.workbench,
       route.cookieHeader,
       action,
-      writable,
+      access !== 'read',
     )
+    if (access === 'manage') {
+      this.guard.requireManager(
+        {
+          id: `scope:${authorized.workspaceId}:${authorized.userId}`,
+          workspaceId: authorized.workspaceId,
+          userId: authorized.userId,
+          role: authorized.role,
+        },
+        action,
+        {
+          workspaceId: authorized.workspaceId,
+          workbench: authorized.workbench,
+          actorUserId: authorized.userId,
+        },
+      )
+    }
+    return authorized
+  }
+
+  private async withScope<T extends AccessResult>(
+    route: UsageRoute,
+    action: string,
+    access: UsageAccess,
+    operation: (authorized: AuthorizedWorkbenchScope, store: TaskStore) => Promise<T>,
+  ): Promise<T> {
+    const authorized = await this.authorize(route, action, access)
     try {
       return await operation(authorized, await this.database.store())
     } catch (error) {
@@ -65,8 +92,27 @@ export class UsageService {
     }
   }
 
+  private audit(
+    action: string,
+    authorized: AuthorizedWorkbenchScope,
+    targetUserId: string | null,
+    extra: Readonly<Record<string, unknown>> = {},
+  ): void {
+    this.guard.log('access.audit', {
+      outcome: 'ok',
+      action,
+      actorUserId: authorized.userId,
+      userId: authorized.userId,
+      targetUserId,
+      workspaceId: authorized.workspaceId,
+      workbench: authorized.workbench,
+      ...extra,
+    })
+  }
+
   setBudget(route: UsageRoute, body: unknown): Promise<AccessResult> {
-    return this.withScope(route, 'update_usage_budget', true, async (authorized, store) => {
+    const action = 'update_usage_budget'
+    return this.withScope(route, action, 'manage', async (authorized, store) => {
       const parsed = parseBudgetAccountBody(body)
       const account = await store.setBudgetAccount({
         workspaceId: authorized.workspaceId,
@@ -75,12 +121,18 @@ export class UsageService {
         ...parsed,
         now: new Date(),
       })
+      this.audit(action, authorized, parsed.userId, {
+        model: parsed.model,
+        unit: parsed.unit,
+        limitAmount: parsed.limitAmount,
+      })
       return { status: 200, body: { status: 'ok', account: accountView(account) } }
     })
   }
 
   createPricingRule(route: UsageRoute, body: unknown): Promise<AccessResult> {
-    return this.withScope(route, 'create_pricing_rule', true, async (authorized, store) => {
+    const action = 'create_pricing_rule'
+    return this.withScope(route, action, 'manage', async (authorized, store) => {
       const parsed = parsePricingRuleBody(body)
       const rule = await store.createPricingRule({
         workspaceId: authorized.workspaceId,
@@ -89,12 +141,20 @@ export class UsageService {
         ...parsed,
         now: new Date(),
       })
+      this.audit(action, authorized, null, {
+        model: parsed.model,
+        taskKind: parsed.taskKind,
+        operation: parsed.operation,
+        ruleId: rule.id,
+        ruleVersion: rule.version,
+      })
       return { status: 201, body: { status: 'ok', rule: pricingRuleView(rule) } }
     })
   }
 
   reverseReservation(route: UsageRoute, body: unknown): Promise<AccessResult> {
-    return this.withScope(route, 'reverse_usage_reservation', true, async (authorized, store) => {
+    const action = 'reverse_usage_reservation'
+    return this.withScope(route, action, 'manage', async (authorized, store) => {
       const parsed = parseReversalBody(body)
       const result = await store.reverseReservation({
         workspaceId: authorized.workspaceId,
@@ -102,6 +162,11 @@ export class UsageService {
         workbench: authorized.workbench,
         ...parsed,
         now: new Date(),
+      })
+      this.audit(action, authorized, result.reservation.userId, {
+        reservationId: result.reservation.id,
+        amount: parsed.amount,
+        replayed: result.kind === 'replayed',
       })
       return {
         status: 200,
@@ -116,7 +181,7 @@ export class UsageService {
   }
 
   summary(route: UsageRoute, query: unknown): Promise<AccessResult> {
-    return this.withScope(route, 'read_usage_summary', false, async (authorized, store) => {
+    return this.withScope(route, 'read_usage_summary', 'read', async (authorized, store) => {
       const filters = parseUsageSummaryQuery(query)
       const scope = {
         workspaceId: authorized.workspaceId,

@@ -142,6 +142,15 @@ function sourceKeyOf(exported: StudioExport) {
   return { sourceKind: 'book-draft' as const, sourceId: exported.id, sourceVersion: exported.revision }
 }
 
+export async function findCreationEnrollment(
+  delivery: DeliveryStore,
+  scope: ServiceScope,
+  exported: StudioExport,
+): Promise<BatchEnrollView | null> {
+  const existing = await delivery.findHandoffBySource(scopeOf(scope), sourceKeyOf(exported))
+  return existing === null ? null : reusedView(existing.targetProjectId, existing.id)
+}
+
 function versionMismatch(exported: StudioExport, version: FilmVersion): boolean {
   return version.status !== 'ready' || version.sha256 !== exported.sha256
 }
@@ -223,10 +232,10 @@ export async function enrollCreationExport(input: EnrollInput): Promise<BatchEnr
   let releaseHold: (() => Promise<void>) | null = null
   try {
     const delivery = await runtime.database.deliveryStore()
+    const existing = await findCreationEnrollment(delivery, scope, exported)
+    if (existing !== null) return existing
     const assets = await runtime.database.assetStore()
     const handoffScope = scopeOf(scope)
-    const existing = await delivery.findHandoffBySource(handoffScope, sourceKeyOf(exported))
-    if (existing !== null) return reusedView(existing.targetProjectId, existing.id)
     const caller = runtime.callerOf(scope)
     const version = await runtime.platform.getVersion(caller, exported.filmVersionId)
     if (versionMismatch(exported, version)) return failedView('成片版本校验失败，未入工程。')

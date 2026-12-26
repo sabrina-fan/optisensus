@@ -13,6 +13,7 @@ import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { RemakeHarness, RemakeRequestOptions, RemakeScenario } from './remake-http-harness-types.mts'
 import { syntheticVideo } from './remake-http-harness-assertions.mts'
 import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
+import { closeResources } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -77,6 +78,7 @@ function baseEnv(): Record<string, string> {
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
   }
 }
 
@@ -115,7 +117,14 @@ export async function startHarnessApi(): Promise<void> {
   await startApi()
 }
 
-export type HarnessCleanup = {
+export async function stopHarnessRunning(): Promise<void> {
+  const running = ctx?.running
+  if (running === undefined) return
+  ctx.running = undefined
+  await running.stop()
+}
+
+type HarnessCleanup = {
   readonly simulator: Mp003Simulator
   readonly platform: AssetsPlatformStub
   readonly proxy: { close: () => Promise<void> }
@@ -132,20 +141,18 @@ function harnessCleanup(resources?: HarnessCleanup): HarnessCleanup {
   }
 }
 
-export async function closeHarness(resources?: HarnessCleanup): Promise<void> {
+async function closeHarness(resources?: HarnessCleanup): Promise<void> {
   const { simulator, platform, proxy, container } = harnessCleanup(resources)
-  if (ctx?.workers !== undefined) {
-    for (const worker of [...ctx.workers].reverse()) {
-      await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
-    }
-    ctx.workers.length = 0
-  }
-  const running = ctx?.running
-  if (running !== undefined) await running.stop().catch(() => undefined)
-  await proxy.close().catch(() => undefined)
-  await container.stop().catch(() => undefined)
-  await platform.close().catch(() => undefined)
-  await simulator.close().catch(() => undefined)
+  const workers = ctx?.workers === undefined ? [] : [...ctx.workers].reverse()
+  if (ctx?.workers !== undefined) ctx.workers.length = 0
+  await closeResources([
+    ...workers.map((worker) => () => worker.stop({ timeoutMs: 8000 }).then(() => undefined)),
+    () => ctx?.running?.stop(),
+    () => proxy.close(),
+    () => container.stop(),
+    () => platform.close(),
+    () => simulator.close(),
+  ])
 }
 
 async function scenarioFor(label: string, workbench: 'ic' | 'cy' | 'jm'): Promise<RemakeScenario> {

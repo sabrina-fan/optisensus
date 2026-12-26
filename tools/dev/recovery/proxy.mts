@@ -10,9 +10,9 @@ import { createServer as createHttpsServer } from 'node:https'
 import type { Socket } from 'node:net'
 import { IntegrationError, isRecord } from '../integration/safety.mts'
 
-export type ProxyMode = 'pass' | 'offline'
+type ProxyMode = 'pass' | 'offline'
 
-export type ProxyRequestRecord = {
+type ProxyRequestRecord = {
   seq: number
   at: string
   method: string
@@ -21,7 +21,7 @@ export type ProxyRequestRecord = {
   upstreamStatus: number | null
 }
 
-export type DropRule = {
+type DropRule = {
   readonly method?: string
   readonly pathPrefix: string
   remaining: number

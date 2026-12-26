@@ -3,16 +3,35 @@ import { buildBusinessApiEnv, buildPlatformApiEnv, buildWorkerEnv } from '../int
 import { secretValuesOf } from '../integration/safety.mts'
 import { IntegrationError } from '../integration/safety.mts'
 import { resolve as resolvePath } from 'node:path'
-import type { PlatformAuth } from './platform.mts'
-import type { RecoveryEnvironment, RunningServices } from './context-types.mts'
 
-export function platformAuthOf(env: RecoveryEnvironment): PlatformAuth {
-  return { manifest: env.manifest, runtimeSecrets: env.runtimeSecrets }
-}
+import type { RecoveryEnvironment, RunningServices } from './context-types.mts'
 
 function platformClientsOf(env: RecoveryEnvironment): string {
   const second = env.manifest.identity.second
   const clients: Record<string, unknown>[] = [
+    {
+      identityType: 'media-worker',
+      clientId: env.workerKey.clientId,
+      environment: env.manifest.identity.environment,
+      tenantId: env.manifest.identity.tenantId,
+      ownerNamespace: primaryScopeOf(env).ownerNamespace,
+      requiredScopes: ['media.worker'],
+      allowedScopes: ['media.worker'],
+      keyId: env.workerKey.keyId,
+      publicKey: env.workerKey.publicKeyPem,
+    },
+    {
+      identityType: 'storage-cleanup',
+      clientId: env.cleanupKey.clientId,
+      cleanupClientId: env.manifest.identity.primary.clientId,
+      environment: env.manifest.identity.environment,
+      tenantId: env.manifest.identity.tenantId,
+      ownerNamespace: primaryScopeOf(env).ownerNamespace,
+      requiredScopes: ['storage.admin'],
+      allowedScopes: ['storage.admin'],
+      keyId: env.cleanupKey.keyId,
+      publicKey: env.cleanupKey.publicKeyPem,
+    },
     {
       clientId: second.clientId,
       environment: env.manifest.identity.environment,
@@ -98,6 +117,8 @@ export function workerEnvOf(env: RecoveryEnvironment): Record<string, string> {
   return {
     ...base,
     PLATFORM_WORKER_WORK_DIR: resolvePath(env.activeWorkspace, 'worker-work'),
+    // 仅本地合成演练的 Worker 需要访问环回 HTTPS 代理签发的素材授权地址。
+    PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
     NODE_EXTRA_CA_CERTS: env.tls.certPath,
   }
 }
@@ -118,7 +139,13 @@ export function businessEnvOf(env: RecoveryEnvironment, proxyUrl: string): Recor
 }
 
 export function redactionSecretsOf(env: RecoveryEnvironment): string[] {
-  return secretValuesOf(env.secrets, env.runtimeSecrets, env.rotatedKey).filter((value) => value.length >= 4)
+  return secretValuesOf(
+    env.secrets,
+    env.runtimeSecrets,
+    env.rotatedKey,
+    env.workerKey,
+    env.cleanupKey,
+  ).filter((value) => value.length >= 4)
 }
 
 export function serviceUrls(env: RecoveryEnvironment): RunningServices['urls'] {

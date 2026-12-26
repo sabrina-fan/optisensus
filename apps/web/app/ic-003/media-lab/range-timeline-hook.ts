@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { clamp } from './timing.ts'
+import { clamp, dragTrimRange } from './timing.ts'
 
 export type DragMode = 'start' | 'end' | 'move' | 'playhead'
 
@@ -12,39 +12,6 @@ type RangeTimelineOptions = {
   minSpan: number
   onRangeChange: (next: { start: number; end: number }) => void
   onSeek?: (time: number) => void
-}
-
-type DragInput = {
-  originStart: number
-  originEnd: number
-  delta: number
-  duration: number
-  minSpan: number
-}
-
-type DragResult = { start: number; end: number; seek: number }
-
-function quantizeTime(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
-function rangeFromDrag(mode: Exclude<DragMode, 'playhead'>, input: DragInput): DragResult {
-  if (mode === 'start') {
-    const start = quantizeTime(
-      clamp(input.originStart + input.delta, 0, Math.max(0, input.originEnd - input.minSpan)),
-    )
-    return { start, end: input.originEnd, seek: start }
-  }
-  if (mode === 'end') {
-    const end = quantizeTime(
-      clamp(input.originEnd + input.delta, input.originStart + input.minSpan, input.duration),
-    )
-    return { start: input.originStart, end, seek: end }
-  }
-  const span = input.originEnd - input.originStart
-  const start = quantizeTime(clamp(input.originStart + input.delta, 0, Math.max(0, input.duration - span)))
-  const end = quantizeTime(Math.min(input.duration, start + span))
-  return { start, end, seek: start }
 }
 
 export function useRangeTimeline(options: RangeTimelineOptions) {
@@ -76,7 +43,7 @@ export function useRangeTimeline(options: RangeTimelineOptions) {
     const onMove = (moveEvent: PointerEvent): void => {
       if (mode === 'move' && Math.abs(moveEvent.clientX - originX) < 3) return
       const delta = ((moveEvent.clientX - originX) / rect.width) * current.duration
-      const next = rangeFromDrag(mode, {
+      const next = dragTrimRange(mode, {
         originStart: current.start,
         originEnd: current.end,
         delta,

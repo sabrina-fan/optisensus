@@ -12,6 +12,7 @@ import {
 import { secretValuesOf } from '../../../../tools/dev/integration/safety.mts'
 import { freePort } from '../../../../tools/dev/services-harness.mts'
 import { RuntimeDb } from '../../../../infrastructure/database/support/qa-load-runtime-db.mts'
+import { configureLoadModels } from './qa-load-pricing.mts'
 import { createApiClient } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { chromiumPathForTests } from './hypit-fixtures.mts'
@@ -86,6 +87,7 @@ function businessBaseEnv(
 ): Record<string, string> {
   return {
     ...buildBusinessApiEnv(batchTarget(context)),
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny',
     TC_PLATFORM_BASE_URL: gatewayUrl,
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_RENDER_FFMPEG: 'ffmpeg',
@@ -274,6 +276,8 @@ export async function startQaLoadServices(
     seedBookTranscription(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, ic.namespace)
+    await configureLoadModels(setup.urls.businessApi, cy, 'speech.transcribe', ['transcription-default'])
+    await configureLoadModels(setup.urls.businessApi, ic, 'vision.depth', ['depth-track', 'depth-async'])
     return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }
   } catch (error) {
     await stopManagedServices(managed)

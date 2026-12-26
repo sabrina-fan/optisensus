@@ -19,6 +19,13 @@ import {
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
+import {
+  UNIFIED_USAGE_PATHS,
+  parseUnifiedUsage,
+  parseUnifiedUsageDetail,
+  type UnifiedUsageDetail,
+  type UnifiedUsageView,
+} from './unified-usage.js'
 
 export type SpeechGatewayCaller = {
   readonly ownerNamespace: string
@@ -53,6 +60,7 @@ const FAILURE_RULES: readonly FailureRule[] = [
   [401, 'UNAUTHENTICATED', 503, 'SERVICE_IDENTITY_NOT_CONFIGURED', '业务服务身份未通过中台校验'],
   [403, 'FORBIDDEN', 403, 'SPEECH_ACCESS_DENIED', '无权访问语音转写'],
   [403, 'SPEECH_ACCESS_DENIED', 403, 'SPEECH_ACCESS_DENIED', '无权访问语音转写'],
+  [403, 'USAGE_ACCESS_DENIED', 403, 'USAGE_ACCESS_DENIED', '无权访问用量记录'],
   [403, 'MODEL_ACCESS_DENIED', 403, 'MODEL_ACCESS_DENIED', '无权使用该模型'],
   [403, 'MODEL_PROFILE_DISABLED', 403, 'MODEL_PROFILE_DISABLED', '模型已停用'],
   [403, 'MODEL_AUTHORIZATION_REVOKED', 403, 'MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销'],
@@ -61,6 +69,7 @@ const FAILURE_RULES: readonly FailureRule[] = [
   [403, 'MODEL_CREDENTIAL_REVOKED', 403, 'MODEL_CREDENTIAL_REVOKED', '模型凭据已撤销'],
   [403, 'SPEECH_VOICE_UNAVAILABLE', 403, 'SPEECH_VOICE_UNAVAILABLE', '音色不可用或未授权，未替换为系统语音'],
   [404, 'SPEECH_NOT_FOUND', 404, 'SPEECH_NOT_FOUND', '转写任务不存在'],
+  [404, 'USAGE_NOT_FOUND', 404, 'USAGE_NOT_FOUND', '用量记录不存在'],
   [404, 'SPEECH_SYNTHESIS_NOT_FOUND', 404, 'SPEECH_SYNTHESIS_NOT_FOUND', '合成任务不存在'],
   [404, 'MODEL_PROFILE_NOT_FOUND', 404, 'MODEL_PROFILE_NOT_FOUND', '模型配置不存在'],
   [409, 'SPEECH_IDEMPOTENCY_CONFLICT', 409, 'SPEECH_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求'],
@@ -363,5 +372,32 @@ export class SpeechGatewayClient {
     const synthesis = result.status === 200 ? parseSynthesisResponse(result.payload) : undefined
     if (synthesis === undefined) responseInvalid()
     return synthesis
+  }
+  async getUsage(caller: SpeechGatewayCaller, usageId: string, traceId: string): Promise<UnifiedUsageView> {
+    const result = await this.request('GET', UNIFIED_USAGE_PATHS.usage(usageId), {
+      scope: 'speech.read',
+      caller,
+      traceId,
+      headers: this.identityHeaders(caller, this.contextOf(caller).config),
+    })
+    const usage = result.status === 200 ? parseUnifiedUsage(result.payload) : undefined
+    if (usage === undefined) responseInvalid()
+    return usage
+  }
+
+  async getUsageDetail(
+    caller: SpeechGatewayCaller,
+    usageId: string,
+    traceId: string,
+  ): Promise<UnifiedUsageDetail> {
+    const result = await this.request('GET', UNIFIED_USAGE_PATHS.detail(usageId), {
+      scope: 'speech.read',
+      caller,
+      traceId,
+      headers: this.identityHeaders(caller, this.contextOf(caller).config),
+    })
+    const detail = result.status === 200 ? parseUnifiedUsageDetail(result.payload) : undefined
+    if (detail === undefined) responseInvalid()
+    return detail
   }
 }

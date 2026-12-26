@@ -123,19 +123,22 @@ async function verifySearch(
   assert.equal(all.page, 1)
   assert.equal(all.pageSize, 20)
   assert.deepEqual(all.categories, ['portrait', 'scene'])
-  assert.deepEqual(all.tags, sorted(['公园', '晨雾', '雪山', '日出', '柔光']))
+  assert.deepEqual(sorted(all.tags), sorted(['公园', '晨雾', '雪山', '日出', '柔光']))
+  assert.deepEqual(all.tags, [...new Set(all.items.flatMap((item) => item.tags))])
 
   const keyword = await listPrompts(ctx, group, { keyword: '晨雾' })
   assert.deepEqual(idsOf(keyword.items), [seed.p1.id])
   assert.equal(keyword.total, 1)
   const caseInsensitive = await listPrompts(ctx, group, { keyword: '  GOLDEN ' })
   assert.deepEqual(idsOf(caseInsensitive.items), [seed.p2.id])
+  assert.deepEqual(caseInsensitive.tags, ['雪山', '日出'])
   const promptTextMatch = await listPrompts(ctx, group, { keyword: '柔光' })
   assert.deepEqual(sorted(idsOf(promptTextMatch.items)), sorted([seed.p1.id, seed.p3.id]))
 
   const sceneOnly = await listPrompts(ctx, group, { category: 'scene' })
   assert.deepEqual(sorted(idsOf(sceneOnly.items)), sorted([seed.p1.id, seed.p2.id]))
-  assert.deepEqual(sceneOnly.tags, sorted(['公园', '晨雾', '雪山', '日出']))
+  assert.deepEqual(sorted(sceneOnly.tags), sorted(['公园', '晨雾', '雪山', '日出']))
+  assert.deepEqual(sceneOnly.tags, [...new Set(sceneOnly.items.flatMap((item) => item.tags))])
 
   const excluded = await listPrompts(ctx, group, { excludeCategories: ['scene'] })
   assert.deepEqual(idsOf(excluded.items), [seed.p3.id])
@@ -152,6 +155,7 @@ async function verifySearch(
   assert.equal(firstPage.total, 3)
   const secondPage = await listPrompts(ctx, group, { pageSize: 2, page: 2 })
   assert.equal(secondPage.items.length, 1)
+  assert.deepEqual(secondPage.tags, all.tags)
   assert.deepEqual(sorted(idsOf([...firstPage.items, ...secondPage.items])), sorted(idsOf(all.items)))
   assert.equal(await listPrompts(ctx, group, { category: 'disabled' }).then((r) => r.total), 0)
 }

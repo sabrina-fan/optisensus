@@ -1,18 +1,19 @@
+import {
+  expectOffsetFirstFrame,
+  verifyNonzeroSource,
+  verifyRotatedSource,
+  assertHistoryRows,
+  attachRotated,
+  attachNonzero,
+  verifyFrameOutput,
+} from './qa-frame-browser-origin.mts'
 import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
 import { loginBrowserAccount } from './permissions-web-browser.mts'
 import { assertNoBrowserGrantLeak, trackBrowserTraffic, usagesOf } from './frame-studio-web-fixtures.mts'
 import { studioPagePath } from './frame-studio-web-services.mts'
-import {
-  assertPreviewColor,
-  attachCurrent,
-  locate,
-  openPreview,
-  selectAsset,
-  uploadViaUi,
-  waitForJobTerminal,
-} from './qa-frame-reopen-ui.mts'
+import { openPreview, selectAsset, uploadViaUi, waitForJobTerminal } from './qa-frame-reopen-ui.mts'
 import { screenshot } from './qa-frame-reopen-evidence.mts'
 import {
   assertMeasuredSettlement,
@@ -59,36 +60,6 @@ async function openRemoteStudio(page: Page, services: QaFrameRemoteServices): Pr
   await expect(page.getByTestId('frame-studio-workspace')).toBeVisible()
 }
 
-async function verifyRotatedSource(page: Page): Promise<void> {
-  await expect(page.getByTestId('studio-readiness')).toHaveAttribute('data-state', 'locatable', {
-    timeout: 30_000,
-  })
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('1080×1920')
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('旋转 90°')
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('首 PTS 0')
-  await expect(page.getByTestId('studio-display-meta')).toContainText('展示尺寸 1080×1920')
-  await expect(page.getByTestId('studio-display-meta')).toContainText('截图 720×1280')
-  await expect(page.getByTestId('studio-point-seconds')).toHaveValue('0')
-}
-
-async function verifyRotatedOutput(page: Page, versionId: string, marker: string): Promise<string> {
-  const verification = page.getByTestId('studio-output-verification')
-  await expect(verification).toHaveAttribute('data-verified', 'true')
-  await expect(verification).toHaveAttribute('data-format', 'jpeg')
-  await expect(verification).toHaveAttribute('data-width', '720')
-  await expect(verification).toHaveAttribute('data-height', '1280')
-  await expect(verification).toHaveAttribute('data-saved-seconds', '0.042')
-  await expect(verification).toHaveAttribute('data-marker', marker)
-  await expect(verification).toHaveAttribute('data-actual-pts', '0')
-  await assertPreviewColor(page, { width: 720, height: 1280, color: 'red' })
-  await expect(page.getByTestId('studio-job-panel')).toHaveAttribute('data-version-id', versionId)
-  const outputVersionId = await page
-    .getByTestId('studio-preview-meta')
-    .getAttribute('data-output-object-version')
-  assert.ok(outputVersionId)
-  return outputVersionId
-}
-
 async function waitForMeasuredSettlement(page: Page): Promise<void> {
   const reservations = page.locator('[data-testid="studio-reservation"]')
   await expect(reservations).toHaveCount(2, { timeout: 15_000 })
@@ -118,57 +89,18 @@ async function runRotatedStep(
   await openRemoteStudio(page, services)
   await page.getByTestId('studio-source-kind').selectOption('material')
   const versionId = await uploadViaUi(page, rotatedClipPath, 'rotated-90.mp4')
-  await verifyRotatedSource(page)
+  await verifyRotatedSource(page, 30_000)
   await screenshot(page, evidenceDir, 'remote-mac-01-rotated-ready.png')
-  await locate(page, '0.04166', { frameIndex: 0, pts: 12_498, actualPts: 0 })
-  await expect(page.getByTestId('studio-request-point')).toContainText('保存 0.042 秒')
-  const marker = `[cy-frame seq=1 seconds=0.042 version=${versionId}]`
-  await attachCurrent(page, {
-    sequence: 1,
-    seconds: '0.042',
-    label: '0.04s · rotated-90.mp4',
-    marker,
-    width: 720,
-    height: 1280,
-    color: 'red',
-  })
+  const marker = await attachRotated(page, versionId)
   const jobId = await waitForJobTerminal(page, '', 'succeeded')
   await waitForMeasuredSettlement(page)
-  const outputVersionId = await verifyRotatedOutput(page, versionId, marker)
+  const outputVersionId = await verifyFrameOutput(page, versionId, marker, 'rotated')
   await screenshot(page, evidenceDir, 'remote-mac-02-rotated-job.png')
   const reconciliation = await collectRemoteReconciliation(services, projectId, jobId)
   assertMeasuredSettlement(reconciliation, '旋转 90° 成功单')
   jobsOf(report).rotated = reconciliation
   await writeRemoteJson(evidenceDir, 'reconciliation-remote.json', report)
   return { jobId, versionId, outputVersionId, marker }
-}
-
-async function verifyNonzeroSource(page: Page): Promise<void> {
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('首 PTS 225000')
-  await expect(page.getByTestId('studio-probe-detail')).toContainText('旋转 0°')
-  await expect(page.getByTestId('studio-display-meta')).toContainText('展示尺寸 1920×1080')
-  await expect(page.getByTestId('studio-display-meta')).toContainText('截图 1280×720')
-  await expect(page.getByTestId('studio-source-version')).toContainText('输出视频')
-  await expect(page.getByTestId('studio-mapping-error')).toContainText('所选时刻早于首帧')
-  await expect(page.getByTestId('studio-readiness')).toHaveAttribute('data-reason', 'POINT_OUT_OF_FRAME')
-}
-
-async function verifyNonzeroOutput(page: Page, versionId: string, marker: string): Promise<string> {
-  const verification = page.getByTestId('studio-output-verification')
-  await expect(verification).toHaveAttribute('data-verified', 'true')
-  await expect(verification).toHaveAttribute('data-format', 'jpeg')
-  await expect(verification).toHaveAttribute('data-width', '1280')
-  await expect(verification).toHaveAttribute('data-height', '720')
-  await expect(verification).toHaveAttribute('data-saved-seconds', '0.792')
-  await expect(verification).toHaveAttribute('data-marker', marker)
-  await expect(verification).toHaveAttribute('data-actual-pts', '237500')
-  await assertPreviewColor(page, { width: 1280, height: 720, color: 'green' })
-  await expect(page.getByTestId('studio-job-panel')).toHaveAttribute('data-version-id', versionId)
-  const outputVersionId = await page
-    .getByTestId('studio-preview-meta')
-    .getAttribute('data-output-object-version')
-  assert.ok(outputVersionId)
-  return outputVersionId
 }
 
 type NonzeroInput = {
@@ -187,23 +119,12 @@ async function runNonzeroStep(input: NonzeroInput): Promise<JobRef> {
   const versionId = await uploadViaUi(page, nonzeroClipPath, 'nonzero-start.mp4', rotated.versionId)
   assert.notEqual(versionId, rotated.versionId)
   await verifyNonzeroSource(page)
-  await screenshot(page, evidenceDir, 'remote-mac-03-nonzero-default-zero-rejected.png')
-  await locate(page, '0.79167', { frameIndex: 1, pts: 237_501, actualPts: 237_500 })
-  await expect(page.getByTestId('studio-frame-mapping')).toContainText('[237500, 250000)')
-  const marker = `[cy-frame seq=1 seconds=0.792 version=${versionId}]`
-  await attachCurrent(page, {
-    sequence: 1,
-    seconds: '0.792',
-    label: '0.79s · nonzero-start.mp4',
-    marker,
-    width: 1280,
-    height: 720,
-    color: 'green',
-  })
+  await screenshot(page, evidenceDir, 'remote-mac-03-nonzero-default-first-frame.png')
+  const marker = await attachNonzero(page, versionId)
   await screenshot(page, evidenceDir, 'remote-mac-04-nonzero-boundary.png')
   const jobId = await waitForJobTerminal(page, rotated.jobId, 'succeeded')
   await waitForMeasuredSettlement(page)
-  const outputVersionId = await verifyNonzeroOutput(page, versionId, marker)
+  const outputVersionId = await verifyFrameOutput(page, versionId, marker, 'nonzero')
   assert.notEqual(outputVersionId, rotated.outputVersionId)
   await screenshot(page, evidenceDir, 'remote-mac-05-nonzero-job.png')
   const reconciliation = await collectRemoteReconciliation(services, projectId, jobId)
@@ -211,23 +132,6 @@ async function runNonzeroStep(input: NonzeroInput): Promise<JobRef> {
   jobsOf(report).nonzero = reconciliation
   await writeRemoteJson(evidenceDir, 'reconciliation-remote.json', report)
   return { jobId, versionId, outputVersionId, marker }
-}
-
-async function assertHistoryRows(page: Page, rotated: JobRef, nonzero: JobRef): Promise<void> {
-  const rotatedHistory = page.locator(`[data-testid="studio-history-item"][data-job-id="${rotated.jobId}"]`)
-  const nonzeroHistory = page.locator(`[data-testid="studio-history-item"][data-job-id="${nonzero.jobId}"]`)
-  await expect(rotatedHistory).toBeVisible({ timeout: 10_000 })
-  await expect(nonzeroHistory).toBeVisible({ timeout: 10_000 })
-  await expect(rotatedHistory).toHaveAttribute('data-status', 'succeeded')
-  await expect(rotatedHistory).toHaveAttribute('data-version-id', rotated.versionId)
-  await expect(rotatedHistory).toHaveAttribute('data-file-name', 'rotated-90.mp4')
-  await expect(rotatedHistory).toHaveAttribute('data-request-pts', '12498')
-  await expect(rotatedHistory).toHaveAttribute('data-attachment-count', '1')
-  await expect(nonzeroHistory).toHaveAttribute('data-status', 'succeeded')
-  await expect(nonzeroHistory).toHaveAttribute('data-version-id', nonzero.versionId)
-  await expect(nonzeroHistory).toHaveAttribute('data-file-name', 'nonzero-start.mp4')
-  await expect(nonzeroHistory).toHaveAttribute('data-request-pts', '237501')
-  await expect(nonzeroHistory).toHaveAttribute('data-attachment-count', '1')
 }
 
 type ReopenedAssetsInput = {
@@ -247,7 +151,7 @@ async function checkReopenedAssets(input: ReopenedAssetsInput): Promise<void> {
   await page.getByTestId('studio-source-kind').selectOption('output')
   await selectAsset(page, nonzeroAssetId, nonzero.versionId)
   await expect(page.getByTestId('studio-probe-detail')).toContainText('首 PTS 225000')
-  await expect(page.getByTestId('studio-readiness')).toHaveAttribute('data-reason', 'POINT_OUT_OF_FRAME')
+  await expectOffsetFirstFrame(page)
   await expect(page.getByTestId('studio-attachment-count')).toHaveAttribute('data-count', '0')
 }
 

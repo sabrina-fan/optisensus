@@ -131,7 +131,7 @@ async function createAdminSession(source: AdminSessionSource): Promise<PlatformA
   }
 }
 
-export function ensurePlatformAdminSession(source: AdminSessionSource): Promise<PlatformAdminSession> {
+function ensurePlatformAdminSession(source: AdminSessionSource): Promise<PlatformAdminSession> {
   const key = source.authUrl
   const cached = sessions.get(key)
   if (cached) return cached
@@ -143,17 +143,13 @@ export function ensurePlatformAdminSession(source: AdminSessionSource): Promise<
   return pending
 }
 
-export function resetPlatformAdminSessionCache(): void {
-  sessions.clear()
-}
-
 type FlowAdminSource = {
   client: ApiClient
   authUrl: string
   adminToken: string
 }
 
-export async function flowAdminSession(ctx: FlowAdminSource): Promise<PlatformAdminSession> {
+async function flowAdminSession(ctx: FlowAdminSource): Promise<PlatformAdminSession> {
   return ensurePlatformAdminSession({
     client: ctx.client,
     authUrl: ctx.authUrl,

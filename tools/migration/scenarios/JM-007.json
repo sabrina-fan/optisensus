@@ -1,0 +1,347 @@
+[
+  {
+    "behavior": "连续带看分镜覆盖台词和完整时长",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md JM-007（JM-07-pending-only.json）26、23 秒各一镜，空方案拒绝。references/即梦自动生成工作台/app/tour_continuity.py:44 shots；用合成工厂路线核对连续镜起止和台词。",
+    "samples": [
+      {
+        "name": "两镜无截断",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "进入车间。",
+              "duration": 26
+            },
+            {
+              "index": 2,
+              "text": "核对产品。",
+              "duration": 23
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay"
+            },
+            {
+              "area": "inspection",
+              "movement": "stay"
+            }
+          ],
+          "script": "进入车间。核对产品。",
+          "speed": 4,
+          "spent": 0
+        },
+        "expected": [[[0, 26, "进入车间。"]], [[0, 23, "核对产品。"]]]
+      },
+      {
+        "name": "空路线",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "进入车间。",
+              "duration": 26
+            },
+            {
+              "index": 2,
+              "text": "核对产品。",
+              "duration": 23
+            }
+          ],
+          "rows": [],
+          "script": "进入车间。核对产品。",
+          "speed": 4,
+          "spent": 0
+        },
+        "expected": "JM_TOUR_PLAN_INVALID"
+      }
+    ]
+  },
+  {
+    "behavior": "冻结回片与在途分段，仅重建待生成镜头",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/tour_shot_route.py:95,99 frozen/optimize_pending，unified_save.py:92；docs/baseline/original-behavior.md JM-007。以旧自动提示标记待刷新分段，按位置从零计，冻结段逐字段不变、支出不变，全部回片拒绝。锁定仅查编辑策略。",
+    "samples": [
+      {
+        "name": "首段回片",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "进入车间。",
+              "duration": 26
+            },
+            {
+              "index": 2,
+              "text": "核对产品。",
+              "duration": 23
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay"
+            },
+            {
+              "area": "inspection",
+              "movement": "stay"
+            }
+          ],
+          "script": "进入车间。核对产品。",
+          "speed": 4,
+          "spent": 0,
+          "states": [
+            {
+              "file": "a.mp4",
+              "prompt": "旧自动提示"
+            },
+            {
+              "prompt": "旧自动提示"
+            }
+          ]
+        },
+        "expected": {
+          "locked": true,
+          "same": [true, false],
+          "spent": 0,
+          "files": ["a.mp4", null]
+        }
+      },
+      {
+        "name": "首段付费中段提交末段待生成",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "进入车间。",
+              "duration": 26
+            },
+            {
+              "index": 2,
+              "text": "核对产品。",
+              "duration": 23
+            },
+            {
+              "index": 3,
+              "text": "打包出库。",
+              "duration": 20
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay"
+            },
+            {
+              "area": "inspection",
+              "movement": "stay"
+            },
+            {
+              "area": "packing",
+              "movement": "stay"
+            }
+          ],
+          "script": "进入车间。核对产品。打包出库。",
+          "speed": 4,
+          "spent": 12,
+          "states": [
+            {
+              "file": "a.mp4",
+              "cost": 12,
+              "prompt": "旧自动提示"
+            },
+            {
+              "status": "submitted",
+              "prompt": "旧自动提示"
+            },
+            {
+              "prompt": "旧自动提示"
+            }
+          ]
+        },
+        "expected": {
+          "locked": true,
+          "same": [true, true, false],
+          "spent": 12,
+          "files": ["a.mp4", null, null]
+        }
+      },
+      {
+        "name": "全部回片",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "进入车间。",
+              "duration": 26
+            },
+            {
+              "index": 2,
+              "text": "核对产品。",
+              "duration": 23
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay"
+            },
+            {
+              "area": "inspection",
+              "movement": "stay"
+            }
+          ],
+          "script": "进入车间。核对产品。",
+          "speed": 4,
+          "spent": 0,
+          "states": [
+            {
+              "file": "a.mp4",
+              "prompt": "旧自动提示"
+            },
+            {
+              "file": "b.mp4",
+              "prompt": "旧自动提示"
+            }
+          ]
+        },
+        "expected": {
+          "locked": true,
+          "error": "JM_TOUR_NO_PENDING",
+          "same": [true, true]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "带看换景须在完整句之间且两侧至少六秒",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/tour_continuity.py:validate,shots、tour_pacing.py:partition、tour_shot_route.py:PAIRS factory。生产到质检两句等权，12秒恰好六秒一镜，11秒拒绝。",
+    "samples": [
+      {
+        "name": "整句衔接",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "参观车间。走入质检。",
+              "duration": 12
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay",
+              "cut_policy": "reframe",
+              "shot_end_area": "inspection"
+            }
+          ],
+          "script": "参观车间。走入质检。",
+          "speed": 4,
+          "spent": 0
+        },
+        "expected": [
+          [
+            [0, 6, "参观车间。"],
+            [6, 12, "走入质检。"]
+          ]
+        ]
+      },
+      {
+        "name": "硬切不足十二秒",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "参观车间。走入质检。",
+              "duration": 11
+            }
+          ],
+          "rows": [
+            {
+              "area": "production",
+              "movement": "stay",
+              "cut_policy": "reframe",
+              "shot_end_area": "inspection"
+            }
+          ],
+          "script": "参观车间。走入质检。",
+          "speed": 4,
+          "spent": 0
+        },
+        "expected": "JM_TOUR_PLAN_INVALID"
+      }
+    ]
+  },
+  {
+    "behavior": "带看提示视图不应宣称使用口播尾帧",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/browser_worker.py:573-593 prepare_references 仅非带看后段引用第一段尾帧。docs/Optisensus.md:218 明确带看不得套用口播尾帧。仅核对提示视图的引用声明，无法推断实际提交。",
+    "samples": [
+      {
+        "name": "两段带看均不引用口播尾帧",
+        "input": {
+          "settings": {
+            "theme": "factory",
+            "shot_pacing": "continuous"
+          },
+          "segments": [
+            {
+              "index": 1,
+              "text": "生产。",
+              "duration": 10
+            },
+            {
+              "index": 2,
+              "text": "质检。",
+              "duration": 10
+            }
+          ],
+          "rows": [
+            {
+              "area": "production"
+            },
+            {
+              "area": "inspection"
+            }
+          ],
+          "script": "生产。质检。",
+          "speed": 4,
+          "spent": 0,
+          "view": "references"
+        },
+        "expected": [false, false]
+      }
+    ]
+  }
+]

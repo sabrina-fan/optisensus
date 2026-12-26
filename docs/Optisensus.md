@@ -669,7 +669,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **代码同步与 CI**　日常推送 GitLab，仅维护 GitLab CI，执行 `pnpm verify`。GitHub 按需批量同步同一提交历史。见[工程说明](../tools/dev/README.md#推送与-ci)。
 
-**多 Agent 分工**　工单实现由 Claude Code 的 DeepSeek V4.1 Flash 完成，统一使用 OpenCode Go、Max，不再使用 Volcengine Ark Agent Plan 的 DeepSeek。全仓代码分析、架构与文档/代码一致性分析、工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）；任务须先核对实际代码和 `references/` 原版依据，再核对文档与工单，默认只读并输出带证据的优先级结论。复杂底层实现、关键架构问题和周期性架构审查由 sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问模式，不启用 Plan 模式）独立分析。每个写入范围同一时间只保留一个写入方，分析线程不直接修改共享代码或文档，除非另行授权；已在运行的线程沿用启动时的模型。
+**多 Agent 分工**　实现由本机 Codex（GPT-6.3 Astra，Medium）执行。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围复现业务错误，修复确定性根因，主线程复核、测试并本地提交。全仓分析、文档和代码核对、原版功能一致性及工单建议由 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）只读核对，先读实际代码和原版依据，再核对文档。agy 只做架构与底层审查。每个写入范围只交给一个线程，交接时附上证据。每条线程都应能按风险选用 pstack，详见开发待办的 Agent 提示词。
 
 ### 按结果选择测试方法
 
@@ -687,7 +687,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 **现有检查与发布判定**　`pnpm migration:plan JM-005` 查看范围，`pnpm migration:verify` 回放已有样例，`pnpm migration:gate JM-005` 严格检查指定编号。前两者及 `pnpm verify` 通过均不能证明新版功能完成。严格检查只证明已登记的样例一致，仍需验证未覆盖的用户流程。缺少证据或有未批准差异时，保留未完成状态。详见[迁移工具说明](../tools/migration/README.md)。
 
-当前工具按编号严格比较全部登记样例，尚未按行为分开历史回放与交付验收。未指定编号的严格检查也包含待定项。开发中按编号报告阻断原因，不能以工具限制为由跳过失败或重建已暂缓功能。分离历史样例、自动回归受影响调用方和按确认范围汇总放行仍是待办。
+迁移工具按行为分别统计历史回放和新版对照。保留行为按原版证据验收，已调整和新增行为按确认规格验收。IC-006 的旧节点格式与 CY-011 的旧对标来源仅留作历史回放。缺少分类、验收依据或必验样例会阻断检查。未指定编号时，严格检查仍包含 CY-017 至 CY-020 四个待定项。交付评审逐项列出已确认范围的结果与缺口，另列待定项。
 
 **取帧验收边界**　FRAME-02 的像素条码视频和全量帧表只是合成夹具，不能说明生产播放器已适配任意无条码视频，也不能说明真实服务端 FFmpeg 解码已经接入。真实无条码视频的浏览器定位、服务端精确取帧、结果回显、COS 上传和用量对账由 FRAME-03 及后续联调验收。
 

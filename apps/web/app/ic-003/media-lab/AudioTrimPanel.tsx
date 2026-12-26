@@ -2,6 +2,7 @@
 
 import { useRef } from 'react'
 import { AudioTrimEditor, AudioTrimFeedback, AudioTrimMediaElement } from './AudioTrimParts.tsx'
+import type { LabNode } from './model.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
 import { FIXTURES } from './document.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
@@ -9,13 +10,17 @@ import { useWaveform } from './use-waveform.ts'
 import { useAudioTrimActions, useAudioTrimJob, useTrimPlayback, useTrimSelection } from './use-audio-trim.ts'
 import styles from './MediaLab.module.css'
 
-export function AudioTrimPanel(props: { onDerive: (input: DeriveInput) => DeriveResult }) {
+export function AudioTrimPanel(props: {
+  node: LabNode | undefined
+  digest: string | undefined
+  onDerive: (input: DeriveInput) => DeriveResult
+}) {
   const waveform = useWaveform(FIXTURES.audio, 'audio:pace', 102444)
   const duration = waveform.duration ?? 0
   const audioRef = useRef<HTMLAudioElement>(null)
   const selection = useTrimSelection(duration)
   const playback = useTrimPlayback(audioRef)
-  const job = useAudioTrimJob(props.onDerive)
+  const job = useAudioTrimJob(props.node, props.digest, props.onDerive)
   const actions = useAudioTrimActions(audioRef, selection, playback, job)
   const peaks = waveform.status === 'ready' ? waveform.peaks : null
   return (

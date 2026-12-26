@@ -27,6 +27,7 @@ function baseEnv(input: TaskEnvInput): Record<string, string> {
     OPTISENSUS_SERVICE_JWT_OWNER_NAMESPACE: identityConfig.ownerNamespace,
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...input.extraEnv,
   }
 }

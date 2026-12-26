@@ -128,3 +128,26 @@ test('IC-006 变量渲染与至少两项进度状态推导', () => {
   assert.equal(deriveImageWorkflowStatus(progress(['cancelled', 'cancelled'])), 'cancelled')
   assert.equal(deriveImageWorkflowStatus(progress(['failed', 'cancelled'])), 'failed')
 })
+
+test('IC-006 批量参数缺省或留空 prompt 时分别传入本项提示词', () => {
+  const template = parseImageWorkflowTemplate(templateSnapshot)
+  for (const parameters of [{ seed: 1 }, { seed: 1, prompt: '  ' }]) {
+    const config = parseImageWorkflowConfig({ profileKey: 'image-default', parameters })
+    const first = renderImageWorkflowItem(template, config, { subject: '湖面' })
+    const second = renderImageWorkflowItem(template, config, { subject: '山峦', style: '油画' })
+    assert.deepEqual(first.parameters, { seed: 1, prompt: '水彩风格的湖面' })
+    assert.deepEqual(second.parameters, { seed: 1, prompt: '油画风格的山峦' })
+  }
+})
+
+test('IC-006 拒绝嵌套配置中的未声明占位符', () => {
+  const template = parseImageWorkflowTemplate(templateSnapshot)
+  const config = parseImageWorkflowConfig({
+    profileKey: 'image-default',
+    parameters: { tags: ['保留{{subject}}', '去掉{{watermark}}'] },
+  })
+  assert.equal(
+    invalidCode(() => renderImageWorkflowItem(template, config, { subject: '湖面' })),
+    'IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID',
+  )
+})

@@ -1,0 +1,109 @@
+[
+  {
+    "behavior": "按工具和节点授权规划改名，越界或自连不得留下部分变更",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-010.md 总要求与验收标准，apps/api/test/canvas-assistant-mcp.test.mts 的 tools/call 拒绝码及空变更断言。原版 docs/baseline/original-behavior.md:49 只见本机插件提示，新版按显式授权限制结构化操作，本组只检查提案。",
+    "samples": [
+      {
+        "name": "授权改名只提议修改甲",
+        "input": {
+          "allowedTools": ["update_node"],
+          "allowedNodeIds": ["a"],
+          "calls": [
+            {
+              "id": "a",
+              "name": "update_node",
+              "arguments": {
+                "nodeId": "a",
+                "title": "新标题"
+              }
+            }
+          ]
+        },
+        "expected": {
+          "error": null,
+          "titles": ["新标题", "乙"],
+          "targets": [["a"]],
+          "results": 1
+        }
+      },
+      {
+        "name": "只读授权拒绝改名",
+        "input": {
+          "allowedTools": ["get_node"],
+          "allowedNodeIds": ["a"],
+          "calls": [
+            {
+              "id": "a",
+              "name": "update_node",
+              "arguments": {
+                "nodeId": "a",
+                "title": "新标题"
+              }
+            }
+          ]
+        },
+        "expected": {
+          "error": "ASSISTANT_TOOL_UNAUTHORIZED",
+          "titles": ["甲", "乙"],
+          "targets": [],
+          "results": 0
+        }
+      },
+      {
+        "name": "第二步越界整批无提案",
+        "input": {
+          "allowedTools": ["update_node"],
+          "allowedNodeIds": ["a"],
+          "calls": [
+            {
+              "id": "a",
+              "name": "update_node",
+              "arguments": {
+                "nodeId": "a",
+                "title": "新标题"
+              }
+            },
+            {
+              "id": "b",
+              "name": "update_node",
+              "arguments": {
+                "nodeId": "b",
+                "title": "新标题"
+              }
+            }
+          ]
+        },
+        "expected": {
+          "error": "ASSISTANT_TARGET_FORBIDDEN",
+          "titles": ["甲", "乙"],
+          "targets": [],
+          "results": 0
+        }
+      },
+      {
+        "name": "拒绝节点自连",
+        "input": {
+          "allowedTools": ["create_connection"],
+          "allowedNodeIds": ["a"],
+          "calls": [
+            {
+              "id": "link",
+              "name": "create_connection",
+              "arguments": {
+                "fromNodeId": "a",
+                "toNodeId": "a"
+              }
+            }
+          ]
+        },
+        "expected": {
+          "error": "ASSISTANT_ILLEGAL_STRUCTURE",
+          "titles": ["甲", "乙"],
+          "targets": [],
+          "results": 0
+        }
+      }
+    ]
+  }
+]

@@ -124,10 +124,48 @@ async function runRejectPatchChecks(
   await assertRejectedPatchState(ctx, target, input, patchId)
 }
 
+async function assertReplayIdentity(
+  ctx: PermissionContext,
+  target: RevTarget,
+  editId: string,
+  valid: Record<string, unknown>,
+): Promise<void> {
+  const changes = [
+    { prompt: '不同的修改要求' },
+    { templateId: 'tpl-other' },
+    { annotationIds: [] },
+    { profileKey: 'recipe-patch-other' },
+    { parameters: { temperature: 0.25 } },
+    { expectedRevision: 2 },
+    { expectedFlowVersion: 4 },
+    { replacementAsset: { assetId: 'asset-other', versionId: 'ver-other' } },
+  ]
+  for (const change of changes) {
+    const mismatch = await revReq(ctx, target, editId, '/patches/generate', {
+      method: 'POST',
+      body: { ...valid, ...change },
+    })
+    assert.equal(mismatch.status, 409, '批注改片重放不得更换 ' + Object.keys(change)[0])
+    assert.equal((mismatch.body as { code: string }).code, 'EDIT_REVISION_PATCH_CONFLICT')
+  }
+  const absent = await revReq(ctx, target, editId, '/patches/generate', {
+    method: 'POST',
+    body: { ...valid, idempotencyKey: 'missing-annotation', annotationIds: ['ean-absent'] },
+  })
+  assert.equal(absent.status, 404)
+  assert.equal((absent.body as { code: string }).code, 'EDIT_REVISION_ANNOTATION_NOT_FOUND')
+}
+
 export async function runShellAndPatchIdempotencyChecks(
   ctx: PermissionContext,
   target: RevTarget,
-  input: { editId: string; templateId: string; templateVersion: number; annotationId: string },
+  input: {
+    editId: string
+    templateId: string
+    templateVersion: number
+    annotationId: string
+    modelSubmits: () => number
+  },
 ): Promise<string> {
   const baseBody = {
     templateId: input.templateId,
@@ -163,17 +201,15 @@ export async function runShellAndPatchIdempotencyChecks(
   }
   assert.equal(genBody.workspace.edit.stage, 'final')
   assert.equal(genBody.workspace.patches.find((p) => p.id === genBody.patchId)!.status, 'preview')
+  const submitted = input.modelSubmits()
   const replayRes = await revReq(ctx, target, input.editId, '/patches/generate', {
     method: 'POST',
     body: validBody,
   })
   assert.equal(replayRes.status, 200, replayRes.text)
   assert.equal((replayRes.body as { replayed: boolean }).replayed, true)
-  const conflictRes = await revReq(ctx, target, input.editId, '/patches/generate', {
-    method: 'POST',
-    body: { ...validBody, prompt: '不同的修改要求' },
-  })
-  assert.equal(conflictRes.status, 409, conflictRes.text)
+  await assertReplayIdentity(ctx, target, input.editId, validBody)
+  assert.equal(input.modelSubmits(), submitted)
   return genBody.patchId
 }
 

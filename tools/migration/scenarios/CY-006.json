@@ -1,0 +1,84 @@
+[
+  {
+    "behavior": "同区间三帧锁定",
+    "kind": "retained",
+    "basis": "CY·Studio 1.3.0 references/CY-Studio/app/task_autocut.py:236–241 与 docs/baseline/original-behavior.md:67，三张不同帧且范围相同才可确认，拒绝以新版错误码表示。",
+    "samples": [
+      {
+        "name": "确认三张不同帧",
+        "input": {
+          "frames": [0, 1, 3]
+        },
+        "expected": [0, 1, 3]
+      },
+      {
+        "name": "重复帧拒绝",
+        "input": {
+          "frames": [0, 1, 1]
+        },
+        "expected": "EDIT_APPROVAL_REFERENCE_FRAMES_INVALID"
+      },
+      {
+        "name": "混用范围拒绝",
+        "input": {
+          "mixed": true
+        },
+        "expected": "EDIT_APPROVAL_REFERENCE_FRAMES_INVALID"
+      }
+    ]
+  },
+  {
+    "behavior": "分步确认、换版和撤销阻止旧确认放行",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/CY-006.md What to build、验收标准与 docs/Optisensus.md:152。原版 task_autocut.py:131 分开确认排版与样片，新版绑定版本及审核人，合成渲染回执仅验证审批与失效。",
+    "samples": [
+      {
+        "name": "禁止跳过截图",
+        "input": {
+          "action": "skip"
+        },
+        "expected": "EDIT_APPROVAL_STAGE_INVALID"
+      },
+      {
+        "name": "两人分别批准成片",
+        "input": {
+          "action": "approve"
+        },
+        "expected": {
+          "stage": "final",
+          "reviews": [
+            ["screenshots", "image", "active"],
+            ["sample", "video", "active"]
+          ],
+          "render": "movie"
+        }
+      },
+      {
+        "name": "换提案版本",
+        "input": {
+          "action": "revise"
+        },
+        "expected": {
+          "stage": "screenshots",
+          "reviews": [["screenshots", "image", "invalidated"]],
+          "sample": null,
+          "render": null,
+          "reuse": "EDIT_APPROVAL_VERSION_MISMATCH"
+        }
+      },
+      {
+        "name": "撤销截图确认",
+        "input": {
+          "action": "revoke"
+        },
+        "expected": {
+          "stage": "screenshots",
+          "reviews": [["screenshots", "image", "revoked"]],
+          "sample": null,
+          "render": null,
+          "reuse": "EDIT_APPROVAL_VERSION_MISMATCH"
+        }
+      }
+    ]
+  }
+]

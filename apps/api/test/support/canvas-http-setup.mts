@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
-import { startTestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { createApiClient } from './identity-http-client.mts'
@@ -15,6 +18,7 @@ import {
   type FlowContext,
 } from './identity-http-fixtures.mts'
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -36,6 +40,7 @@ type StartedApi = { running: RunningProcess; base: string }
 function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
@@ -102,39 +107,48 @@ export async function startCanvasApiHarness(
   options: CanvasApiHarnessOptions = {},
 ): Promise<CanvasApiHarness> {
   const withPlatform = options.withPlatform === true
-  const platform = withPlatform
-    ? await startAssetsPlatformStub({
-        ...identityConfig,
-        environment: 'test',
-        publicKey,
-        partSizeBytes: 8,
-        ...(options.readGrantTtlSeconds === undefined
-          ? {}
-          : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
-      })
-    : undefined
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch('canvas'),
-  })
-  let started = await startCanvasApi(space.runtimeEnv, platform?.url)
-  const ctx = contextFor(started.base, space, started.running, withPlatform)
-  return {
-    ctx,
-    platform,
-    async restart() {
-      await started.running.stop()
-      started = await startCanvasApi(space.runtimeEnv, platform?.url)
-      return contextFor(started.base, space, started.running, withPlatform)
-    },
-    async stop() {
-      await started.running.stop().catch(() => undefined)
-      await platform?.close().catch(() => undefined)
-      await container.stop().catch(() => undefined)
-    },
+  let platform: AssetsPlatformStub | undefined
+  let container: TestPostgres | undefined
+  let started: StartedApi | undefined
+  try {
+    platform = withPlatform
+      ? await startAssetsPlatformStub({
+          ...identityConfig,
+          environment: 'test',
+          publicKey,
+          partSizeBytes: 8,
+          ...(options.readGrantTtlSeconds === undefined
+            ? {}
+            : { readGrantTtlSeconds: options.readGrantTtlSeconds }),
+        })
+      : undefined
+    container = await startTestPostgres()
+    const passwords: RolePasswords = createRolePasswords()
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords,
+      batch: syntheticBatch('canvas'),
+    })
+    started = await startCanvasApi(space.runtimeEnv, platform?.url)
+    const stop = onceCleanup(() =>
+      closeResources([() => started?.running.stop(), () => platform?.close(), () => container?.stop()]),
+    )
+    return {
+      ctx: contextFor(started.base, space, started.running, withPlatform),
+      platform,
+      async restart() {
+        await started!.running.stop()
+        started = await startCanvasApi(space.runtimeEnv, platform?.url)
+        return contextFor(started.base, space, started.running, withPlatform)
+      },
+      stop,
+    }
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => started?.running.stop(),
+      () => platform?.close(),
+      () => container?.stop(),
+    ])
   }
 }

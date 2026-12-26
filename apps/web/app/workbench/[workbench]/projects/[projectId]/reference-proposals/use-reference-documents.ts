@@ -6,7 +6,12 @@ import {
   fetchReferenceOverview,
   referenceErrorText,
 } from '../../../../../../lib/reference-proposal-client.ts'
-import { referenceAssetKey, videoAssetOptions } from '../../../../../../lib/reference-proposal-model.ts'
+import {
+  boundReferenceStudy,
+  referenceAssetKey,
+  reopenedReferenceAnalysis,
+  videoAssetOptions,
+} from '../../../../../../lib/reference-proposal-model.ts'
 import type {
   ReferenceAnalysis,
   ReferenceOverview,
@@ -58,6 +63,7 @@ function resolveProposalId(overview: ReferenceOverview, current: string | null):
 }
 
 function detailAnalysisId(overview: ReferenceOverview): string | undefined {
+  if (overview.state.kind !== 'reference') return undefined
   const value = overview.state.detail.analysisId
   return typeof value === 'string' ? value : undefined
 }
@@ -99,14 +105,25 @@ function applyLoaded(
   },
 ): ReferenceWorkspaceState {
   const { overview, assets, profiles, analysis } = loaded
+  const study = boundReferenceStudy(overview.state, assets, {
+    selectedAssetKey: nextAssetKey(previous.selectedAssetKey, assets),
+    startSeconds: previous.startSeconds,
+    endSeconds: previous.endSeconds,
+  })
   return {
     ...previous,
     overview,
     assets,
     profiles,
-    selectedAssetKey: nextAssetKey(previous.selectedAssetKey, assets),
+    selectedAssetKey: study.selectedAssetKey,
     selectedProfileKey: previous.selectedProfileKey || profiles[0]?.profileKey || '',
-    selectedAnalysis: analysis ?? previous.selectedAnalysis,
+    startSeconds: study.startSeconds,
+    endSeconds: study.endSeconds,
+    selectedAnalysis: reopenedReferenceAnalysis(
+      analysis,
+      previous.selectedAnalysis,
+      detailAnalysisId(overview),
+    ),
     selectedProposalId: resolveProposalId(overview, previous.selectedProposalId),
     loading: false,
     loadError: null,

@@ -10,6 +10,10 @@ export type OrphanReapOptions = {
   graceMs?: number
   timeoutMs?: number
   runDocker?: DockerRunner
+  activeContainerNames?: ReadonlySet<string>
+  activeJobIds?: ReadonlySet<string>
+  staleContainerNames?: ReadonlySet<string>
+  staleJobIds?: ReadonlySet<string>
 }
 
 export type OrphanReapReport = {
@@ -51,12 +55,49 @@ export function releaseActiveSandboxContainer(containerName: string): void {
   if (existing.refs <= 0) ACTIVE_CONTAINERS.delete(containerName)
 }
 
-function isActiveContainer(containerName: string, containerId: string, jobId: string): boolean {
-  if (ACTIVE_CONTAINERS.has(containerName) || ACTIVE_CONTAINERS.has(containerId)) return true
+type ReapSets = {
+  activeContainerNames?: ReadonlySet<string>
+  activeJobIds?: ReadonlySet<string>
+  staleContainerNames?: ReadonlySet<string>
+  staleJobIds?: ReadonlySet<string>
+}
+
+function inActiveSets(containerName: string, containerId: string, jobId: string, sets: ReapSets): boolean {
+  return (
+    sets.activeContainerNames?.has(containerName) === true ||
+    sets.activeContainerNames?.has(containerId) === true ||
+    sets.activeJobIds?.has(jobId) === true
+  )
+}
+
+function hasLocalActiveJob(jobId: string): boolean {
   for (const active of ACTIVE_CONTAINERS.values()) {
     if (active.jobId !== undefined && active.jobId === jobId) return true
   }
   return false
+}
+
+function isActiveContainer(
+  containerName: string,
+  containerId: string,
+  jobId: string,
+  sets: ReapSets = {},
+): boolean {
+  if (ACTIVE_CONTAINERS.has(containerName) || ACTIVE_CONTAINERS.has(containerId)) return true
+  return inActiveSets(containerName, containerId, jobId, sets) || hasLocalActiveJob(jobId)
+}
+
+function isStaleContainer(
+  containerName: string,
+  containerId: string,
+  jobId: string,
+  sets: ReapSets,
+): boolean {
+  return (
+    sets.staleContainerNames?.has(containerName) === true ||
+    sets.staleContainerNames?.has(containerId) === true ||
+    sets.staleJobIds?.has(jobId) === true
+  )
 }
 
 function reportError(report: OrphanReapReport, message: string): void {
@@ -108,18 +149,25 @@ function parseInspect(stdout: string): InspectedContainer | undefined {
   }
 }
 
+function sandboxJobLabel(container: InspectedContainer): { jobLabel?: string; skip?: string } {
+  if (container.labels[SANDBOX_LABEL_KEY] !== '1') return { skip: 'unlabeled' }
+  const jobLabel = container.labels[JOB_LABEL_KEY]
+  if (typeof jobLabel !== 'string' || jobLabel.length === 0) return { skip: 'no job label' }
+  return { jobLabel }
+}
+
 function shouldRemove(
   container: InspectedContainer,
   now: number,
   graceMs: number,
+  sets: ReapSets = {},
 ): { remove: boolean; reason?: string } {
-  const sandboxLabel = container.labels[SANDBOX_LABEL_KEY]
-  if (sandboxLabel !== '1') return { remove: false, reason: 'unlabeled' }
-  const jobLabel = container.labels[JOB_LABEL_KEY]
-  if (typeof jobLabel !== 'string' || jobLabel.length === 0) return { remove: false, reason: 'no job label' }
-  if (isActiveContainer(container.name, container.id, jobLabel)) {
+  const { jobLabel, skip } = sandboxJobLabel(container)
+  if (jobLabel === undefined) return { remove: false, ...(skip === undefined ? {} : { reason: skip }) }
+  if (isActiveContainer(container.name, container.id, jobLabel, sets)) {
     return { remove: false, reason: 'active' }
   }
+  if (isStaleContainer(container.name, container.id, jobLabel, sets)) return { remove: true, reason: 'stale' }
   if (container.status === 'exited' || container.status === 'dead') return { remove: true }
   if (!Number.isFinite(container.createdMs)) return { remove: false, reason: 'unknown age' }
   if (now - container.createdMs < graceMs) return { remove: false, reason: 'within grace' }
@@ -143,13 +191,17 @@ async function removeContainer(report: OrphanReapReport, id: string, runDocker: 
   }
 }
 
-async function inspectAndMaybeRemove(
-  report: OrphanReapReport,
-  id: string,
-  runDocker: DockerRunner,
-  now: number,
-  graceMs: number,
-): Promise<void> {
+type InspectContext = {
+  report: OrphanReapReport
+  id: string
+  runDocker: DockerRunner
+  now: number
+  graceMs: number
+  sets: ReapSets
+}
+
+async function inspectAndMaybeRemove(context: InspectContext): Promise<void> {
+  const { report, id, runDocker, now, graceMs, sets } = context
   let inspected: InspectedContainer | undefined
   try {
     const result = await runDocker(['inspect', id])
@@ -167,7 +219,7 @@ async function inspectAndMaybeRemove(
     return
   }
   if (inspected.id.length > 0 && inspected.id !== id) inspected.id = id
-  const decision = shouldRemove({ ...inspected, id }, now, graceMs)
+  const decision = shouldRemove({ ...inspected, id }, now, graceMs, sets)
   if (!decision.remove) {
     report.skipped += 1
     return
@@ -193,6 +245,23 @@ async function listContainerIds(
   return parseContainerIds(list.stdout)
 }
 
+function reapSetsOf(options: OrphanReapOptions): ReapSets {
+  return {
+    ...(options.activeContainerNames === undefined
+      ? {}
+      : { activeContainerNames: options.activeContainerNames }),
+    ...(options.activeJobIds === undefined ? {} : { activeJobIds: options.activeJobIds }),
+    ...(options.staleContainerNames === undefined
+      ? {}
+      : { staleContainerNames: options.staleContainerNames }),
+    ...(options.staleJobIds === undefined ? {} : { staleJobIds: options.staleJobIds }),
+  }
+}
+
+async function reapContainers(ids: readonly string[], base: Omit<InspectContext, 'id'>): Promise<void> {
+  for (const id of ids) await inspectAndMaybeRemove({ ...base, id })
+}
+
 export async function reapOrphanSandboxContainers(
   config: SandboxRuntimeConfig,
   options: OrphanReapOptions = {},
@@ -201,17 +270,20 @@ export async function reapOrphanSandboxContainers(
   if (config.driver !== 'docker') return report
   const timeoutMs = options.timeoutMs ?? DEFAULT_REAP_TIMEOUT_MS
   const runDocker = options.runDocker ?? defaultRunner(config, timeoutMs)
-  const now = options.now ?? Date.now()
-  const graceMs = options.graceMs ?? SANDBOX_ORPHAN_GRACE_MS
   const ids = await listContainerIds(runDocker, report)
   if (ids === undefined) {
     report.ok = false
     return report
   }
   report.scanned = ids.length
-  for (const id of ids) {
-    await inspectAndMaybeRemove(report, id, runDocker, now, graceMs)
-  }
+  const sets = reapSetsOf(options)
+  await reapContainers(ids, {
+    report,
+    runDocker,
+    now: options.now ?? Date.now(),
+    graceMs: options.graceMs ?? SANDBOX_ORPHAN_GRACE_MS,
+    sets,
+  })
   return report
 }
 

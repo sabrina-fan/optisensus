@@ -4,14 +4,14 @@ import type { RecoveryEnvironment } from './context.mts'
 import type { SyntheticClip, SyntheticJpeg } from './media-fixtures.mts'
 import type { ProviderCaller } from './provider.mts'
 
-export type TimelineEntry = {
+type TimelineEntry = {
   readonly at: string
   readonly phase: string
   readonly event: string
   readonly detail: JsonRecord
 }
 
-export type CheckEntry = {
+type CheckEntry = {
   readonly at: string
   readonly name: string
   readonly ok: boolean
@@ -26,14 +26,14 @@ export type DrillOptions = {
   readonly keepWorkdir: boolean
 }
 
-export type MediaSet = {
+type MediaSet = {
   readonly clipV1: SyntheticClip
   readonly clipV2: SyntheticClip
   readonly clipMissing: SyntheticClip
   readonly outputJpeg: SyntheticJpeg
 }
 
-export type UploadedSource = {
+type UploadedSource = {
   readonly assetId: string
   readonly v1: UploadedAsset
   readonly v2: UploadedAsset

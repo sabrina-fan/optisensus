@@ -104,7 +104,7 @@ export class ScriptPairingDraftService {
         },
         model,
       }
-      return platform.submitTranscription(platform.callerOf(scope), input, platform.traceId())
+      return platform.submitTranscription(scope, input, platform.traceId())
     })
   }
 
@@ -187,11 +187,7 @@ export class ScriptPairingDraftService {
       const platform = this.context.platformService()
       let view: SpeechTranscriptionView
       try {
-        view = await platform.getTranscription(
-          platform.callerOf(scope),
-          draft.transcriptionId,
-          platform.traceId(),
-        )
+        view = await platform.getTranscription(scope, draft.transcriptionId, platform.traceId())
       } catch (error) {
         return this.recordRefreshFailure(store, scope, draft, error)
       }

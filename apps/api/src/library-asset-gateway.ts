@@ -4,7 +4,7 @@ import { AccessError, accessFail } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
 import { assetLibraryHolderId, referenceHolderId, type UploadIntentRecord } from './asset-records.js'
 import { AssetStoreConflict, type AssetStore } from './asset-store.js'
-import { appendQuery, normalizedContentType, sha256Hex, splitParts } from './book-gateway-support.js'
+import { normalizedContentType, sha256Hex, splitParts } from './book-gateway-support.js'
 import { IdentityService } from './identity.service.js'
 import { LibraryError } from './library/errors.js'
 import type { LibraryAssetLink, LibraryScope } from './library/types.js'
@@ -14,6 +14,7 @@ import {
   type PlatformUpload,
   type PlatformVersion,
 } from './platform-assets.client.js'
+import { discardResponseBody, uploadGrantUrl, uploadPartPlanMatches } from './platform-upload.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 
 export type LibraryGatewayContext = {
@@ -69,24 +70,42 @@ export class LibraryAssetGateway {
     return { ownerNamespace: context.scope.ownerNamespace, actorId: context.userId }
   }
 
+  private invalidUpload(): never {
+    return accessFail(
+      'PLATFORM_RESPONSE_INVALID',
+      '中台响应异常，请稍后重试',
+      502,
+      'platform_upload_mismatch',
+    )
+  }
+
   private validateUpload(upload: PlatformUpload, input: RegisterLibraryAssetInput): void {
-    const valid =
-      upload.uploadGrant !== undefined &&
-      upload.uploadGrant.method === 'PUT' &&
-      upload.fileName === input.fileName &&
-      normalizedContentType(upload.contentType) === input.contentType &&
-      upload.byteSize === input.bytes.length &&
-      upload.partSizeBytes > 0 &&
-      upload.partCount >= 1
-    if (!valid) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_upload_mismatch')
+    const grant = upload.uploadGrant
+    if (grant === undefined || grant.method !== 'PUT' || uploadGrantUrl(grant.url, 1) === undefined) {
+      this.invalidUpload()
+    }
+    if (
+      upload.fileName !== input.fileName ||
+      normalizedContentType(upload.contentType) !== input.contentType
+    ) {
+      this.invalidUpload()
+    }
+    if (
+      upload.byteSize !== input.bytes.length ||
+      !uploadPartPlanMatches(input.bytes.length, upload.partSizeBytes, upload.partCount)
+    ) {
+      this.invalidUpload()
     }
   }
 
   private async putPart(url: string, partNumber: number, bytes: Buffer, contentType: string): Promise<void> {
+    const target = uploadGrantUrl(url, partNumber)
+    if (target === undefined) {
+      throw new LibraryError('LIBRARY_UPLOAD_FAILED', '素材上传失败，请稍后重试')
+    }
     let response: Response
     try {
-      response = await fetch(appendQuery(url, 'partNumber', String(partNumber)), {
+      response = await fetch(target, {
         method: 'PUT',
         headers: { 'Content-Type': contentType },
         body: bytes as unknown as BodyInit,
@@ -96,7 +115,7 @@ export class LibraryAssetGateway {
     } catch {
       throw new LibraryError('LIBRARY_UPLOAD_FAILED', '素材上传失败，请稍后重试')
     }
-    await response.arrayBuffer().catch(() => undefined)
+    await discardResponseBody(response)
     if (!response.ok) throw new LibraryError('LIBRARY_UPLOAD_FAILED', '素材上传失败，请稍后重试')
   }
 

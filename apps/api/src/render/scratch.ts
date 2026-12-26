@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs'
-import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { renderFail } from './errors.ts'
@@ -18,8 +19,23 @@ export type SandboxScratch = {
   stageDir: string
 }
 
+export function renderScratchBase(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env.OPTISENSUS_RENDER_WORK_ROOT?.trim()
+  if (raw === undefined || raw.length === 0) return resolve(tmpdir())
+  if (!isAbsolute(raw) || /[\0\r\n]/u.test(raw)) {
+    renderFail('RENDER_SANDBOX_UNAVAILABLE', '渲染工作根目录配置不合法', 'CONFIG:OPTISENSUS_RENDER_WORK_ROOT')
+  }
+  return resolve(raw)
+}
+
+export async function createRenderWorkRoot(prefix: string): Promise<string> {
+  const base = renderScratchBase()
+  await mkdir(base, { recursive: true })
+  return mkdtemp(join(base, prefix))
+}
+
 export async function createSandboxScratch(scratchRoot?: string): Promise<SandboxScratch> {
-  const base = resolve(scratchRoot ?? tmpdir())
+  const base = resolve(scratchRoot ?? renderScratchBase())
   await mkdir(base, { recursive: true })
   const root = await mkdtemp(join(base, 'render-job-'))
   const scratch: SandboxScratch = {
@@ -72,18 +88,45 @@ export type StageTarget = {
   cleanup(): Promise<void>
 }
 
-export async function createStageTarget(outputPath: string): Promise<StageTarget> {
-  const output = resolve(outputPath)
-  const parent = dirname(output)
+export async function publishStagedFile(stagePath: string, outputPath: string): Promise<void> {
+  const parent = dirname(outputPath)
   await mkdir(parent, { recursive: true })
-  const stageDir = await mkdtemp(join(parent, '.render-stage-'))
+  try {
+    await rename(stagePath, outputPath)
+    return
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | undefined)?.code !== 'EXDEV') throw error
+  }
+  const temp = join(parent, `.render-publish-${process.pid}-${randomBytes(4).toString('hex')}`)
+  try {
+    await copyFile(stagePath, temp)
+    await rename(temp, outputPath)
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
+export type StageTargetOptions = {
+  stageRoot?: string
+}
+
+export async function createStageTarget(
+  outputPath: string,
+  options: StageTargetOptions = {},
+): Promise<StageTarget> {
+  const output = resolve(outputPath)
+  await mkdir(dirname(output), { recursive: true })
+  const base = options.stageRoot === undefined ? dirname(output) : resolve(options.stageRoot)
+  await mkdir(base, { recursive: true })
+  const stageDir = await mkdtemp(join(base, '.render-stage-'))
   const stagePath = join(stageDir, 'output.mp4')
   return {
     stageDir,
     stagePath,
     outputPath: output,
     async publish() {
-      await rename(stagePath, output)
+      await publishStagedFile(stagePath, output)
       await rm(stageDir, { recursive: true, force: true })
     },
     async cleanup() {

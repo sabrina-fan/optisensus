@@ -73,15 +73,18 @@ export function basisFromTransform(position: Vec3, rotation: Vec3, fov: number):
   const pitch = degToRad(rotation[0])
   const yaw = degToRad(rotation[1])
   const roll = degToRad(rotation[2])
+  // Yaw defines the camera right axis even when looking vertically.
+  const sinYaw = Math.sin(yaw)
+  const cosYaw = Math.cos(yaw)
   const cosPitch = Math.cos(pitch)
-  const forward: Vec3 = [Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch]
-  const rightBase = normalize3(cross3(forward, WORLD_UP))
-  const upBase = normalize3(cross3(rightBase, forward))
+  const forward: Vec3 = [sinYaw * cosPitch, Math.sin(pitch), -cosYaw * cosPitch]
+  const right: Vec3 = [cosYaw, 0, sinYaw]
+  const up = cross3(right, forward)
   return {
     position,
     forward,
-    right: rotateAxis(rightBase, forward, roll),
-    up: rotateAxis(upBase, forward, roll),
+    right: rotateAxis(right, forward, roll),
+    up: rotateAxis(up, forward, roll),
     fov,
   }
 }
@@ -122,18 +125,58 @@ export function projectPoint(point: Vec3, basis: CameraBasis, width: number, hei
   }
 }
 
-function clipToNear(start: Vec3, end: Vec3, basis: CameraBasis): [Vec3, Vec3] | null {
-  const startDepth = dot3(sub3(start, basis.position), basis.forward)
-  const endDepth = dot3(sub3(end, basis.position), basis.forward)
-  if (startDepth <= NEAR_PLANE && endDepth <= NEAR_PLANE) return null
-  if (startDepth > NEAR_PLANE && endDepth > NEAR_PLANE) return [start, end]
+function viewDepth(point: Vec3, basis: CameraBasis): number {
+  return dot3(sub3(point, basis.position), basis.forward)
+}
+
+function pointOnNearPlane(start: Vec3, end: Vec3, startDepth: number, endDepth: number): Vec3 {
   const ratio = (NEAR_PLANE - startDepth) / (endDepth - startDepth)
-  const clipped: Vec3 = [
+  return [
     start[0] + (end[0] - start[0]) * ratio,
     start[1] + (end[1] - start[1]) * ratio,
     start[2] + (end[2] - start[2]) * ratio,
   ]
+}
+
+function clipToNear(start: Vec3, end: Vec3, basis: CameraBasis): [Vec3, Vec3] | null {
+  const startDepth = viewDepth(start, basis)
+  const endDepth = viewDepth(end, basis)
+  if (startDepth <= NEAR_PLANE && endDepth <= NEAR_PLANE) return null
+  if (startDepth > NEAR_PLANE && endDepth > NEAR_PLANE) return [start, end]
+  const clipped = pointOnNearPlane(start, end, startDepth, endDepth)
   return startDepth > NEAR_PLANE ? [start, clipped] : [clipped, end]
+}
+
+export function clipPolygonNear(points: readonly Vec3[], basis: CameraBasis): Vec3[] {
+  const count = points.length
+  if (count === 0) return []
+  const output: Vec3[] = []
+  let start = points[count - 1]!
+  let startDepth = viewDepth(start, basis)
+  for (let index = 0; index < count; index += 1) {
+    const end = points[index]!
+    const endDepth = viewDepth(end, basis)
+    const startInside = startDepth > NEAR_PLANE
+    const endInside = endDepth > NEAR_PLANE
+    if (endInside) {
+      if (!startInside) output.push(pointOnNearPlane(start, end, startDepth, endDepth))
+      output.push(end)
+    } else if (startInside) {
+      output.push(pointOnNearPlane(start, end, startDepth, endDepth))
+    }
+    start = end
+    startDepth = endDepth
+  }
+  return output
+}
+
+export function clipTriangleNear(a: Vec3, b: Vec3, c: Vec3, basis: CameraBasis): [Vec3, Vec3, Vec3][] {
+  const polygon = clipPolygonNear([a, b, c], basis)
+  const triangles: [Vec3, Vec3, Vec3][] = []
+  for (let index = 1; index < polygon.length - 1; index += 1) {
+    triangles.push([polygon[0]!, polygon[index]!, polygon[index + 1]!])
+  }
+  return triangles
 }
 
 export function projectSegment(

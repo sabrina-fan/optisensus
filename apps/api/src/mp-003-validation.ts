@@ -1,3 +1,4 @@
+import { frameIntervalSelfConsistent, parseFrameInterval } from './media-clock.ts'
 import {
   allowedMime,
   hasExactKeys,
@@ -311,6 +312,24 @@ function checkOutputSourceVersion(
   }
 }
 
+function checkFrameInterval(output: Row, errors: string[]): void {
+  if (output.frameInterval === undefined) return
+  const interval = parseFrameInterval(output.frameInterval)
+  if (interval === undefined) {
+    errors.push('frame_interval_invalid')
+    return
+  }
+  if (!validMediaTime(output.actual)) return
+  if (
+    !frameIntervalSelfConsistent(
+      output.actual as { pts: number; timeBaseNumerator: number; timeBaseDenominator: number },
+      interval,
+    )
+  ) {
+    errors.push('frame_interval_invalid')
+  }
+}
+
 export function validateOutputForRequest(
   output: unknown,
   request: {
@@ -345,5 +364,6 @@ export function validateOutputForRequest(
   checkOutputSourceVersion(output, request, errors)
   checkOutputSize(output, request, sourceSize, errors)
   if (!validMediaTime(output.actual)) errors.push('actual_invalid')
+  checkFrameInterval(output, errors)
   return errors
 }

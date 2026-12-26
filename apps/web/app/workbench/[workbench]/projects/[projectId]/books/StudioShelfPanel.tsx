@@ -1,6 +1,7 @@
 'use client'
 
 import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
+import { shelfBookLabel } from './book-studio-format.ts'
 import styles from './book-studio.module.css'
 
 function BookSummary({ book }: { book: StudioBookDetail }) {
@@ -60,7 +61,7 @@ function ShelfToolbar({
           <option value="">{books.length === 0 ? '书架暂无图书' : '请选择图书'}</option>
           {books.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {entry.title}（{entry.pageCount} 页）
+              {shelfBookLabel(entry, books)}
             </option>
           ))}
         </select>
@@ -124,7 +125,7 @@ export function StudioShelfPanel({
       />
       {book ? (
         <BookSummary book={book} />
-      ) : !loading ? (
+      ) : !loading && books.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-empty">
           书架暂无图书，请先导入合成 PDF 或可提取文字的图书 PDF。
         </p>

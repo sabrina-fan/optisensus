@@ -196,7 +196,7 @@ function makeTwoAttachmentAnnotation(): EditAnnotationRecord {
     targetFlowVersion: 1,
     targetSnapshotId: 'ans_1',
     targetSnapshotDigest: DIGEST_A,
-    body: `对比两处 ${attachments[0]!.marker} 以及 ${attachments[1]!.marker}`,
+    body: `__CY_FRAME_PLACEHOLDER_0__ 开场  说明\n\n对比两处 ${attachments[0]!.marker} 以及 ${attachments[1]!.marker}`,
     attachments,
     historicalOnly: true,
     conflictResolution: null,
@@ -216,7 +216,12 @@ test('移除批注附件同步清理对应标记并重排剩余序号，不留�
   assert.equal(next.attachments[0]!.sequence, 1)
   assert.equal(next.attachments[0]!.marker, '[cy-frame seq=1 seconds=1.500 version=video-v2]')
   assert.equal(next.historicalOnly, false)
+  assert.ok(next.body.startsWith('__CY_FRAME_PLACEHOLDER_0__ 开场  说明\n\n'))
   assert.ok(!next.body.includes('seq=2'))
+  assert.equal(
+    next.body,
+    '__CY_FRAME_PLACEHOLDER_0__ 开场  说明\n\n对比两处 以及 [cy-frame seq=1 seconds=1.500 version=video-v2]',
+  )
   assert.ok(!next.body.includes('video-v1'))
   assert.ok(next.body.includes('[cy-frame seq=1 seconds=1.500 version=video-v2]'))
 

@@ -12,6 +12,7 @@ import {
 import { eventTypes, sleep, submissionsFor, taskState, waitTask } from './support/worker-task-helpers.mts'
 import { runLostReceiptFlow } from './support/worker-tasks-flow.mts'
 import { setTaskCancelRequested } from '../../../infrastructure/database/support/worker-probe.mts'
+import { assertRenewalGrants, overlappingRenewal, failedRenewal } from './support/worker-authorization.mts'
 
 let h: TaskHarness
 
@@ -160,6 +161,8 @@ test('授权过期 Worker 标记阻塞不提交，更新授权后自动提交并
     assert.ok(execution)
     assert.ok(Date.parse(execution.authorizationExpiresAt) > Date.now())
     assert.ok(Date.parse(execution.authorizationExpiresAt) <= Date.parse(newExpiry))
+    assertRenewalGrants(h.simulator.requests, execution, renewEvents)
+    assert.equal(submissionsFor(h, expiredBody), 1)
     h.simulator.complete(accepted.executionId)
     await waitTask(h, sc, created.id, (task) => task.status === 'succeeded', '续签任务终态')
   } finally {
@@ -305,3 +308,10 @@ test('业务 API 与 Worker 重启后自动继续未完成任务且不重复提�
     if (current !== undefined) await h.stopWorker(current)
   }
 })
+
+test('续签回执晚于下一次续签，不可覆盖新授权', () => overlappingRenewal(h, 'newer'))
+test('续签回执晚于进度更新，应保留新进度并确认有效期', () => overlappingRenewal(h, 'progress'))
+test('续签回执晚于终态，不可再记续签成功', () => overlappingRenewal(h, 'terminal'))
+test('中台已结束导致续签被拒时保留失败事件，不返回假成功', () => failedRenewal(h))
+
+test('续签回执晚于取消申请，不可覆盖或记成功', () => overlappingRenewal(h, 'cancel'))

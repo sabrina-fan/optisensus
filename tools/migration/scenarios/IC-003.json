@@ -1,0 +1,136 @@
+[
+  {
+    "behavior": "视频派生图片与裁剪节点保留原片和来源边",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:42,151,196 定制 0.8.5 当前帧和分离音轨、公开 7db82413 IC-03-CFR30-compare.json。按 [0.72,0.76) 得帧 18，30 fps 半开区间 [0.5,1.5) 得 15～44。只核图谱与帧区间，未解码。",
+    "samples": [
+      {
+        "name": "当前显示帧回写",
+        "input": { "frame": "current", "currentTime": 0.75, "fps": 25, "duration": 3, "mime": "image/png" },
+        "expected": {
+          "nodes": ["v", "result"],
+          "edges": [["v", "out", "result", "in"]],
+          "media": ["raw", "new"],
+          "source": ["v", "raw"],
+          "type": "image",
+          "index": 18,
+          "mime": "image/png"
+        }
+      },
+      {
+        "name": "裁剪一秒并保留原片",
+        "input": { "trim": { "start": 0.5, "end": 1.5 }, "fps": 30, "duration": 3, "mime": "video/mp4" },
+        "expected": {
+          "nodes": ["v", "result"],
+          "edges": [["v", "out", "result", "in"]],
+          "media": ["raw", "new"],
+          "source": ["v", "raw"],
+          "type": "video",
+          "range": {
+            "fps": 30,
+            "firstFrame": 15,
+            "endFrameExclusive": 45,
+            "lastFrame": 44,
+            "frameCount": 30
+          },
+          "durationMs": 1000
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "分离音轨后逐次删除，最后一个引用消失才释放原片",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-003.md 验收标准和 .scratch/delivery/evidence/IC-003.md:13。原版分离见 docs/baseline/original-behavior.md:151，新平台额外验证媒体键及素材引用生命周期。",
+    "samples": [
+      {
+        "name": "删除来源再删音轨",
+        "input": { "mime": "audio/wav" },
+        "expected": {
+          "nodes": ["v", "result"],
+          "edges": [["v", "out", "result", "in"]],
+          "media": ["raw", "new"],
+          "source": ["v", "raw"],
+          "type": "audio",
+          "reference": { "referenceId": "ref1" },
+          "after": {
+            "nodes": ["result"],
+            "edges": [],
+            "media": ["raw", "new"],
+            "protectedKeys": ["raw"],
+            "protectedRefs": ["ref1"],
+            "released": []
+          },
+          "last": { "nodes": [], "edges": [], "media": [], "released": ["ref1"], "deleted": ["raw", "new"] }
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "无效派生请求不产生节点或媒体",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-003.md 与 IC-003-B.md 验收标准。类型错误、无法定位时拒绝，图谱不变。",
+    "samples": [
+      {
+        "name": "超出片长",
+        "input": { "frame": "current", "currentTime": 4, "fps": 25, "duration": 3, "mime": "image/png" },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["v"], "edges": [], "media": ["raw"] }
+      },
+      {
+        "name": "禁止用 JPEG 取帧",
+        "input": { "frame": "current", "currentTime": 0.75, "fps": 25, "duration": 3, "mime": "image/jpeg" },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["v"], "edges": [], "media": ["raw"] }
+      },
+      {
+        "name": "音轨误传视频",
+        "input": { "mime": "video/mp4" },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["v"], "edges": [], "media": ["raw"] }
+      },
+      {
+        "name": "来源没有输出端口",
+        "input": { "mime": "audio/wav", "direction": "input" },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["v"], "edges": [], "media": ["raw"] }
+      }
+    ]
+  },
+  {
+    "behavior": "五类节点的连线保存与拒绝后重开",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-003.md 节点端口与媒体引用，.scratch/delivery/evidence/IC-003.md:11-12。初始文本连视频，视频可连音频、配置可连图片；拒绝不兼容音频到图片和重复边，版本及已有连线必须保持。",
+    "samples": [
+      {
+        "name": "配置与视频分别连入图片和音频",
+        "input": {
+          "connect": [
+            ["config", "image"],
+            ["video", "audio"]
+          ]
+        },
+        "expected": {
+          "error": null,
+          "version": 2,
+          "edges": [
+            ["text", "video"],
+            ["config", "image"],
+            ["video", "audio"]
+          ]
+        }
+      },
+      {
+        "name": "同批合法边不得随非法边部分写入",
+        "input": {
+          "connect": [
+            ["video", "audio"],
+            ["audio", "image"]
+          ]
+        },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "version": 1, "edges": [["text", "video"]] }
+      },
+      {
+        "name": "拒绝重复端口对",
+        "input": { "connect": [["text", "video"]] },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "version": 1, "edges": [["text", "video"]] }
+      }
+    ]
+  }
+]

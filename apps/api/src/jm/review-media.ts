@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { accessFail } from '../access-policy.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
+import { readBoundedResponse } from '../platform-upload.ts'
 import { resolveTools } from '../render/engine-support.js'
 import { buildSandboxEnv } from '../render/sandbox-policy.js'
 import { runSandboxCommand } from '../render/process.js'
@@ -32,46 +33,59 @@ function grantUrlOf(raw: string): URL {
   return url
 }
 
-async function fetchGrantBytes(
+function invalidGrantResponse(): never {
+  return accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+}
+
+function platformUnavailable(): never {
+  return accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+}
+
+async function fetchGrantResponse(
   grant: { url: string; method: string; versionId: string },
-  expected: { sha256: string; byteSize: number },
   expectedVersionId: string,
-): Promise<Buffer> {
+): Promise<Response> {
   if (grant.method !== 'GET' || grant.versionId !== expectedVersionId) {
     accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_grant_mismatch')
   }
-  const url = grantUrlOf(grant.url)
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetch(grantUrlOf(grant.url), {
       method: 'GET',
       redirect: 'error',
       cache: 'no-store',
       signal: AbortSignal.timeout(30_000),
     })
   } catch {
-    accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+    platformUnavailable()
   }
   if (!response.ok) {
-    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+    await response.body?.cancel().catch(() => undefined)
+    invalidGrantResponse()
   }
+  return response
+}
+
+async function fetchGrantBytes(
+  grant: { url: string; method: string; versionId: string },
+  expected: { sha256: string; byteSize: number },
+  expectedVersionId: string,
+): Promise<Buffer> {
+  const response = await fetchGrantResponse(grant, expectedVersionId)
   const declared = response.headers.get('content-length')
   if (declared !== null && Number(declared) > expected.byteSize) {
-    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+    await response.body?.cancel().catch(() => undefined)
+    invalidGrantResponse()
   }
-  let bytes: Buffer
-  try {
-    bytes = Buffer.from(await response.arrayBuffer())
-  } catch {
-    accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
+  const read = await readBoundedResponse(response, expected.byteSize)
+  if (!read.ok) {
+    if (read.reason === 'too_large') invalidGrantResponse()
+    platformUnavailable()
   }
-  if (bytes.length !== expected.byteSize) {
-    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-  }
+  const bytes = read.bytes
+  if (bytes.length !== expected.byteSize) invalidGrantResponse()
   const digest = createHash('sha256').update(bytes).digest('hex')
-  if (digest !== expected.sha256) {
-    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-  }
+  if (digest !== expected.sha256) invalidGrantResponse()
   return bytes
 }
 

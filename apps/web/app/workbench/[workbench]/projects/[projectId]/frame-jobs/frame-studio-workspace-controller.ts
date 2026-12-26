@@ -115,13 +115,24 @@ function buildHandlers(input: HandlerInput) {
         selectedSource: derived.currentSource,
         display: derived.display,
         point: parts.player.point,
+        sourceFirstPts: derived.probe?.firstPts ?? 0,
         proof: parts.player.proof,
         mapping: parts.player.mapping,
       }),
     addStaticFiles: (files: readonly File[]) =>
-      void attachmentActions.addStaticFiles(files, derived.currentSource, parts.player.point),
+      void attachmentActions.addStaticFiles(
+        files,
+        derived.currentSource,
+        parts.player.point,
+        derived.probe?.firstPts ?? 0,
+      ),
     paste: (event: Parameters<StudioAttachmentActions['handlePaste']>[0]) =>
-      attachmentActions.handlePaste(event, derived.currentSource, parts.player.point),
+      attachmentActions.handlePaste(
+        event,
+        derived.currentSource,
+        parts.player.point,
+        derived.probe?.firstPts ?? 0,
+      ),
     locate: () => void locateActions.locateAt(parts.player.pointInput),
     checkAsset: () => void input.sourceActions.handleCheckAsset(),
     startUpload: () => void input.uploadActions.handleStartUpload(),

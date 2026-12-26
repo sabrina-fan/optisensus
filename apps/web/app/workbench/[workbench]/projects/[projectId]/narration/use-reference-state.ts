@@ -31,6 +31,7 @@ export type ReferenceEditorOptions = {
 }
 
 export type ReferenceEditorState = {
+  locked: boolean
   state: ReferenceState | null
   loading: boolean
   error: string | null

@@ -1,7 +1,7 @@
 import type { EventsOutcome } from './mp-003-client.js'
 import type { PlatformEvent } from './mp-003-contract.js'
 import { isTerminalTaskStatus } from './task-records.js'
-import type { TaskRecord, TaskScope } from './task-records.js'
+import type { TaskRecord } from './task-records.js'
 import {
   cancelStateSettled,
   ensureOutbox,
@@ -11,7 +11,6 @@ import {
   type ExecutionValue,
   type TaskRuntime,
 } from './task-service-shared.js'
-import type { TaskStore } from './task-store.js'
 import { recordLookupFailure } from './task-lookup-retry.js'
 import { releaseBudgetInTx, settleTaskUsage } from './task-usage.js'
 import { detectTerminalConflict, freezeTerminalConflict } from './task-terminal-guard.js'
@@ -61,15 +60,15 @@ function collectPlatformEvents(task: TaskRecord, outcome: EventsOutcome): Collec
 }
 
 export async function cancelLocal(
-  store: TaskStore,
-  scope: TaskScope,
+  runtime: TaskRuntime,
   task: TaskRecord,
   now: Date,
   reason: string,
 ): Promise<void> {
-  await store.transaction(async (tx) => {
-    await tx.updateTask(
+  await runtime.store.transaction(async (tx) => {
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         cancelRequested: true,
         cancelState: 'completed',
@@ -79,7 +78,9 @@ export async function cancelLocal(
         terminalAt: now,
       },
       now,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -92,8 +93,8 @@ export async function cancelLocal(
       },
       now,
     )
-    await tx.insertEvent(scope, task.id, 'task.cancelled', { reason }, now)
-    await releaseBudgetInTx(tx, scope, task.id, 'cancelled_before_dispatch', now)
+    await tx.insertEvent(runtime.scope, task.id, 'task.cancelled', { reason }, now)
+    await releaseBudgetInTx(tx, runtime.scope, task.id, 'cancelled_before_dispatch', now)
   })
 }
 
@@ -104,6 +105,8 @@ async function recordCancelAccepted(
   now: Date,
 ): Promise<TaskRecord> {
   return runtime.store.transaction(async (tx) => {
+    const updated = await tx.claimTask(task.id, task.version, { cancelState: 'accepted' }, now, runtime.lease)
+    if (updated === null) return (await tx.findTask(runtime.scope, task.id)) ?? task
     const cancelOutbox = await ensureOutbox({
       tx,
       scope: runtime.scope,
@@ -123,7 +126,6 @@ async function recordCancelAccepted(
       },
       now,
     )
-    const updated = await tx.updateTask(task.id, { cancelState: 'accepted' }, now)
     await tx.insertEvent(
       runtime.scope,
       task.id,
@@ -142,6 +144,8 @@ async function recordCancelDeferred(
   now: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
+    const claimed = await tx.claimTask(task.id, task.version, {}, now, runtime.lease)
+    if (claimed === null) return
     const cancelOutbox = await ensureOutbox({
       tx,
       scope: runtime.scope,
@@ -246,38 +250,54 @@ function terminalTaskData(
   }
 }
 
+function terminalEvents(
+  task: TaskRecord,
+  execution: ExecutionValue,
+  collected: CollectedEvents,
+  finalProgress: number,
+): AppendedEvent[] {
+  const events = [
+    ...collected.appended,
+    { type: 'task.terminal', payload: terminalPayload(execution, finalProgress) },
+  ]
+  if (task.cancelRequested && execution.status === 'succeeded') {
+    events.push({ type: 'task.cancel_superseded', payload: { executionStatus: 'succeeded' } })
+  }
+  return events
+}
+
+function terminalFence(runtime: TaskRuntime, fresh: TaskRecord) {
+  if (runtime.lease === undefined) return undefined
+  return { ...runtime.lease, extraWhere: { cancelRequested: fresh.cancelRequested } }
+}
+
 async function commitTerminalExecution(
   runtime: TaskRuntime,
   task: TaskRecord,
   execution: ExecutionValue,
   collected: CollectedEvents,
   now: Date,
-): Promise<void> {
+): Promise<TaskRecord | null> {
   const finalProgress =
     execution.status === 'succeeded'
       ? 100
       : Math.max(collected.progress, Math.min(100, Math.floor(execution.progress)))
-  collected.appended.push({
-    type: 'task.terminal',
-    payload: terminalPayload(execution, finalProgress),
-  })
-  if (task.cancelRequested && execution.status === 'succeeded') {
-    collected.appended.push({
-      type: 'task.cancel_superseded',
-      payload: { executionStatus: 'succeeded' },
-    })
-  }
-  const data = { ...terminalTaskData(task, execution, finalProgress, collected.lastSeq), terminalAt: now }
-  await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(task.id, data, now)
+  return runtime.store.transaction(async (tx) => {
+    const fresh = await tx.findTask(runtime.scope, task.id)
+    if (fresh === null || fresh.version !== task.version) return null
+    const events = terminalEvents(fresh, execution, collected, finalProgress)
+    const data = { ...terminalTaskData(fresh, execution, finalProgress, collected.lastSeq), terminalAt: now }
+    const claimed = await tx.claimTask(task.id, fresh.version, data, now, terminalFence(runtime, fresh))
+    if (claimed === null) return null
     await markOutboxDone(tx, task.id, 'submit', null, now)
     await markOutboxDone(tx, task.id, 'cancel', null, now)
-    for (const event of collected.appended) {
+    for (const event of events) {
       await tx.insertEvent(runtime.scope, task.id, event.type, event.payload, now)
     }
     if (execution.status !== 'succeeded') {
       await releaseBudgetInTx(tx, runtime.scope, task.id, `execution_${execution.status}`, now)
     }
+    return claimed
   })
 }
 
@@ -304,7 +324,8 @@ async function commitRunningExecution(
     lastPlatformSeq: collected.lastSeq,
   }
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(task.id, data, now)
+    const claimed = await tx.claimTask(task.id, task.version, data, now, runtime.lease)
+    if (claimed === null) return
     for (const event of collected.appended) {
       await tx.insertEvent(runtime.scope, task.id, event.type, event.payload, now)
     }
@@ -363,10 +384,9 @@ export async function syncExecution(runtime: TaskRuntime, task: TaskRecord, now:
   const collected = collectPlatformEvents(task, eventsOutcome)
   if (isTerminalExecution(execution.status)) {
     const effective = await applyTerminalGate(runtime, task, execution, collected, now)
-    await commitTerminalExecution(runtime, task, effective, collected, now)
-    if (effective.status === 'succeeded') {
-      const settled = await runtime.store.findTask(runtime.scope, task.id)
-      if (settled !== null) await settleTaskUsage(runtime, settled, now)
+    const committed = await commitTerminalExecution(runtime, task, effective, collected, now)
+    if (committed !== null && effective.status === 'succeeded') {
+      await settleTaskUsage(runtime, committed, new Date())
     }
     return
   }

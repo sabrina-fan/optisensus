@@ -1,0 +1,180 @@
+[
+  {
+    "kind": "adjusted",
+    "behavior": "按平台身份查询视频模型和工作空间预算，撤权可见且不泄露内部字段",
+    "basis": "docs/Optisensus.html §13、docs/baseline/original-behavior.md:89 JM-09-guards.json、.scratch/delivery/issues/JM-001.md JM-003 总要求、.scratch/delivery/evidence/JM-001.md:19-23、apps/api/test/support/jm-http-narration-fixtures.mts:144。替换个人 Edge 登录，按 video.generate 契约核对白名单，按 apps/api/src/budget-records.ts USAGE_UNITS 构造 provider_fee_micros 账户，余额 300−40−90+10=180。",
+    "samples": [
+      {
+        "name": "撤权列表与可用余额",
+        "input": {
+          "op": "list",
+          "available": false,
+          "authorization": { "state": "revoked", "authorized": false, "expiresAt": null },
+          "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+          "configVersion": 7
+        },
+        "expected": {
+          "caller": { "actorId": "author", "ownerNamespace": "team" },
+          "scope": {
+            "workspaceId": "space",
+            "ownerNamespace": "team",
+            "workbench": "jm",
+            "userId": "author"
+          },
+          "result": {
+            "purpose": "video.generate",
+            "models": [
+              {
+                "profileKey": "film",
+                "purpose": "video.generate",
+                "displayName": "合成模型",
+                "provider": "fixture",
+                "modelId": "v",
+                "capabilities": ["video.generate"],
+                "parameters": {},
+                "rateLimit": null,
+                "available": false,
+                "authorization": { "state": "revoked", "authorized": false, "expiresAt": null },
+                "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+                "configVersion": 7
+              }
+            ],
+            "budget": {
+              "totals": {
+                "limitAmount": 300,
+                "reservedAmount": 40,
+                "settledAmount": 90,
+                "reversedAmount": 10,
+                "availableAmount": 180
+              },
+              "accounts": [
+                {
+                  "model": "v",
+                  "unit": "provider_fee_micros",
+                  "limitAmount": 300,
+                  "reservedAmount": 40,
+                  "settledAmount": 90,
+                  "reversedAmount": 10,
+                  "availableAmount": 180,
+                  "version": 2,
+                  "updatedAt": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "kind": "adjusted",
+    "behavior": "生成前重查平台授权与已保存配置",
+    "basis": ".scratch/delivery/issues/JM-001.md 验收标准 JM-003 和 .scratch/delivery/evidence/JM-001.md:23,29-30。合成已授权素材和 v7 草稿，平台撤权、过期、停用、升级必须拦截，恢复后仅检查就绪，不提交。",
+    "samples": [
+      {
+        "name": "授权恢复",
+        "input": {
+          "op": "check",
+          "available": true,
+          "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+          "unavailableReason": null,
+          "configVersion": 7
+        },
+        "expected": {
+          "model": {
+            "profileKey": "film",
+            "purpose": "video.generate",
+            "displayName": "合成模型",
+            "provider": "fixture",
+            "modelId": "v",
+            "capabilities": ["video.generate"],
+            "parameters": {},
+            "rateLimit": null,
+            "available": true,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "unavailableReason": null,
+            "configVersion": 7
+          }
+        }
+      },
+      {
+        "name": "撤权",
+        "input": {
+          "op": "check",
+          "available": false,
+          "authorization": { "state": "revoked", "authorized": false, "expiresAt": null },
+          "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+          "configVersion": 7
+        },
+        "expected": { "error": "JM_AUTHORIZATION_REVOKED" }
+      },
+      {
+        "name": "过期",
+        "input": {
+          "op": "check",
+          "available": false,
+          "authorization": { "state": "active", "authorized": false, "expiresAt": "2025-01-01T00:00:00Z" },
+          "unavailableReason": "MODEL_AUTHORIZATION_EXPIRED",
+          "configVersion": 7
+        },
+        "expected": { "error": "JM_AUTHORIZATION_EXPIRED" }
+      },
+      {
+        "name": "停用",
+        "input": {
+          "op": "check",
+          "available": false,
+          "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+          "unavailableReason": "MODEL_PROFILE_DISABLED",
+          "configVersion": 7
+        },
+        "expected": { "error": "JM_MODEL_DISABLED" }
+      },
+      {
+        "name": "配置已更新",
+        "input": {
+          "op": "check",
+          "available": true,
+          "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+          "unavailableReason": null,
+          "configVersion": 8
+        },
+        "expected": { "error": "JM_MODEL_CONFIG_CHANGED" }
+      }
+    ]
+  },
+  {
+    "behavior": "生成前核验人物音色副本和授权库来源",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/JM-001.md JM-001、JM-003 共用生成前检查及 .scratch/delivery/evidence/JM-001.md:26,30。平台模型可用时仍必须两种副本齐全、来源一致，缺失和不可用分别拒绝。",
+    "samples": [
+      {
+        "name": "仅有人物不可生成",
+        "input": {
+          "op": "check",
+          "available": true,
+          "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+          "unavailableReason": null,
+          "configVersion": 7,
+          "media": [["person", "pair"]]
+        },
+        "expected": { "error": "JM_MATERIAL_REQUIRED" }
+      },
+      {
+        "name": "音色来自不同库不可生成",
+        "input": {
+          "op": "check",
+          "available": true,
+          "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+          "unavailableReason": null,
+          "configVersion": 7,
+          "media": [
+            ["person", "pair"],
+            ["voice", "other"]
+          ]
+        },
+        "expected": { "error": "JM_MATERIAL_UNAVAILABLE" }
+      }
+    ]
+  }
+]

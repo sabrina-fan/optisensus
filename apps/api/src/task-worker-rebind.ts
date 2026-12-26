@@ -1,7 +1,7 @@
 import type { SubmitOutcome } from './mp-003-client.js'
 import type { TaskRecord, TaskScope } from './task-records.js'
 import { isTerminalExecution, isRecord, type TaskRuntime } from './task-service-shared.js'
-import type { TaskStore } from './task-store.js'
+import type { TaskTx } from './task-store.js'
 
 export type RebindInput = {
   readonly intervalMs: number
@@ -21,29 +21,6 @@ function shouldRebind(task: TaskRecord, input: RebindInput): boolean {
   return input.now.getTime() - rebindBaseTime(task).getTime() >= input.intervalMs
 }
 
-async function hasEvent(
-  store: TaskStore,
-  scope: TaskScope,
-  taskId: string,
-  type: string,
-  reason: string,
-): Promise<boolean> {
-  const events = await store.listEvents(scope, taskId, 0)
-  return events.some((event) => {
-    if (event.type !== type) return false
-    return isRecord(event.payload) && event.payload.reason === reason
-  })
-}
-
-async function throttleRebind(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<TaskRecord | null> {
-  return runtime.store.transaction(async (tx) => {
-    const fresh = await tx.findTask(runtime.scope, task.id)
-    if (fresh === null || fresh.executionId !== task.executionId) return null
-    if (fresh.status !== 'accepted' && fresh.status !== 'running') return null
-    return tx.claimTask(fresh.id, fresh.version, { executionReboundAt: now }, now)
-  })
-}
-
 async function recordRebound(
   runtime: TaskRuntime,
   task: TaskRecord,
@@ -55,7 +32,13 @@ async function recordRebound(
     if (fresh === null || fresh.executionId !== executionId) return
     if (fresh.status !== 'accepted' && fresh.status !== 'running') return
     if (fresh.cancelRequested) return
-    const claimed = await tx.claimTask(fresh.id, fresh.version, { executionReboundAt: now }, now)
+    const claimed = await tx.claimTask(
+      fresh.id,
+      fresh.version,
+      { executionReboundAt: now },
+      now,
+      runtime.lease,
+    )
     if (claimed === null) return
     await tx.insertEvent(
       runtime.scope,
@@ -71,30 +54,57 @@ async function recordRebound(
   })
 }
 
+function reviewReason(outcome: SubmitOutcome): string {
+  if (outcome.kind === 'accepted') return 'execution_mismatch'
+  if (outcome.kind === 'rejected') return `rejected:${outcome.code}`
+  if (outcome.kind === 'conflict') return `conflict:${outcome.code}`
+  return outcome.kind
+}
+
+function reviewEventType(outcome: SubmitOutcome): string {
+  return outcome.kind === 'accepted' || outcome.kind === 'conflict' || outcome.kind === 'rejected'
+    ? 'task.review_required'
+    : 'task.execution_rebind_deferred'
+}
+
+async function hasReviewEvent(
+  tx: TaskTx,
+  scope: TaskScope,
+  taskId: string,
+  reason: string,
+): Promise<boolean> {
+  const events = await tx.listEvents(scope, taskId, 0)
+  return events.some(
+    (event) =>
+      event.type === 'task.review_required' && isRecord(event.payload) && event.payload.reason === reason,
+  )
+}
+
 async function recordFailure(
   runtime: TaskRuntime,
   task: TaskRecord,
   outcome: SubmitOutcome,
   now: Date,
 ): Promise<void> {
-  const reason =
-    outcome.kind === 'accepted'
-      ? 'execution_mismatch'
-      : outcome.kind === 'rejected'
-        ? `rejected:${outcome.code}`
-        : outcome.kind === 'conflict'
-          ? `conflict:${outcome.code}`
-          : outcome.kind
-  const throttled = await throttleRebind(runtime, task, now)
-  if (throttled === null) return
-  if (await hasEvent(runtime.store, runtime.scope, task.id, 'task.review_required', reason)) return
+  const reason = reviewReason(outcome)
   await runtime.store.transaction(async (tx) => {
+    const fresh = await tx.findTask(runtime.scope, task.id)
+    if (fresh === null || fresh.executionId !== task.executionId) return
+    if (fresh.status !== 'accepted' && fresh.status !== 'running') return
+    if (fresh.cancelRequested) return
+    if (await hasReviewEvent(tx, runtime.scope, task.id, reason)) return
+    const claimed = await tx.claimTask(
+      fresh.id,
+      fresh.version,
+      { executionReboundAt: now },
+      now,
+      runtime.lease,
+    )
+    if (claimed === null) return
     await tx.insertEvent(
       runtime.scope,
       task.id,
-      outcome.kind === 'accepted' || outcome.kind === 'conflict' || outcome.kind === 'rejected'
-        ? 'task.review_required'
-        : 'task.execution_rebind_deferred',
+      reviewEventType(outcome),
       { reason, executionId: task.executionId, idempotencyKey: task.intentKey },
       now,
     )

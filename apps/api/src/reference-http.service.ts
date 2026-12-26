@@ -28,12 +28,7 @@ import {
   parseLayoutBody,
   parseProposalBody,
 } from './reference-proposals/input.js'
-import {
-  bindingKeyOf,
-  checkIntervalAgainstDuration,
-  planFrames,
-  precheckInterval,
-} from './reference-proposals/interval.js'
+import { bindingKeyOf, planReferenceAnalysis, precheckInterval } from './reference-proposals/interval.js'
 import { defaultLayoutContent, layoutOptionOf, layoutOptionsView } from './reference-proposals/layouts.js'
 import {
   analysisMatchesState,
@@ -120,11 +115,9 @@ export class ReferenceHttpService {
     const { asset, link } = await accessibleVideoLink(assets, refScope, input)
     const actor = referenceActorOf(scope)
     const probe = await this.platform.probe(actor, link)
-    const interval = { startSeconds: input.startSeconds, endSeconds: input.endSeconds }
-    const intervalError = checkIntervalAgainstDuration(probe, interval)
-    if (intervalError) throw intervalError
+    const { interval, plans } = planReferenceAnalysis(probe, input)
     const frames: ReferenceFrame[] = []
-    for (const plan of planFrames(probe, interval)) {
+    for (const plan of plans) {
       frames.push(await this.platform.extractFrame(actor, link, probe, plan))
     }
     const source = sourceSnapshot(asset, link, probe)

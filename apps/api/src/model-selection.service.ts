@@ -3,8 +3,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, canManageWorkspace, type AccessResult } from './access-policy.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AccessGuard } from './access-guard.js'
-import { IdentityService } from './identity.service.js'
-import { ModelGatewayClient } from './model-gateway.client.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 import type { ModelRoute } from './model-route.js'
 import {
   parseSelectionBody,
@@ -16,7 +15,6 @@ import { isEmptyActionBody, platformTraceId } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
 import { requestDigestOf } from './observability-digest.js'
-import { resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
 @Injectable()
@@ -25,7 +23,7 @@ export class ModelSelectionService {
 
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
-    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(AccessDatabaseService) private readonly database: AccessDatabaseService,
     @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
   ) {}
@@ -52,10 +50,6 @@ export class ModelSelectionService {
     return scope
   }
 
-  private gatewayClient(): ModelGatewayClient {
-    return new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
-  }
-
   async listSelections(route: ModelRoute): Promise<AccessResult> {
     const scope = await this.workbench.authorizeScope(
       route.workspaceId,
@@ -75,8 +69,14 @@ export class ModelSelectionService {
     profileKey: string,
     defaultParameters: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const profiles = await this.gatewayClient().listCapabilities(
-      { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+    const profiles = await this.gateway.listCapabilities(
+      {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: scope.workbench,
+        projectId: '',
+      },
+      scope.userId,
       { purpose },
       platformTraceId(currentTraceId()),
     )

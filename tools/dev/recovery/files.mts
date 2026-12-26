@@ -12,7 +12,7 @@ export async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-export async function findFileByName(root: string, name: string): Promise<string | undefined> {
+async function findFileByName(root: string, name: string): Promise<string | undefined> {
   let entries
   try {
     entries = await readdir(root, { withFileTypes: true })

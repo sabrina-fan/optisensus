@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { createHash, createPrivateKey, randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
-import { startTestPostgres, type TestPostgres } from '../../../infrastructure/database/support/container.mts'
+import type { TestPostgres } from '../../../infrastructure/database/support/container.mts'
+import { openTestPostgresWithOverride } from '../../../infrastructure/database/support/loopback-admin.mts'
 import { createRolePasswords } from '../../../infrastructure/database/support/passwords.mts'
 import {
   applyDepthPhase2Migration,
@@ -40,27 +41,8 @@ let platformClient: PlatformAssetsClientInstance
 let space: TestSpace
 let databaseUrl: string
 
-async function openTestPostgres(): Promise<TestPostgres> {
-  const override = process.env.OPTISENSUS_TEST_ADMIN_URL
-  if (override !== undefined && override.length > 0) {
-    const parsed = new URL(override)
-    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost' && parsed.hostname !== '::1') {
-      throw new Error('OPTISENSUS_TEST_ADMIN_URL 仅允许本机回环地址')
-    }
-    return {
-      adminUrl: override,
-      host: parsed.hostname,
-      port: Number(parsed.port || 5432),
-      project: 'temp-loopback-pg',
-      containerName: 'temp-loopback-pg',
-      stop: async () => undefined,
-    }
-  }
-  return startTestPostgres()
-}
-
 before(async () => {
-  container = await openTestPostgres()
+  container = await openTestPostgresWithOverride()
   const passwords = createRolePasswords()
   space = await provisionTestSpace({
     adminUrl: container.adminUrl,

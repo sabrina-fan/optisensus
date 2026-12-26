@@ -32,7 +32,7 @@ export type AdminActorContext = {
   readonly ownerNamespace?: string
 }
 
-export function resourceTypeOf(action: string): string {
+function resourceTypeOf(action: string): string {
   if (action.startsWith('models.credentials')) return 'model_credential'
   if (action === 'models.profiles.list') return 'model_catalog'
   return 'model_profile'

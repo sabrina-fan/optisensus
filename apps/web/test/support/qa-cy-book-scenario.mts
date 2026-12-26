@@ -27,7 +27,9 @@ type CrossMachineInput = {
 }
 
 async function runCrossMachine(input: CrossMachineInput): Promise<Record<string, unknown>> {
-  if (process.env.QA_CY_SKIP_WINDOWS === '1') return { skipped: true }
+  if (process.env.QA_CY_WINDOWS !== '1' || process.env.QA_CY_SKIP_WINDOWS === '1') {
+    return { skipped: true, reason: 'Windows 跨机验收需要显式启用 QA_CY_WINDOWS=1' }
+  }
   const { page, services, batch, free, stepProjectId } = input
   const windows = await runQaWindowsCrossMachine({
     webBase: services.webBase,

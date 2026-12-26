@@ -60,12 +60,17 @@ export function readGrantRequests(platform: AssetsPlatformStub, versionId: strin
     .filter((entry) => entry.method === 'POST' && entry.pathname.endsWith('/read-grants')).length
 }
 
+export async function bookImageDimensions(bytes: Buffer) {
+  const { width, height } = await loadImage(bytes)
+  return { width, height }
+}
+
 export async function assertJpegImage(response: ApiResponse, expected: ImageExpectation): Promise<void> {
   assert.equal(response.status, 200, `图片响应异常: ${response.text}`)
   const contentType = response.headers.get('content-type') ?? ''
   assert.ok(contentType.startsWith('image/jpeg'), `响应类型应为 image/jpeg: ${contentType}`)
   assert.deepEqual([...response.bytes.subarray(0, 3)], [0xff, 0xd8, 0xff])
-  const image = await loadImage(response.bytes)
+  const image = await bookImageDimensions(response.bytes)
   assert.equal(image.width, expected.width)
   assert.equal(image.height, expected.height)
   const header = (name: string): string => response.headers.get(name) ?? ''

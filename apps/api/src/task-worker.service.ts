@@ -37,7 +37,10 @@ export class TaskWorkerService {
     if (!isTaskActionable(task, outbox, now)) return
     const scope = scopeOf(task)
     const remake = await this.runtimes.loadRemake(task)
-    const runtime = this.runtimes.runtimeOf(store, scope, remake)
+    const runtime = this.runtimes.runtimeOf(store, scope, remake, {
+      owner: this.config.workerId,
+      token: task.leaseToken,
+    })
     await reconcileInternal(runtime, task.id)
     const fresh = await store.findTask(scope, task.id)
     if (fresh === null) return
@@ -62,7 +65,10 @@ export class TaskWorkerService {
     const stopHeartbeat = startLeaseHeartbeat({
       leaseMs: this.config.leaseMs,
       renew: () =>
-        store.renewTaskLease(claimed.id, this.config.workerId, new Date(Date.now() + this.config.leaseMs)),
+        store.renewTaskLease(claimed.id, this.config.workerId, new Date(Date.now() + this.config.leaseMs), {
+          token: claimed.leaseToken,
+          now: new Date(),
+        }),
     })
     try {
       await this.processClaimed(store, claimed, new Date())
@@ -75,7 +81,9 @@ export class TaskWorkerService {
       })
     } finally {
       stopHeartbeat()
-      await store.releaseTaskLease(claimed.id, this.config.workerId).catch(() => undefined)
+      await store
+        .releaseTaskLease(claimed.id, this.config.workerId, claimed.leaseToken)
+        .catch(() => undefined)
     }
   }
 
@@ -84,10 +92,17 @@ export class TaskWorkerService {
     const candidates = await store.listWorkerCandidates({
       now: new Date(),
       limit: this.config.taskLimit,
+      eligible: isTaskActionable,
     })
-    for (const candidate of candidates) {
-      if (shouldStop()) return
-      await this.processCandidate(store, candidate)
+    const queue = [...candidates]
+    const width = Math.min(this.config.taskConcurrency, Math.max(1, queue.length))
+    const run = async (): Promise<void> => {
+      while (!shouldStop()) {
+        const candidate = queue.shift()
+        if (candidate === undefined) return
+        await this.processCandidate(store, candidate)
+      }
     }
+    await Promise.all(Array.from({ length: width }, () => run()))
   }
 }

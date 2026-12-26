@@ -106,6 +106,7 @@ export function mappingOf(index: number): Record<string, unknown> {
     frameIndex: index,
     frameStartPts: index * 12500,
     frameEndPts: (index + 1) * 12500,
+    sourceFirstPts: 0,
   }
 }
 

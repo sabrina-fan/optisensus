@@ -15,6 +15,7 @@ import {
   animationTemplateSnapshot,
   createExternalTemplate,
 } from './animation-web-services.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { closeParts, startEditorRuntime, uploadCyAsset, type EditorRuntime } from './editor-web-infra.mts'
 import {
@@ -117,12 +118,14 @@ async function seedFlowAndAssets(
   projectId: string,
 ) {
   assert.ok(runtime.modelsSimulator)
+  const model = 'vendor-recipe-patch-v1'
+  const operation = 'recipe.patch'
   seedLProfile(runtime.modelsSimulator, ownerNamespace, {
     profileKey: 'recipe-patch-default',
-    modelId: 'vendor-recipe-patch-v1',
-    purpose: 'recipe.patch',
+    modelId: model,
+    purpose: operation,
     parameters: {},
-    capabilities: ['recipe.patch'],
+    capabilities: [operation],
   })
   const { imageBytes, replacementPngPath } = await prepareReplacementPng()
   const asset = await uploadCyAsset(runtime.api.base, account.cookie, workspaceId, projectId, {
@@ -162,6 +165,8 @@ async function seedFlowAndAssets(
     mappingVersion: 'hist-mapping-v1',
     intentPrefix: 'web-seed-fj',
   })
+  // 历史截图来自启用模型预算之前。新改片从此处开始走正式计价。
+  await configureWebModelBudget(runtime.api.base, account, { workspaceId, workbench: 'cy', model, operation })
   return { editId, frameJobId, replacementPngPath }
 }
 

@@ -8,20 +8,40 @@ test('严格验收须非空且全部匹配，选定编号只核对该编号', as
   const rows = fc.array(
     fc.record({
       task: fc.constantFrom(first, second),
+      pending: fc.boolean(),
+      count: fc.integer({ min: 0, max: 5 }),
       state: fc.constantFrom('matched', 'pending', 'empty', 'drift', 'waiting', 'failed'),
     }),
     { maxLength: 20 },
   )
   await fc.assert(
     fc.property(rows, fc.constantFrom(undefined, first.id, second.id, 'missing'), (entries, id) => {
-      const input: Row[] = entries.map(({ task, state }) => ({ ...task, state, source: undefined, count: 1 }))
+      const input: Row[] = entries.map(({ task, ...sample }) => ({ ...task, ...sample, source: undefined }))
       const relevant = input.filter((row) => id === undefined || row.id === id)
       const verify = () => gate(input, id)
-      if (relevant.length && relevant.every((row) => row.state === 'matched')) expect(verify).not.toThrow()
+      if (
+        relevant.length &&
+        relevant.every((row) => !row.pending && row.count > 0 && row.state === 'matched')
+      )
+        expect(verify).not.toThrow()
       else expect(verify).toThrow(/样例对照未通过|未找到编号/)
     }),
     { seed: 37003, numRuns: 300 },
   )
+})
+
+test('历史回放或待定项不能借其他编号的有效样例放行', () => {
+  const [first, second] = catalog()
+  if (!first || !second) throw new Error('缺少样例编号')
+  const valid = { ...first, state: 'matched', count: 1, pending: false, source: undefined }
+  const historical = { ...valid, id: second.id, count: 0, replayCount: 1 }
+  const pending = { ...historical, pending: true, count: 1 }
+  for (const blocked of [pending, historical]) {
+    const rows = [valid, blocked]
+    expect(() => gate(rows, first.id)).not.toThrow()
+    expect(() => gate(rows, second.id)).toThrow(/样例对照未通过/)
+    expect(() => gate(rows)).toThrow(/样例对照未通过/)
+  }
 })
 
 test('MP-003 合成执行器只允许契约状态，终态忽略迟到消息', async () => {

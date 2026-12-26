@@ -253,6 +253,10 @@ export type JmStore = JmRecycleStore &
     createUpload(input: JmCreateUploadStoreInput): Promise<JmLibraryUploadRecord>
     uploadById(uploadId: string, libraryId: string, scope: JmScope): Promise<JmLibraryUploadRecord | null>
     completeLibraryAsset(input: JmCompleteLibraryAssetInput): Promise<JmCompleteLibraryAssetResult>
+    reserveTaskMediaRelease(
+      taskId: string,
+      entry: JmHoldOutboxRecord,
+    ): Promise<{ release: boolean; owner: string; token: string } | null>
     pendingOutbox(scope: JmScope): Promise<JmHoldOutboxRecord[]>
     claimableOutbox(now: Date, limit: number): Promise<JmHoldOutboxRecord[]>
     claimOutboxLease(
@@ -261,10 +265,28 @@ export type JmStore = JmRecycleStore &
       now: Date,
       expiresAt: Date,
     ): Promise<JmHoldOutboxRecord | null>
-    renewOutboxLease(id: string, owner: string, now: Date, expiresAt: Date): Promise<boolean>
-    releaseOutboxLease(id: string, owner: string, now: Date): Promise<void>
-    markOutboxDone(id: string, now: Date): Promise<void>
-    markOutboxAttempt(id: string, now: Date): Promise<void>
+    renewOutboxLease(
+      id: string,
+      owner: string,
+      now: Date,
+      expiresAt: Date,
+      token?: string | null,
+    ): Promise<boolean>
+    releaseOutboxLease(id: string, owner: string, now: Date, token?: string | null): Promise<void>
+    markOutboxDone(
+      id: string,
+      now: Date,
+      options?: { readonly fence?: { readonly owner: string; readonly token: string | null } },
+    ): Promise<boolean>
+    markOutboxAttempt(
+      id: string,
+      now: Date,
+      options?: {
+        readonly errorCode?: string
+        readonly fence?: { readonly owner: string; readonly token: string | null }
+      },
+    ): Promise<boolean>
+    requeueOutbox(id: string, now?: Date): Promise<boolean>
     createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord>
     taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null>
     tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]>
@@ -278,6 +300,7 @@ export type JmStore = JmRecycleStore &
       scope: JmProjectScope,
       fn: (tx: JmTaskBudgetTx) => Promise<T>,
     ): Promise<T>
+    bumpTaskVersion(taskId: string, scope: JmProjectScope, now: Date): Promise<boolean>
     withTaskGenerationLock<T>(
       taskId: string,
       scope: JmProjectScope,

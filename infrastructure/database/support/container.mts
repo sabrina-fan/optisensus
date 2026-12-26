@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { dirname, resolve } from 'node:path'
@@ -19,7 +19,11 @@ export type TestPostgres = {
   stop(): Promise<void>
 }
 
-function localDockerContext(): { context: string; endpoint: string } {
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function assertLocalDockerContext(): void {
   const endpoint = execFileSync(
     'docker',
     ['context', 'inspect', context, '--format', '{{.Endpoints.docker.Host}}'],
@@ -30,13 +34,12 @@ function localDockerContext(): { context: string; endpoint: string } {
     },
   ).trim()
   assert.match(endpoint, /^(unix|npipe):\/\//, '只允许本地 Docker 套接字，拒绝远程主机')
-  return { context, endpoint }
 }
 
 function composeArgs(project: string): string[] {
   return [
     '--context',
-    localDockerContext().context,
+    context,
     'compose',
     '--project-name',
     project,
@@ -47,12 +50,19 @@ function composeArgs(project: string): string[] {
   ]
 }
 
-async function compose(project: string, args: string[], env: NodeJS.ProcessEnv, timeout: number) {
+async function compose(
+  project: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeout: number,
+  onSpawn?: (child: ChildProcess) => void,
+) {
   const child = spawn('docker', [...composeArgs(project), ...args], {
     cwd: packageRoot,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+  onSpawn?.(child)
   const timer = setTimeout(() => child.kill('SIGKILL'), timeout)
   let stdout = ''
   let stderr = ''
@@ -81,47 +91,58 @@ function parsePublishedPort(output: string): number {
   return port
 }
 
+async function failAfterCleanup(primary: unknown, stop: () => Promise<void>): Promise<never> {
+  try {
+    await stop()
+  } catch (cleanupError) {
+    throw new AggregateError(
+      [primary, cleanupError],
+      `启动失败且清理失败：${messageOf(primary)}；${messageOf(cleanupError)}`,
+      { cause: primary },
+    )
+  }
+  throw primary
+}
+
 export async function startTestPostgres(): Promise<TestPostgres> {
-  const { endpoint } = localDockerContext()
+  assertLocalDockerContext()
   const project = 'optisensus-base002-' + randomUUID().slice(0, 8)
   const password = randomBytes(24).toString('hex')
   const env = sanitizedEnv({ POSTGRES_PASSWORD: password })
-  await compose(project, ['up', '-d', '--wait', '--wait-timeout', '90'], env, 120000)
-  let stopped = false
-  const stop = async () => {
-    if (stopped) return
-    stopped = true
-    removeSignalHooks()
-    await compose(project, ['down', '--volumes', '--remove-orphans', '--timeout', '5'], env, 30000)
-  }
-  const cleanupSync = () => {
-    if (stopped) return
-    try {
-      execFileSync(
-        'docker',
-        [...composeArgs(project), 'down', '--volumes', '--remove-orphans', '--timeout', '5'],
-        {
-          cwd: packageRoot,
-          env,
-          stdio: 'ignore',
-          timeout: 20000,
-        },
-      )
-    } catch {
-      // 信号退出时尽力清理，结果由下一次运行唯一项目名隔离。
-    }
-  }
-  const onSignal = (signal: NodeJS.Signals) => {
-    cleanupSync()
-    process.exit(signal === 'SIGINT' ? 130 : 143)
-  }
-  const removeSignalHooks = () => {
+  let stopPromise: Promise<void> | undefined
+  let activeUp: ChildProcess | undefined
+  let signalHandled = false
+  function removeSignalHooks(): void {
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
+  }
+  const stop = (): Promise<void> => {
+    if (stopPromise !== undefined) return stopPromise
+    removeSignalHooks()
+    stopPromise = compose(
+      project,
+      ['down', '--volumes', '--remove-orphans', '--timeout', '5'],
+      env,
+      30000,
+    ).then(() => undefined)
+    return stopPromise
+  }
+  function onSignal(signal: NodeJS.Signals): void {
+    if (signalHandled) return
+    signalHandled = true
+    activeUp?.kill('SIGKILL')
+    const code = signal === 'SIGINT' ? 130 : 143
+    void stop()
+      .catch(() => undefined)
+      .finally(() => process.exit(code))
   }
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
   try {
+    await compose(project, ['up', '-d', '--wait', '--wait-timeout', '90'], env, 120000, (child) => {
+      activeUp = child
+    })
+    activeUp = undefined
     const endpointOutput = await compose(project, ['port', 'postgres', '5432'], env, 30000)
     const port = parsePublishedPort(endpointOutput)
     const host = '127.0.0.1'
@@ -134,9 +155,6 @@ export async function startTestPostgres(): Promise<TestPostgres> {
       stop,
     }
   } catch (error) {
-    await stop().catch(() => undefined)
-    throw error
-  } finally {
-    void endpoint
+    return failAfterCleanup(error, stop)
   }
 }

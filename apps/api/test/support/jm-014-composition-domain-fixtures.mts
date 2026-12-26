@@ -5,6 +5,10 @@ import type { JmFinalCompositionRecord, JmFinalCompositionSource } from '../../s
 
 export function clip(overrides: Partial<CompositionClipProbe> = {}): CompositionClipProbe {
   return {
+    videoStartSeconds: 0,
+    audioStartSeconds: 0,
+    containerDurationSeconds: 4,
+    audioDurationSeconds: 4,
     durationSeconds: 4,
     width: 720,
     height: 1280,
@@ -22,7 +26,13 @@ export function clip(overrides: Partial<CompositionClipProbe> = {}): Composition
 }
 
 export function output(overrides: Partial<CompositionClipProbe> = {}): CompositionClipProbe {
-  return clip({ durationSeconds: 8, frameCount: 192, ...overrides })
+  return clip({
+    containerDurationSeconds: 8,
+    audioDurationSeconds: 8,
+    durationSeconds: 8,
+    frameCount: 192,
+    ...overrides,
+  })
 }
 
 export function throwsJm(action: () => unknown, code: string, status: number): void {

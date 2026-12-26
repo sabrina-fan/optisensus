@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
-import { createTask, jmSend, jmTaskPath, taskOf } from './jm-http-flow.mts'
+import { createTask, getTask, jmSend, jmTaskPath, taskOf } from './jm-http-flow.mts'
+import { createReadyLibrary } from './jm-http-fixtures.mts'
 import { seedBaseProfiles, setBudget, type NarrationBase } from './jm-http-narration-fixtures.mts'
 import { createNamedProject, createSyntheticGroup } from './projects-http-flow.mts'
 
@@ -59,6 +60,8 @@ export type BudgetRequestView = {
   provider_request_id: string | null
   review_reason: string | null
   release_reason: string | null
+  settled_at: string | null
+  released_at: string | null
 }
 
 export type BudgetView = {
@@ -157,6 +160,24 @@ export async function seedJmPricingRules(
   }
 }
 
+export async function setTwoTenSecondSegments(
+  base: NarrationBase,
+  taskId: string,
+  expectedVersion: number,
+  segments: readonly Record<string, unknown>[],
+  secondDuration = 10,
+) {
+  const segPath = `${jmTaskPath(base.group, base.project.id)}/${taskId}/segments`
+  const res = await jmSend(base.ctx, base.group, 'PUT', segPath, {
+    expectedVersion,
+    segments: [
+      { ...segments[0], duration: 10 },
+      { ...segments[1], duration: secondDuration },
+    ],
+  })
+  return taskOf(res, 200)
+}
+
 export async function createBudgetTask(base: NarrationBase, overrides: Record<string, unknown> = {}) {
   const response = await createTask(base.ctx, base.group, base.project.id, {
     name: '合成费用预算任务',
@@ -251,6 +272,69 @@ export function budgetOf(response: ApiResponse, status = 200): BudgetView {
   assert.equal(body.status, 'ok')
   assert.ok(body.budget)
   return body.budget
+}
+
+export type BudgetGenerationAttempt = {
+  attemptId: string
+  status: string
+  invocationId: string | null
+  providerRequestId: string | null
+  versionId: string | null
+}
+
+export async function applyBudgetLibrary(base: NarrationBase, taskId: string) {
+  const library = await createReadyLibrary(base.ctx, base.group, { name: 'JM-009 合成授权素材' })
+  const response = await jmSend(
+    base.ctx,
+    base.group,
+    'POST',
+    `${jmTaskPath(base.group, base.project.id)}/${taskId}/apply-library`,
+    { libraryId: library.id },
+  )
+  return taskOf(response, 200)
+}
+
+export async function submitBudgetGeneration(
+  base: NarrationBase,
+  taskId: string,
+  segmentIndex: number,
+  idempotencyKey: string,
+): Promise<BudgetGenerationAttempt> {
+  const task = taskOf(await getTask(base.ctx, base.group, base.project.id, taskId), 200)
+  const response = await jmSend(
+    base.ctx,
+    base.group,
+    'POST',
+    `${jmTaskPath(base.group, base.project.id)}/${taskId}/generation/submit`,
+    { segmentIndex, expectedVersion: task.version, idempotencyKey },
+  )
+  assert.equal(response.status, 200, `提交生成失败: ${response.text}`)
+  const body = response.body as { attempt?: BudgetGenerationAttempt }
+  assert.ok(body.attempt, `生成响应缺少 attempt: ${response.text}`)
+  return body.attempt
+}
+
+export async function refreshBudgetGeneration(
+  base: NarrationBase,
+  taskId: string,
+  attemptId?: string,
+): Promise<BudgetGenerationAttempt> {
+  const response = await jmSend(
+    base.ctx,
+    base.group,
+    'POST',
+    `${jmTaskPath(base.group, base.project.id)}/${taskId}/generation/refresh`,
+    attemptId === undefined ? {} : { attemptId },
+  )
+  assert.equal(response.status, 200, `刷新生成失败: ${response.text}`)
+  const body = response.body as { attempt?: BudgetGenerationAttempt }
+  assert.ok(body.attempt, `刷新响应缺少 attempt: ${response.text}`)
+  return body.attempt
+}
+
+export function realUsageIdOf(attempt: BudgetGenerationAttempt): string {
+  assert.ok(attempt.invocationId, '生成记录缺少真实 invocationId')
+  return `usage_${attempt.invocationId}`
 }
 
 function assertNoBudgetLeak(response: ApiResponse): void {

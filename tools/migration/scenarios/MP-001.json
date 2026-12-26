@@ -1,0 +1,242 @@
+[
+  {
+    "behavior": "探测前核对用户、调用命名空间与素材归属，拒绝时不签发、不探测并审计",
+    "kind": "added",
+    "basis": "docs/to-do-list.md:219 平台新增，docs/Optisensus.md:251,352 要求资源操作绑定 actorId 且归属等于当前命名空间；.scratch/delivery/issues/BASE-004.md 验收标准及 .scratch/foundation/issues/04-permissions.md 要求拒绝篡改、可追溯。仅验媒体消费者，不推断 HTTP 权限。",
+    "samples": [
+      {
+        "name": "本人与本空间版本",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "kind": "found",
+          "grants": [["ns_a", "alice", "v7", "transfer"]],
+          "probes": [["ns_a", "alice", "v7"]],
+          "audit": [["found", null]]
+        }
+      },
+      {
+        "name": "冒用其他用户",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "bob",
+            "traceId": "trace7"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "kind": "error",
+          "code": "MEDIA_OWNERSHIP_MISMATCH",
+          "grants": [],
+          "probes": [],
+          "audit": [["error", "MEDIA_OWNERSHIP_MISMATCH"]]
+        }
+      },
+      {
+        "name": "上下文换命名空间",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_b",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "kind": "error",
+          "code": "MEDIA_OWNERSHIP_MISMATCH",
+          "grants": [],
+          "probes": [],
+          "audit": [["error", "MEDIA_OWNERSHIP_MISMATCH"]]
+        }
+      },
+      {
+        "name": "同用户读取别处版本",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_b",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "kind": "error",
+          "code": "MEDIA_OWNERSHIP_MISMATCH",
+          "grants": [],
+          "probes": [],
+          "audit": [["error", "MEDIA_OWNERSHIP_MISMATCH"]]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "通过扩展产物列表验证工作空间成员、工作台开通、只读角色和命名空间隔离",
+    "basis": "docs/Optisensus.html#s13 步骤4 规定越权403，docs/Optisensus.md:340,352 规定仅访问获授权命名空间；.scratch/delivery/issues/BASE-004.md 验收标准及 .scratch/delivery/evidence/PL-004.md:12 扩展访问拒绝只读、撤权、未开通。预置两个空间各一份产物，成功仅见本台，拒绝记录审计。",
+    "samples": [
+      {
+        "name": "已开通成员仅见自身产物",
+        "input": {
+          "op": "outputs",
+          "workspaceId": "ws1",
+          "workbench": "ic",
+          "member": true,
+          "role": "member"
+        },
+        "expected": {
+          "status": 200,
+          "outputs": ["own"],
+          "audit": []
+        }
+      },
+      {
+        "name": "只读角色不能访问扩展产物",
+        "input": {
+          "op": "outputs",
+          "workspaceId": "ws1",
+          "workbench": "ic",
+          "member": true,
+          "role": "viewer"
+        },
+        "expected": {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "audit": ["denied"]
+        }
+      },
+      {
+        "name": "同空间未开通另一工作台",
+        "input": {
+          "op": "outputs",
+          "workspaceId": "ws1",
+          "workbench": "cy",
+          "member": true,
+          "role": "member"
+        },
+        "expected": {
+          "status": 403,
+          "code": "WORKBENCH_FORBIDDEN",
+          "audit": ["denied"]
+        }
+      },
+      {
+        "name": "访问未加入空间",
+        "input": {
+          "op": "outputs",
+          "workspaceId": "ws2",
+          "workbench": "ic",
+          "member": true,
+          "role": "member"
+        },
+        "expected": {
+          "status": 403,
+          "code": "WORKBENCH_FORBIDDEN",
+          "audit": ["denied"]
+        }
+      },
+      {
+        "name": "撤销成员资格后旧会话重访",
+        "input": {
+          "op": "outputs",
+          "workspaceId": "ws1",
+          "workbench": "ic",
+          "member": false,
+          "role": "member"
+        },
+        "expected": {
+          "status": 403,
+          "code": "WORKBENCH_FORBIDDEN",
+          "audit": ["denied"]
+        }
+      }
+    ]
+  }
+]

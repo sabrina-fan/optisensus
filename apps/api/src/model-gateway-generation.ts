@@ -5,6 +5,8 @@ import type { AssetStore } from './asset-store.js'
 import type { RegisterGeneratedArtifactInput } from './asset-store-types.js'
 import { versionView } from './asset-views.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
+
+type GenerationGateway = Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'>
 import type { ModelInvocationInput } from './mp-005-contract.js'
 import {
   artifactAssetName,
@@ -36,7 +38,7 @@ function uncertainSubmitFailure(error: unknown): boolean {
 }
 
 export async function submitGenerationWithLookup(
-  client: ModelGatewayClient,
+  client: GenerationGateway,
   caller: ModelGatewayCaller,
   input: ModelInvocationInput,
   traceId: string,

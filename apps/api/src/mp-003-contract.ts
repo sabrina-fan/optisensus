@@ -138,6 +138,11 @@ export type ExecutionV2 = {
     readonly sha256: string
     readonly contentType: string
     readonly actual: MediaTime
+    readonly frameInterval?: {
+      readonly index: number
+      readonly firstPts: number
+      readonly endPts: number
+    }
     readonly sourceObjectVersion: string
     readonly objectVersion: string
     readonly width: number

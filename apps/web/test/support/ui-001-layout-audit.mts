@@ -13,11 +13,7 @@ export type LayoutInspection = {
 type RawControl = {
   tag: string
   testId: string
-  display: string
-  visibility: string
-  opacity: string
-  width: number
-  height: number
+  hit: string | null
   left: number
   right: number
   inner: string
@@ -41,6 +37,7 @@ type AccessibleFields = {
 
 type ControlSnapshot = AccessibleFields & {
   description: string
+  hit: string | null
   left: number
   right: number
 }
@@ -60,12 +57,6 @@ export function clean(value: string | null | undefined): string {
 
 export function squash(value: string | null | undefined): string {
   return clean(value).replace(/\s+/gu, ' ').trim()
-}
-
-function isVisibleControl(control: RawControl): boolean {
-  if (control.display === 'none' || control.visibility === 'hidden') return false
-  if (Number.parseFloat(control.opacity) === 0) return false
-  return control.width >= 1 && control.height >= 1
 }
 
 function accessibleFields(raw: RawControl): AccessibleFields {
@@ -91,56 +82,13 @@ function toControlSnapshot(raw: RawControl): ControlSnapshot {
   return {
     description: controlDescription(raw.tag, raw.testId, raw.inner, raw.aria),
     ...accessibleFields(raw),
+    hit: raw.hit,
     left: raw.left,
     right: raw.right,
   }
 }
 
 async function collectRawControls(page: Page): Promise<RawControl[]> {
-  return page.evaluate(() => {
-    const selector = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]'
-    return Array.from(document.querySelectorAll<HTMLElement>(selector)).map((element) => {
-      const style = getComputedStyle(element)
-      const rect = element.getBoundingClientRect()
-      const labels = 'labels' in element ? (element as HTMLInputElement).labels : null
-      const labelIds = element.getAttribute('aria-labelledby') ?? ''
-      const labelledByText = labelIds
-        .split(/\s+/u)
-        .map((id) => document.getElementById(id)?.textContent ?? '')
-        .join(' ')
-      const labelsText = labels
-        ? Array.from(labels)
-            .map((label) => label.textContent ?? '')
-            .join(' ')
-        : ''
-      return {
-        tag: element.tagName.toLowerCase(),
-        testId: element.getAttribute('data-testid') ?? '',
-        display: style.display,
-        visibility: style.visibility,
-        opacity: style.opacity,
-        width: rect.width,
-        height: rect.height,
-        left: rect.left,
-        right: rect.right,
-        inner: element.innerText,
-        aria: element.getAttribute('aria-label'),
-        labelledByText,
-        labelsText,
-        title: element.getAttribute('title'),
-        placeholder: element.getAttribute('placeholder'),
-        name: element.getAttribute('name'),
-      }
-    })
-  })
-}
-
-async function collectControls(page: Page): Promise<ControlSnapshot[]> {
-  const raw = await collectRawControls(page)
-  return raw.filter(isVisibleControl).map(toControlSnapshot)
-}
-
-async function collectOcclusion(page: Page): Promise<Array<string | null>> {
   return page.evaluate(() => {
     const selector = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]'
     const viewportWidth = window.innerWidth
@@ -162,16 +110,39 @@ async function collectOcclusion(page: Page): Promise<Array<string | null>> {
       if (!hit || element.contains(hit) || hit.contains(element)) return null
       return describe(hit)
     }
-    const hits: Array<string | null> = []
-    for (const element of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
-      const style = getComputedStyle(element)
-      if (style.display === 'none' || style.visibility === 'hidden') continue
-      if (Number.parseFloat(style.opacity) === 0) continue
+    const controls: RawControl[] = []
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+      // 收起的 details 后代仍可能有非零布局尺寸。
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
       const rect = element.getBoundingClientRect()
       if (rect.width < 1 || rect.height < 1) continue
-      hits.push(hitDescriptor(element, rect))
+      const labels = 'labels' in element ? (element as HTMLInputElement).labels : null
+      const labelIds = element.getAttribute('aria-labelledby') ?? ''
+      const labelledByText = labelIds
+        .split(/\s+/u)
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ')
+      const labelsText = labels
+        ? Array.from(labels)
+            .map((label) => label.textContent ?? '')
+            .join(' ')
+        : ''
+      controls.push({
+        tag: element.tagName.toLowerCase(),
+        testId: element.getAttribute('data-testid') ?? '',
+        hit: hitDescriptor(element, rect),
+        left: rect.left,
+        right: rect.right,
+        inner: element.innerText,
+        aria: element.getAttribute('aria-label'),
+        labelledByText,
+        labelsText,
+        title: element.getAttribute('title'),
+        placeholder: element.getAttribute('placeholder'),
+        name: element.getAttribute('name'),
+      })
     }
-    return hits
+    return controls
   })
 }
 
@@ -231,14 +202,9 @@ function accessibleNameFrom(control: ControlSnapshot): string {
   return candidates.find((value) => value !== '') ?? ''
 }
 
-function controlIssues(
-  controls: readonly ControlSnapshot[],
-  hits: readonly (string | null)[],
-  viewportWidth: number,
-): string[] {
-  if (hits.length !== controls.length) return ['控件交互状态在检查期间发生变化']
+function controlIssues(controls: readonly ControlSnapshot[], viewportWidth: number): string[] {
   const issues: string[] = []
-  for (const [index, control] of controls.entries()) {
+  for (const control of controls) {
     if (control.left < -1 || control.right > viewportWidth + 1) {
       issues.push(
         `横向超出视口: ${control.description} [${Math.round(control.left)},${Math.round(control.right)}]`,
@@ -247,8 +213,7 @@ function controlIssues(
     if (!accessibleNameFrom(control)) {
       issues.push(`缺少可访问名称: ${control.description}`)
     }
-    const hit = hits[index]
-    if (hit) issues.push(`控件被遮挡: ${control.description} 命中 ${hit}`)
+    if (control.hit) issues.push(`控件被遮挡: ${control.description} 命中 ${control.hit}`)
   }
   return issues
 }
@@ -264,15 +229,14 @@ async function inspectLayout(page: Page): Promise<LayoutInspection> {
       preference: doc.dataset.themePreference ?? '',
     }
   })
-  const controls = await collectControls(page)
-  const hits = await collectOcclusion(page)
+  const controls = (await collectRawControls(page)).map(toControlSnapshot)
   const navIssues = await inspectResponsiveNav(page)
   return {
     overflowX: metrics.overflowX,
     h1Count: metrics.h1Count,
     theme: metrics.theme,
     preference: metrics.preference,
-    issues: controlIssues(controls, hits, metrics.viewportWidth).concat(navIssues),
+    issues: controlIssues(controls, metrics.viewportWidth).concat(navIssues),
   }
 }
 

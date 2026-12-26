@@ -1,13 +1,11 @@
-import { JmStoreConflictError } from './jm/errors.js'
-import { toJmTaskRecord } from './jm-store-records.js'
-import type { JmProjectScope, JmTaskBudgetTx } from './jm-store-types.js'
-import type { ConnectedBusinessClient } from '@optisensus/database'
+import { archivedBudgetReader } from './jm-store-rounds.js'
+import { hydrateTasks } from './jm-budget-hydrate.ts'
+import { JmStoreConflictError } from './jm/errors.ts'
+import { toJmTaskRecord } from './jm-store-records.ts'
+import type { JmProjectScope, JmTaskBudgetTx } from './jm-store-types.ts'
+import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 
-type RawTx = {
-  $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>
-}
-
-export function budgetLockOperations(client: ConnectedBusinessClient) {
+export function budgetLockOperations(client: ConnectedBusinessClient, budgetClient: BusinessModels) {
   return {
     async withTaskBudgetLock<T>(
       taskId: string,
@@ -15,36 +13,42 @@ export function budgetLockOperations(client: ConnectedBusinessClient) {
       fn: (tx: JmTaskBudgetTx) => Promise<T>,
     ): Promise<T> {
       return client.$transaction(async (transaction) => {
-        const raw = transaction as unknown as RawTx
-        await raw.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${taskId}`})::bigint)::text)`
+        await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${taskId}`})::bigint)::text)`
+        const readTask = async () => {
+          const row = await transaction.jmTask.findFirst({
+            where: { id: taskId, ...scope, deletedAt: null },
+          })
+          if (!row) return null
+          const task = toJmTaskRecord(row)
+          await hydrateTasks(budgetClient, [task], archivedBudgetReader(transaction))
+          return task
+        }
         const tx: JmTaskBudgetTx = {
-          async readTask() {
-            const row = await transaction.jmTask.findFirst({
-              where: { id: taskId, ...scope, deletedAt: null },
-            })
-            return row ? toJmTaskRecord(row) : null
-          },
-          async saveBudgetState(input) {
+          readTask,
+          async updateTaskBudget(input) {
             const updated = await transaction.jmTask.updateMany({
               where: { id: taskId, ...scope, deletedAt: null },
               data: {
-                budgetRequests: [...input.budgetRequests],
-                spent: input.spent,
-                ...(input.budget === undefined ? {} : { budget: input.budget }),
+                budget: input.budget,
                 version: { increment: 1 },
                 updatedAt: input.now,
               },
             })
             if (updated.count !== 1) throw new JmStoreConflictError('task_not_found')
-            const row = await transaction.jmTask.findFirst({
-              where: { id: taskId, ...scope, deletedAt: null },
-            })
-            if (!row) throw new JmStoreConflictError('state_conflict')
-            return toJmTaskRecord(row)
+            const task = await readTask()
+            if (!task) throw new JmStoreConflictError('state_conflict')
+            return task
           },
         }
         return fn(tx)
       })
+    },
+    async bumpTaskVersion(taskId: string, scope: JmProjectScope, now: Date): Promise<boolean> {
+      const updated = await client.jmTask.updateMany({
+        where: { id: taskId, ...scope, deletedAt: null },
+        data: { version: { increment: 1 }, updatedAt: now },
+      })
+      return updated.count === 1
     },
   }
 }

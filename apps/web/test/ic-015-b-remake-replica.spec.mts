@@ -3,11 +3,13 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { resolveTools } from '../../api/src/render/engine-support.ts'
 import {
   generateReplacementPng,
   generateSyntheticMultiShotMp4,
 } from '../../api/test/support/remake-plan-media-fixtures.mts'
+import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { root } from './support/identity-fixtures.mts'
 import { assertNoSecretText, blockExternal } from './support/identity-web-support.mts'
 import {
@@ -19,12 +21,13 @@ import {
   inviteMember,
 } from './support/permissions-web-api.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
-import { startReplicaWebServices, type ReplicaWebServices } from './support/remake-replica-web-services.mts'
+import { startRemakeServices } from './support/ic-015-remake-services.mts'
 
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-015-b')
+const speechProfileKey = 'speech-analysis-review'
 const ownerEmail = 'web-ic-015-b-owner@example.test'
 const viewerEmail = 'web-ic-015-b-viewer@example.test'
-let services: ReplicaWebServices
+let services: Awaited<ReturnType<typeof startRemakeServices>>
 let multiShotBytes: Buffer
 let replacementPngBytes: Buffer
 
@@ -55,7 +58,7 @@ async function importAndAnalyzeShots(page: Page): Promise<void> {
     timeout: 30_000,
   })
   await page.getByTestId('replica-name-input').fill('三镜复刻验收')
-  await page.getByTestId('replica-speech-profile-input').fill('speech-analysis-review')
+  await page.getByTestId('replica-speech-profile-input').fill(speechProfileKey)
   await page.getByTestId('replica-create-button').click()
   await expect(page.getByTestId('replica-status')).toHaveAttribute('data-state', 'success', {
     timeout: 45_000,
@@ -142,10 +145,25 @@ test.beforeAll(async () => {
     rmSync(dir, { recursive: true, force: true })
   }
   await mkdir(screenshotDir, { recursive: true })
-  services = await startReplicaWebServices()
+  services = await startRemakeServices()
   const owner = await createSessionAccount(services.apiBase, ownerEmail, '合成 IC-015-B 作者')
   const workspaceId = await createWorkspace(services.apiBase, ownerEmail, 'IC-015-B 复刻空间')
-  await grantEntitlement(services.apiBase, owner.cookie, workspaceId, 'ic')
+  const namespace = await grantEntitlement(services.apiBase, owner.cookie, workspaceId, 'ic')
+  const operation = 'speech.analysis'
+  const model = `vendor-speech-${speechProfileKey}`
+  seedLProfile(services.modelSimulator, namespace, {
+    profileKey: speechProfileKey,
+    modelId: model,
+    purpose: operation,
+    parameters: {},
+  })
+  await configureWebModelBudget(services.apiBase, owner, {
+    workspaceId,
+    workbench: 'ic',
+    taskKind: 'speech',
+    model,
+    operation,
+  })
   await createProject(services.apiBase, owner.cookie, workspaceId, 'ic', '视频复刻分镜项目')
   const viewer = await createSessionAccount(services.apiBase, viewerEmail, '合成 IC-015-B 只读')
   await acceptInvitation(
@@ -162,7 +180,7 @@ test.afterAll(async () => {
 
 test('离线浏览器端到端：分镜与人声审计、单镜替换、复核失效、预览与复刻导出', async ({ page }) => {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assetsUrl])
+  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
   await loginAs(page, ownerEmail)
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toHaveAttribute('data-can-write', 'true')
@@ -178,7 +196,7 @@ test('离线浏览器端到端：分镜与人声审计、单镜替换、复核�
 
 test('只读成员访问时复刻写入控件全部禁用', async ({ page }) => {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assetsUrl])
+  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
   await loginAs(page, viewerEmail)
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toHaveAttribute('data-can-write', 'false')

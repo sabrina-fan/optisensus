@@ -33,6 +33,40 @@ export function historyExpiryLabel(expiresAt: string | null): string {
   return `${date.toISOString().replace('T', ' ').slice(0, 16)} 到期`
 }
 
+export function historyExpiryFact(
+  entry: Pick<ProjectHistoryEntry, 'purged' | 'purgedAt' | 'deleted' | 'expiresAt'>,
+): string {
+  if (entry.purged) {
+    return entry.purgedAt ? `已到期清理（${historyExpiryLabel(entry.purgedAt)}）` : '已到期清理'
+  }
+  if (entry.deleted) return historyExpiryLabel(entry.expiresAt)
+  return `未删除，${HISTORY_RETENTION_DAYS} 天保留期尚未开始`
+}
+
+export type HistoryAccessGrant = ProjectHistoryAccess & { historyUpdatedAt: string }
+
+export function historyAccessAfterMutation(
+  accessByHistory: Readonly<Record<string, HistoryAccessGrant | undefined>>,
+  historyId: string,
+): Record<string, HistoryAccessGrant | undefined> {
+  if (accessByHistory[historyId] === undefined) return accessByHistory
+  const next = { ...accessByHistory }
+  delete next[historyId]
+  return next
+}
+
+export function historyPresentedAccess(
+  entry: Pick<ProjectHistoryEntry, 'deleted' | 'purged' | 'historyId' | 'updatedAt'>,
+  access: HistoryAccessGrant | undefined,
+  now: Date,
+): HistoryAccessGrant | undefined {
+  if (!access || entry.deleted || entry.purged || access.revokedAt !== null) return undefined
+  if (entry.historyId !== access.historyId || entry.updatedAt !== access.historyUpdatedAt) return undefined
+  const expiry = Date.parse(access.expiresAt)
+  if (!Number.isFinite(expiry) || now.getTime() >= expiry) return undefined
+  return access
+}
+
 export function historyRestoreStateLabel(
   detail: Pick<ProjectHistoryDetail, 'purged' | 'deleted' | 'expiresAt'>,
   now: Date,

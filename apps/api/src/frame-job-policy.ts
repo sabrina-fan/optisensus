@@ -1,9 +1,11 @@
+import { parseSourceTime } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
 import { parseFrameAttachments, type FrameAttachmentEvidence } from './frame-attachments.js'
 import {
   FRAME_MEDIA_KINDS,
   isSafeFileName,
   parseFrameContext,
+  pointInFrameMapping,
   type FrameMediaKind,
   type FrameMappingContext,
   type FramePlayerVersion,
@@ -45,7 +47,6 @@ const SOURCE_REQUIRED = [
   'authorizationExpiresAt',
 ]
 const SOURCE_OPTIONAL = ['assetId', 'width', 'height']
-const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
 const MAPPING_KEYS = [
   'version',
   'timeBaseNumerator',
@@ -87,19 +88,6 @@ function intInRange(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER):
 
 function nonEmpty(value: unknown, max = 512): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max
-}
-
-function parsePoint(value: unknown): MediaTime | undefined {
-  if (!isRecord(value) || !exactKeys(value, POINT_KEYS)) return undefined
-  if (!intInRange(value.pts, 0)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) {
-    return undefined
-  }
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
 }
 
 function parsePlayer(value: Record<string, unknown>): FramePlayerVersion | undefined {
@@ -158,16 +146,13 @@ function parseSelection(
 ): { strategy: 'timestamp'; point: MediaTime } | undefined {
   if (!isRecord(value) || !exactKeys(value, ['strategy', 'point'])) return undefined
   if (value.strategy !== 'timestamp') return undefined
-  const point = parsePoint(value.point)
-  if (point === undefined) return undefined
-  if (point.timeBaseNumerator !== mapping.timeBaseNumerator) return undefined
-  if (point.timeBaseDenominator !== mapping.timeBaseDenominator) return undefined
-  if (point.pts < mapping.frameStartPts || point.pts >= mapping.frameEndPts) return undefined
+  const point = parseSourceTime(value.point)
+  if (point === undefined || !pointInFrameMapping(point, mapping)) return undefined
   return { strategy: 'timestamp', point }
 }
 
 function parseMapping(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) && exactKeys(value, MAPPING_KEYS) ? value : undefined
+  return isRecord(value) && exactKeys(value, MAPPING_KEYS, ['sourceFirstPts']) ? value : undefined
 }
 
 function parseSizing(value: unknown): OutputSpec['sizing'] | undefined {
@@ -213,9 +198,13 @@ function parseAttachmentsOf(
   source: TaskRequest['source'],
   fileName: string,
   point: MediaTime,
-  options: { readonly display?: { readonly width: number; readonly height: number } },
+  options: {
+    readonly display?: { readonly width: number; readonly height: number }
+    readonly sourceFirstPts?: number
+  },
 ): readonly FrameAttachmentEvidence[] | null | undefined {
   if (input.attachments === undefined) return undefined
+  const sourceFirstPts = options.sourceFirstPts
   const display = options.display ?? {
     width: source.width ?? 1920,
     height: source.height ?? 1080,
@@ -224,6 +213,7 @@ function parseAttachmentsOf(
     versionId: source.versionId,
     fileName,
     requestPoint: point,
+    ...(sourceFirstPts === undefined ? {} : { sourceFirstPts }),
     sourceWidth: display.width,
     sourceHeight: display.height,
   })
@@ -251,13 +241,12 @@ function parseJobParts(
   if (selection === undefined) return undefined
   const output = parseOutput(input.output)
   if (output === undefined) return undefined
-  const attachments = parseAttachmentsOf(
-    input,
-    source.taskSource,
-    source.player.fileName,
-    selection.point,
-    options,
-  )
+  const attachments = parseAttachmentsOf(input, source.taskSource, source.player.fileName, selection.point, {
+    ...options,
+    ...(frameContext.mapping.sourceFirstPts === undefined
+      ? {}
+      : { sourceFirstPts: frameContext.mapping.sourceFirstPts }),
+  })
   if (attachments === null) return undefined
   return { source, frameContext, selection, output, attachments }
 }

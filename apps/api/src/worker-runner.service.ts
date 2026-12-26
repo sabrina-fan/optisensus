@@ -6,17 +6,16 @@ import { WORKER_CONFIG, type WorkerConfig } from './worker-config.js'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms)
-    timer.unref()
+    setTimeout(resolve, ms)
   })
 }
 
 @Injectable()
 export class WorkerRunner implements OnModuleDestroy {
   private stopping = false
-  private wake: (() => void) | undefined
-  private tickPromise: Promise<void> | undefined
-  private loopPromise: Promise<void> | undefined
+  private readonly wakes = new Set<() => void>()
+  private readonly inFlight = new Set<Promise<void>>()
+  private loops: Promise<void>[] = []
 
   constructor(
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
@@ -24,15 +23,14 @@ export class WorkerRunner implements OnModuleDestroy {
     @Inject(OutboxWorkerService) private readonly outbox: OutboxWorkerService,
   ) {}
 
-  private async runTick(): Promise<void> {
+  private async runTick(kind: 'task' | 'outbox'): Promise<void> {
     try {
-      await this.tasks.tick(() => this.stopping)
-      if (!this.stopping) await this.outbox.tick(() => this.stopping)
+      if (kind === 'task') await this.tasks.tick(() => this.stopping)
+      else await this.outbox.tick(() => this.stopping)
     } catch (error) {
-      logStructured('warn', 'worker.tick_failed', {
+      logStructured('warn', kind === 'task' ? 'worker.task_tick_failed' : 'worker.outbox_tick_failed', {
         workerId: this.config.workerId,
         errorName: error instanceof Error ? error.name : 'Unknown',
-        reason: error instanceof Error ? error.message.slice(0, 240) : 'unknown',
       })
     }
   }
@@ -44,39 +42,41 @@ export class WorkerRunner implements OnModuleDestroy {
         if (settled) return
         settled = true
         clearTimeout(timer)
-        if (this.wake === finish) this.wake = undefined
+        this.wakes.delete(finish)
         resolve()
       }
       const timer = setTimeout(finish, this.config.pollIntervalMs)
-      timer.unref()
-      this.wake = finish
+      this.wakes.add(finish)
     })
   }
 
-  private async loop(): Promise<void> {
+  private async loop(kind: 'task' | 'outbox'): Promise<void> {
     while (!this.stopping) {
-      const current = this.runTick()
-      this.tickPromise = current
+      const current = this.runTick(kind)
+      this.inFlight.add(current)
       try {
         await current
       } finally {
-        if (this.tickPromise === current) this.tickPromise = undefined
+        this.inFlight.delete(current)
       }
       if (!this.stopping) await this.waitPoll()
     }
   }
 
   start(): void {
-    if (this.loopPromise !== undefined) return
-    this.loopPromise = this.loop()
+    if (this.loops.length > 0) return
+    this.loops = [this.loop('task'), this.loop('outbox')]
   }
 
   async stop(graceMs: number): Promise<boolean> {
     this.stopping = true
-    this.wake?.()
-    const inFlight = this.tickPromise
-    if (inFlight === undefined) return true
-    const finished = await Promise.race([inFlight.then(() => true), delay(graceMs).then(() => false)])
+    for (const wake of this.wakes) wake()
+    const pending = [...this.inFlight]
+    if (pending.length === 0) return true
+    const finished = await Promise.race([
+      Promise.all(pending).then(() => true),
+      delay(Math.max(0, graceMs)).then(() => false),
+    ])
     return finished
   }
 

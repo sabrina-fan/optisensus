@@ -19,7 +19,9 @@ Optisensus 与 `tc-agent-runtime` 分属独立仓库和服务器。本次不使�
 | 请求与执行超时 | `PLATFORM_EXECUTION_TIMEOUT_MS=600000`。Nginx `proxy_connect_timeout` 为 10 秒，平台路由读写超时为 3600 秒，关闭请求缓冲并支持 WebSocket Upgrade。当前限制可接受，后续发现不足再调整 |
 | 鉴权与隔离 | 继续使用短时 EdDSA 服务 JWT，校验签发方、受众、应用、租户、命名空间、权限和有效期。数据库、Redis、Worker、管理入口和 4000 端口不对公网开放 |
 
-`platform-api` 已支持并部署公开路径前缀及可信反代头。当前 release 为 `ff502db5c94e`；静态存储分片上限为默认 5 MiB，Nginx 平台路由 `client_max_body_size` 为 16 MiB。后续若提高分片大小，必须同步核对反代上限。
+**已部署记录**　2026-12-25 核对的中台版本为`ff502db5c94e`。当时平台路由的请求体上限为 16 MiB，默认分片为 5 MiB。
+
+**本地代码**　中台提交`dc5c88eb`的`platform/deploy/nginx-platform-api.conf`保留普通请求 16 MiB 上限。仅对象授权路径`/platform-api/v1/cos/grants/`接受至多 2048 MiB 的请求体，限制为 GET、HEAD 和 PUT，关闭该路径的访问日志和错误日志。存储服务仍按`platform/api/src/storage/config.ts`和每次授权校验，默认对象上限 128 MiB、分片 5 MiB，可配置上限分别为 2 GiB、64 MiB。变更限额时同时核对授权、服务与代理。模板尚未据此部署，不能用代理上限推断当前环境的可用容量。
 
 ## 待提供项
 
@@ -32,7 +34,9 @@ Optisensus 与 `tc-agent-runtime` 分属独立仓库和服务器。本次不使�
 
 ## 验证
 
-中台侧已核对 `https://airesp.tongchongpet.cn/platform-api/health`、`/version` 和带 `X-Trace-Id` 的 `/ready`，均返回 200；无凭据访问受保护接口返回 401，WebSocket Upgrade 已透传到 API。确认 BoomAI 原有接口、SCRM 服务和配置未受影响，公网直连 `124.221.89.232:4000` 超时。本轮没有真实 COS 测试环境，对象存储只使用本地 COS 文件系统模拟器，真实 COS 联调留作后续环境项且不得宣称已通过。独立测试身份下带前缀的绝对地址、授权范围、命名空间隔离、SSE、WebSocket、长超时、本地 COS 模拟器清理与 Seedance 联调仍待完成，完成前 ENG-ENV 不签收。
+[ENG-ENV 跨机记录](../../.scratch/delivery/evidence/ENG-ENV.md)已收口。macOS 与 Windows 的 HTTPS 健康、版本与就绪检查通过，匿名访问受保护接口返回 401。旧版本还完成 29 项合成服务身份、授权、断传续签、Range、命名空间隔离与清理检查。WebSocket 升级和超时配置已核对，未实际等待完整 10 分钟。BoomAI 和 SCRM 保持原样。
+
+[QA-FRAME](../../.scratch/delivery/evidence/QA-FRAME.md) 单列网页与后台对账证据。本轮对象存储使用文件系统模拟器，真实 COS 留待取得测试环境后联调。真实 Seedance 和模型效果分别按 QA-JM 与 QA-AI 验收。新提交的本机测试不能证明远端正在运行相同代码。
 
 ## 回退与复核
 

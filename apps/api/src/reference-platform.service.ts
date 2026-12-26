@@ -68,6 +68,31 @@ const UNAVAILABLE_PROBE_FAILURES = new Set<MediaPrimitiveFailure['code']>([
   'MEDIA_PROBE_TIMEOUT',
 ])
 
+type ExtractedFrameOutput = NonNullable<ExecutionV2['output']>
+
+function validateExtractedFrame(
+  probe: ProbeResultV3,
+  plan: ReferenceFramePlan,
+  request: Parameters<typeof validateOutputForRequest>[1],
+  output: ExtractedFrameOutput,
+): void {
+  const { frameInterval: _frameInterval, ...protocolOutput } = output
+  const errors = validateOutputForRequest(protocolOutput, request, {
+    width: probe.width,
+    height: probe.height,
+  })
+  if (errors.length > 0) {
+    throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', `关键帧输出不符合要求：${errors.join(',')}`)
+  }
+  if (normalizedContentType(output.contentType) !== JPEG_MIME) {
+    throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', '关键帧输出必须是 JPEG')
+  }
+  const timing = validateFrameTiming(probe, plan, output.actual, output.frameInterval)
+  if (timing !== undefined) {
+    throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', `关键帧时间不符：${timing}`)
+  }
+}
+
 @Injectable()
 export class ReferencePlatformService {
   constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
@@ -252,26 +277,16 @@ export class ReferencePlatformService {
     }
     const output = execution.output
     if (!output) throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', '关键帧结果缺少输出信息')
-    const errors = validateOutputForRequest(output, request, { width: probe.width, height: probe.height })
-    if (errors.length > 0) {
-      throw new ReferenceError(
-        'CY_REFERENCE_FRAME_OUTPUT_INVALID',
-        `关键帧输出不符合要求：${errors.join(',')}`,
-      )
-    }
-    if (normalizedContentType(output.contentType) !== JPEG_MIME) {
-      throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', '关键帧输出必须是 JPEG')
-    }
-    const timing = validateFrameTiming(probe, plan, output.actual)
-    if (timing !== undefined) {
-      throw new ReferenceError('CY_REFERENCE_FRAME_OUTPUT_INVALID', `关键帧时间不符：${timing}`)
-    }
+    validateExtractedFrame(probe, plan, request, output)
     const fileName = frameFileName(plan.index)
     const completed = await completeWrite(runtime, writeGrant.writeId, output, fileName)
     return {
       ...plan,
       actual: output.actual,
       actualSeconds: actualSecondsText(output.actual),
+      ...(output.frameInterval === undefined
+        ? {}
+        : { frameInterval: output.frameInterval, frameIndex: output.frameInterval.index }),
       output: {
         sha256: output.sha256,
         byteSize: output.byteSize,

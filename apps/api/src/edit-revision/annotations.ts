@@ -16,7 +16,7 @@ import type {
 } from './types.ts'
 
 const FRAME_MARKER_GLOBAL =
-  /\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\]/gu
+  /(\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\])( ?)/gu
 
 function normalizedSeconds(text: string): string {
   const parsed = parseSeconds(text)
@@ -149,32 +149,6 @@ export function checkAnnotationVersionConflict(input: VersionConflictInput): Res
   }
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
-}
-
-function stripMarkerAndRenumber(
-  body: string,
-  removedMarker: string,
-  renumbered: readonly { oldMarker: string; newMarker: string }[],
-): string {
-  let next = body.replace(new RegExp(`\\s*${escapeRegExp(removedMarker)}`, 'gu'), '')
-  const placeholders = renumbered.map((item, idx) => ({
-    token: `__CY_FRAME_PLACEHOLDER_${idx}__`,
-    oldMarker: item.oldMarker,
-    newMarker: item.newMarker,
-  }))
-  for (const item of placeholders) {
-    next = next.replaceAll(item.oldMarker, item.token)
-  }
-  for (const item of placeholders) {
-    next = next.replaceAll(item.token, item.newMarker)
-  }
-  const validMarkers = new Set(renumbered.map((item) => item.newMarker))
-  next = next.replace(FRAME_MARKER_GLOBAL, (matched) => (validMarkers.has(matched) ? matched : ''))
-  return next.replace(/\s{2,}/gu, ' ').trim()
-}
-
 export function removeAttachmentFromAnnotation(
   annotation: EditAnnotationRecord,
   attachmentId: string,
@@ -189,11 +163,11 @@ export function removeAttachmentFromAnnotation(
     throw new EditRevisionError('EDIT_REVISION_ATTACHMENT_NOT_FOUND', '批注附件不存在')
   }
   const kept = annotation.attachments.filter((item) => item.id !== attachmentId)
-  const renumberedPairs: { oldMarker: string; newMarker: string }[] = []
+  const replacements = new Map<string, string>()
   const attachments = kept.map((item, index) => {
     const sequence = index + 1
     const newMarker = frameAttachmentMarker(sequence, item.savedSeconds, item.versionId)
-    renumberedPairs.push({ oldMarker: item.marker, newMarker })
+    replacements.set(item.marker, newMarker)
     return {
       ...item,
       sequence,
@@ -201,7 +175,14 @@ export function removeAttachmentFromAnnotation(
       label: frameAttachmentLabel(item.savedSeconds, item.fileName),
     }
   })
-  const body = stripMarkerAndRenumber(annotation.body, removed.marker, renumberedPairs)
+  const body = annotation.body
+    .replace(FRAME_MARKER_GLOBAL, (_hit, marker: string, space: string, offset: number) => {
+      const next = replacements.get(marker)
+      if (next) return next + space
+      // 仅合并移除标记后相邻的两个分隔空格，保留原有排版与换行。
+      return annotation.body[offset - 1] === ' ' ? '' : space
+    })
+    .trim()
   const historicalOnly =
     annotation.conflictResolution === 'keep_historical' ? true : attachments.some((item) => item.isHistorical)
   return { body, attachments, historicalOnly, removed }

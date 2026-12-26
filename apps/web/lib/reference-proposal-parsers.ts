@@ -161,6 +161,18 @@ function parseInterval(value: unknown): ReferenceInterval | undefined {
   return { startSeconds, endSeconds }
 }
 
+export function parseReferenceStudy(state: Pick<ReferenceState, 'kind' | 'detail'>) {
+  if (state.kind !== 'reference') return undefined
+  const { analysisId, source } = state.detail
+  const interval = parseInterval(state.detail.interval)
+  if (!isRecord(source) || !interval || !str(analysisId)) return undefined
+  const assetId = str(source.assetId)
+  const versionId = str(source.versionId)
+  if (!assetId || !versionId || interval.startSeconds < 0 || interval.endSeconds <= interval.startSeconds)
+    return undefined
+  return { assetId, versionId, ...interval }
+}
+
 function parseAnalysisSummary(value: unknown): ReferenceAnalysisSummary | undefined {
   if (!isRecord(value)) return undefined
   const analysisId = str(value.analysisId)

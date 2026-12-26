@@ -191,17 +191,17 @@ test('IC-008 供应商暂时故障后保留同键任务并恢复成功', async (
   const requestsBefore = simulator.requests.length
   const assetsBefore = await projectAssetCount(runtime)
   let intercepted = false
-  await page.route(/\/models\/generate$/u, async (route) => {
-    if (
-      !intercepted &&
-      route.request().method() === 'POST' &&
-      new URL(route.request().url()).pathname.endsWith('/models/generate')
-    ) {
-      intercepted = true
-      simulator.failNext(503, 'SYNTHETIC_UNAVAILABLE')
-    }
-    await route.continue()
-  })
+  const origin = new URL(page.url()).origin
+  await page.route(
+    (url) => url.origin === origin && url.pathname.endsWith('/models/generate'),
+    async (route) => {
+      if (!intercepted && route.request().method() === 'POST') {
+        intercepted = true
+        simulator.failNext(503, 'SYNTHETIC_UNAVAILABLE')
+      }
+      await route.fallback()
+    },
+  )
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, '合成 IC-008 服务故障恢复镜头')
   await page.getByTestId('video-submit').click()

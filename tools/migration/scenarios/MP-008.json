@@ -1,0 +1,390 @@
+[
+  {
+    "behavior": "按源帧重排深度回执、融合接缝并扣除相机位移",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-016.md MP-008 验收标准、.scratch/delivery/evidence/IC-016.md 单一轨迹实现与画布同步、contracts/mp-005/README.md 深度回执。业务层容错乱序，非供应商放行规则。单帧接缝线性中点 (0.5+1)/2=0.75，四列前景每帧右移一列，相机同步右移 1/4，净位移为零。",
+    "samples": [
+      {
+        "name": "逆序首段与单帧重叠",
+        "input": {
+          "sample": {
+            "assetVersionId": "clip-a",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 3,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0.5, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                }
+              ]
+            },
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 1, 0]
+                },
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0, 1]
+                }
+              ]
+            }
+          ],
+          "cameraMotion": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0
+            },
+            {
+              "frame": 2,
+              "dx": 0.5,
+              "dy": 0
+            }
+          ]
+        },
+        "expected": {
+          "frames": [
+            [0, 0, [0, 1, 0, 0]],
+            [1, 100, [0, 0, 0.75, 0]],
+            [2, 200, [0, 0, 0, 1]]
+          ],
+          "reordered": 2,
+          "fused": 1,
+          "tracked": 3,
+          "compensated": true,
+          "keys": [
+            [0, 0, 0],
+            [2, 0, 0]
+          ]
+        }
+      },
+      {
+        "name": "次段接缝缺帧",
+        "input": {
+          "sample": {
+            "assetVersionId": "clip-a",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 3,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                },
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0.5, 0]
+                }
+              ]
+            },
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0, 1]
+                }
+              ]
+            }
+          ],
+          "cameraMotion": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0
+            },
+            {
+              "frame": 2,
+              "dx": 0.5,
+              "dy": 0
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_SEAM_INVALID"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "拒绝缺乏可跟踪前景、时间错位和重复帧",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-016.md 缺完整轨迹不得成功，contracts/mp-005/README.md 深度序号连续且时间等于序号乘间隔，apps/api/test/depth-domain.test.mts 领域错误断言。仅测业务消费与轨迹，未调云服务。",
+    "samples": [
+      {
+        "name": "空白末帧",
+        "input": {
+          "sample": {
+            "assetVersionId": "clip-a",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 0,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                },
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_TRAJECTORY_INCOMPLETE"
+        }
+      },
+      {
+        "name": "末帧提前一毫秒",
+        "input": {
+          "sample": {
+            "assetVersionId": "clip-a",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 0,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                },
+                {
+                  "index": 1,
+                  "timeMs": 99,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 0, 0.5, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_FRAME_TIME_INVALID"
+        }
+      },
+      {
+        "name": "重复首帧",
+        "input": {
+          "sample": {
+            "assetVersionId": "clip-a",
+            "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 0,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "clip-a",
+                "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 1,
+                  "depth": [0, 1, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_FRAME_DUPLICATE"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "辨别前景右移和相机超前造成的反向运动",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-016.md 相机运动与轨迹，apps/api/test/depth-domain.test.mts「轨迹按前景质心生成、相机运动补偿并裁剪范围」。仅取关键帧位移方向，前景右移 1/4 幅，相机静止时为正，相机右移 1/2 幅时为负。",
+    "samples": [
+      {
+        "name": "相机静止前景右移",
+        "input": {
+          "motion": {
+            "frames": [
+              {
+                "index": 0,
+                "timeMs": 0,
+                "width": 4,
+                "height": 1,
+                "depth": [0, 1, 0, 0]
+              },
+              {
+                "index": 1,
+                "timeMs": 100,
+                "width": 4,
+                "height": 1,
+                "depth": [0, 0, 1, 0]
+              }
+            ],
+            "frameIntervalMs": 100
+          }
+        },
+        "expected": [
+          [0, 0, 0],
+          [1, 1, 0]
+        ]
+      },
+      {
+        "name": "相机右移快于前景",
+        "input": {
+          "motion": {
+            "frames": [
+              {
+                "index": 0,
+                "timeMs": 0,
+                "width": 4,
+                "height": 1,
+                "depth": [0, 1, 0, 0]
+              },
+              {
+                "index": 1,
+                "timeMs": 100,
+                "width": 4,
+                "height": 1,
+                "depth": [0, 0, 1, 0]
+              }
+            ],
+            "frameIntervalMs": 100,
+            "cameraMotion": [
+              {
+                "frame": 0,
+                "dx": 0,
+                "dy": 0
+              },
+              {
+                "frame": 1,
+                "dx": 0.5,
+                "dy": 0
+              }
+            ]
+          }
+        },
+        "expected": [
+          [0, 0, 0],
+          [1, -1, 0]
+        ]
+      }
+    ]
+  }
+]

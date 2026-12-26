@@ -11,6 +11,7 @@ import {
   MAX_CANVAS_ARCHIVE_BYTES,
 } from './canvas-archive-zip.ts'
 import type { PlatformAssetsClient, PlatformCaller, PlatformReadGrant } from './platform-assets.client.ts'
+import { readBoundedResponse } from './platform-upload.ts'
 
 type CanvasArchiveIssue = {
   storageKey: string
@@ -92,14 +93,6 @@ async function requestMedia(fetchFn: typeof fetch, url: string): Promise<Respons
   }
 }
 
-async function readMediaBuffer(response: Response): Promise<Buffer | undefined> {
-  try {
-    return Buffer.from(await response.arrayBuffer())
-  } catch {
-    return undefined
-  }
-}
-
 function declaredSizeTooLarge(response: Response): boolean {
   const declared = Number(response.headers.get('content-length') ?? '0')
   return Number.isFinite(declared) && declared > MAX_CANVAS_ARCHIVE_BYTES
@@ -134,9 +127,13 @@ async function fetchMediaBytes(
     await cancelMediaBody(response)
     return mediaFailed('MEDIA_TOO_LARGE', '媒体超过归档大小上限')
   }
-  const data = await readMediaBuffer(response)
-  if (data === undefined) return mediaFailed('MEDIA_DOWNLOAD_FAILED', '媒体下载失败')
-  return mediaDataFailure(data, expectedBytes, expectedSha) ?? { ok: true, data }
+  const read = await readBoundedResponse(response, MAX_CANVAS_ARCHIVE_BYTES)
+  if (!read.ok) {
+    return read.reason === 'too_large'
+      ? mediaFailed('MEDIA_TOO_LARGE', '媒体超过归档大小上限')
+      : mediaFailed('MEDIA_DOWNLOAD_FAILED', '媒体下载失败')
+  }
+  return mediaDataFailure(read.bytes, expectedBytes, expectedSha) ?? { ok: true, data: read.bytes }
 }
 
 function issueOf(

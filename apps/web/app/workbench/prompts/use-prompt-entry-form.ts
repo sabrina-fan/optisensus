@@ -1,18 +1,17 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
-import type { PromptEntryInput, PromptEntryView } from '../../../lib/prompt-library-client.ts'
-import { parseTagInput } from './prompt-panel-utils.ts'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { PromptEntryInput } from '../../../lib/prompt-library-client.ts'
+import { parseTagInput, promptCategoryDraftOnCatalogRefresh } from './prompt-panel-utils.ts'
 import type { PromptController } from './use-prompt-controller.ts'
 
-function initialCategory(controller: PromptController, editing: PromptEntryView | undefined): string {
-  if (editing) return editing.categoryCode
-  const list = controller.categories.categories
+function initialCategory(list: PromptController['categories']['categories']): string {
   return list.find((category) => category.enabled)?.code ?? list[0]?.code ?? ''
 }
 
 export function usePromptEntryForm(controller: PromptController) {
   const { editing } = controller
+  const list = controller.categories.categories
   const [title, setTitle] = useState('')
   const [promptText, setPromptText] = useState('')
   const [tagsText, setTagsText] = useState('')
@@ -22,12 +21,18 @@ export function usePromptEntryForm(controller: PromptController) {
     setPromptText(editing?.promptText ?? '')
     setTagsText(editing?.tags.join(', ') ?? '')
   }, [editing])
+  const editingRef = useRef(editing)
+  editingRef.current = editing
   useEffect(() => {
-    setCategoryCode((current) => {
-      if (editing) return editing.categoryCode
-      return current.length > 0 ? current : initialCategory(controller, undefined)
-    })
-  }, [editing, controller.categories.categories])
+    if (!editing) return
+    setCategoryCode(editing.categoryCode)
+  }, [editing])
+  useEffect(() => {
+    const currentEditing = editingRef.current
+    setCategoryCode((current) =>
+      promptCategoryDraftOnCatalogRefresh(currentEditing !== undefined, current, initialCategory(list)),
+    )
+  }, [list])
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const input: PromptEntryInput = {
@@ -56,7 +61,7 @@ export function usePromptEntryForm(controller: PromptController) {
     categoryCode,
     setCategoryCode,
     submit,
-    categories: controller.categories.categories,
+    categories: list,
   }
 }
 

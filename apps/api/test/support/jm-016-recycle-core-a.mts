@@ -230,6 +230,11 @@ export async function assertConflictRestoreAndRestore(
     await restoreTask(ctx, group, project.id, task1.id, { expectedVersion: deleted.version }),
     200,
   )
+  const replay = taskOf(
+    await restoreTask(ctx, group, project.id, task1.id, { expectedVersion: deleted.version }),
+    200,
+  )
+  assert.deepEqual(replay, restored)
   assert.equal(restored.id, task1.id)
   assert.equal(restored.version, 4)
   assert.equal(restored.name, original.name)

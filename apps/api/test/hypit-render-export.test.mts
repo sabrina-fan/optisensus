@@ -18,6 +18,8 @@ import {
   tempDir,
 } from './support/hypit-fixtures.mts'
 
+// 仅合成模板在受控测试进程内渲染，生产仍须显式选择隔离驱动。
+process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 const CHROMIUM = chromiumPathForTests()
 const FFMPEG = ffmpegPathForTests()
 const FFPROBE = ffprobePathForTests()

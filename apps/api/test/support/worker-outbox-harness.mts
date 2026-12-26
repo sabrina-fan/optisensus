@@ -8,6 +8,7 @@ import { createRolePasswords } from '../../../../infrastructure/database/support
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
 import { identityConfig, privatePem, publicKey, syntheticDatabaseName } from './identity-http-fixtures.mts'
 import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 export type WorkerOutboxHarness = {
   readonly adminUrl: string
@@ -50,52 +51,55 @@ function workerEnv(ctx: Context, overrides: Readonly<Record<string, string>> = {
     OPTISENSUS_WORKER_LEASE_MS: '5000',
     OPTISENSUS_WORKER_REBIND_INTERVAL_MS: '60000',
     OPTISENSUS_WORKER_SHUTDOWN_GRACE_MS: '1000',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...overrides,
   }
 }
 
 export async function startWorkerOutboxHarness(): Promise<WorkerOutboxHarness> {
-  const stub = await startAssetsPlatformStub({
-    ...identityConfig,
-    publicKey,
-  })
-  const container = await startTestPostgres()
-  let space: TestSpace
+  let stub: AssetsPlatformStub | undefined
+  let container: TestPostgres | undefined
   try {
-    space = await provisionTestSpace({
-      adminUrl: container.adminUrl,
+    const startedStub = await startAssetsPlatformStub({
+      ...identityConfig,
+      publicKey,
+    })
+    stub = startedStub
+    const startedContainer = await startTestPostgres()
+    container = startedContainer
+    const space = await provisionTestSpace({
+      adminUrl: startedContainer.adminUrl,
       database: syntheticDatabaseName(),
       passwords: createRolePasswords(),
       batch: syntheticBatch('task'),
     })
+    const ctx: Context = { container: startedContainer, space, stub: startedStub, workers: [] }
+    return {
+      adminUrl: databaseAdminUrl(startedContainer.adminUrl, space.database),
+      space,
+      stub: startedStub,
+      ownerNamespace: identityConfig.ownerNamespace,
+      async startWorker(overrides = {}) {
+        const worker = await startWorkerProcess({ env: workerEnv(ctx, overrides) })
+        ctx.workers.push(worker)
+        return worker
+      },
+      async stopWorker(worker) {
+        const index = ctx.workers.indexOf(worker)
+        if (index >= 0) ctx.workers.splice(index, 1)
+        await worker.stop().catch(() => undefined)
+      },
+      close: onceCleanup(async () => {
+        const workers = [...ctx.workers].reverse()
+        ctx.workers.length = 0
+        await closeResources([
+          ...workers.map((worker) => () => worker.stop({ timeoutMs: 8000 }).then(() => undefined)),
+          () => startedContainer.stop(),
+          () => startedStub.close(),
+        ])
+      }),
+    }
   } catch (error) {
-    await container.stop().catch(() => undefined)
-    await stub.close().catch(() => undefined)
-    throw error
-  }
-  const ctx: Context = { container, space, stub, workers: [] }
-  return {
-    adminUrl: databaseAdminUrl(container.adminUrl, space.database),
-    space,
-    stub,
-    ownerNamespace: identityConfig.ownerNamespace,
-    async startWorker(overrides = {}) {
-      const worker = await startWorkerProcess({ env: workerEnv(ctx, overrides) })
-      ctx.workers.push(worker)
-      return worker
-    },
-    async stopWorker(worker) {
-      const index = ctx.workers.indexOf(worker)
-      if (index >= 0) ctx.workers.splice(index, 1)
-      await worker.stop().catch(() => undefined)
-    },
-    async close() {
-      for (const worker of [...ctx.workers].reverse()) {
-        await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
-      }
-      ctx.workers.length = 0
-      await container.stop().catch(() => undefined)
-      await stub.close().catch(() => undefined)
-    },
+    return failWithCleanup(error, [() => container?.stop(), () => stub?.close()])
   }
 }

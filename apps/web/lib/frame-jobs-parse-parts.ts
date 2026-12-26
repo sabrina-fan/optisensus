@@ -1,11 +1,10 @@
+import { parseMapping, parseTime } from './frame-studio-api-primitives.ts'
 import { asRecord } from './identity-client.ts'
 import type {
   FrameJobErrorInfo,
   FrameJobOutput,
   FrameJobOutboxView,
   FrameJobReservation,
-  FrameMapping,
-  FrameMediaTime,
   FramePlayerVersion,
 } from './frame-jobs-types.ts'
 
@@ -49,48 +48,7 @@ export function parseArray<T>(value: unknown, parseItem: (item: unknown) => T | 
   return result
 }
 
-export function parseTime(value: unknown): FrameMediaTime | undefined {
-  const row = asRecord(value)
-  if (!row) return undefined
-  const pts = asNumber(row.pts)
-  const numerator = asNumber(row.timeBaseNumerator)
-  const denominator = asNumber(row.timeBaseDenominator)
-  if (pts === undefined || numerator === undefined || denominator === undefined || denominator <= 0) {
-    return undefined
-  }
-  return { pts, timeBaseNumerator: numerator, timeBaseDenominator: denominator }
-}
-
-export function parseMapping(value: unknown): FrameMapping | undefined {
-  const row = asRecord(value)
-  if (!row) return undefined
-  const version = asString(row.version)
-  const numerator = asNumber(row.timeBaseNumerator)
-  const denominator = asNumber(row.timeBaseDenominator)
-  const frameIndex = asNumber(row.frameIndex)
-  const frameStartPts = asNumber(row.frameStartPts)
-  const frameEndPts = asNumber(row.frameEndPts)
-  if (
-    version === undefined ||
-    numerator === undefined ||
-    denominator === undefined ||
-    denominator <= 0 ||
-    frameIndex === undefined ||
-    frameStartPts === undefined ||
-    frameEndPts === undefined ||
-    frameEndPts <= frameStartPts
-  ) {
-    return undefined
-  }
-  return {
-    version,
-    timeBaseNumerator: numerator,
-    timeBaseDenominator: denominator,
-    frameIndex,
-    frameStartPts,
-    frameEndPts,
-  }
-}
+export { parseMapping, parseTime }
 
 export function parsePlayerVersion(value: unknown): FramePlayerVersion | undefined {
   const row = asRecord(value)

@@ -1,3 +1,14 @@
+export type TaskLeaseFence = {
+  readonly owner: string
+  readonly token: string | null
+  readonly extraWhere?: Readonly<Record<string, unknown>>
+}
+
+export type TaskLeaseRenewOptions = {
+  readonly token?: string | null
+  readonly now?: Date
+}
+
 export type TaskScope = {
   readonly workspaceId: string
   readonly ownerNamespace: string
@@ -42,6 +53,7 @@ export type TaskRecord = {
   readonly sourceObjectVersion: string
   readonly version: number
   readonly leaseOwner: string | null
+  readonly leaseToken: string | null
   readonly leaseExpiresAt: Date | null
   readonly executionReboundAt: Date | null
   readonly createdAt: Date

@@ -1,4 +1,5 @@
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import { parseReadGrantEnvelope, parseUploadTicketEnvelope } from './jm-transcription-parse.ts'
 import { parseSegmentReviewStartEnvelope, parseSegmentReviewsEnvelope } from './jm-review-parse.ts'
@@ -101,24 +102,14 @@ async function request<T>(
   return parsed
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-async function fileBytes(file: File): Promise<{ bytes: Uint8Array; contentType: string }> {
-  let bytes: Uint8Array
-  try {
-    bytes = new Uint8Array(await file.arrayBuffer())
-  } catch {
+function fileInfo(file: File): { byteSize: number; contentType: string } {
+  if (!Number.isSafeInteger(file.size) || file.size < 0) {
     throw new JmReviewClientError('JM_SEGMENT_READ_FAILED', '读取片段视频失败，请重新选择', 0)
   }
-  if (bytes.byteLength === 0) {
+  if (file.size === 0) {
     throw new JmReviewClientError('JM_SEGMENT_EMPTY', '片段视频文件为空，请重新选择', 0)
   }
-  return { bytes, contentType: file.type.trim() || 'video/mp4' }
+  return { byteSize: file.size, contentType: file.type.trim() || 'video/mp4' }
 }
 
 async function renewUpload(
@@ -142,7 +133,7 @@ async function putPart(
   method: string,
   partNumber: number,
   contentType: string,
-  part: Uint8Array,
+  part: Blob,
 ): Promise<Response | undefined> {
   const separator = grantUrl.includes('?') ? '&' : '?'
   try {
@@ -164,7 +155,7 @@ type TicketContext = {
   taskId: string
   index: number
   ticket: JmSegmentUploadTicket
-  bytes: Uint8Array
+  file: File
   contentType: string
 }
 
@@ -173,10 +164,14 @@ async function uploadOnePart(
   grant: { url: string; method: string },
   partNumber: number,
 ): Promise<void> {
-  const offset = (partNumber - 1) * context.ticket.partSizeBytes
-  const part = context.bytes.slice(offset, offset + context.ticket.partSizeBytes)
+  const bounds = partBoundsOf(context.file.size, context.ticket.partSizeBytes, partNumber)
+  if (bounds === undefined) {
+    throw new JmReviewClientError('JM_SEGMENT_REVIEW_RESPONSE_INVALID', '片段视频上传会话响应异常', 0)
+  }
+  const part = context.file.slice(bounds.start, bounds.end)
   let response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
   if (response !== undefined && (response.status === 401 || response.status === 403)) {
+    await response.body?.cancel().catch(() => undefined)
     const renewed = await renewUpload(
       context.workspaceId,
       context.projectId,
@@ -192,6 +187,7 @@ async function uploadOnePart(
     throw new JmReviewClientError('JM_SEGMENT_UPLOAD_INTERRUPTED', '片段视频上传中断，请重试', 0)
   }
   if (!response.ok) throw await errorFromResponse(response, '片段视频分片上传失败，请重试')
+  await response.body?.cancel().catch(() => undefined)
 }
 
 export async function fetchSegmentReviews(
@@ -219,16 +215,24 @@ export type JmSegmentClipUpload = {
 
 export async function uploadSegmentClip(upload: JmSegmentClipUpload): Promise<JmSegmentReviewsState> {
   const { workspaceId, projectId, taskId, index, file, onProgress } = upload
-  const prepared = await fileBytes(file)
+  const prepared = fileInfo(file)
   const base = `${segmentBase(workspaceId, projectId, taskId, index)}/uploads`
   const ticket = await request(
     base,
     'POST',
-    { fileName: file.name, contentType: prepared.contentType, byteSize: prepared.bytes.byteLength },
+    { fileName: file.name, contentType: prepared.contentType, byteSize: prepared.byteSize },
     parseUploadTicketEnvelope,
     '片段视频上传会话响应异常',
   )
-  const digest = await sha256Hex(prepared.bytes)
+  if (totalPartCount(prepared.byteSize, ticket.partSizeBytes) !== ticket.partCount || ticket.partCount < 1) {
+    throw new JmReviewClientError('JM_SEGMENT_REVIEW_RESPONSE_INVALID', '片段视频上传会话响应异常', 0)
+  }
+  let digest: string
+  try {
+    digest = await sha256OfBlob(file)
+  } catch {
+    throw new JmReviewClientError('JM_SEGMENT_READ_FAILED', '读取片段视频失败，请重新选择', 0)
+  }
   const grant = { ...ticket.uploadGrant }
   for (let partNumber = 1; partNumber <= ticket.partCount; partNumber += 1) {
     await uploadOnePart(
@@ -238,7 +242,7 @@ export async function uploadSegmentClip(upload: JmSegmentClipUpload): Promise<Jm
         taskId,
         index,
         ticket,
-        bytes: prepared.bytes,
+        file,
         contentType: prepared.contentType,
       },
       grant,

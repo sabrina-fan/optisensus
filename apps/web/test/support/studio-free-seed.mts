@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { seedLProfile } from '../../../api/test/support/mp-005-l-fixtures.mts'
-import { permissionApiRequest } from './permissions-web-api.mts'
+import type { SessionAccount } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import type { EditorRuntime } from './editor-web-infra.mts'
 
 type FreeSeedRuntime = Pick<EditorRuntime, 'api' | 'modelsSimulator'>
@@ -8,7 +9,7 @@ type FreeSeedRuntime = Pick<EditorRuntime, 'api' | 'modelsSimulator'>
 export async function seedFreeCreation(
   runtime: FreeSeedRuntime,
   namespace: string,
-  cookie: string,
+  account: SessionAccount,
   workspaceId: string,
 ): Promise<void> {
   const simulator = runtime.modelsSimulator
@@ -28,36 +29,16 @@ export async function seedFreeCreation(
       parameters: {},
     })
     simulator.publish(namespace, profile.profileKey, {})
-  }
-  const rules = [{ model: 'synthetic-book-free', provider: 2400, compute: 6000 }]
-  for (const rule of rules) {
-    const created = await permissionApiRequest(
-      runtime.api.base,
-      `/v1/workbench/workspaces/${workspaceId}/workbenches/cy/usage/pricing-rules`,
-      {
-        method: 'POST',
-        cookie,
-        body: {
-          taskKind: 'book_free',
-          operation: 'book.free',
-          model: rule.model,
-          terms: [
-            {
-              unit: 'provider_fee_micros',
-              estimateAmount: rule.provider,
-              multiplierNumerator: 1,
-              multiplierDenominator: 1,
-            },
-            {
-              unit: 'compute_ms',
-              estimateAmount: rule.compute,
-              multiplierNumerator: 1,
-              multiplierDenominator: 1,
-            },
-          ],
-        },
-      },
-    )
-    assert.equal(created.status, 201, created.text)
+    await configureWebModelBudget(runtime.api.base, account, {
+      workspaceId,
+      workbench: 'cy',
+      model: profile.modelId,
+      operation: 'book.free',
+      taskKind: profile.profileKey === 'free-variant' ? 'model_invocation' : 'book_free',
+      terms: [
+        { unit: 'provider_fee_micros', estimateAmount: 2400 },
+        { unit: 'compute_ms', estimateAmount: 6000 },
+      ],
+    })
   }
 }

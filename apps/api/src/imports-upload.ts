@@ -1,6 +1,12 @@
 import { accessFail } from './access-policy.ts'
-import type { PlatformAssetsClient, PlatformCaller, PlatformUpload } from './platform-assets.client.ts'
+import type {
+  PlatformAssetsClient,
+  PlatformCaller,
+  PlatformUpload,
+  PlatformVersion,
+} from './platform-assets.client.ts'
 import { normalizedContentType } from './asset-views.ts'
+import { discardResponseBody, partRange, uploadGrantUrl } from './platform-upload.ts'
 
 export type UploadPartFn = (url: string, bytes: Buffer, contentType: string) => Promise<boolean>
 
@@ -13,8 +19,9 @@ export async function putUploadPart(url: string, bytes: Buffer, contentType: str
       redirect: 'error',
       signal: AbortSignal.timeout(30_000),
     })
-    await response.arrayBuffer().catch(() => undefined)
-    return response.ok
+    const ok = response.ok
+    await discardResponseBody(response)
+    return ok
   } catch {
     return false
   }
@@ -44,25 +51,35 @@ async function uploadAllParts(
 ): Promise<void> {
   const grant = upload.uploadGrant
   if (grant === undefined) uploadMismatch()
+  if (data.byteLength !== upload.byteSize) uploadMismatch()
+  let uploaded = 0
   for (let partNumber = 1; partNumber <= upload.partCount; partNumber += 1) {
-    const start = (partNumber - 1) * upload.partSizeBytes
-    const chunk = data.subarray(start, Math.min(data.length, start + upload.partSizeBytes))
-    let url: URL
-    try {
-      url = new URL(grant.url)
-    } catch {
-      uploadMismatch()
-    }
-    url.searchParams.set('partNumber', String(partNumber))
-    const ok = await uploadPart(url.toString(), chunk, contentType)
+    const { start, end } = partRange(upload.byteSize, upload.partSizeBytes, partNumber)
+    const chunk = data.subarray(start, end)
+    const expectedLength = Math.min(upload.partSizeBytes, upload.byteSize - start)
+    if (chunk.byteLength !== expectedLength || expectedLength <= 0) uploadMismatch()
+    const target = uploadGrantUrl(grant.url, partNumber)
+    if (target === undefined) uploadMismatch()
+    const ok = await uploadPart(target, chunk, contentType)
     if (!ok) {
       accessFail('PLATFORM_REQUEST_FAILED', '中台拒绝或无法完成请求', 502, 'platform_upload_part_failed')
     }
+    uploaded += chunk.byteLength
   }
+  if (uploaded !== upload.byteSize) uploadMismatch()
 }
 
 function versionMismatch(): never {
   return accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_version_mismatch')
+}
+
+function versionMatches(
+  version: PlatformVersion,
+  media: { mimeType: string; bytes: number; sha256: string },
+): boolean {
+  if (version.status !== 'ready' || version.versionId.length === 0) return false
+  if (version.sha256 !== media.sha256 || version.byteSize !== media.bytes) return false
+  return normalizedContentType(version.contentType) === normalizedContentType(media.mimeType)
 }
 
 export type UploadedMedia = {
@@ -84,6 +101,9 @@ export async function uploadMediaVersion(
     byteSize: media.bytes,
     ...(options.retentionClass === undefined ? {} : { retentionClass: options.retentionClass }),
   }
+  if (!Number.isSafeInteger(media.bytes) || media.bytes < 0 || media.data.byteLength !== media.bytes) {
+    uploadMismatch()
+  }
   const upload = await platform.createUpload(caller, expected)
   if (!uploadMatches(upload, expected)) uploadMismatch()
   await uploadAllParts(upload, media.data, media.mimeType, uploadPart)
@@ -92,15 +112,7 @@ export async function uploadMediaVersion(
     byteSize: media.bytes,
   })
   const version = completed.version
-  if (
-    version.status !== 'ready' ||
-    version.versionId.length === 0 ||
-    version.sha256 !== media.sha256 ||
-    version.byteSize !== media.bytes ||
-    normalizedContentType(version.contentType) !== normalizedContentType(media.mimeType)
-  ) {
-    versionMismatch()
-  }
+  if (!versionMatches(version, media)) versionMismatch()
   return {
     uploadId: upload.uploadId,
     platformVersionId: version.versionId,

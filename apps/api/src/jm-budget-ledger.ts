@@ -8,11 +8,15 @@ import {
   toReservation,
   type BudgetReservationRecord,
   type LedgerEntryRecord,
+  type MeasuredUsageInput,
   type PricingRuleRecord,
+  type SettleBudgetResult,
   type UsageUnit,
 } from './budget-records.js'
+import type { JmTaskRecord } from './jm/types.js'
 import { TaskError } from './task-policy.js'
 import { uniqueViolation } from './task-store-codec.js'
+import type { ReverseReservationInput, ReverseReservationResult } from './usage-store.js'
 
 export type JmLedgerScope = {
   readonly workspaceId: string
@@ -26,6 +30,8 @@ export type ReserveJmBudgetInput = JmLedgerScope & {
   readonly model: string
   readonly unit: UsageUnit
   readonly ledgerTaskKey: string
+  readonly jmTaskId?: string
+  readonly metadata?: Record<string, unknown> | null
   readonly pricingRuleId: string
   readonly estimatedAmount: number
   readonly multiplierNumerator: number
@@ -36,6 +42,36 @@ export type ReserveJmBudgetInput = JmLedgerScope & {
 export type ReserveJmBudgetResult = {
   readonly kind: 'reserved' | 'replayed'
   readonly reservation: BudgetReservationRecord
+}
+
+export type JmBudgetLockScope = JmLedgerScope & {
+  readonly projectId: string
+}
+
+export type JmBudgetLedgerTx = {
+  lockGeneration(): Promise<void>
+  reservationForTaskKey(ledgerTaskKey: string): Promise<BudgetReservationRecord | null>
+  findActivePricingRules(): Promise<PricingRuleRecord[]>
+  reserveJmBudget(input: ReserveJmBudgetInput): Promise<ReserveJmBudgetResult>
+  settleTaskBudget(ledgerTaskKey: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
+  releaseTaskBudget(
+    ledgerTaskKey: string,
+    reason: string,
+    now: Date,
+    tag?: string,
+  ): Promise<BudgetReservationRecord[]>
+  reverseReservation(input: ReverseReservationInput): Promise<ReverseReservationResult>
+  markBudgetReview(
+    ledgerTaskKey: string,
+    reason: string,
+    input: {
+      readonly executionId: string | null
+      readonly usageId: string | null
+      readonly now: Date
+    },
+  ): Promise<void>
+  updateReservationMetadata(ledgerTaskKey: string, patch: Record<string, unknown>, now: Date): Promise<void>
+  hydrateTask(task: JmTaskRecord): Promise<JmTaskRecord>
 }
 
 export async function findActiveJmPricingRules(
@@ -74,6 +110,17 @@ async function existingReservationFor(
 ): Promise<BudgetReservationRecord | null> {
   const row = await client.budgetReservation.findFirst({
     where: { taskId: ledgerTaskKey, unit },
+  })
+  return row ? toReservation(row) : null
+}
+
+export async function findJmReservationForTaskKey(
+  client: BusinessModels,
+  ledgerTaskKey: string,
+): Promise<BudgetReservationRecord | null> {
+  const row = await client.budgetReservation.findFirst({
+    where: { taskId: ledgerTaskKey },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return row ? toReservation(row) : null
 }
@@ -126,6 +173,8 @@ async function createJmReservation(
       id: reservationId,
       accountId,
       ...base,
+      jmTaskId: input.jmTaskId ?? null,
+      metadata: input.metadata ?? undefined,
       pricingRuleId: input.pricingRuleId,
       status: 'reserved',
       estimatedAmount: BigInt(input.estimatedAmount),
@@ -162,17 +211,40 @@ async function createJmReservation(
   return toReservation(reservationRow)
 }
 
+export async function updateJmReservationMetadata(
+  client: BusinessModels,
+  ledgerTaskKey: string,
+  patch: Record<string, unknown>,
+  now: Date,
+): Promise<void> {
+  const row = await client.budgetReservation.findFirst({ where: { taskId: ledgerTaskKey } })
+  if (!row) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
+  const current =
+    typeof row.metadata === 'object' && row.metadata !== null && !Array.isArray(row.metadata)
+      ? (row.metadata as Record<string, unknown>)
+      : {}
+  await client.budgetReservation.update({
+    where: { id: String(row.id) },
+    data: { metadata: { ...current, ...patch }, updatedAt: now },
+  })
+}
+
+export async function reserveJmBudgetInTransaction(
+  client: BusinessModels,
+  input: ReserveJmBudgetInput,
+): Promise<ReserveJmBudgetResult> {
+  const existing = await existingReservationFor(client, input.ledgerTaskKey, input.unit)
+  if (existing) return { kind: 'replayed', reservation: existing }
+  const reservation = await createJmReservation(client, input)
+  return { kind: 'reserved', reservation }
+}
+
 export async function reserveJmBudgetTransaction(
   client: ConnectedBusinessClient,
   input: ReserveJmBudgetInput,
 ): Promise<ReserveJmBudgetResult> {
   try {
-    return await client.$transaction(async (tx) => {
-      const existing = await existingReservationFor(tx, input.ledgerTaskKey, input.unit)
-      if (existing) return { kind: 'replayed', reservation: existing }
-      const reservation = await createJmReservation(tx, input)
-      return { kind: 'reserved', reservation }
-    })
+    return await client.$transaction(async (tx) => reserveJmBudgetInTransaction(tx, input))
   } catch (error) {
     if (!uniqueViolation(error)) throw error
     const existing = await existingReservationFor(client, input.ledgerTaskKey, input.unit)

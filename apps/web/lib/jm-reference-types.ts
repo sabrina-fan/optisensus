@@ -147,6 +147,7 @@ export type AppearanceCopy = {
 }
 
 export type ReferenceState = {
+  locked: boolean
   taskId: string
   taskVersion: number
   references: {

@@ -22,6 +22,7 @@ import {
   type DepthJobView,
 } from '../../../api/test/support/depth-http-fixture-data.mts'
 import { seedLProfiles } from '../../../api/test/support/mp-005-l-fixtures.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
 import {
@@ -167,6 +168,35 @@ function restoreTimeout(previous: string | undefined): void {
   }
 }
 
+async function configureDepthBudgets(apiBase: string, { owner, workspaceId }: OwnerSeed): Promise<void> {
+  const catalog = await permissionApiRequest(
+    apiBase,
+    `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/models/capabilities?purpose=vision.depth`,
+    { cookie: owner.cookie },
+  )
+  assert.equal(catalog.status, 200)
+  const profiles = catalog.body.profiles as { profileKey: string; modelId: string }[]
+  for (const key of [
+    'depth-track',
+    'depth-track-async',
+    'depth-async',
+    'depth-nocancel',
+    'depth-missing',
+    'depth-track-seam-missing',
+    'depth-unordered',
+    'depth-bailian',
+  ]) {
+    const profile = profiles.find((item) => item.profileKey === key)
+    assert.ok(profile, key)
+    await configureWebModelBudget(apiBase, owner, {
+      workspaceId,
+      workbench: 'ic',
+      model: profile.modelId,
+      operation: 'vision.depth',
+    })
+  }
+}
+
 export async function setupDepthRuntime(): Promise<DepthRuntime> {
   const previousTimeout = process.env.OPTISENSUS_DEPTH_JOB_TIMEOUT_MS
   process.env.OPTISENSUS_DEPTH_JOB_TIMEOUT_MS = String(DEPTH_TIMEOUT_MS)
@@ -174,10 +204,11 @@ export async function setupDepthRuntime(): Promise<DepthRuntime> {
   let assets: ConnectedBusinessClient | undefined
   let canvasDb: ConnectedBusinessClient | undefined
   try {
-    services = await startWebServices({ readGrantScheme: 'https' })
+    services = await startWebServices()
     const owner = await createOwnerSeed(services.apiBase)
     const viewer = await createViewerSeed(services.apiBase, owner.owner, owner.workspaceId)
     seedLProfiles(services.modelSimulator, owner.namespace)
+    await configureDepthBudgets(services.apiBase, owner)
     const db = await connectDatabaseSeeds(services, owner)
     assets = db.assets
     canvasDb = db.canvasDb

@@ -63,7 +63,10 @@ export class EditorPauseTrimService {
       const current = await store.findCurrent(editorScope)
       if (!current) throw new EditorError('EDITOR_NOT_INITIALIZED', '工程时间线尚未初始化。')
       const actor: PauseTrimActor = {
+        workspaceId: scope.workspaceId,
         ownerNamespace: scope.ownerNamespace,
+        workbench: 'cy',
+        projectId: scope.projectId,
         userId: scope.userId,
       }
       const analyzed = await this.platform.analyzeSource(actor, current.snapshot.source.asset)

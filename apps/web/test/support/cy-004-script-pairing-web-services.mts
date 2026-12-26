@@ -13,6 +13,7 @@ import {
   createWorkspace,
   grantEntitlement,
 } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 
 const CY004_SCREENSHOT_DIR = resolve(root, '.scratch/delivery/evidence/cy-004')
@@ -42,6 +43,8 @@ export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+const transcriptionModel = 'asr-synthetic-v1'
+
 function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void {
   simulator.seedCredential(namespace, {
     alias: 'synth-speech-cred',
@@ -53,7 +56,7 @@ function seedSpeechProfiles(simulator: Mp005Simulator, namespace: string): void 
     purpose: 'speech.transcribe',
     profileKey: 'speech-a-basic',
     displayName: '合成语音转写',
-    modelId: 'asr-synthetic-v1',
+    modelId: transcriptionModel,
     provider: 'http',
     credentialAlias: 'synth-speech-cred',
     capabilities: ['speech.transcribe'],
@@ -130,6 +133,13 @@ export async function startScriptPairingWebServices(): Promise<ScriptPairingWebS
     const speechSimulator = runtime.modelsSimulator
     assert.ok(speechSimulator, '应启动 MP-005/MP-006 语音模拟器')
     seedSpeechProfiles(speechSimulator, namespace)
+    await configureWebModelBudget(runtime.api.base, account, {
+      workbench: 'cy',
+      workspaceId,
+      model: transcriptionModel,
+      operation: 'speech.transcribe',
+      taskKind: 'speech',
+    })
     return servicesOf(runtime, speechSimulator, {
       email,
       cookie: account.cookie,

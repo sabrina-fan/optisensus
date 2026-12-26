@@ -4,7 +4,7 @@ import { AccessError } from '../access-policy.js'
 import { ModelGatewayService } from '../model-gateway.service.js'
 import type { ModelCapabilityView, ModelInvocationView } from '../mp-005-views.js'
 import type { ScriptVideoRoute } from './http-support.ts'
-import { storyboardMessages } from './prompts.ts'
+import { storyboardMessages, videoPrompt } from './prompts.ts'
 import type { ScriptRow, ScriptSettings, TaskResult } from './types.ts'
 
 const TERMINAL_WAIT_MS = 15_000
@@ -100,6 +100,26 @@ function videoResult(invocation: ModelInvocationView, body: GenerationBody): Tas
   })
 }
 
+function videoParameters(
+  fields: ModelCapabilityView['parameters'] | undefined,
+  row: ScriptRow,
+  settings: ScriptSettings,
+  storyboard: string | undefined,
+): Record<string, unknown> {
+  if (!fields) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
+  if (fields.prompt?.type !== 'string') {
+    throw new ModelTaskError('SCRIPT_VIDEO_PROMPT_UNSUPPORTED', '请选择支持原稿提示词的视频模型配置')
+  }
+  const parameters: Record<string, unknown> = {
+    prompt: videoPrompt(row, settings, storyboard),
+  }
+  if (fields.durationSec?.type === 'integer' || fields.durationSec?.type === 'number') {
+    parameters.durationSec = row.seconds
+  }
+  if (fields.generateAudio?.type === 'boolean') parameters.generateAudio = settings.videoGenerateAudio
+  return parameters
+}
+
 @Injectable()
 export class ScriptVideoModelService {
   constructor(@Inject(ModelGatewayService) private readonly models: ModelGatewayService) {}
@@ -160,13 +180,18 @@ export class ScriptVideoModelService {
     profileKey: string
     idempotencyKey: string
     row: ScriptRow
+    settings: ScriptSettings
+    storyboard: string | undefined
   }): Promise<TaskResult> {
     try {
+      const profiles = await this.listProfiles(input.route, VIDEO_PURPOSE)
+      const fields = profiles.find((profile) => profile.profileKey === input.profileKey)?.parameters
+      const parameters = videoParameters(fields, input.row, input.settings, input.storyboard)
       const result = (await this.models.generateProjectArtifacts(input.route, {
         purpose: VIDEO_PURPOSE,
         profileKey: input.profileKey,
         idempotencyKey: input.idempotencyKey,
-        parameters: {},
+        parameters,
         kind: 'video',
         aspectRatio: input.row.ratio,
         count: 1,

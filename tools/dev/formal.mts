@@ -87,6 +87,7 @@ async function negative() {
   command(process.execPath, [skill, 'Frame.tla', '--out', 'revocation'], 1)
   const race = read(join(scratch, 'revocation/report.md'))
   assert(race.includes('NoNewGrant breaks') && /Authorize:[\s\S]*Revoke:[\s\S]*Sign:/.test(race))
+  cpSync('tools/migration/scenarios.mts', join(scratch, 'scenarios.mts'))
   const copy = join(scratch, 'broken.mts')
   const original = read('tools/migration/contracts.mts')
   writeFileSync(copy, original.replace("row.state !== 'matched'", "row.state === 'failed'"))
@@ -100,6 +101,7 @@ async function negative() {
 function fingerprint() {
   const files = [
     'tools/migration/contracts.mts',
+    'tools/migration/scenarios.mts',
     'tools/migration/python-imports.py',
     'tools/migration/tests/test_import_properties.py',
     'contracts/mp-003/openapi.json',

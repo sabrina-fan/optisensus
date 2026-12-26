@@ -1,0 +1,155 @@
+[
+  {
+    "behavior": "关闭动作轨保留配乐与口播，单独关首镜只去掉首镜音效",
+    "kind": "retained",
+    "basis": "CY 1.3.0 references/CY-Studio/app/book_soundtrack.py:48–56、150–171，book_editor_sound.py:_choice，docs/baseline/original-behavior.md:75,125,129。两镜各一秒，off 全无音效，首镜静音时后镜仍有音效，均保留音乐和人声。30 fps × 2 秒在 48 kHz 每声道 96000 样本。仅比分轨存在性和长度，不等同原片波形。 另按原版首秒差值占比 99.6135% 和 .scratch/delivery/evidence/CY-014.md:28 的 90% 判据比较两版 PCM，差异应集中在首镜。",
+    "samples": [
+      {
+        "name": "全关仍有双镜配乐和口播",
+        "input": {
+          "profile": "off"
+        },
+        "expected": {
+          "foley": [false, false],
+          "music": [true, true],
+          "voice": [true, true],
+          "musicSamples": 96000,
+          "mixedSamples": 96000,
+          "voiceSamples": 96000
+        }
+      },
+      {
+        "name": "仅首镜静音",
+        "input": {
+          "profile": "natural",
+          "mutedShots": [0]
+        },
+        "expected": {
+          "foley": [false, true],
+          "music": [true, true],
+          "voice": [true, true],
+          "musicSamples": 96000,
+          "mixedSamples": 96000,
+          "voiceSamples": 96000
+        }
+      },
+      {
+        "name": "自动双镜有声",
+        "input": {
+          "profile": "natural"
+        },
+        "expected": {
+          "foley": [true, true],
+          "music": [true, true],
+          "voice": [true, true],
+          "musicSamples": 96000,
+          "mixedSamples": 96000,
+          "voiceSamples": 96000
+        }
+      },
+      {
+        "name": "首镜静音前后实混差异集中在首秒",
+        "input": {
+          "profile": "natural",
+          "mutedShots": [0],
+          "inspect": "compare"
+        },
+        "expected": {
+          "identical": false,
+          "diffLocalized": true,
+          "dominantShot": 0,
+          "samplesCompared": 96000
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "固定两秒时间线的动作定位和轻柔衰减",
+    "kind": "adjusted",
+    "basis": "docs/to-do-list.md:505 与 .scratch/delivery/evidence/CY-014.md:20–21,41 的两镜验收算例。区别于 docs/baseline/original-behavior.md:75 的原片 6/35 帧，合成镜头各 30 帧，20% 和 60% 为 6 和 18 帧，每帧 1600 样本。轻柔只留主动作，原版 references/CY-Studio/app/book_soundtrack.py:149 轻柔减 5.5 dB。仅验证该合成编排。",
+    "samples": [
+      {
+        "name": "自动四个动作起点",
+        "input": {
+          "profile": "natural",
+          "inspect": "cues"
+        },
+        "expected": [
+          [6, 9600],
+          [18, 28800],
+          [36, 57600],
+          [48, 76800]
+        ]
+      },
+      {
+        "name": "轻柔主动作与增益",
+        "input": {
+          "profile": "soft",
+          "inspect": "cues"
+        },
+        "expected": [
+          [6, 9600, -14.5],
+          [36, 57600, -14.5]
+        ]
+      }
+    ]
+  },
+  {
+    "behavior": "长口播完整保留，缺口播和无授权音源阻断",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/CY-014.md 总要求及验收标准，.scratch/delivery/evidence/CY-014.md:24–25。配乐服从两秒画面，2.25 秒人声多出的 12000 样本不得截断。apps/api/src/sound/errors.ts SOUND_FAILURES 为缺口播及授权拒绝错误契约。 按 .scratch/delivery/evidence/CY-014.md:32–33，合法 CC-BY-4.0 应替换内置动作并实际渲染，保留来源和授权。",
+    "samples": [
+      {
+        "name": "口播尾部超出画面",
+        "input": {
+          "profile": "off",
+          "voiceSamples": 108000
+        },
+        "expected": {
+          "foley": [false, false],
+          "music": [true, true],
+          "voice": [true, true],
+          "musicSamples": 96000,
+          "mixedSamples": 108000,
+          "voiceSamples": 108000
+        }
+      },
+      {
+        "name": "空口播",
+        "input": {
+          "profile": "off",
+          "voiceSamples": 0
+        },
+        "expected": {
+          "error": "SOUND_VOICE_MISSING"
+        }
+      },
+      {
+        "name": "未授权动作音源",
+        "input": {
+          "profile": "natural",
+          "license": "unlicensed"
+        },
+        "expected": {
+          "error": "SOUND_LICENSE_REJECTED"
+        }
+      },
+      {
+        "name": "合法外部音效实际进入混音",
+        "input": {
+          "profile": "natural",
+          "license": "CC-BY-4.0",
+          "inspect": "external"
+        },
+        "expected": [
+          {
+            "source": "合成音源",
+            "license": "CC-BY-4.0",
+            "frame": 6,
+            "rendered": true
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -12,6 +12,12 @@ import {
   startNarrationWebServices,
   type NarrationWebServices,
 } from './support/jm-001-narration-web-services.mts'
+import {
+  getBudgetViaApi,
+  getTaskViaApi,
+  ownerApi,
+  submitGenerationViaApi,
+} from './support/jm-010-generation-web-flow.mts'
 import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 
 const SCRIPT =
@@ -107,6 +113,22 @@ async function createAndVerifyBudgetPaused(page: Page): Promise<string> {
   return taskId!
 }
 
+async function submitRealBudgetGeneration(taskId: string) {
+  await getTaskViaApi(services, taskId)
+  const applied = await ownerApi(
+    services,
+    'POST',
+    `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks/${taskId}/apply-library`,
+    { libraryId: services.authorizedLibraryId },
+  )
+  expect(applied.status, applied.text).toBe(200)
+  const attempt = await submitGenerationViaApi(services, taskId, 1, 'web-jm-009-gen-1')
+  expect(attempt.status).toBe('succeeded')
+  expect(attempt.providerRequestId).toBeTruthy()
+  expect(attempt.invocationId).toBeTruthy()
+  return attempt
+}
+
 async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string): Promise<void> {
   // Budget 0 rejected and preserves old value.
   await page.getByTestId('narration-budget-cap-input').fill('0')
@@ -142,31 +164,34 @@ async function verifyRequoteReserveReleaseAndSettle(page: Page, taskId: string):
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   expect(requestId.length).toBeGreaterThan(0)
 
-  // Re-reserve and settle via API, then refresh UI to verify Web/API consistency.
-  await clickAndAwait(page, page.getByTestId('narration-budget-reserve-1'), 'POST', '/budget/reserve', 200)
-  const freshBtn = page.locator('[data-testid^="narration-budget-release-"]').first()
-  const activeKey = (await freshBtn.getAttribute('data-testid'))!.replace('narration-budget-release-', '')
-  const settleUrl = `${services.webBase}/api/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks/${taskId}/budget/requests/${activeKey}/settle`
-  const settled = await page.request.post(settleUrl, {
-    data: { executionId: 'exe-web-1', usageId: 'use-web-1', measuredFeeMicros: 175 },
-  })
-  expect(settled.status(), await settled.text()).toBe(200)
+  // Submit a real generation via local simulator receipt, then refresh UI to verify Web/API consistency.
+  const attempt = await submitRealBudgetGeneration(taskId)
+  const budget = await getBudgetViaApi(services, taskId)
+  const request = budget.requests.find((entry) => entry.segment_index === 1 && entry.status === 'settled')
+  expect(request, JSON.stringify(budget)).toBeTruthy()
+  expect(request!.measured_quantity).toBe(80)
+  expect(budget.actual_spent_total).toBe(80)
+  expect(budget.reserved_total).toBe(0)
+  expect(budget.reconciliation.balanced).toBe(true)
   await clickAndAwait(page, page.getByTestId('narration-budget-refresh'), 'GET', '/budget', 200)
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('175')
+  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
   await expect(page.getByTestId('narration-budget-reserved-total')).toContainText('0')
   await expect(page.getByTestId('narration-budget-reconcile')).toContainText('已对账')
   await services.screenshot(page, '05-settled-reconciled-v6.png')
+  expect(attempt.providerRequestId).toBeTruthy()
 }
 
 test('逐段估算、预算不足阻断、时长重报价、预留释放与实耗对账 Web/API 一致', async ({ page }) => {
   const { blocked, traffic } = await openOwner(page)
   const taskId = await createAndVerifyBudgetPaused(page)
   await verifyRequoteReserveReleaseAndSettle(page, taskId)
-  await assertNoSecretLeak(page, traffic, services)
+  expect(services.simulator.operations).toHaveLength(1)
+  await assertNoSecretLeak(page, traffic, services, 1)
   expect(blocked).toEqual([])
 })
 
 test('只读成员可查看预算预估、预留、实耗与对账明细，全部写操作禁用', async ({ page }) => {
+  const expectedOperations = services.simulator.operations.length
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordNarrationTraffic(page)
@@ -180,7 +205,7 @@ test('只读成员可查看预算预估、预留、实耗与对账明细，全�
   const taskId = await item.getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
-  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('175')
+  await expect(page.getByTestId('narration-budget-actual-total')).toContainText('80')
   await expect(page.getByTestId('narration-budget-cap-input')).toBeDisabled()
   await expect(page.getByTestId('narration-budget-cap-save')).toBeDisabled()
   await expect(page.getByTestId('narration-budget-reserve-2')).toBeDisabled()
@@ -190,6 +215,7 @@ test('只读成员可查看预算预估、预留、实耗与对账明细，全�
   expect(writes).toEqual([])
   await page.getByTestId('narration-budget-panel').scrollIntoViewIfNeeded()
   await services.screenshot(page, '06-viewer-readonly.png')
-  await assertNoSecretLeak(page, traffic, services)
+  await assertNoSecretLeak(page, traffic, services, expectedOperations)
+  expect(services.simulator.operations).toHaveLength(expectedOperations)
   expect(blocked).toEqual([])
 })

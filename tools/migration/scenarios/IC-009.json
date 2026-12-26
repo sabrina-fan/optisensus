@@ -1,0 +1,219 @@
+[
+  {
+    "behavior": "检索启用分类的标题或正文，叠加标签、排除分类与分页",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:48（baseline-20261223）及 references/InfiniteCanvas/upstream/repository/prompt.go:144-160,262-308（7db82413）ListPrompts、applyPromptFilters、applyPromptTagsFilter。按分类与关键词取交集，多标签取并集，同时间按 ID 升序，先计总数再分页。只比命中 ID 和总数，原版 promptTagsFromItems:310 的首次出现顺序与新版排序另列。",
+    "samples": [
+      {
+        "name": "空库无命中",
+        "input": { "entries": [], "categories": [], "queries": [{ "keyword": "导览" }] },
+        "expected": [{ "ids": [], "total": 0 }]
+      },
+      {
+        "name": "同库切换分类标签及页码",
+        "input": {
+          "categories": [
+            {
+              "code": "park",
+              "id": "park",
+              "name": "park",
+              "description": "",
+              "sourceKind": "custom",
+              "sourceUrl": null,
+              "revision": "1",
+              "enabled": true,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "code": "city",
+              "id": "city",
+              "name": "city",
+              "description": "",
+              "sourceKind": "custom",
+              "sourceUrl": null,
+              "revision": "1",
+              "enabled": true,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "code": "off",
+              "id": "off",
+              "name": "off",
+              "description": "",
+              "sourceKind": "custom",
+              "sourceUrl": null,
+              "revision": "1",
+              "enabled": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            }
+          ],
+          "entries": [
+            {
+              "id": "b",
+              "title": "导览卡",
+              "promptText": "晨雾",
+              "categoryCode": "park",
+              "tags": ["公园", "湖边"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "id": "a",
+              "title": "散步",
+              "promptText": "导览图",
+              "categoryCode": "park",
+              "tags": ["林间"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "id": "c",
+              "title": "导览卡",
+              "promptText": "地铁",
+              "categoryCode": "city",
+              "tags": ["公园"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "id": "d",
+              "title": "导览卡",
+              "promptText": "旧版",
+              "categoryCode": "off",
+              "tags": ["公园"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            },
+            {
+              "id": "e",
+              "title": "夜景",
+              "promptText": "明月",
+              "categoryCode": "park",
+              "tags": ["公园"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            }
+          ],
+          "queries": [
+            { "keyword": "导览", "category": "park", "tags": ["湖边", "雪"] },
+            { "keyword": "导览", "tags": ["林间", "湖边"] },
+            { "keyword": "导览", "excludeCategories": "city", "page": "2", "pageSize": "1" },
+            { "keyword": "导览", "category": "park", "tags": "海边" },
+            { "keyword": "导览" }
+          ]
+        },
+        "expected": [
+          { "ids": ["b"], "total": 1 },
+          { "ids": ["a", "b"], "total": 2 },
+          { "ids": ["b"], "total": 2 },
+          { "ids": [], "total": 0 },
+          { "ids": ["a", "b", "c"], "total": 3 }
+        ]
+      }
+    ]
+  },
+  {
+    "behavior": "生成引用时按规范化参数生成摘要并拒绝非对象",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-009.md 验收标准及 .scratch/delivery/evidence/IC-009.md:13，apps/api/test/prompts-domain.test.mts:59-89。两种键顺序应同摘要。独立用 shasum -a 256 对无换行 UTF-8 文本 {\"options\":{\"seed\":42},\"ratio\":\"9:16\"} 求值。仅验引用参数契约，不含数据库快照读回。",
+    "samples": [
+      {
+        "name": "比例在前",
+        "input": { "parameters": { "ratio": "9:16", "options": { "seed": 42 } } },
+        "expected": {
+          "parameters": { "options": { "seed": 42 }, "ratio": "9:16" },
+          "parametersHash": "f400475e1121a4c30ff6636dc24df47de2d6840a6bbce287aa11d16a24725bc9"
+        }
+      },
+      {
+        "name": "选项在前",
+        "input": { "parameters": { "options": { "seed": 42 }, "ratio": "9:16" } },
+        "expected": {
+          "parameters": { "options": { "seed": 42 }, "ratio": "9:16" },
+          "parametersHash": "f400475e1121a4c30ff6636dc24df47de2d6840a6bbce287aa11d16a24725bc9"
+        }
+      },
+      {
+        "name": "拒绝数组参数",
+        "input": { "parameters": [] },
+        "expected": { "error": "INVALID_PROMPT_PARAMETERS" }
+      }
+    ]
+  },
+  {
+    "behavior": "单条命中时标签栏保留条目标签的首次出现顺序",
+    "kind": "retained",
+    "basis": "references/InfiniteCanvas/upstream/repository/prompt.go:172-187,310-322 ListPromptTags、promptTagsFromItems 按遇到的顺序去重，service/prompts.go:12-25 直接返回，web/src/components/prompts/use-prompt-list.ts:49-51,114 展示。仅一条记录排除数据库行序影响。新版 .scratch/delivery/evidence/IC-009.md:12 记载 UTF-16 排序，未见变更确认，按原版顺序留证。",
+    "samples": [
+      {
+        "name": "湖边在公园之前",
+        "input": {
+          "entries": [
+            {
+              "id": "b",
+              "title": "导览卡",
+              "promptText": "晨雾",
+              "categoryCode": "park",
+              "tags": ["湖边", "公园"],
+              "coverUrl": null,
+              "sourceKind": "local",
+              "externalKey": null,
+              "locallyEdited": false,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            }
+          ],
+          "categories": [
+            {
+              "code": "park",
+              "id": "park",
+              "name": "park",
+              "description": "",
+              "sourceKind": "custom",
+              "sourceUrl": null,
+              "revision": "1",
+              "enabled": true,
+              "version": 1,
+              "createdAt": "2026-12-23T00:00:00Z",
+              "updatedAt": "2026-12-23T00:00:00Z"
+            }
+          ],
+          "tagQuery": { "keyword": "导览" }
+        },
+        "expected": ["湖边", "公园"]
+      }
+    ]
+  }
+]

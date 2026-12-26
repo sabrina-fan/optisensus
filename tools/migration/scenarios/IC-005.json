@@ -1,0 +1,90 @@
+[
+  {
+    "behavior": "第三机位取景、角色道具来源与工程回读",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-005.md 总要求与验收标准，.scratch/delivery/evidence/IC-005.md:11-15 版本与方形画幅契约。docs/baseline/original-behavior.md:44 的第三机位 1908×802 仅为旧记录，此处另测 1024 方形。垂直视野 90° 焦距 512 像素，向 -Z 看，深度 4 时右移 2 上移 1 投影偏移 (+256,-128)，背后不可见。坐标四舍五入到像素；不测 PNG 编码。",
+    "samples": [
+      {
+        "name": "第三机位投影和截图回写",
+        "input": {
+          "camera": { "position": [2, 1, 5], "rotation": [0, 0, 0], "fov": 90, "aspectRatio": "1:1" },
+          "points": [
+            [2, 1, 1],
+            [4, 2, 1],
+            [2, 1, 6]
+          ]
+        },
+        "expected": {
+          "pixels": [[512, 512], [768, 384], null],
+          "size": [1024, 1024],
+          "nodes": ["director", "image"],
+          "links": [["director-1", "shot"]],
+          "camera": [3, "cam_3", "1:1"],
+          "source": ["director-1", 5],
+          "assets": [
+            ["character", 1],
+            ["model", 1]
+          ],
+          "position": [2, 1, 5]
+        }
+      },
+      {
+        "name": "旧修订拒绝回写",
+        "input": {
+          "camera": { "position": [2, 1, 5], "rotation": [0, 0, 0], "fov": 90, "aspectRatio": "1:1" },
+          "points": [
+            [2, 1, 1],
+            [4, 2, 1],
+            [2, 1, 6]
+          ],
+          "revision": 1
+        },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["director"], "edges": 0, "media": 2 }
+      },
+      {
+        "name": "缺失机位拒绝回写",
+        "input": {
+          "camera": { "position": [2, 1, 5], "rotation": [0, 0, 0], "fov": 90, "aspectRatio": "1:1" },
+          "points": [
+            [2, 1, 1],
+            [4, 2, 1],
+            [2, 1, 6]
+          ],
+          "cameraId": "lost"
+        },
+        "expected": { "error": "INVALID_CANVAS_DOCUMENT", "nodes": ["director"], "edges": 0, "media": 2 }
+      }
+    ]
+  },
+  {
+    "behavior": "垂直俯仰后按偏航取景",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-005.md 机位与取景，apps/web/test/ic-005-director.test.mts:117 垂直俯仰的朝向约定。方形 1024、视野 90°，俯仰和偏航均 90° 时正前为 +Y，屏幕右为 +Z，上为 -X。深度 4 上每单位 128 像素，四舍五入至像素。",
+    "samples": [
+      {
+        "name": "朝天拍摄时偏航决定横轴",
+        "input": {
+          "camera": { "position": [0, 0, 0], "rotation": [90, 90, 0], "fov": 90, "aspectRatio": "1:1" },
+          "points": [
+            [0, 4, 0],
+            [-1, 4, 2],
+            [0, -4, 0]
+          ]
+        },
+        "expected": {
+          "pixels": [[512, 512], [768, 384], null],
+          "size": [1024, 1024],
+          "nodes": ["director", "image"],
+          "links": [["director-1", "shot"]],
+          "camera": [3, "cam_3", "1:1"],
+          "source": ["director-1", 5],
+          "assets": [
+            ["character", 1],
+            ["model", 1]
+          ],
+          "position": [0, 0, 0]
+        }
+      }
+    ]
+  }
+]

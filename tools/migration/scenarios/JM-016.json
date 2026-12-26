@@ -1,0 +1,112 @@
+[
+  {
+    "behavior": "软删除必须显式确认",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/server.py:237-238（20261219）仅接受布尔真，docs/baseline/original-behavior.md:102 的 JM-16-restore.json 未确认返回 400。对照请求放行与否，错误码采用 .scratch/delivery/issues/JM-016.md 完成情况。",
+    "samples": [
+      {
+        "name": "漏确认",
+        "input": { "op": "delete", "body": { "expectedVersion": 3 } },
+        "expected": { "error": "JM_DELETE_CONFIRM_REQUIRED" }
+      },
+      {
+        "name": "字符串真不算确认",
+        "input": { "op": "delete", "body": { "confirmed": "true", "expectedVersion": 3 } },
+        "expected": { "error": "JM_DELETE_CONFIRM_REQUIRED" }
+      },
+      {
+        "name": "确认删除保留并发版本",
+        "input": { "op": "delete", "body": { "confirmed": true, "expectedVersion": 3 } },
+        "expected": { "expectedVersion": 3 }
+      }
+    ]
+  },
+  {
+    "behavior": "恢复与永久清理校验版本及身份字段，清理需再次确认",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/JM-016.md 验收标准及完成情况，apps/web/lib/narration-recycle-client.ts:24-59 请求契约。恢复传任务版本，清理还须显式确认，版本 0 无效，禁止请求体冒充其他用户。只验证写入前的请求规则。",
+    "samples": [
+      {
+        "name": "恢复带回删除版本",
+        "input": { "op": "restore", "body": { "expectedVersion": 4 } },
+        "expected": { "expectedVersion": 4 }
+      },
+      {
+        "name": "恢复拒绝版本零",
+        "input": { "op": "restore", "body": { "expectedVersion": 0 } },
+        "expected": { "error": "INVALID_JM_INPUT" }
+      },
+      {
+        "name": "拒绝伪造恢复人",
+        "input": { "op": "restore", "body": { "expectedVersion": 4, "actorId": "other" } },
+        "expected": { "error": "INVALID_JM_INPUT", "tampered": true }
+      },
+      {
+        "name": "未确认清理",
+        "input": { "op": "purge", "body": { "confirmed": false, "expectedVersion": 4 } },
+        "expected": { "error": "JM_DELETE_CONFIRM_REQUIRED" }
+      },
+      {
+        "name": "确认永久清理",
+        "input": { "op": "purge", "body": { "confirmed": true, "expectedVersion": 4 } },
+        "expected": { "expectedVersion": 4 }
+      }
+    ]
+  },
+  {
+    "behavior": "有未取回的提交时阻止删除",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/task_store.py:17 trash（20261219），未取回且提交中、已提交或结果未明的分段阻止删除；空闲草稿可删除。只判定忙碌状态，其他作业查询均为空。",
+    "samples": [
+      { "name": "空闲草稿", "input": { "segments": [{ "status": "draft" }] }, "expected": false },
+      {
+        "name": "第二段已提交",
+        "input": { "segments": [{ "status": "draft" }, { "status": "submitted" }] },
+        "expected": true
+      },
+      { "name": "提交中", "input": { "segments": [{ "status": "submitting" }] }, "expected": true },
+      { "name": "受理未知", "input": { "segments": [{ "status": "uncertain" }] }, "expected": true }
+    ]
+  },
+  {
+    "behavior": "清理候选按任务引用去重，排除其他任务与素材库",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/JM-016.md 验收标准第 5、6 条，.scratch/delivery/evidence/JM-016.md 媒体保护与永久清理。按任务及持有者独立列出待释放引用，同一版本不同持有者分别处理，重复引用只释放一次。仅检查候选集合，非实际释放。",
+    "samples": [
+      {
+        "name": "共享版本混合持有与重复待释放",
+        "input": {
+          "taskId": "task1",
+          "media": [["shared", "jm-task:task1:voice"]],
+          "outbox": [
+            ["a", "shared", "jm-task:task1:voice"],
+            ["b", "shared", "jm-task:task10:voice"],
+            ["c", "shared", "jm-library:lib:voice"],
+            ["d", "shared", "jm-segment:task1:1:shared"],
+            ["e", "old", "jm-task-benchmark:task1"]
+          ]
+        },
+        "expected": {
+          "holds": [
+            ["old", "jm-task-benchmark:task1"],
+            ["shared", "jm-segment:task1:1:shared"],
+            ["shared", "jm-task:task1:voice"]
+          ],
+          "outboxIds": ["a", "d", "e"]
+        }
+      },
+      {
+        "name": "只剩其他任务的引用",
+        "input": {
+          "taskId": "task1",
+          "media": [],
+          "outbox": [
+            ["f", "shared", "jm-segment:task10:1:shared"],
+            ["g", "old", "jm-task-benchmark:task10"]
+          ]
+        },
+        "expected": { "holds": [], "outboxIds": [] }
+      }
+    ]
+  }
+]

@@ -17,12 +17,14 @@ import {
   validate,
   type Suites,
 } from './contracts.mts'
+import { readSuites, scenarioSamples } from './scenarios.mts'
 import { checkImports } from './inventory.mts'
 
 import { scratch } from './scratch.mts'
 const tasks = catalog()
-const suites: Suites = JSON.parse(readFileSync(`${base}/cases.json`, 'utf8'))
-const sample = { name: 'control', input: [1, 2], expected: { value: [1, 2] } }
+const suites: Suites = readSuites()
+const classification = { kind: 'added' as const, behavior: '合成对照', basis: '测试契约' }
+const sample = { ...classification, name: 'control', input: [1, 2], expected: { value: [1, 2] } }
 
 test('功能、后端能力和待定范围单独核算', () => {
   assert.equal(tasks.filter((t) => !t.backend).length, 66)
@@ -83,7 +85,11 @@ test('模拟适配器接收输入，未接入、运行异常和对照失败均�
 
 test('改变期望会触发原版漂移，不能用新版结果覆盖', (t) => {
   const task = tasks.find((t) => t.id === 'CY-011')!
-  const result = checkTask(task, [{ ...sample, input: { book: {} } }], scratch(t))
+  const result = checkTask(
+    task,
+    [{ ...sample, kind: 'historical', replay: true, input: { book: {} } }],
+    scratch(t),
+  )
   assert.equal(result.state, 'drift')
   assert.throws(() => gate([result]), /未通过/)
 })
@@ -208,4 +214,65 @@ test('导入迁移工具不会触发命令行或回放', () => {
     run(process.execPath, ['--input-type=module', '-e', "await import('./tools/migration/run.mts')"]),
     '',
   )
+})
+
+test('同编号只回放历史输入，独立验证新版，任一漂移均阻断', (t) => {
+  const task = tasks.find((item) => item.id === 'CY-011')!
+  const history = suites[task.id]!.filter((entry) => entry.kind === 'historical')
+  assert.equal(history.length, 5)
+  const path = scratch(t)
+  writeFileSync(
+    path,
+    `import { readFileSync } from 'node:fs'
+    const inputs=JSON.parse(readFileSync(0,'utf8'))
+    if (JSON.stringify(inputs)!=='[[1,2]]') throw new Error('收到了非新版输入')
+    console.log(JSON.stringify(inputs.map(value=>({value}))))`,
+  )
+  const oldOnly = checkTask(task, history, path)
+  assert.equal(oldOnly.count, 0)
+  assert.throws(() => gate([oldOnly]), /未通过/)
+  const mixed = checkTask(task, [...history, sample], path)
+  assert.equal(mixed.replayCount, 5)
+  assert.equal(mixed.count, 1)
+  gate([mixed])
+  const drift = checkTask(task, [{ ...history[0]!, expected: null }, ...history.slice(1), sample], path)
+  assert.equal(drift.state, 'drift')
+  assert.throws(() => gate([drift]), /未通过/)
+  const wrong = checkTask(task, [...history, { ...sample, expected: null }], path)
+  assert.equal(wrong.state, 'failed')
+  assert.throws(() => gate([wrong]), /未通过/)
+  assert.throws(() => gate([{ ...mixed, count: 0 }]), /未通过/)
+})
+
+test('应验行为逐组绑定来源与分类，漏组、漏期望、未知字段和冒充回放均拒绝', () => {
+  const entry = { name: '例子', input: 0, expected: false }
+  const group = { ...classification, samples: [entry] }
+  const parse = (data: unknown) => scenarioSamples('IC-001', data)
+  assert.deepEqual(parse([group]), [{ ...classification, ...entry }])
+  for (const bad of [
+    null,
+    [],
+    [group, group],
+    [{ ...group, kind: 'historical' }],
+    [{ ...group, kind: undefined }],
+    [{ ...group, basis: ' ' }],
+    [{ ...group, behavior: '' }],
+    [{ ...group, samples: [] }],
+    [{ ...group, samples: [{ name: '缺少期望', input: 0 }] }],
+    [{ ...group, replay: true }],
+    [{ ...group, samples: [{ ...entry, replay: true }] }],
+  ]) {
+    assert.throws(() => parse(bad))
+  }
+  assert.throws(() => scenarioSamples('IC-001', [group], ['合成对照', '遗漏行为']), /遗漏行为/)
+})
+
+test('原版保留的分段同时进入两条通路，旧协议不进入新版', () => {
+  assert.equal(suites['JM-005']!.filter((s) => s.kind === 'retained' && s.replay).length, 6)
+  for (const id of ['IC-006', 'CY-011']) {
+    const old = suites[id]!.filter((s) => s.replay)
+    assert.equal(old.length, 5)
+    assert(old.every((s) => s.kind === 'historical'))
+  }
+  assert.throws(() => validate(tasks, { ...suites, 'PL-001': [{ ...sample, behavior: ' ' }] }), /行为/)
 })

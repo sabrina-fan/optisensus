@@ -1,5 +1,6 @@
 import { AccessError } from '../access-policy.ts'
 import { applyInvocationResult } from './generation-apply.ts'
+import { processRecordBudgetIntent } from './generation-budget-intent.ts'
 import type { GenerationRefreshBodyInput, GenerationStopBodyInput } from './generation-policy.ts'
 import { originalCallerOf, originalContextOf, reconcileGenerationRecord } from './generation-reconcile.ts'
 import { activeGenerationRecord, isGenerationActive, replaceGenerationRecord } from './generation-types.ts'
@@ -29,7 +30,12 @@ export async function readGeneration(
   context: JmProjectContext,
   taskId: string,
 ): Promise<{ generation: JmGenerationView }> {
-  const task = await requireTask(deps.store, taskId, context.scope)
+  let task = await requireTask(deps.store, taskId, context.scope)
+  const pending = stateOf(task).records.filter((record) => record.budgetIntent !== null)
+  for (const record of pending) {
+    await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
+  }
+  if (pending.length > 0) task = await requireTask(deps.store, taskId, context.scope)
   return { generation: generationView(task, stateOf(task)) }
 }
 
@@ -40,8 +46,10 @@ function refreshRecordOf(state: JmGenerationState, input: GenerationRefreshBodyI
     return record
   }
   const active = activeGenerationRecord(state)
-  if (!active) throw new JmError('JM_GENERATION_NOT_FOUND', '当前没有进行中的生成记录')
-  return active
+  if (active) return active
+  const pending = [...state.records].reverse().find((record) => record.budgetIntent !== null)
+  if (pending) return pending
+  throw new JmError('JM_GENERATION_NOT_FOUND', '当前没有进行中的生成记录')
 }
 
 export async function refreshGeneration(
@@ -57,7 +65,12 @@ export async function refreshGeneration(
   const state = stateOf(task)
   const record = refreshRecordOf(state, input)
   if (!isGenerationActive(record.status)) {
-    return { generation: generationView(task, state), attempt: attemptView(record) }
+    if (record.budgetIntent === null) {
+      return { generation: generationView(task, state), attempt: attemptView(record) }
+    }
+    await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
+    const response = await responseFor(deps, context, taskId, record.attemptId)
+    return { generation: response.generation, attempt: response.attempt }
   }
   await reconcileGenerationRecord({
     deps,

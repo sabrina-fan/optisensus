@@ -1,11 +1,11 @@
 import { audioBufferToMonoWav, decodeAudioUrl, sha256Hex } from './browser-media.ts'
 import { FIXTURES } from './document.ts'
-import type { DeleteResult, DeriveInput, DeriveResult } from './document-ops.ts'
+import { connectLabNodes, type DeleteResult, type DeriveInput, type DeriveResult } from './document-ops.ts'
 import type { LabDocument, LabNode } from './model.ts'
 
 export type PortOption = { value: string; label: string }
 
-export function portOptions(document: LabDocument, direction: 'input' | 'output'): PortOption[] {
+function portOptions(document: LabDocument, direction: 'input' | 'output'): PortOption[] {
   const options: PortOption[] = []
   for (const node of document.nodes) {
     for (const port of node.ports) {
@@ -19,10 +19,44 @@ export function portOptions(document: LabDocument, direction: 'input' | 'output'
   return options
 }
 
-export function parsePortValue(value: string): { nodeId: string; portId?: string } {
-  const separator = value.indexOf(':')
+function parsePortValue(value: string): { nodeId: string; portId?: string } {
+  const separator = value.lastIndexOf(':')
   if (separator < 0) return { nodeId: value }
   return { nodeId: value.slice(0, separator), portId: value.slice(separator + 1) }
+}
+
+export function connectionInput(fromValue: string, toValue: string) {
+  const from = parsePortValue(fromValue)
+  const to = parsePortValue(toValue)
+  return {
+    fromNodeId: from.nodeId,
+    toNodeId: to.nodeId,
+    ...(from.portId === undefined ? {} : { fromPortId: from.portId }),
+    ...(to.portId === undefined ? {} : { toPortId: to.portId }),
+  }
+}
+
+export function graphPorts(document: LabDocument, from: string, to: string) {
+  const sourceOptions = portOptions(document, 'output')
+  const targetOptions = portOptions(document, 'input')
+  const options = { sourceOptions, targetOptions }
+  const source = sourceOptions.find((option) => option.value === from)
+  const target = targetOptions.find((option) => option.value === to)
+  if (source && target) return { ...options, fromValue: from, toValue: to }
+  const starts = source ? [source] : sourceOptions
+  const ends = target ? [target] : targetOptions
+  return { ...options, ...firstAvailablePair(document, starts, ends) }
+}
+
+function firstAvailablePair(document: LabDocument, starts: PortOption[], ends: PortOption[]) {
+  for (const start of starts) {
+    for (const end of ends) {
+      if (connectLabNodes(document, connectionInput(start.value, end.value)).ok) {
+        return { fromValue: start.value, toValue: end.value }
+      }
+    }
+  }
+  return { fromValue: starts[0]?.value ?? '', toValue: ends[0]?.value ?? '' }
 }
 
 function uniqueNodeId(document: LabDocument, base: string): string {

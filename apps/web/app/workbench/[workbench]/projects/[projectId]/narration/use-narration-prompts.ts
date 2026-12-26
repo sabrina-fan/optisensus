@@ -10,7 +10,8 @@ import {
   fetchTailFrameReadGrant,
   saveNarrationPrompts,
 } from '../../../../../../lib/narration-client.ts'
-import { sha256HexOf, uploadParts } from '../../../../../../lib/narration-upload.ts'
+import { uploadParts } from '../../../../../../lib/narration-upload.ts'
+import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import type { NarrationDraftPrompts } from '../../../../../../lib/narration-draft-types.ts'
 import type {
   JmShootingMode,
@@ -114,19 +115,18 @@ async function executeUploadFirstSegment(
   file: File,
 ): Promise<NarrationNotice> {
   const { workspaceId, projectId, setCurrentTask, reloadTasks } = runner.options
-  const bytes = new Uint8Array(await file.arrayBuffer())
   const contentType = file.type.length > 0 ? file.type : 'video/mp4'
   const ticket = await createFirstSegmentUpload(workspaceId, projectId, task.id, {
     fileName: file.name,
     contentType,
-    byteSize: bytes.byteLength,
+    byteSize: file.size,
   })
   if (!ticket.uploadGrant) throw new Error('上传凭证缺失')
-  await uploadParts(bytes, { ...ticket, uploadGrant: ticket.uploadGrant })
+  await uploadParts(file, { ...ticket, uploadGrant: ticket.uploadGrant })
   const completed = await completeFirstSegmentUpload(workspaceId, projectId, task.id, {
     expectedVersion: task.version,
     uploadId: ticket.uploadId,
-    sha256: await sha256HexOf(bytes),
+    sha256: await sha256OfBlob(file),
   })
   setCurrentTask(completed.task)
   await reloadTasks().catch(() => undefined)

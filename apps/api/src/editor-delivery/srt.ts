@@ -1,8 +1,6 @@
 import { outputTimelineOf } from '../editor/pause-timeline.ts'
 import type { EditorSnapshot, EditorSubtitle } from '../editor/types.ts'
 
-const MAX_HOURS = 99
-
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0')
 }
@@ -14,7 +12,7 @@ export function srtTimestamp(frame: number, fps: number): string {
   const seconds = totalSeconds % 60
   const totalMinutes = Math.floor(totalSeconds / 60)
   const minutes = totalMinutes % 60
-  const hours = Math.min(MAX_HOURS, Math.floor(totalMinutes / 60))
+  const hours = Math.floor(totalMinutes / 60)
   return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)},${pad(ms, 3)}`
 }
 

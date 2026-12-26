@@ -1,13 +1,12 @@
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { IdentityService } from './identity.service.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
-import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import { PlatformGatewayService, type ModelGatewayApi } from './platform-gateway.service.js'
+import type { ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationInput } from './mp-005-contract.js'
 import { platformTraceId } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
-import { resolveApiConfig } from './platform-readiness.js'
 import { RECIPE_PATCH_SCHEMA, parseRecipePatchOutput } from './edit-revision/patches.js'
 import { EditRevisionError } from './edit-revision/errors.js'
 import type {
@@ -75,7 +74,7 @@ function isTerminal(invocation: ModelInvocationView): boolean {
 }
 
 async function waitTerminal(
-  client: ModelGatewayClient,
+  client: Pick<ModelGatewayApi, 'lookupInvocation'>,
   caller: ModelGatewayCaller,
   key: string,
   traceId: string,
@@ -126,16 +125,24 @@ function traceOf(
 
 @Injectable()
 export class EditRevisionModelService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(@Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService) {}
 
-  private client(): ModelGatewayClient {
-    return new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  private modelApi(scope: EditRevisionScope, userId: string): ModelGatewayApi {
+    return this.gateway.forModel(
+      {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: 'cy',
+        projectId: scope.projectId,
+      },
+      userId,
+    )
   }
 
   async listProfiles(scope: EditRevisionScope, userId: string): Promise<ModelCapabilityView[]> {
     const caller: ModelGatewayCaller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
     try {
-      return await this.client().listCapabilities(
+      return await this.modelApi(scope, userId).listCapabilities(
         caller,
         { purpose: RECIPE_PATCH_PURPOSE },
         platformTraceId(currentTraceId()),
@@ -158,7 +165,7 @@ export class EditRevisionModelService {
     annotations: readonly EditAnnotationRecord[]
     replacementAsset: { assetId: string; versionId: string; fileName: string } | null
   }): Promise<{ invocation: PatchModelTrace; patch: RecipePatchOutput }> {
-    const client = this.client()
+    const client = this.modelApi(input.scope, input.userId)
     const caller: ModelGatewayCaller = { ownerNamespace: input.scope.ownerNamespace, actorId: input.userId }
     const key = modelIdempotencyKey(input.scope, input.editFlowId, input.requestKey)
     const traceId = platformTraceId(currentTraceId())

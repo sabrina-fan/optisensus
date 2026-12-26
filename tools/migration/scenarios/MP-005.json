@@ -1,0 +1,251 @@
+[
+  {
+    "behavior": "区分首次受理和幂等重放，保留版本、回执和用量关联",
+    "kind": "added",
+    "basis": "contracts/mp-005/openapi.json POST /v1/models/invocations 的 202、200 示例及 README.md 0.7.0 边界。业务端仅接受状态与 replayed 相符的回执，同一记录保留 A 版和已报用量，缺报费用不补零。未验证服务端去重。",
+    "samples": [
+      {
+        "name": "首次受理",
+        "input": {
+          "status": 202,
+          "body": {
+            "contractVersion": "0.7.0",
+            "traceId": "trace-a",
+            "replayed": false,
+            "invocation": {
+              "invocationId": "inv_a",
+              "usageId": "usage_a",
+              "status": "succeeded",
+              "purpose": "text",
+              "profileKey": "writer",
+              "configVersion": 1,
+              "provider": "mock",
+              "modelId": "synthetic-a",
+              "credentialAlias": "fixture",
+              "parameters": {},
+              "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "providerRequestId": "req_a",
+              "cancelRequested": false,
+              "output": {
+                "text": "雪"
+              },
+              "error": null,
+              "usage": {
+                "totalTokens": 4
+              },
+              "stream": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "updatedAt": "2026-01-01T00:00:00Z",
+              "completedAt": "2026-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "replayed": false,
+          "id": "inv_a",
+          "version": 1,
+          "request": "req_a",
+          "usageId": "usage_a",
+          "usage": {
+            "totalTokens": 4
+          },
+          "output": {
+            "text": "雪"
+          }
+        }
+      },
+      {
+        "name": "重放原记录",
+        "input": {
+          "status": 200,
+          "body": {
+            "contractVersion": "0.7.0",
+            "traceId": "trace-a",
+            "replayed": true,
+            "invocation": {
+              "invocationId": "inv_a",
+              "usageId": "usage_a",
+              "status": "succeeded",
+              "purpose": "text",
+              "profileKey": "writer",
+              "configVersion": 1,
+              "provider": "mock",
+              "modelId": "synthetic-a",
+              "credentialAlias": "fixture",
+              "parameters": {},
+              "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "providerRequestId": "req_a",
+              "cancelRequested": false,
+              "output": {
+                "text": "雪"
+              },
+              "error": null,
+              "usage": {
+                "totalTokens": 4
+              },
+              "stream": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "updatedAt": "2026-01-01T00:00:00Z",
+              "completedAt": "2026-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "replayed": true,
+          "id": "inv_a",
+          "version": 1,
+          "request": "req_a",
+          "usageId": "usage_a",
+          "usage": {
+            "totalTokens": 4
+          },
+          "output": {
+            "text": "雪"
+          }
+        }
+      },
+      {
+        "name": "重放误报新受理",
+        "input": {
+          "status": 202,
+          "body": {
+            "contractVersion": "0.7.0",
+            "traceId": "trace-a",
+            "replayed": true,
+            "invocation": {
+              "invocationId": "inv_a",
+              "usageId": "usage_a",
+              "status": "succeeded",
+              "purpose": "text",
+              "profileKey": "writer",
+              "configVersion": 1,
+              "provider": "mock",
+              "modelId": "synthetic-a",
+              "credentialAlias": "fixture",
+              "parameters": {},
+              "inputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "providerRequestId": "req_a",
+              "cancelRequested": false,
+              "output": {
+                "text": "雪"
+              },
+              "error": null,
+              "usage": {
+                "totalTokens": 4
+              },
+              "stream": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "updatedAt": "2026-01-01T00:00:00Z",
+              "completedAt": "2026-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": null
+      }
+    ]
+  },
+  {
+    "behavior": "跨传输块消费模型 SSE 并阻断错误版本",
+    "kind": "added",
+    "basis": "contracts/mp-005/README.md 0.7.0 流式调用、固定响应版本及 openapi.json /v1/models/invocations/stream。首块跨包后仍交付一次，错误事件传递错误码与可重试性，不透传上游文案。",
+    "samples": [
+      {
+        "name": "分包后中断",
+        "input": {
+          "parts": [
+            "event: chunk\ndata: {\"contractVersio",
+            "n\":\"0.7.0\",\"traceId\":\"trace-b\",\"invocationId\":\"inv_b\",\"index\":0,\"delta\":\"山\"}\n\nevent: error\ndata: {\"contractVersion\":\"0.7.0\",\"traceId\":\"trace-b\",\"code\":\"MODEL_STREAM_INTERRUPTED\",\"message\":\"synthetic\",\"retryable\":false}\n\n"
+          ]
+        },
+        "expected": [
+          {
+            "type": "chunk",
+            "invocationId": "inv_b",
+            "index": 0,
+            "delta": "山"
+          },
+          {
+            "type": "error",
+            "code": "MODEL_STREAM_INTERRUPTED",
+            "retryable": false
+          }
+        ]
+      },
+      {
+        "name": "拒绝旧版响应",
+        "input": {
+          "parts": [
+            "event: chunk\ndata: {\"contractVersion\":\"0.6.0\",\"traceId\":\"trace-b\",\"invocationId\":\"inv_b\",\"index\":0,\"delta\":\"山\"}\n\n"
+          ]
+        },
+        "expected": {
+          "error": "ModelStreamProtocolError",
+          "events": []
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "普通与流式模型请求互斥",
+    "kind": "added",
+    "basis": "contracts/mp-005/README.md 0.7.0 流式调用，普通入口拒绝 stream=true，流式入口要求显式开启。比较同一请求在两个业务入口的受理资格。",
+    "samples": [
+      {
+        "name": "默认普通请求",
+        "input": {
+          "request": {
+            "purpose": "text",
+            "profileKey": "writer",
+            "idempotencyKey": "story-1",
+            "parameters": {},
+            "input": {
+              "prompt": "雪"
+            }
+          }
+        },
+        "expected": {
+          "regular": true,
+          "streaming": false
+        }
+      },
+      {
+        "name": "开启流式请求",
+        "input": {
+          "request": {
+            "purpose": "text",
+            "profileKey": "writer",
+            "idempotencyKey": "story-1",
+            "parameters": {},
+            "input": {
+              "prompt": "雪",
+              "stream": true
+            }
+          }
+        },
+        "expected": {
+          "regular": false,
+          "streaming": true
+        }
+      },
+      {
+        "name": "非布尔流标志",
+        "input": {
+          "request": {
+            "purpose": "text",
+            "profileKey": "writer",
+            "idempotencyKey": "story-1",
+            "parameters": {},
+            "input": {
+              "prompt": "雪",
+              "stream": "true"
+            }
+          }
+        },
+        "expected": {
+          "regular": false,
+          "streaming": false
+        }
+      }
+    ]
+  }
+]

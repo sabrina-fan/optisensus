@@ -48,6 +48,13 @@ function taskOutcome(snapshot: TaskSnapshot): Outcome {
   if (snapshot.status === 'succeeded') {
     return { status: 'succeeded', output: snapshot.output ?? null, error: null }
   }
+  if (snapshot.status === 'authorization_blocked') {
+    return {
+      status: 'failed',
+      output: null,
+      error: snapshot.error ?? { code: 'AUTHORIZATION_EXPIRED', message: '媒体授权已失效，步骤无法继续' },
+    }
+  }
   if (snapshot.status === 'failed' || snapshot.status === 'cancelled') {
     const fallback = {
       code: snapshot.status === 'cancelled' ? 'TASK_CANCELLED' : 'TASK_FAILED',
@@ -72,19 +79,11 @@ function mergeAttempt(input: {
 }): StepAttempt[] {
   const { attempts, attemptNumber, snapshot, outcome, now } = input
   const index = attempts.findIndex((entry) => entry.attempt === attemptNumber)
-  const base: StepAttempt =
-    index >= 0
-      ? attempts[index]!
-      : {
-          attempt: attemptNumber,
-          taskId: snapshot.id,
-          status: 'running',
-          startedAt: now.toISOString(),
-          completedAt: null,
-        }
+  const previous = attempts[index]
   const next: StepAttempt = {
-    ...base,
-    taskId: snapshot.id ?? base.taskId,
+    attempt: attemptNumber,
+    startedAt: previous?.startedAt ?? now.toISOString(),
+    taskId: snapshot.id ?? previous?.taskId ?? null,
     status: outcome.status,
     taskStatus: snapshot.status,
     ...(outcome.status === 'succeeded' ? { output: outcome.output } : {}),
@@ -362,6 +361,11 @@ export class WorkflowAdvancer {
     for (const stepId of resumeResetIds(ctx.steps)) {
       const step = this.findStep(ctx, stepId)
       if (step === undefined) continue
+      // 续权作用于原任务。保留任务和尝试编号，让推进流程重新核对授权结果。
+      if (step.taskStatus === 'authorization_blocked' && step.taskId !== null) {
+        await this.updateStep(ctx, stepId, { status: 'running', errorJson: null, completedAt: null }, now)
+        continue
+      }
       const target: WorkflowStepStatus =
         step.status === 'failed' && step.stepType === 'confirm' ? 'waiting_confirmation' : 'pending'
       await this.resetStep(ctx, step, target, now)

@@ -1,0 +1,68 @@
+[
+  {
+    "behavior": "同批逐条绑定图鉴、历史和示意风格",
+    "kind": "retained",
+    "basis": "CY·Studio 1.3.0 docs/baseline/original-behavior.md:70 CY-09-applied.json 与 references/CY-Studio/app/web/book-studio.js:504–508。garden 用 OPUS-001 样片，small 用 pace V1，示意封面仅作风格，比较解析后绑定。",
+    "samples": [
+      {
+        "name": "混合来源",
+        "input": {
+          "preview": "source",
+          "status": "authorized"
+        },
+        "expected": [
+          ["garden", "gallery-reference", "OPUS-001"],
+          ["small", "history-footage", "pace", 1],
+          ["cover", "gallery-style", "ART-1"]
+        ]
+      },
+      {
+        "name": "示意封面不能当视频",
+        "input": {
+          "preview": null,
+          "status": "authorized"
+        },
+        "expected": "GALLERY_REFERENCE_UNAVAILABLE"
+      }
+    ]
+  },
+  {
+    "behavior": "授权门禁与指定模板版本冻结",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/CY-009.md 总要求和验收标准。原基线未证明授权与版本，未授权引用须失败，模板已有第二版时指定第一版仍绑定第一版内容。",
+    "samples": [
+      {
+        "name": "无权引用样片",
+        "input": {
+          "preview": "source",
+          "status": "unauthorized"
+        },
+        "expected": "GALLERY_UNAUTHORIZED"
+      },
+      {
+        "name": "旧版风格冻结",
+        "input": {
+          "version": 1,
+          "status": "authorized"
+        },
+        "expected": [1, "蓝调"]
+      },
+      {
+        "name": "独立新版",
+        "input": {
+          "version": 2,
+          "status": "authorized"
+        },
+        "expected": [2, "暖色"]
+      },
+      {
+        "name": "模板无权引用",
+        "input": {
+          "version": 1,
+          "status": "unauthorized"
+        },
+        "expected": "TEMPLATE_UNAUTHORIZED"
+      }
+    ]
+  }
+]

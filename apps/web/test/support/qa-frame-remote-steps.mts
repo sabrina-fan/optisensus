@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { attachCurrent, locate, waitForJobTerminal } from './qa-frame-reopen-ui.mts'
+import { submitFirstFrame } from './qa-frame-browser-origin.mts'
 import { screenshot } from './qa-frame-reopen-evidence.mts'
 import {
   assertReleasedReconciliation,
@@ -35,17 +35,7 @@ export async function runWrongDigestStep(
   const projectId = services.project.id
   services.proxy.setTamperDigest(true)
   try {
-    await locate(page, '0.750', { frameIndex: 0, pts: 225_000, actualPts: 225_000 })
-    await attachCurrent(page, {
-      sequence: 1,
-      seconds: '0.750',
-      label: '0.75s · nonzero-start.mp4',
-      marker: `[cy-frame seq=1 seconds=0.750 version=${nonzero.versionId}]`,
-      width: 1280,
-      height: 720,
-      color: 'red',
-    })
-    const failedJobId = await waitForJobTerminal(page, nonzero.jobId, 'failed')
+    const failedJobId = await submitFirstFrame(page, nonzero)
     await expect(page.getByTestId('studio-job-error')).toHaveAttribute('data-code', 'DIGEST_MISMATCH')
     await expect(page.getByTestId('studio-output-verification')).toHaveCount(0)
     await expect(page.getByTestId('studio-output-registration')).toHaveCount(0)

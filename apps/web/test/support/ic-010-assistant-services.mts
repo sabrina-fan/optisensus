@@ -40,6 +40,7 @@ import {
   inviteMember,
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 
 export type AssistantWebServices = {
   apiBase: string
@@ -137,16 +138,16 @@ async function cleanup(
   await container?.stop().catch(() => undefined)
 }
 
-function seedAssistantProfiles(simulator: Mp005Simulator, namespace: string): void {
-  seedLProfile(simulator, namespace, {
+const assistantProfiles = [
+  {
     profileKey: 'assistant-canvas',
     modelId: 'vendor-l-canvas-update-v1',
-  })
-  seedLProfile(simulator, namespace, {
+  },
+  {
     profileKey: 'assistant-forbidden',
     modelId: 'vendor-l-canvas-update-forbidden-v1',
-  })
-}
+  },
+] as const
 
 async function prepareAccounts(
   apiBase: string,
@@ -164,7 +165,15 @@ async function prepareAccounts(
   const account = await createSessionAccount(apiBase, email, 'IC-010 所有者')
   const workspaceId = await createWorkspace(apiBase, email, 'IC-010 合成空间')
   const namespace = await grantEntitlement(apiBase, account.cookie, workspaceId, 'ic')
-  seedAssistantProfiles(simulator, namespace)
+  for (const profile of assistantProfiles) {
+    seedLProfile(simulator, namespace, profile)
+    await configureWebModelBudget(apiBase, account, {
+      workspaceId,
+      workbench: 'ic',
+      model: profile.modelId,
+      operation: 'text.generate',
+    })
+  }
   const memberEmail = 'web-ic-010-viewer@example.test'
   const member = await createSessionAccount(apiBase, memberEmail, 'IC-010 只读成员')
   const invitationId = await inviteMember(apiBase, account.cookie, workspaceId, memberEmail, 'viewer')

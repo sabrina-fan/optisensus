@@ -20,6 +20,7 @@ import {
   type MediaCaller,
 } from './mp-003-client-support.js'
 import { PlatformMediaClient } from './mp-003-client.js'
+import { displaySelectionPoint } from './media-clock.js'
 import {
   probeTaskSource,
   probeTaskVersion,
@@ -144,8 +145,9 @@ export class TaskMediaGateway {
     task: TaskRecord,
     source: FrameGrants['readGrant'],
   ): Promise<TaskRequest['selection']> {
-    const selection = this.requestOf(task).selection
-    if (selection.strategy !== 'timestamp') return selection
+    const request = this.requestOf(task)
+    const selection = request.selection
+    if (selection.strategy !== 'timestamp' || request.frameContext === undefined) return selection
     const outcome = await this.probeSource({
       ownerNamespace: task.ownerNamespace,
       userId: task.createdByUserId,
@@ -153,10 +155,27 @@ export class TaskMediaGateway {
       assetVersionId: task.sourceVersionId,
       source,
     })
-    if (outcome.kind !== 'found' || outcome.value.firstPts <= 0) return selection
-    const pts = selection.point.pts - outcome.value.firstPts
-    if (pts < 0) return selection
-    return { ...selection, point: { ...selection.point, pts } }
+    if (outcome.kind !== 'found') {
+      if (outcome.retryable) {
+        throw new AccessError('PLATFORM_UNAVAILABLE', '中台服务暂不可用，请稍后重试', 503, outcome.code)
+      }
+      throw new AccessError(
+        'PLATFORM_PROBE_INVALID',
+        '无法确认源首帧偏移，拒绝按绝对时间取帧',
+        422,
+        outcome.code,
+      )
+    }
+    const converted = displaySelectionPoint(selection.point, outcome.value)
+    if (converted === undefined) {
+      throw new AccessError(
+        'PLATFORM_REQUEST_INVALID',
+        '取帧时间点无法换算为展示时间',
+        422,
+        'frame_selection_unrepresentable',
+      )
+    }
+    return { ...selection, point: converted }
   }
 
   private frameRequest(

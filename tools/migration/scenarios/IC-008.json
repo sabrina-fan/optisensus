@@ -1,0 +1,374 @@
+[
+  {
+    "behavior": "按授权视频模型的角色、媒体类型、数量及参数约束预检",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md:47 原版多媒体参考与竖屏 6 秒，docs/Optisensus.md:45 和 .scratch/delivery/issues/IC-008.md 验收标准改按模型能力放行。按 .scratch/delivery/evidence/IC-008.md:11 与 apps/api/test/ic-008-video.test.mts:165-319 预检契约，合成档案限首尾帧各一、单任务，逐项改变约束。",
+    "samples": [
+      {
+        "name": "六秒竖屏首尾帧",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["image/png", "image/jpeg"]
+        },
+        "expected": {
+          "profileKey": "film",
+          "configVersion": 3,
+          "kind": "video",
+          "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+          "references": [
+            { "role": "first_frame", "assetId": "start", "versionId": "v1", "mediaType": "image/png" },
+            { "role": "last_frame", "assetId": "end", "versionId": "v2", "mediaType": "image/jpeg" }
+          ],
+          "aspectRatio": "9:16",
+          "count": 1
+        }
+      },
+      {
+        "name": "重复首帧",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "first_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["image/png", "image/jpeg"]
+        },
+        "expected": { "status": 422, "code": "MODEL_GENERATION_COMBINATION_UNSUPPORTED" }
+      },
+      {
+        "name": "视频冒充首帧",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["video/mp4", "image/jpeg"]
+        },
+        "expected": { "status": 422, "code": "MODEL_GENERATION_COMBINATION_UNSUPPORTED" }
+      },
+      {
+        "name": "未开放音频参考",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [{ "role": "audio_reference", "assetId": "song", "versionId": "v3" }]
+          },
+          "mediaTypes": ["audio/mpeg"]
+        },
+        "expected": { "status": 422, "code": "MODEL_GENERATION_COMBINATION_UNSUPPORTED" }
+      },
+      {
+        "name": "超过模型出片上限",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 2,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["image/png", "image/jpeg"]
+        },
+        "expected": { "status": 422, "code": "MODEL_GENERATION_COMBINATION_UNSUPPORTED" }
+      },
+      {
+        "name": "未开放七秒",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "7", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["image/png", "image/jpeg"]
+        },
+        "expected": { "status": 400, "code": "MODEL_INVALID_PARAMETERS" }
+      },
+      {
+        "name": "撤权后同请求拒绝",
+        "input": {
+          "profile": {
+            "profileKey": "film",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": [
+              "generation.video",
+              "generation.role.first_frame",
+              "generation.role.last_frame",
+              "generation.max_references.2",
+              "generation.max_count.1"
+            ],
+            "configVersion": 3,
+            "parameters": {
+              "prompt": { "type": "string", "required": true },
+              "duration": { "type": "enum", "required": true, "enum": ["6", "8"] },
+              "aspectRatio": { "type": "enum", "required": true, "enum": ["9:16"] }
+            },
+            "rateLimit": null,
+            "available": false,
+            "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+            "authorization": { "state": "revoked", "authorized": false, "expiresAt": null }
+          },
+          "submission": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "mediaTypes": ["image/png", "image/jpeg"]
+        },
+        "expected": { "status": 403, "code": "MODEL_AUTHORIZATION_REVOKED" }
+      }
+    ]
+  },
+  {
+    "behavior": "提交失败后重载，只有可恢复任务进入原键重放队列",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-008.md 验收标准及 .scratch/delivery/evidence/IC-008.md:13-14，apps/web/test/video-generation-tasks.test.mts:96 起。暂时不可用保留原键，确定性拒绝不自动重放，仅验客户端恢复资格。",
+    "samples": [
+      {
+        "name": "提交回执不可用",
+        "input": {
+          "request": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "now": "2026-12-25T00:00:00.000Z",
+          "failure": { "status": 503, "code": "PLATFORM_UNAVAILABLE", "message": "合成失败" }
+        },
+        "expected": { "states": ["recovering"], "recoverable": ["vid-recover-1"] }
+      },
+      {
+        "name": "参数拒绝不重放",
+        "input": {
+          "request": {
+            "purpose": "media.generate",
+            "profileKey": "film",
+            "idempotencyKey": "vid-recover-1",
+            "kind": "video",
+            "parameters": { "prompt": "落日", "duration": "6", "aspectRatio": "9:16" },
+            "aspectRatio": "9:16",
+            "count": 1,
+            "references": [
+              { "role": "first_frame", "assetId": "start", "versionId": "v1" },
+              { "role": "last_frame", "assetId": "end", "versionId": "v2" }
+            ]
+          },
+          "now": "2026-12-25T00:00:00.000Z",
+          "failure": { "status": 400, "code": "MODEL_INVALID_PARAMETERS", "message": "合成失败" }
+        },
+        "expected": { "states": ["failed"], "recoverable": [] }
+      }
+    ]
+  }
+]

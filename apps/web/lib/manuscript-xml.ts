@@ -1,6 +1,7 @@
 type XmlElement = {
   name: string
   local: string
+  pageBreak?: boolean
   children: XmlChild[]
 }
 
@@ -93,6 +94,12 @@ function skipWhitespace(content: string, start: number): number {
 
 type OpenTag = { element: XmlElement; selfClosing: boolean; end: number }
 
+function readAttribute(element: XmlElement, name: string, value: string): void {
+  checkRawEntities(value)
+  const decoded = decodeEntities(value)
+  if (element.local === 'br' && localOf(name) === 'type' && decoded === 'page') element.pageBreak = true
+}
+
 function parseOpenTag(content: string, start: number): OpenTag {
   const named = nameAt(content, start + 1)
   const element: XmlElement = { name: named.name, local: localOf(named.name), children: [] }
@@ -110,9 +117,7 @@ function parseOpenTag(content: string, start: number): OpenTag {
     if (quote !== '"' && quote !== "'") fail()
     const close = content.indexOf(quote, cursor + 1)
     if (close < 0) fail()
-    const value = content.slice(cursor + 1, close)
-    checkRawEntities(value)
-    decodeEntities(value)
+    readAttribute(element, attr.name, content.slice(cursor + 1, close))
     cursor = close + 1
   }
 }
@@ -197,7 +202,8 @@ function tTexts(element: XmlElement): string {
   let result = ''
   for (const child of element.children) {
     if (typeof child === 'string') continue
-    if (child.local === 't') result += textContent(child)
+    if (child.pageBreak) result += '\n'
+    else if (child.local === 't') result += textContent(child)
     else result += tTexts(child)
   }
   return result

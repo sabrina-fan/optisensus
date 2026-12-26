@@ -1,0 +1,302 @@
+[
+  {
+    "behavior": "按版本化模板渲染提示词及配置节点参数，拒绝缺失或多余变量",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md:45 原版双变量个人模板，docs/Optisensus.md:43,463 改为配置 API，不接旧桥接。.scratch/delivery/issues/IC-006.md 总要求及 .scratch/delivery/evidence/IC-006.md:20-21，apps/api/test/image-workflow-domain.test.mts 变量渲染契约。按两个占位符手算默认值和显式覆盖。 这组模型仅接收 caption，未开放 prompt 字段。",
+    "samples": [
+      {
+        "name": "默认色调",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              },
+              {
+                "key": "tone",
+                "required": false,
+                "defaultValue": "晨光"
+              }
+            ],
+            "promptTemplate": "{{place}}导览卡 · {{tone}}"
+          },
+          "config": {
+            "profileKey": "card",
+            "parameters": {
+              "caption": "{{tone}}下的{{place}}"
+            }
+          },
+          "variables": {
+            "place": "湖边"
+          },
+          "acceptsPrompt": false
+        },
+        "expected": {
+          "variables": {
+            "place": "湖边",
+            "tone": "晨光"
+          },
+          "prompt": "湖边导览卡 · 晨光",
+          "parameters": {
+            "caption": "晨光下的湖边"
+          }
+        }
+      },
+      {
+        "name": "覆盖色调",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              },
+              {
+                "key": "tone",
+                "required": false,
+                "defaultValue": "晨光"
+              }
+            ],
+            "promptTemplate": "{{place}}导览卡 · {{tone}}"
+          },
+          "config": {
+            "profileKey": "card",
+            "parameters": {
+              "caption": "{{tone}}下的{{place}}"
+            }
+          },
+          "variables": {
+            "place": "林间",
+            "tone": "夜色"
+          },
+          "acceptsPrompt": false
+        },
+        "expected": {
+          "variables": {
+            "place": "林间",
+            "tone": "夜色"
+          },
+          "prompt": "林间导览卡 · 夜色",
+          "parameters": {
+            "caption": "夜色下的林间"
+          }
+        }
+      },
+      {
+        "name": "缺必填",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              },
+              {
+                "key": "tone",
+                "required": false,
+                "defaultValue": "晨光"
+              }
+            ],
+            "promptTemplate": "{{place}}导览卡 · {{tone}}"
+          },
+          "config": {
+            "profileKey": "card",
+            "parameters": {
+              "caption": "{{tone}}下的{{place}}"
+            }
+          },
+          "variables": {
+            "tone": "夜色"
+          },
+          "acceptsPrompt": false
+        },
+        "expected": {
+          "error": "IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID"
+        }
+      },
+      {
+        "name": "未知变量",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              },
+              {
+                "key": "tone",
+                "required": false,
+                "defaultValue": "晨光"
+              }
+            ],
+            "promptTemplate": "{{place}}导览卡 · {{tone}}"
+          },
+          "config": {
+            "profileKey": "card",
+            "parameters": {
+              "caption": "{{tone}}下的{{place}}"
+            }
+          },
+          "variables": {
+            "place": "湖边",
+            "extra": "x"
+          },
+          "acceptsPrompt": false
+        },
+        "expected": {
+          "error": "IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "将成功和取消子项分别计入批次进度",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-006.md 验收标准，.scratch/delivery/evidence/IC-006.md:22 的 partial 契约。按两项分别计数，仅验状态汇总。",
+    "samples": [
+      {
+        "name": "成功一项取消一项",
+        "input": {
+          "items": [
+            {
+              "status": "succeeded"
+            },
+            {
+              "status": "cancelled"
+            }
+          ]
+        },
+        "expected": {
+          "progress": {
+            "total": 2,
+            "pending": 0,
+            "running": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 1
+          },
+          "status": "partial"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "按图片模型能力补入缺省或空白提示词，保留已指定的提示词",
+    "basis": "apps/api/test/image-workflow-domain.test.mts 的 IC-006 批量提示词用例和 .scratch/delivery/issues/IC-006.md 的配置参数契约。启用 prompt 参数后，模板代入“云海”，只有非空的自定义值优先。",
+    "samples": [
+      {
+        "name": "缺省提示词",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              }
+            ],
+            "promptTemplate": "晨间{{place}}"
+          },
+          "config": {
+            "profileKey": "landscape",
+            "parameters": {
+              "seed": 17
+            }
+          },
+          "variables": {
+            "place": "云海"
+          },
+          "acceptsPrompt": true
+        },
+        "expected": {
+          "variables": {
+            "place": "云海"
+          },
+          "prompt": "晨间云海",
+          "parameters": {
+            "seed": 17,
+            "prompt": "晨间云海"
+          }
+        }
+      },
+      {
+        "name": "仅空白",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              }
+            ],
+            "promptTemplate": "晨间{{place}}"
+          },
+          "config": {
+            "profileKey": "landscape",
+            "parameters": {
+              "seed": 17,
+              "prompt": "  "
+            }
+          },
+          "variables": {
+            "place": "云海"
+          },
+          "acceptsPrompt": true
+        },
+        "expected": {
+          "variables": {
+            "place": "云海"
+          },
+          "prompt": "晨间云海",
+          "parameters": {
+            "seed": 17,
+            "prompt": "晨间云海"
+          }
+        }
+      },
+      {
+        "name": "用户明确指定",
+        "input": {
+          "template": {
+            "schema": "optisensus.image-workflow/v1",
+            "variables": [
+              {
+                "key": "place",
+                "required": true
+              }
+            ],
+            "promptTemplate": "晨间{{place}}"
+          },
+          "config": {
+            "profileKey": "landscape",
+            "parameters": {
+              "seed": 17,
+              "prompt": "远眺{{place}}"
+            }
+          },
+          "variables": {
+            "place": "云海"
+          },
+          "acceptsPrompt": true
+        },
+        "expected": {
+          "variables": {
+            "place": "云海"
+          },
+          "prompt": "晨间云海",
+          "parameters": {
+            "seed": 17,
+            "prompt": "远眺云海"
+          }
+        }
+      }
+    ]
+  }
+]

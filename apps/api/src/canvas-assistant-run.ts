@@ -16,12 +16,10 @@ import {
 } from './canvas-assistant/index.js'
 import type { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
 import type { CanvasDatabaseService } from './canvas-database.service.js'
-import type { IdentityService } from './identity.service.js'
 import { platformTraceId } from './mp-005-contract.js'
 import type { RunAssistantPayload } from './canvas-assistant/index.js'
 import { currentTraceId } from './observability-context.js'
-import { resolveApiConfig } from './platform-readiness.js'
-import { ModelGatewayClient } from './model-gateway.client.js'
+import type { PlatformGatewayService } from './platform-gateway.service.js'
 import type { CanvasProject } from './canvas/index.ts'
 
 export type AssistantAuditInput = {
@@ -40,7 +38,7 @@ export type AssistantRunDeps = {
   readonly input: RunAssistantPayload
   readonly canvases: CanvasDatabaseService
   readonly assistants: CanvasAssistantDatabaseService
-  readonly identity: IdentityService
+  readonly gateway: PlatformGatewayService
   readonly audit: (entry: AssistantAuditInput) => Promise<void>
   readonly auditSafe: (entry: AssistantAuditInput) => Promise<void>
 }
@@ -148,9 +146,14 @@ async function invokeModel(
   scope: AssistantScope,
   tools: ReturnType<typeof grantTools>,
 ): Promise<InvocationLike> {
-  const client = new ModelGatewayClient(
-    resolveApiConfig(process.env).platform,
-    deps.identity.serviceJwtConfig(),
+  const client = deps.gateway.forModel(
+    {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+      projectId: '',
+    },
+    scope.userId,
   )
   const { input } = deps
   const traceId = platformTraceId(currentTraceId())

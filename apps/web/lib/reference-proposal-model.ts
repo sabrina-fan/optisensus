@@ -1,8 +1,10 @@
+import { parseReferenceStudy } from './reference-proposal-parsers.ts'
 import type { PreviewAssetSummary } from './preview-model.ts'
 import type {
   ReferenceLayoutOption,
   ReferenceProposal,
   ReferenceProposalContent,
+  ReferenceState,
   ReferenceVideoAsset,
 } from './reference-proposal-types.ts'
 
@@ -30,6 +32,40 @@ export function videoAssetOptions(assets: readonly PreviewAssetSummary[]): Refer
 
 export function referenceAssetKey(asset: Pick<ReferenceVideoAsset, 'assetId' | 'versionId'>): string {
   return `${asset.assetId}:${asset.versionId}`
+}
+
+type ReferenceStudyDraft = {
+  selectedAssetKey: string
+  startSeconds: string
+  endSeconds: string
+}
+
+export function boundReferenceStudy(
+  state: Pick<ReferenceState, 'kind' | 'detail'>,
+  assets: readonly ReferenceVideoAsset[],
+  fallback: ReferenceStudyDraft,
+): ReferenceStudyDraft {
+  const binding = parseReferenceStudy(state)
+  if (!binding) return fallback
+  const { startSeconds, endSeconds } = binding
+  const selectedAssetKey = referenceAssetKey(binding)
+  const known = assets.some((asset) => referenceAssetKey(asset) === selectedAssetKey)
+  return {
+    selectedAssetKey: known ? selectedAssetKey : '',
+    startSeconds: String(startSeconds),
+    endSeconds: String(endSeconds),
+  }
+}
+
+export function reopenedReferenceAnalysis<T extends { analysisId: string }>(
+  loaded: T | null,
+  previous: T | null,
+  currentAnalysisId: string | undefined,
+): T | null {
+  if (!currentAnalysisId) return null
+  if (loaded?.analysisId === currentAnalysisId) return loaded
+  if (previous !== null && previous.analysisId === currentAnalysisId) return previous
+  return null
 }
 
 export function layoutNameOf(layouts: readonly ReferenceLayoutOption[], key: string): string {

@@ -131,10 +131,7 @@ export async function createPricingRule(
       operation: input.operation,
     }
     const lockKey = 'pricing:' + JSON.stringify(versionScope)
-    const raw = tx as typeof tx & {
-      $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>
-    }
-    await raw.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text)`
+    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text)`
     const latest = await tx.pricingRule.findFirst({ where: versionScope, orderBy: { version: 'desc' } })
     const key = { ...versionScope, model: input.model }
     await tx.pricingRule.updateMany({ where: { ...key, active: true }, data: { active: false } })
@@ -269,6 +266,25 @@ async function reverseOnce(
     if (replayed !== null) return replayed
     return applyReversal(tx, reservation, input)
   })
+}
+
+export async function reverseReservationInTransaction(
+  client: BusinessModels,
+  input: ReverseReservationInput,
+): Promise<ReverseReservationResult> {
+  const row = await client.budgetReservation.findUnique({ where: { id: input.reservationId } })
+  if (
+    row === null ||
+    row.workspaceId !== input.workspaceId ||
+    row.ownerNamespace !== input.ownerNamespace ||
+    row.workbench !== input.workbench
+  ) {
+    throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
+  }
+  const reservation = toReservation(row)
+  const replayed = await reversedEntryOf(client, reservation, input)
+  if (replayed !== null) return replayed
+  return applyReversal(client, reservation, input)
 }
 
 export async function reverseReservation(

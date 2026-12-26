@@ -1,0 +1,44 @@
+[
+  {
+    "behavior": "六页书封面和旋转内页转图、拒绝越界",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/book_studio.py:142–160,172–180（分享版 1.3.0）及 docs/baseline/original-behavior.md CY-010。合成页 600×800，封面宽 480，第五页旋转后 800×600，内页宽限 1500 等比缩放。按原版一基页码取正文，越界映射 Web 错误码。",
+    "samples": [
+      {
+        "name": "1页cover",
+        "input": { "page": 1, "mode": "cover" },
+        "expected": {
+          "count": 6,
+          "text": "Synthetic page 1 content",
+          "rotation": 0,
+          "orientation": "portrait",
+          "image": [480, 640]
+        }
+      },
+      {
+        "name": "5页page",
+        "input": { "page": 5, "mode": "page" },
+        "expected": {
+          "count": 6,
+          "text": "Synthetic page 5 content",
+          "rotation": 90,
+          "orientation": "landscape",
+          "image": [1500, 1125]
+        }
+      },
+      {
+        "name": "第七页越界",
+        "input": { "page": 7, "mode": "page" },
+        "expected": { "error": "BOOK_PAGE_OUT_OF_RANGE" }
+      }
+    ]
+  },
+  {
+    "behavior": "损坏 PDF 可区分文件错误",
+    "kind": "adjusted",
+    "basis": "docs/baseline/usage-issues.md CY-010 原页只报 Failed to fetch，按 .scratch/delivery/issues/CY-010.md 总要求与 apps/api/test/book-pdf.test.mts 损坏文件契约校验解析错误类型。",
+    "samples": [
+      { "name": "损坏文件", "input": { "corrupt": true }, "expected": { "error": "BOOK_PDF_CORRUPT" } }
+    ]
+  }
+]

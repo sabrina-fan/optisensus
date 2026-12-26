@@ -111,6 +111,10 @@ export function invocationPatch(
   }
 }
 
+export function submissionKey(run: ImageWorkflowRunRecord, item: ImageWorkflowItemRecord): string {
+  return `iwf-${run.id}-${item.position}`
+}
+
 export function submissionBody(
   run: ImageWorkflowRunRecord,
   item: ImageWorkflowItemRecord,
@@ -119,7 +123,7 @@ export function submissionBody(
   return {
     purpose: 'media.generate',
     profileKey: config.profileKey,
-    idempotencyKey: `iwf-${run.id}-${item.position}`,
+    idempotencyKey: submissionKey(run, item),
     parameters: item.parameters,
     kind: config.kind,
     ...(config.aspectRatio === undefined ? {} : { aspectRatio: config.aspectRatio }),
@@ -195,12 +199,19 @@ async function replayRun(
   runtime: ImageWorkflowRuntime,
   run: ImageWorkflowRunRecord,
   hash: string,
+  resume: (item: ImageWorkflowItemRecord) => Promise<void>,
 ): Promise<AccessResult> {
   if (run.requestHash !== hash) {
     throw new ImageWorkflowError('IMAGE_WORKFLOW_IDEMPOTENCY_CONFLICT', '幂等键对应不同运行请求')
   }
   const items = await store.listItems(runtime.scope, run.id)
-  return { status: 200, body: { status: 'ok', replayed: true, run: runView(run, items) } }
+  const pending = items.filter((item) => !isFinalItem(item.status) && item.invocationId === null)
+  for (const item of pending) await resume(item)
+  const summary =
+    pending.length || deriveImageWorkflowStatus(deriveImageWorkflowProgress(items)) !== run.status
+      ? await summarizeRun(store, runtime, run)
+      : { run, items }
+  return { status: 200, body: { status: 'ok', replayed: true, run: runView(summary.run, summary.items) } }
 }
 
 function newRunRecord(

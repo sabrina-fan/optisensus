@@ -13,11 +13,11 @@ import {
   missingPartNumbers,
   partRange,
   readPendingUpload,
-  sha256Hex,
   writePendingUpload,
   type PendingUploadRecord,
   type StudioSourceKind,
 } from '../../../../../../lib/frame-studio-job.ts'
+import { sha256OfBlob, totalPartCount } from '../../../../../../lib/upload-stream.ts'
 import {
   errorText,
   inferredVideoType,
@@ -70,15 +70,24 @@ async function beginUpload(
   return upload
 }
 
+function uploadPlanValid(upload: StudioUpload, file: File): boolean {
+  return (
+    upload.byteSize === file.size &&
+    Number.isSafeInteger(upload.partSizeBytes) &&
+    upload.partSizeBytes > 0 &&
+    upload.partCount === totalPartCount(file.size, upload.partSizeBytes)
+  )
+}
+
 async function uploadOnePart(
   deps: UploadActionDeps,
   latest: StudioUpload,
   record: PendingUploadRecord,
-  bytes: ArrayBuffer,
+  file: File,
   partNumber: number,
 ): Promise<boolean> {
   const range = partRange(record.byteSize, latest.partSizeBytes, partNumber)
-  const slice = bytes.slice(range.start, range.end)
+  const slice = file.slice(range.start, range.end)
   deps.source.setUploadFlow({
     upload: latest,
     record,
@@ -102,7 +111,7 @@ async function uploadOnePart(
     return false
   }
   Object.assign(latest, {
-    uploadedParts: [...latest.uploadedParts, { partNumber, byteSize: slice.byteLength, sha256: '' }].sort(
+    uploadedParts: [...latest.uploadedParts, { partNumber, byteSize: slice.size, sha256: '' }].sort(
       (left, right) => left.partNumber - right.partNumber,
     ),
   })
@@ -164,15 +173,25 @@ async function completeUploadFlow(
 async function runUploadAttempt(
   deps: UploadActionDeps,
   upload: StudioUpload,
-  bytes: ArrayBuffer,
+  file: File,
   record: PendingUploadRecord,
   resume: boolean,
 ): Promise<void> {
+  if (!uploadPlanValid(upload, file)) {
+    deps.source.setSourceBusy(false)
+    deps.notice.setActionError({
+      status: 502,
+      code: 'INVALID_RESPONSE',
+      message: '上传会话响应异常',
+      network: false,
+    })
+    return
+  }
   const latest = await beginUpload(deps, upload, record, resume)
   const missing = missingPartNumbers(latest)
   for (const partNumber of missing) {
     if (deps.source.uploadCancelRef.current) return
-    const succeeded = await uploadOnePart(deps, latest, record, bytes, partNumber)
+    const succeeded = await uploadOnePart(deps, latest, record, file, partNumber)
     if (!succeeded) return
   }
   await completeUploadFlow(deps, latest, record)
@@ -189,8 +208,6 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
     })
     return
   }
-  const bytes = await file.arrayBuffer()
-  const sha256 = await sha256Hex(bytes)
   const contentType = inferredVideoType(file.name, file.type)
   if (!isVideoType(contentType)) {
     deps.notice.setActionError({
@@ -201,6 +218,7 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
     })
     return
   }
+  const sha256 = await sha256OfBlob(file)
   const created = await createStudioUpload(deps.base, {
     fileName: file.name,
     contentType,
@@ -221,7 +239,7 @@ async function handleStartUpload(deps: UploadActionDeps): Promise<void> {
   }
   writePending(deps, record)
   deps.source.setPendingUpload({ upload, record, status: 'uploading', message: '上传会话已创建' })
-  await runUploadAttempt(deps, upload, bytes, record, false)
+  await runUploadAttempt(deps, upload, file, record, false)
 }
 
 async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
@@ -256,8 +274,7 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
     })
     return
   }
-  const bytes = await file.arrayBuffer()
-  const sha256 = await sha256Hex(bytes)
+  const sha256 = await sha256OfBlob(file)
   if (sha256 !== record.sha256) {
     deps.notice.setActionError({
       status: 400,
@@ -282,7 +299,7 @@ async function handleResumeUpload(deps: UploadActionDeps): Promise<void> {
     })
     return
   }
-  await runUploadAttempt(deps, upload, bytes, record, true)
+  await runUploadAttempt(deps, upload, file, record, true)
 }
 
 function handleFileSelected(deps: UploadActionDeps, event: ChangeEvent<HTMLInputElement>): void {

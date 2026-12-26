@@ -83,6 +83,7 @@ export class WorkbenchAccessService {
         userId: context.userId,
         workspaceId: context.workspace.id,
         workbench: context.entitlement.workbench,
+        code: 'ROLE_FORBIDDEN',
       },
       { code: 'ROLE_FORBIDDEN', message: '当前角色无权执行该操作' },
     )

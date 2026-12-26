@@ -16,14 +16,21 @@ import {
   type PlatformCaller,
   type PlatformReadGrant,
 } from './platform-assets.client.js'
+import { logBudgetReconcileFailure } from './model-gateway-budget.ts'
+import { PlatformGatewayService, type SpeechGatewayApi } from './platform-gateway.service.js'
 import { resolveApiConfig } from './platform-readiness.js'
-import { SpeechGatewayClient } from './speech-gateway.client.js'
 
 const DEFAULT_WAIT_MS = 15_000
 const POLL_INTERVAL_MS = 100
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled'])
 
-export type PauseTrimActor = { ownerNamespace: string; userId: string }
+export type PauseTrimActor = {
+  workspaceId: string
+  ownerNamespace: string
+  workbench: 'cy'
+  projectId: string
+  userId: string
+}
 
 export type PauseTrimAnalysisResult = {
   speechAnalysisId: string
@@ -90,7 +97,7 @@ function submitInput(source: EditorAssetRef, grant: PlatformReadGrant): SpeechAn
 }
 
 async function waitForAnalysis(
-  speech: SpeechGatewayClient,
+  speech: Pick<SpeechGatewayApi, 'getAnalysis' | 'cancelAnalysis'>,
   caller: PlatformCaller,
   submitted: SpeechAnalysisView,
   traceId: string,
@@ -103,25 +110,40 @@ async function waitForAnalysis(
     try {
       view = await speech.getAnalysis(caller, view.analysisId, traceId)
     } catch (error) {
-      await speech.cancelAnalysis(caller, view.analysisId, traceId).catch(() => undefined)
+      await speech.cancelAnalysis(caller, view.analysisId, traceId).catch((cancelError: unknown) => {
+        logBudgetReconcileFailure('budget.pause_analysis_cancel_failed', cancelError)
+      })
       throw error
     }
   }
   if (TERMINAL.has(view.status)) return view
-  await speech.cancelAnalysis(caller, view.analysisId, traceId).catch(() => undefined)
+  await speech.cancelAnalysis(caller, view.analysisId, traceId).catch((cancelError: unknown) => {
+    logBudgetReconcileFailure('budget.pause_analysis_cancel_failed', cancelError)
+  })
   throw failure()
 }
 
 @Injectable()
 export class EditorPauseTrimPlatformService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(
+    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
+  ) {}
 
-  private clients(): { assets: PlatformAssetsClient; speech: SpeechGatewayClient } {
+  private clients(actor: PauseTrimActor): { assets: PlatformAssetsClient; speech: SpeechGatewayApi } {
     const platform = resolveApiConfig(process.env).platform
     const token = this.identity.serviceJwtConfig()
     return {
       assets: new PlatformAssetsClient(platform, token),
-      speech: new SpeechGatewayClient(platform, token),
+      speech: this.gateway.forSpeech(
+        {
+          workspaceId: actor.workspaceId,
+          ownerNamespace: actor.ownerNamespace,
+          workbench: actor.workbench,
+          projectId: actor.projectId,
+        },
+        actor.userId,
+      ),
     }
   }
 
@@ -132,7 +154,7 @@ export class EditorPauseTrimPlatformService {
   async analyzeSource(actor: PauseTrimActor, source: EditorAssetRef): Promise<PauseTrimAnalysisResult> {
     const caller = this.callerOf(actor)
     const traceId = `editor-pause-${randomUUID()}`
-    const { assets, speech } = this.clients()
+    const { assets, speech } = this.clients(actor)
     try {
       const grant = await assets.issueReadGrant(caller, source.versionId, 'transfer')
       if (!grantValid(grant, source.versionId)) throw failure()

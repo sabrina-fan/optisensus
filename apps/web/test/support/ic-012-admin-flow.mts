@@ -31,20 +31,14 @@ export async function seedAdminFixtures(services: ModelWebServices): Promise<voi
     { method: 'PUT', cookie: services.ownerCookie, body: { name: ADMIN_INITIAL_NAME } },
   )
   assert.equal(renamed.status, 200, renamed.text)
-  services.simulator.seedProfile(services.namespaces.ic, {
-    purpose: 'text.generate',
-    profileKey: ADMIN_PROFILE_KEY,
-    displayName: ADMIN_PROFILE_NAME,
-    modelId: 'vendor-a-sync-v1',
-    provider: 'http',
-    credentialAlias: 'vendor-a',
-    capabilities: ['text.generate'],
-    parameters: {
-      prompt: { type: 'string', required: true, minLength: 1, maxLength: 100 },
-      temperature: { type: 'number', min: 0, max: 2, default: 0.2 },
-    },
-  })
+  seedAdminModel(services)
   const base = `/v1/workbench/workspaces/${encodeURIComponent(services.workspaceId)}/workbenches/ic`
+  const selection = await permissionApiRequest(services.apiBase, `${base}/models/selections/text.generate`, {
+    method: 'PUT',
+    cookie: services.ownerCookie,
+    body: { profileKey: ADMIN_PROFILE_KEY, defaultParameters: { temperature: 0.6 } },
+  })
+  assert.equal(selection.status, 200, selection.text)
   const category = await permissionApiRequest(services.apiBase, `${base}/prompts/categories`, {
     method: 'POST',
     cookie: services.ownerCookie,
@@ -73,6 +67,40 @@ export async function seedAdminFixtures(services: ModelWebServices): Promise<voi
     },
   })
   assert.equal(budget.status, 200, budget.text)
+}
+
+function seedAdminModel(services: ModelWebServices): void {
+  services.simulator.seedProfile(services.namespaces.ic, {
+    purpose: 'text.generate',
+    profileKey: ADMIN_PROFILE_KEY,
+    displayName: ADMIN_PROFILE_NAME,
+    modelId: 'vendor-a-sync-v1',
+    provider: 'http',
+    credentialAlias: 'vendor-a',
+    capabilities: ['text.generate'],
+    parameters: {
+      prompt: { type: 'string', required: true, minLength: 1, maxLength: 100 },
+      temperature: { type: 'number', min: 0, max: 2, default: 0.2 },
+    },
+  })
+}
+
+export async function assertAdminModels(page: Page, workbench: 'ic' | 'cy'): Promise<void> {
+  const row = page.getByTestId('admin-model-profile-row')
+  await expect(row).toHaveCount(1)
+  await expect(row).toHaveAttribute('data-profile-key', ADMIN_PROFILE_KEY)
+  await expect(row).toHaveAttribute('data-available', 'true')
+  await expect(row).toContainText(ADMIN_PROFILE_NAME)
+  await expect(row).toContainText('text.generate')
+  await expect(row).toContainText('v1')
+  const count = page.getByTestId('admin-models-count')
+  await expect(count).toHaveText(workbench === 'ic' ? '1 已授权 · 1 默认项' : '1 已授权 · 0 默认项')
+  if (workbench === 'ic') await expect(row).toContainText('本工作台默认')
+  else await expect(row).not.toContainText('本工作台默认')
+  const section = page.getByTestId('admin-models-section')
+  await expect(section.getByTestId('admin-model-credential-row')).toHaveCount(0)
+  await expect(section).not.toContainText(/vendor-a|vendor-b|vendor-cy/u)
+  await expect(section.locator('input, button, form')).toHaveCount(0)
 }
 
 export async function openAdminFromOverview(page: Page, services: ModelWebServices): Promise<void> {
@@ -125,7 +153,6 @@ async function waitAdminReady(page: Page, services: ModelWebServices): Promise<v
   )
   await expect(page.getByTestId('admin-user-row')).toHaveCount(2)
   await expect(page.getByTestId('admin-model-profile-row')).toHaveCount(1)
-  await expect(page.getByTestId('admin-model-credential-row')).toHaveCount(2)
   await expect(page.getByTestId('admin-prompt-row')).toHaveCount(1)
   await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
   await expect(page.getByTestId('admin-usage-account-row')).toHaveCount(1)
@@ -138,18 +165,7 @@ export async function assertOwnerSections(page: Page, services: ModelWebServices
   await expect(users.filter({ hasText: '所有者' })).toHaveCount(1)
   await expect(users.filter({ hasText: '成员' })).toHaveCount(1)
 
-  const profileRow = page.locator(
-    `[data-testid="admin-model-profile-row"][data-profile-key="${ADMIN_PROFILE_KEY}"]`,
-  )
-  await expect(profileRow).toBeVisible()
-  await expect(profileRow).toContainText(ADMIN_PROFILE_NAME)
-  await expect(profileRow).toContainText('text.generate')
-  await expect(profileRow).toContainText('已授权')
-  await expect(profileRow).toContainText('启用')
-  const credentialRows = page.getByTestId('admin-model-credential-row')
-  await expect(credentialRows.filter({ hasText: 'vendor-a' })).toHaveCount(1)
-  await expect(credentialRows.filter({ hasText: 'vendor-b' })).toHaveCount(1)
-  await expect(credentialRows.filter({ hasText: 'vendor-cy' })).toHaveCount(0)
+  await assertAdminModels(page, 'ic')
 
   await expect(page.getByTestId('admin-prompt-categories')).toContainText(ADMIN_PROMPT_CATEGORY)
   const promptRow = page.getByTestId('admin-prompt-row')

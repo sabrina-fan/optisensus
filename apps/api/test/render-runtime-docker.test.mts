@@ -8,12 +8,10 @@ import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../src/render/scratch.ts'
 import { expectRenderError, expectRenderRejection, tempDir } from './support/render-fixtures.mts'
 import {
-  cleanRuntimeEnv,
   fakeDockerScript,
   runLogOf,
   tokenAfter,
   withDockerRuntime,
-  withRuntimeEnv,
 } from './support/render-runtime-support.mts'
 
 type Job = ReturnType<typeof createSandboxJob>
@@ -163,17 +161,21 @@ test('容器沙箱固定约束、最小挂载、路径映射与宿主凭据隔�
   const hostInput = join(scratch.inputDir, 'audio.wav')
   writeFileSync(hostInput, 'audio-bytes', { mode: 0o600 })
   const env = sandboxEnvOf(scratch)
-  await withDockerRuntime(script, async () => {
-    const job = createSandboxJob(scratch)
-    assert.equal(job.config.driver, 'docker')
-    assertPathMapping(job, scratch)
-    const result = await runContainerFfmpeg(job, hostInput, env)
-    assert.equal(result.stdout.toString('utf8'), 'fake-docker-ok')
-    assert.equal(result.exitCode, 0)
-    assert.equal(statSync(hostInput).mode & 0o077, 0, '输入文件不应向组或其他用户开放')
-    assert.ok((statSync(hostInput).mode & 0o400) !== 0, '输入文件应保留属主可读')
-    assertDockerInvocation(script, scratch, job)
-  })
+  await withDockerRuntime(
+    script,
+    async () => {
+      const job = createSandboxJob(scratch)
+      assert.equal(job.config.driver, 'docker')
+      assertPathMapping(job, scratch)
+      const result = await runContainerFfmpeg(job, hostInput, env)
+      assert.equal(result.stdout.toString('utf8'), 'fake-docker-ok')
+      assert.equal(result.exitCode, 0)
+      assert.equal(statSync(hostInput).mode & 0o077, 0, '输入文件不应向组或其他用户开放')
+      assert.ok((statSync(hostInput).mode & 0o400) !== 0, '输入文件应保留属主可读')
+      assertDockerInvocation(script, scratch, job)
+    },
+    { workRoot: dir },
+  )
   assertExtraMountMapping(scratch, dir)
   await cleanupSandboxScratch(scratch)
 })
@@ -183,25 +185,29 @@ test('容器模式拒绝未映射宿主路径且不启动 docker', async (t) => 
   const script = fakeDockerScript(dir)
   const scratch = await createSandboxScratch(join(dir, 'scratch'))
   const env = sandboxEnvOf(scratch)
-  await withDockerRuntime(script, async () => {
-    const job = createSandboxJob(scratch)
-    await expectRenderRejection(
-      job.runCommand({
-        toolRole: 'ffmpeg',
-        command: '/host/ffmpeg',
-        args: ['-i', '/etc/passwd'],
-        env,
-        timeoutMs: 5_000,
-        label: '越界路径',
-      }),
-      'RENDER_PATH_FORBIDDEN',
-      'SANDBOX_PATH:argument',
-    )
-    assert.equal(
-      runLogOf(script).some((line) => line.includes(' run ')),
-      false,
-    )
-  })
+  await withDockerRuntime(
+    script,
+    async () => {
+      const job = createSandboxJob(scratch)
+      await expectRenderRejection(
+        job.runCommand({
+          toolRole: 'ffmpeg',
+          command: '/host/ffmpeg',
+          args: ['-i', '/etc/passwd'],
+          env,
+          timeoutMs: 5_000,
+          label: '越界路径',
+        }),
+        'RENDER_PATH_FORBIDDEN',
+        'SANDBOX_PATH:argument',
+      )
+      assert.equal(
+        runLogOf(script).some((line) => line.includes(' run ')),
+        false,
+      )
+    },
+    { workRoot: dir },
+  )
   await cleanupSandboxScratch(scratch)
 })
 
@@ -209,13 +215,8 @@ test('容器模式缺失 docker 运行时报告沙箱不可用', async (t) => {
   const dir = await tempDir(t, 'render-runtime-missing-')
   const scratch = await createSandboxScratch(join(dir, 'scratch'))
   const env = sandboxEnvOf(scratch)
-  await withRuntimeEnv(
-    cleanRuntimeEnv({
-      NODE_ENV: 'production',
-      OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
-      OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
-      OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN: join(dir, 'missing-docker'),
-    }),
+  await withDockerRuntime(
+    join(dir, 'missing-docker'),
     async () => {
       const job = createSandboxJob(scratch)
       await expectRenderRejection(
@@ -231,6 +232,7 @@ test('容器模式缺失 docker 运行时报告沙箱不可用', async (t) => {
         /ENOENT|missing-docker/u,
       )
     },
+    { workRoot: dir },
   )
   await cleanupSandboxScratch(scratch)
 })

@@ -154,6 +154,14 @@ export function itemCreateRow(input: NewLibraryItem, now: Date): Row {
     ownerNamespace: input.scope.ownerNamespace,
     workbench: input.scope.workbench,
     projectId: input.scope.projectId,
+    createdByUserId: input.createdByUserId,
+    createdAt: now,
+    ...itemUpdateRow(input, now),
+  }
+}
+
+export function itemUpdateRow(input: NewLibraryItem, now: Date): Row {
+  return {
     relativePath: input.relativePath,
     fileName: input.fileName,
     kind: input.kind,
@@ -172,8 +180,6 @@ export function itemCreateRow(input: NewLibraryItem, now: Date): Row {
     versionLinkId: input.asset.versionLinkId,
     versionId: input.asset.versionId,
     referenceId: input.asset.referenceId,
-    createdByUserId: input.createdByUserId,
-    createdAt: now,
     updatedAt: now,
   }
 }

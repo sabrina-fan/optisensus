@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { configureNarrationSpeechBudget } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
 import {
@@ -26,6 +27,7 @@ import {
   assertViewerReadonly,
   openViewerNarration,
 } from './support/jm-004-transcription-web-viewer.mts'
+import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 
 let services: NarrationWebServices
 
@@ -51,9 +53,22 @@ test('JM-004 10 秒重复口播：上传、进度、两遍台词、回听、标�
   await assertUploadRejections(page)
   await uploadJm004Benchmark(page, services)
   await assertHotwordBoundaries(page, traffic)
+  const transcriptions = () =>
+    services.simulator.requests.filter((request) => request.path === '/v1/speech/transcriptions')
+  const denied = await clickAndAwait(
+    page,
+    page.getByTestId('transcription-start-button'),
+    'POST',
+    '/transcribe',
+    409,
+  )
+  expect(await denied.json()).toMatchObject({ code: 'PRICING_RULE_MISSING' })
+  expect(transcriptions()).toHaveLength(0)
+  await configureNarrationSpeechBudget(services, 'speech.transcribe')
   setTenSecondScenario(services)
   try {
     await transcribeTenSecondSample(page)
+    expect(transcriptions()).toHaveLength(1)
     await previewPunctuationOnly(page, traffic)
     await jm004Screenshot(page, '04-punctuation-preview.png')
     await reloadAndReopenTask(page, services, taskId)

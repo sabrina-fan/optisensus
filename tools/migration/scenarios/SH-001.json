@@ -1,0 +1,331 @@
+[
+  {
+    "behavior": "同名建项后改名与重读，跨台、切空间、只读及伪造身份均不得改写",
+    "kind": "added",
+    "basis": "docs/baseline/original-behavior.md:11,40,62,87（baseline-20261223）分别是画布、剪辑修订、口播草稿，未共享身份。按 .scratch/delivery/issues/SH-001.md 验收标准及 .scratch/delivery/evidence/SH-001.md:11-14，三台独立建同名项目，版本从1起，只有本域合法改名递增。越界403、伪造400，失败重读原名原版本。",
+    "samples": [
+      {
+        "name": "ic成员改名",
+        "input": {
+          "workbench": "ic",
+          "route": "ic",
+          "role": "member",
+          "body": {
+            "name": "二稿"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 200,
+          "readback": ["二稿", 2]
+        }
+      },
+      {
+        "name": "ic跨台覆盖",
+        "input": {
+          "workbench": "ic",
+          "route": "cy",
+          "role": "member",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "ic切空间",
+        "input": {
+          "workbench": "ic",
+          "route": "other",
+          "role": "owner",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "ic只读",
+        "input": {
+          "workbench": "ic",
+          "route": "ic",
+          "role": "viewer",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "ic冒用命名空间",
+        "input": {
+          "workbench": "ic",
+          "route": "ic",
+          "role": "admin",
+          "body": {
+            "name": "误写",
+            "ownerNamespace": "other"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 400,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "cy成员改名",
+        "input": {
+          "workbench": "cy",
+          "route": "cy",
+          "role": "member",
+          "body": {
+            "name": "二稿"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 200,
+          "readback": ["二稿", 2]
+        }
+      },
+      {
+        "name": "cy跨台覆盖",
+        "input": {
+          "workbench": "cy",
+          "route": "jm",
+          "role": "member",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "cy切空间",
+        "input": {
+          "workbench": "cy",
+          "route": "other",
+          "role": "owner",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "cy只读",
+        "input": {
+          "workbench": "cy",
+          "route": "cy",
+          "role": "viewer",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "cy冒用命名空间",
+        "input": {
+          "workbench": "cy",
+          "route": "cy",
+          "role": "admin",
+          "body": {
+            "name": "误写",
+            "ownerNamespace": "other"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 400,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "jm成员改名",
+        "input": {
+          "workbench": "jm",
+          "route": "jm",
+          "role": "member",
+          "body": {
+            "name": "二稿"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 200,
+          "readback": ["二稿", 2]
+        }
+      },
+      {
+        "name": "jm跨台覆盖",
+        "input": {
+          "workbench": "jm",
+          "route": "ic",
+          "role": "member",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "jm切空间",
+        "input": {
+          "workbench": "jm",
+          "route": "other",
+          "role": "owner",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "jm只读",
+        "input": {
+          "workbench": "jm",
+          "route": "jm",
+          "role": "viewer",
+          "body": {
+            "name": "误写"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 403,
+          "readback": ["同名", 1]
+        }
+      },
+      {
+        "name": "jm冒用命名空间",
+        "input": {
+          "workbench": "jm",
+          "route": "jm",
+          "role": "admin",
+          "body": {
+            "name": "误写",
+            "ownerNamespace": "other"
+          }
+        },
+        "expected": {
+          "created": [201, 1],
+          "update": 400,
+          "readback": ["同名", 1]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "同一空间三台同时保存同名项目，只改其中一个",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-001.md 的三组独立调用，.scratch/delivery/evidence/SH-001.md:11-14。画布、剪辑、口播共存，三个独立ID，按原台读回只有改名项版本加一。",
+    "samples": [
+      {
+        "name": "ic同名共存",
+        "input": {
+          "workbench": "ic",
+          "create": ["ic", "cy", "jm"],
+          "name": "公园",
+          "rename": "湖畔"
+        },
+        "expected": {
+          "distinct": 3,
+          "projects": [
+            ["湖畔", 2],
+            ["公园", 1],
+            ["公园", 1]
+          ]
+        }
+      },
+      {
+        "name": "cy同名共存",
+        "input": {
+          "workbench": "cy",
+          "create": ["ic", "cy", "jm"],
+          "name": "公园",
+          "rename": "湖畔"
+        },
+        "expected": {
+          "distinct": 3,
+          "projects": [
+            ["公园", 1],
+            ["湖畔", 2],
+            ["公园", 1]
+          ]
+        }
+      },
+      {
+        "name": "jm同名共存",
+        "input": {
+          "workbench": "jm",
+          "create": ["ic", "cy", "jm"],
+          "name": "公园",
+          "rename": "湖畔"
+        },
+        "expected": {
+          "distinct": 3,
+          "projects": [
+            ["公园", 1],
+            ["公园", 1],
+            ["湖畔", 2]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "回收站保留期边界前后恢复资格",
+    "kind": "added",
+    "basis": "5d8b7f49 tools/migration/cases.json SH-001，删除满 60 天即不可恢复。与原版回放分开统计。",
+    "samples": [
+      {
+        "name": "回收保留到 60 天边界前",
+        "input": {
+          "retention": ["2026-01-01T00:00:00Z", "2026-03-01T23:59:59.999Z"]
+        },
+        "expected": true
+      },
+      {
+        "name": "到期瞬间禁止恢复",
+        "input": {
+          "retention": ["2026-01-01T00:00:00Z", "2026-03-02T00:00:00Z"]
+        },
+        "expected": false
+      }
+    ]
+  }
+]

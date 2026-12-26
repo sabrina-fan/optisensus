@@ -139,7 +139,3 @@ export async function assertPreviewColor(
   else if (expected.color === 'green') assertGreen(pixel)
   else assertBlue(pixel)
 }
-
-export function nonzeroPanelVersion(page: Page): Promise<string | null> {
-  return page.getByTestId('studio-job-panel').getAttribute('data-version-id')
-}

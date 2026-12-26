@@ -7,6 +7,7 @@ import { resolveOutputObject } from './frame-output-write.js'
 import {
   OUTPUT_FAILURE_MESSAGES,
   verifyFrameOutput,
+  verifyFrameOutputClock,
   type OutputFailureCode,
   type OutputVerificationInput,
   type OutputVerificationResult,
@@ -15,7 +16,10 @@ import type { TaskRequest } from './task-policy.js'
 import type { ExecutionValue, TerminalOutputDecision } from './task-service-shared.js'
 import type { TaskRecord } from './task-records.js'
 import { PlatformAssetsClient, type PlatformVersion } from './platform-assets.client.js'
+import { resolveApiUploadLimits } from './upload-limits.ts'
+import { readBoundedResponse } from './platform-upload.ts'
 import { isRecord } from './frame-studio-types.js'
+import { parseFrameInterval } from './media-clock.js'
 
 type OutputDeps = {
   readonly assetStore: AssetStore
@@ -57,8 +61,12 @@ async function fetchGrantBytes(
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     })
-    if (!response.ok) return undefined
-    return Buffer.from(await response.arrayBuffer())
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      return undefined
+    }
+    const read = await readBoundedResponse(response, resolveApiUploadLimits().binaryBytes)
+    return read.ok ? read.bytes : undefined
   } catch {
     return undefined
   }
@@ -71,14 +79,28 @@ type LoadInput = {
   readonly now: Date
 }
 
+function precheckOutput(
+  request: TaskRequest,
+  rawOutput: Record<string, unknown>,
+): OutputFailureCode | undefined {
+  const objectVersion = rawOutput.objectVersion
+  if (typeof objectVersion !== 'string' || objectVersion.length === 0) return 'OUTPUT_MISSING'
+  const requestPoint = request.selection.strategy === 'timestamp' ? request.selection.point : undefined
+  return verifyFrameOutputClock({
+    mapping: request.frameContext!.mapping,
+    ...(requestPoint === undefined ? {} : { requestPoint }),
+    output: rawOutput,
+  })
+}
+
 async function loadOutput(deps: OutputDeps, task: TaskRecord, load: LoadInput): Promise<LoadedOutput> {
   const { execution, request, attachment, now } = load
   if (!isRecord(execution.output)) return { ok: false, decision: failure('OUTPUT_MISSING') }
   const rawOutput = execution.output
-  const objectVersion = rawOutput.objectVersion
-  if (typeof objectVersion !== 'string' || objectVersion.length === 0) {
-    return { ok: false, decision: failure('OUTPUT_MISSING') }
-  }
+  const precheckFailure = precheckOutput(request, rawOutput)
+  if (precheckFailure !== undefined) return { ok: false, decision: failure(precheckFailure) }
+  const objectVersion = rawOutput.objectVersion as string
+  const requestPoint = request.selection.strategy === 'timestamp' ? request.selection.point : undefined
   const caller = callerOf(task)
   const fileName = `frame-${attachment.savedSeconds.replace('.', '_')}s-${task.sourceVersionId}.jpg`
   const resolved = await resolveOutputObject(deps, task, rawOutput, objectVersion, fileName)
@@ -98,6 +120,7 @@ async function loadOutput(deps: OutputDeps, task: TaskRecord, load: LoadInput): 
     authorizationState: task.authorizationState,
     nowMs: now.getTime(),
     mapping: request.frameContext!.mapping,
+    ...(requestPoint === undefined ? {} : { requestPoint }),
     output,
     outputObject: {
       versionId: version.versionId,
@@ -261,6 +284,7 @@ function verificationOf(context: VerificationContext, selection: PointSelection)
   const { task, execution, request, attachment, loaded, verifiedAt } = context
   const verification = loaded.verification
   const point = selection.strategy === 'timestamp' ? selection.point : undefined
+  const frameInterval = parseFrameInterval(loaded.output.frameInterval)
   return {
     verified: true,
     verifiedAt,
@@ -271,6 +295,7 @@ function verificationOf(context: VerificationContext, selection: PointSelection)
     mapping: { ...request.frameContext!.mapping },
     ...(point === undefined ? {} : { requestPoint: { ...point } }),
     actual: { ...verification.actual },
+    ...(frameInterval === undefined ? {} : { frameInterval, frameIndex: frameInterval.index }),
     format: 'jpeg',
     contentType: 'image/jpeg',
     width: verification.info.width,
