@@ -58,6 +58,7 @@ const layouts: Record<
     previousVersion: '0.4.0',
     requestVersionSchemas: [
       'SpeechSubmitRequest',
+      'SpeechLookupRequest',
       'SpeechAnalysisRequest',
       'SpeechSynthesisSubmitRequest',
       'SpeechRealtimeSubmitRequest',

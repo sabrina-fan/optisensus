@@ -345,9 +345,59 @@
       "post": {
         "operationId": "lookupSpeechTranscription",
         "summary": "按原发起人、原幂等键和原请求核对已受理的转写任务",
-        "description": "仅要求 speech.read，核对调用方、环境、租户、工作台命名空间和原发起人。与受理时相同的摘要不包含临时读取地址及其有效期。此查询只返回已保存的状态，不发起处理、续交或补扣。缺单和主体不匹配返回 404，同一发起人同键换参返回 409。",
+        "description": "仅要求 speech.read，核对调用方、环境、租户、工作台命名空间和原发起人。只需素材身份、原模型参数和原幂等键。兼容带完整临时授权的旧请求，地址与有效期不参与匹配。此查询只返回已保存的状态，不发起处理、续交或补扣。缺单和主体不匹配返回 404，同一发起人同键换参返回 409。",
         "requestBody": {
-          "$ref": "#/paths/~1v1~1speech~1transcriptions/post/requestBody"
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SpeechSubmitRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SpeechLookupRequest"
+                  }
+                ]
+              },
+              "examples": {
+                "lookup": {
+                  "value": {
+                    "contractVersion": "0.5.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-demo",
+                      "namespace": "ns_demo",
+                      "actorId": "user-1",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    },
+                    "idempotencyKey": "speech-submit-001",
+                    "source": {
+                      "readGrant": {
+                        "objectVersion": "src-demo",
+                        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                        "byteSize": 32078
+                      }
+                    },
+                    "normalization": {
+                      "sampleRate": 16000,
+                      "channels": 1
+                    },
+                    "model": {
+                      "purpose": "speech.transcribe",
+                      "profileKey": "transcription-default",
+                      "parameters": {
+                        "language_hints": [
+                          "zh"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
         "responses": {
           "200": {
@@ -5812,6 +5862,66 @@
           "code",
           "message",
           "retryable"
+        ]
+      },
+      "SpeechLookupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "enum": [
+              "0.5.0",
+              "0.4.0"
+            ]
+          },
+          "context": {
+            "$ref": "#/components/schemas/SpeechSubmitRequest/properties/context"
+          },
+          "idempotencyKey": {
+            "$ref": "#/components/schemas/SpeechSubmitRequest/properties/idempotencyKey"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "readGrant": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "objectVersion",
+                  "sha256",
+                  "byteSize"
+                ],
+                "properties": {
+                  "objectVersion": {
+                    "$ref": "#/components/schemas/ReadGrant/properties/objectVersion"
+                  },
+                  "sha256": {
+                    "$ref": "#/components/schemas/ReadGrant/properties/sha256"
+                  },
+                  "byteSize": {
+                    "$ref": "#/components/schemas/ReadGrant/properties/byteSize"
+                  }
+                }
+              }
+            },
+            "required": [
+              "readGrant"
+            ]
+          },
+          "normalization": {
+            "$ref": "#/components/schemas/SpeechSubmitRequest/properties/normalization"
+          },
+          "model": {
+            "$ref": "#/components/schemas/SpeechSubmitRequest/properties/model"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "idempotencyKey",
+          "source",
+          "model"
         ]
       }
     }
