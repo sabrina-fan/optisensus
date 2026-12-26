@@ -28,7 +28,7 @@ pnpm verify
 | `pnpm verify` | 同步 Python 环境后并行执行 doctor、check、Python 严格检查、Knip、public:check 和迁移机制自测。通过后并行执行接口兼容性检查、架构报告、测试和[迁移回放与 Chromium 验收](../migration/README.md)。每组等待全部任务结束，任一失败会阻断后续步骤。成功时只显示摘要与日志路径，失败保留尾部诊断；完整日志见 `.cache/verify/<ID>/run.log`。 |
 | `pnpm audit:all` | 并行联网审计 Node 与 Python 的生产及开发依赖。pip-audit 使用 uv 按锁文件创建的独立环境。发现漏洞或任一审计未完成都会失败。 |
 | `pnpm e2e` | 重新生成迁移报告并执行离线浏览器场景，包含回放和机制自测。 |
-| `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务、表访问隔离和 Redis 队列检查，不使用业务数据库。 |
+| `pnpm test:containers` | 本机隔离容器的 PostgreSQL 事务、表访问隔离和 Redis 测试控制键夹具检查，不使用业务数据库；Redis 仅作测试夹具，不参与生产队列。 |
 
 ### 社区规则与格式化
 
@@ -204,7 +204,7 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 
 ## 性能核对
 
-- `pnpm run doctor` 和 `pnpm doctor:local` 并行查询独立工具与 Chromium，按登记顺序汇总。任何探测失败都保留失败状态。容器验证在同一次 PostgreSQL 会话中执行两组事务，在同一个 Redis 容器命令内核对入队、出队。每次仍使用独立容器和临时数据。
+- `pnpm run doctor` 和 `pnpm doctor:local` 并行查询独立工具与 Chromium，按登记顺序汇总。任何探测失败都保留失败状态。容器验证在同一次 PostgreSQL 会话中执行两组事务，在同一个仅绑定回环地址的测试 Redis 容器内核对控制键夹具读写（生产投递使用 PostgreSQL Outbox/执行队列，不依赖 Redis）。每次仍使用独立容器和临时数据。
 - 架构报告并行执行依赖扫描、静态诊断与 Git 历史统计。定向回归复用当次工作区检查返回的图。只查看计划时按需单独解析。离线 Chromium 使用最多两个工作进程，各用例的页面、样片和输出互相隔离。
 - `pnpm perf` 评估 Node 入口。比较用户实际等待时间时另测 `pnpm run 脚本名`，记录样本数、范围、缓存和退出状态。变异测试区分缓存、未命中和强制重跑。审计耗时包含网络请求，不缓存安全结论。预览只用合成素材，修复和钩子安装在隔离仓库测量。严格迁移门槛单列未接入项。
 

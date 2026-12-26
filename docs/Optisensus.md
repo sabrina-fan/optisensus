@@ -88,7 +88,7 @@
 
 **AI 改片与代码执行边界**　原桌面版 CY·Studio 的部分可选路径使用本机 `codex app-server` 执行文件改写与 Shell 命令，其隔离强依赖 Windows 专属 `mxc` 沙箱，在 Linux 多租户 Web 环境中不可成立，也会破坏 MP-007 的隔离执行。Web 版全面废弃服务端 Codex Shell 与任意源码写权限：CY-001/003/005/007 统一收口为版本化声明式配方与受限结构化 Patch 工具调用；CY-012 自由创作仅允许模型输出纯函数 JSX/SVG 动画片段，强制先过 AST 白名单预检（对照原 `book-free-check.cjs`），再在无网无凭据一次性沙箱内打包与渲染。
 
-图书批量操作的原版说明按每批最多 30 条设计。验收时以这个规模做兼容性与临时盘压力测试。线上并发量由队列、工作空间配额、cgroups 内存余量与临时盘预留共同控制，不将原桌面机的并行数直接作为平台上限。
+图书批量操作的原版说明按每批最多 30 条设计。验收时以这个规模做兼容性与临时盘压力测试。线上并发量由队列、工作空间配额、容器内存余量与队列临时盘预留共同控制，不将原桌面机的并行数直接作为平台上限。
 
 ## 04　即梦自动生成工作台功能清单
 
@@ -234,7 +234,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 | 业务后端 | NestJS、Fastify、REST、OpenAPI | 模块化单体发布接口并生成 SDK。Next.js 路由只承担页面与必要 BFF 代理 |
 | 实时通信 | HTTPS、SSE | 提交与查单走业务 API，进度断线后按事件编号续接 |
 | 数据访问 | 云托管 PostgreSQL、Prisma | 各仓维护自己的状态；本地事务维护版本、权限、引用、发件箱与用量，辅以 SQL 约束迁移 |
-| 异步处理 | Redis、BullMQ | 负责投递与并发调度。任务真相在云托管 PostgreSQL，Redis 丢失后可从发件箱重建 |
+| 异步处理 | PostgreSQL Outbox、租约轮询 Worker、执行队列 | 任务真相与投递记录都在云托管 PostgreSQL。Worker 按租约认领、轮询执行并恢复超时任务，业务侧与中台各自维护自己的 Outbox、执行队列和 Worker，不跨仓消费队列。Redis 不参与生产投递，仅工具链测试夹具用它写入测试控制键 |
 | 媒体存储 | 腾讯云 COS | 全环境唯一持久化对象存储；COS 预签名直传/下载、STS 限定前缀、Range 读取与生命周期清理 |
 | 视频计算 | FFmpeg、FFprobe、Chromium、Hypit、Remotion、Popost | 统一由 Linux 处理。服务端通用操作归中台，渲染归业务沙箱。Popost 本期仅内部使用，Remotion 按第 12 章核对许可 |
 | 可选算法进程 | Python 3.12、uv、FastAPI、Pydantic | 独立锁定 Python 环境，通过异步 `/internal/runs` 契约与 OpenAPI 核对跨语言请求 |
@@ -260,26 +260,27 @@ Mastra 仅供需要 Agent 的流程使用。`PullTransport` 负责订阅事件�
 
 ## 09　仓库组织与模块职责
 
-以下为目标结构。中台维护公开契约和版本化 SDK，业务后端锁定 SDK 版本。两个仓库之间只依赖发布的契约，不依赖另一仓库的源目录。`references/` 只用于行为对照。
+以下为当前实际结构。中台维护公开契约和版本化 SDK，业务后端锁定 SDK 版本。两个仓库之间只依赖发布的契约，不依赖另一仓库的源目录。`references/` 只用于行为对照。
 
 ```text
 optisensus/
-├── apps/             web、api、业务 worker 与专属执行器入口
+├── apps/             web、api 及业务 Worker / 执行器入口
+├── contracts/        mp-003、mp-003-v2、mp-003-v3、mp-005、mp-006 公开契约与样例
 ├── devices/media/    既有独立预览工具，仅用于开发对照，不随产品交付
-├── modules/          infinite-canvas、cy-studio、jimeng
-├── platform/         身份权限、资产授权、业务任务、额度账本、中台客户端
-├── engines/          画布、工作流、时间线和模板编辑
-├── packages/         公共 UI、设计令牌、业务契约、存储驱动、数据库与工程配置
-├── templates/        分镜与声明式创作配方
-└── infrastructure/   业务环境、测试与发布
+├── infrastructure/   业务环境、数据库迁移与发布配置
+├── packages/         ui、storage-driver、extensions 等共享包
+├── tools/            dev、migration、contract-gen、formal、render-sandbox、frame-baseline
+├── docs/             架构、待办、ADR 与检查脚本
+└── references/       只读原版对照，不导入产品源码
 
-tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
-├── platform/api/            公共能力入口和调用方认证
+tc-agent-runtime/     平台工作区
+├── platform/api/            公共能力入口、调用方认证与模型/语音网关
 ├── platform/contracts/      OpenAPI、示例、错误语义与兼容性测试
+├── platform/database/       Prisma schema、迁移与仓储
 ├── platform/sdk/            服务端 TypeScript 客户端
-├── platform/capabilities/   媒体、语音、模型网关等，覆盖全部已确认共用操作
-├── platform/workers/        共用媒体操作及其他已获准的公共任务
-└── platform/services/       按需接入的共用算子与计算监管
+├── platform/workers/media/  共用媒体执行器与租约轮询 Worker
+├── platform/scripts/        部署、联调与测试控制键脚本
+└── platform/type-tests/     TS7 严格类型回归样例
 ```
 
 ### 三个工作台分别维护工程模型
@@ -292,7 +293,7 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 
 三者共用身份、文件服务、任务执行和用量记录。工程表、状态转换与审批条件由各工作台维护。跨台复用素材须重新检查目标权限，不能继承来源流程的审批或账号授权。
 
-下表按职责列出逻辑单元。每个工作台在自己的目录里维护 project 和 templates。identity、assets、tasks、models 与 usage 分别通过 MP-001、MP-002、MP-004、MP-005 和 MP-010 提供公共能力。
+下表按业务职责列出逻辑单元，实现落在 `apps/api` 与 `apps/web`，不按不存在的 `modules/`、`engines/`、`templates/` 目录拆分。每个工作台维护自己的项目和模板数据。identity、assets、tasks、models 与 usage 分别通过 MP-001、MP-002、MP-004、MP-005 和 MP-010 提供公共能力；用户预算、定价、预留、结算、释放和冲正由 Optisensus 业务账本维护，不属于 MP-010。
 
 | 模块 | 维护的数据与规则 | 对其他模块提供的能力 |
 |---|---|---|
@@ -300,14 +301,14 @@ tc-agent-runtime/     在原仓内新增独立工作区，以下为建议路径
 | project | 项目、归档、业务对象关联 | 建立项目、挂接资源、查询项目概览 |
 | canvas | 画布文档、节点、边、视口与编辑历史 | 生成固定版本的图快照，接收输出引用 |
 | workflow | 执行图、依赖、条件、运行实例 | 验证连线、编排步骤、计算受影响的下游 |
-| generation | 口播稿、分段、参考配置、生成请求 | 校准、提交、复核、重做。通过受控适配器调用 Seedance API |
+| generation | 口播稿、分段、参考配置、生成请求 | 校准、提交、复核、重做。经 MP-005 网关调用 Seedance API；适配器已合入中台主线，真实凭据、档案与授权仍待补 |
 | editing | 时间线、轨道、关键帧、批注、审批与结构化配方补丁 | 创建工程修订、预览、审核、发起渲染 |
 | book-video | 书籍、页面、配音对齐、图书创作策略 | 产出镜头计划与白名单动画片段，交给 editing 创建工程 |
 | video-remake | 参考片分析、逐镜映射、复刻配置 | 产出可编辑镜头计划，引用深度分析结果 |
 | depth-capture | 推理参数、深度结果、轨迹版本 | 为画布和复刻提供统一的深度分析能力 |
 | assets（业务侧） | 素材归属、工程引用、版本标识与可见范围 | 校验用户权限，调用 MP-002 登记持有关系、申请短时授权和查询对象状态 |
 | tasks | 执行状态、提供方归属、尝试次数、租约、进度与输出 | 写前落库、路由派发、取消、重试、恢复和订阅任务 |
-| models、usage | 模型能力、调用记录、凭据引用、额度账本 | 查询能力、估算、预留、结算和核对 |
+| models、usage | 模型能力、调用记录、凭据引用，以及业务侧预算账本 | 查询能力与调用记录；业务账本维护用户预算、定价、预留、结算、释放和冲正，MP-010 只记录执行实际消耗与供应商回执 |
 | templates | 模板元数据、参数格式和发布版本 | 发布、锁定、复制和废弃模板 |
 
 ### 跨工作台 UI 基础与页面归属
@@ -318,10 +319,10 @@ UI-001 只使用截至 BASE-004 已存在的真实页面和状态建立基础壳
 
 ### 单个模块如何组织
 
-以 `modules/infinite-canvas/video-remake` 为例。`web` 维护复刻页面和交互，`contracts` 定义命令、结果和事件，`api/domain` 定义镜头匹配与版本规则，`api/application` 编排复刻用例，`api/infrastructure` 对接数据库和中台契约，`api/presentation` 处理 HTTP，`workers` 提供业务编排处理器，`tests` 保存样例和回归测试。
+以 `apps/api/src/remake-plan` 为例。`apps/web` 维护复刻页面和交互，`contracts/` 定义对外能力契约，`apps/api/src` 按职责拆分领域规则、用例编排、数据库与中台接入、HTTP 控制器和 Worker 处理器，测试与样例随功能模块存放。
 
-- **公开入口**　通过 package exports 暴露 `./web`、`./contracts`、`./api` 等明确入口。浏览器包不能引入服务端凭据、ORM 或文件系统。
-- **依赖方向**　应用装配模块，模块调用引擎、中台契约和基础包。基础包、引擎与 `platform/*` 不能反向依赖任何业务模块。领域层不引入 React、NestJS、Prisma 或队列客户端。
+- **公开入口**　`packages/*` 通过 package exports 暴露明确入口。浏览器包不能引入服务端凭据、ORM 或文件系统；服务端内部通过 NestJS 依赖注入装配。
+- **依赖方向**　应用装配业务模块，业务模块依赖 `packages/*`、`contracts/*` 和中台客户端。公共包不得反向导入 `apps/` 内部实现；模型 SDK 只允许在统一网关内使用；源码不得导入 `references/` 或另一仓 `tc-agent-runtime` 源码。领域层不引入 React、NestJS、Prisma 或队列客户端。
 - **跨模块调用**　立即需要答案时调用公开查询或命令。响应完成后可异步处理的动作通过带版本的事件发布。事件消费方按事件 ID 去重。
 - **数据所有权**　每张表只有一个写入模块。业务模块通过 MP-002 契约申请 COS Grant 与登记 `asset_ref_holds`，绝不读写中台内部表或接触 COS 主密钥；中台绝不读取任何业务表。
 - **拆分标准**　只有当独立扩容、发布或故障隔离能解决实际问题时，才把模块拆成网络服务。单仓内的纯函数不需要包装为 HTTP 接口。
@@ -439,15 +440,15 @@ interface NodeDefinition<I, O> {
 
 **管理员操作**　Optisensus「系统设置 → 模型配置」按租户、调用方和用途展示已发布模型目录。只有独立平台管理员可以新增、修改、发布、回滚和轮换共享模型与凭据别名。工作空间所有者和管理员只能查看已授权模型，并维护本工作台的选择和允许参数，不能写共享目录。页面只展示凭据别名与配置状态，普通成员在工作台选择获准模型、调整允许参数。已有接口兼容的新模型可直接在页面发布，无须改代码或重新部署。
 
-**调用路径**　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验用户权限、素材归属和预算。MP-005 在 `model_credentials` 与 `model_profiles` 保存共享目录及版本，工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流、调用记录和 MP-010 计量。MP-006 通过网关调用实时转写、文件转写和语音合成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。
+**调用路径**　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验用户权限、素材归属和预算。MP-005 在 `model_credentials` 与 `model_profiles` 保存共享目录及版本，工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流和调用记录。MP-010 统一记录模型调用、共用媒体与语音执行的实际消耗、费用、未知量和供应商回执，模型、文件转写、实时转写、语音分析与 TTS 视图透出同一 `usageId`；语音模块不重复建账，MP-010 也不预留、扣减或冲正用户预算。MP-006 通过网关调用文件转写、语音分析和语音合成，实时转写提供 WebSocket 契约；OCR 经模型网关的百炼模型调用完成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。
 
-**目录与隔离（MP-005-C）**　模型凭据、模型档案及配置版本按 `(clientId, environment, tenantId)` 共享。`model_invocations`、幂等键、输入输出、媒体、资产和用量继续按 `(clientId, environment, tenantId, ownerNamespace)` 隔离。平台管理身份使用独立 `clientId`、Ed25519 密钥和 `model.admin` scope，Optisensus 业务身份只允许 `model.read`、`model.execute`，中台验证器用 scope 白名单拒绝越权。限流窗口按共享档案计数以保护供应商渠道额度，工作空间和项目预算仍由 MP-010 预留、结算和冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。
+**目录与隔离（MP-005-C）**　模型凭据、模型档案及配置版本按 `(clientId, environment, tenantId)` 共享。`model_invocations`、幂等键、输入输出、媒体、资产和用量继续按 `(clientId, environment, tenantId, ownerNamespace)` 隔离。平台管理身份使用独立 `clientId`、Ed25519 密钥和 `model.admin` scope，Optisensus 业务身份只允许 `model.read`、`model.execute`，中台验证器用 scope 白名单拒绝越权。限流窗口按共享档案计数以保护供应商渠道额度。工作空间和项目预算、定价、预留、结算、释放及冲正由 Optisensus 业务账本维护，MP-010 不参与用户预算预留、扣减或冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。
 
 **发布与恢复**　保存前检查配置，发布时记录操作者、变更内容和版本。新任务使用当前发布版本。任务受理时固定配置版本、实际模型、参数和供应商账号引用，查单、取消与恢复沿用原记录。回滚只影响新任务。配置缺失、停用或授权失效时阻止新调用并提示原因，禁止自动切换模型或重复扣费。新协议需先开发适配器。
 
 ### 如何增加一个供应商或算法
 
-1. 在 `plugins/providers` 或 `plugins/nodes` 下声明唯一名称、版本、功能编号、输入与输出规范、权限和资源等级。
+1. 在 `apps/api/src`（业务适配）或 `platform/api/src/models`（中台模型提供方）声明唯一名称、版本、功能编号、输入与输出规范、权限和资源等级。
 2. 通过统一供应商接口实现能力查询、估算、提交、查询、取消和结果映射。不支持的操作明确返回“不支持”。
 3. 为网络超时、重复回调、签名 Grant 过期、版本不兼容和缺少命名空间权限编写契约测试。保留可离线工作的模拟实现。
 4. 先在指定工作空间通过路由策略表启用。监控成功率、费用与耗时，异常时由管理员回滚已发布配置。已开始的运行继续固定原版本与原提供方。
@@ -518,7 +519,7 @@ Linux 按队列并发、内存与临时盘余量控制负载，从单重任务�
 
 **软件准备**　按 [Hypit 开发指南](https://hypit.ai/guide/develop/)和[构建流程](https://github.com/hypit-ai/hypit/blob/main/docs/quickstart/run.md)从获准上游独立构建并锁定版本。参考包 `@hypit/hypit 0.3.8` 要求 Node.js ≥ 22.15.0，含工作区依赖。禁止直接复制桌面快照。预装 [Linux 版 FFmpeg 与 FFprobe](https://ffmpeg.org/download.html)、所需编解码器、[无头 Chromium](https://developer.chrome.com/docs/chromium/headless)、[系统依赖](https://pptr.dev/troubleshooting)和中文字体。
 
-**执行流程**　[SVML](https://hypit.ai/overview/) 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入，保留 Chromium 自身沙箱，超时清理。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。
+**执行流程**　[SVML](https://hypit.ai/overview/) 描述视频内容，实际耗时取决于计划调用的工具。联网下载和云模型调用由有权限的独立 Worker 完成，核对预算并固化输入。纯渲染阶段使用非 root、无网、无凭据的沙箱，只读本次输入；Docker 驱动下 Chromium 使用 `--no-sandbox`，由容器作为隔离边界，并保留 CDP 外链拦截。容器 `/tmp` 为 64MiB、输入输出经宿主 bind mount 挂载，宿主目录权限会在启动前调整，详见下表。超时后由父进程终止进程树并清理容器。禁止传入用户浏览器资料或模型密钥。基础媒体处理可先用 CPU，无需为此部署 AI 模型。
 
 **同机验证**　可与中台在同一 Linux 主机分进程部署，重任务共用整机配额。现有中台主机容量尚未验证。按[渲染测试指南](https://hypit.ai/guide/testing/)用短片、长片和 4K 样片与原版对照，记录帧数、时间戳、字幕、音画同步及取消恢复结果。按第 17 章测吞吐、CPU、峰值内存、临时盘、排队时间与 API P95。短任务和 API 达到约定目标后再提高并发，资源不足时将重任务迁至独立节点。
 
@@ -559,9 +560,9 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 | 本地路径、打开目录、拖入文件夹 | 资源选择器、COS 分片直传、限时下载和工程导出 | 大文件断点续传、重名、格式魔数校验、浏览器目录权限 |
 | 个人浏览器状态 | 只使用平台会话和获准的 API 授权 | 禁止导入个人 Cookie，撤权后阻断新请求 |
 | 本机模型与 GPU | 授权云推理、异步查单、业务侧轨迹计算 | 数据授权、帧数、连续性、取消和费用对账 |
-| Windows 语音包、繁简转换、系统 API 与字体 | 固定 Linux 镜像、可授权字体、统一 TTS 适配器、内置 OpenCC、POSIX + cgroups | 必查项：① 即梦 `speech_review.py`/`transcription.py` 依赖 Windows `LCMapStringEx` 转繁简（Linux 静默失效）改 OpenCC；② Popost `voice.ps1` PowerShell TTS 改 MP-005/006 TTS；③ CY `book_footage.py` 文件属性、`book_batch.py` `GlobalMemoryStatusEx` 改 cgroups 内存检测、`book_free.py` 去除无条件 `CREATE_NO_WINDOW` |
+| Windows 语音包、繁简转换、系统 API 与字体 | 固定 Linux 镜像、可授权字体、统一 TTS 适配器、内置 OpenCC、POSIX 与容器资源限制 | 必查项：① 即梦 `speech_review.py`/`transcription.py` 依赖 Windows `LCMapStringEx` 转繁简（Linux 静默失效）改 OpenCC；② Popost `voice.ps1` PowerShell TTS 改 MP-005/006 TTS；③ CY `book_footage.py` 文件属性、`book_batch.py` `GlobalMemoryStatusEx` 改容器内存限制、`book_free.py` 去除无条件 `CREATE_NO_WINDOW` |
 | 本地密钥、DPAPI、Cookie 与供应商配置 | 服务端模型凭据归 KMS，禁止向浏览器暴露供应商密钥 | 权限隔离、轮换、撤销和敏感日志脱敏 |
-| 本地执行代码、Codex Shell 与工程模板 | 全面废弃服务端 Codex `shell_tool` 与任意源码写权限（原 CY `mxc` 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；控制壳 `render-worker` 拉起一次性 `render-sandbox` 执行打包与渲染 | 沙箱强约束：`--network=none`（禁止外联与访问内网 Redis/DB/API，仅允许任务内回环按需服务本地静态资源）、清空一切平台凭据环境变量、只读 rootfs、仅挂载本作业输入只读/输出可写目录、保留 CDP 外链拦截、cgroups 限 CPU/内存/PID 与硬超时、异常退出必清理 |
+| 本地执行代码、Codex Shell 与工程模板 | 全面废弃服务端 Codex `shell_tool` 与任意源码写权限（原 CY `mxc` 沙箱仅 Windows 有效）。统一收口为声明式配方补丁 + CY-012 白名单 AST 纯片段；控制壳 `render-worker` 拉起一次性 `render-sandbox` 执行打包与渲染 | 当前沙箱为 Docker（`apps/api/src/render/sandbox-docker.ts`、`sandbox-config.ts`）：`--network=none`、`--read-only`、`--cap-drop=ALL`、`--security-opt no-new-privileges`、`--user 65534:65534`、`--pids-limit 256`、`--memory 1024m --memory-swap 1024m`、`--cpus 1`，环境变量仅保留 PATH/LANG/LC_ALL/TMPDIR/HOME/XDG_*/NODE_ENV 白名单，清空平台凭据；`/tmp` 为 `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m`（64MiB）；输入/输出经宿主 bind mount 挂到 `/work/...`（只读或读写），宿主目录须预先存在，启动前会调整宿主目录权限（只读目录 0755、可写目录 0777、补文件 world-read）；120 秒墙钟超时由父进程终止进程树，未使用 `--ulimit`；`tempDiskBytes`（1GiB）当前仅参与队列资源预留，不硬限制容器磁盘。保留 CDP 外链拦截，异常退出清理容器 |
 
 ### 账号、隐私与授权
 
@@ -569,10 +570,10 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 - 人脸、音色、录音和用户上传的书籍分级管理。明确用途、保留期、删除方式，以及哪些内容会传给外部模型。桌面版的“文件留在本机”承诺不能直接沿用到云端。
 - 首次迁移不导入个人登录态、Cookie、私钥或保存的密钥。服务端按项目重新授权。
 - **许可证与合规边界（洁净室定稿）**：
-  - 公开版无限画布（AGPL-3.0）及三项目 `references/` 源码仅作为需求与行为对照基线，新平台 `apps/`、`modules/`、`platform/`、`engines/` 全部洁净室自研，确保三个工作台及中台均不导入原项目实现。
+  - 公开版无限画布（AGPL-3.0）及三项目 `references/` 源码仅作为需求与行为对照基线，新平台 `apps/`、`contracts/`、`packages/`、`tools/` 与 `infrastructure/` 全部洁净室自研，确保三个工作台及中台均不导入原项目实现。
   - IC-013 按随包 `references/InfiniteCanvas/portable/runtime/hypit/LICENSE` 第 1 条和[上游许可](https://github.com/hypit-ai/hypit/blob/main/LICENSE)核验。单一组织内部员工使用可自建渲染后端，包括为客户制作成片。保留适用的名称、标识和版权信息。上线前复核锁定版本及依赖。若向外部客户开放托管功能、外部多租户或商业分发，先取得相应商业许可或书面授权。授权不足时保留功能，评估洁净室等价实现，差异逐项确认。
   - 本期 Popost 仅作内部使用。按照随包 `references/InfiniteCanvas/portable/vendor/popost/LICENSE` 第 2a 条，面向外部提供托管服务前需另核书面商业许可。IC-014/IC-015 对外交付按自研替代方案设计。
-  - 采用 Remotion Player、本地或服务端自动化渲染前，按组织规模、部署方式和产品用途核对[官方许可说明](https://www.remotion.dev/pricing)和[适用条款](https://www.remotion.dev/docs/terms)，记录适用版本、授权范围和成本。确认前不将该引擎列为已获商用授权。
+  - 采用 Remotion Player、本地或服务端自动化渲染前，按组织规模、部署方式和产品用途核对[官方许可说明](https://www.remotion.dev/pricing)和[适用条款](https://www.remotion.dev/docs/terms)，记录适用版本、授权范围和成本。当前代码 `apps/api/src/render/license.ts` 仅将 `ffmpeg` 与 `chromium-static` 登记为许可放行且运行时已实现；`remotion` 为 `approved=false`，调用返回 `RENDER_LICENSE_BLOCKED`（证据 `ENG-RIGHTS#04`），遥测义务为 `unresolved`，运行时尚未实现。确认前不将 Remotion 列为已获商用授权，也不在沙箱执行。
   - CY 原版 `app/project-render.cjs` 直接加载并改写渲染器内部模块。新实现只用公开接口，隔离由执行环境保障。用一个已授权模板在目标 Linux 沙箱验证中文字体、预览与导出一致性、断网渲染及超时清理。
   - 即梦成片基于官方无水印授权/API，未获授权默认禁用原版 `delogo` 擦除逻辑。字体、配乐、音效、模型权重上线前逐项留存商用授权记录。
 
@@ -582,17 +583,17 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 开发和验收统一使用合成测试环境，不要求用户提供真实账号、生产数据库或生产 COS 凭据。首批测试身份固定为三类单工作台账号，以及一个拥有多工作台权限的账号。建议标识为 `test-ic-owner`、`test-cy-owner`、`test-jm-owner` 和 `test-multi-owner`。身份只用于测试鉴权和命名空间隔离，密码与令牌由本地测试配置临时生成，不写入仓库、日志或截图。
 
-本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、Redis 实例和 COS 模拟器。当前阶段只使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。本轮没有真实腾讯云 COS 可供测试，开发、自动化测试和服务器联调都只使用本地 COS 文件系统模拟器；真实腾讯云 COS 联调保留为后续获得独立测试桶与凭据后的环境项，未验证前不得宣称已完成真实 COS 联调。业务代码始终只依赖 COS 适配器。
+本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、本地 COS 模拟器和测试控制键夹具。生产投递不依赖 Redis：Optisensus 使用 PostgreSQL `outbox` 加租约轮询 Worker，中台使用执行队列和租约轮询。测试工具链的部分容器检查会启动仅绑定回环地址的测试 Redis，并写入 `control:keep:<runId>` 等控制键（`tools/dev/integration/controls.mts`、`compose.mts`、`tools/dev/containers.mts`），它不属于生产队列，也不保存任务真相。当前阶段只使用测试适配器将对象写入本机临时目录，按 `runId/tenantId/ownerNamespace` 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。本轮没有真实腾讯云 COS 可供测试，开发、自动化测试和服务器联调都只使用本地 COS 文件系统模拟器；真实腾讯云 COS 联调保留为后续获得独立测试桶与凭据后的环境项，未验证前不得宣称已完成真实 COS 联调。业务代码始终只依赖 COS 适配器。
 
-中台服务器联调使用独立的测试数据库 schema、测试 Redis 前缀和本地 COS 模拟存储目录。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、队列键、临时文件和模拟 COS 对象。删除失败的对象必须列入清单并核对，不能把清理失败标记为通过。
+中台服务器联调使用独立的测试数据库 schema、带 `testRunId` 的控制键/测试前缀和本地 COS 模拟存储目录。测试数据统一带 `testRunId`，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 `testRunId` 删除业务记录、执行/队列记录、测试控制键、临时文件和模拟 COS 对象。删除失败的对象必须列入清单并核对，不能把清理失败标记为通过。
 
-两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和本地 COS 模拟器的短时链接。切换到中台服务器时只替换中台地址和测试凭据，对象存储仍使用中台服务器上的独立本地模拟目录，数据库、队列和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。
+两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和本地 COS 模拟器的短时链接。切换到中台服务器时只替换中台地址和测试凭据，对象存储仍使用中台服务器上的独立本地模拟目录，数据库、执行队列和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。
 
-真实联调与线上环境均使用**云托管 PostgreSQL** 与 **腾讯云 COS**（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，Redis 与内部算法/渲染接口放在 Docker 内部网络；`render-sandbox` 完全断网运行。
+真实联调与线上环境均使用**云托管 PostgreSQL** 与 **腾讯云 COS**（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，数据库、内部 Worker 与内部算法/渲染接口放在 Docker 内部网络；`render-sandbox` 完全断网运行。
 
 按 `traceId → runId → jobId → attemptId` 串联日志。看板关注队列等待时长、渲染耗时、供应商并发与配额、CAS 缓存命中率、临时盘水位、外部调用成功率、待核对订单、每分钟成片成本和用户取消率。限流与告警阈值由基准测试和真实负载确定。
 
-依赖云托管 PostgreSQL 自动备份/PITR 与腾讯云 COS 版本管理及生命周期规则，定期演练干净环境恢复。Redis 故障后从 PostgreSQL `outbox` 和未终结任务重建投递。计算节点或单机宿主机故障后，重拉 Compose 连回云托管 PostgreSQL 与 COS 即可恢复全部资产与在途作业；Python/渲染执行器崩溃先确认租约失效与进程组清理，再从检查点重新派发。
+依赖云托管 PostgreSQL 自动备份/PITR 与腾讯云 COS 版本管理及生命周期规则，定期演练干净环境恢复。Worker 按租约轮询 PostgreSQL `outbox` 与执行队列恢复未终结任务，不存在需要从 Redis 重建的队列。计算节点或单机宿主机故障后，重拉 Compose 连回云托管 PostgreSQL 与 COS 即可恢复全部资产与在途作业；Python/渲染执行器崩溃先确认租约失效与进程组清理，再从检查点重新派发。
 
 ## 13　迁移计划与验收
 
@@ -772,7 +773,7 @@ TS7 单独启用 `noUncheckedIndexedAccess` 报 901 条，单独启用 `exactOpt
 
 ### 工具职责与严格模式
 
-TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt 统一格式。dependency-cruiser 检查依赖方向、循环引用以及 `platform/*` 不得反向导入 `modules/*`、源码不得导入 `references/*` 的硬约束，Knip 检测无用导出与依赖。
+TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt 统一格式。dependency-cruiser 检查依赖方向、循环引用、禁止业务代码导入 `tc-agent-runtime` 源码或 `references/*`、模型 SDK 只能出现在统一网关、浏览器与服务端隔离，以及公共包不得反向导入业务应用等硬约束，Knip 检测无用导出与依赖。
 
 下列为两仓共同的检查选项。不得以关闭检查、批量添加非空断言或忽略诊断的方式通过验收。
 
@@ -861,15 +862,15 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 |---|---|---|---|---|
 | MP-001 | 身份权限 · identity | 校验服务身份、授权范围与不透明 `namespace` | 用户、成员、角色、工作台开通权限与资源归属 | 必验 |
 | MP-002 | 文件存储 · storage | 腾讯云 COS 直传、版本管理、`asset_ref_holds` 引用登记、短时 `ReadGrant`/`WriteGrant` 签发 | 素材分类、展示、用途和业务删除规则 | 必验 |
-| MP-003 | 媒体处理 · media | 探测、抽帧（时间点/尾帧）、音频提取、裁切、转码与拼接 | 预览时间映射、时间点、镜头选择和合成策略 | 两端必验 |
+| MP-003 | 媒体处理 · media | 探测、时间点/尾帧抽帧、音频提取、裁切、转码与拼接；v3 通用单步原语不按产品名分支 | 输出格式、尺寸、质量、选帧与镜头选择策略，镜头编排和成片合成规则 | 两端必验 |
 | MP-004 | 任务调度 · tasks | 写前落库、幂等、租约、进度、取消、异步查单与执行记录 | 业务阶段、审批与恢复条件 | 必验 |
-| MP-005 | AI 模型 · ai-gateway | 能力查询、供应商适配、KMS 凭据、限流与调用记录 | 提示词、模型选择、参考输入及用户确认 | 验收全部业务所需模型 |
-| MP-006 | 语音处理 · speech | 音频标准化、转写、时间戳、OpenCC 繁简统一、静音、语速测量与统一 TTS | 字幕校订、书页对齐、口播通过标准 | 验收全部所需语音操作 |
-| MP-007 | 视频渲染 · rendering | 仅提供通用文件授权和媒体操作 | Linux 执行渲染，CY 自管受控模板和无网无凭据沙箱，画布独立维护 Hypit 适配与复刻引擎 | 业务仓，完整渲染与复刻 |
+| MP-005 | AI 模型 · ai-gateway | 能力查询、共享模型目录、供应商适配、KMS 凭据、限流与调用记录 | 提示词、模型选择、参考输入及用户确认 | 验收全部业务所需模型 |
+| MP-006 | 语音处理 · speech | 音频标准化、文件/实时转写、语音分析、静音、语速测量与统一 TTS | 字幕校订、书页对齐、口播通过标准 | 验收全部所需语音操作 |
+| MP-007 | 视频渲染 · rendering | 仅提供通用文件授权和媒体操作 | Linux 执行渲染，CY 自管受控模板和无网无凭据 Docker 沙箱，画布独立维护 Hypit 适配与复刻引擎 | 业务仓，完整渲染与复刻 |
 | MP-008 | 视觉算法 · vision | 不提供专属算法服务 | 无限画布负责深度推理、轨迹提取、算力保护与复刻规则 | 业务仓，必须验收 |
-| MP-009 | 计算资源 · compute | 共享任务的并发、限流、超时、内存与临时盘上限 | 专属执行器沿用相同限制规范，按需增加 GPU 显存保护 | 调度与容量必验 |
-| MP-010 | 用量计量 · usage | 按请求记录共用任务实际消耗与供应商回执 | 记录专属任务消耗，保留用户预算、定价和结算规则 | 完整记录，付费前核对 |
-| MP-011 | 即梦分段编排 · generation | 复用 MP-005 模型接口及 MP-010 计量 | 维护分段依赖、模式、授权参考、预算确认、查单和单段重做 | 业务仓，替代原浏览器自动化职责 |
+| MP-009 | 计算资源 · compute | 共享任务的并发、限流、超时、内存与队列临时盘预留 | 专属执行器沿用相同限制规范，按需增加 GPU 显存保护 | 调度与容量必验 |
+| MP-010 | 用量计量 · usage | 按请求记录共用任务实际消耗、费用、未知量与供应商回执；不预留、扣减或冲正用户预算 | 记录专属任务消耗，维护用户预算、定价、预留、结算、释放与冲正 | 完整记录，付费前核对 |
+| MP-011 | 即梦分段编排 · generation | 复用 MP-005 模型接口及 MP-010 执行计量 | 维护分段依赖、模式、授权参考、预算确认、查单和单段重做 | 业务仓，替代原浏览器自动化职责 |
 | MP-012 | 日志与监控 · observability | 记录公共调用、执行指标与错误 | 记录业务事件、审计与错误，按追踪编号关联 | 记录与指标接口 |
 
 ### 日志、用量和 Agent 评测
@@ -907,7 +908,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 1. 浏览器调用所属工作台 API。业务层检查资源归属、命名空间权限、用户意图和状态，再通过业务后端的中台客户端发起操作。文件直传和下载只使用 COS 短时签名凭证。
 2. 业务内部使用 NestJS 依赖注入。跨仓由业务 Worker 调用版本化 API。耗时或付费操作先在业务库登记任务和 Outbox，执行方独立持久化执行记录。Python 控制接口仅供所属执行器内部使用。
-3. `modules/*` 只能依赖中台契约。`platform/*` 不能导入工作台内部实现，不能按产品名称写死分支，仅识别不透明 `namespace`。共用纯算法放 `engines/*`，COS 驱动、本地只读 CAS 缓存和队列驱动放 `packages/*`。
+3. `apps/*` 只能依赖 `packages/*`、`contracts/*` 和本仓内部实现；公共包不得反向导入业务应用，不能按产品名称写死分支，仅识别不透明 `namespace`。共享 UI、存储驱动与扩展放 `packages/*`；中台能力只通过 `contracts/*` 与版本化 SDK 调用，不导入另一仓源码。
 4. 业务与中台共用云托管 PostgreSQL 实例时，每张表只有一个写入模块，严禁跨模块直读/直写内部表。任务事件只传 ID、版本、命名空间和必要参数，不传本地路径或密钥。
 5. 抽取前固定输入样例与预期结果。先验证参数、返回值、故障语义、权限与费用，再决定复用级别。若需要大量按来源分支处理，缩小接口范围。
 
@@ -921,7 +922,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 
 `TC_PLATFORM_SERVER_IP` 仅用于识别主机。2026-12-25 负责人确认，**本次 Optisensus 不使用 Tailscale**，复用 BoomAI 调用 `tc-agent-runtime` 的同一 HTTPS 域名 `https://airesp.tongchongpet.cn`、443 端口、TLS 证书和宿主 Nginx。BoomAI 的 `ASSISTANT_TC_BASE_URL` 为 `https://airesp.tongchongpet.cn`，实际路径是 `/api/agents/commerce-seller/stream` 与 `/api/agents/followup-suggester/generate`，继续转发到既有服务。独立 `platform-api` 使用不冲突的 `/platform-api/` 前缀，由 Nginx 去掉该前缀后转发到中台主机的非回环监听地址 `http://172.17.32.15:4000`，`PLATFORM_API_HOST` 已设为该内网地址而未使用 `127.0.0.1`。不新增子域名或证书，不修改 BoomAI 原有路由、SCRM 配置和服务，不为 Optisensus 单独增加来源 IP 白名单。公开联调基地址为 `https://airesp.tongchongpet.cn/platform-api`；本机 `.env` 的 `TC_PLATFORM_BASE_URL` 待真实测试身份联调时切换，对象存储仍使用本地 COS 模拟器。完整决策、两台服务器内网 IP 用途和后续复核条件见 [ADR 0005](adr/0005-platform-network.md)。
 
-HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、Redis、内部 Worker 和 SCRM 服务不对公网提供入口。`platform-api` 已实现可信 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix` 解析并启用 `PLATFORM_API_TRUST_PROXY=true`，对非法、歧义或路径穿越头返回拒绝；上传、下载、续签和语音地址统一生成带 `/platform-api` 前缀的外部地址，实时语音 WebSocket 生成 `wss://` 地址。Nginx 已透传 Upgrade、关闭请求缓冲并设置平台路由读写超时 3600 秒。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
+HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDSA 服务 JWT，并在中台校验 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope` 和有效期。Nginx 只开放 `/platform-api/` 下的健康检查、版本与版本化 API，数据库、内部 Worker 和 SCRM 服务不对公网提供入口。`platform-api` 已实现可信 `X-Forwarded-Proto`、`X-Forwarded-Host`、`X-Forwarded-Prefix` 解析并启用 `PLATFORM_API_TRUST_PROXY=true`，对非法、歧义或路径穿越头返回拒绝；上传、下载、续签和语音地址统一生成带 `/platform-api` 前缀的外部地址，实时语音 WebSocket 生成 `wss://` 地址。Nginx 已透传 Upgrade、关闭请求缓冲并设置平台路由读写超时 3600 秒。BoomAI Mac mini 采集 Worker 当前另用个人 Tailscale 账号访问测试机，不属于本次 Optisensus 范围，暂不调整。
 
 | 工作方式 | Optisensus | 公共能力服务 | 用途 |
 |---|---|---|---|
@@ -943,7 +944,7 @@ HTTPS 入口可达不能替代应用鉴权。业务后端继续使用短时 EdDS
 |---|---|
 | 1　域名与证书 | 复用 `airesp.tongchongpet.cn` 的现有 DNS、443 端口和有效 TLS 证书。BoomAI 的 `/api/agents/...` 与其他既有路由保持不变，不新增子域名或证书 |
 | 2　路径前缀与 Nginx | 已在既有 443 站点增加独立的 `/platform-api/` 路由，去掉前缀后代理到 `http://172.17.32.15:4000`，不占用 `/api/` 等既有路径。保留 `Host` 与 `X-Forwarded-*`，为实时 ASR 配置 WebSocket Upgrade，为 SSE 或流式接口关闭代理缓冲。只开放中台 API 路径 |
-| 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为 `tc-agent-runtime` 服务器内网 IP，不使用 `127.0.0.1`。4000 端口仅允许公司内网访问。数据库、Redis、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
+| 3　非回环监听与网络 | 将 `PLATFORM_API_HOST` 设置为 `tc-agent-runtime` 服务器内网 IP，不使用 `127.0.0.1`。4000 端口仅允许公司内网访问。数据库、内部 Worker、管理入口和 SCRM 服务不对外开放。沿用服务 JWT，不增加 Optisensus 单机 IP 白名单 |
 | 4　请求与执行超时 | 不设置过短超时。当前 `PLATFORM_EXECUTION_TIMEOUT_MS` 为 600000 毫秒。Nginx `proxy_connect_timeout` 为 10 秒，平台路由 `proxy_read_timeout` 与 `proxy_send_timeout` 均为 3600 秒并保留心跳。单次同步任务需要超过 10 分钟时先评估并提高中台代码上限，长媒体任务保持异步查单 |
 | 5　鉴权与验证 | 中台侧已从公网入口验证 `https://airesp.tongchongpet.cn/platform-api/health`、`/version`、带 `X-Trace-Id` 的 `/ready` 返回 200，无凭据受保护接口返回 401，WebSocket Upgrade 已透传，BoomAI 原有接口和 SCRM 未受影响。远端 `/platform-api/` 下已用真实 EdDSA 服务 JWT 通过 29/29 本地 COS 模拟存储核对，覆盖上传分片、续签、Range、版本、跨命名空间 403、持有保护与清理，并完成 SSE、两仓业务切换和模型目录读取。公网 4000 探测未在服务器抓到包，监听仅在 `172.17.32.15:4000`。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对，尚未实际等待满 10 分钟。取帧 11 跨机联调记录仍待补，本轮不接真实 COS |
 | 6　临时通道 | 正式入口尚未就绪时，可临时使用已授权的 SSH 隧道访问中台内网监听地址。该方式只用于排错，不作为 ENG-ENV、跨机取帧或正式验收入口 |
@@ -978,11 +979,11 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 | 关注点 | 初期做法 | 上线前验证 |
 |---|---|---|
-| 资源隔离 | 为 API、Redis 与系统预留固定 CPU/内存；长渲染从单并发开始；按 cgroups 限制 `render-sandbox` 与 Python 进程组 CPU、内存、PID 与超时；云推理按供应商限制并发 | 同时上传（直传 COS）、预览、30 条图书批渲染、深度捕捉和查进度，记录 API P95 延迟、排队时间、内存峰值、显存、CAS 命中率与临时盘余量 |
+| 资源隔离 | 为 API、数据库与系统预留固定 CPU/内存；长渲染从单并发开始；Docker 沙箱按 `--cpus 1`、`--memory 1024m`、`--pids-limit 256` 限制并设 120 秒父进程超时；`/tmp` 为 64MiB tmpfs；`tempDiskBytes` 当前仅用于队列资源预留，不是容器磁盘硬限制；云推理按供应商限制并发 | 同时上传（直传 COS）、预览、30 条图书批渲染、深度捕捉和查进度，记录 API P95 延迟、排队时间、容器内存与宿主资源占用（macOS 无 cgroups RSS 采样）、显存、CAS 命中率与临时盘余量 |
 | 云服务与 Linux 兼容性 | 核对云推理接口、数据授权、中文字体、OpenCC、TTS 适配器与 FFmpeg 编解码器 | 核对帧数、时长、抽帧、口播繁简复核与耗时，必需输出不达标则阻塞发布 |
-| 持久化与非持久盘 | 业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前预留盘配额 | 在隔离副本中丢弃临时卷并重建，验证历史工程与素材仍可正常打开。模拟临时盘满时新大任务排队 |
-| 网络与沙箱隔离 | 仅经 Nginx 暴露 Web 与 API；Redis 与 Python 内部接口置于内部网络；`render-sandbox` 强制 `--network=none` 与零平台环境变量；平台登录会话按用户隔离 | 验证跨租户、同空间跨工作台（403）、恶意 TSX 读环境变量/访内网/读其他作业目录全部被拦截 |
-| 故障恢复 | 依赖云库 PITR 与 COS 版本保护；Redis 故障由 `outbox` 重建；Python 监管进程在心跳超时后自动强杀孤儿进程组 | 在隔离演练环境模拟整机失效并在替代主机重拉 Compose 连回云库与 COS，核对资产引用、审批、费用与在途作业恢复；演练 Worker 断连后无残留资源占用、无重复扣费 |
+| 持久化与非持久盘 | 业务数据全落云托管 PostgreSQL，媒体全落腾讯云 COS；Linux 执行节点磁盘仅作只读 CAS 缓存（硬链接映入作业目录）与临时目录，作业前按 `tempDiskBytes` 预留队列资源配额（当前不硬限制容器磁盘） | 在隔离副本中丢弃临时卷并重建，验证历史工程与素材仍可正常打开。模拟临时盘满时新大任务排队 |
+| 网络与沙箱隔离 | 仅经 Nginx 暴露 Web 与 API；数据库与内部 Worker 置于内部网络；`render-sandbox` 强制 `--network=none`、只读 rootfs、`--cap-drop=ALL`、`no-new-privileges` 与零平台环境变量；平台登录会话按用户隔离 | 验证跨租户、同空间跨工作台（403）、恶意 TSX 读环境变量/访内网/读其他作业目录全部被拦截 |
+| 故障恢复 | 依赖云库 PITR 与 COS 版本保护；Worker 按租约轮询 PostgreSQL `outbox` 与执行队列重建投递；Python 监管进程在心跳超时后自动强杀孤儿进程组 | 在隔离演练环境模拟整机失效并在替代主机重拉 Compose 连回云库与 COS，核对资产引用、审批、费用与在途作业恢复；演练 Worker 断连后无残留资源占用、无重复扣费 |
 
 增加计算节点前按片长、分辨率和并发测量成本。若已有服务受影响，先降低并发或停止联调执行器。专属重计算可迁到业务侧独立节点，共用能力继续使用原中台入口。只有可用性目标无法接受单点停机时，才评估多机冗余。
 
@@ -1016,7 +1017,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 ### 模型供应商与真实验收
 
-当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和其他模型使用阿里云百炼 API。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
+当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和 OCR 使用阿里云百炼 API。当前中台主线 `createDefaultModelProviderRegistry()` 注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`volcengine-agent-plan`；其中 Seedance 适配器已合入主线并声明 `generation.video` 能力，但真实凭据未导入、`video.generate` 档案未发布，且 `ENG-RIGHTS` 与真人参考授权未放行，不能视为已完成真实 Seedance 接入。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
 
 **凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。初始部署 release 为 `21c80b2a7cd6`，随后在 `ff502db5c94e` 补齐可信反代前缀并再次部署；公开 `/version` 返回 `releaseId=ff502db5c94e`、`dirty=false`，带 `X-Trace-Id` 的 `/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
@@ -1047,6 +1048,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 **离线样本实测。** 在 macOS 上用合成中文“今天天气很好，我们一起去公园散步。”，以 CPU int8、`HF_HUB_OFFLINE=1`、faster-whisper 1.2.1 与 CTranslate2 4.9.1 运行原版 `book_audio.py` 和 `transcription.recognize()`。Base 输出 11 条带时序的词记录，Small 与 Medium 均输出完整句子，分别标记 1 句和 0 句待复核。Base、Medium 输出繁体，Small 输出简体。原版繁简转换依赖 Windows，保留原文并单独验证 OpenCC。该样本仅证明权重和转写路径可运行，未验证完整桌面流程、生产部署或哪种模型更准确。
 
 ### 跨项目语音契约与模型核对
+
+**当前主线接入状态。** MP-006 0.5.0 提供 `/v1/speech/transcriptions`、`/v1/speech/analyses`、`/v1/speech/syntheses` 与 `/v1/speech/realtime-transcriptions`（WebSocket `/stream`），统一透出模型调用 `usageId`；MP-005 0.7.0 提供 `/v1/models/*` 与统一用量关联，OCR 通过百炼模型调用（`input.ocr`）完成。2026-12-25 已用合成样片真实调用百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 及火山 Agent Plan 实时 ASR。业务侧已接模型网关与语音网关客户端（文件转写、语音分析、语音合成与 OCR 样例）；实时转写契约由中台提供，业务侧尚未接入。Seedance 真实凭据/档案与授权、真实 COS、真人参考和商用字体授权仍是外部阻塞，缺项不按已完成验收。
 
 **四类接口分别验收。** 实时转写区分临时稿与终稿，文件转写区分同步结果和异步任务，语音合成区分下载与流式回执，音频分析单独返回人声、静音、语速和对齐证据。统一以毫秒表达时间，明确原始采样率、声道和时间基准。物理音轨、推断的说话人编号和业务人物身份分别记录。保留供应商原文、规范化文本和用户校订稿的版本关系。
 
@@ -1081,9 +1084,9 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 ### 跨仓契约与首个联调流程
 
-**当前代码**　以 [MP-003 OpenAPI](../contracts/mp-003/openapi.json) 为准。0.1.0 仅定义提交、按幂等键查单、按 ID 查询和取消。上下文不含 `projectId`。指定时间只接受非负整数毫秒，成功产物只含类型、字节数与摘要。新增独立的 [0.2.0 草案](../contracts/mp-003-v2/openapi.json)，用整数 PTS 和有理时基表达展示点与实际帧，绑定输入输出对象版本和用量记录。仅按键查单的权威 204 可同键补交，404 或超时维持待核对。两仓契约一致不代表服务或 SDK 已上线。
+**当前代码**　MP-003 已有三版契约：0.1.0（[MP-003 OpenAPI](../contracts/mp-003/openapi.json)）提供 `/v1/media/frame-jobs`；0.2.0（[0.2.0](../contracts/mp-003-v2/openapi.json)）提供 `/v2/media/frame-jobs`、探测、续签、按幂等键查单和用量，仅按键查单的权威 204 可同键补交，404 或超时维持待核对；0.3.0（[0.3.0](../contracts/mp-003-v3/openapi.json)）提供通用单步原语 `/v3/media/jobs`（`media.audio-extract`、`media.crop`、`media.transcode`、`media.concat`）、`/v3/media/probe`、`/v3/executions/*` 与 `/v3/usage/{usageId}`。输出格式、尺寸、质量、帧率与选帧策略由调用方在请求或策略字段中声明、由中台校验，幂等范围涵盖操作类型与幂等键，禁止按产品名写分支。两仓契约一致不代表远端服务或 SDK 已全部上线。
 
-0.2.0 草案目前把输出固定为 `image/jpeg`、长边最多 1280，这仅是 CY-007 的业务策略，不能当作三个工作台通用规则。IC 的视频节点需要 PNG 图片节点，JM 连续口播需要同尺寸 PNG 尾帧。进入 BASE-006 或 MP-003 契约锁定前，输出格式、尺寸或长边上限、质量和选帧策略必须参数化到通用请求或策略字段，由调用方声明并由中台校验，禁止按产品名写分支。完成这项调整前，不得宣称 0.2.0 已支持三个工作台规则。
+v1/v2 抽帧支持按时间戳与尾帧两种模式；CY 的 JPEG 长边最多 1280、IC/JM 的 PNG 与 JM 尾帧连续性、审批、拼接与成片编排属于业务策略，留在工作台，不进入中台通用原语。v3 契约已定义并不等于远端执行服务与 SDK 已全部部署，真实跨机联调记录仍待补，不能据此宣称三个工作台已全部跑通。
 
 **待实现**　业务端校验项目成员和资源归属，中台校验服务身份、应用、环境、租户、命名空间、调用者及资源授权。BASE-006 需交付兼容 SDK，验证两版回退、幂等与回执关联。当前契约不能无损表达时提示用户，不得取整猜帧。下表为目标流程，业务接口示意不代替锁定契约。
 
@@ -1117,7 +1120,7 @@ interface MediaPort {
 }
 ```
 
-`MediaPort` 是业务层接口，返回业务 `jobId`。中台维护版本化 OpenAPI 和服务端 TypeScript SDK。业务后端构造上下文，凭独立服务身份调用。中台核对凭据对应的应用、环境和授权范围。下表为拟议接口，路径相对 `TC_PLATFORM_BASE_URL`。
+`MediaPort` 是业务层接口，返回业务 `jobId`。中台维护版本化 OpenAPI 和服务端 TypeScript SDK。业务后端构造上下文，凭独立服务身份调用。中台核对凭据对应的应用、环境和授权范围。下表以最早 v1 抽帧流程为例，路径相对 `TC_PLATFORM_BASE_URL`，当前各版本路径以对应契约为准。
 
 | 顺序 | 业务端 | 中台端 |
 |---|---|---|
