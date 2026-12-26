@@ -1,3 +1,4 @@
+import type { StudioPages } from './book-studio-pages.js'
 import type { LoadedStudio, BookStudioRuntime, ServiceScope } from './book-studio-runtime.js'
 import type { StudioPalette } from './books/studio.js'
 import { filmRenderRequest, layoutVariant } from './book-studio-finalize-support.js'
@@ -15,16 +16,12 @@ export type CachedFilm = {
   fps: number
 }
 
-function filmKeyOf(
-  scope: ServiceScope,
-  bookId: string,
-  draft: LoadedStudio['state']['drafts'][number],
-  palette: StudioPalette,
-  audio: { versionId: string; sha256: string; byteSize: number; contentType: string },
-): string {
+function filmKeyOf({ scope, bookId, draft, palette, pages }: FilmCacheInput): string {
+  const audio = draft.audio!
   const content = canonicalJson({
     bookId,
     title: draft.title,
+    pageDigest: pages?.digest ?? null,
     scenes: draft.scenes,
     captions: draft.locked!.captions,
     frames: draft.locked!.frames,
@@ -41,7 +38,7 @@ function filmKeyOf(
     audio,
     paletteOption: palette.option,
   })
-  return casKeyOf('film:v2', [contentDigest, policyFingerprint])
+  return casKeyOf('film:v3', [contentDigest, policyFingerprint])
 }
 
 function decodeFilm(bytes: Buffer): CreationFilmlike | null {
@@ -87,24 +84,27 @@ function encodeFilm(rendered: CreationFilmlike): Buffer {
   return Buffer.concat([header, Buffer.from([0x0a]), rendered.bytes])
 }
 
-export async function cachedFilm(input: {
+type FilmCacheInput = {
   runtime: BookStudioRuntime
   scope: ServiceScope
   bookId: string
   draft: LoadedStudio['state']['drafts'][number]
   palette: StudioPalette
+  pages?: StudioPages
   audioBytes: Buffer
-}): Promise<CreationFilmlike> {
+}
+export async function cachedFilm(input: FilmCacheInput): Promise<CreationFilmlike> {
   const draft = input.draft
-  const key = filmKeyOf(input.scope, input.bookId, draft, input.palette, draft.audio!)
+  const key = filmKeyOf(input)
   const cached = await casGet(key).catch(() => null)
   if (cached !== null) {
     const decoded = decodeFilm(cached)
     if (decoded !== null) return decoded
   }
-  const rendered = await input.runtime.renderer.renderFilm(
-    filmRenderRequest(draft, input.palette, input.audioBytes),
-  )
+  const rendered = await input.runtime.renderer.renderFilm({
+    ...filmRenderRequest(draft, input.palette, input.audioBytes),
+    ...(input.pages ? { pages: input.pages } : {}),
+  })
   await casPut(key, encodeFilm(rendered)).catch(() => false)
   return rendered
 }

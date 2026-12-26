@@ -291,16 +291,19 @@ function serializedRender<T>(task: () => Promise<T>): Promise<T> {
   return run
 }
 
-async function renderPage(bytes: Buffer, pageNumber: number, mode: 'cover' | 'page'): Promise<RenderedPage> {
-  const { task, doc } = await openPdfJs(bytes, 'source.pdf')
+async function renderDocumentPage(
+  doc: PdfJsDocument,
+  pageNumber: number,
+  mode: 'cover' | 'page',
+): Promise<RenderedPage> {
+  if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > doc.numPages) {
+    throw new BookError(
+      'BOOK_PAGE_OUT_OF_RANGE',
+      `页码超出范围：第 ${pageNumber} 页无效（共 ${doc.numPages} 页）。`,
+    )
+  }
+  const page: PdfJsPage & { cleanup?: () => boolean } = await doc.getPage(pageNumber)
   try {
-    if (pageNumber < 1 || pageNumber > doc.numPages) {
-      throw new BookError(
-        'BOOK_PAGE_OUT_OF_RANGE',
-        `页码超出范围：第 ${pageNumber} 页无效（共 ${doc.numPages} 页）。`,
-      )
-    }
-    const page = await doc.getPage(pageNumber)
     const base = pageViewport(page, pageNumber)
     if (!Number.isFinite(page.rotate) || page.rotate % 90 !== 0) {
       pageBad(pageNumber, '旋转角度无效，仅支持 90° 的倍数。')
@@ -311,37 +314,57 @@ async function renderPage(bytes: Buffer, pageNumber: number, mode: 'cover' | 'pa
     const height = Math.max(1, Math.round(viewport.height))
     assertCanvasBounds(pageNumber, width, height)
     const canvas = createCanvas(width, height)
-    const context = canvas.getContext('2d')
-    context.fillStyle = '#ffffff'
-    context.fillRect(0, 0, width, height)
     try {
-      await page.render({
-        canvasContext: context as unknown as SKRSContext2D,
-        viewport,
-        canvas,
-      }).promise
-    } catch {
-      pageBad(pageNumber, '渲染失败，页面可能已损坏。')
-    }
-    const jpeg = canvas.toBuffer('image/jpeg', 90)
-    return {
-      bytes: jpeg,
-      width,
-      height,
-      rotation: normalizeRotation(page.rotate),
-      orientation: orientationFor(base.width, base.height),
-      sourceWidth: base.width,
-      sourceHeight: base.height,
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, width, height)
+      try {
+        await page.render({
+          canvasContext: context as unknown as SKRSContext2D,
+          viewport,
+          canvas,
+        }).promise
+      } catch {
+        pageBad(pageNumber, '渲染失败，页面可能已损坏。')
+      }
+      const jpeg = canvas.toBuffer('image/jpeg', 90)
+      return {
+        bytes: jpeg,
+        width,
+        height,
+        rotation: normalizeRotation(page.rotate),
+        orientation: orientationFor(base.width, base.height),
+        sourceWidth: base.width,
+        sourceHeight: base.height,
+      }
+    } finally {
+      canvas.width = 1
+      canvas.height = 1
     }
   } finally {
-    await task.destroy().catch(() => undefined)
+    page.cleanup?.()
   }
 }
 
-export function renderPdfPage(
+export function renderPdfPages(bytes: Buffer, numbers: readonly number[], mode: 'cover' | 'page') {
+  const unique = new Set(numbers)
+  return serializedRender(async () => {
+    const pages = new Map<number, RenderedPage>()
+    if (!unique.size) return pages
+    const { task, doc } = await openPdfJs(bytes, 'source.pdf')
+    try {
+      for (const number of unique) pages.set(number, await renderDocumentPage(doc, number, mode))
+      return pages
+    } finally {
+      await task.destroy().catch(() => undefined)
+    }
+  })
+}
+
+export async function renderPdfPage(
   bytes: Buffer,
   pageNumber: number,
   mode: 'cover' | 'page',
 ): Promise<RenderedPage> {
-  return serializedRender(() => renderPage(bytes, pageNumber, mode))
+  return (await renderPdfPages(bytes, [pageNumber], mode)).get(pageNumber)!
 }

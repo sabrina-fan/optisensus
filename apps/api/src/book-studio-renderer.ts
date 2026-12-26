@@ -1,9 +1,11 @@
+import { installPages } from './book-studio-page-render.js'
+import type { StudioPages } from './book-studio-pages.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildBookHtml } from './book-studio-html.js'
 import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-film-check.js'
 import { BookError } from './books/errors.js'
-import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
+import { PALETTES, type StudioCaption, type StudioPalette, type StudioScene } from './books/studio.js'
 import { captureSandboxFrames, openSandboxPage, type SandboxChromium } from './render/chromium.js'
 import { RenderError, isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
@@ -22,6 +24,8 @@ import type { SandboxJob } from './render/sandbox-types.js'
 
 type StudioLayoutColors = Omit<StudioPalette, 'option' | 'label'>
 export type LayoutPreviewInput = {
+  title?: string
+  pages?: StudioPages
   scenes: readonly StudioScene[]
   captions: readonly StudioCaption[]
   frames: number
@@ -39,6 +43,7 @@ export type LayoutPreviewOutput = {
 }
 
 export type FilmRenderInput = {
+  pages?: StudioPages
   variant?: 0 | 1 | 2
   title: string
   scenes: readonly StudioScene[]
@@ -69,23 +74,18 @@ export type AudioProbeResult = {
 const PREVIEW_TIMEOUT_MS = 120_000
 const FILM_TIMEOUT_MS = 360_000
 const AUDIO_PROBE_TIMEOUT_MS = 30_000
-const PREVIEW_PALETTES: readonly { option: 0 | 1 | 2; palette: Omit<StudioPalette, 'option' | 'label'> }[] = [
-  { option: 0, palette: { bg: '#f3f0e8', ink: '#183c32', accent: '#d95d39', paper: '#ffffff' } },
-  { option: 1, palette: { bg: '#111e2b', ink: '#f2f0e6', accent: '#edb35d', paper: '#233548' } },
-  { option: 2, palette: { bg: '#f4f5f9', ink: '#282d45', accent: '#6055be', paper: '#ffffff' } },
-]
-
-function previewHtml(input: LayoutPreviewInput, entry: (typeof PREVIEW_PALETTES)[number]): string {
+function previewHtml(input: LayoutPreviewInput, entry: StudioPalette): string {
   return buildBookHtml({
-    title: '排版预览',
+    title: input.title ?? '排版预览',
     ...(input.colors ? { variant: input.previewFrames?.length ? 0 : entry.option } : {}),
+    slots: input.pages?.slots ?? [],
     scenes: input.scenes,
     captions: input.captions,
     frames: input.frames,
     fps: input.fps,
     width: input.width,
     height: input.height,
-    palette: input.colors ?? entry.palette,
+    palette: input.colors ?? entry,
   })
 }
 
@@ -143,6 +143,7 @@ async function captureFilmFrames(
 ): Promise<void> {
   const html = buildBookHtml({
     title: input.title,
+    slots: input.pages?.slots ?? [],
     scenes: input.scenes,
     captions: input.captions,
     frames: input.frames,
@@ -158,6 +159,7 @@ async function captureFilmFrames(
     height: input.height,
     deadline,
   })
+  await installPages(chromium, page.sessionId, input.pages, deadline)
   await captureSandboxFrames(chromium, page.sessionId, {
     framesDir: scratch.framesDir,
     count: input.frames,
@@ -328,7 +330,7 @@ export class BookStudioRenderer {
         timeoutMs: 30_000,
       })
       const output: LayoutPreviewOutput[] = []
-      for (const entry of PREVIEW_PALETTES) {
+      for (const entry of PALETTES) {
         if (Date.now() >= deadline) {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
         }
@@ -340,10 +342,13 @@ export class BookStudioRenderer {
         })
         const framesDir = join(scratch.workDir, `preview-${entry.option}`)
         await mkdir(framesDir, { recursive: true })
+        const frame = input.previewFrames?.[entry.option] ?? input.previewFrame
+        const index = input.scenes.findIndex((scene) => scene.from <= frame && frame < scene.to)
+        await installPages(chromium, page.sessionId, input.pages, deadline, input.pages?.slots[index])
         await captureSandboxFrames(chromium, page.sessionId, {
           framesDir,
           count: 1,
-          renderFunction: `((__unused) => renderBookFrame(${input.previewFrames?.[entry.option] ?? input.previewFrame}))`,
+          renderFunction: `((__unused) => renderBookFrame(${frame}))`,
           deadline,
         })
         checkBlocked(chromium)

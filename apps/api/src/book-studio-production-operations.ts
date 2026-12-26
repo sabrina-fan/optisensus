@@ -1,3 +1,4 @@
+import { studioPages } from './book-studio-pages.js'
 import { verifyBookReferences } from './book-studio-reference-access.js'
 import { visualLayout } from './book-studio-reference-layout.js'
 import type { AccessResult } from './access-policy.js'
@@ -83,6 +84,10 @@ export type LayoutsCoreInput = {
   scenes?: readonly StudioScene[]
 }
 
+function pageStamp(pages: { digest: string } | undefined) {
+  return pages?.digest.slice(0, 32) ?? ''
+}
+
 export async function layoutsCore(
   runtime: BookStudioRuntime,
   store: BookStore,
@@ -98,7 +103,10 @@ export async function layoutsCore(
   const { design, loaded: base } = await visualLayout(runtime, scope, loaded, draft, scenes)
   const nodes = design?.referenceAnalysis ? [0, 1, 2].map((i) => scenes[Math.min(i, scenes.length - 1)]!) : []
   const previewFrame = layoutPreviewFrame(scenes)
+  const pages = await studioPages(runtime.bookAssets, scope, base.detail, draft, scenes)
   const previews = await runtime.renderer.renderLayoutPreviews({
+    title: draft.title,
+    ...(pages ? { pages } : {}),
     scenes,
     captions: locked.captions,
     frames: locked.frames,
@@ -110,7 +118,8 @@ export async function layoutsCore(
       : {}),
     previewFrame,
   })
-  const layoutVersion = randomHexId()
+  // 随机部分区分重复排版，摘要绑定实际使用的源版本、封面和镜头页。
+  const layoutVersion = randomHexId() + pageStamp(pages)
   const bookId = loaded.detail.book.id
   const layouts = await uploadLayoutPreviews(runtime.platform, runtime.callerOf(scope), {
     bookId,
@@ -219,6 +228,7 @@ export type FinalizeCoreInput = {
 }
 
 type FinalBundleInput = {
+  detail: LoadedStudio['detail']
   runtime: BookStudioRuntime
   scope: ServiceScope
   draftId: string
@@ -233,7 +243,18 @@ async function prepareFinalBundle(input: FinalBundleInput) {
   const caller = input.runtime.callerOf(input.scope)
   const audioBytes = await verifiedSourceAudio(input.runtime.platform, caller, audio)
   const palette = { ...PALETTES[approval.option]!, ...input.draft.layouts[approval.option]!.palette }
+  const pages = await studioPages(
+    input.runtime.bookAssets,
+    input.scope,
+    input.detail,
+    input.draft,
+    input.draft.scenes,
+  )
+  if (approval.layoutVersion.slice(16) !== pageStamp(pages)) {
+    throw new BookError('BOOK_LAYOUT_STALE', '书页已变化，请重新生成并确认排版。')
+  }
   const rendered = await cachedFilm({
+    ...(pages ? { pages } : {}),
     runtime: input.runtime,
     scope: input.scope,
     bookId: input.bookId,
@@ -268,6 +289,7 @@ export async function finalizeCore(
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const bundle = await prepareFinalBundle({
+    detail: loaded.detail,
     runtime,
     scope,
     draftId,

@@ -1,7 +1,9 @@
+import type { PageSlot } from './book-studio-pages.js'
 import { referenceStyles } from './book-studio-reference-template.js'
 import type { StudioCaption, StudioPalette, StudioScene } from './books/studio.js'
 
 export type BookHtmlInput = {
+  slots?: readonly PageSlot[]
   title: string
   variant?: 0 | 1 | 2
   scenes: readonly StudioScene[]
@@ -22,8 +24,37 @@ function scriptJson(value: unknown): string {
     .replace(/\u2029/gu, '\\u2029')
 }
 
+const paperSource = `
+const paperImages = new Map();
+async function installBookPage(number, bytes) {
+  const image = new Image();
+  image.src = 'data:image/jpeg;base64,' + bytes;
+  image.alt = '书页 P' + number;
+  await image.decode();
+  paperImages.set(number, image);
+}
+function showPaper(root, slot) {
+  const host = document.getElementById('paper');
+  root.dataset.paper = slot ? (slot.full ? 'full' : 'inset') : 'none';
+  const badge = document.getElementById('scene-page');
+  badge.hidden = !slot;
+  if (!slot) {
+    host.replaceChildren();
+    return;
+  }
+  badge.textContent = '书页 P' + slot.page;
+  const image = paperImages.get(slot.page);
+  if (!image) throw new Error('缺少书页');
+  if (slot.behind !== undefined && slot.behind !== slot.page) {
+    const cover = paperImages.get(slot.behind);
+    if (!cover) throw new Error('缺少封面');
+    if (host.firstChild !== cover || host.lastChild !== image) host.replaceChildren(cover, image);
+  } else if (host.firstChild !== image || host.childElementCount !== 1) host.replaceChildren(image);
+}
+`
 function renderFunctionSource(): string {
   return `
+${paperSource}
 function renderBookFrame(frame) {
   var data = window.__BOOK_STUDIO__;
   var scenes = data.scenes;
@@ -40,7 +71,7 @@ function renderBookFrame(frame) {
   document.getElementById('scene-index').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(Math.max(1, scenes.length)).padStart(2, '0');
   document.getElementById('scene-title').textContent = scene.title || data.title;
   document.getElementById('scene-body').textContent = scene.text || '';
-  document.getElementById('scene-page').textContent = '书页 P' + String(scene.page || 1);
+  showPaper(root, data.slots[index]);
   document.getElementById('motion-badge').textContent = scene.motion || 'type-reveal';
   var tokenHost = document.getElementById('scene-tokens');
   tokenHost.innerHTML = '';
@@ -84,6 +115,17 @@ function bookStyles(input: BookHtmlInput): string {
   #caption-text { font-size: 46px; line-height: 1.35; font-weight: 700; }
   .progress { height: 14px; border-radius: 999px; background: ${input.palette.ink}22; overflow: hidden; }
   #progress-fill { height: 100%; background: ${input.palette.accent}; border-radius: 999px; }
+  #paper { display:none; }
+  [data-paper]:not([data-paper="none"]) .card { min-height:0; overflow:hidden; }
+  [data-paper]:not([data-paper="none"]) #scene-body,
+  [data-paper]:not([data-paper="none"]) #scene-tokens { display:none; }
+  [data-paper]:not([data-paper="none"]) #paper { display:block; position:relative; flex:1; min-height:0; }
+  [data-paper="inset"]:is([data-motion="type-reveal"],[data-motion="orbit-detail"],[data-motion="mask-uncover"]) #scene-tokens { display:flex; max-height:220px; overflow:hidden; }
+  #paper img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 9px 12px #0002); }
+  [data-paper="inset"][data-motion="page-turn"] img:last-child { transform-origin:left; transform:perspective(1400px) rotateY(calc(-80deg * max(0, 1 - var(--progress)*3))); }
+  [data-paper="inset"][data-motion="mask-uncover"] img { clip-path:circle(calc(var(--progress)*200%)); }
+  [data-paper="inset"][data-motion="page-focus"] img { scale:calc(.95 + var(--progress)*.05); }
+  [data-paper="inset"][data-motion="book-close"] img { scale:calc(.92 - var(--progress)*.05); }
   .footline { display: flex; justify-content: space-between; font-size: 28px; letter-spacing: 2px; opacity: 0.72; }`
 }
 
@@ -108,6 +150,7 @@ ${referenceStyles(input.variant)}
       <div id="scene-title"></div>
       <div id="scene-tokens"></div>
       <div id="scene-body"></div>
+      <div id="paper"></div>
     </div>
     <div class="caption-box"><div id="caption-text"></div></div>
     <div class="progress"><div id="progress-fill"></div></div>
@@ -119,7 +162,7 @@ window.__BOOK_STUDIO__ = ${scriptJson(data)};
 document.getElementById('book-title').textContent = window.__BOOK_STUDIO__.title || '';
 ${renderFunctionSource()}
 document.getElementById('scene-title').textContent = window.__BOOK_STUDIO__.title || '';
-renderBookFrame(0);
+if (!window.__BOOK_STUDIO__.slots.length) renderBookFrame(0);
 </script>
 </body>
 </html>`
@@ -128,6 +171,7 @@ renderBookFrame(0);
 export function buildBookHtml(input: BookHtmlInput): string {
   const data = {
     title: input.title,
+    slots: input.slots ?? [],
     frames: input.frames,
     fps: input.fps,
     scenes: input.scenes,
