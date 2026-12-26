@@ -236,6 +236,7 @@ function calibrationStoreInput(
   context: JmProjectContext,
   task: JmTaskRecord,
   measured: MeasuredPace,
+  mode: 'measure' | 'apply',
   now: Date,
 ): JmCalibrateTaskStoreInput {
   const numbers = measurementNumbers(measured.view)
@@ -246,9 +247,9 @@ function calibrationStoreInput(
     name: task.name,
     script: task.script,
     scene: task.scene,
-    speed: measured.profile.speed,
+    speed: mode === 'apply' ? measured.profile.speed : task.speed,
     budget: task.budget,
-    ...plannedFieldsOf(task, measured.profile),
+    ...(mode === 'apply' ? plannedFieldsOf(task, measured.profile) : {}),
     paceProfile: measured.profile,
     paceAnalysis: measured.analysis,
     modelProfileKey: task.modelProfileKey,
@@ -284,6 +285,7 @@ export async function calibrateTaskPace(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
+  mode: 'measure' | 'apply' = 'apply',
 ): Promise<CalibratePaceResult> {
   const media = await deps.store.taskMediaFor(task.id, context.scope)
   const voice = media.find((entry) => entry.role === 'voice')
@@ -291,7 +293,9 @@ export async function calibrateTaskPace(
   const measured = await measureReferencePace(deps, context, task, voice)
   let stored: { task: JmTaskRecord; measurement: JmPaceMeasurementRecord }
   try {
-    stored = await deps.store.applyPaceCalibration(calibrationStoreInput(context, task, measured, deps.now()))
+    stored = await deps.store.applyPaceCalibration(
+      calibrationStoreInput(context, task, measured, mode, deps.now()),
+    )
   } catch (error) {
     throw asJmError(error)
   }

@@ -29,8 +29,8 @@ type Tx = Parameters<Parameters<Client['$transaction']>[0]>[0]
 type Row = Record<string, unknown>
 const createdAt = new Date('2025-12-31T00:00:00Z')
 
-function databaseFixture() {
-  const task = {
+function initialTask() {
+  return {
     ...context.scope,
     id: 'task',
     name: '合成任务',
@@ -47,6 +47,11 @@ function databaseFixture() {
     updatedAt: createdAt,
     version: 3,
   }
+}
+
+function databaseFixture() {
+  const dbNull = Object.freeze({})
+  const task = initialTask()
   let expectedVersion: unknown
   const copies: Row[] = []
   const outbox = new Set<unknown>()
@@ -71,7 +76,11 @@ function databaseFixture() {
       updateMany: async ({ where, data }) => {
         expectedVersion = where.version
         if (where.id !== task.id || expectedVersion !== task.version) return { count: 0 }
-        Object.assign(task, data, { version: task.version + 1 })
+        // Prisma 的 DbNull 写入后读取为 null，保留其他 JSON 对象的原值。
+        const row = Object.fromEntries(
+          Object.entries(data).map(([key, value]) => [key, value === dbNull ? null : value]),
+        )
+        Object.assign(task, row, { version: task.version + 1 })
         return { count: 1 }
       },
     }),
@@ -87,7 +96,7 @@ function databaseFixture() {
     }),
   })
   const client = fixture<Client>({ jmHoldOutbox, $transaction: async (run) => run(tx) })
-  return { operations: taskEditOperations(client, {}), version: () => expectedVersion }
+  return { operations: taskEditOperations(client, dbNull), version: () => expectedVersion }
 }
 
 function scenario({ purpose, status, roles, ...authorization }: Input, holds: string[], writes: unknown[]) {

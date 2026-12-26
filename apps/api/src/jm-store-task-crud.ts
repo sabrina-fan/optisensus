@@ -191,6 +191,7 @@ async function applyLibraryTransaction(
   transaction: BusinessModels,
   input: JmApplyLibraryTaskInput,
   holds: ApplyHolds,
+  dbNull: object,
 ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
   await requireApplyVersion(transaction, input)
   const libraryRow = await transaction.jmLibrary.findUnique({ where: { id: input.libraryId } })
@@ -209,6 +210,9 @@ async function applyLibraryTransaction(
       libraryId: input.libraryId,
       libraryName: input.libraryName,
       materialRevision: input.materialRevision,
+      ...(holds.changes.some((media) => media.role === 'voice')
+        ? { paceProfile: dbNull, paceAnalysis: dbNull }
+        : {}),
       version: { increment: 1 },
       updatedAt: input.now,
     },
@@ -396,7 +400,7 @@ export function taskEditOperations(client: ConnectedBusinessClient, dbNull: obje
         await acquireApplyHolds(client, input, holds)
         return await client.$transaction(async (transaction) => {
           await lockTaskMedia(transaction, input.taskId)
-          return applyLibraryTransaction(transaction, input, holds)
+          return applyLibraryTransaction(transaction, input, holds, dbNull)
         })
       } catch (error) {
         await rollbackApplyHolds(client, input, holds).catch(() => undefined)

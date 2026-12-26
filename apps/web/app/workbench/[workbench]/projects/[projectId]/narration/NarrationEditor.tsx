@@ -17,7 +17,7 @@ import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
 import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
-import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { NarrationTimingPanel, VoiceReferenceActions } from './NarrationTimingPanel.tsx'
 import { NarrationDraftStatus } from './NarrationDraftStatus.tsx'
 import { ReferencePanel } from './ReferencePanel.tsx'
 import { TaskRoundPanel } from './TaskRoundPanel.tsx'
@@ -77,7 +77,7 @@ type LibraryFieldsProps = {
   selectedLibrary: JmLibrary | undefined
   disabled: boolean
   onFieldChange: FieldChange
-  onApplyLibrary: () => void
+  onApplyLibrary: (measure?: boolean) => void
 }
 
 type LibrarySelectProps = Pick<
@@ -154,18 +154,12 @@ function LibraryFields({
         onFieldChange={onFieldChange}
       />
       <TaskMediaSummary currentTask={currentTask} />
-      <div className={styles.actions}>
-        <button
-          className={styles.ghostButton}
-          type="button"
-          data-testid="narration-apply-library"
-          disabled={disabled || !currentTask || form.libraryId.length === 0}
-          onClick={onApplyLibrary}
-        >
-          套用人物与音色
-        </button>
-        {!currentTask ? <span className={styles.metaText}>先保存草稿再套用素材库。</span> : null}
-      </div>
+      <VoiceReferenceActions
+        currentTask={currentTask}
+        libraryId={form.libraryId}
+        disabled={disabled}
+        onApplyLibrary={onApplyLibrary}
+      />
     </div>
   )
 }
@@ -224,7 +218,7 @@ type NarrationEditorProps = {
   onParameterChange: (name: string, value: string | boolean) => void
   onSegmentFieldChange: (index: number, field: keyof SegmentDraft, value: string) => void
   onSave: () => void
-  onApplyLibrary: () => void
+  onApplyLibrary: (measure?: boolean) => void
   onGenerate: () => void
   onTranscriptionSucceeded: () => Promise<void> | void
   onPlan: () => void

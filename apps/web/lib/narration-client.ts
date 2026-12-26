@@ -52,7 +52,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const PACE_CALIBRATION_TIMEOUT_MS = 30_000
 
 export function narrationRequestTimeoutMs(path: string): number {
-  return /\/jm\/tasks\/[^/]+\/(?:calibrate|tail-frame|first-segment\/complete|copy-appearance|wardrobe\/extract|references\/[^/]+\/attach|references\/[^/]+\/uploads\/[^/]+\/complete)$/u.test(
+  return /\/jm\/tasks\/[^/]+\/(?:calibrate|pace-measurements|tail-frame|first-segment\/complete|copy-appearance|wardrobe\/extract|references\/[^/]+\/attach|references\/[^/]+\/uploads\/[^/]+\/complete)$/u.test(
     path,
   )
     ? PACE_CALIBRATION_TIMEOUT_MS
@@ -241,13 +241,8 @@ export function planNarrationTask(
   taskId: string,
   expectedVersion: number,
 ): Promise<JmTask> {
-  return requestNarration(
-    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/plan`,
-    'POST',
-    { expectedVersion },
-    parseTaskEnvelope,
-    '均衡分段响应异常',
-  )
+  const url = `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/plan`
+  return requestNarration(url, 'POST', { expectedVersion }, parseTaskEnvelope, '均衡分段响应异常')
 }
 
 export function saveNarrationSegments(
@@ -271,14 +266,11 @@ export function calibrateNarrationPace(
   projectId: string,
   taskId: string,
   expectedVersion: number,
+  mode: 'measure' | 'apply' = 'apply',
 ): Promise<JmTask> {
-  return requestNarration(
-    `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/calibrate`,
-    'POST',
-    { expectedVersion },
-    parseTaskEnvelope,
-    '语速校准响应异常',
-  )
+  const path = mode === 'measure' ? 'pace-measurements' : 'calibrate'
+  const url = `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/${path}`
+  return requestNarration(url, 'POST', { expectedVersion }, parseTaskEnvelope, '语速校准响应异常')
 }
 
 export function fetchNarrationPrompts(

@@ -211,7 +211,12 @@ export class JmNarrationService {
     })
   }
 
-  async calibratePace(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
+  async calibratePace(
+    route: JmProjectRoute,
+    taskId: string,
+    body: unknown,
+    mode: 'measure' | 'apply' = 'apply',
+  ): Promise<AccessResult> {
     const action = 'calibrate_jm_pace'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseVersionBody(body))
@@ -220,10 +225,11 @@ export class JmNarrationService {
       if (taskLocked(task)) {
         throw new JmError('JM_TASK_LOCKED', JM_CALIBRATE_LOCKED_MESSAGE)
       }
-      const result = await calibrateTaskPace(deps, context, task)
+      const result = await calibrateTaskPace(deps, context, task, mode)
       this.access.audit(action, context, {
         taskId: result.task.id,
         version: result.task.version,
+        mode,
         analysisId: result.measurement.analysisId,
         speed: result.profile.speed,
       })

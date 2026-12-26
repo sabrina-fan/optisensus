@@ -167,7 +167,7 @@ function TimingHeader({ currentTask }: { currentTask: JmTask | null }) {
       <h3>语速校准与均衡分段</h3>
       {profile ? (
         <span className={styles.okBadge} data-testid="narration-pace-badge">
-          已校准
+          {currentTask?.speed === profile.speed ? '已校准' : '已测量，未应用'}
         </span>
       ) : null}
     </div>
@@ -201,7 +201,7 @@ function TimingActions({
         disabled={planDisabled || !hasVoice}
         onClick={onCalibrate}
       >
-        校准参考语速
+        重新测量并应用参考语速
       </button>
       {hasTask ? null : <span className={styles.metaText}>先保存草稿再规划或校准。</span>}
       {hasTask && !hasVoice ? (
@@ -242,6 +242,44 @@ export function NarrationTimingPanel({
       />
       <TimingSummary currentTask={currentTask} />
       <TimingEvidence currentTask={currentTask} />
+    </div>
+  )
+}
+
+export function VoiceReferenceActions({
+  currentTask,
+  libraryId,
+  disabled,
+  onApplyLibrary,
+}: {
+  currentTask: JmTask | null
+  libraryId: string
+  disabled: boolean
+  onApplyLibrary: (measure?: boolean) => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <button
+        className={styles.ghostButton}
+        type="button"
+        data-testid="narration-apply-library"
+        disabled={disabled || !currentTask || !libraryId}
+        onClick={() => onApplyLibrary()}
+      >
+        套用人物与音色
+      </button>
+      {currentTask?.kind === 'narration' ? (
+        <button
+          className={styles.ghostButton}
+          type="button"
+          data-testid="narration-apply-and-measure"
+          disabled={disabled || !libraryId}
+          onClick={() => onApplyLibrary(true)}
+        >
+          套用并测量参考语速
+        </button>
+      ) : null}
+      {!currentTask ? <span className={styles.metaText}>先保存草稿再套用素材库。</span> : null}
     </div>
   )
 }

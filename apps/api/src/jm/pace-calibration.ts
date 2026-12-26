@@ -93,9 +93,13 @@ function validRate(
 function requireEvidence(view: SpeechAnalysisView) {
   const evidence = succeededEvidence(view)
   reviewFailure(view)
-  const numbers = validRate(evidence.speechRate.value, evidence.speechRate.effectiveMs)
+  // MP-006 的展示值可能已舍入。原版先用有效时长检查范围，再保留两位。
+  const { value, effectiveMs, spokenCharacters } = evidence.speechRate
+  const numbers = validRate(value, effectiveMs)
   if (numbers === null) paceFailure('JM_PACE_UNRELIABLE', unreliableMessage)
-  return { evidence, ...numbers }
+  const rawRate = (spokenCharacters * 1000) / numbers.effectiveMs
+  if (!validRate(rawRate, numbers.effectiveMs)) paceFailure('JM_PACE_UNRELIABLE', unreliableMessage)
+  return { evidence, rate: rawRate, effectiveMs: numbers.effectiveMs }
 }
 
 export function buildPaceProfile(view: SpeechAnalysisView): JmPaceProfile {

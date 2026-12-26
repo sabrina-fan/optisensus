@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
   applyNarrationLibrary,
+  calibrateNarrationPace,
   createNarrationTask,
   errorMessageOf,
   fetchNarrationTask,
@@ -17,7 +18,7 @@ import {
   snapshotOfTask,
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
-import { buildMergedUpdatePayload } from '../../../../../../lib/narration-save-merge.ts'
+import { buildMergedUpdatePayload, segmentsChanged } from '../../../../../../lib/narration-save-merge.ts'
 import { applyTourSettingsField, tourStyleOptions } from '../../../../../../lib/narration-tour-form.ts'
 import type { TourCatalog, TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
@@ -114,12 +115,37 @@ async function saveAction(context: EditorContext): Promise<void> {
     }),
   )
 }
-async function applyLibraryAction(context: EditorContext): Promise<void> {
+function pendingPaceEdits(context: EditorContext): boolean {
+  const task = context.currentTask
+  if (!task || task.kind !== 'narration') return false
+  const { form, segmentation } = context
+  const saved = formFromTask(task, context.models)
+  const changed = segmentsChanged(task, segmentation.segmentDrafts)
+  const fields = [
+    'script',
+    'speed',
+    'expectedSeconds',
+    'durationSource',
+    'name',
+    'scene',
+    'budget',
+    'modelProfileKey',
+  ] as const
+  const sameForm =
+    fields.every((key) => form[key] === saved[key]) &&
+    JSON.stringify(form.parameterValues) === JSON.stringify(saved.parameterValues)
+  if (!changed && sameForm) return false
+  context.setNotice({ tone: 'error', text: '请先保存文案和分段修改' })
+  return true
+}
+
+async function applyLibraryAction(context: EditorContext, measure: boolean): Promise<void> {
   if (!context.canWrite) return
   if (!context.currentTask) {
     context.setFormError('请先保存草稿再套用素材库')
     return
   }
+  if (pendingPaceEdits(context)) return
   if (context.form.libraryId.length === 0) {
     context.setFormError('请选择要套用的授权素材库')
     return
@@ -127,20 +153,30 @@ async function applyLibraryAction(context: EditorContext): Promise<void> {
   context.setFormError(null)
   context.setNotice(null)
   context.setBusy(true)
+  const { workspaceId, projectId } = context
   try {
     const task = await applyNarrationLibrary(
-      context.workspaceId,
-      context.projectId,
+      workspaceId,
+      projectId,
       context.currentTask.id,
       context.form.libraryId,
     )
     context.setCurrentTask(task)
     context.setForm((previous) => ({ ...previous, libraryId: task.libraryId ?? '' }))
-    await context.reloadTasks().catch(() => undefined)
+    if (measure && task.kind === 'narration') {
+      const measured = await calibrateNarrationPace(workspaceId, projectId, task.id, task.version, 'measure')
+      context.setCurrentTask(measured)
+      context.setNotice({
+        tone: 'ok',
+        text: `已测量参考语速，当前语速和分段保持不变（v${measured.version}）`,
+      })
+      return
+    }
     context.setNotice({ tone: 'ok', text: `已套用人物与音色（v${task.version}）` })
   } catch (error) {
     context.setNotice({ tone: 'error', text: errorMessageOf(error) })
   } finally {
+    await context.reloadTasks().catch(() => undefined)
     context.setBusy(false)
   }
 }
@@ -337,7 +373,13 @@ export function buildEditorHandlers(context: EditorContext, tourCatalog: TourCat
     startNew: () => startNewAction(context),
     openTask: (taskId: string) => void context.draft.openTask(taskId),
     save: () => void saveAction(context),
-    applyLibrary: () => void applyLibraryAction(context),
+    applyLibrary: (measure = false) => void applyLibraryAction(context, measure),
+    plan: () => {
+      if (!pendingPaceEdits(context)) context.segmentation.plan()
+    },
+    calibrate: () => {
+      if (!pendingPaceEdits(context)) context.segmentation.calibrate()
+    },
     generate: () => void generateAction(context),
     syncTaskAfterTranscription: () => syncTaskAfterTranscriptionAction(context),
     syncTaskAfterSegment: () => syncTaskAfterSegmentAction(context),

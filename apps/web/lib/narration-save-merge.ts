@@ -29,7 +29,7 @@ function segmentChanged(
   return savedText !== draft.text || savedDuration.trim() !== draft.duration.trim()
 }
 
-function segmentsChanged(task: JmTask, drafts: readonly NarrationDraftSegment[]): boolean {
+export function segmentsChanged(task: JmTask, drafts: readonly NarrationDraftSegment[]): boolean {
   if (drafts.length !== task.segments.length) return true
   return drafts.some((draft, index) => segmentChanged(task.segments[index], draft))
 }

@@ -208,6 +208,18 @@ export class JmController {
     )
   }
 
+  @Post(`${jmTaskBase}/:taskId/pace-measurements`)
+  measurePace(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'jm.request_failed', () =>
+      this.narration.calibratePace(
+        jmProjectRouteOf(request),
+        routeParam(request, 'taskId'),
+        request.body,
+        'measure',
+      ),
+    )
+  }
+
   @Get(`${jmTaskBase}/:taskId/pace-measurements`)
   listPaceMeasurements(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'jm.request_failed', () =>
