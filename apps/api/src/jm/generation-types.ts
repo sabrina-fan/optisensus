@@ -139,6 +139,7 @@ export type JmGenerationRecord = {
 export type JmGenerationState = {
   stoppedAt: string | null
   stopReason: string | null
+  versionPrompts?: Record<string, string>
   records: JmGenerationRecord[]
 }
 
@@ -158,8 +159,14 @@ export function appendGenerationRecord(
   state: JmGenerationState,
   record: JmGenerationRecord,
 ): JmGenerationState {
-  const records = [...state.records, record].slice(-MAX_RECORDS)
-  return { ...state, records }
+  const all = [...state.records, record]
+  const records = all.slice(-MAX_RECORDS)
+  // Attempts rotate independently of the clips that remain available for restoration.
+  const archived = all.slice(0, -MAX_RECORDS).filter((item) => item.status === 'succeeded' && item.versionId)
+  if (!archived.length) return { ...state, records }
+  const versionPrompts = { ...state.versionPrompts }
+  for (const item of archived) versionPrompts[item.versionId!] = item.prompt
+  return { ...state, records, versionPrompts }
 }
 
 export function replaceGenerationRecord(
@@ -372,11 +379,16 @@ function normalizeStoredRecord(record: JmGenerationRecord): JmGenerationRecord {
 export function storedGenerationState(raw: unknown): JmGenerationState | null {
   if (raw === null || raw === undefined) return null
   if (!isObject(raw)) throw new Error('JM 生成状态损坏')
+  const prompts = raw.versionPrompts
+  if (prompts !== undefined && (!isObject(prompts) || !Object.values(prompts).every(validString))) {
+    throw new Error('JM 版本提示记录损坏')
+  }
   const records = raw.records
   if (!Array.isArray(records) || !records.every(validRecord)) throw new Error('JM 生成记录损坏')
   return {
     stoppedAt: stoppedField(raw.stoppedAt, '停止状态'),
     stopReason: stoppedField(raw.stopReason, '停止原因'),
+    ...(prompts === undefined ? {} : { versionPrompts: prompts as Record<string, string> }),
     records: records.map(normalizeStoredRecord),
   }
 }

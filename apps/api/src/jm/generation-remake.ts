@@ -1,6 +1,6 @@
 import { sha256Hex } from './budget-estimate.js'
 import { JmError, type JmErrorCode } from './errors.js'
-import { activeVersionFor, segmentPosition } from './generation-plan.js'
+import { activeVersionFor, segmentPosition, type GenerationPlan } from './generation-plan.js'
 import { pushBlocker } from './generation-remake-blockers.js'
 import {
   nextVersionNumberOf,
@@ -24,7 +24,7 @@ import type { JmGenerationState } from './generation-types.js'
 import { stateOf } from './generation-view.js'
 import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
 import type { JmSegmentVersionRecord } from './segment-types.js'
-import type { JmTaskRecord } from './types.js'
+import type { JmTaskRecord, JmJsonObject } from './types.js'
 
 function currentVersionOf(active: JmSegmentVersionRecord | null): RemakeCurrentVersionView | null {
   if (active === null) return null
@@ -89,6 +89,7 @@ type AssembleInput = {
   otherSegments: RemakeOtherSegmentView[]
   plan: RemakePlanResolution['plan']
   planDigest: RemakePlanResolution['planDigest']
+  quoteSignature: string | null
   model: RemakeModelView | null
   cost: RemakeCostView
   composition: RemakeCompositionRelationView | null
@@ -106,6 +107,7 @@ function assembleRemakePreview(input: AssembleInput): RemakePreviewView {
     otherSegments: input.otherSegments,
     plan: input.plan,
     planDigest: input.planDigest,
+    quoteSignature: input.quoteSignature,
     model: input.model,
     cost: input.cost,
     composition: input.composition,
@@ -133,7 +135,7 @@ async function buildRemakePreview(
   context: JmProjectContext,
   task: JmTaskRecord,
   segmentIndex: number,
-): Promise<RemakePreviewView> {
+) {
   const state = stateOf(task)
   const position = segmentPosition(task, segmentIndex)
   const segment = task.segments[position]!
@@ -142,6 +144,7 @@ async function buildRemakePreview(
   pushGenerationBlockers(blockers, state, base.active)
   const selected = await resolveRemakeModel(deps, context, task, blockers)
   const plan = await resolveRemakePlan({
+    profile: selected.profile,
     deps,
     context,
     task,
@@ -151,9 +154,9 @@ async function buildRemakePreview(
     versions: base.versions,
     blockers,
   })
-  const cost = await resolveRemakeCost(deps, context, task, {
+  const { cost, quoteSignature } = await resolveRemakeCost(deps, context, task, {
     segmentIndex,
-    modelId: selected.budgetModelId,
+    modelId: selected.model?.modelId ?? null,
     blockers,
   })
   const composition = await resolveRemakeComposition({
@@ -164,7 +167,8 @@ async function buildRemakePreview(
     nextVersionNumber: base.nextVersionNumber,
     versions: base.versions,
   })
-  return assembleRemakePreview({
+  const preview = assembleRemakePreview({
+    quoteSignature,
     task,
     segmentIndex,
     eligible: blockers.length === 0,
@@ -178,6 +182,7 @@ async function buildRemakePreview(
     cost,
     composition,
   })
+  return { preview, planDigest: plan.planDigest, quoteSignature }
 }
 
 export async function previewRemake(
@@ -188,7 +193,8 @@ export async function previewRemake(
 ): Promise<{ preview: RemakePreviewView }> {
   const task = await deps.store.taskById(taskId, context.scope)
   if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
-  return { preview: await buildRemakePreview(deps, context, task, segmentIndex) }
+  const { preview } = await buildRemakePreview(deps, context, task, segmentIndex)
+  return { preview }
 }
 
 export async function assertRemakePreview(
@@ -197,12 +203,35 @@ export async function assertRemakePreview(
   task: JmTaskRecord,
   segmentIndex: number,
   previewSignature: string,
-): Promise<void> {
-  const preview = await buildRemakePreview(deps, context, task, segmentIndex)
+) {
+  const { preview, planDigest, quoteSignature } = await buildRemakePreview(deps, context, task, segmentIndex)
   if (preview.previewSignature !== previewSignature) {
     throw new JmError('JM_REMAKE_PREVIEW_STALE', '分段重做预览已过期，请重新预览后再确认')
   }
-  if (preview.eligible) return
   const blocker = preview.blockers[0]
   if (blocker) throw new JmError(blocker.code as JmErrorCode, blocker.message)
+  if (!quoteSignature || !planDigest || !preview.model || !preview.currentVersion) {
+    throw new JmError('JM_REMAKE_PREVIEW_STALE', '重做预览缺少生成信息，请重新预览')
+  }
+  return { quoteSignature, planDigest, model: preview.model, baseVersionId: preview.currentVersion.versionId }
+}
+
+export function assertPreparedRemake(
+  preview: Awaited<ReturnType<typeof assertRemakePreview>>,
+  prepared: {
+    plan: GenerationPlan
+    parameters: JmJsonObject
+    model: RemakeModelView
+    baseVersionId: string | null
+  },
+) {
+  if (
+    preview.baseVersionId !== prepared.baseVersionId ||
+    preview.model.profileKey !== prepared.model.profileKey ||
+    preview.model.modelId !== prepared.model.modelId ||
+    preview.model.configVersion !== prepared.model.configVersion ||
+    preview.planDigest !== sha256Hex({ plan: prepared.plan, parameters: prepared.parameters })
+  ) {
+    throw new JmError('JM_REMAKE_PREVIEW_STALE', '分段重做预览已过期，请重新预览后再确认')
+  }
 }

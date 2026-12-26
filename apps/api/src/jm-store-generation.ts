@@ -120,6 +120,14 @@ async function activateSegment(
   })
   const version = await createActivationVersion(transaction, input, versionNumber)
   const nextSegments = mirrorUploadedSegment(task.segments, input.segmentIndex, version)
+  // Frozen segments retain the old take's prompt until its replacement becomes active.
+  const segment = nextSegments[input.segmentIndex]!
+  if (
+    input.baseVersionId !== null &&
+    (!segment.prompt_override || segment.prompt_override === input.prompt)
+  ) {
+    segment.prompt = input.prompt
+  }
   const updated = await transaction.jmTask.updateMany({
     where: { id: input.taskId, ...scopeFields(input.scope), deletedAt: null, version: task.version },
     data: {

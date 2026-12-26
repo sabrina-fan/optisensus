@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { accessFail } from '../access-policy.ts'
 import { JmError } from './errors.ts'
+import { segmentPromptOf } from './segment-state.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import {
   executeReview,
@@ -233,6 +234,7 @@ export async function restoreSegmentVersion(
   }
   if (target.isActive) return bundle.state
   await deps.store.restoreSegmentVersion({
+    observedPrompt: segmentPromptOf(task.segments[segmentIndex]),
     taskId,
     scope: context.scope,
     segmentIndex,

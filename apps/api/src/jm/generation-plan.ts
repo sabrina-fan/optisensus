@@ -1,3 +1,5 @@
+import type { ModelCapabilityView } from '../mp-005-views.ts'
+import { normalizeModelParameters } from './model-params.ts'
 import { segmentGenerationProfile } from './budget-estimate.ts'
 import type { JmGenerationMode } from './budget-estimate-types.ts'
 import { JmError } from './errors.ts'
@@ -280,4 +282,22 @@ export async function buildPlan(input: {
   }
   if (task.kind === 'narration') return narrationPlan(common)
   return tourPlan(common)
+}
+
+export function generationParameters(
+  task: JmTaskRecord,
+  model: Pick<ModelCapabilityView, 'parameters'>,
+  plan: GenerationPlan,
+) {
+  const normalized = normalizeModelParameters(model.parameters, {
+    ...task.modelParameters,
+    prompt: plan.prompt,
+    durationSec: plan.durationSec,
+    draft: plan.mode === 'draft',
+    omniReferenceTaskType: 'reference',
+  })
+  if (!normalized.ok) {
+    throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
+  }
+  return normalized.value
 }

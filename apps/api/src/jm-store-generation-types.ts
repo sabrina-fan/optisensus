@@ -5,6 +5,7 @@ import type { JmProjectScope } from './jm-store-scope.js'
 
 type JmTaskGenerationActivationInput = {
   attemptId: string
+  prompt: string
   taskId: string
   scope: JmProjectScope
   segmentIndex: number

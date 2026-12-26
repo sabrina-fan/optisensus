@@ -208,6 +208,7 @@ function activationInput(
     taskId: ctx.taskId,
     scope: ctx.context.scope,
     segmentIndex: ctx.record.position,
+    prompt: ctx.record.prompt,
     baseVersionId: ctx.record.baseVersionId,
     versionId,
     platformVersionId: artifact.platformVersionId,

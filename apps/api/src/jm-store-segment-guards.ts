@@ -1,3 +1,4 @@
+import type { JmGenerationState } from './jm/generation-types.js'
 import type { BusinessModels } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { storedSegments } from './jm/segments.js'
@@ -87,6 +88,7 @@ export async function updateTaskSegments(
   input: { taskId: string; scope: JmProjectScope; now: Date },
   task: Row,
   segments: JmSegment[],
+  generationState?: JmGenerationState,
 ): Promise<Row> {
   const updated = await transaction.jmTask.updateMany({
     where: {
@@ -95,7 +97,12 @@ export async function updateTaskSegments(
       deletedAt: null,
       version: numberValue(task, 'version'),
     },
-    data: { segments, version: { increment: 1 }, updatedAt: input.now },
+    data: {
+      segments,
+      ...(generationState ? { generationState } : {}),
+      version: { increment: 1 },
+      updatedAt: input.now,
+    },
   })
   if (updated.count !== 1) throw new JmStoreConflictError('task_conflict')
   const latest = await transaction.jmTask.findFirst({

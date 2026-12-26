@@ -87,10 +87,10 @@ export async function resolveRemakeCost(
   context: JmProjectContext,
   task: JmTaskRecord,
   input: { segmentIndex: number; modelId: string | null; blockers: RemakeBlockerView[] },
-): Promise<RemakeCostView> {
+): Promise<{ cost: RemakeCostView; quoteSignature: string | null }> {
   const budget = await loadBudgetDetail(deps, context, task, input.modelId)
   const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
   const cost = costOf(task, row, budget)
   pushBudgetBlockers(input.blockers, cost, budget.account !== null)
-  return cost
+  return { cost, quoteSignature: row?.quote_signature ?? null }
 }

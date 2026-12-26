@@ -83,5 +83,14 @@ export function errorMessageOf(error: unknown): string {
 
 export function budgetCanResume(task: JmTaskRecord, record: JmGenerationRecord): boolean {
   const request = task.budgetRequests.find((entry) => entry.idempotencyKey === record.budgetRequestKey)
-  return request !== undefined && (request.status === 'reserved' || request.status === 'review_required')
+  if (!request || (request.status !== 'reserved' && request.status !== 'review_required')) return false
+  return (
+    request.segmentIndex === record.segmentIndex &&
+    request.modelId === record.modelId &&
+    request.modelProfileKey === record.profileKey &&
+    request.modelConfigVersion === record.configVersion &&
+    request.durationSec === record.durationSec &&
+    request.resolution === record.resolution &&
+    request.aspectRatio === record.aspectRatio
+  )
 }

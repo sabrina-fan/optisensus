@@ -10,13 +10,13 @@ import { applyInvocationResult } from './generation-apply.ts'
 import { errorInfo, isUncertainError } from './generation-budget.ts'
 import { processRecordBudgetIntent } from './generation-budget-intent.ts'
 import { markRecordFailed, markRecordReserved, markRecordUncertain } from './generation-marks.ts'
-import { activeVersionFor, buildPlan, segmentPosition } from './generation-plan.ts'
-import { assertRemakePreview } from './generation-remake.ts'
+import { activeVersionFor, buildPlan, generationParameters, segmentPosition } from './generation-plan.ts'
+import { budgetCanResume } from './generation-reconcile-context.ts'
+import { assertPreparedRemake, assertRemakePreview } from './generation-remake.ts'
 import { activeGenerationRecord, appendGenerationRecord } from './generation-types.ts'
 import type { JmGenerationMode, JmGenerationRecord, JmGenerationState } from './generation-types.ts'
 import { attemptView, generationView, requestDigest, responseFor, stateOf } from './generation-view.ts'
 import type { GenerationSubmitResult, JmGenerationAttemptView, JmGenerationView } from './generation-view.ts'
-import { normalizeModelParameters } from './model-params.ts'
 import { checkGenerationReady, mediaReady } from './model.ops.ts'
 import { callerOf, requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import type { JmSegmentVersionRecord } from './segment-types.ts'
@@ -25,8 +25,6 @@ import type { GenerationPlan } from './generation-plan.ts'
 
 // 覆盖默认网关提交、超时查单及本地写回。过期后仍须先查原单。
 export const SUBMIT_LEASE_MS = 90_000
-
-type Replay = { task: JmTaskRecord; state: JmGenerationState; record: JmGenerationRecord }
 
 type PreparedSubmit = {
   model: { profileKey: string; configVersion: number; modelId: string }
@@ -45,16 +43,17 @@ function findReplay(
   input: GenerationSubmitBodyInput,
   digest: string,
   mode: JmGenerationMode,
-): Replay | null {
+): GenerationSubmitResult | null {
   const existing = state.records.find((record) => record.idempotencyKey === input.idempotencyKey)
   if (!existing) return null
-  if (
-    existing.requestDigest !== digest &&
-    existing.requestDigest !== requestDigest(task.id, input.segmentIndex, mode)
-  ) {
+  // Legacy records can only match unsigned requests.
+  const legacy =
+    digest === requestDigest(task.id, input.segmentIndex, mode, null) &&
+    existing.requestDigest === requestDigest(task.id, input.segmentIndex, mode)
+  if (existing.requestDigest !== digest && !legacy) {
     throw new JmError('JM_GENERATION_CONFLICT', '同一幂等键不能用于不同的生成请求')
   }
-  return { task, state, record: existing }
+  return { replayed: true, generation: generationView(task, state), attempt: attemptView(existing) }
 }
 
 function assertSubmitAllowed(
@@ -107,23 +106,13 @@ async function prepareSubmit(
     versions,
     media: readyMedia,
   })
-  const normalized = normalizeModelParameters(model.parameters, {
-    ...task.modelParameters,
-    prompt: plan.prompt,
-    durationSec: plan.durationSec,
-    draft: plan.mode === 'draft',
-    omniReferenceTaskType: 'reference',
-  })
-  if (!normalized.ok) {
-    throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
-  }
   return {
     model,
     taskVersion: task.version,
     position,
     baseVersionId,
     plan,
-    parameters: normalized.value,
+    parameters: generationParameters(task, model, plan),
   }
 }
 
@@ -187,7 +176,9 @@ async function createAttempt(
     digest: string
     prepared: PreparedSubmit
   },
-): Promise<{ kind: 'replayed'; replay: Replay } | { kind: 'created'; record: JmGenerationRecord }> {
+): Promise<
+  { kind: 'replayed'; replay: GenerationSubmitResult } | { kind: 'created'; record: JmGenerationRecord }
+> {
   const { taskId, mode, input, digest, prepared } = args
   return deps.store.withTaskGenerationLock(taskId, context.scope, async (tx) => {
     const task = await tx.readTask()
@@ -217,18 +208,36 @@ async function createAttempt(
   })
 }
 
+async function reserveVerifiedBudget(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  record: JmGenerationRecord,
+  expectedQuoteSignature?: string,
+) {
+  const outcome = await reserveSegmentBudget(deps, context, taskId, {
+    segmentIndex: record.segmentIndex,
+    idempotencyKey: record.budgetRequestKey,
+    ...(expectedQuoteSignature ? { expectedQuoteSignature } : {}),
+  })
+  if (
+    expectedQuoteSignature &&
+    (outcome.request?.quote_signature !== expectedQuoteSignature || !budgetCanResume(outcome.task, record))
+  ) {
+    throw new JmError('JM_REMAKE_PREVIEW_STALE', '预留与重做预览不一致，请重新预览')
+  }
+  return outcome.request?.estimated_amount
+}
+
 async function reserveAttemptBudget(
   deps: JmOperationDeps,
   context: JmProjectContext,
   taskId: string,
   record: JmGenerationRecord,
+  expectedQuoteSignature?: string,
 ): Promise<void> {
   try {
-    const outcome = await reserveSegmentBudget(deps, context, taskId, {
-      segmentIndex: record.segmentIndex,
-      idempotencyKey: record.budgetRequestKey,
-    })
-    const amount = outcome.request?.estimated_amount
+    const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
     if (typeof amount === 'number') {
       await markRecordReserved({
         deps,
@@ -238,7 +247,11 @@ async function reserveAttemptBudget(
         amount,
       })
     }
-  } catch (error) {
+  } catch (cause) {
+    const error =
+      expectedQuoteSignature && cause instanceof JmError && cause.code === 'JM_BUDGET_REQUEST_CONFLICT'
+        ? new JmError('JM_REMAKE_PREVIEW_STALE', '重做报价已变化，请重新预览')
+        : cause
     const info = errorInfo(error)
     const fresh = await deps.store.taskById(taskId, context.scope)
     const request = fresh?.budgetRequests.find((entry) => entry.idempotencyKey === record.budgetRequestKey)
@@ -385,29 +398,18 @@ export async function submitGeneration(
   const digest = requestDigest(taskId, input.segmentIndex, mode, previewSignature ?? null)
   const initialState = stateOf(initialTask)
   const replay = findReplay(initialTask, initialState, input, digest, mode)
-  if (replay) {
-    return {
-      replayed: true,
-      generation: generationView(replay.task, replay.state),
-      attempt: attemptView(replay.record),
-    }
-  }
+  if (replay) return replay
   assertSubmitAllowed(initialTask, initialState, input)
-  if (previewSignature !== undefined) {
-    await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
-  }
+  const preview =
+    previewSignature === undefined
+      ? null
+      : await assertRemakePreview(deps, context, initialTask, input.segmentIndex, previewSignature)
   const prepared = await prepareSubmit(deps, context, initialTask, mode, input)
+  if (preview) assertPreparedRemake(preview, prepared)
   const created = await createAttempt(deps, context, { taskId, mode, input, digest, prepared })
-  if (created.kind === 'replayed') {
-    const { replay: raced } = created
-    return {
-      replayed: true,
-      generation: generationView(raced.task, raced.state),
-      attempt: attemptView(raced.record),
-    }
-  }
+  if (created.kind === 'replayed') return created.replay
   const record = created.record
-  await reserveAttemptBudget(deps, context, taskId, record)
+  await reserveAttemptBudget(deps, context, taskId, record, preview?.quoteSignature)
   const response = await runSubmittedInvocation(deps, context, taskId, record)
   return { replayed: false, generation: response.generation, attempt: response.attempt }
 }

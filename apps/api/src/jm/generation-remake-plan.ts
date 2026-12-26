@@ -1,5 +1,6 @@
+import type { ModelCapabilityView } from '../mp-005-views.js'
 import { sha256Hex } from './budget-estimate.js'
-import { buildPlan } from './generation-plan.js'
+import { buildPlan, generationParameters } from './generation-plan.js'
 import { pushErrorBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakePlanView } from './generation-remake-types.js'
 import { mediaReady } from './model.ops.js'
@@ -8,6 +9,7 @@ import type { JmSegmentVersionRecord } from './segment-types.js'
 import type { JmSegment, JmTaskRecord } from './types.js'
 
 export type RemakePlanInput = {
+  profile: ModelCapabilityView | null
   deps: JmOperationDeps
   context: JmProjectContext
   task: JmTaskRecord
@@ -57,14 +59,12 @@ async function builtPlanOf(
       mode: built.mode,
       prompt: built.prompt,
     }
-    const planDigest = sha256Hex({
-      prompt: built.prompt,
-      references: built.references,
-      continuity: built.continuity,
-      durationSec: built.durationSec,
-      resolution: built.resolution,
-      aspectRatio: built.aspectRatio,
-    })
+    const planDigest = input.profile
+      ? sha256Hex({
+          plan: built,
+          parameters: generationParameters(input.task, input.profile, built),
+        })
+      : null
     return { plan, planDigest }
   } catch (error) {
     pushErrorBlocker(input.blockers, error)

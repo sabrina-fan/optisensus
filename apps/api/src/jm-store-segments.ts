@@ -1,3 +1,4 @@
+import { emptyGenerationState, storedGenerationState } from './jm/generation-types.js'
 import { commitTaskEdit } from './jm-store-task-edit.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
@@ -29,6 +30,8 @@ import {
   mirrorRestoredSegment,
   mirrorUploadedSegment,
   objectCheck,
+  segmentPromptOf,
+  versionPromptOf,
 } from './jm/segment-state.js'
 import type {
   JmBeginSegmentReviewStoreInput,
@@ -95,7 +98,14 @@ async function completeUploadTransaction(
   await markUploadRegistered(transaction, input)
   const version = toJmSegmentVersionRecord(createdVersion as Row)
   const nextSegments = mirrorUploadedSegment(segments, input.segmentIndex, version)
-  const latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
+  // An import retains the prompt in effect at upload, independently of pending edits.
+  const prompt = segments[input.segmentIndex]!.prompt
+  const state = storedGenerationState(task.generationState) ?? emptyGenerationState()
+  const snapshot =
+    typeof prompt === 'string'
+      ? { ...state, versionPrompts: { ...state.versionPrompts, [version.id]: prompt } }
+      : undefined
+  const latestTask = await updateTaskSegments(transaction, input, task, nextSegments, snapshot)
   const [latestVersion, latestUpload] = await Promise.all([
     transaction.jmSegmentVersion.findUnique({ where: { id: input.versionId } }),
     transaction.jmSegmentUpload.findUnique({ where: { id: input.uploadId } }),
@@ -316,12 +326,18 @@ async function restoreTransaction(
     where: { versionId: input.versionId, ...scopeFields(input.scope) },
   })
   const version = toJmSegmentVersionRecord(target as Row)
+  // A concurrent edit belongs to the draft. Review always reads the selected version's own prompt.
+  const current = segmentPromptOf(segments[input.segmentIndex])
+  const prompt =
+    current === input.observedPrompt
+      ? versionPromptOf(storedGenerationState(task.generationState), version)
+      : current
   const nextSegments = mirrorRestoredSegment(
     segments,
-    input.segmentIndex,
     version,
     latestReview ? objectCheck(latestReview.checkJson) : null,
     confirmation ? dateValue(confirmation.confirmedAt, 'confirmedAt') : null,
+    prompt,
   )
   const latestTask = await updateTaskSegments(transaction, input, task, nextSegments)
   const latestVersion = await transaction.jmSegmentVersion.findUnique({

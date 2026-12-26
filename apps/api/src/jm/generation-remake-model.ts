@@ -1,14 +1,14 @@
-import { selectedModelInfo } from './budget-ops-helpers.js'
+import type { ModelCapabilityView } from '../mp-005-views.js'
 import { pushBlocker, pushErrorBlocker } from './generation-remake-blockers.js'
 import type { RemakeBlockerView, RemakeModelView } from './generation-remake-types.js'
-import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
-import type { JmTaskRecord } from './types.js'
+import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
+import { JM_MODEL_PURPOSE, type JmTaskRecord } from './types.js'
 
-type SelectedModel = Awaited<ReturnType<typeof selectedModelInfo>>
+type SelectedModel = ModelCapabilityView
 
 export type RemakeModelResolution = {
   model: RemakeModelView | null
-  budgetModelId: string | null
+  profile: SelectedModel | null
 }
 
 async function selectedFor(
@@ -18,7 +18,13 @@ async function selectedFor(
   blockers: RemakeBlockerView[],
 ): Promise<SelectedModel | null> {
   try {
-    return await selectedModelInfo(deps, context, task)
+    if (!task.modelProfileKey) return null
+    const profiles = await deps.models.listCapabilities(
+      callerOf(context),
+      { purpose: JM_MODEL_PURPOSE },
+      deps.traceId,
+    )
+    return profiles.find((profile) => profile.profileKey === task.modelProfileKey) ?? null
   } catch (error) {
     pushErrorBlocker(blockers, error)
     return null
@@ -36,7 +42,7 @@ function pushAvailabilityBlocker(
   task: JmTaskRecord,
   selected: SelectedModel | null,
 ): void {
-  if (task.modelProfileKey === null || selected === null || selected.modelId === null) {
+  if (task.modelProfileKey === null || selected === null) {
     pushBlocker(blockers, 'JM_MODEL_REQUIRED', '请先选择可用视频生成模型')
     return
   }
@@ -49,21 +55,17 @@ function pushAvailabilityBlocker(
     pushBlocker(blockers, 'JM_MODEL_UNAVAILABLE', '模型当前不可用')
     return
   }
-  const configChanged =
-    task.modelConfigVersion !== null &&
-    selected.configVersion !== null &&
-    task.modelConfigVersion !== selected.configVersion
+  const configChanged = task.modelConfigVersion !== null && task.modelConfigVersion !== selected.configVersion
   if (configChanged) {
     pushBlocker(blockers, 'JM_MODEL_CONFIG_CHANGED', '模型配置已更新，请重新保存草稿后再生成')
   }
 }
 
 function modelViewOf(task: JmTaskRecord, selected: SelectedModel | null): RemakeModelView | null {
-  if (task.modelProfileKey === null || selected === null || selected.modelId === null) return null
-  const fallback = task.modelConfigVersion === null ? 1 : task.modelConfigVersion
+  if (task.modelProfileKey === null || selected === null) return null
   return {
     profileKey: task.modelProfileKey,
-    configVersion: selected.configVersion === null ? fallback : selected.configVersion,
+    configVersion: selected.configVersion,
     modelId: selected.modelId,
   }
 }
@@ -78,6 +80,6 @@ export async function resolveRemakeModel(
   pushAvailabilityBlocker(blockers, task, selected)
   return {
     model: modelViewOf(task, selected),
-    budgetModelId: selected === null ? null : selected.modelId,
+    profile: selected,
   }
 }

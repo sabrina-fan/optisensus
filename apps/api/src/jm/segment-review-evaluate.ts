@@ -5,7 +5,7 @@ import { JmError } from './errors.ts'
 import { normalizeModelParameters } from './model-params.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { downloadVersionBytes, decodePcm } from './review-media.ts'
-import { segmentPromptOf, segmentTextOf } from './segment-state.ts'
+import { segmentTextOf, versionPromptOf } from './segment-state.ts'
 import {
   JM_REVIEW_POLICY,
   assessSpeech,
@@ -368,7 +368,7 @@ async function evaluateClip(input: ClipEvaluation): Promise<ReviewOutcome> {
     heard,
     duration,
     silences,
-    openingActivitySecondsOf(segmentPromptOf(segment)),
+    openingActivitySecondsOf(versionPromptOf(input.task.generationState, input.activeVersion)),
   )
   const check = await applyPitchNotice({
     deps: input.deps,

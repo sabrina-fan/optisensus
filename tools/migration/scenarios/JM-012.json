@@ -48,7 +48,16 @@
             "configVersion": 2,
             "authorization": { "state": "active", "authorized": true, "expiresAt": null },
             "available": true,
-            "parameters": {},
+            "parameters": {
+              "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 4000 },
+              "durationSec": { "type": "integer", "required": true, "min": 1, "max": 30 },
+              "draft": { "type": "boolean", "required": false },
+              "omniReferenceTaskType": {
+                "type": "enum",
+                "required": false,
+                "enum": ["auto", "reference", "edit", "extend"]
+              }
+            },
             "capabilities": ["video.generate"],
             "rateLimit": null,
             "unavailableReason": null,
@@ -192,7 +201,16 @@
             "configVersion": 2,
             "authorization": { "state": "active", "authorized": true, "expiresAt": null },
             "available": true,
-            "parameters": {},
+            "parameters": {
+              "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 4000 },
+              "durationSec": { "type": "integer", "required": true, "min": 1, "max": 30 },
+              "draft": { "type": "boolean", "required": false },
+              "omniReferenceTaskType": {
+                "type": "enum",
+                "required": false,
+                "enum": ["auto", "reference", "edit", "extend"]
+              }
+            },
             "capabilities": ["video.generate"],
             "rateLimit": null,
             "unavailableReason": null,
@@ -336,7 +354,16 @@
             "configVersion": 2,
             "authorization": { "state": "active", "authorized": true, "expiresAt": null },
             "available": true,
-            "parameters": {},
+            "parameters": {
+              "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 4000 },
+              "durationSec": { "type": "integer", "required": true, "min": 1, "max": 30 },
+              "draft": { "type": "boolean", "required": false },
+              "omniReferenceTaskType": {
+                "type": "enum",
+                "required": false,
+                "enum": ["auto", "reference", "edit", "extend"]
+              }
+            },
             "capabilities": ["video.generate"],
             "rateLimit": null,
             "unavailableReason": null,
@@ -487,7 +514,16 @@
             "configVersion": 2,
             "authorization": { "state": "active", "authorized": true, "expiresAt": null },
             "available": true,
-            "parameters": {},
+            "parameters": {
+              "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 4000 },
+              "durationSec": { "type": "integer", "required": true, "min": 1, "max": 30 },
+              "draft": { "type": "boolean", "required": false },
+              "omniReferenceTaskType": {
+                "type": "enum",
+                "required": false,
+                "enum": ["auto", "reference", "edit", "extend"]
+              }
+            },
             "capabilities": ["video.generate"],
             "rateLimit": null,
             "unavailableReason": null,
@@ -635,7 +671,16 @@
             "configVersion": 2,
             "authorization": { "state": "active", "authorized": true, "expiresAt": null },
             "available": true,
-            "parameters": {},
+            "parameters": {
+              "prompt": { "type": "string", "required": true, "minLength": 1, "maxLength": 4000 },
+              "durationSec": { "type": "integer", "required": true, "min": 1, "max": 30 },
+              "draft": { "type": "boolean", "required": false },
+              "omniReferenceTaskType": {
+                "type": "enum",
+                "required": false,
+                "enum": ["auto", "reference", "edit", "extend"]
+              }
+            },
             "capabilities": ["video.generate"],
             "rateLimit": null,
             "unavailableReason": null,

@@ -5,7 +5,7 @@ import type {
 } from './segment-types.js'
 import type { JmJsonObject, JmTaskRecord } from './types.js'
 import { openingActivitySecondsOf, JM_REVIEW_POLICY } from './speech-review.js'
-import { segmentPromptOf, segmentTextOf } from './segment-state.js'
+import { segmentPromptOf, segmentTextOf, versionPromptOf } from './segment-state.js'
 
 type JmSegmentReviewPolicyView = {
   silence: { noiseDb: number; minDurationMs: number }
@@ -197,17 +197,21 @@ function activeReviewsFor(
 
 function segmentViewOfSnapshots(input: {
   index: number
-  segment: JmTaskRecord['segments'][number]
+  task: JmTaskRecord
   versionsView: JmSegmentVersionView[]
   active: JmSegmentVersionRecord | null
   latest: JmSegmentReviewRecord | null
   confirmation: JmSegmentConfirmationRecord | null
   state: JmSegmentReviewState
 }): JmSegmentReviewSegmentView {
+  const segment = input.task.segments[input.index]
+  const prompt = input.active
+    ? versionPromptOf(input.task.generationState, input.active)
+    : segmentPromptOf(segment)
   return {
     index: input.index,
-    text: segmentTextOf(input.segment),
-    openingActivitySeconds: openingActivitySecondsOf(segmentPromptOf(input.segment)),
+    text: segmentTextOf(segment),
+    openingActivitySeconds: openingActivitySecondsOf(prompt),
     activeVersionId: input.active ? input.active.id : null,
     versionNumber: input.active ? input.active.versionNumber : null,
     state: input.state,
@@ -221,7 +225,7 @@ function segmentViewOfSnapshots(input: {
 
 function segmentSnapshotOf(
   index: number,
-  segment: JmTaskRecord['segments'][number],
+  task: JmTaskRecord,
   versions: readonly JmSegmentVersionRecord[],
   orderedReviews: readonly JmSegmentReviewRecord[],
   confirmationByVersion: ReadonlyMap<string, JmSegmentConfirmationRecord>,
@@ -237,7 +241,7 @@ function segmentSnapshotOf(
   const state = stateOf(latest, confirmation)
   const view = segmentViewOfSnapshots({
     index,
-    segment,
+    task,
     versionsView,
     active,
     latest,
@@ -290,9 +294,7 @@ export function segmentStateForTask(
   const confirmationByVersion = new Map(confirmations.map((entry) => [entry.versionId, entry]))
   const snapshots: SegmentSnapshot[] = []
   for (let index = 0; index < task.segments.length; index += 1) {
-    snapshots.push(
-      segmentSnapshotOf(index, task.segments[index]!, versions, orderedReviews, confirmationByVersion),
-    )
+    snapshots.push(segmentSnapshotOf(index, task, versions, orderedReviews, confirmationByVersion))
   }
   const segments = snapshots.map((snapshot) => snapshot.view)
   const blockers: JmSegmentReviewBlocker[] = []

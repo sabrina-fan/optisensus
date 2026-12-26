@@ -64,6 +64,7 @@ export type JmConfirmSegmentStoreInput = {
 }
 
 export type JmRestoreSegmentVersionStoreInput = {
+  observedPrompt: string | undefined
   taskId: string
   scope: JmProjectScope
   segmentIndex: number
