@@ -112,6 +112,10 @@ async function decodeImageSize(
 }
 
 async function prepareStaticFile(file: File): Promise<PreparedStaticFile> {
+  if (file.size === 0) return { ok: false, message: '空图片不能作为附件，已拒绝且不残留标记' }
+  if (file.size > MAX_STUDIO_ATTACHMENT_BYTES) {
+    return { ok: false, message: '图片超过 5,000,000 字节上限，已拒绝且不残留标记' }
+  }
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (bytes.byteLength === 0) return { ok: false, message: '空图片不能作为附件，已拒绝且不残留标记' }
   if (bytes.byteLength > MAX_STUDIO_ATTACHMENT_BYTES) {

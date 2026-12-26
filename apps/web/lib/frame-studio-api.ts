@@ -151,7 +151,7 @@ export function uploadStudioPart(
   base: string,
   uploadId: string,
   partNumber: number,
-  bytes: ArrayBuffer,
+  bytes: Blob | ArrayBuffer,
   contentType: string,
 ): Promise<StudioResult<{ partNumber: number }>> {
   return requestJson(

@@ -9,6 +9,7 @@ import type {
   PlatformVersion,
 } from '../platform-assets.client.ts'
 import type { JmProjectScope } from '../jm-store-types.ts'
+import { discardResponseBody, partRange, uploadGrantUrl } from '../platform-upload.ts'
 import { releaseQuietly } from './ops-shared.ts'
 import type { JmOperationDeps } from './ops-shared.ts'
 
@@ -49,7 +50,10 @@ function uploadPartsValid(upload: PlatformUpload, input: CompositionUploadInput)
 function uploadResponseValid(upload: PlatformUpload, input: CompositionUploadInput): boolean {
   const grant = upload.uploadGrant
   return (
-    grant !== undefined && grant.method === 'PUT' && grant.url.length > 0 && uploadPartsValid(upload, input)
+    grant !== undefined &&
+    grant.method === 'PUT' &&
+    uploadGrantUrl(grant.url, 1) !== undefined &&
+    uploadPartsValid(upload, input)
   )
 }
 
@@ -59,16 +63,17 @@ async function putPart(
   bytes: Buffer,
   contentType: string,
 ): Promise<boolean> {
-  const separator = url.includes('?') ? '&' : '?'
+  const target = uploadGrantUrl(url, partNumber)
+  if (target === undefined) return false
   try {
-    const response = await fetch(`${url}${separator}partNumber=${partNumber}`, {
+    const response = await fetch(target, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
       body: bytes as unknown as BodyInit,
       redirect: 'error',
       signal: AbortSignal.timeout(PART_TIMEOUT_MS),
     })
-    await response.arrayBuffer().catch(() => undefined)
+    await discardResponseBody(response)
     return response.status === 200 || response.status === 201
   } catch {
     return false
@@ -76,16 +81,18 @@ async function putPart(
 }
 
 async function uploadParts(upload: PlatformUpload, input: CompositionUploadInput): Promise<boolean> {
-  const grant = upload.uploadGrant!
+  const grant = upload.uploadGrant
+  if (grant === undefined || input.bytes.length !== input.byteSize) return false
+  let uploaded = 0
   for (let partNumber = 1; partNumber <= upload.partCount; partNumber += 1) {
-    const start = (partNumber - 1) * upload.partSizeBytes
-    const end = Math.min(input.byteSize, start + upload.partSizeBytes)
+    const { start, end } = partRange(input.byteSize, upload.partSizeBytes, partNumber)
     const part = input.bytes.subarray(start, end)
-    if (part.length === 0 || !(await putPart(grant.url, partNumber, part, input.contentType))) {
-      return false
-    }
+    const expected = Math.min(upload.partSizeBytes, input.byteSize - start)
+    if (part.length !== expected || expected <= 0) return false
+    if (!(await putPart(grant.url, partNumber, part, input.contentType))) return false
+    uploaded += part.length
   }
-  return true
+  return uploaded === input.byteSize
 }
 
 function versionMatches(version: PlatformVersion, input: CompositionUploadInput): boolean {
@@ -104,6 +111,9 @@ export async function uploadCompositionOutput(
   caller: PlatformCaller,
   input: CompositionUploadInput,
 ): Promise<string> {
+  if (!Number.isSafeInteger(input.byteSize) || input.byteSize < 0 || input.bytes.length !== input.byteSize) {
+    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+  }
   const upload = await platform.createUpload(caller, {
     fileName: input.fileName,
     contentType: input.contentType,

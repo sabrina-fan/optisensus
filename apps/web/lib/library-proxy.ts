@@ -1,5 +1,15 @@
 import { resolveBusinessApiBase } from './api-base.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
+import {
+  cancelBody,
+  declaredLengthExceeds,
+  openBoundedRequestBody,
+  readBoundedResponseText,
+  readBoundedStream,
+  requestSignalWithTimeout,
+  streamingInit,
+} from './proxy-body.ts'
+import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/cy/library/'
 const SAFE_HEADERS = [
@@ -10,8 +20,7 @@ const SAFE_HEADERS = [
   'x-library-expected-sha256',
   'x-library-hidden',
 ] as const
-const MAX_UPLOAD_BYTES = 300_000_000 + 64 * 1024
-const MAX_JSON_BYTES = 4 * 1024 * 1024
+const STREAM_PREFIX_BYTES = 256 * 1024
 const SAFE_RESPONSE_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
@@ -84,24 +93,48 @@ function upstreamHeaders(request: Request, hasBody: boolean): Headers {
   return headers
 }
 
-type BodyResult = { ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }
+type BodyResult =
+  | { ok: true; body: ArrayBuffer | ReadableStream<Uint8Array> | undefined; streaming: boolean }
+  | { ok: false; response: Response }
 
 async function readBody(request: Request, method: string, path: string): Promise<BodyResult> {
-  if (method !== 'POST') return { ok: true, body: undefined }
-  const limit = path.endsWith('/items') ? MAX_UPLOAD_BYTES : MAX_JSON_BYTES
-  const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > limit) {
+  if (method !== 'POST') return { ok: true, body: undefined, streaming: false }
+  const limits = resolveWebUploadLimits()
+  const upload = path.endsWith('/items')
+  if (upload) {
+    const opened = await openBoundedRequestBody(
+      request,
+      limits.libraryUploadBytes,
+      STREAM_PREFIX_BYTES,
+      () => undefined,
+    )
+    if (!opened.ok) {
+      return {
+        ok: false,
+        response: opened.tooLarge
+          ? jsonError(413, 'LIBRARY_PAYLOAD_TOO_LARGE', '请求内容过大')
+          : jsonError(400, 'LIBRARY_BODY_UNREADABLE', '请求内容无法读取'),
+      }
+    }
+    return { ok: true, body: opened.body, streaming: opened.streaming }
+  }
+  if (declaredLengthExceeds(request, limits.libraryJsonBytes)) {
+    await request.body?.cancel().catch(() => undefined)
     return { ok: false, response: jsonError(413, 'LIBRARY_PAYLOAD_TOO_LARGE', '请求内容过大') }
   }
-  try {
-    const body = await request.arrayBuffer()
-    if (body.byteLength > limit) {
-      return { ok: false, response: jsonError(413, 'LIBRARY_PAYLOAD_TOO_LARGE', '请求内容过大') }
+  const result = await readBoundedStream(request.body, limits.libraryJsonBytes)
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: result.tooLarge
+        ? jsonError(413, 'LIBRARY_PAYLOAD_TOO_LARGE', '请求内容过大')
+        : jsonError(400, 'LIBRARY_BODY_UNREADABLE', '请求内容无法读取'),
     }
-    return { ok: true, body }
-  } catch {
-    return { ok: false, response: jsonError(400, 'LIBRARY_BODY_UNREADABLE', '请求内容无法读取') }
   }
+  if (result.bytes.byteLength === 0) return { ok: true, body: undefined, streaming: false }
+  const copy = new ArrayBuffer(result.bytes.byteLength)
+  new Uint8Array(copy).set(result.bytes)
+  return { ok: true, body: copy, streaming: false }
 }
 
 function responseHeaders(): Headers {
@@ -112,39 +145,55 @@ function responseHeaders(): Headers {
   })
 }
 
-function proxyResponse(upstream: Response): Promise<Response> | Response {
+async function proxyResponse(upstream: Response): Promise<Response> {
   if (upstream.status >= 500) {
+    await cancelBody(upstream)
     return jsonError(503, 'LIBRARY_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
-  return upstream.text().then((text) => {
-    try {
-      const parsed: unknown = JSON.parse(text)
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        return jsonError(502, 'LIBRARY_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
-      }
-      return new Response(text, { status: upstream.status, headers: responseHeaders() })
-    } catch {
+  const text = await readBoundedResponseText(upstream, resolveWebUploadLimits().libraryJsonBytes)
+  if (text === undefined) {
+    return jsonError(502, 'LIBRARY_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
+  }
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return jsonError(502, 'LIBRARY_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
     }
-  })
+    return new Response(text, { status: upstream.status, headers: responseHeaders() })
+  } catch {
+    return jsonError(502, 'LIBRARY_UPSTREAM_RESPONSE_INVALID', '业务响应异常，请稍后重试')
+  }
 }
 
-async function forward(
-  request: Request,
-  baseUrl: string,
-  path: string,
-  url: URL,
-  body: ArrayBuffer | undefined,
-): Promise<Response> {
+type ForwardInput = {
+  request: Request
+  baseUrl: string
+  path: string
+  url: URL
+  body: ArrayBuffer | ReadableStream<Uint8Array> | undefined
+  streaming: boolean
+}
+
+async function forward(input: ForwardInput): Promise<Response> {
+  const { request, path, body } = input
   try {
-    const upstream = await fetch(`${baseUrl}${path}${url.search}`, {
-      method: request.method.toUpperCase(),
-      headers: upstreamHeaders(request, body !== undefined),
-      ...(body === undefined ? {} : { body }),
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(path.endsWith('/items') && request.method === 'POST' ? 120_000 : 15_000),
-    })
+    const upstream = await fetch(
+      `${input.baseUrl}${path}${input.url.search}`,
+      streamingInit(
+        {
+          method: request.method.toUpperCase(),
+          headers: upstreamHeaders(request, body !== undefined),
+          ...(body === undefined ? {} : { body }),
+          redirect: 'error',
+          cache: 'no-store',
+          signal: requestSignalWithTimeout(
+            request,
+            path.endsWith('/items') && request.method === 'POST' ? 120_000 : 15_000,
+          ),
+        },
+        input.streaming,
+      ),
+    )
     return proxyResponse(upstream)
   } catch {
     return jsonError(503, 'LIBRARY_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
@@ -166,5 +215,5 @@ export async function proxyLibraryToBusinessApi(request: Request): Promise<Respo
   if (!baseUrl) return jsonError(503, 'LIBRARY_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   const body = await readBody(request, method, path)
   if (!body.ok) return body.response
-  return forward(request, baseUrl, path, url, body.body)
+  return forward({ request, baseUrl, path, url, body: body.body, streaming: body.streaming })
 }

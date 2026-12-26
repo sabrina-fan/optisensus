@@ -7,6 +7,7 @@ import {
   type DeliveryScope,
 } from './delivery/index.js'
 import type { PlatformAssetsClient, PlatformCaller, PlatformUpload } from './platform-assets.client.js'
+import { discardResponseBody, partRange, uploadGrantUrl } from './platform-upload.js'
 
 type DeliveryUploadResult = { ok: true; versionId: string } | { ok: false; code: string; versionId?: string }
 
@@ -42,16 +43,17 @@ async function putPart(
   bytes: Buffer,
   contentType: string,
 ): Promise<boolean> {
-  const separator = url.includes('?') ? '&' : '?'
+  const target = uploadGrantUrl(url, partNumber)
+  if (target === undefined) return false
   try {
-    const response = await fetch(`${url}${separator}partNumber=${partNumber}`, {
+    const response = await fetch(target, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
       body: bytes as unknown as BodyInit,
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     })
-    await response.arrayBuffer().catch(() => undefined)
+    await discardResponseBody(response)
     return response.status === 200 || response.status === 201
   } catch {
     return false
@@ -60,7 +62,7 @@ async function putPart(
 
 function uploadGrantValid(upload: PlatformUpload): boolean {
   const grant = upload.uploadGrant
-  return grant !== undefined && grant.method === 'PUT' && grant.url.length > 0
+  return grant !== undefined && grant.method === 'PUT' && uploadGrantUrl(grant.url, 1) !== undefined
 }
 
 function uploadMatchesItem(upload: PlatformUpload, item: DeliveryItemRecord): boolean {
@@ -86,16 +88,18 @@ async function uploadAllParts(
   item: DeliveryItemRecord,
   content: Buffer,
 ): Promise<boolean> {
-  const grant = upload.uploadGrant!
+  const grant = upload.uploadGrant
+  if (grant === undefined || content.length !== item.byteSize) return false
+  let uploaded = 0
   for (let partNumber = 1; partNumber <= upload.partCount; partNumber += 1) {
-    const start = (partNumber - 1) * upload.partSizeBytes
-    const end = Math.min(item.byteSize, start + upload.partSizeBytes)
+    const { start, end } = partRange(item.byteSize, upload.partSizeBytes, partNumber)
     const part = content.subarray(start, end)
-    if (part.length === 0 || !(await putPart(grant.url, partNumber, part, item.contentType))) {
-      return false
-    }
+    const expected = Math.min(upload.partSizeBytes, item.byteSize - start)
+    if (part.length !== expected || expected <= 0) return false
+    if (!(await putPart(grant.url, partNumber, part, item.contentType))) return false
+    uploaded += part.length
   }
-  return true
+  return uploaded === item.byteSize
 }
 
 async function holdVersion(

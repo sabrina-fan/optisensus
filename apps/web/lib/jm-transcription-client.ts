@@ -1,4 +1,5 @@
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import {
   parseBenchmarkCompleteEnvelope,
@@ -108,24 +109,14 @@ async function request<T>(
   return parsed
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-async function fileBytes(file: File): Promise<{ bytes: Uint8Array; contentType: string }> {
-  let bytes: Uint8Array
-  try {
-    bytes = new Uint8Array(await file.arrayBuffer())
-  } catch {
+function fileInfo(file: File): { byteSize: number; contentType: string } {
+  if (!Number.isSafeInteger(file.size) || file.size < 0) {
     throw new JmTranscriptionClientError('JM_BENCHMARK_READ_FAILED', '读取对标视频失败，请重新选择', 0)
   }
-  if (bytes.byteLength === 0) {
+  if (file.size === 0) {
     throw new JmTranscriptionClientError('JM_BENCHMARK_EMPTY', '对标视频文件为空，请重新选择', 0)
   }
-  return { bytes, contentType: file.type.trim() || 'video/mp4' }
+  return { byteSize: file.size, contentType: file.type.trim() || 'video/mp4' }
 }
 
 function benchmarkPath(workspaceId: string, projectId: string, taskId: string): string {
@@ -141,12 +132,12 @@ async function startUpload(
   projectId: string,
   taskId: string,
   file: File,
-  input: { bytes: Uint8Array; contentType: string },
+  input: { byteSize: number; contentType: string },
 ): Promise<JmBenchmarkUploadTicket> {
   return request(
     `${benchmarkPath(workspaceId, projectId, taskId)}/uploads`,
     'POST',
-    { fileName: file.name, contentType: input.contentType, byteSize: input.bytes.byteLength },
+    { fileName: file.name, contentType: input.contentType, byteSize: input.byteSize },
     parseUploadTicketEnvelope,
     '对标视频上传会话响应异常',
   )
@@ -172,7 +163,7 @@ async function putPart(
   method: string,
   partNumber: number,
   contentType: string,
-  part: Uint8Array,
+  part: Blob,
 ): Promise<Response | undefined> {
   const separator = grantUrl.includes('?') ? '&' : '?'
   try {
@@ -193,7 +184,7 @@ type TicketContext = {
   projectId: string
   taskId: string
   ticket: JmBenchmarkUploadTicket
-  bytes: Uint8Array
+  file: File
   contentType: string
 }
 
@@ -202,10 +193,14 @@ async function uploadOnePart(
   grant: { url: string; method: string },
   partNumber: number,
 ): Promise<void> {
-  const offset = (partNumber - 1) * context.ticket.partSizeBytes
-  const part = context.bytes.slice(offset, offset + context.ticket.partSizeBytes)
+  const bounds = partBoundsOf(context.file.size, context.ticket.partSizeBytes, partNumber)
+  if (bounds === undefined) {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
+  }
+  const part = context.file.slice(bounds.start, bounds.end)
   let response = await putPart(grant.url, grant.method, partNumber, context.contentType, part)
   if (response !== undefined && (response.status === 401 || response.status === 403)) {
+    await response.body?.cancel().catch(() => undefined)
     const renewed = await renewUpload(
       context.workspaceId,
       context.projectId,
@@ -220,12 +215,16 @@ async function uploadOnePart(
     throw new JmTranscriptionClientError('JM_BENCHMARK_UPLOAD_INTERRUPTED', '对标视频上传中断，请重试', 0)
   }
   if (!response.ok) throw await errorFromResponse(response, '对标视频分片上传失败，请重试')
+  await response.body?.cancel().catch(() => undefined)
 }
 
 async function uploadParts(
   context: TicketContext,
   onProgress?: (completed: number, total: number) => void,
 ): Promise<void> {
+  if (totalPartCount(context.file.size, context.ticket.partSizeBytes) !== context.ticket.partCount) {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
+  }
   const grant = { ...context.ticket.uploadGrant }
   for (let partNumber = 1; partNumber <= context.ticket.partCount; partNumber += 1) {
     await uploadOnePart(context, grant, partNumber)
@@ -240,11 +239,19 @@ export async function uploadBenchmarkFile(
   file: File,
   onProgress?: (completed: number, total: number) => void,
 ): Promise<JmBenchmark> {
-  const prepared = await fileBytes(file)
+  const prepared = fileInfo(file)
   const ticket = await startUpload(workspaceId, projectId, taskId, file, prepared)
-  const digest = await sha256Hex(prepared.bytes)
+  if (totalPartCount(prepared.byteSize, ticket.partSizeBytes) !== ticket.partCount || ticket.partCount < 1) {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_RESPONSE_INVALID', '对标视频上传会话响应异常', 0)
+  }
+  let digest: string
+  try {
+    digest = await sha256OfBlob(file)
+  } catch {
+    throw new JmTranscriptionClientError('JM_BENCHMARK_READ_FAILED', '读取对标视频失败，请重新选择', 0)
+  }
   await uploadParts(
-    { workspaceId, projectId, taskId, ticket, bytes: prepared.bytes, contentType: prepared.contentType },
+    { workspaceId, projectId, taskId, ticket, file, contentType: prepared.contentType },
     onProgress,
   )
   return request(

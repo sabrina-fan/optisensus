@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { readBoundedResponseText } from './platform-upload.ts'
+import { resolveApiUploadLimits } from './upload-limits.ts'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { MP002_PATHS } from './mp-002-contract.js'
@@ -314,9 +316,13 @@ export class PlatformAssetsClient {
     } catch {
       accessFail('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'platform_unavailable')
     }
+    const text = await readBoundedResponseText(response, resolveApiUploadLimits().json)
+    if (text === undefined) {
+      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
+    }
     let payload: unknown
     try {
-      payload = await response.json()
+      payload = JSON.parse(text)
     } catch {
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
     }

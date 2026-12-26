@@ -1,9 +1,9 @@
 import { resolveBusinessApiBase } from './api-base.ts'
+import { cancelBody, readBoundedResponseText } from './proxy-body.ts'
+import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/depth-video'
 const MAX_SEGMENT_LENGTH = 128
-const MAX_VIDEO_BYTES = 64 * 1024 * 1024 + 64 * 1024
-const MAX_JSON_BYTES = 64 * 1024
 const UPSTREAM_TIMEOUT_MS = 60_000
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u
 const DISPOSITION_PATTERN = /^attachment; filename="depth-[A-Za-z0-9._-]{1,128}\.avi"$/u
@@ -82,37 +82,6 @@ function allowedRequestHeaders(request: Request): Headers {
   return headers
 }
 
-type ReadResult = { readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false }
-
-async function readLimited(body: ReadableStream<Uint8Array> | null, limit: number): Promise<ReadResult> {
-  if (body === null) return { ok: true, bytes: new Uint8Array() }
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > limit) {
-        await reader.cancel().catch(() => undefined)
-        return { ok: false }
-      }
-      chunks.push(value)
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined)
-    return { ok: false }
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return { ok: true, bytes }
-}
-
 function positiveIntegerHeader(value: string | null): string | undefined {
   return value !== null && /^[1-9]\d{0,9}$/u.test(value) ? value : undefined
 }
@@ -134,7 +103,13 @@ function videoByteLength(headers: Headers): number | undefined {
   const contentLength = positiveIntegerHeader(headers.get('content-length'))
   if (!contentLength) return undefined
   const byteLength = Number(contentLength)
-  if (!Number.isSafeInteger(byteLength) || byteLength <= 0 || byteLength > MAX_VIDEO_BYTES) return undefined
+  if (
+    !Number.isSafeInteger(byteLength) ||
+    byteLength <= 0 ||
+    byteLength > resolveWebUploadLimits().depthVideoBytes
+  ) {
+    return undefined
+  }
   return byteLength
 }
 
@@ -204,6 +179,7 @@ function proxyVideoBody(
   meta: VideoHeaders,
   abort: AbortController,
 ): ReadableStream<Uint8Array> {
+  const maxBytes = resolveWebUploadLimits().depthVideoBytes
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let received = 0
   return new ReadableStream<Uint8Array>({
@@ -221,7 +197,7 @@ function proxyVideoBody(
           return
         }
         received += value.byteLength
-        if (received > meta.byteLength || received > MAX_VIDEO_BYTES) {
+        if (received > meta.byteLength || received > maxBytes) {
           abort.abort()
           await reader.cancel().catch(() => undefined)
           controller.error(new Error('深度视频响应超出长度限制'))
@@ -259,12 +235,13 @@ function videoResponse(upstream: Response, abort: AbortController): Response {
 async function errorResponse(upstream: Response): Promise<Response> {
   const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
   if (!contentType.includes('application/json')) {
-    await upstream.body?.cancel().catch(() => undefined)
+    await cancelBody(upstream)
     return jsonError(502, 'DEPTH_VIDEO_RESPONSE_INVALID', '深度视频响应异常，请稍后重试')
   }
-  const result = await readLimited(upstream.body, MAX_JSON_BYTES)
-  if (!result.ok) return jsonError(502, 'DEPTH_VIDEO_RESPONSE_INVALID', '深度视频响应异常，请稍后重试')
-  const text = new TextDecoder().decode(result.bytes)
+  const text = await readBoundedResponseText(upstream, resolveWebUploadLimits().depthJsonBytes)
+  if (text === undefined) {
+    return jsonError(502, 'DEPTH_VIDEO_RESPONSE_INVALID', '深度视频响应异常，请稍后重试')
+  }
   try {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('invalid')
@@ -293,7 +270,7 @@ async function forwardVideo(input: ForwardInput, abort: AbortController): Promis
       headers: allowedRequestHeaders(input.request),
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.any([AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), abort.signal]),
+      signal: AbortSignal.any([AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), abort.signal, input.request.signal]),
     })
   } catch {
     return undefined
@@ -325,7 +302,7 @@ export async function proxyDepthVideoToBusinessApi(request: Request): Promise<Re
   }
   if (upstream.status >= 500) {
     abort.abort()
-    await upstream.body?.cancel().catch(() => undefined)
+    await cancelBody(upstream)
     return jsonError(503, 'DEPTH_VIDEO_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
   if (upstream.ok) return videoResponse(upstream, abort)

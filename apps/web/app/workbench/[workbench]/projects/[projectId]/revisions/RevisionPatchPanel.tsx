@@ -60,7 +60,7 @@ function useReplacementUploader(
     setUploading(true)
     try {
       const up = await uploadProjectImage(workspaceId, projectId, {
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        bytes: file,
         fileName: file.name,
         contentType: file.type,
         name: `替换素材 ${file.name}`,

@@ -44,10 +44,7 @@ function usePdfUpload(base: string, run: StudioRun): (file: File) => Promise<voi
     async (file: File) => {
       await run(
         'pdf',
-        async () => {
-          const bytes = await file.arrayBuffer()
-          return importStudioPdf(base, bytes, file.name)
-        },
+        async () => importStudioPdf(base, file, file.name),
         `已导入《${file.name}》并提取书页。`,
       )
     },

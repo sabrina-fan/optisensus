@@ -1,11 +1,10 @@
 import { resolveBusinessApiBase } from './api-base.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
+import { readBoundedResponseText, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
+import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/ic/canvas'
 const MAX_SEGMENT_LENGTH = 512
-const MAX_REQUEST_BYTES = 92 * 1024 * 1024
-const MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
-const MAX_ARCHIVE_RESPONSE_BYTES = 64 * 1024 * 1024 + 64 * 1024
 const DEFAULT_STANDARD_TIMEOUT_MS = 15_000
 const DEFAULT_ASSISTANT_RUN_TIMEOUT_MS = 60_000
 const DEFAULT_ARCHIVE_TIMEOUT_MS = 120_000
@@ -171,49 +170,19 @@ function timeoutFor(segments: readonly string[]): number {
   return DEFAULT_STANDARD_TIMEOUT_MS
 }
 
-async function readLimited(
-  body: ReadableStream<Uint8Array> | null,
-  limit: number,
-): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; tooLarge: boolean; unreadable: boolean }> {
-  if (body === null) return { ok: true, bytes: new Uint8Array() }
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > limit) {
-        await reader.cancel().catch(() => undefined)
-        return { ok: false, tooLarge: true, unreadable: false }
-      }
-      chunks.push(value)
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined)
-    return { ok: false, tooLarge: false, unreadable: true }
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return { ok: true, bytes }
-}
-
 async function readRequestBody(
   request: Request,
   method: string,
 ): Promise<{ ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }> {
   if (method === 'GET') return { ok: true, body: undefined }
+  const limit = resolveWebUploadLimits().canvasRequestBytes
   const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) {
+  if (Number.isFinite(declared) && declared > limit) {
+    await request.body?.cancel().catch(() => undefined)
     return { ok: false, response: payloadTooLarge() }
   }
   try {
-    const result = await readLimited(request.body, MAX_REQUEST_BYTES)
+    const result = await readBoundedStream(request.body, limit)
     if (!result.ok) {
       if (result.tooLarge) return { ok: false, response: payloadTooLarge() }
       return {
@@ -263,7 +232,7 @@ async function archiveResponse(upstream: Response): Promise<Response> {
     await upstream.body?.cancel().catch(() => undefined)
     return invalidUpstreamResponse()
   }
-  const result = await readLimited(upstream.body, MAX_ARCHIVE_RESPONSE_BYTES)
+  const result = await readBoundedStream(upstream.body, resolveWebUploadLimits().canvasArchiveResponseBytes)
   if (!result.ok) return invalidUpstreamResponse()
   const copy = new ArrayBuffer(result.bytes.byteLength)
   new Uint8Array(copy).set(result.bytes)
@@ -282,9 +251,8 @@ async function jsonResponse(upstream: Response): Promise<Response> {
     await upstream.body?.cancel().catch(() => undefined)
     return invalidUpstreamResponse()
   }
-  const result = await readLimited(upstream.body, MAX_JSON_RESPONSE_BYTES)
-  if (!result.ok) return invalidUpstreamResponse()
-  const text = new TextDecoder().decode(result.bytes)
+  const text = await readBoundedResponseText(upstream, resolveWebUploadLimits().canvasJsonResponseBytes)
+  if (text === undefined) return invalidUpstreamResponse()
   try {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -357,7 +325,7 @@ async function forwardCanvasRequest(input: ForwardInput): Promise<Response | und
     headers: allowedRequestHeaders(input.request),
     redirect: 'error',
     cache: 'no-store',
-    signal: AbortSignal.timeout(timeoutFor(input.segments)),
+    signal: requestSignalWithTimeout(input.request, timeoutFor(input.segments)),
   }
   if (input.body !== undefined) init.body = input.body
   try {

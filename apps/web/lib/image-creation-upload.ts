@@ -1,6 +1,7 @@
 import { asRecord } from './identity-client.ts'
 import { readImagePayload, requestImageJson, imageCreationProjectBase } from './image-creation-http.ts'
 import { parseImageError, textOf } from './image-creation-parse.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import type {
   ImageCreationAsset,
   ImageCreationError,
@@ -15,7 +16,8 @@ type UploadTicket = {
 }
 
 type PreparedImage = {
-  bytes: Uint8Array
+  file: File
+  byteSize: number
   contentType: string
   sha256: string
 }
@@ -33,33 +35,20 @@ function positiveInt(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
 async function prepareImage(file: File): Promise<PreparedResult> {
   if (!file.type.startsWith('image/')) {
     return { ok: false, error: { code: 'IMAGE_REFERENCE_TYPE_INVALID', message: '仅支持上传图片作为参考图' } }
   }
-  let bytes: Uint8Array
-  try {
-    bytes = new Uint8Array(await file.arrayBuffer())
-  } catch {
-    return { ok: false, error: { code: 'IMAGE_UPLOAD_READ_FAILED', message: '读取参考图文件失败，请重试' } }
-  }
-  if (bytes.byteLength === 0) {
+  if (file.size === 0) {
     return { ok: false, error: { code: 'IMAGE_UPLOAD_EMPTY', message: '参考图文件为空，请重新选择' } }
   }
   let sha256: string
   try {
-    sha256 = await sha256Hex(bytes)
+    sha256 = await sha256OfBlob(file)
   } catch {
     return { ok: false, error: { code: 'IMAGE_UPLOAD_HASH_FAILED', message: '计算参考图摘要失败，请重试' } }
   }
-  return { ok: true, value: { bytes, contentType: file.type, sha256 } }
+  return { ok: true, value: { file, byteSize: file.size, contentType: file.type, sha256 } }
 }
 
 function parseUploadGrant(value: unknown): { grantUrl: string } | undefined {
@@ -88,18 +77,19 @@ function parseTicket(payload: Record<string, unknown>): UploadTicket | undefined
 
 async function putPart(
   ticket: UploadTicket,
-  bytes: Uint8Array,
+  file: File,
   contentType: string,
   part: number,
 ): Promise<Response | undefined> {
-  const offset = (part - 1) * ticket.partSizeBytes
-  const chunk = bytes.slice(offset, offset + ticket.partSizeBytes)
+  const bounds = partBoundsOf(file.size, ticket.partSizeBytes, part)
+  if (bounds === undefined) return undefined
+  const chunk = file.slice(bounds.start, bounds.end)
   const separator = ticket.grantUrl.includes('?') ? '&' : '?'
   try {
     return await fetch(`${ticket.grantUrl}${separator}partNumber=${part}`, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
-      body: chunk as unknown as BodyInit,
+      body: chunk,
       credentials: 'omit',
     })
   } catch {
@@ -108,8 +98,11 @@ async function putPart(
 }
 
 async function putAllParts(ticket: UploadTicket, file: PreparedImage): Promise<UploadResult | null> {
+  if (totalPartCount(file.byteSize, ticket.partSizeBytes) !== ticket.partCount) {
+    return { ok: false, error: { code: 'IMAGE_RESPONSE_INVALID', message: '上传凭据响应异常' } }
+  }
   for (let part = 1; part <= ticket.partCount; part += 1) {
-    const response = await putPart(ticket, file.bytes, file.contentType, part)
+    const response = await putPart(ticket, file.file, file.contentType, part)
     if (response === undefined) {
       return { ok: false, error: { code: 'IMAGE_UPLOAD_NETWORK_ERROR', message: '参考图上传中断，请重试' } }
     }
@@ -219,7 +212,7 @@ export async function uploadImageReference(
       body: JSON.stringify({
         fileName: file.name,
         contentType: prepared.value.contentType,
-        byteSize: prepared.value.bytes.byteLength,
+        byteSize: prepared.value.byteSize,
       }),
     },
     '参考图上传初始化失败，请重试',
@@ -234,6 +227,6 @@ export async function uploadImageReference(
   return completeUpload(base, ticket, {
     name: file.name,
     sha256: prepared.value.sha256,
-    byteSize: prepared.value.bytes.byteLength,
+    byteSize: prepared.value.byteSize,
   })
 }

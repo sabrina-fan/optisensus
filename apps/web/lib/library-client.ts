@@ -1,4 +1,5 @@
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { sha256OfBlob } from './upload-stream.ts'
 import type {
   LibraryComparison,
   LibraryItem,
@@ -32,9 +33,8 @@ export function libraryBasePath(workspaceId: string, projectId: string): string 
   return `/api/cy/library/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/library`
 }
 
-async function sha256File(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+function sha256File(file: File): Promise<string> {
+  return sha256OfBlob(file)
 }
 
 function relativePathOf(file: File): string {

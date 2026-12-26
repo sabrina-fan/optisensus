@@ -2,6 +2,7 @@ import { importReference } from './remake-api.ts'
 import { assetsBasePath, invalidResponse, readPayload, requestJson } from './remake-http.ts'
 import type { RemakeFailure, RemakeImportOutcome, RemakeResult } from './remake-types.ts'
 import { asRecord, finiteNumber, text } from './remake-values.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 
 type UploadTicket = {
   uploadId: string
@@ -11,7 +12,8 @@ type UploadTicket = {
 }
 
 type PreparedReferenceFile = {
-  readonly bytes: Uint8Array
+  readonly file: File
+  readonly byteSize: number
   readonly contentType: string
   readonly sha256: string
 }
@@ -25,14 +27,6 @@ type UploadSession = {
   readonly uploadId: string
   readonly fileName: string
   readonly sha256: string
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
-  const view = new Uint8Array(digest)
-  return Array.from(view, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 function positiveNumber(value: unknown): number | undefined {
@@ -97,19 +91,23 @@ function uploadStageFailure(
 
 async function putUploadParts(
   ticket: UploadTicket,
-  bytes: Uint8Array,
+  file: File,
   contentType: string,
 ): Promise<RemakeResult<null>> {
+  if (totalPartCount(file.size, ticket.partSizeBytes) !== ticket.partCount) {
+    return invalidResponse(502)
+  }
   for (let partNumber = 1; partNumber <= ticket.partCount; partNumber += 1) {
-    const offset = (partNumber - 1) * ticket.partSizeBytes
-    const part = bytes.slice(offset, offset + ticket.partSizeBytes)
+    const bounds = partBoundsOf(file.size, ticket.partSizeBytes, partNumber)
+    if (bounds === undefined) return invalidResponse(502)
+    const part = file.slice(bounds.start, bounds.end)
     const separator = ticket.grantUrl.includes('?') ? '&' : '?'
     let response: Response
     try {
       response = await fetch(`${ticket.grantUrl}${separator}partNumber=${partNumber}`, {
         method: 'PUT',
         headers: { 'Content-Type': contentType },
-        body: part as unknown as BodyInit,
+        body: part,
         credentials: 'omit',
       })
     } catch {
@@ -128,23 +126,17 @@ function fileFailure(code: string, message: string): PreparedFileResult {
 }
 
 async function prepareReferenceFile(file: File): Promise<PreparedFileResult> {
-  let bytes: Uint8Array
-  try {
-    bytes = new Uint8Array(await file.arrayBuffer())
-  } catch {
-    return fileFailure('REMAKE_FILE_READ_FAILED', '读取参考片文件失败')
-  }
-  if (bytes.byteLength === 0) {
+  if (file.size === 0) {
     return fileFailure('REMAKE_FILE_EMPTY', '参考片文件为空，请重新选择')
   }
   const contentType = file.type.trim() || 'video/mp4'
   let sha256: string
   try {
-    sha256 = await sha256Hex(bytes)
+    sha256 = await sha256OfBlob(file)
   } catch {
     return fileFailure('REMAKE_HASH_FAILED', '计算参考片摘要失败')
   }
-  return { ok: true, file: { bytes, contentType, sha256 } }
+  return { ok: true, file: { file, byteSize: file.size, contentType, sha256 } }
 }
 
 async function startReferenceUpload(
@@ -158,7 +150,7 @@ async function startReferenceUpload(
     body: JSON.stringify({
       fileName,
       contentType: file.contentType,
-      byteSize: file.bytes.byteLength,
+      byteSize: file.byteSize,
     }),
   })
   if (!started.ok) return started
@@ -225,7 +217,7 @@ export async function uploadAssetMedia(
   const assetsBase = assetsBasePath(workspaceId, projectId)
   const ticket = await startReferenceUpload(assetsBase, file.name, prepared.file)
   if (!ticket.ok) return ticket
-  const uploaded = await putUploadParts(ticket.value, prepared.file.bytes, prepared.file.contentType)
+  const uploaded = await putUploadParts(ticket.value, prepared.file.file, prepared.file.contentType)
   if (!uploaded.ok) return uploaded
   return completeAssetUpload(
     { assetsBase, uploadId: ticket.value.uploadId, fileName: file.name, sha256: prepared.file.sha256 },

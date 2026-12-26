@@ -1,5 +1,6 @@
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { ScriptPairingApiError } from './script-pairing-client.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 
 export type UploadedVideoAsset = { assetId: string; versionId: string }
 
@@ -8,13 +9,6 @@ type UploadSession = {
   partSize: number
   partCount: number
   grantUrl: string
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy)
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export function scriptPairingAssetsBase(workspaceId: string, projectId: string): string {
@@ -65,13 +59,13 @@ async function putUploadPart(
   session: UploadSession,
   partNumber: number,
   contentType: string,
-  part: Uint8Array,
+  part: Blob,
 ): Promise<void> {
   const separator = session.grantUrl.includes('?') ? '&' : '?'
   const uploaded = await fetch(`${session.grantUrl}${separator}partNumber=${partNumber}`, {
     method: 'PUT',
     headers: { 'Content-Type': contentType },
-    body: part as unknown as BodyInit,
+    body: part,
     credentials: 'omit',
   }).catch(() => null)
   if (!uploaded || !uploaded.ok) {
@@ -83,11 +77,16 @@ async function putUploadPart(
   }
 }
 
-async function putUploadParts(session: UploadSession, bytes: Uint8Array, contentType: string): Promise<void> {
+async function putUploadParts(session: UploadSession, file: File, contentType: string): Promise<void> {
+  if (totalPartCount(file.size, session.partSize) !== session.partCount) {
+    throw new ScriptPairingApiError('SCRIPT_PAIRING_RESPONSE_INVALID', '上传会话响应异常', 201)
+  }
   for (let partNumber = 1; partNumber <= session.partCount; partNumber += 1) {
-    const offset = (partNumber - 1) * session.partSize
-    const part = bytes.subarray(offset, offset + session.partSize)
-    await putUploadPart(session, partNumber, contentType, part)
+    const bounds = partBoundsOf(file.size, session.partSize, partNumber)
+    if (bounds === undefined) {
+      throw new ScriptPairingApiError('SCRIPT_PAIRING_RESPONSE_INVALID', '上传会话响应异常', 201)
+    }
+    await putUploadPart(session, partNumber, contentType, file.slice(bounds.start, bounds.end))
   }
 }
 
@@ -103,23 +102,22 @@ function readCompletedAsset(payload: JsonRecord): UploadedVideoAsset {
 }
 
 export async function uploadCyVideoFile(assetsBase: string, file: File): Promise<UploadedVideoAsset> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  if (bytes.byteLength === 0) {
+  if (file.size === 0) {
     throw new ScriptPairingApiError('SCRIPT_PAIRING_FILE_EMPTY', '原片文件为空，请重新选择', 0)
   }
   const contentType = file.type.trim() || 'video/mp4'
-  const sha256 = await sha256Hex(bytes)
+  const sha256 = await sha256OfBlob(file)
   const started = await fetchJson(
     `${assetsBase}/uploads`,
     {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileName: file.name, contentType, byteSize: bytes.byteLength }),
+      body: JSON.stringify({ fileName: file.name, contentType, byteSize: file.size }),
     },
     '创建原片上传会话失败',
   )
   const session = readUploadSession(started)
-  await putUploadParts(session, bytes, contentType)
+  await putUploadParts(session, file, contentType)
   const completed = await fetchJson(
     `${assetsBase}/uploads/${encodeURIComponent(session.uploadId)}/complete`,
     {

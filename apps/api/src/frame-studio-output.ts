@@ -15,6 +15,8 @@ import type { TaskRequest } from './task-policy.js'
 import type { ExecutionValue, TerminalOutputDecision } from './task-service-shared.js'
 import type { TaskRecord } from './task-records.js'
 import { PlatformAssetsClient, type PlatformVersion } from './platform-assets.client.js'
+import { resolveApiUploadLimits } from './upload-limits.ts'
+import { readBoundedResponse } from './platform-upload.ts'
 import { isRecord } from './frame-studio-types.js'
 
 type OutputDeps = {
@@ -57,8 +59,12 @@ async function fetchGrantBytes(
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     })
-    if (!response.ok) return undefined
-    return Buffer.from(await response.arrayBuffer())
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      return undefined
+    }
+    const read = await readBoundedResponse(response, resolveApiUploadLimits().binaryBytes)
+    return read.ok ? read.bytes : undefined
   } catch {
     return undefined
   }

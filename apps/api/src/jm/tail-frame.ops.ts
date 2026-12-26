@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { accessFail } from '../access-policy.ts'
+import { readBoundedResponse } from '../platform-upload.ts'
 import { completePlatformWrite, issuePlatformWriteGrant } from '../asset-preview-write-platform.ts'
 import type { JmTailFrameReleaseItem } from '../jm-store-types.ts'
 import { validateOutputForRequest, type ExecutionV2, type FrameRequestV2 } from '../mp-003-contract.ts'
@@ -113,10 +114,14 @@ async function verifyPngHeaderViaGrant(
     signal: AbortSignal.timeout(5_000),
   })
   if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined)
     throw new JmError('JM_TAIL_FRAME_FAILED', '无法读取尾帧 PNG 头进行尺寸核验')
   }
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (!validatePngHeader(bytes, expectedSize)) {
+  const read = await readBoundedResponse(response, 24)
+  if (!read.ok) {
+    throw new JmError('JM_TAIL_FRAME_SIZE_MISMATCH', '尾帧图片校验失败，未获得与首段尺寸相同的 PNG 图片')
+  }
+  if (!validatePngHeader(new Uint8Array(read.bytes), expectedSize)) {
     throw new JmError('JM_TAIL_FRAME_SIZE_MISMATCH', '尾帧图片校验失败，未获得与首段尺寸相同的 PNG 图片')
   }
 }

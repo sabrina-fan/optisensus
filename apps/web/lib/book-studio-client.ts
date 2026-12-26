@@ -250,7 +250,7 @@ export async function listStudioBooks(base: string): Promise<StudioBookSummary[]
 
 export async function importStudioPdf(
   base: string,
-  bytes: ArrayBuffer,
+  bytes: Blob | ArrayBuffer,
   fileName: string,
 ): Promise<StudioBookDetail> {
   const payload = await requestObject(
@@ -322,7 +322,7 @@ export function uploadStudioAudio(
   base: string,
   bookId: string,
   draftId: string,
-  input: { revision: number; bytes: ArrayBuffer; fileName: string; contentType: string },
+  input: { revision: number; bytes: Blob | ArrayBuffer; fileName: string; contentType: string },
 ): Promise<StudioBookDetail> {
   return mutateBook(
     base,

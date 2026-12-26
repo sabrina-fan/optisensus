@@ -28,6 +28,7 @@ import {
   type PlatformVersion,
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
+import { readBoundedResponseBytes } from './platform-upload.ts'
 import { SpeechGatewayClient, type SpeechGatewayCaller } from './speech-gateway.client.js'
 
 export type BookStudioCaller = PlatformCaller
@@ -125,13 +126,8 @@ async function fetchTransfer(url: string, maxBytes: number): Promise<Buffer> {
     await response.body?.cancel().catch(() => undefined)
     platformFailure()
   }
-  let bytes: Buffer
-  try {
-    bytes = Buffer.from(await response.arrayBuffer())
-  } catch {
-    platformFailure()
-  }
-  if (bytes.length > maxBytes) platformFailure()
+  const bytes = await readBoundedResponseBytes(response, maxBytes)
+  if (bytes === undefined) platformFailure()
   return bytes
 }
 
