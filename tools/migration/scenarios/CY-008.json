@@ -1,0 +1,129 @@
+[
+  {
+    "behavior": "从检查点只恢复未完成阶段",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/CY-008.md 总要求与验收标准。原版 docs/baseline/original-behavior.md:69 仅回到待排版，按目标列剩余确认，不推断真实计费。",
+    "samples": [
+      {
+        "name": "待截图到成片",
+        "input": {
+          "stage": "screenshots",
+          "target": "final"
+        },
+        "expected": ["screenshots", "sample"]
+      },
+      {
+        "name": "截图已完成",
+        "input": {
+          "stage": "sample",
+          "target": "final"
+        },
+        "expected": ["sample"]
+      },
+      {
+        "name": "已完成无需重做",
+        "input": {
+          "stage": "final",
+          "target": "final"
+        },
+        "expected": []
+      }
+    ]
+  },
+  {
+    "behavior": "历史按版定位和恢复摘要核对",
+    "kind": "retained",
+    "basis": "CY·Studio 1.3.0 docs/baseline/original-behavior.md:69 CY-08-recovered-history.json，同名按内容区分，恢复 V1 摘要相同。仅比较版本筛选与摘要匹配。",
+    "samples": [
+      {
+        "name": "同名第一版",
+        "input": {
+          "version": 1,
+          "digest": "a"
+        },
+        "expected": {
+          "versions": [1],
+          "matches": true
+        }
+      },
+      {
+        "name": "同长度内容被替换",
+        "input": {
+          "version": 2,
+          "digest": "b"
+        },
+        "expected": {
+          "versions": [2],
+          "matches": false
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "回收期和访问链接分别到期",
+    "kind": "adjusted",
+    "basis": "references/CY-Studio/app/history.py:10–11 保留60天，docs/baseline/usage-issues.md:44 原会话移除后仍200。按 .scratch/delivery/issues/CY-008.md 验收标准及 .scratch/delivery/evidence/CY-008.md:23–25，回收拒绝访问，到期不可恢复，独立校验短链。",
+    "samples": [
+      {
+        "name": "有效链接",
+        "input": {
+          "now": "2026-01-01T00:00:00Z",
+          "deleted": false
+        },
+        "expected": {
+          "expiry": null,
+          "restorable": true,
+          "access": "ok"
+        }
+      },
+      {
+        "name": "链接到期",
+        "input": {
+          "now": "2026-01-01T00:01:00Z",
+          "deleted": false
+        },
+        "expected": {
+          "expiry": null,
+          "restorable": true,
+          "access": "expired"
+        }
+      },
+      {
+        "name": "移除后旧链接",
+        "input": {
+          "now": "2026-01-01T00:00:01Z",
+          "deleted": true
+        },
+        "expected": {
+          "expiry": "2026-03-02T00:00:00.000Z",
+          "restorable": true,
+          "access": "recycled"
+        }
+      },
+      {
+        "name": "期满前一毫秒",
+        "input": {
+          "now": "2026-03-01T23:59:59.999Z",
+          "deleted": true
+        },
+        "expected": {
+          "expiry": "2026-03-02T00:00:00.000Z",
+          "restorable": true,
+          "access": "recycled"
+        }
+      },
+      {
+        "name": "回收满60天",
+        "input": {
+          "now": "2026-03-02T00:00:00Z",
+          "deleted": true
+        },
+        "expected": {
+          "expiry": "2026-03-02T00:00:00.000Z",
+          "restorable": false,
+          "access": "recycled"
+        }
+      }
+    ]
+  }
+]

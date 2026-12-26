@@ -1,0 +1,170 @@
+[
+  {
+    "behavior": "即梦旧任务预检、媒体计划与账号选择",
+    "kind": "added",
+    "basis": "docs/Optisensus.html#s13 历史工程导入与回退，.scratch/delivery/issues/PL-006.md 验收标准及 .scratch/delivery/evidence/PL-006.md 验收覆盖。平台新增，task.json 无版本按 1，一个成片预计一次上传和一条素材引用。默认剔除账号，显式选择也不保留凭据。仅验证内存解析及预计写入量。",
+    "samples": [
+      {
+        "name": "默认剔除账号",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4",
+            "jimeng_account": "demo",
+            "token": "synthetic"
+          },
+          "entries": [{ "name": "out.mp4", "data": "clip" }],
+          "options": { "workbench": "jm" }
+        },
+        "expected": {
+          "ready": true,
+          "unchanged": true,
+          "version": 1,
+          "errors": [],
+          "missing": [],
+          "uploads": 1,
+          "references": 1,
+          "snapshots": [
+            {
+              "id": "012345abcdef",
+              "name": "合成任务",
+              "updated": "2026-12-01 10:00:00",
+              "output": "out.mp4"
+            }
+          ]
+        }
+      },
+      {
+        "name": "选择账号仍剥离凭据",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4",
+            "jimeng_account": "demo",
+            "token": "synthetic"
+          },
+          "entries": [{ "name": "out.mp4", "data": "clip" }],
+          "options": { "workbench": "jm", "includeAccountData": true }
+        },
+        "expected": {
+          "ready": true,
+          "unchanged": true,
+          "version": 1,
+          "errors": [],
+          "missing": [],
+          "uploads": 1,
+          "references": 1,
+          "snapshots": [
+            {
+              "id": "012345abcdef",
+              "name": "合成任务",
+              "updated": "2026-12-01 10:00:00",
+              "output": "out.mp4",
+              "jimeng_account": "demo"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "缺件、越界、损坏和摘要不符阻断预检并保护原包",
+    "kind": "added",
+    "basis": "docs/Optisensus.html#s13 历史工程导入与回退，.scratch/delivery/issues/PL-006.md 验收标准及 .scratch/delivery/evidence/PL-006.md 验收覆盖。平台新增，按 apps/api/test/imports-archive.test.mts 的 MISSING_MEDIA、PATH_TRAVERSAL、MEMBER_CRC_MISMATCH、ARCHIVE_DIGEST_MISMATCH 契约分别定位字段、成员或整包。原字节逐一比较。",
+    "samples": [
+      {
+        "name": "缺成片",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4"
+          },
+          "entries": [],
+          "options": { "workbench": "jm" }
+        },
+        "expected": {
+          "ready": false,
+          "unchanged": true,
+          "version": 1,
+          "errors": [["MISSING_MEDIA", "task.json#output"]],
+          "missing": [["task.json#output", "out.mp4"]]
+        }
+      },
+      {
+        "name": "越界成员",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4"
+          },
+          "entries": [
+            { "name": "out.mp4", "data": "clip" },
+            { "name": "../escape.txt", "data": "x" }
+          ],
+          "options": { "workbench": "jm" }
+        },
+        "expected": {
+          "ready": false,
+          "unchanged": true,
+          "version": 1,
+          "errors": [["PATH_TRAVERSAL", "member:../escape.txt"]],
+          "missing": []
+        }
+      },
+      {
+        "name": "损坏成员",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4"
+          },
+          "entries": [
+            { "name": "out.mp4", "data": "clip" },
+            { "name": "bad.bin", "data": "broken", "corruptCrc": true }
+          ],
+          "options": { "workbench": "jm" }
+        },
+        "expected": {
+          "ready": false,
+          "unchanged": true,
+          "version": 1,
+          "errors": [["MEMBER_CRC_MISMATCH", "member:bad.bin"]],
+          "missing": []
+        }
+      },
+      {
+        "name": "错包摘要",
+        "input": {
+          "task": {
+            "id": "012345abcdef",
+            "name": "合成任务",
+            "updated": "2026-12-01 10:00:00",
+            "output": "out.mp4"
+          },
+          "entries": [{ "name": "out.mp4", "data": "clip" }],
+          "options": {
+            "workbench": "jm",
+            "archiveSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        "expected": {
+          "ready": false,
+          "unchanged": true,
+          "version": 1,
+          "errors": [["ARCHIVE_DIGEST_MISMATCH", "archive"]],
+          "missing": []
+        }
+      }
+    ]
+  }
+]

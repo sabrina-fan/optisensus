@@ -1,0 +1,196 @@
+[
+  {
+    "kind": "retained",
+    "behavior": "建立口播草稿保留文案场景、语速预算且不产生支出",
+    "basis": "references/即梦自动生成工作台/app/core.py:136-145 create_task（Windows 20261219），docs/baseline/original-behavior.md:87 JM-01-task.png。显式指定语速和预算，核对送存字段与零支出，不推断 Web 默认值或自动分段。",
+    "samples": [
+      {
+        "name": "未选模型也可建草稿",
+        "input": {
+          "name": "晨间播报",
+          "kind": "narration",
+          "script": "公园开门了。",
+          "scene": "公园",
+          "speed": 6.3,
+          "budget": 600
+        },
+        "expected": {
+          "writes": [
+            {
+              "name": "晨间播报",
+              "script": "公园开门了。",
+              "scene": "公园",
+              "speed": 6.3,
+              "budget": 600,
+              "spent": 0,
+              "modelProfileKey": null,
+              "modelConfigVersion": null,
+              "modelParameters": {}
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "adjusted",
+    "behavior": "保存平台模型版本和规范化参数，非法选择不写任务",
+    "basis": ".scratch/delivery/issues/JM-001.md 验收标准、.scratch/delivery/evidence/JM-001.md:26-27。改用平台能力定义，合成 film v7 时长 5–30，默认开启声音（muted=false），不按旧网页配置验收。",
+    "samples": [
+      {
+        "name": "时长下限并补默认参数",
+        "input": {
+          "name": "晨间播报",
+          "kind": "narration",
+          "script": "公园开门了。",
+          "scene": "公园",
+          "speed": 6.3,
+          "budget": 600,
+          "modelProfileKey": "film",
+          "modelParameters": { "duration": 5 }
+        },
+        "expected": {
+          "writes": [
+            {
+              "name": "晨间播报",
+              "script": "公园开门了。",
+              "scene": "公园",
+              "speed": 6.3,
+              "budget": 600,
+              "spent": 0,
+              "modelProfileKey": "film",
+              "modelConfigVersion": 7,
+              "modelParameters": { "duration": 5, "muted": false }
+            }
+          ]
+        }
+      },
+      {
+        "name": "超过模型时长上限",
+        "input": {
+          "name": "晨间播报",
+          "kind": "narration",
+          "script": "公园开门了。",
+          "scene": "公园",
+          "speed": 6.3,
+          "budget": 600,
+          "modelProfileKey": "film",
+          "modelParameters": { "duration": 31 }
+        },
+        "expected": { "error": "JM_MODEL_PARAMETERS_INVALID", "writes": [] }
+      },
+      {
+        "name": "模型未发布",
+        "input": {
+          "name": "晨间播报",
+          "kind": "narration",
+          "script": "公园开门了。",
+          "scene": "公园",
+          "speed": 6.3,
+          "budget": 600,
+          "modelProfileKey": "absent",
+          "modelParameters": { "duration": 5 }
+        },
+        "expected": { "error": "JM_MODEL_NOT_FOUND", "writes": [] }
+      }
+    ]
+  },
+  {
+    "behavior": "编辑口播草稿检查版本，区分省略模型与显式清空",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/JM-001.md 验收标准、.scratch/delivery/evidence/JM-001.md:26。Web 乐观锁替代旧窗口保存，已有 v3 任务绑定 film v6，时长 8 且静音。只改文案和场景沿用模型快照，显式清空移除绑定，旧版本不写。",
+    "samples": [
+      {
+        "name": "编辑保留模型快照",
+        "input": {
+          "edit": {
+            "name": "下午播报",
+            "script": "下午好。",
+            "scene": "庭院",
+            "speed": 4.2,
+            "budget": 300,
+            "expectedVersion": 3
+          }
+        },
+        "expected": {
+          "writes": [
+            {
+              "name": "下午播报",
+              "script": "下午好。",
+              "scene": "庭院",
+              "speed": 4.2,
+              "budget": 300,
+              "expectedVersion": 3,
+              "modelProfileKey": "film",
+              "modelConfigVersion": 6,
+              "modelParameters": { "duration": 8, "muted": true }
+            }
+          ]
+        }
+      },
+      {
+        "name": "编辑清空模型",
+        "input": {
+          "edit": {
+            "name": "下午播报",
+            "script": "下午好。",
+            "scene": "庭院",
+            "speed": 4.2,
+            "budget": 300,
+            "expectedVersion": 3,
+            "modelProfileKey": null,
+            "modelParameters": {}
+          }
+        },
+        "expected": {
+          "writes": [
+            {
+              "name": "下午播报",
+              "script": "下午好。",
+              "scene": "庭院",
+              "speed": 4.2,
+              "budget": 300,
+              "expectedVersion": 3,
+              "modelProfileKey": null,
+              "modelConfigVersion": null,
+              "modelParameters": {}
+            }
+          ]
+        }
+      },
+      {
+        "name": "旧版编辑被拒",
+        "input": {
+          "edit": {
+            "name": "下午播报",
+            "script": "下午好。",
+            "scene": "庭院",
+            "speed": 4.2,
+            "budget": 300,
+            "expectedVersion": 2
+          }
+        },
+        "expected": { "error": "JM_TASK_CONFLICT", "writes": [] }
+      }
+    ]
+  },
+  {
+    "kind": "retained",
+    "behavior": "建任务拒绝零预算",
+    "basis": "references/即梦自动生成工作台/app/core.py:139 create_task（Windows 20261219）预算小于 1 在保存前拒绝。JM-009 改按 API 计费，未见 JM-001 明确允许零预算，按原拒绝语义核对，不比对积分单位和文案。",
+    "samples": [
+      {
+        "name": "预算为零不落草稿",
+        "input": {
+          "name": "晨间播报",
+          "kind": "narration",
+          "script": "公园开门了。",
+          "scene": "公园",
+          "speed": 6.3,
+          "budget": 0
+        },
+        "expected": { "writes": [], "error": "INVALID_JM_INPUT" }
+      }
+    ]
+  }
+]

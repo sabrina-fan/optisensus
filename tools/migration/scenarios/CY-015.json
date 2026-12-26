@@ -1,0 +1,510 @@
+[
+  {
+    "behavior": "文稿和截图独立配对，冲突留空，支持人工改选或不选",
+    "kind": "retained",
+    "basis": "CY 1.3.0 references/CY-Studio/app/web/book-studio.js:580–598 uniqueNumber、matchedPart，docs/baseline/original-behavior.md:165。同名先于编号，去零后必须双向唯一，多组数字不按编号猜测。按音频顺序列出音频、文稿和截图 ID，空值表示未配。",
+    "samples": [
+      {
+        "name": "同名抢先和截图冲突",
+        "input": {
+          "audios": [
+            {
+              "id": "a",
+              "name": "甲01.wav"
+            },
+            {
+              "id": "b",
+              "name": "乙002.mp3"
+            }
+          ],
+          "scripts": [
+            {
+              "id": "u",
+              "name": "稿1.txt"
+            },
+            {
+              "id": "v",
+              "name": "甲01.txt"
+            },
+            {
+              "id": "w",
+              "name": "稿2.txt"
+            }
+          ],
+          "inserts": [
+            {
+              "id": "x",
+              "name": "图001.png"
+            },
+            {
+              "id": "y",
+              "name": "图2.png"
+            },
+            {
+              "id": "z",
+              "name": "图02.jpg"
+            }
+          ]
+        },
+        "expected": [
+          ["a", "v", "x"],
+          ["b", "w", null]
+        ]
+      },
+      {
+        "name": "手选截图且取消自动文案",
+        "input": {
+          "audios": [
+            {
+              "id": "a",
+              "name": "甲01.wav"
+            },
+            {
+              "id": "b",
+              "name": "乙002.mp3"
+            }
+          ],
+          "scripts": [
+            {
+              "id": "u",
+              "name": "稿1.txt"
+            },
+            {
+              "id": "v",
+              "name": "甲01.txt"
+            },
+            {
+              "id": "w",
+              "name": "稿2.txt"
+            }
+          ],
+          "inserts": [
+            {
+              "id": "x",
+              "name": "图001.png"
+            },
+            {
+              "id": "y",
+              "name": "图2.png"
+            },
+            {
+              "id": "z",
+              "name": "图02.jpg"
+            }
+          ],
+          "choices": [
+            {
+              "audioId": "b",
+              "insertId": "z",
+              "scriptId": null
+            }
+          ]
+        },
+        "expected": [
+          ["a", "v", "x"],
+          ["b", null, "z"]
+        ]
+      },
+      {
+        "name": "音频重号和多数字组不串稿",
+        "input": {
+          "audios": [
+            {
+              "id": "a",
+              "name": "甲01.wav"
+            },
+            {
+              "id": "c",
+              "name": "丙1.wav"
+            },
+            {
+              "id": "d",
+              "name": "第2卷3.wav"
+            }
+          ],
+          "scripts": [
+            {
+              "id": "u",
+              "name": "稿1.txt"
+            },
+            {
+              "id": "w",
+              "name": "稿2.txt"
+            }
+          ],
+          "inserts": [
+            {
+              "id": "i",
+              "name": "图3.png"
+            }
+          ]
+        },
+        "expected": [
+          ["a", null, null],
+          ["c", null, null],
+          ["d", null, null]
+        ]
+      }
+    ]
+  },
+  {
+    "behavior": "添加音频跳过重复并限制为前三十条",
+    "kind": "retained",
+    "basis": "CY 1.3.0 references/CY-Studio/app/web/book-studio.js:addToBatch:556，docs/baseline/original-behavior.md:165 CY-15-limit-ui.json。重复文件不占名额，第 31 个不同文件不入批。文件身份用合成 ID 表示，只测接收。",
+    "samples": [
+      {
+        "name": "重复夹在三十一条中",
+        "input": {
+          "audios": [
+            {
+              "id": "1",
+              "name": "1.wav"
+            },
+            {
+              "id": "1",
+              "name": "1.wav"
+            },
+            {
+              "id": "2",
+              "name": "2.wav"
+            },
+            {
+              "id": "3",
+              "name": "3.wav"
+            },
+            {
+              "id": "4",
+              "name": "4.wav"
+            },
+            {
+              "id": "5",
+              "name": "5.wav"
+            },
+            {
+              "id": "6",
+              "name": "6.wav"
+            },
+            {
+              "id": "7",
+              "name": "7.wav"
+            },
+            {
+              "id": "8",
+              "name": "8.wav"
+            },
+            {
+              "id": "9",
+              "name": "9.wav"
+            },
+            {
+              "id": "10",
+              "name": "10.wav"
+            },
+            {
+              "id": "11",
+              "name": "11.wav"
+            },
+            {
+              "id": "12",
+              "name": "12.wav"
+            },
+            {
+              "id": "13",
+              "name": "13.wav"
+            },
+            {
+              "id": "14",
+              "name": "14.wav"
+            },
+            {
+              "id": "15",
+              "name": "15.wav"
+            },
+            {
+              "id": "16",
+              "name": "16.wav"
+            },
+            {
+              "id": "17",
+              "name": "17.wav"
+            },
+            {
+              "id": "18",
+              "name": "18.wav"
+            },
+            {
+              "id": "19",
+              "name": "19.wav"
+            },
+            {
+              "id": "20",
+              "name": "20.wav"
+            },
+            {
+              "id": "21",
+              "name": "21.wav"
+            },
+            {
+              "id": "22",
+              "name": "22.wav"
+            },
+            {
+              "id": "23",
+              "name": "23.wav"
+            },
+            {
+              "id": "24",
+              "name": "24.wav"
+            },
+            {
+              "id": "25",
+              "name": "25.wav"
+            },
+            {
+              "id": "26",
+              "name": "26.wav"
+            },
+            {
+              "id": "27",
+              "name": "27.wav"
+            },
+            {
+              "id": "28",
+              "name": "28.wav"
+            },
+            {
+              "id": "29",
+              "name": "29.wav"
+            },
+            {
+              "id": "30",
+              "name": "30.wav"
+            },
+            {
+              "id": "31",
+              "name": "31.wav"
+            }
+          ],
+          "inspect": "admission"
+        },
+        "expected": {
+          "accepted": 30,
+          "rejected": [
+            ["1", "duplicate"],
+            ["31", "limit"]
+          ],
+          "last": "30"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "批次以条目位置轮换指定风格并保留草稿绑定",
+    "kind": "retained",
+    "basis": "CY 1.3.0 docs/baseline/original-behavior.md:164–166，references/CY-Studio/app/web/book-studio.js:750–757；.scratch/delivery/issues/CY-015.md 验收标准 CY-015-B。指定两款跨草稿循环，第三条回到第一款，仅比较计划，不依赖旧风格库名称。",
+    "samples": [
+      {
+        "name": "逆序选择两款并跨草稿回绕",
+        "input": {
+          "batchId": "set1",
+          "items": [
+            {
+              "draftId": "one",
+              "mode": "pick",
+              "styleIds": ["STY-03", "STY-01"]
+            },
+            {
+              "draftId": "two",
+              "mode": "pick",
+              "styleIds": ["STY-03", "STY-01"]
+            },
+            {
+              "draftId": "one",
+              "mode": "pick",
+              "styleIds": ["STY-03", "STY-01"]
+            }
+          ]
+        },
+        "expected": [
+          ["one", 1, "STY-03"],
+          ["two", 2, "STY-01"],
+          ["one", 3, "STY-03"]
+        ]
+      }
+    ]
+  },
+  {
+    "behavior": "批量智能与随机从全库选款，延续与自由创作拦截无效输入",
+    "kind": "adjusted",
+    "basis": "docs/to-do-list.md:503、.scratch/delivery/issues/CY-015.md 验收标准 CY-015-B，.scratch/delivery/evidence/CY-015.md:30,50。原版 docs/baseline/original-behavior.md:164 的 209 款调整为 30 款。核对候选去重数量和选中名次，不固定随机款式。无历史来源不能延续，空白创作要求不可提交，错误按 apps/api/src/books/errors.ts BookErrorCode。仅验计划与拒绝。",
+    "samples": [
+      {
+        "name": "智能和随机分别从三十款选首名",
+        "input": {
+          "batchId": "mixed",
+          "items": [
+            {
+              "draftId": "one",
+              "mode": "smart"
+            },
+            {
+              "draftId": "two",
+              "mode": "random"
+            }
+          ]
+        },
+        "expected": [
+          ["one", 1, "smart", 30, 1],
+          ["two", 2, "random", 30, 1]
+        ]
+      },
+      {
+        "name": "延续找不到历史片",
+        "input": {
+          "batchId": "missing",
+          "items": [
+            {
+              "draftId": "one",
+              "mode": "follow",
+              "sourceExportId": "gone"
+            }
+          ]
+        },
+        "expected": {
+          "error": "BOOK_CREATION_SOURCE_UNAVAILABLE"
+        }
+      },
+      {
+        "name": "空白自由创作要求",
+        "input": {
+          "batchId": "blank",
+          "items": [
+            {
+              "draftId": "two",
+              "mode": "free",
+              "brief": "  "
+            }
+          ]
+        },
+        "expected": {
+          "error": "BOOK_CREATION_BRIEF_INVALID"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "单条补交保留已完成条目和入工程结果，拒绝越界序号",
+    "kind": "adjusted",
+    "basis": "CY 1.3.0 docs/baseline/original-behavior.md:165–166 原版补稿保留甲成片。新版 .scratch/delivery/issues/CY-015.md 验收标准及 .scratch/delivery/evidence/CY-015.md:51–52 按序号补交，序号从 1 开始。合成第二项缺方案，依 apps/api/src/books/errors.ts BOOK_CREATION_STATE_INVALID 仍失败，只有该项尝试加一。仅验重试隔离及摘要，不验渲染成功。",
+    "samples": [
+      {
+        "name": "第二项补交仍缺方案，已完成项不重跑",
+        "input": {
+          "retry": {
+            "items": [2]
+          },
+          "items": [
+            {
+              "index": 1,
+              "status": "completed",
+              "styleId": "STY-03",
+              "attempts": 1,
+              "exportId": "film-a",
+              "enroll": {
+                "status": "enrolled",
+                "projectId": "p-a",
+                "handoffId": "h-a",
+                "note": null,
+                "reused": false
+              }
+            },
+            {
+              "index": 2,
+              "status": "failed",
+              "styleId": "STY-01",
+              "attempts": 1,
+              "plan": null
+            }
+          ]
+        },
+        "expected": {
+          "status": "partial",
+          "retried": 1,
+          "completed": 1,
+          "failed": 1,
+          "enrolled": 1,
+          "items": [
+            [1, "completed", 1, "STY-03", "film-a", "p-a", null],
+            [2, "failed", 2, "STY-01", null, null, "BOOK_CREATION_STATE_INVALID"]
+          ]
+        }
+      },
+      {
+        "name": "不能重试第零条",
+        "input": {
+          "retry": {
+            "items": [0]
+          },
+          "items": []
+        },
+        "expected": {
+          "error": "INVALID_BOOK_INPUT"
+        }
+      },
+      {
+        "name": "不能重试第三十一条",
+        "input": {
+          "retry": {
+            "items": [31]
+          },
+          "items": []
+        },
+        "expected": {
+          "error": "INVALID_BOOK_INPUT"
+        }
+      },
+      {
+        "name": "混合勾选包含已完成项时仍仅重试失败项",
+        "input": {
+          "retry": {
+            "items": [1, 2]
+          },
+          "items": [
+            {
+              "index": 1,
+              "status": "completed",
+              "styleId": "STY-03",
+              "attempts": 1,
+              "exportId": "film-a",
+              "enroll": {
+                "status": "enrolled",
+                "projectId": "p-a",
+                "handoffId": "h-a",
+                "note": null,
+                "reused": false
+              }
+            },
+            {
+              "index": 2,
+              "status": "failed",
+              "styleId": "STY-01",
+              "attempts": 1,
+              "plan": null
+            }
+          ]
+        },
+        "expected": {
+          "status": "partial",
+          "retried": 1,
+          "completed": 1,
+          "failed": 1,
+          "enrolled": 1,
+          "items": [
+            [1, "completed", 1, "STY-03", "film-a", "p-a", null],
+            [2, "failed", 2, "STY-01", null, null, "BOOK_CREATION_STATE_INVALID"]
+          ]
+        }
+      }
+    ]
+  }
+]

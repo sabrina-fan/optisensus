@@ -1,0 +1,126 @@
+[
+  {
+    "kind": "retained",
+    "behavior": "可用模板同时引用人物和音色，回收站禁止新引用",
+    "basis": "docs/baseline/original-behavior.md:88,176（Windows 20261219，JM-15-template-scope.json），.scratch/delivery/evidence/JM-002.md:13-15。观察新引用的两个版本持有和套用写请求，删除后两者均为零。仅测输入库状态，不证明删除恢复事务或已有副本。",
+    "samples": [
+      {
+        "name": "有效库双素材套用",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["person", "voice"]
+        },
+        "expected": {
+          "holds": ["face-v1", "voice-v2"],
+          "writes": [
+            {
+              "taskId": "task",
+              "expectedTaskVersion": 3,
+              "libraryId": "pair",
+              "libraryRevision": 2,
+              "media": [
+                ["person", "face-v1"],
+                ["voice", "voice-v2"]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "已删除模板拒绝新引用",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "deleted",
+          "roles": ["person", "voice"]
+        },
+        "expected": { "error": "JM_LIBRARY_DELETED", "holds": [], "writes": [] }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "套用前检查用途、授权范围、有效期和双素材完整性",
+    "basis": ".scratch/delivery/issues/JM-002.md 总要求及 .scratch/delivery/evidence/JM-002.md:13-15。目标为 garden 项目口播，时钟固定在 2025-12-31T23:59:59Z，未授权或缺素材时不得持有或写入。",
+    "samples": [
+      {
+        "name": "仅限带看",
+        "input": {
+          "purpose": "tour",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["person", "voice"]
+        },
+        "expected": { "error": "JM_PURPOSE_MISMATCH", "holds": [], "writes": [] }
+      },
+      {
+        "name": "禁止外发",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": false,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["person", "voice"]
+        },
+        "expected": { "error": "JM_AUTHORIZATION_DENIED", "holds": [], "writes": [] }
+      },
+      {
+        "name": "其他项目授权",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["other"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["person", "voice"]
+        },
+        "expected": { "error": "JM_AUTHORIZATION_DENIED", "holds": [], "writes": [] }
+      },
+      {
+        "name": "到期瞬间",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2025-12-31T23:59:59Z",
+          "status": "active",
+          "roles": ["person", "voice"]
+        },
+        "expected": { "error": "JM_AUTHORIZATION_EXPIRED", "holds": [], "writes": [] }
+      },
+      {
+        "name": "缺音色",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["person"]
+        },
+        "expected": { "error": "JM_LIBRARY_NOT_READY", "holds": [], "writes": [] }
+      },
+      {
+        "name": "缺人物",
+        "input": {
+          "purpose": "narration",
+          "allowedProjects": ["garden"],
+          "externalTransmission": true,
+          "validUntil": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "roles": ["voice"]
+        },
+        "expected": { "error": "JM_LIBRARY_NOT_READY", "holds": [], "writes": [] }
+      }
+    ]
+  }
+]

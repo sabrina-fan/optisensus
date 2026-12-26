@@ -1,0 +1,169 @@
+[
+  {
+    "behavior": "书页稿锁定、自动切镜、第三版审批后导出工程和字幕",
+    "kind": "adjusted",
+    "basis": "references/CY-Studio/app/book_studio.py:547–587,599 和 book_direct.py:107–110，docs/baseline/original-behavior.md CY-011。按 .scratch/delivery/issues/CY-011.md 总要求和 CY-011-B，Web 以逐词时标及指定书页取代外部依赖。独立算例两句各对应一页，5 秒换页，8.25 秒向上取整 248 帧，按 30 fps 换算 SRT。检查 ZIP 内完整 WAV 与独立字幕一致性，未验证 MP4。",
+    "samples": [
+      {
+        "name": "两页分镜保留尾音",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 8.25,
+          "words": [
+            { "text": "公园入口", "beginMs": 0, "endMs": 2000 },
+            { "text": "向左走", "beginMs": 2000, "endMs": 4000 },
+            { "text": "沿河寻找", "beginMs": 5000, "endMs": 6500 },
+            { "text": "蓝色桥", "beginMs": 6500, "endMs": 7700 }
+          ],
+          "option": 2
+        },
+        "expected": {
+          "shots": [
+            [5, 0, 150],
+            [2, 150, 248]
+          ],
+          "option": 2,
+          "video": [1080, 1920, 30, 248],
+          "audioIntact": true,
+          "subtitlesIntact": true,
+          "srt": "1\n00:00:00,000 --> 00:00:05,000\n公园入口向左走。\n\n2\n00:00:05,000 --> 00:00:08,267\n沿河寻找蓝色桥。\n"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "未批准或改稿阻断交付",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/CY-011.md 验收标准 CY-011-B。Web 分步发布前校验当前审批，改稿后对齐和审批必须失效。",
+    "samples": [
+      {
+        "name": "未选择排版",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 8.25,
+          "words": [
+            { "text": "公园入口", "beginMs": 0, "endMs": 2000 },
+            { "text": "向左走", "beginMs": 2000, "endMs": 4000 },
+            { "text": "沿河寻找", "beginMs": 5000, "endMs": 6500 },
+            { "text": "蓝色桥", "beginMs": 6500, "endMs": 7700 }
+          ],
+          "option": null
+        },
+        "expected": { "error": "BOOK_APPROVAL_REQUIRED" }
+      },
+      {
+        "name": "批准后改稿",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 8.25,
+          "words": [
+            { "text": "公园入口", "beginMs": 0, "endMs": 2000 },
+            { "text": "向左走", "beginMs": 2000, "endMs": 4000 },
+            { "text": "沿河寻找", "beginMs": 5000, "endMs": 6500 },
+            { "text": "蓝色桥", "beginMs": 6500, "endMs": 7700 }
+          ],
+          "option": 2,
+          "edit": "改从公园东门进入寻找小桥。"
+        },
+        "expected": { "error": "BOOK_APPROVAL_REQUIRED", "locked": false, "approved": false, "notice": true }
+      }
+    ]
+  },
+  {
+    "behavior": "拒绝太短或无关配音",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/book_studio.py:547–564（分享版 1.3.0）要求配音大于 1 秒，完全不同的稿件匹配率为零，不能绑定。错误按 Web BookError 分类。",
+    "samples": [
+      {
+        "name": "一秒边界",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 1,
+          "words": [],
+          "option": 2
+        },
+        "expected": { "error": "BOOK_AUDIO_TOO_SHORT" }
+      },
+      {
+        "name": "音稿无关",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 8.25,
+          "words": [{ "text": "春夏秋冬四季更替", "beginMs": 0, "endMs": 6000 }],
+          "option": 2
+        },
+        "expected": { "error": "BOOK_ALIGNMENT_FAILED" }
+      }
+    ]
+  },
+  {
+    "behavior": "本地选稿排除前三页和非正文页",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/book_studio.py:454–465,485–491（1.3.0）从第四页起抽取超过 240 字的章节，未配置对标时仅引用实际入选书页。无正文对应 Web BOOK_NO_IDEAS，见 .scratch/delivery/evidence/CY-011.md 书页与按书页选稿。",
+    "samples": [
+      {
+        "name": "跳过封面和短章",
+        "input": {
+          "pages": [
+            "第一节 公园游览路线。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。",
+            "目录",
+            "前言",
+            "第二节 摘要",
+            "第一节 公园游览路线。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。"
+          ]
+        },
+        "expected": [{ "pageRefs": [5], "referenceIds": [] }]
+      },
+      {
+        "name": "仅封面符合字数",
+        "input": {
+          "pages": [
+            "第一节 公园游览路线。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。走过园门以后，请沿着河边的小路向东走到蓝色的木桥。",
+            "目录",
+            "前言",
+            "第三节 简介"
+          ]
+        },
+        "expected": { "error": "BOOK_NO_IDEAS" }
+      }
+    ]
+  },
+  {
+    "behavior": "同音误识后以分散锚点绑定原稿",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/book_studio.py:547–584 _lock_audio（分享版 1.3.0），docs/baseline/usage-issues.md CY-011、013。14 字中第 4、11 字误识，连续匹配为 3、6、3，合计 12，匹配率 12/14 超过 0.64 且锚点总数超过 7.7。两句首字仍对齐在 0、5 秒，原稿字幕和尾音应与无误识时一致。",
+    "samples": [
+      {
+        "name": "分散十二锚点仍可锁稿导出",
+        "input": {
+          "script": "公园入口向左走。沿河寻找蓝色桥。",
+          "pageRefs": [5, 2],
+          "duration": 8.25,
+          "words": [
+            { "text": "公园入扣", "beginMs": 0, "endMs": 2000 },
+            { "text": "向左走", "beginMs": 2000, "endMs": 4000 },
+            { "text": "沿河寻早", "beginMs": 5000, "endMs": 6500 },
+            { "text": "蓝色桥", "beginMs": 6500, "endMs": 7700 }
+          ],
+          "option": 2
+        },
+        "expected": {
+          "shots": [
+            [5, 0, 150],
+            [2, 150, 248]
+          ],
+          "option": 2,
+          "video": [1080, 1920, 30, 248],
+          "audioIntact": true,
+          "subtitlesIntact": true,
+          "srt": "1\n00:00:00,000 --> 00:00:05,000\n公园入口向左走。\n\n2\n00:00:05,000 --> 00:00:08,267\n沿河寻找蓝色桥。\n"
+        }
+      }
+    ]
+  }
+]

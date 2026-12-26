@@ -1,0 +1,93 @@
+[
+  {
+    "behavior": "参考片分析区间与四个取帧请求",
+    "kind": "retained",
+    "basis": "CY·Studio 1.3.0 references/CY-Studio/app/engine.py:199–214 reference_info，3 秒合成片按区间 12%、34%、60%、82% 手算请求秒数（分数），仅核对计划。docs/baseline/original-behavior.md:66 CY-extra-cases.json 验证四帧、过短与越界拒绝，错误以新版领域码表示。",
+    "samples": [
+      {
+        "name": "指定区间四帧",
+        "input": {
+          "startSeconds": 0.2,
+          "endSeconds": 2.8
+        },
+        "expected": ["64/125", "271/250", "44/25", "583/250"]
+      },
+      {
+        "name": "不足350毫秒",
+        "input": {
+          "startSeconds": 0,
+          "endSeconds": 0.3
+        },
+        "expected": "CY_REFERENCE_INTERVAL_TOO_SHORT"
+      },
+      {
+        "name": "超过片尾容差",
+        "input": {
+          "startSeconds": 0,
+          "endSeconds": 3.1
+        },
+        "expected": "CY_REFERENCE_INTERVAL_OUT_OF_RANGE"
+      }
+    ]
+  },
+  {
+    "behavior": "无参考提案与参考片版本隔离",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/CY-005.md 总要求与验收标准。无参考可选多种排版，已有提案只在原片原版本可用。旧基线仅验证无分析帧，未验证提案启用。",
+    "samples": [
+      {
+        "name": "无片生成多套独立排版",
+        "input": {
+          "layouts": true
+        },
+        "expected": {
+          "multiple": true,
+          "noReference": true
+        }
+      },
+      {
+        "name": "原版本仍有效",
+        "input": {
+          "currentVersion": "v1"
+        },
+        "expected": {
+          "matches": true,
+          "active": true
+        }
+      },
+      {
+        "name": "同名换版停用",
+        "input": {
+          "currentVersion": "v2"
+        },
+        "expected": {
+          "matches": false,
+          "active": false
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "片尾容差与最后取帧上限",
+    "kind": "retained",
+    "basis": "CY·Studio 1.3.0 references/CY-Studio/app/engine.py:199–214 reference_info，3 秒合成片按区间 12%、34%、60%、82% 手算请求秒数（分数），仅核对计划。原版终点最多超出40毫秒并截回片长，取帧最晚为片尾前100毫秒。",
+    "samples": [
+      {
+        "name": "多20毫秒按3秒计算",
+        "input": {
+          "startSeconds": 0,
+          "endSeconds": 3.02
+        },
+        "expected": ["9/25", "51/50", "9/5", "123/50"]
+      },
+      {
+        "name": "最后400毫秒限制末帧",
+        "input": {
+          "startSeconds": 2.6,
+          "endSeconds": 3
+        },
+        "expected": ["331/125", "342/125", "71/25", "29/10"]
+      }
+    ]
+  }
+]

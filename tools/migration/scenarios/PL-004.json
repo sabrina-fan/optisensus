@@ -1,0 +1,146 @@
+[
+  {
+    "behavior": "按权限和端口发现扩展",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/PL-004.md 总要求及验收标准，.scratch/delivery/evidence/PL-004.md 验收覆盖，packages/extensions/src/examples.mts 示例端口声明。平台新增，有完整授权可见四类，视频到图像仅取帧节点匹配，只读成员不可见。",
+    "samples": [
+      {
+        "name": "完整授权",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "query": {}
+        },
+        "expected": ["node", "provider", "effect", "exporter"]
+      },
+      {
+        "name": "视频取帧",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "query": { "inputType": "video", "outputType": "image" }
+        },
+        "expected": ["node"]
+      },
+      {
+        "name": "只读隐藏",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "viewer",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "query": {}
+        },
+        "expected": []
+      }
+    ]
+  },
+  {
+    "behavior": "锁定版本调用与产物登记",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/PL-004.md 总要求及验收标准，.scratch/delivery/evidence/PL-004.md 验收覆盖，packages/extensions/src/examples.mts 示例端口声明。平台新增，docs/Optisensus.html#s14 SH-005/PL-004 要求升级后仍执行旧锁。按 packages/extensions/test/{compatibility,execution,authorization}.test.mts 错误契约，合成注册同名 1.1 和 2.0，旧锁仍可取首帧且仅登记一次，拒绝时无产物。",
+    "samples": [
+      {
+        "name": "升级后旧锁取首帧",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "input": { "videoVersionId": "clip", "atMs": 0 },
+          "outputType": "image"
+        },
+        "expected": { "version": "1.0.0", "registered": [{ "atMs": 0, "frameVersionId": "frame:clip:0" }] }
+      },
+      {
+        "name": "缺失锁不回退",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.1" },
+          "input": { "videoVersionId": "clip", "atMs": 0 },
+          "outputType": "image"
+        },
+        "expected": { "error": "EXTENSION_VERSION_NOT_FOUND", "registered": [] }
+      },
+      {
+        "name": "缺写权限",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read"]
+          },
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "input": { "videoVersionId": "clip", "atMs": 0 },
+          "outputType": "image"
+        },
+        "expected": { "error": "EXTENSION_FORBIDDEN", "registered": [] }
+      },
+      {
+        "name": "负时间",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "input": { "videoVersionId": "clip", "atMs": -1 },
+          "outputType": "image"
+        },
+        "expected": { "error": "EXTENSION_INPUT_INVALID", "registered": [] }
+      },
+      {
+        "name": "输出端口不符",
+        "input": {
+          "caller": {
+            "ownerNamespace": "ns-demo",
+            "workbench": "ic",
+            "role": "member",
+            "permissions": ["media.read", "media.write", "model.invoke", "export.deliver"]
+          },
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "input": { "videoVersionId": "clip", "atMs": 0 },
+          "outputType": "audio"
+        },
+        "expected": { "error": "EXTENSION_IO_MISMATCH", "registered": [] }
+      },
+      {
+        "name": "跨主版本拒绝升级",
+        "input": {
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "upgrade": "2.0.0"
+        },
+        "expected": { "error": "EXTENSION_INCOMPATIBLE", "registered": [] }
+      },
+      {
+        "name": "兼容升级",
+        "input": {
+          "target": { "kind": "node", "name": "media.frame-extract", "version": "1.0.0" },
+          "upgrade": "1.1.0"
+        },
+        "expected": { "lock": { "kind": "node", "name": "media.frame-extract", "version": "1.1.0" } }
+      }
+    ]
+  }
+]

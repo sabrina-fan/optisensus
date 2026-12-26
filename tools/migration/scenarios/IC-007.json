@@ -1,0 +1,265 @@
+[
+  {
+    "behavior": "将图片草稿转换为统一模型请求，并在派发前校验数量、参考授权和模型参数",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md:46 原版提示词、参考图、比例和 1～10 张。docs/Optisensus.md:44 与 .scratch/delivery/issues/IC-007.md 验收标准改走统一接口。按 .scratch/delivery/evidence/IC-007.md:19-22 请求和拒绝契约，选择顺序与素材列表相反，版本不符按无权处理。",
+    "samples": [
+      {
+        "name": "上限十张保留选图顺序",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "10",
+            "references": [
+              { "assetId": "b", "versionId": "b2" },
+              { "assetId": "a", "versionId": "a2" }
+            ]
+          },
+          "assets": [
+            {
+              "id": "a",
+              "name": "a",
+              "versionId": "a2",
+              "contentType": "image/png",
+              "byteSize": 32,
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "b",
+              "name": "b",
+              "versionId": "b2",
+              "contentType": "image/png",
+              "byteSize": 32,
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": {
+          "purpose": "media.generate",
+          "profileKey": "ink",
+          "kind": "image",
+          "idempotencyKey": "img-test-001",
+          "parameters": { "prompt": "公园导览" },
+          "aspectRatio": "9:16",
+          "count": 10,
+          "references": [
+            { "role": "reference", "assetId": "b", "versionId": "b2" },
+            { "role": "reference", "assetId": "a", "versionId": "a2" }
+          ]
+        }
+      },
+      {
+        "name": "拒绝数量0",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "0",
+            "references": []
+          },
+          "assets": [],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_INVALID_COUNT" }
+      },
+      {
+        "name": "拒绝数量11",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "11",
+            "references": []
+          },
+          "assets": [],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_INVALID_COUNT" }
+      },
+      {
+        "name": "拒绝数量1.5",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "1.5",
+            "references": []
+          },
+          "assets": [],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_INVALID_COUNT" }
+      },
+      {
+        "name": "拒绝跨项目图",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "10",
+            "references": [
+              { "assetId": "b", "versionId": "b2" },
+              { "assetId": "a", "versionId": "a2" }
+            ]
+          },
+          "assets": [
+            {
+              "id": "b",
+              "name": "b",
+              "versionId": "b2",
+              "contentType": "image/png",
+              "byteSize": 32,
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_UNAUTHORIZED_REFERENCE" }
+      },
+      {
+        "name": "拒绝旧版本",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "10",
+            "references": [{ "assetId": "a", "versionId": "a1" }]
+          },
+          "assets": [
+            {
+              "id": "a",
+              "name": "a",
+              "versionId": "a2",
+              "contentType": "image/png",
+              "byteSize": 32,
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": { "prompt": { "type": "string", "required": true } },
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_UNAUTHORIZED_REFERENCE" }
+      },
+      {
+        "name": "模型未声明提示词",
+        "input": {
+          "draft": {
+            "prompt": "公园导览",
+            "profileKey": "ink",
+            "aspectRatio": "9:16",
+            "countInput": "10",
+            "references": []
+          },
+          "assets": [],
+          "profile": {
+            "profileKey": "ink",
+            "purpose": "media.generate",
+            "displayName": "合成",
+            "provider": "http",
+            "modelId": "fixture",
+            "capabilities": ["generation.image"],
+            "configVersion": 1,
+            "parameters": {},
+            "rateLimit": null,
+            "available": true,
+            "unavailableReason": null,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null }
+          },
+          "key": "img-test-001"
+        },
+        "expected": { "error": "IMAGE_MODEL_PROMPT_UNSUPPORTED" }
+      }
+    ]
+  }
+]
