@@ -4,6 +4,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { AppModule } from './app.module.js'
 import { installObservabilityHooks } from './observability-http-hooks.js'
 import { logStructured } from './observability-log.js'
+import { resolveBudgetUnconfiguredMode } from './budget-policy.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readRelease } from './release.js'
 import { registerApiBodyParsers } from './request-body-parser.ts'
@@ -36,6 +37,7 @@ function installShutdown(app: NestFastifyApplication): void {
 }
 
 async function bootstrap() {
+  resolveBudgetUnconfiguredMode(process.env)
   const config = resolveApiConfig(process.env)
   const limits = resolveApiUploadLimits(process.env)
   const adapter = new FastifyAdapter({ logger: false, bodyLimit: limits.json, maxParamLength: 2048 })

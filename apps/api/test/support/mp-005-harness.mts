@@ -89,7 +89,7 @@ function apiEnv(
   const inherited: Record<string, string | undefined> = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('OPTISENSUS_AGENT_EVALUATION_')),
   )
-  return {
+  const result: NodeJS.ProcessEnv = {
     ...inherited,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
@@ -126,6 +126,13 @@ function apiEnv(
     OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: platformAdminIdentityConfig.scope,
     ...extraEnvOf(extraEnv),
   }
+  if (!Object.hasOwn(extraEnv, 'OPTISENSUS_BUDGET_UNCONFIGURED_MODE')) {
+    // 测试显式开启无预算账户模式；需要验证默认拒绝的测试可显式传 undefined 清除该变量。
+    result.OPTISENSUS_BUDGET_UNCONFIGURED_MODE = 'allow'
+  } else if (extraEnv.OPTISENSUS_BUDGET_UNCONFIGURED_MODE === undefined) {
+    delete result.OPTISENSUS_BUDGET_UNCONFIGURED_MODE
+  }
+  return result
 }
 
 async function openHarnessPostgres(): Promise<TestPostgres> {

@@ -24,7 +24,7 @@ import {
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasError, type CanvasScope } from './canvas/index.js'
-import { IdentityService } from './identity.service.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 import { currentTraceId } from './observability-context.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
@@ -49,7 +49,7 @@ export class CanvasAssistantService {
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(CanvasDatabaseService) private readonly canvases: CanvasDatabaseService,
     @Inject(CanvasAssistantDatabaseService) private readonly assistants: CanvasAssistantDatabaseService,
-    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
 
   async createGrant(route: AssistantRoute, canvasId: string, body: unknown): Promise<AccessResult> {
@@ -129,7 +129,7 @@ export class CanvasAssistantService {
         input,
         canvases: this.canvases,
         assistants: this.assistants,
-        identity: this.identity,
+        gateway: this.gateway,
         audit: (entry) => this.audit(scope, canvasId, entry),
         auditSafe: (entry) => this.auditSafe(scope, canvasId, entry),
       })

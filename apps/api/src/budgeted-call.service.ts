@@ -1,0 +1,416 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { AccessError } from './access-policy.js'
+import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
+import type { ModelInvocationView } from './mp-005-views.js'
+import type { ModelInvocationStream } from './mp-005-stream.js'
+import { sha256Hex } from './mp-003-contract.js'
+import type {
+  BudgetedCallHandle,
+  BudgetedCallInput,
+  BudgetedCallScope,
+  BudgetedReconcileOutcome,
+  UsageDetailReader,
+  UsageReference,
+} from './budgeted-call-types.ts'
+import type { TaskScope } from './task-records.js'
+import {
+  errorCode,
+  isDefiniteRejection,
+  mapBudgetError,
+  terminalReviewReason,
+} from './budgeted-call-errors.ts'
+import { TaskDatabaseService } from './task-database.service.js'
+import { groupHandle, groupReference, preferOutcome, referenceQuery } from './budgeted-call-reconcile.ts'
+import {
+  UNIFIED_USAGE_UNITS,
+  measuredMapOf,
+  unmeasuredUnitOf,
+  type UnifiedUsageDetail,
+} from './unified-usage.js'
+import { logStructured } from './observability-log.js'
+import { TaskError } from './task-policy.js'
+import type { TaskStore } from './task-store.js'
+
+export type {
+  BudgetedCallHandle,
+  BudgetedCallInput,
+  BudgetedCallScope,
+  BudgetedReconcileOutcome,
+  UsageDetailReader,
+  UsageReference,
+} from './budgeted-call-types.ts'
+
+export function callTaskIdOf(input: Omit<BudgetedCallInput, 'model'>): string {
+  const digest = sha256Hex(
+    JSON.stringify([
+      input.scope.workspaceId,
+      input.scope.ownerNamespace,
+      input.scope.workbench,
+      input.scope.projectId,
+      input.userId,
+      input.taskKind,
+      input.operation,
+      input.idempotencyKey,
+    ]),
+  )
+  return `bcall_${digest.slice(0, 40)}`
+}
+
+export function invocationStatusIsTerminal(status: ModelInvocationView['status']): boolean {
+  return status !== 'pending' && status !== 'running'
+}
+
+@Injectable()
+export class BudgetedCallService {
+  constructor(@Inject(TaskDatabaseService) private readonly taskDatabase: TaskDatabaseService) {}
+
+  private async store(): Promise<TaskStore> {
+    try {
+      return await this.taskDatabase.store()
+    } catch (error) {
+      mapBudgetError(error)
+    }
+  }
+
+  async reserve(input: BudgetedCallInput): Promise<BudgetedCallHandle> {
+    const store = await this.store()
+    const taskId = callTaskIdOf(input)
+    const scope: TaskScope = {
+      workspaceId: input.scope.workspaceId,
+      ownerNamespace: input.scope.ownerNamespace,
+      workbench: input.scope.workbench,
+      projectId: input.scope.projectId,
+    }
+    try {
+      const reservations = await store.reserveCallBudget({
+        scope,
+        userId: input.userId,
+        taskId,
+        request: { taskKind: input.taskKind, operation: input.operation },
+        ...(input.model === undefined ? {} : { model: input.model }),
+        now: new Date(),
+      })
+      return { taskId, scope, userId: input.userId, active: reservations.length > 0, reservations }
+    } catch (error) {
+      mapBudgetError(error)
+    }
+  }
+
+  private async markReview(
+    handle: BudgetedCallHandle,
+    reason: string,
+    reference?: Partial<UsageReference>,
+    now = new Date(),
+  ): Promise<void> {
+    const store = await this.store()
+    const input = {
+      executionId: reference?.executionId ?? null,
+      usageId: reference?.usageId ?? null,
+      now,
+    }
+    try {
+      await store.markBudgetReview(handle.taskId, handle.scope, reason, input)
+    } catch (error) {
+      logStructured('error', 'budget.review_mark_failed', {
+        taskId: handle.taskId,
+        reason,
+        errorCode: errorCode(error),
+      })
+      throw error
+    }
+  }
+
+  private async bind(handle: BudgetedCallHandle, reference: UsageReference, now: Date): Promise<boolean> {
+    if (reference.usageId === null && reference.executionId === null) return true
+    const store = await this.store()
+    try {
+      await store.bindReservationReferences(handle.taskId, handle.scope, {
+        executionId: reference.executionId,
+        usageId: reference.usageId,
+        now,
+      })
+      return true
+    } catch (error) {
+      if (error instanceof TaskError && error.code === 'LEDGER_IDEMPOTENCY_CONFLICT') {
+        await this.markReview(handle, 'usage_reference_mismatch', reference, now)
+        return false
+      }
+      logStructured('error', 'budget.reference_bind_failed', {
+        taskId: handle.taskId,
+        errorCode: errorCode(error),
+      })
+      throw error
+    }
+  }
+
+  private async applyDetail(
+    handle: BudgetedCallHandle,
+    detail: UnifiedUsageDetail,
+    reference: UsageReference,
+    terminal: boolean,
+    now: Date,
+  ): Promise<BudgetedReconcileOutcome> {
+    if (!terminal) {
+      if (detail.state !== 'unknown') return { kind: 'bound' }
+      return this.reviewWithReason(handle, 'platform_usage_unknown', reference, now)
+    }
+    if (detail.state === 'released') {
+      const store = await this.store()
+      await store.releaseTaskBudgetInScope(handle.taskId, handle.scope, 'platform_released', now)
+      return { kind: 'released' }
+    }
+    if (detail.state !== 'settled') {
+      return this.reviewWithReason(handle, terminalReviewReason(detail.state), reference, now)
+    }
+    return this.settleDetail(handle, detail, reference, now)
+  }
+
+  private async reviewWithReason(
+    handle: BudgetedCallHandle,
+    reason: string,
+    reference: UsageReference,
+    now: Date,
+  ): Promise<BudgetedReconcileOutcome> {
+    await this.markReview(handle, reason, reference, now)
+    return { kind: 'review', reason }
+  }
+
+  private async settleDetail(
+    handle: BudgetedCallHandle,
+    detail: UnifiedUsageDetail,
+    reference: UsageReference,
+    now: Date,
+  ): Promise<BudgetedReconcileOutcome> {
+    const measured = measuredMapOf(detail)
+    if (measured === null) {
+      const unit = unmeasuredUnitOf(detail) ?? 'unknown'
+      return this.reviewWithReason(handle, `measured_usage_missing:${unit}`, reference, now)
+    }
+    const store = await this.store()
+    const executionId = detail.executionId ?? reference.executionId ?? ''
+    const usageId = detail.usageId
+    const result: SettleBudgetResult = await store.settleTaskBudget(handle.taskId, {
+      executionId,
+      usageId,
+      measured,
+      now,
+      scope: handle.scope,
+    })
+    if (result.kind === 'settled' || result.kind === 'already_settled') return { kind: 'settled' }
+    if (result.kind === 'skipped') return { kind: 'noop' }
+    await this.markReview(handle, result.reason, { usageId, executionId }, now)
+    return { kind: 'review', reason: result.reason }
+  }
+
+  private referenceUsageId(
+    reference: UsageReference,
+    reservations: readonly BudgetReservationRecord[],
+  ): string | null {
+    return reference.usageId ?? reservations.find((entry) => entry.usageId !== null)?.usageId ?? null
+  }
+
+  private async finishWithoutUsage(
+    handle: BudgetedCallHandle,
+    reference: UsageReference,
+    terminal: boolean,
+    now: Date,
+  ): Promise<BudgetedReconcileOutcome> {
+    if (!terminal) return { kind: 'bound' }
+    await this.markReview(handle, 'usage_reference_missing', reference, now)
+    return { kind: 'review', reason: 'usage_reference_missing' }
+  }
+
+  private async loadTerminalDetail(
+    handle: BudgetedCallHandle,
+    usageId: string,
+    reference: UsageReference,
+    readDetail: UsageDetailReader | undefined,
+    now: Date,
+  ): Promise<{ readonly detail: UnifiedUsageDetail } | { readonly outcome: BudgetedReconcileOutcome }> {
+    if (readDetail === undefined) {
+      const reason = 'usage_detail_unavailable:reader_missing'
+      await this.markReview(handle, reason, { ...reference, usageId }, now)
+      return { outcome: { kind: 'review', reason } }
+    }
+    let detail: UnifiedUsageDetail
+    try {
+      detail = await readDetail(usageId)
+    } catch (error) {
+      const reason = `usage_detail_unavailable:${errorCode(error)}`
+      await this.markReview(handle, reason, { ...reference, usageId }, now)
+      return { outcome: { kind: 'review', reason } }
+    }
+    if (detail.usageId !== usageId) {
+      await this.markReview(handle, 'usage_reference_mismatch', { ...reference, usageId }, now)
+      return { outcome: { kind: 'review', reason: 'usage_reference_mismatch' } }
+    }
+    return { detail }
+  }
+
+  async finish(
+    handle: BudgetedCallHandle,
+    reference: UsageReference,
+    readDetail: UsageDetailReader | undefined,
+    terminal: boolean,
+  ): Promise<BudgetedReconcileOutcome> {
+    if (!handle.active) return { kind: 'no_budget' }
+    const now = new Date()
+    if (!(await this.bind(handle, reference, now))) {
+      return { kind: 'review', reason: 'usage_reference_mismatch' }
+    }
+    const store = await this.store()
+    const reservations = await store.listScopedReservations(handle.taskId, handle.scope)
+    if (reservations.length > 0 && reservations.every((entry) => entry.status !== 'reserved')) {
+      return { kind: 'noop' }
+    }
+    const usageId = this.referenceUsageId(reference, reservations)
+    if (usageId === null) return this.finishWithoutUsage(handle, reference, terminal, now)
+    if (!terminal) return { kind: 'bound' }
+    const loaded = await this.loadTerminalDetail(handle, usageId, reference, readDetail, now)
+    if ('outcome' in loaded) return loaded.outcome
+    return this.applyDetail(handle, loaded.detail, { ...reference, usageId }, terminal, now)
+  }
+
+  private async loadReconcileStore(): Promise<TaskStore> {
+    return this.store()
+  }
+
+  private async findReferenceReservations(
+    store: TaskStore,
+    reference: { readonly usageId?: string; readonly executionId?: string },
+    scope: BudgetedCallScope,
+  ): Promise<BudgetReservationRecord[]> {
+    return store.listReservationsByReference(reference, scope)
+  }
+
+  private async reconcileGroups(
+    reservations: readonly BudgetReservationRecord[],
+    input: {
+      readonly reference: UsageReference
+      readonly terminal: boolean
+      readonly readDetail: UsageDetailReader | undefined
+    },
+  ): Promise<BudgetedReconcileOutcome> {
+    let outcome: BudgetedReconcileOutcome = { kind: 'noop' }
+    for (const [taskId, group] of groupByTaskId(reservations)) {
+      const handle = groupHandle(taskId, group)
+      const reference = groupReference(input.reference, group)
+      const result = await this.finish(handle, reference, input.readDetail, input.terminal)
+      outcome = preferOutcome(outcome, result)
+    }
+    return outcome
+  }
+
+  async reconcileByReference(input: {
+    readonly scope: BudgetedCallScope
+    readonly reference: UsageReference
+    readonly terminal: boolean
+    readonly readDetail: UsageDetailReader | undefined
+  }): Promise<BudgetedReconcileOutcome> {
+    const reference = referenceQuery(input.reference)
+    if (reference === null) return { kind: 'noop' }
+    const store = await this.loadReconcileStore()
+    const reservations = await this.findReferenceReservations(store, reference, input.scope)
+    if (reservations.length === 0) return { kind: 'noop' }
+    return this.reconcileGroups(reservations, input)
+  }
+
+  async handleError(handle: BudgetedCallHandle, error: unknown): Promise<BudgetedReconcileOutcome> {
+    if (!handle.active) return { kind: 'no_budget' }
+    const now = new Date()
+    if (isDefiniteRejection(error)) {
+      const store = await this.store()
+      const code = error instanceof AccessError ? error.code : 'UNKNOWN'
+      await store.releaseTaskBudgetInScope(handle.taskId, handle.scope, `platform_rejected:${code}`, now)
+      return { kind: 'released' }
+    }
+    const reason = `call_outcome_unknown:${errorCode(error)}`
+    await this.markReview(handle, reason, undefined, now)
+    return { kind: 'review', reason }
+  }
+
+  async wrapInvocationResponse(input: {
+    readonly handle: BudgetedCallHandle
+    readonly invocation: ModelInvocationView
+    readonly readDetail: UsageDetailReader | undefined
+  }): Promise<BudgetedReconcileOutcome> {
+    return this.finish(
+      input.handle,
+      {
+        usageId: input.invocation.usageId,
+        executionId: input.invocation.providerRequestId,
+      },
+      input.readDetail,
+      invocationStatusIsTerminal(input.invocation.status),
+    )
+  }
+
+  wrapStream(input: {
+    readonly handle: BudgetedCallHandle
+    readonly stream: ModelInvocationStream
+    readonly readDetail: UsageDetailReader | undefined
+  }): ModelInvocationStream {
+    const { handle, stream, readDetail } = input
+    let settled = false
+    const settleError = async (reason: string): Promise<void> => {
+      if (!handle.active) return
+      await this.markReview(handle, reason)
+    }
+    const reconcileCompleted = (invocation: ModelInvocationView) =>
+      this.wrapInvocationResponse({ handle, invocation, readDetail })
+    const events = (async function* () {
+      try {
+        for await (const event of stream.events) {
+          if (event.type === 'completed') {
+            settled = true
+            await reconcileCompleted(event.invocation)
+            yield event
+            continue
+          }
+          if (event.type === 'error') {
+            settled = true
+            await settleError(`stream_error:${event.code.toLowerCase()}`)
+            yield event
+            continue
+          }
+          yield event
+        }
+        if (!settled) {
+          settled = true
+          await settleError('stream_interrupted')
+        }
+      } catch (error) {
+        if (!settled) {
+          settled = true
+          await settleError(`stream_interrupted:${errorCode(error)}`)
+        }
+        throw error
+      } finally {
+        if (!settled) {
+          settled = true
+          await settleError('stream_interrupted')
+        }
+      }
+    })()
+    return {
+      events,
+      abort: () => stream.abort(),
+    }
+  }
+
+  settledUnitsSupported(): readonly string[] {
+    return UNIFIED_USAGE_UNITS
+  }
+}
+
+function groupByTaskId(
+  reservations: readonly BudgetReservationRecord[],
+): Map<string, BudgetReservationRecord[]> {
+  const grouped = new Map<string, BudgetReservationRecord[]>()
+  for (const reservation of reservations) {
+    const list = grouped.get(reservation.taskId)
+    if (list) list.push(reservation)
+    else grouped.set(reservation.taskId, [reservation])
+  }
+  return grouped
+}

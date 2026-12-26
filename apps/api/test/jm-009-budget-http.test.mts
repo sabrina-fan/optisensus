@@ -10,6 +10,11 @@ import {
   idempotencyAndConcurrencyScenario,
   lifecycleReconcileAndReviewScenario,
 } from './support/jm-009-http-scenarios.mts'
+import {
+  concurrentSettleAndTerminalScenario,
+  overLimitScenario,
+} from './support/jm-009-http-settle-scenarios.mts'
+import { budgetSecurityScenario } from './support/jm-009-http-security-scenarios.mts'
 
 let env: ApiHttpTestEnvironment
 
@@ -53,6 +58,18 @@ test('取消释放、异常待核对、实际支出结算与冲正对账并与�
   await lifecycleReconcileAndReviewScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'life'))
 })
 
+test('并发结算只结算一次，终态不可覆盖且重复通知幂等', async () => {
+  await concurrentSettleAndTerminalScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'settle'))
+})
+
 test('预算接口鉴权、跨项目/跨工作台隔离、只读角色与零敏感泄露', async () => {
   await budgetPermissionAndIsolationScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'sec'))
+})
+
+test('用户接口拒绝伪造事实、跨成员隔离、进行中不可释放与管理员冲正幂等', async () => {
+  await budgetSecurityScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'sec2'))
+})
+
+test('JM-009 实际回执超出账户上限时整笔结算回滚，保留预留与待核对依据', async () => {
+  await overLimitScenario(await budgetTestBase(jmContext(), env.modelsSimulator!, 'overlimit', 60))
 })

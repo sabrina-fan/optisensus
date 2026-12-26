@@ -3,13 +3,15 @@ import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
 import type { ModelInvocationInput } from '../mp-005-contract.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
 import { reserveSegmentBudget } from './budget.ops.ts'
-import { JmError, type JmErrorCode } from './errors.ts'
+import { releaseBudgetIntent, reviewBudgetIntent } from './budget-receipt.ts'
+import { JmError } from './errors.ts'
 import type { GenerationSubmitBodyInput } from './generation-policy.ts'
 import { applyInvocationResult } from './generation-apply.ts'
-import { errorInfo, isUncertainError, runBudgetAction } from './generation-budget.ts'
+import { errorInfo, isUncertainError } from './generation-budget.ts'
+import { processRecordBudgetIntent } from './generation-budget-intent.ts'
 import { markRecordFailed, markRecordReserved, markRecordUncertain } from './generation-marks.ts'
 import { activeVersionFor, buildPlan, segmentPosition } from './generation-plan.ts'
-import { buildRemakePreview } from './generation-remake.ts'
+import { assertRemakePreview } from './generation-remake.ts'
 import { activeGenerationRecord, appendGenerationRecord } from './generation-types.ts'
 import type { JmGenerationMode, JmGenerationRecord, JmGenerationState } from './generation-types.ts'
 import { attemptView, generationView, requestDigest, responseFor, stateOf } from './generation-view.ts'
@@ -136,6 +138,7 @@ function newAttemptRecord(input: {
     idempotencyKey: body.idempotencyKey,
     requestDigest: digest,
     origin,
+    budgetIntent: null,
     reservedAmount: null,
     status: 'submitting',
     baseVersionId,
@@ -229,6 +232,10 @@ async function reserveAttemptBudget(
     }
   } catch (error) {
     const info = errorInfo(error)
+    const fresh = await deps.store.taskById(taskId, context.scope)
+    const request = fresh?.budgetRequests.find((entry) => entry.idempotencyKey === record.budgetRequestKey)
+    const budgetIntent =
+      request?.status === 'reserved' ? releaseBudgetIntent('released', info.code.slice(0, 256)) : null
     await markRecordFailed({
       deps,
       context,
@@ -236,7 +243,16 @@ async function reserveAttemptBudget(
       attemptId: record.attemptId,
       code: info.code,
       message: info.message,
+      budgetIntent,
     })
+    if (budgetIntent !== null) {
+      await processRecordBudgetIntent({
+        deps,
+        context,
+        taskId,
+        attemptId: record.attemptId,
+      })
+    }
     throw error
   }
 }
@@ -274,6 +290,9 @@ async function handleUncertainInvocation(
   error: unknown,
 ): Promise<AttemptResponse> {
   const info = errorInfo(error)
+  const budgetIntent = reviewBudgetIntent({
+    reason: `uncertain_${info.code}`.slice(0, 256),
+  })
   await markRecordUncertain({
     deps,
     context,
@@ -281,11 +300,9 @@ async function handleUncertainInvocation(
     attemptId: record.attemptId,
     code: info.code,
     message: info.message,
+    budgetIntent,
   })
-  await runBudgetAction(deps, context, taskId, record, {
-    kind: 'review',
-    reason: `uncertain_${info.code}`.slice(0, 256),
-  })
+  await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
   const response = await responseFor(deps, context, taskId, record.attemptId)
   return { generation: response.generation, attempt: response.attempt }
 }
@@ -305,12 +322,9 @@ async function handleRejectedInvocation(
     attemptId: record.attemptId,
     code: info.code,
     message: info.message,
+    budgetIntent: releaseBudgetIntent('released', info.code.slice(0, 256)),
   })
-  await runBudgetAction(deps, context, taskId, record, {
-    kind: 'release',
-    releaseKind: 'released',
-    reason: info.code.slice(0, 256),
-  })
+  await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
 }
 
 async function runSubmittedInvocation(
@@ -388,20 +402,4 @@ export async function submitGeneration(
   await reserveAttemptBudget(deps, context, taskId, record)
   const response = await runSubmittedInvocation(deps, context, taskId, record)
   return { replayed: false, generation: response.generation, attempt: response.attempt }
-}
-
-async function assertRemakePreview(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  task: JmTaskRecord,
-  segmentIndex: number,
-  previewSignature: string,
-): Promise<void> {
-  const preview = await buildRemakePreview(deps, context, task, segmentIndex)
-  if (preview.previewSignature !== previewSignature) {
-    throw new JmError('JM_REMAKE_PREVIEW_STALE', '分段重做预览已过期，请重新预览后再确认')
-  }
-  if (preview.eligible) return
-  const blocker = preview.blockers[0]
-  if (blocker) throw new JmError(blocker.code as JmErrorCode, blocker.message)
 }

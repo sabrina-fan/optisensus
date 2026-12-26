@@ -51,7 +51,7 @@ async function timelineFor(
   draftId: string,
   audio: ReturnType<typeof lockableAudio>,
 ): Promise<TimelineLike> {
-  const capability = await runtime.platform.transcriptionCapability(runtime.callerOf(scope))
+  const capability = await runtime.platform.transcriptionCapability(scope)
   const policyFingerprint = bookTimelinePolicyFingerprint({
     scope,
     bookId,
@@ -76,7 +76,7 @@ async function timelineFor(
       // 缓存损坏时回源转写。
     }
   }
-  const timeline = await runtime.platform.transcribe(runtime.callerOf(scope), {
+  const timeline = await runtime.platform.transcribe(scope, {
     versionId: audio.versionId,
     sha256: audio.sha256,
     byteSize: audio.byteSize,

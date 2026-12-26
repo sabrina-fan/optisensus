@@ -44,12 +44,16 @@ export function createSimulatorState(options: SimulatorOptions): SimulatorState 
     failures: [],
     submitFailures: [],
     speechFailures: [],
+    usageOverrides: new Map(),
+    usageDetailFailures: [],
+    nextUsageOverride: undefined,
     holds: new Map(),
     override: undefined,
     capabilityExtra: undefined,
     adminExtra: undefined,
     dropResponseAfterCommit: false,
     dropSpeechResponseAfterCommit: false,
+    omitNextSubmitUsageId: false,
     sequence: 0,
   }
 }

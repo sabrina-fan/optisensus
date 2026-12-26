@@ -1,0 +1,44 @@
+import type { BudgetedCallHandle, BudgetedReconcileOutcome, UsageReference } from './budgeted-call-types.ts'
+import type { BudgetReservationRecord } from './budget-records.js'
+
+export function referenceQuery(reference: UsageReference): { usageId?: string; executionId?: string } | null {
+  if (reference.usageId === null && reference.executionId === null) return null
+  return {
+    ...(reference.usageId === null ? {} : { usageId: reference.usageId }),
+    ...(reference.executionId === null ? {} : { executionId: reference.executionId }),
+  }
+}
+
+export function groupHandle(taskId: string, group: readonly BudgetReservationRecord[]): BudgetedCallHandle {
+  const first = group[0]!
+  return {
+    taskId,
+    scope: {
+      workspaceId: first.workspaceId,
+      ownerNamespace: first.ownerNamespace,
+      workbench: first.workbench,
+      projectId: first.projectId,
+    },
+    userId: first.userId,
+    active: true,
+    reservations: group,
+  }
+}
+
+export function groupReference(
+  reference: UsageReference,
+  group: readonly BudgetReservationRecord[],
+): UsageReference {
+  return {
+    usageId: reference.usageId ?? group.find((entry) => entry.usageId !== null)?.usageId ?? null,
+    executionId:
+      reference.executionId ?? group.find((entry) => entry.executionId !== null)?.executionId ?? null,
+  }
+}
+
+export function preferOutcome(
+  current: BudgetedReconcileOutcome,
+  next: BudgetedReconcileOutcome,
+): BudgetedReconcileOutcome {
+  return next.kind === 'noop' || next.kind === 'no_budget' ? current : next
+}

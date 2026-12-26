@@ -11,6 +11,7 @@ import {
   setProfileEnabled,
 } from './mp-005-simulator-state.mts'
 import { handleSimulatorRequest } from './mp-005-simulator-routes.mts'
+import type { SimUsageOverride } from './mp-005-simulator-types.mts'
 import type { SimAnalysisScenario } from './mp-006-simulator-types.mts'
 import type { SimulatorControls, SimulatorOptions } from './mp-005-simulator-types.mts'
 
@@ -34,7 +35,16 @@ function closeServer(server: Server): Promise<void> {
 
 function failureControls(
   state: ReturnType<typeof createSimulatorState>,
-): Pick<Mp005Simulator, 'failNext' | 'failNextSubmit' | 'failNextSpeech' | 'overrideNext'> {
+): Pick<
+  Mp005Simulator,
+  | 'failNext'
+  | 'failNextSubmit'
+  | 'failNextSpeech'
+  | 'overrideNext'
+  | 'setNextUsageOverride'
+  | 'setUsageOverride'
+  | 'failNextUsageDetail'
+> {
   return {
     failNext(status, code) {
       state.failures.push({ status, code })
@@ -45,8 +55,51 @@ function failureControls(
     failNextSpeech(status, code) {
       state.speechFailures.push({ status, code })
     },
+    setNextUsageOverride(value: SimUsageOverride | undefined) {
+      state.nextUsageOverride = value
+    },
+    setUsageOverride(usageId: string, value: SimUsageOverride | undefined) {
+      if (value === undefined) state.usageOverrides.delete(usageId)
+      else state.usageOverrides.set(usageId, value)
+    },
+    failNextUsageDetail(status, code) {
+      state.usageDetailFailures.push({ status, code })
+    },
     overrideNext(status, body) {
       state.override = { status, body }
+    },
+  }
+}
+
+function speechControls(
+  state: ReturnType<typeof createSimulatorState>,
+): Pick<
+  Mp005Simulator,
+  | 'setSpeechExtra'
+  | 'setSpeechScenario'
+  | 'setAnalysisOutcome'
+  | 'setAnalysisDelayMs'
+  | 'setSynthesisAudio'
+  | 'setAnalysisScenario'
+> {
+  return {
+    setSpeechExtra(value) {
+      state.speech.extra = value
+    },
+    setSpeechScenario(value) {
+      state.speech.scenario = value
+    },
+    setAnalysisOutcome(value) {
+      state.speech.analysisOutcome = value
+    },
+    setAnalysisDelayMs(value) {
+      state.speech.analysisDelayMs = Number.isFinite(value) && value > 0 ? value : 0
+    },
+    setSynthesisAudio(value) {
+      state.speech.synthesisAudio = value
+    },
+    setAnalysisScenario(value: SimAnalysisScenario | undefined) {
+      state.speech.analysisScenario = value
     },
   }
 }
@@ -82,26 +135,12 @@ function simulatorControls(
     setAdminExtra(value) {
       state.adminExtra = value
     },
-    setSpeechExtra(value) {
-      state.speech.extra = value
-    },
-    setSpeechScenario(value) {
-      state.speech.scenario = value
-    },
-    setAnalysisOutcome(value) {
-      state.speech.analysisOutcome = value
-    },
-    setAnalysisDelayMs(value) {
-      state.speech.analysisDelayMs = Number.isFinite(value) && value > 0 ? value : 0
-    },
-    setSynthesisAudio(value) {
-      state.speech.synthesisAudio = value
-    },
-    setAnalysisScenario(value: SimAnalysisScenario | undefined) {
-      state.speech.analysisScenario = value
-    },
+    ...speechControls(state),
     loseNextResponseAfterCommit() {
       state.dropResponseAfterCommit = true
+    },
+    omitNextInvocationUsageId() {
+      state.omitNextSubmitUsageId = true
     },
     invocation: (ownerNamespace, invocationId) => {
       const invocation = state.invocations.get(invocationId)

@@ -165,3 +165,17 @@ export function assertIdentityHeaders(request: IncomingMessage, claims: SimReque
     forbidden()
   }
 }
+
+export function authenticateAny(
+  request: IncomingMessage,
+  state: SimulatorState,
+  requiredScopes: readonly RequiredScope[],
+): SimRequestClaims {
+  const claims = claimsOf(state, parseTokenPayload(request, state))
+  const scopes = claims.scope.split(/\s+/u).filter((item) => item.length > 0)
+  if (scopes.includes('model.admin')) unauthenticated()
+  const baseScopes = state.options.baseScope.split(/\s+/u).filter((item) => item.length > 0)
+  const hasAny = requiredScopes.some((scope) => scopes.includes(scope))
+  if (!baseScopes.every((item) => scopes.includes(item)) || !hasAny) forbidden()
+  return claims
+}

@@ -34,6 +34,7 @@ export type GalleryApiHarness = {
 function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',

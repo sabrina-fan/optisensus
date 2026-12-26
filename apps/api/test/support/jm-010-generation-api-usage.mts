@@ -41,8 +41,10 @@ export async function runUsageReviewScenario(env: ApiHttpTestEnvironment): Promi
   assert.equal(request.reserved_amount, RATE_720 * 5)
   assert.equal(request.settled_amount, 0)
   assert.equal(request.measured_quantity, null)
-  assert.equal(request.execution_id, attempt.invocationId)
-  assert.equal(request.usage_id, attempt.attemptId)
+  assert.equal(request.execution_id, attempt.providerRequestId)
+  assert.equal(request.usage_id, `usage_${invocation?.id ?? ''}`)
+  assert.notEqual(request.usage_id, attempt.attemptId)
+  assert.notEqual(request.execution_id, request.usage_id)
   assert.equal(request.provider_request_id, attempt.providerRequestId)
   assert.equal(budget.reconciliation.balanced, true)
   assert.equal(
@@ -76,4 +78,5 @@ export async function runUsageReviewScenario(env: ApiHttpTestEnvironment): Promi
   assert.equal(afterReplay.status, 'review_required')
   assert.equal(afterReplay.settled_amount, 0)
   assert.equal(afterReplay.review_reason, 'measured_usage_missing:provider_fee_micros')
+  assert.equal(afterReplay.usage_id, request.usage_id)
 }

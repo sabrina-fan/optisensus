@@ -935,6 +935,8 @@ model BudgetReservation {
   model                 String
   unit                  String
   taskId                String    @map("task_id")
+  jmTaskId              String?   @map("jm_task_id")
+  metadata              Json?
   pricingRuleId         String    @map("pricing_rule_id")
   status                String    @default("reserved")
   estimatedAmount       BigInt    @map("estimated_amount")
@@ -955,6 +957,7 @@ model BudgetReservation {
   @@unique([taskId, unit])
   @@index([accountId, status])
   @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "budget_reservations_scope_user_task_idx")
+  @@index([workspaceId, ownerNamespace, workbench, jmTaskId], map: "budget_reservations_jm_task_idx")
   @@map("budget_reservations")
   @@schema("business")
 }

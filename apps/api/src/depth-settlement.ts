@@ -17,8 +17,7 @@ import type {
 } from './depth-store-types.js'
 import { buildSettlement, type BuiltSettlement } from './depth-settlement-build.js'
 import { putUploadPart, uploadMediaVersion } from './imports-upload.js'
-import { PlatformAssetsClient } from './platform-assets.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import type { PlatformAssetsClient } from './platform-assets.client.js'
 
 const NOT_APPLICABLE = { status: 'not_applicable', reason: 'remake_reference' } as const
 const OUTBOX_LEASE_MS = 60_000
@@ -193,15 +192,11 @@ async function prepareCanvas(
   }
 }
 
-function settlementPlatform(deps: DepthDeps): PlatformAssetsClient {
-  return new PlatformAssetsClient(resolveApiConfig(process.env).platform, deps.identity.serviceJwtConfig())
-}
-
 type HeldObject = {
   readonly artifact: DepthArtifactRecord
   readonly outboxId: string
   readonly leaseOwner: string
-  readonly platform: PlatformAssetsClient
+  readonly platform: Pick<PlatformAssetsClient, 'releaseHold'>
   readonly caller: { readonly ownerNamespace: string; readonly actorId: string }
 }
 
@@ -245,7 +240,7 @@ async function uploadAndHold(
   built: BuiltSettlement,
 ): Promise<HeldObject> {
   const store = await deps.depthDb.store()
-  const platform = settlementPlatform(deps)
+  const platform = deps.gateway.forAssets()
   const caller = { ownerNamespace: input.job.ownerNamespace, actorId: input.job.createdByUserId }
   const uploaded = await uploadMediaVersion(
     platform,

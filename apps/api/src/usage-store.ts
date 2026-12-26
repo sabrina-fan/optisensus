@@ -265,6 +265,25 @@ async function reverseOnce(
   })
 }
 
+export async function reverseReservationInTransaction(
+  client: BusinessModels,
+  input: ReverseReservationInput,
+): Promise<ReverseReservationResult> {
+  const row = await client.budgetReservation.findUnique({ where: { id: input.reservationId } })
+  if (
+    row === null ||
+    row.workspaceId !== input.workspaceId ||
+    row.ownerNamespace !== input.ownerNamespace ||
+    row.workbench !== input.workbench
+  ) {
+    throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
+  }
+  const reservation = toReservation(row)
+  const replayed = await reversedEntryOf(client, reservation, input)
+  if (replayed !== null) return replayed
+  return applyReversal(client, reservation, input)
+}
+
 export async function reverseReservation(
   client: ConnectedBusinessClient,
   input: ReverseReservationInput,

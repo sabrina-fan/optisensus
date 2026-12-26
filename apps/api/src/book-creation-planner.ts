@@ -107,7 +107,7 @@ export async function freeSelectionFor(
   ctx: CreationContext,
   request: CreationRequest,
 ): Promise<FreeSelection> {
-  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.runtime.callerOf(ctx.scope))
+  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.scope)
   const selected =
     request.profileKey === undefined
       ? capabilities.find((entry) => entry.available)

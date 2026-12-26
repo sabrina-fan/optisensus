@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { isUniqueViolation } from '../delivery-failures.js'
 import { RemakeDatabaseService } from '../remake-database.service.js'
+import { logBudgetReconcileFailure } from '../model-gateway-budget.ts'
 import { validateRemakeProbe } from '../remake-domain.js'
 import { RemakePlanAnalysisService } from './analysis.service.ts'
 import { applyShotReview, updatePlanShots } from './controls.ts'
@@ -160,7 +161,7 @@ export class RemakePlanService {
     patches: readonly RemakeShotPatch[] | undefined,
   ): Promise<RemakeShotPatch[] | undefined> {
     if (patches === undefined) return undefined
-    const actor = { ownerNamespace: scope.ownerNamespace, userId: scope.userId }
+    const actor = scope
     const resolved: RemakeShotPatch[] = []
     for (const patch of patches) {
       if (patch.replacement === undefined || patch.replacement === null) {
@@ -343,10 +344,7 @@ export class RemakePlanService {
     if (plan.activeAnalysisId === null || plan.analysisStatus !== 'analyzing') {
       return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, plan)) } }
     }
-    const speech = await this.platform.getSpeechAnalysis(
-      { ownerNamespace: scope.ownerNamespace, userId: scope.userId },
-      plan.activeAnalysisId,
-    )
+    const speech = await this.platform.getSpeechAnalysis(scope, plan.activeAnalysisId)
     if (speech.status === 'normalizing' || speech.status === 'analyzing') {
       return { status: 200, body: { status: 'ok', ...(await this.detailOf(scope, plan)) } }
     }
@@ -365,12 +363,9 @@ export class RemakePlanService {
     const plan = await store.findPlan(planScope, planId)
     if (!plan) throw new RemakePlanError('REMAKE_PLAN_NOT_FOUND', '复刻计划不存在或无权访问')
     if (plan.activeAnalysisId !== null && plan.analysisStatus === 'analyzing') {
-      await this.platform
-        .cancelSpeechAnalysis(
-          { ownerNamespace: scope.ownerNamespace, userId: scope.userId },
-          plan.activeAnalysisId,
-        )
-        .catch(() => undefined)
+      await this.platform.cancelSpeechAnalysis(scope, plan.activeAnalysisId).catch((error: unknown) => {
+        logBudgetReconcileFailure('budget.remake_cancel_analysis_failed', error)
+      })
     }
     const updated = await store.startNewAnalysis(planScope, planId, {
       analysisStatus: 'cancelled',

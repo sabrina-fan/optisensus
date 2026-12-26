@@ -16,7 +16,6 @@ import {
 import { normalizedContentType } from './book-gateway-support.js'
 import { BookError } from './books/errors.js'
 import { IdentityService } from './identity.service.js'
-import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import { platformTraceId } from './mp-005-contract.js'
 import type { ModelCapabilityView } from './mp-005-views.js'
 import type { SpeechTranscriptionView } from './mp-006-views.js'
@@ -29,9 +28,16 @@ import {
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readBoundedResponseBytes } from './platform-upload.ts'
-import { SpeechGatewayClient, type SpeechGatewayCaller } from './speech-gateway.client.js'
+import { PlatformGatewayService, type SpeechGatewayApi } from './platform-gateway.service.js'
+import type { SpeechGatewayCaller } from './speech-gateway.client.js'
 
 export type BookStudioCaller = PlatformCaller
+export type BookStudioScope = {
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+  readonly workbench: string
+  readonly userId: string
+}
 
 function safeUrl(raw: string): string | undefined {
   try {
@@ -132,7 +138,7 @@ async function fetchTransfer(url: string, maxBytes: number): Promise<Buffer> {
 }
 
 async function submitSpeech(
-  speech: SpeechGatewayClient,
+  speech: Pick<SpeechGatewayApi, 'submitTranscription'>,
   caller: SpeechGatewayCaller,
   input: {
     versionId: string
@@ -167,7 +173,7 @@ async function submitSpeech(
 }
 
 async function waitTranscription(
-  speech: SpeechGatewayClient,
+  speech: Pick<SpeechGatewayApi, 'getTranscription'>,
   caller: SpeechGatewayCaller,
   submitted: SpeechTranscriptionView,
   trace: string,
@@ -191,6 +197,7 @@ async function waitTranscription(
 export class BookStudioPlatformService {
   constructor(
     @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(BookCreationBillingService) private readonly billing: BookCreationBillingService,
   ) {}
 
@@ -313,8 +320,22 @@ export class BookStudioPlatformService {
     }
   }
 
+  private gatewayScope(scope: BookStudioScope): {
+    workspaceId: string
+    ownerNamespace: string
+    workbench: string
+    projectId: string
+  } {
+    return {
+      workspaceId: scope.workspaceId,
+      ownerNamespace: scope.ownerNamespace,
+      workbench: scope.workbench,
+      projectId: '',
+    }
+  }
+
   async transcribe(
-    caller: BookStudioCaller,
+    scope: BookStudioScope,
     input: {
       versionId: string
       sha256: string
@@ -323,13 +344,11 @@ export class BookStudioPlatformService {
     },
   ): Promise<NonNullable<SpeechTranscriptionView['timeline']>> {
     try {
+      const caller: BookStudioCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
       const client = this.platformClient()
       const grant = await this.transferGrant(client, caller, input.versionId)
-      const speech = new SpeechGatewayClient(this.config(), this.identity.serviceJwtConfig())
-      const speechCaller: SpeechGatewayCaller = {
-        ownerNamespace: caller.ownerNamespace,
-        actorId: caller.actorId,
-      }
+      const speech = this.gateway.forSpeech(this.gatewayScope(scope), scope.userId)
+      const speechCaller = { ownerNamespace: caller.ownerNamespace, actorId: caller.actorId }
       const submitted = await submitSpeech(speech, speechCaller, input, grant, this.trace())
       const current = await waitTranscription(speech, speechCaller, submitted, this.trace())
       if (current.timeline === null) {
@@ -341,15 +360,11 @@ export class BookStudioPlatformService {
     }
   }
 
-  async transcriptionCapability(caller: BookStudioCaller): Promise<ModelCapabilityView> {
+  async transcriptionCapability(scope: BookStudioScope): Promise<ModelCapabilityView> {
     try {
-      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
-      const modelCaller: ModelGatewayCaller = {
-        ownerNamespace: caller.ownerNamespace,
-        actorId: caller.actorId,
-      }
-      const profiles = await client.listCapabilities(
-        modelCaller,
+      const profiles = await this.gateway.listCapabilities(
+        this.gatewayScope(scope),
+        scope.userId,
         { purpose: 'speech.transcribe' },
         this.trace(),
       )
@@ -360,29 +375,24 @@ export class BookStudioPlatformService {
     }
   }
 
-  async listFreeCapabilities(caller: BookStudioCaller): Promise<ModelCapabilityView[]> {
+  async listFreeCapabilities(scope: BookStudioScope): Promise<ModelCapabilityView[]> {
     try {
-      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
-      const modelCaller: ModelGatewayCaller = {
-        ownerNamespace: caller.ownerNamespace,
-        actorId: caller.actorId,
-      }
-      return await client.listCapabilities(modelCaller, { purpose: 'book.free' }, this.trace())
+      return await this.gateway.listCapabilities(
+        this.gatewayScope(scope),
+        scope.userId,
+        { purpose: 'book.free' },
+        this.trace(),
+      )
     } catch (error) {
       mapPlatformError(error, 'platform')
     }
   }
 
-  async generateFreeText(caller: BookStudioCaller, input: GatewayTextInput): Promise<GatewayTextResult> {
+  async generateFreeText(scope: BookStudioScope, input: GatewayTextInput): Promise<GatewayTextResult> {
     try {
-      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
-      const modelCaller: ModelGatewayCaller = {
-        ownerNamespace: caller.ownerNamespace,
-        actorId: caller.actorId,
-      }
       return await generateGatewayText({
-        client,
-        caller: modelCaller,
+        client: this.gateway.forModel(this.gatewayScope(scope), scope.userId),
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
         traceId: this.trace(),
         purpose: 'book.free',
         input,
@@ -394,16 +404,11 @@ export class BookStudioPlatformService {
     }
   }
 
-  async generateIdeasText(caller: BookStudioCaller, input: GatewayTextInput): Promise<string> {
+  async generateIdeasText(scope: BookStudioScope, input: GatewayTextInput): Promise<string> {
     try {
-      const client = new ModelGatewayClient(this.config(), this.identity.serviceJwtConfig())
-      const modelCaller: ModelGatewayCaller = {
-        ownerNamespace: caller.ownerNamespace,
-        actorId: caller.actorId,
-      }
       const result = await generateGatewayText({
-        client,
-        caller: modelCaller,
+        client: this.gateway.forModel(this.gatewayScope(scope), scope.userId),
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
         traceId: this.trace(),
         purpose: 'book.ideas',
         input,

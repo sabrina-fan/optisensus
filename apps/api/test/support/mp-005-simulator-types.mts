@@ -227,6 +227,15 @@ export type SimOperation = {
   outcome: string
 }
 
+export type SimUsageOverride = {
+  readonly usageId?: string
+  readonly state?: 'reserved' | 'settled' | 'released' | 'unknown'
+  readonly feeUnknown?: boolean
+  readonly quantity?: number
+  readonly executionId?: string | null
+  readonly assetVersionId?: string | null
+}
+
 type SimFailure = { status: number; code: string }
 type SimOverride = { status: number; body: unknown }
 
@@ -256,12 +265,16 @@ export type SimulatorState = {
   readonly failures: SimFailure[]
   readonly submitFailures: SimFailure[]
   readonly speechFailures: SimFailure[]
+  readonly usageOverrides: Map<string, SimUsageOverride>
+  readonly usageDetailFailures: SimFailure[]
+  nextUsageOverride: SimUsageOverride | undefined
   readonly holds: Map<string, { versionId: string; holderId: string; ownerNamespace: string }>
   override: SimOverride | undefined
   capabilityExtra: Record<string, unknown> | undefined
   adminExtra: SimAdminExtra | undefined
   dropResponseAfterCommit: boolean
   dropSpeechResponseAfterCommit: boolean
+  omitNextSubmitUsageId: boolean
   sequence: number
 }
 
@@ -298,6 +311,9 @@ export type SimulatorControls = {
   failNext(status: number, code: string): void
   failNextSubmit(status: number, code: string): void
   failNextSpeech(status: number, code: string): void
+  setNextUsageOverride(value: SimUsageOverride | undefined): void
+  setUsageOverride(usageId: string, value: SimUsageOverride | undefined): void
+  failNextUsageDetail(status: number, code: string): void
   overrideNext(status: number, body: unknown): void
   setCapabilityExtra(value: Record<string, unknown> | undefined): void
   setAdminExtra(value: SimAdminExtra | undefined): void
@@ -309,6 +325,7 @@ export type SimulatorControls = {
   setAnalysisScenario(value: SimAnalysisScenario | undefined): void
   loseNextResponseAfterCommit(): void
   loseNextSpeechResponseAfterCommit(): void
+  omitNextInvocationUsageId(): void
   invocation(ownerNamespace: string, invocationId: string): SimInvocation | undefined
   close(): Promise<void>
 }

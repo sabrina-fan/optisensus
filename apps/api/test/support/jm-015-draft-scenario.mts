@@ -65,6 +65,18 @@ async function assertDraftPersistence(base: Jm015Base, taskId: string): Promise<
   assert.deepEqual(older?.snapshot, { script: '编辑中的公园稿' })
   assert.equal(older?.checkpoint, 'one')
 
+  // 草稿可以保存编辑器的任意 JSON，字段同名也不能按任务或账本记录改写。
+  const snapshot = {
+    script: '新稿',
+    segments: [{ text: '第一段', duration: 6 }],
+    metadata: {
+      id: taskId,
+      budget: 10,
+      version: 1,
+      spent: 3,
+      budgetRequests: [{ editor: '保留编辑器原始字段' }],
+    },
+  }
   const newer = draftViewOf(
     await saveDraft(
       base,
@@ -73,16 +85,14 @@ async function assertDraftPersistence(base: Jm015Base, taskId: string): Promise<
         checkpoint: 'two',
         edited_at: 9000,
         baseline: 'baseline-two',
-        snapshot: { script: '新稿', segments: [{ text: '第一段', duration: 6 }] },
+        snapshot,
       }),
     ),
   )
   assert.equal(newer?.checkpoint, 'two')
   assert.equal(newer?.edited_at, 9000)
-  assert.deepEqual(draftViewOf(await readDraft(base, taskId))?.snapshot, {
-    script: '新稿',
-    segments: [{ text: '第一段', duration: 6 }],
-  })
+  assert.deepEqual(newer?.snapshot, snapshot)
+  assert.deepEqual(draftViewOf(await readDraft(base, taskId))?.snapshot, snapshot)
 }
 
 async function assertDraftValidation(base: Jm015Base, taskId: string): Promise<void> {

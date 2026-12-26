@@ -1,0 +1,360 @@
+import type { PlatformCaller } from '../platform-assets.client.ts'
+import type { ModelInvocationView } from '../mp-005-views.ts'
+import { measuredQuantityOf, type UnifiedUsageDetail } from '../unified-usage.ts'
+import { AccessError } from '../access-policy.ts'
+import { JmError } from './errors.ts'
+import type { JmBudgetIntent, JmGenerationRecord, JmBudgetReleaseKind } from './generation-types.ts'
+import type { JmOperationDeps, JmProjectContext } from './ops-shared.ts'
+import { JM_MODEL_PURPOSE, type JmTaskRecord } from './types.ts'
+
+function errorInfo(error: unknown): { code: string } {
+  if (error instanceof JmError) return { code: error.code }
+  if (error instanceof AccessError) return { code: error.code }
+  return { code: 'MODEL_GATEWAY_ERROR' }
+}
+
+export type BudgetAction =
+  | {
+      kind: 'settle'
+      executionId: string
+      usageId: string
+      measuredFeeMicros: number | null
+      providerRequestId?: string
+    }
+  | { kind: 'release'; releaseKind: JmBudgetReleaseKind; reason: string }
+  | {
+      kind: 'review'
+      reason: string
+      providerRequestId?: string
+      executionId?: string
+      usageId?: string
+    }
+
+export function releaseBudgetIntent(kind: JmBudgetReleaseKind, reason: string): JmBudgetIntent {
+  return { kind: 'release', releaseKind: kind, reason: reason.slice(0, 256) }
+}
+
+export function reviewBudgetIntent(input: {
+  reason: string
+  providerRequestId?: string | null | undefined
+  executionId?: string | null | undefined
+  usageId?: string | null | undefined
+}): JmBudgetIntent {
+  return {
+    kind: 'review',
+    reason: input.reason.slice(0, 256),
+    providerRequestId: input.providerRequestId ?? null,
+    executionId: input.executionId ?? null,
+    usageId: input.usageId ?? null,
+  }
+}
+
+export function platformBudgetIntent(input: {
+  record: JmGenerationRecord
+  invocation: ModelInvocationView
+  releaseKind: JmBudgetReleaseKind
+  reason: string
+}): Extract<JmBudgetIntent, { kind: 'platform' }> {
+  const { record, invocation } = input
+  const invocationId =
+    invocation.invocationId.length > 0 ? invocation.invocationId : (record.invocationId ?? '')
+  return {
+    kind: 'platform',
+    invocationId,
+    providerRequestId: invocation.providerRequestId ?? record.providerRequestId,
+    usageId: invocation.usageId,
+    releaseKind: input.releaseKind,
+    reason: input.reason.slice(0, 256),
+  }
+}
+
+export function terminalPlatformIntent(input: {
+  record: JmGenerationRecord
+  invocation: ModelInvocationView
+  releaseKind: JmBudgetReleaseKind
+  reason: string
+}): JmBudgetIntent {
+  const invocationId =
+    input.invocation.invocationId.length > 0
+      ? input.invocation.invocationId
+      : (input.record.invocationId ?? '')
+  if (invocationId.length === 0) {
+    return reviewBudgetIntent({
+      reason: 'usage_reference_missing',
+      providerRequestId: input.invocation.providerRequestId ?? input.record.providerRequestId,
+      usageId: input.invocation.usageId,
+    })
+  }
+  return platformBudgetIntent({
+    record: input.record,
+    invocation: { ...input.invocation, invocationId },
+    releaseKind: input.releaseKind,
+    reason: input.reason,
+  })
+}
+
+function callerOfRecord(record: JmGenerationRecord, context: JmProjectContext): PlatformCaller {
+  if (record.origin === null) {
+    return { ownerNamespace: context.scope.ownerNamespace, actorId: context.userId }
+  }
+  return { ownerNamespace: record.origin.ownerNamespace, actorId: record.origin.actorId }
+}
+
+function originMatchesTask(task: JmTaskRecord, record: JmGenerationRecord): boolean {
+  if (record.origin === null) return true
+  return record.origin.ownerNamespace === task.ownerNamespace && record.origin.projectId === task.projectId
+}
+
+function reviewOf(
+  reason: string,
+  refs: {
+    executionId?: string | null | undefined
+    usageId?: string | null | undefined
+    providerRequestId?: string | null | undefined
+  },
+): Extract<BudgetAction, { kind: 'review' }> {
+  const action: Extract<BudgetAction, { kind: 'review' }> = {
+    kind: 'review',
+    reason: reason.slice(0, 256),
+  }
+  if (refs.providerRequestId !== undefined && refs.providerRequestId !== null) {
+    action.providerRequestId = refs.providerRequestId
+  }
+  if (refs.executionId !== undefined && refs.executionId !== null) {
+    action.executionId = refs.executionId
+  }
+  if (refs.usageId !== undefined && refs.usageId !== null) {
+    action.usageId = refs.usageId
+  }
+  return action
+}
+
+async function loadUsageDetail(
+  deps: JmOperationDeps,
+  record: JmGenerationRecord,
+  context: JmProjectContext,
+  usageId: string,
+): Promise<UnifiedUsageDetail | { readonly errorCode: string }> {
+  try {
+    return await deps.models.getUsageDetail(callerOfRecord(record, context), usageId, deps.traceId)
+  } catch (error) {
+    return { errorCode: errorInfo(error).code }
+  }
+}
+
+function providerMismatch(
+  record: JmGenerationRecord,
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
+  detail: UnifiedUsageDetail,
+): boolean {
+  const expectedProvider = record.providerRequestId ?? intent.providerRequestId
+  return expectedProvider !== null && detail.executionId !== expectedProvider
+}
+
+function detailMismatch(
+  record: JmGenerationRecord,
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
+  detail: UnifiedUsageDetail,
+  invocationId: string,
+): boolean {
+  if (invocationId.length === 0 || detail.usageId !== (intent.usageId ?? '')) return true
+  if (detail.subjectKind !== 'model_invocation' || detail.subjectId !== invocationId) return true
+  if (record.invocationId !== null && record.invocationId !== invocationId) return true
+  return providerMismatch(record, intent, detail)
+}
+
+function executionRefOf(
+  record: JmGenerationRecord,
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
+  detail: UnifiedUsageDetail | null,
+): string {
+  return (
+    detail?.executionId ??
+    record.providerRequestId ??
+    intent.providerRequestId ??
+    record.invocationId ??
+    intent.invocationId
+  )
+}
+
+function actionFromDetail(
+  record: JmGenerationRecord,
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
+  detail: UnifiedUsageDetail,
+): BudgetAction {
+  const invocationId = record.invocationId ?? intent.invocationId
+  const providerRequestId = record.providerRequestId ?? intent.providerRequestId
+  const refs = {
+    executionId: executionRefOf(record, intent, detail),
+    usageId: intent.usageId,
+    providerRequestId,
+  }
+  if (detailMismatch(record, intent, detail, invocationId)) {
+    return reviewOf('usage_reference_mismatch', { executionId: invocationId, providerRequestId })
+  }
+  if (detail.state === 'released') {
+    return {
+      kind: 'release',
+      releaseKind: intent.releaseKind,
+      reason: intent.reason.slice(0, 256),
+    }
+  }
+  if (detail.state !== 'settled') {
+    return reviewOf(`platform_usage_${detail.state}`, refs)
+  }
+  const measured = measuredQuantityOf(detail, 'provider_fee_micros')
+  if (measured === null) {
+    return reviewOf('measured_usage_missing:provider_fee_micros', refs)
+  }
+  return {
+    kind: 'settle',
+    executionId: refs.executionId,
+    usageId: intent.usageId ?? '',
+    measuredFeeMicros: measured,
+    ...(providerRequestId === null ? {} : { providerRequestId }),
+  }
+}
+
+export async function resolvePlatformIntent(input: {
+  deps: JmOperationDeps
+  context: JmProjectContext
+  task: JmTaskRecord
+  record: JmGenerationRecord
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>
+}): Promise<BudgetAction> {
+  const { deps, context, task, record, intent } = input
+  const providerRequestId = record.providerRequestId ?? intent.providerRequestId
+  const executionId = providerRequestId ?? record.invocationId ?? intent.invocationId
+  const refs = { executionId, providerRequestId }
+  if (!originMatchesTask(task, record)) return reviewOf('usage_reference_mismatch', refs)
+  if (record.invocationId !== null && record.invocationId !== intent.invocationId) {
+    return reviewOf('usage_reference_mismatch', refs)
+  }
+  if (intent.usageId === null || intent.usageId.length === 0) {
+    return reviewOf('usage_reference_missing', refs)
+  }
+  const detail = await loadUsageDetail(deps, record, context, intent.usageId)
+  if ('errorCode' in detail) {
+    return reviewOf(`usage_detail_unavailable:${detail.errorCode}`, {
+      ...refs,
+      usageId: intent.usageId,
+    })
+  }
+  return actionFromDetail(record, intent, detail)
+}
+
+function invocationValid(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
+  if (invocation.purpose !== JM_MODEL_PURPOSE) return false
+  if (invocation.profileKey !== record.profileKey) return false
+  if (invocation.configVersion !== record.configVersion) return false
+  if (invocation.modelId !== record.modelId) return false
+  if (record.invocationId !== null && invocation.invocationId !== record.invocationId) return false
+  if (
+    record.providerRequestId !== null &&
+    invocation.providerRequestId !== null &&
+    invocation.providerRequestId !== record.providerRequestId
+  ) {
+    return false
+  }
+  return true
+}
+
+async function fetchInvocationIntent(input: {
+  deps: JmOperationDeps
+  context: JmProjectContext
+  task: JmTaskRecord
+  record: JmGenerationRecord
+}): Promise<Extract<JmBudgetIntent, { kind: 'platform' }> | BudgetAction> {
+  const { deps, context, task, record } = input
+  if (record.invocationId === null) return reviewOf('usage_reference_missing', {})
+  try {
+    const invocation = await deps.models.getInvocation(
+      callerOfRecord(record, context),
+      record.invocationId,
+      deps.traceId,
+    )
+    if (!invocationValid(record, invocation)) {
+      return reviewOf('usage_reference_mismatch', {
+        executionId: record.providerRequestId ?? record.invocationId,
+        providerRequestId: record.providerRequestId,
+      })
+    }
+    return platformBudgetIntent({
+      record,
+      invocation,
+      releaseKind: 'released',
+      reason:
+        invocation.status === 'failed' || invocation.status === 'cancelled' ? invocation.status : 'succeeded',
+    })
+  } catch (error) {
+    if (!originMatchesTask(task, record)) {
+      return reviewOf('usage_reference_mismatch', {
+        executionId: record.providerRequestId ?? record.invocationId,
+      })
+    }
+    return reviewOf(`usage_detail_unavailable:${errorInfo(error).code}`, {
+      executionId: record.providerRequestId ?? record.invocationId,
+      providerRequestId: record.providerRequestId,
+    })
+  }
+}
+
+export async function resolveUserSettleAction(input: {
+  deps: JmOperationDeps
+  context: JmProjectContext
+  task: JmTaskRecord
+  record: JmGenerationRecord
+}): Promise<BudgetAction> {
+  const { deps, context, task, record } = input
+  if (!originMatchesTask(task, record)) {
+    return reviewOf('usage_reference_mismatch', {
+      executionId: record.providerRequestId ?? record.invocationId,
+      providerRequestId: record.providerRequestId,
+    })
+  }
+  const existing = record.budgetIntent
+  if (existing?.kind === 'platform') {
+    return resolvePlatformIntent({ deps, context, task, record, intent: existing })
+  }
+  const fetched = await fetchInvocationIntent(input)
+  if (fetched.kind === 'platform') {
+    return resolvePlatformIntent({ deps, context, task, record, intent: fetched })
+  }
+  return fetched
+}
+
+export function actionFromIntent(intent: JmBudgetIntent): BudgetAction | null {
+  if (intent.kind === 'platform') return null
+  if (intent.kind === 'release') {
+    return { kind: 'release', releaseKind: intent.releaseKind, reason: intent.reason }
+  }
+  return reviewOf(intent.reason, {
+    executionId: intent.executionId,
+    usageId: intent.usageId,
+    providerRequestId: intent.providerRequestId,
+  })
+}
+
+export function intentForReviewAction(action: Extract<BudgetAction, { kind: 'review' }>): JmBudgetIntent {
+  return reviewBudgetIntent({
+    reason: action.reason,
+    providerRequestId: action.providerRequestId,
+    executionId: action.executionId,
+    usageId: action.usageId,
+  })
+}
+
+export function intentForReleaseAction(action: Extract<BudgetAction, { kind: 'release' }>): JmBudgetIntent {
+  return releaseBudgetIntent(action.releaseKind, action.reason)
+}
+
+export function intentForSettleAction(action: Extract<BudgetAction, { kind: 'settle' }>): JmBudgetIntent {
+  return {
+    kind: 'platform',
+    invocationId: action.executionId,
+    providerRequestId: action.providerRequestId ?? null,
+    usageId: action.usageId,
+    releaseKind: 'released',
+    reason: 'succeeded',
+  }
+}

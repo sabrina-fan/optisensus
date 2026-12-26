@@ -1,5 +1,5 @@
 import { sha256Hex } from './budget-estimate.js'
-import { JmError } from './errors.js'
+import { JmError, type JmErrorCode } from './errors.js'
 import { activeVersionFor, segmentPosition } from './generation-plan.js'
 import { pushBlocker } from './generation-remake-blockers.js'
 import {
@@ -189,4 +189,20 @@ export async function previewRemake(
   const task = await deps.store.taskById(taskId, context.scope)
   if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
   return { preview: await buildRemakePreview(deps, context, task, segmentIndex) }
+}
+
+export async function assertRemakePreview(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  segmentIndex: number,
+  previewSignature: string,
+): Promise<void> {
+  const preview = await buildRemakePreview(deps, context, task, segmentIndex)
+  if (preview.previewSignature !== previewSignature) {
+    throw new JmError('JM_REMAKE_PREVIEW_STALE', '分段重做预览已过期，请重新预览后再确认')
+  }
+  if (preview.eligible) return
+  const blocker = preview.blockers[0]
+  if (blocker) throw new JmError(blocker.code as JmErrorCode, blocker.message)
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
-import { TaskError, type TaskRequest } from './task-policy.js'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
+import { TaskError } from './task-policy.js'
 import type { TaskScope } from './task-records.js'
 import {
   LedgerAbort,
@@ -12,14 +12,30 @@ import {
   type SettleBudgetResult,
 } from './budget-records.js'
 import { casAccount, findActivePricingRule, listReservations } from './budget-access.js'
+import {
+  assertReservationsInScope,
+  planSettlement,
+  requireScopedReservations,
+  type ReservationScope,
+  type SettlementStep,
+} from './budget-scope.js'
+import { unconfiguredBudgetAllowed } from './budget-policy.js'
 
-interface ReserveInput {
+export interface ReserveInput {
   readonly scope: TaskScope
   readonly userId: string
   readonly taskId: string
-  readonly request: TaskRequest
+  readonly request: { readonly taskKind: string; readonly operation: string }
+  readonly model?: string
   readonly now: Date
 }
+
+export {
+  assertReservationsInScope,
+  listReservationsInScope,
+  requireScopedReservations,
+  type ReservationScope,
+} from './budget-scope.js'
 
 function reservationBase(scope: TaskScope, userId: string, rule: PricingRuleRecord, taskId: string) {
   return {
@@ -116,11 +132,19 @@ async function reserveTerm(
   return toReservation(reservationRow)
 }
 
-async function reserveBudget(
+export async function reserveBudget(
   client: BusinessModels,
   input: ReserveInput,
 ): Promise<BudgetReservationRecord[]> {
   const scope = input.scope
+  const existing = await listReservations(client, input.taskId)
+  if (existing.length > 0) {
+    assertReservationsInScope(existing, scope)
+    if (existing.some((entry) => entry.userId !== input.userId)) {
+      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键作用域不一致')
+    }
+    return existing
+  }
   const existingAccount = await client.budgetAccount.findFirst({
     where: {
       workspaceId: scope.workspaceId,
@@ -128,8 +152,17 @@ async function reserveBudget(
       workbench: scope.workbench,
     },
   })
-  if (existingAccount === null) return []
-  const rule = await findActivePricingRule(client, scope, input.request.taskKind, input.request.operation)
+  if (existingAccount === null) {
+    if (unconfiguredBudgetAllowed()) return []
+    throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+  }
+  const rule = await findActivePricingRule(
+    client,
+    scope,
+    input.request.taskKind,
+    input.request.operation,
+    input.model,
+  )
   if (rule === null || rule.terms.length === 0) {
     throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
   }
@@ -145,6 +178,7 @@ async function releaseReservation(
   reservation: BudgetReservationRecord,
   reason: string,
   now: Date,
+  tag?: string,
 ): Promise<BudgetReservationRecord | null> {
   if (reservation.status !== 'reserved') return null
   const changed = await client.budgetReservation.updateMany({
@@ -186,7 +220,7 @@ async function releaseReservation(
       reservedDelta: BigInt(-reservation.estimatedAmount),
       settledDelta: 0n,
       reversedDelta: 0n,
-      idempotencyKey: `release:${reservation.id}`,
+      idempotencyKey: tag === undefined ? `release:${reservation.id}` : `release:${reservation.id}:${tag}`,
       reason,
       createdAt: now,
     },
@@ -199,39 +233,15 @@ async function releaseBudget(
   taskId: string,
   reason: string,
   now: Date,
+  tag?: string,
 ): Promise<BudgetReservationRecord[]> {
   const reservations = await listReservations(client, taskId)
   const released: BudgetReservationRecord[] = []
   for (const reservation of reservations) {
-    const entry = await releaseReservation(client, reservation, reason, now)
+    const entry = await releaseReservation(client, reservation, reason, now, tag)
     if (entry !== null) released.push(entry)
   }
   return released
-}
-
-interface SettlementStep {
-  readonly reservation: BudgetReservationRecord
-  readonly measured: number
-  readonly charge: number
-}
-
-function planSettlement(
-  reservations: readonly BudgetReservationRecord[],
-  measured: Readonly<Record<string, number>>,
-): SettlementStep[] | { readonly review: string } {
-  const steps: SettlementStep[] = []
-  for (const reservation of reservations) {
-    const actual = measured[reservation.unit]
-    if (actual === undefined || !Number.isSafeInteger(actual) || actual < 0) {
-      return { review: `measured_usage_missing:${reservation.unit}` }
-    }
-    const numerator = BigInt(actual) * BigInt(reservation.multiplierNumerator)
-    const denominator = BigInt(reservation.multiplierDenominator)
-    const charge = (numerator + denominator - 1n) / denominator
-    if (charge > BigInt(Number.MAX_SAFE_INTEGER)) return { review: `charge_overflow:${reservation.unit}` }
-    steps.push({ reservation, measured: actual, charge: Number(charge) })
-  }
-  return steps
 }
 
 async function settleStep(
@@ -297,8 +307,18 @@ async function settleBudget(
   input: MeasuredUsageInput,
 ): Promise<SettleBudgetResult> {
   const reservations = await listReservations(client, taskId)
+  if (input.scope !== undefined) assertReservationsInScope(reservations, input.scope)
   if (reservations.length === 0) return { kind: 'skipped' }
   if (reservations.every((entry) => entry.status === 'settled')) return { kind: 'already_settled' }
+  if (
+    reservations.some(
+      (entry) =>
+        (entry.executionId !== null && entry.executionId !== input.executionId) ||
+        (entry.usageId !== null && entry.usageId !== input.usageId),
+    )
+  ) {
+    return { kind: 'review', reason: 'usage_reference_mismatch' }
+  }
   if (reservations.some((entry) => entry.status !== 'reserved')) {
     return { kind: 'review', reason: 'reservation_state_conflict' }
   }
@@ -308,6 +328,22 @@ async function settleBudget(
     await settleStep(client, taskId, step, input)
   }
   return { kind: 'settled', reservations: await listReservations(client, taskId) }
+}
+
+export async function releaseBudgetInScope(
+  client: BusinessModels,
+  taskId: string,
+  scope: ReservationScope,
+  reason: string,
+  options: { readonly now: Date; readonly tag?: string | undefined },
+): Promise<BudgetReservationRecord[]> {
+  const reservations = await requireScopedReservations(client, taskId, scope)
+  const released: BudgetReservationRecord[] = []
+  for (const reservation of reservations) {
+    const entry = await releaseReservation(client, reservation, reason, options.now, options.tag)
+    if (entry !== null) released.push(entry)
+  }
+  return released
 }
 
 export type BudgetTxOps = {
@@ -326,13 +362,35 @@ export function budgetOps(client: BusinessModels): BudgetTxOps {
   }
 }
 
+// JM 必须在同一把任务锁内记下待核对。先回滚所有账户和预留写入，再登记核对原因。
+export async function settleBudgetInTransaction(
+  client: BusinessTransaction,
+  taskId: string,
+  input: MeasuredUsageInput,
+): Promise<SettleBudgetResult> {
+  await client.$queryRaw`SAVEPOINT jm_settlement`
+  let result: SettleBudgetResult
+  try {
+    result = await settleBudget(client, taskId, input)
+  } catch (error) {
+    if (!(error instanceof LedgerAbort)) throw error
+    await client.$queryRaw`ROLLBACK TO SAVEPOINT jm_settlement`
+    result = { kind: 'review', reason: error.reason }
+  }
+  await client.$queryRaw`RELEASE SAVEPOINT jm_settlement`
+  return result
+}
+
 export async function settleBudgetTransaction(
   client: ConnectedBusinessClient,
   taskId: string,
   input: MeasuredUsageInput,
 ): Promise<SettleBudgetResult> {
   try {
-    return await client.$transaction(async (transaction) => settleBudget(transaction, taskId, input))
+    return await client.$transaction(async (transaction) => {
+      await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
+      return settleBudget(transaction, taskId, input)
+    })
   } catch (error) {
     if (error instanceof LedgerAbort) return { kind: 'review', reason: error.reason }
     throw error

@@ -66,6 +66,7 @@ function serviceEnv(platformUrl: string): Record<string, string> {
 function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...env,
     // 测试 API 显式启用受控本机沙箱；生产 NODE_ENV 与未配置驱动的 fail-closed 由 render-runtime 测试覆盖。
     NODE_ENV: 'test',
@@ -161,6 +162,7 @@ export async function startBookStudioApiHarness(
       routes: [
         { prefix: '/v1/models/', target: simulator.url },
         { prefix: '/v1/speech/', target: simulator.url },
+        { prefix: '/v1/usage/', target: simulator.url },
       ],
       fallback: platform.url,
     })

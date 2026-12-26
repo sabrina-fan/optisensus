@@ -76,6 +76,7 @@ before(async () => {
     cwd: root,
     env: (port) => ({
       ...process.env,
+      OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
       NODE_ENV: 'production',
       OPTISENSUS_API_HOST: '127.0.0.1',
       OPTISENSUS_API_PORT: String(port),
@@ -154,6 +155,7 @@ async function startHttpsApi(): Promise<HttpsApi> {
     cwd: root,
     env: (port) => ({
       ...process.env,
+      OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
       NODE_ENV: 'production',
       OPTISENSUS_API_HOST: '127.0.0.1',
       OPTISENSUS_API_PORT: String(port),

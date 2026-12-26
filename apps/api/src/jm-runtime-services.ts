@@ -3,6 +3,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import type { AssetStore } from './asset-store.js'
 import { DeliveryService } from './delivery.service.js'
 import type { JmFinalArchiveRequest, JmFinalArchiveResult } from './jm/ops-shared.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import type { TaskStore } from './task-store.js'
 
@@ -12,7 +13,12 @@ export class JmRuntimeServices {
     @Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService,
     @Inject(AssetDatabaseService) private readonly assetDatabase: AssetDatabaseService,
     @Inject(DeliveryService) private readonly delivery: DeliveryService,
+    @Inject(PlatformGatewayService) private readonly platform: PlatformGatewayService,
   ) {}
+
+  platformGateway(): PlatformGatewayService {
+    return this.platform
+  }
 
   async budget(): Promise<TaskStore> {
     return this.tasks.store()

@@ -32,6 +32,7 @@ export type ExtensionApiHarness = {
 function apiEnv(port: number, env: Record<string, string>, platformUrl: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),

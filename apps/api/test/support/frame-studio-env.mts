@@ -35,6 +35,7 @@ function frameStudioBaseEnv(input: FrameStudioEnvInput): Record<string, string> 
     OPTISENSUS_SERVICE_JWT_SCOPE: identityConfig.scope,
     OPTISENSUS_SERVICE_JWT_TTL_SECONDS: '30',
     OPTISENSUS_FRAME_PREVIEW_TTL_SECONDS: '2',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...input.extraEnv,
   }
 }

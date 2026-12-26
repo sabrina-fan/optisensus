@@ -1,12 +1,10 @@
 import type {
-  JmBudgetRequestRecord,
   JmJsonObject,
   JmPaceMeasurementStatus,
   JmTailFrameState,
   JmTaskRecord,
   JmWorkbench,
 } from './jm/types.js'
-
 export type JmCreatePaceMeasurementStoreInput = {
   id: string
   taskId: string
@@ -51,10 +49,5 @@ export type JmUpdateTailFrameStoreInput = {
 
 export type JmTaskBudgetTx = {
   readTask(): Promise<JmTaskRecord | null>
-  saveBudgetState(input: {
-    budgetRequests: readonly JmBudgetRequestRecord[]
-    spent: number
-    budget?: number
-    now: Date
-  }): Promise<JmTaskRecord>
+  updateTaskBudget(input: { budget: number; now: Date }): Promise<JmTaskRecord>
 }

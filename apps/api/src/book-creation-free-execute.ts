@@ -75,7 +75,7 @@ async function freshCapabilitySnapshot(
   ctx: CreationContext,
   profileKey: string,
 ): Promise<Record<string, unknown>> {
-  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.runtime.callerOf(ctx.scope))
+  const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.scope)
   const current = capabilities.find((entry) => entry.profileKey === profileKey)
   if (current === undefined || !current.available) {
     throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
@@ -126,7 +126,7 @@ async function generateFragment(
   const brief = typeof run.plan.brief === 'string' ? run.plan.brief : ''
   let generated: Awaited<ReturnType<typeof ctx.runtime.platform.generateFreeText>>
   try {
-    generated = await ctx.runtime.platform.generateFreeText(ctx.runtime.callerOf(ctx.scope), {
+    generated = await ctx.runtime.platform.generateFreeText(ctx.scope, {
       profileKey: String(model.profileKey),
       idempotencyKey: `book-free-${run.id}`,
       parameters: {},

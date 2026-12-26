@@ -82,6 +82,7 @@ function apiEnv(
     // 测试 API 显式启用受控本机沙箱；生产 NODE_ENV 与未配置驱动的 fail-closed 由 render-runtime 测试覆盖。
     NODE_ENV: 'test',
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: input.platformUrl,
@@ -163,6 +164,7 @@ async function startMediaParts(options: ApiHttpTestOptions, platformUrl: string)
       routes.push(
         { prefix: '/v1/models/', target: modelsSimulator.url },
         { prefix: '/v1/speech/', target: modelsSimulator.url },
+        { prefix: '/v1/usage/', target: modelsSimulator.url },
       )
     }
     gateway = await startPlatformGateway({ routes, fallback: platformUrl })

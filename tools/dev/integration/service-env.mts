@@ -105,6 +105,7 @@ export function buildBusinessApiEnv(target: ServiceTarget): Record<string, strin
     OPTISENSUS_SESSION_SECRET: secrets.sessionSecret,
     OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
     OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: secrets.adminToken,
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     OPTISENSUS_COOKIE_SECURE: 'false',
     OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${ports.web}`,
     OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: runtimeSecrets.primaryPrivateKeyPem,

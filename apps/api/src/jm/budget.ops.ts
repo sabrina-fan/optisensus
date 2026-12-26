@@ -10,29 +10,19 @@ import {
 import {
   loadBudgetDetail,
   loadTaskWithMedia,
-  mapTaskBudgetError,
   pricingRulesFromRecords,
-  replaceRequest,
   selectedModelInfo,
 } from './budget-ops-helpers.ts'
 import type { ReserveBudgetBodyInput, TaskBudgetUpdateInput } from './budget-policy.ts'
-import {
-  buildRequestFromReservation,
-  finishBudgetOutcome,
-  type BudgetOpOutcome,
-} from './budget-settle.ops.ts'
+import { buildRequestMetadata, finishBudgetOutcome, type BudgetOpOutcome } from './budget-settle.ops.ts'
 import type { JmBudgetDetailView } from './budget-views.ts'
 import { JmError } from './errors.ts'
 import { requireTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
+import type { JmBudgetLedgerTx } from '../jm-budget-ledger.ts'
 import type { JmSegment, JmTaskMediaRecord, JmTaskRecord } from './types.ts'
 
-export {
-  markSegmentBudgetReview,
-  releaseSegmentBudget,
-  reverseSegmentBudget,
-  settleSegmentBudget,
-  type BudgetOpOutcome,
-} from './budget-settle.ops.ts'
+export { markSegmentBudgetReview, releaseSegmentBudget, settleSegmentBudget } from './budget-user.ops.ts'
+export { reverseSegmentBudget, type BudgetOpOutcome } from './budget-settle.ops.ts'
 
 export async function readTaskBudget(
   deps: JmOperationDeps,
@@ -66,12 +56,7 @@ export async function updateTaskBudgetCap(
         committed > 0 ? `预算不能低于已预留或已结算金额（${committed}）` : '任务预算必须为大于 0 的整数',
       )
     }
-    return tx.saveBudgetState({
-      budgetRequests: task.budgetRequests,
-      spent: committed,
-      budget: input.budget,
-      now: deps.now(),
-    })
+    return tx.updateTaskBudget({ budget: input.budget, now: deps.now() })
   })
   const loaded = await loadTaskWithMedia(deps, context, updated)
   return { ...loaded, budget: await loadBudgetDetail(deps, context, updated) }
@@ -101,6 +86,7 @@ function assertReserveAllowed(task: JmTaskRecord, input: ReserveBudgetBodyInput)
 }
 
 async function prepareFreshReserve(
+  tx: JmBudgetLedgerTx,
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
@@ -113,8 +99,7 @@ async function prepareFreshReserve(
   const durationSec = typeof segment.duration === 'number' ? Math.trunc(segment.duration) : 0
   if (durationSec <= 0) throw new JmError('JM_SEGMENTS_INVALID', '分段时长无效')
   const profile = segmentGenerationProfile(task.kind, input.segmentIndex, task.modelParameters)
-  const ledger = await deps.budget()
-  const rules = pricingRulesFromRecords(await ledger.findActiveJmPricingRules(context.scope))
+  const rules = pricingRulesFromRecords(await tx.findActivePricingRules())
   const rule = resolvePricingRuleForProfile(rules, model.modelId, profile.resolution)
   if (!rule) throw new JmError('JM_PRICING_RULE_MISSING', '尚未配置平台 API 价目规则，已暂停下一次付费提交')
   const signature = quoteSignature(task, segment, profile, rule)
@@ -129,35 +114,48 @@ async function prepareFreshReserve(
       `任务预算不足（差额 ${committed + estimatedAmount - task.budget}），已暂停下一次付费提交`,
     )
   }
-  return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount, ledger }
+  return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount }
 }
 
-async function reserveInLedger(
-  context: JmProjectContext,
-  ledgerTaskKey: string,
-  prepared: Awaited<ReturnType<typeof prepareFreshReserve>>,
-  now: Date,
-) {
+type ReserveLedgerInput = {
+  readonly tx: JmBudgetLedgerTx
+  readonly context: JmProjectContext
+  readonly jmTaskId: string
+  readonly ledgerTaskKey: string
+  readonly prepared: Awaited<ReturnType<typeof prepareFreshReserve>>
+  readonly now: Date
+}
+
+async function reserveInLedger(input: ReserveLedgerInput) {
   try {
-    return await prepared.ledger.reserveJmBudget({
-      workspaceId: context.scope.workspaceId,
-      ownerNamespace: context.scope.ownerNamespace,
-      workbench: context.scope.workbench,
-      projectId: context.scope.projectId,
-      userId: context.userId,
-      model: prepared.modelId,
+    return await input.tx.reserveJmBudget({
+      workspaceId: input.context.scope.workspaceId,
+      ownerNamespace: input.context.scope.ownerNamespace,
+      workbench: input.context.scope.workbench,
+      projectId: input.context.scope.projectId,
+      userId: input.context.userId,
+      model: input.prepared.modelId,
       unit: JM_BUDGET_UNIT,
-      ledgerTaskKey,
-      pricingRuleId: prepared.rule.id,
-      estimatedAmount: prepared.estimatedAmount,
-      multiplierNumerator: prepared.rule.multiplierNumerator,
-      multiplierDenominator: prepared.rule.multiplierDenominator,
-      now,
+      ledgerTaskKey: input.ledgerTaskKey,
+      jmTaskId: input.jmTaskId,
+      pricingRuleId: input.prepared.rule.id,
+      estimatedAmount: input.prepared.estimatedAmount,
+      multiplierNumerator: input.prepared.rule.multiplierNumerator,
+      multiplierDenominator: input.prepared.rule.multiplierDenominator,
+      now: input.now,
     })
   } catch (error) {
-    mapTaskBudgetError(error)
+    mapReserveError(error)
   }
 }
+
+function mapReserveError(error: unknown): never {
+  if (error instanceof JmError) throw error
+  const mapped = mapTaskBudgetError(error)
+  throw mapped
+}
+
+import { mapTaskBudgetError } from './budget-ops-helpers.ts'
 
 export async function reserveSegmentBudget(
   deps: JmOperationDeps,
@@ -167,20 +165,29 @@ export async function reserveSegmentBudget(
 ): Promise<BudgetOpOutcome> {
   const digest = sha256Hex({ taskId, segmentIndex: input.segmentIndex, idempotencyKey: input.idempotencyKey })
   const ledgerTaskKey = jmLedgerTaskKey(taskId, input.idempotencyKey)
-  const result = await deps.store.withTaskBudgetLock(taskId, context.scope, async (tx) => {
-    const task = await tx.readTask()
+  const budget = await deps.budget()
+  const result = await budget.withJmBudgetLock(taskId, context.scope, async (tx) => {
+    await tx.lockGeneration()
+    const task = await deps.store.taskById(taskId, context.scope)
     if (!task) throw new JmError('JM_TASK_NOT_FOUND', '任务不存在或无权访问')
     const existing = task.budgetRequests.find((req) => req.idempotencyKey === input.idempotencyKey)
     if (existing) {
       if (existing.requestDigest !== digest) {
         throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '同一幂等键不能用于不同的预留参数')
       }
-      return { task, request: existing, replayed: true }
+      return { task, requestId: existing.idempotencyKey, replayed: true }
     }
-    const prepared = await prepareFreshReserve(deps, context, task, input)
+    const prepared = await prepareFreshReserve(tx, deps, context, task, input)
     const now = deps.now()
-    const reserved = await reserveInLedger(context, ledgerTaskKey, prepared, now)
-    const request = buildRequestFromReservation({
+    const reserved = await reserveInLedger({
+      tx,
+      context,
+      jmTaskId: task.id,
+      ledgerTaskKey,
+      prepared,
+      now,
+    })
+    const request = buildRequestMetadata({
       task,
       body: input,
       digest,
@@ -194,13 +201,9 @@ export async function reserveSegmentBudget(
       reservation: reserved.reservation,
       nowIso: now.toISOString(),
     })
-    const nextRequests = replaceRequest(task.budgetRequests, request)
-    const saved = await tx.saveBudgetState({
-      budgetRequests: nextRequests,
-      spent: taskCommittedAmount(nextRequests),
-      now,
-    })
-    return { task: saved, request, replayed: reserved.kind === 'replayed' }
+    await tx.updateReservationMetadata(ledgerTaskKey, { ...request }, now)
+    const saved = await tx.hydrateTask(task)
+    return { task: saved, requestId: request.idempotencyKey, replayed: reserved.kind === 'replayed' }
   })
   return finishBudgetOutcome(deps, context, result)
 }

@@ -128,6 +128,7 @@ function harnessContext(): PermissionContext {
 function apiEnv(env: Record<string, string>, port: number): Record<string, string> {
   return {
     NODE_ENV: 'production',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     TC_PLATFORM_BASE_URL: ctx.simulator.url,

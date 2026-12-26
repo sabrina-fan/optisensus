@@ -1,6 +1,14 @@
 type Row = Record<string, unknown>
 
-export const USAGE_UNITS = ['provider_fee_micros', 'compute_ms'] as const
+export const USAGE_UNITS = [
+  'provider_fee_micros',
+  'compute_ms',
+  'input_tokens',
+  'output_tokens',
+  'total_tokens',
+  'characters',
+  'audio_ms',
+] as const
 export type UsageUnit = (typeof USAGE_UNITS)[number]
 
 export interface BudgetAccountRecord {
@@ -54,6 +62,8 @@ export interface BudgetReservationRecord {
   readonly model: string
   readonly unit: UsageUnit
   readonly taskId: string
+  readonly jmTaskId: string | null
+  readonly metadata: Record<string, unknown> | null
   readonly pricingRuleId: string
   readonly status: 'reserved' | 'settled' | 'released'
   readonly estimatedAmount: number
@@ -84,7 +94,7 @@ export interface LedgerEntryRecord {
   readonly unit: UsageUnit
   readonly taskId: string
   readonly reservationId: string | null
-  readonly kind: 'reserve' | 'settle' | 'release' | 'reversal'
+  readonly kind: 'reserve' | 'settle' | 'release' | 'reversal' | 'review'
   readonly reservedDelta: number
   readonly settledDelta: number
   readonly reversedDelta: number
@@ -98,6 +108,12 @@ export interface MeasuredUsageInput {
   readonly usageId: string
   readonly measured: Readonly<Record<string, number>>
   readonly now: Date
+  readonly scope?: {
+    readonly workspaceId: string
+    readonly ownerNamespace: string
+    readonly workbench: string
+    readonly projectId: string
+  }
 }
 
 export type SettleBudgetResult =
@@ -133,6 +149,12 @@ function dateOf(value: unknown): Date {
 
 function dateOrNull(value: unknown): Date | null {
   return value === null || value === undefined ? null : dateOf(value)
+}
+
+function recordOrNull(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
 }
 
 function intOf(value: unknown): number {
@@ -211,6 +233,8 @@ export function toReservation(row: Row): BudgetReservationRecord {
     model: text(row.model),
     unit: unitOf(row.unit),
     taskId: text(row.taskId),
+    jmTaskId: textOrNull(row.jmTaskId),
+    metadata: recordOrNull(row.metadata),
     pricingRuleId: text(row.pricingRuleId),
     status: text(row.status) as BudgetReservationRecord['status'],
     estimatedAmount: intOf(row.estimatedAmount),

@@ -4,35 +4,22 @@ import type { NarrationBase } from './jm-http-narration-fixtures.mts'
 import { acceptInvitation, createActiveAccount, inviteMember } from './permissions-http-flow.mts'
 import { createNamedProject, createSyntheticGroup } from './projects-http-flow.mts'
 import {
+  applyBudgetLibrary,
   budgetOf,
   createBudgetTask,
   getBudget,
   markBudgetReview,
   putTaskBudget,
+  realUsageIdOf,
+  refreshBudgetGeneration,
   releaseBudget,
   reserveBudget,
   reverseBudget,
   seedJmPricingRules,
+  setTwoTenSecondSegments,
   settleBudget,
+  submitBudgetGeneration,
 } from './jm-009-http-fixtures.mts'
-
-async function setTwoTenSecondSegments(
-  base: NarrationBase,
-  taskId: string,
-  expectedVersion: number,
-  segments: readonly Record<string, unknown>[],
-  secondDuration = 10,
-) {
-  const segPath = `${jmTaskPath(base.group, base.project.id)}/${taskId}/segments`
-  const res = await jmSend(base.ctx, base.group, 'PUT', segPath, {
-    expectedVersion,
-    segments: [
-      { ...segments[0], duration: 10 },
-      { ...segments[1], duration: secondDuration },
-    ],
-  })
-  return taskOf(res, 200)
-}
 
 async function assertUnverifiedPaused(base: NarrationBase, taskId: string): Promise<void> {
   const unverified = budgetOf(await getBudget(base, taskId))
@@ -154,7 +141,7 @@ export async function idempotencyAndConcurrencyScenario(base: NarrationBase): Pr
   )
 }
 
-async function assertReleaseAndReview(base: NarrationBase, taskId: string): Promise<void> {
+async function assertReleaseBeforeSubmit(base: NarrationBase, taskId: string): Promise<void> {
   budgetOf(await reserveBudget(base, taskId, { segmentIndex: 1, idempotencyKey: 'rel-1' }))
   const afterRel = budgetOf(
     await releaseBudget(base, taskId, 'rel-1', { reason: 'cancelled_before_submit', kind: 'cancelled' }),
@@ -167,41 +154,152 @@ async function assertReleaseAndReview(base: NarrationBase, taskId: string): Prom
   })
   assert.equal((relReplay.body as { replayed: boolean }).replayed, true)
   assert.equal(taskOf(await getTask(base.ctx, base.group, base.project.id, taskId), 200).spent, 0)
-  budgetOf(await reserveBudget(base, taskId, { segmentIndex: 1, idempotencyKey: 'rev-seg-1' }))
-  const reviewed = budgetOf(
-    await markBudgetReview(base, taskId, 'rev-seg-1', {
-      reason: 'receipt_timeout',
-      providerRequestId: 'prov-seedance-1001',
-    }),
+}
+
+function latestRequest(budget: ReturnType<typeof budgetOf>, segmentIndex: number, status?: string) {
+  const matches = budget.requests.filter(
+    (request) =>
+      request.segment_index === segmentIndex && (status === undefined || request.status === status),
   )
-  assert.equal(reviewed.rows[0]!.state, 'review_required')
-  assert.equal(reviewed.reserved_total, 200)
+  assert.ok(matches.length > 0, `缺少第${segmentIndex}段预算请求`)
+  return matches.at(-1)!
+}
+
+async function assertRealSettle(base: NarrationBase, taskId: string): Promise<string> {
+  const firstAttempt = await submitBudgetGeneration(base, taskId, 1, 'jmg-budget-life-1')
+  assert.equal(firstAttempt.status, 'succeeded')
+  assert.ok(firstAttempt.providerRequestId)
+  const settledBudget = budgetOf(await getBudget(base, taskId))
+  const firstRequest = latestRequest(settledBudget, 1, 'settled')
+  assert.equal(firstRequest.settled_amount, 80)
+  assert.equal(firstRequest.measured_quantity, 80)
+  assert.equal(firstRequest.execution_id, firstAttempt.providerRequestId)
+  assert.equal(firstRequest.usage_id, realUsageIdOf(firstAttempt))
+  assert.equal(settledBudget.actual_spent_total, 80)
+  assert.equal(settledBudget.reserved_total, 0)
+  assert.equal(settledBudget.reconciliation.balanced, true)
+  assert.equal(settledBudget.ledger_entries.filter((entry) => entry.kind === 'reserve').length, 2)
+  assert.equal(settledBudget.ledger_entries.filter((entry) => entry.kind === 'settle').length, 1)
+  assert.equal(taskOf(await getTask(base.ctx, base.group, base.project.id, taskId), 200).spent, 80)
   assertJmError(
-    await reserveBudget(base, taskId, { segmentIndex: 1, idempotencyKey: 'rev-seg-1-new' }),
+    await releaseBudget(base, taskId, firstRequest.idempotency_key, { reason: 'after_settle' }),
+    base.group,
+    409,
+    'JM_BUDGET_STATE_INVALID',
+  )
+  assertJmError(
+    await markBudgetReview(base, taskId, firstRequest.idempotency_key, { reason: 'after_settle' }),
+    base.group,
+    409,
+    'JM_BUDGET_STATE_INVALID',
+  )
+  return firstRequest.idempotency_key
+}
+
+async function assertUnknownReceiptReview(base: NarrationBase): Promise<void> {
+  const task = await createBudgetTask(base, { budget: 1000 })
+  await setTwoTenSecondSegments(base, task.id, task.version, task.segments)
+  await applyBudgetLibrary(base, task.id)
+  base.simulator.setNextUsageOverride({ feeUnknown: true })
+  const secondAttempt = await submitBudgetGeneration(base, task.id, 1, 'jmg-budget-review-1')
+  assert.equal(secondAttempt.status, 'succeeded')
+  assert.ok(secondAttempt.providerRequestId)
+  const reviewed = budgetOf(await getBudget(base, task.id))
+  const secondRequest = latestRequest(reviewed, 1, 'review_required')
+  assert.equal(secondRequest.reserved_amount, 200)
+  assert.equal(secondRequest.settled_at, null)
+  assert.equal(secondRequest.released_at, null)
+  assert.equal(reviewed.reserved_total, 200)
+  assert.equal(reviewed.reconciliation.balanced, true)
+  assertJmError(
+    await reserveBudget(base, task.id, { segmentIndex: 1, idempotencyKey: 'review-blocked-1' }),
     base.group,
     409,
     'JM_SEGMENT_BUDGET_ACTIVE',
   )
   assertJmError(
-    await releaseBudget(base, taskId, 'rev-seg-1', { reason: 'unsafe_release' }),
+    await releaseBudget(base, task.id, secondRequest.idempotency_key, { reason: 'unsafe_release' }),
     base.group,
     409,
     'JM_BUDGET_REVIEW_REQUIRED',
   )
+  const forged = { executionId: 'exe-forged', usageId: 'usage_forged', measuredFeeMicros: 0 }
+  const forgedSettle = budgetOf(await settleBudget(base, task.id, secondRequest.idempotency_key, forged))
+  assert.equal(latestRequest(forgedSettle, 1).status, 'review_required')
+  assert.equal(forgedSettle.reserved_total, 200)
+  assert.equal(forgedSettle.actual_spent_total, 0)
+  const tamper = await markBudgetReview(base, task.id, secondRequest.idempotency_key, {
+    reason: 'forged_receipt',
+    providerRequestId: 'prov-forged',
+  })
+  assertJmError(tamper, base.group, 409, 'JM_BUDGET_REQUEST_CONFLICT')
+  const unchanged = budgetOf(await getBudget(base, task.id))
+  assert.deepEqual(latestRequest(unchanged, 1), secondRequest)
+  const ledgerUnchanged = unchanged.ledger_entries.filter((entry) => entry.kind === 'settle').length
+  assert.equal(ledgerUnchanged, 0)
+  await assertRealReceiptSettles(base, task.id, secondAttempt, secondRequest)
 }
 
-async function assertReversalChecks(base: NarrationBase, taskId: string): Promise<void> {
+async function assertRealReceiptSettles(
+  base: NarrationBase,
+  taskId: string,
+  attempt: Awaited<ReturnType<typeof submitBudgetGeneration>>,
+  request: ReturnType<typeof latestRequest>,
+): Promise<void> {
+  const forged = { executionId: 'exe-forged', usageId: 'usage_forged', measuredFeeMicros: 0 }
+  const usageId = realUsageIdOf(attempt)
+  base.simulator.setUsageOverride(usageId, undefined)
+  const settled = budgetOf(await settleBudget(base, taskId, request.idempotency_key, forged))
+  const settledRequest = latestRequest(settled, 1, 'settled')
+  assert.equal(settledRequest.measured_quantity, 80)
+  assert.equal(settledRequest.execution_id, attempt.providerRequestId)
+  assert.equal(settledRequest.usage_id, usageId)
+  assert.notEqual(settledRequest.execution_id, forged.executionId)
+  assert.notEqual(settledRequest.usage_id, forged.usageId)
+  assert.equal(settled.actual_spent_total, 80)
+  assert.equal(settled.reconciliation.balanced, true)
+  const realBody = {
+    executionId: attempt.providerRequestId!,
+    usageId,
+    measuredFeeMicros: 80,
+  }
+  const replay = await settleBudget(base, taskId, request.idempotency_key, realBody)
+  assert.equal((replay.body as { replayed: boolean }).replayed, true)
+  assertJmError(
+    await settleBudget(base, taskId, request.idempotency_key, forged),
+    base.group,
+    409,
+    'JM_BUDGET_REQUEST_CONFLICT',
+  )
+  const refreshed = await refreshBudgetGeneration(base, taskId, attempt.attemptId)
+  assert.equal(refreshed.status, 'succeeded')
+  const afterRefresh = budgetOf(await getBudget(base, taskId))
+  assert.equal(afterRefresh.ledger_entries.filter((entry) => entry.kind === 'settle').length, 1)
+  assert.equal(afterRefresh.actual_spent_total, 80)
+  assert.equal(afterRefresh.reconciliation.balanced, true)
+  assertJmError(
+    await releaseBudget(base, taskId, request.idempotency_key, {
+      reason: 'after_settle',
+      confirmedNotCharged: true,
+    }),
+    base.group,
+    409,
+    'JM_BUDGET_STATE_INVALID',
+  )
+}
+
+async function assertReversalChecks(base: NarrationBase, taskId: string, firstKey: string): Promise<void> {
   const reversed = budgetOf(
-    await reverseBudget(base, taskId, 'rev-seg-1', {
+    await reverseBudget(base, taskId, firstKey, {
       amount: 35,
       reason: 'synthetic_refund',
       idempotencyKey: 'jm-rev-1',
     }),
   )
-  assert.equal(reversed.actual_spent_total, 150)
+  assert.equal(reversed.actual_spent_total, 45)
   assert.equal(reversed.reconciliation.balanced, true)
   assertJmError(
-    await reverseBudget(base, taskId, 'rev-seg-1', {
+    await reverseBudget(base, taskId, firstKey, {
       amount: 200,
       reason: 'too_much',
       idempotencyKey: 'jm-rev-over',
@@ -212,56 +310,15 @@ async function assertReversalChecks(base: NarrationBase, taskId: string): Promis
   )
 }
 
-async function assertSettleAndReversal(base: NarrationBase, taskId: string): Promise<void> {
-  const missing = budgetOf(
-    await settleBudget(base, taskId, 'rev-seg-1', {
-      executionId: 'exe-1',
-      usageId: 'use-1',
-      measuredFeeMicros: null,
-    }),
-  )
-  assert.equal(missing.rows[0]!.state, 'review_required')
-  assert.equal(missing.reserved_total, 200)
-  const settled = budgetOf(
-    await settleBudget(base, taskId, 'rev-seg-1', {
-      executionId: 'exe-1',
-      usageId: 'use-1',
-      measuredFeeMicros: 185,
-    }),
-  )
-  assert.equal(settled.actual_spent_total, 185)
-  assert.equal(settled.reconciliation.balanced, true)
-  const replay = await settleBudget(base, taskId, 'rev-seg-1', {
-    executionId: 'exe-1',
-    usageId: 'use-1',
-    measuredFeeMicros: 185,
-  })
-  assert.equal((replay.body as { replayed: boolean }).replayed, true)
-  assertJmError(
-    await settleBudget(base, taskId, 'rev-seg-1', {
-      executionId: 'exe-1',
-      usageId: 'use-1',
-      measuredFeeMicros: 199,
-    }),
-    base.group,
-    409,
-    'JM_BUDGET_REQUEST_CONFLICT',
-  )
-  assertJmError(
-    await releaseBudget(base, taskId, 'rev-seg-1', { reason: 'after_settle', confirmedNotCharged: true }),
-    base.group,
-    409,
-    'JM_BUDGET_STATE_INVALID',
-  )
-  await assertReversalChecks(base, taskId)
-}
-
 export async function lifecycleReconcileAndReviewScenario(base: NarrationBase): Promise<void> {
   await seedJmPricingRules(base, { rate720: 20, rate480: 9 })
   const task = await createBudgetTask(base, { budget: 1000 })
   await setTwoTenSecondSegments(base, task.id, 1, task.segments)
-  await assertReleaseAndReview(base, task.id)
-  await assertSettleAndReversal(base, task.id)
+  await applyBudgetLibrary(base, task.id)
+  await assertReleaseBeforeSubmit(base, task.id)
+  const firstKey = await assertRealSettle(base, task.id)
+  await assertUnknownReceiptReview(base)
+  await assertReversalChecks(base, task.id, firstKey)
   const summaryRes = await base.ctx.client.request(
     `/v1/workbench/workspaces/${base.group.workspaceId}/workbenches/jm/usage/summary`,
     { method: 'GET', cookie: base.group.account.cookie },
@@ -273,7 +330,7 @@ export async function lifecycleReconcileAndReviewScenario(base: NarrationBase): 
   assert.deepEqual(totals, {
     ...totals,
     reservedAmount: 0,
-    settledAmount: 185,
+    settledAmount: 160,
     reversedAmount: 35,
   })
 }

@@ -1,12 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { IdentityService } from './identity.service.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
-import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationInput } from './mp-005-contract.js'
 import { platformTraceId } from './mp-005-contract.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import { PlatformGatewayService, type ModelGatewayApi } from './platform-gateway.service.js'
 import { parseModelProposalOutput } from './reference-proposals/content.js'
 import { modelIdempotencyKey } from './reference-proposals/policy.js'
 import { ReferenceError } from './reference-proposals/errors.js'
@@ -67,7 +66,7 @@ function isTerminal(invocation: ModelInvocationView): boolean {
 }
 
 async function waitTerminal(
-  client: ModelGatewayClient,
+  client: Pick<ModelGatewayApi, 'lookupInvocation'>,
   caller: ModelGatewayCaller,
   key: string,
   traceId: string,
@@ -126,10 +125,10 @@ function invocationTrace(
 
 @Injectable()
 export class ReferenceModelService {
-  constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
+  constructor(@Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService) {}
 
-  private client(): ModelGatewayClient {
-    return new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  private modelApi(scope: ReferenceScope, userId: string): ModelGatewayApi {
+    return this.gateway.forModel(scope, userId)
   }
 
   async propose(input: {
@@ -140,7 +139,7 @@ export class ReferenceModelService {
     requestKey: string
     analysis: ReferenceAnalysisRecord
   }): Promise<{ invocation: ModelInvocationTrace; content: ProposalContent }> {
-    const client = this.client()
+    const client = this.modelApi(input.scope, input.userId)
     const caller: ModelGatewayCaller = {
       ownerNamespace: input.scope.ownerNamespace,
       actorId: input.userId,

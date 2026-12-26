@@ -1,6 +1,7 @@
 import type { TourSettings } from './tour/types.ts'
 import type { JmJsonObject } from './json-types.ts'
 import type { JmGenerationState } from './generation-types.ts'
+import type { JmBudgetRequestRecord } from './budget-types.ts'
 
 export type { JmJsonObject, JmJsonValue } from './json-types.ts'
 
@@ -65,42 +66,7 @@ export type JmPromptHistoryEntry = {
   at: string
 }
 
-type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
-
-export type JmBudgetRequestRecord = {
-  idempotencyKey: string
-  requestDigest: string
-  ledgerTaskKey: string
-  reservationId: string | null
-  segmentIndex: number
-  durationSec: number
-  resolution: '480p' | '720p' | '1080p'
-  aspectRatio: '9:16'
-  mode: 'standard' | 'draft'
-  quoteSignature: string
-  pricingRuleId: string
-  pricingRuleVersion: number
-  ratePerSecond: number
-  modelProfileKey: string
-  modelConfigVersion: number
-  modelId: string
-  unit: 'provider_fee_micros'
-  status: JmBudgetRequestStatus
-  estimatedAmount: number
-  reservedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  measuredQuantity: number | null
-  executionId: string | null
-  usageId: string | null
-  providerRequestId: string | null
-  reviewReason: string | null
-  releaseReason: string | null
-  createdAt: string
-  updatedAt: string
-  settledAt: string | null
-  releasedAt: string | null
-}
+export type { JmBudgetRequestMetadata, JmBudgetRequestRecord, JmBudgetRequestStatus } from './budget-types.ts'
 
 export type JmTiming = {
   source: string

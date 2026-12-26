@@ -8,7 +8,7 @@ import {
 } from '../canvas-assistant/index.js'
 import { parseInvocationOutput, type ParsedOutput } from '../canvas-assistant-run.js'
 import { createEmptyCanvasDocument, parseCanvasDocument, type CanvasDocument } from '../canvas/index.js'
-import type { ModelGatewayClient } from '../model-gateway.client.js'
+import type { ModelGatewayApi } from '../platform-gateway.service.js'
 import type { ModelInvocationView } from '../mp-005-views.js'
 import type {
   EvaluationBatch,
@@ -27,7 +27,7 @@ export type ExecuteCaseInput = {
   readonly caseItem: EvaluationCase
   readonly recordId: string
   readonly traceId: string
-  readonly gateway: ModelGatewayClient
+  readonly gateway: Pick<ModelGatewayApi, 'submitInvocation'>
 }
 
 const EMPTY_USAGE: EvaluationUsage = {

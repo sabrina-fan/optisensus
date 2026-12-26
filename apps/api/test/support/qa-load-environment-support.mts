@@ -176,6 +176,7 @@ async function startGateway(setup: QaLoadSetup): Promise<QaLoadGateway> {
     routes: [
       { prefix: '/v1/models/', target: setup.provider.url },
       { prefix: '/v1/speech/', target: setup.provider.url },
+      { prefix: '/v1/usage/', target: setup.provider.url },
     ],
     fallback: setup.urls.platformApi,
     tlsDir: resolve(setup.workspace, 'tls'),

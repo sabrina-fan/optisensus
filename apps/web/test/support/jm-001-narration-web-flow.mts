@@ -226,6 +226,7 @@ export async function assertNoSecretLeak(
   page: Page,
   traffic: NarrationTraffic,
   services: NarrationWebServices,
+  expectedOperations = 0,
 ): Promise<void> {
   await traffic.flush()
   const secrets = [
@@ -268,10 +269,23 @@ export async function assertNoSecretLeak(
   ]) {
     expect(output, 'API 输出不得包含密钥').not.toContain(forbidden)
   }
+  assertPlatformRequestsSafe(traffic, services, expectedOperations)
+}
+
+function assertPlatformRequestsSafe(
+  traffic: NarrationTraffic,
+  services: NarrationWebServices,
+  expectedOperations: number,
+): void {
   expect(traffic.adminRequests()).toEqual([])
-  expect(services.simulator.operations).toHaveLength(0)
+  expect(services.simulator.operations).toHaveLength(expectedOperations)
+  const invocations = services.simulator.requests.filter((request) => request.path.includes('/invocations'))
+  expect(invocations).toHaveLength(expectedOperations)
+  for (const request of invocations) {
+    expect(request.method).toBe('POST')
+    expect(request.path).toBe('/v1/models/invocations')
+  }
   for (const request of services.simulator.requests) {
-    expect(request.path).not.toContain('/invocations')
     expect(request.path).not.toContain('/admin/')
   }
 }

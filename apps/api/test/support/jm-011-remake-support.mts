@@ -14,6 +14,44 @@ import {
 import type { SegmentBase, SegmentState } from './jm-013-segment-review-fixtures.mts'
 import { LINE, readSegmentState } from './jm-013-segment-review-fixtures.mts'
 import { composeFinalOk, taskVersionOf, uploadReviewedClip } from './jm-014-composition-fixtures.mts'
+import { setBudget } from './jm-http-narration-fixtures.mts'
+
+const SPEECH_BUDGET_LIMIT = 5_000_000
+
+async function seedSpeechBudget(base: GenerationBase): Promise<void> {
+  await setBudget(base.ctx, base.group, 'synthetic-speech-v1', 'provider_fee_micros', SPEECH_BUDGET_LIMIT)
+  await setBudget(
+    base.ctx,
+    base.group,
+    'synthetic-speech-analysis-v1',
+    'provider_fee_micros',
+    SPEECH_BUDGET_LIMIT,
+  )
+  const url = `/v1/workbench/workspaces/${base.group.workspaceId}/workbenches/jm/usage/pricing-rules`
+  for (const [operation, model] of [
+    ['speech.transcribe', 'synthetic-speech-v1'],
+    ['speech.analyze', 'synthetic-speech-analysis-v1'],
+  ] as const) {
+    const response = await base.ctx.client.request(url, {
+      method: 'POST',
+      cookie: base.group.account.cookie,
+      body: {
+        taskKind: 'speech',
+        operation,
+        model,
+        terms: [
+          {
+            unit: 'provider_fee_micros',
+            estimateAmount: 100,
+            multiplierNumerator: 1,
+            multiplierDenominator: 1,
+          },
+        ],
+      },
+    })
+    assert.equal(response.status, 201, `创建语音价目规则失败: ${response.text}`)
+  }
+}
 
 export type ManualTaskOptions = {
   budget: number
@@ -57,6 +95,7 @@ export async function manualComposedBase(
       { text: LINE, duration: 4 },
     ],
   })
+  await seedSpeechBudget(base)
   await uploadReviewedClip(segmentBase, 0, red4, '首段红4秒.mp4')
   await uploadReviewedClip(segmentBase, 1, blue4, '第二段蓝4秒.mp4')
   const beforeState = await readSegmentState(segmentBase)

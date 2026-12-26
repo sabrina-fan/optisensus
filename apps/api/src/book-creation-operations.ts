@@ -46,7 +46,7 @@ async function freeModelsCatalog(
   freeModelsError?: { code: string; message: string }
 }> {
   try {
-    const capabilities = await runtime.platform.listFreeCapabilities(runtime.callerOf(scope))
+    const capabilities = await runtime.platform.listFreeCapabilities(scope)
     const sorted = capabilities.slice().sort((left, right) => left.profileKey.localeCompare(right.profileKey))
     const freeModels: Record<string, unknown>[] = []
     for (const capability of sorted) {

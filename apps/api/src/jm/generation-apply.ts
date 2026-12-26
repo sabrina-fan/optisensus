@@ -6,12 +6,14 @@ import {
 } from '../mp-005-generation.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
 import type { JmTaskGenerationTx } from '../jm-store-generation-types.ts'
-import { runBudgetAction, settleOrRelease, type BudgetAction } from './generation-budget.ts'
+import { terminalPlatformIntent, reviewBudgetIntent } from './budget-receipt.ts'
 import { JmError, JmStoreConflictError } from './errors.ts'
+import { processRecordBudgetIntent } from './generation-budget-intent.ts'
 import { nextBoundTailState } from './generation-tail.ts'
 import {
   isGenerationActive,
   replaceGenerationRecord,
+  type JmBudgetReleaseKind,
   type JmGenerationArtifact,
   type JmGenerationRecord,
   type JmGenerationState,
@@ -23,7 +25,6 @@ import { taskSegmentHolderId } from './segment-types.ts'
 
 export type ApplyResult = {
   record: JmGenerationRecord
-  budget: BudgetAction | null
 }
 
 type ApplyContext = {
@@ -42,7 +43,24 @@ type ApplyContext = {
 
 async function saveRecord(ctx: ApplyContext, record: JmGenerationRecord): Promise<ApplyResult> {
   await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, record), ctx.now)
-  return { record, budget: null }
+  return { record }
+}
+
+function withPlatformIntent(
+  ctx: ApplyContext,
+  record: JmGenerationRecord,
+  releaseKind: JmBudgetReleaseKind,
+  reason: string,
+): JmGenerationRecord {
+  return {
+    ...record,
+    budgetIntent: terminalPlatformIntent({
+      record,
+      invocation: ctx.invocation,
+      releaseKind,
+      reason,
+    }),
+  }
 }
 
 function sourceErrorCode(invocation: ModelInvocationView, fallback: string): string {
@@ -53,6 +71,7 @@ async function applyPending(ctx: ApplyContext, status: 'pending' | 'running'): P
   const updated: JmGenerationRecord = {
     ...ctx.base,
     status,
+    budgetIntent: null,
     errorCode: null,
     errorMessage: null,
     completedAt: null,
@@ -62,44 +81,28 @@ async function applyPending(ctx: ApplyContext, status: 'pending' | 'running'): P
 
 async function applyFailed(ctx: ApplyContext): Promise<ApplyResult> {
   const code = sourceErrorCode(ctx.invocation, 'JM_GENERATION_FAILED')
-  const updated: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'failed',
     errorCode: code,
     errorMessage: `视频生成失败：${code}`,
     completedAt: ctx.nowIso,
   }
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, updated), ctx.now)
-  return {
-    record: updated,
-    budget: settleOrRelease({
-      invocation: ctx.invocation,
-      record: updated,
-      releaseKind: 'released',
-      reason: code,
-    }),
-  }
+  const updated = withPlatformIntent(ctx, draft, 'released', code)
+  return saveRecord(ctx, updated)
 }
 
 async function applyCancelled(ctx: ApplyContext): Promise<ApplyResult> {
   const code = sourceErrorCode(ctx.invocation, 'JM_GENERATION_CANCELLED')
-  const updated: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'cancelled',
     errorCode: code,
     errorMessage: '视频生成已取消',
     completedAt: ctx.nowIso,
   }
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, updated), ctx.now)
-  return {
-    record: updated,
-    budget: settleOrRelease({
-      invocation: ctx.invocation,
-      record: updated,
-      releaseKind: 'cancelled',
-      reason: code,
-    }),
-  }
+  const updated = withPlatformIntent(ctx, draft, 'cancelled', code)
+  return saveRecord(ctx, updated)
 }
 
 function artifactOf(source: ModelGenerationArtifact): JmGenerationArtifact {
@@ -115,22 +118,23 @@ function artifactOf(source: ModelGenerationArtifact): JmGenerationArtifact {
 }
 
 async function applyInvalidOutput(ctx: ApplyContext): Promise<ApplyResult> {
-  const updated: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'uncertain',
     errorCode: 'MODEL_INVALID_OUTPUT',
     errorMessage: '供应商响应缺少有效视频产物，已保留预留等待核对',
     completedAt: ctx.nowIso,
   }
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, updated), ctx.now)
-  return {
-    record: updated,
-    budget: {
-      kind: 'review',
+  const updated: JmGenerationRecord = {
+    ...draft,
+    budgetIntent: reviewBudgetIntent({
       reason: 'uncertain_invalid_output',
-      ...(updated.providerRequestId === null ? {} : { providerRequestId: updated.providerRequestId }),
-    },
+      providerRequestId: draft.providerRequestId,
+      executionId: draft.invocationId,
+      usageId: ctx.invocation.usageId,
+    }),
   }
+  return saveRecord(ctx, updated)
 }
 
 function parseArtifact(invocation: ModelInvocationView): { artifact: JmGenerationArtifact } | null {
@@ -141,7 +145,7 @@ function parseArtifact(invocation: ModelInvocationView): { artifact: JmGeneratio
 }
 
 async function applyStoppedSuccess(ctx: ApplyContext, artifact: JmGenerationArtifact): Promise<ApplyResult> {
-  const updated: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'stopped',
     stopRequested: true,
@@ -150,16 +154,8 @@ async function applyStoppedSuccess(ctx: ApplyContext, artifact: JmGenerationArti
     artifact,
     completedAt: ctx.nowIso,
   }
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, updated), ctx.now)
-  return {
-    record: updated,
-    budget: settleOrRelease({
-      invocation: ctx.invocation,
-      record: updated,
-      releaseKind: 'cancelled',
-      reason: 'stopped',
-    }),
-  }
+  const updated = withPlatformIntent(ctx, draft, 'cancelled', 'stopped')
+  return saveRecord(ctx, updated)
 }
 
 function tailForActivation(ctx: ApplyContext, artifact: JmGenerationArtifact) {
@@ -243,17 +239,18 @@ async function handleVersionConflict(
   ctx: ApplyContext,
   activating: JmGenerationRecord,
 ): Promise<ApplyResult> {
-  const superseded = supersededRecord(activating)
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, superseded), ctx.now)
-  return {
-    record: superseded,
-    budget: settleOrRelease({
+  const base = supersededRecord(activating)
+  const superseded: JmGenerationRecord = {
+    ...base,
+    budgetIntent: terminalPlatformIntent({
+      record: base,
       invocation: ctx.invocation,
-      record: superseded,
       releaseKind: 'released',
       reason: 'superseded',
     }),
   }
+  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, superseded), ctx.now)
+  return { record: superseded }
 }
 
 async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
@@ -264,7 +261,7 @@ async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
     return applyStoppedSuccess(ctx, artifact)
   }
   const versionId = `jmv_${randomUUID()}`
-  const activating: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'succeeded',
     errorCode: null,
@@ -274,6 +271,7 @@ async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
     versionNumber: 0,
     completedAt: ctx.nowIso,
   }
+  const activating = withPlatformIntent(ctx, draft, 'released', 'succeeded')
   const generationState = replaceGenerationRecord(ctx.state, activating)
   const tail = tailForActivation(ctx, artifact)
   try {
@@ -288,15 +286,7 @@ async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
       const stored = recordOfAttempt(stateOf(activated.task), ctx.record.attemptId)
       if (stored) persisted = stored
     }
-    return {
-      record: persisted,
-      budget: settleOrRelease({
-        invocation: ctx.invocation,
-        record: persisted,
-        releaseKind: 'released',
-        reason: 'succeeded',
-      }),
-    }
+    return { record: persisted }
   } catch (error) {
     if (error instanceof JmStoreConflictError && error.reason === 'generation_version_conflict') {
       return handleVersionConflict(ctx, activating)
@@ -307,22 +297,23 @@ async function applySucceeded(ctx: ApplyContext): Promise<ApplyResult> {
 
 async function applyUnknownResult(ctx: ApplyContext): Promise<ApplyResult> {
   const code = sourceErrorCode(ctx.invocation, 'MODEL_INVOCATION_UNKNOWN')
-  const updated: JmGenerationRecord = {
+  const draft: JmGenerationRecord = {
     ...ctx.base,
     status: 'uncertain',
     errorCode: code,
     errorMessage: `供应商结果待核对：${code}`,
     completedAt: ctx.nowIso,
   }
-  await ctx.tx.saveGenerationState(replaceGenerationRecord(ctx.state, updated), ctx.now)
-  return {
-    record: updated,
-    budget: {
-      kind: 'review',
+  const updated: JmGenerationRecord = {
+    ...draft,
+    budgetIntent: reviewBudgetIntent({
       reason: `uncertain_${code}`.slice(0, 256),
-      ...(updated.providerRequestId === null ? {} : { providerRequestId: updated.providerRequestId }),
-    },
+      providerRequestId: draft.providerRequestId,
+      executionId: draft.invocationId,
+      usageId: ctx.invocation.usageId,
+    }),
   }
+  return saveRecord(ctx, updated)
 }
 
 async function applyInvocationStatus(ctx: ApplyContext): Promise<ApplyResult> {
@@ -364,7 +355,7 @@ export async function applyInvocationResult(input: {
     const state = stateOf(task)
     const record = recordOfAttempt(state, attemptId)
     if (!record) throw new JmError('JM_GENERATION_NOT_FOUND', '未找到对应的生成记录')
-    if (!isGenerationActive(record.status)) return { record, budget: null }
+    if (!isGenerationActive(record.status)) return { record }
     return applyInvocationStatus({
       deps,
       context,
@@ -379,6 +370,8 @@ export async function applyInvocationResult(input: {
       nowIso,
     })
   })
-  await runBudgetAction(deps, context, taskId, applied.record, applied.budget)
+  if (applied.record.budgetIntent !== null) {
+    await processRecordBudgetIntent({ deps, context, taskId, attemptId })
+  }
   return applied
 }

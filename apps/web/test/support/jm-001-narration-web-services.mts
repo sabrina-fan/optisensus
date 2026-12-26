@@ -193,6 +193,7 @@ async function startModelPlatform(
         ]
       : []),
     { prefix: '/v1/models/', target: simulator.url },
+    { prefix: '/v1/usage/', target: simulator.url },
     { prefix: '/v1/speech/', target: simulator.url },
   ]
   const gateway = await startPlatformGateway({ routes, fallback: assets.url })

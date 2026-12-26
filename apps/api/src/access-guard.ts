@@ -30,7 +30,7 @@ export class AccessGuard {
       this.deny(
         action,
         'role_forbidden',
-        { ...fields, userId: membership.userId },
+        { ...fields, userId: membership.userId, code: 'ROLE_FORBIDDEN' },
         { code: 'ROLE_FORBIDDEN', message: '当前角色无权执行该操作' },
       )
     }

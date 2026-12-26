@@ -296,6 +296,7 @@ export type JmStore = JmRecycleStore &
       scope: JmProjectScope,
       fn: (tx: JmTaskBudgetTx) => Promise<T>,
     ): Promise<T>
+    bumpTaskVersion(taskId: string, scope: JmProjectScope, now: Date): Promise<boolean>
     withTaskGenerationLock<T>(
       taskId: string,
       scope: JmProjectScope,

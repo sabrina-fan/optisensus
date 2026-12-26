@@ -19,7 +19,7 @@ import type {
 } from './depth-store-types.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
-import type { ModelGatewayClient } from './model-gateway.client.js'
+import type { ModelGatewayApi } from './platform-gateway.service.js'
 import type { DepthSegmentPlan } from './depth/types.js'
 
 const TRANSIENT_STATUS = 500
@@ -33,7 +33,7 @@ const TIMEOUT_ERROR = {
 type LoopState = {
   readonly deps: DepthDeps
   readonly access: DepthAccess
-  readonly client: ModelGatewayClient
+  readonly client: ModelGatewayApi
   readonly caller: ModelGatewayCaller
   readonly trace: string
   readonly job: DepthJobRecord
@@ -211,7 +211,7 @@ async function timeoutJob(
   job: DepthJobRecord,
   now: Date,
 ): Promise<DepthJobRecord> {
-  const client = depthGateway(deps.identity)
+  const client = depthGateway(deps.gateway, access)
   const invocations = await cancelInvocations(client, access.caller, job.invocations, traceOf())
   const store = await deps.depthDb.store()
   const updated = await store.updatePendingJob(
@@ -244,7 +244,7 @@ function stateOf(deps: DepthDeps, access: DepthAccess, job: DepthJobRecord, now:
   return {
     deps,
     access,
-    client: depthGateway(deps.identity),
+    client: depthGateway(deps.gateway, access),
     caller: access.caller,
     trace: traceOf(),
     job,

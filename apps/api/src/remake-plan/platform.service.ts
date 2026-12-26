@@ -6,7 +6,6 @@ import { IdentityConfigError } from '../identity-config.js'
 import { IdentityService } from '../identity.service.js'
 import { PlatformMediaClient } from '../mp-003-client.js'
 import { probeMediaSource, type MediaPrimitiveFailure } from '../media-primitives.js'
-import { ModelGatewayClient } from '../model-gateway.client.js'
 import { parseOcrOutput } from '../mp-005-ocr.ts'
 import { platformTraceId } from '../mp-006-contract.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
@@ -15,7 +14,7 @@ import { PopostPlatformService } from '../popost/platform.service.ts'
 import { PlatformAssetsClient, type PlatformCaller } from '../platform-assets.client.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from '../platform-readiness.js'
 import { createServiceToken } from '../service-token.js'
-import { SpeechGatewayClient } from '../speech-gateway.client.js'
+import { PlatformGatewayService } from '../platform-gateway.service.js'
 import { RemakePlanError } from './errors.ts'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import type {
@@ -81,16 +80,17 @@ function replacementMediaType(raw: string): { contentType: string; kind: 'image'
 export class RemakePlanPlatformService {
   constructor(
     @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(PopostPlatformService) readonly assets: PopostPlatformService,
     @Inject(DepthDatabaseService) private readonly depthDb: DepthDatabaseService,
   ) {}
 
-  private speechClient(): SpeechGatewayClient {
-    return new SpeechGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  private speechApi(actor: RemakePlanScope & { userId: string }) {
+    return this.gateway.forSpeech(actor, actor.userId)
   }
 
-  private modelClient(): ModelGatewayClient {
-    return new ModelGatewayClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
+  private modelApi(actor: RemakePlanScope & { userId: string }) {
+    return this.gateway.forModel(actor, actor.userId)
   }
 
   private assetsClient(): PlatformAssetsClient {
@@ -153,7 +153,7 @@ export class RemakePlanPlatformService {
   }
 
   async verifyReplacement(
-    actor: { ownerNamespace: string; userId: string },
+    actor: RemakePlanScope & { userId: string },
     replacement: RemakeShotReplacement,
   ): Promise<RemakeShotReplacement> {
     const caller = this.assets.callerOf(actor)
@@ -186,7 +186,7 @@ export class RemakePlanPlatformService {
   }
 
   async submitSpeechAnalysis(input: {
-    actor: { ownerNamespace: string; userId: string }
+    actor: RemakePlanScope & { userId: string }
     sourceVersionId: string
     sha256: string
     byteSize: number
@@ -196,7 +196,7 @@ export class RemakePlanPlatformService {
   }): Promise<RemakeSpeechAnalysisSnapshot> {
     const caller = this.assets.callerOf(input.actor)
     const grant = await this.assets.transferGrant(caller, input.sourceVersionId)
-    const view = await this.speechClient().submitAnalysis(
+    const view = await this.speechApi(input.actor).submitAnalysis(
       caller,
       {
         idempotencyKey: input.idempotencyKey,
@@ -219,25 +219,25 @@ export class RemakePlanPlatformService {
   }
 
   async getSpeechAnalysis(
-    actor: { ownerNamespace: string; userId: string },
+    actor: RemakePlanScope & { userId: string },
     analysisId: string,
   ): Promise<RemakeSpeechAnalysisSnapshot> {
     const caller = this.assets.callerOf(actor)
-    const view = await this.speechClient().getAnalysis(caller, analysisId, this.trace())
+    const view = await this.speechApi(actor).getAnalysis(caller, analysisId, this.trace())
     return toSpeechSnapshot(view)
   }
 
   async cancelSpeechAnalysis(
-    actor: { ownerNamespace: string; userId: string },
+    actor: RemakePlanScope & { userId: string },
     analysisId: string,
   ): Promise<RemakeSpeechAnalysisSnapshot> {
     const caller = this.assets.callerOf(actor)
-    const view = await this.speechClient().cancelAnalysis(caller, analysisId, this.trace())
+    const view = await this.speechApi(actor).cancelAnalysis(caller, analysisId, this.trace())
     return toSpeechSnapshot(view)
   }
 
   async runOcrOnFrame(input: {
-    actor: { ownerNamespace: string; userId: string }
+    actor: RemakePlanScope & { userId: string }
     pngBytes: Buffer
     fileName: string
     frameTimeMs: number
@@ -246,7 +246,7 @@ export class RemakePlanPlatformService {
   }): Promise<{ lines: RemakeOcrLine[]; blocked: string | null }> {
     const caller = this.assets.callerOf(input.actor)
     const uploaded = await this.assets.uploadOutput(caller, input.pngBytes, input.fileName, 'image/png')
-    const submitted = await this.modelClient().submitInvocation(
+    const submitted = await this.modelApi(input.actor).submitInvocation(
       caller,
       {
         purpose: 'vision.ocr',

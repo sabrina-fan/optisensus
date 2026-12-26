@@ -10,13 +10,12 @@ import type { JmOperationDeps, JmProjectContext, JmScopeContext } from './jm/ops
 import { recoverTaskGenerations } from './jm/generation-reconcile.js'
 import { logStructured } from './observability-log.js'
 import type { JmAllowedProjects } from './jm/types.js'
+import type { JmProjectScope, JmScope } from './jm-store-types.js'
 import { PlatformMediaClient } from './mp-003-client.js'
-import { ModelGatewayClient } from './model-gateway.client.js'
 import { platformTraceId } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { createServiceToken } from './service-token.js'
-import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
@@ -41,11 +40,25 @@ export class JmAccess {
   ) {}
 
   private async deps(scopeContext: JmScopeContext): Promise<JmOperationDeps> {
-    return this.buildDeps(scopeContext.scope.ownerNamespace, scopeContext.userId)
+    return this.buildDeps(scopeContext.scope, scopeContext.userId)
   }
 
-  async recoveryDeps(identity: { ownerNamespace: string; actorId: string }): Promise<JmOperationDeps> {
-    return this.buildDeps(identity.ownerNamespace, identity.actorId)
+  async recoveryDeps(identity: {
+    workspaceId: string
+    ownerNamespace: string
+    workbench: 'jm'
+    projectId: string
+    actorId: string
+  }): Promise<JmOperationDeps> {
+    return this.buildDeps(
+      {
+        workspaceId: identity.workspaceId,
+        ownerNamespace: identity.ownerNamespace,
+        workbench: identity.workbench,
+        projectId: identity.projectId,
+      },
+      identity.actorId,
+    )
   }
 
   async recoverInFlightGenerations(): Promise<void> {
@@ -54,7 +67,10 @@ export class JmAccess {
     for (const task of tasks) {
       try {
         const deps = await this.recoveryDeps({
+          workspaceId: task.workspaceId,
           ownerNamespace: task.ownerNamespace,
+          workbench: task.workbench,
+          projectId: task.projectId,
           actorId: task.createdByUserId,
         })
         await recoverTaskGenerations(deps, task)
@@ -67,7 +83,8 @@ export class JmAccess {
     }
   }
 
-  private async buildDeps(ownerNamespace: string, actorId: string): Promise<JmOperationDeps> {
+  private async buildDeps(scope: JmScope | JmProjectScope, actorId: string): Promise<JmOperationDeps> {
+    const ownerNamespace = scope.ownerNamespace
     const platform = resolveApiConfig(process.env).platform
     const tokenConfig = this.identity.serviceJwtConfig()
     const traceId = platformTraceId(currentTraceId())
@@ -90,6 +107,7 @@ export class JmAccess {
         }).token
       },
     })
+    const gateway = this.runtime.platformGateway()
     return {
       store: await this.database.store(),
       platform: new PlatformAssetsClient(platform, tokenConfig),
@@ -103,8 +121,8 @@ export class JmAccess {
         traceId,
       }),
       tenantId: tokenConfig?.tenantId ?? '',
-      models: new ModelGatewayClient(platform, tokenConfig),
-      speech: new SpeechGatewayClient(platform, tokenConfig),
+      models: gateway.externalLedgerModelApi(scope, actorId),
+      speech: gateway.forSpeech(scope, actorId),
       assets: () => this.runtime.assets(),
       archiveFinal: (input) => this.runtime.archiveFinal(input),
       budget: () => this.runtime.budget(),
@@ -179,6 +197,7 @@ export class JmAccess {
     action: string,
     writable: boolean,
     operation: (context: JmProjectContext, deps: JmOperationDeps) => Promise<T>,
+    options: { readonly managerOnly?: boolean } = {},
   ): Promise<T> {
     const authorized = await this.workbench.authorizeProjectScope(
       {
@@ -195,6 +214,18 @@ export class JmAccess {
       workspaceId: authorized.workspaceId,
       workbench: authorized.workbench,
       projectId: authorized.project.id,
+    }
+    if (options.managerOnly === true) {
+      this.guard.requireManager(
+        {
+          id: `membership:${authorized.workspaceId}:${authorized.userId}`,
+          workspaceId: authorized.workspaceId,
+          userId: authorized.userId,
+          role: authorized.role,
+        },
+        action,
+        { ...fields, actorUserId: authorized.userId },
+      )
     }
     if (authorized.workbench !== 'jm') {
       return this.guard.deny(action, 'workbench_forbidden', fields, {

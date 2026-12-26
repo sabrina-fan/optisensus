@@ -1,12 +1,12 @@
 import { BookError } from './books/errors.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
-import { ModelGatewayClient } from './model-gateway.client.js'
+import type { ModelGatewayApi } from './platform-gateway.service.js'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-type GatewayInvocation = Awaited<ReturnType<ModelGatewayClient['getInvocation']>>
+type GatewayInvocation = Awaited<ReturnType<ModelGatewayApi['getInvocation']>>
 
 export type GatewayTextInput = {
   profileKey: string
@@ -16,7 +16,7 @@ export type GatewayTextInput = {
 }
 
 type GatewayTextRequest = {
-  client: ModelGatewayClient
+  client: Pick<ModelGatewayApi, 'submitInvocation' | 'getInvocation'>
   caller: ModelGatewayCaller
   traceId: string
   purpose: 'book.free' | 'book.ideas'

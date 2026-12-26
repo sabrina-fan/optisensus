@@ -1,3 +1,4 @@
+import { hydrateTasks } from './jm-budget-hydrate.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { storedGenerationState } from './jm/generation-types.js'
@@ -142,7 +143,11 @@ async function activateSegment(
   }
 }
 
-export function generationLockOperations(client: ConnectedBusinessClient, dbNull: object) {
+export function generationLockOperations(
+  client: ConnectedBusinessClient,
+  dbNull: object,
+  budgetClient: BusinessModels,
+) {
   return {
     async withTaskGenerationLock<T>(
       taskId: string,
@@ -154,19 +159,26 @@ export function generationLockOperations(client: ConnectedBusinessClient, dbNull
           where: { id: taskId, ...scopeFields(scope), deletedAt: null },
         })
         const task = row ? toJmTaskRecord(row as Row) : null
-        if (task) storedGenerationState(task.generationState)
+        if (task) {
+          storedGenerationState(task.generationState)
+          await hydrateTasks(budgetClient, [task])
+        }
         const tx: JmTaskGenerationTx = {
           async readTask() {
             return task
           },
           async saveGenerationState(state, now) {
             if (!task) throw new JmStoreConflictError('task_not_found')
-            return saveGeneration(transaction, task, scope, state, now)
+            const saved = await saveGeneration(transaction, task, scope, state, now)
+            await hydrateTasks(budgetClient, [saved])
+            return saved
           },
           async activateGeneratedSegment(input) {
             if (!task) throw new JmStoreConflictError('task_not_found')
             if (input.taskId !== taskId) throw new JmStoreConflictError('generation_conflict')
-            return activateSegment(transaction, input, task, dbNull)
+            const activated = await activateSegment(transaction, input, task, dbNull)
+            await hydrateTasks(budgetClient, [activated.task])
+            return activated
           },
         }
         return fn(tx)

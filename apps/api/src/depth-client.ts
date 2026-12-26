@@ -1,7 +1,9 @@
-import type { IdentityService } from './identity.service.js'
-import { ModelGatewayClient } from './model-gateway.client.js'
-import { resolveApiConfig } from './platform-readiness.js'
+import type { ModelGatewayApi, PlatformGatewayService } from './platform-gateway.service.js'
+import type { DepthScope } from './depth-store-types.js'
 
-export function depthGateway(identity: IdentityService): ModelGatewayClient {
-  return new ModelGatewayClient(resolveApiConfig(process.env).platform, identity.serviceJwtConfig())
+export function depthGateway(
+  gateway: PlatformGatewayService,
+  access: { readonly scope: DepthScope; readonly userId: string },
+): ModelGatewayApi {
+  return gateway.forModel(access.scope, access.userId)
 }

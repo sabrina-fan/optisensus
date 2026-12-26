@@ -51,6 +51,7 @@ function workerEnv(ctx: Context, overrides: Readonly<Record<string, string>> = {
     OPTISENSUS_WORKER_LEASE_MS: '5000',
     OPTISENSUS_WORKER_REBIND_INTERVAL_MS: '60000',
     OPTISENSUS_WORKER_SHUTDOWN_GRACE_MS: '1000',
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow',
     ...overrides,
   }
 }

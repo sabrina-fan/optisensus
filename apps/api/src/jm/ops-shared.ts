@@ -1,10 +1,9 @@
 import { accessFail, isIdentifier } from '../access-policy.js'
 import type { AssetStore } from '../asset-store.js'
-import type { ModelGatewayClient } from '../model-gateway.client.js'
 import type { PlatformMediaClient } from '../mp-003-client.js'
 import type { PlatformContext } from '../mp-003-contract.js'
-import type { SpeechGatewayClient } from '../speech-gateway.client.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
+import type { ModelGatewayApi, SpeechGatewayApi } from '../platform-gateway.service.js'
 import type { JmProjectScope, JmScope, JmStore } from '../jm-store-types.js'
 import type { TaskStore } from '../task-store.js'
 import { JmError } from './errors.js'
@@ -48,8 +47,8 @@ export type JmOperationDeps = {
   media: PlatformMediaClient
   mediaContextFor: (context: JmScopeContext) => PlatformContext
   tenantId: string
-  models: ModelGatewayClient
-  speech: SpeechGatewayClient
+  models: ModelGatewayApi
+  speech: SpeechGatewayApi
   assets: () => Promise<AssetStore>
   archiveFinal: (input: JmFinalArchiveRequest) => Promise<JmFinalArchiveResult>
   budget: () => Promise<TaskStore>
