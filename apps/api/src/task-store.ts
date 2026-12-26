@@ -55,46 +55,48 @@ import {
   type Row,
   type TaskCreateInput,
 } from './task-store-codec.ts'
+import { renewalOps } from './task-store-authorization.ts'
 import { taskWorkerStoreOperations, type WorkerTaskInput } from './task-store-worker.js'
 
 type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
   | { readonly kind: 'conflict' }
 
-export type TaskTx = BudgetTxOps & {
-  findIntent(
-    scope: TaskScope,
-    operation: string,
-    intentKey: string,
-  ): Promise<{ readonly taskId: string } | null>
-  findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
-  updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
-  claimTask(
-    taskId: string,
-    expectedVersion: number,
-    data: Row,
-    now: Date,
-    fence?: TaskLeaseFence,
-  ): Promise<TaskRecord | null>
-  insertEvent(
-    scope: TaskScope,
-    taskId: string,
-    type: string,
-    payload: unknown,
-    now: Date,
-  ): Promise<EventRecord>
-  listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
-  listOutbox(taskId: string): Promise<OutboxRecord[]>
-  findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
-  createOutbox(input: {
-    readonly taskId: string
-    readonly scope: TaskScope
-    readonly operation: string
-    readonly maxAttempts: number
-    readonly now: Date
-  }): Promise<OutboxRecord>
-  updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
-}
+export type TaskTx = BudgetTxOps &
+  ReturnType<typeof renewalOps> & {
+    findIntent(
+      scope: TaskScope,
+      operation: string,
+      intentKey: string,
+    ): Promise<{ readonly taskId: string } | null>
+    findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
+    updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
+    claimTask(
+      taskId: string,
+      expectedVersion: number,
+      data: Row,
+      now: Date,
+      fence?: TaskLeaseFence,
+    ): Promise<TaskRecord | null>
+    insertEvent(
+      scope: TaskScope,
+      taskId: string,
+      type: string,
+      payload: unknown,
+      now: Date,
+    ): Promise<EventRecord>
+    listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
+    listOutbox(taskId: string): Promise<OutboxRecord[]>
+    findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
+    createOutbox(input: {
+      readonly taskId: string
+      readonly scope: TaskScope
+      readonly operation: string
+      readonly maxAttempts: number
+      readonly now: Date
+    }): Promise<OutboxRecord>
+    updateOutbox(outboxId: string, data: Row, now: Date): Promise<void>
+  }
 
 function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
   return {
@@ -224,6 +226,7 @@ function txOps(client: BusinessModels): TaskTx {
   return {
     ...intentOps(client),
     ...taskOps(client),
+    ...renewalOps(client.businessTask),
     ...eventOps(client),
     ...outboxOps(client),
     ...budgetOps(client),

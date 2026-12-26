@@ -88,6 +88,7 @@ export type SimulatorProbeOverride = Row | ((base: Row, request: Row) => Row)
 export type SimulatorFaults = {
   submitDrop: ('after-persist' | 'before-persist')[]
   submitDelays: number[]
+  holdNextRenewReceipt?: (send: () => void) => void
   submitStatuses: { status: number; code: string; retryable: boolean }[]
   probeStatuses: { status: number; code: string; retryable: boolean }[]
   rateLimitRemaining: number

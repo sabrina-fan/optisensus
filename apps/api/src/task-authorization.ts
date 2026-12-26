@@ -1,6 +1,6 @@
 import type { RenewOutcome } from './mp-003-client.js'
 import type { TaskRecord } from './task-records.js'
-import { updateOutbox, type TaskRuntime } from './task-service-shared.js'
+import { failure, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 
 type AuthorizationInput = {
   readonly expiresAt: Date
@@ -73,7 +73,7 @@ async function updateLocalAuthorization(
       data.status = 'authorization_blocked'
     }
     const claimed = await tx.claimTask(task.id, task.version, data, now, runtime.lease)
-    if (claimed === null) return
+    if (claimed === null) failure('AUTHORIZATION_CONFLICT')
     if (restore) {
       await updateOutbox(
         tx,
@@ -105,17 +105,9 @@ export async function recordRenewal(
   now: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    const fresh = await tx.findTask(runtime.scope, task.id)
-    if (fresh === null || fresh.executionId !== task.executionId) return
     if (result.kind === 'renewed') {
-      const claimed = await tx.claimTask(
-        fresh.id,
-        fresh.version,
-        { authorizationExpiresAt: input.expiresAt, authorizationState: input.state },
-        now,
-        runtime.lease,
-      )
-      if (claimed === null) return
+      const claimed = await tx.claimRenewal(runtime.scope, task, input, now, runtime.lease)
+      if (!claimed) failure('AUTHORIZATION_CONFLICT')
       await tx.insertEvent(
         runtime.scope,
         task.id,
@@ -135,6 +127,8 @@ export async function recordRenewal(
       )
       return
     }
+    const fresh = await tx.findTask(runtime.scope, task.id)
+    if (fresh === null || fresh.executionId !== task.executionId) return
     const claimed = await tx.claimTask(fresh.id, fresh.version, {}, now, runtime.lease)
     if (claimed === null) return
     await tx.insertEvent(
@@ -157,6 +151,7 @@ export async function applyAuthorizationUpdate(
   input: AuthorizationInput,
   now: Date,
 ): Promise<void> {
+  if (task.cancelRequested || task.authorizationState === 'revoked') failure('AUTHORIZATION_CONFLICT')
   if (task.executionId === null) {
     await updateLocalAuthorization(runtime, task, input, now)
     return
@@ -164,4 +159,5 @@ export async function applyAuthorizationUpdate(
   const updatedTask: TaskRecord = { ...task, authorizationExpiresAt: input.expiresAt }
   const result = await runtime.gateway.renew(updatedTask, input.expiresAt, Math.max(1, task.localAttempts))
   await recordRenewal(runtime, task, input, result, now)
+  if (result.kind !== 'renewed') failure('AUTHORIZATION_CONFLICT')
 }
