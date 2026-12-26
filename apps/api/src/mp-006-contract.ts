@@ -2,7 +2,7 @@ import { isJsonValue, isRecord, platformTraceId } from './mp-005-contract.ts'
 
 export const MP006_CONTRACT = {
   version: '0.5.0',
-  sha256: 'c1de5581aa1f4876f4f7c4b1448c796beab4b6a63e8876439e651286a8901f1d',
+  sha256: 'c9ba1668bbe990032ec15ab4ce463f1b6384789364224f8556300805f7e185b2',
 } as const
 
 export const MP006_PATHS = {

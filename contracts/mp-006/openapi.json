@@ -3,7 +3,7 @@
   "info": {
     "title": "MP-006 语音处理 · 文件转写、实时转写、时间轴、音频分析与语音合成协议",
     "version": "0.5.0",
-    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关：经配置的百炼兼容文件转写、音频分析与语音合成适配器输出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照（重复台词全部保留，缺失/非法时间标缺口），提供文件转写；提供受 EdDSA 服务 JWT（speech.execute / speech.read）保护、经统一模型网关与加密凭据/模型配置调用的实时流式转写：HTTP 创建/查询/取消会话并签发 WebSocket 路径，客户端按序列与片段键上报音频分片，中台透传临时稿 partial、替换稿 replace、终稿 final（含逐段序列/时间戳）、结束回执 receipt 与用量 usage；重复分片幂等确认（ack.replayed=true）且同一片段重放不会在稿件中出现两次，重复序列换内容或乱序/不连续分片明确拒绝；上游或客户端断流、宽限期重连超时与取消会落库 unconfirmedRanges 明确未确认音频区间，宽限期内重连幂等续传，终态重连返回 snapshot 后关闭；供应商错误或空终稿不编造文本，缺少时间戳保持 null；供应商地址、模型、资源 ID、密钥与参数只来自中台模型配置，业务代码不写死。经本地 FFmpeg 静音检测与能量 VAD 及云端音频分析产出静音区间、人声区间、逐词时间、语速与人工复核证据；语音合成核对授权音色、语速、时长、可播放性、归档与字符计量，音色不可用明确提示且不替换系统语音。请求 contractVersion 兼容当前 0.5.0 与上一版 0.4.0（含实时转写）；响应统一输出 0.5.0，并在所有任务与实时回执事件中透出统一用量关联 usageId。实时转写同一作用域内跨 actor 查询、取消或建立流连接返回 403 FORBIDDEN；上游握手 5xx/不可达/结果不明落库 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭，对应模型调用记录 unknown + UPSTREAM_RESULT_UNKNOWN（retryable=true），上游显式拒绝/错误包落库 failed + MODEL_PROVIDER_REJECTED 并以 1011 provider_failed 关闭。WebSocket 出站超过背压高水位时服务端以 1011 backpressure 关闭慢客户端；单会话最多 10000 个音频分片、累计 256 MiB，超限返回 error code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发；终稿仅按时间戳与分片重叠标记已覆盖，未覆盖或缺少时间戳的分片保留在 unconfirmedRanges（complete 不清空未确认区间），同一终稿重复发送只入稿一次。读接口只读无副作用；多实例部署须按 transcriptionId 对查询、取消与 WebSocket 全部路径做粘性路由，优雅停机落库 interrupted + upstream_interrupted 并向客户端发送 1001 shutdown。"
+    "description": "复用中台音轨标准化（media.audio-extract 标准化为 WAV）、对象存储授权与统一模型网关：经配置的百炼兼容文件转写、音频分析与语音合成适配器输出原词、标点、逐词位置、时间轴与 OpenCC 繁简对照（重复台词全部保留，缺失/非法时间标缺口），提供文件转写；提供受 EdDSA 服务 JWT（speech.execute / speech.read）保护、经统一模型网关与加密凭据/模型配置调用的实时流式转写：HTTP 创建/查询/取消会话并签发 WebSocket 路径，客户端按序列与片段键上报音频分片，中台透传临时稿 partial、替换稿 replace、终稿 final（含逐段序列/时间戳）、结束回执 receipt 与用量 usage；重复分片幂等确认（ack.replayed=true）且同一片段重放不会在稿件中出现两次，重复序列换内容或乱序/不连续分片明确拒绝；上游或客户端断流、宽限期重连超时与取消会落库 unconfirmedRanges 明确未确认音频区间，宽限期内重连幂等续传，终态重连返回 snapshot 后关闭；供应商错误或空终稿不编造文本，缺少时间戳保持 null；供应商地址、模型、资源 ID、密钥与参数只来自中台模型配置，业务代码不写死。经本地 FFmpeg 静音检测与能量 VAD 及云端音频分析产出静音区间、人声区间、逐词时间、语速与人工复核证据；语音合成核对授权音色、语速、时长、可播放性、归档与字符计量，音色不可用明确提示且不替换系统语音。请求 contractVersion 兼容当前 0.5.0 与上一版 0.4.0（含实时转写）；响应统一输出 0.5.0，并在所有任务与实时回执事件中透出统一用量关联 usageId。实时转写同一作用域内跨 actor 查询、取消或建立流连接返回 403 FORBIDDEN；上游握手 5xx/不可达/结果不明落库 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭，对应模型调用记录 unknown + UPSTREAM_RESULT_UNKNOWN（retryable=true），上游显式拒绝/错误包落库 failed + MODEL_PROVIDER_REJECTED 并以 1011 provider_failed 关闭。WebSocket 出站超过背压高水位时服务端以 1011 backpressure 关闭慢客户端；单会话最多 10000 个音频分片、累计 256 MiB，超限返回 error code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发；终稿仅按时间戳与分片重叠标记已覆盖，未覆盖或缺少时间戳的分片保留在 unconfirmedRanges（complete 不清空未确认区间），同一终稿重复发送只入稿一次。读接口只读无副作用；多实例部署须按 transcriptionId 将 WebSocket 音频流连接路由到持有活跃会话的实例，查询、HTTP 取消与其他实例发起的模型中断通过数据库控制状态协同，不要求全部路径粘性路由；优雅停机落库 interrupted + upstream_interrupted 并向客户端发送 1001 shutdown。"
   },
   "security": [
     {
@@ -2819,7 +2819,7 @@
       "get": {
         "operationId": "getSpeechRealtimeTranscription",
         "summary": "读取实时转写会话视图",
-        "description": "需 speech.read 且 actorId 与会话一致；返回当前/终态会话视图，包含 partial、finals、拼接 text、usage、receipt、unconfirmedRanges 与 error；不暴露凭据、供应商端点、资源 ID 或密钥。读取为只读操作，不修改会话状态；多实例部署须按 transcriptionId 粘性路由到会话所属实例。",
+        "description": "需 speech.read 且 actorId 与会话一致；返回当前/终态会话视图，包含 partial、finals、拼接 text、usage、receipt、unconfirmedRanges 与 error；不暴露凭据、供应商端点、资源 ID 或密钥。读取为只读操作，不修改会话状态；多实例部署无需粘性路由。",
         "parameters": [
           {
             "name": "transcriptionId",
@@ -3007,7 +3007,7 @@
       "post": {
         "operationId": "cancelSpeechRealtimeTranscription",
         "summary": "取消实时转写会话",
-        "description": "需 speech.execute。请求体仅允许空对象 {}。取消时向上游发送取消并落库 status=cancelled、cancelRequested=true 与 unconfirmedRanges（reason=cancelled）；已取消会话幂等返回 200；已 succeeded/failed/interrupted 等终态返回 409 SPEECH_NOT_CANCELLABLE；跨作用域返回 404 SPEECH_NOT_FOUND。 需操作者 actorId 与会话一致（否则 403 FORBIDDEN）；多实例部署须按 transcriptionId 粘性路由。",
+        "description": "需 speech.execute。请求体仅允许空对象 {}。取消时向上游发送取消并落库 status=cancelled、cancelRequested=true 与 unconfirmedRanges（reason=cancelled）；已取消会话幂等返回 200；已 succeeded/failed/interrupted 等终态返回 409 SPEECH_NOT_CANCELLABLE；跨作用域返回 404 SPEECH_NOT_FOUND。 需操作者 actorId 与会话一致（否则 403 FORBIDDEN）；多实例部署无需粘性路由；取消可落到任意实例，持有活跃 WebSocket 运行态的实例通过数据库控制状态关闭上游连接。",
         "parameters": [
           {
             "name": "transcriptionId",
@@ -3237,7 +3237,7 @@
       "get": {
         "operationId": "streamSpeechRealtimeTranscription",
         "summary": "建立实时转写 WebSocket 流（HTTP Upgrade: websocket）",
-        "description": "受 EdDSA 服务 JWT 保护（Authorization: Bearer，需 speech.execute 且 actorId 与会话一致）。客户端以 HTTP/1.1 GET + Upgrade: websocket + Connection: Upgrade + Sec-WebSocket-Key + Sec-WebSocket-Version: 13 发起，握手成功返回 101 Switching Protocols，此后仅收发 UTF-8 JSON 文本帧（不支持二进制帧，收到关闭 1003）。建连成功通常发 ready（含会话视图）；若会话已终态发 snapshot 后 1000 terminal；断开后宽限期内重连（默认 5000ms）在宽限期内幂等恢复 streaming/ending 并重发 ready，超时则落库 interrupted + reconnect_timeout 且 unconfirmedRanges 标出未确认音频区间。客户端 audio 帧严格 6 键且序列递增、开始时间衔接上一分片 endMs；重复分片幂等返回 ack(replayed=true) 且不重复转发/入稿，同序列或同片段键不同内容报 SPEECH_REALTIME_CHUNK_CONFLICT 并 1008 关闭，乱序/不连续报 SPEECH_REALTIME_CHUNK_INVALID。end 帧触发 ending 事件、上游结束包与 final/（可选 receipt）/end，终态发送 end 后 1000 complete 关闭；cancel 帧或 HTTP cancel 发 cancelled 后 1000 cancelled 关闭。上游拒绝/error/断流发 error（MODEL_PROVIDER_REJECTED 或 MODEL_STREAM_INTERRUPTED）并 1011 关闭，保留已收终稿/用量且不编造缺失文本。 单会话分片数上限 10000、累计音频字节上限 256 MiB，超限返回 error.code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发上游；终稿覆盖仅按时间戳重叠计算，complete 不清空未覆盖或缺少时间戳分片对应的 unconfirmedRanges；上游握手 5xx/不可达/结果不明记录 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭；服务优雅停机将活跃会话落库 interrupted + upstream_interrupted 并以 1001 shutdown 关闭客户端；多实例部署须按转录 ID 粘性路由。",
+        "description": "受 EdDSA 服务 JWT 保护（Authorization: Bearer，需 speech.execute 且 actorId 与会话一致）。客户端以 HTTP/1.1 GET + Upgrade: websocket + Connection: Upgrade + Sec-WebSocket-Key + Sec-WebSocket-Version: 13 发起，握手成功返回 101 Switching Protocols，此后仅收发 UTF-8 JSON 文本帧（不支持二进制帧，收到关闭 1003）。建连成功通常发 ready（含会话视图）；若会话已终态发 snapshot 后 1000 terminal；断开后宽限期内重连（默认 5000ms）在宽限期内幂等恢复 streaming/ending 并重发 ready，超时则落库 interrupted + reconnect_timeout 且 unconfirmedRanges 标出未确认音频区间。客户端 audio 帧严格 6 键且序列递增、开始时间衔接上一分片 endMs；重复分片幂等返回 ack(replayed=true) 且不重复转发/入稿，同序列或同片段键不同内容报 SPEECH_REALTIME_CHUNK_CONFLICT 并 1008 关闭，乱序/不连续报 SPEECH_REALTIME_CHUNK_INVALID。end 帧触发 ending 事件、上游结束包与 final/（可选 receipt）/end，终态发送 end 后 1000 complete 关闭；cancel 帧或 HTTP cancel 发 cancelled 后 1000 cancelled 关闭。上游拒绝/error/断流发 error（MODEL_PROVIDER_REJECTED 或 MODEL_STREAM_INTERRUPTED）并 1011 关闭，保留已收终稿/用量且不编造缺失文本。 单会话分片数上限 10000、累计音频字节上限 256 MiB，超限返回 error.code=SPEECH_REALTIME_LIMIT_EXCEEDED 且不转发上游；终稿覆盖仅按时间戳重叠计算，complete 不清空未覆盖或缺少时间戳分片对应的 unconfirmedRanges；上游握手 5xx/不可达/结果不明记录 interrupted + MODEL_PROVIDER_UNAVAILABLE（retryable=true）并以 1011 provider_disconnected 关闭；服务优雅停机将活跃会话落库 interrupted + upstream_interrupted 并以 1001 shutdown 关闭客户端；多实例部署须按 transcriptionId 将 WebSocket 音频流连接路由到持有活跃会话的实例；查询、HTTP 取消与跨实例中断由数据库控制状态协同。",
         "parameters": [
           {
             "name": "transcriptionId",
