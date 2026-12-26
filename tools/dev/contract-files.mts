@@ -60,6 +60,7 @@ const layouts: Record<
       'SpeechSubmitRequest',
       'SpeechLookupRequest',
       'SpeechAnalysisRequest',
+      'SpeechAnalysisLookupRequest',
       'SpeechSynthesisSubmitRequest',
       'SpeechRealtimeSubmitRequest',
     ],

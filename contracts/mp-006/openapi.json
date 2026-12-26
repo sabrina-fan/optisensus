@@ -1429,6 +1429,95 @@
         }
       }
     },
+    "/v1/speech/analyses/lookup": {
+      "post": {
+        "operationId": "lookupSpeechAnalysis",
+        "summary": "按原发起人、原幂等键和原请求核对已受理的分析任务",
+        "description": "仅要求 speech.read，核对调用方、环境、租户、工作台命名空间和原发起人。只需素材身份、原标准化与分析选项、原模型参数和原幂等键。兼容带完整临时授权的旧请求，地址与有效期不参与匹配。此查询只返回已保存的状态，不发起处理、续交或补扣。缺单和主体不匹配返回 404，同一发起人同键换参返回 409。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SpeechAnalysisRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SpeechAnalysisLookupRequest"
+                  }
+                ]
+              },
+              "examples": {
+                "lookup": {
+                  "value": {
+                    "contractVersion": "0.5.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-demo",
+                      "namespace": "ns_demo",
+                      "actorId": "user-1",
+                      "traceId": "trace-00000000-0000-4000-8000-000000000005"
+                    },
+                    "idempotencyKey": "analysis-submit-001",
+                    "source": {
+                      "readGrant": {
+                        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                        "byteSize": 32078,
+                        "objectVersion": "src-demo"
+                      }
+                    },
+                    "normalization": {
+                      "sampleRate": 16000,
+                      "channels": 1
+                    },
+                    "model": {
+                      "purpose": "speech.analyze",
+                      "profileKey": "analysis-default",
+                      "parameters": {
+                        "language_hints": [
+                          "zh"
+                        ]
+                      }
+                    },
+                    "analysis": {
+                      "silence": {
+                        "noiseDb": -45,
+                        "minDurationMs": 620
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/400"
+          },
+          "401": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/401"
+          },
+          "403": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/403"
+          },
+          "404": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/404"
+          },
+          "409": {
+            "$ref": "#/paths/~1v1~1speech~1analyses/post/responses/409"
+          },
+          "503": {
+            "$ref": "#/paths/~1v1~1speech~1analyses~1%7BanalysisId%7D/get/responses/503"
+          }
+        }
+      }
+    },
     "/v1/speech/analyses/{analysisId}": {
       "get": {
         "operationId": "getSpeechAnalysis",
@@ -2240,6 +2329,39 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/speech/syntheses/lookup": {
+      "post": {
+        "operationId": "lookupSpeechSynthesis",
+        "summary": "按原发起人、原幂等键和原请求核对已受理的合成任务",
+        "description": "仅要求 speech.read。校验原提交的文本、音色、合成和模型参数，按原发起人与幂等键查询。只返回已保存的状态，不推进合成、不签发授权、不补扣。查无原单或主体不匹配返回 404，同一发起人同键换参返回 409。",
+        "requestBody": {
+          "$ref": "#/paths/~1v1~1speech~1syntheses/post/requestBody"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/400"
+          },
+          "401": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/401"
+          },
+          "403": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/403"
+          },
+          "404": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/404"
+          },
+          "409": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses/post/responses/409"
+          },
+          "503": {
+            "$ref": "#/paths/~1v1~1speech~1syntheses~1%7BsynthesisId%7D/get/responses/503"
           }
         }
       }
@@ -5914,6 +6036,43 @@
           },
           "model": {
             "$ref": "#/components/schemas/SpeechSubmitRequest/properties/model"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "context",
+          "idempotencyKey",
+          "source",
+          "model"
+        ]
+      },
+      "SpeechAnalysisLookupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contractVersion": {
+            "enum": [
+              "0.5.0",
+              "0.4.0"
+            ]
+          },
+          "context": {
+            "$ref": "#/components/schemas/SpeechAnalysisRequest/properties/context"
+          },
+          "idempotencyKey": {
+            "$ref": "#/components/schemas/SpeechAnalysisRequest/properties/idempotencyKey"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SpeechLookupRequest/properties/source"
+          },
+          "normalization": {
+            "$ref": "#/components/schemas/SpeechAnalysisRequest/properties/normalization"
+          },
+          "model": {
+            "$ref": "#/components/schemas/SpeechAnalysisRequest/properties/model"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/SpeechAnalysisRequest/properties/analysis"
           }
         },
         "required": [
