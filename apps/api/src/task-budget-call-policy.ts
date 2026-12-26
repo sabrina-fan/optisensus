@@ -5,6 +5,7 @@ import { findActivePricingRule } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 
 export interface ReserveInput {
+  readonly attemptId?: string
   readonly scope: TaskScope
   readonly userId: string
   readonly taskId: string

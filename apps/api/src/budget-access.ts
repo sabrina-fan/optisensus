@@ -138,3 +138,54 @@ export async function requirePayableRule(
   if (insufficient) throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
   throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
 }
+
+// 与预留、释放共用任务事务锁。每次提交只可撤销自己的在途记录。
+// 旧单没有记录，无法证明原请求未受理，继续允许查单和结算。
+export async function updateCallAttempts(
+  client: BusinessModels,
+  rows: readonly BudgetReservationRecord[],
+  attemptId: string,
+  action: 'submit' | 'reject',
+): Promise<boolean> {
+  const pending = sharedAttempts(rows)
+  if (!pending) return false
+  if (action === 'reject' && !pending.includes(attemptId)) return false
+  const review = await client.ledgerEntry.findFirst({
+    where: { taskId: rows[0]!.taskId, kind: 'review' },
+    select: { id: true },
+  })
+  if (review) return false
+  const next = action === 'submit' ? [...pending, attemptId] : pending.filter((id) => id !== attemptId)
+  for (const row of rows) {
+    await client.budgetReservation.updateMany({
+      where: { id: row.id, status: 'reserved' },
+      data: { metadata: { ...row.metadata, pendingSubmissions: next } },
+    })
+  }
+  return next.length === 0
+}
+
+// 同一预留的所有计量项必须一致，缺失或部分写入时不能推断整单被拒。
+function sharedAttempts(rows: readonly BudgetReservationRecord[]) {
+  const pending = rows[0]?.metadata?.pendingSubmissions
+  if (!isAttemptList(pending) || rows.some(hasReceipt)) return
+  for (const row of rows) {
+    const ids = row.metadata?.pendingSubmissions
+    if (!isAttemptList(ids) || ids.length !== pending.length || ids.some((id, i) => id !== pending[i])) return
+  }
+  return pending
+}
+
+function hasReceipt(row: BudgetReservationRecord) {
+  return (
+    row.status !== 'reserved' ||
+    row.metadata?.modelInvocationId ||
+    row.metadata?.speechOrder ||
+    row.executionId !== null ||
+    row.usageId !== null
+  )
+}
+
+function isAttemptList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string')
+}

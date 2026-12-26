@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { prepareSpeechSettlement, type SpeechObservation } from './budgeted-call-speech.js'
 import { AccessError } from './access-policy.js'
@@ -67,9 +68,11 @@ export class BudgetedCallService {
   async reserve(input: BudgetedCallInput): Promise<BudgetedCallHandle> {
     const store = await this.store()
     const taskId = callTaskIdOf(input)
+    const attemptId = randomUUID()
     const scope = input.scope
     try {
       const reservations = await store.reserveCallBudget({
+        attemptId,
         scope,
         userId: input.userId,
         taskId,
@@ -78,7 +81,7 @@ export class BudgetedCallService {
         resolveModel: input.resolveModel,
         now: new Date(),
       })
-      return { taskId, scope, userId: input.userId, active: reservations.length > 0, reservations }
+      return { taskId, attemptId, scope, userId: input.userId, active: reservations.length > 0, reservations }
     } catch (error) {
       mapBudgetError(error)
     }
@@ -313,6 +316,7 @@ export class BudgetedCallService {
         handle.scope,
         `platform_rejected:${code}`,
         now,
+        handle.attemptId,
       )
       return handle.reservations.length && !released.length ? { kind: 'noop' } : { kind: 'released' }
     }

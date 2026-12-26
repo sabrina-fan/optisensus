@@ -11,7 +11,7 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import { canReserve, casAccount, listReservations } from './budget-access.js'
+import { updateCallAttempts, canReserve, casAccount, listReservations } from './budget-access.js'
 import { unconfiguredBudgetAllowed, type BudgetMode, type BudgetWorkspace } from './budget-policy.js'
 import {
   assertReservationsInScope,
@@ -68,6 +68,7 @@ async function reserveTerm(
       id: reservationId,
       accountId,
       ...base,
+      ...(input.attemptId && { metadata: { pendingSubmissions: [input.attemptId] } }),
       unit: term.unit,
       status: 'reserved',
       estimatedAmount: BigInt(term.estimateAmount),
@@ -133,6 +134,7 @@ export async function reserveBudget(
     if (existing.some((entry) => entry.userId !== input.userId)) {
       throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键作用域不一致')
     }
+    if (input.attemptId) await updateCallAttempts(client, existing, input.attemptId, 'submit')
     return existing
   }
   if (!(await hasBudgetAccounts(client, scope))) return []
@@ -311,26 +313,12 @@ export async function releaseBudgetInScope(
   taskId: string,
   scope: ReservationScope,
   reason: string,
-  options: { readonly now: Date; readonly tag?: string | undefined },
+  options: { readonly now: Date; readonly tag?: string | undefined; readonly attemptId?: string | undefined },
 ): Promise<BudgetReservationRecord[]> {
   const reservations = await requireScopedReservations(client, taskId, scope)
   if (reason.startsWith('platform_rejected:')) {
-    // 后一次请求被拒不能证明原请求未受理，未知结果也须留待对账。
-    if (
-      reservations.some(
-        (r) =>
-          r.metadata?.modelInvocationId ||
-          r.metadata?.speechOrder ||
-          r.executionId !== null ||
-          r.usageId !== null,
-      )
-    )
+    if (!options.attemptId || !(await updateCallAttempts(client, reservations, options.attemptId, 'reject')))
       return []
-    const review = await client.ledgerEntry.findFirst({
-      where: { taskId, kind: 'review' },
-      select: { id: true },
-    })
-    if (review) return []
   }
   return releaseBudget(client, reservations, reason, options.now, options.tag)
 }

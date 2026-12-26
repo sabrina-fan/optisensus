@@ -22,7 +22,6 @@ import { hasRuleAccounts, requirePayableRule } from './budget-access.js'
 import type { BudgetMode, BudgetWorkspace } from './budget-policy.js'
 import type { BudgetReservationRecord, PricingRuleRecord } from './budget-records.ts'
 import { TaskError } from './task-policy.js'
-import { uniqueViolation } from './task-store-codec.ts'
 
 type ReferenceInput = {
   readonly modelInvocationId?: string
@@ -44,6 +43,7 @@ export type TaskCallBudgetStore = {
     scope: ReservationScope,
     reason: string,
     now: Date,
+    attemptId?: string,
   ): Promise<BudgetReservationRecord[]>
   bindReservationReferences(
     taskId: string,
@@ -83,31 +83,25 @@ async function reserveCallBudget(
 ) {
   // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
   const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
-  let reservations: BudgetReservationRecord[]
-  try {
-    reservations = await client.$transaction((transaction) => reserveBudget(transaction, { ...input, model }))
-  } catch (error) {
-    if (!uniqueViolation(error)) throw error
-    const existing = await listReservationsInScope(client, input.taskId, input.scope)
-    if (existing.length === 0) throw error
-    reservations = existing
-  }
-  if (
-    reservations.some((r) => r.status === 'released' && r.releaseReason?.startsWith('platform_rejected:'))
-  ) {
-    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原预留已因拒绝而释放')
-  }
-  if (
-    reservations.some(
-      (entry) =>
-        entry.userId !== input.userId ||
-        (model !== null && entry.model !== model) ||
-        (input.expectedRuleId !== undefined && input.expectedRuleId !== entry.pricingRuleId),
-    )
-  ) {
-    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
-  }
-  return reservations
+  return lockedBudget(client, input.taskId, async (tx) => {
+    const reservations = await reserveBudget(tx, { ...input, model })
+    if (
+      reservations.some((r) => r.status === 'released' && r.releaseReason?.startsWith('platform_rejected:'))
+    ) {
+      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原预留已因拒绝而释放')
+    }
+    if (
+      reservations.some(
+        (entry) =>
+          entry.userId !== input.userId ||
+          (model !== null && entry.model !== model) ||
+          (input.expectedRuleId !== undefined && input.expectedRuleId !== entry.pricingRuleId),
+      )
+    ) {
+      throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
+    }
+    return reservations
+  })
 }
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
@@ -118,9 +112,9 @@ export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCall
       return (await hasRuleAccounts(client, scope, userId, rule)) ? 'required' : 'missing'
     },
     reserveCallBudget: (input) => reserveCallBudget(client, input),
-    releaseTaskBudgetInScope: (taskId, scope, reason, now) =>
+    releaseTaskBudgetInScope: (taskId, scope, reason, now, attemptId) =>
       lockedBudget(client, taskId, (transaction) =>
-        releaseBudgetInScope(transaction, taskId, scope, reason, { now }),
+        releaseBudgetInScope(transaction, taskId, scope, reason, { now, attemptId }),
       ),
     bindSpeechOrder: (input) =>
       input.submittedTaskId

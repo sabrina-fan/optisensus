@@ -26,6 +26,7 @@ export type BudgetedCallInput = {
 }
 
 export type BudgetedCallHandle = {
+  readonly attemptId?: string
   readonly taskId: string
   readonly scope: TaskScope
   readonly userId: string
