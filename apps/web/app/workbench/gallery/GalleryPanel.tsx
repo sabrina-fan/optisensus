@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { galleryBasePath, galleryProjectBasePath } from '../../../lib/gallery-model.ts'
-import { useGalleryState } from '../../../lib/gallery-state.ts'
+import { useGalleryCatalog, useGalleryProject } from '../../../lib/gallery-state.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { GalleryEntries } from './GalleryEntries.tsx'
 import { GalleryHistory } from './GalleryHistory.tsx'
 import { GalleryTasks } from './GalleryTasks.tsx'
 import { GalleryTemplates } from './GalleryTemplates.tsx'
 
-function GalleryNoticeBar({ state }: { state: ReturnType<typeof useGalleryState> }) {
+function GalleryNoticeBar({ state }: { state: Pick<ReturnType<typeof useGalleryCatalog>, 'notice'> }) {
   if (!state.notice) return null
   return (
     <p
@@ -54,10 +54,45 @@ function GalleryProjectSelect({
   )
 }
 
+function GalleryProject({
+  projectBase,
+  catalog,
+  canWrite,
+}: {
+  projectBase: string
+  catalog: ReturnType<typeof useGalleryCatalog>
+  canWrite: boolean
+}) {
+  const state = useGalleryProject(projectBase)
+  if (state.loading || catalog.loading) return <p role="status">正在加载项目成片与任务…</p>
+  return (
+    <>
+      <GalleryNoticeBar state={state} />
+      <GalleryHistory
+        clips={state.clips}
+        canWrite={canWrite}
+        busyKey={state.busyKey}
+        onChange={state.changeClip}
+      />
+      <GalleryTasks
+        entries={catalog.entries}
+        clips={state.clips}
+        templates={catalog.templates}
+        tasks={state.tasks}
+        selectedTask={state.selectedTask}
+        canWrite={canWrite}
+        busyKey={state.busyKey}
+        onCreate={state.createTask}
+        onOpen={state.openTask}
+      />
+    </>
+  )
+}
+
 function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId: string }) {
   const base = galleryBasePath(detail.workspace.id)
   const projectBase = galleryProjectBasePath(base, projectId)
-  const state = useGalleryState(base, projectBase)
+  const state = useGalleryCatalog(base)
   const project = detail.projects.find((entry) => entry.id === projectId)
   const canWrite = project?.canWrite ?? false
   return (
@@ -82,23 +117,7 @@ function GalleryBody({ detail, projectId }: { detail: WorkbenchDetail; projectId
             onUpdate={state.updateTemplate}
             onRetire={state.retireTemplate}
           />
-          <GalleryHistory
-            clips={state.clips}
-            canWrite={canWrite}
-            busyKey={state.busyKey}
-            onChange={state.changeClip}
-          />
-          <GalleryTasks
-            entries={state.entries}
-            clips={state.clips}
-            templates={state.templates}
-            tasks={state.tasks}
-            selectedTask={state.selectedTask}
-            canWrite={canWrite}
-            busyKey={state.busyKey}
-            onCreate={state.createTask}
-            onOpen={state.openTask}
-          />
+          <GalleryProject key={projectBase} projectBase={projectBase} catalog={state} canWrite={canWrite} />
         </div>
       </div>
     </>
@@ -135,7 +154,7 @@ export function GalleryPanel({ detail }: { detail: WorkbenchDetail }) {
       ) : (
         <>
           <GalleryProjectSelect detail={detail} projectId={projectId} onProjectChange={setProjectId} />
-          <GalleryBody detail={detail} projectId={projectId} />
+          <GalleryBody key={detail.workspace.id} detail={detail} projectId={projectId} />
         </>
       )}
     </section>

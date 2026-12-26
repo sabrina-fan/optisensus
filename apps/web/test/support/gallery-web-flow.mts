@@ -81,7 +81,7 @@ export async function expectNotice(
   tone: 'success' | 'error' | 'info',
   text: string,
 ): Promise<void> {
-  const notice = page.getByTestId('gallery-notice')
+  const notice = page.locator(`[data-testid="gallery-notice"][data-tone="${tone}"]`).filter({ hasText: text })
   await expect(notice).toHaveAttribute('data-tone', tone)
   await expect(notice).toContainText(text)
 }

@@ -42,31 +42,28 @@ function defaultSourceId(
   entries: readonly GalleryEntryView[],
   clips: readonly GalleryClipView[],
 ): string {
-  return sourceChoices(kind, entries, clips)[0]?.value ?? ''
-}
-
-function sourceExists(
-  kind: GalleryBindingKind,
-  sourceId: string,
-  entries: readonly GalleryEntryView[],
-  clips: readonly GalleryClipView[],
-): boolean {
-  return sourceChoices(kind, entries, clips).some((choice) => choice.value === sourceId)
+  if (kind === 'history-footage')
+    return clips.find((clip) => clip.status === 'ready' && clip.referenceAllowed)?.clipId ?? ''
+  if (kind === 'gallery-reference') return entries.find((entry) => entry.referenceAllowed)?.entryId ?? ''
+  if (kind === 'gallery-style') return entries.find((entry) => entry.styleBindable)?.entryId ?? ''
+  return ''
 }
 
 function reconcileItems(
-  items: readonly ItemDraft[],
+  items: ItemDraft[],
   entries: readonly GalleryEntryView[],
   clips: readonly GalleryClipView[],
 ): ItemDraft[] {
-  let changed = false
-  const next = items.map((item) => {
-    if (item.kind === 'none') return item
-    if (item.sourceId !== '' && sourceExists(item.kind, item.sourceId, entries, clips)) return item
-    changed = true
-    return { ...item, sourceId: defaultSourceId(item.kind, entries, clips) }
+  return items.map((item) => {
+    if (!item.sourceId || item.kind === 'none') return item
+    const available =
+      item.kind === 'history-footage'
+        ? clips.some(
+            (clip) => clip.clipId === item.sourceId && clip.status === 'ready' && clip.referenceAllowed,
+          )
+        : entries.some((entry) => entry.entryId === item.sourceId)
+    return available ? item : { ...item, sourceId: '' }
   })
-  return changed ? next : (items as ItemDraft[])
 }
 
 function initialItems(entries: readonly GalleryEntryView[], clips: readonly GalleryClipView[]): ItemDraft[] {

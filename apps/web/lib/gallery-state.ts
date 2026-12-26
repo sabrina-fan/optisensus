@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   changeHistoryClip,
   createGalleryTask,
@@ -25,38 +25,19 @@ import {
 
 type GalleryNotice = { tone: 'success' | 'error' | 'info'; text: string }
 
-function useGalleryStore() {
-  const sequence = useRef(0)
-  const [entries, setEntries] = useState<GalleryEntryView[]>([])
-  const [templates, setTemplates] = useState<GalleryTemplateView[]>([])
-  const [clips, setClips] = useState<GalleryClipView[]>([])
-  const [tasks, setTasks] = useState<GalleryTaskSummaryView[]>([])
-  const [selectedTask, setSelectedTask] = useState<GalleryTaskView | undefined>(undefined)
-  const [loading, setLoading] = useState(false)
-  const [busyKey, setBusyKey] = useState<string | undefined>(undefined)
-  const [notice, setNotice] = useState<GalleryNotice | undefined>(undefined)
-  return {
-    sequence,
-    entries,
-    setEntries,
-    templates,
-    setTemplates,
-    clips,
-    setClips,
-    tasks,
-    setTasks,
-    selectedTask,
-    setSelectedTask,
-    loading,
-    setLoading,
-    busyKey,
-    setBusyKey,
-    notice,
-    setNotice,
-  }
+function useGalleryAction() {
+  const [busyKey, setBusyKey] = useState<string>()
+  const [notice, setNotice] = useState<GalleryNotice>()
+  return { busyKey, setBusyKey, notice, setNotice }
 }
 
-type GalleryStore = ReturnType<typeof useGalleryStore>
+type GalleryAction = ReturnType<typeof useGalleryAction>
+type TemplateStore = GalleryAction & { setTemplates: Dispatch<SetStateAction<GalleryTemplateView[]>> }
+type ProjectStore = GalleryAction & {
+  setClips: Dispatch<SetStateAction<GalleryClipView[]>>
+  setTasks: Dispatch<SetStateAction<GalleryTaskSummaryView[]>>
+  setSelectedTask: Dispatch<SetStateAction<GalleryTaskView | undefined>>
+}
 
 function upsertTemplate(
   templates: readonly GalleryTemplateView[],
@@ -78,31 +59,7 @@ function upsertTask(
   return [next, ...tasks.filter((entry) => entry.taskId !== next.taskId)]
 }
 
-function useGalleryLoad(store: GalleryStore, base: string, projectBase: string) {
-  useEffect(() => {
-    const token = ++store.sequence.current
-    store.setSelectedTask(undefined)
-    store.setNotice(undefined)
-    store.setLoading(true)
-    void Promise.all([
-      listGalleryEntries(base),
-      listGalleryTemplates(base, true),
-      listHistoryClips(projectBase),
-      listGalleryTasks(projectBase),
-    ]).then(([entries, templates, clips, tasks]) => {
-      if (store.sequence.current !== token) return
-      store.setLoading(false)
-      if (entries.ok) store.setEntries(entries.data)
-      if (templates.ok) store.setTemplates(templates.data)
-      if (clips.ok) store.setClips(clips.data)
-      if (tasks.ok) store.setTasks(tasks.data)
-      const firstFailure = [entries, templates, clips, tasks].find((result) => !result.ok)
-      if (firstFailure && !firstFailure.ok) store.setNotice({ tone: 'error', text: firstFailure.message })
-    })
-  }, [base, projectBase])
-}
-
-function useTemplateCreate(store: GalleryStore, base: string) {
+function useTemplateCreate(store: TemplateStore, base: string) {
   return async function createTemplate(name: string, entryId: string): Promise<void> {
     if (store.busyKey !== undefined) return
     store.setBusyKey('template-create')
@@ -121,7 +78,7 @@ function useTemplateCreate(store: GalleryStore, base: string) {
   }
 }
 
-function useTemplateUpdate(store: GalleryStore, base: string) {
+function useTemplateUpdate(store: TemplateStore, base: string) {
   return async function updateTemplate(
     templateId: string,
     expectedVersion: number,
@@ -144,7 +101,7 @@ function useTemplateUpdate(store: GalleryStore, base: string) {
   }
 }
 
-function useTemplateRetire(store: GalleryStore, base: string) {
+function useTemplateRetire(store: TemplateStore, base: string) {
   return async function retireTemplate(templateId: string, expectedVersion: number): Promise<void> {
     if (store.busyKey !== undefined) return
     store.setBusyKey('template-retire')
@@ -160,7 +117,7 @@ function useTemplateRetire(store: GalleryStore, base: string) {
   }
 }
 
-function useClipAction(store: GalleryStore, projectBase: string) {
+function useClipAction(store: ProjectStore, projectBase: string) {
   return async function changeClip(clipId: string, action: 'delete' | 'restore'): Promise<void> {
     if (store.busyKey !== undefined) return
     store.setBusyKey(`clip:${clipId}:${action}`)
@@ -183,7 +140,7 @@ function useClipAction(store: GalleryStore, projectBase: string) {
   }
 }
 
-function useTaskCreate(store: GalleryStore, projectBase: string) {
+function useTaskCreate(store: ProjectStore, projectBase: string) {
   return async function createTask(payload: GalleryTaskPayload): Promise<void> {
     if (store.busyKey !== undefined) return
     store.setBusyKey('task-create')
@@ -203,7 +160,7 @@ function useTaskCreate(store: GalleryStore, projectBase: string) {
   }
 }
 
-function useTaskOpen(store: GalleryStore, projectBase: string) {
+function useTaskOpen(store: ProjectStore, projectBase: string) {
   return async function openTask(taskId: string): Promise<void> {
     if (store.busyKey !== undefined) return
     store.setBusyKey('task-open')
@@ -218,29 +175,70 @@ function useTaskOpen(store: GalleryStore, projectBase: string) {
   }
 }
 
-export function useGalleryState(base: string, projectBase: string) {
-  const store = useGalleryStore()
-  useGalleryLoad(store, base, projectBase)
-  const createTemplate = useTemplateCreate(store, base)
-  const updateTemplate = useTemplateUpdate(store, base)
-  const retireTemplate = useTemplateRetire(store, base)
-  const changeClip = useClipAction(store, projectBase)
-  const createTask = useTaskCreate(store, projectBase)
-  const openTask = useTaskOpen(store, projectBase)
+export function useGalleryCatalog(base: string) {
+  const { busyKey, notice, setNotice, setBusyKey } = useGalleryAction()
+  const [entries, setEntries] = useState<GalleryEntryView[]>([])
+  const [templates, setTemplates] = useState<GalleryTemplateView[]>([])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    let active = true
+    void Promise.all([listGalleryEntries(base), listGalleryTemplates(base, true)]).then(([catalog, list]) => {
+      if (!active) return
+      setLoading(false)
+      if (catalog.ok) setEntries(catalog.data)
+      if (list.ok) setTemplates(list.data)
+      const failure = [catalog, list].find((result) => !result.ok)
+      if (failure) setNotice({ tone: 'error', text: failure.message })
+    })
+    return () => {
+      active = false
+    }
+  }, [base, setNotice])
+  const store = { busyKey, notice, setNotice, setBusyKey, setTemplates }
   return {
-    entries: store.entries,
-    templates: store.templates,
-    clips: store.clips,
-    tasks: store.tasks,
-    selectedTask: store.selectedTask,
-    loading: store.loading,
-    busyKey: store.busyKey,
-    notice: store.notice,
-    createTemplate,
-    updateTemplate,
-    retireTemplate,
-    changeClip,
-    createTask,
-    openTask,
+    entries,
+    templates,
+    loading,
+    busyKey,
+    notice,
+    createTemplate: useTemplateCreate(store, base),
+    updateTemplate: useTemplateUpdate(store, base),
+    retireTemplate: useTemplateRetire(store, base),
+  }
+}
+
+export function useGalleryProject(projectBase: string) {
+  const { busyKey, notice, setNotice, setBusyKey } = useGalleryAction()
+  const [clips, setClips] = useState<GalleryClipView[]>([])
+  const [tasks, setTasks] = useState<GalleryTaskSummaryView[]>([])
+  const [selectedTask, setSelectedTask] = useState<GalleryTaskView>()
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    let active = true
+    void Promise.all([listHistoryClips(projectBase), listGalleryTasks(projectBase)]).then(
+      ([history, list]) => {
+        if (!active) return
+        setLoading(false)
+        if (history.ok) setClips(history.data)
+        if (list.ok) setTasks(list.data)
+        const failure = [history, list].find((result) => !result.ok)
+        if (failure) setNotice({ tone: 'error', text: failure.message })
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [projectBase, setNotice])
+  const store = { busyKey, notice, setNotice, setBusyKey, setClips, setTasks, setSelectedTask }
+  return {
+    clips,
+    tasks,
+    selectedTask,
+    loading,
+    busyKey,
+    notice,
+    changeClip: useClipAction(store, projectBase),
+    createTask: useTaskCreate(store, projectBase),
+    openTask: useTaskOpen(store, projectBase),
   }
 }
