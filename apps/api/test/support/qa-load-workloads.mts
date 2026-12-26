@@ -186,7 +186,7 @@ async function batchStatusOf(env: QaLoadEnvironment, bookId: string): Promise<Cr
 
 function casDelta(after: Record<string, number>, before: Record<string, number>): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const key of Object.keys(after)) out[key] = (after[key] ?? 0) - (before[key] ?? 0)
+  for (const key of Object.keys(after)) out[key] = (after[key] ?? NaN) - (before[key] ?? NaN)
   return out
 }
 

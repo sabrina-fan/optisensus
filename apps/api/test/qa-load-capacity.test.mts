@@ -2,9 +2,15 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { inspectBatch } from '../../../tools/dev/integration/cleanup-ops.mts'
-import { writeSafeEvidence } from '../../../tools/dev/integration/evidence.mts'
+import {
+  type CapacityChecks,
+  normalChecks,
+  faultChecks,
+  cleanupChecks,
+  recordCapacity,
+} from './support/qa-load-acceptance.mts'
 import { cleanupQaLoadEnvironment, type CleanupOutcome } from './support/qa-load-cleanup.mts'
-import { startQaLoadEnvironment, type QaLoadEnvironment } from './support/qa-load-environment.mts'
+import { startQaLoadEnvironment } from './support/qa-load-environment.mts'
 import { prepareQaLoadFixtures } from './support/qa-load-fixtures.mts'
 import { runQueueScenarios } from './support/qa-load-queues.mts'
 import { runBaselineScenario, runConcurrentScenario } from './support/qa-load-scenarios.mts'
@@ -57,15 +63,68 @@ function assertCleanExit(cleanup: Awaited<ReturnType<typeof cleanupQaLoadEnviron
   assert.equal(cleanup.workspaceRemoved, true)
 }
 
+function capacitySummary(
+  runId: string,
+  phases: Record<string, unknown>,
+  cleanup: CleanupOutcome,
+  before: unknown,
+) {
+  return {
+    testRunId: runId,
+    target: 'local-synthetic',
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      limit:
+        '隔离测试环境：临时 PostgreSQL/Redis、本地 COS 文件系统模拟器、模拟供应商与合成身份；未连接真实 COS 或真实供应商',
+      thresholds: '本机模拟目标见 acceptance.checks，故障队列不计正常排队 P95，模拟供应商并发仅记录。',
+    },
+    phases,
+    cleanup: { ...cleanupSummary(cleanup), inspectBefore: before },
+  }
+}
+
+function logCapacity(
+  runId: string,
+  evidencePath: string,
+  phases: Record<'baseline' | 'concurrent' | 'queues', { elapsedMs: number }>,
+  cleanup: CleanupOutcome,
+) {
+  console.log(
+    JSON.stringify({
+      testRunId: runId,
+      evidencePath,
+      baselineElapsedMs: Math.round(phases.baseline.elapsedMs),
+      concurrentElapsedMs: Math.round(phases.concurrent.elapsedMs),
+      queuesElapsedMs: Math.round(phases.queues.elapsedMs),
+      cleanupStatus: cleanup.cleanup?.status,
+      cleanupResidual: cleanup.residual,
+    }),
+  )
+}
+
 test('QA-LOAD 容量与性能：基线、并发、30 条批次、深度与分队列回收', { timeout: 900_000 }, async () => {
-  let env: QaLoadEnvironment | undefined
+  const env = await startQaLoadEnvironment()
   let cleanupStarted = false
+  const phases: Record<string, unknown> = {}
+  const checks: CapacityChecks = {}
+  let stage = 'fixtures'
+  const evidencePath = resolve(env.repoRoot, '.cache', 'qa-load-evidence', `${env.runId}-capacity.json`)
   try {
-    env = await startQaLoadEnvironment()
     const fixtures = await prepareQaLoadFixtures(env)
+    stage = 'baseline'
     const baseline = await runBaselineScenario(env, fixtures)
+    phases.baseline = baseline
+    checks.baseline = normalChecks('baseline', baseline)
+    stage = 'concurrent'
     const concurrent = await runConcurrentScenario(env, fixtures)
+    phases.concurrent = concurrent
+    checks.concurrent = normalChecks('concurrent', concurrent)
+    stage = 'queues'
     const queues = await runQueueScenarios(env, fixtures)
+    phases.queues = queues
+    checks.queues = faultChecks(queues)
+    stage = 'cleanup'
     await env.stopAll()
     const inspection = await inspectBatch({
       runId: env.runId,
@@ -75,43 +134,30 @@ test('QA-LOAD 容量与性能：基线、并发、30 条批次、深度与分队
     const before = (inspection.runtime as { remaining?: Record<string, unknown> }).remaining
     cleanupStarted = true
     const cleanup = await cleanupQaLoadEnvironment(env)
+    checks.cleanup = cleanupChecks(cleanup)
     const counts = cleanup.preCleanup?.counts as { queueEntries: number; observabilityRecords: number }
     assert.ok(counts.queueEntries > 0 && counts.observabilityRecords > 0)
     assert.equal(before?.executionQueueEntries, counts.queueEntries)
     assert.equal(before?.observabilityRecords, counts.observabilityRecords)
-    const summary = {
-      testRunId: env.runId,
-      target: 'local-synthetic',
-      environment: {
-        node: process.version,
-        platform: process.platform,
-        limit:
-          '隔离测试环境：临时 PostgreSQL/Redis、本地 COS 文件系统模拟器、模拟供应商与合成身份；未连接真实 COS 或真实供应商',
-        thresholds:
-          '仓库未登记量化容量/P95/内存/盘峰值/CAS 命中通过阈值，本记录仅作基线与容量测量，不自填通过标准',
-      },
-      phases: { baseline, concurrent, queues },
-      cleanup: { ...cleanupSummary(cleanup), inspectBefore: before },
-    }
-    const evidencePath = resolve(env.repoRoot, '.cache', 'qa-load-evidence', `${env.runId}-capacity.json`)
-    await writeSafeEvidence(evidencePath, summary as unknown as Record<string, unknown>, env.secrets)
-    console.log(
-      JSON.stringify({
-        testRunId: env.runId,
-        evidencePath,
-        baselineElapsedMs: Math.round(baseline.elapsedMs),
-        concurrentElapsedMs: Math.round(concurrent.elapsedMs),
-        queuesElapsedMs: Math.round(queues.elapsedMs),
-        cleanupStatus: cleanup.cleanup?.status,
-        cleanupResidual: cleanup.residual,
-      }),
-    )
+    const summary = capacitySummary(env.runId, phases, cleanup, before)
+    stage = 'evidence'
+    await recordCapacity(evidencePath, summary, checks, env.secrets)
+    logCapacity(env.runId, evidencePath, { baseline, concurrent, queues }, cleanup)
     assertCleanExit(cleanup)
   } catch (error) {
-    if (env !== undefined && !cleanupStarted) {
+    if (!cleanupStarted) {
       await cleanupQaLoadEnvironment(env).catch((cleanupError) => {
         console.error('QA-LOAD cleanup after failure failed', cleanupError)
       })
+    }
+    if (stage !== 'evidence') {
+      checks[stage] = [...(checks[stage] ?? []), { metric: 'incomplete', passed: false }]
+      await recordCapacity(
+        evidencePath,
+        { testRunId: env.runId, target: 'local-synthetic', phases },
+        checks,
+        env.secrets,
+      ).catch((failure) => console.error(failure))
     }
     throw error
   }

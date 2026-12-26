@@ -1,6 +1,23 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  casCheck,
+  cleanupChecks,
+  concurrencyCheck,
+  latencyChecks,
+  resourceChecks,
+  recordCapacity,
+} from './support/qa-load-acceptance.mts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { latencySummary, LoadMetrics, queueReservationPeak } from './support/qa-load-metrics.mts'
+import {
+  latencySummary,
+  LoadMetrics,
+  queueReservationPeak,
+  startDiskSampler,
+  startMemorySampler,
+} from './support/qa-load-metrics.mts'
 import { QUEUE_VIDEO_MS } from './support/qa-load-queue-shared.mts'
 
 test('FFmpeg 样片时长在队列报告中以毫秒记录', () => {
@@ -123,4 +140,148 @@ test('未采集标签、空样本和实际零延迟可区分，分组 P95 互不
   assert.deepEqual(latencySummary([]), { count: 0, minMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0, meanMs: 0 })
   assert.deepEqual(summary.queue, { count: 1, minMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0, meanMs: 0 })
   assert.deepEqual(summary.upload, { count: 2, minMs: 5, p50Ms: 5, p95Ms: 90, maxMs: 90, meanMs: 47.5 })
+})
+
+test('采集不到托管进程或测试目录时不能计作有效采样', async () => {
+  const disk = await startDiskSampler({ absent: '/nonexistent/qa-load-missing' }).stop()
+  const memory = await startMemorySampler({ absent: 2147483647 }).stop()
+  assert.equal(disk.samples, 0)
+  assert.equal(memory.samples, 0)
+})
+
+function normalLatency(n: number, depth: number) {
+  return {
+    'upload.total': latencySummary(Array(n).fill(1000)),
+    'preview.ensure': latencySummary(Array(n).fill(2000)),
+    'preview.ensure.playback': latencySummary(Array(n).fill(5)),
+    'depth.submit': latencySummary(Array(depth).fill(1000)),
+    'depth.submit.video': latencySummary(Array(depth).fill(5)),
+    'book.batch30': latencySummary([120000]),
+  }
+}
+
+test('正常组按各自样本数验收，含边界、超标、缺项、少测和零排队', () => {
+  const baseline = latencyChecks('baseline', normalLatency(1, 1), latencySummary([0]))
+  assert.equal(baseline.length, 7)
+  assert.ok(baseline.every((check) => check.passed))
+  const group: Record<string, ReturnType<typeof latencySummary>> = normalLatency(4, 8)
+  const waits = latencySummary([0, 0, 0, 500])
+  assert.ok(latencyChecks('concurrent', group, waits).every((check) => check.passed))
+  delete group['preview.ensure.playback']
+  group['upload.total'] = latencySummary([1, 2, 3, 1001])
+  group['depth.submit'] = latencySummary([1])
+  group['book.batch30'] = latencySummary([120001])
+  const checks = latencyChecks('concurrent', group, latencySummary([0, 0, 0, 501]))
+  assert.deepEqual(
+    checks.filter((check) => !check.passed).map((check) => check.metric),
+    ['upload.total', 'preview.ensure.playback', 'depth.submit', 'book.batch30', 'queueWait'],
+  )
+})
+
+test('每批只认当轮 CAS 增量，恰好一半通过，少一次命中或计数缺失失败', () => {
+  assert.equal(casCheck({ hits: 24, misses: 24 }).rate, 0.5)
+  assert.ok(casCheck({ hits: 24, misses: 24 }).passed)
+  for (const delta of [
+    { hits: 23, misses: 24 },
+    { hits: 0, misses: 0 },
+    { hits: 24 },
+    { misses: 24 },
+    { hits: 24, misses: -1 },
+  ]) {
+    assert.equal(casCheck(delta).passed, false)
+  }
+})
+
+test('故障队列与正常组同样检查 3 GiB RSS 和 1 GiB 目录，缺采样或多 1 KiB 均失败', () => {
+  const memory = { samples: 1, peakTotalRssKb: 3145728 }
+  const disk = { samples: 1, peakTotalKb: 1048576 }
+  const accepted = () => resourceChecks({ memory, disk }).map((check) => check.passed)
+  assert.deepEqual(accepted(), [true, true])
+  memory.peakTotalRssKb++
+  disk.samples = 0
+  assert.deepEqual(accepted(), [false, false])
+  memory.peakTotalRssKb--
+  memory.samples = 0
+  disk.samples = 1
+  disk.peakTotalKb++
+  assert.deepEqual(accepted(), [false, false])
+})
+
+test('超标与缺测先写安全 JSON，再按阶段报告所有失败', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'qa-load-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'capacity.json')
+  const residual = { queueEntries: 0, observabilityRecords: 0, queueEntriesTotal: 0, observabilityTotal: 0 }
+  const cleanup = cleanupChecks({
+    testRunId: 'synthetic',
+    cleanup: { status: 'ok' },
+    workspaceRemoved: true,
+    residual,
+  })
+  const checks = {
+    baseline: [casCheck({ hits: 12, misses: 12 })],
+    cleanup,
+    concurrent: [casCheck({ hits: 12, misses: 13 })],
+    queues: resourceChecks({
+      memory: { samples: 0, peakTotalRssKb: 0 },
+      disk: { samples: 1, peakTotalKb: 1 },
+    }),
+  }
+  await assert.rejects(recordCapacity(path, {}, checks, []), /concurrent.casHitRate.*queues.peakTotalRssKb/u)
+  const result: unknown = JSON.parse(await readFile(path, 'utf8'))
+  assert.deepEqual(result, {
+    acceptance: { passed: false, checks, failures: ['concurrent.casHitRate', 'queues.peakTotalRssKb'] },
+  })
+  assert.equal(checks.concurrent[0]?.minRate, 0.5)
+  await assert.rejects(
+    recordCapacity(path, { value: 'synthetic-marker' }, checks, ['synthetic-marker']),
+    /凭据/u,
+  )
+  assert.doesNotMatch(await readFile(path, 'utf8'), /synthetic-marker/u)
+  await assert.rejects(recordCapacity(path, {}, { cleanup }, []), /baseline.*concurrent.*queues/u)
+  const passing = {
+    ...checks,
+    concurrent: checks.baseline,
+    queues: resourceChecks({
+      memory: { samples: 1, peakTotalRssKb: 3145728 },
+      disk: { samples: 1, peakTotalKb: 1048576 },
+    }),
+  }
+  await recordCapacity(path, {}, passing, [])
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')) as unknown, {
+    acceptance: { passed: true, checks: passing, failures: [] },
+  })
+  residual.queueEntriesTotal = 1
+  const dirty = cleanupChecks({
+    testRunId: 'synthetic',
+    cleanup: { status: 'ok' },
+    workspaceRemoved: true,
+    residual,
+  })
+  await assert.rejects(
+    recordCapacity(path, {}, { ...passing, cleanup: dirty }, []),
+    /cleanup.queueEntriesTotal/u,
+  )
+})
+
+test('相同峰值按各队列实际配置判定，配置或测量缺失不能通过', () => {
+  assert.ok(concurrencyCheck('browser', 2, 2).passed)
+  assert.equal(concurrencyCheck('render', 2, 1).passed, false)
+  assert.equal(concurrencyCheck('model', 1, undefined).passed, false)
+  assert.equal(concurrencyCheck('book', undefined, 4).passed, false)
+})
+
+test('真实采样先按原值判定，略超上限或混入无效样本不可通过', () => {
+  const metrics = new LoadMetrics()
+  metrics.record('upload.total', 1000.001)
+  metrics.record('preview.ensure', Number.NaN)
+  const checks = latencyChecks(
+    'baseline',
+    { ...normalLatency(1, 1), ...metrics.summary() },
+    latencySummary([0]),
+  )
+  assert.deepEqual(
+    checks.filter((item) => !item.passed).map((item) => item.metric),
+    ['upload.total', 'preview.ensure'],
+  )
 })

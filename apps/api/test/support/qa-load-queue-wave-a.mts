@@ -10,6 +10,7 @@ import {
   executionsOfVideo,
   waitQueueState,
   waitWorkerClean,
+  transcodePolicy,
 } from './qa-load-queue-shared.mts'
 import {
   cleanupPendingEntry,
@@ -41,9 +42,7 @@ async function checkWaveAQueueFull(wave: WaveContext, video: UploadedAsset) {
 async function startWaveA(wave: WaveContext) {
   const { env, fixtures } = wave
   await env.restartPlatformApi({
-    platformPolicy: JSON.stringify({
-      providers: { 'media.transcode': { maxActive: 1, maxQueued: 1, queueTimeoutMs: 60000 } },
-    }),
+    platformPolicy: transcodePolicy(60000),
   })
   const videos = fixtures.platformQueueVideos
   const v0 = videos[0]!

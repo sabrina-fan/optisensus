@@ -12,6 +12,7 @@ import {
   waitFor,
   waitQueueState,
   waitWorkerClean,
+  transcodePolicy,
 } from './qa-load-queue-shared.mts'
 import {
   cleanupPendingEntry,
@@ -30,9 +31,7 @@ import {
 async function startWaveB(wave: WaveContext) {
   const { env, fixtures, metrics } = wave
   await env.restartPlatformApi({
-    platformPolicy: JSON.stringify({
-      providers: { 'media.transcode': { maxActive: 1, maxQueued: 1, queueTimeoutMs: 300 } },
-    }),
+    platformPolicy: transcodePolicy(300),
   })
   const videos = fixtures.platformQueueVideos
   const v3 = videos[3]!

@@ -18,6 +18,15 @@ import type {
 } from '../../../../infrastructure/database/support/qa-load-runtime-db.mts'
 import type { PreviewRequest } from './preview-http-flow.mts'
 
+export const TRANSCODE_MAX_ACTIVE = 1
+export function transcodePolicy(queueTimeoutMs: number, timeoutMs?: number) {
+  return JSON.stringify({
+    providers: {
+      'media.transcode': { maxActive: TRANSCODE_MAX_ACTIVE, maxQueued: 1, timeoutMs, queueTimeoutMs },
+    },
+  })
+}
+
 export const GIB = 1024 ** 3
 const PREVIEW_CACHE_TTL_ENV = '0'
 export const QUEUE_VIDEO_MS = QUEUE_VIDEO_SECONDS.map((seconds) => seconds * 1000)

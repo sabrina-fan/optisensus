@@ -26,7 +26,7 @@ import {
   uploadSyntheticAsset,
 } from './qa-load-workloads.mts'
 
-export type PhaseMeasurement = {
+export type PhaseMeasurement<T> = {
   name: string
   elapsedMs: number
   latency: Record<string, LatencySummary>
@@ -34,7 +34,7 @@ export type PhaseMeasurement = {
   disk: DiskPeak
   provider: ProviderProxyStats
   platform: PlatformPhaseSummary
-  details: Record<string, unknown>
+  details: T
 }
 
 type SamplerPeaks = { memory: MemoryPeak; disk: DiskPeak }
@@ -67,15 +67,15 @@ export function diskRootsOf(env: QaLoadEnvironment): Record<string, string> {
   }
 }
 
-function phaseMeasurement(input: {
+function phaseMeasurement<T>(input: {
   name: string
   startedAt: number
   metrics: LoadMetrics
   peaks: SamplerPeaks
   provider: ProviderProxyStats
   platform: PlatformPhaseSummary
-  details: Record<string, unknown>
-}): PhaseMeasurement {
+  details: T
+}): PhaseMeasurement<T> {
   return {
     name: input.name,
     elapsedMs: performance.now() - input.startedAt,
@@ -184,7 +184,7 @@ async function baselineCacheState(env: QaLoadEnvironment) {
   return { workerCas, previewCache }
 }
 
-function batchDetails(batch: Awaited<ReturnType<typeof runThirtyBatch>>): Record<string, unknown> {
+function batchDetails(batch: Awaited<ReturnType<typeof runThirtyBatch>>) {
   return {
     elapsedMs: batch.elapsedMs,
     summary: batch.batch.summary,
@@ -199,7 +199,7 @@ function baselineDetails(
   batchState: Awaited<ReturnType<typeof baselineBatch>>,
   cacheState: Awaited<ReturnType<typeof baselineCacheState>>,
   depth: Awaited<ReturnType<typeof runDepthCapture>>,
-): Record<string, unknown> {
+) {
   return {
     upload: { latencyMs: media.upload.latencyMs, byteSize: media.upload.byteSize, parts: media.upload.parts },
     preview: {
@@ -216,14 +216,7 @@ function baselineDetails(
   }
 }
 
-async function baselineWorkloads(
-  env: QaLoadEnvironment,
-  fixtures: QaLoadFixtures,
-  metrics: LoadMetrics,
-): Promise<{
-  details: Record<string, unknown>
-  platform: PlatformPhaseSummary
-}> {
+async function baselineWorkloads(env: QaLoadEnvironment, fixtures: QaLoadFixtures, metrics: LoadMetrics) {
   const platformBefore = await capturePlatformSnapshot(env)
   const media = await baselineMedia(env, fixtures, metrics)
   const batchState = await baselineBatch(env, fixtures, metrics)
@@ -244,10 +237,7 @@ async function baselineWorkloads(
   }
 }
 
-export async function runBaselineScenario(
-  env: QaLoadEnvironment,
-  fixtures: QaLoadFixtures,
-): Promise<PhaseMeasurement> {
+export async function runBaselineScenario(env: QaLoadEnvironment, fixtures: QaLoadFixtures) {
   env.provider.resetStats()
   const metrics = new LoadMetrics()
   const startedAt = performance.now()
@@ -336,7 +326,7 @@ function concurrentDetails(
   results: ConcurrentResults,
   pollStats: { rounds: number; errors: number },
   cacheState: Awaited<ReturnType<typeof verifyConcurrentCache>>,
-): Record<string, unknown> {
+) {
   return {
     uploads: results.uploads.map((item) => ({
       latencyMs: item.latencyMs,
@@ -357,14 +347,7 @@ function concurrentDetails(
   }
 }
 
-async function concurrentWorkloads(
-  env: QaLoadEnvironment,
-  fixtures: QaLoadFixtures,
-  metrics: LoadMetrics,
-): Promise<{
-  details: Record<string, unknown>
-  platform: PlatformPhaseSummary
-}> {
+async function concurrentWorkloads(env: QaLoadEnvironment, fixtures: QaLoadFixtures, metrics: LoadMetrics) {
   const platformBefore = await capturePlatformSnapshot(env)
   const poller = startStatusPoller(env, fixtures, metrics)
   const run = await withPoller(poller, () => launchConcurrent(env, fixtures, metrics))
@@ -376,10 +359,7 @@ async function concurrentWorkloads(
   }
 }
 
-export async function runConcurrentScenario(
-  env: QaLoadEnvironment,
-  fixtures: QaLoadFixtures,
-): Promise<PhaseMeasurement> {
+export async function runConcurrentScenario(env: QaLoadEnvironment, fixtures: QaLoadFixtures) {
   env.provider.resetStats()
   const metrics = new LoadMetrics()
   const startedAt = performance.now()

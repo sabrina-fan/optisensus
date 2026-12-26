@@ -49,15 +49,16 @@ function nearestRank(sorted: readonly number[], ratio: number): number {
   return sorted[index] ?? 0
 }
 
-export function latencySummary(samples: readonly number[]): LatencySummary {
+export function latencySummary(samples: readonly number[], exactP95 = false): LatencySummary {
   if (samples.length === 0) return { count: 0, minMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0, meanMs: 0 }
   const sorted = [...samples].sort((left, right) => left - right)
+  const p95 = nearestRank(sorted, 0.95)
   const total = sorted.reduce((sum, value) => sum + value, 0)
   return {
     count: sorted.length,
     minMs: round(sorted[0] ?? 0),
     p50Ms: round(nearestRank(sorted, 0.5)),
-    p95Ms: round(nearestRank(sorted, 0.95)),
+    p95Ms: exactP95 ? p95 : round(p95),
     maxMs: round(sorted.at(-1) ?? 0),
     meanMs: round(total / sorted.length),
   }
@@ -89,16 +90,13 @@ export class LoadMetrics {
   summary(): Record<string, LatencySummary> {
     const out: Record<string, LatencySummary> = {}
     for (const [label, values] of [...this.samples.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      out[label] = latencySummary(values)
+      out[label] = latencySummary(
+        values.filter((ms) => Number.isFinite(ms) && ms >= 0),
+        true,
+      )
     }
     return out
   }
-}
-
-type MemoryState = {
-  samples: number
-  peakSelfRssKb: number
-  perProcess: Record<string, { peakRssKb: number; endRssKb: number }>
 }
 
 type MemorySamplePayload = {
@@ -126,27 +124,17 @@ async function readRssKb(pids: readonly number[]): Promise<Map<number, number>> 
   }
 }
 
-function memoryPeakOf(state: MemoryState): MemoryPeak {
-  const perProcess: MemoryPeak['perProcess'] = {}
-  let peakServices = 0
-  for (const [name, entry] of Object.entries(state.perProcess)) {
-    perProcess[name] = { ...entry }
-    peakServices += entry.peakRssKb
-  }
-  return {
-    samples: state.samples,
-    peakTotalRssKb: state.peakSelfRssKb + peakServices,
-    peakSelfRssKb: state.peakSelfRssKb,
-    peakServicesRssKb: peakServices,
-    perProcess,
-  }
-}
-
 export function startMemorySampler(
   pids: Record<string, number> | (() => Record<string, number>),
   intervalMs = 120,
 ): MemorySamplePayload {
-  const state: MemoryState = { samples: 0, peakSelfRssKb: 0, perProcess: {} }
+  const state: MemoryPeak = {
+    samples: 0,
+    peakTotalRssKb: 0,
+    peakServicesRssKb: 0,
+    peakSelfRssKb: 0,
+    perProcess: {},
+  }
   const current = typeof pids === 'function' ? pids : () => pids
   for (const name of Object.keys(current())) state.perProcess[name] = { peakRssKb: 0, endRssKb: 0 }
   let running = true
@@ -154,6 +142,10 @@ export function startMemorySampler(
     const selfKb = Math.round(process.memoryUsage().rss / 1024)
     const snapshot = current()
     const measured = await readRssKb(Object.values(snapshot))
+    if (!measured.size || Object.values(snapshot).some((pid) => !measured.has(pid))) return
+    const services = [...measured.values()].reduce((sum, rss) => sum + rss, 0)
+    state.peakTotalRssKb = Math.max(state.peakTotalRssKb, selfKb + services)
+    state.peakServicesRssKb = Math.max(state.peakServicesRssKb, services)
     state.samples += 1
     if (selfKb > state.peakSelfRssKb) state.peakSelfRssKb = selfKb
     for (const [name, pid] of Object.entries(snapshot)) {
@@ -175,7 +167,7 @@ export function startMemorySampler(
         await pending.catch(() => undefined)
         await sample().catch(() => undefined)
       }
-      return memoryPeakOf(state)
+      return state
     },
   }
 }
@@ -213,6 +205,7 @@ export function startDiskSampler(roots: Record<string, string>, intervalMs = 250
       timeout: 5000,
       maxBuffer: 1024 * 1024,
     }).catch(() => ({ stdout: '' }))
+    if (!stdout.trim()) return
     lastByRoot = parseDu(stdout, roots)
     samples += 1
     let total = 0

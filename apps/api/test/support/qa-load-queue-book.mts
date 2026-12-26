@@ -192,7 +192,7 @@ export async function runBookQuotaScenario(
   qctx: FlowContext,
   fixtures: QaLoadFixtures,
   metrics: LoadMetrics,
-): Promise<Record<string, unknown>> {
+) {
   const book: BookFixture = fixtures.books.queue
   const rejected = await assertOverQuotaRejected(env, qctx, book, metrics)
   const admission = await startQuotaAdmission(env, qctx, book, metrics)

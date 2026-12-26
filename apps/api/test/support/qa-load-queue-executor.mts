@@ -1,3 +1,4 @@
+import { queueReservationPeak } from './qa-load-metrics.mts'
 import assert from 'node:assert/strict'
 import { createApiClient, type ApiResponse } from './identity-http-client.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
@@ -246,10 +247,7 @@ function countsOf(jobs: ExecutorJobView[]): Record<string, number> {
   }, {})
 }
 
-export async function runExecutorScenario(
-  env: QaLoadEnvironment,
-  metrics: LoadMetrics,
-): Promise<Record<string, unknown>> {
+export async function runExecutorScenario(env: QaLoadEnvironment, metrics: LoadMetrics) {
   const jobs = await createRenderJobs(env, metrics)
   const limitedB = await startRenderJobs(jobs)
   await completeRenderJobs(jobs)
@@ -262,6 +260,22 @@ export async function runExecutorScenario(
   const browserQueue = queueOf(listed, 'browser')
   const modelQueue = queueOf(listed, 'model')
   return {
+    concurrency: [renderQueue, browserQueue, modelQueue].map(({ queue, capacity, jobs }) => {
+      const intervals = jobs.map((job) => ({
+        ...job.resources,
+        status: job.status,
+        startedAt: job.startedAt,
+        releasedAt: job.terminalAt,
+        heavy: job.heavy,
+      }))
+      return {
+        queue,
+        maxActive: capacity.maxActive,
+        heavyMaxActive: capacity.heavyMaxActive,
+        peak: queueReservationPeak(intervals).peakConcurrentActive,
+        heavyPeak: queueReservationPeak(intervals.filter((job) => job.heavy)).peakConcurrentActive,
+      }
+    }),
     renderCapacity: renderQueue.capacity,
     browserCapacity: browserQueue.capacity,
     modelCapacity: modelQueue.capacity,

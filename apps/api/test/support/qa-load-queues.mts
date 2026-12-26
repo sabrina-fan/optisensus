@@ -26,7 +26,7 @@ import { runExecutorScenario } from './qa-load-queue-executor.mts'
 import { runPlatformQueueWaves } from './qa-load-queue-platform.mts'
 import { runPreviewLeaseScenario } from './qa-load-queue-preview.mts'
 import { activeReservationOf, ctxWithBase, EXTRA_ENV } from './qa-load-queue-shared.mts'
-import { diskRootsOf, type PhaseMeasurement } from './qa-load-scenarios.mts'
+import { diskRootsOf } from './qa-load-scenarios.mts'
 
 async function collectQueueDetails(
   env: QaLoadEnvironment,
@@ -34,7 +34,7 @@ async function collectQueueDetails(
   qctx: FlowContext,
   metrics: LoadMetrics,
   previewCacheBaseline: number,
-): Promise<Record<string, unknown>> {
+) {
   const executor = await runExecutorScenario(env, metrics)
   const previewLease = await runPreviewLeaseScenario(env, fixtures, metrics, previewCacheBaseline)
   const bookQuota = await runBookQuotaScenario(env, qctx, fixtures, metrics)
@@ -74,10 +74,7 @@ async function collectQueueDetails(
   }
 }
 
-export async function runQueueScenarios(
-  env: QaLoadEnvironment,
-  fixtures: QaLoadFixtures,
-): Promise<PhaseMeasurement> {
+export async function runQueueScenarios(env: QaLoadEnvironment, fixtures: QaLoadFixtures) {
   const extra = await env.startExtraBusinessApi(EXTRA_ENV, 'businessQueueExtra')
   const qctx = ctxWithBase(env, extra.base)
   env.provider.resetStats()
