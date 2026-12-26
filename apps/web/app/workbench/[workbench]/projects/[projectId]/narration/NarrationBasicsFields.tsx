@@ -60,7 +60,9 @@ function BasicsTopFields({ form, disabled, kindLocked, onFieldChange }: BasicsFi
             data-testid="narration-task-budget"
             type="number"
             step="1"
-            min="0"
+            min="1"
+            max={Number.MAX_SAFE_INTEGER}
+            required
             value={form.budget}
             disabled={disabled}
             onChange={(event) => onFieldChange('budget', event.target.value)}

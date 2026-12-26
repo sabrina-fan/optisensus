@@ -80,6 +80,37 @@ test('口播任务创建拒绝非法场景、模型键与参数，身份字段�
   assertParseFailure(parseCreateTaskBody(taskBody({ workspaceId: 'ws-forged' })), { tampered: true })
 })
 
+for (const action of ['创建', '编辑']) {
+  test(`口播任务${action}只接受正安全整数微元，语速仍可为小数`, () => {
+    const parse = (budget: unknown) => {
+      const fields = { name: '口播', script: '早上好。', speed: 4.2, budget }
+      return action === '创建'
+        ? parseCreateTaskBody({ ...fields, kind: 'narration' })
+        : parseUpdateTaskBody({ ...fields, expectedVersion: 3 })
+    }
+    for (const amount of [1, Number.MAX_SAFE_INTEGER]) {
+      const parsed = parse(amount)
+      assert.ok(parsed.ok)
+      assert.equal(parsed.value.budget, amount)
+      assert.equal(parsed.value.speed, 4.2)
+    }
+    for (const amount of [
+      0,
+      -1,
+      0.5,
+      1.5,
+      Number.MAX_SAFE_INTEGER + 1,
+      Infinity,
+      NaN,
+      '1',
+      null,
+      undefined,
+    ]) {
+      assert.equal(parse(amount).ok, false, String(amount))
+    }
+  })
+}
+
 test('口播任务更新与生成请求校验版本和可选的模型选择', () => {
   const update = {
     name: '更新任务',

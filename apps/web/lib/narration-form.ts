@@ -147,17 +147,16 @@ function parseTaskName(raw: string): NarrationFormResult<string> {
   return { ok: true, value: name }
 }
 
-function parseNumericField(
-  raw: string,
-  emptyMessage: string,
-  invalidMessage: string,
-  positive: boolean,
-): NarrationFormResult<number> {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return { ok: false, message: emptyMessage }
-  const value = Number(trimmed)
-  if (!Number.isFinite(value) || (positive ? value <= 0 : value < 0)) {
-    return { ok: false, message: invalidMessage }
+function parseBudget(raw: string): NarrationFormResult<number> {
+  const text = raw.trim()
+  if (!text) return { ok: false, message: '请填写预算' }
+  const value = Number(text)
+  // 转成 Number 后，小数尾数可能因精度限制消失。
+  if (value < 1 || !/^\d+(?:\.0+)?$/u.test(text)) {
+    return { ok: false, message: '请输入大于 0 的整数，单位为微元' }
+  }
+  if (!Number.isSafeInteger(value)) {
+    return { ok: false, message: `预算不能超过 ${Number.MAX_SAFE_INTEGER} 微元` }
   }
   return { ok: true, value }
 }
@@ -167,9 +166,10 @@ function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
   if (!name.ok) return name
   if (form.script.length > 200_000) return { ok: false, message: '口播文案不能超过 200000 个字符' }
   if (form.scene.length > 20_000) return { ok: false, message: '场景描述不能超过 20000 个字符' }
-  const speed = parseNumericField(form.speed, '请填写语速', '语速必须为大于 0 的数字', true)
-  if (!speed.ok) return speed
-  const budget = parseNumericField(form.budget, '请填写预算', '预算必须为不小于 0 的数字', false)
+  if (!form.speed.trim()) return { ok: false, message: '请填写语速' }
+  const speed = Number(form.speed)
+  if (!Number.isFinite(speed) || speed <= 0) return { ok: false, message: '语速必须为大于 0 的数字' }
+  const budget = parseBudget(form.budget)
   if (!budget.ok) return budget
   return {
     ok: true,
@@ -177,7 +177,7 @@ function parseBasics(form: NarrationForm): NarrationFormResult<Basics> {
       name: name.value,
       script: form.script,
       scene: form.scene,
-      speed: speed.value,
+      speed,
       budget: budget.value,
     },
   }

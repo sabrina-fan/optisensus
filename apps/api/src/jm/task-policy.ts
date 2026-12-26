@@ -33,8 +33,8 @@ function validTaskName(raw: unknown): raw is string {
   )
 }
 
-function validNumber(raw: unknown, minimum: number): raw is number {
-  return typeof raw === 'number' && Number.isFinite(raw) && raw >= minimum
+function validSpeed(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0
 }
 
 function validScript(raw: unknown): raw is string {
@@ -49,7 +49,7 @@ function validSpent(raw: unknown): raw is number {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0
 }
 
-function validExpectedVersion(raw: unknown): raw is number {
+function validPositiveInteger(raw: unknown): raw is number {
   return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 1
 }
 
@@ -107,8 +107,8 @@ function validTaskBodyBasics(record: Record<string, unknown>): boolean {
     isJmPurpose(record.kind) &&
     validScript(record.script) &&
     (record.scene === undefined || validScene(record.scene)) &&
-    validNumber(record.speed, Number.MIN_VALUE) &&
-    validNumber(record.budget, 0) &&
+    validSpeed(record.speed) &&
+    validPositiveInteger(record.budget) &&
     (record.spent === undefined || validSpent(record.spent))
   )
 }
@@ -284,9 +284,9 @@ function validUpdateTaskBasics(record: Record<string, unknown>): boolean {
     validTaskName(record.name) &&
     validScript(record.script) &&
     (record.scene === undefined || validScene(record.scene)) &&
-    validNumber(record.speed, Number.MIN_VALUE) &&
-    validNumber(record.budget, 0) &&
-    validExpectedVersion(record.expectedVersion)
+    validSpeed(record.speed) &&
+    validPositiveInteger(record.budget) &&
+    validPositiveInteger(record.expectedVersion)
   )
 }
 
@@ -360,7 +360,7 @@ export function parseGenerateTaskBody(body: unknown): JmParsed<GenerateTaskInput
   if (!record) return failure()
   const shape = checkAllowed(record, ['expectedVersion'])
   if (!shape.ok) return failure(shape.tampered)
-  if (!validExpectedVersion(record.expectedVersion)) return failure()
+  if (!validPositiveInteger(record.expectedVersion)) return failure()
   return { ok: true, value: { expectedVersion: record.expectedVersion } }
 }
 
