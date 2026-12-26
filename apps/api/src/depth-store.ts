@@ -12,7 +12,7 @@ import {
   toJobRecord,
   type Row,
 } from './depth-store-records.js'
-import { depthOutboxOperations, markOutboxDoneInTx } from './depth-store-outbox.js'
+import { DepthLeaseLost, depthOutboxOperations, markOutboxDoneInTx } from './depth-store-outbox.js'
 import type {
   DepthArtifactRecord,
   DepthCanvasRecord,
@@ -219,7 +219,7 @@ async function completeJobTx(
   if (job.count === 0) return { committed: false }
   const canvas = await dropCanvasWriteback(tx, input)
   await tx.depthArtifact.create({ data: artifactData(input.artifact) })
-  await markOutboxDoneInTx(tx, input.outboxId, input.outboxLeaseOwner, input.now)
+  await markOutboxDoneInTx(tx, input.outboxId, input.outboxLeaseOwner)
   return canvas === undefined ? { committed: true } : { committed: true, canvas }
 }
 
@@ -250,6 +250,9 @@ async function completeJobRecord(
           }),
     }
   } catch (error) {
+    if (error instanceof DepthLeaseLost) {
+      return { outcome: 'lease_lost', job: await findJobRecord(ctx, input.scope, input.jobId) }
+    }
     if (!(error instanceof CanvasConflict)) throw error
     return { outcome: 'canvas_conflict', job: await findJobRecord(ctx, input.scope, input.jobId) }
   }

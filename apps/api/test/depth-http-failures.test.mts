@@ -1,3 +1,12 @@
+import type * as DepthModule from '../src/depth-store.ts'
+import { expireDepthOutboxForTest } from '../../../infrastructure/database/support/depth-artifact-probe.mts'
+import {
+  newOutboxSince,
+  outboxRows,
+  withTimeout,
+  artifactsOf,
+  jobRow,
+} from './support/depth-artifact-asserts.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -327,3 +336,63 @@ test('async completion rejects stale changed or deleted canvas without writeback
   assert.equal(reopened.status, 404, reopened.text)
   assert.equal((reopened.body as { code?: string }).code, 'CANVAS_PROJECT_NOT_FOUND')
 })
+
+for (const reclaimed of [false, true]) {
+  test(`IC-016 持有晚于结算租约过期，${reclaimed ? '已补偿后迟到且释放失败仍可重试' : '未重领也不能提交'}`, async () => {
+    const mod = (await import(new URL('../dist/depth-store.js', import.meta.url).href)) as typeof DepthModule
+    const store = await mod.connectDepthStore(fx.harness.space.runtimeEnv.OPTISENSUS_CANVAS_DATABASE_URL!)
+    const canvas = await fx.createCanvas('结算租约过期')
+    const pending = jobOf(
+      await fx.submit(fx.projectA.id, fx.canvasJob(canvas, { profileKey: 'depth-async', frameCount: 3 })),
+      202,
+    )
+    const beforeIds = new Set((await outboxRows(fx)).map((row) => row.id))
+    const gate = fx.platform.pauseNextHold()
+    const settling = fx.reconcile(fx.projectA.id, pending.id)
+    try {
+      await withTimeout(gate.started, '等待平台持有')
+      const [original] = await newOutboxSince(fx, beforeIds)
+      assert.ok(original?.leaseOwner)
+      await expireDepthOutboxForTest(fx.canvasDb, original.id, original.leaseOwner)
+      if (reclaimed) {
+        const worker = await store.claimOutboxLease(
+          original.id,
+          'worker',
+          new Date(),
+          new Date(Date.now() + 60000),
+        )
+        assert.ok(worker?.leaseOwner)
+        assert.equal(fx.platform.isHeld(original.platformVersionId, original.holderId), false)
+        assert.equal(await store.markOutboxDone(original.id, new Date(), worker.leaseOwner), true)
+        fx.platform.failNext('release', { status: 503 })
+      }
+      const submits = () => fx.harness.simulator.operations.filter((op) => op.kind === 'submit').length
+      const submitted = submits()
+      gate.release()
+      const stale = jobOf(await withTimeout(settling, '等待结算回滚'), 200)
+      assert.equal(stale.id, pending.id)
+      assert.equal(stale.status, 'pending')
+      assert.equal(stale.videoAvailable, false)
+      assert.equal((await jobRow(fx, pending.id)).status, 'pending')
+      assert.equal((await artifactsOf(fx, pending.id)).length, 0)
+      await assertCanvasUntouched(canvas.id)
+      assert.equal(fx.platform.isHeld(original.platformVersionId, original.holderId), reclaimed)
+      if (reclaimed) {
+        const rows = await store.claimableOutbox(new Date(), 100)
+        const retry = rows.find((row) => row.holderId === original.holderId)
+        assert.ok(retry)
+        assert.equal(retry.platformVersionId, original.platformVersionId)
+        assert.equal(retry.attempts, 1)
+      }
+      const resumed = jobOf(await fx.reconcile(fx.projectA.id, pending.id), 200)
+      assert.equal(resumed.status, 'succeeded')
+      assert.equal(resumed.id, pending.id)
+      assert.equal(submits(), submitted)
+      assert.equal((await artifactsOf(fx, pending.id)).length, 1)
+      assert.equal((await fx.openCanvas(canvas.id)).version, 2)
+    } finally {
+      gate.release()
+      await store.disconnect()
+    }
+  })
+}

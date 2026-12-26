@@ -95,3 +95,15 @@ export async function setDepthArtifactPlatformVersionForTest(
 ): Promise<void> {
   await client.depthArtifact.updateMany({ where: { id }, data: { platformVersionId } })
 }
+
+export async function expireDepthOutboxForTest(
+  client: ConnectedBusinessClient,
+  id: string,
+  leaseOwner: string,
+) {
+  const result = await client.depthHoldOutbox.updateMany({
+    where: { id, leaseOwner, status: 'pending' },
+    data: { leaseExpiresAt: new Date(0) },
+  })
+  if (result.count !== 1) throw new Error('未找到测试中的深度持有租约')
+}

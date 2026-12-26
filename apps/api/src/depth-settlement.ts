@@ -8,7 +8,6 @@ import type { DepthDeps } from './depth-service-types.js'
 import type {
   DepthArtifactRecord,
   DepthCompleteOutcome,
-  DepthHoldOutboxRecord,
   DepthInvocationRecord,
   DepthJobError,
   DepthJobRecord,
@@ -200,26 +199,42 @@ type HeldObject = {
   readonly caller: { readonly ownerNamespace: string; readonly actorId: string }
 }
 
-async function compensateHold(store: DepthStore, held: HeldObject, now: Date): Promise<void> {
+async function reserveCompensation(store: DepthStore, held: HeldObject) {
+  const { artifact, outboxId, leaseOwner } = held
+  const now = new Date()
+  const until = new Date(now.getTime() + OUTBOX_LEASE_MS)
+  if (await store.renewOutboxLease(outboxId, leaseOwner, now, until)) return { outboxId, leaseOwner }
+  const reclaimed = await store.claimOutboxLease(outboxId, 'compensate', now, until)
+  if (reclaimed?.leaseOwner) return { outboxId, leaseOwner: reclaimed.leaseOwner }
+
+  // 事务提交后回读也可能失败，已提交的产物不能释放。
+  const committed = await store.findArtifact({ ...artifact, workbench: 'ic' }, artifact.jobId)
+  if (committed?.holderId === artifact.holderId) return null
+
+  // 原记录可能已被 Worker 用于补偿尚未生效的持有。迟到的持有需要独立的可重试记录。
+  return reserveHold(store, artifact)
+}
+
+async function compensateHold(store: DepthStore, held: HeldObject): Promise<void> {
+  const lease = await reserveCompensation(store, held)
+  if (!lease) return
   try {
     await held.platform.releaseHold(held.caller, held.artifact.platformVersionId, held.artifact.holderId)
-    await store.markOutboxDone(held.outboxId, now)
+    await store.markOutboxDone(lease.outboxId, new Date(), lease.leaseOwner)
   } catch {
-    await store.markOutboxAttempt(held.outboxId, now).catch(() => undefined)
+    await store.markOutboxAttempt(lease.outboxId, new Date(), lease.leaseOwner).catch(() => undefined)
   }
 }
 
-function pendingOutbox(
-  input: SettleInput,
-  artifact: DepthArtifactRecord,
-  outboxId: string,
-  leaseOwner: string,
-): DepthHoldOutboxRecord {
-  const timestamp = input.now.toISOString()
-  return {
+async function reserveHold(store: DepthStore, artifact: DepthArtifactRecord) {
+  const outboxId = `depth_outbox_${randomUUID()}`
+  const leaseOwner = `settle:${randomUUID()}`
+  const now = new Date()
+  const timestamp = now.toISOString()
+  await store.createOutbox({
     id: outboxId,
-    workspaceId: input.job.workspaceId,
-    ownerNamespace: input.job.ownerNamespace,
+    workspaceId: artifact.workspaceId,
+    ownerNamespace: artifact.ownerNamespace,
     workbench: 'ic',
     platformVersionId: artifact.platformVersionId,
     holderId: artifact.holderId,
@@ -227,11 +242,12 @@ function pendingOutbox(
     status: 'pending',
     attempts: 0,
     leaseOwner,
-    leaseExpiresAt: new Date(input.now.getTime() + OUTBOX_LEASE_MS).toISOString(),
+    leaseExpiresAt: new Date(now.getTime() + OUTBOX_LEASE_MS).toISOString(),
     createdAt: timestamp,
     updatedAt: timestamp,
     completedAt: null,
-  }
+  })
+  return { outboxId, leaseOwner }
 }
 
 async function uploadAndHold(
@@ -261,14 +277,11 @@ async function uploadAndHold(
     ...artifactOf(input.job, built.video, input.now, uploaded.platformVersionId, holderId),
     id: artifactId,
   }
-  const outboxId = `depth_outbox_${randomUUID()}`
-  const leaseOwner = `settle:${outboxId}`
-  await store.createOutbox(pendingOutbox(input, artifact, outboxId, leaseOwner))
-  const held: HeldObject = { artifact, outboxId, leaseOwner, platform, caller }
+  const held: HeldObject = { artifact, ...(await reserveHold(store, artifact)), platform, caller }
   try {
     await platform.acquireHold(caller, artifact.platformVersionId, artifact.holderId)
   } catch (error) {
-    await compensateHold(store, held, input.now)
+    await compensateHold(store, held)
     throw error
   }
   return held
@@ -301,7 +314,7 @@ async function commitHeld(
       ...(target.canvas === undefined ? {} : { canvas: target.canvas }),
     })
   } catch (error) {
-    await compensateHold(store, held, input.now)
+    await compensateHold(store, held)
     throw error
   }
 }
@@ -314,8 +327,9 @@ async function finishSettlement(
 ): Promise<DepthJobRecord> {
   if (outcome.outcome === 'succeeded') return outcome.job
   const store = await deps.depthDb.store()
-  await compensateHold(store, held, input.now)
-  if (outcome.outcome === 'not_pending') {
+  await compensateHold(store, held)
+  // 过期的结算已经回滚。继续核对原任务，不能把暂时失去租约当作画布冲突。
+  if (outcome.outcome === 'not_pending' || outcome.outcome === 'lease_lost') {
     return outcome.job ?? (await store.findJob(input.scope, input.job.id)) ?? input.job
   }
   return failSettlement(deps, input, staleError())

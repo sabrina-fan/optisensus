@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import { toOutboxRecord, type Row } from './depth-store-records.js'
 import type { DepthHoldOutboxRecord } from './depth-store-types.js'
@@ -49,96 +50,89 @@ async function claimOutboxLeaseOp(
   now: Date,
   expiresAt: Date,
 ): Promise<DepthHoldOutboxRecord | null> {
+  const leaseOwner = `worker:${owner}:${randomUUID()}`
+  const current = new Date()
+  if (expiresAt <= current) return null
   const changed = await client.depthHoldOutbox.updateMany({
-    where: { id, workbench: 'ic', status: 'pending', ...leaseFree(now) },
-    data: { leaseOwner: owner, leaseExpiresAt: expiresAt, updatedAt: now },
+    where: { id, workbench: 'ic', status: 'pending', ...leaseFree(now < current ? now : current) },
+    data: { leaseOwner, leaseExpiresAt: expiresAt, updatedAt: current },
   })
   if (changed.count !== 1) return null
-  const row = (await client.depthHoldOutbox.findUnique({ where: { id } })) as Row | null
-  return row === null ? null : toOutboxRecord(row)
+  const row = await client.depthHoldOutbox.findFirst({
+    where: { id, workbench: 'ic', status: 'pending', leaseOwner, leaseExpiresAt: { gt: new Date() } },
+  })
+  return row === null || expiresAt.getTime() <= Date.now() ? null : toOutboxRecord(row)
 }
 
-async function renewOutboxLeaseOp(
-  client: ConnectedBusinessClient,
-  id: string,
-  owner: string,
-  now: Date,
-  expiresAt: Date,
-): Promise<boolean> {
-  const changed = await client.depthHoldOutbox.updateMany({
-    where: { id, workbench: 'ic', status: 'pending', leaseOwner: owner },
-    data: { leaseExpiresAt: expiresAt, updatedAt: now },
-  })
-  return changed.count === 1
+const cleared = { leaseOwner: null, leaseExpiresAt: null }
+
+type LeaseAction = 'release' | 'done' | 'attempt' | { readonly renewUntil: Date }
+
+function leaseData(action: LeaseAction, now: Date) {
+  if (typeof action === 'object') return { leaseExpiresAt: action.renewUntil }
+  if (action === 'done') return { ...cleared, status: 'done', completedAt: now }
+  if (action === 'attempt') return { ...cleared, attempts: { increment: 1 } }
+  return cleared
 }
 
-async function releaseOutboxLeaseOp(
-  client: ConnectedBusinessClient,
-  id: string,
-  owner: string,
-  now: Date,
-): Promise<void> {
-  await client.depthHoldOutbox.updateMany({
-    where: { id, leaseOwner: owner },
-    data: { leaseOwner: null, leaseExpiresAt: null, updatedAt: now },
-  })
+export class DepthLeaseLost extends Error {}
+
+function assertLeaseAtWrite(expiry: Date, action: LeaseAction) {
+  // 条件写可能等待行锁。写入时原租约已经过期则回滚整个事务，包括产物和画布。
+  const writtenAt = Date.now()
+  if (
+    expiry.getTime() <= writtenAt ||
+    (typeof action === 'object' && action.renewUntil.getTime() <= writtenAt)
+  ) {
+    throw new DepthLeaseLost('深度持有补偿租约已过期')
+  }
 }
 
-async function markOutboxDoneOp(client: ConnectedBusinessClient, id: string, now: Date): Promise<void> {
-  await client.depthHoldOutbox.updateMany({
-    where: { id, status: 'pending' },
-    data: {
-      status: 'done',
-      completedAt: now,
-      updatedAt: now,
-      leaseOwner: null,
-      leaseExpiresAt: null,
-    },
+async function writeLease(tx: BusinessModels, id: string, leaseOwner: string, action: LeaseAction) {
+  if (!leaseOwner) return false
+  const where = { id, workbench: 'ic', status: 'pending', leaseOwner }
+  const row = await tx.depthHoldOutbox.findFirst({ where, select: { leaseExpiresAt: true } })
+  const expiry = row?.leaseExpiresAt
+  const now = new Date()
+  if (!(expiry instanceof Date) || expiry <= now) return false
+  if (typeof action === 'object') {
+    if (action.renewUntil <= now) return false
+    if (action.renewUntil <= expiry) return true
+  }
+  // 同一凭证的并发心跳可以延长租期，不能让较早的续租覆盖较新的期限。
+  const leaseExpiresAt = typeof action === 'object' ? { equals: expiry } : { gte: expiry }
+  const changed = await tx.depthHoldOutbox.updateMany({
+    where: { ...where, leaseExpiresAt: { ...leaseExpiresAt, gt: now } },
+    data: { ...leaseData(action, now), updatedAt: now },
   })
-}
-
-async function markOutboxAttemptOp(client: ConnectedBusinessClient, id: string, now: Date): Promise<void> {
-  await client.depthHoldOutbox.updateMany({
-    where: { id, status: 'pending' },
-    data: {
-      attempts: { increment: 1 },
-      updatedAt: now,
-      leaseOwner: null,
-      leaseExpiresAt: null,
-    },
-  })
+  if (changed.count !== 1) return false
+  assertLeaseAtWrite(expiry, action)
+  return true
 }
 
 export function depthOutboxOperations(client: ConnectedBusinessClient) {
+  const write = async (id: string, owner: string, action: LeaseAction) => {
+    try {
+      return await client.$transaction((tx) => writeLease(tx, id, owner, action))
+    } catch (error) {
+      if (error instanceof DepthLeaseLost) return false
+      throw error
+    }
+  }
   return {
     createOutbox: (record: DepthHoldOutboxRecord) => createOutboxOp(client, record),
     claimableOutbox: (now: Date, limit: number) => claimableOutboxOp(client, now, limit),
     claimOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date) =>
       claimOutboxLeaseOp(client, id, owner, now, expiresAt),
-    renewOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date) =>
-      renewOutboxLeaseOp(client, id, owner, now, expiresAt),
-    releaseOutboxLease: (id: string, owner: string, now: Date) =>
-      releaseOutboxLeaseOp(client, id, owner, now),
-    markOutboxDone: (id: string, now: Date) => markOutboxDoneOp(client, id, now),
-    markOutboxAttempt: (id: string, now: Date) => markOutboxAttemptOp(client, id, now),
+    renewOutboxLease: (id: string, owner: string, _now: Date, expiresAt: Date) =>
+      write(id, owner, { renewUntil: expiresAt }),
+    releaseOutboxLease: (id: string, owner: string, _now: Date) => write(id, owner, 'release'),
+    markOutboxDone: (id: string, _now: Date, owner: string) => write(id, owner, 'done'),
+    markOutboxAttempt: (id: string, _now: Date, owner: string) => write(id, owner, 'attempt'),
   }
 }
 
-export async function markOutboxDoneInTx(
-  tx: BusinessModels,
-  id: string,
-  leaseOwner: string,
-  now: Date,
-): Promise<void> {
-  const changed = await tx.depthHoldOutbox.updateMany({
-    where: { id, status: 'pending', leaseOwner },
-    data: {
-      status: 'done',
-      completedAt: now,
-      updatedAt: now,
-      leaseOwner: null,
-      leaseExpiresAt: null,
-    },
-  })
-  if (changed.count !== 1) throw new Error('深度持有补偿记录未被当前结算持有')
+export async function markOutboxDoneInTx(tx: BusinessModels, id: string, leaseOwner: string): Promise<void> {
+  if (!(await writeLease(tx, id, leaseOwner, 'done')))
+    throw new DepthLeaseLost('深度持有补偿记录未被当前结算持有')
 }

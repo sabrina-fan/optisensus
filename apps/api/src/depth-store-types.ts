@@ -157,7 +157,7 @@ export type DepthCompleteOutcome =
       readonly job: DepthJobRecord
       readonly canvas?: { id: string; version: number; document: unknown; updatedAt: string }
     }
-  | { readonly outcome: 'not_pending'; readonly job: DepthJobRecord | null }
+  | { readonly outcome: 'not_pending' | 'lease_lost'; readonly job: DepthJobRecord | null }
   | { readonly outcome: 'canvas_conflict'; readonly job: DepthJobRecord | null }
 
 export type DepthStore = {
@@ -181,9 +181,9 @@ export type DepthStore = {
     expiresAt: Date,
   ): Promise<DepthHoldOutboxRecord | null>
   renewOutboxLease(id: string, owner: string, now: Date, expiresAt: Date): Promise<boolean>
-  releaseOutboxLease(id: string, owner: string, now: Date): Promise<void>
-  markOutboxDone(id: string, now: Date): Promise<void>
-  markOutboxAttempt(id: string, now: Date): Promise<void>
+  releaseOutboxLease(id: string, owner: string, now: Date): Promise<boolean>
+  markOutboxDone(id: string, now: Date, owner: string): Promise<boolean>
+  markOutboxAttempt(id: string, now: Date, owner: string): Promise<boolean>
   findArtifact(scope: DepthScope, jobId: string): Promise<DepthArtifactRecord | null>
   findCanvas(scope: DepthScope, canvasId: string): Promise<DepthCanvasRecord | null>
   disconnect(): Promise<void>

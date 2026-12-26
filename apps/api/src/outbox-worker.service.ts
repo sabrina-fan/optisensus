@@ -140,15 +140,12 @@ export class OutboxWorkerService {
     platform: PlatformAssetsClient,
     row: DepthHoldOutboxRecord,
   ): Promise<void> {
+    const owner = row.leaseOwner
+    if (!owner) return
     const stopHeartbeat = startLeaseHeartbeat({
       leaseMs: this.config.leaseMs,
       renew: () =>
-        store.renewOutboxLease(
-          row.id,
-          this.config.workerId,
-          new Date(),
-          new Date(Date.now() + this.config.leaseMs),
-        ),
+        store.renewOutboxLease(row.id, owner, new Date(), new Date(Date.now() + this.config.leaseMs)),
     })
     try {
       try {
@@ -157,13 +154,13 @@ export class OutboxWorkerService {
           row.platformVersionId,
           row.holderId,
         )
-        await store.markOutboxDone(row.id, new Date())
+        await store.markOutboxDone(row.id, new Date(), owner)
       } catch {
-        await store.markOutboxAttempt(row.id, new Date()).catch(() => undefined)
+        await store.markOutboxAttempt(row.id, new Date(), owner).catch(() => undefined)
       }
     } finally {
       stopHeartbeat()
-      await store.releaseOutboxLease(row.id, this.config.workerId, new Date()).catch(() => undefined)
+      await store.releaseOutboxLease(row.id, owner, new Date()).catch(() => undefined)
     }
   }
 
