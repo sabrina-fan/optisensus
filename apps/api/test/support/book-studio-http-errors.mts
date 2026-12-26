@@ -41,13 +41,32 @@ export async function runAlignmentErrors(
   )
   const withAudio = activeDraft(uploaded)
   assertError(await lockStudioDraft(ctx, group, book.id, draft.id), 422, 'BOOK_ALIGNMENT_FAILED')
-  const sparseBook = studioDetailOf(
+  const scatteredBook = studioDetailOf(
     await updateStudioDraft(ctx, group, book.id, draft.id, {
       revision: withAudio.revision,
       script: '今天天气很X今天天气很X',
     }),
   )
+  const scattered = activeDraft(scatteredBook)
+  const bound = activeDraft(studioDetailOf(await lockStudioDraft(ctx, group, book.id, scattered.id)))
+  const locked = bound.locked
+  assert.ok(locked)
+  assert.equal(locked.match, 0.833)
+  assert.equal(locked.audioHash, sha256(syntheticSpeechWav()))
+  assert.equal(locked.audio, withAudio.audio?.versionId)
+  assert.equal(locked.duration, 8.4)
+  assert.equal(locked.frames, 252)
+  assert.deepEqual(locked.captions, [{ from: 0, to: 252, text: '今天天气很X今天天气很X' }])
+
+  // 同一音轨匹配前 10 字，相似度 20/31 达标，但 19 字稿至少需要 11 个锚点。
+  const sparseBook = studioDetailOf(
+    await updateStudioDraft(ctx, group, book.id, draft.id, {
+      revision: bound.revision,
+      script: '今天天气很好今天天气甲乙丙丁戊己庚辛壬',
+    }),
+  )
   const sparseDraft = activeDraft(sparseBook)
+  assert.equal(sparseDraft.locked, null)
   assert.equal(sparseDraft.audio?.sha256, sha256(syntheticSpeechWav()))
   assertError(await lockStudioDraft(ctx, group, book.id, draft.id), 422, 'BOOK_ALIGNMENT_ANCHORS')
 }

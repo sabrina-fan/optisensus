@@ -192,9 +192,67 @@ test('CY-011 领域：配音逐词对齐、缺失词时间插值、字幕帧与�
   assert.equal(mismatch.ok, false)
   if (!mismatch.ok) assert.equal(mismatch.code, 'BOOK_ALIGNMENT_FAILED')
 
-  const sparse = alignScript('今天天气很X今天天气很X', timeline as never, 8.4)
+  // 10 个匹配字，20/31 > 0.64，但 19 × 55% = 10.45。
+  const sparse = alignScript('今天天气很好今天天气甲乙丙丁戊己庚辛壬', timeline, 8.4)
   assert.equal(sparse.ok, false)
   if (!sparse.ok) assert.equal(sparse.code, 'BOOK_ALIGNMENT_ANCHORS')
+})
+
+test('CY-011 两段各五个锚点可以绑定，末句覆盖完整配音', () => {
+  const script = '今天天气很X今天天气很X'
+  const result = alignScript(script, timeline, 8.4)
+  assert.ok(result.ok)
+  assert.equal(result.value.anchors, 10)
+  assert.equal(result.value.match, 0.833)
+  assert.equal(result.value.frames, 252)
+  assert.deepEqual(result.value.captions, [{ from: 0, to: 252, text: script }])
+})
+
+function timedWord(text: string) {
+  return { sentences: [{ words: [{ text, beginMs: 0, endMs: 7000 }] }] }
+}
+
+test('CY-011 六锚点下限，缺失句首在相邻锚点间插值，尾音向上取整', () => {
+  // 丙、戊分别起于 1、5 秒，未匹配的丁应插值到 3 秒，不能沿用错字的 1.5 秒。
+  const words = [
+    { text: '甲乙丙', beginMs: 0, endMs: 1500 },
+    { text: '错', beginMs: 1500, endMs: 2000 },
+    { text: '戊己庚', beginMs: 5000, endMs: 6900 },
+  ]
+  const result = alignScript('甲乙丙。丁戊己庚。', { sentences: [{ words }] }, 7.01)
+  assert.ok(result.ok)
+  assert.equal(result.value.anchors, 6)
+  assert.equal(result.value.frames, 211)
+  assert.deepEqual(result.value.captions, [
+    { from: 0, to: 90, text: '甲乙丙。' },
+    { from: 90, to: 211, text: '丁戊己庚。' },
+  ])
+  const five = alignScript('甲乙丙丁戊', timedWord('甲乙丙丁戊'), 7)
+  assert.equal(five.ok, false)
+  if (!five.ok) assert.equal(five.code, 'BOOK_ALIGNMENT_ANCHORS')
+})
+
+test('CY-011 先判相似度，达到 0.64 和 55% 的边界均允许绑定', () => {
+  const exact = alignScript('今天天气很好今天甲乙丙丁戊', timeline, 8.4)
+  assert.ok(exact.ok)
+  assert.equal(exact.value.match, 0.64)
+  assert.equal(exact.value.anchors, 8)
+  const below = alignScript('今天天气很好今天甲乙丙丁戊己', timeline, 8.4)
+  assert.equal(below.ok, false)
+  if (!below.ok) assert.equal(below.code, 'BOOK_ALIGNMENT_FAILED')
+  const threshold = alignScript('今天天气很好今天天气很甲乙丙丁戊己庚辛壬', timeline, 8.4)
+  assert.ok(threshold.ok)
+  assert.equal(threshold.value.anchors, 11)
+})
+
+test('CY-011 扩展汉字按一个字位对齐，不能多计锚点或错移句界', () => {
+  const result = alignScript('𠮷乙丙。丁戊己庚。', timedWord('𠮷乙丙丁戊己庚'), 7)
+  assert.ok(result.ok)
+  assert.equal(result.value.anchors, 7)
+  assert.equal(result.value.captions[1]?.from, 90)
+  const five = alignScript('𠮷乙丙丁戊', timedWord('𠮷乙丙丁戊'), 7)
+  assert.equal(five.ok, false)
+  if (!five.ok) assert.equal(five.code, 'BOOK_ALIGNMENT_ANCHORS')
 })
 
 test('CY-011 领域：锁定快照生成三套排版与语义动效去重', () => {
