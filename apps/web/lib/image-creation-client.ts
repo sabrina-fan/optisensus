@@ -16,7 +16,6 @@ import type {
   ImageCreationError,
   ImageCreationGeneration,
   ImageCreationProjectOption,
-  ImageCreationRegistered,
   ImageCreationRequest,
   ImageCreationTask,
   ImageCreationTaskStatus,
@@ -87,7 +86,6 @@ function usageOf(invocation: ModelInvocation): ImageCreationUsage | null {
 
 type TaskResultParts = {
   generation?: ImageCreationGeneration
-  registered?: ImageCreationRegistered[]
   error?: ImageCreationError
 }
 
@@ -99,18 +97,21 @@ function taskFromEnvelope(
   const status: ImageCreationTaskStatus =
     invocation.status === 'succeeded'
       ? 'succeeded'
-      : invocation.status === 'pending' || invocation.status === 'running'
+      : invocation.status === 'pending' ||
+          invocation.status === 'running' ||
+          (base.snapshot.configVersion !== undefined && invocation.status === 'unknown')
         ? 'pending'
         : 'failed'
   const parts: TaskResultParts =
     status === 'succeeded'
-      ? { generation: envelope.generation!, registered: envelope.registered }
+      ? { generation: envelope.generation! }
       : status === 'failed'
         ? { error: invocationFailure(invocation) }
         : {}
   return {
     ...base,
     status,
+    registered: envelope.registered,
     invocationId: invocation.invocationId,
     invocation,
     usage: usageOf(invocation),
@@ -124,7 +125,7 @@ function failedTask(
   error: ImageCreationError,
   status: 'failed' | 'uncertain' = 'failed',
 ): ImageCreationTask {
-  return { ...base, status, error }
+  return { ...base, status, error, registered: [] }
 }
 
 export type SubmitGenerationInput = {
@@ -157,15 +158,21 @@ export async function submitImageGeneration(
     '图片生成请求失败，请稍后重试',
   )
   if (!reply.ok) {
-    return { task: failedTask(base, reply.error, reply.kind === 'uncertain' ? 'uncertain' : 'failed') }
+    const uncertain =
+      reply.kind === 'uncertain' || (input.snapshot.configVersion !== undefined && (reply.status ?? 0) >= 500)
+    return { task: failedTask(base, reply.error, uncertain ? 'uncertain' : 'failed') }
   }
   const envelope = parseImageGenerationEnvelope(reply.payload, input.snapshot.count)
-  if (!envelope) {
+  if (!envelope || !matchesEdit(input.snapshot, envelope.invocation)) {
     return {
-      task: failedTask(base, {
-        code: 'IMAGE_RESPONSE_INVALID',
-        message: '生成响应与实际张数或归档不一致，未确认成功',
-      }),
+      task: failedTask(
+        base,
+        {
+          code: 'IMAGE_RESPONSE_INVALID',
+          message: '生成响应与请求或归档不一致，未确认成功',
+        },
+        input.snapshot.configVersion === undefined ? 'failed' : 'uncertain',
+      ),
     }
   }
   return { task: taskFromEnvelope(base, envelope) }
@@ -191,6 +198,18 @@ export async function collectImageGeneration(
   )
   if (!reply.ok) return reply
   const envelope = parseImageGenerationEnvelope(reply.payload, task.snapshot.count, 'collect')
+  if (
+    task.snapshot.configVersion !== undefined &&
+    (!envelope ||
+      envelope.invocation.invocationId !== invocationId ||
+      !matchesEdit(task.snapshot, envelope.invocation))
+  ) {
+    return {
+      ok: false,
+      kind: 'uncertain',
+      error: { code: 'IMAGE_RESPONSE_INVALID', message: '查单结果与原任务不匹配，请重新查询' },
+    }
+  }
   const base = {
     id: task.id,
     idempotencyKey: task.idempotencyKey,
@@ -208,4 +227,13 @@ export async function collectImageGeneration(
     }
   }
   return { ok: true, task: taskFromEnvelope(base, envelope) }
+}
+
+function matchesEdit(snapshot: ImageCreationRequest, invocation: ModelInvocation) {
+  return (
+    snapshot.configVersion === undefined ||
+    (snapshot.configVersion === invocation.configVersion &&
+      snapshot.profileKey === invocation.profileKey &&
+      invocation.purpose === 'media.generate')
+  )
 }

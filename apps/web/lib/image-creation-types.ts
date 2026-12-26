@@ -70,6 +70,9 @@ export type ImageCreationGeneration = {
 }
 
 export type ImageCreationRequest = {
+  quality?: string
+  resolution?: string
+  configVersion?: number
   prompt: string
   profileKey: string
   aspectRatio: string

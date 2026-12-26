@@ -1,3 +1,4 @@
+import { CanvasMaskPanel } from './CanvasMaskPanel.tsx'
 import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
 import type { CanvasBackgroundMode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import {
@@ -188,6 +189,13 @@ function CanvasDetailPanel(props: {
   const document = canvas.document
   const nodes = document.nodes
   const groups = groupsOf(nodes)
+  const generation = {
+    workspaceId: props.workspaceId,
+    canvas,
+    projects: props.projects,
+    disabled: !canWrite || busy !== null,
+    onSaved: props.onDepthSettled,
+  }
   return (
     <section
       className={styles.panel}
@@ -204,14 +212,8 @@ function CanvasDetailPanel(props: {
         {actionState.message || '编辑画布名称、视口缩放或背景后保存，版本随写入递增。'}
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
-      <CanvasNodeGeneration
-        onSaved={props.onDepthSettled}
-        key={JSON.stringify([canvas.id, canvas.version])}
-        workspaceId={props.workspaceId}
-        canvas={canvas}
-        projects={props.projects}
-        disabled={!canWrite || busy !== null}
-      />
+      <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
+      <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
       <CanvasDepthPanel
         workspaceId={props.workspaceId}

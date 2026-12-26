@@ -1,5 +1,11 @@
 'use client'
 
+import {
+  verifyEditRetry,
+  prepareImageEdit,
+  type EditTarget,
+  type ImageEdit,
+} from '../../../lib/image-creation-edit.ts'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { collectImageGeneration, submitImageGeneration } from '../../../lib/image-creation-client.ts'
 import { validateImageCreation } from '../../../lib/image-creation-model.ts'
@@ -72,6 +78,18 @@ async function runSubmit(
   message: string,
 ): Promise<ImageCreationTask> {
   bindings.setAction(idleWorking(message))
+  if (spec.snapshot.configVersion !== undefined) {
+    const createdAt = spec.createdAt ?? new Date().toISOString()
+    bindings.storeTask({
+      id: spec.taskId,
+      idempotencyKey: spec.idempotencyKey,
+      snapshot: spec.snapshot,
+      createdAt,
+      updatedAt: createdAt,
+      status: 'uncertain',
+      registered: [],
+    })
+  }
   const result = await submitImageGeneration({
     workspaceId: bindings.workspaceId,
     projectId: bindings.projectId,
@@ -129,7 +147,7 @@ async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTa
   })
   if (!result.ok) {
     const next =
-      result.kind === 'rejected'
+      result.kind === 'rejected' && task.snapshot.configVersion === undefined
         ? rejectedCollectTask(task, result.error)
         : { ...task, updatedAt: new Date().toISOString(), error: result.error }
     bound.storeTask(next)
@@ -162,14 +180,44 @@ function retryTask(bound: ImageGenerationBindings, task: ImageCreationTask): voi
   void runSubmit(bound, { taskId, idempotencyKey, snapshot: task.snapshot }, '正在使用新幂等键重试生成…')
 }
 
+async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, action: typeof recoverTask) {
+  if (!bound.canWrite || !bound.projectId) return
+  if (task.snapshot.configVersion !== undefined) {
+    bound.setAction(idleWorking('正在复核模型与参考图版本…'))
+    try {
+      await verifyEditRetry(bound.workspaceId, bound.projectId, task.snapshot)
+    } catch (e) {
+      bound.setAction(blockedStatus('IMAGE_EDIT_INVALID', e instanceof Error ? e.message : '无法复核版本'))
+      return
+    }
+  }
+  action(bound, task)
+}
+
 export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings, 'setAction'>) {
   const [action, setAction] = useState<ImageActionStatus>({ state: 'idle', code: '', message: '' })
   const bound: ImageGenerationBindings = { ...bindings, setAction }
   return {
     action,
+    async handleEdit(target: EditTarget, edit: ImageEdit) {
+      if (!bound.canWrite || target.projectId !== bound.projectId || target.workspaceId !== bound.workspaceId)
+        throw new Error('项目不可写')
+      setAction(idleWorking('正在登记标记图…'))
+      try {
+        const snapshot = await prepareImageEdit(target, edit)
+        await runSubmit(
+          bound,
+          { taskId: nextLocalId('task'), idempotencyKey: nextLocalId('idem'), snapshot },
+          '正在重绘…',
+        )
+      } catch (e) {
+        setAction(blockedStatus('IMAGE_EDIT_FAILED', e instanceof Error ? e.message : '重绘失败'))
+        throw e
+      }
+    },
     handleGenerate: () => startGenerate(bound),
     handleCollect: (task: ImageCreationTask) => collectTask(bound, task),
-    handleRecover: (task: ImageCreationTask) => recoverTask(bound, task),
-    handleRetry: (task: ImageCreationTask) => retryTask(bound, task),
+    handleRecover: (task: ImageCreationTask) => void resume(bound, task, recoverTask),
+    handleRetry: (task: ImageCreationTask) => void resume(bound, task, retryTask),
   }
 }

@@ -163,7 +163,8 @@ export function buildImageGenerationBody(
     purpose: IMAGE_CREATION_PURPOSE,
     profileKey: snapshot.profileKey,
     idempotencyKey,
-    parameters: { prompt: snapshot.prompt },
+    parameters: { prompt: snapshot.prompt, ...(snapshot.quality ? { quality: snapshot.quality } : {}) },
+    ...(snapshot.resolution ? { resolution: snapshot.resolution } : {}),
     kind: 'image',
     references: snapshot.references.map((reference) => ({
       role: 'reference',

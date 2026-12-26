@@ -1,0 +1,61 @@
+.editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #91a4c055;
+  border-radius: 12px;
+}
+.editor canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 45vh;
+  margin: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.editor div,
+.editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.editor textarea {
+  width: 100%;
+  padding: 8px;
+  resize: vertical;
+}
+.editor button,
+.editor textarea,
+.open {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #91a4c099;
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+.editor > div:last-child button:last-child:not(:disabled),
+.open:not(:disabled) {
+  background: #2456bc;
+  color: white;
+  cursor: pointer;
+}
+.editor button:disabled,
+.open:disabled {
+  opacity: 0.55;
+}
+.editor [role='alert'] {
+  color: #cc4952;
+}
+
+.preview canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 35vh;
+  margin: 16px auto;
+}
+.preview {
+  overflow: hidden;
+}

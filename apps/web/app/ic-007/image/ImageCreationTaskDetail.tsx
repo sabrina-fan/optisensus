@@ -38,7 +38,7 @@ function TaskDetailBody({
         onRecover={controller.handleRecover}
         onRetry={controller.handleRetry}
       />
-      {task.status === 'succeeded' ? <ImageCreationTaskResult task={task} /> : null}
+      {task.status === 'succeeded' ? <ImageCreationTaskResult controller={controller} task={task} /> : null}
       <ImageCreationTaskInvocation task={task} />
       <ImageCreationTaskUsage task={task} />
     </>

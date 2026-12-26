@@ -104,14 +104,21 @@ function parseDraft(value: unknown): ImageCreationDraft | undefined {
   }
 }
 
-function parseSnapshot(value: unknown): ImageCreationRequest | undefined {
+export function parseSnapshot(value: unknown): ImageCreationRequest | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const fields = requiredTexts(record, ['prompt', 'profileKey', 'aspectRatio'] as const)
   const count = safeInt(record.count, 1)
   const references = parseReferences(record.references, 64)
   if (!fields || !count || !RATIO.test(fields.aspectRatio) || !references) return undefined
-  return { ...fields, count, references }
+  return {
+    ...fields,
+    count,
+    references,
+    ...(typeof record.configVersion === 'number' ? { configVersion: record.configVersion } : {}),
+    ...(typeof record.quality === 'string' ? { quality: record.quality } : {}),
+    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
+  }
 }
 
 type OptionalValue<T> = { ok: true; value: T | undefined } | { ok: false; optional: true }

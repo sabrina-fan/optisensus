@@ -1,3 +1,6 @@
+import { editTarget } from '../../../lib/image-creation-edit.ts'
+import { ImageCreationMask, ImageEditPreview } from '../../../lib/image-creation-mask.tsx'
+import type { ImageCreationController } from './use-image-creation-workspace.ts'
 import type {
   ImageCreationArtifact,
   ImageCreationRegistered,
@@ -40,7 +43,13 @@ function ArchivedArtifact({
   )
 }
 
-export function ImageCreationTaskResult({ task }: { task: ImageCreationTask }) {
+export function ImageCreationTaskResult({
+  task,
+  controller,
+}: {
+  task: ImageCreationTask
+  controller: ImageCreationController
+}) {
   const artifacts = task.generation?.artifacts ?? []
   const registered = task.registered ?? []
   const expected = task.snapshot.count
@@ -58,9 +67,30 @@ export function ImageCreationTaskResult({ task }: { task: ImageCreationTask }) {
       <div className={styles.artifactList}>
         {artifacts.map((artifact) => {
           const registration = registered.find((item) => item.index === artifact.index)
-          return registration ? (
-            <ArchivedArtifact key={artifact.index} artifact={artifact} registration={registration} />
-          ) : null
+          if (!registration) return null
+          const target = editTarget({
+            workspaceId: controller.workspaceId,
+            projectId: controller.projectId,
+            assetId: registration.assetId,
+            versionId: registration.versionId,
+            profileKey: task.snapshot.profileKey,
+            configVersion: task.invocation?.configVersion ?? 0,
+            aspectRatio: task.snapshot.aspectRatio,
+            ...(typeof task.invocation?.parameters.quality === 'string'
+              ? { quality: task.invocation.parameters.quality }
+              : {}),
+          })
+          return (
+            <div key={JSON.stringify(target)}>
+              <ArchivedArtifact key={artifact.index} artifact={artifact} registration={registration} />
+              <ImageEditPreview source={target} />
+              <ImageCreationMask
+                target={target}
+                disabled={!controller.canWrite || controller.busy || !controller.hydrated}
+                onConfirm={(edit) => controller.handleEdit(target, edit)}
+              />
+            </div>
+          )
         })}
       </div>
     </section>
