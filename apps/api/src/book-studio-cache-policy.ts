@@ -1,5 +1,5 @@
 import { policyFingerprintOf } from './policy-fingerprint.ts'
-import { MP006_CONTRACT } from './mp-006-contract.ts'
+import { MP006_CONTRACT, type SpeechSubmitInput } from './mp-006-contract.ts'
 import { STUDIO_FPS, STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio-constants.ts'
 import type { ModelCapabilityView } from './mp-005-views.ts'
 
@@ -24,10 +24,11 @@ export function bookTimelinePolicyFingerprint(input: {
   readonly draftId: string
   readonly audio: BookTimelineAudio
   readonly capability: ModelCapabilityView
+  readonly model: SpeechSubmitInput['model']
 }): string {
   const { capability } = input
   return policyFingerprintOf({
-    schema: { cache: 'book-timeline-v2', timelineSchema: '1.0' },
+    schema: { cache: 'book-timeline-v3', timelineSchema: '1.0' },
     scope: input.scope,
     media: {
       kind: 'audio',
@@ -44,7 +45,7 @@ export function bookTimelinePolicyFingerprint(input: {
       modelId: capability.modelId,
       configVersion: capability.configVersion,
       parametersSchema: capability.parameters,
-      requestParameters: { language_hints: ['zh'], punctuation: true },
+      requestParameters: input.model.parameters,
     },
     timeGranularity: {
       unit: 'millisecond',
@@ -58,8 +59,8 @@ export function bookTimelinePolicyFingerprint(input: {
       expiresAt: capability.authorization.expiresAt,
     },
     recipe: {
-      id: 'speech-transcribe-default',
-      parameters: { language_hints: ['zh'], punctuation: true },
+      id: input.model.profileKey,
+      parameters: input.model.parameters,
     },
   })
 }

@@ -15,9 +15,11 @@ import {
 } from './book-studio-gateway-text.js'
 import { normalizedContentType } from './book-gateway-support.js'
 import { BookError } from './books/errors.js'
+import { ModelSelectionService } from './model-selection.service.js'
 import { IdentityService } from './identity.service.js'
 import { platformTraceId } from './mp-005-contract.js'
 import type { ModelCapabilityView } from './mp-005-views.js'
+import { transcribeBookAudio, type BookSpeechInput } from './book-studio-voice-request.js'
 import type { SpeechTranscriptionView } from './mp-006-views.js'
 import { currentTraceId } from './observability-context.js'
 import {
@@ -28,8 +30,7 @@ import {
 } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { readBoundedResponseBytes } from './platform-upload.ts'
-import { PlatformGatewayService, type SpeechGatewayApi } from './platform-gateway.service.js'
-import type { SpeechGatewayCaller } from './speech-gateway.client.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 
 export type BookStudioCaller = PlatformCaller
 export type BookStudioScope = {
@@ -46,10 +47,6 @@ function safeUrl(raw: string): string | undefined {
   } catch {
     return undefined
   }
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function platformFailure(): never {
@@ -136,67 +133,12 @@ async function fetchTransfer(url: string, maxBytes: number): Promise<Buffer> {
   return bytes
 }
 
-async function submitSpeech(
-  speech: Pick<SpeechGatewayApi, 'submitTranscription'>,
-  caller: SpeechGatewayCaller,
-  input: {
-    versionId: string
-    sha256: string
-    byteSize: number
-    idempotencyKey: string
-  },
-  grant: { url: string; expiresAt: string },
-  trace: string,
-): Promise<SpeechTranscriptionView> {
-  return speech.submitTranscription(
-    caller,
-    {
-      idempotencyKey: input.idempotencyKey,
-      source: {
-        readGrant: {
-          url: grant.url,
-          expiresAt: grant.expiresAt,
-          sha256: input.sha256,
-          byteSize: input.byteSize,
-          objectVersion: input.versionId,
-        },
-      },
-      model: {
-        purpose: 'speech.transcribe',
-        profileKey: 'transcription-default',
-        parameters: { language: 'zh', punctuation: true },
-      },
-    },
-    trace,
-  )
-}
-
-async function waitTranscription(
-  speech: Pick<SpeechGatewayApi, 'getTranscription'>,
-  caller: SpeechGatewayCaller,
-  submitted: SpeechTranscriptionView,
-  trace: string,
-): Promise<SpeechTranscriptionView> {
-  const deadline = Date.now() + 60_000
-  let current = submitted
-  while (current.status !== 'succeeded') {
-    if (current.status === 'failed' || current.status === 'cancelled') {
-      throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
-    }
-    if (Date.now() >= deadline) {
-      throw new BookError('BOOK_SPEECH_FAILED', '配音对齐超时，请稍后重试。')
-    }
-    await delay(100)
-    current = await speech.getTranscription(caller, current.transcriptionId, trace)
-  }
-  return current
-}
-
 @Injectable()
 export class BookStudioPlatformService {
   constructor(
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
+    @Inject(ModelSelectionService) private readonly selections: ModelSelectionService,
     @Inject(BookCreationBillingService) private readonly billing: BookCreationBillingService,
   ) {}
 
@@ -340,21 +282,14 @@ export class BookStudioPlatformService {
 
   async transcribe(
     scope: BookStudioScope,
-    input: {
-      versionId: string
-      sha256: string
-      byteSize: number
-      idempotencyKey: string
-    },
+    input: BookSpeechInput,
   ): Promise<NonNullable<SpeechTranscriptionView['timeline']>> {
     try {
       const caller: BookStudioCaller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
       const client = this.platformClient()
       const grant = await this.transferGrant(client, caller, input.versionId)
       const speech = this.gateway.forSpeech(this.gatewayScope(scope), scope.userId)
-      const speechCaller = { ownerNamespace: caller.ownerNamespace, actorId: caller.actorId }
-      const submitted = await submitSpeech(speech, speechCaller, input, grant, this.trace())
-      const current = await waitTranscription(speech, speechCaller, submitted, this.trace())
+      const current = await transcribeBookAudio(speech, caller, input, grant, this.trace())
       if (current.timeline === null) {
         throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
       }
@@ -368,9 +303,14 @@ export class BookStudioPlatformService {
     return this.gateway.listCapabilities(this.gatewayScope(scope), scope.userId, { purpose }, this.trace())
   }
 
-  async transcriptionCapability(scope: BookStudioScope): Promise<ModelCapabilityView> {
+  async transcriptionCapability(scope: BookStudioScope) {
     try {
-      return requireTranscriptionCapability(await this.capabilities(scope, 'speech.transcribe'))
+      const purpose = 'speech.transcribe'
+      const [profiles, selection] = await Promise.all([
+        this.capabilities(scope, purpose),
+        this.selections.selectedFor(scope, purpose),
+      ])
+      return requireTranscriptionCapability(profiles, selection)
     } catch (error) {
       mapPlatformError(error, 'speech')
     }

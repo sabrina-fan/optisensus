@@ -12,7 +12,6 @@ import {
   STUDIO_WIDTH,
   type StudioPalette,
   type StudioScene,
-  type TimelineLike,
 } from './books/studio.js'
 import {
   buildExportEntry,
@@ -34,57 +33,8 @@ import {
   motionCheckOf,
 } from './book-studio-transition-rules.js'
 import { replaceDraftState } from './book-studio-draft-rules.js'
-import { casGet, casKeyOf, casPut } from './book-creation-cas.js'
+import { timelineFor } from './book-studio-voice.js'
 import { cachedFilm, type CachedFilm } from './book-studio-film-cache.js'
-import { bookTimelinePolicyFingerprint } from './book-studio-cache-policy.js'
-
-function timelineLikeOf(value: unknown): TimelineLike | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const sentences = (value as { sentences?: unknown }).sentences
-  return Array.isArray(sentences) ? (value as TimelineLike) : null
-}
-
-async function timelineFor(
-  runtime: BookStudioRuntime,
-  scope: ServiceScope,
-  bookId: string,
-  draftId: string,
-  audio: ReturnType<typeof lockableAudio>,
-): Promise<TimelineLike> {
-  const capability = await runtime.platform.transcriptionCapability(scope)
-  const policyFingerprint = bookTimelinePolicyFingerprint({
-    scope,
-    bookId,
-    draftId,
-    audio,
-    capability,
-  })
-  const key = casKeyOf('timeline:v2', [
-    bookId,
-    draftId,
-    audio.versionId,
-    audio.sha256,
-    String(audio.byteSize),
-    policyFingerprint,
-  ])
-  const cached = await casGet(key).catch(() => null)
-  if (cached !== null) {
-    try {
-      const decoded = timelineLikeOf(JSON.parse(cached.toString('utf8')))
-      if (decoded !== null) return decoded
-    } catch {
-      // 缓存损坏时回源转写。
-    }
-  }
-  const timeline = await runtime.platform.transcribe(scope, {
-    versionId: audio.versionId,
-    sha256: audio.sha256,
-    byteSize: audio.byteSize,
-    idempotencyKey: `book-speech-${bookId}-${draftId}-${randomHexId()}`,
-  })
-  await casPut(key, Buffer.from(JSON.stringify(timeline), 'utf8')).catch(() => false)
-  return timeline
-}
 
 export async function lockCore(
   runtime: BookStudioRuntime,
@@ -96,7 +46,7 @@ export async function lockCore(
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const audio = lockableAudio(draft)
-  const timeline = await timelineFor(runtime, scope, loaded.detail.book.id, draft.id, audio)
+  const timeline = await timelineFor({ runtime, store, scope, loaded, draft, audio })
   const now = new Date()
   const updated = buildLockedDraft(draft, audio, timeline, now)
   const state = replaceDraftState(loaded.state, index, updated)

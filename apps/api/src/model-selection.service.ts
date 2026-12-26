@@ -50,6 +50,16 @@ export class ModelSelectionService {
     return scope
   }
 
+  async selectedFor(
+    scope: Pick<AuthorizedWorkbenchScope, 'workspaceId' | 'ownerNamespace'>,
+    purpose: string,
+  ) {
+    const store = await this.database.store()
+    const rows = await store.modelSelectionsFor(scope.workspaceId, scope.ownerNamespace)
+    const match = rows.find((row) => row.purpose === purpose)
+    return match ? toSelectionView(match) : undefined
+  }
+
   async listSelections(route: ModelRoute): Promise<AccessResult> {
     const scope = await this.workbench.authorizeScope(
       route.workspaceId,
