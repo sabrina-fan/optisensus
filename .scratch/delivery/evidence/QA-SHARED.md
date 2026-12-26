@@ -46,3 +46,73 @@
 - **外部阻断**：`QA-JM` 仍 `in-progress`：无真实 Seedance 凭据、无 `video.generate` 档案、ENG-RIGHTS 未放行即梦正式接口与真人资料；真实 Seedance 与正式 JM 付费/真人链路未实测，不能以本地模拟替代。QA-SHARED 已把 QA-JM 列为 `签收前置` 并保留 `in-progress`，不勾选完成项。其他前置 `ENG-OFF`、`QA-APP`、`QA-CY`、`QA-IC` 均为 `done`。
 - **真实设备差异**：本机仅实测 macOS Chromium 161 与 WebKit 2388 软件渲染双引擎（同一套 Web、同一服务、同一测试流程），未在 Windows 或真实无独显物理设备上复测硬件解码、驱动合成与系统字体差异；WebKit 为缓存版本 2388 而非 Playwright 1.66.1 期望的 2413。按验收说明采用项目既有浏览器测试入口真实操作同一套 Web 作为降级证据，差异保留为缺口。
 - **环境边界**：仅本地合成数据、本地模拟器与临时数据库；未使用真实 COS、付费模型、Seedance、生产凭据或私人素材；未修改 `references/`、主工作树或其他 worktree；未 push、未部署、未创建 PR。
+
+## 本轮离线复验
+
+2026-12-26（UTC−08:00），Codex 在当前主工作树复跑。**348/348 通过，另做 1 次未上传文件重选复验。QA-SHARED 保持 `in-progress`。** 上文保留原工作树历史，签收前置与设备缺口以本节为准。
+
+| 仓库 | `git rev-parse HEAD` | 本次用途 |
+|---|---|---|
+| Optisensus | `f00bb911fdc9230b9722fb49f487787f8bc2df2f` | 重建数据库包、API、Web，运行本机测试 |
+| tc-agent-runtime | `b1dc0579cd4d68cb12eea756567163c2d623f570` | 只读比对契约，未启动该仓服务 |
+
+两仓分别运行 `git worktree list --porcelain` 和 `git status -sb`。开跑时各只有 `~/Desktop/optisensus`、`~/Desktop/tc-agent-runtime` 主工作树，均为 `feature/sunwentong` 且干净。收尾时另见 QA-RUNTIME 文档并行改动，未纳入本票。环境为 macOS Darwin 27.0.0 arm64、Node 26.14.0、pnpm 11.21.0、Playwright 1.66.1、Chromium 161.0.8219.4、WebKit 缓存 2388（默认 2413 缺失）。只用合成素材、临时 PostgreSQL、本机中台与存储模拟器，浏览器拦截外联。未调用真实模型、COS 或远程设备。
+
+### 运行与耗时
+
+根目录 zsh，单批外层限时 295 秒。下列耗时按命令墙钟计，部分批次并行。环境、构建及契约均退出 0。重建前 A 组预跑 30/30（40.355 秒），旧构建未计入总数。
+
+```sh
+export DOCKER_CONTEXT=colima-optisensus
+pnpm run doctor                                      # 0.530 s
+NEXT_TELEMETRY_DISABLED=1 npm_config_offline=true pnpm build:business  # 3.587 s
+pnpm contract:compare ../tc-agent-runtime/platform   # 0.246 s，MP-002、003、003-V2、003-V3、005、006 一致
+export OPTISENSUS_TEST_REPORTER=spec
+run_shared_tests() { node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=240000 "$@"; }
+run_shared_tests apps/api/test/qa-shared-*.test.mts apps/api/test/drafts-http.test.mts apps/api/test/permissions-http.test.mts apps/api/test/preview-{domain,policy,http}.test.mts
+run_shared_tests apps/api/test/worker-*.test.mts
+run_shared_tests apps/api/test/{delivery-*,canvas-archive*,editor-delivery-*,book-pdf,library-http,project-history-http*}.test.mts packages/storage-driver/test/storage-driver*.test.mts
+run_shared_tests apps/api/test/{qa-policy-*,frame-studio-policy,jm-transcription-policy,models-*}.test.mts
+
+# 复跑写法合并两种截图目录重定向，sh-007 仅用于 Playwright 批次，避免覆盖其他工单和本票原图。
+(
+  export QA_OUT="$(mktemp -d)" QA_SHARED_WINDOWS=0 NEXT_TELEMETRY_DISABLED=1
+  redirect='
+    import path from "node:path"
+    import { syncBuiltinESMExports } from "node:module"
+    const resolve = path.resolve
+    path.resolve = (...args) => {
+      const target = resolve(...args)
+      const marker = "/.scratch/delivery/evidence/"
+      if (target.endsWith("/.cache/sh-007")) return resolve(process.env.QA_OUT, "sh-007")
+      return target.includes(marker) ? resolve(process.env.QA_OUT, target.split(marker)[1]) : target
+    }
+    syncBuiltinESMExports()'
+  export NODE_OPTIONS="--import=data:text/javascript,$(node -p 'encodeURIComponent(process.argv[1])' "$redirect")"
+  run_shared_tests apps/web/test/qa-shared-{preview,worker}-browser.test.mts
+  run_shared_tests apps/web/test/{cy-016-delivery,sh-002-preview}-browser.test.mts
+  pnpm -C apps/web exec playwright test -c playwright.config.mts --reporter=list --output="$QA_OUT/pw-g" test/{delivery,drafts,ic-001b-canvas-archive,jm-004-transcription,frame-studio}.spec.mts
+  pnpm -C apps/web exec playwright test -c playwright.config.mts --reporter=list --output="$QA_OUT/pw-h" test/{sh-004-models,sh-005-workflows}.spec.mts
+)
+```
+
+| 按上方顺序 | 通过 | 秒 | 观察结果（各批退出 0，无跳过） |
+|---|---:|---:|---|
+| A 共享与授权 | 30/30 | 46.562 | 同名改名、IC 画布导入恢复、CY 片段与 JM 任务回收恢复、三种 JSON 下载摘要隔离。关闭 CY→IC 保留持有，重开命名空间更换，JM 仍有 2 项素材和 2 份归档。禁用 Agent 后三台直达模拟网关。离线草稿待确认不发布，授权过期停止播放下载 |
+| B 后台任务 | 55/55 | 138.113 | 租约接管、并发去重、Outbox 释放、丢回执重绑、取消、重启、结算回滚与补偿 |
+| C 导出与存储 | 83/83 | 98.141 | 画布 ZIP 导入导出、图书 PDF、MP4/SRT/工程 ZIP、清单摘要、授权续签、历史引用保护 |
+| D 策略与模型 | 154/154 | 233.872 | 项目与角色拒绝、模型版本固定、跨用户缓存隔离、撤权失效与缓存损坏重建 |
+| E 本票浏览器 | 2/2 | 28.738 | 双引擎合计 1 项，关页后独立 Worker 1 项 |
+| F CY-016、SH-002 | 2/2 | 28.690 | 对自动剪辑与图书交接的下载件核对 H.264/AAC、字幕、工程包及历史摘要。另验变帧率、缺帧提示与代理清理 |
+| G 交付与恢复 | 15/15 | 118.274 | 三台交付、离线引用重选、画布往返、转写校订与备份、分片中断续传 |
+| H 模型与工作流 | 7/7 | 32.026 | 共享目录回退、只读限制、审批等待及按失败节点恢复 |
+
+**原片与任务实测**　依次关闭 CY、JM 后仅 IC 可见，关闭入口返回 403。Chromium、WebKit 都能播放 404×720 代理，代理冒充原片申请授权返回 403。清理前后原片持有不变，授权回读 SHA-256 与合成原片一致。取帧关页前后均为 `accepted`，独立 Worker 接管后 `succeeded`，进度 100%，尝试 1 次。JPEG 1280×720，保存时间 0.042 秒，验图、登记、结算与终态事件各 1 次，新浏览器从历史重开可见。留存[Chromium 播放](qa-shared/f00bb911/chromium-01-preview-ready-original-protection.png)、[WebKit 清理](qa-shared/f00bb911/webkit-02-preview-cleanup-original-intact.png)、[重开任务](qa-shared/f00bb911/worker-01-reopened-job-succeeded.png)三张合成截图。
+
+**补测首败与复核**　从 `apps/web` 用 `DOCKER_CONTEXT=colima-optisensus node --input-type=module` 标准输入执行一次性 Playwright 检查（限时 120 秒）。首轮退出 1（12.863 秒），我误用 `platform.uploads` 统计源片。检查 `apps/api/test/support/frame-studio-platform-execution.mts:209` 确认该数组只记执行输出。改查存储请求与工程素材，复跑退出 0（10.521 秒）。用 `startFrameStudioWebServices`、`blockExternal` 和 `openStudio` 打开取帧页，选择 `clipA` 后不上传即关闭 Chromium。全新浏览器重登时文件框为空、上传按钮禁用、项目素材和 `POST /v1/storage/uploads` 均为 0。用 `uploadSourceViaUi` 重选同片后两者均为 1，页面版本与素材 API 一致，摘要等于 `clipA.sha256`，取帧输出仍为 0，外联拦截列表为空。未改仓内断言或产品。
+
+### 证据时效与签收
+
+- 原 QA-SHARED 为 `e1fec823` 基线，历史截图随 `9c9cd9d9` 入库。[UI-001](UI-001.md) 记录 `6fcb2200` 加当时未提交修复，macOS、Windows 基线文件最后更新分别在 `93835897`、`c6494b57`。这些提交只定位历史材料。
+- [QA-IC](QA-IC.md) 记录 `a6029d69` 加 `548e7044`、`05cf79a8`，中台 `254c672c`。[QA-FRAME](QA-FRAME.md) 为 `0ce638b7` 加 `49b8a22f`，中台 `254c672c`。[QA-CY](QA-CY.md) 基于 `986cd3a8` 加当时修复，中台记录 `a4883bf2`。两端画布、取帧和跨机续编均非本轮版本。仓内 `8be791ed` 增加 Windows 入口，未找到本轮对应的 Chrome/Edge 执行记录。未设置 `QA_SHARED_WINDOWS=1`，无两端无独显配置、硬件解码、驱动合成与字体差异实测。须在最终双仓版本上补真实联调和设备复验。
+- ENG-OFF、QA-APP、QA-CY、QA-IC 为 `done`。[QA-JM](../issues/QA-JM.md) 是签收前置，仍为 `in-progress`。既有 [HappyWan 纯文本视频](QA-AI/happywan-smoke-20261226.json) 只覆盖一次非真人样例，口播、带看完整请求与参考传递、真人授权、音色和无水印条件待核。本轮未新增线上业务验收。

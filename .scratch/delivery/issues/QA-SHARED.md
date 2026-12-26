@@ -18,7 +18,11 @@
 
 **本地验收记录**　evidence/QA-SHARED.md
 
-**当前进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
+**前次进度**　QA-JM 仍在验收。火山直连创建被拒，已按要求验证一次[阿里 HappyWan 非真人纯文本视频](../evidence/QA-AI/happywan-smoke-20261226.json)，未覆盖口播、带看、真人参考与无水印交付。[Windows 视觉基线](../evidence/UI-001.md)和[跨机画布操作](../evidence/QA-IC.md)已有实机记录。仍需锁定双仓提交复跑共享预览、后台任务与硬件差异检查。
+
+**当前进度（2026-12-26）**　Optisensus `f00bb911`、tc-agent-runtime `b1dc0579`。业务仓重建后[离线复验](../evidence/QA-SHARED.md#本轮离线复验)通过 348/348，另验未上传关页后重选成功。覆盖三台隔离、关闭回退、macOS Chromium/WebKit 原片保护、独立 Worker、授权降级及导出。中台只比对 6 项契约，业务测试使用本机模拟器。
+
+**签收缺口**　[QA-JM](QA-JM.md) 仍为 `in-progress`。既有两端记录版本已过期。本轮未跑 Windows Chrome/Edge，未核验两端无独显硬件、解码与驱动差异。待 QA-JM 签收，并在同一对最终提交上补齐双仓联调及设备矩阵，保留 `in-progress`。
 
 **执行范围**　双仓 · [验收与只读提示词](../guide.md#验收约定)
 
