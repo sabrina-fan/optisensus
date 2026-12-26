@@ -1,3 +1,4 @@
+import { unitLabel } from '../../../../../../lib/usage-units.ts'
 import type {
   CreationBilling,
   CreationBillingTerm,
@@ -92,18 +93,20 @@ export function confirmationBodyOf(
 }
 
 export function billingTermText(term: CreationBillingTerm): string {
-  const labels: Record<string, string> = {
-    provider_fee_micros: '供应商费用（微元）',
-    compute_ms: '计算时长（毫秒）',
-    total_tokens: '总词元数（Token）',
+  const label = unitLabel(term.unit)
+  if (term.multiplierNumerator === term.multiplierDenominator && term.multiplierDenominator > 0) {
+    return `${label}：按预估 ${term.estimateAmount} 预留，按实际用量结算`
   }
-  const label = labels[term.unit] ?? term.unit
-  return `${label}：估算 ${term.estimateAmount} × ${term.multiplierNumerator}/${term.multiplierDenominator}`
+  return `${label}：预留 ${term.estimateAmount}，结算按实际用量 × ${term.multiplierNumerator}/${term.multiplierDenominator} 向上取整`
+}
+
+export function showsBillingTerms(billing: CreationBilling): boolean {
+  return billing.terms.length > 0 && (billing.status === undefined || billing.status === 'priced')
 }
 
 export function billingSummary(billing: CreationBilling | null | undefined): string {
   if (billing === null || billing === undefined) return '未提供计费条件'
-  if (billing.terms.length === 0) return billing.description || '未配置定价规则'
+  if (!showsBillingTerms(billing)) return billing.description || '未配置定价规则'
   return billing.terms.map(billingTermText).join('；')
 }
 

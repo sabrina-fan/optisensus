@@ -201,11 +201,16 @@ export class BookStudioPlatformService {
   ) {}
 
   freeBilling(
-    scope: { workspaceId: string; ownerNamespace: string },
+    scope: Pick<BookStudioScope, 'workspaceId' | 'ownerNamespace' | 'userId'>,
     model: string,
   ): Promise<FreeBillingView> {
     return this.billing.billingFor(
-      { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: 'cy' },
+      {
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: 'cy',
+        userId: scope.userId,
+      },
       model,
     )
   }
@@ -387,7 +392,8 @@ export class BookStudioPlatformService {
       return await generateGatewayText({
         client: this.gateway.forModel(this.gatewayScope(scope), scope.userId, {
           taskKind: input.billing.taskKind,
-          pricingRuleId: input.billing.pricingRuleId,
+          // 未启用预算时，展示的参考价目不能授权随后启用的预算扣款。
+          pricingRuleId: input.billing.status === 'priced' ? input.billing.pricingRuleId : null,
         }),
         caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
         traceId: this.trace(),

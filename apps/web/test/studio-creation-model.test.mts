@@ -129,3 +129,27 @@ test('CY-012 Web 创作摘要：展示模型、计费、AST 指纹与沙箱清�
     '无规则描述',
   )
 })
+
+test('CY-012 预检摘要区分预留额和实际结算倍率', () => {
+  const quote = {
+    taskKind: 'model_invocation',
+    operation: 'book.free',
+    model: 'synthetic',
+    pricingRuleId: 'general',
+    pricingRuleVersion: 1,
+    digest: 'a'.repeat(64),
+    description: '通用定价规则',
+    terms: [{ unit: 'compute_ms', estimateAmount: 99, multiplierNumerator: 7, multiplierDenominator: 1 }],
+  }
+  assert.match(billingSummary(quote), /预留 99.*实际用量 × 7\/1/u)
+  assert.equal(
+    billingSummary({
+      ...quote,
+      status: 'priced',
+      terms: [{ unit: 'audio_ms', estimateAmount: 6000, multiplierNumerator: 1, multiplierDenominator: 1 }],
+    }),
+    '音频时长（毫秒）：按预估 6000 预留，按实际用量结算',
+  )
+  const allowed = { ...quote, status: 'unmetered' as const, description: '不预留、不扣减预算' }
+  assert.equal(billingSummary(allowed), allowed.description)
+})

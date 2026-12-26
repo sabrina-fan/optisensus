@@ -52,6 +52,10 @@ async function freeModelsCatalog(
     for (const capability of sorted) {
       const snapshot: FreeModelView = freeModelSnapshot(capability)
       const billing = await runtime.platform.freeBilling(scope, snapshot.modelId)
+      if (snapshot.available && billing.status === 'blocked') {
+        snapshot.available = false
+        snapshot.unavailableReason = billing.description
+      }
       freeModels.push({ ...snapshot, billing: billingRecord(billing) })
     }
     const firstAvailable = freeModels.find((entry) => entry.available === true)

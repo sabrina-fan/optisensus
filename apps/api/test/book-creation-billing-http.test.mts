@@ -13,6 +13,8 @@ import {
   createFreePricingRule,
   creationResponseBody,
   creationRunOf,
+  fetchCreationCatalog,
+  planCreation,
   seedFreeProfiles,
 } from './support/book-studio-creation-http-support.mts'
 
@@ -25,7 +27,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
   const base = `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage`
   const cookie = group.account.cookie
   return {
-    async configure() {
+    async configure(specificEnabled: boolean) {
       for (const modelId of [model, speechModel]) {
         for (const unit of [fee, compute]) {
           const response = await ctx.client.request(base + '/budgets', {
@@ -47,7 +49,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
         },
       })
       assert.equal(speech.status, 201, speech.text)
-      const specific = await createFreePricingRule(ctx, group)
+      const specific = specificEnabled ? await createFreePricingRule(ctx, group) : null
       const general = await ctx.client.request(base + '/pricing-rules', {
         method: 'POST',
         cookie,
@@ -59,7 +61,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
         },
       })
       assert.equal(general.status, 201, general.text)
-      return specific
+      return specific ?? (general.body as { rule: { id: string; version: number } }).rule
     },
     async summary() {
       const response = await ctx.client.request(base + '/summary', { cookie })
@@ -81,7 +83,7 @@ function usage(ctx: FlowContext, group: SyntheticGroup) {
   }
 }
 
-async function quotedRun(t: TestContext) {
+async function quotedRun(t: TestContext, specificEnabled = true) {
   const harness = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny' } })
   t.after(() => harness.stop())
   const { ctx, simulator } = harness
@@ -89,7 +91,7 @@ async function quotedRun(t: TestContext) {
   seedFreeProfiles(harness, group.namespace)
   const book = await importStudioBook(ctx, group, studioPdf())
   const ledger = usage(ctx, group)
-  const rule = await ledger.configure()
+  const rule = await ledger.configure(specificEnabled)
   const draft = await createDraftWithAudio(ctx, group, book.id)
   const response = await createCreation(ctx, group, book.id, draft.id, {
     mode: 'free',
@@ -106,7 +108,7 @@ async function quotedRun(t: TestContext) {
       billingDigest: confirmation.digest,
       confirmed: true,
     })
-  return { ctx, simulator, group, ledger, rule, confirm }
+  return { ctx, simulator, group, ledger, rule, confirm, book, draft, run }
 }
 
 test('CY-012 确认的自由创作专属价目约束实际预留与结算，重复确认不再扣费', { timeout: 160_000 }, async (t) => {
@@ -148,4 +150,147 @@ test('CY-012 报价后发布同模型新价目，确认原单不得预留、扣�
   assert.deepEqual(after.reservations, before.reservations)
   assert.deepEqual(after.ledgerEntries, before.ledgerEntries)
   assert.equal(simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === model).length, 0)
+})
+
+test('CY-012 已启用预算时无匹配价目，目录标明不可用，预检与创建均阻断', async (t) => {
+  const { ctx, group, book, draft, ledger, simulator } = await quotedRun(t)
+  const request = { mode: 'free', brief: '合成场景', profileKey: 'free-invalid' }
+  const before = await ledger.summary()
+  const catalog = await fetchCreationCatalog(ctx, group, book.id)
+  const missing = catalog.freeModels.find((entry) => entry.profileKey === request.profileKey)
+  assert.ok(missing?.billing)
+  assert.match(missing.billing.description, /缺少定价规则/u)
+  assert.equal(missing.available, false)
+  assertError(
+    await planCreation(ctx, group, book.id, draft.id, request),
+    422,
+    'BOOK_CREATION_MODEL_UNAVAILABLE',
+  )
+  assertError(
+    await createCreation(ctx, group, book.id, draft.id, request),
+    422,
+    'BOOK_CREATION_MODEL_UNAVAILABLE',
+  )
+  assert.deepEqual((await fetchCreationCatalog(ctx, group, book.id)).runs, catalog.runs)
+  assert.deepEqual(await ledger.summary(), before)
+  assert.equal(
+    simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === missing.modelId).length,
+    0,
+  )
+})
+
+test('CY-012 allow 仅在没有预算账户时免预留，启用账户后重新核对待确认报价', async (t) => {
+  const harness = await startBookStudioApiHarness({
+    apiEnv: { OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'allow' },
+  })
+  t.after(() => harness.stop())
+  const { ctx, simulator } = harness
+  const group = await createSyntheticGroup(ctx, 'free-allow', 'cy')
+  seedFreeProfiles(harness, group.namespace)
+  const book = await importStudioBook(ctx, group, studioPdf())
+  const draft = await createDraftWithAudio(ctx, group, book.id)
+  const ledger = usage(ctx, group)
+  const request = { mode: 'free', brief: '合成阅读画面', profileKey: 'free-default' }
+  const quote = async () => {
+    const response = await createCreation(ctx, group, book.id, draft.id, request)
+    const run = creationRunOf(creationResponseBody(response))
+    assert.match(run.billing?.description ?? '', /不预留、不扣减预算/u)
+    return () =>
+      confirmCreation(ctx, group, book.id, run.id, {
+        confirmationId: run.confirmation?.id,
+        billingDigest: run.confirmation?.digest,
+        confirmed: true,
+      })
+  }
+  const first = await quote()
+  assert.equal(creationRunOf(creationResponseBody(await first())).status, 'completed')
+  assert.deepEqual((await ledger.summary()).reservations, [])
+  assert.deepEqual((await ledger.summary()).ledgerEntries, [])
+  await createFreePricingRule(ctx, group)
+  const second = await quote()
+  const account = await ctx.client.request(
+    `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage/budgets`,
+    {
+      method: 'PUT',
+      cookie: group.account.cookie,
+      body: { userId: group.account.userId, model, unit: compute, limitAmount: 10000 },
+    },
+  )
+  assert.equal(account.status, 200, account.text)
+  assertError(await second(), 409, 'BOOK_CREATION_CONFIRMATION_INVALID')
+  const catalog = await fetchCreationCatalog(ctx, group, book.id)
+  assert.equal(catalog.freeModels.find((entry) => entry.profileKey === 'free-invalid')?.available, false)
+  assert.deepEqual((await ledger.summary()).reservations, [])
+  assert.equal(simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === model).length, 1)
+})
+
+test('CY-012 通用价目回退按报价模型和版本调用，预留原额，仅实测量乘倍率', async (t) => {
+  const { simulator, ledger, rule, confirm, run, ctx, group, book, draft } = await quotedRun(t, false)
+  const plan = creationResponseBody(await planCreation(ctx, group, book.id, draft.id, run.request)).plan
+  assert.deepEqual((plan as { billing: unknown }).billing, run.billing)
+  assert.equal(run.billing?.taskKind, 'model_invocation')
+  assert.equal(run.billing.pricingRuleVersion, rule.version)
+  assert.equal(run.model?.modelId, model)
+  assert.equal(creationRunOf(creationResponseBody(await confirm())).status, 'completed')
+  const submits = simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === model)
+  assert.deepEqual(
+    submits.map((op) => op.configVersion),
+    [run.model.configVersion],
+  )
+  const free = (await ledger.summary()).reservations.filter((row) => row.model === model)
+  assert.deepEqual(
+    free.map((r) => [r.pricingRuleId, r.unit, r.estimatedAmount, r.measuredQuantity, r.settledAmount]),
+    [[rule.id, compute, 99, 17, 119]],
+  )
+  assert.match(run.billing.description, /通用定价规则.*预留 99.*实际用量 × 7\/1/u)
+})
+
+test('CY-012 报价后同一配置发布新版本，原确认不得调用或扣费', async (t) => {
+  const { simulator, ledger, confirm, group, run } = await quotedRun(t)
+  const before = await ledger.summary()
+  const version = simulator.publish(group.namespace, 'free-default', {})
+  assert.notEqual(version, run.model?.configVersion)
+  assertError(await confirm(), 409, 'BOOK_CREATION_CONFIRMATION_INVALID')
+  assert.deepEqual(await ledger.summary(), before)
+  assert.equal(simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === model).length, 0)
+})
+
+test('CY-012 deny 无预算账户时即使有价目也不提供可确认模型', async (t) => {
+  const harness = await startBookStudioApiHarness({ apiEnv: { OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny' } })
+  t.after(() => harness.stop())
+  const { ctx } = harness
+  const group = await createSyntheticGroup(ctx, 'free-deny', 'cy')
+  seedFreeProfiles(harness, group.namespace)
+  const book = await importStudioBook(ctx, group, studioPdf())
+  await createFreePricingRule(ctx, group)
+  const catalog = await fetchCreationCatalog(ctx, group, book.id)
+  assert.equal(catalog.defaultFreeProfileKey, null)
+  assert.equal(
+    catalog.freeModels.some((entry) => entry.available),
+    false,
+  )
+  assert.match(
+    catalog.freeModels.find((entry) => entry.modelId === model)?.billing?.description ?? '',
+    /缺少预算账户/u,
+  )
+
+  const fund = async (unit: string) => {
+    const response = await ctx.client.request(
+      `/v1/workbench/workspaces/${group.workspaceId}/workbenches/cy/usage/budgets`,
+      {
+        method: 'PUT',
+        cookie: group.account.cookie,
+        body: { userId: group.account.userId, model, unit, limitAmount: 10000 },
+      },
+    )
+    assert.equal(response.status, 200, response.text)
+    return fetchCreationCatalog(ctx, group, book.id)
+  }
+  const partial = await fund(compute)
+  assert.equal(partial.defaultFreeProfileKey, null)
+  assert.equal(partial.freeModels.find((entry) => entry.modelId === model)?.available, false)
+  const funded = await fund(fee)
+  assert.equal(funded.defaultFreeProfileKey, 'free-default')
+  assert.equal(funded.freeModels.find((entry) => entry.modelId === model)?.available, true)
+  assert.deepEqual((await usage(ctx, group).summary()).reservations, [])
 })

@@ -11,6 +11,7 @@ export type CreationBillingTerm = {
 }
 
 export type CreationBilling = {
+  status?: 'priced' | 'unmetered' | 'blocked'
   taskKind: string
   operation: string
   model: string

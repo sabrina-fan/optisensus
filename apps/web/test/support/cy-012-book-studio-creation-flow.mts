@@ -345,6 +345,12 @@ async function verifyFollowAndConfirmBatchFree(
   )
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText('使用通用定价规则 v1')
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText('预估 6000')
+  await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
+    '算力（毫秒）：按预估 6000 预留，按实际用量结算',
+  )
+  await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
+    '供应商费用（微元）：按预估 2400 预留，按实际用量结算',
+  )
   const confirm = freeRun.getByTestId('creation-pending-confirm')
   await expect(confirm).toBeDisabled()
   await freeRun.getByTestId('creation-pending-confirm-checkbox').check()

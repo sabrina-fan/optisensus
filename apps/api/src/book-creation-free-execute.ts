@@ -105,7 +105,7 @@ async function ensureFreshSelection(
   }
   const billing = await ctx.runtime.platform.freeBilling(ctx.scope, String(model.modelId))
   const storedBilling = recordOf(run.billing)
-  if (storedBilling === null || storedBilling.digest !== billing.digest) {
+  if (billing.status === 'blocked' || storedBilling === null || storedBilling.digest !== billing.digest) {
     throw confirmationInvalid('计费条件已变化，请重新确认模型与计费条件。')
   }
   return { profileKey: model.profileKey, billing }

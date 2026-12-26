@@ -108,16 +108,16 @@ export async function freeSelectionFor(
   request: CreationRequest,
 ): Promise<FreeSelection> {
   const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.scope)
-  const selected =
-    request.profileKey === undefined
-      ? capabilities.find((entry) => entry.available)
-      : capabilities.find((entry) => entry.profileKey === request.profileKey)
-  if (selected === undefined || !selected.available) {
-    throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
+  const candidates = capabilities.filter(
+    (entry) =>
+      entry.available && (request.profileKey === undefined || entry.profileKey === request.profileKey),
+  )
+  for (const selected of candidates.sort((a, b) => a.profileKey.localeCompare(b.profileKey))) {
+    const model = freeModelSnapshot(selected)
+    const billing = await ctx.runtime.platform.freeBilling(ctx.scope, model.modelId)
+    if (billing.status !== 'blocked') return { model, billing }
   }
-  const model = freeModelSnapshot(selected)
-  const billing = await ctx.runtime.platform.freeBilling(ctx.scope, model.modelId)
-  return { model, billing }
+  throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
 }
 
 function confirmationDigestOf(input: {

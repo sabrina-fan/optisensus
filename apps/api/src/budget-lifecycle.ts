@@ -1,4 +1,3 @@
-import { unconfiguredBudgetAllowed } from './budget-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { TaskError } from './task-policy.js'
@@ -12,7 +11,14 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import { canReserve, casAccount, findActivePricingRule, listReservations } from './budget-access.js'
+import {
+  budgetMode,
+  canReserve,
+  casAccount,
+  findActivePricingRule,
+  listReservations,
+  type BudgetWorkspace,
+} from './budget-access.js'
 import {
   assertReservationsInScope,
   planSettlement,
@@ -128,19 +134,10 @@ async function reserveTerm(
   return toReservation(reservationRow)
 }
 
-export async function hasBudgetAccounts(client: BusinessModels, scope: TaskScope): Promise<boolean> {
-  const existingAccount = await client.budgetAccount.findFirst({
-    where: {
-      workspaceId: scope.workspaceId,
-      ownerNamespace: scope.ownerNamespace,
-      workbench: scope.workbench,
-    },
-  })
-  if (existingAccount === null) {
-    if (unconfiguredBudgetAllowed()) return false
-    throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
-  }
-  return true
+export async function hasBudgetAccounts(client: BusinessModels, scope: BudgetWorkspace): Promise<boolean> {
+  const mode = await budgetMode(client, scope)
+  if (mode === 'missing') throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
+  return mode === 'required'
 }
 
 async function confirmedRule(client: BusinessModels, input: ReserveInput): Promise<PricingRuleRecord> {

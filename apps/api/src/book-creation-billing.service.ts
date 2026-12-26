@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { canonicalJson } from './books/creation-free.js'
-import type { PricingRuleRecord } from './budget-records.js'
+import type { PricingRuleRecord, UsageUnit } from './budget-records.js'
 import { TaskDatabaseService } from './task-database.service.js'
+import type { BudgetMode } from './budget-access.js'
 
 const FREE_BILLING_TASK_KIND = 'book_free'
 const FREE_BILLING_OPERATION = 'book.free'
@@ -12,16 +13,18 @@ export type FreeBillingScope = {
   workspaceId: string
   ownerNamespace: string
   workbench: 'cy'
+  userId: string
 }
 
 type FreeBillingTermView = {
-  unit: string
+  unit: UsageUnit
   estimateAmount: number
   multiplierNumerator: number
   multiplierDenominator: number
 }
 
 export type FreeBillingView = {
+  status: 'blocked' | 'priced' | 'unmetered'
   taskKind: string
   operation: string
   model: string
@@ -32,9 +35,13 @@ export type FreeBillingView = {
   digest: string
 }
 
-const UNIT_LABELS: Record<string, string> = {
-  provider_fee_micros: '模型费用（微元）',
-  compute_ms: '计算耗时（毫秒）',
+const UNIT_LABELS: Record<UsageUnit, string> = {
+  provider_fee_micros: '供应商费用（微元）',
+  compute_ms: '算力（毫秒）',
+  input_tokens: '输入词元（Token）',
+  output_tokens: '输出词元（Token）',
+  characters: '字符数',
+  audio_ms: '音频时长（毫秒）',
   total_tokens: '总词元数（Token）',
 }
 
@@ -49,20 +56,41 @@ function termsOf(rule: PricingRuleRecord | null): FreeBillingTermView[] {
 }
 
 function termText(term: FreeBillingTermView): string {
-  const label = UNIT_LABELS[term.unit] ?? term.unit
+  const label = UNIT_LABELS[term.unit]
+  if (term.multiplierNumerator === term.multiplierDenominator && term.multiplierDenominator > 0) {
+    return `${label}：按预估 ${term.estimateAmount} 预留，按实际用量结算`
+  }
   const rate =
     term.multiplierDenominator === 0 ? '—' : `${term.multiplierNumerator}/${term.multiplierDenominator}`
-  return `${label}：预估 ${term.estimateAmount} × ${rate}`
+  return `${label}：预留 ${term.estimateAmount}，结算按实际用量 × ${rate} 向上取整`
 }
 
-function descriptionOf(rule: PricingRuleRecord | null, model: string): string {
-  if (rule === null) {
-    return `未配置 ${model} 的专属定价规则：确认后按中台实际用量计量模型调用与渲染耗时。`
+function conditionsOf(
+  rule: PricingRuleRecord | null,
+  model: string,
+  mode: BudgetMode,
+): Pick<FreeBillingView, 'status' | 'description'> {
+  if (mode === 'unmetered') {
+    const reference = rule ? `定价规则 v${rule.version} 仅供参考。` : '未配置定价规则。'
+    return {
+      status: 'unmetered',
+      description: `${reference}当前工作台尚未配置预算账户，允许调用模型，不预留、不扣减预算。中台可能产生实际费用。`,
+    }
   }
-  const terms = termsOf(rule)
-  const detail = terms.length === 0 ? '无计费项' : terms.map(termText).join('；')
+  if (!rule?.terms.length) {
+    return {
+      status: 'blocked',
+      description: `${model} 缺少定价规则或计费项，暂时无法使用。请联系管理员配置后重试。`,
+    }
+  }
+  if (mode === 'missing')
+    return { status: 'blocked', description: '当前用户缺少预算账户，请联系管理员补齐此模型所需的计费单位。' }
+  const detail = termsOf(rule).map(termText).join('；')
   const prefix = rule.taskKind === MODEL_BILLING_TASK_KIND ? `未配置 ${model} 的专属定价规则，使用通用` : ''
-  return `${prefix}定价规则 v${rule.version}：${detail}。确认后按中台实际用量计量。`
+  return {
+    status: 'priced',
+    description: `${prefix}定价规则 v${rule.version}：${detail}。确认后须通过账户和余额校验。`,
+  }
 }
 
 function digestOf(view: Omit<FreeBillingView, 'digest'>): string {
@@ -85,7 +113,7 @@ export class BookCreationBillingService {
       pricingRuleId: rule?.id ?? null,
       pricingRuleVersion: rule?.version ?? null,
       terms: termsOf(rule),
-      description: descriptionOf(rule, model),
+      ...conditionsOf(rule, model, await store.quoteBudgetMode(scope, scope.userId, rule)),
     }
     return { ...base, digest: digestOf(base) }
   }

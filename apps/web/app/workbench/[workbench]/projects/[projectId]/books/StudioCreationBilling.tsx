@@ -1,7 +1,7 @@
 'use client'
 
 import type { CreationBilling, CreationModel } from '../../../../../../lib/book-studio-creation-client.ts'
-import { billingTermText } from './studio-creation-model.ts'
+import { billingTermText, showsBillingTerms } from './studio-creation-model.ts'
 import styles from './book-studio.module.css'
 
 export function ModelSummary({ model, testId }: { model: CreationModel; testId?: string }) {
@@ -48,11 +48,13 @@ export function BillingCard({
       <span>
         定价规则 {billing.pricingRuleId ?? '未绑定'} · 版本 {billing.pricingRuleVersion ?? '-'}
       </span>
-      <ul>
-        {billing.terms.map((term, index) => (
-          <li key={index}>{billingTermText(term)}</li>
-        ))}
-      </ul>
+      {billing.status === undefined && showsBillingTerms(billing) ? (
+        <ul>
+          {billing.terms.map((term, index) => (
+            <li key={index}>{billingTermText(term)}</li>
+          ))}
+        </ul>
+      ) : null}
       <code>计费摘要 {billing.digest}</code>
     </div>
   )
