@@ -1,0 +1,502 @@
+[
+  {
+    "behavior": "首段上衣只附给同服装后续带看段",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/wardrobe_reference.py:11 source_segment；首段有视频，按自定义服装相同与否选择，不向首段自身附图。仅验提取后使用范围，位置从零计。",
+    "samples": [
+      {
+        "name": "白蓝白",
+        "input": {
+          "op": "shirt",
+          "ex": {
+            "segments": [
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": "first.mp4"
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "蓝"
+                },
+                "file": null
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": null
+              }
+            ],
+            "extractionId": "e1",
+            "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platformVersionId": "shirt1",
+            "now": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": [null, null, ["shirt1", false]]
+      }
+    ]
+  },
+  {
+    "behavior": "更换首段上衣版本只使同装依赖过期",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/JM-008.md 总要求与 JM-008-B 验收标准，按源摘要换图，重用同图不应失效。仅核对重新绑定计划。",
+    "samples": [
+      {
+        "name": "同图重用",
+        "input": {
+          "op": "shirt",
+          "ex": {
+            "segments": [
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": "first.mp4"
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "蓝"
+                },
+                "file": null
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": null
+              }
+            ],
+            "extractionId": "e1",
+            "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platformVersionId": "shirt1",
+            "now": "2026-01-01T00:00:00Z"
+          },
+          "next": {
+            "extractionId": "e1",
+            "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platformVersionId": "shirt1",
+            "now": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": [null, null, ["shirt1", false]]
+      },
+      {
+        "name": "新源重提",
+        "input": {
+          "op": "shirt",
+          "ex": {
+            "segments": [
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": "first.mp4"
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "蓝"
+                },
+                "file": null
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "白"
+                },
+                "file": null
+              }
+            ],
+            "extractionId": "e1",
+            "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "platformVersionId": "shirt1",
+            "now": "2026-01-01T00:00:00Z"
+          },
+          "next": {
+            "extractionId": "e2",
+            "sourceSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "platformVersionId": "shirt2",
+            "now": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": [null, null, ["shirt2", true]]
+      }
+    ]
+  },
+  {
+    "behavior": "产品版本更换与移除的失效范围",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md JM-008 两段回片后禁止替换与移除。按 .scratch/delivery/issues/JM-008.md 总要求改为资产版本依赖，草稿只失效后续段，全部回片保留旧绑定。核对计划与实际返回依赖，未写库。",
+    "samples": [
+      {
+        "name": "草稿更换",
+        "input": {
+          "op": "change",
+          "change": {
+            "segments": [
+              {
+                "file": null
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                }
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                }
+              }
+            ],
+            "role": "product",
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "mode": "replace",
+            "nextRevision": 2,
+            "platformVersionId": "p2"
+          }
+        },
+        "expected": {
+          "blocked": false,
+          "stale": [1, 2],
+          "deps": [null, ["p2", true], ["p2", true]]
+        }
+      },
+      {
+        "name": "回片后更换",
+        "input": {
+          "op": "change",
+          "change": {
+            "segments": [
+              {
+                "file": "v0.mp4"
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                },
+                "file": "v1.mp4"
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                },
+                "file": "v2.mp4"
+              }
+            ],
+            "role": "product",
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "mode": "replace",
+            "nextRevision": 2,
+            "platformVersionId": "p2"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["p1", false], ["p1", false]]
+        }
+      },
+      {
+        "name": "回片后移除",
+        "input": {
+          "op": "change",
+          "change": {
+            "segments": [
+              {
+                "file": "v0.mp4"
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                },
+                "file": "v1.mp4"
+              },
+              {
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                },
+                "file": "v2.mp4"
+              }
+            ],
+            "role": "product",
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "mode": "remove"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["p1", false], ["p1", false]]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "人物参考裁短",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/portrait_reference.py:83，取视频原长与 10 秒较小值，仅核对裁短计划。",
+    "samples": [
+      {
+        "name": "短片保留",
+        "input": {
+          "op": "trim",
+          "sourceSeconds": 6
+        },
+        "expected": {
+          "ok": true,
+          "start": 0,
+          "duration": 6
+        }
+      },
+      {
+        "name": "长片截十秒",
+        "input": {
+          "op": "trim",
+          "sourceSeconds": 15
+        },
+        "expected": {
+          "ok": true,
+          "start": 0,
+          "duration": 10
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "只有首段已回片时保护原任务的产品参考",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/server.py:177-182 /api/upload-check 任一段有文件即拒绝替换非分段素材；docs/Optisensus.md:106 已有回片时保护原任务。未见首段例外的明确批准，按原版期望拒绝且后段保留 p1。仅验替换计划。",
+    "samples": [
+      {
+        "name": "首段回片次段草稿替换产品",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "product",
+            "mode": "replace",
+            "tour": true,
+            "nextRevision": 2,
+            "platformVersionId": "p2",
+            "now": "2026-01-01T00:00:00Z",
+            "segments": [
+              {
+                "index": 1,
+                "file": "first.mp4"
+              },
+              {
+                "index": 2,
+                "file": null,
+                "reference_dependencies": {
+                  "product": {
+                    "revision": 1,
+                    "platform_version_id": "p1",
+                    "stale": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["p1", false]]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "任一回片或本轮已花费后禁止全角色参考变更",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/server.py:177–182、329–334 和 appearance.py:7；docs/Optisensus.md:106。用户确认锁定本轮整个原任务。即使仅第一段有视频、回片段服装不同或仅有花费，也不能绑定、替换或移除用户参考；已有版本和失效标记不变。仅验领域变更计划。",
+    "samples": [
+      {
+        "name": "首段回片禁止新绑人物",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "person",
+            "mode": "bind",
+            "spent": 0,
+            "segments": [
+              {
+                "file": "first.mp4"
+              },
+              {}
+            ],
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "platformVersionId": "b2"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, null]
+        }
+      },
+      {
+        "name": "首段回片禁止换人物",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "person",
+            "mode": "replace",
+            "spent": 0,
+            "segments": [
+              {
+                "file": "first.mp4"
+              },
+              {
+                "reference_dependencies": {
+                  "person": {
+                    "platform_version_id": "a1",
+                    "stale": false
+                  }
+                }
+              }
+            ],
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "platformVersionId": "b2"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["a1", false]]
+        }
+      },
+      {
+        "name": "异装回片禁止移除服装",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "wardrobe",
+            "mode": "remove",
+            "spent": 0,
+            "segments": [
+              {
+                "tour": {
+                  "outfit_mode": "base"
+                }
+              },
+              {
+                "tour": {
+                  "outfit_mode": "base"
+                },
+                "reference_dependencies": {
+                  "wardrobe": {
+                    "platform_version_id": "a1",
+                    "stale": false
+                  }
+                }
+              },
+              {
+                "tour": {
+                  "outfit_mode": "custom",
+                  "outfit_custom": "蓝衣"
+                },
+                "file": "third.mp4"
+              }
+            ],
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["a1", false], null]
+        }
+      },
+      {
+        "name": "仅有支出禁止新绑产品",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "product",
+            "mode": "bind",
+            "spent": 8,
+            "segments": [{}, {}],
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "platformVersionId": "b2"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, null]
+        }
+      },
+      {
+        "name": "仅有支出禁止换服装",
+        "input": {
+          "op": "change",
+          "change": {
+            "role": "wardrobe",
+            "mode": "replace",
+            "spent": 8,
+            "segments": [
+              {},
+              {
+                "reference_dependencies": {
+                  "wardrobe": {
+                    "platform_version_id": "a1",
+                    "stale": false
+                  }
+                }
+              }
+            ],
+            "tour": true,
+            "now": "2026-01-01T00:00:00Z",
+            "platformVersionId": "b2"
+          }
+        },
+        "expected": {
+          "blocked": true,
+          "stale": [],
+          "deps": [null, ["a1", false]]
+        }
+      }
+    ]
+  }
+]
