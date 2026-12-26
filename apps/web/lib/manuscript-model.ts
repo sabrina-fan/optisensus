@@ -218,12 +218,11 @@ function parseDraftTiming(
   const durationFrames = roundHalfEven(durationSeconds * timeline.fps)
   if (durationFrames < 1) return '插图时长无效。'
   const clippedEnd = Math.min(timeline.frameCount, startFrame + durationFrames)
-  const nearEnd = timeline.frameCount - clippedEnd < timeline.fps * NEAR_END_FACTOR
   return {
     atSeconds,
     durationSeconds,
     startFrame,
-    endFrame: nearEnd ? timeline.frameCount : clippedEnd,
+    endFrame: clippedEnd,
   }
 }
 
@@ -264,10 +263,9 @@ function parseDraft(
 }
 
 function overlapOf(insertions: readonly DraftPlanInsertion[]): boolean {
-  const sorted = [...insertions].sort((left, right) => left.startFrame - right.startFrame)
-  for (let index = 1; index < sorted.length; index += 1) {
-    const previous = sorted[index - 1]
-    const current = sorted[index]
+  for (let index = 1; index < insertions.length; index += 1) {
+    const previous = insertions[index - 1]
+    const current = insertions[index]
     if (previous && current && previous.endFrame > current.startFrame) return true
   }
   return false
@@ -277,10 +275,9 @@ function previewSegmentsOf(
   timeline: { fps: number; frameCount: number },
   insertions: readonly DraftPlanInsertion[],
 ): ManuscriptPreviewSegment[] {
-  const sorted = [...insertions].sort((left, right) => left.startFrame - right.startFrame)
   const segments: ManuscriptPreviewSegment[] = []
   let cursor = 0
-  for (const insertion of sorted) {
+  for (const insertion of insertions) {
     if (cursor < insertion.startFrame) {
       segments.push({ kind: 'source', fromFrame: cursor, toFrame: insertion.startFrame })
     }
@@ -314,9 +311,14 @@ export function draftPlanOf(
     if (typeof parsed === 'string') return invalid(parsed)
     insertions.push(parsed)
   }
-  if (overlapOf(insertions)) return invalid('插图时段不能重叠。')
+  const sorted = [...insertions].sort((left, right) => left.startFrame - right.startFrame)
+  if (overlapOf(sorted)) return invalid('插图时段不能重叠。')
+  const last = sorted.at(-1)
+  if (last && timeline.frameCount - last.endFrame < timeline.fps * NEAR_END_FACTOR) {
+    last.endFrame = timeline.frameCount
+  }
   return {
-    segments: previewSegmentsOf(timeline, insertions),
+    segments: previewSegmentsOf(timeline, sorted),
     insertions,
     error: null,
   }

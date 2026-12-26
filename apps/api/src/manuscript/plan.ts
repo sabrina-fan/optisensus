@@ -88,16 +88,15 @@ function timingOf(
     throw new ManuscriptError('MANUSCRIPT_TIMING_INVALID', '插图时长无效。')
   }
   const clippedEnd = Math.min(timeline.frameCount, startFrame + durationFrames)
-  const nearEnd = timeline.frameCount - clippedEnd < timeline.fps * MANUSCRIPT_NEAR_END_FACTOR
   return {
     atSeconds,
     durationSeconds,
     startFrame,
-    endFrame: nearEnd ? timeline.frameCount : clippedEnd,
+    endFrame: clippedEnd,
   }
 }
 
-function checkOverlap(insertions: readonly ManuscriptInsertion[]): void {
+function finalizeTimings(insertions: ManuscriptInsertion[], timeline: ManuscriptTimeline): void {
   const sorted = [...insertions].sort((left, right) => left.startFrame - right.startFrame)
   for (let index = 1; index < sorted.length; index += 1) {
     const previous = sorted[index - 1]
@@ -105,6 +104,10 @@ function checkOverlap(insertions: readonly ManuscriptInsertion[]): void {
     if (previous && current && previous.endFrame > current.startFrame) {
       throw new ManuscriptError('MANUSCRIPT_INSERTION_OVERLAP', '插图时段不能重叠。')
     }
+  }
+  const last = sorted.at(-1)
+  if (last && timeline.frameCount - last.endFrame < timeline.fps * MANUSCRIPT_NEAR_END_FACTOR) {
+    last.endFrame = timeline.frameCount
   }
 }
 
@@ -136,7 +139,7 @@ export function buildInsertions(
       label,
     })
   }
-  checkOverlap(result)
+  finalizeTimings(result, timeline)
   return result
 }
 
