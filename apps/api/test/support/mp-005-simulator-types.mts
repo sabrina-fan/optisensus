@@ -1,7 +1,7 @@
 import type { KeyObject } from 'node:crypto'
 import type { SimAnalysisScenario, SimSpeechScenario, SimSpeechState } from './mp-006-simulator-types.mts'
 
-export const SIM005_VERSION = '0.6.0'
+export const SIM005_VERSION = '0.7.0'
 
 export type SimulatorOptions = {
   readonly clientId: string
@@ -188,6 +188,7 @@ type SimInvocationError = { code: string; retryable: boolean }
 
 export type SimInvocation = {
   id: string
+  usageId: string
   ownerNamespace: string
   actorId: string
   traceId: string

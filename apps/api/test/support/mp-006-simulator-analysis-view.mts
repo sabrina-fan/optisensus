@@ -42,6 +42,7 @@ export function analysisView(
   const cancelled = record.status === 'cancelled'
   return {
     analysisId: record.id,
+    usageId: `usage_${record.id}`,
     status: record.status,
     cancelRequested: record.cancelRequested,
     purpose: record.purpose,

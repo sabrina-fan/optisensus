@@ -12,8 +12,17 @@ import {
   parseTranscriptionId,
   platformTraceId,
 } from '../src/mp-006-contract.ts'
-import { parseTranscriptionResponse } from '../src/mp-006-views.ts'
-import { responseWith, sha, validTranscription } from './support/mp-006-view-fixtures.mts'
+import { parseAnalysisResponse } from '../src/mp-006-analysis-views.ts'
+import { parseSynthesisResponse, parseTranscriptionResponse } from '../src/mp-006-views.ts'
+import {
+  analysisResponseWith,
+  responseWith,
+  sha,
+  synthesisResponseWith,
+  validAnalysis,
+  validSynthesis,
+  validTranscription,
+} from './support/mp-006-view-fixtures.mts'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const speechSourceFiles = [
@@ -79,7 +88,7 @@ test('MP-006 契约版本、摘要与路由路径固定，并与已复制契约�
   }
   const bytes = readFileSync(join(root, 'contracts/mp-006/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.4.0')
+  assert.equal(pin.version, '0.5.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP006_CONTRACT.version, pin.version)
   assert.equal(MP006_CONTRACT.sha256, digest)
@@ -222,6 +231,22 @@ test('MP-006 本地提交解析拒绝非法模型与编号，仅接受空取消�
   assert.equal(isEmptySpeechActionBody(null), false)
   assert.equal(platformTraceId('trace-speech-1234'), 'trace-speech-1234')
   assert.match(platformTraceId('bad trace'), /^[0-9a-f-]{36}$/u)
+})
+
+test('MP-006 转写、分析、合成只认平台用量标识或明确的空值', () => {
+  for (const [fixture, envelope, parse] of [
+    [validTranscription, responseWith, parseTranscriptionResponse],
+    [validAnalysis, analysisResponseWith, parseAnalysisResponse],
+    [validSynthesis, synthesisResponseWith, parseSynthesisResponse],
+  ] as const) {
+    const view = fixture()
+    for (const usageId of [null, 'usage_a-1', 'usage_' + 'a'.repeat(122)]) {
+      assert.equal(parse(envelope({ ...view, usageId }))?.usageId, usageId)
+    }
+    for (const usageId of [undefined, 'usage_', 'usage_a/b', 'inv_a', 'usage_' + 'a'.repeat(123)]) {
+      assert.equal(parse(envelope({ ...view, usageId })), undefined)
+    }
+  }
 })
 
 test('MP-006 响应解析保留重复台词、缺口与空位置并剥离额外字段', () => {

@@ -18,7 +18,11 @@ export const contractNames: readonly ContractName[] = [
 
 const layouts: Record<
   ContractName,
-  { readonly localDirectory: string; readonly requestVersionSchemas: readonly string[] }
+  {
+    readonly localDirectory: string
+    readonly requestVersionSchemas: readonly string[]
+    readonly previousVersion?: string
+  }
 > = {
   'mp-002': {
     localDirectory: 'apps/api/contracts/mp-002',
@@ -30,18 +34,28 @@ const layouts: Record<
   },
   'mp-003-v2': {
     localDirectory: 'contracts/mp-003-v2',
-    requestVersionSchemas: ['FrameRequest', 'Lookup'],
+    requestVersionSchemas: ['FrameRequest', 'Lookup', 'ProbeRequest', 'RenewRequest'],
   },
   'mp-003-v3': {
     localDirectory: 'contracts/mp-003-v3',
-    requestVersionSchemas: ['AudioExtractJob', 'CropJob', 'TranscodeJob', 'ConcatJob', 'Lookup'],
+    requestVersionSchemas: [
+      'AudioExtractJob',
+      'CropJob',
+      'TranscodeJob',
+      'ConcatJob',
+      'Lookup',
+      'ProbeRequest',
+      'RenewRequest',
+    ],
   },
   'mp-005': {
     localDirectory: 'contracts/mp-005',
+    previousVersion: '0.6.0',
     requestVersionSchemas: ['InvocationRequest'],
   },
   'mp-006': {
     localDirectory: 'contracts/mp-006',
+    previousVersion: '0.4.0',
     requestVersionSchemas: [
       'SpeechSubmitRequest',
       'SpeechAnalysisRequest',
@@ -68,5 +82,11 @@ export function contractFiles(directory: string, name: ContractName) {
   const remote = statSync(provider, { bigint: true })
   assert(local.dev !== remote.dev || local.ino !== remote.ino, '中台契约不能与消费端为同一文件')
   const pin = JSON.parse(readFileSync(resolve(root, layout.localDirectory, 'pin.json'), 'utf8'))
-  return { path, provider, pin, requestVersionSchemas: layout.requestVersionSchemas }
+  return {
+    path,
+    provider,
+    pin,
+    requestVersionSchemas: layout.requestVersionSchemas,
+    previousVersion: layout.previousVersion,
+  }
 }

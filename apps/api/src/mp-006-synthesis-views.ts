@@ -38,6 +38,7 @@ type SpeechSynthesisMetering = {
 
 export type SpeechSynthesisView = {
   synthesisId: string
+  usageId: string | null
   status: SpeechSynthesisStatus
   purpose: string
   profileKey: string
@@ -103,6 +104,7 @@ function parseSynthesis(value: unknown): SpeechSynthesisView | undefined {
   if (rate === undefined || rate < 0.5 || rate > 2) return undefined
   const fields = {
     synthesisId: parseSynthesisId(value.synthesisId),
+    usageId: parseNullable(value.usageId, (raw) => matches(raw, MP006_PATTERNS.usageId)),
     status: parseSynthesisStatus(value.status),
     purpose: matches(value.purpose, MP006_PATTERNS.purpose),
     profileKey: matches(value.profileKey, MP006_PATTERNS.profileKey),

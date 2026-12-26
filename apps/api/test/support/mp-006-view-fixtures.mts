@@ -85,6 +85,7 @@ function fixtureTimeline(): Record<string, unknown> {
 export function validTranscription(): Record<string, unknown> {
   return {
     transcriptionId: 'spc_test_001',
+    usageId: 'usage_test_001',
     status: 'succeeded',
     cancelRequested: false,
     purpose: 'speech.transcribe',
@@ -113,12 +114,13 @@ export function validTranscription(): Record<string, unknown> {
 }
 
 export function responseWith(transcription: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', transcription }
+  return { contractVersion: '0.5.0', traceId: 'trace-boundary-1', transcription }
 }
 
 export function validAnalysis(): Record<string, unknown> {
   return {
     analysisId: 'spa_test_001',
+    usageId: 'usage_test_001',
     status: 'succeeded',
     cancelRequested: false,
     purpose: 'speech.analyze',
@@ -151,12 +153,13 @@ export function validAnalysis(): Record<string, unknown> {
 }
 
 export function analysisResponseWith(analysis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', analysis }
+  return { contractVersion: '0.5.0', traceId: 'trace-boundary-1', analysis }
 }
 
 export function validSynthesis(): Record<string, unknown> {
   return {
     synthesisId: 'syn_test_001',
+    usageId: 'usage_test_001',
     status: 'succeeded',
     purpose: 'speech.synthesize',
     profileKey: 'synthesis-default',
@@ -187,5 +190,5 @@ export function validSynthesis(): Record<string, unknown> {
 }
 
 export function synthesisResponseWith(synthesis: Record<string, unknown>): Record<string, unknown> {
-  return { contractVersion: '0.4.0', traceId: 'trace-boundary-1', synthesis }
+  return { contractVersion: '0.5.0', traceId: 'trace-boundary-1', synthesis }
 }

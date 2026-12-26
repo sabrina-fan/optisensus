@@ -21,6 +21,7 @@ export type ProfileView = {
 
 export type InvocationView = {
   invocationId: string
+  usageId: string | null
   status: string
   purpose: string
   profileKey: string

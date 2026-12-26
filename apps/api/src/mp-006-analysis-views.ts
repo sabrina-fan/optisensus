@@ -89,6 +89,7 @@ type SpeechAnalysisEvidence = {
 
 export type SpeechAnalysisView = {
   analysisId: string
+  usageId: string | null
   status: SpeechAnalysisStatus
   cancelRequested: boolean
   purpose: string
@@ -355,6 +356,7 @@ function parseAnalysis(value: unknown): SpeechAnalysisView | undefined {
   if (!isRecord(value)) return undefined
   const fields = {
     analysisId: parseAnalysisId(value.analysisId),
+    usageId: parseNullable(value.usageId, (raw) => matches(raw, MP006_PATTERNS.usageId)),
     status: parseAnalysisStatus(value.status),
     cancelRequested: parseBoolean(value.cancelRequested),
     purpose: matches(value.purpose, MP006_PATTERNS.purpose),

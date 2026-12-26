@@ -60,6 +60,7 @@ export type ModelUsageView = {
 
 export type ModelInvocationView = {
   invocationId: string
+  usageId: string | null
   status: ModelInvocationStatus
   purpose: string
   profileKey: string
@@ -331,6 +332,7 @@ export function parseInvocationView(value: unknown): ModelInvocationView | undef
   if (!isRecord(value)) return undefined
   const fields = {
     invocationId: parseString(value.invocationId, 1, 128),
+    usageId: parseNullable(value.usageId, (raw) => parsePattern(raw, MP005_PATTERNS.usageId)),
     status: parseInvocationStatus(value.status),
     purpose: parsePattern(value.purpose, MP005_PATTERNS.purpose),
     profileKey: parsePattern(value.profileKey, MP005_PATTERNS.profileKey),

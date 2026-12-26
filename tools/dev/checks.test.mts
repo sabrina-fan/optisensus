@@ -71,6 +71,34 @@ test('测试启动器为编译后的业务 API 自动加载 production 导出', 
   expect(businessApiArgs(['/repo/platform/api/dist/main.js'])).toEqual(['/repo/platform/api/dist/main.js'])
 })
 
+async function rejectInvalidVersionWindows(
+  dir: string,
+  compare: (provider: string) => Promise<{ stderr: string }>,
+): Promise<void> {
+  // 两侧同时更新摘要，也不能缩短、延长或错置模型和语音请求的兼容窗口。
+  for (const [name, schema, version, target] of [
+    ['mp-005', 'InvocationRequest', { const: '0.7.0' }, '请求'],
+    ['mp-005', 'InvocationRequest', { enum: ['0.7.0', '0.6.0', '0.5.0'] }, '请求'],
+    ['mp-006', 'SpeechRealtimeSubmitRequest', { enum: ['0.5.0', '0.3.0'] }, '请求'],
+    ['mp-006', 'SpeechSynthesisResponse', { enum: ['0.5.0', '0.4.0'] }, '响应'],
+  ] as const) {
+    const local = join('contracts', name)
+    const path = join(local, 'openapi.json')
+    const changed = JSON.parse(readFileSync(path, 'utf8'))
+    changed.components.schemas[schema].properties.contractVersion = version
+    const payload = JSON.stringify(changed)
+    const digest = createHash('sha256').update(payload).digest('hex')
+    for (const targetRoot of [dir, join(dir, 'platform')]) writeFileSync(join(targetRoot, path), payload)
+    writeFileSync(
+      join(dir, local, 'pin.json'),
+      JSON.stringify({ version: changed.info.version, sha256: digest }),
+    )
+    expect((await compare('platform')).stderr).toContain(schema + ' ' + target + '版本与契约不匹配')
+    cpSync(local, join(dir, local), { recursive: true })
+    cpSync(path, join(dir, 'platform', path))
+  }
+}
+
 test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，独立副本可通过', async (context) => {
   const dir = scratch(context)
   const contract = 'contracts/mp-003/openapi.json'
@@ -106,6 +134,9 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   expect((await compare('platform')).status).toBe(0)
   writeFileSync(join(dir, 'platform', contract), readFileSync(contract, 'utf8') + '\n')
   expect((await compare('platform')).stderr).toContain('契约内容变化')
+  cpSync(contract, join(dir, 'platform', contract))
+
+  await rejectInvalidVersionWindows(dir, compare)
 
   // 即使两份文件和固定摘要同步升版，旧的请求版本也必须被识别。
   const doc = JSON.parse(readFileSync(contract, 'utf8'))

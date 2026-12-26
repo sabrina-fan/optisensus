@@ -923,8 +923,8 @@
     },
     "/v1/storage/cleanup/run": {
       "post": {
-        "summary": "清理协程单轮校验（运维/模拟桶），需 storage.admin",
-        "description": "仅临时对象在持有数为零、保留期与宽限期均满且无待确认上传时先标记待删除，再复核删除；原片、正式结果和未知引用保留。",
+        "summary": "清理协程单轮校验（运维/模拟桶），仅接受独立 storage-cleanup 身份与 storage.admin",
+        "description": "仅独立 storage-cleanup 身份（显式最小 scope storage.admin）可按自身 environment/tenantId/ownerNamespace 触发；业务身份返回 403。仅临时对象在持有数为零、保留期与宽限期均满且无待确认上传时先标记待删除，再复核删除；原片、正式结果和未知引用保留。",
         "requestBody": {
           "required": false,
           "content": {

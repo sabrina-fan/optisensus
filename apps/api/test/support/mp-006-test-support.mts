@@ -44,6 +44,7 @@ export type SpeechTimeline = {
 
 export type SpeechTranscription = {
   transcriptionId: string
+  usageId: string | null
   status: string
   cancelRequested: boolean
   purpose: string
@@ -62,6 +63,7 @@ type SpeechResponse = { status: string; transcription: SpeechTranscription }
 
 export type SpeechSynthesis = {
   synthesisId: string
+  usageId: string | null
   status: string
   purpose: string
   profileKey: string
@@ -225,6 +227,7 @@ type SpeechAnalysisEvidence = {
 
 export type SpeechAnalysis = {
   analysisId: string
+  usageId: string | null
   status: string
   cancelRequested: boolean
   purpose: string

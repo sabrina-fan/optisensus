@@ -27,7 +27,7 @@ after(async () => {
   await harness.close()
 })
 
-test('MP-006-V 提交音频分析携带契约 0.4.0、身份上下文、来源与分析参数，并经统一网关转发', async () => {
+test('MP-006-V 提交音频分析携带契约 0.5.0、身份上下文、来源与分析参数，并经统一网关转发', async () => {
   const sc = await harness.newScenario('ic')
   const ns = sc.group.namespace
   const traceId = 'trace-analysis-flow-01'
@@ -55,7 +55,7 @@ test('MP-006-V 提交音频分析携带契约 0.4.0、身份上下文、来源�
   assert.equal(submitRecord.traceHeader, traceId)
   assertServiceClaims(submitRecord, ns, sc.group.account.userId, 'platform.probe speech.execute')
   assert.deepEqual(submitRecord.body, {
-    contractVersion: '0.4.0',
+    contractVersion: '0.5.0',
     context: {
       clientId: identityConfig.clientId,
       environment: 'test',

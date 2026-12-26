@@ -79,6 +79,7 @@ export type SpeechNormalizationView = { format: 'wav'; sampleRate: number; chann
 
 export type SpeechTranscriptionView = {
   transcriptionId: string
+  usageId: string | null
   status: SpeechTranscriptionStatus
   cancelRequested: boolean
   purpose: string
@@ -339,6 +340,7 @@ function parseTranscription(value: unknown): SpeechTranscriptionView | undefined
   if (!isRecord(value)) return undefined
   const fields = {
     transcriptionId: parseTranscriptionId(value.transcriptionId),
+    usageId: parseNullable(value.usageId, (raw) => matches(raw, MP006_PATTERNS.usageId)),
     status: parseStatus(value.status),
     cancelRequested: parseBoolean(value.cancelRequested),
     purpose: matches(value.purpose, MP006_PATTERNS.purpose),

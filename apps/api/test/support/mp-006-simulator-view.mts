@@ -114,6 +114,7 @@ export function speechView(record: SimSpeechRecord, state: SimSpeechState): Reco
   const withModel = succeeded || record.status === 'transcribing'
   return {
     transcriptionId: record.id,
+    usageId: `usage_${record.id}`,
     status: record.status,
     cancelRequested: record.cancelRequested,
     purpose: record.purpose,
@@ -147,6 +148,7 @@ export function speechSynthesisView(
 ): Record<string, unknown> {
   return {
     synthesisId: record.id,
+    usageId: `usage_${record.id}`,
     status: record.status,
     purpose: record.purpose,
     profileKey: record.profileKey,

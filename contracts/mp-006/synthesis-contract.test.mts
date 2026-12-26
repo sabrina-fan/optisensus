@@ -27,7 +27,7 @@ const synthesisView = (
 
 test('语音合成请求限定契约版本、文本、授权音色、语速与模型字段', () => {
   expect(doc.components.schemas.SpeechSynthesisSubmitRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.4.0' } },
+    properties: { contractVersion: { enum: ['0.5.0', '0.4.0'] } },
   })
   const synthesisExample = doc.paths['/v1/speech/syntheses']!.post!.requestBody!.content['application/json']
     .examples.submit!.value as Record<string, unknown>

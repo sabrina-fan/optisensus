@@ -98,7 +98,7 @@ export function assertSpeechSubmit(base: NarrationBase, task: JmTaskView, before
     'platform.probe speech.execute',
   )
   const body = submit.body as Record<string, unknown>
-  assert.equal(body.contractVersion, '0.4.0')
+  assert.equal(body.contractVersion, '0.5.0')
   const model = body.model as Record<string, unknown>
   assert.equal(model.purpose, 'speech.analyze')
   assert.equal(model.profileKey, 'analysis-default')

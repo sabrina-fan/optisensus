@@ -256,10 +256,11 @@ export function lookupRecords(records: readonly SimRequestRecord[]): SimRequestR
 export function unknownLookupBody(request: Record<string, unknown>): Record<string, unknown> {
   const now = '2026-12-24T00:00:00.000Z'
   return {
-    contractVersion: '0.6.0',
+    contractVersion: '0.7.0',
     traceId: 'trace-seedance-unknown',
     invocation: {
       invocationId: 'inv-seedance-unknown',
+      usageId: null,
       status: 'unknown',
       purpose: 'media.generate',
       profileKey: request.profileKey,

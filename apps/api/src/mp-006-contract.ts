@@ -1,8 +1,8 @@
 import { isJsonValue, isRecord, platformTraceId } from './mp-005-contract.ts'
 
 export const MP006_CONTRACT = {
-  version: '0.4.0',
-  sha256: '2f1652b376cf8330d286b6fac1ea57371adad46ab63c7f0173077dd1a5ab2465',
+  version: '0.5.0',
+  sha256: 'a47461ed3ba3c15b6938c47170e50578875fe596fd31f52ee2045732534e8190',
 } as const
 
 export const MP006_PATHS = {
@@ -25,6 +25,7 @@ export const MP006_PATTERNS = {
   transcriptionId: /^spc_[A-Za-z0-9._:-]{1,124}$/u,
   analysisId: /^spa_[A-Za-z0-9._:-]{1,124}$/u,
   synthesisId: /^syn_[A-Za-z0-9._:-]{1,124}$/u,
+  usageId: /^usage_[A-Za-z0-9._:-]{1,122}$/u,
   voice: /^[A-Za-z0-9._:-]{1,128}$/u,
   sha256: /^[0-9a-f]{64}$/u,
   traceId: /^[A-Za-z0-9._:-]{1,64}$/u,

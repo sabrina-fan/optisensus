@@ -28,6 +28,7 @@ export const MP005_PATTERNS = {
   parameterName: /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u,
   digest: /^[0-9a-f]{64}$/u,
   traceId: /^[A-Za-z0-9._:-]{1,64}$/u,
+  usageId: /^usage_[A-Za-z0-9._:-]{1,122}$/u,
 } as const
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

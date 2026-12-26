@@ -43,12 +43,6 @@ test('消费端契约与固定的版本和文件摘要一致', () => {
   })
 })
 
-test('提交转写请求固定当前契约版本', () => {
-  expect(doc.components.schemas.SpeechSubmitRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.4.0' } },
-  })
-})
-
 for (const [path, methods] of Object.entries(doc.paths)) {
   for (const [method, op] of Object.entries(methods)) {
     test(`${method.toUpperCase()} ${path} 的所有请求与响应样例符合契约`, () => {
@@ -62,6 +56,13 @@ for (const [path, methods] of Object.entries(doc.paths)) {
         expect(Object.keys(examples).length).toBeGreaterThan(0)
         for (const example of Object.values(examples)) {
           expect(validate(example.value), ajv.errorsText(validate.errors)).toBe(true)
+          if ('contractVersion' in example.value) {
+            expect(example.value.contractVersion).toBe('0.5.0')
+            const accepts = (contractVersion: string) => validate({ ...example.value, contractVersion })
+            expect(accepts('0.4.0')).toBe(body === op.requestBody)
+            expect(accepts('0.3.0')).toBe(false)
+            expect(accepts('99.0.0')).toBe(false)
+          }
         }
       }
     })
@@ -260,12 +261,6 @@ test('时间轴缺口原因限定固定枚举，缺失时间不得以数字填�
   expect(wordSchema({ ...word, extra: true })).toBe(false)
   expect(sentenceSchema({ ...sentence, extra: true })).toBe(false)
   expect(timelineSchema({ ...timeline, extra: true })).toBe(false)
-})
-
-test('提交音频分析请求固定当前契约版本', () => {
-  expect(doc.components.schemas.SpeechAnalysisRequest).toMatchObject({
-    properties: { contractVersion: { const: '0.4.0' } },
-  })
 })
 
 type AnalysisRequestExample = {

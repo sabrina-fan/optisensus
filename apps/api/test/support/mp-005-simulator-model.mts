@@ -58,6 +58,7 @@ export function capabilityViews(state: SimulatorState, _ownerNamespace: string, 
 export function invocationView(invocation: SimInvocation) {
   return {
     invocationId: invocation.id,
+    usageId: invocation.usageId,
     status: invocation.status,
     purpose: invocation.purpose,
     profileKey: invocation.profileKey,
@@ -230,8 +231,10 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
   const asyncTask = isAsyncProvider(active.config) && (hasMode || outcome === undefined)
   const result = invocationResult(input.input, outcome, active, parameters)
   const providerRequestId = `provider-${++state.sequence}`
+  const id = randomUUID()
   const invocation: SimInvocation = {
-    id: randomUUID(),
+    id,
+    usageId: `usage_${id}`,
     ownerNamespace: claims.ownerNamespace,
     actorId: claims.actorId,
     traceId: seed.traceId,

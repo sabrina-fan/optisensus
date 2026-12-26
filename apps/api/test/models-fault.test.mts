@@ -33,7 +33,7 @@ function capabilities() {
 
 function validEnvelope(invocation: InvocationView, replayed: boolean) {
   return {
-    contractVersion: '0.6.0',
+    contractVersion: '0.7.0',
     traceId: 'trace-override-01',
     replayed,
     invocation,
@@ -107,7 +107,7 @@ test('MP-005 中台能力或查单响应结构异常时不透传并返回 502', 
   })
   assertApiError(await capabilities(), 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
   harness.simulator.overrideNext(200, {
-    contractVersion: '0.6.0',
+    contractVersion: '0.7.0',
     traceId: 'trace-override-01',
     invocation: null,
   })
@@ -148,6 +148,36 @@ test('MP-005 中台提交响应状态与重放标记不一致或调用结构异�
   assertApiError(malformed, 502, 'PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试')
 })
 
+test('MP-005 查单保留平台用量标识，未知时只允许显式空值', async () => {
+  const view = await baselineInvocation('usage-reference-check', 'chat-valid')
+  assert.match(view.usageId ?? '', /^usage_/u)
+  const responseWithUsage = (usageId: unknown) => {
+    harness.simulator.overrideNext(200, {
+      ...validEnvelope(view, false),
+      invocation: { ...view, usageId },
+    })
+    return getInvocation(view.invocationId)
+  }
+  for (const invalid of [
+    undefined,
+    '',
+    'usage_',
+    'usage_a/b',
+    'usage_a b',
+    'inv_1',
+    'usage_' + 'a'.repeat(123),
+  ]) {
+    assertApiError(
+      await responseWithUsage(invalid),
+      502,
+      'PLATFORM_RESPONSE_INVALID',
+      '中台响应异常，请稍后重试',
+    )
+  }
+  assert.equal(invocationOf(await responseWithUsage(null), 200).usageId, null)
+  assert.equal(invocationOf(await getInvocation(view.invocationId), 200).usageId, view.usageId)
+})
+
 test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态', async () => {
   const pending = await baselineInvocation('fault-cancel-base', 'job-cancel')
   assert.equal(pending.status, 'pending')
@@ -155,7 +185,7 @@ test('MP-005 取消响应结构异常时返回 502，原调用保持等待状态
     (operation) => operation.kind === 'cancel',
   ).length
   harness.simulator.overrideNext(202, {
-    contractVersion: '0.6.0',
+    contractVersion: '0.7.0',
     traceId: 'trace-override-01',
     invocation: { ...pending, cancelRequested: 'not-bool' },
   })
@@ -217,7 +247,7 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
   ]
   for (const usage of invalidUsages) {
     harness.simulator.overrideNext(200, {
-      contractVersion: '0.6.0',
+      contractVersion: '0.7.0',
       traceId: 'trace-override-01',
       invocation: { ...full, usage },
     })

@@ -64,6 +64,7 @@ function baseEvidence(): NonNullable<SpeechAnalysisView['analysis']> {
 function speechView(overrides: Partial<SpeechAnalysisView> = {}): SpeechAnalysisView {
   return {
     analysisId: 'ana_sim_1',
+    usageId: 'usage_jm_pace_001',
     status: 'succeeded',
     cancelRequested: false,
     purpose: 'speech.analyze',
