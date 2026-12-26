@@ -1,24 +1,27 @@
 import { randomUUID } from 'node:crypto'
 import { parseCanvasDocument } from './canvas/index.js'
 import { applyDepthWriteback } from './canvas/depth-operations.js'
-import { DepthDomainError, depthFail } from './depth/errors.js'
-import { assembleDepthSegments } from './depth/segments.js'
-import { computeDepthTrajectory } from './depth/trajectory.js'
-import { renderDepthVideo } from './depth/video.js'
-import type { DepthFrame, DepthJobResult, DepthTrajectory, DepthVideoArtifact } from './depth/types.js'
+import { DepthDomainError } from './depth/errors.js'
+import type { DepthVideoArtifact } from './depth/types.js'
 import { depthJobErrorOf } from './depth-failures.js'
-import { plansOf, sampleOf } from './depth-gateway.js'
 import type { DepthDeps } from './depth-service-types.js'
 import type {
   DepthArtifactRecord,
   DepthCompleteOutcome,
+  DepthHoldOutboxRecord,
   DepthInvocationRecord,
   DepthJobError,
   DepthJobRecord,
   DepthScope,
+  DepthStore,
 } from './depth-store-types.js'
+import { buildSettlement, type BuiltSettlement } from './depth-settlement-build.js'
+import { putUploadPart, uploadMediaVersion } from './imports-upload.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
 
 const NOT_APPLICABLE = { status: 'not_applicable', reason: 'remake_reference' } as const
+const OUTBOX_LEASE_MS = 60_000
 
 export type SettleInput = {
   readonly scope: DepthScope
@@ -85,28 +88,13 @@ function failSettlement(deps: DepthDeps, input: SettleInput, error: DepthJobErro
   })
 }
 
-type BuiltSettlement = {
-  readonly result: DepthJobResult
-  readonly artifact: DepthArtifactRecord
-}
-
-function depthFrameOf(frame: {
-  readonly sourceFrameIndex: number
-  readonly timeMs: number
-  readonly width: number
-  readonly height: number
-  readonly depth: readonly number[]
-}): DepthFrame {
-  return {
-    index: frame.sourceFrameIndex,
-    timeMs: frame.timeMs,
-    width: frame.width,
-    height: frame.height,
-    depth: frame.depth,
-  }
-}
-
-function artifactOf(job: DepthJobRecord, video: DepthVideoArtifact, now: Date): DepthArtifactRecord {
+function artifactOf(
+  job: DepthJobRecord,
+  video: DepthVideoArtifact,
+  now: Date,
+  platformVersionId: string,
+  holderId: string,
+): DepthArtifactRecord {
   return {
     id: `artifact_${randomUUID()}`,
     jobId: job.id,
@@ -121,76 +109,12 @@ function artifactOf(job: DepthJobRecord, video: DepthVideoArtifact, now: Date): 
     frameIntervalMs: video.frameIntervalMs,
     width: video.width,
     height: video.height,
-    data: video.data,
+    platformVersionId,
+    holderId,
+    timeBaseNumerator: video.timeBaseNumerator,
+    timeBaseDenominator: video.timeBaseDenominator,
     createdAt: now.toISOString(),
   }
-}
-
-function resultOf(
-  job: DepthJobRecord,
-  video: DepthVideoArtifact,
-  assembled: ReturnType<typeof assembleDepthSegments>,
-  trajectory: DepthTrajectory,
-): DepthJobResult {
-  return {
-    source: sampleOf(job),
-    frameCount: job.frameCount,
-    frameIntervalMs: job.frameIntervalMs,
-    dimensions: assembled.dimensions,
-    segmentCount: assembled.seam.segmentCount,
-    reorderedFrames: assembled.reorderedFrames,
-    seam: assembled.seam,
-    trajectory,
-    depthVideo: {
-      contentType: video.contentType,
-      bytes: video.bytes,
-      sha256: video.sha256,
-      width: video.width,
-      height: video.height,
-      frameCount: video.frameCount,
-      frameIntervalMs: video.frameIntervalMs,
-      durationMs: video.durationMs,
-    },
-  }
-}
-
-function buildSettlement(job: DepthJobRecord, outputs: readonly unknown[], now: Date): BuiltSettlement {
-  const plans = plansOf(job)
-  if (outputs.length !== plans.length) {
-    return depthFail('DEPTH_OUTPUT_INVALID', '深度分段回执数量与计划不一致')
-  }
-  const assembled = assembleDepthSegments({
-    sample: sampleOf(job),
-    frameCount: job.frameCount,
-    frameIntervalMs: job.frameIntervalMs,
-    plans,
-    outputs,
-    segmentOverlapFrames: job.segmentOverlapFrames,
-  })
-  const frames = assembled.frames.map(depthFrameOf)
-  const trajectory = computeDepthTrajectory({
-    frames,
-    frameIntervalMs: job.frameIntervalMs,
-    cameraMotion: job.cameraMotion,
-  })
-  const video = renderDepthVideo(frames, job.frameIntervalMs)
-  return {
-    result: resultOf(job, video, assembled, trajectory),
-    artifact: artifactOf(job, video, now),
-  }
-}
-
-async function finishComplete(
-  deps: DepthDeps,
-  input: SettleInput,
-  outcome: DepthCompleteOutcome,
-): Promise<DepthJobRecord> {
-  if (outcome.outcome === 'succeeded') return outcome.job
-  if (outcome.outcome === 'not_pending') {
-    const store = await deps.depthDb.store()
-    return outcome.job ?? (await store.findJob(input.scope, input.job.id)) ?? input.job
-  }
-  return failSettlement(deps, input, staleError())
 }
 
 type CanvasTarget = {
@@ -203,22 +127,36 @@ function canvasTargetOf(job: DepthJobRecord): CanvasTarget | null {
   return { canvasId: job.canvasId, baseVersion: job.canvasBaseVersion }
 }
 
-async function completeOnCanvas(
+type PreparedCanvas = {
+  readonly candidate: {
+    readonly canvasId: string
+    readonly expectedVersion: number
+    readonly document: unknown
+  }
+  readonly writeback: unknown
+}
+
+type CanvasPreparation =
+  | { readonly kind: 'ready'; readonly prepared: PreparedCanvas }
+  | { readonly kind: 'stale' }
+  | { readonly kind: 'invalid' }
+
+async function prepareCanvas(
   deps: DepthDeps,
   input: SettleInput,
   built: BuiltSettlement,
   target: CanvasTarget,
-): Promise<DepthJobRecord> {
+): Promise<CanvasPreparation> {
   const store = await deps.depthDb.store()
   const canvas = await store.findCanvas(input.scope, target.canvasId)
   if (!canvas || canvas.status !== 'active' || canvas.version !== target.baseVersion) {
-    return failSettlement(deps, input, staleError())
+    return { kind: 'stale' }
   }
   let document: ReturnType<typeof parseCanvasDocument>
   try {
     document = parseCanvasDocument(canvas.document)
   } catch {
-    return failSettlement(deps, input, staleError())
+    return { kind: 'stale' }
   }
   let applied: ReturnType<typeof applyDepthWriteback>
   try {
@@ -231,32 +169,178 @@ async function completeOnCanvas(
       trajectory: built.result.trajectory,
     })
   } catch {
-    return failSettlement(deps, input, writebackInvalidError())
+    return { kind: 'invalid' }
   }
-  const outcome = await store.completeJob({
-    scope: input.scope,
-    jobId: input.job.id,
-    result: built.result,
-    writeback: {
-      status: 'written',
-      canvasId: target.canvasId,
-      sourceNodeId: input.job.sourceNodeId,
-      previousVersion: target.baseVersion,
-      canvasVersion: target.baseVersion + 1,
-      nodeIds: applied.nodeIds,
-      edgeIds: applied.edgeIds,
-      media: applied.media,
+  return {
+    kind: 'ready',
+    prepared: {
+      candidate: {
+        canvasId: target.canvasId,
+        expectedVersion: target.baseVersion,
+        document: applied.document,
+      },
+      writeback: {
+        status: 'written',
+        canvasId: target.canvasId,
+        sourceNodeId: input.job.sourceNodeId,
+        previousVersion: target.baseVersion,
+        canvasVersion: target.baseVersion + 1,
+        nodeIds: applied.nodeIds,
+        edgeIds: applied.edgeIds,
+        media: applied.media,
+      },
     },
-    artifact: built.artifact,
-    invocations: input.invocations,
-    now: input.now,
-    canvas: {
-      canvasId: target.canvasId,
-      expectedVersion: target.baseVersion,
-      document: applied.document,
+  }
+}
+
+function settlementPlatform(deps: DepthDeps): PlatformAssetsClient {
+  return new PlatformAssetsClient(resolveApiConfig(process.env).platform, deps.identity.serviceJwtConfig())
+}
+
+type HeldObject = {
+  readonly artifact: DepthArtifactRecord
+  readonly outboxId: string
+  readonly leaseOwner: string
+  readonly platform: PlatformAssetsClient
+  readonly caller: { readonly ownerNamespace: string; readonly actorId: string }
+}
+
+async function compensateHold(store: DepthStore, held: HeldObject, now: Date): Promise<void> {
+  try {
+    await held.platform.releaseHold(held.caller, held.artifact.platformVersionId, held.artifact.holderId)
+    await store.markOutboxDone(held.outboxId, now)
+  } catch {
+    await store.markOutboxAttempt(held.outboxId, now).catch(() => undefined)
+  }
+}
+
+function pendingOutbox(
+  input: SettleInput,
+  artifact: DepthArtifactRecord,
+  outboxId: string,
+  leaseOwner: string,
+): DepthHoldOutboxRecord {
+  const timestamp = input.now.toISOString()
+  return {
+    id: outboxId,
+    workspaceId: input.job.workspaceId,
+    ownerNamespace: input.job.ownerNamespace,
+    workbench: 'ic',
+    platformVersionId: artifact.platformVersionId,
+    holderId: artifact.holderId,
+    operation: 'release',
+    status: 'pending',
+    attempts: 0,
+    leaseOwner,
+    leaseExpiresAt: new Date(input.now.getTime() + OUTBOX_LEASE_MS).toISOString(),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    completedAt: null,
+  }
+}
+
+async function uploadAndHold(
+  deps: DepthDeps,
+  input: SettleInput,
+  built: BuiltSettlement,
+): Promise<HeldObject> {
+  const store = await deps.depthDb.store()
+  const platform = settlementPlatform(deps)
+  const caller = { ownerNamespace: input.job.ownerNamespace, actorId: input.job.createdByUserId }
+  const uploaded = await uploadMediaVersion(
+    platform,
+    caller,
+    {
+      name: `depth-${input.job.id}.avi`,
+      mimeType: built.video.contentType,
+      bytes: built.video.bytes,
+      sha256: built.video.sha256,
+      data: built.video.data,
     },
+    putUploadPart,
+    { retentionClass: 'result' },
+  )
+  const artifactId = `artifact_${randomUUID()}`
+  const holderId = `depth-holder:${artifactId}`
+  const artifact = {
+    ...artifactOf(input.job, built.video, input.now, uploaded.platformVersionId, holderId),
+    id: artifactId,
+  }
+  const outboxId = `depth_outbox_${randomUUID()}`
+  const leaseOwner = `settle:${outboxId}`
+  await store.createOutbox(pendingOutbox(input, artifact, outboxId, leaseOwner))
+  const held: HeldObject = { artifact, outboxId, leaseOwner, platform, caller }
+  try {
+    await platform.acquireHold(caller, artifact.platformVersionId, artifact.holderId)
+  } catch (error) {
+    await compensateHold(store, held, input.now)
+    throw error
+  }
+  return held
+}
+
+type CommitTarget = {
+  readonly writeback: unknown
+  readonly canvas?: PreparedCanvas['candidate']
+}
+
+async function commitHeld(
+  deps: DepthDeps,
+  input: SettleInput,
+  built: BuiltSettlement,
+  held: HeldObject,
+  target: CommitTarget,
+): Promise<DepthCompleteOutcome> {
+  const store = await deps.depthDb.store()
+  try {
+    return await store.completeJob({
+      scope: input.scope,
+      jobId: input.job.id,
+      result: built.result,
+      writeback: target.writeback,
+      artifact: held.artifact,
+      outboxId: held.outboxId,
+      outboxLeaseOwner: held.leaseOwner,
+      invocations: input.invocations,
+      now: input.now,
+      ...(target.canvas === undefined ? {} : { canvas: target.canvas }),
+    })
+  } catch (error) {
+    await compensateHold(store, held, input.now)
+    throw error
+  }
+}
+
+async function finishSettlement(
+  deps: DepthDeps,
+  input: SettleInput,
+  held: HeldObject,
+  outcome: DepthCompleteOutcome,
+): Promise<DepthJobRecord> {
+  if (outcome.outcome === 'succeeded') return outcome.job
+  const store = await deps.depthDb.store()
+  await compensateHold(store, held, input.now)
+  if (outcome.outcome === 'not_pending') {
+    return outcome.job ?? (await store.findJob(input.scope, input.job.id)) ?? input.job
+  }
+  return failSettlement(deps, input, staleError())
+}
+
+async function completeOnCanvas(
+  deps: DepthDeps,
+  input: SettleInput,
+  built: BuiltSettlement,
+  target: CanvasTarget,
+): Promise<DepthJobRecord> {
+  const prepared = await prepareCanvas(deps, input, built, target)
+  if (prepared.kind === 'stale') return failSettlement(deps, input, staleError())
+  if (prepared.kind === 'invalid') return failSettlement(deps, input, writebackInvalidError())
+  const held = await uploadAndHold(deps, input, built)
+  const outcome = await commitHeld(deps, input, built, held, {
+    writeback: prepared.prepared.writeback,
+    canvas: prepared.prepared.candidate,
   })
-  return finishComplete(deps, input, outcome)
+  return finishSettlement(deps, input, held, outcome)
 }
 
 async function completeRemake(
@@ -264,23 +348,15 @@ async function completeRemake(
   input: SettleInput,
   built: BuiltSettlement,
 ): Promise<DepthJobRecord> {
-  const store = await deps.depthDb.store()
-  const outcome = await store.completeJob({
-    scope: input.scope,
-    jobId: input.job.id,
-    result: built.result,
-    writeback: NOT_APPLICABLE,
-    artifact: built.artifact,
-    invocations: input.invocations,
-    now: input.now,
-  })
-  return finishComplete(deps, input, outcome)
+  const held = await uploadAndHold(deps, input, built)
+  const outcome = await commitHeld(deps, input, built, held, { writeback: NOT_APPLICABLE })
+  return finishSettlement(deps, input, held, outcome)
 }
 
 export async function settleDepthJob(deps: DepthDeps, input: SettleInput): Promise<DepthJobRecord> {
   let built: BuiltSettlement
   try {
-    built = buildSettlement(input.job, input.outputs, input.now)
+    built = buildSettlement(input.job, input.outputs)
   } catch (error) {
     if (error instanceof DepthDomainError) {
       return failSettlement(deps, input, depthJobErrorOf(error, 'depth_settlement_failed'))

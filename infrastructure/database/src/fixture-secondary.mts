@@ -18,6 +18,7 @@ type SecondaryBusiness = JmFixtureRows & {
   remakeRuns: Row[]
   depthJobs: Row[]
   depthArtifacts: Row[]
+  depthHoldOutbox: Row[]
   projectHandoffs: Row[]
   projectExports: Row[]
   projectExportItems: Row[]
@@ -46,6 +47,7 @@ export function secondaryBatchRows(batch: { business: SecondaryBusiness }): Reco
     'business.remake_runs': batch.business.remakeRuns,
     'business.depth_jobs': batch.business.depthJobs,
     'business.depth_artifacts': batch.business.depthArtifacts,
+    'business.depth_hold_outbox': batch.business.depthHoldOutbox,
     'business.project_handoffs': batch.business.projectHandoffs,
     'business.project_exports': batch.business.projectExports,
     'business.project_export_items': batch.business.projectExportItems,

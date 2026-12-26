@@ -150,6 +150,7 @@ export type BusinessModels = {
   remakeRun: RecordDelegate
   depthJob: RecordDelegate
   depthArtifact: RecordDelegate
+  depthHoldOutbox: RecordDelegate
   scriptVideoCopy: RecordDelegate
   scriptVideoVersion: RecordDelegate
   scriptVideoTask: RecordDelegate

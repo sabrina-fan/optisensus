@@ -106,6 +106,8 @@ export type DepthVideoArtifact = {
   readonly frameCount: number
   readonly frameIntervalMs: number
   readonly durationMs: number
+  readonly timeBaseNumerator: number
+  readonly timeBaseDenominator: number
 }
 
 export type DepthJobResult = {

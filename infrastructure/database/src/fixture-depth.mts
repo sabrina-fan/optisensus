@@ -9,7 +9,6 @@ type DepthSeed = {
 const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const UPDATED_AT = '2026-01-01T00:00:00.000Z'
 const DEADLINE_AT = '2030-01-01T00:00:00.000Z'
-const ARTIFACT_BYTES = new Uint8Array([0x52, 0x49, 0x46, 0x46])
 
 function fixtureJobRow(seed: DepthSeed): Row {
   return {
@@ -63,24 +62,49 @@ function fixtureArtifactRow(seed: DepthSeed, jobId: string): Row {
     projectId: `project-${seed.label}-ic`,
     kind: 'depth_video',
     contentType: 'video/x-msvideo',
-    bytes: ARTIFACT_BYTES.length,
+    bytes: 4,
     sha256: 'c'.repeat(64),
     frameCount: 2,
     frameIntervalMs: 100,
     width: 2,
     height: 2,
-    data: ARTIFACT_BYTES,
+    platformVersionId: `av-depth-${seed.label}-ic-1`,
+    holderId: `depth-holder-${seed.label}-ic-1`,
+    timeBaseNumerator: 1,
+    timeBaseDenominator: 10,
     createdAt: CREATED_AT,
+  }
+}
+
+function fixtureOutboxRow(seed: DepthSeed, artifact: Row): Row {
+  return {
+    id: `depth-outbox-${seed.label}-ic-1`,
+    workspaceId: seed.workspaceId,
+    ownerNamespace: seed.ownerNamespace('ic'),
+    workbench: 'ic',
+    platformVersionId: artifact.platformVersionId,
+    holderId: artifact.holderId,
+    operation: 'release',
+    status: 'done',
+    attempts: 0,
+    leaseOwner: null,
+    leaseExpiresAt: null,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    completedAt: CREATED_AT,
   }
 }
 
 export function depthFixtureRows(seed: DepthSeed): {
   depthJobs: Row[]
   depthArtifacts: Row[]
+  depthHoldOutbox: Row[]
 } {
   const jobId = `depth-job-${seed.label}-ic-1`
+  const artifact = fixtureArtifactRow(seed, jobId)
   return {
     depthJobs: [fixtureJobRow(seed)],
-    depthArtifacts: [fixtureArtifactRow(seed, jobId)],
+    depthArtifacts: [artifact],
+    depthHoldOutbox: [fixtureOutboxRow(seed, artifact)],
   }
 }

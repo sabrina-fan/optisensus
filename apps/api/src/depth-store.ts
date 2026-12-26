@@ -12,6 +12,7 @@ import {
   toJobRecord,
   type Row,
 } from './depth-store-records.js'
+import { depthOutboxOperations, markOutboxDoneInTx } from './depth-store-outbox.js'
 import type {
   DepthArtifactRecord,
   DepthCanvasRecord,
@@ -202,7 +203,7 @@ async function completeJobTx(
   tx: BusinessModels,
   input: DepthCompleteInput,
   dbNull: object,
-): Promise<{ canvas?: Row }> {
+): Promise<{ committed: boolean; canvas?: Row }> {
   const job = await tx.depthJob.updateMany({
     where: { ...jobWhere(input.scope, input.jobId), status: 'pending' },
     data: {
@@ -215,10 +216,11 @@ async function completeJobTx(
       updatedAt: input.now,
     },
   })
-  if (job.count === 0) return {}
+  if (job.count === 0) return { committed: false }
   const canvas = await dropCanvasWriteback(tx, input)
   await tx.depthArtifact.create({ data: artifactData(input.artifact) })
-  return canvas === undefined ? {} : { canvas }
+  await markOutboxDoneInTx(tx, input.outboxId, input.outboxLeaseOwner, input.now)
+  return canvas === undefined ? { committed: true } : { committed: true, canvas }
 }
 
 async function completeJobRecord(
@@ -229,7 +231,7 @@ async function completeJobRecord(
     const result = await ctx.client.$transaction((tx) => completeJobTx(tx, input, ctx.dbNull))
     const job = await findJobRecord(ctx, input.scope, input.jobId)
     if (job === null) throw new Error('深度任务写入后缺少记录')
-    if (job.status !== 'succeeded') {
+    if (!result.committed || job.status !== 'succeeded') {
       return { outcome: 'not_pending', job }
     }
     const canvas = result.canvas
@@ -284,6 +286,7 @@ function operations(client: ConnectedBusinessClient, dbNull: object): DepthStore
     createJob: (record) => createJobRecord(ctx, record),
     updatePendingJob: (scope, jobId, patch, now) => updatePendingJobRecord(ctx, scope, jobId, patch, now),
     completeJob: (input) => completeJobRecord(ctx, input),
+    ...depthOutboxOperations(client),
     findArtifact: (scope, jobId) => findArtifactRecord(ctx, scope, jobId),
     findCanvas: (scope, canvasId) => findCanvasRecord(ctx, scope, canvasId),
     disconnect: () => client.$disconnect(),

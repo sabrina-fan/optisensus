@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normalizeContentType, readBody, sendError, sendJson, sha256 } from './assets-platform-stub-http.mts'
+import { consumeFault } from './assets-platform-stub-state.mts'
 import type {
   StubGrant,
   StubState,
@@ -82,30 +83,137 @@ async function storePart(
   sendJson(response, 200, { partNumber, byteSize: body.length, sha256: sha256(body) })
 }
 
-function sendRead(response: ServerResponse, version: StubVersion, range: string | undefined): void {
-  const baseHeaders: Record<string, string> = {
-    'content-type': version.contentType,
-    'accept-ranges': 'bytes',
-    'cache-control': 'no-store',
+function sendCorruptRead(
+  response: ServerResponse,
+  headers: Record<string, string>,
+  version: StubVersion,
+  corruption: StubState['readCorruption'],
+): boolean {
+  if (corruption === null) return false
+  if (corruption === 'empty') {
+    response.writeHead(200, { ...headers, 'content-length': '0' })
+    response.end()
+    return true
   }
-  if (range === undefined) {
-    response.writeHead(200, { ...baseHeaders, 'content-length': String(version.bytes.length) })
+  if (corruption === 'content-type') {
+    response.writeHead(200, {
+      ...headers,
+      'content-type': 'text/plain; charset=utf-8',
+      'content-length': String(version.bytes.length),
+    })
+    response.end(version.bytes)
+    return true
+  }
+  if (corruption === 'content-length') {
+    response.writeHead(200, {
+      ...headers,
+      'content-length': String(version.bytes.length + 16),
+    })
+    response.end(version.bytes)
+    return true
+  }
+  const cut = Math.max(1, Math.floor(version.bytes.length / 2))
+  response.writeHead(200, { ...headers, 'content-length': String(version.bytes.length) })
+  response.write(version.bytes.subarray(0, cut))
+  setImmediate(() => response.destroy())
+  return true
+}
+
+async function sendGatedRead(
+  response: ServerResponse,
+  headers: Record<string, string>,
+  version: StubVersion,
+  gate: NonNullable<StubState['nextReadGate']>,
+): Promise<void> {
+  const size = Math.max(
+    1,
+    Math.min(version.bytes.length, gate.chunkSize ?? Math.max(1, Math.floor(version.bytes.length / 2))),
+  )
+  const first = version.bytes.subarray(0, size)
+  const rest = version.bytes.subarray(size)
+  await new Promise<void>((resolveWait) => {
+    let settled = false
+    const onClose = (): void => {
+      if (settled || response.writableFinished) return
+      settled = true
+      response.off('close', onClose)
+      gate.abort()
+      resolveWait()
+    }
+    response.on('close', onClose)
+    response.writeHead(200, { ...headers, 'content-length': String(version.bytes.length) })
+    gate.start()
+    if (first.length > 0) response.write(first)
+    gate.first()
+    void gate.waitRelease.then(() => {
+      if (settled) return
+      settled = true
+      response.off('close', onClose)
+      response.once('finish', () => gate.finish())
+      response.end(rest)
+      if (response.writableFinished) gate.finish()
+      resolveWait()
+    })
+  })
+}
+
+async function sendPlainRead(
+  state: StubState,
+  response: ServerResponse,
+  headers: Record<string, string>,
+  version: StubVersion,
+): Promise<void> {
+  const gate = state.nextReadGate
+  state.nextReadGate = null
+  if (gate === null) {
+    response.writeHead(200, { ...headers, 'content-length': String(version.bytes.length) })
     response.end(version.bytes)
     return
   }
+  await sendGatedRead(response, headers, version, gate)
+}
+
+function sendRangeRead(
+  response: ServerResponse,
+  headers: Record<string, string>,
+  version: StubVersion,
+  range: string,
+): void {
   const bounds = parseRange(range, version.bytes.length)
   if (bounds === null) {
-    sendRangeNotSatisfiable(response, baseHeaders, version.bytes.length)
+    sendRangeNotSatisfiable(response, headers, version.bytes.length)
     return
   }
   const [start, endRaw] = bounds
   const slice = version.bytes.subarray(start, endRaw + 1)
   response.writeHead(206, {
-    ...baseHeaders,
+    ...headers,
     'content-range': `bytes ${start}-${endRaw}/${version.bytes.length}`,
     'content-length': String(slice.length),
   })
   response.end(slice)
+}
+
+async function sendRead(
+  state: StubState,
+  request: IncomingMessage,
+  response: ServerResponse,
+  version: StubVersion,
+  range: string | undefined,
+): Promise<void> {
+  const headers: Record<string, string> = {
+    'content-type': version.contentType,
+    'accept-ranges': 'bytes',
+    'cache-control': 'no-store',
+  }
+  const corruption = state.readCorruption
+  state.readCorruption = null
+  if (sendCorruptRead(response, headers, version, corruption)) return
+  if (range === undefined) {
+    await sendPlainRead(state, response, headers, version)
+    return
+  }
+  sendRangeRead(response, headers, version, range)
 }
 
 function parseRange(range: string, length: number): [number, number] | null {
@@ -173,19 +281,24 @@ async function handleWriteGrant(
   sendJson(response, 200, { writeId: write.writeId, byteSize: body.length, sha256: sha256(body) })
 }
 
-function handleReadGrant(state: StubState, io: CosIo, grant: Extract<StubGrant, { kind: 'read' }>): void {
+async function handleReadGrant(
+  state: StubState,
+  io: CosIo,
+  grant: Extract<StubGrant, { kind: 'read' }>,
+): Promise<void> {
   const { request, response, method } = io
   if (method !== 'GET') {
     sendError(response, 405, 'METHOD_NOT_ALLOWED', '请求方法不支持')
     return
   }
+  if (consumeFault(state, 'read', response)) return
   const version = state.versions.get(grant.versionId)
   if (version === undefined || version.status !== 'ready') {
     sendError(response, 403, 'GRANT_DENIED', '授权不可用')
     return
   }
   const range = request.headers.range
-  sendRead(response, version, range)
+  await sendRead(state, request, response, version, range)
 }
 
 export async function handleCosGrant(state: StubState, io: CosIo): Promise<void> {
@@ -209,5 +322,5 @@ export async function handleCosGrant(state: StubState, io: CosIo): Promise<void>
     await handleWriteGrant(state, io, grant)
     return
   }
-  handleReadGrant(state, io, grant)
+  await handleReadGrant(state, io, grant)
 }

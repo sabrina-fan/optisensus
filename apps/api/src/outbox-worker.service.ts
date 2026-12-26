@@ -3,6 +3,8 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { drainAssetOutboxRow } from './asset-outbox-drain.js'
 import type { HoldOutboxRecord } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
+import { DepthDatabaseService } from './depth-database.service.js'
+import type { DepthHoldOutboxRecord, DepthStore } from './depth-store-types.js'
 import { IdentityService } from './identity.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { drainOutboxEntry } from './jm/outbox.js'
@@ -21,6 +23,7 @@ export class OutboxWorkerService {
   constructor(
     @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
     @Inject(JmDatabaseService) private readonly jm: JmDatabaseService,
+    @Inject(DepthDatabaseService) private readonly depthDb: DepthDatabaseService,
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
   ) {}
@@ -105,6 +108,38 @@ export class OutboxWorkerService {
     }
   }
 
+  private async drainDepth(
+    store: DepthStore,
+    platform: PlatformAssetsClient,
+    row: DepthHoldOutboxRecord,
+  ): Promise<void> {
+    const stopHeartbeat = startLeaseHeartbeat({
+      leaseMs: this.config.leaseMs,
+      renew: () =>
+        store.renewOutboxLease(
+          row.id,
+          this.config.workerId,
+          new Date(),
+          new Date(Date.now() + this.config.leaseMs),
+        ),
+    })
+    try {
+      try {
+        await platform.releaseHold(
+          { ownerNamespace: row.ownerNamespace, actorId: OUTBOX_ACTOR_ID },
+          row.platformVersionId,
+          row.holderId,
+        )
+        await store.markOutboxDone(row.id, new Date())
+      } catch {
+        await store.markOutboxAttempt(row.id, new Date()).catch(() => undefined)
+      }
+    } finally {
+      stopHeartbeat()
+      await store.releaseOutboxLease(row.id, this.config.workerId, new Date()).catch(() => undefined)
+    }
+  }
+
   private async tickAsset(shouldStop: () => boolean): Promise<void> {
     const store = await this.assets.store()
     const platform = this.platformClient()
@@ -151,9 +186,37 @@ export class OutboxWorkerService {
     }
   }
 
+  private async tickDepth(shouldStop: () => boolean): Promise<void> {
+    const store = await this.depthDb.store()
+    const platform = this.platformClient()
+    const rows = await store.claimableOutbox(new Date(), this.config.outboxLimit)
+    for (const row of rows) {
+      if (shouldStop()) return
+      const now = new Date()
+      const claimed = await store.claimOutboxLease(
+        row.id,
+        this.config.workerId,
+        now,
+        new Date(now.getTime() + this.config.leaseMs),
+      )
+      if (claimed === null) continue
+      try {
+        await this.drainDepth(store, platform, claimed)
+      } catch (error) {
+        logStructured('warn', 'worker.depth_outbox_failed', {
+          workerId: this.config.workerId,
+          outboxId: claimed.id,
+          errorName: error instanceof Error ? error.name : 'Unknown',
+        })
+      }
+    }
+  }
+
   async tick(shouldStop: () => boolean): Promise<void> {
     await this.tickAsset(shouldStop)
     if (shouldStop()) return
     await this.tickJm(shouldStop)
+    if (shouldStop()) return
+    await this.tickDepth(shouldStop)
   }
 }

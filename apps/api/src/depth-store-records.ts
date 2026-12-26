@@ -3,6 +3,7 @@ import type { DepthCameraKey, DepthJobResult, DepthJobStatus, DepthTrigger } fro
 import type {
   DepthArtifactRecord,
   DepthCanvasRecord,
+  DepthHoldOutboxRecord,
   DepthInvocationRecord,
   DepthInvocationStatus,
   DepthJobError,
@@ -118,12 +119,6 @@ function writebackOf(value: unknown): unknown {
   return value === undefined ? null : value
 }
 
-function bytesOf(value: unknown): Buffer {
-  if (Buffer.isBuffer(value)) return value
-  if (value instanceof Uint8Array) return Buffer.from(value)
-  return Buffer.alloc(0)
-}
-
 export function toJobRecord(row: Row): DepthJobRecord {
   return {
     id: rowText(row, 'id'),
@@ -225,7 +220,10 @@ export function artifactData(record: DepthArtifactRecord): Row {
     frameIntervalMs: record.frameIntervalMs,
     width: record.width,
     height: record.height,
-    data: new Uint8Array(record.data),
+    platformVersionId: record.platformVersionId,
+    holderId: record.holderId,
+    timeBaseNumerator: record.timeBaseNumerator,
+    timeBaseDenominator: record.timeBaseDenominator,
     createdAt: new Date(record.createdAt),
   }
 }
@@ -245,8 +243,30 @@ export function toArtifactRecord(row: Row): DepthArtifactRecord {
     frameIntervalMs: rowNumber(row, 'frameIntervalMs'),
     width: rowNumber(row, 'width'),
     height: rowNumber(row, 'height'),
-    data: bytesOf(row.data),
+    platformVersionId: rowText(row, 'platformVersionId'),
+    holderId: rowText(row, 'holderId'),
+    timeBaseNumerator: rowNumber(row, 'timeBaseNumerator'),
+    timeBaseDenominator: rowNumber(row, 'timeBaseDenominator'),
     createdAt: rowDate(row, 'createdAt'),
+  }
+}
+
+export function toOutboxRecord(row: Row): DepthHoldOutboxRecord {
+  return {
+    id: rowText(row, 'id'),
+    workspaceId: rowText(row, 'workspaceId'),
+    ownerNamespace: rowText(row, 'ownerNamespace'),
+    workbench: 'ic',
+    platformVersionId: rowText(row, 'platformVersionId'),
+    holderId: rowText(row, 'holderId'),
+    operation: 'release',
+    status: rowText(row, 'status') === 'done' ? 'done' : 'pending',
+    attempts: rowNumber(row, 'attempts'),
+    leaseOwner: rowOptionalText(row, 'leaseOwner') ?? null,
+    leaseExpiresAt: rowOptionalDate(row, 'leaseExpiresAt') ?? null,
+    createdAt: rowDate(row, 'createdAt'),
+    updatedAt: rowDate(row, 'updatedAt'),
+    completedAt: rowOptionalDate(row, 'completedAt') ?? null,
   }
 }
 

@@ -50,7 +50,8 @@ export {
   recreateDomainSchemas,
   testDatabaseExists,
 } from './bootstrap.mts'
-export { adminSqlExecute, adminSqlSelect } from './admin-sql.mts'
+export { adminSqlExecute, adminSqlSelect, adminSqlTransaction } from './admin-sql.mts'
+export type { SqlExecResult, SqlExecutor } from './admin-sql.mts'
 export {
   businessDbNull,
   clientForRole,

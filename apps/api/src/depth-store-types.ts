@@ -91,8 +91,28 @@ export type DepthArtifactRecord = {
   readonly frameIntervalMs: number
   readonly width: number
   readonly height: number
-  readonly data: Buffer
+  readonly platformVersionId: string
+  readonly holderId: string
+  readonly timeBaseNumerator: number
+  readonly timeBaseDenominator: number
   readonly createdAt: string
+}
+
+export type DepthHoldOutboxRecord = {
+  readonly id: string
+  readonly workspaceId: string
+  readonly ownerNamespace: string
+  readonly workbench: 'ic'
+  readonly platformVersionId: string
+  readonly holderId: string
+  readonly operation: 'release'
+  readonly status: 'pending' | 'done'
+  readonly attempts: number
+  readonly leaseOwner: string | null
+  readonly leaseExpiresAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly completedAt: string | null
 }
 
 export type DepthCanvasRecord = {
@@ -120,6 +140,8 @@ export type DepthCompleteInput = {
   readonly result: DepthJobResult
   readonly writeback: unknown
   readonly artifact: DepthArtifactRecord
+  readonly outboxId: string
+  readonly outboxLeaseOwner: string
   readonly invocations: readonly DepthInvocationRecord[]
   readonly now: Date
   readonly canvas?: {
@@ -150,6 +172,18 @@ export type DepthStore = {
     now: Date,
   ): Promise<DepthJobRecord | null>
   completeJob(input: DepthCompleteInput): Promise<DepthCompleteOutcome>
+  createOutbox(record: DepthHoldOutboxRecord): Promise<void>
+  claimableOutbox(now: Date, limit: number): Promise<DepthHoldOutboxRecord[]>
+  claimOutboxLease(
+    id: string,
+    owner: string,
+    now: Date,
+    expiresAt: Date,
+  ): Promise<DepthHoldOutboxRecord | null>
+  renewOutboxLease(id: string, owner: string, now: Date, expiresAt: Date): Promise<boolean>
+  releaseOutboxLease(id: string, owner: string, now: Date): Promise<void>
+  markOutboxDone(id: string, now: Date): Promise<void>
+  markOutboxAttempt(id: string, now: Date): Promise<void>
   findArtifact(scope: DepthScope, jobId: string): Promise<DepthArtifactRecord | null>
   findCanvas(scope: DepthScope, canvasId: string): Promise<DepthCanvasRecord | null>
   disconnect(): Promise<void>
