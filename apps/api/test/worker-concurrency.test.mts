@@ -1,3 +1,7 @@
+import type * as AssetOutbox from '../src/asset-store-outbox.ts'
+import type * as JmOutbox from '../src/jm-store-outbox.ts'
+import { connectGeneratedClient } from '@optisensus/database'
+import { afterQuery } from './support/worker-outbox-recovery-checks.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { jpegBody, startTaskHarness, taskOf, type TaskHarness } from './support/tasks-http-harness.mts'
@@ -340,3 +344,42 @@ test('优雅停机等待在途任务完成且不再领取新任务', async () =>
     await h.stopWorker(worker)
   }
 })
+
+for (const kind of ['asset', 'jm'] as const) {
+  test(`${kind} 出箱认领回读前同名 Worker 到期重领，旧调用不能拿到新令牌`, async () => {
+    const id = `outbox-fence-${kind}`
+    const seed = kind === 'asset' ? seedAssetOutboxRecovery : seedJmOutboxRecovery
+    await seed(h.adminUrl, {
+      id,
+      workspaceId: 'ws-fence',
+      ownerNamespace: 'ns-fence',
+      platformVersionId: 'v-fence',
+      holderId: id,
+    })
+    const env = h.space.runtimeEnv
+    const url = kind === 'asset' ? env.OPTISENSUS_ASSETS_DATABASE_URL : env.OPTISENSUS_JM_DATABASE_URL
+    const client = await connectGeneratedClient('business', url!)
+    try {
+      const { outboxStoreOperations } = (await import(
+        new URL(`../dist/${kind}-store-outbox.js`, import.meta.url).href
+      )) as typeof AssetOutbox | typeof JmOutbox
+      const owner = 'same-worker'
+      const now = new Date()
+      const expiry = new Date(now.getTime() + 1000)
+      const winner = outboxStoreOperations(client)
+      let token: string | undefined
+      const delayed = afterQuery(client, 'updateMany', async () => {
+        const fresh = await winner.claimOutboxLease(id, owner, expiry, new Date(expiry.getTime() + 60000))
+        assert.ok(fresh?.leaseToken)
+        token = fresh.leaseToken
+      })
+      const first = outboxStoreOperations(delayed)
+      assert.equal(await first.claimOutboxLease(id, owner, now, expiry), null)
+      assert.ok(token)
+      const extended = new Date(expiry.getTime() + 120000)
+      assert.equal(await winner.renewOutboxLease(id, owner, expiry, extended, token), true)
+    } finally {
+      await client.$disconnect()
+    }
+  })
+}

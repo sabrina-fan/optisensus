@@ -1,3 +1,5 @@
+import type * as AssetModule from '../src/asset-store.ts'
+import type * as JmModule from '../src/jm-store.ts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -352,5 +354,63 @@ test('两个 Worker 并发处理 Outbox 不重复释放', async () => {
     }
   } finally {
     await Promise.all([h.stopWorker(workerA), h.stopWorker(workerB)])
+  }
+})
+
+type FenceOptions = { fence: { owner: string; token: string } }
+type FencedStore<Time extends [] | [Date]> = Pick<
+  AssetModule.AssetStore,
+  'claimOutboxLease' | 'renewOutboxLease'
+> & {
+  releaseOutboxLease(id: string, owner: string, ...args: [...Time, token?: string]): Promise<void>
+  markOutboxAttempt(id: string, ...args: [...Time, FenceOptions]): Promise<boolean>
+  markOutboxDone(id: string, ...args: [...Time, FenceOptions]): Promise<boolean>
+}
+
+async function checkOldToken<Time extends [] | [Date]>(store: FencedStore<Time>, id: string, time: Time) {
+  const owner = 'same-worker'
+  const now = new Date()
+  const expires = new Date(now.getTime() + 60000)
+  const old = await store.claimOutboxLease(id, owner, now, expires)
+  assert.ok(old?.leaseToken)
+  const fresh = await store.claimOutboxLease(id, owner, expires, new Date(expires.getTime() + 60000))
+  assert.ok(fresh?.leaseToken)
+  assert.notEqual(old.leaseToken, fresh.leaseToken)
+  const stale = { fence: { owner, token: old.leaseToken } }
+  assert.equal(await store.renewOutboxLease(id, owner, now, expires, old.leaseToken), false)
+  assert.equal(await store.markOutboxAttempt(id, ...time, stale), false)
+  assert.equal(await store.markOutboxDone(id, ...time, stale), false)
+  assert.equal(await store.renewOutboxLease(id, owner, now, expires), false)
+  await store.releaseOutboxLease(id, owner, ...time)
+  await store.releaseOutboxLease(id, owner, ...time, old.leaseToken)
+  assert.equal(await store.renewOutboxLease(id, owner, now, expires, fresh.leaseToken), true)
+  assert.equal(await store.markOutboxDone(id, ...time, { fence: { owner, token: fresh.leaseToken } }), true)
+}
+
+test('公共素材和即梦出箱同名重领后旧令牌或缺少令牌不能续租、记失败、完成或释放', async () => {
+  const id = 'same-owner-outbox'
+  const seed = {
+    id,
+    workspaceId,
+    ownerNamespace: h.ownerNamespace,
+    platformVersionId: 'v-fence',
+    holderId: id,
+  }
+  const env = h.space.runtimeEnv
+  await seedAssetOutbox(h.adminUrl, seed)
+  await seedJmOutbox(h.adminUrl, seed)
+  const assets = (await import(new URL('../dist/asset-store.js', import.meta.url).href)) as typeof AssetModule
+  const jm = (await import(new URL('../dist/jm-store.js', import.meta.url).href)) as typeof JmModule
+  const assetStore = await assets.connectAssetStore(env.OPTISENSUS_ASSETS_DATABASE_URL!)
+  try {
+    await checkOldToken(assetStore, id, [])
+  } finally {
+    await assetStore.disconnect()
+  }
+  const jmStore = await jm.connectJmStore(env.OPTISENSUS_JM_DATABASE_URL!)
+  try {
+    await checkOldToken(jmStore, id, [new Date()])
+  } finally {
+    await jmStore.disconnect()
   }
 })
