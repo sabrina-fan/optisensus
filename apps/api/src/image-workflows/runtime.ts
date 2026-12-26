@@ -26,7 +26,7 @@ export type ImageWorkflowRuntime = {
   readonly userId: string
 }
 
-export type ImageWorkflowInvocationView = {
+type ImageWorkflowInvocationView = {
   readonly invocationId: string
   readonly status: string
   readonly purpose?: unknown
@@ -62,7 +62,7 @@ export function parseGenerationBody(result: AccessResult): ImageWorkflowGenerati
   }
 }
 
-export function invocationMeta(invocation: ImageWorkflowInvocationView): ImageWorkflowInvocationMeta {
+function invocationMeta(invocation: ImageWorkflowInvocationView): ImageWorkflowInvocationMeta {
   return {
     invocationId: invocation.invocationId,
     status: invocation.status,
