@@ -1,7 +1,10 @@
 import { sentences, weightedCount } from './balanced-segments.ts'
 import { JmError } from './errors.ts'
 import { compactPrompt } from './prompt-budget.ts'
-import { JM_SHOOTING_MODES, type JmSegment, type JmShootingMode } from './types.ts'
+import { JM_SHOOTING_MODES, type JmSegment, type JmShootingMode, type JmTaskRecord } from './types.ts'
+import { buildPrompt } from './tour/rules.ts'
+import { buildWork, readTourData } from './tour/segment-model.ts'
+import { DEFAULTS } from './tour/catalog-options.ts'
 
 export const JM_DEFAULT_WARDROBE = '米白色西装外套，浅色内搭，简洁首饰'
 const JM_DEFAULT_SCENE =
@@ -50,6 +53,9 @@ const ANCHOR_SHARED =
   '始终引用第一段尾帧，不使用第二段或其他段的尾帧。保持服装款式、颜色、配饰与左右位置，锁定所在地点、家具和已有物品数量与空间关系，不左右翻转、不添加人物。'
 
 export type PromptTaskContext = {
+  kind?: JmTaskRecord['kind']
+  script?: string
+  tourSettings?: JmTaskRecord['tourSettings']
   shootingMode?: JmShootingMode
   wardrobe?: string
   scene: string
@@ -178,8 +184,22 @@ export function automaticPrompt(task: PromptTaskContext, segment: JmSegment): st
   return compactPrompt(body, [text, wardrobe, scene, task.scene])
 }
 
-export function promptFor(task: PromptTaskContext, segment: JmSegment): string {
+// Resolve the route once for the entire edit, so the editor, saved task and next round agree.
+export function prepareAutomaticPrompts(task: PromptTaskContext) {
+  if (task.kind === 'tour' && task.segments.every((segment) => readTourData(segment)?.area.trim())) {
+    const work = buildWork(task.segments)
+    const settings = task.tourSettings ?? DEFAULTS
+    return (_segment: JmSegment, position: number) =>
+      buildPrompt(work, work[position]!, settings, task.script ?? '')
+  }
+  return (segment: JmSegment) => automaticPrompt(task, segment)
+}
+
+export function promptOverride(segment: JmSegment): string | null {
   const override = segment.prompt_override
-  if (typeof override === 'string' && override.trim().length > 0) return override
-  return automaticPrompt(task, segment)
+  return typeof override === 'string' && override.trim().length > 0 ? override : null
+}
+
+export function promptFor(task: PromptTaskContext, segment: JmSegment): string {
+  return promptOverride(segment) ?? prepareAutomaticPrompts(task)(segment, segmentMeta(segment).index - 1)
 }

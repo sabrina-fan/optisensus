@@ -84,6 +84,11 @@ function segmentNumbers(record: JsonRecord) {
   return { index, position, text, duration, status, frozen, has_file }
 }
 
+function segmentNotes(record: JsonRecord): string | undefined {
+  if (!Object.hasOwn(record, 'notes') || record.notes === undefined) return ''
+  return isText(record.notes, 1000) ? record.notes : undefined
+}
+
 function parseSegmentSummary(value: unknown): TourSegmentSummary | undefined {
   const record = asRecord(value)
   if (!record) return undefined
@@ -91,7 +96,9 @@ function parseSegmentSummary(value: unknown): TourSegmentSummary | undefined {
   const shots = parseShots(record.shots)
   const rate = parseOptionalRate(record.speech_rate)
   const values = parseSegmentText(record)
-  if (!routeAreas || shots === undefined || rate === undefined || !values) return undefined
+  const notes = segmentNotes(record)
+  if (!routeAreas || shots === undefined || rate === undefined || !values || notes === undefined)
+    return undefined
   const numbers = segmentNumbers(record)
   if (!numbers) return undefined
   return {
@@ -111,6 +118,7 @@ function parseSegmentSummary(value: unknown): TourSegmentSummary | undefined {
     camera: values.camera,
     outfit_mode: values.outfit_mode,
     outfit_custom: values.outfit_custom,
+    notes,
     ending_pose: values.ending_pose,
     action: values.action,
     sound: values.sound,

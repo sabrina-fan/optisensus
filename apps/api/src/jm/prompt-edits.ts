@@ -10,7 +10,7 @@ import {
   utf16Length,
   validatePromptBudget,
 } from './prompt-budget.ts'
-import { automaticPrompt, promptFor, type PromptTaskContext } from './prompt-rules.ts'
+import { prepareAutomaticPrompts, promptOverride, type PromptTaskContext } from './prompt-rules.ts'
 import type { JmPromptHistoryEntry, JmSegment } from './types.ts'
 
 type PromptEditInput = { index: number; text: string }
@@ -148,9 +148,10 @@ export function carryPromptOverrides(
 }
 
 export function refreshSegmentPrompts(task: PromptTaskContext): JmSegment[] {
+  const automatic = prepareAutomaticPrompts(task)
   return task.segments.map((segment, i) => {
     const normalized: JmSegment = { ...segment, index: indexOf(segment, i + 1) }
-    return { ...normalized, prompt: promptFor({ ...task, segments: task.segments }, normalized) }
+    return { ...normalized, prompt: promptOverride(normalized) ?? automatic(normalized, i) }
   })
 }
 
@@ -212,7 +213,7 @@ function resolveValidatedEdit(
 }
 
 function applyValidatedEdit(
-  task: PromptTaskContext,
+  automatic: ReturnType<typeof prepareAutomaticPrompts>,
   nextSegments: JmSegment[],
   item: { position: number; normalized: string },
 ): PromptChangeRecord {
@@ -222,7 +223,7 @@ function applyValidatedEdit(
   const nextOverride = item.normalized.length > 0 ? item.normalized : null
   if (nextOverride !== null) segment.prompt_override = nextOverride
   else delete segment.prompt_override
-  segment.prompt = promptFor({ ...task, segments: nextSegments }, segment)
+  segment.prompt = nextOverride ?? automatic(segment, item.position)
   return {
     segmentIndex: indexOf(segment, item.position + 1),
     previousOverride,
@@ -255,7 +256,8 @@ export function applyPromptEdits(
     if (!checked.unchanged) pending.push({ position, normalized: checked.normalized })
   }
   if (pending.length === 0) return { changed: false, segments: nextSegments, changes: [] }
-  const changes = pending.map((item) => applyValidatedEdit(task, nextSegments, item))
+  const automatic = prepareAutomaticPrompts(task)
+  const changes = pending.map((item) => applyValidatedEdit(automatic, nextSegments, item))
   return { changed: true, segments: nextSegments, changes }
 }
 
@@ -278,14 +280,12 @@ export function appendPromptHistory(
 }
 
 export function buildPromptSegmentsView(task: PromptTaskContext): PromptSegmentView[] {
+  const automatic = prepareAutomaticPrompts(task)
   return task.segments.map((segment, i) => {
     const index = indexOf(segment, i + 1)
     const normalized: JmSegment = { ...segment, index }
-    const auto = automaticPrompt(task, normalized)
-    const override =
-      typeof segment.prompt_override === 'string' && segment.prompt_override.trim().length > 0
-        ? segment.prompt_override
-        : null
+    const auto = automatic(normalized, i)
+    const override = promptOverride(segment)
     const effective = override ?? auto
     const status = typeof segment.status === 'string' ? segment.status : 'draft'
     const count = utf16Length(effective)

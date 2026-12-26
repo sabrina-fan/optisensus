@@ -1,8 +1,7 @@
 import { JmError } from './errors.js'
 import { callerOf, requireReferenceTask, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import { assertReadGrantResponse } from './read-grant.js'
-import { safeRoundSegments } from './round-views.js'
-import { roundHistoryView } from './round-views.js'
+import { roundHistoryView, safeRoundSegments } from './round-views.js'
 import type { RoundReadGrantInput } from './restart-policy.js'
 import type { JmTaskRoundRecord } from './round-types.js'
 import type { JmTaskRecord } from './types.js'
@@ -149,6 +148,23 @@ export async function readRoundRecord(
   }
 }
 
+function archivedSegmentVersionId(snapshot: JmTaskRoundRecord['snapshot'], segmentIndex: number): string {
+  const versions = listOf((snapshot as Row).segment_versions)
+  const matched = versions.find((entry): entry is Row => {
+    return (
+      typeof entry === 'object' &&
+      entry !== null &&
+      !Array.isArray(entry) &&
+      (entry as Row).index === segmentIndex - 1
+    )
+  })
+  const versionId = matched?.platform_version_id
+  if (typeof versionId !== 'string' || versionId.length === 0) {
+    throw new JmError('JM_SEGMENT_VERSION_NOT_FOUND', '该轮次没有可下载的分段视频')
+  }
+  return versionId
+}
+
 function roundVersionIdFor(round: JmTaskRoundRecord, input: RoundReadGrantInput): string {
   if (input.kind === 'full_video') {
     const versionId = round.output?.platform_version_id
@@ -157,21 +173,10 @@ function roundVersionIdFor(round: JmTaskRoundRecord, input: RoundReadGrantInput)
     }
     return versionId
   }
-  const snapshot = round.snapshot as Row
-  const versions = listOf(snapshot.segment_versions)
-  const matched = versions.find((entry): entry is Row => {
-    return (
-      typeof entry === 'object' &&
-      entry !== null &&
-      !Array.isArray(entry) &&
-      (entry as Row).index === input.segmentIndex
-    )
-  })
-  const versionId = matched?.platform_version_id
-  if (typeof versionId !== 'string' || versionId.length === 0) {
-    throw new JmError('JM_SEGMENT_VERSION_NOT_FOUND', '该轮次没有可下载的分段视频')
+  if (input.segmentIndex === null) {
+    throw new JmError('INVALID_JM_INPUT', '历史分段编号无效')
   }
-  return versionId
+  return archivedSegmentVersionId(round.snapshot, input.segmentIndex)
 }
 
 export async function issueRoundReadGrant(

@@ -167,6 +167,16 @@ function outfitFallback(requested: string, allowed: readonly string[]): string {
   return allowed[0] ?? 'base'
 }
 
+function inheritedCustom(
+  explicit: string | undefined,
+  outfitMode: string,
+  previous: TourPlanData | null,
+): string {
+  if (explicit !== undefined) return explicit
+  if (previous && outfitMode === previous.outfit_mode) return previous.outfit_custom
+  return ''
+}
+
 function rowOutfitOf(
   row: Record<string, unknown>,
   previous: TourPlanData | null,
@@ -176,7 +186,7 @@ function rowOutfitOf(
   const requested = optionalString(row, 'outfit_mode') ?? previous?.outfit_mode ?? 'base'
   const allowed = allowedOutfits(theme, areaId)
   const outfitMode = allowed.includes(requested) ? requested : outfitFallback(requested, allowed)
-  const outfitCustom = (optionalString(row, 'outfit_custom') ?? '').trim()
+  const outfitCustom = inheritedCustom(optionalString(row, 'outfit_custom'), outfitMode, previous).trim()
   if (outfitCustom.length > 1000 || (outfitMode === 'custom' && outfitCustom.length === 0)) {
     throw new JmError('JM_TOUR_PLAN_INVALID', '自定义服装须填写1至1000字')
   }
@@ -200,7 +210,7 @@ function rowBaseOf(
   const areaId = optionalString(row, 'area')
   const area = areaId === undefined ? undefined : areaOf(theme, areaId)
   if (!area) throw new JmError('JM_TOUR_PLAN_INVALID', '请在本段主题中选择区域')
-  const notes = (optionalString(row, 'notes') ?? '').trim()
+  const notes = (optionalString(row, 'notes') ?? previous?.notes ?? '').trim()
   if (notes.length > 1000) {
     throw new JmError('JM_TOUR_PLAN_INVALID', '本段补充要求最多1000字')
   }
@@ -210,10 +220,11 @@ function rowBaseOf(
 
 function cameraOfRow(
   row: Record<string, unknown>,
+  previous: TourPlanData | null,
   areaId: string,
   settings: TourSettings,
 ): 'selfie' | 'follow' {
-  const requested = optionalString(row, 'camera') ?? settings.camera
+  const requested = optionalString(row, 'camera') ?? previous?.camera ?? settings.camera
   if (requested !== 'selfie' && requested !== 'follow') {
     throw new JmError('JM_TOUR_PLAN_INVALID', '本段拍摄方式无效')
   }
@@ -279,7 +290,7 @@ function planFromRow(
     area: base.area.id,
     title: base.area.title,
     description: base.area.description,
-    camera: cameraOfRow(row, base.area.id, settings),
+    camera: cameraOfRow(row, previous, base.area.id, settings),
     outfit_mode: base.outfitMode,
     outfit_custom: base.outfitCustom,
     notes: base.notes,

@@ -67,6 +67,7 @@ function summaryOf(segment: JmSegment, position: number, settings: TourSettings)
     camera: data.camera,
     outfit_mode: data.outfit_mode,
     outfit_custom: data.outfit_custom,
+    notes: data.notes,
     ending_pose: data.ending_pose,
     action: data.action,
     sound: soundSetting(data.theme, data.area) || ambience(data.theme, data.area),

@@ -134,6 +134,7 @@ export type TourSegmentSummary = {
   camera: string
   outfit_mode: string
   outfit_custom: string
+  notes: string
   ending_pose: string
   action: string
   sound: string

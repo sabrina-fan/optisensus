@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { JmTourUpdateStoreInput } from '../jm-store-types.ts'
+import { JmError } from './errors.ts'
 import type { JmOperationDeps } from './ops-shared.ts'
 import type { JmProjectContext } from './ops-shared.ts'
 import { isTaskLocked } from './segments.ts'
 import { compareSegments } from './tour/optimize.ts'
 import { buildTourRouteSnapshot } from './tour/summary.ts'
-import { jsonObjectOf } from './tour/json.ts'
+import { deepClone, jsonObjectOf } from './tour/json.ts'
 import { applyTourPlan, decorateTourSegments, isTourTaskLocked } from './tour/plan.ts'
 import { mergeTourSettings, normalizeTourSettings } from './tour/settings.ts'
 import { readTourData } from './tour/segment-model.ts'
@@ -160,38 +161,85 @@ function applyPlanRows(
   })
 }
 
-function structuralChange(
-  input: PrepareTourSegmentsInput,
-  change: TourSettingsChange,
-  segments: readonly JmSegment[],
-): boolean {
-  return change === 'structural' || input.segmentsChanged || (missingTour(segments) && change !== 'none')
-}
-
 function softChange(input: PrepareTourSegmentsInput, change: TourSettingsChange): boolean {
   return change === 'soft' || input.nextScript !== input.task.script || input.nextSpeed !== input.task.speed
+}
+
+function segmentTextOf(segment: JmSegment): string {
+  return typeof segment.text === 'string' ? segment.text : ''
+}
+
+function carryTourPlans(previous: readonly JmSegment[], next: readonly JmSegment[]): JmSegment[] {
+  const byText = new Map<string, JmSegment[]>()
+  for (const segment of previous) {
+    const text = segmentTextOf(segment)
+    if (!text) continue
+    const prior = byText.get(text)
+    if (prior) prior.push(segment)
+    else byText.set(text, [segment])
+  }
+  return next.map((segment) => {
+    // Consume occurrence even when this row still has a plan. A repeated line cannot inherit it twice.
+    const previousRow = byText.get(segmentTextOf(segment))?.shift()
+    if (
+      readTourData(segment) ||
+      !previousRow ||
+      previousRow.tour === undefined ||
+      !readTourData(previousRow)
+    ) {
+      return segment
+    }
+    return { ...segment, tour: deepClone(previousRow.tour) }
+  })
+}
+
+function reapplyStoredRows(input: PrepareTourSegmentsInput, segments: readonly JmSegment[]): JmSegment[] {
+  const cameraChanged = input.previousSettings.camera !== input.nextSettings.camera
+  return applyTourPlan({
+    script: input.nextScript,
+    settings: input.nextSettings,
+    segments,
+    rows: rowsFromSegments(segments, cameraChanged ? input.nextSettings.camera : undefined),
+  })
+}
+
+function fillMissingTours(
+  input: PrepareTourSegmentsInput,
+  segments: readonly JmSegment[],
+  carried: readonly JmSegment[],
+): JmSegment[] {
+  if (carried.every((segment) => readTourData(segment))) return [...carried]
+  const decorated = decorateFor(input, segments)
+  return carried.map((segment, index) => (readTourData(segment) ? segment : decorated[index]!))
+}
+
+function restoreTourPlans(input: PrepareTourSegmentsInput, segments: readonly JmSegment[]): JmSegment[] {
+  const carried = carryTourPlans(input.task.segments, segments)
+  if (!carried.some((segment) => readTourData(segment))) return decorateFor(input, segments)
+  const base = fillMissingTours(input, segments, carried)
+  try {
+    return reapplyStoredRows(input, base)
+  } catch (error) {
+    if (error instanceof JmError && error.code === 'JM_TOUR_PLAN_INVALID') return decorateFor(input, segments)
+    throw error
+  }
 }
 
 export function prepareTourSegments(input: PrepareTourSegmentsInput): JmSegment[] {
   const segments = input.segments.map((segment) => ({ ...segment }))
   if (segments.length === 0) return segments
   const change = settingsChangeOf(input.previousSettings, input.nextSettings)
-  if (structuralChange(input, change, segments)) {
+  if (change === 'structural') {
     const decorated = decorateFor(input, segments)
     return applyPlanRows(input, decorated, input.plan) ?? decorated
   }
+  if (input.segmentsChanged || missingTour(segments)) {
+    const kept = restoreTourPlans(input, segments)
+    return applyPlanRows(input, kept, input.plan) ?? kept
+  }
   const planned = applyPlanRows(input, segments, input.plan)
   if (planned) return planned
-  if (softChange(input, change)) {
-    const cameraChanged = input.previousSettings.camera !== input.nextSettings.camera
-    return applyTourPlan({
-      script: input.nextScript,
-      settings: input.nextSettings,
-      segments,
-      rows: rowsFromSegments(segments, cameraChanged ? input.nextSettings.camera : undefined),
-    })
-  }
-  if (missingTour(segments)) return decorateFor(input, segments)
+  if (softChange(input, change)) return reapplyStoredRows(input, segments)
   return segments
 }
 
@@ -294,9 +342,9 @@ export async function buildTourTaskUpdate(
     source: plan.source,
   })
   const refreshedSegments = refreshSegmentPrompts({
-    shootingMode: task.shootingMode,
-    wardrobe: task.wardrobe,
-    scene: task.scene,
+    ...task,
+    tourSettings: nextSettings,
+    script: plan.nextScript,
     segments: carryPromptOverrides(task.segments, nextSegments),
   })
   const previous = await latestTourRouteVersion(deps, context, task.id)

@@ -126,7 +126,7 @@ function planRowOfSegment(segment: TourSegmentSummary): TourPlanRow {
   return {
     theme: segment.theme,
     area: segment.area,
-    notes: '',
+    notes: segment.notes ?? '',
     camera: segment.camera,
     outfit_mode: segment.outfit_mode,
     outfit_custom: segment.outfit_custom,

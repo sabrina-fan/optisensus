@@ -94,11 +94,22 @@ function draftSegment(
   } as JmSegment
 }
 
-function restartSegments(task: JmTaskRecord, input: RestartInput, style: StyleOf): JmSegment[] {
+function restartSegments(
+  task: JmTaskRecord,
+  input: RestartInput,
+  style: StyleOf,
+  script: string,
+): JmSegment[] {
   const rows = restartRows(task, input)
   const built = rows.map((row, position) => draftSegment(task.segments[position], row, position))
   const carried = carryPromptOverrides(task.segments, built)
-  return refreshSegmentPrompts({ ...style, segments: carried })
+  return refreshSegmentPrompts({
+    kind: task.kind,
+    script,
+    tourSettings: task.tourSettings,
+    ...style,
+    segments: carried,
+  })
 }
 
 function restartScript(task: JmTaskRecord, input: RestartInput): string {
@@ -130,7 +141,7 @@ function restartUpdate(task: JmTaskRecord, input: RestartInput): JmRestartTaskUp
     scene: input.scene ?? task.scene,
   }
   const script = restartScript(task, input)
-  const segments = restartSegments(task, input, style)
+  const segments = restartSegments(task, input, style, script)
   const durationSource = input.durationSource ?? task.durationSource
   const expectedSeconds = input.expectedSeconds !== undefined ? input.expectedSeconds : task.expectedSeconds
   const timing = segments.length > 0 ? restartTiming(segments, script) : task.timing
