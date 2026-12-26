@@ -94,6 +94,12 @@ function mediaContext({ grant, deps }: Dialog, canvas: CanvasProject) {
   if (selectedNodeIds.some((id) => !nodes.some((n) => n.id === id))) deniedMedia()
   return '\n授权媒体节点（所有操作仍需用户单独确认）' + JSON.stringify({ nodes, selectedNodeIds })
 }
+function permittedTools(grant: AssistantGrantRecord) {
+  return mediaDefinitions
+    .filter((tool) => grant.allowedTools.includes(tool.name))
+    .map(({ name, parameters, description }) => ({ name, parameters, description }))
+}
+
 type RequestKey = { scope: AssistantScope; canvasId: string; id: string }
 async function ask(
   dialog: Dialog,
@@ -105,9 +111,7 @@ async function ask(
   const { deps, grant, scope, store } = dialog
   const { input } = deps
   const prior = await priorTurns(dialog, previousId, canvas.version)
-  const tools = mediaDefinitions
-    .filter((tool) => grant.allowedTools.includes(tool.name))
-    .map(({ name, parameters, description }) => ({ name, parameters, description }))
+  const tools = permittedTools(grant)
   const prompt = assistantPrompt(
     canvas,
     grant,
@@ -115,12 +119,17 @@ async function ask(
     tools.map((t) => t.name),
   )
   const [system, user] = prompt.messages
-  const recovering = await store.beginTurn({ ...key, fingerprint, version: canvas.version })
+  const recovery = await store.beginTurn({
+    ...key,
+    fingerprint,
+    version: canvas.version,
+    instruction: deps.instruction,
+  })
   const invocation = await invokeModel(deps, scope, {
     tools,
     expectedModel: prior.model,
     messages: [system, ...prior.messages, { ...user, content: user.content + mediaContext(dialog, canvas) }],
-    recovering,
+    recovery,
     idempotencyKey: 'asst-' + digest([key.id, fingerprint, canvas.version, 0]),
   })
   checkModel(prior.model, invocation)

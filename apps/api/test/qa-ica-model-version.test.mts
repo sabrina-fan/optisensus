@@ -1,3 +1,5 @@
+import { system } from './ic-010-parity-prompt.mts'
+import { createHash } from 'node:crypto'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import { channel } from 'node:diagnostics_channel'
@@ -293,3 +295,60 @@ test('IC-010 禁止伪造模型字段或让摘要同意与对话档案不一致'
   }
   assert.equal(observed.posts().length, 0)
 })
+
+async function configureText(sc: Awaited<ReturnType<typeof next>>, text: string) {
+  const response = await harness.api(sc, '/system-prompts', {
+    method: 'PUT',
+    body: { text, image: '不混入图片', video: '不混入视频', workflow: '', workflowAgent: '' },
+  })
+  assert.equal(response.status, 200)
+}
+
+test('IC-010 工作空间文本指令在助手与检查点前，历史和摘要请求分别保留原文', async () => {
+  const { sc, run, checkBill } = await withArchive()
+  await configureText(sc, '  暮蓝🌙\r\n松林 \t')
+  const observed = observe()
+  const response = await run()
+  assert.equal(response.status, 200)
+  assert.equal(observed.posts().length, 2)
+  const [checkpoint, main] = observed.posts()
+  const prefix = '暮蓝🌙\r\n松林\n\n'
+  const instruction = checkpoint!.input.messages[0]!.content
+  assert.ok(instruction.startsWith(prefix))
+  assert.equal(
+    createHash('sha256').update(instruction.slice(prefix.length)).digest('hex'),
+    'a0023d32d84dfe880d7e266188109aa06378b94742eebf4afce745f8e00be302',
+  )
+  assert.deepEqual(main!.input.messages[0], {
+    role: 'system',
+    content: prefix + system.replace('授权工具：get_node', '授权工具：无'),
+  })
+  await configureText(sc, '下一轮使用')
+  await harness.restart()
+  assert.deepEqual((await run()).body, response.body)
+  assert.equal(observed.posts().length, 2)
+  await checkBill(2)
+})
+
+for (const lost of [1, 2]) {
+  test('IC-010 第' + lost + '个回执丢失后更换文本指令，只能继续查询同一轮已受理的步骤', async () => {
+    const { sc, run, checkBill } = await withArchive()
+    await configureText(sc, '旧的文本指令')
+    const observed = observe()
+    let count = 0
+    const failed = await during(run, (path) => {
+      if (path === endpoint && ++count === lost) sim.loseNextResponseAfterCommit()
+      if (path === endpoint + '/lookup') sim.failNext(503, 'PLATFORM_UNAVAILABLE')
+    })
+    assert.ok(failed.status >= 400)
+    assert.equal(observed.accepted().length, lost)
+    await configureText(sc, '新的文本指令')
+    await harness.restart()
+    const retry = await run()
+    assert.equal(retry.status, lost === 1 ? 409 : 200)
+    if (lost === 1) assert.equal((retry.body as { code: string }).code, 'MODEL_CONFIG_CHANGED')
+    assert.equal(observed.posts().length, lost)
+    for (const call of observed.posts()) assert.ok(observed.lookups().includes(call.idempotencyKey))
+    await checkBill(lost)
+  })
+}

@@ -3,7 +3,7 @@ import { requireProfile, invokeModel, type InvocationLike } from '../canvas-assi
 import type { AssistantScope } from './types.js'
 import { checkModel, type history } from './turn-history.js'
 import { assistantFail } from './errors.js'
-import { digest } from './turn-key.js'
+import { digest, type TurnMode } from './turn-key.js'
 
 const prompts = {
   checkpoint:
@@ -15,7 +15,7 @@ type Kind = keyof typeof prompts
 type Request = {
   recheck: () => Promise<void>
   scope: AssistantScope
-  recovering: boolean
+  recovery: TurnMode
   key: string
   fingerprint: string
 }
@@ -127,12 +127,12 @@ export function createMemory(deps: Dependencies, request: Request, prior: Prior)
   const summaries: Usage[] = []
   async function summarize(kind: Kind, content: string) {
     if (!deps.input.compression || unsafe(content) || Buffer.byteLength(content) > 360000) return stop()
-    const { key, fingerprint, recovering, scope } = request
+    const { key, fingerprint, recovery, scope } = request
     const messages = [
       { role: 'system', content: prompts[kind] },
       { role: 'user', content },
     ]
-    const profile = await requireProfile(deps, scope, prior.model, recovering ? 'read' : 'submit')
+    const profile = await requireProfile(deps, scope, prior.model, recovery === 'initial' ? 'submit' : 'read')
     await request.recheck()
     const parameters = summaryParameters(deps, kind, profile)
     const input = { ...deps.input, parameters }
@@ -140,7 +140,7 @@ export function createMemory(deps: Dependencies, request: Request, prior: Prior)
       tools: undefined,
       checkedProfile: profile,
       expectedModel: prior.model,
-      recovering,
+      recovery,
       messages,
       idempotencyKey: 'asst-' + digest([key, fingerprint, kind, messages]),
     }).catch(summaryFailure)
@@ -159,7 +159,7 @@ export function createMemory(deps: Dependencies, request: Request, prior: Prior)
     async view(transcript: Message[], active: Message[], current: Message) {
       const messages = deps.input.compression ? await steps(transcript, active, current) : active
       if (used()) {
-        if (!request.recovering) await requireProfile(deps, request.scope, prior.model)
+        if (request.recovery === 'initial') await requireProfile(deps, request.scope, prior.model)
         await request.recheck()
       }
       return messages

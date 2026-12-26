@@ -177,7 +177,8 @@ async function settle(
   if (existing) return response(key, existing, fingerprint)
   if (ctx.canvas.version !== expectedVersion && name !== 'popost_capture_depth')
     return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
-  req.recovering = await ctx.store.beginTurn({ ...target, fingerprint, version: expectedVersion })
+  req.recovering =
+    (await ctx.store.beginTurn({ ...target, fingerprint, version: expectedVersion })) !== 'initial'
   if (!req.recovering && ctx.canvas.version !== expectedVersion)
     return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
   const grant = await ctx.store.getGrant({

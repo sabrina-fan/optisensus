@@ -1,4 +1,5 @@
 import { dialogHistory } from './canvas-assistant/dialog-history.js'
+import { AccessDatabaseService } from './access-database.service.js'
 import { isMediaTool } from './canvas-assistant/media.js'
 import { PopostHttpService } from './popost/http.service.js'
 import { DepthService } from './depth.service.js'
@@ -41,6 +42,7 @@ import { denyAssistantError, canvasScopeOf } from './canvas-assistant/http-suppo
 export class CanvasAssistantService {
   private readonly guard = new AccessGuard()
 
+  @Inject(AccessDatabaseService) private readonly access!: AccessDatabaseService
   @Inject(DepthService) private readonly depth!: DepthService
   @Inject(PopostPlatformService) private readonly platform!: PopostPlatformService
   @Inject(RemakeService) private readonly remake!: RemakeService
@@ -142,7 +144,9 @@ export class CanvasAssistantService {
   async run(route: AssistantRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'assistant.run', true, async (scope) => {
       const input = this.parse(parseRunAssistantBody(body), scope, 'assistant.run')
+      const settings = await (await this.access.store()).icSystemPrompts.read(scope)
       const deps: AssistantRunDeps = {
+        instruction: settings.text.trim(),
         scope,
         canvasId,
         input,

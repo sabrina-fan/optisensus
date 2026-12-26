@@ -1,3 +1,4 @@
+import type { TurnMode } from './canvas-assistant/turn-key.js'
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
 import { assistantFail } from './canvas-assistant/errors.js'
 import { AccessError, accessFail } from './access-policy.js'
@@ -17,7 +18,13 @@ export type AssistantAuditInput = {
   details: Record<string, unknown>
 }
 
-function gatewayInput(messages: Record<string, unknown>[], tools: unknown) {
+function gatewayInput(messages: Record<string, unknown>[], tools: unknown, instruction: string) {
+  if (instruction) {
+    const [system, ...rest] = messages
+    if (system?.role !== 'system' || typeof system.content !== 'string')
+      return assistantFail('INVALID_ASSISTANT_INPUT', '缺少助手系统指令')
+    messages = [{ ...system, content: instruction + '\n\n' + system.content }, ...rest]
+  }
   return tools === undefined ? { messages } : { tools, messages }
 }
 
@@ -38,11 +45,12 @@ type GatewayRequest = {
   idempotencyKey: string
   messages: Record<string, unknown>[]
   expectedModel?: ModelInvocationInput['expectedModel']
-  recovering: boolean
+  recovery: TurnMode
   checkedProfile?: Awaited<ReturnType<typeof requireProfile>>
 }
 
 type GatewayDependencies = {
+  instruction: string
   gateway: PlatformGatewayService
   input: RunAssistantPayload
   auditSafe: (entry: AssistantAuditInput) => Promise<void>
@@ -97,6 +105,13 @@ async function recover(
     return await conn.client.lookupInvocation(conn.caller, idempotencyKey, conn.traceId)
   } catch (error) {
     if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+    if (request.recovery === 'lookup-only')
+      accessFail(
+        'MODEL_CONFIG_CHANGED',
+        '系统提示词已更新，请核对原单后另开新一轮',
+        409,
+        'instruction_changed',
+      )
     if (profile && expectedModel) requireVersion(expectedModel, profile)
     return undefined
   }
@@ -107,11 +122,11 @@ export async function invokeModel(
   scope: AssistantScope,
   request: GatewayRequest,
 ): Promise<InvocationLike> {
-  const { tools, idempotencyKey, messages, recovering } = request
+  const { tools, idempotencyKey, messages, recovery } = request
   const { client, traceId, caller } = connection(deps.gateway, scope)
   const { input } = deps
   try {
-    if (recovering) {
+    if (recovery !== 'initial') {
       const saved = await recover(deps, scope, request, { client, traceId, caller })
       if (saved) return saved
     }
@@ -124,7 +139,7 @@ export async function invokeModel(
         profileKey: input.profileKey,
         idempotencyKey,
         parameters: input.parameters,
-        input: gatewayInput(messages, tools),
+        input: gatewayInput(messages, tools, deps.instruction),
       },
       traceId,
     )

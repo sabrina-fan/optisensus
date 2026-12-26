@@ -38,6 +38,7 @@ import type { CanvasProject } from './canvas/index.ts'
 export { parseInvocationOutput, type ParsedOutput }
 
 export type AssistantRunDeps = {
+  readonly instruction: string
   readonly scope: AssistantHttpScope
   readonly canvasId: string
   readonly input: RunAssistantPayload
@@ -183,9 +184,14 @@ type TurnInput = {
 }
 
 async function beginRequest(deps: AssistantRunDeps, turn: TurnInput) {
-  if (!deps.input.idempotencyKey) return false
+  if (!deps.input.idempotencyKey) return 'initial' as const
   const store = await deps.assistants.store()
-  return store.beginTurn({ ...turn.key, fingerprint: turn.fingerprint, version: turn.canvas.version })
+  return store.beginTurn({
+    ...turn.key,
+    fingerprint: turn.fingerprint,
+    version: turn.canvas.version,
+    instruction: deps.instruction,
+  })
 }
 
 async function validateInvocation(
@@ -208,10 +214,10 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
   const tools = grantTools(grant, deps.input.messages[0].content)
   const prompt = assistantPrompt(canvas, grant, deps.input, tools?.map((tool) => tool.name) ?? [])
   const [system, current] = prompt.messages
-  const recovering = await beginRequest(deps, turn)
+  const recovery = await beginRequest(deps, turn)
   const memory = createMemory(
     deps,
-    { scope, recovering, key: key.id, fingerprint, recheck: () => recheck(deps, turn) },
+    { scope, recovery, key: key.id, fingerprint, recheck: () => recheck(deps, turn) },
     prior,
   )
   await memory.prepare()
@@ -229,7 +235,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<
       idempotencyKey: stepKey,
       messages: [system, ...memory.context(), ...prior.messages, ...active],
       expectedModel: prior.model,
-      recovering,
+      recovery,
     })
     await validateInvocation(deps, grant, prior.model, invocation)
     prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }

@@ -1,3 +1,4 @@
+import { digest, type TurnMode } from '../canvas-assistant/turn-key.js'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
 import {
   assistantFail,
@@ -119,9 +120,11 @@ export async function finishTurn(client: ConnectedBusinessClient, input: Complet
 // proposal must not free its key for a different payload or canvas revision.
 export async function beginTurn(
   client: BusinessModels,
-  input: TurnKey & { fingerprint: string; version: number },
-) {
+  input: TurnKey & { fingerprint: string; version: number; instruction?: string },
+): Promise<TurnMode> {
   const { scope, canvasId, fingerprint, version } = input
+  // 按受理时的工作空间设置锁定请求。只持久化指纹，旧请求按未配置处理。
+  const instructionDigest = input.instruction ? digest(input.instruction) : undefined
   const id = 'request_' + input.id
   try {
     await appendAuditRecord(client, {
@@ -130,9 +133,9 @@ export async function beginTurn(
       canvasId,
       action: 'assistant.request',
       outcome: 'ok',
-      details: { fingerprint, version },
+      details: { fingerprint, version, ...(instructionDigest && { instructionDigest }) },
     })
-    return false
+    return 'initial'
   } catch (error) {
     const row = await client.canvasAssistantAudit.findFirst({
       where: { ...scopeWhere(scope), canvasId, id, action: 'assistant.request' },
@@ -142,6 +145,6 @@ export async function beginTurn(
     if (details.fingerprint !== fingerprint)
       return assistantFail('INVALID_ASSISTANT_INPUT', '同一请求键不能更换请求内容')
     if (details.version !== version) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
-    return true
+    return details.instructionDigest === instructionDigest ? 'recover' : 'lookup-only'
   }
 }
