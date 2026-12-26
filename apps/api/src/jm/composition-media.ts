@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.ts'
 import { isRenderError } from '../render/errors.ts'
 import { resolveTools } from '../render/engine-support.ts'
 import { probeMediaFile, type ProbedMedia } from '../render/media.ts'
 import { runSandboxCommand } from '../render/process.ts'
+import { createSandboxJob } from '../render/sandbox-runtime.ts'
 import { buildSandboxEnv } from '../render/sandbox-policy.ts'
+import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from '../render/scratch.ts'
+import type { SandboxJob } from '../render/sandbox-types.ts'
 import { JM_COMPOSITION_FORMAT } from './composition-policy.ts'
 import {
   compositionTimingOf,
@@ -44,11 +46,12 @@ export type ComposedMedia = {
   sources: JmFinalCompositionSource[]
 }
 
-type SandboxPaths = {
-  tmpDir: string
-  homeDir: string
-  configDir: string
-  cacheDir: string
+type CompositionContext = {
+  inputDir: string
+  workDir: string
+  env: NodeJS.ProcessEnv
+  tools: Tools
+  job: SandboxJob
 }
 
 type Tools = ReturnType<typeof resolveTools>
@@ -116,14 +119,14 @@ function clipProbeOf(probe: ProbedMedia): CompositionClipProbe {
 
 async function probeFile(
   path: string,
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
+  context: CompositionContext,
   countFrames: boolean,
 ): Promise<ProbedMedia> {
   return probeMediaFile({
     path,
-    deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
-    env,
+    job: context.job,
+    deps: { ffmpegPath: context.tools.ffmpegPath, ffprobePath: context.tools.ffprobePath },
+    env: context.env,
     timeoutMs: PROBE_TIMEOUT_MS,
     countFrames,
     invalidCode: 'RENDER_INPUT_MISMATCH',
@@ -133,15 +136,17 @@ async function probeFile(
 async function probeSource(
   path: string,
   index: number,
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
+  context: CompositionContext,
 ): Promise<CompositionClipProbe> {
   try {
-    return clipProbeOf(await probeFile(path, env, tools, false))
+    return clipProbeOf(await probeFile(path, context, false))
   } catch (error) {
     if (
       isRenderError(error) &&
-      (error.code === 'RENDER_DEPENDENCY_MISSING' || error.code === 'RENDER_TIMEOUT')
+      (error.code === 'RENDER_DEPENDENCY_MISSING' ||
+        error.code === 'RENDER_TIMEOUT' ||
+        error.code === 'RENDER_SANDBOX_UNAVAILABLE' ||
+        error.code === 'RENDER_PATH_FORBIDDEN')
     ) {
       throw new JmError('JM_COMPOSITION_FAILED', '服务端视频工具不可用，请稍后重试')
     }
@@ -154,18 +159,16 @@ async function prepareSource(input: {
   caller: PlatformCaller
   version: JmSegmentVersionRecord
   index: number
-  paths: SandboxPaths
-  env: NodeJS.ProcessEnv
-  tools: Tools
+  context: CompositionContext
 }): Promise<PreparedSource> {
-  const { platform, caller, version, index, paths, env, tools } = input
+  const { platform, caller, version, index, context } = input
   const bytes = await downloadVersionBytes(platform, caller, version.platformVersionId, {
     sha256: version.sha256,
     byteSize: version.byteSize,
   })
-  const path = join(paths.tmpDir, `source-${index}.mp4`)
+  const path = join(context.inputDir, `source-${index}.mp4`)
   await writeFile(path, bytes)
-  const clip = await probeSource(path, index, env, tools)
+  const clip = await probeSource(path, index, context)
   return { version, path, clip }
 }
 
@@ -219,11 +222,13 @@ function concatArgs(inputPaths: readonly string[], outputPath: string): string[]
   return args
 }
 
-async function decodeOutput(outputPath: string, env: NodeJS.ProcessEnv, ffmpeg: string): Promise<void> {
+async function decodeOutput(outputPath: string, context: CompositionContext): Promise<void> {
   await runSandboxCommand({
-    command: ffmpeg,
+    command: context.tools.ffmpegPath,
+    toolRole: 'ffmpeg',
+    job: context.job,
     args: ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-i', outputPath, '-f', 'null', '-'],
-    env,
+    env: context.env,
     timeoutMs: CONCAT_TIMEOUT_MS,
     label: '成片解码校验',
     maxOutputBytes: 1024 * 1024,
@@ -233,19 +238,20 @@ async function decodeOutput(outputPath: string, env: NodeJS.ProcessEnv, ffmpeg: 
 async function runConcat(
   inputPaths: readonly string[],
   outputPath: string,
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
+  context: CompositionContext,
 ): Promise<void> {
   try {
     await runSandboxCommand({
-      command: tools.ffmpegPath,
+      command: context.tools.ffmpegPath,
+      toolRole: 'ffmpeg',
+      job: context.job,
       args: concatArgs(inputPaths, outputPath),
-      env,
+      env: context.env,
       timeoutMs: CONCAT_TIMEOUT_MS,
       label: '成片视频合成',
       maxOutputBytes: 2 * 1024 * 1024,
     })
-    await decodeOutput(outputPath, env, tools.ffmpegPath)
+    await decodeOutput(outputPath, context)
   } catch (error) {
     if (error instanceof JmError) throw error
     throw new JmError('JM_COMPOSITION_FAILED', '成片视频合成失败，请稍后重试')
@@ -255,14 +261,13 @@ async function runConcat(
 async function readOutput(
   outputPath: string,
   sources: readonly PreparedSource[],
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
+  context: CompositionContext,
 ): Promise<ComposedMedia> {
   let bytes: Buffer
   let probe: ProbedMedia
   try {
     bytes = await readFile(outputPath)
-    probe = await probeFile(outputPath, env, tools, true)
+    probe = await probeFile(outputPath, context, true)
   } catch {
     throw new JmError('JM_COMPOSITION_FAILED', '成片文件读取失败，请稍后重试')
   }
@@ -324,9 +329,7 @@ async function prepareSources(input: {
   platform: PlatformAssetsClient
   caller: PlatformCaller
   versions: readonly JmSegmentVersionRecord[]
-  paths: SandboxPaths
-  env: NodeJS.ProcessEnv
-  tools: Tools
+  context: CompositionContext
 }): Promise<PreparedSource[]> {
   const prepared: PreparedSource[] = []
   for (const [index, version] of input.versions.entries()) {
@@ -336,9 +339,7 @@ async function prepareSources(input: {
         caller: input.caller,
         version,
         index,
-        paths: input.paths,
-        env: input.env,
-        tools: input.tools,
+        context: input.context,
       }),
     )
   }
@@ -349,15 +350,19 @@ async function prepareSources(input: {
   return prepared
 }
 
-async function sandboxPaths(root: string): Promise<SandboxPaths> {
-  const paths = {
-    tmpDir: join(root, 'tmp'),
-    homeDir: join(root, 'home'),
-    configDir: join(root, 'config'),
-    cacheDir: join(root, 'cache'),
+function compositionContextOf(scratch: SandboxScratch): CompositionContext {
+  return {
+    inputDir: scratch.inputDir,
+    workDir: scratch.workDir,
+    env: buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    }),
+    tools: resolveTools(undefined),
+    job: createSandboxJob(scratch),
   }
-  await Promise.all(Object.values(paths).map((path) => mkdir(path, { recursive: true })))
-  return paths
 }
 
 export async function composeSegmentMedia(input: {
@@ -368,32 +373,32 @@ export async function composeSegmentMedia(input: {
   if (input.versions.length === 0) {
     throw new JmError('JM_SEGMENTS_INVALID', '任务还没有可合成的片段')
   }
-  const root = await mkdtemp(join(tmpdir(), 'optisensus-jm-compose-'))
+  const scratch = await createSandboxScratch()
   try {
-    const paths = await sandboxPaths(root)
-    const env = buildSandboxEnv(paths)
-    const tools = resolveTools(undefined)
+    const context = compositionContextOf(scratch)
     const sources = await prepareSources({
       platform: input.platform,
       caller: input.caller,
       versions: input.versions,
-      paths,
-      env,
-      tools,
+      context,
     })
     const timing = compositionTimingOf(sources.map((source) => source.clip))
     if (timing.durationSeconds <= 0 || timing.expectedFrameCount <= 0) {
       throw new JmError('JM_COMPOSITION_MEDIA_INVALID', '片段总时长无效')
     }
-    const outputPath = join(paths.tmpDir, 'final.mp4')
+    const outputPath = join(context.workDir, 'final.mp4')
     await runConcat(
       sources.map((source) => source.path),
       outputPath,
-      env,
-      tools,
+      context,
     )
-    return await readOutput(outputPath, sources, env, tools)
+    return await readOutput(outputPath, sources, context)
+  } catch (error) {
+    if (isRenderError(error)) {
+      throw new JmError('JM_COMPOSITION_FAILED', '服务端视频工具不可用，请稍后重试')
+    }
+    throw error
   } finally {
-    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
   }
 }

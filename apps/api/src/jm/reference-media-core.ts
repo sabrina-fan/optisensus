@@ -1,11 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveTools } from '../render/engine-support.js'
 import { isRenderError } from '../render/errors.js'
 import { probeMediaFile, type ProbedMedia } from '../render/media.js'
 import { runSandboxCommand } from '../render/process.js'
+import { createSandboxJob } from '../render/sandbox-runtime.js'
 import { buildSandboxEnv } from '../render/sandbox-policy.js'
+import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.js'
+import type { SandboxJob } from '../render/sandbox-types.js'
 import { JmError } from './errors.js'
 import type { CropRegion, TrimRange } from './reference-policy.js'
 
@@ -26,14 +28,15 @@ export type ProcessedReferenceMedia = {
   trim: TrimRange | null
 }
 
-export type SandboxPaths = {
-  tmpDir: string
-  homeDir: string
-  configDir: string
-  cacheDir: string
+export type SandboxContext = {
+  inputPath: string
+  workDir: string
+  env: NodeJS.ProcessEnv
+  tools: Tools
+  job: SandboxJob
 }
 
-export type Tools = ReturnType<typeof resolveTools>
+type Tools = ReturnType<typeof resolveTools>
 
 export function round3(value: number): number {
   return Math.round(value * 1000) / 1000
@@ -51,76 +54,76 @@ function processFailed(message: string): never {
   throw new JmError('JM_REFERENCE_PROCESS_FAILED', message)
 }
 
+function toolUnavailable(error: unknown): boolean {
+  return (
+    isRenderError(error) &&
+    (error.code === 'RENDER_DEPENDENCY_MISSING' ||
+      error.code === 'RENDER_TIMEOUT' ||
+      error.code === 'RENDER_SANDBOX_UNAVAILABLE' ||
+      error.code === 'RENDER_PATH_FORBIDDEN')
+  )
+}
+
 export async function withSandbox<T>(
   bytes: Buffer,
   extension: string,
-  operation: (inputPath: string, paths: SandboxPaths, env: NodeJS.ProcessEnv, tools: Tools) => Promise<T>,
+  operation: (context: SandboxContext) => Promise<T>,
 ): Promise<T> {
-  const root = await mkdtemp(join(tmpdir(), 'optisensus-jm-reference-'))
+  const scratch = await createSandboxScratch()
   try {
-    const paths: SandboxPaths = {
-      tmpDir: join(root, 'tmp'),
-      homeDir: join(root, 'home'),
-      configDir: join(root, 'config'),
-      cacheDir: join(root, 'cache'),
-    }
-    await Promise.all(Object.values(paths).map((path) => mkdir(path, { recursive: true })))
-    const inputPath = join(paths.tmpDir, `input${extension}`)
-    await writeFile(inputPath, bytes)
+    const job = createSandboxJob(scratch)
     const tools = resolveTools(undefined)
-    return await operation(inputPath, paths, buildSandboxEnv(paths), tools)
+    const env = buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    })
+    const inputPath = join(scratch.inputDir, `input${extension}`)
+    await writeFile(inputPath, bytes)
+    return await operation({ inputPath, workDir: scratch.workDir, env, tools, job })
+  } catch (error) {
+    if (isRenderError(error)) processFailed('服务端媒体工具不可用，请稍后重试')
+    throw error
   } finally {
-    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
   }
 }
 
 export async function probeOrFail(
   inputPath: string,
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
+  context: SandboxContext,
   label: string,
 ): Promise<ProbedMedia> {
   try {
     return await probeMediaFile({
       path: inputPath,
-      deps: { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
-      env,
+      job: context.job,
+      deps: { ffmpegPath: context.tools.ffmpegPath, ffprobePath: context.tools.ffprobePath },
+      env: context.env,
       timeoutMs: PROBE_TIMEOUT_MS,
       countFrames: false,
       invalidCode: 'RENDER_INPUT_MISMATCH',
     })
   } catch (error) {
-    if (
-      isRenderError(error) &&
-      (error.code === 'RENDER_DEPENDENCY_MISSING' || error.code === 'RENDER_TIMEOUT')
-    ) {
-      processFailed('服务端媒体工具不可用，请稍后重试')
-    }
+    if (toolUnavailable(error)) processFailed('服务端媒体工具不可用，请稍后重试')
     invalid(`${label}无法解析，请更换文件后重试`)
   }
 }
 
-export async function runFfmpeg(
-  args: string[],
-  env: NodeJS.ProcessEnv,
-  tools: Tools,
-  label: string,
-): Promise<void> {
+export async function runFfmpeg(args: string[], context: SandboxContext, label: string): Promise<void> {
   try {
     await runSandboxCommand({
-      command: tools.ffmpegPath,
+      command: context.tools.ffmpegPath,
+      toolRole: 'ffmpeg',
+      job: context.job,
       args,
-      env,
+      env: context.env,
       timeoutMs: ENCODE_TIMEOUT_MS,
       label,
     })
   } catch (error) {
-    if (
-      isRenderError(error) &&
-      (error.code === 'RENDER_DEPENDENCY_MISSING' || error.code === 'RENDER_TIMEOUT')
-    ) {
-      processFailed('服务端媒体工具不可用，请稍后重试')
-    }
+    if (toolUnavailable(error)) processFailed('服务端媒体工具不可用，请稍后重试')
     invalid(`${label}失败，请确认参考媒体可正常播放`)
   }
 }

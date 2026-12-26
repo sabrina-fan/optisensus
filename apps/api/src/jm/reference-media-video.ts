@@ -17,8 +17,7 @@ import {
   runFfmpeg,
   withSandbox,
   type ProcessedReferenceMedia,
-  type SandboxPaths,
-  type Tools,
+  type SandboxContext,
 } from './reference-media-core.js'
 
 const PERSON_SOURCE_VERSION = 'head-motion-v2-min-pixels'
@@ -161,21 +160,17 @@ async function readProcessedVideo(input: {
 
 async function renderPersonVideo(input: {
   request: PersonVideoRequest
-  inputPath: string
-  paths: SandboxPaths
-  env: NodeJS.ProcessEnv
-  tools: Tools
+  context: SandboxContext
 }): Promise<ProcessedReferenceMedia> {
-  const { request, inputPath, paths, env, tools } = input
-  const probe = await probeOrFail(inputPath, env, tools, '人物参考视频')
+  const { request, context } = input
+  const probe = await probeOrFail(context.inputPath, context, '人物参考视频')
   const region = personVideoRegion({ role: request.role, video: probe.video, crop: request.crop })
   const trim = personTrimOf(probe.durationSeconds, request.trim)
   const output = personOutputSize(region.width, region.height)
-  const outputPath = join(paths.tmpDir, 'output.mp4')
+  const outputPath = join(context.workDir, 'output.mp4')
   await runFfmpeg(
-    personFfmpegArgs({ inputPath, outputPath, region, output, trim }),
-    env,
-    tools,
+    personFfmpegArgs({ inputPath: context.inputPath, outputPath, region, output, trim }),
+    context,
     '人物参考视频裁切',
   )
   return readProcessedVideo({
@@ -191,9 +186,7 @@ async function renderPersonVideo(input: {
 }
 
 export async function processPersonVideo(input: PersonVideoRequest): Promise<ProcessedReferenceMedia> {
-  return withSandbox(input.bytes, '.mp4', (inputPath, paths, env, tools) =>
-    renderPersonVideo({ request: input, inputPath, paths, env, tools }),
-  )
+  return withSandbox(input.bytes, '.mp4', (context) => renderPersonVideo({ request: input, context }))
 }
 
 function assertProductStart(start: number, sourceSeconds: number): void {
@@ -254,21 +247,17 @@ function productFfmpegArgs(input: {
 
 async function renderProductVideo(input: {
   request: ProductVideoRequest
-  inputPath: string
-  paths: SandboxPaths
-  env: NodeJS.ProcessEnv
-  tools: Tools
+  context: SandboxContext
 }): Promise<ProcessedReferenceMedia> {
-  const { request, inputPath, paths, env, tools } = input
-  const probe = await probeOrFail(inputPath, env, tools, '产品参考视频')
+  const { request, context } = input
+  const probe = await probeOrFail(context.inputPath, context, '产品参考视频')
   const region = productVideoRegion({ video: probe.video, crop: request.crop })
   const trim = productTrimOf(request.trim, probe.durationSeconds)
   const hasAudio = probe.audio !== null
-  const outputPath = join(paths.tmpDir, 'output.mp4')
+  const outputPath = join(context.workDir, 'output.mp4')
   await runFfmpeg(
-    productFfmpegArgs({ inputPath, outputPath, region, trim, hasAudio }),
-    env,
-    tools,
+    productFfmpegArgs({ inputPath: context.inputPath, outputPath, region, trim, hasAudio }),
+    context,
     '产品参考视频裁切',
   )
   return readProcessedVideo({
@@ -284,7 +273,5 @@ async function renderProductVideo(input: {
 }
 
 export async function processProductVideo(input: ProductVideoRequest): Promise<ProcessedReferenceMedia> {
-  return withSandbox(input.bytes, '.mp4', (inputPath, paths, env, tools) =>
-    renderProductVideo({ request: input, inputPath, paths, env, tools }),
-  )
+  return withSandbox(input.bytes, '.mp4', (context) => renderProductVideo({ request: input, context }))
 }

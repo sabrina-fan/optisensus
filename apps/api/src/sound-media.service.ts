@@ -1,5 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Injectable } from '@nestjs/common'
 import type { ProbedMedia } from './render/media.js'
@@ -21,11 +20,12 @@ import {
   CHANNELS,
   decodePcm,
   frameSignature,
-  makeEnv,
+  closeMediaWorkspace,
   mapRenderError,
   MAX_PCM_STDOUT_BYTES,
   MIN_STDOUT_BYTES,
   muxOutput,
+  openMediaWorkspace,
   pcmCap,
   probe,
   SAMPLE_RATE,
@@ -125,18 +125,17 @@ function buildResult(input: {
 @Injectable()
 export class SoundMediaService {
   async render(input: SoundMediaRenderInput): Promise<SoundMediaRenderResult> {
-    const workRoot = await mkdtemp(join(tmpdir(), 'optisensus-sound-'))
+    const workspace = await openMediaWorkspace()
     try {
-      const media = await makeEnv(workRoot)
-      return await this.renderIn(media, input)
+      return await this.renderIn(workspace.media, input)
     } finally {
-      await rm(workRoot, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+      await closeMediaWorkspace(workspace)
     }
   }
 
   private async renderIn(media: MediaEnv, input: SoundMediaRenderInput): Promise<SoundMediaRenderResult> {
     const { plan, sourceBytes, externalBytes } = input
-    const sourcePath = join(media.workRoot, 'source.mp4')
+    const sourcePath = join(media.inputRoot, 'source.mp4')
     await writeFile(sourcePath, sourceBytes, { mode: 0o444 })
     let probeResult: ProbedMedia
     try {
@@ -170,10 +169,10 @@ export class SoundMediaService {
     mix: SoundMixAnalysis
     outputBytes: Buffer
   }): Promise<SoundStoredVerifyResult> {
-    const workRoot = await mkdtemp(join(tmpdir(), 'optisensus-sound-verify-'))
+    const workspace = await openMediaWorkspace()
     try {
-      const media = await makeEnv(workRoot)
-      const outputPath = join(media.workRoot, 'output.mp4')
+      const media = workspace.media
+      const outputPath = join(media.inputRoot, 'output.mp4')
       await writeFile(outputPath, input.outputBytes, { mode: 0o444 })
       const output = outputProbeOf(await probe(media, outputPath, true))
       const frames = await frameSignature(media, outputPath, input.timeline.frameCount)
@@ -186,15 +185,15 @@ export class SoundMediaService {
       })
       return { output, frames, verification }
     } finally {
-      await rm(workRoot, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+      await closeMediaWorkspace(workspace)
     }
   }
 
   async decodeOutputAudio(outputBytes: Buffer): Promise<Float32Array> {
-    const workRoot = await mkdtemp(join(tmpdir(), 'optisensus-sound-decode-'))
+    const workspace = await openMediaWorkspace()
     try {
-      const media = await makeEnv(workRoot)
-      const outputPath = join(media.workRoot, 'output.mp4')
+      const media = workspace.media
+      const outputPath = join(media.inputRoot, 'output.mp4')
       await writeFile(outputPath, outputBytes, { mode: 0o444 })
       return await decodePcm(media, outputPath, {
         label: '解码导出音轨',
@@ -202,7 +201,7 @@ export class SoundMediaService {
         errorCode: 'SOUND_RENDER_FAILED',
       })
     } finally {
-      await rm(workRoot, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+      await closeMediaWorkspace(workspace)
     }
   }
 }

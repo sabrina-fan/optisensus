@@ -1,10 +1,31 @@
+import { isRenderError } from '../render/errors.ts'
+import { runSandboxCommand } from '../render/process.ts'
+import type { SandboxJob } from '../render/sandbox-types.ts'
 import { fail, type HypitDiagnosticCode } from './errors.ts'
-import { runProcess } from './process.ts'
+import { runProcess, type ProcessResult } from './process.ts'
+
+type MediaSandbox = {
+  job: SandboxJob
+  env: NodeJS.ProcessEnv
+}
 
 export type MediaDeps = {
   ffmpegPath: string
   ffprobePath: string
   timeoutMs?: number
+  sandbox?: MediaSandbox
+}
+
+type MediaCommandSpec = {
+  role: 'ffmpeg' | 'ffprobe'
+  command: string
+  args: readonly string[]
+  deps: MediaDeps
+  label: string
+  timeoutMs?: number
+  missingCode: HypitDiagnosticCode
+  timeoutCode: HypitDiagnosticCode
+  failureCode: HypitDiagnosticCode
 }
 
 export type MediaStreamInfo = {
@@ -55,11 +76,54 @@ function parseProbeJson(raw: string): FfprobeOutput {
   }
 }
 
+function mapRenderFailure(error: unknown, spec: MediaCommandSpec): never {
+  if (!isRenderError(error)) throw error
+  if (error.code === 'RENDER_DEPENDENCY_MISSING') {
+    fail(spec.missingCode, `缺少依赖：${spec.label}`, error.detail)
+  }
+  if (error.code === 'RENDER_TIMEOUT') {
+    fail(spec.timeoutCode, `${spec.label}超时`, error.detail)
+  }
+  fail(spec.failureCode, `${spec.label}失败`, error.detail ?? error.message)
+}
+
+async function runMediaCommand(spec: MediaCommandSpec): Promise<ProcessResult> {
+  const timeoutMs = spec.timeoutMs ?? mediaTimeout(spec.deps)
+  if (spec.deps.sandbox === undefined) {
+    return runProcess({
+      command: spec.command,
+      args: spec.args,
+      timeoutMs,
+      label: spec.label,
+      missingCode: spec.missingCode,
+      timeoutCode: spec.timeoutCode,
+      failureCode: spec.failureCode,
+    })
+  }
+  try {
+    return await runSandboxCommand({
+      command: spec.command,
+      toolRole: spec.role,
+      args: spec.args,
+      env: spec.deps.sandbox.env,
+      timeoutMs,
+      label: spec.label,
+      job: spec.deps.sandbox.job,
+      missingCode: 'RENDER_DEPENDENCY_MISSING',
+      timeoutCode: 'RENDER_TIMEOUT',
+      failureCode: 'RENDER_FAILED',
+    })
+  } catch (error) {
+    mapRenderFailure(error, spec)
+  }
+}
+
 async function runFfprobeJson(args: readonly string[], deps: MediaDeps, label: string): Promise<unknown> {
-  const result = await runProcess({
+  const result = await runMediaCommand({
+    role: 'ffprobe',
     command: deps.ffprobePath,
     args: ['-v', 'error', '-protocol_whitelist', 'file', ...args],
-    timeoutMs: mediaTimeout(deps),
+    deps,
     label,
     missingCode: 'DEPENDENCY_MISSING',
     timeoutCode: 'MEDIA_TIMEOUT',
@@ -144,11 +208,12 @@ export function runFfmpeg(
   args: readonly string[],
   deps: MediaDeps,
   label = 'ffmpeg 媒体命令',
-): ReturnType<typeof runProcess> {
-  return runProcess({
+): Promise<ProcessResult> {
+  return runMediaCommand({
+    role: 'ffmpeg',
     command: deps.ffmpegPath,
     args,
-    timeoutMs: mediaTimeout(deps),
+    deps,
     label,
     missingCode: 'DEPENDENCY_MISSING',
     timeoutCode: 'MEDIA_TIMEOUT',
@@ -161,18 +226,22 @@ export async function verifyMediaTools(
   timeoutCode: HypitDiagnosticCode = 'MEDIA_TIMEOUT',
 ): Promise<void> {
   const timeoutMs = Math.min(mediaTimeout(deps), 15_000)
-  await runProcess({
+  await runMediaCommand({
+    role: 'ffmpeg',
     command: deps.ffmpegPath,
     args: ['-version'],
+    deps,
     timeoutMs,
     label: 'ffmpeg 依赖',
     missingCode: 'DEPENDENCY_MISSING',
     timeoutCode,
     failureCode: 'DEPENDENCY_MISSING',
   })
-  await runProcess({
+  await runMediaCommand({
+    role: 'ffprobe',
     command: deps.ffprobePath,
     args: ['-version'],
+    deps,
     timeoutMs,
     label: 'ffprobe 依赖',
     missingCode: 'DEPENDENCY_MISSING',

@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { accessFail } from '../access-policy.js'
 import type { PlatformAssetsClient, PlatformCaller } from '../platform-assets.client.js'
 import { resolveTools } from '../render/engine-support.js'
 import { buildSandboxEnv } from '../render/sandbox-policy.js'
 import { runSandboxCommand } from '../render/process.js'
+import { createSandboxJob } from '../render/sandbox-runtime.js'
+import { cleanupSandboxScratch, createSandboxScratch } from '../render/scratch.js'
+import type { SandboxJob } from '../render/sandbox-types.js'
 import { JmError } from './errors.js'
 
 class JmMediaDecodeError extends Error {
@@ -73,35 +75,52 @@ async function fetchGrantBytes(
   return bytes
 }
 
-async function withSandbox<T>(
-  bytes: Buffer,
-  operation: (inputPath: string, env: NodeJS.ProcessEnv, ffmpeg: string) => Promise<T>,
-): Promise<T> {
-  const root = await mkdtemp(join(tmpdir(), 'optisensus-jm-review-'))
+type ReviewSandbox = {
+  inputPath: string
+  env: NodeJS.ProcessEnv
+  ffmpeg: string
+  job: SandboxJob
+}
+
+async function withSandbox<T>(bytes: Buffer, operation: (sandbox: ReviewSandbox) => Promise<T>): Promise<T> {
+  const scratch = await createSandboxScratch()
   try {
-    const paths = {
-      tmpDir: join(root, 'tmp'),
-      homeDir: join(root, 'home'),
-      configDir: join(root, 'config'),
-      cacheDir: join(root, 'cache'),
-    }
-    await Promise.all(Object.values(paths).map((path) => mkdir(path, { recursive: true })))
-    const inputPath = join(paths.tmpDir, 'input.mp4')
-    await writeFile(inputPath, bytes)
+    const job = createSandboxJob(scratch)
     const tools = resolveTools(undefined)
-    return await operation(inputPath, buildSandboxEnv(paths), tools.ffmpegPath)
+    const inputPath = join(scratch.inputDir, 'input.mp4')
+    await writeFile(inputPath, bytes)
+    const env = buildSandboxEnv({
+      tmpDir: scratch.tmpDir,
+      homeDir: scratch.homeDir,
+      configDir: scratch.configDir,
+      cacheDir: scratch.cacheDir,
+    })
+    return await operation({ inputPath, env, ffmpeg: tools.ffmpegPath, job })
   } finally {
-    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+    await cleanupSandboxScratch(scratch).catch(() => undefined)
   }
 }
 
 export async function validateDecodableClip(bytes: Buffer): Promise<void> {
   try {
-    await withSandbox(bytes, (inputPath, env, ffmpeg) =>
+    await withSandbox(bytes, (sandbox) =>
       runSandboxCommand({
-        command: ffmpeg,
-        args: ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-i', inputPath, '-f', 'null', '-'],
-        env,
+        command: sandbox.ffmpeg,
+        toolRole: 'ffmpeg',
+        job: sandbox.job,
+        args: [
+          '-v',
+          'error',
+          '-nostdin',
+          '-protocol_whitelist',
+          'file',
+          '-i',
+          sandbox.inputPath,
+          '-f',
+          'null',
+          '-',
+        ],
+        env: sandbox.env,
         timeoutMs: VALIDATE_TIMEOUT_MS,
         label: '片段视频解码校验',
         maxOutputBytes: 1024 * 1024,
@@ -124,7 +143,7 @@ export async function decodePcm(
   const missing = options.kind === 'clip' ? '生成视频没有音轨' : '音色参考音频没有音轨'
   let stdout: Buffer
   try {
-    stdout = await withSandbox(bytes, async (inputPath, env, ffmpeg) => {
+    stdout = await withSandbox(bytes, async (sandbox) => {
       const args = [
         '-v',
         'error',
@@ -132,7 +151,7 @@ export async function decodePcm(
         '-protocol_whitelist',
         'file',
         '-i',
-        inputPath,
+        sandbox.inputPath,
         ...(options.maxSeconds === undefined ? [] : ['-t', String(options.maxSeconds)]),
         '-vn',
         '-ac',
@@ -144,9 +163,11 @@ export async function decodePcm(
         '-',
       ]
       const result = await runSandboxCommand({
-        command: ffmpeg,
+        command: sandbox.ffmpeg,
+        toolRole: 'ffmpeg',
+        job: sandbox.job,
         args,
-        env,
+        env: sandbox.env,
         timeoutMs: COMMAND_TIMEOUT_MS,
         label: options.kind === 'clip' ? '片段人声解码' : '音色参考解码',
         maxOutputBytes: MAX_DECODE_BYTES,
