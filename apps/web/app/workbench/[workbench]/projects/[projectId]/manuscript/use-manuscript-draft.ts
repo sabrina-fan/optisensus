@@ -143,8 +143,8 @@ export function useManuscriptDraft(documents: ManuscriptDocuments) {
   )
   const planPreview: DraftPlanResult | null = useMemo(() => {
     if (!timeline) return null
-    return draftPlanOf(timeline, draft.insertions, assetOptions)
-  }, [timeline, draft.insertions, assetOptions])
+    return draftPlanOf(timeline, draft.insertions, assetOptions, draft.cues)
+  }, [timeline, draft.insertions, assetOptions, draft.cues])
   const mutations = useDraftMutations(setDraft, assetOptions)
   return { draft, assetOptions, timeline, planPreview, ...mutations }
 }

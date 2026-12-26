@@ -54,6 +54,16 @@ function findLongestMatch(input: FindInput): MatchingBlock {
   return [bestI, bestJ, bestSize]
 }
 
+// Frequent characters cannot anchor an edit, but can extend an adjacent match.
+function extendMatch(input: FindInput, b: readonly string[], [i, j, length]: MatchingBlock): MatchingBlock {
+  const { a, alo, blo, ahi, bhi } = input
+  let left = 0
+  while (i - left > alo && j - left > blo && a[i - left - 1] === b[j - left - 1]) left += 1
+  let right = length
+  while (i + right < ahi && j + right < bhi && a[i + right] === b[j + right]) right += 1
+  return [i - left, j - left, left + right]
+}
+
 function collectBlocks(a: readonly string[], b: readonly string[], autojunk: boolean): BlockList {
   const index = buildIndex(b, autojunk)
   const queue: [number, number, number, number][] = [[0, a.length, 0, b.length]]
@@ -62,7 +72,9 @@ function collectBlocks(a: readonly string[], b: readonly string[], autojunk: boo
     const range = queue.pop()
     if (!range) break
     const [alo, ahi, blo, bhi] = range
-    const [i, j, size] = findLongestMatch({ a, index, alo, ahi, blo, bhi })
+    const input = { a, index, alo, ahi, blo, bhi }
+    const anchor = findLongestMatch(input)
+    const [i, j, size] = autojunk ? extendMatch(input, b, anchor) : anchor
     if (size === 0) continue
     blocks.push([i, j, size])
     if (alo < i && blo < j) queue.push([alo, i, blo, j])

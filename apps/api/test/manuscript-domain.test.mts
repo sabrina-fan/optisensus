@@ -113,8 +113,9 @@ test('序列匹配与标准库行为一致', () => {
   ])
   const longHeard = Array.from({ length: 400 }, () => 'x')
   const longTarget = [...longHeard, 'y']
-  assert.equal(sequenceRatio(longHeard, longTarget, true), 0)
-  assert.ok(sequenceRatio(longHeard, longTarget, false) > 0)
+  // The Python oracle extends an identical prefix even when all its symbols are frequent.
+  assert.equal(sequenceRatio(longHeard, longTarget, true), 800 / 801)
+  assert.equal(sequenceRatio(longHeard, longTarget, false), 800 / 801)
 })
 
 test('中文标点核对发现英文标点、未配对引号与括号', () => {

@@ -7,7 +7,7 @@ import {
   requestManuscriptAnalysis,
   saveManuscriptRevision,
 } from '../../../../../../lib/manuscript-client.ts'
-import { analyzeBodyOf, draftPlanOf, submitBodyOf } from '../../../../../../lib/manuscript-model.ts'
+import { analyzeBodyOf, submitBodyOf } from '../../../../../../lib/manuscript-model.ts'
 import { parseManuscriptFile, pasteManuscript } from '../../../../../../lib/manuscript-parse.ts'
 import type { ManuscriptSourceDraft } from '../../../../../../lib/manuscript-types.ts'
 import { useManuscriptDocuments, type ManuscriptDocuments } from './use-manuscript-documents.ts'
@@ -127,7 +127,8 @@ async function runAnalyze(context: AnalyzeContext): Promise<void> {
     )
     draft.applyAnalysis(analysis)
     const issueCount = analysis.punctuation.issues.length
-    status.setNotice(`自动匹配完成：${analysis.cues.length} 条字幕，标点问题 ${issueCount} 处。`)
+    const outcome = analysis.mode === 'mismatch' ? '未能对齐原稿，已保留识别字幕，请人工核对' : '自动匹配完成'
+    status.setNotice(`${outcome}：${analysis.cues.length} 条字幕，标点问题 ${issueCount} 处。`)
   } catch (cause) {
     status.setError(errorMessageOf(cause, '原稿自动匹配失败'))
   } finally {
@@ -192,7 +193,11 @@ async function runSave(context: SaveContext): Promise<void> {
     status.setError(inputs)
     return
   }
-  const plan = draftPlanOf(inputs.timeline, draft.draft.insertions, draft.assetOptions)
+  const plan = draft.planPreview
+  if (!plan) {
+    status.setError('缺少时间线：请先在工程剪辑完成时间线初始化。')
+    return
+  }
   if (plan.error) {
     status.setError(plan.error)
     return

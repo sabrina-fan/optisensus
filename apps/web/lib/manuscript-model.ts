@@ -1,6 +1,12 @@
 import type { EditorState } from './editor-types.ts'
 import type { PreviewAssetSummary } from './preview-model.ts'
 import { codePointCount } from './manuscript-parse.ts'
+import {
+  resolveTiming,
+  roundHalfEven,
+  DEFAULT_INSERTION_DURATION,
+  type Caption,
+} from './manuscript-insertion.ts'
 import type {
   AlignmentMode,
   InsertionDraft,
@@ -22,7 +28,6 @@ export const MODE_LABELS: Readonly<Record<AlignmentMode, string>> = {
 }
 
 const DEFAULT_INSERTION_LABEL = '用户提供的截图'
-const DEFAULT_INSERTION_DURATION = 3.24
 const NEAR_END_FACTOR = 0.65
 
 export type ManuscriptTimelineSeed = {
@@ -46,14 +51,6 @@ export type DraftPlanResult = {
   segments: ManuscriptPreviewSegment[]
   insertions: DraftPlanInsertion[]
   error: string | null
-}
-
-function roundHalfEven(value: number): number {
-  const lower = Math.floor(value)
-  const fraction = value - lower
-  if (fraction < 0.5) return lower
-  if (fraction > 0.5) return lower + 1
-  return lower % 2 === 0 ? lower : lower + 1
 }
 
 function secondsOf(frames: number, fps: number): number {
@@ -302,12 +299,13 @@ export function draftPlanOf(
   timeline: { fps: number; frameCount: number },
   drafts: readonly InsertionDraft[],
   assets: readonly ManuscriptAssetOption[],
+  cues: readonly Caption[] = [],
 ): DraftPlanResult {
   const assetsByKey = new Map<string, ManuscriptAssetOption>()
   for (const asset of assets) assetsByKey.set(assetOptionKey(asset), asset)
   const insertions: DraftPlanInsertion[] = []
   for (const draft of drafts) {
-    const parsed = parseDraft(draft, timeline, assetsByKey)
+    const parsed = parseDraft(resolveTiming(draft, timeline, cues), timeline, assetsByKey)
     if (typeof parsed === 'string') return invalid(parsed)
     insertions.push(parsed)
   }

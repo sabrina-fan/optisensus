@@ -1,3 +1,5 @@
+import { ConverterBuilder } from 'opencc-js/core'
+import * as traditionalToChinese from 'opencc-js/preset/t2cn'
 import { codePointLength, roundHalfEven, roundRatio } from './numbers.ts'
 import { sequenceOpcodes, sequenceRatio, type MatchOpcode } from './sequence.ts'
 import type { AlignmentMode, AlignmentCorrection, RecognizeCue } from './types.ts'
@@ -11,29 +13,36 @@ export type ProofreadResult = {
 
 type CharSpan = readonly [number, number]
 
-function isAlnum(char: string): boolean {
-  return /[\p{L}\p{N}]/u.test(char)
-}
+const simplify = ConverterBuilder(traditionalToChinese)({ from: 't', to: 'cn' })
 
-function normalizedChars(text: string): string[] {
+function normalizedChars(text: string, offsets?: number[]): string[] {
   const result: string[] = []
-  for (const char of text) {
-    if (!isAlnum(char)) continue
-    for (const lowered of char.toLowerCase()) result.push(lowered)
-  }
-  return result
-}
-
-function alnumIndices(script: string): number[] {
-  const indices: number[] = []
   let offset = 0
-  for (const char of script) {
-    if (isAlnum(char)) {
-      for (let repeat = 0; repeat < char.toLowerCase().length; repeat += 1) indices.push(offset)
+  for (const char of text) {
+    for (const unit of char.normalize('NFKC').toLowerCase()) {
+      if (!/[\p{L}\p{N}]/u.test(unit)) continue
+      result.push(unit)
+      offsets?.push(offset)
     }
     offset += char.length
   }
-  return indices
+  return Array.from(simplify(result.join('')))
+}
+
+function hasNumberConflict(
+  opcodes: readonly MatchOpcode[],
+  heard: readonly string[],
+  target: readonly string[],
+): boolean {
+  const chineseNumber = /^[零一二三四五六七八九十百千万]+$/u
+  for (const [tag, a, b, x, y] of opcodes) {
+    if (tag !== 'replace') continue
+    const before = heard.slice(a, b).join('')
+    const after = target.slice(x, y).join('')
+    if (/\p{Nd}/u.test(before) && /\p{Nd}/u.test(after)) return true
+    if (chineseNumber.test(before) && chineseNumber.test(after)) return true
+  }
+  return false
 }
 
 function projectPositions(opcodes: readonly MatchOpcode[]): Map<number, CharSpan> {
@@ -171,16 +180,24 @@ function correctionsOf(cues: readonly RecognizeCue[], autoTexts: readonly string
 
 export function proofread(cues: readonly RecognizeCue[], script: string): ProofreadResult {
   if (script.length === 0) return transcribedResult(cues, 'transcribed', 0)
-  const targetChars = normalizedChars(script)
+  const chars: number[] = []
+  const targetChars = normalizedChars(script, chars)
   const cueChars = cues.map((cue) => normalizedChars(cue.text))
   const heardChars = cueChars.flat()
   const autojunk = Math.max(heardChars.length, targetChars.length) > 3500
-  const ratio = sequenceRatio(heardChars, targetChars, autojunk)
-  if (targetChars.length === 0 || ratio < 0.63) {
+  const opcodes = sequenceOpcodes(heardChars, targetChars, autojunk)
+  const matches = opcodes.reduce((sum, [tag, a, b]) => (tag === 'equal' ? sum + b - a : sum), 0)
+  const total = heardChars.length + targetChars.length
+  const ratio = total === 0 ? 1 : (2 * matches) / total
+  if (
+    targetChars.length === 0 ||
+    targetChars.length !== chars.length ||
+    ratio < 0.63 ||
+    hasNumberConflict(opcodes, heardChars, targetChars)
+  ) {
     return transcribedResult(cues, 'mismatch', roundRatio(ratio))
   }
-  const chars = alnumIndices(script)
-  const positions = projectPositions(sequenceOpcodes(heardChars, targetChars, autojunk))
+  const positions = projectPositions(opcodes)
   const context = { script, target: targetChars, chars }
   const autoTexts = autoTextsOf(cues, cueChars, cueSpans(cueChars, positions), context)
   return {

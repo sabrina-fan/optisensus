@@ -47,7 +47,7 @@ function InsertionTimingFields({ row, state }: { row: InsertionDraft; state: Man
           value={row.atSeconds}
           disabled={state.busy}
           data-testid="manuscript-insertion-at"
-          placeholder="例如 1 或 1.25"
+          placeholder="留空自动匹配"
           onChange={(event) => update({ atSeconds: event.target.value })}
         />
       </label>
