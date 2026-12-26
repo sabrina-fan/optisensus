@@ -37,6 +37,8 @@ export type SpeechLookupInput = Omit<SpeechSubmitInput, 'source'> & {
   readonly source: { readonly readGrant: SpeechSourceView }
 }
 
+export type SpeechAnalysisLookupInput = Omit<SpeechAnalysisSubmitInput, 'source'> & SpeechLookupInput
+
 type GatewayScope = 'speech.read' | 'speech.execute'
 
 type RequestOptions = {
@@ -75,6 +77,7 @@ const FAILURE_RULES: readonly FailureRule[] = [
   [403, 'SPEECH_VOICE_UNAVAILABLE', 403, 'SPEECH_VOICE_UNAVAILABLE', '音色不可用或未授权，未替换为系统语音'],
   [404, 'SPEECH_NOT_FOUND', 404, 'SPEECH_NOT_FOUND', '转写任务不存在'],
   [404, 'USAGE_NOT_FOUND', 404, 'USAGE_NOT_FOUND', '用量记录不存在'],
+  [404, 'SPEECH_ANALYSIS_NOT_FOUND', 404, 'SPEECH_ANALYSIS_NOT_FOUND', '分析任务不存在'],
   [404, 'SPEECH_SYNTHESIS_NOT_FOUND', 404, 'SPEECH_SYNTHESIS_NOT_FOUND', '合成任务不存在'],
   [404, 'MODEL_PROFILE_NOT_FOUND', 404, 'MODEL_PROFILE_NOT_FOUND', '模型配置不存在'],
   [409, 'SPEECH_IDEMPOTENCY_CONFLICT', 409, 'SPEECH_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求'],
@@ -196,12 +199,43 @@ export class SpeechGatewayClient {
     return { status: response.status, payload }
   }
 
+  private async orderRequest(
+    resource: string,
+    caller: SpeechGatewayCaller,
+    input: SpeechAnalysisLookupInput | SpeechSynthesisRequest,
+    traceId: string,
+    lookup: boolean,
+  ) {
+    const { config, environment } = this.contextOf(caller)
+    const trace = platformTraceId(traceId)
+    const context = {
+      clientId: config.clientId,
+      environment,
+      tenantId: config.tenantId,
+      namespace: caller.ownerNamespace,
+      actorId: caller.actorId,
+      traceId: trace,
+    }
+    const result = await this.request('POST', lookup ? resource + '/lookup' : resource, {
+      scope: lookup ? 'speech.read' : 'speech.execute',
+      caller,
+      traceId: trace,
+      body: { ...input, contractVersion: MP006_CONTRACT.version, context },
+    })
+    if (result.status !== (lookup ? 200 : 202)) responseInvalid()
+    return result.payload
+  }
+
   async submitTranscription(
     caller: SpeechGatewayCaller,
     input: SpeechSubmitInput,
     traceId: string,
   ): Promise<SpeechTranscriptionView> {
-    return this.transcriptionRequest(caller, input, traceId, false)
+    return (
+      parseTranscriptionResponse(
+        await this.orderRequest(MP006_PATHS.transcriptions, caller, input, traceId, false),
+      ) ?? responseInvalid()
+    )
   }
 
   async lookupTranscription(
@@ -212,39 +246,11 @@ export class SpeechGatewayClient {
     // 预算预检拒绝时传入的可能是完整提交，查单绝不转发临时授权。
     const { objectVersion, sha256, byteSize } = input.source.readGrant
     const source = { readGrant: { objectVersion, sha256, byteSize } }
-    return this.transcriptionRequest(caller, { ...input, source }, traceId, true)
-  }
-
-  private async transcriptionRequest(
-    caller: SpeechGatewayCaller,
-    input: SpeechSubmitInput | SpeechLookupInput,
-    traceId: string,
-    lookup: boolean,
-  ): Promise<SpeechTranscriptionView> {
-    const context = this.contextOf(caller)
-    const resolvedTrace = platformTraceId(traceId)
-    const path = lookup ? MP006_PATHS.transcriptions + '/lookup' : MP006_PATHS.transcriptions
-    const result = await this.request('POST', path, {
-      scope: lookup ? 'speech.read' : 'speech.execute',
-      caller,
-      traceId: resolvedTrace,
-      body: {
-        ...input,
-        contractVersion: MP006_CONTRACT.version,
-        context: {
-          clientId: context.config.clientId,
-          environment: context.environment,
-          tenantId: context.config.tenantId,
-          namespace: caller.ownerNamespace,
-          actorId: caller.actorId,
-          traceId: resolvedTrace,
-        },
-      },
-    })
-    const transcription =
-      result.status === (lookup ? 200 : 202) ? parseTranscriptionResponse(result.payload) : undefined
-    if (transcription === undefined) responseInvalid()
-    return transcription
+    return (
+      parseTranscriptionResponse(
+        await this.orderRequest(MP006_PATHS.transcriptions, caller, { ...input, source }, traceId, true),
+      ) ?? responseInvalid()
+    )
   }
 
   async getTranscription(
@@ -282,37 +288,26 @@ export class SpeechGatewayClient {
     return transcription
   }
 
-  async submitAnalysis(
-    caller: SpeechGatewayCaller,
-    input: SpeechAnalysisSubmitInput,
-    traceId: string,
-  ): Promise<SpeechAnalysisView> {
-    const context = this.contextOf(caller)
-    const resolvedTrace = platformTraceId(traceId)
-    const result = await this.request('POST', MP006_PATHS.analyses, {
-      scope: 'speech.execute',
-      caller,
-      traceId: resolvedTrace,
-      body: {
-        contractVersion: MP006_CONTRACT.version,
-        context: {
-          clientId: context.config.clientId,
-          environment: context.environment,
-          tenantId: context.config.tenantId,
-          namespace: caller.ownerNamespace,
-          actorId: caller.actorId,
-          traceId: resolvedTrace,
-        },
-        idempotencyKey: input.idempotencyKey,
-        source: input.source,
-        ...(input.normalization === undefined ? {} : { normalization: input.normalization }),
-        model: input.model,
-        ...(input.analysis === undefined ? {} : { analysis: input.analysis }),
-      },
-    })
-    const analysis = result.status === 202 ? parseAnalysisResponse(result.payload) : undefined
-    if (analysis === undefined) responseInvalid()
-    return analysis
+  async submitAnalysis(caller: SpeechGatewayCaller, input: SpeechAnalysisSubmitInput, traceId: string) {
+    return (
+      parseAnalysisResponse(await this.orderRequest(MP006_PATHS.analyses, caller, input, traceId, false)) ??
+      responseInvalid()
+    )
+  }
+
+  async lookupAnalysis(caller: SpeechGatewayCaller, input: SpeechAnalysisLookupInput, traceId: string) {
+    const { objectVersion, sha256, byteSize } = input.source.readGrant
+    return (
+      parseAnalysisResponse(
+        await this.orderRequest(
+          MP006_PATHS.analyses,
+          caller,
+          { ...input, source: { readGrant: { objectVersion, sha256, byteSize } } },
+          traceId,
+          true,
+        ),
+      ) ?? responseInvalid()
+    )
   }
 
   async getAnalysis(
@@ -350,35 +345,18 @@ export class SpeechGatewayClient {
     return analysis
   }
 
-  async submitSynthesis(
-    caller: SpeechGatewayCaller,
-    input: SpeechSynthesisRequest,
-    traceId: string,
-  ): Promise<SpeechSynthesisView> {
-    const context = this.contextOf(caller)
-    const resolvedTrace = platformTraceId(traceId)
-    const result = await this.request('POST', MP006_PATHS.syntheses, {
-      scope: 'speech.execute',
-      caller,
-      traceId: resolvedTrace,
-      body: {
-        contractVersion: MP006_CONTRACT.version,
-        context: {
-          clientId: context.config.clientId,
-          environment: context.environment,
-          tenantId: context.config.tenantId,
-          namespace: caller.ownerNamespace,
-          actorId: caller.actorId,
-          traceId: resolvedTrace,
-        },
-        idempotencyKey: input.idempotencyKey,
-        synthesis: input.synthesis,
-        model: input.model,
-      },
-    })
-    const synthesis = result.status === 202 ? parseSynthesisResponse(result.payload) : undefined
-    if (synthesis === undefined) responseInvalid()
-    return synthesis
+  async submitSynthesis(caller: SpeechGatewayCaller, input: SpeechSynthesisRequest, traceId: string) {
+    return (
+      parseSynthesisResponse(await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, false)) ??
+      responseInvalid()
+    )
+  }
+
+  async lookupSynthesis(caller: SpeechGatewayCaller, input: SpeechSynthesisRequest, traceId: string) {
+    return (
+      parseSynthesisResponse(await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, true)) ??
+      responseInvalid()
+    )
   }
 
   async getSynthesis(

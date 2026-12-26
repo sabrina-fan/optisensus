@@ -9,7 +9,11 @@ import type {
 } from './mp-006-contract.js'
 import type { SpeechSynthesisView } from './mp-006-synthesis-views.js'
 import type { SpeechTranscriptionView } from './mp-006-views.js'
-import type { SpeechGatewayCaller, SpeechLookupInput } from './speech-gateway.client.js'
+import type {
+  SpeechGatewayCaller,
+  SpeechLookupInput,
+  SpeechAnalysisLookupInput,
+} from './speech-gateway.client.js'
 import type { UnifiedUsageDetail } from './unified-usage.js'
 
 export type PlatformGatewayScope = {
@@ -54,6 +58,11 @@ export type SpeechGatewayApi = {
     id: string,
     traceId: string,
   ): Promise<SpeechTranscriptionView>
+  lookupAnalysis(
+    caller: SpeechGatewayCaller,
+    input: SpeechAnalysisLookupInput,
+    traceId: string,
+  ): Promise<SpeechAnalysisView>
   submitAnalysis(
     caller: SpeechGatewayCaller,
     input: SpeechAnalysisSubmitInput,
@@ -61,6 +70,11 @@ export type SpeechGatewayApi = {
   ): Promise<SpeechAnalysisView>
   getAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
   cancelAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
+  lookupSynthesis(
+    caller: SpeechGatewayCaller,
+    input: SpeechSynthesisRequest,
+    traceId: string,
+  ): Promise<SpeechSynthesisView>
   submitSynthesis(
     caller: SpeechGatewayCaller,
     input: SpeechSynthesisRequest,

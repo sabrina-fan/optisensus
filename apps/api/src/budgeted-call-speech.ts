@@ -1,3 +1,8 @@
+import { AccessError, accessFail } from './access-policy.js'
+import type { TaskStore } from './task-store.js'
+import { isDeepStrictEqual } from 'node:util'
+import type { BudgetReservationRecord } from './budget-records.js'
+import type { SpeechSynthesisRequest } from './mp-006-contract.js'
 import { callTaskIdOf, groupHandle } from './budgeted-call-reconcile.js'
 import type { BudgetedCallHandle, BudgetedCallScope, UsageDetailReader } from './budgeted-call-types.ts'
 import { errorCode } from './budgeted-call-errors.js'
@@ -94,4 +99,136 @@ export async function prepareSpeechSettlement(store: SpeechStore, input: SpeechO
   if (!detail) return
   if (!stored && !(await store.claimSpeechUsage(handle.scope, handle.taskId, usageId))) return
   return { handle, reference, terminal, readDetail: async () => detail }
+}
+
+export type SpeechReplayInput = Parameters<SpeechGatewayApi['lookupAnalysis']>[1] | SpeechSynthesisRequest
+
+function matchesContent(input: SpeechReplayInput, view: SpeechResult) {
+  if ('synthesis' in input) {
+    const { text, voice, rate = 1 } = input.synthesis
+    return 'synthesisId' in view && view.text === text && view.voice === voice && view.rate === rate
+  }
+  return matchesAudio(input, view)
+}
+
+function matchesAudio(input: Parameters<SpeechGatewayApi['lookupAnalysis']>[1], view: SpeechResult) {
+  const { objectVersion, sha256, byteSize } = input.source.readGrant
+  if (!('source' in view) || !isDeepStrictEqual(view.source, { objectVersion, sha256, byteSize }))
+    return false
+  // 按号 GET 不再经过平台的同键参数校验，按 MP-006 的默认值比较实际生效的选项。
+  const normalization = { format: 'wav', sampleRate: 16000, channels: 1, ...input.normalization }
+  if (!isDeepStrictEqual(view.normalization, normalization)) return false
+  if (!('analysisId' in view)) return true
+  const silence = { noiseDb: -40, minDurationMs: 1500, ...input.analysis?.silence }
+  const voice = {
+    frameMs: 20,
+    energyDb: -40,
+    minVoiceMs: 160,
+    minSilenceMs: 250,
+    padMs: 60,
+    ...input.analysis?.voice,
+  }
+  return isDeepStrictEqual(view.analysisOptions, { silence, voice })
+}
+
+function matchesSpeechReceipt(input: SpeechReplayInput, view: SpeechResult) {
+  return (
+    view.purpose === input.model.purpose &&
+    view.profileKey === input.model.profileKey &&
+    isDeepStrictEqual(view.parameters, input.model.parameters) &&
+    matchesContent(input, view)
+  )
+}
+
+type SpeechLookupStore = Pick<TaskStore, 'listScopedReservations' | 'markBudgetReview'>
+
+export async function speechReplay(
+  store: SpeechLookupStore,
+  request: { kind: string; input: SpeechReplayInput; scope: BudgetedCallScope; userId: string },
+) {
+  const { scope, userId, input } = request
+  const taskId = callTaskIdOf({
+    scope,
+    userId,
+    taskKind: 'speech',
+    operation: input.model.purpose,
+    idempotencyKey: input.idempotencyKey,
+  })
+  const rows = await store.listScopedReservations(taskId, scope)
+  if (
+    rows.some(
+      (row) =>
+        row.taskId !== taskId ||
+        row.userId !== userId ||
+        row.projectId !== scope.projectId ||
+        row.ownerNamespace !== scope.ownerNamespace ||
+        row.workspaceId !== scope.workspaceId ||
+        row.workbench !== scope.workbench,
+    )
+  ) {
+    accessFail('SPEECH_ACCESS_DENIED', '无权访问语音任务', 403, 'speech_access_denied')
+  }
+  return {
+    rows,
+    read: <T extends SpeechResult>(
+      reservations: readonly BudgetReservationRecord[],
+      load: (id?: string) => Promise<T>,
+    ) => recoverSpeechOrder(store, reservations, request, load),
+  }
+}
+
+function originalSpeechId(rows: readonly BudgetReservationRecord[], kind: string) {
+  const key = rows.find((row) => row.metadata?.speechOrder != null)?.metadata?.speechOrder
+  if (key == null) return
+  const prefix = kind + ':'
+  if (
+    typeof key !== 'string' ||
+    !key.startsWith(prefix) ||
+    key.length === prefix.length ||
+    rows.some((r) => r.metadata?.speechOrder != null && r.metadata.speechOrder !== key)
+  )
+    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '语音原单关联冲突，待核对', 409, 'speech_order_conflict')
+  return key.slice(prefix.length)
+}
+
+export function verifySpeechOrder(rows: readonly BudgetReservationRecord[], view: SpeechResult, id?: string) {
+  if (
+    (id && subject(view).id !== id) ||
+    rows.some((r) => r.usageId && view.usageId && r.usageId !== view.usageId)
+  )
+    accessFail('PLATFORM_RESPONSE_INVALID', '语音原单或用量不符，待核对', 502, 'speech_order_mismatch')
+}
+
+export function newSpeechAttempt(handle: BudgetedCallHandle) {
+  // 新预留只含本次提交号。并发旧预留返回加锁时读到的原在途记录。
+  return handle.reservations.every((row) =>
+    isDeepStrictEqual(row.metadata?.pendingSubmissions, [handle.attemptId]),
+  )
+}
+
+async function recoverSpeechOrder<T extends SpeechResult>(
+  store: SpeechLookupStore,
+  rows: readonly BudgetReservationRecord[],
+  request: { kind: string; input: SpeechReplayInput; scope: BudgetedCallScope },
+  read: (id?: string) => Promise<T>,
+) {
+  const id = originalSpeechId(rows, request.kind)
+  try {
+    const view = await read(id)
+    verifySpeechOrder(rows, view, id)
+    if (matchesSpeechReceipt(request.input, view)) return view
+    if (id)
+      accessFail('SPEECH_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求', 409, 'speech_idempotency_conflict')
+    accessFail('PLATFORM_RESPONSE_INVALID', '语音回执与原请求不符，待核对', 502, 'speech_receipt_mismatch')
+  } catch (error) {
+    const pending = rows.find((row) => row.status === 'reserved')
+    if (!pending || !(error instanceof AccessError) || error.status === 409) throw error
+    await store.markBudgetReview(
+      pending.taskId,
+      request.scope,
+      'speech_lookup_failed:' + error.code.toLowerCase(),
+      { usageId: null, executionId: null, now: new Date() },
+    )
+    accessFail(error.code, '原语音任务待核对，请勿重新提交', error.status, error.reason)
+  }
 }

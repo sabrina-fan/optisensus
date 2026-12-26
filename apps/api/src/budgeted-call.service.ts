@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { prepareSpeechSettlement, type SpeechObservation } from './budgeted-call-speech.js'
+import { prepareSpeechSettlement, speechReplay, type SpeechObservation } from './budgeted-call-speech.js'
 import { AccessError } from './access-policy.js'
 import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
 import type { ModelInvocationView } from './mp-005-views.js'
@@ -85,6 +85,10 @@ export class BudgetedCallService {
     } catch (error) {
       mapBudgetError(error)
     }
+  }
+
+  async speechReplay(request: Parameters<typeof speechReplay>[1]) {
+    return speechReplay(await this.store(), request)
   }
 
   async pendingModelReplay(input: BudgetedCallInput): Promise<BudgetedCallHandle | null> {
@@ -197,13 +201,6 @@ export class BudgetedCallService {
     return { kind: 'review', reason: result.reason }
   }
 
-  private referenceUsageId(
-    reference: UsageReference,
-    reservations: readonly BudgetReservationRecord[],
-  ): string | null {
-    return reference.usageId ?? reservations.find((entry) => entry.usageId !== null)?.usageId ?? null
-  }
-
   private async finishWithoutUsage(
     handle: BudgetedCallHandle,
     reference: UsageReference,
@@ -258,7 +255,7 @@ export class BudgetedCallService {
     if (reservations.length > 0 && reservations.every((entry) => entry.status !== 'reserved')) {
       return { kind: 'noop' }
     }
-    const usageId = this.referenceUsageId(reference, reservations)
+    const { usageId } = groupReference(reference, reservations)
     if (usageId === null) return this.finishWithoutUsage(handle, reference, terminal, now)
     if (!terminal) return { kind: 'bound' }
     const loaded = await this.loadTerminalDetail(handle, usageId, reference, readDetail, now)
