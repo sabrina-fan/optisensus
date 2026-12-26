@@ -1,10 +1,24 @@
-import type { BusinessModels } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
 import type { JmProjectScope } from './jm-store-types.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './jm/types.js'
 
 export type Row = Record<string, unknown>
+
+// 两张表分次读取，先锁定本项目的任务，避免把不同删除轮次的状态拼到一起。
+export async function readRecycleTarget(
+  transaction: BusinessTransaction,
+  { taskId, scope }: { taskId: string; scope: JmProjectScope },
+) {
+  const key = `jm_recycle:${taskId}`
+  await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${key})::bigint)::text)`
+  const task = await transaction.jmTask.findFirst({ where: { id: taskId, ...scope } })
+  const deletion = await transaction.jmTaskDeletion.findFirst({ where: { taskId, ...scope } })
+  if (deletion?.state === 'purged') throw new JmStoreConflictError('task_purged')
+  if (!task) throw new JmStoreConflictError('task_not_found')
+  return { task, deletion }
+}
 
 export function baseScope(scope: JmProjectScope): {
   workspaceId: string

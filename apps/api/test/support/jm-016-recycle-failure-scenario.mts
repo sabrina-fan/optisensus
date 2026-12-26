@@ -10,6 +10,7 @@ import {
   listTasks,
   taskOf,
   tasksOf,
+  updateTask,
 } from './jm-http-flow.mts'
 import { deleteTask, listTaskTrash, restoreTask, taskTrashOf, trashEntryOf } from './jm-016-recycle-flow.mts'
 import { createReadyLibrary } from './jm-http-fixtures.mts'
@@ -131,4 +132,86 @@ export async function verifyFailureRestoreScenario(base: RecycleBase): Promise<v
     await dropRestoreFailureTrigger(base.adminUrl)
   }
   await assertRetryAfterFailure(base, fixture)
+}
+
+async function setupReplay({ ctx }: RecycleBase, label: string) {
+  const group = await createSyntheticGroup(ctx, label, 'jm')
+  const project = await createNamedProject(ctx, group, '恢复重放项目')
+  const task = taskOf(await createTask(ctx, group, project.id, recycleTaskBody('重放任务')), 201)
+  const args = [ctx, group, project.id, task.id] as const
+  const remove = (expectedVersion: number) => deleteTask(...args, { confirmed: true, expectedVersion })
+  const restore = (expectedVersion: number) => restoreTask(...args, { expectedVersion })
+  const deleted = trashEntryOf(await remove(task.version))
+  return { group, task, args, remove, restore, deleted, project }
+}
+
+export async function verifyReplay(base: RecycleBase) {
+  const { group, task, args, remove, restore, deleted } = await setupReplay(base, 'jm-replay')
+  const restored = taskOf(await restore(deleted.version), 200)
+  assertJmError(await remove(task.version), group, 409, 'JM_TASK_CONFLICT')
+  assertJmError(await restore(99), group, 409, 'JM_TASK_CONFLICT')
+  const edited = taskOf(
+    await updateTask(...args, {
+      name: task.name,
+      script: '恢复后编辑',
+      scene: task.scene,
+      speed: task.speed,
+      budget: task.budget,
+      expectedVersion: restored.version,
+    }),
+    200,
+  )
+  assert.equal(edited.script, '恢复后编辑')
+  assert.deepEqual(taskOf(await restore(deleted.version), 200), edited)
+  assert.deepEqual(taskOf(await getTask(...args), 200), edited)
+  const next = trashEntryOf(await remove(edited.version))
+  assertTrace(next, ['deleted', 'restored', 'deleted'])
+  assertJmError(await restore(deleted.version), group, 409, 'JM_TASK_CONFLICT')
+  assertJmError(await remove(task.version), group, 409, 'JM_TASK_CONFLICT')
+  assert.deepEqual(trashEntryOf(await remove(edited.version)), next)
+  taskOf(await restore(next.version), 200)
+  assertJmError(await restore(deleted.version), group, 409, 'JM_TASK_CONFLICT')
+}
+
+export async function verifyPartialRestore(base: RecycleBase, taskFirst: boolean) {
+  const { group, task, args, remove, restore, deleted, project } = await setupReplay(
+    base,
+    taskFirst ? 'jm-task-first' : 'jm-record-first',
+  )
+  const { ctx, adminUrl } = base
+  if (taskFirst) {
+    assert.equal(
+      await adminSqlExecute(
+        adminUrl,
+        `UPDATE business.jm_tasks
+      SET deleted_at = NULL, deleted_by_user_id = NULL, version = version + 1 WHERE id = $1`,
+        [task.id],
+      ),
+      1,
+    )
+  } else {
+    taskOf(await restore(deleted.version), 200)
+    assert.equal(
+      await adminSqlExecute(
+        adminUrl,
+        `UPDATE business.jm_tasks t
+      SET deleted_at = d.deleted_at, deleted_by_user_id = d.deleted_by_user_id, version = version - 1
+      FROM business.jm_task_deletions d WHERE t.id = $1 AND d.task_id = t.id`,
+        [task.id],
+      ),
+      1,
+    )
+  }
+  assertJmError(await restore(99), group, 409, 'JM_TASK_CONFLICT')
+  const responses = await Promise.all([restore(deleted.version), restore(deleted.version)])
+  const current = taskOf(await getTask(...args), 200)
+  assert.equal(current.version, deleted.version + 1)
+  for (const response of responses) assert.deepEqual(taskOf(response, 200), current)
+  assert.deepEqual(taskTrashOf(await listTaskTrash(ctx, group, project.id)), [])
+  const next = trashEntryOf(await remove(current.version))
+  assertTrace(next, ['deleted', 'restored', 'deleted'])
+  assert.deepEqual(
+    next.trace.map((item) => item.version),
+    [deleted.version, current.version, next.version],
+  )
 }
