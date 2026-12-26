@@ -39,7 +39,8 @@ export type SpeechLookupInput = Omit<SpeechSubmitInput, 'source'> & {
 
 export type SpeechAnalysisLookupInput = Omit<SpeechAnalysisSubmitInput, 'source'> & SpeechLookupInput
 
-type GatewayScope = 'speech.read' | 'speech.execute'
+export type SpeechReadMode = 'read' | 'advance'
+type GatewayScope = 'speech.read' | 'speech.execute' | 'speech.read speech.execute'
 
 type RequestOptions = {
   readonly scope: GatewayScope
@@ -121,9 +122,8 @@ function upstreamFailure(status: number, payload: unknown): never {
 }
 
 function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
-  const scopes = new Set([...config.scope.split(/\s+/u), scope])
-  scopes.delete('')
-  return [...scopes].join(' ')
+  // 语音权限逐请求签发，不能从静态探测配置继承执行权限。
+  return config.scope.split(/\s+/u).includes('platform.probe') ? 'platform.probe ' + scope : scope
 }
 
 export class SpeechGatewayClient {
@@ -257,10 +257,11 @@ export class SpeechGatewayClient {
     caller: SpeechGatewayCaller,
     transcriptionId: string,
     traceId: string,
+    mode: SpeechReadMode = 'read',
   ): Promise<SpeechTranscriptionView> {
     const { config } = this.contextOf(caller)
     const result = await this.request('GET', MP006_PATHS.transcription(transcriptionId), {
-      scope: 'speech.read',
+      scope: mode === 'advance' ? 'speech.read speech.execute' : 'speech.read',
       caller,
       traceId,
       headers: this.identityHeaders(caller, config),
@@ -314,10 +315,11 @@ export class SpeechGatewayClient {
     caller: SpeechGatewayCaller,
     analysisId: string,
     traceId: string,
+    mode: SpeechReadMode = 'read',
   ): Promise<SpeechAnalysisView> {
     const { config } = this.contextOf(caller)
     const result = await this.request('GET', MP006_PATHS.analysis(analysisId), {
-      scope: 'speech.read',
+      scope: mode === 'advance' ? 'speech.read speech.execute' : 'speech.read',
       caller,
       traceId,
       headers: this.identityHeaders(caller, config),
@@ -363,10 +365,11 @@ export class SpeechGatewayClient {
     caller: SpeechGatewayCaller,
     synthesisId: string,
     traceId: string,
+    mode: SpeechReadMode = 'read',
   ): Promise<SpeechSynthesisView> {
     const { config } = this.contextOf(caller)
     const result = await this.request('GET', MP006_PATHS.synthesis(synthesisId), {
-      scope: 'speech.read',
+      scope: mode === 'advance' ? 'speech.read speech.execute' : 'speech.read',
       caller,
       traceId,
       headers: this.identityHeaders(caller, config),

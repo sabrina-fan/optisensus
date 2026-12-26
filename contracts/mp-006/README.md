@@ -4,6 +4,8 @@
 
 ## 边界
 
+- 文件转写、分析、合成按号查询至少需要 `speech.read`。只读调用可关联已受理结果，不能新购模型调用、发起分析或新增音频资产。只有同时持有 `speech.read` 和 `speech.execute` 的原发起人可在刷新未完成任务时推进处理。业务服务先查原单，复核当前工作空间角色、工作台授权、项目和预留后，按需签发双权限。查单、重放与用量读取不附加执行权限。
+
 - 语音分析和合成也支持丢号后只读查单。使用 `speech.read`，分别调用 `POST /v1/speech/analyses/lookup` 和 `POST /v1/speech/syntheses/lookup`。分析请求保留原参数和素材身份，省去临时下载地址与有效期，兼容旧完整授权。合成沿用原完整请求。仅原主体可读取，成功返回 200 及已有详情，查无或主体不匹配返回 404，同主体同键换参返回 409。查询不会推进处理、重发、签发新授权或新增计费。
 
 - 已受理但丢失转写单号时，原发起人可用 `speech.read` 调用 `POST /v1/speech/transcriptions/lookup`。沿用原幂等键和模型参数。查单时 `source.readGrant` 只传 `objectVersion`、`sha256` 和 `byteSize`，无需签发下载链接。兼容旧完整请求，单独缺少地址或有效期均拒绝。仅查询已保存的原单，无受理、补交、推进或新计费。主体或范围不匹配与查无原单均返回 404，同一主体同键换参返回 409。请求与回执仍使用 0.5.0 协议，新增查询能力由两仓文件摘要共同锁定。
@@ -18,7 +20,7 @@
 - 断流必须明确未确认音频区间：上游运行期断流/错误记为 `interrupted`（`MODEL_STREAM_INTERRUPTED`），上游握手 4xx 或显式拒绝/错误包记为 `failed`（`MODEL_PROVIDER_REJECTED`），上游握手 5xx/超时/不可达等结果不明记为 `interrupted`（`MODEL_PROVIDER_UNAVAILABLE`，`retryable=true`，关闭 1011 `provider_disconnected`），对应模型网关调用记录分别落库 `interrupted`/`failed`/`unknown`（`UPSTREAM_RESULT_UNKNOWN`，`retryable=true`）；均保留已收终稿与用量并在 `unconfirmedRanges` 给出 `startMs/endMs/firstSequence/lastSequence/reason`（`upstream_disconnected`/`upstream_failed`/`reconnect_timeout`/`upstream_interrupted` 等）且不编造缺失音频文字。终稿仅按时间戳与分片区间重叠标记已覆盖；无时间戳或未覆盖到的分片保留在 `unconfirmedRanges`（未指定原因时为 `unconfirmed`），`complete=true` 不会无条件清空未确认区间。客户端断线先记为 `disconnected`（`client_disconnected`），宽限期内（默认 5000ms）重连幂等恢复 `streaming`/`ending` 并重发 `ready`，重复分片按幂等确认；宽限期超时报 `reconnect_timeout` 并落库 `interrupted`。终态重连发送 `snapshot` 后以 1000 `terminal` 关闭。
 - 正常结束由客户端 `end` 发起：发送 `ending`、透传上游结束包并等待终稿/结束回执，成功后发送 `final`、可选 `receipt`、聚合 `end` 并以 1000 `complete` 关闭；空终稿（如上游 45000002）不进入 `finals`，落库 `status=succeeded`、`text=""`、`finals=[]`，不编造文字；缺少时间戳的终稿保持 `null` 且不据此标记覆盖。
 - 取消经 `POST /v1/speech/realtime-transcriptions/{transcriptionId}/cancel`（空对象 `{}`）或 WebSocket `cancel` 帧发起：向上游取消并落库 `cancelled`、`cancelRequested=true` 与 `reason=cancelled` 的未确认区间；已取消重放幂等返回 200，终态返回 `409 SPEECH_NOT_CANCELLABLE`。
-- 文件转写、语音分析、语音合成与实时转写请求接受 `0.5.0` 与 `0.4.0`。响应固定使用 `0.5.0`。超出兼容范围的请求返回 `400 INVALID_REQUEST`。
+- 文件转写、语音分析、语音合成与实时转写请求接受 `0.5.0` 与 `0.4.0`。响应固定使用 `0.5.0`。超出兼容范围的请求返回 `400 INVALID_REQUEST`。旧版请求按同一请求体结构解析，不改变当前响应结构。
 - 实时转写活跃流运行态位于当前 API 进程并绑定会话 ID：多实例部署契约要求会话查询、取消与 WebSocket 全部实时转写路径按 `transcriptionId` 强制粘性路由到同一实例；读取接口只读、不会仅因本进程无活跃运行态而误将其他实例会话标记中断。API 收到 SIGTERM/SIGINT 优雅停机时先把活跃会话与对应模型调用落库 `interrupted`（`MODEL_STREAM_INTERRUPTED`，未确认区间 `reason=upstream_interrupted`），终止上游连接并以 `1001 shutdown` 关闭客户端，随后再关闭数据库。剩余加固项（不在本次变更内）：跨实例 `owner_instance_id`/`lease_expires_at` 租约、过期接管与崩溃实例对账；审计/读取不自动改写状态；`chunksJson` 仍为单行 JSON 整列 CAS 写入，当前以 10000 分片/256 MiB 硬上限防护，超大长会话后续迁移为分片子表/连续游标；WebSocket 握手在每会话串行锁内等待上游（受 `connectTimeoutMs` 限制），同会话并发 HTTP 取消可能等待握手完成，后续将握手移出会话锁；客户端慢消费触发背压关闭后按客户端断线/宽限期语义处理。
 - 音频分析只通过 `/v1/speech/analyses` 提交同类来源授权与可选 `analysis.silence` / `analysis.voice` 参数；标准化后先由本地媒体引擎做 FFmpeg 静音检测与能量 VAD，再经统一模型网关调用配置的音频分析适配器获取云模型人声区间与逐词时间。
 - 语音合成通过 `/v1/speech/syntheses` 提交文本、音色、语速与模型配置引用，只允许模型档案 `parameters.voice` 枚举中已授权音色；未授权或供应商拒绝时明确返回 `SPEECH_VOICE_UNAVAILABLE` 且不替换为系统语音，不重试换音色。

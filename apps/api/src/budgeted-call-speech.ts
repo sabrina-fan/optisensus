@@ -7,7 +7,7 @@ import { callTaskIdOf, groupHandle } from './budgeted-call-reconcile.js'
 import type { BudgetedCallHandle, BudgetedCallScope, UsageDetailReader } from './budgeted-call-types.ts'
 import { errorCode } from './budgeted-call-errors.js'
 import type { TaskCallBudgetStore } from './task-budget-call-ops.ts'
-import type { UnifiedUsageDetail } from './unified-usage.ts'
+import { modelUsageIdentity, type UnifiedUsageDetail } from './unified-usage.ts'
 import { speechTerminal, type SpeechGatewayApi } from './platform-gateway-types.js'
 
 export type SpeechResult = Awaited<
@@ -50,10 +50,35 @@ async function originalOrder(store: SpeechStore, input: SpeechObservation) {
   return first ? groupHandle(first.taskId, rows) : undefined
 }
 
-function belongsToSpeech(detail: UnifiedUsageDetail, view: SpeechResult): boolean {
-  if (detail.subjectKind === 'model_invocation') return detail.subjectId === view.modelInvocationId
+// 推进尚未购买调用的语音任务时，只认同一发起人、项目与原单已绑定的预留。
+export async function speechProgressFunded(
+  store: Pick<TaskCallBudgetStore, 'bindSpeechOrder' | 'quoteBudgetMode'>,
+  scope: BudgetedCallScope,
+  userId: string,
+  view: SpeechResult,
+) {
   const { id, kind } = subject(view)
-  return detail.subjectKind === kind && detail.subjectId === id
+  const orderKey = `${kind}:${id}`
+  const rows = await store.bindSpeechOrder({ scope, orderKey, purpose: view.purpose, usageId: view.usageId })
+  if (!rows.length) return (await store.quoteBudgetMode(scope, userId, null)) === 'unmetered'
+  return rows.every(
+    (row) =>
+      row.status === 'reserved' &&
+      row.userId === userId &&
+      row.projectId === scope.projectId &&
+      row.metadata?.speechOrder === orderKey,
+  )
+}
+
+function speechIdentity(detail: UnifiedUsageDetail, view: SpeechResult) {
+  if (detail.subjectKind === 'model_invocation') {
+    const model = modelUsageIdentity(detail, view.modelInvocationId)
+    if (!model || (detail.state === 'settled' && !model.receiptRequestId)) return
+    return { executionId: model.providerRequestId }
+  }
+  const { id, kind } = subject(view)
+  if (detail.subjectKind !== kind || detail.subjectId !== id) return
+  return { executionId: detail.executionId }
 }
 
 async function verifiedDetail(
@@ -75,11 +100,12 @@ async function verifiedDetail(
     await review(`usage_detail_unavailable:${errorCode(error)}`)
     return
   }
-  if (detail.usageId !== usageId || !belongsToSpeech(detail, input.view)) {
+  const identity = speechIdentity(detail, input.view)
+  if (detail.usageId !== usageId || !identity) {
     await review('usage_reference_mismatch')
     return
   }
-  return detail
+  return { detail, identity }
 }
 
 function speechUsage(handle: BudgetedCallHandle, view: SpeechResult) {
@@ -95,10 +121,15 @@ export async function prepareSpeechSettlement(store: SpeechStore, input: SpeechO
   const { stored, usageId } = speechUsage(handle, input.view)
   const reference = { usageId, executionId: null }
   if (!usageId || (stored && !terminal)) return { handle, reference, terminal, readDetail: undefined }
-  const detail = await verifiedDetail(store, input, handle, usageId)
-  if (!detail) return
+  const receipt = await verifiedDetail(store, input, handle, usageId)
+  if (!receipt) return
   if (!stored && !(await store.claimSpeechUsage(handle.scope, handle.taskId, usageId))) return
-  return { handle, reference, terminal, readDetail: async () => detail }
+  return {
+    handle,
+    reference: { usageId, ...receipt.identity },
+    terminal,
+    readDetail: async () => receipt.detail,
+  }
 }
 
 export type SpeechReplayInput = Parameters<SpeechGatewayApi['lookupAnalysis']>[1] | SpeechSynthesisRequest
@@ -144,7 +175,13 @@ type SpeechLookupStore = Pick<TaskStore, 'listScopedReservations' | 'markBudgetR
 
 export async function speechReplay(
   store: SpeechLookupStore,
-  request: { kind: string; input: SpeechReplayInput; scope: BudgetedCallScope; userId: string },
+  request: {
+    kind: string
+    input: SpeechReplayInput
+    scope: BudgetedCallScope
+    userId: string
+    operation: 'lookup' | 'submit'
+  },
 ) {
   const { scope, userId, input } = request
   const taskId = callTaskIdOf({
@@ -209,7 +246,12 @@ export function newSpeechAttempt(handle: BudgetedCallHandle) {
 async function recoverSpeechOrder<T extends SpeechResult>(
   store: SpeechLookupStore,
   rows: readonly BudgetReservationRecord[],
-  request: { kind: string; input: SpeechReplayInput; scope: BudgetedCallScope },
+  request: {
+    kind: string
+    input: SpeechReplayInput
+    scope: BudgetedCallScope
+    operation: 'lookup' | 'submit'
+  },
   read: (id?: string) => Promise<T>,
 ) {
   const id = originalSpeechId(rows, request.kind)
@@ -221,6 +263,8 @@ async function recoverSpeechOrder<T extends SpeechResult>(
       accessFail('SPEECH_IDEMPOTENCY_CONFLICT', '幂等键对应不同请求', 409, 'speech_idempotency_conflict')
     accessFail('PLATFORM_RESPONSE_INVALID', '语音回执与原请求不符，待核对', 502, 'speech_receipt_mismatch')
   } catch (error) {
+    // 主动只读查单失败没有新的消费事实。只有提交重放遇到不明结果才登记待核。
+    if (request.operation === 'lookup') throw error
     const pending = rows.find((row) => row.status === 'reserved')
     if (!pending || !(error instanceof AccessError) || error.status === 409) throw error
     await store.markBudgetReview(

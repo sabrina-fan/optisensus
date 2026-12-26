@@ -37,7 +37,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setup(payload: unknown, status = 200, existing?: Record<string, unknown>) {
+function setup(
+  payload: unknown,
+  status = 200,
+  existing?: Record<string, unknown>,
+  tokenScope = 'platform.probe',
+) {
   const identity = new IdentityService()
   vi.spyOn(identity, 'serviceJwtConfig').mockReturnValue({
     privateKey: generateKeyPairSync('ed25519').privateKey,
@@ -48,7 +53,7 @@ function setup(payload: unknown, status = 200, existing?: Record<string, unknown
     environment: 'test',
     tenantId: 'local',
     ownerNamespace: 'ic',
-    scope: 'platform.probe',
+    scope: tokenScope,
     ttlSeconds: 60,
   })
   const requests: { path: string; method: string; body: unknown; scope: string }[] = []
@@ -254,4 +259,22 @@ it('已知的转写单号也不能用另一种标准化采样率对账', async (
   await expect(api.lookupTranscription(caller, input, 'trace-test')).rejects.toMatchObject({ status: 409 })
   expect(store.bindSpeechOrder).not.toHaveBeenCalled()
   expect(requests.map((r) => r.method)).toEqual(['GET'])
+})
+
+it('查单只签读权限，静态配置不能夹带语音执行权限', async () => {
+  const { api, requests } = setup(
+    synthesisResponseWith(validSynthesis()),
+    200,
+    undefined,
+    'platform.probe speech.execute',
+  )
+  await api.lookupSynthesis(caller, synthesis, 'trace-limited')
+  expect(requests.map((r) => r.scope)).toEqual(['platform.probe speech.read'])
+})
+
+it('主动查无原单不改变已有账本，只有再次提交遇到不明结果才补待核记录', async () => {
+  const { api, requests, store } = setup({ code: 'SPEECH_SYNTHESIS_NOT_FOUND' }, 404, { model: 'retired' })
+  await expect(api.lookupSynthesis(caller, synthesis, 'trace-test')).rejects.toMatchObject({ status: 404 })
+  expect(store.markBudgetReview).not.toHaveBeenCalled()
+  expect(requests.map((r) => r.path)).toEqual(['/v1/speech/syntheses/lookup'])
 })

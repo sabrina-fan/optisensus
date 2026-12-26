@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { AccessDatabaseService } from './access-database.service.js'
+import { mayAdvanceSpeech } from './speech-progress.js'
 import { AccessError, accessFail } from './access-policy.js'
 import {
   BudgetedCallService,
@@ -35,7 +37,7 @@ import {
   type PlatformGatewayScope,
   type SpeechGatewayApi,
 } from './platform-gateway-types.js'
-import type { SpeechGatewayCaller } from './speech-gateway.client.js'
+import type { SpeechGatewayCaller, SpeechReadMode } from './speech-gateway.client.js'
 
 export type { ModelGatewayApi, PlatformGatewayScope, SpeechGatewayApi } from './platform-gateway-types.js'
 
@@ -60,6 +62,7 @@ export class PlatformGatewayService {
   constructor(
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(BudgetedCallService) private readonly budgeted: BudgetedCallService,
+    @Inject(AccessDatabaseService) private readonly access?: AccessDatabaseService,
   ) {}
 
   forAssets(): Pick<
@@ -276,28 +279,32 @@ export class PlatformGatewayService {
     return view
   }
 
-  private async readSpeechOperation<T extends SpeechResult>(
+  private speechObserver<T extends SpeechResult>(
     bound: SpeechBound,
-    caller: SpeechGatewayCaller,
-    traceId: string,
-    requestedId: string,
-    read: (client: SpeechGatewayClient, effective: SpeechGatewayCaller, trace: string) => Promise<T>,
-  ): Promise<T> {
-    const effective = this.speechCaller(bound, caller)
-    const trace = this.traceOf(traceId)
-    const view = await read(bound.client, effective, trace)
-    verifySpeechOrder([], view, requestedId)
-    try {
-      await this.budgeted.reconcileSpeech({
-        scope: bound.scope,
-        requestedId,
-        view,
-        readDetail: (usageId) => bound.client.getUsageDetail(effective, usageId, trace),
-      })
-    } catch (error) {
-      logBudgetReconcileFailure('budget.speech_read_reconcile_failed', error)
+    operation: 'refresh' | 'cancel',
+    read: (caller: SpeechGatewayCaller, id: string, trace: string, mode?: SpeechReadMode) => Promise<T>,
+  ) {
+    return async (caller: SpeechGatewayCaller, requestedId: string, traceId: string) => {
+      const effective = this.speechCaller(bound, caller)
+      const trace = this.traceOf(traceId)
+      let view = await read(effective, requestedId, trace)
+      verifySpeechOrder([], view, requestedId)
+      if (operation === 'refresh' && (await mayAdvanceSpeech(this.access, this.budgeted, bound, view))) {
+        view = await read(effective, requestedId, trace, 'advance')
+        verifySpeechOrder([], view, requestedId)
+      }
+      try {
+        await this.budgeted.reconcileSpeech({
+          scope: bound.scope,
+          requestedId,
+          view,
+          readDetail: (usageId) => bound.client.getUsageDetail(effective, usageId, trace),
+        })
+      } catch (error) {
+        logBudgetReconcileFailure('budget.speech_read_reconcile_failed', error)
+      }
+      return view
     }
-    return view
   }
 
   private speechOrders<I extends SpeechReplayInput, S extends I, T extends SpeechResult>(
@@ -311,6 +318,7 @@ export class PlatformGatewayService {
       const effective = this.speechCaller(bound, caller)
       const replay = await this.budgeted.speechReplay({
         kind,
+        operation: send ? 'submit' : 'lookup',
         input,
         scope: bound.scope,
         userId: effective.actorId,
@@ -377,30 +385,15 @@ export class PlatformGatewayService {
           submit: () => api.submitTranscription(bound.caller, input, this.traceOf(traceId)),
         })
       },
-      getTranscription: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
-          client.getTranscription(effective, id, trace),
-        ),
-      cancelTranscription: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
-          client.cancelTranscription(effective, id, trace),
-        ),
+      getTranscription: this.speechObserver(bound, 'refresh', api.getTranscription.bind(api)),
+      cancelTranscription: this.speechObserver(bound, 'cancel', api.cancelTranscription.bind(api)),
       lookupAnalysis: analysis.lookup,
       submitAnalysis: analysis.submit,
-      getAnalysis: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
-          client.getAnalysis(effective, id, trace),
-        ),
-      cancelAnalysis: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
-          client.cancelAnalysis(effective, id, trace),
-        ),
+      getAnalysis: this.speechObserver(bound, 'refresh', api.getAnalysis.bind(api)),
+      cancelAnalysis: this.speechObserver(bound, 'cancel', api.cancelAnalysis.bind(api)),
       lookupSynthesis: synthesis.lookup,
       submitSynthesis: synthesis.submit,
-      getSynthesis: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
-          client.getSynthesis(effective, id, trace),
-        ),
+      getSynthesis: this.speechObserver(bound, 'refresh', api.getSynthesis.bind(api)),
     }
   }
 

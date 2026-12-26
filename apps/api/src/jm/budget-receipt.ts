@@ -1,6 +1,6 @@
 import type { PlatformCaller } from '../platform-assets.client.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
-import { measuredQuantityOf, type UnifiedUsageDetail } from '../unified-usage.ts'
+import { measuredQuantityOf, modelUsageIdentity, type UnifiedUsageDetail } from '../unified-usage.ts'
 import { AccessError } from '../access-policy.ts'
 import { JmError } from './errors.ts'
 import type { JmBudgetIntent, JmGenerationRecord, JmBudgetReleaseKind } from './generation-types.ts'
@@ -152,14 +152,11 @@ function detailMismatch(
   usageId: string | null,
   providerRequestId: string | null,
 ): boolean {
-  if (!invocationId || detail.usageId !== usageId) return true
-  if (detail.subjectKind !== 'model_invocation' || detail.subjectId !== invocationId) return true
-  // MP-010 的模型用量没有媒体执行号。未分配供应商号时，中台用调用号标记收据。
-  if (detail.executionId !== null) return true
-  const expected = providerRequestId ?? invocationId
-  return detail.receipts.some(
-    (receipt) =>
-      receipt.executionId !== null || receipt.usageId !== usageId || receipt.providerRequestId !== expected,
+  if (detail.usageId !== usageId) return true
+  const identity = modelUsageIdentity(detail, invocationId)
+  if (!identity) return true
+  return (
+    identity.receiptRequestId !== null && identity.receiptRequestId !== (providerRequestId ?? invocationId)
   )
 }
 

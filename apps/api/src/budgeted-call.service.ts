@@ -1,7 +1,13 @@
 import type { ModelBinding } from './budget-reservation-refs.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import { prepareSpeechSettlement, speechReplay, type SpeechObservation } from './budgeted-call-speech.js'
+import {
+  prepareSpeechSettlement,
+  speechProgressFunded,
+  type SpeechResult,
+  speechReplay,
+  type SpeechObservation,
+} from './budgeted-call-speech.js'
 import { AccessError } from './access-policy.js'
 import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
 import type { ModelInvocationView } from './mp-005-views.js'
@@ -90,6 +96,10 @@ export class BudgetedCallService {
     } catch (error) {
       mapBudgetError(error)
     }
+  }
+
+  async speechProgressFunded(scope: BudgetedCallScope, userId: string, view: SpeechResult) {
+    return speechProgressFunded(await this.store(), scope, userId, view)
   }
 
   async speechReplay(request: Parameters<typeof speechReplay>[1]) {

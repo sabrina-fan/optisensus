@@ -231,6 +231,24 @@ export function parseUnifiedUsageDetail(value: unknown): UnifiedUsageDetail | un
   return { ...core, receipts, totals }
 }
 
+// MP-010 的模型调用没有媒体执行号。无供应商编号时中台以调用号占位，不伪造上游单号。
+export function modelUsageIdentity(detail: UnifiedUsageDetail, invocationId: string | null) {
+  if (!invocationId || detail.subjectKind !== 'model_invocation' || detail.subjectId !== invocationId) return
+  if (detail.executionId !== null) return
+  const id = detail.receipts[0]?.providerRequestId
+  if (
+    detail.receipts.some(
+      (r) =>
+        r.executionId !== null ||
+        r.usageId !== detail.usageId ||
+        !r.providerRequestId ||
+        r.providerRequestId !== id,
+    )
+  )
+    return
+  return { receiptRequestId: id ?? null, providerRequestId: id === invocationId ? null : (id ?? null) }
+}
+
 export function measuredQuantityOf(detail: UnifiedUsageDetail, unit: string): number | null {
   const total = detail.totals.find((entry) => entry.unit === unit)
   if (total === undefined || total.unknownCount > 0 || total.measured === null) return null

@@ -12,6 +12,7 @@ import {
   inviteMember,
   acceptInvitation,
   listProjects,
+  updateMemberRole,
   createSessionAccount,
   createWorkspace,
   grantEntitlement,
@@ -85,7 +86,15 @@ async function setup(t: TestContext) {
   const { apiBase, modelAdmin } = stack
   await ensurePlatformAdminSession(apiBase, stack.secrets.adminToken)
   const a = await createSessionAccount(apiBase, 'qa-a@example.test', '甲')
-  const workspaceId = await createWorkspace(apiBase, a.email, '合成测试')
+  const manager = await createSessionAccount(apiBase, 'qa-admin@example.test', '空间负责人')
+  const workspaceId = await createWorkspace(apiBase, manager.email, '合成测试')
+  await acceptInvitation(
+    apiBase,
+    a.cookie,
+    await inviteMember(apiBase, manager.cookie, workspaceId, a.email, 'admin'),
+  )
+  const setRole = (role: 'viewer' | 'admin') =>
+    updateMemberRole(apiBase, manager.cookie, workspaceId, a.userId, role)
   const namespace = await grantEntitlement(apiBase, a.cookie, workspaceId, 'cy')
   const b = await createSessionAccount(apiBase, 'qa-b@example.test', '乙')
   await acceptInvitation(
@@ -115,7 +124,21 @@ async function setup(t: TestContext) {
   const base = '/v1/workbench/workspaces/' + workspaceId + '/workbenches/cy'
   const summary = async () =>
     (await permissionApiRequest(apiBase, base + '/usage/summary', { cookie: a.cookie })).body as SummaryView
-  return { ...fixture, apiBase, modelAdmin, a, b, workspaceId, identity, grant, summary, owner, other, base }
+  return {
+    ...fixture,
+    apiBase,
+    modelAdmin,
+    a,
+    b,
+    workspaceId,
+    identity,
+    grant,
+    summary,
+    owner,
+    other,
+    base,
+    setRole,
+  }
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>
@@ -245,6 +268,16 @@ async function recover(fixture: Fixture, profile: Profile, attempt: Attempt) {
   assert.equal((original[profile.name] as Order)[profile.name + 'Id'], id)
   const denied = await permissionApiRequest(apiBase, base + path + '/' + id, { cookie: b.cookie })
   assert.equal(denied.status, 404, String(denied.body.code))
+  if (profile.name !== 'synthesis') {
+    assert.equal(result.status, 'normalizing')
+    assert.equal(stack.providerLogs.length, count)
+    await fixture.setRole('viewer')
+    const limited = await permissionApiRequest(apiBase, base + path + '/' + id, { cookie: a.cookie })
+    assert.equal(limited.status, 200)
+    assert.equal((limited.body[profile.name] as Order).status, 'normalizing')
+    assert.equal(stack.providerLogs.length, count, '只读成员刷新不得向供应商发单')
+    await fixture.setRole('admin')
+  }
   const read = await permissionApiRequest(apiBase, base + path + '/' + id, { cookie: a.cookie })
   assert.equal(read.status, 200, String(read.body.code))
   const final = read.body[profile.name] as Order
@@ -346,6 +379,7 @@ async function checkSettlement(fixture: Fixture, profile: Profile, attempt: Atte
   assert.equal(rows.length, 1)
   assert.equal(rows[0]?.id, before.id)
   assert.equal(rows[0]?.usageId, final.usageId)
+  assert.equal(rows[0]?.executionId, providerRequestId)
   assert.equal(rows[0]?.status, 'settled')
   assert.equal(rows[0]?.settledAmount, 37)
   assert.equal(after.ledgerEntries.filter((e) => e.taskId === before.taskId && e.kind === 'settle').length, 1)
