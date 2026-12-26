@@ -274,3 +274,74 @@ test('取消、审批拒绝、提交拒绝与执行失败释放预留且迟到�
   await assertSubmitRejectReleases(h, u, sc)
   await assertFailureReleases(h, u, sc, sc.group.account.userId)
 })
+
+test('双账户并发预留、结算及取消后，实耗只计一次且余额与流水一致', async () => {
+  const sc = await h.scenario('ic')
+  const u = usageClient(h)
+  await u.configure(sc, {
+    model: 'frame-model-mixed',
+    taskKind: 'node_frame',
+    limits: { fee: 10000, duration: 30000 },
+    terms: { feeEstimate: 300, durationEstimate: 1000 },
+  })
+  const create = async (i: number) =>
+    taskOf(await h.createTask(sc, jpegBody('mixed-budget-' + i, { taskKind: 'node_frame' })), 201)
+  const first = await Promise.all(Array.from({ length: 8 }, (_, i) => create(i)))
+  for (const [i, task] of first.entries()) {
+    const accepted = taskOf(await h.postAction(sc, task.id, 'reconcile'), 200)
+    assert.ok(accepted.executionId)
+    if (i % 2 === 0) h.simulator.complete(accepted.executionId)
+  }
+  await Promise.all(
+    first.flatMap(({ id }, i) => [
+      create(i + first.length),
+      h.postAction(sc, id, i % 2 === 0 ? 'reconcile' : 'cancel').then((response) => {
+        assert.equal(taskOf(response, 200).status, i % 2 === 0 ? 'succeeded' : 'cancelled')
+      }),
+    ]),
+  )
+  const view = await u.summary(sc, '?model=frame-model-mixed')
+  for (const [unit, estimate, actual] of [
+    [FEE, 300, 360],
+    [DURATION, 1000, 1200],
+  ] as const) {
+    const account = accountOf(view, unit)
+    assert.equal(account.reservedAmount, 8 * estimate, unit)
+    assert.equal(account.settledAmount, 4 * actual, unit)
+    const entries = view.ledgerEntries.filter((entry) => entry.unit === unit)
+    const reserves = entries.filter((entry) => entry.kind === 'reserve')
+    assert.equal(entries.length, 24, unit)
+    assert.equal(reserves.length, 16, unit)
+    assert.equal(new Set(reserves.map((entry) => entry.taskId)).size, 16, unit)
+    for (const [i, { id }] of first.entries()) {
+      const kinds = entries
+        .filter((entry) => entry.taskId === id)
+        .map((entry) => entry.kind)
+        .sort()
+      const expected = i % 2 === 0 ? ['reserve', 'settle'] : ['release', 'reserve']
+      assert.deepEqual(kinds, expected, unit + ' ' + id)
+    }
+  }
+})
+
+test('同一操作并发发布多个模型的价目，版本连续且不会争用同一版本', async () => {
+  const sc = await h.scenario('ic')
+  const versions = await Promise.all(
+    ['alpha', 'beta', 'alpha', 'gamma'].map(async (model) => {
+      const response = await h.usage(sc, 'POST', '/pricing-rules', {
+        taskKind: 'node_frame',
+        model,
+        terms: [{ unit: FEE, estimateAmount: 300, multiplierNumerator: 1, multiplierDenominator: 1 }],
+      })
+      const rule = bodyOf(response, 201).rule as { version: number; model: string }
+      assert.equal(rule.model, model)
+      assert.ok(Number.isSafeInteger(rule.version))
+      return rule.version
+    }),
+  )
+  versions.sort((a, b) => a - b)
+  assert.deepEqual(
+    versions,
+    Array.from({ length: 4 }, (_, i) => versions[0]! + i),
+  )
+})
