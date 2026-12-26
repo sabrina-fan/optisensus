@@ -11,26 +11,7 @@ import styles from '../settings/models/ModelSettingsPanel.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
 
-const TOTALS: readonly [keyof UsageSummary['totals'], string, string][] = [
-  ['limitAmount', '预算上限', 'admin-usage-limit'],
-  ['reservedAmount', '已预占', 'admin-usage-reserved'],
-  ['settledAmount', '已结算', 'admin-usage-settled'],
-  ['reversedAmount', '已冲正', 'admin-usage-reversed'],
-  ['availableAmount', '可用', 'admin-usage-available'],
-]
-
-function UsageTotals({ totals }: { totals: UsageSummary['totals'] }) {
-  return (
-    <dl className={styles.metaGrid}>
-      {TOTALS.map(([key, label, testId]) => (
-        <div key={key}>
-          <dt>{label}</dt>
-          <dd data-testid={testId}>{totals[key]}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
+import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 
 function UsageAccounts({ accounts }: { accounts: readonly UsageAccount[] }) {
   if (accounts.length === 0) {
@@ -123,7 +104,7 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
 function UsageBody({ summary }: { summary: UsageSummary }) {
   return (
     <>
-      <UsageTotals totals={summary.totals} />
+      <BudgetUnitTotals accounts={summary.accounts} testPrefix="admin-usage" />
       <p className={styles.metaText} data-testid="admin-usage-counts">
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}

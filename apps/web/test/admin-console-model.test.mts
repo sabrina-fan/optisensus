@@ -15,6 +15,48 @@ import {
 } from '../lib/shell-navigation.ts'
 import type { WorkspaceEntry } from '../lib/workbench-model.ts'
 
+import { budgetTotalsByUnit, unitLabel } from '../lib/usage-units.ts'
+
+test('PL-002 用量按单位汇总同类账户，不把微元、毫秒、字符和不同词元相加', () => {
+  const row = (unit: string, amount: number) => ({
+    unit,
+    limitAmount: amount,
+    reservedAmount: 2,
+    settledAmount: 3,
+    reversedAmount: 1,
+    availableAmount: amount - 4,
+  })
+  const fee = row('provider_fee_micros', Number.MAX_SAFE_INTEGER)
+  const totals = budgetTotalsByUnit([
+    fee,
+    row('compute_ms', 1200),
+    fee,
+    row('input_tokens', 12),
+    row('output_tokens', 24),
+    row('total_tokens', 36),
+    row('audio_ms', 1200),
+    row('characters', 180),
+  ])
+  assert.equal(totals.length, 7)
+  assert.equal(new Set(totals.map(({ unit }) => unitLabel(unit))).size, 7)
+  assert.deepEqual(
+    totals.find((item) => item.unit === fee.unit),
+    {
+      unit: fee.unit,
+      limitAmount: 18014398509481982n,
+      reservedAmount: 4n,
+      settledAmount: 6n,
+      reversedAmount: 2n,
+      availableAmount: 18014398509481974n,
+    },
+  )
+  assert.equal(totals.find((item) => item.unit === 'compute_ms')?.limitAmount, 1200n)
+  assert.equal(totals.find((item) => item.unit === 'total_tokens')?.limitAmount, 36n)
+  assert.deepEqual(budgetTotalsByUnit([]), [])
+  assert.equal(budgetTotalsByUnit([row('characters', 1.2)])[0]?.limitAmount, null)
+  assert.equal(unitLabel('custom'), 'custom')
+})
+
 const SECRET = 'SYNTHETIC-ADMIN-SECRET-MARKER'
 
 function usersPayload(overrides: Record<string, unknown> = {}) {

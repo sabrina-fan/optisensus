@@ -7,11 +7,7 @@ import {
 } from './model-settings-model.ts'
 import type { JmLibrary } from './narration-types.ts'
 
-export function unitLabel(unit: string): string {
-  if (unit === 'provider_fee_micros') return '供应商费用（微元）'
-  if (unit === 'compute_ms') return '算力（毫秒）'
-  return unit
-}
+export { unitLabel } from './usage-units.ts'
 
 export function formatAmount(value: number): string {
   const text = String(Math.trunc(value))

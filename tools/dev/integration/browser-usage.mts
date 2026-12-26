@@ -90,13 +90,51 @@ function assertUsageCounts(usage: JsonRecord, ledgerEntries: number, reservedAmo
   if (totalOf(usage, 'reservedAmount') !== reservedAmount) {
     throw new IntegrationError(
       'BROWSER_USAGE_INVALID',
-      `预占金额预期 ${reservedAmount}，实际 ${totalOf(usage, 'reservedAmount')}`,
+      `兼容汇总预占值预期 ${reservedAmount}，实际 ${totalOf(usage, 'reservedAmount')}`,
     )
+  }
+}
+
+// 旧接口保留 totals，校验总数无法识别费用与时长互换，必须核到同一单位的三类记录。
+function expectRow(rows: unknown[], expected: JsonRecord) {
+  const items = Object.entries(expected)
+  if (!rows.some((row) => isRecord(row) && items.every(([key, value]) => row[key] === value))) {
+    throw new IntegrationError('BROWSER_USAGE_INVALID', '按单位核对账户、预占与流水失败')
+  }
+}
+
+function assertUnits(usage: JsonRecord, settled: boolean) {
+  const accounts = listOf(usage, 'accounts')
+  const reservations = listOf(usage, 'reservations')
+  const ledger = listOf(usage, 'ledgerEntries')
+  if (accounts.length !== 2 || reservations.length !== 2 || ledger.length !== (settled ? 4 : 2))
+    throw new IntegrationError('BROWSER_USAGE_INVALID', '实际用量记录条数与汇总不一致')
+  for (const [unit, estimate, actual] of [
+    ['provider_fee_micros', 300, 360],
+    ['compute_ms', 1000, 1200],
+  ] as const) {
+    const reservedAmount = settled ? 0 : estimate
+    const settledAmount = settled ? actual : 0
+    expectRow(accounts, {
+      unit,
+      reservedAmount,
+      settledAmount,
+      availableAmount: 100000 - reservedAmount - settledAmount,
+    })
+    expectRow(reservations, {
+      unit,
+      estimatedAmount: estimate,
+      settledAmount,
+      ...(settled && { measuredQuantity: actual }),
+    })
+    expectRow(ledger, { unit, kind: 'reserve', reservedDelta: estimate, settledDelta: 0 })
+    if (settled) expectRow(ledger, { unit, kind: 'settle', reservedDelta: -estimate, settledDelta: actual })
   }
 }
 
 export function assertReservedUsage(usage: JsonRecord): void {
   assertUsageCounts(usage, 2, 1300)
+  assertUnits(usage, false)
   const reservations = Array.isArray(usage.reservations) ? usage.reservations : []
   for (const item of reservations) {
     if (isRecord(item) && item.status !== 'reserved') {
@@ -107,10 +145,11 @@ export function assertReservedUsage(usage: JsonRecord): void {
 
 export function assertSettledUsage(usage: JsonRecord): void {
   assertUsageCounts(usage, 4, 0)
+  assertUnits(usage, true)
   if (totalOf(usage, 'settledAmount') !== 1560) {
     throw new IntegrationError(
       'BROWSER_USAGE_INVALID',
-      `结算金额预期 1560，实际 ${totalOf(usage, 'settledAmount')}`,
+      `兼容汇总结算值预期 1560，实际 ${totalOf(usage, 'settledAmount')}`,
     )
   }
   const reservations = Array.isArray(usage.reservations) ? usage.reservations : []

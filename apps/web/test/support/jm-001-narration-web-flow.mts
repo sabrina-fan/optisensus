@@ -71,6 +71,11 @@ export async function assertModelsAndBudget(page: Page): Promise<void> {
   await expect(budget).toContainText('120,000')
   await expect(budget).toContainText('供应商费用（微元）')
   await expect(budget).toContainText('算力（毫秒）')
+  await expect(budget).not.toContainText('5,120,000')
+  const totals = budget.getByTestId('budget-unit-total')
+  await expect(totals).toHaveCount(2)
+  await expect(totals.filter({ hasText: '供应商费用（微元）' })).toContainText('5,000,000')
+  await expect(totals.filter({ hasText: '算力（毫秒）' })).toContainText('120,000')
 }
 
 export async function expectNotice(page: Page, tone: 'ok' | 'error', fragment: string): Promise<void> {

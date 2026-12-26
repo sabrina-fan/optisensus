@@ -5,26 +5,7 @@ import type {
   UsageSummary,
 } from '../../../lib/integration-types.ts'
 
-const TOTAL_ROWS: readonly [keyof UsageSummary['totals'], string][] = [
-  ['limitAmount', 'integration-total-limit'],
-  ['reservedAmount', 'integration-total-reserved'],
-  ['settledAmount', 'integration-total-settled'],
-  ['reversedAmount', 'integration-total-reversed'],
-  ['availableAmount', 'integration-total-available'],
-]
-
-function TotalsGrid({ totals }: { totals: UsageSummary['totals'] }) {
-  return (
-    <dl className="meta compact integration-metrics">
-      {TOTAL_ROWS.map(([key, testId]) => (
-        <div key={key}>
-          <dt>{key}</dt>
-          <dd data-testid={testId}>{totals[key]}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
+import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 
 function AccountRow({ account }: { account: UsageAccount }) {
   return (
@@ -110,7 +91,7 @@ export function IntegrationUsage({ usage }: { usage: UsageSummary | undefined })
         </p>
       ) : (
         <>
-          <TotalsGrid totals={usage.totals} />
+          <BudgetUnitTotals accounts={usage.accounts} testPrefix="integration-total" />
           <div className="integration-two-col">
             <div>
               <h3>预算账户</h3>

@@ -203,6 +203,22 @@ async function waitReconcileResponse(page: Page): Promise<number> {
   return response.status()
 }
 
+async function assertUnitTotals(page: Page) {
+  const totals = page.getByTestId('budget-unit-total')
+  const amounts = await totals.evaluateAll((items) =>
+    items.map((item) => ({
+      unit: item.getAttribute('data-unit'),
+      settled: item.querySelector('[data-testid="integration-total-settled"]')?.textContent,
+    })),
+  )
+  if (
+    amounts.length !== 2 ||
+    !amounts.some((item) => item.unit === 'provider_fee_micros' && item.settled === '360') ||
+    !amounts.some((item) => item.unit === 'compute_ms' && item.settled === '1200')
+  )
+    throw new IntegrationError('BROWSER_USAGE_INVALID', '网页未按微元和毫秒分别显示结算')
+}
+
 async function settleTask(
   page: Page,
   input: BrowserFlowInput,
@@ -221,6 +237,7 @@ async function settleTask(
   }
   const usage = await fetchSafeUsage(page, input, taskId)
   assertSettledUsage(usage)
+  await assertUnitTotals(page)
   return { status: attrs.status, ledgerCount: attrs.ledgerCount, usage }
 }
 
@@ -237,6 +254,7 @@ async function repeatReconcile(page: Page, input: BrowserFlowInput, taskId: stri
   const attrs = await readResult(page)
   const usage = await fetchSafeUsage(page, input, taskId)
   assertSettledUsage(usage)
+  await assertUnitTotals(page)
   return { status: attrs.status, ledgerCount: attrs.ledgerCount, usage }
 }
 

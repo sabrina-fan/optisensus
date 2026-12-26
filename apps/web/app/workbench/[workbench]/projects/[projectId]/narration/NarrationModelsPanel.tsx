@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { BudgetUnitTotals } from '../../../../BudgetUnitTotals.tsx'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import {
   formatAmount,
@@ -80,13 +81,7 @@ function BudgetBlock({ budget }: { budget: JmBudget | null }) {
       </div>
       {budget ? (
         <>
-          <div className={styles.budgetTotals}>
-            <span>可用 {formatAmount(budget.totals.availableAmount)}</span>
-            <span>总额 {formatAmount(budget.totals.limitAmount)}</span>
-            <span>已结算 {formatAmount(budget.totals.settledAmount)}</span>
-            <span>预留 {formatAmount(budget.totals.reservedAmount)}</span>
-            <span>冲正 {formatAmount(budget.totals.reversedAmount)}</span>
-          </div>
+          <BudgetUnitTotals accounts={budget.accounts} testPrefix="narration-budget" groupDigits />
           {budget.accounts.length === 0 ? (
             <p className={styles.metaText} data-testid="narration-budget-empty">
               当前身份尚未配置预算额度。

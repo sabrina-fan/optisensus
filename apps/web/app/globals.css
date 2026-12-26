@@ -2335,12 +2335,3 @@ code {
   color: var(--os-color-text-muted);
   font-weight: 700;
 }
-
-.integration-metrics > div {
-  grid-template-columns: 148px minmax(0, 1fr);
-}
-
-.integration-metrics dt {
-  white-space: nowrap;
-  letter-spacing: 0;
-}

@@ -176,6 +176,7 @@ export async function assertOwnerSections(page: Page, services: ModelWebServices
   const accountRow = page.getByTestId('admin-usage-account-row')
   await expect(accountRow).toHaveAttribute('data-unit', 'provider_fee_micros')
   await expect(page.getByTestId('admin-usage-limit')).toHaveText('100000')
+  await expect(page.getByTestId('budget-unit-total')).toContainText('供应商费用（微元）')
   await expect(page.getByTestId('admin-usage-counts')).toContainText('预算账户 1')
 
   await expect(page.getByTestId('admin-log-row').first()).toBeVisible()

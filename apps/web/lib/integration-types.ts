@@ -1,3 +1,7 @@
+import type { UsageTotals } from './usage-units.ts'
+
+export type { UsageTotals } from './usage-units.ts'
+
 export type IntegrationScope = {
   workspaceId: string
   workbench: string
@@ -59,23 +63,7 @@ export type TaskSummary = {
   writeMaxBytes: number
 }
 
-export type UsageTotals = {
-  limitAmount: number
-  reservedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  availableAmount: number
-}
-
-export type UsageAccount = {
-  id: string
-  unit: string
-  limitAmount: number
-  reservedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  availableAmount: number
-}
+export type UsageAccount = UsageTotals & { id: string; unit: string }
 
 export type UsageReservation = {
   id: string

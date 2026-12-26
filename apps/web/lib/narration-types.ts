@@ -1,3 +1,4 @@
+import type { UsageTotals } from './usage-units.ts'
 import type { ModelCapability } from './model-settings-types.ts'
 import type { JmTourTaskSummary, TourSettings } from './narration-tour-types.ts'
 
@@ -311,13 +312,7 @@ export type JmPurgeResult = {
   purgedAt: string
 }
 
-export type JmBudgetTotals = {
-  limitAmount: number
-  reservedAmount: number
-  settledAmount: number
-  reversedAmount: number
-  availableAmount: number
-}
+export type JmBudgetTotals = UsageTotals
 
 export type JmBudgetAccount = JmBudgetTotals & {
   model: string
