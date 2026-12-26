@@ -14,6 +14,16 @@ import type {
 } from './edit-revision/types.js'
 import type { TemplateVersion } from './templates/types.js'
 
+export function revisionEditOf(flow: EditApprovalFlowRecord) {
+  const commands = { screenshots: 'revise-layout', sample: 'revise-sample', final: 'revise-final' } as const
+  return {
+    command: commands[flow.stage],
+    flowVersion: flow.version,
+    slot: flow.state.screenshotSnapshot?.layout?.slot ?? null,
+    outputVersionId: flow.stage === 'screenshots' ? null : (flow.state[flow.stage]?.outputVersionId ?? null),
+  }
+}
+
 export function buildPatchPreviewRecord(input: {
   scope: EditApprovalHttpScope
   flow: EditApprovalFlowRecord

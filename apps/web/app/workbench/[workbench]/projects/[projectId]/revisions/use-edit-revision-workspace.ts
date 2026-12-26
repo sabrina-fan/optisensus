@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   EditRevisionApiError,
   applyRevisionPatch,
@@ -62,26 +62,50 @@ function useRevisionRunner(
   )
 }
 
-function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: Runner) {
-  const generatePatch = useCallback(
+function useGeneratePatch(base: string, data: RevisionWorkspaceData | null, run: Runner) {
+  const pending = useRef<{ signature: string; key: string } | null>(null)
+  return useCallback(
     (input: PatchGenerateInput): Promise<boolean> => {
       if (!data) return Promise.resolve(false)
+      const request = {
+        ...input,
+        expectedRevision: data.currentRevision.revision,
+        expectedFlowVersion: data.edit.version,
+      }
+      const selected = data.annotations.filter((item) => input.annotationIds.includes(item.id))
+      const signature = JSON.stringify([base, request, selected.map((item) => item.updatedAt)])
+      if (pending.current?.signature !== signature) {
+        pending.current = { signature, key: `cy007-patch-${crypto.randomUUID()}` }
+      }
+      const attempt = pending.current
       return run(
         'generate',
-        () =>
-          generateRevisionPatch(base, {
-            ...input,
-            expectedRevision: data.currentRevision.revision,
-            expectedFlowVersion: data.edit.version,
-            idempotencyKey: `cy007-patch-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`,
-          }),
+        async () => {
+          try {
+            const workspace = await generateRevisionPatch(base, { ...request, idempotencyKey: attempt.key })
+            if (pending.current === attempt) pending.current = null
+            return workspace
+          } catch (error) {
+            // 网络中断或状态未知时沿用原键，明确拒绝或终态失败后才允许新一轮。
+            if (
+              error instanceof EditRevisionApiError &&
+              ((error.status >= 400 && error.status < 500) || error.code === 'EDIT_REVISION_MODEL_FAILED') &&
+              pending.current === attempt
+            )
+              pending.current = null
+            throw error
+          }
+        },
         '已生成结构化配方补丁预览，审批后应用',
         '生成补丁失败',
       )
     },
     [base, data, run],
   )
+}
 
+function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: Runner) {
+  const generatePatch = useGeneratePatch(base, data, run)
   const applyPatch = useCallback(
     (patchId: string, note: string): Promise<boolean> => {
       if (!data) return Promise.resolve(false)

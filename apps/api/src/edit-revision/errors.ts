@@ -18,6 +18,7 @@ export type EditRevisionErrorCode =
   | 'EDIT_REVISION_SHELL_FORBIDDEN'
   | 'EDIT_REVISION_CANNOT_UNDO'
   | 'EDIT_REVISION_REASON_REQUIRED'
+  | 'EDIT_REVISION_MODEL_PENDING'
   | 'EDIT_REVISION_MODEL_FAILED'
   | 'EDIT_REVISION_DATABASE_NOT_CONFIGURED'
 
@@ -62,6 +63,7 @@ export const EDIT_REVISION_FAILURES: Readonly<Record<EditRevisionErrorCode, Edit
   },
   EDIT_REVISION_CANNOT_UNDO: { status: 422, message: '当前已是初始修订，无法继续撤销' },
   EDIT_REVISION_REASON_REQUIRED: { status: 422, message: '驳回补丁或撤销修订必须填写原因' },
+  EDIT_REVISION_MODEL_PENDING: { status: 504, message: '模型状态未确认，请按原要求重试' },
   EDIT_REVISION_MODEL_FAILED: { status: 502, message: '配方补丁模型调用失败' },
   EDIT_REVISION_DATABASE_NOT_CONFIGURED: { status: 503, message: '取帧批注与改片未配置数据库连接' },
 }

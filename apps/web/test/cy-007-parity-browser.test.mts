@@ -1,0 +1,106 @@
+import { loginQa } from './support/qa-cy-editor-flow.mts'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { chromium, expect, type Browser, type Page } from '@playwright/test'
+import { blockExternal } from './support/identity-web-support.mts'
+import {
+  chromiumPathForTests,
+  startEditRevisionWebServices,
+  type EditRevisionWebServices,
+} from './support/cy-007-edit-revision-web-services.mts'
+
+async function loginAndOpen(page: Page, services: EditRevisionWebServices): Promise<void> {
+  await loginQa(page, services)
+  const query = new URLSearchParams({ workspaceId: services.workspaceId, editId: services.editId })
+  await page.goto(`${services.webBase}/workbench/cy/projects/${services.projectId}/revisions?${query}`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await expect(page.getByTestId('rev-workspace')).toBeVisible({ timeout: 30000 })
+  await expect(page.getByTestId('rev-loading')).toHaveCount(0, { timeout: 30000 })
+  await expect(page.getByTestId('rev-frame-job-item')).toHaveCount(1)
+  await expect(page.getByTestId('rev-active-target')).toContainText('R1')
+}
+
+async function captureWhilePlaying(page: Page) {
+  const seconds = await page.getByTestId('rev-player-video').evaluate(async (node) => {
+    const video = node as HTMLVideoElement
+    const ready = new Promise<void>((resolve) =>
+      video.addEventListener('seeked', () => resolve(), { once: true }),
+    )
+    video.currentTime = 1.235
+    await ready
+    await video.play()
+    const at = video.currentTime.toFixed(3)
+    document.querySelector<HTMLButtonElement>('[data-testid="rev-capture-button"]')!.click()
+    video.currentTime = 1.5
+    video.pause()
+    return at
+  })
+  const chip = page.getByTestId('rev-draft-chip')
+  await expect(chip).toBeVisible({ timeout: 20000 })
+  assert.ok((await chip.innerText()).includes('seconds=' + seconds), await chip.innerText())
+  await expect(chip).toContainText(Number(seconds).toFixed(2) + ' 秒 · ')
+  const note = page.getByTestId('rev-annotation-input')
+  await note.fill('请调整这一帧的标题位置 ' + (await note.inputValue()))
+  await page.getByTestId('rev-save-annotation-button').click()
+  await expect(page.getByTestId('rev-saved-attachment')).toContainText('seconds=' + seconds)
+  await expect(page.getByTestId('rev-saved-attachment')).toContainText(Number(seconds).toFixed(2) + ' 秒 · ')
+  await page.getByTestId('rev-saved-annotation').screenshot({ path: '../../.cache/cyrevise34/frame.png' })
+  await page.getByRole('checkbox').first().check()
+}
+
+test('CY-007 改片页播放中附图与丢回执重试', { timeout: 180000 }, async (t) => {
+  const services = await startEditRevisionWebServices()
+  let browser: Browser | undefined
+  try {
+    browser = await chromium.launch({
+      executablePath: chromiumPathForTests(),
+      args: ['--autoplay-policy=no-user-gesture-required'],
+    })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } })
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked, [services.platformOrigin, services.apiBase])
+    await loginAndOpen(page, services)
+    await t.test('JPEG 编码期间跳转，保留点击时的播放器时间和标签', async () => {
+      await captureWhilePlaying(page)
+    })
+    await t.test('首个预览已保存但响应丢失，再按生成只取回一份', async () => {
+      const keys: string[] = []
+      await page.route('**/patches/generate', async (route) => {
+        const payload: unknown = route.request().postDataJSON()
+        assert.ok(
+          payload &&
+            typeof payload === 'object' &&
+            'idempotencyKey' in payload &&
+            typeof payload.idempotencyKey === 'string',
+        )
+        keys.push(payload.idempotencyKey)
+        const response = await route.fetch()
+        if (keys.length === 1 && response.status() === 201) await route.abort()
+        else await route.fulfill({ response })
+      })
+      const input = page.getByTestId('rev-patch-prompt-input')
+      await input.fill('甲'.repeat(4001))
+      await expect(page.getByTestId('rev-generate-patch-button')).toBeDisabled()
+      await input.fill('  标题改为“甲”  ')
+      const generate = page.getByTestId('rev-generate-patch-button')
+      await generate.click()
+      await expect(page.getByTestId('rev-error')).toBeVisible({ timeout: 20000 })
+      await expect(input).toHaveValue('  标题改为“甲”  ')
+      await generate.click()
+      await expect(page.getByTestId('rev-patch-card').first()).toBeVisible({ timeout: 20000 })
+      assert.equal(keys.length, 2)
+      assert.equal(keys[1], keys[0])
+      await expect(page.getByTestId('rev-patch-card')).toHaveCount(1)
+      await page.reload()
+      await expect(page.getByTestId('rev-patch-card')).toHaveCount(1)
+      await expect(page.getByTestId('rev-active-target')).toContainText('R1')
+      await page.getByTestId('rev-patch-card').scrollIntoViewIfNeeded()
+      await page.screenshot({ path: '../../.cache/cyrevise34/recovered.png' })
+    })
+    assert.deepEqual(blocked, [])
+  } finally {
+    await browser?.close()
+    await services.close()
+  }
+})

@@ -78,6 +78,7 @@ export function DraftAttachmentsBar({
           data-testid="rev-draft-chip"
           data-seq={String(att.sequence)}
         >
+          <span>{att.label}</span>
           <span>{att.marker}</span>
           {att.isHistorical ? <span className={styles.tagHistorical}>历史定位</span> : null}
           <button
@@ -172,6 +173,7 @@ function SavedAnnotationItem({
             data-width={String(att.width)}
             data-height={String(att.height)}
           >
+            <span>{att.label}</span>
             <span>{att.marker}</span>
             <button
               type="button"

@@ -8,6 +8,8 @@ import { platformTraceId } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
 import { RECIPE_PATCH_SCHEMA, parseRecipePatchOutput } from './edit-revision/patches.js'
+import { annotationForFlow } from './edit-revision/annotations.js'
+import type { revisionEditOf } from './edit-revision-patch-helpers.js'
 import { EditRevisionError } from './edit-revision/errors.js'
 import type {
   EditAnnotationRecord,
@@ -30,30 +32,61 @@ function modelIdempotencyKey(scope: EditRevisionScope, editFlowId: string, reque
   return `cyrev-${createHash('sha256').update(payload).digest('hex').slice(0, 56)}`
 }
 
+type RevisionEdit = ReturnType<typeof revisionEditOf>
+
+function feedbackAttachments(selected: readonly EditAnnotationRecord[]) {
+  const frames: string[] = []
+  let image = 0
+  const annotations = selected.map((ann) => ({
+    id: ann.id,
+    targetRevision: ann.targetRevision,
+    historicalOnly: ann.historicalOnly,
+    body: ann.body,
+    attachments: ann.attachments.map((att) => {
+      image += 1
+      const sourceVersionId = att.sourceVersionId ?? null
+      const seconds = Number(att.savedSeconds)
+      if (att.kind !== 'static' && sourceVersionId) {
+        // Preserve the original spaced JSON and number spelling in the locator.
+        frames.push(
+          `{"image": ${image}, "seconds": ${seconds}, "version": ${JSON.stringify(sourceVersionId)}}`,
+        )
+      }
+      return {
+        sequence: att.sequence,
+        image,
+        savedSeconds: att.savedSeconds,
+        versionId: att.versionId,
+        sourceVersionId,
+        label: att.label,
+        marker: att.marker,
+        isHistorical: att.isHistorical,
+      }
+    }),
+  }))
+  return { annotations, frames }
+}
+
 function patchMessages(input: {
+  edit: RevisionEdit
   revision: EditRevisionRecord
   template: { templateId: string; version: number; snapshotHash: string; name: string }
   annotations: readonly EditAnnotationRecord[]
   prompt: string
   replacementAsset: { assetId: string; versionId: string; fileName: string } | null
 }): Record<string, unknown>[] {
+  const { annotations, frames } = feedbackAttachments(
+    input.annotations.map((ann) => annotationForFlow(ann, input.edit.flowVersion)),
+  )
+  const feedback = frames.length
+    ? `${input.prompt}\n\n播放器取帧（图片序号、所用版本和播放器时间，仅用于定位）：[${frames.join(', ')}]`
+    : input.prompt.trimEnd()
   const context = {
     currentRevision: input.revision.revision,
     template: input.template,
     recipe: input.revision.recipe,
-    annotations: input.annotations.map((ann) => ({
-      id: ann.id,
-      targetRevision: ann.targetRevision,
-      historicalOnly: ann.historicalOnly,
-      body: ann.body,
-      attachments: ann.attachments.map((att) => ({
-        sequence: att.sequence,
-        savedSeconds: att.savedSeconds,
-        versionId: att.versionId,
-        marker: att.marker,
-        isHistorical: att.isHistorical,
-      })),
-    })),
+    edit: input.edit,
+    annotations,
     replacementAsset: input.replacementAsset,
   }
   return [
@@ -64,7 +97,7 @@ function patchMessages(input: {
     },
     {
       role: 'user',
-      content: `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${input.prompt}\n上下文：${JSON.stringify(context)}`,
+      content: `请基于以下版本化模板与当前配方上下文生成结构化补丁。\n修改要求：${feedback}\n上下文：${JSON.stringify(context)}`,
     },
   ]
 }
@@ -84,14 +117,14 @@ async function waitTerminal(
   const deadline = Date.now() + TERMINAL_WAIT_MS
   while (!isTerminal(current)) {
     if (Date.now() >= deadline) {
-      throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', '配方补丁模型调用超时')
+      throw new EditRevisionError('EDIT_REVISION_MODEL_PENDING', '配方补丁模型调用超时，请按原要求重试')
     }
     await sleep(POLL_MS)
     try {
       current = await client.lookupInvocation(caller, key, traceId)
     } catch {
       if (Date.now() >= deadline) {
-        throw new EditRevisionError('EDIT_REVISION_MODEL_FAILED', '配方补丁模型状态不可用')
+        throw new EditRevisionError('EDIT_REVISION_MODEL_PENDING', '配方补丁模型状态不可用，请按原要求重试')
       }
     }
   }
@@ -158,6 +191,7 @@ export class EditRevisionModelService {
     userId: string
     profileKey: string
     parameters: Record<string, unknown>
+    edit: RevisionEdit
     requestKey: string
     prompt: string
     revision: EditRevisionRecord
@@ -178,6 +212,12 @@ export class EditRevisionModelService {
         messages: patchMessages(input),
         responseFormat: { type: 'json_schema', name: 'cy_recipe_patch', schema: RECIPE_PATCH_SCHEMA },
       },
+    }
+    if (Buffer.byteLength(JSON.stringify(request.input)) > 32_768) {
+      throw new EditRevisionError(
+        'EDIT_REVISION_INVALID_INPUT',
+        '改片请求超过模型网关 32 KiB 限制，请缩短说明或减少引用批注',
+      )
     }
     const submitted = await submitGenerationWithLookup(client, caller, request, traceId)
     const invocation = await waitTerminal(client, caller, key, traceId, submitted.invocation)

@@ -6,6 +6,7 @@ import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import { EditRevisionContextService } from './edit-revision-context.service.js'
 import { EditRevisionModelService } from './edit-revision-model.service.js'
 import {
+  revisionEditOf,
   buildAppliedRevisionRecord,
   buildPatchPreviewRecord,
   buildUndoRevisionRecord,
@@ -55,13 +56,13 @@ export class EditRevisionPatchesService {
       templateVersion: existing.templateVersion,
       profileKey: existing.modelProfileKey,
       parameters: existing.modelInvocation.parameters,
-      annotationIds: existing.annotationIds.toSorted(),
+      annotationIds: existing.annotationIds,
       expectedRevision: existing.baseRevision,
       expectedFlowVersion: existing.baseFlowVersion,
       idempotencyKey: existing.idempotencyKey,
       replacementAsset: requestedReplacement(existing),
     }
-    if (!isDeepStrictEqual(original, { ...request, annotationIds: request.annotationIds.toSorted() })) {
+    if (!isDeepStrictEqual(original, request)) {
       throw new EditRevisionError('EDIT_REVISION_PATCH_CONFLICT', '幂等键对应不同的补丁生成请求')
     }
     return { replayed: true, patch: existing }
@@ -78,10 +79,12 @@ export class EditRevisionPatchesService {
       ? await this.resources.resolveImageAsset(scope, parsed.replacementAsset)
       : null
     const allAnnotations = await store.listAnnotations(editApprovalScopeOf(scope), flow.id)
-    const selected = allAnnotations.filter((entry) => parsed.annotationIds.includes(entry.id))
-    if (selected.length !== parsed.annotationIds.length) {
-      throw new EditRevisionError('EDIT_REVISION_ANNOTATION_NOT_FOUND', '批注不存在或无权访问')
-    }
+    const byId = new Map(allAnnotations.map((entry) => [entry.id, entry]))
+    const selected = parsed.annotationIds.map((id) => {
+      const entry = byId.get(id)
+      if (!entry) throw new EditRevisionError('EDIT_REVISION_ANNOTATION_NOT_FOUND', '批注不存在或无权访问')
+      return entry
+    })
     return { template, replacement, selected }
   }
 
@@ -99,6 +102,7 @@ export class EditRevisionPatchesService {
       profileKey: parsed.profileKey,
       parameters: parsed.parameters,
       requestKey: parsed.idempotencyKey,
+      edit: revisionEditOf(flow),
       prompt: parsed.prompt,
       revision: current,
       template: {

@@ -18,6 +18,26 @@ import type {
 const FRAME_MARKER_GLOBAL =
   /(\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\])( ?)/gu
 
+function feedbackLabel(att: EditAnnotationAttachment): string {
+  if (att.kind === 'static') return att.fileName
+  const source = att.kind === 'player_capture' ? (att.sourceVersionId ?? att.fileName) : att.fileName
+  return `${Number(att.savedSeconds).toFixed(2)} 秒 · ${source}`
+}
+
+export function annotationForFlow(record: EditAnnotationRecord, flowVersion: number): EditAnnotationRecord {
+  const changed = record.targetFlowVersion !== flowVersion
+  const attachments = record.attachments.map((att) => ({
+    ...att,
+    label: feedbackLabel(att),
+    isHistorical: att.isHistorical || (changed && att.kind !== 'static'),
+  }))
+  return {
+    ...record,
+    attachments,
+    historicalOnly: record.historicalOnly || attachments.some((att) => att.isHistorical),
+  }
+}
+
 function normalizedSeconds(text: string): string {
   const parsed = parseSeconds(text)
   if (!parsed || parsed.fixed3 === '') {

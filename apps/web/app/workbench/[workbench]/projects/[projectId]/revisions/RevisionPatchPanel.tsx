@@ -148,11 +148,16 @@ function PatchPromptControls({
   onSubmit: () => void
 }) {
   const disabled =
-    !canWrite || busy !== null || uploading || prompt.trim().length === 0 || profileKey.length === 0
+    !canWrite ||
+    busy !== null ||
+    uploading ||
+    prompt.trim().length === 0 ||
+    prompt.length > 4000 ||
+    profileKey.length === 0
   return (
     <>
       <label className={styles.field}>
-        <span>改片说明</span>
+        <span>改片说明（{prompt.length}/4000）</span>
         <textarea
           rows={3}
           value={prompt}

@@ -87,7 +87,7 @@ function makeFrameJobItem(
     sourceVersionId: job.sourceVersionId,
     fileName: job.fileName,
     marker: frameMarkerText(sequence, savedSeconds, job.sourceVersionId),
-    label: `${Number(savedSeconds).toFixed(2)}s · ${job.fileName}`,
+    label: `${Number(savedSeconds).toFixed(2)} 秒 · ${job.fileName}`,
     contentType: job.contentType,
     byteSize: job.byteSize,
     width: job.width,
@@ -106,9 +106,9 @@ async function captureVideoAttachment(
   currentTargetVer: string,
 ): Promise<DraftAttachmentItem> {
   const dims = screenshotDimensions(video.videoWidth, video.videoHeight, 0)
-  const shot = await createJpegBytes(video, dims.width, dims.height)
   const rawSeconds = String(Number(video.currentTime.toFixed(3)))
   const savedSeconds = fixedSecondsOf(rawSeconds)
+  const shot = await createJpegBytes(video, dims.width, dims.height)
   const uploaded = await uploadProjectImage(workspaceId, projectId, {
     bytes: shot.bytes,
     fileName: `capture-${savedSeconds}s.jpg`,
@@ -126,7 +126,7 @@ async function captureVideoAttachment(
     sourceVersionId: currentTargetVer,
     fileName: uploaded.fileName,
     marker: frameMarkerText(sequence, savedSeconds, uploaded.versionId),
-    label: `${Number(savedSeconds).toFixed(2)}s · ${uploaded.fileName}`,
+    label: `${Number(savedSeconds).toFixed(2)} 秒 · ${currentTargetVer}`,
     contentType: uploaded.contentType,
     byteSize: uploaded.byteSize,
     width: shot.width,
@@ -158,7 +158,7 @@ function useAnnotationDraft(props: Props) {
   }
   const capture = async () => {
     const video = videoRef.current
-    if (!video || video.readyState < 2 || !video.videoWidth)
+    if (!video || video.readyState < 2 || !video.videoWidth || video.seeking)
       return onError('播放器画面尚未加载完成，请稍后重试')
     if (draft.attachments.length >= 3) return onError('每条批注最多绑定 3 张附件')
     setCapturing(true)

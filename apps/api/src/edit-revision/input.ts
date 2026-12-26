@@ -206,7 +206,7 @@ export function parseGeneratePatchBody(body: unknown): GeneratePatchBody {
   if (typeof body.prompt !== 'string' || body.prompt.trim().length === 0 || body.prompt.length > 4000) {
     invalid('改片说明须在 1～4000 个字符之间')
   }
-  const prompt = body.prompt.trim()
+  const prompt = body.prompt.trimStart().replace(/(?<![\p{L}\p{N}_])sk-[A-Za-z0-9_-]{16,}/gu, '[已隐藏]')
   assertNoForbiddenShellInPrompt(prompt)
   return {
     templateId: requiredId(body.templateId, 'templateId'),

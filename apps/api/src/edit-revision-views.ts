@@ -1,3 +1,4 @@
+import { annotationForFlow } from './edit-revision/annotations.js'
 import type { AnimationRenderRecord } from './animation/types.js'
 import type { ApprovalRecord, EditApprovalFlowRecord } from './edit-approval/types.js'
 import type { EditAnnotationRecord, EditPatchRecord, EditRevisionRecord } from './edit-revision/types.js'
@@ -212,7 +213,9 @@ export function workspaceView(input: {
     },
     currentRevision: revisionViews.at(-1),
     revisions: revisionViews,
-    annotations: input.annotations.map((ann) => annotationView(ann, input.attachmentPreviews)),
+    annotations: input.annotations.map((ann) =>
+      annotationView(annotationForFlow(ann, flow.version), input.attachmentPreviews),
+    ),
     patches: input.patches.map(patchView),
     completedFrameJobs: input.completedFrameJobs,
     availableAssets: input.availableAssets,
