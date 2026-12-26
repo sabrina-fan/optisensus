@@ -1,3 +1,4 @@
+import { parseCameraControl } from './camera/camera-control.ts'
 import { asRecord } from './identity-client.ts'
 import { parseModelInvocation } from './model-settings-model.ts'
 import { parseGeneration, requiredTexts, safeInt, textOf } from './image-creation-parse.ts'
@@ -91,7 +92,16 @@ function parseDraft(value: unknown): ImageCreationDraft | undefined {
   const countInput = typeof record.countInput === 'string' ? record.countInput : '1'
   const references = parseReferences(record.references, 32)
   if (!aspectRatio || !references) return undefined
-  return { prompt: record.prompt, profileKey, aspectRatio, countInput, references }
+  const camera = parseCameraControl(record.camera)
+  return {
+    ...(record.panorama === true ? { panorama: true } : {}),
+    ...(camera.ok ? { camera: camera.value } : {}),
+    prompt: record.prompt,
+    profileKey,
+    aspectRatio,
+    countInput,
+    references,
+  }
 }
 
 function parseSnapshot(value: unknown): ImageCreationRequest | undefined {

@@ -1,3 +1,4 @@
+import { applyCameraPrompt } from './camera/camera-control.ts'
 import {
   buildMemberParameters,
   initialMemberValues,
@@ -241,6 +242,10 @@ function validateDraftParameters(
     errors.push(`模型不可用：${unavailableReasonLabel(policy.profile.unavailableReason)}`)
   }
   const values = { ...draft.parameterValues }
+  if (draft.camera?.enabled && policy.profile.parameters.prompt?.type === 'string') {
+    const subject = typeof values.prompt === 'string' ? values.prompt.trim() : ''
+    values.prompt = applyCameraPrompt(subject, draft.camera)
+  }
   if (policy.profile.parameters.aspectRatio !== undefined) {
     values.aspectRatio = draft.aspectRatio
   }

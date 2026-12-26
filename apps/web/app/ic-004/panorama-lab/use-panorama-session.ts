@@ -9,7 +9,7 @@ import {
   type LoadStoredPanoramaView,
   type PanoramaView,
 } from './panorama-view.ts'
-import type { ParseResult } from './validation.ts'
+import type { ParseResult } from '../../../lib/camera/validation.ts'
 
 export type Feedback = { state: 'info' | 'ok' | 'error'; text: string }
 

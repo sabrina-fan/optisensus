@@ -82,6 +82,7 @@ function ProfileMeta({
 }
 
 function RatioSelect({ controller, disabled }: { controller: ImageCreationController; disabled: boolean }) {
+  if (controller.draft.panorama) return <span className={styles.fieldLabel}>比例 2:1 全景</span>
   return (
     <label className={styles.fieldLabel} htmlFor="image-ratio">
       比例

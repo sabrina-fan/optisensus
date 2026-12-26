@@ -1,3 +1,4 @@
+import type { CameraControl } from './camera/camera-control.ts'
 import type { ModelCapability, ModelInvocation } from './model-settings-model.ts'
 
 export const VIDEO_REFERENCE_ROLES = [
@@ -50,6 +51,7 @@ export type VideoReferenceDraft = {
 }
 
 export type VideoFormDraft = {
+  camera?: CameraControl
   profileKey: string
   parameterValues: Record<string, string | boolean>
   aspectRatio: string

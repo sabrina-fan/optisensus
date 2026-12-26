@@ -76,6 +76,7 @@ export function VideoWorkspace({
           busy={state.busyKey !== null}
           formErrors={state.formErrors}
           onSelectModel={state.selectModel}
+          onCameraChange={state.setCamera}
           onParameterChange={state.setParameter}
           onAspectRatioChange={state.setAspectRatio}
           onCountChange={state.setCount}

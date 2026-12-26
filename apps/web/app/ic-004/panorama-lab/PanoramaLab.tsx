@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { CameraPanel } from './CameraPanel.tsx'
 import { ImportChoicePanel } from './ImportChoicePanel.tsx'
 import { PanoramaPanel } from './PanoramaPanel.tsx'
-import { defaultCameraControl, type CameraControl } from './camera-control.ts'
+import { defaultCameraControl, type CameraControl } from '../../../lib/camera/camera-control.ts'
 import styles from './PanoramaLab.module.css'
 
 function LabHeader() {

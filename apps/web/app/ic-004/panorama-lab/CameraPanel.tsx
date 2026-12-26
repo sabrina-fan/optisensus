@@ -13,7 +13,7 @@ import {
   lensProfile,
   setCameraEnabled,
   type CameraControl,
-} from './camera-control.ts'
+} from '../../../lib/camera/camera-control.ts'
 import styles from './PanoramaLab.module.css'
 
 const SYNTHETIC_SUBJECT_PROMPT = '合成主体：黄昏湖畔场景'
@@ -193,7 +193,10 @@ export function CameraPanel(props: CameraPanelProps) {
           <span>合成主体提示词 + 摄像机参数</span>
           <span className={styles.promptBadge}>{control.enabled ? 'ACTIVE' : 'STANDBY'}</span>
         </div>
-        <pre data-testid="camera-prompt">{prompt}</pre>
+        <div data-testid="camera-prompt">
+          <pre>{prompt}</pre>
+          {control.enabled && <small>机身显示名：{cameraProfile(control).label}</small>}
+        </div>
       </div>
     </section>
   )

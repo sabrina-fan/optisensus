@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { PanoramaView } from './panorama-view.ts'
-import type { ParseResult } from './validation.ts'
+import type { ParseResult } from '../../../lib/camera/validation.ts'
 import styles from './PanoramaLab.module.css'
 
 type ViewInputsProps = {

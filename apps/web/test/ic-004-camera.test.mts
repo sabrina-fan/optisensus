@@ -17,7 +17,7 @@ import {
   parseCameraControl,
   setCameraEnabled,
   type CameraControl,
-} from '../app/ic-004/panorama-lab/camera-control.ts'
+} from '../lib/camera/camera-control.ts'
 import { PANORAMA_SOURCES } from '../app/ic-004/panorama-lab/fixtures.ts'
 import { buildImportedNode, importNodeSummary } from '../app/ic-004/panorama-lab/import-model.ts'
 

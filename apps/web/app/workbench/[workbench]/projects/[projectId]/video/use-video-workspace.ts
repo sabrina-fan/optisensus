@@ -28,6 +28,7 @@ export function useVideoWorkspace(
   return {
     ...catalog.publicState,
     ...form.publicState,
+    setCamera: (camera) => catalog.setDraft((current) => current && { ...current, camera }),
     ...submit.publicState,
     ...recover.publicState,
     ...retry.publicState,

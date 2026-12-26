@@ -35,6 +35,7 @@ export type VideoWorkspaceController = {
   preview: VideoPreview | null
   reload: () => Promise<void>
   selectModel: (profileKey: string) => void
+  setCamera: (camera: NonNullable<VideoFormDraft['camera']>) => void
   setParameter: (name: string, value: string | boolean) => void
   setAspectRatio: (value: string) => void
   setCount: (value: number) => void

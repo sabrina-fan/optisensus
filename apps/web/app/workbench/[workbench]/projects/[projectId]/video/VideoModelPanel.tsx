@@ -1,5 +1,6 @@
 'use client'
 
+import { CameraFields } from '../../../../../ic-004/panorama-lab/CameraFields.tsx'
 import type { ModelParameterField } from '../../../../../../lib/model-settings-model.ts'
 import type {
   VideoAsset,
@@ -18,6 +19,7 @@ import {
 import styles from './video.module.css'
 
 type ModelFormCallbacks = {
+  onCameraChange: (camera: NonNullable<VideoFormDraft['camera']>) => void
   onParameterChange: (name: string, value: string | boolean) => void
   onAspectRatioChange: (value: string) => void
   onCountChange: (value: number) => void
@@ -315,6 +317,9 @@ function ModelForm({
   return (
     <>
       <FormGrid policy={policy} draft={draft} disabled={disabled} callbacks={callbacks} />
+      {policy.profile.parameters.prompt?.type === 'string' && (
+        <CameraFields value={draft.camera} disabled={disabled} onChange={callbacks.onCameraChange} />
+      )}
       <ReferenceSection
         policy={policy}
         draft={draft}

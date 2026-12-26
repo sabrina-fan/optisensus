@@ -1,3 +1,5 @@
+import { panoramaPrompt } from './camera/panorama-prompt.ts'
+import { applyCameraPrompt } from './camera/camera-control.ts'
 import type { ModelCapability, ModelParameterField } from './model-settings-types.ts'
 import type {
   ImageCreationAsset,
@@ -117,7 +119,7 @@ function validateOptions(draft: ImageCreationDraft): {
   if (!RATIO_VALUES.includes(draft.aspectRatio)) {
     return { error: { code: 'IMAGE_INVALID_RATIO', message: '请选择有效的图片比例' } }
   }
-  return { value: { count, aspectRatio: draft.aspectRatio } }
+  return { value: { count, aspectRatio: draft.panorama ? '2:1' : draft.aspectRatio } }
 }
 
 export function validateImageCreation(
@@ -125,7 +127,9 @@ export function validateImageCreation(
   capabilities: readonly ModelCapability[],
   assets: readonly ImageCreationAsset[],
 ): ImageCreationValidation {
-  const prompt = draft.prompt.trim()
+  const prompt = draft.panorama
+    ? panoramaPrompt(draft.prompt, draft.references.length > 0)
+    : applyCameraPrompt(draft.prompt.trim(), draft.camera)
   const model = validateModel(draft, capabilities)
   if (model.error !== undefined || model.profile === undefined) {
     return { ok: false, error: model.error ?? { code: 'IMAGE_MODEL_UNAVAILABLE', message: '模型不可用' } }

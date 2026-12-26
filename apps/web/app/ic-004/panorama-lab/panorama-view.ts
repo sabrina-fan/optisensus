@@ -1,4 +1,4 @@
-import { hasAllowedKeys, hasExactKeys, isRecord, type ParseResult } from './validation.ts'
+import { hasAllowedKeys, hasExactKeys, isRecord, type ParseResult } from '../../../lib/camera/validation.ts'
 
 export type PanoramaView = { yaw: number; pitch: number; fov: number }
 

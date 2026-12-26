@@ -1,3 +1,4 @@
+import { exposures, perspectives } from './camera-optics.ts'
 import {
   APERTURES,
   APERTURE_TEXT,
@@ -39,7 +40,7 @@ export type CameraControl = {
 const PROMPT_PREFIX =
   'the following parameters describe the virtual camera, lens, and exposure used to render this image — they are camera direction, NOT objects to add inside the frame, do not add any physical camera, lens, tripod, viewfinder, or photography equipment into the image'
 const PROMPT_SUFFIX =
-  'Keep the described subjects and composition; do not replace them with camera equipment or add extra objects.'
+  'keep the subjects, scene, and action unchanged — apply these as optical and sensor characteristics only'
 
 export function defaultCameraControl(): CameraControl {
   return {
@@ -161,21 +162,15 @@ export function applyCameraPrompt(prompt: string, control?: CameraControl): stri
   if (control?.enabled !== true) return prompt
   const camera = cameraProfile(control)
   const lens = lensProfile(control)
-  const focal = focalLengthMeta(control.focalLength)
-  const aperture = apertureMeta(control.aperture)
   const parts = [
     PROMPT_PREFIX,
     camera.prompt,
     lens.prompt,
-    focal === undefined
-      ? `${control.focalLength}mm focal length`
-      : `${focal.value}mm ${focal.classification}, ${focal.perspective}`,
-    aperture === undefined
-      ? `f/${control.aperture} aperture`
-      : `f/${aperture.value}, ${aperture.depthOfField}, ${aperture.description}`,
+    `${control.focalLength}mm ${perspectives[control.focalLength]}`,
+    exposures[control.aperture].replace('{f}', String(control.aperture)),
     PROMPT_SUFFIX,
     `[camera body: ${camera.tag} · lens: ${lens.tag} · focal: ${control.focalLength}mm · aperture: f/${control.aperture}]`,
   ]
-  const cameraPrompt = parts.join(' ')
+  const cameraPrompt = parts.join(', ')
   return prompt.length > 0 ? `${prompt}, ${cameraPrompt}` : cameraPrompt
 }

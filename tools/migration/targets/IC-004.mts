@@ -4,7 +4,7 @@ import {
   defaultCameraControl,
   setCameraEnabled,
   parseCameraControl,
-} from '../../../apps/web/app/ic-004/panorama-lab/camera-control.ts'
+} from '../../../apps/web/lib/camera/camera-control.ts'
 import {
   defaultPanoramaView,
   rotatePanoramaView,

@@ -1,3 +1,4 @@
+import type { CameraControl } from './camera/camera-control.ts'
 import type { ModelCapability, ModelInvocation, ModelUsage } from './model-settings-types.ts'
 
 export type ImageCreationWorkspaceOption = {
@@ -31,6 +32,8 @@ export type ImageCreationReference = {
 }
 
 export type ImageCreationDraft = {
+  panorama?: boolean
+  camera?: CameraControl
   prompt: string
   profileKey: string
   aspectRatio: string
