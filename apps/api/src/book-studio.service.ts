@@ -1,3 +1,4 @@
+import { BookAssetGateway } from './book-asset-gateway.js'
 import { ModelSelectionService } from './model-selection.service.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { ReferencePlatformService } from './reference-platform.service.js'
@@ -44,6 +45,7 @@ export class BookStudioService {
   @Inject(WorkbenchAccessService) private readonly workbench!: WorkbenchAccessService
   @Inject(BookDatabaseService) private readonly database!: BookDatabaseService
   @Inject(BookStudioPlatformService) private readonly platform!: BookStudioPlatformService
+  @Inject(BookAssetGateway) private readonly bookAssets!: BookAssetGateway
   @Inject(BookStudioRenderer) private readonly renderer!: BookStudioRenderer
   @Inject(ReferencePlatformService) private readonly media!: ReferencePlatformService
   @Inject(PlatformGatewayService) private readonly gateway!: PlatformGatewayService
@@ -60,6 +62,7 @@ export class BookStudioService {
       database: this.database,
       platform: this.platform,
       renderer: this.renderer,
+      bookAssets: this.bookAssets,
       referenceMedia: this.media,
       gateway: this.gateway,
       assets: this.assets,

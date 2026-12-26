@@ -87,12 +87,17 @@ export type FreeReservation = {
 type Prior = { home: string; partner: string; sequence: string; name: string; bpm: number; canvas: Canvas }
 // The current free storyboard only offers page shots. Recover omitted scenes
 // by index and apply the original visible partner rule before recording history.
-export function pageSequence(visible: readonly boolean[], shots: FreeDirection['shots']) {
+export function partnerPages(visible: readonly boolean[], shots: FreeDirection['shots']) {
   const partners = new Set(
     shots.filter((s) => s.style === 'partner' || s.caption === 'partner').map((s) => s.scene),
   )
   const body = visible.flatMap((shown, index) => (shown ? [index] : []))
   if (body.length >= 2 && !body.some((index) => partners.has(index))) partners.add(body[0]!)
+  return partners
+}
+
+export function pageSequence(visible: readonly boolean[], shots: FreeDirection['shots']) {
+  const partners = partnerPages(visible, shots)
   return visible
     .map((_, index) => (partners.has(index) ? 'page+' : 'page'))
     .join(' ')

@@ -96,13 +96,14 @@ function scene(
   const cta = index && /(?:左下角|下方)(?:的)?(?:商品|购物)?链接/u.test(text) ? 'link' : ''
   const length = to - from
   const layout = { role: 'page', at: 0, hold: length, choices: ['page'] }
+  const keyword = emphasis(text, title)
   const row = [
     index,
     length,
     kind,
     'page',
     Array.from(text).slice(0, 120).join(''),
-    Array.from(emphasis(text, title)).slice(0, 24).join(''),
+    Array.from(keyword).slice(0, 24).join(''),
     cta,
     null,
     '书页',
@@ -110,7 +111,18 @@ function scene(
     layout,
     null,
   ]
-  return { index, kind, length, row, hasText: text.length > 0 }
+  return {
+    index,
+    from,
+    to,
+    text,
+    keyword,
+    cta,
+    kind,
+    length,
+    row,
+    hasText: text.length > 0,
+  }
 }
 
 export function storyboard(title: string, locked: StudioLock, pace: number) {
@@ -129,6 +141,7 @@ export function storyboard(title: string, locked: StudioLock, pace: number) {
   for (const s of all.filter((s) => ['proof', 'focus', 'end', 'ai'].includes(s.kind)).slice(0, 40))
     selected.add(s.index)
   return {
+    scenes: all,
     visiblePages: all.map((s) => s.hasText),
     lengths: all.map((s) => s.length),
     rows: all.filter((s) => all.length <= 180 || selected.has(s.index)).map((s) => s.row),

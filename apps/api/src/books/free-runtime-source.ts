@@ -1,9 +1,16 @@
+import {
+  ALLOWED_TAGS,
+  FORBIDDEN_ATTRIBUTE_PATTERN,
+  ANCHOR_ATTRIBUTE_PATTERN,
+  FORBIDDEN_STRING_PATTERN,
+} from '../render/ast-rules.ts'
+
 export const FREE_RUNTIME_CSS = `  * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #101418; }
   body { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
   #root { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
   #stage { position: absolute; inset: 0; overflow: hidden; }
-  #captions { position: absolute; left: 0; right: 0; bottom: 0; height: 36%; overflow: hidden; }`
+  #captions { position: absolute; inset: 0; overflow: hidden; clip-path: inset(64% 0 0); pointer-events: none; }`
 
 export const FREE_RUNTIME_SCRIPT = `(function () {
   'use strict';
@@ -170,6 +177,10 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
     if (SVG_ATTRS[name]) return name;
     return name.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });
   }
+  var allowedTags = new Set(${JSON.stringify([...ALLOWED_TAGS])});
+  var blockedAttribute = ${FORBIDDEN_ATTRIBUTE_PATTERN};
+  var anchor = ${ANCHOR_ATTRIBUTE_PATTERN};
+  var blockedValue = ${FORBIDDEN_STRING_PATTERN};
   function applyStyle(el, style) {
     if (!style || typeof style !== 'object') return;
     for (var key in style) {
@@ -177,6 +188,7 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
       var value = style[key];
       if (value === null || value === undefined || value === false) continue;
       var text = typeof value === 'number' && value !== 0 && !UNITLESS[key] ? String(value) + 'px' : String(value);
+      if (blockedValue.test(text)) throw new Error('invalid style');
       if (key.indexOf('--') === 0) el.style.setProperty(key, text);
       else {
         try { el.style[key] = text; } catch (error) { el.style.setProperty(kebab(key), text); }
@@ -190,6 +202,7 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
       if (key === 'children' || key === 'key' || key === 'ref') continue;
       var value = props[key];
       if (value === null || value === undefined || value === false) continue;
+      if (blockedAttribute.test(key) || (anchor.test(key) && !String(value).startsWith('#'))) throw new Error('invalid attribute');
       if (key === 'style') { applyStyle(el, value); continue; }
       if (key === 'className') { el.setAttribute('class', String(value)); continue; }
       if (key === 'htmlFor') { el.setAttribute('for', String(value)); continue; }
@@ -199,6 +212,7 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
     }
   }
   function createNode(vnode, doc, inheritedSvg) {
+    if (vnode === mediaSlot) return pageLayer();
     if (vnode === null || vnode === undefined || vnode === false || vnode === true) {
       return doc.createDocumentFragment();
     }
@@ -221,6 +235,7 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
       return createNode(vnode.type(props), doc, inheritedSvg);
     }
     var tag = String(vnode.type);
+    if (!allowedTags.has(tag.toLowerCase())) throw new Error('invalid element');
     var isSvg = inheritedSvg || tag === 'svg' || SVG_TAGS[tag] === 1;
     var el = isSvg ? doc.createElementNS('http://www.w3.org/2000/svg', tag) : doc.createElement(tag);
     applyProps(el, vnode.props, isSvg);
@@ -232,43 +247,97 @@ export const FREE_RUNTIME_SCRIPT = `(function () {
     var node = createNode(vnode, doc, inheritedSvg);
     if (node) parent.appendChild(node);
   }
-  function mediaNode() {
-    return __h('div', {
-      style: {
-        position: 'absolute', top: '330px', left: '120px', right: '120px', bottom: '400px',
-        borderRadius: '28px', border: '3px dashed #6b5f4b', backgroundColor: '#e6dcc8',
-        color: '#6b5f4b', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: '38px', fontWeight: 700, letterSpacing: '4px'
-      }
-    }, '书页素材');
-  }
-  function captionAt(frame) {
-    var list = Array.isArray(window.__FREE_CAPTIONS__) ? window.__FREE_CAPTIONS__ : [];
-    var current = '';
-    for (var i = 0; i < list.length; i += 1) {
-      var item = list[i];
-      if (frame >= item.from && frame < item.to) { current = item.text; break; }
-      if (item.from <= frame) current = item.text;
+  var pages = new Map();
+  // The fragment can position this slot, but it never receives the Image or its source.
+  var mediaSlot = Object.freeze({});
+  var currentPage;
+  window.installFreePage = async function(number, bytes) {
+    var image = new Image();
+    image.src = 'data:image/jpeg;base64,' + bytes;
+    await image.decode();
+    pages.set(number, image);
+    return true;
+  };
+  function pageLayer() {
+    var box = document.createElement('div');
+    if (!currentPage) return box;
+    var image = currentPage.image;
+    var shot = currentPage.shot;
+    // Keep the full page visible. Only its camera move follows the directed action window.
+    var t = clampValue((currentPage.f - shot.s.at) / Math.max(1, shot.s.hold - 1), 0, 1);
+    var motion = shot.movement;
+    var shift = (t - 0.5) * 3;
+    var x = motion === 'left' ? -shift : motion === 'right' ? shift : 0;
+    var y = motion === 'up' ? -shift : motion === 'down' ? shift : 0;
+    var scale = motion === 'push' ? 1 + t * .04 : motion === 'pull' ? 1.04 - t * .04 : 1;
+    applyStyle(box, {position:'fixed', inset:0, overflow:'hidden', background:shot.s.palette.paper || '#f5f2ed'});
+    applyStyle(image, {position:'absolute', width:'94%', height:'80%', left:'3%', top:'5%', objectFit:'contain',
+      transform:'translate('+x+'%,'+y+'%) scale('+scale+')'});
+    box.appendChild(image);
+    if (shot.s.printedPage) {
+      var label = document.createElement('span');
+      label.textContent = '第 ' + shot.s.printedPage + ' 页';
+      applyStyle(label, {position:'absolute',top:'2%',right:'6%',padding:'8px 20px',fontSize:40,fontWeight:800,
+        color:shot.s.palette.pop || '#ffe176',background:shot.s.palette.ink || '#19242e'});
+      box.appendChild(label);
     }
-    return current;
+    return box;
+  }
+  function clock(frame, span) {
+    var f = frame - span.from;
+    var duration = span.to - span.from;
+    return {f:f, duration:duration, t:f/Math.max(1,duration-1), fps:window.__FREE_FPS__,
+      globalFrame:frame, progress:frame/Math.max(1,window.__FREE_FRAMES__-1)};
+  }
+  function captionProps(cue,index,shot,frame) {
+    var text = cue.text;
+    var keyword = shot && text.includes(shot.s.keyword) ? shot.s.keyword : '';
+    var width = Array.from(text).reduce(function(n,c){return n+(c.charCodeAt(0) < 256 ? 0.66 : 1);},0);
+    var size = Math.min(width<=5?103:94,Math.floor(881/Math.max(1,width+.24)));
+    var at = keyword ? text.indexOf(keyword) : 0;
+    var accentAt = Math.max(0,Math.min(cue.to-cue.from-4,Math.round((cue.to-cue.from)*at/text.length)));
+    var timing = clock(frame,cue);
+    var palette = shot ? shot.s.palette : {};
+    var plain = !shot || shot.s.caption === 'plain';
+    var partner = shot && shot.s.caption === 'partner';
+    var highlight = timing.f >= accentAt ? (palette.pop || '#ffe176') : 'inherit';
+    var letters = keyword ? [
+      text.slice(0,at), __h('span',{style:{color:highlight}},keyword), text.slice(at+keyword.length)
+    ] : text;
+    var body = __h('div',{style:{position:'absolute',top:'70%',width:'100%',height:'10%',display:'flex',
+      justifyContent:'center',alignItems:'center',transform:'translateY('+Math.max(0,12-timing.f*3)+'px)'}},
+      __h('span',{style:{fontSize:size,fontWeight:900,lineHeight:1.28,whiteSpace:'nowrap',color:'#fffefb',
+        padding:plain?0:'6px 24px',borderRadius:partner?36:12,borderBottom:partner?'7px solid '+(palette.pop||'#ffe176'):'none',background:plain?'transparent':palette.ink||'#19242e',
+        WebkitTextStroke:Math.round(size*.1)+'px #181714',paintOrder:'stroke fill',textShadow:'0 4px 8px #1119'}},letters));
+    return Object.assign(timing,{index:index,text:text,keyword:keyword,size:size,accentAt:accentAt,hero:false,
+      role:'page',layout:shot?shot.captionLayout:'plain',children:body});
   }
   function renderFreeFrame(frame) {
-    var exportsObj = window.__FRAGMENT_EXPORTS__;
-    if (!exportsObj || typeof exportsObj.Creative !== 'function' ||
-        typeof exportsObj.CaptionArt !== 'function') {
-      throw new Error('fragment exports missing');
-    }
-    var fps = Number(window.__FREE_FPS__) || 30;
-    var f = Number(frame);
-    var t = f / fps;
+    var art = window.__FRAGMENT_EXPORTS__;
+    var film = window.__FREE_FILM__;
+    var i = film.findIndex(function(x){return x.scene.from<=frame && frame<x.scene.to;});
+    var shot = film[i];
+    var timing = clock(frame,shot?shot.scene:{from:0,to:window.__FREE_FRAMES__});
+    currentPage = shot ? {image:pages.get(shot.scene.page),shot:shot,f:timing.f} : null;
+    if (film.length && (!currentPage || !currentPage.image)) throw new Error('missing page');
     var stage = document.getElementById('stage');
     var captions = document.getElementById('captions');
     stage.replaceChildren();
     captions.replaceChildren();
-    var creative = exportsObj.Creative({ media: mediaNode(), f: f, t: t, fps: fps });
-    appendNode(stage, creative, document, false);
-    var caption = exportsObj.CaptionArt({ children: captionAt(f), f: f, t: t, fps: fps });
-    appendNode(captions, caption, document, false);
+    var creative = art.Creative(Object.assign(timing,{media:mediaSlot,s:shot?shot.s:null,i:Math.max(0,i),
+      prev:i>0?film[i-1].s:null,total:film.length||1}));
+    appendNode(stage,creative,document,false);
+    if (currentPage) {
+      var bounds = currentPage.image.getBoundingClientRect();
+      if (!stage.contains(currentPage.image) || !bounds.width || !bounds.height) throw new Error('missing media');
+    }
+    var cues=window.__FREE_CAPTIONS__;
+    var index=cues.findIndex(function(c){return c.from<=frame && frame<c.to;});
+    if(index>=0) {
+      var cue=cues[index];
+      var owner=film.find(function(x){return x.scene.from<=cue.from && cue.from<x.scene.to;});
+      appendNode(captions,art.CaptionArt(captionProps(cue,index,owner,frame)),document,false);
+    }
     return true;
   }
   window.__h = __h;

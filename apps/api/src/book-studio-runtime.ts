@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { BookAssetGateway } from './book-asset-gateway.js'
 import type { AccessDatabaseService } from './access-database.service.js'
 import type { ReferencePlatformService } from './reference-platform.service.js'
 import type { PlatformGatewayService } from './platform-gateway.service.js'
@@ -48,6 +50,7 @@ export class BookStudioRuntime {
   readonly database: BookDatabaseService
   readonly platform: BookStudioPlatformService
   readonly renderer: BookStudioRenderer
+  readonly bookAssets: BookAssetGateway
   readonly studioView: BookStudioViewService
   readonly assets: AssetDatabaseService
   readonly gallery: GalleryDatabaseService
@@ -63,6 +66,7 @@ export class BookStudioRuntime {
       | 'database'
       | 'platform'
       | 'renderer'
+      | 'bookAssets'
       | 'studioView'
       | 'assets'
       | 'gallery'
@@ -77,6 +81,7 @@ export class BookStudioRuntime {
     this.database = services.database
     this.platform = services.platform
     this.renderer = services.renderer
+    this.bookAssets = services.bookAssets
     this.studioView = services.studioView
     this.assets = services.assets
     this.gallery = services.gallery
@@ -114,10 +119,10 @@ export class BookStudioRuntime {
     const drafts = [...fresh.drafts]
     for (const draft of next.drafts) {
       const previous = loaded.state.drafts.find((entry) => entry.id === draft.id)
-      const changed = previous === undefined || JSON.stringify(previous) !== JSON.stringify(draft)
-      if (!changed) continue
+      // JSONB 读回时键顺序会重排。只合入本次改动，防止覆盖同稿的并发更新或删除。
+      if (isDeepStrictEqual(previous, draft)) continue
       const index = drafts.findIndex((entry) => entry.id === draft.id)
-      if (previous && index >= 0 && JSON.stringify(drafts[index]) !== JSON.stringify(previous)) {
+      if (!isDeepStrictEqual(drafts[index], previous)) {
         throw new BookError('BOOK_DRAFT_REVISION_CONFLICT', '制作任务已更新，请刷新后操作。')
       }
       if (index >= 0) drafts[index] = draft

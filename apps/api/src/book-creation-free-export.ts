@@ -48,7 +48,7 @@ function freeSummaryOf(
     styleName: '自由画布',
     layout: 0,
     layoutName: '自由画布',
-    scenes: 1,
+    scenes: draft.scenes.length || 1,
     frames: locked.frames,
     duration: rendered.duration,
     fps: locked.fps,
@@ -71,7 +71,11 @@ type FreeExportInput = {
 function freeExportOf(input: FreeExportInput): StudioCreationExport {
   const styleId = String(input.run.styleId ?? 'FREE')
   const sha256 = sha256Hex(input.rendered.bytes)
-  const rhythm = rhythmFromScenes([input.scene], input.draft.locked!.frames, input.draft.locked!.fps)
+  const rhythm = rhythmFromScenes(
+    input.draft.scenes.length ? input.draft.scenes : [input.scene],
+    input.draft.locked!.frames,
+    input.draft.locked!.fps,
+  )
   return {
     runId: input.run.id,
     mode: 'free',

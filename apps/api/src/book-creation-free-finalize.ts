@@ -1,3 +1,4 @@
+import type { FreeFilm } from './books/free-film.js'
 import type { CreationRunRecord, FreeModelOutput, StudioCreationExport } from './books/creation-types.js'
 import { PALETTES, randomHexId, type StudioDraft, type StudioScene } from './books/studio.js'
 import type { FreeSandboxOutput } from './render/free-sandbox.js'
@@ -29,6 +30,7 @@ export type FreeRenderContext = {
   confirmation: Record<string, unknown>
   invocationId: string
   usage: Record<string, unknown> | null
+  film?: FreeFilm
   brief: string
 }
 
@@ -102,7 +104,7 @@ function freeExportEntryOf(args: FreeEntryInput): {
     palette: PALETTES[0]!,
     audioVersionId: prepared.draft.audio!.versionId,
     rendered,
-    unique: 1,
+    unique: new Set(baseDraft.scenes.map((s) => s.motion)).size,
     srtBytes: upload.srtBytes,
     zipBytes: upload.zipBytes,
     exportId: upload.exportId,
@@ -119,11 +121,14 @@ function freeBaseDraft(
   prepared: FreePrepared,
   now: Date,
 ): { baseDraft: StudioDraft; scene: StudioScene } {
-  const scene = freeSceneOf(prepared.draft, input.output, prepared.locked.frames)
+  const scenes = input.film?.map((shot) => shot.scene) ?? [
+    freeSceneOf(prepared.draft, input.output, prepared.locked.frames),
+  ]
+  const scene = scenes[0]!
   const layoutVersion = `free-${input.run.id}`
   const baseDraft: StudioDraft = {
     ...prepared.draft,
-    scenes: [scene],
+    scenes,
     layoutVersion,
     layouts: [],
     approved: {

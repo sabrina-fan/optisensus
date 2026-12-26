@@ -1,3 +1,5 @@
+import { renderBookPages } from './book-studio-pages.js'
+import { planFreeFilm, type FreeFilm } from './books/free-film.js'
 import { createHash } from 'node:crypto'
 import type { ModelInvocationInput } from './mp-005-contract.js'
 import { pageSequence, reserveDesign, type FreeReservation } from './books/creation-free-reservation.js'
@@ -8,7 +10,7 @@ import { BookError } from './books/errors.js'
 import { parseFreeModelOutput } from './books/creation-free.js'
 import type { CreationRunRecord, FreeModelOutput } from './books/creation-types.js'
 import { STUDIO_HEIGHT, STUDIO_WIDTH } from './books/studio.js'
-import { bookScopeOf } from './book-http-support.js'
+import { bookGatewayContext, bookScopeOf } from './book-http-support.js'
 import type { FreeSandboxOutput } from './render/free-sandbox.js'
 import { freeAstOf } from './book-creation-free-export.js'
 import {
@@ -125,7 +127,12 @@ async function ensureFreshSelection(
 }
 
 type Receipt = { invocationId: string; usage: Record<string, unknown> | null; userSha256: string }
-type FragmentResult = Receipt & { output: FreeModelOutput; attempts: Receipt[]; sequence: string }
+type FragmentResult = Receipt & {
+  film: FreeFilm
+  output: FreeModelOutput
+  attempts: Receipt[]
+  sequence: string
+}
 type Selection = Awaited<ReturnType<typeof ensureFreshSelection>>
 
 async function requestArtwork(
@@ -211,6 +218,7 @@ async function generateFragment(
         output,
         ...attempts.at(-1)!,
         attempts,
+        film: planFreeFilm(ctx.loaded.detail, prepared.draft, output, design),
         sequence: pageSequence(visiblePages, output.direction!.shots),
       }
     } catch (error) {
@@ -284,7 +292,17 @@ async function renderFreeArtifact(
   prepared: FreePrepared,
 ): Promise<FreeSandboxOutput> {
   try {
-    return await input.ctx.runtime.renderer.renderFreeFragment({
+    const { ctx, film } = input
+    if (!film?.length) throw new BookError('BOOK_CREATION_RENDER_FAILED', '缺少书页分镜。')
+    const pages = await renderBookPages(
+      ctx.runtime.bookAssets,
+      bookGatewayContext(ctx.scope, ctx.bookId),
+      prepared.current.detail,
+      film.map((shot) => shot.scene.page),
+    )
+    return await ctx.runtime.renderer.renderFreeFragment({
+      film,
+      pages,
       title: input.output.name,
       concept: input.output.concept,
       source: input.output.source,
@@ -362,6 +380,7 @@ export async function confirmFreeCreation(
       ctx,
       run: { ...run, confirmation },
       output: fragment.output,
+      film: fragment.film,
       confirmation,
       invocationId: fragment.invocationId,
       usage: fragment.usage,

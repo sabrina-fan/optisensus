@@ -1,3 +1,4 @@
+import type { FreeFilm } from '../books/free-film.ts'
 import { FREE_RUNTIME_CSS, FREE_RUNTIME_SCRIPT } from '../books/free-runtime-source.ts'
 import { compileFreeFragment } from './free-compile.ts'
 
@@ -8,6 +9,8 @@ export type FreeHtmlCaption = {
 }
 
 export type FreeHtmlInput = {
+  film?: FreeFilm | undefined
+  frames?: number
   title: string
   concept: string
   source: string
@@ -36,7 +39,9 @@ export function buildFreeHtml(input: FreeHtmlInput): string {
   const compiled = safeScript(compileFreeFragment(input.source))
   const meta = scriptJson({ title: input.title, concept: input.concept })
   const config = [
-    `window.__FREE_FPS__ = ${String(input.fps)};`,
+    `window.__FREE_FILM__ = ${scriptJson(input.film ?? [])};`,
+    `window.__FREE_FRAMES__ = ${scriptJson(input.frames ?? input.captions.at(-1)?.to ?? 1)};`,
+    `window.__FREE_FPS__ = ${scriptJson(input.fps)};`,
     `window.__FREE_CAPTIONS__ = ${scriptJson(input.captions)};`,
     `window.__FREE_META__ = ${meta};`,
   ].join('\n')

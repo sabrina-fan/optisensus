@@ -1,9 +1,10 @@
+import type { FreeFilm } from '../books/free-film.ts'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from '../book-studio-film-check.ts'
 import { BookError } from '../books/errors.ts'
-import { captureSandboxFrames, openSandboxPage, type SandboxChromium } from './chromium.ts'
+import { evaluatePage, captureSandboxFrames, openSandboxPage, type SandboxChromium } from './chromium.ts'
 import { RenderError, isRenderError, renderFail } from './errors.ts'
 import { resolveTools } from './engine-support.ts'
 import { buildFreeHtml, type FreeHtmlCaption } from './free-html.ts'
@@ -17,6 +18,8 @@ import { cleanupSandboxScratch, createSandboxScratch, type SandboxScratch } from
 const FREE_RENDER_TIMEOUT_MS = 360_000
 
 export type FreeSandboxInput = {
+  film?: FreeFilm
+  pages?: ReadonlyMap<number, Buffer>
   title: string
   concept: string
   source: string
@@ -186,6 +189,26 @@ type FreeSandboxState = {
   chromium?: SandboxChromium
 }
 
+async function installFreePages(
+  input: FreeSandboxInput,
+  chromium: SandboxChromium,
+  sessionId: string,
+  deadline: number,
+) {
+  // Send only raster bytes over the existing CDP session, outside the navigation URL.
+  for (const number of new Set(input.film?.map((shot) => shot.scene.page))) {
+    const jpeg = input.pages?.get(number)
+    if (!Number.isSafeInteger(number) || !Buffer.isBuffer(jpeg) || jpeg[0] !== 255 || jpeg[1] !== 216)
+      renderFail('RENDER_FAILED', '缺少书页像素')
+    await evaluatePage(
+      chromium,
+      sessionId,
+      `installFreePage(${number},"${jpeg.toString('base64')}")`,
+      deadline,
+    )
+  }
+}
+
 async function captureFreeArtifacts(
   input: FreeSandboxInput,
   deadline: number,
@@ -198,6 +221,8 @@ async function captureFreeArtifacts(
     source: input.source,
     captions: input.captions,
     fps: input.fps,
+    frames: input.frames,
+    film: input.film,
   })
   remainingMs(deadline)
   const scratch = await createSandboxScratch(options.scratchRoot)
@@ -220,6 +245,7 @@ async function captureFreeArtifacts(
     height: input.height,
     deadline,
   })
+  await installFreePages(input, chromium, page.sessionId, deadline)
   await captureSandboxFrames(chromium, page.sessionId, {
     framesDir: scratch.framesDir,
     count: input.frames,
