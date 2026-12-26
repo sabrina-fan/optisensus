@@ -281,4 +281,21 @@ export async function createAndActivateNewSourceProposal(
   )
   await expect(oldItem).toHaveAttribute('data-active', 'false')
   await referenceScreenshot(page, '05-new-source-proposal-active.png')
+  await reopenReferenceStudy(page, services)
+}
+
+async function reopenReferenceStudy(page: Page, services: ReferenceWebServices): Promise<void> {
+  await page.getByTestId('reference-asset-select').selectOption(assetKey(services.videoB))
+  await page.getByTestId('reference-start-seconds').fill('0.25')
+  await page.getByTestId('reference-end-seconds').fill('1.75')
+  await page.getByTestId('reference-analyze').click()
+  await expect(page.getByTestId('reference-notice')).toContainText('0.25–1.75')
+  await page.reload()
+  const frames = page.getByTestId('reference-frames-panel')
+  await expect(frames).toHaveAttribute('data-source-version-id', services.videoB.versionId)
+  await expect(page.getByTestId('reference-start-seconds')).toHaveValue('0.25')
+  await expect(page.getByTestId('reference-end-seconds')).toHaveValue('1.75')
+  await expect(page.getByTestId('reference-asset-select')).toHaveValue(assetKey(services.videoB))
+  await assertFramesLoaded(page, services, services.frameShaB)
+  await referenceScreenshot(page, '06-bound-study-reopened.png')
 }
