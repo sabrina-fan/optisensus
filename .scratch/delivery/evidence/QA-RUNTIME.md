@@ -4,7 +4,7 @@
 
 版本　两仓分支均为 `feature/sunwentong`，开始时工作区干净。Optisensus `f00bb911fdc9230b9722fb49f487787f8bc2df2f`，tc-agent-runtime `b1dc0579cd4d68cb12eea756567163c2d623f570`。Node 26.14.0、pnpm 11.21.0、Vitest 4.1.12，`pnpm run doctor` 退出 0。
 
-交付复核　业务 HEAD 推进至 `0503a9663ccc1b02b636ce93de537552845e5c4b`，中台仍为 `b1dc0579`。`git diff --name-status f00bb911 0503a966` 仅含 QA-SHARED 工单、证据及三张截图。下列定向测试对应 `f00bb911`，代码、测试和契约无变化。在 `0503a966` 复跑契约比较和独立摘要，结果一致。
+交付复核　业务 HEAD 推进至 `0503a9663ccc1b02b636ce93de537552845e5c4b`，中台仍为 `b1dc0579`。`git diff --name-status f00bb911 0503a966` 仅含 QA-SHARED 工单、证据及三张截图。下列定向测试对应 `f00bb911`，代码、测试和契约无变化。在 `0503a966` 复跑契约比较和独立摘要，结果一致。后续 `72b3ac93`、`1c944b88` 仅修订 QA-AI 旧测试/测试替身与证据，未改 `apps/api/src`、中台代码或契约；在业务 `1c944b88` 与中台 `b1dc0579` 再次执行 `pnpm contract:compare ../tc-agent-runtime/platform`，6/6 一致。
 
 复跑　业务仓执行 `pnpm contract:compare ../tc-agent-runtime/platform` 和 `shasum -a 256 {.,../tc-agent-runtime/platform}/contracts/mp-00{5,6}/openapi.json`。另对两仓相应 HEAD 执行 `git show HEAD:<路径> | shasum -a 256` 并核对两份 pin 和业务侧 `apps/api/src/mp-00{5,6}-contract.ts`。
 
