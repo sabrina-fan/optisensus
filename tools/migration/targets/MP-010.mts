@@ -12,7 +12,19 @@ type Input = Omit<UnifiedUsageDetail, 'assetVersionId' | 'receipts'> & {
 }
 
 await runAdapter(async (input: Input) => {
-  const detail = parseUnifiedUsageDetail(input)
+  // 旧合成输入把供应商任务号放在 executionId。按 MP-010 转到每张收据，保留原用量编号和计量项。
+  const detail = parseUnifiedUsageDetail({
+    ...input,
+    executionId: null,
+    assetVersionId: null,
+    receipts: input.receipts.map((receipt) => ({
+      ...receipt,
+      executionId: null,
+      provider: 'synthetic',
+      providerRequestId: input.executionId,
+      receiptKey: `model:${input.subjectId}`,
+    })),
+  })
   if (!detail) return { accepted: false }
   const origin = { ownerNamespace: 'namespace-a', projectId: 'project-a', actorId: 'actor-a' }
   const ids = { invocationId: 'call-a', providerRequestId: 'job-a' }
@@ -24,10 +36,10 @@ await runAdapter(async (input: Input) => {
     projectId: origin.projectId,
   }
   const action = await resolvePlatformIntent({
-    deps: { models, traceId: 'trace-usage' } as Request['deps'],
+    deps: { models, traceId: 'trace-usage' },
     context: { userId: origin.actorId, scope: { ...origin, workspaceId: 'space-a', workbench: 'jm' } },
-    task: task as Request['task'],
-    record: { ...ids, origin } as Request['record'],
+    task,
+    record: { ...ids, origin },
     intent: { kind: 'platform', ...ids, usageId: 'usage-a', releaseKind: 'cancelled', reason: 'cancelled' },
   })
   const result = { action: action.kind, measured: measuredMapOf(detail) }

@@ -32,6 +32,11 @@ async function runStopCancelScenario(env: ApiHttpTestEnvironment): Promise<void>
   })
   const pending = attemptOfAttempt(await submitCurrent(cancellable, 1, 'jmg-stop-cancel-one'))
   assert.equal(pending.status, 'pending')
+  assert.ok(pending.invocationId)
+  const invocation = cancellable.models.invocation(cancellable.group.namespace, pending.invocationId)
+  assert.ok(invocation)
+  // 独立的用量查单确认未收费，取消操作本身不提供计费结论。
+  cancellable.models.setUsageOverride(invocation.usageId, { state: 'released' })
   const stopped = generationResponseOf(await stopGeneration(cancellable, { reason: '合成取消' }))
   assert.equal(stopped.generation.stopped, true)
   assert.equal(stopped.generation.stopReason, '合成取消')

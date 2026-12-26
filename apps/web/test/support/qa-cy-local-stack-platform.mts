@@ -28,6 +28,7 @@ type ModelProfile = {
   profileKey: string
   purpose: string
   modelId: string
+  generation?: Record<string, unknown>
   parameters: Record<string, unknown>
 }
 
@@ -133,6 +134,7 @@ export async function ensureModelProfile(
     credentialAlias: 'qacy-http-cred',
     capabilities: [profile.purpose],
     parameters: profile.parameters,
+    generation: profile.generation,
     rateLimit: null,
     providerOptions: { endpoint: providerUrl },
   }
@@ -160,7 +162,11 @@ export async function ensureModelProfile(
   assert.equal(published.status, 201, `发布模型配置失败 ${profile.profileKey}: ${published.text}`)
 }
 
-export async function seedModelGateway(client: ModelAdminClient, providerUrl: string): Promise<void> {
+export async function seedModelGateway(
+  client: ModelAdminClient,
+  providerUrl: string,
+  profiles = qaCyModelProfiles(),
+): Promise<void> {
   const credential = await client.request('POST', '/v1/models/credentials', {
     alias: 'qacy-http-cred',
     provider: 'http',
@@ -170,7 +176,7 @@ export async function seedModelGateway(client: ModelAdminClient, providerUrl: st
     credential.status === 201 || credential.status === 409,
     `创建本地模型凭据失败 ${credential.status}: ${credential.text}`,
   )
-  for (const profile of qaCyModelProfiles()) {
+  for (const profile of profiles) {
     await ensureModelProfile(client, profile, providerUrl)
   }
 }

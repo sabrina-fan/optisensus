@@ -26,6 +26,10 @@ export type ProviderLogEntry = {
 }
 
 export type LocalStackOptions = {
+  video?: (body: Record<string, unknown>) => {
+    output: Record<string, unknown>
+    usage: Record<string, number>
+  }
   speech?: {
     uploaded: () => void
     audio: Buffer

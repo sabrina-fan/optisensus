@@ -93,14 +93,18 @@ export function terminalPlatformIntent(input: {
   })
 }
 
-function callerOfRecord(record: JmGenerationRecord, context: JmProjectContext): PlatformCaller {
+type ReceiptRecord = Pick<JmGenerationRecord, 'origin' | 'invocationId' | 'providerRequestId'>
+type ReceiptTask = Pick<JmTaskRecord, 'id' | 'ownerNamespace' | 'projectId'>
+type ReceiptDeps = { traceId: string; models: Pick<JmOperationDeps['models'], 'getUsageDetail'> }
+
+function callerOfRecord(record: ReceiptRecord, context: JmProjectContext): PlatformCaller {
   if (record.origin === null) {
     return { ownerNamespace: context.scope.ownerNamespace, actorId: context.userId }
   }
   return { ownerNamespace: record.origin.ownerNamespace, actorId: record.origin.actorId }
 }
 
-function originMatchesTask(task: JmTaskRecord, record: JmGenerationRecord): boolean {
+function originMatchesTask(task: ReceiptTask, record: ReceiptRecord): boolean {
   if (record.origin === null) return true
   return record.origin.ownerNamespace === task.ownerNamespace && record.origin.projectId === task.projectId
 }
@@ -130,8 +134,8 @@ function reviewOf(
 }
 
 async function loadUsageDetail(
-  deps: JmOperationDeps,
-  record: JmGenerationRecord,
+  deps: ReceiptDeps,
+  record: ReceiptRecord,
   context: JmProjectContext,
   usageId: string,
 ): Promise<UnifiedUsageDetail | { readonly errorCode: string }> {
@@ -142,95 +146,123 @@ async function loadUsageDetail(
   }
 }
 
-function providerMismatch(
-  record: JmGenerationRecord,
-  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
-  detail: UnifiedUsageDetail,
-): boolean {
-  const expectedProvider = record.providerRequestId ?? intent.providerRequestId
-  return expectedProvider !== null && detail.executionId !== expectedProvider
-}
-
 function detailMismatch(
-  record: JmGenerationRecord,
-  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
   detail: UnifiedUsageDetail,
   invocationId: string,
+  usageId: string | null,
+  providerRequestId: string | null,
 ): boolean {
-  if (invocationId.length === 0 || detail.usageId !== (intent.usageId ?? '')) return true
+  if (!invocationId || detail.usageId !== usageId) return true
   if (detail.subjectKind !== 'model_invocation' || detail.subjectId !== invocationId) return true
-  if (record.invocationId !== null && record.invocationId !== invocationId) return true
-  return providerMismatch(record, intent, detail)
-}
-
-function executionRefOf(
-  record: JmGenerationRecord,
-  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
-  detail: UnifiedUsageDetail | null,
-): string {
-  return (
-    detail?.executionId ??
-    record.providerRequestId ??
-    intent.providerRequestId ??
-    record.invocationId ??
-    intent.invocationId
+  // MP-010 的模型用量没有媒体执行号。未分配供应商号时，中台用调用号标记收据。
+  if (detail.executionId !== null) return true
+  const expected = providerRequestId ?? invocationId
+  return detail.receipts.some(
+    (receipt) =>
+      receipt.executionId !== null || receipt.usageId !== usageId || receipt.providerRequestId !== expected,
   )
 }
 
+const FEE = 'provider_fee_micros'
+
+function releaseConflicts(detail: UnifiedUsageDetail, kind: JmBudgetReleaseKind): boolean {
+  const total = detail.totals.find((entry) => entry.unit === FEE)
+  if (total && (total.estimated !== null || (total.measured !== null && total.measured !== 0))) return true
+  // 只有已释放的同单取消回执才允许平台费用未知。平台耗用与用户预留分别核算。
+  const cancelled = kind === 'cancelled' && detail.receipts.every((r) => r.outcome === 'cancelled')
+  const fees = detail.receipts.flatMap((r) => r.meters.filter((m) => m.unit === FEE))
+  const unknown = fees.filter((m) => m.source === 'unknown' && m.quantity === null).length
+  if (unknown !== (total?.unknownCount ?? 0)) return true
+  return fees.some((m) => {
+    if (m.source === 'measured') return m.quantity !== 0
+    return !cancelled || m.source !== 'unknown' || m.quantity !== null
+  })
+}
+
+function confirmedFee(detail: UnifiedUsageDetail): number | null {
+  const measured = measuredQuantityOf(detail, FEE)
+  if (measured === null) return null
+  const fees = detail.receipts.flatMap((receipt) => receipt.meters.filter((meter) => meter.unit === FEE))
+  if (fees.length !== 1 || fees[0]?.source !== 'measured' || fees[0].quantity !== measured) return null
+  return measured
+}
+
+function reviewReason(detail: UnifiedUsageDetail): string | null {
+  if (detail.state === 'settled') return detail.receipts.length === 0 ? 'usage_reference_missing' : null
+  // 平台已报部分用量时，保留具体缺失单位，便于对账。
+  if (
+    detail.state === 'unknown' &&
+    detail.totals.some((total) => total.unit !== FEE && total.measured !== null) &&
+    measuredQuantityOf(detail, FEE) === null
+  ) {
+    return 'measured_usage_missing:provider_fee_micros'
+  }
+  return `platform_usage_${detail.state}`
+}
+
 function actionFromDetail(
-  record: JmGenerationRecord,
+  record: ReceiptRecord,
   intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
   detail: UnifiedUsageDetail,
 ): BudgetAction {
   const invocationId = record.invocationId ?? intent.invocationId
   const providerRequestId = record.providerRequestId ?? intent.providerRequestId
   const refs = {
-    executionId: executionRefOf(record, intent, detail),
+    executionId: providerRequestId ?? invocationId,
     usageId: intent.usageId,
     providerRequestId,
   }
-  if (detailMismatch(record, intent, detail, invocationId)) {
-    return reviewOf('usage_reference_mismatch', { executionId: invocationId, providerRequestId })
+  if (detailMismatch(detail, invocationId, intent.usageId, providerRequestId)) {
+    return reviewOf('usage_reference_mismatch', { executionId: refs.executionId, providerRequestId })
   }
   if (detail.state === 'released') {
+    if (releaseConflicts(detail, intent.releaseKind)) return reviewOf('platform_usage_conflict', refs)
     return {
       kind: 'release',
       releaseKind: intent.releaseKind,
       reason: intent.reason.slice(0, 256),
     }
   }
-  if (detail.state !== 'settled') {
-    return reviewOf(`platform_usage_${detail.state}`, refs)
-  }
-  const measured = measuredQuantityOf(detail, 'provider_fee_micros')
+  const reason = reviewReason(detail)
+  if (reason) return reviewOf(reason, refs)
+  const measured = confirmedFee(detail)
   if (measured === null) {
     return reviewOf('measured_usage_missing:provider_fee_micros', refs)
   }
   return {
     kind: 'settle',
     executionId: refs.executionId,
-    usageId: intent.usageId ?? '',
+    usageId: detail.usageId,
     measuredFeeMicros: measured,
     ...(providerRequestId === null ? {} : { providerRequestId }),
   }
 }
 
+function intentMatches(
+  record: ReceiptRecord,
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>,
+): boolean {
+  return (
+    (record.invocationId === null || record.invocationId === intent.invocationId) &&
+    (record.providerRequestId === null || record.providerRequestId === intent.providerRequestId)
+  )
+}
+
 export async function resolvePlatformIntent(input: {
-  deps: JmOperationDeps
+  deps: ReceiptDeps
   context: JmProjectContext
-  task: JmTaskRecord
-  record: JmGenerationRecord
+  task: ReceiptTask
+  record: ReceiptRecord
   intent: Extract<JmBudgetIntent, { kind: 'platform' }>
 }): Promise<BudgetAction> {
   const { deps, context, task, record, intent } = input
   const providerRequestId = record.providerRequestId ?? intent.providerRequestId
   const executionId = providerRequestId ?? record.invocationId ?? intent.invocationId
   const refs = { executionId, providerRequestId }
-  if (!originMatchesTask(task, record)) return reviewOf('usage_reference_mismatch', refs)
-  if (record.invocationId !== null && record.invocationId !== intent.invocationId) {
+  if (!originMatchesTask(task, record) || !intentMatches(record, intent)) {
     return reviewOf('usage_reference_mismatch', refs)
   }
-  if (intent.usageId === null || intent.usageId.length === 0) {
+  if (!intent.usageId) {
     return reviewOf('usage_reference_missing', refs)
   }
   const detail = await loadUsageDetail(deps, record, context, intent.usageId)

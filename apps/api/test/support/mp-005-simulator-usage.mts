@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   SimHttpError,
+  type SimInvocation,
   type SimRequestRecord,
   type SimulatorState,
   type SimUsageOverride,
@@ -54,6 +55,8 @@ function total(unit: string, measured: number | null, unknown = false): SimUsage
 }
 
 type ReceiptSeed = {
+  readonly outcome?: string
+  readonly receiptKey?: string
   readonly usageId: string
   readonly executionId: string | null
   readonly provider: string
@@ -70,9 +73,9 @@ function receiptOf(input: ReceiptSeed): SimUsageReceipt {
     attemptId: null,
     provider: input.provider,
     providerRequestId: input.providerRequestId,
-    receiptKey: `${input.usageId}|0`,
+    receiptKey: input.receiptKey ?? `${input.usageId}|0`,
     sequence: 0,
-    outcome: 'succeeded',
+    outcome: input.outcome ?? 'succeeded',
     contentDigest: 'a'.repeat(64),
     receivedAt: input.now,
     meters: input.totals.map((entry) => ({
@@ -83,78 +86,56 @@ function receiptOf(input: ReceiptSeed): SimUsageReceipt {
   }
 }
 
-type SimModelUsage = {
-  readonly inputTokens: number
-  readonly outputTokens: number
-  readonly totalTokens: number
-  readonly providerFeeMicros?: number
+function modelUsageStateOf(invocation: SimInvocation): SimUnifiedUsageRecord['state'] {
+  if (invocation.status === 'pending' || invocation.status === 'running') return 'reserved'
+  return invocation.usage?.providerFeeMicros === undefined ? 'unknown' : 'settled'
 }
 
-function modelUsageStateOf(status: string): SimUnifiedUsageRecord['state'] {
-  if (status === 'succeeded') return 'settled'
-  if (status === 'failed' || status === 'cancelled') return 'released'
-  if (status === 'pending' || status === 'running') return 'reserved'
-  return 'unknown'
-}
-
-function modelTokensOf(usage: SimModelUsage | null): SimUsageTotal[] {
-  if (usage === null) {
-    return [total('input_tokens', 0), total('output_tokens', 0), total('total_tokens', 0)]
-  }
+function modelTotalsOf(invocation: SimInvocation): SimUsageTotal[] {
+  const { usage } = invocation
+  const fee = usage?.providerFeeMicros
+  const totals = [total('provider_fee_micros', fee ?? null, fee === undefined)]
+  if (usage === null) return totals
+  if (invocation.generation === undefined) totals.push(total('compute_ms', 17))
   return [
+    ...totals,
     total('input_tokens', usage.inputTokens),
     total('output_tokens', usage.outputTokens),
     total('total_tokens', usage.totalTokens),
   ]
 }
 
-function modelTotalsOf(
-  state: SimUnifiedUsageRecord['state'],
-  usage: SimModelUsage | null,
-  tokens: readonly SimUsageTotal[],
-): SimUsageTotal[] {
-  if (state === 'released') {
-    return [total('provider_fee_micros', 0), total('compute_ms', 0), ...tokens]
-  }
-  const feeUnknown =
-    (usage !== null && usage.providerFeeMicros === undefined) || (usage === null && state === 'settled')
-  return [
-    total('provider_fee_micros', feeUnknown ? null : (usage?.providerFeeMicros ?? null), feeUnknown),
-    total('compute_ms', 17),
-    ...tokens,
-  ]
-}
-
 function modelUsageOf(state: SimulatorState, usageId: string): SimUnifiedUsageRecord | undefined {
   const invocation = state.invocations.get(usageId.slice('usage_'.length))
-  if (invocation === undefined) return undefined
-  const usageState = modelUsageStateOf(invocation.status)
-  const totals = modelTotalsOf(usageState, invocation.usage, modelTokensOf(invocation.usage))
-  const executionId = invocation.providerRequestId
-  const receipts =
-    usageState === 'settled'
-      ? [
-          receiptOf({
-            usageId,
-            executionId,
-            provider: invocation.provider,
-            providerRequestId: executionId,
-            now: invocation.updatedAt,
-            totals,
-          }),
-        ]
-      : []
+  if (invocation === undefined || invocation.usageId !== usageId) return undefined
+  const usageState = modelUsageStateOf(invocation)
+  const totals = usageState === 'reserved' ? [] : modelTotalsOf(invocation)
+  const { status } = invocation
   return {
     usageId,
     ownerNamespace: invocation.ownerNamespace,
     subjectKind: 'model_invocation',
     subjectId: invocation.id,
-    executionId,
+    executionId: null,
     assetVersionId: null,
     state: usageState,
-    quantity: 1,
+    quantity: usageState === 'settled' ? 1 : 0,
     totals,
-    receipts,
+    receipts:
+      usageState === 'reserved'
+        ? []
+        : [
+            receiptOf({
+              usageId,
+              executionId: null,
+              provider: invocation.provider,
+              providerRequestId: invocation.providerRequestId ?? invocation.id,
+              receiptKey: `model:${invocation.id}`,
+              outcome: status === 'succeeded' || status === 'cancelled' ? status : 'failed',
+              now: invocation.updatedAt,
+              totals,
+            }),
+          ],
   }
 }
 
@@ -293,7 +274,11 @@ function overrideReceipts(
   totals: readonly SimUsageTotal[],
   usageId: string,
 ): readonly SimUsageReceipt[] {
-  if (effectiveState !== 'settled') return []
+  if (
+    effectiveState !== 'settled' &&
+    !(base.subjectKind === 'model_invocation' && effectiveState === 'unknown')
+  )
+    return []
   if (base.receipts.length === 0) {
     return [
       receiptOf({
@@ -317,20 +302,27 @@ function overrideReceipts(
   }))
 }
 
+function overrideBilling(base: SimUnifiedUsageRecord, override: SimUsageOverride) {
+  const model = base.subjectKind === 'model_invocation'
+  const feeUnknown = override.feeUnknown ?? (model && override.state === 'unknown')
+  const state = override.state ?? (model && feeUnknown ? 'unknown' : base.state)
+  const totals = model && state === 'released' ? [] : overrideTotals(base.totals, feeUnknown)
+  const quantity = model && state !== 'settled' ? 0 : base.quantity
+  return { state, totals, quantity, feeUnknown }
+}
+
 function applyOverride(base: SimUnifiedUsageRecord, override: SimUsageOverride): SimUnifiedUsageRecord {
-  const effectiveState = override.state ?? base.state
-  const feeUnknown = override.feeUnknown ?? false
-  const totals = overrideTotals(base.totals, feeUnknown)
+  const { state, totals, quantity, feeUnknown } = overrideBilling(base, override)
   const usageId = override.usageId ?? base.usageId
   return {
     ...base,
     usageId,
-    state: effectiveState,
+    state,
     executionId: override.executionId === undefined ? base.executionId : override.executionId,
     assetVersionId: override.assetVersionId === undefined ? base.assetVersionId : override.assetVersionId,
-    quantity: override.quantity ?? base.quantity,
+    quantity: override.quantity ?? quantity,
     totals,
-    receipts: overrideReceipts(base, effectiveState, feeUnknown, totals, usageId),
+    receipts: overrideReceipts(base, state, feeUnknown, totals, usageId),
   }
 }
 

@@ -42,6 +42,8 @@ useBudgetHarness()
 test('tokens-only 与平台 unknown/详情失败时保留 reserved 并标 review_required', async () => {
   const tokens = await newModelScenario({ modelId: TOKENS_MODEL, usageShape: 'tokens-only' })
   await configureModelBudget(tokens, TOKENS_MODEL)
+  // 故障注入：平台声称已结算，但只回传 token，必须拒绝缺费的明细。
+  harness.simulator.setNextUsageOverride({ state: 'settled', quantity: 1 })
   const response = await submit(tokens, 'budget-tokens-1')
   assert.equal(response.status, 202, response.text)
   const invocation = (response.body as { invocation: { usageId: string; invocationId: string } }).invocation
@@ -172,6 +174,8 @@ test('异步取消按平台终态释放，终态竞争只结算一次', async ()
     reserved.ledgerEntries.some((entry) => entry.kind === 'review'),
     false,
   )
+  // 单独确认未收费，不能仅凭异步取消释放。
+  harness.simulator.setUsageOverride(pending.usageId, { state: 'released' })
   const cancelled = await harness.api(cancel, `/invocations/${pending.invocationId}/cancel`, {
     method: 'POST',
     body: {},
@@ -211,6 +215,8 @@ test('异步取消按平台终态释放，终态竞争只结算一次', async ()
 
 test('统一用量详情解析严格、unknown 费用不伪造 0，跨命名空间访问被拒绝', async () => {
   const sc = await newModelScenario({ modelId: TOKENS_MODEL, usageShape: 'tokens-only' })
+  // 模拟异常汇总：已结算一笔但收据缺费用，解析后未知值仍须保留。
+  harness.simulator.setNextUsageOverride({ state: 'settled', quantity: 1 })
   const submitted = submission(await submit(sc, 'budget-usage-detail-1'))
   const invocation = submitted as unknown as { usageId: string; invocationId: string }
   const detail = await platformUsage(sc.group.namespace, `/v1/usage/${invocation.usageId}/detail`)

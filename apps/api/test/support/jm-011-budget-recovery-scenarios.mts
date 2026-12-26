@@ -291,6 +291,14 @@ async function prepareFailedRetained(
   const pending = attemptOfAttempt(await submitCurrent(base, 1, idempotencyKey))
   assert.equal(pending.status, 'pending')
   assert.ok(pending.invocationId)
+  // 模拟供应商确认本次失败未收费，避免沿用生成失败夹具中的实收费用。
+  const invocation = base.models.invocation(base.group.namespace, pending.invocationId)
+  assert.ok(invocation)
+  invocation.status = 'failed'
+  invocation.error = { code: FAILED_REASON, retryable: false }
+  invocation.completedAt = invocation.updatedAt
+  assert.equal(invocation.usage, null)
+  base.models.setUsageOverride(invocation.usageId, { state: 'released' })
   base.models.failNextUsageDetail(503, 'USAGE_DETAIL_UNAVAILABLE')
   const failed = attemptOfAttempt(await refreshGeneration(base, { attemptId: pending.attemptId }))
   assert.equal(failed.status, 'failed')
@@ -334,6 +342,8 @@ export async function assertCancelledConcurrentRecovery(env: ApiHttpTestEnvironm
   })
   const pending = attemptOfAttempt(await submitCurrent(base, 1, 'jmg-budget-cancel-concurrent'))
   assert.equal(pending.status, 'pending')
+  // 用量服务明确未收费，但首次查明细会失败。
+  base.models.setUsageOverride(realUsageIdOf(pending), { state: 'released' })
   base.models.failNextUsageDetail(503, 'USAGE_DETAIL_UNAVAILABLE')
   const stopped = generationResponseOf(await stopGeneration(base, { reason: '合成预算取消恢复' }))
   const cancelled = stopped.attempt

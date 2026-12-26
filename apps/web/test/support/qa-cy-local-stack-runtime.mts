@@ -114,7 +114,7 @@ async function prepareLocalStack(options: LocalStackOptions & { runId: string })
 function platformApiEnv(setup: LocalStackSetup, adminPublic: string): Record<string, string> {
   return {
     ...buildPlatformApiEnv(setup.target),
-    ...(setup.options.speech && { NODE_EXTRA_CA_CERTS: setup.certs.caPath }),
+    ...((setup.options.speech || setup.options.video) && { NODE_EXTRA_CA_CERTS: setup.certs.caPath }),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
     // 合成模型提供方与素材代理均由该测试批次在回环接口启动。
     PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
@@ -209,7 +209,7 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): void
     cwd: resolve(root, 'apps/api'),
     env: businessApiEnv(setup, runtime.proxy.url),
   })
-  if (setup.options.speech) return
+  if (setup.options.speech || setup.options.video) return
   spawnService({
     children,
     logDir: setup.logDir,
@@ -236,7 +236,8 @@ async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
   })
   const provider = await createProviderServer(
     speech && ((body) => speech.provider(body, proxy.url)),
-    speech && tls,
+    (speech || setup.options.video) && tls,
+    setup.options.video,
   ).catch(async (error: unknown) => {
     await proxy.close()
     throw error
@@ -273,7 +274,7 @@ async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
     statusAcceptor(['ok', 'ready']),
     30000,
   )
-  if (setup.options.speech) return
+  if (setup.options.speech || setup.options.video) return
   await waitHealthy(`http://127.0.0.1:${state.ports.web}/api/health`, () => true, 30000)
 }
 
@@ -383,7 +384,7 @@ export async function startLocalStack(options: LocalStackOptions = {}): Promise<
     const setup = await prepareLocalStack({ ...options, runId })
     runtime = await startRuntime(setup)
     await waitStackHealthy(setup)
-    await seedModelGateway(runtime.admin, runtime.provider.url)
+    await seedModelGateway(runtime.admin, runtime.provider.url, options.video ? [] : undefined)
     return assembleLocalStack(setup, runtime)
   } catch (error) {
     try {

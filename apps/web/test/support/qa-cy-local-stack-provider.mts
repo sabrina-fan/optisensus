@@ -1,7 +1,7 @@
 import { createServer as createHttpsServer } from 'node:https'
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { syntheticOutput } from '../../../api/test/support/mp-005-simulator-complete.mts'
-import type { ProviderLogEntry } from './qa-cy-local-stack-types.mts'
+import type { LocalStackOptions, ProviderLogEntry } from './qa-cy-local-stack-types.mts'
 
 const syntheticModels: Record<string, string> = {
   'book.free': 'synthetic-book-free',
@@ -158,12 +158,25 @@ function numberField(body: Record<string, unknown>, key: string, fallback: numbe
 
 type SpeechOutput = (body: Record<string, unknown>) => Record<string, unknown> | undefined
 
+type Outputs = { speech: SpeechOutput | undefined; video: LocalStackOptions['video'] }
+
+function reply(body: Record<string, unknown>, purpose: string, { speech, video }: Outputs) {
+  if (purpose === 'video.generate' && video) return video(body)
+  const configVersion = numberField(body, 'configVersion', 1)
+  const output =
+    speech?.(body) ?? providerOutput(purpose, recordOf(body.input), recordOf(body.parameters), configVersion)
+  return {
+    output,
+    usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: speech ? 37 : 0 },
+  }
+}
+
 async function handleProviderRequest(
   request: IncomingMessage,
   response: ServerResponse,
   logs: ProviderLogEntry[],
   nextCounter: () => number,
-  speech?: SpeechOutput,
+  outputs: Outputs,
 ): Promise<void> {
   const pathname = requestPath(request)
   if (request.method === 'GET' && pathname === '/health') {
@@ -178,9 +191,7 @@ async function handleProviderRequest(
   const purpose = textField(body, 'purpose')
   const modelId = textField(body, 'modelId')
   const invocationId = textField(body, 'invocationId')
-  const configVersion = numberField(body, 'configVersion', 1)
-  const output =
-    speech?.(body) ?? providerOutput(purpose, recordOf(body.input), recordOf(body.parameters), configVersion)
+  const { output, usage } = reply(body, purpose, outputs)
   if (output === undefined) {
     logs.push({ method: request.method, path: pathname, purpose, modelId, invocationId, status: 400 })
     sendJson(response, 400, {
@@ -203,7 +214,7 @@ async function handleProviderRequest(
     providerRequestId,
     status: 'succeeded',
     output,
-    usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: speech ? 37 : 0 },
+    usage,
   })
 }
 
@@ -215,6 +226,7 @@ function failProvider(response: ServerResponse): void {
 export function createProviderServer(
   speech?: SpeechOutput,
   tls?: { cert: Buffer; key: Buffer },
+  video?: LocalStackOptions['video'],
 ): Promise<{
   url: string
   logs: ProviderLogEntry[]
@@ -223,7 +235,7 @@ export function createProviderServer(
   const logs: ProviderLogEntry[] = []
   let counter = 0
   const handle = (request: IncomingMessage, response: ServerResponse) => {
-    void handleProviderRequest(request, response, logs, () => ++counter, speech).catch(() =>
+    void handleProviderRequest(request, response, logs, () => ++counter, { speech, video }).catch(() =>
       failProvider(response),
     )
   }
