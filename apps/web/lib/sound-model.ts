@@ -6,7 +6,7 @@ import type {
   SoundPreviewCue,
   SoundSaveRequestBody,
 } from './sound-draft-types.ts'
-import type { SoundActionRecord, SoundProfile, SoundSnapshot } from './sound-types.ts'
+import type { SoundActionKind, SoundActionRecord, SoundProfile, SoundSnapshot } from './sound-types.ts'
 
 export { parseSoundComparisonPayload, parseSoundExportPayload, parseSoundState } from './sound-parsers.ts'
 
@@ -176,6 +176,34 @@ export function saveSoundPayload(
   }
 }
 
+const BUILTIN_DURATION_SECONDS: Record<SoundActionKind, number> = {
+  tap: 0.16,
+  swipe: 0.24,
+  pop: 0.18,
+  chime: 0.32,
+}
+
+function restoredBuiltin(action: SoundActionRecord): SoundActionRecord {
+  const { asset: _asset, ...rest } = action
+  return {
+    ...rest,
+    builtin: true,
+    catalogId: `builtin-${action.kind}@1`,
+    source: `builtin:synthetic-${action.kind}@1`,
+    author: 'Optisensus 洁净室合成',
+    license: 'CC0-1.0',
+  }
+}
+
+function previewDuration(
+  action: SoundActionRecord,
+  saved: SoundSnapshot['cues'][number] | undefined,
+): number {
+  if (!action.builtin) return saved?.durationSeconds ?? 0
+  if (saved?.builtin) return saved.durationSeconds
+  return BUILTIN_DURATION_SECONDS[action.kind]
+}
+
 function previewCueOf(action: SoundActionRecord, plan: SoundSnapshot, draft: SoundDraft): SoundPreviewCue {
   const saved = plan.cues.find((cue) => cue.actionId === action.id)
   const rate = plan.music.sampleRate
@@ -196,7 +224,7 @@ function previewCueOf(action: SoundActionRecord, plan: SoundSnapshot, draft: Sou
     author: action.author,
     license: action.license,
     gainDb,
-    durationSeconds: saved ? saved.durationSeconds : 0,
+    durationSeconds: previewDuration(action, saved),
     ...(action.asset === undefined ? {} : { asset: action.asset }),
   }
 }
@@ -208,11 +236,10 @@ function actionEnabledInDraft(action: SoundActionRecord, draft: SoundDraft): boo
 }
 
 export function effectiveActionsOf(plan: SoundSnapshot, draft: SoundDraft): SoundActionRecord[] {
-  if (draft.externalSounds.length === 0) return plan.actions
   const byAction = new Map(draft.externalSounds.map((entry) => [entry.actionId, entry]))
   return plan.actions.map((action) => {
     const entry = byAction.get(action.id)
-    if (!entry) return action
+    if (!entry) return action.builtin ? action : restoredBuiltin(action)
     return {
       ...action,
       builtin: false,
