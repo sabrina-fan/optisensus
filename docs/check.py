@@ -56,9 +56,11 @@ for code in mp:
     owners = re.findall(rf"^- \[[ xX]\] 【([^】]+)】{code} ", todo, re.MULTILINE)
     if owners != [specialized.get(code, "平台新增")] or page.count(f"<td>{code}</td>") != 1:
         errors.append(f"{code} 归属错误、缺失或重复")
-for n in ("07", "12", "13", "16", "17", "18"):
-    if f'id="s{n}"' not in page or f"Optisensus.html#s{n}" not in todo:
-        errors.append(f"架构章节 {n} 链接缺失")
+errors.extend(
+    f"架构章节 {n} 链接缺失"
+    for n in ("07", "12", "13", "16", "17", "18")
+    if f'id="s{n}"' not in page or f"Optisensus.html#s{n}" not in todo
+)
 subprocess.run([sys.executable, str(root / "check_tickets.py")], check=True, timeout=10)
 if errors:
     sys.exit("\n".join(errors))

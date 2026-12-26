@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -338,4 +339,44 @@ test('测试 reporter 默认精简，CI、交互终端和显式配置保持完�
   expect(playwrightReporter({ CI: 'true' }, false)).toBe('list')
   expect(playwrightReporter({ CI: 'true', OPTISENSUS_TEST_REPORTER: 'dot' }, false)).toBe('dot')
   expect(playwrightReporter({ OPTISENSUS_TEST_REPORTER: 'spec' }, false)).toBe('list')
+})
+
+test('改动行检查隔离已有风险，定位新增的 any，校验后通过', async (context) => {
+  const cwd = scratch(context)
+  const env = { ...process.env, CI_COMMIT_BEFORE_SHA: '', CI_MERGE_REQUEST_DIFF_BASE_SHA: '' }
+  const opts = { cwd, env, timeout: 8000 }
+  const git = (...args: string[]) => invoke('git', args, opts)
+  await git('init', '-q')
+  symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'junction')
+  cpSync('.oxlint-changed.json', join(cwd, '.oxlint-changed.json'))
+  writeFileSync(join(cwd, 'tsconfig.json'), '{"compilerOptions":{"strict":true,"types":[]}}')
+  const file = join(cwd, 'input.ts')
+  const old = "export const old = JSON.parse('{}')\n"
+  writeFileSync(file, old)
+  await git('add', 'input.ts')
+  const fixture = await git(
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'commit.gpgSign=false',
+    '-c',
+    'user.name=test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '-qm',
+    'fixture',
+  )
+  expect(fixture.status).toBe(0)
+  const source = `import {lintChanges} from '${new URL('./changed-lint.mts', import.meta.url).href}'
+    await lintChanges(process.cwd(), false, ['input.ts'])`
+  const check = () => invoke(process.execPath, ['--input-type=module', '-e', source], opts)
+  writeFileSync(file, old + "export const data = JSON.parse('{}')\n")
+  const failed = await check()
+  expect(failed.status).toBe(1)
+  expect(failed.stderr).toContain('input.ts:2:')
+  expect(failed.stderr).toContain('no-unsafe-assignment')
+  expect(failed.stderr).not.toContain('input.ts:1:')
+  writeFileSync(file, old + "export const data: unknown = JSON.parse('{}')\n")
+  expect((await check()).status).toBe(0)
 })

@@ -5,4 +5,12 @@ extend-exclude = ["references", ".cache", "node_modules", "dist", "build"]
 cache-dir = ".cache/ruff"
 
 [lint]
-select = ["E4", "E7", "E9", "F", "I", "ANN", "B", "UP", "C4", "SIM", "FURB", "RUF100"]
+select = ["E4", "E7", "E9", "F", "I", "ANN", "B", "UP", "C4", "SIM", "FURB", "RUF100", "S", "PERF"]
+# S603 flags even fixed argv without a shell. Shell injection checks remain active.
+ignore = ["S603"]
+
+[lint.per-file-ignores]
+"tools/migration/tests/*.py" = ["S101"]
+"docs/build.py" = ["S101"]
+# Git blob IDs and local Git commands for snapshot verification.
+"docs/verify-sources.py" = ["S324", "S607"]

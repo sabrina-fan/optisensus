@@ -42,6 +42,28 @@
         "vitest/valid-expect": ["error", { "maxArgs": 2 }],
         "vitest/require-to-throw-message": "error"
       }
+    },
+    {
+      "files": ["apps/web/**/*.{ts,tsx,js,jsx}", "packages/ui/**/*.{ts,tsx,js,jsx}"],
+      "plugins": ["typescript", "unicorn", "oxc", "promise", "react", "jsx-a11y"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/aria-props": "error",
+        "jsx-a11y/aria-proptypes": "error",
+        "jsx-a11y/role-has-required-aria-props": "error",
+        "jsx-a11y/role-supports-aria-props": "error",
+        "jsx-a11y/anchor-is-valid": "error"
+      }
+    },
+    {
+      "files": ["**/*.spec.mts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "object": "test", "property": "only", "message": "移除 .only，避免跳过其他 Playwright 用例" }
+        ]
+      }
     }
   ],
   "ignorePatterns": ["references/**", ".cache/**", "node_modules/**", "**/dist/**", "**/build/**"]

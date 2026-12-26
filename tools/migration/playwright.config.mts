@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 import { playwrightReporter } from '../dev/test-reporter.mts'
 
 export default defineConfig({
+  forbidOnly: true,
   testDir: '.',
   testMatch: 'browser.spec.mts',
   timeout: 20000,

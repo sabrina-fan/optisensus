@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 import { verifyCompilerVersion, run, reportCommandFailure } from '../migration/contracts.mts'
+import { lintChanges } from './changed-lint.mts'
 import { compareBaseline } from './baseline.mts'
 import { checkOwnership } from './ownership.mts'
 import { checkImports } from '../migration/inventory.mts'
@@ -29,9 +30,20 @@ const python = sources.filter((p) => !code.test(p))
 const envDir = resolve(root, '.venv')
 function execute(executable: string, args: string[], timeout = 30000) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, args, { timeout, stdio: 'inherit' })
+    const compact =
+      args.includes('--no-cache') || args.includes('--check') || args.includes('tools/dev/python_quality.py')
+    const child = spawn(executable, args, {
+      timeout,
+      stdio: ['ignore', compact ? 'pipe' : 'inherit', 'inherit'],
+    })
+    let output = ''
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+      output += chunk
+    })
     child.once('error', reject)
     child.once('close', (code, signal) => {
+      if (output && (code !== 0 || (args.includes('tools/dev/python_quality.py') && output.trim() !== '[]')))
+        process.stdout.write(output)
       if (code === 0) resolve()
       else reject(new Error(`${executable} ${args[0]} 检查失败 (${signal ?? code})`))
     })
@@ -46,7 +58,7 @@ async function pythonTool(name: 'ruff' | 'ty' | 'lint-imports', args: string[]) 
 
 async function ruff(args: string[], paths: string[]) {
   if (!paths.length) return
-  await pythonTool('ruff', [...args, '--config', 'ruff.toml', ...paths])
+  await pythonTool('ruff', [...args, '--quiet', '--config', 'ruff.toml', ...paths])
 }
 
 function tool(name: 'oxfmt' | 'oxlint', args: string[]) {
@@ -102,16 +114,17 @@ async function check() {
       verifyCompilerVersion(stdout),
     ),
     inspectDependencies(),
-    ruff(['check', '--no-fix'], pyPaths),
+    ruff(['check', '--no-fix', '--output-format', 'concise'], pyPaths),
     ruff(['format', '--check'], pyPaths),
-    pythonTool('ty', ['check', '--python', envDir, ...pyPaths]),
+    pythonTool('ty', ['check', '--quiet', '--python', envDir, ...pyPaths]),
     pythonTool('lint-imports', ['--no-cache']),
     execute(resolve(envDir, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'), [
       '-I',
       'tools/dev/python_quality.py',
       ...pyPaths,
     ]),
-    tool('oxlint', ['--type-aware', '--deny-warnings', ...paths]),
+    tool('oxlint', ['--type-aware', '--deny-warnings', '--format', 'agent', ...paths]),
+    lintChanges(root, staged, files),
     tool('oxfmt', ['--check', ...paths]),
     execute(
       process.execPath,

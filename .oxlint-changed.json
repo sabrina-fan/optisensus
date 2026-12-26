@@ -1,0 +1,25 @@
+{
+  "categories": { "correctness": "off" },
+  "plugins": ["typescript"],
+  "ignorePatterns": ["references/**", ".cache/**", "node_modules/**", "**/dist/**", "**/build/**"],
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "warn",
+        "typescript/no-unsafe-member-access": "warn",
+        "typescript/no-unsafe-call": "warn",
+        "typescript/no-unsafe-return": "warn"
+      }
+    },
+    {
+      "files": ["apps/web/**/*.{ts,tsx,js,jsx}", "packages/ui/**/*.{ts,tsx,js,jsx}"],
+      "plugins": ["typescript", "react", "react-perf"],
+      "rules": {
+        "react/exhaustive-deps": "warn",
+        "react-perf/jsx-no-new-object-as-prop": "warn",
+        "react-perf/jsx-no-new-array-as-prop": "warn"
+      }
+    }
+  ]
+}
