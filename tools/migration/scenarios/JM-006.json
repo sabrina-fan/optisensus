@@ -1,0 +1,323 @@
+[
+  {
+    "behavior": "连续口播逐段修改并回读首段尾帧引用",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/unified_save.py:38,48、prompt_budget.py:validate、browser_worker.py:592；docs/baseline/original-behavior.md JM-006。整秒 5～30，7250 个表情占 14500 UTF-16 单元，多一字整批拒绝并保留旧提示。仅后段引用首段尾帧，核对领域视图，不含落库或上传。",
+    "samples": [
+      {
+        "name": "时长5和30",
+        "input": {
+          "op": "duration",
+          "rows": [
+            {
+              "text": "开场",
+              "duration": 5
+            },
+            {
+              "text": "收尾",
+              "duration": 30
+            }
+          ]
+        },
+        "expected": [5, 30]
+      },
+      {
+        "name": "时长4和30",
+        "input": {
+          "op": "duration",
+          "rows": [
+            {
+              "text": "开场",
+              "duration": 4
+            },
+            {
+              "text": "收尾",
+              "duration": 30
+            }
+          ]
+        },
+        "expected": "JM_SEGMENTS_INVALID"
+      },
+      {
+        "name": "时长5和31",
+        "input": {
+          "op": "duration",
+          "rows": [
+            {
+              "text": "开场",
+              "duration": 5
+            },
+            {
+              "text": "收尾",
+              "duration": 31
+            }
+          ]
+        },
+        "expected": "JM_SEGMENTS_INVALID"
+      },
+      {
+        "name": "时长5和6.5",
+        "input": {
+          "op": "duration",
+          "rows": [
+            {
+              "text": "开场",
+              "duration": 5
+            },
+            {
+              "text": "收尾",
+              "duration": 6.5
+            }
+          ]
+        },
+        "expected": "JM_SEGMENTS_INVALID"
+      },
+      {
+        "name": "双单元表情恰满上限",
+        "input": {
+          "op": "edit",
+          "task": {
+            "scene": "书房",
+            "segments": [
+              {
+                "index": 1,
+                "text": "大家好",
+                "duration": 5,
+                "prompt_override": "近景"
+              },
+              {
+                "index": 2,
+                "text": "明天见",
+                "duration": 30,
+                "prompt_override": "远景"
+              }
+            ]
+          },
+          "edits": [
+            {
+              "index": 1,
+              "text": "轻推",
+              "repeat": 1
+            },
+            {
+              "index": 2,
+              "text": "😀",
+              "repeat": 7250,
+              "suffix": ""
+            }
+          ]
+        },
+        "expected": {
+          "error": null,
+          "views": [
+            ["轻推", 2, 2, false],
+            ["😀", 14500, 7250, true]
+          ]
+        }
+      },
+      {
+        "name": "批量第二段越界不覆盖第一段",
+        "input": {
+          "op": "edit",
+          "task": {
+            "scene": "书房",
+            "segments": [
+              {
+                "index": 1,
+                "text": "大家好",
+                "duration": 5,
+                "prompt_override": "近景"
+              },
+              {
+                "index": 2,
+                "text": "明天见",
+                "duration": 30,
+                "prompt_override": "远景"
+              }
+            ]
+          },
+          "edits": [
+            {
+              "index": 1,
+              "text": "轻推",
+              "repeat": 1
+            },
+            {
+              "index": 2,
+              "text": "😀",
+              "repeat": 7250,
+              "suffix": "字"
+            }
+          ]
+        },
+        "expected": {
+          "error": "JM_PROMPT_TOO_LONG",
+          "views": [
+            ["近景", 2, 2, false],
+            ["远景", 2, 2, true]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "首段重绑与旧尾帧释放计划",
+    "kind": "adjusted",
+    "basis": "references/即梦自动生成工作台/app/core.py:176 extract_tail 按源摘要和同尺寸 PNG 复用，480×854 拒绝。按 .scratch/delivery/issues/JM-006.md 验收标准与 docs/Optisensus.md MP-002 资产版本，改为版本绑定，换源失效并待释放旧片和旧帧，仅验状态与释放计划。",
+    "samples": [
+      {
+        "name": "原片重绑",
+        "input": {
+          "op": "tail",
+          "previous": {
+            "source": {
+              "platformVersionId": "clip1",
+              "holderId": "h1",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 50000,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "width": 720,
+              "height": 1280,
+              "boundAt": "2026-01-01T00:00:00Z"
+            },
+            "cache": {
+              "platformVersionId": "tail1",
+              "holderId": "h2",
+              "sourceVersionId": "clip1",
+              "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "imageSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "byteSize": 5000,
+              "contentType": "image/png",
+              "width": 720,
+              "height": 1280,
+              "extractedAt": "2026-01-01T00:00:00Z",
+              "executionId": "run1",
+              "actualPts": 149,
+              "actualTimeBaseNumerator": 1,
+              "actualTimeBaseDenominator": 25,
+              "policyVersion": 1
+            },
+            "invalidatedAt": null,
+            "invalidationReason": null,
+            "history": []
+          },
+          "source": {
+            "platformVersionId": "clip1",
+            "holderId": "h1",
+            "fileName": "a.mp4",
+            "contentType": "video/mp4",
+            "byteSize": 50000,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "width": 720,
+            "height": 1280,
+            "boundAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": ["tail1", []]
+      },
+      {
+        "name": "更换首段",
+        "input": {
+          "op": "tail",
+          "previous": {
+            "source": {
+              "platformVersionId": "clip1",
+              "holderId": "h1",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 50000,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "width": 720,
+              "height": 1280,
+              "boundAt": "2026-01-01T00:00:00Z"
+            },
+            "cache": {
+              "platformVersionId": "tail1",
+              "holderId": "h2",
+              "sourceVersionId": "clip1",
+              "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "imageSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "byteSize": 5000,
+              "contentType": "image/png",
+              "width": 720,
+              "height": 1280,
+              "extractedAt": "2026-01-01T00:00:00Z",
+              "executionId": "run1",
+              "actualPts": 149,
+              "actualTimeBaseNumerator": 1,
+              "actualTimeBaseDenominator": 25,
+              "policyVersion": 1
+            },
+            "invalidatedAt": null,
+            "invalidationReason": null,
+            "history": []
+          },
+          "source": {
+            "platformVersionId": "clip2",
+            "holderId": "h3",
+            "fileName": "a.mp4",
+            "contentType": "video/mp4",
+            "byteSize": 50000,
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "width": 720,
+            "height": 1280,
+            "boundAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": [null, ["clip1", "tail1"]]
+      },
+      {
+        "name": "低分辨率首段",
+        "input": {
+          "op": "tail",
+          "previous": {
+            "source": {
+              "platformVersionId": "clip1",
+              "holderId": "h1",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 50000,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "width": 720,
+              "height": 1280,
+              "boundAt": "2026-01-01T00:00:00Z"
+            },
+            "cache": {
+              "platformVersionId": "tail1",
+              "holderId": "h2",
+              "sourceVersionId": "clip1",
+              "sourceSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "imageSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "byteSize": 5000,
+              "contentType": "image/png",
+              "width": 720,
+              "height": 1280,
+              "extractedAt": "2026-01-01T00:00:00Z",
+              "executionId": "run1",
+              "actualPts": 149,
+              "actualTimeBaseNumerator": 1,
+              "actualTimeBaseDenominator": 25,
+              "policyVersion": 1
+            },
+            "invalidatedAt": null,
+            "invalidationReason": null,
+            "history": []
+          },
+          "source": {
+            "platformVersionId": "clip1",
+            "holderId": "h1",
+            "fileName": "a.mp4",
+            "contentType": "video/mp4",
+            "byteSize": 50000,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "width": 480,
+            "height": 854,
+            "boundAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        "expected": "JM_TAIL_FRAME_SOURCE_TOO_SMALL"
+      }
+    ]
+  }
+]
