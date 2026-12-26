@@ -14,7 +14,7 @@ function tmpDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix))
 }
 
-function withTempFile<T>(bytes: Buffer, operation: (path: string) => T): T {
+export function withTempFile<T>(bytes: Buffer, operation: (path: string) => T): T {
   const dir = tmpDir('optisensus-jm014-media-')
   try {
     const path = join(dir, 'clip.mp4')
@@ -102,6 +102,9 @@ export function syntheticClip(options: {
 }
 
 export type ClipProbe = {
+  videoDurationSeconds: number | null
+  videoStartSeconds: number | null
+  audioStartSeconds: number | null
   durationSeconds: number
   byteSize: number
   videoCodec: string | null
@@ -188,6 +191,9 @@ function parseClipProbe(raw: string): ClipProbe {
   const video = streams.find((stream) => stream.codec_type === 'video')
   const audio = streams.find((stream) => stream.codec_type === 'audio')
   return {
+    videoDurationSeconds: numberOf(video?.duration),
+    videoStartSeconds: numberOf(video?.start_time),
+    audioStartSeconds: numberOf(audio?.start_time),
     durationSeconds: numberOf(format.duration) ?? 0,
     byteSize: numberOf(format.size) ?? 0,
     ...videoProbeFields(video),
@@ -195,7 +201,7 @@ function parseClipProbe(raw: string): ClipProbe {
   }
 }
 
-function probeClip(bytes: Buffer): ClipProbe {
+export function probeClip(bytes: Buffer): ClipProbe {
   return withTempFile(bytes, (path) => {
     const raw = execFileSync(
       FFPROBE,

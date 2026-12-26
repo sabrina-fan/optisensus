@@ -117,6 +117,7 @@ export function assertInputValidation(): void {
   const noAudio = validateCompositionInputs([clip({ hasAudio: false, audioCodec: null })])
   assert.equal(noAudio.ok, false)
   assert.ok(!noAudio.ok && noAudio.reason.includes('第1段') && noAudio.reason.includes('音轨'))
+  assert.equal(validateCompositionInputs([clip({ audioStartSeconds: null })]).ok, false)
   const emptyDuration = validateCompositionInputs([clip({ durationSeconds: 0 })])
   assert.equal(emptyDuration.ok, false)
   assert.ok(!emptyDuration.ok && emptyDuration.reason.includes('时长'))
@@ -126,6 +127,12 @@ export function assertOutputValidation(): void {
   assert.deepEqual(validateCompositionOutput(output(), [clip(), clip()]), { ok: true })
   const mismatches: Array<[Partial<CompositionClipProbe>, string]> = [
     [{ durationSeconds: 10 }, '时长'],
+    [{ containerDurationSeconds: 10 }, '容器'],
+    [{ audioDurationSeconds: 10 }, '音轨'],
+    [{ audioDurationSeconds: 6 }, '音轨'],
+    [{ audioDurationSeconds: null }, '音轨'],
+    [{ audioStartSeconds: 1 }, '音轨'],
+    [{ videoStartSeconds: 1 }, '视频'],
     [{ frameCount: 96 }, '帧数'],
     [{ width: 1280 }, '分辨率'],
     [{ height: 720 }, '分辨率'],

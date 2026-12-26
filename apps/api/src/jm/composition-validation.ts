@@ -1,6 +1,10 @@
 import { JM_COMPOSITION_FORMAT } from './composition-policy.ts'
 
 export type CompositionClipProbe = {
+  videoStartSeconds: number
+  audioStartSeconds: number | null
+  containerDurationSeconds: number
+  audioDurationSeconds: number | null
   durationSeconds: number
   width: number
   height: number
@@ -36,6 +40,7 @@ function inputProblem(index: number, clip: CompositionClipProbe): string | null 
   if (!clip.hasVideo || clip.videoCodec === null) return `${label}缺少可用的视频流`
   if (clip.durationSeconds <= 0) return `${label}时长无效`
   if (!clip.hasAudio || clip.audioCodec === null) return `${label}缺少音轨`
+  if (clip.audioStartSeconds === null) return `${label}音轨起点无效`
   return null
 }
 
@@ -56,6 +61,20 @@ function streamProblem(output: CompositionClipProbe): string | null {
 function timingProblem(output: CompositionClipProbe, timing: CompositionTiming): string | null {
   if (Math.abs(output.durationSeconds - timing.durationSeconds) > DURATION_TOLERANCE) {
     return `成片总时长 ${output.durationSeconds}s 与分段之和 ${timing.durationSeconds}s 不一致`
+  }
+  const frameSeconds = 1 / JM_COMPOSITION_FORMAT.fps
+  if (Math.abs(output.videoStartSeconds) > frameSeconds) return '成片视频起点异常'
+  if (output.audioStartSeconds === null || Math.abs(output.audioStartSeconds) > frameSeconds) {
+    return '成片音轨起点异常'
+  }
+  if (Math.abs(output.containerDurationSeconds - timing.durationSeconds) > DURATION_TOLERANCE) {
+    return '成片容器时长与分段之和不一致'
+  }
+  if (
+    output.audioDurationSeconds === null ||
+    Math.abs(output.audioDurationSeconds - timing.durationSeconds) > DURATION_TOLERANCE
+  ) {
+    return '成片音轨时长与分段之和不一致'
   }
   if (Math.abs(output.frameCount - timing.expectedFrameCount) > FRAME_TOLERANCE) {
     return `成片帧数 ${output.frameCount} 与分段之和 ${timing.expectedFrameCount} 不一致`
