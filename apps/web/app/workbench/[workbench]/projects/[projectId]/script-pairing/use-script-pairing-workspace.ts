@@ -37,7 +37,7 @@ export type ScriptPairingWorkspaceState = {
   refreshBoard: () => Promise<void>
   selectChoice: (videoId: string, value: string) => void
   saveManuscript: (videoId: string, text: string) => Promise<void>
-  transcribe: (videoId: string) => Promise<void>
+  transcribe: (videoId: string, pairedScriptId?: string) => Promise<void>
   refreshDraft: (videoId: string) => Promise<void>
   saveCorrections: (videoId: string, sentences: ScriptDraftCorrectionSentence[]) => Promise<void>
   renameScript: (scriptId: string, fileName: string) => Promise<void>
@@ -214,14 +214,14 @@ function useScriptPairingActions({
   const saveManuscript = (videoId: string, text: string): Promise<void> =>
     run(() => saveScriptPairingManuscript(base, videoId, text), '已保存手稿。')
 
-  const transcribe = (videoId: string): Promise<void> => {
+  const transcribe = (videoId: string, pairedScriptId?: string): Promise<void> => {
     const built = model.buildModel()
     if (!built.ok) {
       reportError(built.message)
       return Promise.resolve()
     }
     return run(
-      () => transcribeScriptPairingVideo(base, videoId, built.model),
+      () => transcribeScriptPairingVideo(base, videoId, built.model, pairedScriptId),
       '已提交转写任务，请刷新底稿查看结果。',
       true,
     )

@@ -112,12 +112,21 @@ function DraftBody({
   )
 }
 
-function PairingDraftIntro() {
+function PairingDraftIntro({ paired }: { paired: boolean }) {
+  if (paired)
+    return (
+      <div>
+        <h3>原声时间与校订</h3>
+        <p className={styles.hint} data-testid="pairing-paired-note">
+          保留配稿和手稿。点击提取会将原片交给所选语音服务，可能产生费用。时间来自原声，请对照文案校订。
+        </p>
+      </div>
+    )
   return (
     <div>
       <h3>缺稿转写底稿</h3>
       <p className={styles.hint}>
-        当前原片缺稿或选择不使用文案：可先保存手稿，再复用 SH-004 与 MP-006 生成带时间的底稿，校订后重开底稿。
+        可先保存手稿。点击转写会将原片交给所选语音服务，可能产生费用。手稿保留供校订，时间来自原声。
       </p>
     </div>
   )
@@ -145,6 +154,10 @@ function ManuscriptEditor({
       />
     </label>
   )
+}
+
+function hasTranscription(draft: ScriptDraftView | null) {
+  return draft?.status === 'generating' || Boolean(draft?.original)
 }
 
 function DraftActions({
@@ -178,10 +191,10 @@ function DraftActions({
         onClick={() => onSaveManuscript(video.videoId, manuscript)}
       />
       <ActionButton
-        label="缺稿转写生成底稿"
+        label={video.pairing.scriptId ? '提取原声时间' : '缺稿转写生成底稿'}
         testId="pairing-transcribe"
         busy={busy}
-        disabled={blocked || !modelReady}
+        disabled={blocked || !modelReady || hasTranscription(video.draft)}
         onClick={() => onTranscribe(video.videoId)}
       />
       {video.draft?.transcriptionId ? (
@@ -208,7 +221,7 @@ function TranscribeBlockedHint({
   if (modelReady || model.loading || model.error) return null
   return (
     <p className={styles.hint} data-testid="pairing-transcribe-blocked">
-      需要可用的 speech.transcribe 模型配置后才能提交缺稿转写。
+      当前没有可用的语音配置，仍可选择文案和保存手稿。
     </p>
   )
 }
@@ -260,8 +273,12 @@ export function PairingDraftPanel({
   const blocked = !canWrite || busy
   const modelReady = model.selectedProfile?.available === true
   return (
-    <section className={styles.draftPanel} data-testid="pairing-draft-panel" data-video-id={video.videoId}>
-      <PairingDraftIntro />
+    <section
+      className={styles.draftPanel}
+      data-testid={video.pairing.scriptId ? 'pairing-timing-panel' : 'pairing-draft-panel'}
+      data-video-id={video.videoId}
+    >
+      <PairingDraftIntro paired={Boolean(video.pairing.scriptId)} />
       <ManuscriptEditor manuscript={manuscript} blocked={blocked} onChange={setManuscript} />
       <DraftActions
         video={video}

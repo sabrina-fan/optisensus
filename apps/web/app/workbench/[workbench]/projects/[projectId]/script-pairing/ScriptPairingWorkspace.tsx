@@ -100,7 +100,7 @@ export function ScriptPairingWorkspace({
             busy={state.busy}
             onChoice={state.selectChoice}
             onSaveManuscript={(videoId, text) => void state.saveManuscript(videoId, text)}
-            onTranscribe={(videoId) => void state.transcribe(videoId)}
+            onTranscribe={(videoId, scriptId) => void state.transcribe(videoId, scriptId)}
             onRefreshDraft={(videoId) => void state.refreshDraft(videoId)}
             onSaveCorrections={(videoId, sentences) => void state.saveCorrections(videoId, sentences)}
           />

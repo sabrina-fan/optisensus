@@ -31,7 +31,7 @@ type CardProps = {
   busy: boolean
   onChoice: (videoId: string, value: string) => void
   onSaveManuscript: (videoId: string, text: string) => void
-  onTranscribe: (videoId: string) => void
+  onTranscribe: (videoId: string, pairedScriptId?: string) => void
   onRefreshDraft: (videoId: string) => void
   onSaveCorrections: (videoId: string, sentences: ScriptDraftCorrectionSentence[]) => void
 }
@@ -165,7 +165,7 @@ function NonDraftNote({ video }: { video: ScriptPairingVideoView }) {
   }
   return (
     <p className={styles.hint} data-testid="pairing-paired-note">
-      已有同名或已选文案，无需缺稿转写；可随时调整文案选择。
+      所选文案已不可用，请重新选择。
     </p>
   )
 }
@@ -205,14 +205,14 @@ function VideoCard({
           当前手稿：{video.manuscript || '（空）'}
         </p>
       ) : null}
-      {missing ? (
+      {missing || video.pairing.scriptId ? (
         <PairingDraftPanel
           video={video}
           model={model}
           canWrite={canWrite}
           busy={busy}
           onSaveManuscript={onSaveManuscript}
-          onTranscribe={onTranscribe}
+          onTranscribe={(id) => onTranscribe(id, video.pairing.scriptId ?? undefined)}
           onRefreshDraft={onRefreshDraft}
           onSaveCorrections={onSaveCorrections}
         />
@@ -242,7 +242,7 @@ export function PairingVideoList({
   busy: boolean
   onChoice: (videoId: string, value: string) => void
   onSaveManuscript: (videoId: string, text: string) => void
-  onTranscribe: (videoId: string) => void
+  onTranscribe: (videoId: string, pairedScriptId?: string) => void
   onRefreshDraft: (videoId: string) => void
   onSaveCorrections: (videoId: string, sentences: ScriptDraftCorrectionSentence[]) => void
 }) {
@@ -253,7 +253,7 @@ export function PairingVideoList({
           <p className={styles.eyebrow}>原片配稿</p>
           <h2>原片与配稿（{videos.length}）</h2>
           <p className={styles.note}>
-            每张原片独立匹配同名 TXT/MD；缺稿原片可保存手稿并提交转写，底稿保留句级与词级时间证据。
+            每段原片独立匹配同名 TXT 或 MD。可选用原声提取句子和词的时间，逐句对照文案校订。
           </p>
         </div>
       </div>

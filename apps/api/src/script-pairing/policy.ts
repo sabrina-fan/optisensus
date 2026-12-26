@@ -19,7 +19,7 @@ type AddScriptBody = { fileName: string; content: string }
 type RenameScriptBody = { fileName: string }
 type ChoiceBody = { choice: ScriptPairingChoice; scriptId?: string }
 type ManuscriptBody = { text: string }
-type TranscribeBody = { model: SpeechModelSelection }
+type TranscribeBody = { model: SpeechModelSelection; pairedScriptId?: string }
 type CorrectionSentence = { index: number; text: string }
 type CorrectionsBody = { sentences: CorrectionSentence[] }
 
@@ -117,10 +117,13 @@ function speechModelSelection(value: unknown): SpeechModelSelection | undefined 
 }
 
 export function parseTranscribeBody(body: unknown): ParseResult<TranscribeBody> {
-  if (!isRecord(body) || !hasExactKeys(body, ['model'])) return invalid()
+  if (!isRecord(body) || !hasExactKeys(body, ['model'], ['pairedScriptId'])) return invalid()
   const model = speechModelSelection(body.model)
   if (model === undefined) return invalid()
-  return { ok: true, value: { model } }
+  if (!Object.hasOwn(body, 'pairedScriptId')) return { ok: true, value: { model } }
+  const pairedScriptId = nonEmptyId(body.pairedScriptId)
+  if (!pairedScriptId) return invalid()
+  return { ok: true, value: { model, pairedScriptId } }
 }
 
 function sentenceIndex(value: unknown, sentenceCount: number, seen: Set<number>): number | undefined {

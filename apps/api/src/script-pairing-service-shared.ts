@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { AccessResult } from './access-policy.js'
 import { AccessError } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
@@ -171,4 +172,10 @@ export async function boardResult(
     store.listDrafts(pairingScope),
   ])
   return { status, body: { status: 'ok', board: boardView({ videos, documents, drafts }) } }
+}
+
+export function reusableDraft(draft: ScriptDraftRecord, model: SpeechModelSelection): boolean {
+  if (!draft.original && draft.status !== 'generating') return false
+  if (!isDeepStrictEqual(draft.model, model)) throw failureOf('SCRIPT_PAIRING_DRAFT_CONFLICT')
+  return true
 }

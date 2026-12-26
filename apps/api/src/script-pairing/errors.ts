@@ -11,6 +11,7 @@ export type ScriptPairingErrorCode =
   | 'SCRIPT_PAIRING_SCRIPT_UNSUPPORTED'
   | 'SCRIPT_PAIRING_SCRIPT_IN_USE'
   | 'SCRIPT_PAIRING_CHOICE_SCRIPT_UNAVAILABLE'
+  | 'SCRIPT_PAIRING_DRAFT_CONFLICT'
   | 'SCRIPT_PAIRING_HAS_SCRIPT'
   | 'SCRIPT_PAIRING_CHOICE_AMBIGUOUS'
   | 'SCRIPT_PAIRING_DRAFT_NOT_FOUND'
@@ -50,6 +51,7 @@ export const SCRIPT_PAIRING_FAILURES: Readonly<
     message: '该文案已被原片选择，请先改选或不使用文案。',
   },
   SCRIPT_PAIRING_CHOICE_SCRIPT_UNAVAILABLE: { status: 404, message: '所选文案不存在或无权访问' },
+  SCRIPT_PAIRING_DRAFT_CONFLICT: { status: 409, message: '原片已有其他配置的转写，请刷新查看已有底稿。' },
   SCRIPT_PAIRING_HAS_SCRIPT: { status: 409, message: '当前原片已配对文案，无需生成转写底稿。' },
   SCRIPT_PAIRING_CHOICE_AMBIGUOUS: {
     status: 409,

@@ -116,10 +116,11 @@ export function transcribeScriptPairingVideo(
   base: string,
   videoId: string,
   model: ScriptSpeechModel,
+  pairedScriptId?: string,
 ): Promise<ScriptPairingBoard> {
   return requestBoard(
     `${base}/videos/${encodeURIComponent(videoId)}/transcriptions`,
-    requestBody({ model }),
+    requestBody({ model, pairedScriptId }),
     '提交转写失败',
   )
 }

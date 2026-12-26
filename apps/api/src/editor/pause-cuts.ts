@@ -126,16 +126,25 @@ function candidateReasons(
 
 type FrameRange = { fromFrame: number; toFrame: number; cutStartMs: number; cutEndMs: number }
 
+// 原口播流程在秒值上留白后乘帧率。只有恰好半帧才取最近偶数。
+function nearestFrame(seconds: number, fps: number): number {
+  const frame = seconds * fps
+  const lower = Math.floor(frame)
+  return frame - lower === 0.5 && lower % 2 === 0 ? lower : Math.round(frame)
+}
+
 function frameRangeOf(
   interval: EditorPauseTrimInterval,
   source: CutSource,
   sourceDurationMs: number,
 ): FrameRange | undefined {
-  const rawStartMs = roundMs(interval.beginMs + EDITOR_PAUSE_PADDING_MS)
-  const rawEndMs = roundMs(Math.min(sourceDurationMs, interval.endMs) - EDITOR_PAUSE_PADDING_MS)
-  if (rawEndMs - rawStartMs <= EDITOR_PAUSE_MIN_CLIP_MS) return undefined
-  const fromFrame = Math.round((rawStartMs * source.fps) / 1000)
-  const toFrame = Math.round((rawEndMs * source.fps) / 1000)
+  const padding = EDITOR_PAUSE_PADDING_MS / 1000
+  const start = interval.beginMs / 1000 + padding
+  const end = Math.min(sourceDurationMs, interval.endMs) / 1000 - padding
+  if (interval.endMs - interval.beginMs <= 2 * EDITOR_PAUSE_PADDING_MS + EDITOR_PAUSE_MIN_CLIP_MS)
+    return undefined
+  const fromFrame = nearestFrame(start, source.fps)
+  const toFrame = nearestFrame(end, source.fps)
   if (fromFrame < 0 || toFrame > source.frameCount || toFrame <= fromFrame) return undefined
   return {
     fromFrame,
