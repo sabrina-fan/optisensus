@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { referenceHolderId } from './asset-records.js'
 import type { BatchEnrollView } from './books/creation-batch-types.js'
 import type { StudioDraft, StudioExport } from './books/studio.js'
+import { studioEditorSubtitles } from './book-creation-enroll-subtitles.js'
 import { buildInitialSnapshot, revisionSummary } from './editor/timeline.js'
 import type { BookHandoffMetadata, HandoffRecord, HandoffScope } from './editor-delivery/types.js'
 import type { EditorAssetRef, EditorRevisionRecord, EditorScope, SubtitleInput } from './editor/types.js'
@@ -30,18 +31,14 @@ function scopeOf(scope: ServiceScope): HandoffScope {
 }
 
 function artistSubtitles(draft: StudioDraft, exported: StudioExport): SubtitleInput[] {
-  const fps = exported.fps
-  const captions = (draft.locked?.captions ?? []).slice(0, 200)
-  const subtitles: SubtitleInput[] = []
-  let cursor = 0
-  for (const caption of captions) {
-    const from = Math.max(cursor, Math.min(exported.frames - 1, Math.round(caption.from * fps)))
-    const to = Math.max(from + 1, Math.min(exported.frames, Math.round(caption.to * fps)))
-    if (to <= from || from >= exported.frames) continue
-    subtitles.push({ fromFrame: from, toFrame: to, text: caption.text.slice(0, 500) })
-    cursor = to
-  }
-  return subtitles
+  const locked = draft.locked
+  if (locked === null) return []
+  return studioEditorSubtitles({
+    captions: locked.captions,
+    sourceFps: locked.fps,
+    targetFps: exported.fps,
+    frameCount: exported.frames,
+  })
 }
 
 type HandoffContext = EnrollInput & { source: EditorAssetRef }
