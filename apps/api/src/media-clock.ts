@@ -78,7 +78,7 @@ export function subtractRational(left: Rational, right: Rational): Rational {
   return reduce(left.n * right.d - right.n * left.d, left.d * right.d)
 }
 
-export function addRational(left: Rational, right: Rational): Rational {
+function addRational(left: Rational, right: Rational): Rational {
   return reduce(left.n * right.d + right.n * left.d, left.d * right.d)
 }
 

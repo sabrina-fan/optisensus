@@ -1,7 +1,6 @@
 import { IntegrationError } from '../integration/safety.mts'
 import type { RecoveryEnvironment } from './context.mts'
 import {
-  acquireHold,
   completeWriteGrant,
   createCompletedWriteVersion,
   createWriteGrant,
@@ -159,15 +158,4 @@ export async function providerVersion(
   }
 }
 
-export {
-  acquireHold,
-  completeWriteGrant,
-  createCompletedWriteVersion,
-  createWriteGrant,
-  errorCodeOf,
-  platformRequest,
-  putWriteGrant,
-  releaseHold,
-  runStorageCleanup,
-  sha256Hex,
-}
+export { createCompletedWriteVersion, errorCodeOf, platformRequest, releaseHold, runStorageCleanup }

@@ -12,7 +12,7 @@ import {
 import type { JmScope } from './jm-store-types.js'
 import type { JmHoldOutboxRecord } from './jm/types.js'
 
-export function toJmHoldOutboxRecord(row: Row): JmHoldOutboxRecord {
+function toJmHoldOutboxRecord(row: Row): JmHoldOutboxRecord {
   if (text(row, 'operation') !== 'release') throw new Error('JM 持有出箱操作损坏')
   const status = row.status
   if (status !== 'pending' && status !== 'done' && status !== 'dead') {

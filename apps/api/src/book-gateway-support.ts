@@ -21,11 +21,6 @@ export function sourceUnavailable(): never {
   throw new BookError('BOOK_SOURCE_UNAVAILABLE', '无法读取书籍源 PDF，请稍后重试。')
 }
 
-export function appendQuery(url: string, name: string, value: string): string {
-  const separator = url.includes('?') ? '&' : '?'
-  return `${url}${separator}${name}=${encodeURIComponent(value)}`
-}
-
 export function splitParts(bytes: Buffer, partSize: number): Buffer[] {
   const parts: Buffer[] = []
   for (let offset = 0; offset < bytes.length; offset += partSize) {

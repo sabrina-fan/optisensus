@@ -15,7 +15,7 @@ import { uploadCyAsset, type UploadedAsset } from './editor-web-infra.mts'
 
 export const qaCyEvidenceDir = resolve(root, '.scratch/delivery/evidence/qa-cy')
 
-export type QaCyPlatformControl = {
+type QaCyPlatformControl = {
   url: string
   failNext: (kind: 'writeComplete') => void
 }

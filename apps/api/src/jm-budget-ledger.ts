@@ -271,24 +271,6 @@ export async function listJmReservationsByTaskKeys(
   return rows.map(toReservation)
 }
 
-export async function listJmReservationsByJmTaskIds(
-  client: BusinessModels,
-  scope: JmLedgerScope,
-  jmTaskIds: readonly string[],
-): Promise<BudgetReservationRecord[]> {
-  if (jmTaskIds.length === 0) return []
-  const rows = await client.budgetReservation.findMany({
-    where: {
-      workspaceId: scope.workspaceId,
-      ownerNamespace: scope.ownerNamespace,
-      workbench: scope.workbench,
-      jmTaskId: { in: [...jmTaskIds] },
-    },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  })
-  return rows.map(toReservation)
-}
-
 export async function listJmLedgerEntriesByTaskKeys(
   client: BusinessModels,
   scope: JmLedgerScope,

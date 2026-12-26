@@ -4,7 +4,7 @@ import { taskCommittedAmount } from './jm/budget-estimate.ts'
 import { toLedgerEntry, toReservation } from './budget-records.ts'
 import type { JmBudgetRequestMetadata, JmBudgetRequestRecord, JmTaskRecord } from './jm/types.ts'
 
-export function metadataOf(record: JmBudgetRequestRecord | JmBudgetRequestMetadata): JmBudgetRequestMetadata {
+function metadataOf(record: JmBudgetRequestRecord | JmBudgetRequestMetadata): JmBudgetRequestMetadata {
   return {
     idempotencyKey: record.idempotencyKey,
     requestDigest: record.requestDigest,
@@ -272,7 +272,7 @@ function reservationMetadataOf(
   return output
 }
 
-export function deriveTaskBudget(
+function deriveTaskBudget(
   task: JmTaskRecord,
   reservations: readonly BudgetReservationRecord[],
   entries: readonly LedgerEntryRecord[],

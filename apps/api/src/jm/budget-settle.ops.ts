@@ -68,7 +68,7 @@ export async function withBudgetTaskLock<T>(
   })
 }
 
-export async function patchProviderRequestId(
+async function patchProviderRequestId(
   tx: JmBudgetLedgerTx,
   req: JmBudgetRequestRecord,
   providerRequestId: string | null | undefined,

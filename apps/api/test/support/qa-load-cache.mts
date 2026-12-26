@@ -178,7 +178,3 @@ export async function inspectPreviewCache(root: string): Promise<PreviewCacheIns
   }
   return { files: files.length, valid, invalid, states, bytes, sourceHashes }
 }
-
-export async function countFilesUnder(root: string): Promise<number> {
-  return (await walkFiles(root)).length
-}

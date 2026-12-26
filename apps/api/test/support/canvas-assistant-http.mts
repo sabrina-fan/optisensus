@@ -171,7 +171,7 @@ export async function createGroupAssistantCanvas(
   return createAssistantCanvasWithDocument(harness, sc, groupCanvasDoc(), '合成画布助手分组验收画布')
 }
 
-export async function createAssistantCanvasWithDocument(
+async function createAssistantCanvasWithDocument(
   harness: ModelHarness,
   sc: ModelScenario,
   document: CanvasDocument,

@@ -32,10 +32,6 @@ export type PlatformAuth = {
   readonly runtimeSecrets: RuntimeSecrets
 }
 
-export const STORAGE_ADMIN_SCOPE = 'storage.admin'
-export const MEDIA_WORKER_SCOPE = 'media.worker'
-export const MEDIA_EXECUTE_SCOPE = 'media.execute'
-
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
@@ -43,13 +39,6 @@ export function sha256Hex(bytes: Uint8Array): string {
 export function asRecord(value: unknown, label: string): JsonRecord {
   if (!isRecord(value)) {
     throw new IntegrationError('PLATFORM_RESPONSE_INVALID', `${label}不是对象`)
-  }
-  return value
-}
-
-export function asArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) {
-    throw new IntegrationError('PLATFORM_RESPONSE_INVALID', `${label}不是数组`)
   }
   return value
 }

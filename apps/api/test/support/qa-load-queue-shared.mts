@@ -19,7 +19,7 @@ import type {
 import type { PreviewRequest } from './preview-http-flow.mts'
 
 export const GIB = 1024 ** 3
-export const PREVIEW_CACHE_TTL_ENV = '0'
+const PREVIEW_CACHE_TTL_ENV = '0'
 export const SLOW_VIDEO_DURATIONS = [240, 60, 16, 240, 60, 240, 240] as const
 
 export const EXTRA_ENV: Record<string, string> = {
@@ -83,7 +83,7 @@ export function previewRequestFor(
   }
 }
 
-export async function previewCacheEntries(root: string): Promise<PreviewCacheEntryView[]> {
+async function previewCacheEntries(root: string): Promise<PreviewCacheEntryView[]> {
   const files = await walkFiles(root)
   const out: PreviewCacheEntryView[] = []
   for (const file of files) {
@@ -156,7 +156,7 @@ export async function activeReservationOf(env: QaLoadEnvironment) {
   return env.runtimeDb.activeQueueReservation()
 }
 
-export async function workerCleanOf(env: QaLoadEnvironment) {
+async function workerCleanOf(env: QaLoadEnvironment) {
   const cas = await inspectWorkerCas(env.dirs.workerWork)
   const processes = await workspaceProcesses(env.workspace)
   const reservation = await activeReservationOf(env)
@@ -203,7 +203,7 @@ export async function waitQueueState(
   )
 }
 
-export function platformHeaders(env: QaLoadEnvironment, reap = false): Record<string, string> {
+function platformHeaders(env: QaLoadEnvironment, reap = false): Record<string, string> {
   const owner = env.groups.ic
   const worker = reap ? reaperFor(env.context) : undefined
   const sign = (): string =>
@@ -225,7 +225,7 @@ export function platformHeaders(env: QaLoadEnvironment, reap = false): Record<st
   }
 }
 
-export async function platformPost(
+async function platformPost(
   env: QaLoadEnvironment,
   path: string,
   bodyText: string,

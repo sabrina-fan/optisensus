@@ -140,15 +140,6 @@ export async function loadBudgetDetail(
   return budgetDetailView(estimate, task.budgetRequests, ledgerEntries)
 }
 
-export function replaceRequest(
-  requests: readonly JmBudgetRequestRecord[],
-  next: JmBudgetRequestRecord,
-): JmBudgetRequestRecord[] {
-  const index = requests.findIndex((item) => item.idempotencyKey === next.idempotencyKey)
-  if (index < 0) return [...requests, next]
-  return requests.map((item, position) => (position === index ? next : item))
-}
-
 export function requireRequest(task: JmTaskRecord, requestId: string): JmBudgetRequestRecord {
   const found = task.budgetRequests.find((entry) => entry.idempotencyKey === requestId)
   if (!found) throw new JmError('JM_BUDGET_REQUEST_NOT_FOUND', '未找到对应的预算预留记录')

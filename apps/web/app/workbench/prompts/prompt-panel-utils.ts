@@ -8,7 +8,7 @@ export function promptErrorMessage(error: unknown, fallback: string): string {
   return error instanceof PromptLibraryError ? error.message : fallback
 }
 
-export const promptPageSize = 20
+const promptPageSize = 20
 
 export type PromptListFilters = {
   keyword: string

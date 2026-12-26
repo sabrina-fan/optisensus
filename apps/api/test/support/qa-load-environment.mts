@@ -14,7 +14,7 @@ import {
 } from './qa-load-environment-support.mts'
 import type { QaLoadEnvironment, QaLoadEnvironmentOptions } from './qa-load-environment-types.mts'
 
-export type { QaLoadDirs, QaLoadEnvironment, QaLoadEnvironmentOptions } from './qa-load-environment-types.mts'
+export type { QaLoadEnvironment, QaLoadEnvironmentOptions } from './qa-load-environment-types.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 

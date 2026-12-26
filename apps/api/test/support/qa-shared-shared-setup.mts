@@ -42,9 +42,9 @@ import {
 
 export type Workbench = 'ic' | 'cy' | 'jm'
 
-export const WORKBENCHES: readonly Workbench[] = ['ic', 'cy', 'jm']
+const WORKBENCHES: readonly Workbench[] = ['ic', 'cy', 'jm']
 export const SAME_NAME = '同名工程'
-export const SAME_ASSET_NAME = '同名素材'
+const SAME_ASSET_NAME = '同名素材'
 
 export type SharedWorkspace = {
   readonly ctx: PermissionContext
@@ -85,11 +85,7 @@ export type WorkbenchSnapshot = {
   }[]
 }
 
-export function groupOf(ws: SharedWorkspace, workbench: Workbench): SyntheticGroup {
-  return ws.groups[workbench]
-}
-
-export function projectPath(ws: SharedWorkspace, workbench: Workbench): string {
+function projectPath(ws: SharedWorkspace, workbench: Workbench): string {
   return `${projectsPath(ws.workspaceId, workbench)}/${ws.projects[workbench].id}`
 }
 

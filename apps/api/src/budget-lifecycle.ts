@@ -30,12 +30,7 @@ export interface ReserveInput {
   readonly now: Date
 }
 
-export {
-  assertReservationsInScope,
-  listReservationsInScope,
-  requireScopedReservations,
-  type ReservationScope,
-} from './budget-scope.js'
+export { listReservationsInScope, requireScopedReservations, type ReservationScope } from './budget-scope.js'
 
 function reservationBase(scope: TaskScope, userId: string, rule: PricingRuleRecord, taskId: string) {
   return {

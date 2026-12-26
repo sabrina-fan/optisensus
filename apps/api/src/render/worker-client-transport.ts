@@ -19,7 +19,7 @@ export function nextRequestId(): string {
   return randomBytes(8).toString('hex')
 }
 
-export function envRecord(env: NodeJS.ProcessEnv): Record<string, string> {
+function envRecord(env: NodeJS.ProcessEnv): Record<string, string> {
   assertSandboxEnv(env)
   const record: Record<string, string> = {}
   for (const [key, value] of Object.entries(env)) {

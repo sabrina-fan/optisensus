@@ -8,10 +8,16 @@
         "tools/migration/targets/*.mts",
         "tools/migration/boundary.cjs",
         "tools/dev/*.mts",
+        "tools/dev/recovery/drill.mts",
         "tools/formal/frame-view.mjs",
         "type-tests/*.ts"
       ],
-      "project": ["**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}", "!references/**", "!**/node_modules/**", "!.cache/**"],
+      "project": [
+        "**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}",
+        "!references/**",
+        "!**/node_modules/**",
+        "!.cache/**"
+      ],
       "ignoreBinaries": ["ffmpeg", "ffprobe", "openssl", "uv", "zipinfo"],
       "ignoreDependencies": ["dependency-cruiser", "oxfmt", "oxlint", "oxlint-tsgolint"]
     },

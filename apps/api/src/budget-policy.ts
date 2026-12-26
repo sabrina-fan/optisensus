@@ -1,6 +1,6 @@
 export type BudgetUnconfiguredMode = 'deny' | 'allow'
 
-export const BUDGET_UNCONFIGURED_MODE_ENV = 'OPTISENSUS_BUDGET_UNCONFIGURED_MODE'
+const BUDGET_UNCONFIGURED_MODE_ENV = 'OPTISENSUS_BUDGET_UNCONFIGURED_MODE'
 
 export function resolveBudgetUnconfiguredMode(
   env: Readonly<Record<string, string | undefined>> = process.env,

@@ -40,9 +40,9 @@ import {
   type ProxyLogEntry,
 } from './qa-cy-local-stack-types.mts'
 
-export type ResolvedOptions = LocalStackOptions & { keepWorkspaceOnClose: boolean }
+type ResolvedOptions = LocalStackOptions & { keepWorkspaceOnClose: boolean }
 
-export type LocalStackSetup = {
+type LocalStackSetup = {
   runId: string
   workspace: string
   runtimeRoot: string
@@ -60,7 +60,7 @@ type ManagedChild = { name: string; child: ChildProcess }
 type ProviderRuntime = Awaited<ReturnType<typeof createProviderServer>>
 type ProxyRuntime = Awaited<ReturnType<typeof createLocalProxy>>
 
-export type StackRuntime = {
+type StackRuntime = {
   provider: ProviderRuntime
   proxy: ProxyRuntime
   proxyLogs: ProxyLogEntry[]
@@ -69,7 +69,7 @@ export type StackRuntime = {
   children: ManagedChild[]
 }
 
-export async function prepareLocalStack(options: LocalStackOptions = {}): Promise<LocalStackSetup> {
+async function prepareLocalStack(options: LocalStackOptions = {}): Promise<LocalStackSetup> {
   const runtimeRoot = options.runtimeRoot ?? process.env.OPTISENSUS_RUNTIME_ROOT ?? runtimeRootDefault
   const runId = options.runId ?? `qacy${randomBytes(4).toString('hex')}`
   assert.match(runId, /^[a-z0-9][a-z0-9-]{2,31}$/u)
@@ -217,7 +217,7 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
   return children
 }
 
-export async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
+async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
   const provider = await createProviderServer()
   const proxyLogs: ProxyLogEntry[] = []
   const failState: FailState = { remaining: 0 }
@@ -241,7 +241,7 @@ function statusAcceptor(accepted: readonly string[]): (response: Response) => Pr
   }
 }
 
-export async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
+async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
   const { state, secrets } = setup
   await waitHealthy(`http://127.0.0.1:${state.ports.platformApi}/health`, statusAcceptor(['ok']), 30000)
   await waitHealthy(
@@ -282,7 +282,7 @@ async function stopChildren(children: readonly ManagedChild[]): Promise<void> {
   signalChildren(children, 'SIGKILL')
 }
 
-export async function teardownStack(setup: LocalStackSetup, runtime: StackRuntime): Promise<void> {
+async function teardownStack(setup: LocalStackSetup, runtime: StackRuntime): Promise<void> {
   await stopChildren(runtime.children)
   await runtime.proxy.close()
   await runtime.provider.close()
@@ -313,7 +313,7 @@ function createStop(setup: LocalStackSetup, runtime: StackRuntime): () => Promis
   }
 }
 
-export function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): LocalStack {
+function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): LocalStack {
   const clients = createPlatformClients({
     platformApiBase: `http://127.0.0.1:${setup.state.ports.platformApi}`,
     manifest: setup.manifest,

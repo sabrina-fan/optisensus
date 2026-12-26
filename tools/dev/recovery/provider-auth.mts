@@ -21,7 +21,7 @@ export function platformBaseUrlOf(env: RecoveryEnvironment): string {
   return `http://127.0.0.1:${env.servicePorts.platformApi}`
 }
 
-export function authOf(env: RecoveryEnvironment): PlatformAuth {
+function authOf(env: RecoveryEnvironment): PlatformAuth {
   return { manifest: env.manifest, runtimeSecrets: env.runtimeSecrets }
 }
 
@@ -41,7 +41,7 @@ function rotatedKeyOverride(env: RecoveryEnvironment): TokenOverride {
   }
 }
 
-export function tokenOverrideOf(
+function tokenOverrideOf(
   env: RecoveryEnvironment,
   key: KeyChoice,
   extras: {
@@ -60,7 +60,7 @@ export function tokenOverrideOf(
   }
 }
 
-export function defaultProviderKey(env: RecoveryEnvironment): KeyChoice {
+function defaultProviderKey(env: RecoveryEnvironment): KeyChoice {
   return env.platformAuthMode === 'rotated-only' ? 'rotated' : 'old'
 }
 

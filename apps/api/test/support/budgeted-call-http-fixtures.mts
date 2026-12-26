@@ -45,7 +45,7 @@ export type ReservationView = {
   usageId: string | null
   releaseReason: string | null
 }
-export type LedgerView = {
+type LedgerView = {
   id: string
   kind: string
   unit: string
@@ -184,7 +184,7 @@ export async function submit(
   })
 }
 
-export function tokenFor(ownerNamespace: string): string {
+function tokenFor(ownerNamespace: string): string {
   return createServiceToken(
     {
       privateKey: createPrivateKey(privatePem),

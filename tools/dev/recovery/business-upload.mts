@@ -7,7 +7,7 @@ import {
   type BusinessScope,
 } from './business-http.mts'
 
-export type UploadTicket = {
+type UploadTicket = {
   readonly uploadId: string
   readonly uploadGrantUrl: string
   readonly partSizeBytes: number
@@ -35,7 +35,7 @@ function validUpload(body: JsonRecord): UploadTicket | undefined {
   }
 }
 
-export async function createAssetUpload(
+async function createAssetUpload(
   scope: BusinessScope,
   input: { fileName: string; contentType: string; byteSize: number },
 ): Promise<UploadTicket> {
@@ -51,7 +51,7 @@ export async function createAssetUpload(
   return ticket
 }
 
-export async function uploadAllParts(
+async function uploadAllParts(
   ticket: UploadTicket,
   bytes: Buffer,
   contentType: string,

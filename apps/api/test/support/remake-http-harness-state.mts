@@ -124,7 +124,7 @@ export async function stopHarnessRunning(): Promise<void> {
   await running.stop()
 }
 
-export type HarnessCleanup = {
+type HarnessCleanup = {
   readonly simulator: Mp003Simulator
   readonly platform: AssetsPlatformStub
   readonly proxy: { close: () => Promise<void> }
@@ -141,7 +141,7 @@ function harnessCleanup(resources?: HarnessCleanup): HarnessCleanup {
   }
 }
 
-export async function closeHarness(resources?: HarnessCleanup): Promise<void> {
+async function closeHarness(resources?: HarnessCleanup): Promise<void> {
   const { simulator, platform, proxy, container } = harnessCleanup(resources)
   const workers = ctx?.workers === undefined ? [] : [...ctx.workers].reverse()
   if (ctx?.workers !== undefined) ctx.workers.length = 0

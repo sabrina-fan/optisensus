@@ -52,7 +52,7 @@ export async function workspaceProcesses(workspace: string): Promise<WorkspacePr
   return out.sort((left, right) => left.pid - right.pid)
 }
 
-export async function waitForNoWorkspaceProcesses(
+async function waitForNoWorkspaceProcesses(
   workspace: string,
   timeoutMs = 8000,
 ): Promise<{ waitedMs: number; remaining: WorkspaceProcess[] }> {

@@ -49,7 +49,7 @@ export function reviewBudgetIntent(input: {
   }
 }
 
-export function platformBudgetIntent(input: {
+function platformBudgetIntent(input: {
   record: JmGenerationRecord
   invocation: ModelInvocationView
   releaseKind: JmBudgetReleaseKind
@@ -333,28 +333,4 @@ export function actionFromIntent(intent: JmBudgetIntent): BudgetAction | null {
     usageId: intent.usageId,
     providerRequestId: intent.providerRequestId,
   })
-}
-
-export function intentForReviewAction(action: Extract<BudgetAction, { kind: 'review' }>): JmBudgetIntent {
-  return reviewBudgetIntent({
-    reason: action.reason,
-    providerRequestId: action.providerRequestId,
-    executionId: action.executionId,
-    usageId: action.usageId,
-  })
-}
-
-export function intentForReleaseAction(action: Extract<BudgetAction, { kind: 'release' }>): JmBudgetIntent {
-  return releaseBudgetIntent(action.releaseKind, action.reason)
-}
-
-export function intentForSettleAction(action: Extract<BudgetAction, { kind: 'settle' }>): JmBudgetIntent {
-  return {
-    kind: 'platform',
-    invocationId: action.executionId,
-    providerRequestId: action.providerRequestId ?? null,
-    usageId: action.usageId,
-    releaseKind: 'released',
-    reason: 'succeeded',
-  }
 }

@@ -37,7 +37,7 @@ export async function waitHealthy(
   throw new Error(`本地栈服务未就绪 ${url}: ${last}`)
 }
 
-export async function walkFiles(baseDir: string): Promise<{ path: string; size: number; sha256: string }[]> {
+async function walkFiles(baseDir: string): Promise<{ path: string; size: number; sha256: string }[]> {
   const out: { path: string; size: number; sha256: string }[] = []
   async function walk(dir: string): Promise<void> {
     let entries: string[] = []

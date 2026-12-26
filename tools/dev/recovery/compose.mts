@@ -164,18 +164,6 @@ function linesOf(output: string): string[] {
     .filter((line) => line.length > 0)
 }
 
-export async function listRecoveryComposeContainers(
-  runId: string,
-  ports: RecoveryComposePorts,
-  passwords: RecoveryComposeSecrets,
-): Promise<string[]> {
-  const output = await requireOk(runId, ['ps', '-q'], commandEnv(ports, passwords), '列出临时数据容器', [
-    passwords.postgresPassword,
-    passwords.redisPassword,
-  ])
-  return linesOf(output)
-}
-
 export async function inspectRecoveryComposeResources(
   runId: string,
   ports: RecoveryComposePorts,

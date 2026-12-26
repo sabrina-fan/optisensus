@@ -11,8 +11,8 @@ export type RotatedKey = {
   readonly publicKeyPem: string
 }
 
-export type PlatformAuthMode = 'old-dual' | 'rotated-only'
-export type ServiceAuthKeyMode = 'old' | 'rotated'
+type PlatformAuthMode = 'old-dual' | 'rotated-only'
+type ServiceAuthKeyMode = 'old' | 'rotated'
 
 export type RecoveryTls = {
   readonly certPath: string

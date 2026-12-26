@@ -300,5 +300,3 @@ export function registerApiBodyParsers(
     addBufferParser(fastify, admission, contentType, limits.binaryBytes)
   }
 }
-
-export const API_JSON_ARCHIVE_OVERHEAD = JSON_ARCHIVE_OVERHEAD

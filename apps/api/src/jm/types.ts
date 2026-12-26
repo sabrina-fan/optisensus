@@ -66,7 +66,7 @@ export type JmPromptHistoryEntry = {
   at: string
 }
 
-export type { JmBudgetRequestMetadata, JmBudgetRequestRecord, JmBudgetRequestStatus } from './budget-types.ts'
+export type { JmBudgetRequestMetadata, JmBudgetRequestRecord } from './budget-types.ts'
 
 export type JmTiming = {
   source: string

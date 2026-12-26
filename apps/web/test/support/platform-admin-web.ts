@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { adminToken } from './identity-fixtures.mts'
 
-export const PLATFORM_ADMIN_EMAIL = 'platform-admin@example.test'
-export const PLATFORM_ADMIN_INITIAL_PASSWORD = 'initial-Platform-Admin-2026!'
-export const PLATFORM_ADMIN_PASSWORD = 'changed-Platform-Admin-2026!'
+const PLATFORM_ADMIN_EMAIL = 'platform-admin@example.test'
+const PLATFORM_ADMIN_INITIAL_PASSWORD = 'initial-Platform-Admin-2026!'
+const PLATFORM_ADMIN_PASSWORD = 'changed-Platform-Admin-2026!'
 const BOOTSTRAP_TOKEN_HEADER = 'x-optisensus-bootstrap-token'
 
 export type PlatformAdminSession = {
@@ -145,27 +145,4 @@ export function ensurePlatformAdminSession(
   })
   sessions.set(apiBase, pending)
   return pending
-}
-
-export async function platformAdminFetch(
-  apiBase: string,
-  path: string,
-  options: {
-    method?: string
-    body?: unknown
-    headers?: Record<string, string>
-    bootstrapToken?: string
-  } = {},
-): Promise<Response> {
-  const session = await ensurePlatformAdminSession(apiBase, options.bootstrapToken)
-  return fetch(`${apiBase}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      Accept: 'application/json',
-      Cookie: session.cookie,
-      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      ...options.headers,
-    },
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  })
 }

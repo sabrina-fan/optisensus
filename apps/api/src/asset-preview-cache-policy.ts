@@ -60,7 +60,7 @@ function sameRecipe(left: PreviewRecipe, right: PreviewRecipe): boolean {
   )
 }
 
-export function currentPreviewRecipe(entry: PreviewCacheEntry, maxBytes: number): PreviewRecipe | null {
+function currentPreviewRecipe(entry: PreviewCacheEntry, maxBytes: number): PreviewRecipe | null {
   const geometry = previewGeometryOf(entry.sourceProbe)
   if (!geometry.ok) return null
   return previewRecipeFor(entry.sourceProbe, geometry, maxBytes)

@@ -49,7 +49,7 @@ export const UNIFIED_USAGE_UNITS = [
   'audio_ms',
 ] as const
 
-export type UnifiedUsageUnit = (typeof UNIFIED_USAGE_UNITS)[number]
+type UnifiedUsageUnit = (typeof UNIFIED_USAGE_UNITS)[number]
 export type UnifiedUsageState = 'reserved' | 'settled' | 'released' | 'unknown'
 
 export type UnifiedUsageView = {
@@ -62,20 +62,20 @@ export type UnifiedUsageView = {
   readonly quantity: number
 }
 
-export type UnifiedUsageTotal = {
+type UnifiedUsageTotal = {
   readonly unit: UnifiedUsageUnit
   readonly measured: number | null
   readonly estimated: number | null
   readonly unknownCount: number
 }
 
-export type UnifiedUsageMeter = {
+type UnifiedUsageMeter = {
   readonly unit: UnifiedUsageUnit
   readonly source: string
   readonly quantity: number | null
 }
 
-export type UnifiedUsageReceipt = {
+type UnifiedUsageReceipt = {
   readonly receiptId: string
   readonly executionId: string | null
   readonly usageId: string | null

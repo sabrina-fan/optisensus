@@ -1,4 +1,4 @@
-export type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
+type JmBudgetRequestStatus = 'reserved' | 'review_required' | 'settled' | 'released' | 'cancelled'
 
 export type JmBudgetRequestMetadata = {
   idempotencyKey: string

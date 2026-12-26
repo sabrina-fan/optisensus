@@ -97,7 +97,7 @@ async function updateLocalAuthorization(
   })
 }
 
-export async function recordRenewal(
+async function recordRenewal(
   runtime: TaskRuntime,
   task: TaskRecord,
   input: AuthorizationInput,

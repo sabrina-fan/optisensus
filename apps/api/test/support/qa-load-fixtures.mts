@@ -13,12 +13,12 @@ import type { QaLoadEnvironment } from './qa-load-environment.mts'
 
 const execute = promisify(execFile)
 
-export const CONCURRENT_PREVIEW_COUNT = 4
-export const CONCURRENT_DEPTH_COUNT = 8
-export const BASELINE_DEPTH_FRAMES = 8
-export const BATCH_DRAFTS = 6
-export const QUEUE_BOOK_DRAFTS = 2
-export const PLATFORM_QUEUE_VIDEO_COUNT = 7
+const CONCURRENT_PREVIEW_COUNT = 4
+const CONCURRENT_DEPTH_COUNT = 8
+const BASELINE_DEPTH_FRAMES = 8
+const BATCH_DRAFTS = 6
+const QUEUE_BOOK_DRAFTS = 2
+const PLATFORM_QUEUE_VIDEO_COUNT = 7
 
 export type BookFixture = {
   readonly bookId: string

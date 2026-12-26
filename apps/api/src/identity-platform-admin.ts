@@ -32,7 +32,7 @@ export type PlatformAdminDeps = {
 }
 
 export const ANONYMOUS_ACTOR: PlatformAuditActor = { actorType: 'anonymous' }
-export const BOOTSTRAP_ACTOR: PlatformAuditActor = { actorType: 'bootstrap' }
+const BOOTSTRAP_ACTOR: PlatformAuditActor = { actorType: 'bootstrap' }
 
 export function auditIdentityAuthFailure(input: FailureAuditInput): void {
   const failure = platformAuditFailure(input.error)

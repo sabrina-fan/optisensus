@@ -13,7 +13,7 @@ export type CreateGroupResult =
   | { ok: true; document: CanvasLabDocument; group: CanvasLabNode }
   | { ok: false; reason: string }
 
-export function withGroupId(node: CanvasLabNode, groupId: string): CanvasLabNode {
+function withGroupId(node: CanvasLabNode, groupId: string): CanvasLabNode {
   return {
     ...node,
     metadata: { ...cloneJsonObject(node.metadata), groupId },

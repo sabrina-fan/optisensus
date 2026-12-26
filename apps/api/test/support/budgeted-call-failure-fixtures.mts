@@ -103,7 +103,7 @@ export function fakeStore(overrides: Partial<FakeState> = {}) {
   return { service: new BudgetedCallService(database), state }
 }
 
-export const scope = {
+const scope = {
   workspaceId: 'ws_test',
   ownerNamespace: 'ns_test',
   workbench: 'ic' as const,

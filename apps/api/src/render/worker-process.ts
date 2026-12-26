@@ -202,7 +202,7 @@ export function streamFailure(
   return guardError
 }
 
-export async function probeSocket(socketPath: string): Promise<boolean> {
+async function probeSocket(socketPath: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false
     const socket = connect(socketPath)

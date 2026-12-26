@@ -13,8 +13,8 @@ import {
   type ServicePorts,
 } from '../integration/batch-state.mts'
 import { ensureBatchControls } from '../integration/controls.mts'
-import { workerWorkDir } from '../integration/service-env.mts'
-import { ensureDir, IntegrationError, secretValuesOf, validateRunId } from '../integration/safety.mts'
+
+import { ensureDir, IntegrationError, validateRunId } from '../integration/safety.mts'
 import { buildFixturePlan } from '../integration/fixture-rows.mts'
 import { provisionAndSeedBusiness } from '../integration/fixtures.mts'
 import { invokeRuntimeCli } from '../integration/runtime-cli.mts'
@@ -45,7 +45,7 @@ function portAvailable(port: number): Promise<boolean> {
   })
 }
 
-export async function allocateDistinctPorts(count: number, used: Set<number>): Promise<number[]> {
+async function allocateDistinctPorts(count: number, used: Set<number>): Promise<number[]> {
   const out: number[] = []
   const offset = process.pid % PORT_RANGE_SIZE
   for (let scanned = 0; out.length < count && scanned < PORT_RANGE_SIZE; scanned += 1) {
@@ -325,10 +325,7 @@ function replacePort(raw: string, port: number): string {
   return url.toString()
 }
 
-export async function rewriteDatabaseEndpoints(
-  env: RecoveryEnvironment,
-  next: RecoveryComposePorts,
-): Promise<void> {
+async function rewriteDatabaseEndpoints(env: RecoveryEnvironment, next: RecoveryComposePorts): Promise<void> {
   const urls = composeUrls(next, env.passwords)
   env.secrets = { ...env.secrets, adminUrl: urls.adminUrl, redisUrl: urls.redisUrl }
   await writeBatchSecrets(env.workspaceA, env.secrets)
@@ -347,12 +344,4 @@ export async function rewriteDatabaseEndpoints(
   env.state = { ...env.state, postgresPort: next.postgresPort, redisPort: next.redisPort }
   await writeBatchState(env.workspaceA, env.state)
   env.dbPorts = next
-}
-
-export function workerWorkDirOf(env: RecoveryEnvironment): string {
-  return workerWorkDir(env.workspaceA)
-}
-
-export function encryptedSecretsHint(env: RecoveryEnvironment): string[] {
-  return secretValuesOf(env.secrets, env.runtimeSecrets, env.rotatedKey)
 }

@@ -2,8 +2,6 @@ import { AccessError } from '../access-policy.ts'
 import { isDefiniteRejection } from '../budgeted-call-errors.ts'
 import { JmError } from './errors.ts'
 
-export type { BudgetAction } from './budget-receipt.ts'
-
 // 平台确认供应商已明确拒绝且未接受调用时才可释放；其余非确定 4xx 异常按结果未知处理。
 const DEFINITE_PROVIDER_REJECTION_CODES = new Set(['MODEL_PROVIDER_REJECTED'])
 

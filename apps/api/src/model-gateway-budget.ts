@@ -24,7 +24,7 @@ type AuthorizedIdentity = {
   readonly userId: string
 }
 
-export function callScopeOf(authorized: AuthorizedIdentity, projectId: string): ModelCallContext {
+function callScopeOf(authorized: AuthorizedIdentity, projectId: string): ModelCallContext {
   return {
     caller: { ownerNamespace: authorized.ownerNamespace, actorId: authorized.userId },
     scope: {

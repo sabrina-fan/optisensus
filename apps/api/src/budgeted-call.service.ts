@@ -40,7 +40,7 @@ export type {
   UsageReference,
 } from './budgeted-call-types.ts'
 
-export function callTaskIdOf(input: Omit<BudgetedCallInput, 'model'>): string {
+function callTaskIdOf(input: Omit<BudgetedCallInput, 'model'>): string {
   const digest = sha256Hex(
     JSON.stringify([
       input.scope.workspaceId,

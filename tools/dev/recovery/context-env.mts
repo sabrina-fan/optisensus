@@ -3,12 +3,8 @@ import { buildBusinessApiEnv, buildPlatformApiEnv, buildWorkerEnv } from '../int
 import { secretValuesOf } from '../integration/safety.mts'
 import { IntegrationError } from '../integration/safety.mts'
 import { resolve as resolvePath } from 'node:path'
-import type { PlatformAuth } from './platform.mts'
-import type { RecoveryEnvironment, RunningServices } from './context-types.mts'
 
-export function platformAuthOf(env: RecoveryEnvironment): PlatformAuth {
-  return { manifest: env.manifest, runtimeSecrets: env.runtimeSecrets }
-}
+import type { RecoveryEnvironment, RunningServices } from './context-types.mts'
 
 function platformClientsOf(env: RecoveryEnvironment): string {
   const second = env.manifest.identity.second

@@ -8,7 +8,7 @@ import {
 import { assertIdentityHeaders, authenticateAny } from './mp-005-simulator-auth.mts'
 import { sendJson } from './mp-005-simulator-http.mts'
 
-export type SimUnifiedUsageRecord = {
+type SimUnifiedUsageRecord = {
   readonly usageId: string
   readonly ownerNamespace: string
   readonly subjectKind: 'model_invocation' | 'speech_transcription' | 'speech_analysis' | 'speech_synthesis'

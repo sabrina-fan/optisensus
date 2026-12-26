@@ -115,7 +115,7 @@ export function startWorker(
   }
 }
 
-export type Frame = Record<string, unknown> & { type: string; requestId?: string }
+type Frame = Record<string, unknown> & { type: string; requestId?: string }
 
 export type RawClient = {
   send(message: unknown): void

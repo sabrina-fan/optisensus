@@ -4,7 +4,7 @@ import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { RenderError, renderFail } from './errors.ts'
 
-export const WORKER_STATE_DIR_NAME = '.render-worker'
+const WORKER_STATE_DIR_NAME = '.render-worker'
 const LEDGER_FILE = 'ledger.json'
 const LOCK_FILE = 'ledger.lock'
 const LEDGER_VERSION = 1
@@ -37,7 +37,7 @@ export type WorkerReservationRequest = {
   leaseMs: number
 }
 
-export type WorkerReservation = WorkerReservationRequest & {
+type WorkerReservation = WorkerReservationRequest & {
   startedAt: number
   heartbeatAt: number
   expiresAt: number
@@ -92,7 +92,7 @@ export function workerStateDir(workRoot: string): string {
   return join(workRoot, WORKER_STATE_DIR_NAME)
 }
 
-export function workerLockPath(workRoot: string): string {
+function workerLockPath(workRoot: string): string {
   return join(workerStateDir(workRoot), LOCK_FILE)
 }
 

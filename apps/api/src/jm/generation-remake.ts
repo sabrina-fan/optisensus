@@ -128,7 +128,7 @@ function assembleRemakePreview(input: AssembleInput): RemakePreviewView {
   }
 }
 
-export async function buildRemakePreview(
+async function buildRemakePreview(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,

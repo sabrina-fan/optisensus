@@ -40,28 +40,6 @@ export function declaredLengthExceeds(request: Request, limit: number): boolean 
   return Number(raw) > limit
 }
 
-export type BufferedBodyResult =
-  | { readonly ok: true; readonly body: ArrayBuffer | undefined }
-  | { readonly ok: false; readonly tooLarge: boolean }
-
-export async function bufferRequestBody(
-  request: Request,
-  limit: number,
-  method: string,
-): Promise<BufferedBodyResult> {
-  if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined }
-  if (declaredLengthExceeds(request, limit)) {
-    await request.body?.cancel().catch(() => undefined)
-    return { ok: false, tooLarge: true }
-  }
-  const result = await readBoundedStream(request.body, limit)
-  if (!result.ok) return { ok: false, tooLarge: result.tooLarge }
-  if (result.bytes.byteLength === 0) return { ok: true, body: undefined }
-  const copy = new ArrayBuffer(result.bytes.byteLength)
-  new Uint8Array(copy).set(result.bytes)
-  return { ok: true, body: copy }
-}
-
 export async function readBoundedResponseText(
   response: Response,
   limit: number,
@@ -73,41 +51,6 @@ export async function readBoundedResponseText(
 
 export async function cancelBody(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined)
-}
-
-export function boundedRequestStream(
-  request: Request,
-  limit: number,
-  onTooLarge: () => void,
-): ReadableStream<Uint8Array> | null {
-  const source = request.body
-  if (source === null) return null
-  const reader = source.getReader()
-  let total = 0
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read()
-        if (done) {
-          controller.close()
-          return
-        }
-        total += value.byteLength
-        if (total > limit) {
-          onTooLarge()
-          await reader.cancel().catch(() => undefined)
-          controller.error(new Error('REQUEST_BODY_TOO_LARGE'))
-          return
-        }
-        controller.enqueue(value)
-      } catch (error) {
-        controller.error(error)
-      }
-    },
-    async cancel(reason) {
-      await reader.cancel(reason).catch(() => undefined)
-    },
-  })
 }
 
 export function requestSignalWithTimeout(request: Request, timeoutMs: number): AbortSignal {

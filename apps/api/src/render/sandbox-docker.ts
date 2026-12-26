@@ -3,19 +3,15 @@ import { basename } from 'node:path'
 import {
   CONTAINER_SANDBOX_ENV,
   SANDBOX_LIMITS,
-  containerToolCommand,
   defaultSandboxIdentity,
   type SandboxIdentity,
-  type SandboxRuntimeConfig,
   type SandboxToolRole,
 } from './sandbox-config.ts'
 import { renderFail } from './errors.ts'
-import type { SandboxCommandInput, SandboxMount } from './sandbox-types.ts'
+import type { SandboxMount } from './sandbox-types.ts'
 
-export { SANDBOX_CONTAINER_LABEL, SANDBOX_JOB_LABEL_PREFIX } from './sandbox-config.ts'
 export { prepareDockerMounts } from './sandbox-mounts.ts'
 
-export const SANDBOX_DRIVER_DETAIL = 'SANDBOX_DRIVER:docker'
 const MOUNT_PATH_FORBIDDEN = /[:\n\r\0]/u
 const CONTAINER_NAME_PATTERN = /^optisensus-render-[0-9a-z-]+$/u
 const MIB = 1024 * 1024
@@ -119,12 +115,4 @@ export function inferSandboxToolRole(command: string, label: string): SandboxToo
   if (name === 'ffprobe') return 'ffprobe'
   if (name.includes('chrome') || name.includes('chromium')) return 'chromium'
   return renderFail('RENDER_SANDBOX_UNAVAILABLE', '容器沙箱拒绝未声明工具角色', `SANDBOX_TOOL:${label}`)
-}
-
-export function containerCommand(
-  config: SandboxRuntimeConfig,
-  options: Pick<SandboxCommandInput, 'toolRole' | 'command' | 'label'>,
-): string {
-  const role = options.toolRole ?? inferSandboxToolRole(options.command, options.label)
-  return containerToolCommand(config, role)
 }

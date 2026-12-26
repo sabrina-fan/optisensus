@@ -35,13 +35,6 @@ export type WorkerStreamRequest = {
   label: string
 }
 
-export type WorkerClientMessage =
-  | WorkerCommandRequest
-  | WorkerStreamRequest
-  | { type: 'stdin'; requestId: string; data: string }
-  | { type: 'close-stdin'; requestId: string }
-  | { type: 'cancel'; requestId: string }
-
 export type WorkerErrorPayload = {
   code: RenderErrorCode
   message: string

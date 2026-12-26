@@ -67,25 +67,6 @@ export async function claimExecution(input: {
   }
 }
 
-export async function renewExecutionLease(input: {
-  readonly baseUrl: string
-  readonly token: string
-  readonly executionId: string
-  readonly attemptId: string
-  readonly fencingToken: number
-  readonly leaseTtlMs?: number
-}): Promise<PlatformResponse> {
-  return platformRequest(`${input.baseUrl}/v2/executions/${input.executionId}/lease-renew`, {
-    method: 'POST',
-    token: input.token,
-    body: {
-      attemptId: input.attemptId,
-      fencingToken: input.fencingToken,
-      ...(input.leaseTtlMs === undefined ? {} : { leaseTtlMs: input.leaseTtlMs }),
-    },
-  })
-}
-
 export async function executionProgress(input: {
   readonly baseUrl: string
   readonly token: string
@@ -152,25 +133,6 @@ export async function executionComplete(input: {
   })
 }
 
-export async function executionFail(input: {
-  readonly baseUrl: string
-  readonly token: string
-  readonly executionId: string
-  readonly attemptId: string
-  readonly fencingToken: number
-  readonly error: JsonRecord
-}): Promise<PlatformResponse> {
-  return platformRequest(`${input.baseUrl}/v2/executions/${input.executionId}/fail`, {
-    method: 'POST',
-    token: input.token,
-    body: {
-      attemptId: input.attemptId,
-      fencingToken: input.fencingToken,
-      error: input.error,
-    },
-  })
-}
-
 export async function executionEvents(input: {
   readonly baseUrl: string
   readonly token: string
@@ -222,18 +184,6 @@ export async function executionLookup(
     token,
     body,
   })
-}
-
-export function executionIdOf(response: PlatformResponse): string | undefined {
-  if (!isRecord(response.json)) return undefined
-  const value = response.json.executionId
-  return typeof value === 'string' ? value : undefined
-}
-
-export function usageIdOf(response: PlatformResponse): string | undefined {
-  if (!isRecord(response.json)) return undefined
-  const value = response.json.usageId
-  return typeof value === 'string' ? value : undefined
 }
 
 export async function reapExecutions(

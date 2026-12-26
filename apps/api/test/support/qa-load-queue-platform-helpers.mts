@@ -8,13 +8,10 @@ import type { QaLoadFixtures } from './qa-load-fixtures.mts'
 import type { LoadMetrics } from './qa-load-metrics.mts'
 import {
   assertPendingResponse,
-  cacheEntryForVideo,
-  executionById,
   executionsOfVideo,
   previewRequestFor,
   queueRowById,
   waitFor,
-  type PreviewCacheEntryView,
 } from './qa-load-queue-shared.mts'
 import { cleanupPreview, ensurePreview, releaseLease } from './preview-http-flow.mts'
 import type { UploadedAsset } from './assets-http-flow.mts'
@@ -112,7 +109,7 @@ export async function readStorageFacts(env: QaLoadEnvironment) {
   }
 }
 
-export async function previewReadyOf(response: ApiResponse, status = 200) {
+async function previewReadyOf(response: ApiResponse, status = 200) {
   assert.equal(response.status, status, `预览响应异常: ${response.status} ${response.text.slice(0, 300)}`)
   const preview = (response.body as { preview?: Record<string, unknown> }).preview
   assert.ok(preview, '响应缺少 preview')
@@ -186,15 +183,4 @@ export function executionSummary(row: RuntimeExecutionRow) {
     idempotencyKey: row.idempotencyKey,
     terminalAt: row.terminalAt,
   }
-}
-
-export async function executionStatusOf(env: QaLoadEnvironment, executionId: string) {
-  return executionById(env, executionId)
-}
-
-export async function cacheOfVideo(
-  env: QaLoadEnvironment,
-  video: UploadedAsset,
-): Promise<PreviewCacheEntryView | undefined> {
-  return cacheEntryForVideo(env, video)
 }

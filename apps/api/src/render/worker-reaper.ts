@@ -4,7 +4,7 @@ import type { RenderWorkerConfig } from './worker-config.ts'
 
 const REAP_TIMEOUT_MS = 5000
 
-export function mergeSweeps(...sweeps: (LedgerSweep | undefined)[]): LedgerSweep {
+function mergeSweeps(...sweeps: (LedgerSweep | undefined)[]): LedgerSweep {
   const merged: LedgerSweep = {
     activeContainerNames: new Set(),
     activeJobIds: new Set(),
