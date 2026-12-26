@@ -38,11 +38,12 @@ function activeLease(owner: string, token: string | null | undefined, now: Date)
   return { leaseOwner: owner, leaseToken: token ?? null, leaseExpiresAt: { gt: now } }
 }
 
-export function leaseCondition(now: Date, fence?: Fence) {
+function leaseCondition(now: Date, fence?: Fence) {
   return fence === undefined ? leaseFree(now) : activeLease(fence.owner, fence.token, now)
 }
 
 async function claim(table: Table, id: string, owner: string, now: Date, expiresAt: Date) {
+  if (expiresAt.getTime() <= Date.now()) return null
   const leaseToken = randomUUID()
   const changed = await table.updateMany({
     where: { id, ...claimable(now) },
@@ -50,28 +51,93 @@ async function claim(table: Table, id: string, owner: string, now: Date, expires
   })
   if (changed.count !== 1) return null
   // 回读前可能已过期并被同名 Worker 重领，只返回本次写入的租约。
-  return table.findFirst({ where: { id, status: 'pending', ...activeLease(owner, leaseToken, new Date()) } })
+  const row = await table.findFirst({
+    where: { id, status: 'pending', ...activeLease(owner, leaseToken, new Date()) },
+  })
+  return expiresAt.getTime() <= Date.now() ? null : row
 }
 
-async function markAttempt(table: Table, id: string, now: Date, options?: AttemptOptions) {
-  const pending = { id, status: 'pending' }
-  const row = await table.findFirst({ where: { ...pending, ...leaseCondition(new Date(), options?.fence) } })
-  if (row === null) return false
-  const attempts = Number(row.attempts)
-  const dead = attempts + 1 >= Math.max(1, Number(row.maxAttempts))
+class HoldLeaseLost extends Error {}
+
+// 捕获必须放在事务外，才能撤销等待行锁期间已过期的写入。
+export async function withHoldLease<T>(run: () => Promise<T>, lost: T): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    if (error instanceof HoldLeaseLost) return lost
+    throw error
+  }
+}
+
+export function requireLiveHold(expiry: unknown): asserts expiry is Date {
+  if (!(expiry instanceof Date) || expiry.getTime() <= Date.now()) throw new HoldLeaseLost()
+}
+
+type Lease = { readonly leaseOwner: string; readonly leaseToken: string; readonly leaseExpiresAt: Date }
+type Change =
+  | { kind: 'release' | 'done'; now: Date }
+  | { kind: 'attempt'; now: Date; errorCode: string | undefined }
+  | { kind: 'renew'; now: Date; expiresAt: Date }
+  | { kind: 'transfer'; now: Date; lease: Lease }
+
+function leaseChange(row: Record<string, unknown>, change: Change) {
+  const { now } = change
+  switch (change.kind) {
+    case 'renew':
+      return { leaseExpiresAt: change.expiresAt, updatedAt: now }
+    case 'transfer':
+      return { ...change.lease, updatedAt: now }
+    case 'release':
+      return { ...clearLease, updatedAt: now }
+    case 'done':
+      return { status: 'done', completedAt: now, updatedAt: now, ...clearFailure, ...clearLease }
+    case 'attempt': {
+      const attempts = Number(row.attempts)
+      const dead = attempts + 1 >= Math.max(1, Number(row.maxAttempts))
+      return {
+        attempts: attempts + 1,
+        status: dead ? 'dead' : 'pending',
+        nextAttemptAt: dead ? null : new Date(now.getTime() + backoffMs(attempts)),
+        lastErrorCode: normalizeErrorCode(change.errorCode),
+        deadLetteredAt: dead ? now : null,
+        updatedAt: now,
+        ...clearLease,
+      }
+    }
+  }
+}
+
+export async function writeHoldInTransaction(
+  table: Table,
+  key: { readonly id: string },
+  fence: Fence | undefined,
+  change: Change,
+) {
+  const pending = { ...key, status: 'pending' }
+  const row = await table.findFirst({ where: { ...pending, ...leaseCondition(new Date(), fence) } })
+  if (!row) return false
+  const expiry = row.leaseExpiresAt
+  if (fence) {
+    requireLiveHold(expiry)
+    if (change.kind === 'renew') {
+      requireLiveHold(change.expiresAt)
+      if (change.expiresAt <= expiry) return true
+    }
+  }
   const changed = await table.updateMany({
-    where: { ...pending, attempts, ...leaseCondition(new Date(), options?.fence) },
-    data: {
-      attempts: attempts + 1,
-      status: dead ? 'dead' : 'pending',
-      nextAttemptAt: dead ? null : new Date(now.getTime() + backoffMs(attempts)),
-      lastErrorCode: normalizeErrorCode(options?.errorCode),
-      deadLetteredAt: dead ? now : null,
-      updatedAt: now,
-      ...clearLease,
+    where: {
+      ...pending,
+      attempts: row.attempts,
+      ...leaseCondition(new Date(), fence),
+      // 续租只能从读到的期限前进，晚到心跳不能覆盖更新的租期。
+      ...(change.kind === 'renew' ? { leaseExpiresAt: expiry } : {}),
     },
+    data: leaseChange(row, change),
   })
-  return changed.count === 1
+  if (changed.count !== 1) return false
+  if (fence) requireLiveHold(expiry)
+  if (change.kind === 'transfer') requireLiveHold(change.lease.leaseExpiresAt)
+  return true
 }
 
 async function requeue(table: Table, id: string, now: Date) {
@@ -94,6 +160,8 @@ export function holdOutbox<T>(
   transaction: Transaction,
   decode: (row: Record<string, unknown>) => T,
 ) {
+  const write = (id: string, fence: Fence | undefined, change: Change) =>
+    withHoldLease(() => transaction((tx) => writeHoldInTransaction(tx, { id }, fence, change)), false)
   const orderBy = [{ createdAt: 'asc' }, { id: 'asc' }]
   return {
     pending: async (scope: Record<string, unknown>) => {
@@ -111,35 +179,15 @@ export function holdOutbox<T>(
       const row = await claim(table, id, owner, now, expiresAt)
       return row === null ? null : decode(row)
     },
-    renewOutboxLease: async (
-      id: string,
-      owner: string,
-      now: Date,
-      expiresAt: Date,
-      token?: string | null,
-    ) => {
-      const changed = await table.updateMany({
-        where: { id, status: 'pending', ...activeLease(owner, token, new Date()) },
-        data: { leaseExpiresAt: expiresAt, updatedAt: now },
-      })
-      return changed.count === 1
-    },
+    renewOutboxLease: (id: string, owner: string, now: Date, expiresAt: Date, token?: string | null) =>
+      write(id, { owner, token: token ?? null }, { kind: 'renew', now, expiresAt }),
     releaseOutboxLease: async (id: string, owner: string, now: Date, token?: string | null) => {
-      await table.updateMany({
-        where: { id, status: 'pending', ...activeLease(owner, token, new Date()) },
-        data: { ...clearLease, updatedAt: now },
-      })
+      await write(id, { owner, token: token ?? null }, { kind: 'release', now })
     },
-    markOutboxDone: async (id: string, now: Date, options?: { readonly fence?: Fence }) => {
-      const changed = await table.updateMany({
-        where: { id, status: 'pending', ...leaseCondition(new Date(), options?.fence) },
-        data: { status: 'done', completedAt: now, updatedAt: now, ...clearFailure, ...clearLease },
-      })
-      return changed.count === 1
-    },
-    markOutboxAttempt(id: string, now: Date, options?: AttemptOptions) {
-      return transaction((tx) => markAttempt(tx, id, now, options))
-    },
+    markOutboxDone: (id: string, now: Date, options?: { readonly fence?: Fence }) =>
+      write(id, options?.fence, { kind: 'done', now }),
+    markOutboxAttempt: (id: string, now: Date, options?: AttemptOptions) =>
+      write(id, options?.fence, { kind: 'attempt', now, errorCode: options?.errorCode }),
     requeueOutbox: (id: string, now: Date = new Date()) => requeue(table, id, now),
   }
 }

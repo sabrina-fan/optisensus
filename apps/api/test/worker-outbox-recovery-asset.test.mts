@@ -153,3 +153,68 @@ test('出箱记录读取后租约到期，旧执行者不能计入失败或推�
     await client.$disconnect()
   }
 })
+
+test('素材补偿的旧心跳不能缩短同一认领已经续到的期限', async () => {
+  const id = 'asset-delayed-heartbeat'
+  const h = getHarness()
+  const store = await connectStore()
+  try {
+    await seedAssetTarget(id, id, 'synthetic-version')
+    const now = new Date()
+    const earlier = new Date(now.getTime() + 30_000)
+    const newer = new Date(now.getTime() + 60_000)
+    const claim = await store.claimOutboxLease(id, 'worker', now, earlier)
+    assert.ok(claim?.leaseToken)
+    assert.equal(await store.renewOutboxLease(id, 'worker', now, newer, claim.leaseToken), true)
+    await store.renewOutboxLease(id, 'worker', now, earlier, claim.leaseToken)
+    assert.equal((await readAssetOutboxRecovery(h.adminUrl, id))?.leaseExpiresAt, newer.toISOString())
+  } finally {
+    await store.disconnect()
+  }
+})
+
+for (const action of ['done', 'renew', 'attempt', 'release'] as const) {
+  test(`素材补偿 ${action} 写入等待跨过租期，不能覆盖待接手的记录`, async (t) => {
+    const id = `asset-delay-${action}`
+    const h = getHarness()
+    const { outboxStoreOperations } = (await import(
+      new URL('../dist/asset-store-outbox.js', import.meta.url).href
+    )) as typeof AssetOutbox
+    const client = await connectGeneratedClient(
+      'business',
+      h.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!,
+    )
+    try {
+      await seedAssetTarget(id, id, 'synthetic-version')
+      const store = outboxStoreOperations(client)
+      const now = new Date()
+      const expiry = new Date(now.getTime() + 30_000)
+      t.mock.timers.enable({ apis: ['Date'], now: now.getTime() })
+      const claim = await store.claimOutboxLease(id, 'worker', now, expiry)
+      assert.ok(claim?.leaseToken)
+      const fence = { owner: 'worker', token: claim.leaseToken }
+      const delayed = afterQuery(client, 'updateMany', () => t.mock.timers.setTime(expiry.getTime()))
+      const stale = outboxStoreOperations(delayed)
+      const renewed = new Date(now.getTime() + 60_000)
+      const operations = {
+        done: () => stale.markOutboxDone(id, { fence }),
+        renew: () => stale.renewOutboxLease(id, 'worker', now, renewed, fence.token),
+        attempt: () => stale.markOutboxAttempt(id, { fence }),
+        release: () => stale.releaseOutboxLease(id, 'worker', fence.token),
+      }
+      const before = await readAssetOutboxRecovery(h.adminUrl, id)
+      const changed = await operations[action]()
+      assert.deepEqual(await readAssetOutboxRecovery(h.adminUrl, id), before)
+      if (action !== 'release') assert.equal(changed, false)
+      const next = await store.claimOutboxLease(id, 'worker', new Date(), renewed)
+      assert.ok(next?.leaseToken)
+      assert.notEqual(next.leaseToken, fence.token)
+      assert.equal(
+        await store.markOutboxDone(id, { fence: { owner: 'worker', token: next.leaseToken } }),
+        true,
+      )
+    } finally {
+      await client.$disconnect()
+    }
+  })
+}

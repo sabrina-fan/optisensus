@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { connectGeneratedClient } from '@optisensus/database'
+import type * as JmOutbox from '../src/jm-store-outbox.ts'
 import { test } from 'node:test'
 import {
   readJmOutboxRecovery,
@@ -6,6 +8,7 @@ import {
   setJmOutboxLeaseProbe,
 } from '../../../infrastructure/database/support/worker-outbox-recovery-probe.mts'
 import {
+  afterQuery,
   assertDeadLetter,
   assertLeaseFence,
   assertReleased,
@@ -84,3 +87,41 @@ test('JM outbox 租约 token 围栏：过期续期不复活，旧 token 不覆�
     await store.disconnect()
   }
 })
+
+for (const phase of ['claim', 'transfer'] as const) {
+  test(`即梦素材释放 ${phase} 回执到达时已过期，不得交出操作权`, async (t) => {
+    const id = `jm-expired-${phase}`
+    const h = getHarness()
+    await seedJmTarget(id, `jm-task:${id}:person`, `synthetic-version-${phase}`)
+    const { outboxStoreOperations } = (await import(
+      new URL('../dist/jm-store-outbox.js', import.meta.url).href
+    )) as typeof JmOutbox
+    const client = await connectGeneratedClient('business', h.space.runtimeEnv.OPTISENSUS_JM_DATABASE_URL!)
+    try {
+      const now = new Date()
+      const expiry = new Date(now.getTime() + 1_000)
+      t.mock.timers.enable({ apis: ['Date'], now: now.getTime() })
+      const store = outboxStoreOperations(client)
+      const delayed = outboxStoreOperations(
+        afterQuery(client, phase === 'claim' ? 'findFirst' : 'updateMany', () => {
+          t.mock.timers.setTime(expiry.getTime())
+        }),
+      )
+      if (phase === 'claim') {
+        assert.equal(await delayed.claimOutboxLease(id, 'worker', now, expiry), null)
+      } else {
+        const claim = await store.claimOutboxLease(id, 'worker', now, expiry)
+        assert.ok(claim?.leaseToken)
+        assert.equal(await delayed.reserveTaskMediaRelease(id, claim), null)
+        assert.equal((await readJmOutboxRecovery(h.adminUrl, id))?.leaseToken, claim.leaseToken)
+      }
+      const next = await store.claimOutboxLease(id, 'worker', new Date(), new Date(Date.now() + 60_000))
+      assert.ok(next?.leaseToken)
+      const permit = await store.reserveTaskMediaRelease(id, next)
+      assert.ok(permit?.release)
+      assert.equal(await store.markOutboxDone(id, new Date(), { fence: permit }), true)
+    } finally {
+      await client.$disconnect()
+    }
+  })
+}

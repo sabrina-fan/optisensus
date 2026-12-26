@@ -1,4 +1,4 @@
-import { holdOutbox, leaseCondition } from './hold-outbox.js'
+import { holdOutbox, requireLiveHold, withHoldLease, writeHoldInTransaction } from './hold-outbox.js'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import {
   dateValue,
@@ -64,32 +64,35 @@ export function outboxStoreOperations(client: ConnectedBusinessClient) {
   return {
     ...operations,
     async reserveTaskMediaRelease(taskId: string, entry: JmHoldOutboxRecord) {
-      return client.$transaction(async (tx) => {
-        await lockTaskMedia(tx, taskId)
-        const key = {
-          ...scopeFields(entry),
-          holderId: entry.holderId,
-          platformVersionId: entry.platformVersionId,
-        }
-        const busy = await tx.jmHoldOutbox.findFirst({
-          where: { ...key, id: { not: entry.id }, status: 'pending', leaseOwner: mediaLeaseOwner },
-        })
-        if (busy) return null
-        // 同步快照必须仍可领取，Worker 必须仍有原令牌。换成独立令牌后旧心跳和 finally 均失效。
-        const now = new Date()
-        const source = leaseCondition(
-          now,
-          entry.leaseOwner === null ? undefined : { owner: entry.leaseOwner, token: entry.leaseToken },
-        )
-        const lease = mediaLease()
-        const claimed = await tx.jmHoldOutbox.updateMany({
-          where: { ...key, id: entry.id, status: 'pending', ...source },
-          data: lease,
-        })
-        if (!claimed.count) return null
-        const referenced = await tx.jmTaskMedia.findFirst({ where: { ...key, taskId } })
-        return { release: !referenced, owner: lease.leaseOwner, token: lease.leaseToken }
-      })
+      return withHoldLease(
+        () =>
+          client.$transaction(async (tx) => {
+            await lockTaskMedia(tx, taskId)
+            const key = {
+              ...scopeFields(entry),
+              holderId: entry.holderId,
+              platformVersionId: entry.platformVersionId,
+            }
+            const busy = await tx.jmHoldOutbox.findFirst({
+              where: { ...key, id: { not: entry.id }, status: 'pending', leaseOwner: mediaLeaseOwner },
+            })
+            if (busy) return null
+            // 同步快照必须仍可领取，Worker 必须仍有原令牌。换成独立令牌后旧心跳和 finally 均失效。
+            const fence =
+              entry.leaseOwner === null ? undefined : { owner: entry.leaseOwner, token: entry.leaseToken }
+            const lease = mediaLease()
+            const claimed = await writeHoldInTransaction(tx.jmHoldOutbox, { ...key, id: entry.id }, fence, {
+              kind: 'transfer',
+              now: new Date(),
+              lease,
+            })
+            if (!claimed) return null
+            const referenced = await tx.jmTaskMedia.findFirst({ where: { ...key, taskId } })
+            requireLiveHold(lease.leaseExpiresAt)
+            return { release: !referenced, owner: lease.leaseOwner, token: lease.leaseToken }
+          }),
+        null,
+      )
     },
     pendingOutbox: (scope: JmScope) => pending({ ...scopeFields(scope) }),
   }
