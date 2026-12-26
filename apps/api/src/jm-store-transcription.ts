@@ -1,7 +1,7 @@
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmTaskBenchmarkRecord, toJmTranscriptionRecord } from './jm-store-transcription-records.js'
-import { toJmTaskRecord } from './jm-store-records.js'
+import { dateValue, toJmTaskRecord } from './jm-store-records.js'
 import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
 import { appendScriptBackup, isActiveTranscription } from './jm/transcription-policy.js'
 import type {
@@ -40,8 +40,18 @@ function requiredRow(row: Row | null): Row {
   return row
 }
 
+// 对标片在任务素材锁内排序，转写用 updatedAt 做条件更新。两者都不能复用旧毫秒版本。
+function nextWriteTime(now: Date, previous: string): Date {
+  return new Date(Math.max(now.getTime(), Date.parse(previous) + 1))
+}
+
+function benchmarkRegistrationTime(now: Date, upload: Row, previous: Row | null): Date {
+  const earliest = new Date(Math.max(now.getTime(), Date.parse(dateValue(upload, 'createdAt'))))
+  return previous ? nextWriteTime(earliest, dateValue(previous, 'updatedAt')) : earliest
+}
+
 function updateTranscriptionData(input: JmUpdateTranscriptionStoreInput, dbNull: object): Row {
-  const data: Row = { updatedAt: input.now }
+  const data: Row = { updatedAt: nextWriteTime(input.now, input.expectedUpdatedAt) }
   if (input.status !== undefined) data.status = input.status
   if (input.platformTranscriptionId !== undefined)
     data.platformTranscriptionId = input.platformTranscriptionId
@@ -68,7 +78,7 @@ function emptyTranscript(dbNull: object) {
 }
 
 // 换片清空旧片回听信息，保留任务文案及跨次备份。并发重识别抢先占位则回滚换片。
-async function clearTranscript(transaction: BusinessModels, row: Row, dbNull: object) {
+async function clearTranscript(transaction: BusinessModels, row: Row, dbNull: object, now: Date) {
   const cleared = await transaction.jmTranscription.updateMany({
     where: { id: row.id, status: row.status, updatedAt: row.updatedAt },
     data: {
@@ -76,6 +86,7 @@ async function clearTranscript(transaction: BusinessModels, row: Row, dbNull: ob
       profileKey: null,
       platformTranscriptionId: null,
       status: 'cancelled',
+      updatedAt: nextWriteTime(now, dateValue(row, 'updatedAt')),
       progress: dbNull,
       error: dbNull,
     },
@@ -109,17 +120,18 @@ async function completeBenchmarkTransaction(
     },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
   })
+  const updatedAt = benchmarkRegistrationTime(input.now, upload, previous)
   const marked = await transaction.jmTaskBenchmark.updateMany({
     where: { id: input.uploadId, taskId: input.taskId, ...scopeFields(input.scope), status: 'pending' },
     data: {
       status: 'registered',
       platformVersionId: input.platformVersionId,
       sha256: input.sha256,
-      updatedAt: input.now,
+      updatedAt,
     },
   })
   if (marked.count !== 1) throw new JmStoreConflictError('benchmark_not_pending')
-  if (transcription) await clearTranscript(transaction, transcription, dbNull)
+  if (transcription) await clearTranscript(transaction, transcription, dbNull, updatedAt)
   if (
     previous &&
     typeof previous.platformVersionId === 'string' &&
@@ -163,6 +175,7 @@ async function reactivateTranscription(
     throw new JmStoreConflictError('transcription_active')
   }
   const data = queuedFields(input, dbNull)
+  data.updatedAt = nextWriteTime(input.now, dateValue(existing, 'updatedAt'))
   const updated = await transaction.jmTranscription.updateMany({
     where: {
       id: String(existing.id),
@@ -247,7 +260,7 @@ async function saveCompletedTranscription(
       progress: input.progress,
       error: dbNull,
       completedAt: input.now,
-      updatedAt: input.now,
+      updatedAt: nextWriteTime(input.now, dateValue(existing, 'updatedAt')),
     },
   })
   // The transaction is retried from the latest task and transcription. A replay of the same
