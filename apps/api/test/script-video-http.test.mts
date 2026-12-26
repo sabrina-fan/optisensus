@@ -140,10 +140,13 @@ async function verifyGenerationHistory(
     assert.equal(params.generateAudio, false)
     const prompt = params.prompt
     assert.ok(typeof prompt === 'string')
-    const content: unknown = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1))
-    assert.ok(content && typeof content === 'object' && '原稿' in content && '拍摄要求' in content)
-    assert.equal(content.原稿, [original, other, replacement][index])
-    assert.equal(content.拍摄要求, shootingRequirements)
+    // IC-017，原版普通视频把两条上游文本按引用顺序加入正文。保留每份原稿内部的换行和同名字段。
+    const instruction =
+      '根据以下原稿和拍摄要求制作一条完整视频，按节点指定的画幅和时长拍摄。人物只说台词，不念署名、角色标签和动作说明。准确读出数字。'
+    assert.equal(
+      prompt,
+      [instruction, [original, other, replacement][index], shootingRequirements].join('\n\n'),
+    )
   }
   await verifyLateFailure(projectUrl, target, first)
 }

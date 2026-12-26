@@ -25,7 +25,7 @@ function scriptContent(
   settings: Pick<ScriptSettings, 'shootingRequirements'>,
 ) {
   return {
-    画幅: row.ratio === '16:9' ? '横屏 16:9' : '竖屏 9:16',
+    画幅: row.ratio,
     总秒数: row.seconds,
     拍摄要求: effectiveShootingRequirements(settings),
     原稿: row.text,
@@ -43,6 +43,7 @@ export function storyboardMessages(
 }
 
 export function videoPrompt(row: ScriptRow, settings: ScriptSettings, storyboard?: string): string {
-  const instruction = storyboard ? VIDEO_PROMPT_WITH_STORYBOARD : VIDEO_PROMPT_NO_STORYBOARD
-  return instruction + '\n' + JSON.stringify({ ...scriptContent(row, settings), 分镜: storyboard })
+  return storyboard
+    ? [VIDEO_PROMPT_WITH_STORYBOARD, storyboard].join('\n\n')
+    : [VIDEO_PROMPT_NO_STORYBOARD, row.text, effectiveShootingRequirements(settings)].join('\n\n')
 }
