@@ -74,6 +74,7 @@ async function runAnnotationFlow(page: Page): Promise<void> {
   await expect(page.getByTestId('rev-saved-annotation').first()).not.toContainText('历史定位')
   const saved = page.getByTestId('rev-saved-annotation-body')
   assert.match((await saved.textContent()) ?? '', /^开场  说明\n\n对比 和 \[cy-frame seq=1 /u)
+  assert.match(await saved.innerText(), /^开场  说明\n\n对比 和 \[cy-frame seq=1 /u)
   await saved.evaluate((node) => node.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: '../../.cache/qa-regression/cy-007-markers.png' })
   await editRevisionScreenshot(page, '03-annotation-removed-clean.png')
