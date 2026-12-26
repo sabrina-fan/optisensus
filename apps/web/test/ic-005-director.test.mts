@@ -17,6 +17,8 @@ import {
   overviewBasis,
   objectVertexToWorld,
 } from '../app/ic-005/director-lab/math.ts'
+import { renderScene } from '../app/ic-005/director-lab/renderer.ts'
+import type { DirectorProject } from '../app/ic-005/director-lab/model.ts'
 import { loadModelText } from '../app/ic-005/director-lab/model-loader.ts'
 import {
   loadLabState,
@@ -106,6 +108,134 @@ test('相机投影、视线裁剪、对象旋转与概览机位数学自洽', ()
   assert.ok(overview.position[1] > 3)
   const center = projectPoint([0, 0, 0], overview, 960, 540)
   assert.ok(center.visible)
+})
+
+function dot(left: readonly number[], right: readonly number[]): number {
+  return left[0]! * right[0]! + left[1]! * right[1]! + left[2]! * right[2]!
+}
+
+test('机位俯仰到垂直时偏航仍决定画面朝向，且不相对邻近俯仰翻转', () => {
+  const before = basisFromTransform([0, 0, 0], [89, 90, 0], 50)
+  const straightUp = basisFromTransform([0, 0, 0], [90, 90, 0], 50)
+  const otherYaw = basisFromTransform([0, 0, 0], [90, 0, 0], 50)
+  assert.ok(before.forward[1] > 0.9)
+  assert.ok(straightUp.forward[1] > 0.9)
+  assert.ok(otherYaw.forward[1] > 0.9)
+  assert.ok(dot(before.right, straightUp.right) > 0.9)
+  assert.ok(dot(before.up, straightUp.up) > 0.9)
+  assert.ok(dot(straightUp.right, otherYaw.right) < 0.2)
+})
+
+type RecordedFill = { style: string; points: number[][] }
+
+function recordingContext(): { ctx: CanvasRenderingContext2D; fills: RecordedFill[] } {
+  const fills: RecordedFill[] = []
+  let fillStyle = ''
+  let points: number[][] = []
+  const gradient = { addColorStop(): void {} }
+  const ctx = {
+    save(): void {},
+    restore(): void {},
+    beginPath(): void {
+      points = []
+    },
+    moveTo(x: number, y: number): void {
+      points.push([x, y])
+    },
+    lineTo(x: number, y: number): void {
+      points.push([x, y])
+    },
+    closePath(): void {},
+    fill(): void {
+      fills.push({ style: fillStyle, points: points.map((point) => [...point]) })
+    },
+    stroke(): void {},
+    fillRect(): void {},
+    arc(): void {},
+    fillText(): void {},
+    setLineDash(): void {},
+    createLinearGradient(): { addColorStop(): void } {
+      return gradient
+    },
+    createRadialGradient(): { addColorStop(): void } {
+      return gradient
+    },
+    set fillStyle(value: string) {
+      fillStyle = value
+    },
+    get fillStyle(): string {
+      return fillStyle
+    },
+    set strokeStyle(_value: string) {},
+    get strokeStyle(): string {
+      return ''
+    },
+    lineWidth: 1,
+    lineJoin: 'miter',
+    font: '',
+  }
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, fills }
+}
+
+function renderProject(
+  project: DirectorProject,
+  mesh: { vertices: [number, number, number][]; triangles: [number, number, number][] },
+): RecordedFill[] {
+  const { ctx, fills } = recordingContext()
+  const camera = project.cameras[0]!
+  renderScene(ctx, {
+    width: 640,
+    height: 360,
+    project,
+    basis: cameraBasis(camera),
+    meshes: new Map([[project.assets[0]!.id, mesh]]),
+    guides: false,
+    overview: false,
+  })
+  return fills
+}
+
+test('靠近机位时越过近裁切面的模型和地面阴影仍保留画面内的可见部分', () => {
+  const project = defaultProject()
+  project.scene.showGrid = false
+  project.cameras[0] = {
+    ...project.cameras[0]!,
+    fov: 50,
+    transform: { position: [0, 1, 2], rotation: [0, 0, 0] },
+  }
+  const mesh = {
+    vertices: [
+      [-0.3, 1, 0.5],
+      [0.3, 1, 0.5],
+      [0, 1.15, 2.4],
+    ] as [number, number, number][],
+    triangles: [[0, 1, 2]] as [number, number, number][],
+  }
+  const fills = renderProject(project, mesh)
+  const front = projectPoint([-0.3, 1, 0.5], cameraBasis(project.cameras[0]!), 640, 360)
+  const meshFills = fills.filter((fill) => fill.style.startsWith('rgb('))
+  assert.equal(front.visible, true)
+  assert.ok(meshFills.length > 0)
+  assert.ok(
+    meshFills.some((fill) =>
+      fill.points.some((point) => Math.hypot(point[0]! - front.x, point[1]! - front.y) < 1.5),
+    ),
+  )
+
+  const shadowProject = defaultProject()
+  shadowProject.scene.showGrid = false
+  shadowProject.cameras[0] = {
+    ...shadowProject.cameras[0]!,
+    fov: 50,
+    transform: { position: [0, 0.2, 0.2], rotation: [0, 0, 0] },
+  }
+  const hidden = {
+    vertices: [[0, -5, 0]] as [number, number, number][],
+    triangles: [] as [number, number, number][],
+  }
+  const shadowFills = renderProject(shadowProject, hidden).filter((fill) => fill.style.startsWith('rgba('))
+  assert.ok(shadowFills.length > 0)
+  assert.ok(shadowFills.some((fill) => fill.points.length >= 3))
 })
 
 test('角色与模型加载保持不可变并记录摘要版本', () => {
