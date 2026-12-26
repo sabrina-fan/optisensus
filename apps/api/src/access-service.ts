@@ -18,6 +18,52 @@ import { AccessGuard } from './access-guard.js'
 import type { MembershipRecord, WorkspaceRecord, WorkspaceTransaction } from './access-store.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import { IdentityService } from './identity.service.js'
+import {
+  logPlatformAudit,
+  platformAuditFailure,
+  requestDigestFor,
+  type PlatformAuditActor,
+} from './platform-audit.js'
+
+async function createWorkspaceForOwner(
+  database: AccessDatabaseService,
+  ownerId: string,
+  name: string,
+): Promise<WorkspaceRecord> {
+  const store = await database.store()
+  const workspaceId = `ws_${randomUUID()}`
+  const { workspace } = await store.createWorkspaceWithOwner({
+    workspace: { id: workspaceId, name },
+    membership: { id: `mem_${randomUUID()}`, workspaceId, userId: ownerId, role: 'owner' },
+  })
+  return workspace
+}
+
+function auditWorkspaceCreateFailure(input: {
+  actor: PlatformAuditActor
+  action: string
+  started: number
+  requestDigest: string
+  error: unknown
+}): void {
+  const failure = platformAuditFailure(input.error)
+  const actor =
+    input.actor.actorId !== undefined
+      ? input.actor
+      : failure.actorId !== undefined
+        ? { actorType: 'session' as const, actorId: failure.actorId }
+        : input.actor
+  logPlatformAudit({
+    actor,
+    action: input.action,
+    resourceType: 'workspace',
+    outcome: failure.outcome,
+    code: failure.code,
+    ...(failure.reason === undefined ? {} : { reason: failure.reason }),
+    requestDigest: input.requestDigest,
+    durationMs: Date.now() - input.started,
+  })
+}
 
 @Injectable()
 export class AccessService {
@@ -27,6 +73,15 @@ export class AccessService {
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(AccessDatabaseService) private readonly database: AccessDatabaseService,
   ) {}
+
+  private auditAccess(
+    action: string,
+    workspaceId: string,
+    actorUserId: string,
+    extra: Record<string, unknown> = {},
+  ): void {
+    this.guard.log('access.audit', { outcome: 'ok', action, workspaceId, actorUserId, ...extra })
+  }
 
   private async requireActor(
     store: Pick<WorkspaceTransaction, 'membershipFor' | 'workspaceById'>,
@@ -107,35 +162,43 @@ export class AccessService {
     return { actorUserId: session.user.id, value: outcome.value }
   }
 
-  async createWorkspace(body: unknown, authorization?: string, adminHeader?: string): Promise<AccessResult> {
-    this.identity.requireAdmin(authorization, adminHeader)
-    const input = this.guard.parseBody(parseWorkspaceCreateBody(body), 'create_workspace', {})
-    const owner = await this.identity.findUserByEmail(input.email)
-    if (!owner) accessFail('ACCOUNT_NOT_FOUND', '账号不存在', 404, 'account_missing')
-    const store = await this.database.store()
-    const workspaceId = `ws_${randomUUID()}`
-    const { workspace } = await store.createWorkspaceWithOwner({
-      workspace: { id: workspaceId, name: input.name },
-      membership: {
-        id: `mem_${randomUUID()}`,
-        workspaceId,
-        userId: owner.id,
+  async createWorkspace(body: unknown, cookieHeader: string | undefined): Promise<AccessResult> {
+    const action = 'admin.workspaces.create'
+    const started = Date.now()
+    const requestDigest = requestDigestFor(body)
+    let actor: PlatformAuditActor = { actorType: 'anonymous' }
+    try {
+      const session = await this.identity.requirePlatformAdminSession(cookieHeader)
+      actor = { actorType: 'platform_admin', actorId: session.user.id }
+      const input = this.guard.parseBody(parseWorkspaceCreateBody(body), 'create_workspace', {
+        actorId: session.user.id,
+      })
+      const owner = await this.identity.findUserByEmail(input.email)
+      if (!owner) accessFail('ACCOUNT_NOT_FOUND', '账号不存在', 404, 'account_missing')
+      const workspace = await createWorkspaceForOwner(this.database, owner.id, input.name)
+      logPlatformAudit({
+        actor,
+        action,
+        resourceType: 'workspace',
+        resourceId: workspace.id,
+        targetUserId: owner.id,
+        outcome: 'ok',
         role: 'owner',
-      },
-    })
-    this.guard.log('access.audit', {
-      outcome: 'ok',
-      action: 'create_workspace',
-      workspaceId,
-      actorUserId: owner.id,
-    })
-    return {
-      status: 201,
-      body: {
-        status: 'ok',
-        workspace: { id: workspace.id, name: workspace.name },
-        membership: { userId: owner.id, role: 'owner' },
-      },
+        requestDigest,
+        durationMs: Date.now() - started,
+      })
+      this.auditAccess('create_workspace', workspace.id, session.user.id, { targetUserId: owner.id })
+      return {
+        status: 201,
+        body: {
+          status: 'ok',
+          workspace: { id: workspace.id, name: workspace.name },
+          membership: { userId: owner.id, role: 'owner' },
+        },
+      }
+    } catch (error) {
+      auditWorkspaceCreateFailure({ actor, action, started, requestDigest, error })
+      throw error
     }
   }
 
@@ -205,14 +268,7 @@ export class AccessService {
         return { updated, newRole }
       },
     })
-    this.guard.log('access.audit', {
-      outcome: 'ok',
-      action,
-      workspaceId,
-      actorUserId,
-      targetUserId: userId,
-      role: value.newRole,
-    })
+    this.auditAccess(action, workspaceId, actorUserId, { targetUserId: userId, role: value.newRole })
     return {
       status: 200,
       body: { status: 'ok', membership: { workspaceId, userId, role: value.updated.role } },
@@ -245,13 +301,7 @@ export class AccessService {
         await transactionClient.deleteMembership(workspaceId, userId)
       },
     })
-    this.guard.log('access.audit', {
-      outcome: 'ok',
-      action,
-      workspaceId,
-      actorUserId,
-      targetUserId: userId,
-    })
+    this.auditAccess(action, workspaceId, actorUserId, { targetUserId: userId })
     return { status: 200, body: { status: 'ok' } }
   }
 
@@ -278,13 +328,7 @@ export class AccessService {
         })
       },
     })
-    this.guard.log('access.audit', {
-      outcome: 'ok',
-      action,
-      workspaceId,
-      actorUserId,
-      workbench: entitlement.workbench,
-    })
+    this.auditAccess(action, workspaceId, actorUserId, { workbench: entitlement.workbench })
     return {
       status: 201,
       body: {
@@ -317,13 +361,7 @@ export class AccessService {
         if (!deleted) accessFail('ENTITLEMENT_NOT_FOUND', '工作台开通不存在', 404, 'entitlement_missing')
       },
     })
-    this.guard.log('access.audit', {
-      outcome: 'ok',
-      action,
-      workspaceId,
-      actorUserId,
-      workbench,
-    })
+    this.auditAccess(action, workspaceId, actorUserId, { workbench })
     return { status: 200, body: { status: 'ok' } }
   }
 

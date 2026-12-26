@@ -8,11 +8,7 @@ const workbenchBase = 'v1/workbench/workspaces/:workspaceId/workbenches/:workben
 const platformBase = 'v1/platform/models/admin'
 
 function adminAuthOf(request: FastifyRequest): PlatformAdminAuth {
-  return {
-    authorization: requestHeader(request, 'authorization'),
-    adminHeader: requestHeader(request, 'x-admin-token'),
-    cookieHeader: requestHeader(request, 'cookie'),
-  }
+  return { cookieHeader: requestHeader(request, 'cookie') }
 }
 
 @Controller()

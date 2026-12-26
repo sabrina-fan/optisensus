@@ -1,7 +1,21 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common'
-import { timingSafeEqual } from 'node:crypto'
-import { createAuthService, type AuthService, type AuthSession, type AuthUser } from '@optisensus/database'
+import {
+  createAuthService,
+  type AuthService,
+  type AuthSession,
+  type AuthSessionResult,
+  type AuthUser,
+} from '@optisensus/database'
 import { IdentityConfigError, resolveIdentityConfig, type IdentityConfig } from './identity-config.js'
+import {
+  ANONYMOUS_ACTOR,
+  auditIdentityAuthFailure,
+  runBootstrapPlatformAdmin,
+  runGrantPlatformAdmin,
+  runRevokePlatformAdmin,
+  type PlatformAdminDeps,
+} from './identity-platform-admin.js'
+import { logPlatformAudit, requestDigestFor, type PlatformAuditActor } from './platform-audit.js'
 
 type RecordBody = Record<string, unknown>
 
@@ -27,18 +41,6 @@ function stringField(body: RecordBody, names: string[]): string {
     if (typeof value === 'string') return value
   }
   return ''
-}
-
-function safeEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left, 'utf8')
-  const b = Buffer.from(right, 'utf8')
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
-function bearerToken(authorization: string | undefined): string | undefined {
-  if (!authorization) return undefined
-  const match = /^Bearer\s+(.+)$/iu.exec(authorization.trim())
-  return match?.[1]?.trim()
 }
 
 @Injectable()
@@ -80,6 +82,7 @@ export class IdentityService implements OnModuleDestroy {
         cookieSecure: config.auth.cookieSecure,
         sessionTtlSeconds: config.auth.sessionTtlSeconds,
         resetTtlSeconds: config.auth.resetTtlSeconds,
+        adminSessionTtlSeconds: config.auth.adminSessionTtlSeconds,
       }).catch((error: unknown) => {
         this.authPromise = undefined
         throw error
@@ -88,18 +91,72 @@ export class IdentityService implements OnModuleDestroy {
     return { service: await this.authPromise, config }
   }
 
-  async createUser(body: unknown, authorization?: string, adminHeader?: string): Promise<IdentityResult> {
-    this.requireAdmin(authorization, adminHeader)
+  private adminDeps(): PlatformAdminDeps {
+    return {
+      config: () => this.config(),
+      auth: () => this.auth(),
+      log: (event, fields) => this.log(event, fields),
+    }
+  }
+
+  async createUser(body: unknown, cookieHeader: string | undefined): Promise<IdentityResult> {
+    const action = 'admin.users.create'
+    const started = Date.now()
+    let actor: PlatformAuditActor = ANONYMOUS_ACTOR
     const input = recordBody(body)
-    const { service } = await this.auth()
-    const name = stringField(input, ['name'])
-    const user = await service.createUser({
+    const requestDigest = requestDigestFor({
       email: stringField(input, ['email']),
-      ...(name ? { name } : {}),
-      password: stringField(input, ['password', 'initialPassword']),
+      name: stringField(input, ['name']),
     })
-    this.log('identity.user_created', { userId: user.id, outcome: 'created' })
-    return { status: 201, body: { user } }
+    try {
+      const session = await this.requirePlatformAdminSession(cookieHeader)
+      actor = { actorType: 'platform_admin', actorId: session.user.id }
+      const { service } = await this.auth()
+      const name = stringField(input, ['name'])
+      const user = await service.createUser({
+        email: stringField(input, ['email']),
+        ...(name ? { name } : {}),
+        password: stringField(input, ['password', 'initialPassword']),
+      })
+      logPlatformAudit({
+        actor,
+        action,
+        resourceType: 'user',
+        resourceId: user.id,
+        targetUserId: user.id,
+        outcome: 'ok',
+        role: user.role,
+        requestDigest,
+        durationMs: Date.now() - started,
+      })
+      this.log('identity.user_created', { userId: user.id, outcome: 'created' })
+      return { status: 201, body: { user } }
+    } catch (error) {
+      auditIdentityAuthFailure({ action, resourceType: 'user', started, error, actor, requestDigest })
+      throw error
+    }
+  }
+
+  async bootstrapPlatformAdmin(body: unknown, bootstrapHeader: string | undefined): Promise<IdentityResult> {
+    return runBootstrapPlatformAdmin(this.adminDeps(), body, bootstrapHeader)
+  }
+
+  async grantPlatformAdmin(body: unknown, cookieHeader: string | undefined): Promise<IdentityResult> {
+    return runGrantPlatformAdmin(
+      this.adminDeps(),
+      body,
+      (cookie) => this.requirePlatformAdminSession(cookie),
+      cookieHeader,
+    )
+  }
+
+  async revokePlatformAdmin(userId: string, cookieHeader: string | undefined): Promise<IdentityResult> {
+    return runRevokePlatformAdmin(
+      this.adminDeps(),
+      userId,
+      (cookie) => this.requirePlatformAdminSession(cookie),
+      cookieHeader,
+    )
   }
 
   async signUp(): Promise<IdentityResult> {
@@ -179,37 +236,82 @@ export class IdentityService implements OnModuleDestroy {
     return { status: 200, body: { status: 'reset', requireSignIn: true } }
   }
 
-  async listResetRequests(authorization?: string, adminHeader?: string): Promise<IdentityResult> {
-    this.requireAdmin(authorization, adminHeader)
-    const { service } = await this.auth()
-    const requests = await service.listPasswordResetRequests()
-    this.log('identity.password_reset_listed', { count: requests.length })
-    return { status: 200, body: { requests } }
+  async listResetRequests(cookieHeader: string | undefined): Promise<IdentityResult> {
+    const action = 'admin.password_reset.list'
+    const started = Date.now()
+    let actor: PlatformAuditActor = ANONYMOUS_ACTOR
+    try {
+      const session = await this.requirePlatformAdminSession(cookieHeader)
+      actor = { actorType: 'platform_admin', actorId: session.user.id }
+      const { service } = await this.auth()
+      const requests = await service.listPasswordResetRequests()
+      logPlatformAudit({
+        actor,
+        action,
+        resourceType: 'password_reset_request',
+        outcome: 'ok',
+        count: requests.length,
+        durationMs: Date.now() - started,
+      })
+      this.log('identity.password_reset_listed', { count: requests.length })
+      return { status: 200, body: { requests } }
+    } catch (error) {
+      auditIdentityAuthFailure({ action, resourceType: 'password_reset_request', started, error, actor })
+      throw error
+    }
   }
 
   async reviewReset(
     requestId: string,
     decision: 'approve' | 'reject',
-    authorization?: string,
-    adminHeader?: string,
+    cookieHeader: string | undefined,
   ): Promise<IdentityResult> {
-    this.requireAdmin(authorization, adminHeader)
-    const { service, config } = await this.auth()
-    const result = await service.reviewPasswordReset({
-      requestId,
-      decision,
-      reviewer: 'admin',
-    })
-    this.log('identity.password_reset_reviewed', {
-      requestId: result.request.id,
-      status: result.request.status,
-      outcome: decision,
-    })
-    if (decision === 'approve' && result.resetToken) {
-      const resetLink = `${config.auth.webBaseUrl}/reset-password?token=${encodeURIComponent(result.resetToken)}`
-      return { status: 200, body: { request: result.request, resetLink } }
+    const action = `admin.password_reset.${decision}`
+    const started = Date.now()
+    let actor: PlatformAuditActor = ANONYMOUS_ACTOR
+    let targetUserId: string | undefined
+    try {
+      const session = await this.requirePlatformAdminSession(cookieHeader)
+      actor = { actorType: 'platform_admin', actorId: session.user.id }
+      const { service, config } = await this.auth()
+      const result = await service.reviewPasswordReset({
+        requestId,
+        decision,
+        reviewer: session.user.id,
+      })
+      targetUserId = result.request.userId
+      logPlatformAudit({
+        actor,
+        action,
+        resourceType: 'password_reset_request',
+        resourceId: result.request.id,
+        targetUserId,
+        outcome: 'ok',
+        status: result.request.status,
+        durationMs: Date.now() - started,
+      })
+      this.log('identity.password_reset_reviewed', {
+        requestId: result.request.id,
+        status: result.request.status,
+        outcome: decision,
+      })
+      if (decision === 'approve' && result.resetToken) {
+        const resetLink = `${config.auth.webBaseUrl}/reset-password?token=${encodeURIComponent(result.resetToken)}`
+        return { status: 200, body: { request: result.request, resetLink } }
+      }
+      return { status: 200, body: { request: result.request } }
+    } catch (error) {
+      auditIdentityAuthFailure({
+        action,
+        resourceType: 'password_reset_request',
+        started,
+        error,
+        actor,
+        ...(requestId.length > 0 ? { resourceId: requestId } : {}),
+        ...(targetUserId === undefined ? {} : { targetUserId }),
+      })
+      throw error
     }
-    return { status: 200, body: { request: result.request } }
   }
 
   async workbench(cookieHeader: string | undefined): Promise<IdentityResult> {
@@ -224,15 +326,9 @@ export class IdentityService implements OnModuleDestroy {
     }
   }
 
-  requireAdmin(authorization?: string, adminHeader?: string): void {
-    const expected = this.config().auth.adminToken
-    if (!expected) {
-      throw new IdentityConfigError('ADMIN_NOT_CONFIGURED', '管理员接口未配置凭据', 503)
-    }
-    const presented = bearerToken(authorization) ?? adminHeader?.trim()
-    if (!presented || !safeEqual(presented, expected)) {
-      throw new IdentityConfigError('ADMIN_UNAUTHORIZED', '管理员凭据无效', 401)
-    }
+  async requirePlatformAdminSession(cookieHeader: string | undefined): Promise<AuthSessionResult> {
+    const { service } = await this.auth()
+    return service.requirePlatformAdminAccess(cookieHeader)
   }
 
   async requireWorkbenchSession(
@@ -283,10 +379,6 @@ export class IdentityService implements OnModuleDestroy {
       jmUrl: access.jmDatabaseUrl,
       workflowsUrl: access.workflowsDatabaseUrl,
     }
-  }
-
-  hasAdminCredential(authorization?: string, adminHeader?: string): boolean {
-    return (authorization?.trim().length ?? 0) > 0 || (adminHeader?.trim().length ?? 0) > 0
   }
 
   serviceJwtConfig() {

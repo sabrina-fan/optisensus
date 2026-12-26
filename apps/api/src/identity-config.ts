@@ -27,7 +27,11 @@ export type IdentityConfig = {
   auth: {
     databaseUrl: string | undefined
     sessionSecret: string | undefined
-    adminToken: string | undefined
+    adminBootstrap: {
+      enabled: boolean
+      token: string | undefined
+    }
+    adminSessionTtlSeconds: number
     webBaseUrl: string
     cookieSecure: boolean
     sessionTtlSeconds: number
@@ -264,11 +268,40 @@ function optionalSecret(raw: string | undefined, name: string, minimum: number):
   return value
 }
 
+const MIN_ADMIN_BOOTSTRAP_TOKEN_LENGTH = 32
+
+function adminBootstrapConfig(env: Env): IdentityConfig['auth']['adminBootstrap'] {
+  const enabled = booleanValue(
+    env.OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED,
+    'OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED',
+    false,
+  )
+  if (!enabled) return { enabled: false, token: undefined }
+  const raw = env.OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN?.trim() || env.OPTISENSUS_ADMIN_TOKEN?.trim()
+  if (!raw) {
+    configError(
+      'OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN',
+      `启用一次性平台管理员初始化时必填，且长度至少 ${MIN_ADMIN_BOOTSTRAP_TOKEN_LENGTH} 个字符`,
+    )
+  }
+  if (raw.length < MIN_ADMIN_BOOTSTRAP_TOKEN_LENGTH) {
+    configError('OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN', `长度至少 ${MIN_ADMIN_BOOTSTRAP_TOKEN_LENGTH} 个字符`)
+  }
+  return { enabled: true, token: raw }
+}
+
 function buildAuthConfig(env: Env, baseUrl: string): IdentityConfig['auth'] {
   return {
     databaseUrl: optionalDatabaseUrl(env),
     sessionSecret: optionalSecret(env.OPTISENSUS_SESSION_SECRET, 'OPTISENSUS_SESSION_SECRET', 16),
-    adminToken: optionalSecret(env.OPTISENSUS_ADMIN_TOKEN, 'OPTISENSUS_ADMIN_TOKEN', 8),
+    adminBootstrap: adminBootstrapConfig(env),
+    adminSessionTtlSeconds: integerValue(
+      env.OPTISENSUS_ADMIN_SESSION_TTL_SECONDS,
+      'OPTISENSUS_ADMIN_SESSION_TTL_SECONDS',
+      15 * 60,
+      1,
+      60 * 60,
+    ),
     webBaseUrl: baseUrl,
     cookieSecure: booleanValue(
       env.OPTISENSUS_COOKIE_SECURE,

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { adminToken } from './support/identity-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   assertNoSecretLeak,
@@ -35,7 +34,7 @@ async function platformAdminPost(path: string, body: unknown, expectedStatus: nu
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Admin-Token': adminToken,
+      Cookie: services.adminCookie,
     },
     body: JSON.stringify(body),
   })

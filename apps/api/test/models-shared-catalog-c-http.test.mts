@@ -17,6 +17,7 @@ import {
   publishOf,
 } from './support/mp-005-admin-test-support.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
+import { harnessAdminRequest } from './support/platform-admin-http.mts'
 import {
   assertApiError,
   capabilitiesOf,
@@ -40,10 +41,7 @@ function signJwt(pem: string, kid: string, claims: Record<string, unknown>): str
 }
 
 function platformAdminRequest(suffix: string, options: Parameters<ModelHarness['request']>[1] = {}) {
-  return harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
-    ...options,
-    headers: { 'x-admin-token': adminToken, ...options.headers },
-  })
+  return harnessAdminRequest(harness, `${PLATFORM_ADMIN_BASE}${suffix}`, options)
 }
 
 before(async () => {

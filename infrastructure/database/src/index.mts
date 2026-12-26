@@ -61,6 +61,7 @@ export {
 } from './prisma.mts'
 export type {
   AuthModels,
+  AuthTransaction,
   BusinessModels,
   ConnectedAuthClient,
   ConnectedBusinessClient,
@@ -71,11 +72,12 @@ export type {
 export { batchRows, seedSyntheticBatch, syntheticBatch } from './fixture.mts'
 export type { SyntheticBatch } from './fixture.mts'
 export { summarizeSpace } from './summary.mts'
-export { AuthError, createAuthService } from './auth-service.mts'
+export { AuthError, PLATFORM_ADMIN_ROLE, createAuthService } from './auth-service.mts'
 export type {
   AuthErrorCode,
   AuthService,
   AuthServiceConfig,
+  PlatformAdminGrantResult,
   AuthSession,
   AuthSessionResult,
   AuthUser,

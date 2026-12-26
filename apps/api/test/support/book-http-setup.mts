@@ -56,7 +56,8 @@ function apiEnv(port: number, env: Record<string, string>): NodeJS.ProcessEnv {
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
     OPTISENSUS_SESSION_SECRET: sessionSecret,
-    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+    OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
   }
 }

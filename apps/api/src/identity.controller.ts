@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
+import { Controller, Delete, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
 import { IdentityService } from './identity.service.js'
@@ -78,45 +78,52 @@ export class IdentityController {
   @Post('v1/admin/users')
   createUser(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'identity.request_failed', () =>
-      this.identity.createUser(
-        request.body,
-        requestHeader(request, 'authorization'),
-        requestHeader(request, 'x-optisensus-admin-token'),
-      ),
+      this.identity.createUser(request.body, this.cookie(request)),
     )
   }
 
   @Get('v1/admin/password-reset-requests')
   listResetRequests(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'identity.request_failed', () =>
-      this.identity.listResetRequests(
-        requestHeader(request, 'authorization'),
-        requestHeader(request, 'x-optisensus-admin-token'),
-      ),
+      this.identity.listResetRequests(this.cookie(request)),
     )
   }
 
   @Post('v1/admin/password-reset-requests/:id/approve')
   approveReset(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'identity.request_failed', () =>
-      this.identity.reviewReset(
-        routeParam(request, 'id'),
-        'approve',
-        requestHeader(request, 'authorization'),
-        requestHeader(request, 'x-optisensus-admin-token'),
-      ),
+      this.identity.reviewReset(routeParam(request, 'id'), 'approve', this.cookie(request)),
     )
   }
 
   @Post('v1/admin/password-reset-requests/:id/reject')
   rejectReset(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'identity.request_failed', () =>
-      this.identity.reviewReset(
-        routeParam(request, 'id'),
-        'reject',
-        requestHeader(request, 'authorization'),
-        requestHeader(request, 'x-optisensus-admin-token'),
+      this.identity.reviewReset(routeParam(request, 'id'), 'reject', this.cookie(request)),
+    )
+  }
+
+  @Post('v1/admin/bootstrap')
+  bootstrapPlatformAdmin(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'identity.request_failed', () =>
+      this.identity.bootstrapPlatformAdmin(
+        request.body,
+        requestHeader(request, 'x-optisensus-bootstrap-token'),
       ),
+    )
+  }
+
+  @Post('v1/admin/platform-admins')
+  grantPlatformAdmin(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'identity.request_failed', () =>
+      this.identity.grantPlatformAdmin(request.body, this.cookie(request)),
+    )
+  }
+
+  @Delete('v1/admin/platform-admins/:userId')
+  revokePlatformAdmin(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'identity.request_failed', () =>
+      this.identity.revokePlatformAdmin(routeParam(request, 'userId'), this.cookie(request)),
     )
   }
 

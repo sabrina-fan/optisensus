@@ -33,9 +33,11 @@ function isCurrentPasswordFailure(failure: BetterAuthFailure | undefined): boole
   return failure?.code === 'INVALID_PASSWORD' || failure?.code === 'CREDENTIAL_ACCOUNT_NOT_FOUND'
 }
 
-export async function createUser(
+export async function createAccountWithRole(
   deps: AuthDeps,
   input: { email: string; name?: string; password: string },
+  role: string,
+  method: 'email-password' | 'admin',
 ): Promise<AuthUser> {
   const email = normalizeEmail(input.email)
   const name = normalizeName(input.name, email)
@@ -46,8 +48,8 @@ export async function createUser(
   let created: { id: string } | undefined
   try {
     created = await deps.context.internalAdapter.createUser(
-      { name, email, emailVerified: true, mustChangePassword: true },
-      { method: 'email-password' },
+      { name, email, emailVerified: true, mustChangePassword: true, role },
+      { method },
     )
     await deps.context.internalAdapter.createAccount({
       userId: created.id,
@@ -61,6 +63,13 @@ export async function createUser(
     if (prismaErrorCode(error) === 'P2002') fail('EMAIL_IN_USE', '账号已存在')
     throw error
   }
+}
+
+export async function createUser(
+  deps: AuthDeps,
+  input: { email: string; name?: string; password: string },
+): Promise<AuthUser> {
+  return createAccountWithRole(deps, input, 'user', 'email-password')
 }
 
 export async function findUserByEmail(deps: AuthDeps, rawEmail: string): Promise<AuthUser | null> {

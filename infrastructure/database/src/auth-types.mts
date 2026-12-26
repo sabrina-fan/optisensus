@@ -1,13 +1,17 @@
+export const PLATFORM_ADMIN_ROLE = 'platform_admin'
+
 export type AuthUser = {
   id: string
   name: string
   email: string
   mustChangePassword: boolean
+  role: string
 }
 
 export type AuthSession = {
   id: string
   userId: string
+  createdAt: string
   expiresAt: string
 }
 
@@ -38,7 +42,13 @@ export type AuthServiceConfig = {
   cookieSecure?: boolean
   sessionTtlSeconds?: number
   resetTtlSeconds?: number
+  adminSessionTtlSeconds?: number
   now?: () => Date
+}
+
+export type PlatformAdminGrantResult = {
+  user: AuthUser
+  changed: boolean
 }
 
 export type AuthService = {
@@ -69,5 +79,9 @@ export type AuthService = {
   }): Promise<{ request: PasswordResetRequestView; resetToken?: string }>
   resetPassword(input: { token: string; newPassword: string }): Promise<{ userId: string }>
   requireWorkbenchAccess(cookieHeader: string | undefined): Promise<AuthSessionResult>
+  bootstrapPlatformAdmin(input: { email: string; name?: string; password: string }): Promise<AuthUser>
+  grantPlatformAdmin(input: { email: string }): Promise<PlatformAdminGrantResult>
+  revokePlatformAdmin(input: { userId: string }): Promise<PlatformAdminGrantResult>
+  requirePlatformAdminAccess(cookieHeader: string | undefined): Promise<AuthSessionResult>
   disconnect(): Promise<void>
 }

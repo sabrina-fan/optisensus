@@ -9,6 +9,7 @@ import {
   type ProjectView,
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
+import { ensurePlatformAdminSession } from './platform-admin-web.ts'
 import { startLocalStack, type LocalStack } from './qa-cy-local-stack.mts'
 import { uploadCyAsset, type UploadedAsset } from './editor-web-infra.mts'
 
@@ -74,11 +75,12 @@ async function adminApi(
   path: string,
   body?: unknown,
 ): Promise<{ status: number; body: Record<string, unknown>; text: string; cookies: string[] }> {
+  const session = await ensurePlatformAdminSession(stack.apiBase, stack.secrets.adminToken)
   const response = await fetch(`${stack.apiBase}${path}`, {
     method,
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${stack.secrets.adminToken}`,
+      Cookie: session.cookie,
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

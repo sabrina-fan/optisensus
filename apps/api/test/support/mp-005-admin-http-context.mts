@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
-import { adminToken, identityConfig, platformAdminIdentityConfig } from './identity-http-fixtures.mts'
+import { identityConfig, platformAdminIdentityConfig } from './identity-http-fixtures.mts'
+import {
+  harnessAdminRequest,
+  harnessAdminSession,
+  type PlatformAdminSession,
+} from './platform-admin-http.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './mp-005-harness.mts'
 import { baseAdminConfig, type AdminConfig } from './mp-005-admin-test-support.mts'
 import { seedCredential } from './mp-005-test-support.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 
 export const ADMIN_PROFILE_KEY = 'web-default'
-export const PLATFORM_ADMIN_ACTOR = 'platform-admin'
+export const PLATFORM_ADMIN_NAMESPACE = 'platform-admin'
 export const PLATFORM_ADMIN_BASE = '/v1/platform/models/admin'
 
 export type AdminHttpContext = {
@@ -14,6 +19,8 @@ export type AdminHttpContext = {
   sc: ModelScenario
   ns: string
   ownerId: string
+  admin: PlatformAdminSession
+  actorId: string
   configA: AdminConfig
   configB: AdminConfig
 }
@@ -59,7 +66,17 @@ export async function startAdminHttpContext(): Promise<AdminHttpContext> {
   const ownerId = sc.group.account.userId
   seedCredential(harness.simulator, ns, 'vendor-a')
   seedCredential(harness.simulator, ns, 'vendor-b', 'mock', 'mock')
-  return { harness, sc, ns, ownerId, configA: readAdminConfig(), configB: configBOf() }
+  const admin = await harnessAdminSession(harness)
+  return {
+    harness,
+    sc,
+    ns,
+    ownerId,
+    admin,
+    actorId: admin.userId,
+    configA: readAdminConfig(),
+    configB: configBOf(),
+  }
 }
 
 export function contextApi(
@@ -67,13 +84,7 @@ export function contextApi(
   suffix: string,
   options: Parameters<ModelHarness['api']>[2] = {},
 ): Promise<ApiResponse> {
-  return ctx.harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
-    ...options,
-    headers: {
-      'x-admin-token': adminToken,
-      ...options.headers,
-    },
-  })
+  return harnessAdminRequest(ctx.harness, `${PLATFORM_ADMIN_BASE}${suffix}`, options)
 }
 
 export function assertRecordedAdminRequest(
@@ -91,15 +102,15 @@ export function assertRecordedAdminRequest(
     clientId: platformAdminIdentityConfig.clientId,
     environment: 'test',
     tenantId: identityConfig.tenantId,
-    ownerNamespace: PLATFORM_ADMIN_ACTOR,
-    actorId: PLATFORM_ADMIN_ACTOR,
+    ownerNamespace: PLATFORM_ADMIN_NAMESPACE,
+    actorId: ctx.actorId,
     scope: 'model.admin',
     catalogClientId: identityConfig.clientId,
   })
   assert.deepEqual(record.headers, {
     tenantId: identityConfig.tenantId,
-    namespace: PLATFORM_ADMIN_ACTOR,
-    actorId: PLATFORM_ADMIN_ACTOR,
+    namespace: PLATFORM_ADMIN_NAMESPACE,
+    actorId: ctx.actorId,
     catalogClientId: identityConfig.clientId,
   })
 }

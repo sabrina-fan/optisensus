@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
+import { flowAdminRequest } from './platform-admin-http.mts'
 
 const permissionInitialPassword = 'initial-Perm-2026!'
 export const permissionChangedPassword = 'changed-Perm-2026!'
@@ -39,9 +40,8 @@ export async function createActiveAccount(
   email: string,
   name: string,
 ): Promise<ActiveAccount> {
-  const created = await ctx.client.request('/v1/admin/users', {
+  const created = await flowAdminRequest(ctx, '/v1/admin/users', {
     method: 'POST',
-    admin: ctx.adminToken,
     body: { email, name, password: permissionInitialPassword },
   })
   assert.equal(created.status, 201)
@@ -71,9 +71,8 @@ export async function createWorkspace(
   name: string,
   ownerEmail: string,
 ): Promise<string> {
-  const created = await ctx.client.request('/v1/admin/workspaces', {
+  const created = await flowAdminRequest(ctx, '/v1/admin/workspaces', {
     method: 'POST',
-    admin: ctx.adminToken,
     body: { name, ownerEmail },
   })
   assert.equal(created.status, 201)

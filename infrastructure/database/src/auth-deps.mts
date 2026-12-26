@@ -7,4 +7,5 @@ export type AuthDeps = {
   context: BetterAuthContext
   now: () => Date
   resetTtlSeconds: number
+  adminSessionTtlSeconds: number
 }

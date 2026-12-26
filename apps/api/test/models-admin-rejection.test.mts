@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { adminToken } from './support/identity-http-fixtures.mts'
 import { PLATFORM_ADMIN_BASE } from './support/mp-005-admin-http-context.mts'
+import { harnessAdminRequest, harnessAdminSession } from './support/platform-admin-http.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './support/mp-005-harness.mts'
 import {
   assertNoLeak,
@@ -17,12 +17,10 @@ import type { ApiResponse } from './support/identity-http-client.mts'
 let harness: ModelHarness
 let sc: ModelScenario
 let ns: string
+let actorId: string
 
 function adminApi(suffix: string, options: Parameters<ModelHarness['api']>[2] = {}) {
-  return harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
-    ...options,
-    headers: { 'x-admin-token': adminToken, ...options.headers },
-  })
+  return harnessAdminRequest(harness, `${PLATFORM_ADMIN_BASE}${suffix}`, options)
 }
 
 function configOf(overrides: Partial<AdminConfig> = {}): AdminConfig {
@@ -261,6 +259,7 @@ before(async () => {
   harness = await startModelHarness()
   sc = await harness.newScenario('ic')
   ns = sc.group.namespace
+  actorId = (await harnessAdminSession(harness)).userId
   seedChatDefaults(harness.simulator, ns)
 })
 
@@ -307,7 +306,7 @@ test('SH-004 中台配置校验失败映射为错误并写入拒绝日志与错�
         entry.action === 'models.profiles.create' &&
         entry.outcome === 'denied' &&
         entry.code === 'MODEL_CONFIG_INVALID' &&
-        entry.actorId === 'platform-admin' &&
+        entry.actorId === actorId &&
         entry.resourceId === 'reject-config',
     ),
   )

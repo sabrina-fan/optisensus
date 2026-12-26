@@ -42,6 +42,7 @@ import {
   inviteMember,
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
+import { ensurePlatformAdminSession } from './platform-admin-web.ts'
 
 export type ModelWorkbench = 'ic' | 'cy'
 const MODEL_BENCHES = ['ic', 'cy'] as const
@@ -50,6 +51,7 @@ export type ModelWebServices = {
   apiBase: string
   webBase: string
   simulator: Mp005Simulator
+  adminCookie: string
   email: string
   memberEmail: string
   ownerCookie: string
@@ -80,7 +82,8 @@ function apiEnv(port: number, space: TestSpace, simulatorUrl: string, webPort: n
     TC_PLATFORM_BASE_URL: simulatorUrl,
     TC_PLATFORM_READY_TIMEOUT_MS: '1500',
     OPTISENSUS_SESSION_SECRET: sessionSecret,
-    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+    OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: `http://127.0.0.1:${webPort}`,
     OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
     OPTISENSUS_SERVICE_JWT_KEY_ID: identity.keyId,
@@ -242,9 +245,9 @@ async function prepareAccounts(
   }
 }
 
-export async function startModelWebServices(): Promise<ModelWebServices> {
+async function startModelSimulator() {
   await mkdir(screenshotDir, { recursive: true })
-  const simulator = await startMp005Simulator({
+  return startMp005Simulator({
     clientId: identity.clientId,
     tenantId: identity.tenantId,
     environment: identity.environment ?? 'test',
@@ -258,6 +261,10 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
     adminPublicKey: platformAdminKeyPair.publicKey,
     catalogClientId: identity.clientId,
   })
+}
+
+export async function startModelWebServices(): Promise<ModelWebServices> {
+  const simulator = await startModelSimulator()
   const container = await openWebPostgres()
   let api: Started | undefined
   let web: Started | undefined
@@ -272,6 +279,7 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
     const webPort = await freePort()
     api = await startApi(space, simulator.url, webPort)
     web = await startWeb(webPort, api.base)
+    const admin = await ensurePlatformAdminSession(api.base)
     const owner = await prepareAccounts(api.base, simulator)
     let closed = false
     const apiProcess = api.process
@@ -279,6 +287,7 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
       apiBase: api.base,
       webBase: web.base,
       simulator,
+      adminCookie: admin.cookie,
       email: owner.email,
       memberEmail: owner.memberEmail,
       ownerCookie: owner.cookie,

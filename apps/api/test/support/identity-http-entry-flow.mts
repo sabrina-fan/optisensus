@@ -9,6 +9,7 @@ import {
 } from '../../../../infrastructure/database/support/auth-evidence.mts'
 import { seedWorkspaceMembership } from '../../../../infrastructure/database/support/workspace-fixtures.mts'
 import { initialPassword, nextPassword, type FlowContext } from './identity-http-fixtures.mts'
+import { flowAdminRequest, BOOTSTRAP_TOKEN_HEADER } from './platform-admin-http.mts'
 
 const ownerEmail = 'test-ic-owner@example.test'
 
@@ -38,12 +39,33 @@ export async function verifyAdminGate(ctx: FlowContext): Promise<void> {
     body: { email: ownerEmail, password: initialPassword },
   })
   assert.equal(wrongAdmin.status, 401)
+  const legacyStaticToken = await ctx.client.request('/v1/admin/users', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${ctx.adminToken}`,
+      'x-optisensus-admin-token': ctx.adminToken,
+    },
+    body: { email: ownerEmail, password: initialPassword },
+  })
+  assert.equal(legacyStaticToken.status, 401, '静态管理员令牌不得作为长期管理员入口')
+  const legacyWorkspace = await ctx.client.request('/v1/admin/workspaces', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${ctx.adminToken}` },
+    body: { name: '静态令牌工作空间', ownerEmail },
+  })
+  assert.equal(legacyWorkspace.status, 401)
+  const wrongBootstrap = await ctx.client.request('/v1/admin/bootstrap', {
+    method: 'POST',
+    headers: { [BOOTSTRAP_TOKEN_HEADER]: 'wrong-bootstrap-token-2026-synthetic' },
+    body: { email: 'wrong-bootstrap@example.test', password: initialPassword },
+  })
+  assert.equal(wrongBootstrap.status, 401)
+  assert.equal((wrongBootstrap.body as { code?: string }).code, 'ADMIN_BOOTSTRAP_UNAUTHORIZED')
 }
 
 export async function createFirstAccount(ctx: FlowContext): Promise<void> {
-  const created = await ctx.client.request('/v1/admin/users', {
+  const created = await flowAdminRequest(ctx, '/v1/admin/users', {
     method: 'POST',
-    admin: ctx.adminToken,
     body: { email: ownerEmail, name: '合成所有者', password: initialPassword },
   })
   assert.equal(created.status, 201)
@@ -63,9 +85,8 @@ export async function createFirstAccount(ctx: FlowContext): Promise<void> {
   assert.equal(stored.sessionTokens.length, 0)
   assert.ok(!stored.passwordHash.includes(initialPassword), 'Better Auth 哈希不得包含明文口令')
 
-  const duplicate = await ctx.client.request('/v1/admin/users', {
+  const duplicate = await flowAdminRequest(ctx, '/v1/admin/users', {
     method: 'POST',
-    admin: ctx.adminToken,
     body: { email: ownerEmail, password: initialPassword },
   })
   assert.equal(duplicate.status, 409)

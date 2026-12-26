@@ -92,7 +92,6 @@ function apiEnv(
   )
   return {
     ...inherited,
-    ...extraEnvOf(extraEnv),
     NODE_ENV: 'production',
     OPTISENSUS_API_HOST: '127.0.0.1',
     OPTISENSUS_API_PORT: String(port),
@@ -107,7 +106,8 @@ function apiEnv(
     OPTISENSUS_WORKFLOWS_DATABASE_URL: env.OPTISENSUS_WORKFLOWS_DATABASE_URL!,
     OPTISENSUS_OBSERVABILITY_DATABASE_URL: env.OPTISENSUS_OBSERVABILITY_DATABASE_URL!,
     OPTISENSUS_SESSION_SECRET: sessionSecret,
-    OPTISENSUS_ADMIN_TOKEN: adminToken,
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+    OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: adminToken,
     OPTISENSUS_PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
     OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
     OPTISENSUS_SERVICE_JWT_KEY_ID: identityConfig.keyId,
@@ -125,6 +125,7 @@ function apiEnv(
     OPTISENSUS_PLATFORM_ADMIN_JWT_ENVIRONMENT: 'test',
     OPTISENSUS_PLATFORM_ADMIN_JWT_TENANT_ID: identityConfig.tenantId,
     OPTISENSUS_PLATFORM_ADMIN_JWT_SCOPE: platformAdminIdentityConfig.scope,
+    ...extraEnvOf(extraEnv),
   }
 }
 

@@ -25,7 +25,8 @@ const configuredEnv = {
   OPTISENSUS_JM_DATABASE_URL: 'postgresql://jm_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_WORKFLOWS_DATABASE_URL: 'postgresql://workflows_app:p@127.0.0.1:5432/optisensus?schema=business',
   OPTISENSUS_SESSION_SECRET: 'synthetic-session-secret-2026',
-  OPTISENSUS_ADMIN_TOKEN: 'synthetic-admin-token',
+  OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+  OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: 'synthetic-admin-bootstrap-token-2026',
   OPTISENSUS_PUBLIC_WEB_URL: 'https://workbench.example.test/',
   OPTISENSUS_COOKIE_SECURE: 'true',
   OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: privatePem,
@@ -45,7 +46,12 @@ const invalidConfigurations = [
   { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://identity_app:p@127.0.0.1:5432/optisensus?schema=auth' },
   { OPTISENSUS_AUTH_DATABASE_URL: 'postgresql://auth_app:p@127.0.0.1:5432/optisensus?schema=business' },
   { OPTISENSUS_SESSION_SECRET: 'short' },
-  { OPTISENSUS_ADMIN_TOKEN: 'short' },
+  { OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'yes' },
+  { OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true' },
+  { OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true', OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: 'short' },
+  { OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true', OPTISENSUS_ADMIN_TOKEN: 'short' },
+  { OPTISENSUS_ADMIN_SESSION_TTL_SECONDS: '0' },
+  { OPTISENSUS_ADMIN_SESSION_TTL_SECONDS: '3601' },
   { OPTISENSUS_PUBLIC_WEB_URL: 'ftp://127.0.0.1:3000' },
   { OPTISENSUS_COOKIE_SECURE: 'yes' },
   { OPTISENSUS_SERVICE_JWT_PRIVATE_KEY: 'not-a-key' },
@@ -137,7 +143,9 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   const base = resolveIdentityConfig({})
   assert.equal(base.auth.databaseUrl, undefined)
   assert.equal(base.auth.sessionSecret, undefined)
-  assert.equal(base.auth.adminToken, undefined)
+  assert.equal(base.auth.adminBootstrap.enabled, false)
+  assert.equal(base.auth.adminBootstrap.token, undefined)
+  assert.equal(base.auth.adminSessionTtlSeconds, 900)
   assert.equal(base.auth.webBaseUrl, 'http://127.0.0.1:3000')
   assert.equal(base.auth.cookieSecure, false)
   assert.equal(base.auth.sessionTtlSeconds, 43200)
@@ -146,6 +154,9 @@ test('身份配置读取隔离数据库连接并生成服务身份', () => {
   assertUnconfiguredAccess(base)
 
   const configured = resolveIdentityConfig(configuredEnv)
+  assert.equal(configured.auth.adminBootstrap.enabled, true)
+  assert.equal(configured.auth.adminBootstrap.token, 'synthetic-admin-bootstrap-token-2026')
+  assert.equal(configured.auth.adminSessionTtlSeconds, 900)
   assert.ok(configured.auth.databaseUrl)
   assert.match(configured.auth.databaseUrl, /auth_app/)
   assert.equal(configured.auth.webBaseUrl, 'https://workbench.example.test')
@@ -294,4 +305,38 @@ test('HTTPS 公开地址默认启用安全 Cookie，显式配置可覆盖', () =
     OPTISENSUS_COOKIE_SECURE: 'false',
   })
   assert.equal(overridden.auth.cookieSecure, false)
+})
+
+test('平台管理员 bootstrap 默认禁用并忽略遗留静态令牌', () => {
+  const base = resolveIdentityConfig({
+    OPTISENSUS_ADMIN_TOKEN: 'legacy-static-admin-token-value-2026',
+  })
+  assert.equal(base.auth.adminBootstrap.enabled, false)
+  assert.equal(base.auth.adminBootstrap.token, undefined)
+
+  const disabled = resolveIdentityConfig({
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'false',
+    OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: 'synthetic-admin-bootstrap-token-2026',
+  })
+  assert.equal(disabled.auth.adminBootstrap.enabled, false)
+  assert.equal(disabled.auth.adminBootstrap.token, undefined)
+})
+
+test('平台管理员 bootstrap 显式启用时兼容遗留令牌并校验最短长度', () => {
+  const legacy = resolveIdentityConfig({
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+    OPTISENSUS_ADMIN_TOKEN: 'legacy-static-admin-token-value-2026',
+  })
+  assert.equal(legacy.auth.adminBootstrap.enabled, true)
+  assert.equal(legacy.auth.adminBootstrap.token, 'legacy-static-admin-token-value-2026')
+
+  const explicit = resolveIdentityConfig({
+    OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED: 'true',
+    OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN: 'synthetic-admin-bootstrap-token-2026',
+    OPTISENSUS_ADMIN_TOKEN: 'legacy-static-admin-token-value-2026',
+  })
+  assert.equal(explicit.auth.adminBootstrap.token, 'synthetic-admin-bootstrap-token-2026')
+
+  const ttl = resolveIdentityConfig({ OPTISENSUS_ADMIN_SESSION_TTL_SECONDS: '120' })
+  assert.equal(ttl.auth.adminSessionTtlSeconds, 120)
 })

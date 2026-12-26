@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { adminToken } from './support/identity-http-fixtures.mts'
 import { PLATFORM_ADMIN_BASE } from './support/mp-005-admin-http-context.mts'
+import { harnessAdminRequest } from './support/platform-admin-http.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
 import * as gen from './support/mp-005-generation-asserts.mts'
 import { assertApiError } from './support/mp-005-test-support.mts'
@@ -9,10 +9,7 @@ import { assertApiError } from './support/mp-005-test-support.mts'
 let fx: flow.GenerationFixture
 
 function platformAdmin(suffix: string, options: Parameters<typeof fx.harness.request>[1] = {}) {
-  return fx.harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
-    ...options,
-    headers: { 'x-admin-token': adminToken, ...options.headers },
-  })
+  return harnessAdminRequest(fx.harness, `${PLATFORM_ADMIN_BASE}${suffix}`, options)
 }
 
 async function createCustomGenerationProfile(): Promise<{

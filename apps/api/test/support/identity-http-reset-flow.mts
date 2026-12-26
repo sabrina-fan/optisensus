@@ -15,6 +15,11 @@ import {
   resetNext,
   type FlowContext,
 } from './identity-http-fixtures.mts'
+import {
+  flowAdminRequest,
+  PLATFORM_ADMIN_INITIAL_PASSWORD,
+  PLATFORM_ADMIN_PASSWORD,
+} from './platform-admin-http.mts'
 
 const ownerEmail = 'test-ic-owner@example.test'
 
@@ -26,9 +31,8 @@ export type LogSecretSessions = {
 }
 
 export async function createResetAccount(ctx: FlowContext): Promise<Session> {
-  const resetUser = await ctx.client.request('/v1/admin/users', {
+  const resetUser = await flowAdminRequest(ctx, '/v1/admin/users', {
     method: 'POST',
-    admin: ctx.adminToken,
     body: { email: resetEmail, name: '合成重置账号', password: resetInitial },
   })
   assert.equal(resetUser.status, 201)
@@ -60,9 +64,7 @@ export async function requestPendingReset(ctx: FlowContext): Promise<string> {
   assert.ok(!forgot.text.includes('token'))
   assert.ok(!forgot.text.includes('reset-password'))
 
-  const pendingList = await ctx.client.request('/v1/admin/password-reset-requests', {
-    admin: ctx.adminToken,
-  })
+  const pendingList = await flowAdminRequest(ctx, '/v1/admin/password-reset-requests')
   assert.equal(pendingList.status, 200)
   const pendingRequests = (pendingList.body as { requests: { id: string; email: string; status: string }[] })
     .requests
@@ -90,9 +92,8 @@ export async function verifyResetBlockedBeforeApproval(ctx: FlowContext, pending
 export type ApprovedReset = { requestId: string; token: string; link: string }
 
 export async function approvePendingReset(ctx: FlowContext, pendingId: string): Promise<ApprovedReset> {
-  const approve = await ctx.client.request(`/v1/admin/password-reset-requests/${pendingId}/approve`, {
+  const approve = await flowAdminRequest(ctx, `/v1/admin/password-reset-requests/${pendingId}/approve`, {
     method: 'POST',
-    admin: ctx.adminToken,
   })
   assert.equal(approve.status, 200)
   const approveBody = approve.body as {
@@ -111,9 +112,8 @@ export async function approvePendingReset(ctx: FlowContext, pendingId: string): 
   assert.equal(stored.status, 'approved')
   assertResetTokenStoredHashed(stored.tokenHash, resetToken)
 
-  const approveAgain = await ctx.client.request(`/v1/admin/password-reset-requests/${pendingId}/approve`, {
+  const approveAgain = await flowAdminRequest(ctx, `/v1/admin/password-reset-requests/${pendingId}/approve`, {
     method: 'POST',
-    admin: ctx.adminToken,
   })
   assert.equal(approveAgain.status, 409)
   return { requestId: pendingId, token: resetToken, link: approveBody.resetLink }
@@ -181,16 +181,13 @@ export async function verifyResetRejected(ctx: FlowContext): Promise<void> {
     method: 'POST',
     body: { email: resetEmail },
   })
-  const rejectList = await ctx.client.request('/v1/admin/password-reset-requests', {
-    admin: ctx.adminToken,
-  })
+  const rejectList = await flowAdminRequest(ctx, '/v1/admin/password-reset-requests')
   const rejectRequest = (
     rejectList.body as { requests: { id: string; email: string; status: string }[] }
   ).requests.find((item) => item.email === resetEmail && item.status === 'pending')
   assert.ok(rejectRequest)
-  const reject = await ctx.client.request(`/v1/admin/password-reset-requests/${rejectRequest.id}/reject`, {
+  const reject = await flowAdminRequest(ctx, `/v1/admin/password-reset-requests/${rejectRequest.id}/reject`, {
     method: 'POST',
-    admin: ctx.adminToken,
   })
   assert.equal(reject.status, 200)
   const rejectBody = reject.body as { request: { status: string }; resetLink?: string }
@@ -230,6 +227,8 @@ export async function verifySignOutAndLogRedaction(
     sessions.resetToken,
     sessions.resetLink,
     ctx.adminToken,
+    PLATFORM_ADMIN_INITIAL_PASSWORD,
+    PLATFORM_ADMIN_PASSWORD,
     ctx.sessionSecret,
     ctx.privatePem,
     sessions.firstSession.value,

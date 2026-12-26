@@ -6,7 +6,6 @@ import {
   contextApi,
   startAdminHttpContext,
   ADMIN_PROFILE_KEY,
-  PLATFORM_ADMIN_ACTOR,
   type AdminHttpContext,
 } from './support/mp-005-admin-http-context.mts'
 import {
@@ -55,7 +54,7 @@ async function assertPublishAudit(trace: string): Promise<void> {
     (entry) =>
       entry.traceId === trace && entry.action === 'models.profiles.publish' && entry.outcome === 'ok',
   )
-  assert.equal(audit?.actorId, PLATFORM_ADMIN_ACTOR)
+  assert.equal(audit?.actorId, ctx.actorId)
   assert.equal(audit?.name, '合成网页默认模型')
   assert.equal(audit?.authorizationState, undefined)
 }
@@ -86,8 +85,8 @@ test('SH-004 管理端创建配置返回草稿并发送管理员服务身份', a
   assert.equal(profile.publishedVersion, null)
   assert.equal(profile.enabled, true)
   assert.deepEqual(profile.authorization, { state: 'active', authorized: true, expiresAt: null })
-  assert.equal(profile.createdBy, PLATFORM_ADMIN_ACTOR)
-  assert.equal(profile.draftUpdatedBy, PLATFORM_ADMIN_ACTOR)
+  assert.equal(profile.createdBy, ctx.actorId)
+  assert.equal(profile.draftUpdatedBy, ctx.actorId)
   assertNoLeak(response, [ctx.ns])
   const record = ctx.harness.simulator.requests.at(-1)
   assertRecordedAdminRequest(ctx, record, 'POST', '/v1/models/profiles', 'trace-sh004-create-01')
@@ -140,7 +139,7 @@ test('SH-004 发布初版后任务固定 v1 且记录发布审计', async () => 
   assert.deepEqual(Object.keys(first.version).sort(), VERSION_KEYS)
   assert.deepEqual(first.version.config, ctx.configA)
   assert.equal(first.version.changeSummary, '初始版本')
-  assert.equal(first.version.actorId, PLATFORM_ADMIN_ACTOR)
+  assert.equal(first.version.actorId, ctx.actorId)
   assertRecordedAdminRequest(
     ctx,
     ctx.harness.simulator.requests.at(-1),

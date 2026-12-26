@@ -246,6 +246,8 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 
 **登录与身份**　仓库和三个原始项目中未发现公司 OIDC/SSO 配置。本项目独立使用 `tc-agent-runtime` 的 Better Auth 集成作为参考，在 Optisensus 业务仓使用 Better Auth + PostgreSQL 管理用户、会话、工作空间和基础组织关系。Better Auth 表和业务表共用 PostgreSQL 实例，但使用独立 schema 和数据库账号，业务模块不直接读写认证表。公司内部使用管理员分配账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码时由管理员审核并签发一次性短时重置链接，旧密码和旧会话立即失效。首版不启用 MFA 和 Passkey，后续有需要时再增加。Optisensus 负责工作台授权、动态 `ownerNamespace` 和业务角色，中台不读取业务用户表，也不接收浏览器 Cookie。
 
+平台管理员复用 Better Auth 用户与会话，角色为 `platform_admin`，不新建第二套账号体系；普通工作台管理员不会自动获得平台管理员权限。首个平台管理员只能通过受控一次性 bootstrap 创建（`OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED` 默认关闭，显式开启并配置至少 32 字符的 `OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN` 才生效），之后由现有平台管理员授予或撤销；授予和撤销即时吊销旧会话并保护最后一名管理员。所有平台管理、开户和共享模型目录操作要求真实平台管理员会话，默认 900 秒短时有效（`OPTISENSUS_ADMIN_SESSION_TTL_SECONDS`，范围 1–3600 秒），首次登录须改密后才可执行管理操作。旧 `OPTISENSUS_ADMIN_TOKEN` 仅作为显式开启 bootstrap 时的兼容别名，不再作为长期管理员入口。每次管理员操作写入带真实 `actorId`、操作类型、目标资源、结果与 `traceId` 的脱敏平台审计，失败和拒绝也保留可追溯结果，不记录密码、会话、JWT、签名 URL 或密钥。
+
 Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。令牌头携带 `kid`，Optisensus 保存 Ed25519 私钥，中台只保存公钥。中台支持不同调用方使用独立公钥，也支持同一调用方同时配置多把不同 `kid` 的公钥完成轮换。授权按调用方、环境、租户和可选 `ownerNamespace` 约束，随机生成的命名空间不逐个预登记。中台校验 `issuer`、`audience`、`clientId`、`environment`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`，资源操作还要求 `actorId`。当前 `jti` 防重放保存在单进程内存中，只保证单实例在令牌有效期内不重复使用。多实例部署前必须接入共享存储或网关层防重放，不能把现有内存实现当作跨实例保证。两个仓库不共享用户登录状态。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
@@ -442,7 +444,7 @@ interface NodeDefinition<I, O> {
 
 **调用路径**　网页 → Optisensus 业务 API → 中台 MP-005 统一模型网关 → 供应商。业务 API 校验用户权限、素材归属和预算。MP-005 在 `model_credentials` 与 `model_profiles` 保存共享目录及版本，工作台、Worker 和 Agent 传用途、配置引用和参数，代码不写死模型 ID。网关校验授权、模型能力与参数，解析服务端凭据，统一处理限流和调用记录。MP-010 统一记录模型调用、共用媒体与语音执行的实际消耗、费用、未知量和供应商回执，模型、文件转写、实时转写、语音分析与 TTS 视图透出同一 `usageId`；语音模块不重复建账，MP-010 也不预留、扣减或冲正用户预算。MP-006 通过网关调用文件转写、语音分析和语音合成，实时转写提供 WebSocket 契约；OCR 经模型网关的百炼模型调用完成。MP-008 的轨迹算法及 MP-011 的分段策略由业务仓维护，外部模型请求统一走网关。
 
-**目录与隔离（MP-005-C）**　模型凭据、模型档案及配置版本按 `(clientId, environment, tenantId)` 共享。`model_invocations`、幂等键、输入输出、媒体、资产和用量继续按 `(clientId, environment, tenantId, ownerNamespace)` 隔离。平台管理身份使用独立 `clientId`、Ed25519 密钥和 `model.admin` scope，Optisensus 业务身份只允许 `model.read`、`model.execute`，中台验证器用 scope 白名单拒绝越权。限流窗口按共享档案计数以保护供应商渠道额度。工作空间和项目预算、定价、预留、结算、释放及冲正由 Optisensus 业务账本维护，MP-010 不参与用户预算预留、扣减或冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。
+**目录与隔离（MP-005-C）**　模型凭据、模型档案及配置版本按 `(clientId, environment, tenantId)` 共享。`model_invocations`、幂等键、输入输出、媒体、资产和用量继续按 `(clientId, environment, tenantId, ownerNamespace)` 隔离。平台管理身份使用独立 `clientId`、Ed25519 密钥和 `model.admin` scope，Optisensus 业务身份只允许 `model.read`、`model.execute`，中台验证器用 scope 白名单拒绝越权。业务侧只负责平台管理员 RBAC 与审计，对共享模型目录的调用仍由独立 `model.admin` 服务 JWT 执行，普通工作台用户不会获得中台共享目录权限。限流窗口按共享档案计数以保护供应商渠道额度。工作空间和项目预算、定价、预留、结算、释放及冲正由 Optisensus 业务账本维护，MP-010 不参与用户预算预留、扣减或冲正。共享目录变更必须使用新迁移，同租户存在多个命名空间持有相同 alias 或 profileKey 时先阻断，由管理员选择保留记录，禁止静默合并或改写历史调用。
 
 **发布与恢复**　保存前检查配置，发布时记录操作者、变更内容和版本。新任务使用当前发布版本。任务受理时固定配置版本、实际模型、参数和供应商账号引用，查单、取消与恢复沿用原记录。回滚只影响新任务。配置缺失、停用或授权失效时阻止新调用并提示原因，禁止自动切换模型或重复扣费。新协议需先开发适配器。
 

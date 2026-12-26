@@ -15,6 +15,7 @@ import {
   sessionSecret,
   type ResetRequestView,
 } from './identity-fixtures.mts'
+import { ensurePlatformAdminSession } from './platform-admin-web.ts'
 
 export type AdminResponse = {
   status: number
@@ -28,10 +29,11 @@ export async function adminRequest(
   body?: unknown,
 ): Promise<AdminResponse> {
   const hasBody = body !== undefined
+  const session = await ensurePlatformAdminSession(apiBase)
   const response = await fetch(`${apiBase}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${adminToken}`,
+      Cookie: session.cookie,
       Accept: 'application/json',
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { adminToken } from './identity-fixtures.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
+import { ensurePlatformAdminSession } from './platform-admin-web.ts'
 
 export type ApiResult = {
   status: number
@@ -33,7 +33,6 @@ function requestHeaders(input: RequestInput): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (input.body !== undefined) headers['Content-Type'] = 'application/json'
   if (input.cookie) headers.Cookie = input.cookie
-  if (input.admin) headers.Authorization = `Bearer ${adminToken}`
   return headers
 }
 
@@ -54,9 +53,11 @@ export async function permissionApiRequest(
   path: string,
   input: RequestInput = {},
 ): Promise<ApiResult> {
+  const headers = requestHeaders(input)
+  if (input.admin) headers.Cookie = (await ensurePlatformAdminSession(apiBase)).cookie
   const response = await fetch(`${apiBase}${path}`, {
     method: input.method ?? 'GET',
-    headers: requestHeaders(input),
+    headers,
     ...(input.body !== undefined ? { body: JSON.stringify(input.body) } : {}),
   })
   const text = await response.text()

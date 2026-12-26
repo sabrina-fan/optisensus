@@ -55,6 +55,7 @@ export function betterAuthUserView(user: object): AuthUser {
     name: text(row, 'name'),
     email: text(row, 'email'),
     mustChangePassword: row.mustChangePassword === true,
+    role: typeof row.role === 'string' && row.role.trim().length > 0 ? row.role : 'user',
   }
 }
 
@@ -63,6 +64,7 @@ export function betterAuthSessionView(session: object): AuthSession {
   return {
     id: text(row, 'id'),
     userId: text(row, 'userId'),
+    createdAt: isoDate(row, 'createdAt'),
     expiresAt: isoDate(row, 'expiresAt'),
   }
 }

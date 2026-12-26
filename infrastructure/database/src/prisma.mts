@@ -164,9 +164,16 @@ export type GeneratedClient = {
   $disconnect(): Promise<void>
 }
 
+export type RawQueryClient = {
+  $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>
+}
+
+export type AuthTransaction = AuthModels & RawQueryClient
+
 export type ConnectedAuthClient = GeneratedClient &
-  AuthModels & {
-    $transaction<T>(fn: (tx: AuthModels) => Promise<T>): Promise<T>
+  AuthModels &
+  RawQueryClient & {
+    $transaction<T>(fn: (tx: AuthTransaction) => Promise<T>): Promise<T>
   }
 export type ConnectedBusinessClient = GeneratedClient &
   BusinessModels & {

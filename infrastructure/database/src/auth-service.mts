@@ -12,6 +12,12 @@ import {
   signOut,
 } from './auth-account-ops.mts'
 import type { AuthDeps } from './auth-deps.mts'
+import {
+  bootstrapPlatformAdmin,
+  grantPlatformAdmin,
+  requirePlatformAdminAccess,
+  revokePlatformAdmin,
+} from './auth-admin-ops.mts'
 import { listPasswordResetRequests, resetPassword, reviewPasswordReset } from './auth-reset-ops.mts'
 import type { AuthService, AuthServiceConfig } from './auth-types.mts'
 import { seconds } from './auth-validation.mts'
@@ -19,6 +25,7 @@ import { connectGeneratedClient } from './prisma.mts'
 
 export { AuthError } from './auth-errors.mts'
 export type { AuthErrorCode } from './auth-errors.mts'
+export { PLATFORM_ADMIN_ROLE } from './auth-types.mts'
 export type {
   AuthService,
   AuthServiceConfig,
@@ -27,12 +34,15 @@ export type {
   AuthUser,
   PasswordResetRequestView,
   PasswordResetStatus,
+  PlatformAdminGrantResult,
 } from './auth-types.mts'
 
 const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60
 const DEFAULT_RESET_TTL_SECONDS = 10 * 60
+const DEFAULT_ADMIN_SESSION_TTL_SECONDS = 15 * 60
 const MAX_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 const MAX_RESET_TTL_SECONDS = 30 * 60
+const MAX_ADMIN_SESSION_TTL_SECONDS = 60 * 60
 const MIN_SESSION_SECRET_LENGTH = 16
 
 function validateBaseURL(raw: string): string {
@@ -59,22 +69,38 @@ function validateSessionSecret(raw: string | undefined): string {
   return value
 }
 
+function resolveTtls(config: AuthServiceConfig): {
+  sessionTtlSeconds: number
+  resetTtlSeconds: number
+  adminSessionTtlSeconds: number
+} {
+  return {
+    sessionTtlSeconds: seconds(
+      config.sessionTtlSeconds,
+      DEFAULT_SESSION_TTL_SECONDS,
+      'sessionTtlSeconds',
+      MAX_SESSION_TTL_SECONDS,
+    ),
+    resetTtlSeconds: seconds(
+      config.resetTtlSeconds,
+      DEFAULT_RESET_TTL_SECONDS,
+      'resetTtlSeconds',
+      MAX_RESET_TTL_SECONDS,
+    ),
+    adminSessionTtlSeconds: seconds(
+      config.adminSessionTtlSeconds,
+      DEFAULT_ADMIN_SESSION_TTL_SECONDS,
+      'adminSessionTtlSeconds',
+      MAX_ADMIN_SESSION_TTL_SECONDS,
+    ),
+  }
+}
+
 export async function createAuthService(config: AuthServiceConfig): Promise<AuthService> {
   const authUrl = resolveAuthRuntimeUrl(config.authUrl)
   const baseURL = validateBaseURL(config.baseURL)
   const sessionSecret = validateSessionSecret(config.sessionSecret)
-  const sessionTtlSeconds = seconds(
-    config.sessionTtlSeconds,
-    DEFAULT_SESSION_TTL_SECONDS,
-    'sessionTtlSeconds',
-    MAX_SESSION_TTL_SECONDS,
-  )
-  const resetTtlSeconds = seconds(
-    config.resetTtlSeconds,
-    DEFAULT_RESET_TTL_SECONDS,
-    'resetTtlSeconds',
-    MAX_RESET_TTL_SECONDS,
-  )
+  const { sessionTtlSeconds, resetTtlSeconds, adminSessionTtlSeconds } = resolveTtls(config)
   const now = config.now ?? (() => new Date())
   const cookieSecure = config.cookieSecure ?? baseURL.startsWith('https://')
   const client = await connectGeneratedClient('auth', authUrl)
@@ -87,7 +113,14 @@ export async function createAuthService(config: AuthServiceConfig): Promise<Auth
       sessionTtlSeconds,
     })
     const context = await auth.$context
-    const deps: AuthDeps = { client, auth, context, now, resetTtlSeconds }
+    const deps: AuthDeps = {
+      client,
+      auth,
+      context,
+      now,
+      resetTtlSeconds,
+      adminSessionTtlSeconds,
+    }
     return {
       createUser: (input) => createUser(deps, input),
       findUserByEmail: (email) => findUserByEmail(deps, email),
@@ -101,6 +134,10 @@ export async function createAuthService(config: AuthServiceConfig): Promise<Auth
       reviewPasswordReset: (input) => reviewPasswordReset(deps, input),
       resetPassword: (input) => resetPassword(deps, input),
       requireWorkbenchAccess: (cookieHeader) => requireWorkbenchAccess(deps, cookieHeader),
+      bootstrapPlatformAdmin: (input) => bootstrapPlatformAdmin(deps, input),
+      grantPlatformAdmin: (input) => grantPlatformAdmin(deps, input),
+      revokePlatformAdmin: (input) => revokePlatformAdmin(deps, input),
+      requirePlatformAdminAccess: (cookieHeader) => requirePlatformAdminAccess(deps, cookieHeader),
       disconnect: () => client.$disconnect(),
     }
   } catch (error) {

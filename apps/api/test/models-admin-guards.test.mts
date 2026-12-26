@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { adminToken, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
+import { privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
 import { PLATFORM_ADMIN_BASE } from './support/mp-005-admin-http-context.mts'
 import {
   modelsPath,
@@ -18,6 +18,7 @@ import {
   waitForModelLogs,
 } from './support/mp-005-admin-test-support.mts'
 import { capabilitiesOf, invocationOf, seedCredential, submitBody } from './support/mp-005-test-support.mts'
+import { harnessAdminRequest } from './support/platform-admin-http.mts'
 import { workbenchForbiddenBody, type ActiveAccount } from './support/permissions-http-flow.mts'
 import type { ApiResponse } from './support/identity-http-client.mts'
 
@@ -35,10 +36,7 @@ const platformAdminForbiddenBody = {
 }
 
 function adminApi(options: Parameters<ModelHarness['api']>[2] = {}, suffix: string) {
-  return harness.request(`${PLATFORM_ADMIN_BASE}${suffix}`, {
-    ...options,
-    headers: { 'x-admin-token': adminToken, ...options.headers },
-  })
+  return harnessAdminRequest(harness, `${PLATFORM_ADMIN_BASE}${suffix}`, options)
 }
 
 function assertPlatformAdminDenied(response: ApiResponse, expectedRequests: number): void {

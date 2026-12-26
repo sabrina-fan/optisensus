@@ -16,11 +16,7 @@ export class AccessController {
   @Post('v1/admin/workspaces')
   createWorkspace(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'access.request_failed', () =>
-      this.access.createWorkspace(
-        request.body,
-        requestHeader(request, 'authorization'),
-        requestHeader(request, 'x-optisensus-admin-token'),
-      ),
+      this.access.createWorkspace(request.body, requestHeader(request, 'cookie')),
     )
   }
 

@@ -1,15 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { AccessError, type AccessResult } from './access-policy.js'
+import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { IdentityService } from './identity.service.js'
-import { ModelConfigClient, type PlatformAdminCaller } from './model-config.client.js'
-import {
-  buildModelConfigAuditLog,
-  credentialAuditSummary,
-  denyWorkbenchModelAdmin,
-  profileAuditSummary,
-  type ModelConfigAuditDetails,
-} from './model-config-audit.js'
+import { ModelConfigAdminKit, type PlatformAdminAuth } from './model-config-admin-kit.js'
+import { credentialAuditSummary, profileAuditSummary } from './model-config-audit.js'
 import {
   isEmptyActionBody,
   parseAliasParam,
@@ -22,121 +16,24 @@ import {
   parseProfileUpdateBody,
   parsePublishBody,
   parseRollbackBody,
-  platformTraceId,
 } from './mp-005-contract.js'
-import { currentTraceId } from './observability-context.js'
 import { ObservabilityRecorder } from './observability-recorder.js'
-import { resolveApiConfig } from './platform-readiness.js'
 import type { ModelRoute } from './model-route.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
-export type PlatformAdminAuth = {
-  readonly authorization: string | undefined
-  readonly adminHeader: string | undefined
-  readonly cookieHeader: string | undefined
-}
-
-type AdminActorContext = {
-  readonly actorId: string
-  readonly workspaceId?: string
-  readonly workbench?: string
-  readonly ownerNamespace?: string
-}
-
-const PLATFORM_ADMIN_ACTOR_ID = 'platform-admin'
+export type { PlatformAdminAuth } from './model-config-admin-kit.js'
 
 @Injectable()
 export class ModelConfigService {
   private readonly guard = new AccessGuard()
+  private readonly kit: ModelConfigAdminKit
 
   constructor(
-    @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
-    @Inject(IdentityService) private readonly identity: IdentityService,
-    @Inject(ObservabilityRecorder) private readonly observability: ObservabilityRecorder,
-  ) {}
-
-  private async requirePlatformAdmin(
-    auth: PlatformAdminAuth,
-    route: ModelRoute | undefined,
-    action: string,
-  ): Promise<AdminActorContext> {
-    if (this.identity.hasAdminCredential(auth.authorization, auth.adminHeader)) {
-      this.identity.requireAdmin(auth.authorization, auth.adminHeader)
-      return { actorId: PLATFORM_ADMIN_ACTOR_ID }
-    }
-    return denyWorkbenchModelAdmin({
-      guard: this.guard,
-      workbench: this.workbench,
-      observability: this.observability,
-      cookieHeader: auth.cookieHeader,
-      route,
-      action,
-    })
-  }
-
-  private requireInput<T>(
-    value: T | undefined,
-    context: AdminActorContext,
-    action: string,
-    resourceId?: string,
-  ): T {
-    if (value !== undefined) return value
-    this.guard.log('models.audit', {
-      outcome: 'denied',
-      action,
-      reason: 'invalid_input',
-      actorId: context.actorId,
-      ...(resourceId === undefined ? {} : { resourceId }),
-    })
-    return this.guard.deny(
-      action,
-      'invalid_input',
-      { actorId: context.actorId, ...(resourceId === undefined ? {} : { resourceId }) },
-      { code: 'INVALID_INPUT', message: '请求参数不合法', status: 400 },
-    )
-  }
-
-  private client(): ModelConfigClient {
-    return new ModelConfigClient(
-      resolveApiConfig(process.env).platform,
-      this.identity.platformAdminJwtConfig(),
-    )
-  }
-
-  private trace(): string {
-    return platformTraceId(currentTraceId())
-  }
-
-  private callerOf(context: AdminActorContext): PlatformAdminCaller {
-    return { actorId: context.actorId }
-  }
-
-  private async mutate<T>(
-    context: AdminActorContext,
-    action: string,
-    resourceId: string | undefined,
-    operation: () => Promise<T>,
-  ): Promise<T> {
-    const started = Date.now()
-    try {
-      return await operation()
-    } catch (error) {
-      if (!(error instanceof AccessError)) throw error
-      this.guard.log('models.audit', {
-        outcome: 'denied',
-        action,
-        reason: error.reason,
-        code: error.code,
-        actorId: context.actorId,
-        ...(resourceId === undefined ? {} : { resourceId }),
-        durationMs: Date.now() - started,
-      })
-      throw error
-    }
-  }
-
-  private auditSuccess(context: AdminActorContext, action: string, details: ModelConfigAuditDetails): void {
-    this.guard.log('models.audit', buildModelConfigAuditLog(context.actorId, action, details))
+    @Inject(WorkbenchAccessService) workbench: WorkbenchAccessService,
+    @Inject(IdentityService) identity: IdentityService,
+    @Inject(ObservabilityRecorder) observability: ObservabilityRecorder,
+  ) {
+    this.kit = new ModelConfigAdminKit(this.guard, identity, workbench, observability)
   }
 
   private summaryOf = profileAuditSummary
@@ -148,9 +45,16 @@ export class ModelConfigService {
     query: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.list'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const parsed = this.requireInput(parseCapabilitiesQuery(query), ctx, action)
-    const profiles = await this.client().listProfiles(this.callerOf(ctx), parsed.purpose, this.trace())
+    const started = Date.now()
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const parsed = this.kit.requireInput(parseCapabilitiesQuery(query), ctx, action)
+    const profiles = await this.kit.mutate(ctx, action, undefined, () =>
+      this.kit.client().listProfiles(this.kit.callerOf(ctx), parsed.purpose, this.kit.trace()),
+    )
+    this.kit.success(ctx, action, {
+      resultSummary: { count: profiles.length },
+      durationMs: Date.now() - started,
+    })
     return { status: 200, body: { status: 'ok', profiles } }
   }
 
@@ -160,21 +64,26 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.create'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const input = this.requireInput(parseProfileCreateBody(body), ctx, action)
     const started = Date.now()
-    const profile = await this.mutate(ctx, action, input.profileKey, () =>
-      this.client().createProfile(this.callerOf(ctx), input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const input = this.kit.requireInput(parseProfileCreateBody(body), ctx, action)
+    const profile = await this.kit.mutate(ctx, action, input.profileKey, () =>
+      this.kit.client().createProfile(this.kit.callerOf(ctx), input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      profileKey: profile.profileKey,
-      purpose: profile.purpose,
-      modelId: profile.draft.modelId,
-      version: profile.publishedVersion,
-      digestInput: body,
-      resultSummary: this.summaryOf(profile),
-      durationMs: Date.now() - started,
-    })
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey: profile.profileKey,
+        purpose: profile.purpose,
+        modelId: profile.draft.modelId,
+        version: profile.publishedVersion,
+        digestInput: body,
+        resultSummary: this.summaryOf(profile),
+        durationMs: Date.now() - started,
+      },
+      profile.profileKey,
+    )
     return { status: 201, body: { status: 'ok', profile } }
   }
 
@@ -184,9 +93,25 @@ export class ModelConfigService {
     profileKeyValue: string,
   ): Promise<AccessResult> {
     const action = 'models.profiles.read'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const profile = await this.client().getProfile(this.callerOf(ctx), profileKey, this.trace())
+    const started = Date.now()
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const profile = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().getProfile(this.kit.callerOf(ctx), profileKey, this.kit.trace()),
+    )
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: profile.purpose,
+        modelId: profile.draft.modelId,
+        version: profile.publishedVersion,
+        resultSummary: this.summaryOf(profile),
+        durationMs: Date.now() - started,
+      },
+      profileKey,
+    )
     return { status: 200, body: { status: 'ok', profile } }
   }
 
@@ -197,22 +122,27 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.update'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const input = this.requireInput(parseProfileUpdateBody(body), ctx, action, profileKey)
     const started = Date.now()
-    const profile = await this.mutate(ctx, action, profileKey, () =>
-      this.client().updateProfileDraft(this.callerOf(ctx), profileKey, input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const input = this.kit.requireInput(parseProfileUpdateBody(body), ctx, action, profileKey)
+    const profile = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().updateProfileDraft(this.kit.callerOf(ctx), profileKey, input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: profile.purpose,
+        modelId: profile.draft.modelId,
+        version: profile.publishedVersion,
+        digestInput: body,
+        resultSummary: this.summaryOf(profile),
+        durationMs: Date.now() - started,
+      },
       profileKey,
-      purpose: profile.purpose,
-      modelId: profile.draft.modelId,
-      version: profile.publishedVersion,
-      digestInput: body,
-      resultSummary: this.summaryOf(profile),
-      durationMs: Date.now() - started,
-    })
+    )
     return { status: 200, body: { status: 'ok', profile } }
   }
 
@@ -223,28 +153,33 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.publish'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const input = this.requireInput(parsePublishBody(body), ctx, action, profileKey)
     const started = Date.now()
-    const result = await this.mutate(ctx, action, profileKey, () =>
-      this.client().publishProfile(this.callerOf(ctx), profileKey, input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const input = this.kit.requireInput(parsePublishBody(body), ctx, action, profileKey)
+    const result = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().publishProfile(this.kit.callerOf(ctx), profileKey, input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      profileKey,
-      purpose: result.profile.purpose,
-      modelId: result.version.config.modelId,
-      version: result.version.version,
-      sourceVersion: result.version.sourceVersion,
-      changeSummary: result.version.changeSummary,
-      digestInput: body,
-      resultSummary: {
-        ...this.summaryOf(result.profile),
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: result.profile.purpose,
+        modelId: result.version.config.modelId,
         version: result.version.version,
         sourceVersion: result.version.sourceVersion,
+        changeSummary: result.version.changeSummary,
+        digestInput: body,
+        resultSummary: {
+          ...this.summaryOf(result.profile),
+          version: result.version.version,
+          sourceVersion: result.version.sourceVersion,
+        },
+        durationMs: Date.now() - started,
       },
-      durationMs: Date.now() - started,
-    })
+      profileKey,
+    )
     return { status: 201, body: { status: 'ok', profile: result.profile, version: result.version } }
   }
 
@@ -255,28 +190,33 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.rollback'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const input = this.requireInput(parseRollbackBody(body), ctx, action, profileKey)
     const started = Date.now()
-    const result = await this.mutate(ctx, action, profileKey, () =>
-      this.client().rollbackProfile(this.callerOf(ctx), profileKey, input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const input = this.kit.requireInput(parseRollbackBody(body), ctx, action, profileKey)
+    const result = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().rollbackProfile(this.kit.callerOf(ctx), profileKey, input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      profileKey,
-      purpose: result.profile.purpose,
-      modelId: result.version.config.modelId,
-      version: result.version.version,
-      sourceVersion: result.version.sourceVersion,
-      changeSummary: result.version.changeSummary,
-      digestInput: body,
-      resultSummary: {
-        ...this.summaryOf(result.profile),
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: result.profile.purpose,
+        modelId: result.version.config.modelId,
         version: result.version.version,
         sourceVersion: result.version.sourceVersion,
+        changeSummary: result.version.changeSummary,
+        digestInput: body,
+        resultSummary: {
+          ...this.summaryOf(result.profile),
+          version: result.version.version,
+          sourceVersion: result.version.sourceVersion,
+        },
+        durationMs: Date.now() - started,
       },
-      durationMs: Date.now() - started,
-    })
+      profileKey,
+    )
     return { status: 201, body: { status: 'ok', profile: result.profile, version: result.version } }
   }
 
@@ -288,22 +228,27 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = enabled ? 'models.profiles.enable' : 'models.profiles.disable'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    this.requireInput(isEmptyActionBody(body) ? true : undefined, ctx, action, profileKey)
     const started = Date.now()
-    const profile = await this.mutate(ctx, action, profileKey, () =>
-      this.client().setProfileEnabled(this.callerOf(ctx), profileKey, enabled, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    this.kit.requireInput(isEmptyActionBody(body) ? true : undefined, ctx, action, profileKey)
+    const profile = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().setProfileEnabled(this.kit.callerOf(ctx), profileKey, enabled, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: profile.purpose,
+        modelId: profile.draft.modelId,
+        version: profile.publishedVersion,
+        digestInput: body,
+        resultSummary: { ...this.summaryOf(profile), decision: enabled ? 'enabled' : 'disabled' },
+        durationMs: Date.now() - started,
+      },
       profileKey,
-      purpose: profile.purpose,
-      modelId: profile.draft.modelId,
-      version: profile.publishedVersion,
-      digestInput: body,
-      resultSummary: { ...this.summaryOf(profile), decision: enabled ? 'enabled' : 'disabled' },
-      durationMs: Date.now() - started,
-    })
+    )
     return { status: 200, body: { status: 'ok', profile } }
   }
 
@@ -314,22 +259,27 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.profiles.authorization'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const input = this.requireInput(parseAuthorizationBody(body), ctx, action, profileKey)
     const started = Date.now()
-    const profile = await this.mutate(ctx, action, profileKey, () =>
-      this.client().setProfileAuthorization(this.callerOf(ctx), profileKey, input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const input = this.kit.requireInput(parseAuthorizationBody(body), ctx, action, profileKey)
+    const profile = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().setProfileAuthorization(this.kit.callerOf(ctx), profileKey, input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        purpose: profile.purpose,
+        modelId: profile.draft.modelId,
+        version: profile.publishedVersion,
+        digestInput: body,
+        resultSummary: this.summaryOf(profile),
+        durationMs: Date.now() - started,
+      },
       profileKey,
-      purpose: profile.purpose,
-      modelId: profile.draft.modelId,
-      version: profile.publishedVersion,
-      digestInput: body,
-      resultSummary: this.summaryOf(profile),
-      durationMs: Date.now() - started,
-    })
+    )
     return { status: 200, body: { status: 'ok', profile } }
   }
 
@@ -339,16 +289,36 @@ export class ModelConfigService {
     profileKeyValue: string,
   ): Promise<AccessResult> {
     const action = 'models.profiles.versions'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const profileKey = this.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
-    const versions = await this.client().listVersions(this.callerOf(ctx), profileKey, this.trace())
+    const started = Date.now()
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const profileKey = this.kit.requireInput(parseProfileKeyParam(profileKeyValue), ctx, action)
+    const versions = await this.kit.mutate(ctx, action, profileKey, () =>
+      this.kit.client().listVersions(this.kit.callerOf(ctx), profileKey, this.kit.trace()),
+    )
+    this.kit.success(
+      ctx,
+      action,
+      {
+        profileKey,
+        resultSummary: { count: versions.length },
+        durationMs: Date.now() - started,
+      },
+      profileKey,
+    )
     return { status: 200, body: { status: 'ok', versions } }
   }
 
   async listCredentials(auth: PlatformAdminAuth, route: ModelRoute | undefined): Promise<AccessResult> {
     const action = 'models.credentials.list'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const credentials = await this.client().listCredentials(this.callerOf(ctx), this.trace())
+    const started = Date.now()
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const credentials = await this.kit.mutate(ctx, action, undefined, () =>
+      this.kit.client().listCredentials(this.kit.callerOf(ctx), this.kit.trace()),
+    )
+    this.kit.success(ctx, action, {
+      resultSummary: { count: credentials.length },
+      durationMs: Date.now() - started,
+    })
     return { status: 200, body: { status: 'ok', credentials } }
   }
 
@@ -358,22 +328,27 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.credentials.create'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const input = this.requireInput(parseCredentialCreateBody(body), ctx, action)
     const started = Date.now()
-    const credential = await this.mutate(ctx, action, input.alias, () =>
-      this.client().createCredential(this.callerOf(ctx), input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const input = this.kit.requireInput(parseCredentialCreateBody(body), ctx, action)
+    const credential = await this.kit.mutate(ctx, action, input.alias, () =>
+      this.kit.client().createCredential(this.kit.callerOf(ctx), input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      digestInput: {
-        alias: input.alias,
-        provider: input.provider,
-        mode: input.mode,
-        hasSecret: input.secret !== undefined,
+    this.kit.success(
+      ctx,
+      action,
+      {
+        digestInput: {
+          alias: input.alias,
+          provider: input.provider,
+          mode: input.mode,
+          hasSecret: input.secret !== undefined,
+        },
+        resultSummary: this.credentialSummaryOf(credential),
+        durationMs: Date.now() - started,
       },
-      resultSummary: this.credentialSummaryOf(credential),
-      durationMs: Date.now() - started,
-    })
+      input.alias,
+    )
     return { status: 201, body: { status: 'ok', credential } }
   }
 
@@ -384,18 +359,23 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.credentials.rotate'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const alias = this.requireInput(parseAliasParam(aliasValue), ctx, action)
-    const input = this.requireInput(parseCredentialRotateBody(body), ctx, action, alias)
     const started = Date.now()
-    const credential = await this.mutate(ctx, action, alias, () =>
-      this.client().rotateCredential(this.callerOf(ctx), alias, input, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const alias = this.kit.requireInput(parseAliasParam(aliasValue), ctx, action)
+    const input = this.kit.requireInput(parseCredentialRotateBody(body), ctx, action, alias)
+    const credential = await this.kit.mutate(ctx, action, alias, () =>
+      this.kit.client().rotateCredential(this.kit.callerOf(ctx), alias, input, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      digestInput: { alias, mode: input.mode, hasSecret: input.secret !== undefined },
-      resultSummary: this.credentialSummaryOf(credential),
-      durationMs: Date.now() - started,
-    })
+    this.kit.success(
+      ctx,
+      action,
+      {
+        digestInput: { alias, mode: input.mode, hasSecret: input.secret !== undefined },
+        resultSummary: this.credentialSummaryOf(credential),
+        durationMs: Date.now() - started,
+      },
+      alias,
+    )
     return { status: 200, body: { status: 'ok', credential } }
   }
 
@@ -406,18 +386,23 @@ export class ModelConfigService {
     body: unknown,
   ): Promise<AccessResult> {
     const action = 'models.credentials.revoke'
-    const ctx = await this.requirePlatformAdmin(auth, route, action)
-    const alias = this.requireInput(parseAliasParam(aliasValue), ctx, action)
-    this.requireInput(isEmptyActionBody(body) ? true : undefined, ctx, action, alias)
     const started = Date.now()
-    const credential = await this.mutate(ctx, action, alias, () =>
-      this.client().revokeCredential(this.callerOf(ctx), alias, this.trace()),
+    const ctx = await this.kit.requirePlatformAdmin(auth, route, action)
+    const alias = this.kit.requireInput(parseAliasParam(aliasValue), ctx, action)
+    this.kit.requireInput(isEmptyActionBody(body) ? true : undefined, ctx, action, alias)
+    const credential = await this.kit.mutate(ctx, action, alias, () =>
+      this.kit.client().revokeCredential(this.kit.callerOf(ctx), alias, this.kit.trace()),
     )
-    this.auditSuccess(ctx, action, {
-      digestInput: { alias },
-      resultSummary: this.credentialSummaryOf(credential),
-      durationMs: Date.now() - started,
-    })
+    this.kit.success(
+      ctx,
+      action,
+      {
+        digestInput: { alias },
+        resultSummary: this.credentialSummaryOf(credential),
+        durationMs: Date.now() - started,
+      },
+      alias,
+    )
     return { status: 200, body: { status: 'ok', credential } }
   }
 }

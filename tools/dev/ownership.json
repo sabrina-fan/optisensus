@@ -970,6 +970,7 @@
   "sources": {
     "platform/auth": [
       "infrastructure/database/src/auth-account-ops.mts",
+      "infrastructure/database/src/auth-admin-ops.mts",
       "infrastructure/database/src/auth-better.mts",
       "infrastructure/database/src/auth-reset-ops.mts",
       "infrastructure/database/src/auth-service.mts"
