@@ -39,4 +39,10 @@
 
 ## AGY 增量复审
 
-状态：待复审。已提交本地修复后，将把最新两仓快照交给同一 AGY 线程，要求只读核验以上 5 项阻断、检查是否引入回归，并给出最终是否放行结论。
+状态：已完成，结论为通过（5/5 阻断关闭）。
+
+- 复审快照：Optisensus `83615034`，tc-agent-runtime `b1dc0579`；AGY 同目录比对上次终审快照与新快照，并实际重算 MP-006 摘要与核对两仓文件。
+- 逐项结论：实时 ASR 跨实例取消/中断已关闭；TTS 过期 `resultKey` 换代重试已关闭；`reclaimExpired` 已改为数据库 `JOIN` 与 scope 过滤；百炼流式 LLM 固定请求 `include_usage`；业务仓 `/observability/*` 五个入口均收敛到管理角色。
+- MP-006：两仓实算 SHA-256 均为 `c9ba1668bbe990032ec15ab4ce463f1b6384789364224f8556300805f7e185b2`，pin、OpenAPI、README 与运行时常量同步，旧摘要零命中。
+- 回归检查：未发现本次修复引入的架构级回归；未变动的非阻断项包括 `platform/` 独立严格 Oxlint、MP-002 pin/SDK 单一来源、供应商硬编码、COS 读取放大、Nginx OPTIONS、跨仓可观测聚合、Outbox 死信、ExecutionRunner 停机排空及 schema `environment` 口径等。
+- AGY 最终意见：大方向持续成立；5 项阻断 5/5 关闭；无阻止继续多实例或 QA-FINAL 的架构级阻断；允许继续多实例联调与验收。AGY 本次只做只读代码审查，未运行测试，因此 QA-FINAL 仍须以两仓门禁、真实条件与上述 5 张未关闭工单为准。
