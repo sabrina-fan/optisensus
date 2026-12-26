@@ -31,7 +31,11 @@ import {
   type RevokeGrantInput,
 } from './grants.js'
 
+import { beginTurn, readTurn, finishTurn } from './turns.js'
 export type CanvasAssistantStore = {
+  beginTurn(input: Parameters<typeof beginTurn>[1]): ReturnType<typeof beginTurn>
+  readTurn(key: Parameters<typeof readTurn>[1]): ReturnType<typeof readTurn>
+  finishTurn(input: Parameters<typeof finishTurn>[1]): ReturnType<typeof finishTurn>
   createGrant(input: CreateGrantRecordInput): Promise<AssistantGrantView>
   listGrants(input: { scope: AssistantScope; canvasId: string }): Promise<AssistantGrantView[]>
   getGrant(input: {
@@ -74,6 +78,9 @@ export type CanvasAssistantStore = {
 export async function connectCanvasAssistantStore(canvasUrl: string): Promise<CanvasAssistantStore> {
   const client: ConnectedBusinessClient = await connectGeneratedClient('business', canvasUrl)
   return {
+    beginTurn: (input) => beginTurn(client, input),
+    readTurn: (key) => readTurn(client, key),
+    finishTurn: (input) => finishTurn(client, input),
     createGrant: (input) => createGrantRecord(client, input),
     listGrants: (input) => listGrantRecords(client, input),
     getGrant: (input) => getGrantRecord(client, input),

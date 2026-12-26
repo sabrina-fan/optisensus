@@ -49,7 +49,7 @@ function changeDataFrom(document: unknown): CanvasDocument {
 }
 
 export async function createChangeRecord(
-  client: ConnectedBusinessClient,
+  client: BusinessModels,
   input: CreateChangeRecordInput,
 ): Promise<AssistantChangeView> {
   const now = new Date()

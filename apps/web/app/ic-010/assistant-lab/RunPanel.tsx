@@ -3,7 +3,7 @@
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { AssistantGrant, AssistantRunResponse, AssistantToolResult } from './assistant-types.ts'
-import { useRunPanelState } from './use-run-panel.ts'
+import { useRunExecution, useRunPanelState } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
 
 type Props = {
@@ -126,7 +126,11 @@ function GrantField(props: {
   )
 }
 
-function MessageField(props: { message: string; onMessageChange: (value: string) => void }) {
+function MessageField(props: {
+  running: boolean
+  message: string
+  onMessageChange: (value: string) => void
+}) {
   return (
     <>
       <label className={styles.muted} htmlFor="assistant-message">
@@ -137,6 +141,7 @@ function MessageField(props: { message: string; onMessageChange: (value: string)
         className={styles.textarea}
         data-testid="assistant-message"
         value={props.message}
+        disabled={props.running}
         maxLength={4000}
         onChange={(event) => props.onMessageChange(event.target.value)}
       />
@@ -169,6 +174,7 @@ function RunControls(props: {
 }
 
 function RunForm(props: {
+  children: React.ReactNode
   capabilities: readonly ModelCapability[]
   profileKey: string
   message: string
@@ -207,7 +213,8 @@ function RunForm(props: {
           当前工作空间没有已发布且可用的 text.generate 模型配置，请先在模型设置发布或等待管理员配置。
         </p>
       )}
-      <MessageField message={props.message} onMessageChange={props.onMessageChange} />
+      {props.children}
+      <MessageField running={props.running} message={props.message} onMessageChange={props.onMessageChange} />
       <RunControls
         disabled={props.disabled}
         running={props.running}
@@ -220,13 +227,37 @@ function RunForm(props: {
 }
 
 export function RunPanel(props: Props) {
-  const { canvas, canWrite } = props
+  const { canvas } = props
   const state = useRunPanelState({
     workspaceId: props.workspaceId,
     canvasId: canvas?.id ?? '',
     grants: props.grants,
+  })
+  return (
+    <Conversation
+      key={JSON.stringify([
+        props.workspaceId,
+        canvas?.id,
+        state.selectedGrantId,
+        state.profileKey,
+        state.profile?.configVersion,
+      ])}
+      {...props}
+      settings={state}
+    />
+  )
+}
+
+function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelState> }) {
+  const { canvas, canWrite, settings } = props
+  const execution = useRunExecution({
+    workspaceId: props.workspaceId,
+    canvasId: canvas?.id ?? '',
+    profile: settings.profile,
+    selectedGrantId: settings.selectedGrantId,
     onMutated: props.onMutated,
   })
+  const state = { ...settings, ...execution }
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">
       <div className={styles.panelHeader}>
@@ -253,13 +284,55 @@ export function RunPanel(props: Props) {
         onMessageChange={state.setMessage}
         onGrantChange={state.setSelectedGrantId}
         onRun={state.run}
-      />
+      >
+        <TurnContext state={execution} canvas={canvas} readable={settings.readable} />
+      </RunForm>
       {state.error ? (
         <p className={styles.status} data-state="error" data-testid="run-error" data-code={state.error.code}>
-          执行被拒绝：{state.error.message}（{state.error.code}）
+          {state.error.message}（{state.error.code}）保持输入不变可重试本轮。
         </p>
       ) : null}
       {state.result ? <RunResult result={state.result} /> : null}
     </section>
+  )
+}
+
+function TurnContext({
+  state,
+  canvas,
+  readable,
+}: {
+  state: ReturnType<typeof useRunExecution>
+  canvas: CanvasProject | null
+  readable: readonly string[]
+}) {
+  const nodes = canvas?.document.nodes.filter((node) => readable.includes(node.id)) ?? []
+  return (
+    <>
+      {state.turns.map((turn, index) => (
+        <div key={turn.key} className={styles.card}>
+          <strong>
+            第 {index + 1} 轮 · {turn.question}
+          </strong>
+          {index < state.turns.length - 1 || !state.result ? <p>{turn.answer}</p> : null}
+        </div>
+      ))}
+      {nodes.length ? (
+        <div className={styles.row} role="group" aria-label="本轮引用节点">
+          <span className={styles.muted}>本轮引用</span>
+          {nodes.map((node) => (
+            <label className={styles.field} key={node.id}>
+              <input
+                type="checkbox"
+                disabled={state.running}
+                checked={state.selectedNodeIds.includes(node.id)}
+                onChange={() => state.toggle(node.id)}
+              />
+              {node.title}
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </>
   )
 }

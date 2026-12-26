@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { loadTextCapabilities, runAssistant } from './assistant-api.ts'
 import { buildModelParameters, type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
@@ -8,9 +8,7 @@ type RunError = { code: string; message: string } | null
 type RunInput = {
   workspaceId: string
   canvasId: string
-  profileKey: string
   profile: ModelCapability | undefined
-  message: string
   selectedGrantId: string
   onMutated: () => void
 }
@@ -45,76 +43,117 @@ function useTextCapabilities(workspaceId: string) {
   return { capabilities, capabilityError, profileKey, setProfileKey }
 }
 
-function useRunExecution(input: RunInput) {
+function turnPayload(
+  profile: ModelCapability,
+  grantId: string,
+  question: string,
+  selectedNodeIds: string[],
+  previousTurnKey?: string,
+) {
+  return {
+    purpose: 'text.generate' as const,
+    profileKey: profile.profileKey,
+    parameters: buildModelParameters(profile, question),
+    messages: [{ role: 'user' as const, content: question }],
+    ...(grantId ? { grantId } : {}),
+    ...(previousTurnKey ? { previousTurnKey } : {}),
+    selectedNodeIds,
+  }
+}
+export function useRunExecution(input: RunInput) {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [error, setError] = useState<RunError>(null)
 
-  useEffect(() => {
-    setResult(null)
-    setError(null)
-  }, [input.canvasId])
-
-  async function execute(): Promise<void> {
-    if (!input.canvasId || !input.profile) return
+  const [message, setMessage] = useState(input.selectedGrantId ? '请在授权范围内更新画布节点标题与正文' : '')
+  const [selectedNodeIds, setSelected] = useState<string[]>([])
+  const [turns, setTurns] = useState<{ key: string; question: string; answer: string }[]>([])
+  const pending = useRef<{ signature: string; key: string } | null>(null)
+  const busy = useRef(false)
+  function toggle(id: string) {
+    setSelected((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
+  }
+  async function execute() {
+    const question = message.trim()
+    if (!question || !input.canvasId || !input.profile || busy.current) return
+    const payload = turnPayload(
+      input.profile,
+      input.selectedGrantId,
+      question,
+      selectedNodeIds,
+      turns.at(-1)?.key,
+    )
+    const signature = JSON.stringify(payload)
+    const key = pending.current?.signature === signature ? pending.current.key : crypto.randomUUID()
+    pending.current = { signature, key }
+    busy.current = true
     setRunning(true)
     setError(null)
-    const payload = {
-      purpose: 'text.generate' as const,
-      profileKey: input.profileKey,
-      parameters: buildModelParameters(input.profile, input.message),
-      messages: [{ role: 'user' as const, content: input.message.trim() }],
-      ...(input.selectedGrantId ? { grantId: input.selectedGrantId } : {}),
-    }
-    const response = await runAssistant(input.workspaceId, input.canvasId, payload)
+    const response = await runAssistant(input.workspaceId, input.canvasId, {
+      ...payload,
+      idempotencyKey: key,
+    })
+    busy.current = false
     setRunning(false)
     if (!response.ok) {
       setResult(null)
-      setError({ code: response.error.code, message: response.error.message })
+      setError(response.error)
       input.onMutated()
       return
     }
+    pending.current = null
+    setTurns((previous) => [...previous.slice(-8), { key, question, answer: response.value.reply }])
+    setSelected([])
+    setMessage('')
     setResult(response.value)
     input.onMutated()
   }
-
-  return { running, result, error, run: () => void execute() }
+  return {
+    running,
+    result,
+    error,
+    run: () => void execute(),
+    message,
+    setMessage,
+    turns,
+    selectedNodeIds,
+    toggle,
+  }
 }
 
 export function useRunPanelState(props: {
   workspaceId: string
   canvasId: string
   grants: readonly AssistantGrant[]
-  onMutated: () => void
 }) {
   const text = useTextCapabilities(props.workspaceId)
-  const [message, setMessage] = useState('请在授权范围内更新画布节点标题与正文')
+
   const [selectedGrantId, setSelectedGrantId] = useState('')
-  const activeGrants = props.grants.filter((grant) => grant.status === 'active')
+  const activeGrants = props.grants.filter(
+    (grant) => grant.canvasId === props.canvasId && grant.status === 'active',
+  )
 
   useEffect(() => {
     setSelectedGrantId((previous) =>
-      activeGrants.some((grant) => grant.id === previous) ? previous : (activeGrants[0]?.id ?? ''),
+      props.grants.some(
+        (grant) => grant.canvasId === props.canvasId && grant.id === previous && grant.status === 'active',
+      )
+        ? previous
+        : '',
     )
-  }, [props.grants])
+  }, [props.grants, props.canvasId])
 
   const profile = text.capabilities.find((item) => item.profileKey === text.profileKey)
-  const execution = useRunExecution({
-    workspaceId: props.workspaceId,
-    canvasId: props.canvasId,
-    profileKey: text.profileKey,
-    profile,
-    message,
-    selectedGrantId,
-    onMutated: props.onMutated,
-  })
+  const grant = activeGrants.find((item) => item.id === selectedGrantId)
+  const readable = grant?.allowedTools.some((name) =>
+    ['get_node', 'get_canvas_summary', 'query_canvas_nodes'].includes(name),
+  )
   return {
     ...text,
-    message,
-    setMessage,
+    profile,
     activeGrants,
-    selectedGrantId,
+    selectedGrantId: grant?.id ?? '',
     setSelectedGrantId,
-    ...execution,
+    readable: readable ? (grant?.allowedNodeIds ?? []) : [],
   }
 }

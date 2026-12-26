@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
-import type { AssistantAuditInput } from './canvas-assistant-run.js'
+import type { AssistantAuditInput } from './canvas-assistant-gateway.js'
 import { runCanvasAssistant } from './canvas-assistant-run.js'
 import {
   auditFieldsOf,
@@ -130,7 +130,6 @@ export class CanvasAssistantService {
         canvases: this.canvases,
         assistants: this.assistants,
         gateway: this.gateway,
-        audit: (entry) => this.audit(scope, canvasId, entry),
         auditSafe: (entry) => this.auditSafe(scope, canvasId, entry),
       })
     })

@@ -4,6 +4,7 @@ import type { AssistantAuditView, AssistantScope } from '../canvas-assistant/ind
 import { auditView, scopeWhere } from './records.js'
 
 export type AppendAuditInput = {
+  id?: string
   scope: AssistantScope
   canvasId: string
   grantId?: string
@@ -19,7 +20,7 @@ export type AppendAuditInput = {
 export async function appendAuditRecord(client: BusinessModels, input: AppendAuditInput): Promise<void> {
   await client.canvasAssistantAudit.create({
     data: {
-      id: `aud_${randomUUID()}`,
+      id: input.id ?? `aud_${randomUUID()}`,
       ...scopeWhere(input.scope),
       canvasId: input.canvasId,
       grantId: input.grantId ?? null,

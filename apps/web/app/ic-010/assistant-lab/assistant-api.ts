@@ -174,6 +174,9 @@ export function revokeGrant(
 }
 
 export type RunAssistantInput = {
+  idempotencyKey?: string
+  previousTurnKey?: string
+  selectedNodeIds?: string[]
   grantId?: string
   purpose: 'text.generate'
   profileKey: string

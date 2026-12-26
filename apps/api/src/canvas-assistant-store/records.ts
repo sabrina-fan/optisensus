@@ -168,6 +168,9 @@ export function changeDetail(row: Row): AssistantChangeDetail {
 }
 
 export function auditView(row: Row): AssistantAuditView {
+  const details = { ...jsonRecord(row.details, 'details') }
+  delete details.receipt
+  delete details.fingerprint
   return {
     id: stringField(row, 'id'),
     canvasId: stringField(row, 'canvasId'),
@@ -177,7 +180,7 @@ export function auditView(row: Row): AssistantAuditView {
     outcome: outcomeField(row),
     toolName: optionalStringField(row, 'toolName'),
     reason: optionalStringField(row, 'reason'),
-    details: jsonRecord(row.details, 'details'),
+    details,
     traceId: optionalStringField(row, 'traceId'),
     createdAt: dateField(row, 'createdAt'),
   }

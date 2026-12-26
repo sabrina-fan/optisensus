@@ -8,21 +8,22 @@ export type AssistantParseResult<T> = { ok: true; value: T } | { ok: false; tamp
 
 export type CreateGrantPayload = { allowedTools: string[]; allowedNodeIds: string[] }
 export type RevokeGrantPayload = { expectedRevision?: number }
-type AssistantMessage = { role: 'user' | 'assistant'; content: string }
+type AssistantMessage = { role: 'user'; content: string }
 export type RunAssistantPayload = {
   grantId?: string
   purpose: string
   profileKey: string
+  previousTurnKey?: string
+  selectedNodeIds?: string[]
   idempotencyKey?: string
   parameters: Record<string, unknown>
-  messages: AssistantMessage[]
+  messages: [AssistantMessage]
 }
 export type ChangeActionPayload = { expectedVersion?: number }
 export type ListChangesQuery = { status?: AssistantChangeStatus; limit: number }
 export type ListAuditQuery = { action?: string; outcome?: 'ok' | 'denied' | 'error'; limit: number }
 
 const identifierPattern = /^[A-Za-z0-9._:-]{1,128}$/u
-const purposePattern = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
 const profileKeyPattern = /^[A-Za-z0-9._:-]{1,128}$/u
 const identityFields = new Set([
   'actorId',
@@ -111,23 +112,34 @@ function parseMessage(value: unknown): AssistantMessage | undefined {
   if (!record) return undefined
   const allowedKeys = Object.keys(record).every((key) => key === 'role' || key === 'content')
   if (!allowedKeys) return undefined
-  if (record.role !== 'user' && record.role !== 'assistant') return undefined
+  if (record.role !== 'user') return undefined
   if (typeof record.content !== 'string') return undefined
   if (record.content.trim().length === 0 || record.content.length > 4000) return undefined
   return { role: record.role, content: record.content }
 }
 
-function parseMessages(value: unknown): AssistantMessage[] | undefined {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 20) return undefined
-  const messages = value.map(parseMessage)
-  if (messages.some((item) => item === undefined)) return undefined
-  return messages as AssistantMessage[]
-}
+// 这些字段只由服务端根据当前授权和历史回执构造。
+const protocolFields = new Set([
+  'tools',
+  'toolchoice',
+  'toolcalls',
+  'messages',
+  'system',
+  'systemprompt',
+  'instructions',
+  'canvascontext',
+  'functions',
+  'functioncall',
+  'model',
+  'input',
+])
 
 function parseRunParameters(value: unknown): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   if (!isJsonValue(value)) return undefined
   const record = value as Record<string, unknown>
+  if (Object.keys(record).some((name) => protocolFields.has(name.toLowerCase().replaceAll('_', ''))))
+    return undefined
   if (JSON.stringify(record).length > 16_384) return undefined
   return record
 }
@@ -142,30 +154,54 @@ function optionalPatternString(value: unknown, pattern: RegExp): string | undefi
   return parsed === undefined ? null : parsed
 }
 
-function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
-  const purpose = patternString(record.purpose, purposePattern)
-  const profileKey = patternString(record.profileKey, profileKeyPattern)
-  if (!purpose || !profileKey) return undefined
+function parseTurnKeys(record: RecordValue) {
   const grantId = optionalPatternString(record.grantId, identifierPattern)
   const idempotencyKey = optionalPatternString(record.idempotencyKey, profileKeyPattern)
-  if (grantId === null || idempotencyKey === null) return undefined
-  const parameters = parseRunParameters(record.parameters)
-  const messages = parseMessages(record.messages)
-  if (!parameters || !messages) return undefined
+  const previousTurnKey = optionalPatternString(record.previousTurnKey, identifierPattern)
+  if (grantId === null || idempotencyKey === null || previousTurnKey === null) return undefined
+  if (previousTurnKey && previousTurnKey === idempotencyKey) return undefined
   return {
-    ...(grantId === undefined ? {} : { grantId }),
-    purpose,
+    ...(grantId ? { grantId } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(previousTurnKey ? { previousTurnKey } : {}),
+  }
+}
+function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
+  if (record.purpose !== 'text.generate' || !Array.isArray(record.messages) || record.messages.length !== 1)
+    return undefined
+  const message = parseMessage(record.messages[0])
+  const profileKey = patternString(record.profileKey, profileKeyPattern)
+  const keys = parseTurnKeys(record)
+  const parameters = parseRunParameters(record.parameters)
+  const nodes = uniqueStrings(
+    record.selectedNodeIds === undefined ? [] : record.selectedNodeIds,
+    100,
+    identifier,
+  )
+  if (!profileKey || !keys || !message || !parameters || !nodes) return undefined
+  return {
+    ...keys,
+    purpose: record.purpose,
     profileKey,
-    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
     parameters,
-    messages,
+    messages: [message],
+    selectedNodeIds: nodes,
   }
 }
 
 export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAssistantPayload> {
   const parsed = exact(
     body,
-    ['grantId', 'purpose', 'profileKey', 'idempotencyKey', 'parameters', 'messages'],
+    [
+      'grantId',
+      'purpose',
+      'profileKey',
+      'idempotencyKey',
+      'previousTurnKey',
+      'selectedNodeIds',
+      'parameters',
+      'messages',
+    ],
     ['purpose', 'profileKey', 'parameters', 'messages'],
   )
   if (!parsed.ok) return parsed

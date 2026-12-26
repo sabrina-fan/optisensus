@@ -85,7 +85,7 @@ function summaryOf(context: AssistantToolContext): ArgsRecord {
     version: context.version,
     nodeCount: nodes.length,
     edgeCount: edges.length,
-    mediaCount: context.document.media.length,
+    mediaCount: new Set(nodes.map((node) => node.metadata.storageKey).filter(Boolean)).size,
     nodes: nodes.map(nodeSummary),
     edges: edges.map((edge) => ({ id: edge.id, fromNodeId: edge.fromNodeId, toNodeId: edge.toNodeId })),
   }
@@ -105,7 +105,14 @@ function queryNodes(context: AssistantToolContext, args: { type?: string; keywor
 function getNode(context: Batch, raw: unknown): ArgsRecord {
   const { nodeId } = parseDeleteNodeArgs(raw)
   const node = requireNode(context, nodeId)
-  return { node }
+  const { status, content, prompt, groupId } = node.metadata
+  const metadata = {
+    status: typeof status === 'string' ? status : undefined,
+    content: node.type === 'text' && typeof content === 'string' ? content.slice(0, 4000) : undefined,
+    prompt: typeof prompt === 'string' ? prompt.slice(0, 4000) : undefined,
+    groupId: typeof groupId === 'string' && context.allowedNodeIds.has(groupId) ? groupId : undefined,
+  }
+  return { node: { ...node, metadata } }
 }
 
 function pushOperation(
@@ -221,13 +228,14 @@ function deleteNode(context: Batch, call: AssistantToolCall, raw: unknown): void
   const node = requireNode(context, parseDeleteNodeArgs(raw).nodeId)
   const nodeId = node.id
   try {
+    const visibleEdges = new Set(allowedEdges(context).map((edge) => edge.id))
     const result = deleteCanvasNodes(context.document, [nodeId])
     context.document = result.document
     pushOperation(
       context,
       call,
       { targetIds: [nodeId], summary: `删除节点「${node.title.slice(0, 40)}」` },
-      { proposed: true, nodeId, deletedEdgeIds: result.deletedEdgeIds },
+      { proposed: true, nodeId, deletedEdgeIds: result.deletedEdgeIds.filter((id) => visibleEdges.has(id)) },
     )
   } catch (error) {
     contextError(error)
