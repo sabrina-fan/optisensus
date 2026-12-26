@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { finishWebAudit } from './support/jm-010-generation-web-audit.mts'
 import {
@@ -43,6 +44,7 @@ test.beforeAll(async () => {
     viewerEmail: 'web-jm-011-viewer@example.test',
     partSizeBytes: 1_048_576,
   })
+  await configureSegmentReviewBudgets(services)
   seedGenerationWebProfiles(services)
   await seedGenerationWebUsage(services)
   clips = {

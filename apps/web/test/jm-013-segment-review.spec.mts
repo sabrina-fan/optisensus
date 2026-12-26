@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
 import {
@@ -36,6 +37,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({ partSizeBytes: 16_384 })
+  await configureSegmentReviewBudgets(services)
 })
 
 test.afterAll(async () => {

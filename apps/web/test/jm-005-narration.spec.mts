@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import {
+  configureNarrationSpeechBudget,
+  seedSpeechAnalysisProfile,
+} from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   assertNoSecretLeak,
@@ -31,6 +35,8 @@ test.beforeAll(async () => {
     email: 'web-jm-005-owner@example.test',
     viewerEmail: 'web-jm-005-viewer@example.test',
   })
+  seedSpeechAnalysisProfile(services.simulator, services.namespace, 'analysis-default')
+  await configureNarrationSpeechBudget(services, 'speech.analyze')
 })
 
 test.afterAll(async () => {

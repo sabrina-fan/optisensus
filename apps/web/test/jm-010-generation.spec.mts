@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
+import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, recordNarrationTraffic } from './support/jm-001-narration-web-flow.mts'
 import {
@@ -54,6 +55,7 @@ test.beforeAll(async () => {
     media: true,
     partSizeBytes: 16_384,
   })
+  await configureSegmentReviewBudgets(services)
   seedGenerationWebProfiles(services)
   await seedGenerationWebUsage(services)
 })
