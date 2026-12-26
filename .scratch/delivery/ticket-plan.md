@@ -29,7 +29,7 @@
 
 ## 验收工单
 
-- [QA-AI](issues/QA-AI.md)　【三个工作台】模型与语音质量
+- [QA-AI](issues/QA-AI.md)　【三个工作台】模型调用、提示词与语音流程一致性
 - [QA-FRAME](issues/QA-FRAME.md)　【CY·Studio】取帧跨机验收
 - [QA-HOST](issues/QA-HOST.md)　【平台新增】业务服务器切换
 - [QA-RUNTIME](issues/QA-RUNTIME.md)　【平台新增】跨仓契约与执行器验收

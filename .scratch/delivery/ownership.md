@@ -87,7 +87,7 @@
 | JM-003、JM-001 | [JM-001](issues/JM-001.md) | 【即梦自动生成工作台】授权模型选择与建立口播任务 | JM-002、SH-004 | 无 |
 | JM-004 | [JM-004](issues/JM-004.md) | 【即梦自动生成工作台】语音转写与标点恢复 · 转写、校订与回听 | MP-006、SH-004 | 无 |
 | MP-005-C | [MP-005-C](issues/MP-005-C.md) | 【平台新增】AI 模型 · 共享模型目录与作用域隔离 | MP-005、SH-004 | 无 |
-| QA-AI、QA-SPEECH | [QA-AI](issues/QA-AI.md) | 【三个工作台】模型与语音质量 | ENG-ENV、MP-005-I、MP-005-S、MP-006-R | CY-004、IC-015-B、IC-016、JM-013 |
+| QA-AI、QA-SPEECH | [QA-AI](issues/QA-AI.md) | 【三个工作台】模型调用、提示词与语音流程一致性 | ENG-ENV、MP-005-I、MP-005-S、MP-006-R | CY-004、IC-015-B、IC-016、JM-013 |
 | QA-HOST | [QA-HOST](issues/QA-HOST.md) | 【平台新增】业务服务器切换 | ENG-ENV、SH-007 | 无 |
 | QA-RUNTIME、QA-RENDER | [QA-RUNTIME](issues/QA-RUNTIME.md) | 【平台新增】跨仓契约与执行器验收 | ENG-ENV | CY-006、CY-012、IC-013、IC-014、IC-016、JM-010、MP-005-C、MP-005-I、MP-006-R |
 | CY-006 | [CY-006](issues/CY-006.md) | 【CY·Studio】截图与样片审批 · 画面与样片分步审批 | CY-003、CY-005、SH-005 | 无 |
