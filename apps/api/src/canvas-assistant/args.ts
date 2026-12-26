@@ -4,6 +4,7 @@ type RecordValue = Record<string, unknown>
 
 type PositionArg = { x: number; y: number }
 export type CreateTextArgs = {
+  nodeId?: string
   title: string
   content: string
   position: PositionArg
@@ -95,10 +96,12 @@ function optionalPosition(record: RecordValue): PositionArg | undefined {
 }
 
 export function parseCreateTextArgs(value: unknown): CreateTextArgs {
-  const record = onlyKeys(value, ['title', 'content', 'position'], ['width', 'height'])
+  const record = onlyKeys(value, ['title', 'content', 'position'], ['width', 'height', 'nodeId'])
+  const nodeId = optionalIdentifier(record, 'nodeId', '临时节点 ID')
   const width = optionalSize(record, 'width')
   const height = optionalSize(record, 'height')
   return {
+    ...(nodeId === undefined ? {} : { nodeId }),
     title: boundedString(record.title, '标题', 1, 200),
     content: boundedString(record.content, '正文', 0, 8000),
     position: positionArg(record.position),

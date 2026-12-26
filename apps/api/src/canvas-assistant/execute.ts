@@ -28,6 +28,8 @@ import { AssistantError, assistantFail } from './errors.js'
 import { arrangePositions } from './layout.js'
 import type { AssistantOperation, AssistantToolCall, AssistantToolContext } from './types.js'
 
+type Batch = AssistantToolContext & { aliases: Map<string, string> }
+
 type ArgsRecord = Record<string, unknown>
 
 const MAX_CALLS = 16
@@ -47,10 +49,9 @@ function parseGuard(document: unknown): CanvasDocument {
   }
 }
 
-function requireNode(context: AssistantToolContext, nodeId: string): CanvasNode {
-  if (!context.allowedNodeIds.has(nodeId)) {
-    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', `节点不在授权范围：${nodeId}`)
-  }
+function requireNode(context: Batch, reference: string): CanvasNode {
+  const nodeId = context.aliases.get(reference) ?? reference
+  requireAllowed(context, nodeId)
   const node = context.document.nodes.find((item) => item.id === nodeId)
   if (!node) return assistantFail('ASSISTANT_ILLEGAL_STRUCTURE', `节点不存在：${nodeId}`)
   return node
@@ -101,7 +102,7 @@ function queryNodes(context: AssistantToolContext, args: { type?: string; keywor
   return { total: nodes.length, nodes: nodes.map(nodeSummary) }
 }
 
-function getNode(context: AssistantToolContext, raw: unknown): ArgsRecord {
+function getNode(context: Batch, raw: unknown): ArgsRecord {
   const { nodeId } = parseDeleteNodeArgs(raw)
   const node = requireNode(context, nodeId)
   return { node }
@@ -117,8 +118,16 @@ function pushOperation(
   context.toolResults.push({ callId: call.id, name: call.name, kind: 'write', result })
 }
 
-function writeTextNode(context: AssistantToolContext, call: AssistantToolCall, args: CreateTextArgs): void {
+function writeTextNode(context: Batch, call: AssistantToolCall, args: CreateTextArgs): void {
   const id = `text-${randomUUID()}`
+  if (args.nodeId !== undefined) {
+    const alias = args.nodeId
+    if (context.document.nodes.some((node) => node.id === alias)) requireAllowed(context, alias)
+    if (context.allowedNodeIds.has(alias) || context.aliases.has(alias)) {
+      assistantFail('ASSISTANT_ILLEGAL_STRUCTURE', '临时节点 ID 已被占用')
+    }
+    context.aliases.set(alias, id)
+  }
   const node: CanvasNode = {
     id,
     type: 'text',
@@ -142,7 +151,7 @@ function writeTextNode(context: AssistantToolContext, call: AssistantToolCall, a
   )
 }
 
-function updateTextNode(context: AssistantToolContext, call: AssistantToolCall, args: UpdateTextArgs): void {
+function updateTextNode(context: Batch, call: AssistantToolCall, args: UpdateTextArgs): void {
   const node = requireNode(context, args.nodeId)
   if (node.type !== 'text') return assistantFail('ASSISTANT_ILLEGAL_STRUCTURE', '目标不是文本节点')
   const next: CanvasNode = {
@@ -163,7 +172,32 @@ function updateTextNode(context: AssistantToolContext, call: AssistantToolCall, 
   )
 }
 
-function updateNode(context: AssistantToolContext, call: AssistantToolCall, args: UpdateNodeArgs): void {
+function moveNodes(
+  context: AssistantToolContext,
+  positions: Map<string, CanvasNode['position']>,
+): CanvasNode[] {
+  const deltas = new Map<string, CanvasNode['position']>()
+  for (const node of context.document.nodes) {
+    const target = positions.get(node.id)
+    if (node.type !== 'group' || !target) continue
+    const x = target.x - node.position.x
+    const y = target.y - node.position.y
+    if (x !== 0 || y !== 0) deltas.set(node.id, { x, y })
+  }
+  return context.document.nodes.map((node) => {
+    const position = positions.get(node.id)
+    if (position) return { ...node, position }
+    const groupId = node.metadata.groupId
+    const delta = typeof groupId === 'string' ? deltas.get(groupId) : undefined
+    if (!delta) return node
+    requireAllowed(context, node.id)
+    const moved = { x: node.position.x + delta.x, y: node.position.y + delta.y }
+    positions.set(node.id, moved)
+    return { ...node, position: moved }
+  })
+}
+
+function updateNode(context: Batch, call: AssistantToolCall, args: UpdateNodeArgs): void {
   const node = requireNode(context, args.nodeId)
   const next: CanvasNode = {
     ...node,
@@ -172,19 +206,20 @@ function updateNode(context: AssistantToolContext, call: AssistantToolCall, args
     ...(args.width === undefined ? {} : { width: args.width }),
     ...(args.height === undefined ? {} : { height: args.height }),
   }
-  const nodes = context.document.nodes.map((item) => (item.id === node.id ? next : item))
+  const positions = new Map([[node.id, next.position]])
+  const nodes = moveNodes(context, positions).map((item) => (item.id === node.id ? next : item))
   context.document = parseGuard({ ...context.document, nodes })
   pushOperation(
     context,
     call,
-    { targetIds: [node.id], summary: `更新节点「${next.title.slice(0, 40)}」` },
+    { targetIds: [...positions.keys()], summary: `更新节点「${next.title.slice(0, 40)}」` },
     { proposed: true, nodeId: node.id },
   )
 }
 
-function deleteNode(context: AssistantToolContext, call: AssistantToolCall, raw: unknown): void {
-  const { nodeId } = parseDeleteNodeArgs(raw)
-  const node = requireNode(context, nodeId)
+function deleteNode(context: Batch, call: AssistantToolCall, raw: unknown): void {
+  const node = requireNode(context, parseDeleteNodeArgs(raw).nodeId)
+  const nodeId = node.id
   try {
     const result = deleteCanvasNodes(context.document, [nodeId])
     context.document = result.document
@@ -199,31 +234,25 @@ function deleteNode(context: AssistantToolContext, call: AssistantToolCall, raw:
   }
 }
 
-function createConnection(
-  context: AssistantToolContext,
-  call: AssistantToolCall,
-  args: CreateConnectionArgs,
-): void {
-  requireAllowed(context, args.fromNodeId)
-  requireAllowed(context, args.toNodeId)
+function createConnection(context: Batch, call: AssistantToolCall, args: CreateConnectionArgs): void {
+  const from = requireNode(context, args.fromNodeId)
+  const to = requireNode(context, args.toNodeId)
   const id = `edge-${randomUUID()}`
   const edge: Record<string, unknown> = {
     id,
-    fromNodeId: args.fromNodeId,
-    toNodeId: args.toNodeId,
+    fromNodeId: from.id,
+    toNodeId: to.id,
     ...(args.fromPortId === undefined ? {} : { fromPortId: args.fromPortId }),
     ...(args.toPortId === undefined ? {} : { toPortId: args.toPortId }),
   }
   const document = parseGuard({ ...context.document, edges: [...context.document.edges, edge] })
   context.document = document
-  const from = document.nodes.find((node) => node.id === args.fromNodeId)
-  const to = document.nodes.find((node) => node.id === args.toNodeId)
   pushOperation(
     context,
     call,
     {
-      targetIds: [args.fromNodeId, args.toNodeId],
-      summary: `连接「${from?.title.slice(0, 24) ?? args.fromNodeId}」→「${to?.title.slice(0, 24) ?? args.toNodeId}」`,
+      targetIds: [from.id, to.id],
+      summary: `连接「${from.title.slice(0, 24)}」→「${to.title.slice(0, 24)}」`,
     },
     { proposed: true, connectionId: id },
   )
@@ -245,40 +274,26 @@ function deleteConnection(context: AssistantToolContext, call: AssistantToolCall
   )
 }
 
-function arrangeNodes(context: AssistantToolContext, call: AssistantToolCall, args: ArrangeNodesArgs): void {
-  const explicit = args.nodeIds === undefined ? undefined : args.nodeIds
-  if (explicit === undefined) {
-    const targets = allowedNodes(context)
-    const positions = arrangePositions(targets, args.columns)
-    const nodes = context.document.nodes.map((node) => {
-      const position = positions.get(node.id)
-      return position === undefined ? node : { ...node, position }
-    })
-    context.document = parseGuard({ ...context.document, nodes })
-    pushOperation(
-      context,
-      call,
-      { targetIds: targets.map((node) => node.id), summary: `整理 ${targets.length} 个节点` },
-      { proposed: true, nodeIds: targets.map((node) => node.id) },
-    )
-    return
-  }
-  const targets = explicit.map((nodeId) => requireNode(context, nodeId))
+function arrangeNodes(context: Batch, call: AssistantToolCall, args: ArrangeNodesArgs): void {
+  const targets = args.nodeIds
+    ? args.nodeIds.map((id) => requireNode(context, id))
+    : allowedNodes(context).filter((node) => {
+        const groupId = node.metadata.groupId
+        return typeof groupId !== 'string' || !context.allowedNodeIds.has(groupId)
+      })
   const positions = arrangePositions(targets, args.columns)
-  const nodes = context.document.nodes.map((node) => {
-    const position = positions.get(node.id)
-    return position === undefined ? node : { ...node, position }
-  })
+  const nodes = moveNodes(context, positions)
   context.document = parseGuard({ ...context.document, nodes })
+  const targetIds = [...positions.keys()]
   pushOperation(
     context,
     call,
-    { targetIds: explicit, summary: `整理 ${targets.length} 个节点` },
-    { proposed: true, nodeIds: explicit },
+    { targetIds, summary: `整理 ${targetIds.length} 个节点` },
+    { proposed: true, nodeIds: targetIds },
   )
 }
 
-function executeWrite(context: AssistantToolContext, call: AssistantToolCall, raw: unknown): void {
+function executeWrite(context: Batch, call: AssistantToolCall, raw: unknown): void {
   if (call.name === 'create_text_node') writeTextNode(context, call, parseCreateTextArgs(raw))
   else if (call.name === 'update_text_node') updateTextNode(context, call, parseUpdateTextArgs(raw))
   else if (call.name === 'update_node') updateNode(context, call, parseUpdateNodeArgs(raw))
@@ -288,7 +303,7 @@ function executeWrite(context: AssistantToolContext, call: AssistantToolCall, ra
   else if (call.name === 'arrange_nodes') arrangeNodes(context, call, parseArrangeNodesArgs(raw))
 }
 
-function executeCall(context: AssistantToolContext, call: AssistantToolCall): void {
+function executeCall(context: Batch, call: AssistantToolCall): void {
   const definition = assistantToolNamed(call.name)
   if (!definition || !context.allowedTools.has(call.name)) {
     return assistantFail('ASSISTANT_TOOL_UNAUTHORIZED', `工具未授权：${call.name}`)
@@ -357,16 +372,26 @@ export function planToolCalls(
   calls: readonly AssistantToolCall[],
 ): AssistantToolContext {
   assertCallsValid(calls, context.allowedTools)
-  const beforeDocument = structuredClone(context.document)
+  const batch: Batch = {
+    ...context,
+    aliases: new Map(),
+    allowedNodeIds: new Set(context.allowedNodeIds),
+    operations: [],
+    toolResults: [],
+  }
+  const beforeDocument = context.document
   for (const call of calls) {
     try {
-      executeCall(context, call)
-      assertChangeWithinAllowedNodes(beforeDocument, context.document, context.allowedNodeIds)
+      executeCall(batch, call)
+      assertChangeWithinAllowedNodes(beforeDocument, batch.document, batch.allowedNodeIds)
     } catch (error) {
       if (error instanceof AssistantError) error.toolName = call.name
       throw error
     }
   }
+  context.document = batch.document
+  context.operations.push(...batch.operations)
+  context.toolResults.push(...batch.toolResults)
   return context
 }
 

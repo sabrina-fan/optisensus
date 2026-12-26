@@ -252,7 +252,10 @@ export async function undoChangeRecord(
       return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
     }
     const canvas = await activeCanvas(transaction, input)
-    if (versionField(canvas) !== appliedVersion) {
+    if (
+      versionField(canvas) !== appliedVersion ||
+      !isDeepStrictEqual(changeDataFrom(canvas.document), changeDataFrom(existing.afterDocument))
+    ) {
       return assistantFail('ASSISTANT_CHANGE_STALE', '画布已继续变化，无法撤销该变更')
     }
     const updatedCanvas = await writeCanvasVersion(transaction, {
