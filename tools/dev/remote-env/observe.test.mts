@@ -87,12 +87,17 @@ test('SSH 只读命令清单不包含写入或提权动作', () => {
 
 test('TCP 端口探测区分开放与关闭端口', async () => {
   const server = createServer()
+  const closedCandidate = createServer()
   await new Promise<void>((resolvePromise) => server.listen(0, '127.0.0.1', () => resolvePromise()))
+  await new Promise<void>((resolvePromise) => closedCandidate.listen(0, '127.0.0.1', () => resolvePromise()))
   const address = server.address()
+  const closedAddress = closedCandidate.address()
   const port = typeof address === 'object' && address !== null ? address.port : 0
+  const closedPort = typeof closedAddress === 'object' && closedAddress !== null ? closedAddress.port : 0
+  await new Promise<void>((resolvePromise) => closedCandidate.close(() => resolvePromise()))
   try {
     expect(await probePort('127.0.0.1', port)).toMatchObject({ open: true, errorCode: null })
-    expect((await probePort('127.0.0.1', port + 1)).open).toBe(false)
+    expect((await probePort('127.0.0.1', closedPort)).open).toBe(false)
   } finally {
     await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()))
   }
