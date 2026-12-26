@@ -107,6 +107,8 @@ async function submitAndConfirmFree(page: Page): Promise<{ runId: string; export
   const modelInfo = page.getByTestId('creation-free-model-info')
   await expect(modelInfo).toContainText('synthetic-book-free')
   await expect(page.getByTestId('creation-free-billing')).toContainText('定价规则 v1')
+  await expect(page.getByTestId('creation-free-billing')).toContainText('总词元数')
+  await expect(page.getByTestId('creation-free-billing')).toContainText('2400')
   await page.getByTestId('creation-free-model').selectOption('free-default')
   await page.getByTestId('creation-free-brief').fill('本地合成模型完成晨间习惯讲解')
   await page.getByTestId('creation-submit').click()

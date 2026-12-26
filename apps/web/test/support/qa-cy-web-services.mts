@@ -10,6 +10,8 @@ import {
 } from './permissions-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 import { ensurePlatformAdminSession } from './platform-admin-web.ts'
+import { qaCyModelProfiles } from './qa-cy-local-stack-platform.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { startLocalStack, type LocalStack } from './qa-cy-local-stack.mts'
 import { uploadCyAsset, type UploadedAsset } from './editor-web-infra.mts'
 
@@ -149,35 +151,33 @@ async function createLocalWorkspace(stack: LocalStack, ownerEmail: string, name:
   return (created.body.workspace as { id: string }).id
 }
 
-async function seedFreePricingRule(apiBase: string, cookie: string, workspaceId: string): Promise<void> {
-  const created = await permissionApiRequest(
-    apiBase,
-    `/v1/workbench/workspaces/${workspaceId}/workbenches/cy/usage/pricing-rules`,
-    {
-      method: 'POST',
-      cookie,
-      body: {
-        taskKind: 'book_free',
-        operation: 'book.free',
-        model: 'synthetic-book-free',
-        terms: [
-          {
-            unit: 'provider_fee_micros',
-            estimateAmount: 2400,
-            multiplierNumerator: 1,
-            multiplierDenominator: 1,
-          },
-          {
-            unit: 'compute_ms',
-            estimateAmount: 6000,
-            multiplierNumerator: 1,
-            multiplierDenominator: 1,
-          },
-        ],
-      },
-    },
-  )
-  assert.equal(created.status, 201, `创建本地自由创作定价规则失败: ${created.text}`)
+async function seedModelBudgets(
+  apiBase: string,
+  account: { cookie: string; userId: string },
+  workspaceId: string,
+): Promise<void> {
+  for (const { modelId, purpose } of qaCyModelProfiles()) {
+    await configureWebModelBudget(apiBase, account, {
+      workspaceId,
+      workbench: 'cy',
+      model: modelId,
+      operation: purpose,
+      taskKind:
+        purpose === 'speech.transcribe'
+          ? 'speech'
+          : purpose === 'book.free'
+            ? 'book_free'
+            : 'model_invocation',
+      // 中台模型按真实回执计量。compute_ms 属于媒体执行器，不能以端到端延时替代。
+      terms:
+        purpose === 'book.free'
+          ? [
+              { unit: 'provider_fee_micros', estimateAmount: 2400 },
+              { unit: 'total_tokens', estimateAmount: 100 },
+            ]
+          : [{ unit: 'provider_fee_micros', estimateAmount: 100 }],
+    })
+  }
 }
 
 export async function startQaCyServices(label = 'QA-CY 验收'): Promise<QaCyServices> {
@@ -188,7 +188,7 @@ export async function startQaCyServices(label = 'QA-CY 验收'): Promise<QaCySer
     const account = await createLocalAccount(stack, email, 'QA-CY 独立验收用户')
     const workspaceId = await createLocalWorkspace(stack, email, 'QA-CY 独立验收空间')
     const namespace = await grantEntitlement(stack.apiBase, account.cookie, workspaceId, 'cy')
-    await seedFreePricingRule(stack.apiBase, account.cookie, workspaceId)
+    await seedModelBudgets(stack.apiBase, account, workspaceId)
     const allowedOrigins = [
       new URL(stack.platformApiBase).origin,
       new URL(stack.tlsProxyBase).origin,

@@ -95,6 +95,7 @@ export function billingTermText(term: CreationBillingTerm): string {
   const labels: Record<string, string> = {
     provider_fee_micros: '供应商费用（微元）',
     compute_ms: '计算时长（毫秒）',
+    total_tokens: '总词元数（Token）',
   }
   const label = labels[term.unit] ?? term.unit
   return `${label}：估算 ${term.estimateAmount} × ${term.multiplierNumerator}/${term.multiplierDenominator}`

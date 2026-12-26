@@ -161,6 +161,42 @@ function summarizeCreationRuns(runs: readonly CreationRunRecordView[]): Record<s
   }))
 }
 
+async function checkModelLedger(
+  services: QaCyServices,
+  run: CreationRunRecordView,
+  invocation: Record<string, unknown>,
+): Promise<void> {
+  const response = await qaApi(
+    services,
+    'GET',
+    `/v1/workbench/workspaces/${services.workspaceId}/workbenches/cy/usage/summary`,
+  )
+  assert.equal(response.status, 200)
+  const rows = response.body.reservations as Record<string, unknown>[]
+  const free = rows.filter((r) => r.model === invocation.modelId)
+  assert.deepEqual(
+    free
+      .toSorted((a, b) => String(a.unit).localeCompare(String(b.unit)))
+      .map((r) => [r.unit, r.estimatedAmount, r.settledAmount]),
+    [
+      ['provider_fee_micros', 2400, 0],
+      ['total_tokens', 100, 6],
+    ],
+  )
+  assert.ok(run.billing?.pricingRuleId)
+  assert.ok(invocation.providerRequestId)
+  for (const entry of free) {
+    assert.equal(entry.userId, services.userId)
+    assert.equal(entry.pricingRuleId, run.billing.pricingRuleId)
+    assert.equal(entry.executionId, invocation.providerRequestId)
+    assert.ok(entry.usageId)
+    assert.equal(entry.usageId, invocation.usageId)
+    assert.equal(entry.status, 'settled', String(entry.unit))
+    assert.equal(entry.measuredQuantity, entry.settledAmount)
+  }
+  assert.ok(rows.some((r) => r.model === 'qacy-asr-synthetic-v1' && r.status === 'settled'))
+}
+
 async function collectFreeCreationEvidence(
   services: QaCyServices,
   result: Record<string, unknown>,
@@ -188,6 +224,7 @@ async function collectFreeCreationEvidence(
   assert.ok(render.usage, '自由创作运行应保留模型用量')
   assert.equal(invocation.purpose, 'book.free')
   assert.equal(invocation.modelId, 'synthetic-book-free')
+  await checkModelLedger(services, freeRun, invocation)
   return {
     freeCreationRun: {
       id: freeRun.id,
