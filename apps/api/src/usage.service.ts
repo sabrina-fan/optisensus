@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessGuard } from './access-guard.js'
-import type { AccessResult } from './access-policy.js'
+import { canManageWorkspace, type AccessResult } from './access-policy.js'
 import { TaskError } from './task-policy.js'
 import type { TaskStore } from './task-store.js'
 import { TaskDatabaseService } from './task-database.service.js'
@@ -47,23 +47,25 @@ export class UsageService {
       action,
       access !== 'read',
     )
-    if (access === 'manage') {
-      this.guard.requireManager(
-        {
-          id: `scope:${authorized.workspaceId}:${authorized.userId}`,
-          workspaceId: authorized.workspaceId,
-          userId: authorized.userId,
-          role: authorized.role,
-        },
-        action,
-        {
-          workspaceId: authorized.workspaceId,
-          workbench: authorized.workbench,
-          actorUserId: authorized.userId,
-        },
-      )
-    }
+    if (access === 'manage') this.requireManager(authorized, action)
     return authorized
+  }
+
+  private requireManager({ workspaceId, userId, role, workbench }: AuthorizedWorkbenchScope, action: string) {
+    this.guard.requireManager({ id: `scope:${workspaceId}:${userId}`, workspaceId, userId, role }, action, {
+      workspaceId,
+      workbench,
+      actorUserId: userId,
+    })
+  }
+
+  private summaryFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
+    const filters = parseUsageSummaryQuery(query)
+    if (canManageWorkspace(authorized.role)) return filters
+    if (filters.userId && filters.userId !== authorized.userId)
+      this.requireManager(authorized, 'read_usage_summary')
+    // 成员可核对协作任务的账本。个人账户、项目和工作台汇总只能查本人。
+    return filters.taskId ? filters : { ...filters, userId: authorized.userId }
   }
 
   private async withScope<T extends AccessResult>(
@@ -182,7 +184,7 @@ export class UsageService {
 
   summary(route: UsageRoute, query: unknown): Promise<AccessResult> {
     return this.withScope(route, 'read_usage_summary', 'read', async (authorized, store) => {
-      const filters = parseUsageSummaryQuery(query)
+      const filters = this.summaryFilters(authorized, query)
       const scope = {
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,

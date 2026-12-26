@@ -316,3 +316,46 @@ test('BASE-007 成员不能通过伪造身份跨工作区写入预算或冲正',
   assert.equal(crossReversal.status, 403)
   assert.deepEqual(snapshot(await u.summary(sc, `?taskId=${setup.taskId}`)), before)
 })
+
+test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按任务核账', async () => {
+  const sc = await h.scenario('ic')
+  const setup = await settledScenario(sc, 'summary-owner-model')
+  const u = usageClient(h)
+  const before = snapshot(await u.summary(sc))
+  assert.ok(before.accounts.length > 0 && before.ledgerEntries.length > 0)
+  const taskPath = '/summary?taskId=' + setup.taskId
+  const task = snapshot(await u.summary(sc, '?taskId=' + setup.taskId))
+  for (const role of ['member', 'viewer'] as const) {
+    const identity = await addMember(sc, 'summary-' + role, role)
+    const query = (suffix: string) => usageAs(identity.cookie, sc, 'GET', suffix)
+    const other = 'userId=' + sc.group.account.userId
+    assertRoleForbidden(await query('/summary?' + other))
+    assertRoleForbidden(await query(taskPath + '&' + other))
+    const shared = bodyOf(await query(taskPath), 200) as unknown as SummaryView
+    assert.deepEqual(snapshot(shared), task)
+    for (const filter of [
+      '',
+      '?userId=' + identity.userId,
+      '?model=summary-owner-model',
+      '?unit=' + FEE,
+      '?projectId=' + sc.project.id,
+    ]) {
+      const mine = bodyOf(await query('/summary' + filter), 200) as unknown as SummaryView
+      assert.deepEqual(snapshot(mine), { accounts: [], reservations: [], ledgerEntries: [] })
+    }
+    const configured = await usageAs(sc.group.account.cookie, sc, 'PUT', '/budgets', {
+      userId: identity.userId,
+      model: 'summary-member-model',
+      unit: FEE,
+      limitAmount: 500,
+    })
+    assert.equal(configured.status, 200)
+    const own = bodyOf(await query('/summary'), 200) as unknown as SummaryView
+    assert.deepEqual(
+      own.accounts.map((item) => item.userId),
+      [identity.userId],
+    )
+    assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + identity.userId)), snapshot(own))
+  }
+  assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + sc.group.account.userId)), before)
+})
