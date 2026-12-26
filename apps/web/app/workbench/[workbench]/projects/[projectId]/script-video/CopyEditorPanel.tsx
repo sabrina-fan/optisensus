@@ -1,5 +1,6 @@
 'use client'
 
+import { StopStoryboard } from './StopStoryboard.tsx'
 import { shortDigest } from '../../../../../../lib/script-video-model.ts'
 import type { ScriptCopyDetail, ScriptGraph } from '../../../../../../lib/script-video-types.ts'
 import type { ScriptVideoDraft } from '../../../../../../lib/script-video-model.ts'
@@ -234,6 +235,7 @@ function CopyEditorBody({
       <div className={styles.editorGrid}>
         <div className={styles.stack}>
           <CopyEditorFields controller={controller} draft={draft} disabled={disabled} />
+          {canWrite && <StopStoryboard controller={controller} />}
           <EditorActions
             busy={busy}
             canWrite={canWrite}

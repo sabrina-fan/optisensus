@@ -79,6 +79,7 @@ function taskKindOf(value: unknown): ScriptTaskKind | undefined {
 }
 
 function taskStatusOf(value: unknown): ScriptTaskStatus | undefined {
+  if (value === 'stopped' || value === 'stop_requested' || value === 'cancelled') return value
   return value === 'pending' || value === 'succeeded' || value === 'failed' ? value : undefined
 }
 
@@ -87,6 +88,7 @@ function renderStatusOf(value: unknown): ScriptRenderStatus | undefined {
 }
 
 const STRING_RESULT_KEYS = [
+  'batchKey',
   'promptText',
   'invocationId',
   'modelId',

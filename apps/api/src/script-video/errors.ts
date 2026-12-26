@@ -7,7 +7,9 @@ export type ScriptVideoErrorCode =
   | 'SCRIPT_VIDEO_REQUEST_CONFLICT'
   | 'SCRIPT_VIDEO_SECONDS_INVALID'
   | 'SCRIPT_VIDEO_ROWS_EMPTY'
+  | 'SCRIPT_VIDEO_WORKFLOW_UNRESOLVED'
   | 'SCRIPT_VIDEO_MODEL_REQUIRED'
+  | 'SCRIPT_VIDEO_STOP_UNAVAILABLE'
   | 'SCRIPT_VIDEO_TASK_NOT_RETRYABLE'
   | 'SCRIPT_VIDEO_RENDER_NOT_FOUND'
   | 'SCRIPT_VIDEO_RENDER_REQUEST_CONFLICT'
@@ -38,7 +40,12 @@ export const SCRIPT_VIDEO_FAILURES: Readonly<Record<ScriptVideoErrorCode, Script
   SCRIPT_VIDEO_REQUEST_CONFLICT: { status: 409, message: '请求标识与已有副本冲突' },
   SCRIPT_VIDEO_SECONDS_INVALID: { status: 422, message: '请填写 4 到 30 之间的整数秒数。' },
   SCRIPT_VIDEO_ROWS_EMPTY: { status: 422, message: '请先填写至少一条文案' },
+  SCRIPT_VIDEO_WORKFLOW_UNRESOLVED: {
+    status: 422,
+    message: '无法确认视频工作流版本，已停止生成，请检查工作流配置',
+  },
   SCRIPT_VIDEO_MODEL_REQUIRED: { status: 422, message: '开启 AI 分镜或自动生成需要选择模型配置' },
+  SCRIPT_VIDEO_STOP_UNAVAILABLE: { status: 409, message: '当前没有可停止的分镜，请刷新任务状态' },
   SCRIPT_VIDEO_TASK_NOT_RETRYABLE: { status: 409, message: '当前任务没有可重试的失败项' },
   SCRIPT_VIDEO_RENDER_NOT_FOUND: { status: 404, message: '渲染记录不存在或无权访问' },
   SCRIPT_VIDEO_RENDER_REQUEST_CONFLICT: { status: 409, message: '渲染请求标识与已有记录冲突' },

@@ -1,7 +1,7 @@
 type ScriptRatio = '9:16' | '16:9'
 export type ScriptVideoQuality = '480p' | '720p' | '1080p'
 export type ScriptTaskKind = 'storyboard' | 'video'
-export type ScriptTaskStatus = 'pending' | 'succeeded' | 'failed'
+export type ScriptTaskStatus = 'stopped' | 'stop_requested' | 'cancelled' | 'pending' | 'succeeded' | 'failed'
 export type ScriptRenderStatus = 'pending' | 'succeeded' | 'failed'
 
 export type ScriptRowSetting = {
@@ -116,6 +116,7 @@ export type ScriptVersionDetail = ScriptVersionSummary & {
 }
 
 export type ScriptTaskResult = {
+  batchKey?: string
   modelId?: string
   promptText?: string
   provider?: string

@@ -19,9 +19,11 @@ import {
   parsePatchCopyBody,
   parsePreviewBody,
   parseRetryTasksBody,
+  parseStopBody,
 } from './policy.ts'
 import { ScriptVideoRendersService } from './renders.service.ts'
 import type { ScriptVideoStore } from './store.ts'
+import { requestStop } from './stop.ts'
 import { ScriptVideoTasksService } from './tasks.service.ts'
 import type { ScriptVideoCopyRecord, ScriptVideoOwnerScope, ScriptVideoVersionRecord } from './types.ts'
 import { copyView, detailView } from './views.ts'
@@ -148,7 +150,7 @@ export class ScriptVideoCopiesService {
       if (raced) return this.replayCreate(store, scope, raced, requestHash)
       throw error
     }
-    await this.tasks.runInitial(route, scope, store, version)
+    await this.tasks.runInitial(route, scope, store, version, input.requestKey)
     return {
       status: 201,
       body: { status: 'ok', reused: false, ...(await this.detailOf(store, scope, copy, version)) },
@@ -188,11 +190,22 @@ export class ScriptVideoCopiesService {
       version,
     })
     if (!updated) throw new ScriptVideoError('SCRIPT_VIDEO_VERSION_CONFLICT', '副本已被更新，请刷新后再试')
-    await this.tasks.runInitial(route, scope, store, version)
+    await this.tasks.runInitial(route, scope, store, version, input.requestKey)
     return {
       status: 200,
       body: { status: 'ok', ...(await this.detailOf(store, scope, updated, version)) },
     }
+  }
+
+  async stopTasks(scope: ScriptVideoHttpScope, copyId: string, body: unknown) {
+    const { version, requestKey } = parseStopBody(body)
+    const store = await this.database.store()
+    const owner = ownerScopeOf(scope)
+    const copy = await this.requireCopy(store, owner, copyId)
+    if (copy.latestVersion !== version)
+      throw new ScriptVideoError('SCRIPT_VIDEO_VERSION_CONFLICT', '副本已更新')
+    await requestStop(store, owner, copyId, version, requestKey)
+    return { status: 202, body: { status: 'ok', ...(await this.detailOf(store, scope, copy)) } }
   }
 
   async retryTasks(route: ScriptVideoRoute, scope: ScriptVideoHttpScope, copyId: string, body: unknown) {

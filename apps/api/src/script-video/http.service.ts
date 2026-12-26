@@ -67,6 +67,12 @@ export class ScriptVideoHttpService {
     )
   }
 
+  stopTasks(route: ScriptVideoRoute, copyId: string, body: unknown): Promise<AccessResult> {
+    return this.context.run(route, 'stop_script_video_tasks', true, async (scope) =>
+      this.copies.stopTasks(scope, copyId, body),
+    )
+  }
+
   retryTasks(route: ScriptVideoRoute, copyId: string, body: unknown): Promise<AccessResult> {
     return this.context.run(route, 'retry_script_video_tasks', true, async (scope) =>
       this.copies.retryTasks(route, scope, copyId, body),

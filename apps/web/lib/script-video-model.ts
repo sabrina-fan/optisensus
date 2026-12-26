@@ -83,6 +83,9 @@ export function taskKindLabel(kind: ScriptTaskView['kind']): string {
 }
 
 export function taskStatusLabel(status: ScriptTaskView['status']): string {
+  if (status === 'stop_requested') return '已请求停止'
+  if (status === 'stopped') return '已停止 · 未送单'
+  if (status === 'cancelled') return '已取消'
   if (status === 'succeeded') return '成功'
   if (status === 'failed') return '失败'
   return '等待中'

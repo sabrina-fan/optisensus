@@ -81,7 +81,7 @@ export type ScriptWarning = {
 }
 
 export type TaskNodeState = {
-  status: ScriptTaskStatus
+  status: ScriptTaskStatus | NonNullable<TaskResult['disposition']>
   assetId?: string
   assetVersionId?: string
   errorCode?: string
@@ -133,6 +133,10 @@ export type ScriptVideoVersionRecord = {
 }
 
 export type TaskResult = {
+  batchKey?: string
+  dispatching?: boolean
+  stopRequested?: boolean
+  disposition?: 'stop_requested' | 'stopped' | 'cancelled'
   promptText?: string
   invocationId?: string
   modelId?: string

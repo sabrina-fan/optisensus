@@ -9,10 +9,9 @@ const HEADER =
 const RATIO_LANDSCAPE = /横屏|16\s*[:：]\s*9/u
 const SECONDS_INLINE =
   /(?:^\s*[【[(（]?\s*|(?:时长|片长|用时)\s*[为约:：]?\s*|(?:[横竖]屏(?:制作)?|16\s*[:：]\s*9|9\s*[:：]\s*16)\s*[,，、·|｜/（(【-]?\s*)(\d{1,3})\s*(?:秒|s\b)/imu
-const SCENE_TITLE = /场景\s*[:：]?\s*([^】\n，,。\s]{2,18})/u
-const NON_CONTENT_LINE = /^(?:横屏|竖屏|9\s*[:：]\s*16|16\s*[:：]\s*9|时长|场景|人物|\d+\s*秒)/u
+const SCENE_TITLE = /场景\s*[:：]?\s*([^】\n，,。\s]{1,18})/u
+const NON_CONTENT_LINE = /^(?:横屏|竖屏|9[:：]16|16[:：]9|时长|场景|人物|\d+\s*秒)/u
 const BRACKETED = /【[^】]*】|（[^）]*）|\([^)]*\)/gu
-const SPEAKER_PREFIX = /^[^：:]{0,10}[：:]/u
 const WHITESPACE_PUNCTUATION = /[\s\p{P}]/gu
 
 export function itemKeyOf(index: number): string {
@@ -20,7 +19,7 @@ export function itemKeyOf(index: number): string {
 }
 
 function splitScriptSections(raw: string): string[] {
-  const lines = raw.replace(/\r\n?/gu, '\n').split('\n')
+  const lines = raw.split(/\r?\n/u)
   const sections: string[] = []
   let current: string[] = []
   const flush = (): void => {
@@ -36,7 +35,7 @@ function splitScriptSections(raw: string): string[] {
     const header = HEADER.exec(line)
     if (header) {
       flush()
-      const rest = header[1]?.trim() ?? ''
+      const rest = header[1] ?? ''
       if (rest.length > 0) current = [rest]
       continue
     }
@@ -53,12 +52,15 @@ function contentLinesOf(section: string): string[] {
     .filter((line) => line.length > 0 && !NON_CONTENT_LINE.test(line))
 }
 
+function spokenLine(line: string): string {
+  const text = line.replace(BRACKETED, '')
+  const separator = text.search(/[：:]/u)
+  return separator >= 0 && separator <= 10 ? text.slice(separator + 1) : text
+}
+
 function spokenCountOf(lines: readonly string[]): number {
-  const cleaned = lines
-    .map((line) => line.replace(BRACKETED, '').replace(SPEAKER_PREFIX, ''))
-    .join('')
-    .replace(WHITESPACE_PUNCTUATION, '')
-  return Array.from(cleaned).length
+  const cleaned = lines.map(spokenLine).join('').replace(WHITESPACE_PUNCTUATION, '')
+  return cleaned.length
 }
 
 function ratioOf(head: string): ScriptRatio {
@@ -76,11 +78,16 @@ function defaultSecondsOf(spoken: number): number {
   return Math.min(30, Math.max(15, Math.ceil(spoken / 5.4 + 0.6)))
 }
 
+// 原版按 UTF-16 单元截取。边界落在代理对中间时保留完整字符。
+function titlePrefix(text: string): string {
+  return text.slice(0, (text.codePointAt(17) ?? 0) > 0xffff ? 19 : 18)
+}
+
 function titleOf(head: string, lines: readonly string[], section: string, index: number): string {
-  const scene = SCENE_TITLE.exec(head)
-  if (scene) return scene[1]!
+  const scene = SCENE_TITLE.exec((section.codePointAt(179) ?? 0) > 0xffff ? head.slice(0, -1) : head)
+  if (scene && scene[1]!.length >= 2) return titlePrefix(scene[1]!)
   const first = lines[0] ?? section.trim()
-  const sliced = Array.from(first).slice(0, 18).join('')
+  const sliced = titlePrefix(first)
   return sliced.length > 0 ? sliced : `文案${index + 1}`
 }
 

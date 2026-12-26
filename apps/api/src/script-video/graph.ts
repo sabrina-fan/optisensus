@@ -168,7 +168,7 @@ export function storyboardMapOf(
 export function videoTaskMapOf(
   tasks: readonly {
     itemKey: string
-    status: 'pending' | 'succeeded' | 'failed'
+    status: TaskNodeState['status']
     result: { assetId?: string; assetVersionId?: string }
     errorCode: string | null
   }[],

@@ -50,6 +50,7 @@ export type ScriptVideoState = {
   archives: Record<string, ScriptArchive>
   grants: Record<string, ScriptDownloadGrant>
   loading: boolean
+  activeBoard?: { requestKey: string; version: number; copyId: string } | null
   busy: string | null
   loadError: string | null
   error: string | null

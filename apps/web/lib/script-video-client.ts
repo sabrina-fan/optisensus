@@ -70,6 +70,7 @@ export type ScriptPatchInput = {
 }
 
 export type ScriptRetryInput = {
+  requestKey?: string
   version?: number
   kind?: 'storyboard' | 'video'
   itemKey?: string
@@ -173,6 +174,22 @@ export function updateScriptCopy(
 ): Promise<ScriptCopyDetail> {
   return parseOrThrow(
     requestObject(`${base}/${encodeURIComponent(copyId)}`, jsonInit('PATCH', input), '脚本副本保存失败'),
+    parseCopyEnvelope,
+    '脚本副本响应异常',
+  )
+}
+
+export function stopScriptTasks(
+  base: string,
+  copyId: string,
+  input: { version: number; requestKey: string },
+) {
+  return parseOrThrow(
+    requestObject(
+      `${base}/${encodeURIComponent(copyId)}/tasks/stop`,
+      jsonInit('POST', input),
+      '停止请求未送达',
+    ),
     parseCopyEnvelope,
     '脚本副本响应异常',
   )

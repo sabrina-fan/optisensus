@@ -3,7 +3,10 @@ import type { AccessResult } from '../access-policy.js'
 import { AccessError } from '../access-policy.js'
 import { ModelGatewayService } from '../model-gateway.service.js'
 import type { ModelCapabilityView, ModelInvocationView } from '../mp-005-views.js'
-import type { ScriptVideoRoute } from './http-support.ts'
+import { PlatformGatewayService } from '../platform-gateway.service.js'
+import { platformTraceId } from '../mp-005-contract.js'
+import { currentTraceId } from '../observability-context.js'
+import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { storyboardMessages, videoPrompt } from './prompts.ts'
 import type { ScriptRow, ScriptSettings, TaskResult } from './types.ts'
 
@@ -131,9 +134,46 @@ function videoParameters(
   return parameters
 }
 
+export const CANCELLED = 'SCRIPT_VIDEO_CANCELLED'
+export const RECEIPT_UNKNOWN = 'SCRIPT_VIDEO_RECEIPT_UNKNOWN'
+
+function unknownReceipt(id?: string) {
+  return new ModelTaskError(RECEIPT_UNKNOWN, '模型回执待核对，重试只查询原单', id)
+}
+
+function uncertain(error: unknown) {
+  return (
+    error instanceof AccessError &&
+    ['PLATFORM_UNAVAILABLE', 'PLATFORM_RESPONSE_INVALID', 'MODEL_PROVIDER_UNAVAILABLE'].includes(error.code)
+  )
+}
+
+type ModelRequest = {
+  route: ScriptVideoRoute
+  scope: ScriptVideoHttpScope
+  profileKey: string
+  idempotencyKey: string
+  row: ScriptRow
+  settings: ScriptSettings
+  shouldStop: () => Promise<boolean>
+  recovering: boolean
+  invocationId: string | null
+}
+
+function checkedReceipt(current: ModelInvocationView) {
+  if (current.status === 'unknown' || current.status === 'interrupted')
+    throw unknownReceipt(current.invocationId)
+  if (current.status === 'cancelled')
+    throw new ModelTaskError(CANCELLED, '模型任务已取消', current.invocationId)
+  return current
+}
+
 @Injectable()
 export class ScriptVideoModelService {
-  constructor(@Inject(ModelGatewayService) private readonly models: ModelGatewayService) {}
+  constructor(
+    @Inject(ModelGatewayService) private readonly models: ModelGatewayService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
+  ) {}
 
   async listProfiles(route: ScriptVideoRoute, purpose?: string): Promise<ModelCapabilityView[]> {
     const query = purpose === undefined ? {} : { purpose }
@@ -145,61 +185,84 @@ export class ScriptVideoModelService {
   private async waitInvocation(
     route: ScriptVideoRoute,
     invocation: ModelInvocationView,
+    shouldStop?: () => Promise<boolean>,
   ): Promise<ModelInvocationView> {
+    let cancelSent = false
     let current = invocation
     const deadline = Date.now() + TERMINAL_WAIT_MS
     while (!isTerminal(current)) {
       if (Date.now() >= deadline) {
-        throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用超时', current.invocationId)
+        throw unknownReceipt(current.invocationId)
       }
       await sleep(POLL_MS)
       try {
-        const polled = (await this.models.getInvocation(route, current.invocationId)) as AccessResult
+        const cancel = !cancelSent && (await shouldStop?.())
+        if (cancel) cancelSent = true
+        const polled = cancel
+          ? await this.models.cancelInvocation(route, current.invocationId, {})
+          : await this.models.getInvocation(route, current.invocationId)
         current = (polled.body as InvocationBody).invocation
-      } catch (error) {
-        if (Date.now() >= deadline) throw asModelError(error, current.invocationId)
+      } catch {
+        if (Date.now() >= deadline) throw unknownReceipt(current.invocationId)
       }
     }
-    return current
+    return checkedReceipt(current)
   }
 
-  async runStoryboard(input: {
-    route: ScriptVideoRoute
-    profileKey: string
-    idempotencyKey: string
-    row: ScriptRow
-    settings: ScriptSettings
-  }): Promise<TaskResult> {
+  private async lookup(input: ModelRequest, purpose: string): Promise<ModelInvocationView> {
+    const { scope, idempotencyKey } = input
+    const client = this.gateway.forModel(scope, scope.userId)
+    const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+    const trace = platformTraceId(currentTraceId())
+    const read = input.invocationId
+      ? client.getInvocation(caller, input.invocationId, trace)
+      : client.lookupInvocation(caller, idempotencyKey, trace)
+    const found = await read.catch(() => {
+      throw unknownReceipt(input.invocationId ?? undefined)
+    })
+    if (found.profileKey !== input.profileKey || found.purpose !== purpose)
+      throw unknownReceipt(input.invocationId ?? undefined)
+    return found
+  }
+
+  private async storyboardOrder(input: ModelRequest) {
+    if (input.recovering) return this.lookup(input, STORYBOARD_PURPOSE)
     try {
-      const result = (await this.models.submitInvocation(input.route, {
+      const result = await this.models.submitInvocation(input.route, {
         purpose: STORYBOARD_PURPOSE,
         profileKey: input.profileKey,
         idempotencyKey: input.idempotencyKey,
         parameters: {},
         input: { messages: storyboardMessages(input.row, input.settings) },
-      })) as AccessResult
-      const submitted = (result.body as InvocationBody).invocation
-      const invocation = await this.waitInvocation(input.route, submitted)
+      })
+      return (result.body as InvocationBody).invocation
+    } catch (error) {
+      if (!uncertain(error)) throw error
+      return this.lookup(input, STORYBOARD_PURPOSE)
+    }
+  }
+
+  async runStoryboard(input: ModelRequest): Promise<TaskResult> {
+    try {
+      const submitted = await this.storyboardOrder(input)
+      const invocation = await this.waitInvocation(input.route, submitted, input.shouldStop)
       return successResult(invocation, { promptText: outputTextOf(invocation) })
     } catch (error) {
       throw asModelError(error)
     }
   }
 
-  async runVideo(input: {
-    route: ScriptVideoRoute
-    profileKey: string
-    idempotencyKey: string
-    row: ScriptRow
-    settings: ScriptSettings
-    storyboard: string | undefined
-  }): Promise<TaskResult> {
-    try {
-      const profiles = await this.listProfiles(input.route, VIDEO_PURPOSE)
-      const profile = profiles.find((item) => item.profileKey === input.profileKey)
-      if (!profile) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
-      const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
-      const result = (await this.models.generateProjectArtifacts(input.route, {
+  private async videoOrder(
+    input: ModelRequest & { storyboard: string | undefined },
+  ): Promise<GenerationBody> {
+    if (input.recovering)
+      return { invocation: await this.lookup(input, VIDEO_PURPOSE), generation: null, registered: [] }
+    const profiles = await this.listProfiles(input.route, VIDEO_PURPOSE)
+    const profile = profiles.find((item) => item.profileKey === input.profileKey)
+    if (!profile) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
+    const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
+    const result = await this.models
+      .generateProjectArtifacts(input.route, {
         purpose: VIDEO_PURPOSE,
         profileKey: input.profileKey,
         idempotencyKey: input.idempotencyKey,
@@ -208,14 +271,24 @@ export class ScriptVideoModelService {
         aspectRatio: input.row.ratio,
         ...videoResolution(profile, input.settings.videoQuality),
         count: 1,
-      })) as AccessResult
-      let body = result.body as GenerationBody
+      })
+      .catch((error: unknown) => {
+        if (uncertain(error)) throw unknownReceipt()
+        throw error
+      })
+    return result.body as GenerationBody
+  }
+
+  async runVideo(input: ModelRequest & { storyboard: string | undefined }): Promise<TaskResult> {
+    try {
+      let body = await this.videoOrder(input)
       let invocation = await this.waitInvocation(input.route, body.invocation)
-      if (!isTerminal(body.invocation) || invocation.status !== body.invocation.status) {
-        const collected = (await this.models.collectGeneratedArtifacts(
-          input.route,
-          invocation.invocationId,
-        )) as AccessResult
+      if (invocation.status === 'succeeded' && (input.recovering || !isTerminal(body.invocation))) {
+        const collected = (await this.models
+          .collectGeneratedArtifacts(input.route, invocation.invocationId, { kind: 'video', count: '1' })
+          .catch(() => {
+            throw unknownReceipt(invocation.invocationId)
+          })) as AccessResult
         body = collected.body as GenerationBody
         invocation = body.invocation
       }

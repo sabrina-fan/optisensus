@@ -120,6 +120,8 @@ function useSaveAction(controller: ScriptVideoStateController): CopyActions['sav
     const draft = state.draft
     if (!detail || !draft) return false
     const requestKey = `save-${crypto.randomUUID()}`
+    if (draft.settings.aiStoryboard)
+      patch({ activeBoard: { requestKey, version: detail.version.version + 1, copyId: detail.copy.copyId } })
     const outcome = await run({
       label: 'save',
       fallback: '保存脚本副本失败',
@@ -135,6 +137,7 @@ function useSaveAction(controller: ScriptVideoStateController): CopyActions['sav
         }
       },
     })
+    patch({ activeBoard: null })
     if (!outcome.ok) return false
     applyUpdatedCopy(patch, outcome.value)
     return true
@@ -148,22 +151,36 @@ function useRetryTasksAction(controller: ScriptVideoStateController): CopyAction
     async (target?: ScriptTaskView): Promise<boolean> => {
       const detail = state.detail
       if (!detail) return false
+      const requestKey = 'retry-' + crypto.randomUUID()
+      if (
+        detail.tasks.some(
+          (task) =>
+            task.kind === 'storyboard' &&
+            task.status === 'failed' &&
+            (!target || target.taskId === task.taskId),
+        )
+      )
+        patch({ activeBoard: { requestKey, version: detail.version.version, copyId: detail.copy.copyId } })
       const outcome = await run({
         label: 'retry-tasks',
         fallback: '失败任务重试失败',
         task: async () => {
-          const updated = await retryScriptTasks(
-            base,
-            detail.copy.copyId,
-            retryInputOf(detail.version.version, target),
-          )
+          const updated = await retryScriptTasks(base, detail.copy.copyId, {
+            ...retryInputOf(detail.version.version, target),
+            requestKey,
+          })
           const failed = updated.tasks.filter((task) => task.status === 'failed').length
           return {
-            notice: failed === 0 ? '失败任务已全部重试完成。' : `已重试失败任务，仍有 ${failed} 项失败。`,
+            notice: updated.tasks.some((task) => task.status === 'stopped' || task.status === 'cancelled')
+              ? '分镜已停止，请核对各项回执。'
+              : failed === 0
+                ? '失败任务已全部重试完成。'
+                : `已重试失败任务，仍有 ${failed} 项失败。`,
             value: updated,
           }
         },
       })
+      patch({ activeBoard: null })
       if (!outcome.ok) return false
       applyUpdatedCopy(patch, outcome.value)
       return true

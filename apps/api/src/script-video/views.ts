@@ -1,3 +1,4 @@
+import { taskState } from './stop.ts'
 import { buildScriptGraph, storyboardMapOf, videoTaskMapOf } from './graph.ts'
 import { scriptsTextOfRows } from './parser.ts'
 import type {
@@ -42,7 +43,7 @@ function taskView(task: ScriptVideoTaskRecord) {
     version: task.version,
     kind: task.kind,
     itemKey: task.itemKey,
-    status: task.status,
+    status: taskState(task),
     attempt: task.attempt,
     profileKey: task.profileKey,
     requestKey: task.requestKey,
@@ -89,7 +90,7 @@ function graphOfTasks(
     rows: version.snapshot.rows,
     settings: version.snapshot.settings,
     storyboards: storyboardMapOf(storyboardTasks),
-    videoTasks: videoTaskMapOf(videoTasks),
+    videoTasks: videoTaskMapOf(videoTasks.map(taskView)),
   })
 }
 

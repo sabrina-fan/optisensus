@@ -82,6 +82,13 @@ export class ScriptVideoController {
     )
   }
 
+  @Post(`${base}/:copyId/tasks/stop`)
+  stopTasks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'script_video.request_failed', () =>
+      this.videos.stopTasks(routeOf(request), routeParam(request, 'copyId'), request.body),
+    )
+  }
+
   @Post(`${base}/:copyId/tasks/retry`)
   retryTasks(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'script_video.request_failed', () =>

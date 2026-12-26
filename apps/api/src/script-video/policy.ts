@@ -80,6 +80,7 @@ export type PatchCopyInput = {
 }
 
 export type RetryTasksInput = {
+  requestKey?: string
   version?: number
   kind?: ScriptTaskKind
   itemKey?: string
@@ -302,9 +303,15 @@ function itemKeyOf(value: unknown): string {
   return value
 }
 
+export function parseStopBody(body: unknown) {
+  const record = recordOf(body, ['version', 'requestKey'], ['version', 'requestKey'])
+  return { version: expectedVersionOf(record.version), requestKey: requestKeyOf(record.requestKey) }
+}
+
 export function parseRetryTasksBody(body: unknown): RetryTasksInput {
   const record = recordOf(body ?? {}, [
     'version',
+    'requestKey',
     'kind',
     'itemKey',
     'storyboardProfileKey',
@@ -316,6 +323,7 @@ export function parseRetryTasksBody(body: unknown): RetryTasksInput {
   const storyboardProfileKey = optionalOf(record.storyboardProfileKey, nonNullProfileValue)
   const videoProfileKey = optionalOf(record.videoProfileKey, nonNullProfileValue)
   return {
+    ...(record.requestKey === undefined ? {} : { requestKey: requestKeyOf(record.requestKey) }),
     ...(version === undefined ? {} : { version }),
     ...(kind === undefined ? {} : { kind }),
     ...(itemKey === undefined ? {} : { itemKey }),

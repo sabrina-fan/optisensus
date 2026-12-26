@@ -5,7 +5,16 @@ import { digestOf } from './canonical.ts'
 import { ScriptVideoError } from './errors.ts'
 import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { ownerScopeOf } from './http-support.ts'
-import { ModelTaskError, ScriptVideoModelService } from './model.service.ts'
+import { CANCELLED, ModelTaskError, RECEIPT_UNKNOWN, ScriptVideoModelService } from './model.service.ts'
+import {
+  confirmedCancellation,
+  endsBatch,
+  finishBoard,
+  startBoard,
+  stopRequested,
+  taskState,
+  withheld,
+} from './stop.ts'
 import type { RetryTasksInput } from './policy.ts'
 import type { ScriptVideoStore, TaskPatch } from './store.ts'
 import type {
@@ -21,6 +30,7 @@ import type {
 const STORYBOARD_DEPENDENCY_CODE = 'SCRIPT_VIDEO_STORYBOARD_FAILED'
 
 type TaskContext = {
+  batchKey: string
   route: ScriptVideoRoute
   scope: ScriptVideoHttpScope
   store: ScriptVideoStore
@@ -35,6 +45,9 @@ type RunOutcome =
 export function assertTaskModels(settings: ScriptSettings): void {
   if (settings.aiStoryboard && settings.storyboardProfileKey === null) {
     throw new ScriptVideoError('SCRIPT_VIDEO_MODEL_REQUIRED', '开启 AI 分镜需要选择文本模型配置')
+  }
+  if (settings.autoGenerate && settings.videoWorkflowRef !== null) {
+    throw new ScriptVideoError('SCRIPT_VIDEO_WORKFLOW_UNRESOLVED', '无法确认视频工作流版本')
   }
   if (settings.autoGenerate && settings.videoProfileKey === null) {
     throw new ScriptVideoError('SCRIPT_VIDEO_MODEL_REQUIRED', '开启自动生成需要选择视频模型配置')
@@ -99,7 +112,7 @@ function newTask(
       attempt,
     }),
     invocationId: null,
-    result: {},
+    result: { batchKey: context.batchKey },
     errorCode: null,
     errorMessage: null,
     createdByUserId: context.scope.userId,
@@ -139,47 +152,28 @@ async function ensureTask(
   }
 }
 
-async function runStoryboardCall(
+async function runModel(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
   row: ScriptRow,
+  storyboard?: string,
 ): Promise<RunOutcome> {
-  const models = context.models
-  try {
-    const result = await models.runStoryboard({
-      route: context.route,
-      profileKey: task.profileKey,
-      idempotencyKey: idempotencyKey(context, task),
-      row,
-      settings: context.version.snapshot.settings,
-    })
-    return { ok: true, result, invocationId: result.invocationId }
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof ModelTaskError
-          ? error
-          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', 'AI 分镜失败'),
-    }
+  const input = {
+    route: context.route,
+    scope: context.scope,
+    invocationId: task.invocationId,
+    shouldStop: () => stopRequested(context.store, task),
+    recovering: task.errorCode === RECEIPT_UNKNOWN,
+    profileKey: task.profileKey,
+    idempotencyKey: idempotencyKey(context, task),
+    row,
+    settings: context.version.snapshot.settings,
   }
-}
-
-async function runVideoCall(
-  context: TaskContext,
-  task: ScriptVideoTaskRecord,
-  row: ScriptRow,
-  storyboard: string | undefined,
-): Promise<RunOutcome> {
   try {
-    const result = await context.models.runVideo({
-      route: context.route,
-      profileKey: task.profileKey,
-      idempotencyKey: idempotencyKey(context, task),
-      row,
-      settings: context.version.snapshot.settings,
-      storyboard,
-    })
+    const result =
+      task.kind === 'storyboard'
+        ? await context.models.runStoryboard(input)
+        : await context.models.runVideo({ ...input, storyboard })
     return { ok: true, result, invocationId: result.invocationId }
   } catch (error) {
     return {
@@ -187,7 +181,7 @@ async function runVideoCall(
       error:
         error instanceof ModelTaskError
           ? error
-          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频生成失败'),
+          : new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型调用失败'),
     }
   }
 }
@@ -203,6 +197,7 @@ function successPatch(outcome: Extract<RunOutcome, { ok: true }>): TaskPatch {
 }
 
 function failurePatch(outcome: Extract<RunOutcome, { ok: false }>): TaskPatch {
+  if (outcome.error.code === CANCELLED) return confirmedCancellation(outcome.error.invocationId)
   return {
     status: 'failed',
     result: {},
@@ -218,13 +213,10 @@ async function executeStoryboard(
 ): Promise<ScriptVideoTaskRecord | null> {
   const row = rowOf(context.version, task.itemKey)
   if (!row) return task
-  const outcome = await runStoryboardCall(context, task, row)
-  return context.store.updateTask(
-    ownerOf(context),
-    task.id,
-    outcome.ok ? successPatch(outcome) : failurePatch(outcome),
-    task,
-  )
+  const active = await startBoard(context.store, task)
+  if (!active) return null
+  const outcome = await runModel(context, active, row)
+  return finishBoard(context.store, active, outcome.ok ? successPatch(outcome) : failurePatch(outcome))
 }
 
 async function storyboardOf(context: TaskContext, task: ScriptVideoTaskRecord): Promise<string | undefined> {
@@ -260,7 +252,7 @@ async function executeVideo(
       task,
     )
   }
-  const outcome = await runVideoCall(context, task, row, storyboard)
+  const outcome = await runModel(context, task, row, storyboard)
   return context.store.updateTask(
     ownerOf(context),
     task.id,
@@ -269,19 +261,21 @@ async function executeVideo(
   )
 }
 
-async function executeTask(
-  context: TaskContext,
-  task: ScriptVideoTaskRecord,
-): Promise<ScriptVideoTaskRecord | null> {
-  if (task.kind === 'storyboard') return executeStoryboard(context, task)
-  return executeVideo(context, task)
-}
-
-async function runExisting(context: TaskContext, tasks: readonly ScriptVideoTaskRecord[]): Promise<void> {
+async function runExisting(context: TaskContext, tasks: readonly ScriptVideoTaskRecord[]) {
+  const succeeded = new Set<string>()
+  let stopped = false
   for (const task of tasks) {
-    if (task.status !== 'pending') continue
-    await executeTask(context, task)
+    if (taskState(task) !== 'pending') continue
+    if (stopped) {
+      await context.store.updateTask(ownerOf(context), task.id, withheld(task), task)
+      continue
+    }
+    const completed =
+      task.kind === 'storyboard' ? await executeStoryboard(context, task) : await executeVideo(context, task)
+    if (completed?.status === 'succeeded') succeeded.add(task.itemKey)
+    stopped = endsBatch(completed)
   }
+  return stopped ? null : succeeded
 }
 
 async function prepareRetryTask(
@@ -289,6 +283,14 @@ async function prepareRetryTask(
   task: ScriptVideoTaskRecord,
   profileKey: string,
 ): Promise<ScriptVideoTaskRecord | null> {
+  if (task.errorCode === RECEIPT_UNKNOWN) {
+    return context.store.updateTask(
+      ownerOf(context),
+      task.id,
+      { status: 'pending', result: { batchKey: context.batchKey } },
+      task,
+    )
+  }
   const attempt = task.attempt + 1
   const owner = ownerOf(context)
   const requestKey = taskRequestKey(owner, {
@@ -306,7 +308,7 @@ async function prepareRetryTask(
       attempt,
       profileKey,
       requestKey,
-      result: {},
+      result: { batchKey: context.batchKey },
       invocationId: null,
       errorCode: null,
       errorMessage: null,
@@ -328,16 +330,6 @@ function matchesFilter(task: ScriptVideoTaskRecord, input: RetryTasksInput): boo
   if (input.kind !== undefined && task.kind !== input.kind) return false
   if (input.itemKey !== undefined && task.itemKey !== input.itemKey) return false
   return task.status === 'failed'
-}
-
-async function retryStoryboards(context: TaskContext, tasks: ScriptVideoTaskRecord[]): Promise<Set<string>> {
-  const succeeded = new Set<string>()
-  for (const task of tasks) {
-    if (task.kind !== 'storyboard') continue
-    const completed = await executeStoryboard(context, task)
-    if (completed?.status === 'succeeded') succeeded.add(task.itemKey)
-  }
-  return succeeded
 }
 
 async function claimDependentVideos(
@@ -365,9 +357,10 @@ export class ScriptVideoTasksService {
     scope: ScriptVideoHttpScope,
     store: ScriptVideoStore,
     version: ScriptVideoVersionRecord,
+    batchKey: string = randomUUID(),
   ): Promise<void> {
     const settings = version.snapshot.settings
-    const context: TaskContext = { route, scope, store, version, models: this.models }
+    const context: TaskContext = { batchKey, route, scope, store, version, models: this.models }
     const prepared: ScriptVideoTaskRecord[] = []
     if (settings.aiStoryboard && settings.storyboardProfileKey !== null) {
       for (const row of version.snapshot.rows) {
@@ -389,7 +382,9 @@ export class ScriptVideoTasksService {
     version: ScriptVideoVersionRecord,
     input: RetryTasksInput,
   ): Promise<void> {
-    const context: TaskContext = { route, scope, store, version, models: this.models }
+    assertTaskModels(version.snapshot.settings)
+    const batchKey = input.requestKey ?? randomUUID()
+    const context: TaskContext = { batchKey, route, scope, store, version, models: this.models }
     await this.retryWithContext(context, version, input)
   }
 
@@ -417,12 +412,11 @@ export class ScriptVideoTasksService {
     if (prepared.length === 0) {
       throw new ScriptVideoError('SCRIPT_VIDEO_TASK_NOT_RETRYABLE', '当前任务没有可重试的失败项')
     }
-    const succeeded = await retryStoryboards(context, prepared)
-    if (input.kind === 'storyboard') {
-      prepared.push(...(await claimDependentVideos(context, all, succeeded)))
-    }
-    for (const task of prepared) {
-      if (task.kind === 'video') await executeVideo(context, task)
+    const boards = prepared.filter((task) => task.kind === 'storyboard')
+    const videos = prepared.filter((task) => task.kind === 'video')
+    const succeeded = await runExisting(context, [...boards, ...videos])
+    if (input.kind === 'storyboard' && succeeded) {
+      await runExisting(context, await claimDependentVideos(context, all, succeeded))
     }
   }
 }

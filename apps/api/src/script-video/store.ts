@@ -31,7 +31,9 @@ type CopyVersionUpdate = {
   version: ScriptVideoVersionRecord
 }
 
-type TaskExpectation = Pick<ScriptVideoTaskRecord, 'status' | 'attempt'>
+type TaskExpectation = Pick<ScriptVideoTaskRecord, 'status' | 'attempt'> & {
+  result?: ScriptVideoTaskRecord['result']
+}
 
 export type TaskPatch = {
   status: ScriptVideoTaskRecord['status']
@@ -224,7 +226,12 @@ async function updateTaskIn(
   return client.$transaction(async (tx) => {
     const where = { ...scopeWhere(scope), id: taskId }
     const updated = await tx.scriptVideoTask.updateMany({
-      where: { ...where, status: expected.status, attempt: expected.attempt },
+      where: {
+        ...where,
+        status: expected.status,
+        attempt: expected.attempt,
+        ...(expected.result ? { resultJson: { equals: expected.result } } : {}),
+      },
       data,
     })
     if (updated.count === 0) return null
