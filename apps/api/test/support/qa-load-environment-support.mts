@@ -15,7 +15,8 @@ import { RuntimeDb } from '../../../../infrastructure/database/support/qa-load-r
 import { createApiClient } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { chromiumPathForTests } from './hypit-fixtures.mts'
-import { seedLProfiles } from './mp-005-l-fixtures.mts'
+import { reaperFor } from './qa-load-reaper.mts'
+import { seedBookTranscription, seedLProfiles } from './mp-005-l-fixtures.mts'
 import type { QaLoadGateway } from './qa-load-gateway.mts'
 import { startQaLoadGateway } from './qa-load-gateway.mts'
 import type { QaLoadDirs, QaLoadEnvironmentOptions } from './qa-load-environment-types.mts'
@@ -86,6 +87,7 @@ function businessBaseEnv(
   return {
     ...buildBusinessApiEnv(batchTarget(context)),
     TC_PLATFORM_BASE_URL: gatewayUrl,
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_RENDER_FFMPEG: 'ffmpeg',
     OPTISENSUS_RENDER_FFPROBE: 'ffprobe',
     HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
@@ -108,8 +110,11 @@ type PlatformEnvOptions = {
 }
 
 function platformEnvOf(context: BatchContext, options: PlatformEnvOptions): Record<string, string> {
+  const base = buildPlatformApiEnv(batchTarget(context))
+  const clients = JSON.parse(base.PLATFORM_SERVICE_JWT_CLIENTS ?? '[]') as unknown[]
   return {
-    ...buildPlatformApiEnv(batchTarget(context)),
+    ...base,
+    PLATFORM_SERVICE_JWT_CLIENTS: JSON.stringify([...clients, reaperFor(context).grant]),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
     PLATFORM_STORAGE_PART_SIZE_BYTES: String(options.partSizeBytes ?? 1024 * 1024),
     PLATFORM_STORAGE_MAX_OBJECT_BYTES: String(options.maxObjectBytes ?? 1024 * 1024 * 1024),
@@ -117,13 +122,15 @@ function platformEnvOf(context: BatchContext, options: PlatformEnvOptions): Reco
     PLATFORM_CAPACITY_POLICY: options.platformPolicy ?? '',
     PLATFORM_API_TRUST_PROXY: 'true',
     PLATFORM_STORAGE_ALLOWED_CONTENT_TYPES:
-      'image/png,image/jpeg,video/mp4,video/webm,audio/mpeg,audio/wav,application/octet-stream,text/plain,application/json,application/pdf,application/x-subrip,application/zip',
+      'image/png,image/jpeg,video/mp4,video/webm,video/x-msvideo,audio/mpeg,audio/wav,application/octet-stream,text/plain,application/json,application/pdf,application/x-subrip,application/zip',
   }
 }
 
 function workerEnvOf(context: BatchContext, caPath: string): Record<string, string> {
   return {
     ...buildWorkerEnv(batchTarget(context)),
+    // The synthetic HTTPS gateway binds only to the loopback interface.
+    PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
     PLATFORM_WORKER_TOOL_TIMEOUT_MS: '15000',
     PLATFORM_WORKER_JOB_TIMEOUT_MS: '60000',
     PLATFORM_WORKER_MAX_TEMP_BYTES: String(256 * 1024 * 1024),
@@ -263,6 +270,7 @@ export async function startQaLoadServices(
     const cy = await fixtureGroup(setup.context, setup.urls.businessApi, 'cy')
     const ic = await fixtureGroup(setup.context, setup.urls.businessApi, 'ic')
     const ctx = flowContextOf(setup.context, setup.urls.businessApi, cy)
+    seedBookTranscription(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, cy.namespace)
     seedLProfiles(setup.simulator, ic.namespace)
     return { gateway, baseEnv, secrets, runtimeDb, groups: { cy, ic }, ctx }

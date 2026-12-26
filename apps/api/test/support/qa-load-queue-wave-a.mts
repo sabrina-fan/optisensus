@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
+import { assertReleased, assertRescheduled } from './qa-load-recovery.mts'
 import type { UploadedAsset } from './assets-http-flow.mts'
 import { inspectPreviewCache } from './qa-load-cache.mts'
 import {
   cancelExecution,
   activeReservationOf,
   cacheEntryForVideo,
-  executionById,
   executionsOfVideo,
-  queueRowById,
-  sleep,
   waitQueueState,
   waitWorkerClean,
 } from './qa-load-queue-shared.mts'
@@ -68,39 +66,34 @@ async function cancelWaveAQueue(wave: WaveContext, started: Awaited<ReturnType<t
     executionStatus: 'cancelled',
     queueStatus: 'released',
   })
-  const workerAfterCancel0 = await waitWorkerClean(env, 'Wave A v0 取消后 worker 回收')
-  assert.equal((await activeReservationOf(env)).count, 0)
-  const queuedV1BeforeWait = await executionById(env, exec1.row.id)
-  const queueV1BeforeWait = await queueRowById(env, exec1.row.id)
-  assert.equal(queueV1BeforeWait?.status, 'queued')
-  await sleep(1200)
-  const queuedV1AfterWait = await executionById(env, exec1.row.id)
-  const queueV1AfterWait = await queueRowById(env, exec1.row.id)
-  assert.equal(queuedV1AfterWait?.status, 'queued', '平台块并发释放后未重新调度排队执行')
-  assert.equal(queuedV1AfterWait?.status, queuedV1BeforeWait?.status)
-  assert.equal(queueV1AfterWait?.status, 'queued')
+  assertReleased(cancelled0.queue)
+  // 只回读原 execution，不能用再次提交或查询平台接口唤醒调度。
+  const resumed = await waitQueueState(env, exec1.row.id, {
+    executionStatus: 'running',
+    queueStatus: 'active',
+  })
+  assertRescheduled(exec1.queue, resumed.queue)
+  assert.equal(resumed.execution.idempotencyKey, exec1.row.idempotencyKey)
+  assert.deepEqual(await activeReservationOf(env), {
+    count: 1,
+    memoryBytes: resumed.queue.reservedMemoryBytes,
+    tempDiskBytes: resumed.queue.reservedTempDiskBytes,
+  })
   const cancel1 = await metrics.timed('platform.cancel', () => cancelExecution(env, exec1.row.id))
   const cancelled1 = await waitQueueState(env, exec1.row.id, {
     executionStatus: 'cancelled',
     queueStatus: 'released',
   })
-  assert.equal((await activeReservationOf(env)).count, 0)
-  return {
-    cancel0,
-    cancelled0,
-    workerAfterCancel0,
-    queuedV1BeforeWait,
-    queuedV1AfterWait,
-    queueV1BeforeWait,
-    queueV1AfterWait,
-    cancel1,
-    cancelled1,
-  }
+  assertReleased(cancelled1.queue)
+  const workerAfterCancel1 = await waitWorkerClean(env, 'Wave A 两项取消后 worker 回收')
+  assert.deepEqual(workerAfterCancel1.reservation, { count: 0, memoryBytes: 0, tempDiskBytes: 0 })
+  return { cancel0, cancelled0, resumed, cancel1, cancelled1, workerAfterCancel1 }
 }
 
 async function completeWaveABatch(wave: WaveContext, video: UploadedAsset) {
   await ensurePending(wave, video)
   const exec2 = await waitSucceededExecution(wave, video, 'Wave A v2 完成')
+  assertReleased(exec2.queue)
   const workerAfterV2 = await waitWorkerClean(wave.env, 'Wave A v2 完成后 worker 回收')
   const v2Ready = await readyPreview(wave, video)
   assert.notEqual(v2Ready.proxyVersionId, video.version.versionId)
@@ -142,14 +135,14 @@ export async function runWaveA(wave: WaveContext, previewCacheBaseline: number) 
     v2PendingCache: { state: started.cacheBefore.state, attempt: started.cacheBefore.attempt },
     cancel0: { ...cancelled.cancel0, status: cancelled.cancelled0.execution.status },
     cancelled0Queue: queueRowsSummary([cancelled.cancelled0.queue]),
-    workerAfterCancel0: cancelled.workerAfterCancel0,
     rescheduleObservation: {
-      waitMs: 1200,
-      statusBefore: cancelled.queuedV1BeforeWait?.status,
-      statusAfter: cancelled.queuedV1AfterWait?.status,
-      queueBefore: cancelled.queueV1BeforeWait?.status,
-      queueAfter: cancelled.queueV1AfterWait?.status,
+      statusBefore: started.exec1.row.status,
+      statusAfter: cancelled.resumed.execution.status,
+      queueBefore: started.exec1.queue.status,
+      queueAfter: cancelled.resumed.queue.status,
+      activeQueue: cancelled.resumed.queue,
     },
+    workerAfterCancel1: cancelled.workerAfterCancel1,
     cancel1: { ...cancelled.cancel1, status: cancelled.cancelled1.execution.status },
     cancelled1Queue: queueRowsSummary([cancelled.cancelled1.queue]),
     execution2: executionSummary(completed.exec2.row),

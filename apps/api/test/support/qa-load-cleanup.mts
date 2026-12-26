@@ -10,6 +10,8 @@ import { writeSafeEvidence } from '../../../../tools/dev/integration/evidence.mt
 import { RedisConnection } from '../../../../tools/dev/integration/redis.mts'
 import { inspectBusinessCas, inspectPreviewCache, inspectWorkerCas, walkFiles } from './qa-load-cache.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
+import { assertBatchRemoval } from './qa-load-recovery.mts'
+import type { RuntimeResidualCounts } from '../../../../infrastructure/database/support/qa-load-runtime-db.mts'
 import { namespacePrefix } from './qa-load-inspect.mts'
 
 const execute = promisify(execFile)
@@ -104,20 +106,8 @@ export type CleanupOutcome = {
   testRunId: string
   fatal?: string
   cleanup?: Record<string, unknown>
-  residual?: {
-    queueEntries: number
-    observabilityRecords: number
-    queueEntriesTotal: number
-    observabilityTotal: number
-  }
-  residualCleanup?: { queueEntriesDeleted: number; observabilityDeleted: number }
-  afterResidual?: {
-    queueEntries: number
-    observabilityRecords: number
-    queueEntriesTotal: number
-    observabilityTotal: number
-  }
-  redis?: { before: string[]; afterRuntimeCleanup: string[]; afterResidual: string[] }
+  residual?: RuntimeResidualCounts
+  redis?: { before: string[]; afterRuntimeCleanup: string[] }
   storage?: { storageExists: boolean; tmpExists: boolean; beforeFiles: number; workerTmpFiles: number }
   processes?: { before: WorkspaceProcess[]; afterWait: WorkspaceProcess[]; waitedMs: number }
   compose?: { containers: string[]; error: string | null; stopped: boolean }
@@ -265,6 +255,9 @@ async function preflightCleanup(
 function verifyBatchCleanup(cleanup: Record<string, unknown>, runId: string): void {
   assert.equal(cleanup.status, 'ok', `cleanupBatch 失败: ${JSON.stringify(cleanup.failures)}`)
   assert.equal(cleanup.testRunId, runId)
+  const runtime = cleanup.runtime as { cleanupStatus?: string; inspect?: { cleaned?: boolean } } | undefined
+  assert.equal(runtime?.cleanupStatus, 'ok')
+  assert.equal(runtime?.inspect?.cleaned, true)
   const controls = cleanup.controls as { pass?: boolean } | undefined
   assert.equal(controls?.pass, true, '清理未保留对照控制记录')
   const remaining = cleanup.remaining as
@@ -280,14 +273,11 @@ async function verifyRuntimeCleanup(
   executionIds: string[],
 ): Promise<void> {
   const cleanup = outcome.cleanup ?? {}
-  // Platform cleanup misses execution_queue_entries and observability_records.
+  // 清理后关联的 execution 已删除，须用清理前保存的 ID 独立检查孤立队列行。
   outcome.residual = await env.runtimeDb.residualAfterRuntimeCleanup(executionIds, paths.prefix)
-  outcome.residualCleanup = await env.runtimeDb.cleanupResidual(paths.prefix, executionIds)
-  outcome.afterResidual = await env.runtimeDb.residualAfterRuntimeCleanup(executionIds, paths.prefix)
-  assert.equal(outcome.afterResidual.queueEntries, 0, '回收后执行队列行仍残留')
-  assert.equal(outcome.afterResidual.observabilityRecords, 0, '回收后可观测记录仍残留')
-  assert.equal(outcome.afterResidual.queueEntriesTotal, 0, '平台 execution_queue_entries 未清空')
-  assert.equal(outcome.afterResidual.observabilityTotal, 0, '平台 observability_records 未清空')
+  verifyBatchCleanup(cleanup, paths.runId)
+  const remaining = cleanup.remaining as { runtime?: Record<string, unknown> }
+  assertBatchRemoval(remaining.runtime, outcome.residual)
   const remainingCounts = await env.runtimeDb.counts(paths.prefix)
   assertRemainingCountsZero(remainingCounts)
   const controlRecords =
@@ -325,10 +315,8 @@ async function verifyRedisAndStorage(
   preflight: PreflightInfo,
 ): Promise<void> {
   const afterRuntime = await scanQueueKeys(env)
-  const afterResidual = await scanQueueKeys(env)
-  outcome.redis = { before: preflight.redisBefore, afterRuntimeCleanup: afterRuntime, afterResidual }
+  outcome.redis = { before: preflight.redisBefore, afterRuntimeCleanup: afterRuntime }
   assert.equal(afterRuntime.length, 0, `Redis 队列键残留: ${afterRuntime.join(',')}`)
-  assert.equal(afterResidual.length, 0, `Redis 队列键残留: ${afterResidual.join(',')}`)
   const storageExists = await pathExists(env.dirs.storage)
   const tmpExists = await pathExists(env.dirs.runtimeTmp)
   outcome.storage = {
@@ -383,7 +371,6 @@ export async function cleanupQaLoadEnvironment(env: QaLoadEnvironment): Promise<
       target: 'local-synthetic',
     })
     outcome.cleanup = cleanup
-    verifyBatchCleanup(cleanup, paths.runId)
     await verifyRuntimeCleanup(env, paths, outcome, preflight.executionIds)
     await verifyRedisAndStorage(env, outcome, preflight)
     disposed = await removeWorkspace(env, paths.workspace, outcome)

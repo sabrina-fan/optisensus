@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import test from 'node:test'
+import { inspectBatch } from '../../../tools/dev/integration/cleanup-ops.mts'
 import { writeSafeEvidence } from '../../../tools/dev/integration/evidence.mts'
 import { cleanupQaLoadEnvironment, type CleanupOutcome } from './support/qa-load-cleanup.mts'
 import { startQaLoadEnvironment, type QaLoadEnvironment } from './support/qa-load-environment.mts'
@@ -26,8 +27,6 @@ function cleanupSummary(outcome: CleanupOutcome): Record<string, unknown> {
     remaining: cleanup?.remaining,
     failures: cleanup?.failures,
     residual: outcome.residual,
-    residualCleanup: outcome.residualCleanup,
-    afterResidual: outcome.afterResidual,
     redis: outcome.redis,
     storage: outcome.storage,
     processes: outcome.processes,
@@ -51,16 +50,35 @@ function cleanupSummary(outcome: CleanupOutcome): Record<string, unknown> {
   }
 }
 
+function assertCleanExit(cleanup: Awaited<ReturnType<typeof cleanupQaLoadEnvironment>>) {
+  assert.equal((cleanup.cleanup as { status?: string } | undefined)?.status, 'ok')
+  assert.equal(cleanup.residual?.queueEntries, 0)
+  assert.equal(cleanup.residual?.observabilityRecords, 0)
+  assert.equal(cleanup.workspaceRemoved, true)
+}
+
 test('QA-LOAD 容量与性能：基线、并发、30 条批次、深度与分队列回收', { timeout: 900_000 }, async () => {
   let env: QaLoadEnvironment | undefined
-  let cleanup: CleanupOutcome | undefined
+  let cleanupStarted = false
   try {
     env = await startQaLoadEnvironment()
     const fixtures = await prepareQaLoadFixtures(env)
     const baseline = await runBaselineScenario(env, fixtures)
     const concurrent = await runConcurrentScenario(env, fixtures)
     const queues = await runQueueScenarios(env, fixtures)
-    cleanup = await cleanupQaLoadEnvironment(env)
+    await env.stopAll()
+    const inspection = await inspectBatch({
+      runId: env.runId,
+      workspace: env.workspace,
+      runtimeRoot: env.runtimeRoot,
+    })
+    const before = (inspection.runtime as { remaining?: Record<string, unknown> }).remaining
+    cleanupStarted = true
+    const cleanup = await cleanupQaLoadEnvironment(env)
+    const counts = cleanup.preCleanup?.counts as { queueEntries: number; observabilityRecords: number }
+    assert.ok(counts.queueEntries > 0 && counts.observabilityRecords > 0)
+    assert.equal(before?.executionQueueEntries, counts.queueEntries)
+    assert.equal(before?.observabilityRecords, counts.observabilityRecords)
     const summary = {
       testRunId: env.runId,
       target: 'local-synthetic',
@@ -73,7 +91,7 @@ test('QA-LOAD 容量与性能：基线、并发、30 条批次、深度与分队
           '仓库未登记量化容量/P95/内存/盘峰值/CAS 命中通过阈值，本记录仅作基线与容量测量，不自填通过标准',
       },
       phases: { baseline, concurrent, queues },
-      cleanup: cleanupSummary(cleanup),
+      cleanup: { ...cleanupSummary(cleanup), inspectBefore: before },
     }
     const evidencePath = resolve(env.repoRoot, '.cache', 'qa-load-evidence', `${env.runId}-capacity.json`)
     await writeSafeEvidence(evidencePath, summary as unknown as Record<string, unknown>, env.secrets)
@@ -85,14 +103,12 @@ test('QA-LOAD 容量与性能：基线、并发、30 条批次、深度与分队
         concurrentElapsedMs: Math.round(concurrent.elapsedMs),
         queuesElapsedMs: Math.round(queues.elapsedMs),
         cleanupStatus: cleanup.cleanup?.status,
-        cleanupResidualCleanup: cleanup.residualCleanup,
+        cleanupResidual: cleanup.residual,
       }),
     )
-    assert.equal((cleanup.cleanup as { status?: string } | undefined)?.status, 'ok')
-    assert.equal(cleanup.residualCleanup?.queueEntriesDeleted !== undefined, true)
-    assert.equal(cleanup.workspaceRemoved, true)
+    assertCleanExit(cleanup)
   } catch (error) {
-    if (env !== undefined && cleanup === undefined) {
+    if (env !== undefined && !cleanupStarted) {
       await cleanupQaLoadEnvironment(env).catch((cleanupError) => {
         console.error('QA-LOAD cleanup after failure failed', cleanupError)
       })

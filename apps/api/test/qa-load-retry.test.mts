@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import test from 'node:test'
 import { cleanupQaLoadEnvironment } from './support/qa-load-cleanup.mts'
 import { startQaLoadEnvironment, type QaLoadEnvironment } from './support/qa-load-environment.mts'
@@ -6,11 +7,9 @@ import { prepareQaLoadFixtures } from './support/qa-load-fixtures.mts'
 import { namespacePrefix } from './support/qa-load-inspect.mts'
 import { ensurePreview } from './support/preview-http-flow.mts'
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 test('预览可重试超时仅重试一次后返回 502，不无限递归', { timeout: 180_000 }, async () => {
   let env: QaLoadEnvironment | undefined
-  let cleaned = false
+  let cleanupStarted = false
   try {
     env = await startQaLoadEnvironment()
     const fixtures = await prepareQaLoadFixtures(env)
@@ -25,7 +24,7 @@ test('预览可重试超时仅重试一次后返回 502，不无限递归', { ti
     }
     const outcome = await Promise.race([
       ensurePreview(env.ctx, request).then((response) => ({ kind: 'response' as const, response })),
-      sleep(20_000).then(() => ({ kind: 'timeout' as const })),
+      once(AbortSignal.timeout(20_000), 'abort').then(() => ({ kind: 'timeout' as const })),
     ])
     assert.equal(outcome.kind, 'response', '预览请求未在预期时间内结束，疑似无限重试')
     assert.equal(outcome.response.status, 502, outcome.response.text.slice(0, 300))
@@ -38,17 +37,16 @@ test('预览可重试超时仅重试一次后返回 502，不无限递归', { ti
     assert.ok(rows.every((row) => row.errorCode === 'EXECUTION_TIMEOUT'))
     assert.ok(rows.every((row) => row.errorRetryable === true))
     assert.equal(new Set(rows.map((row) => row.idempotencyKey)).size, 2)
-    await env.stopService('businessApi').catch(() => undefined)
-    await sleep(300)
+    await env.stopService('businessApi')
     const afterStop = (await env.runtimeDb.executionRows(namespacePrefix(env))).filter(
       (row) => row.assetVersionId === video.version.versionId,
     )
-    assert.equal(afterStop.length, 2, '等待后不应继续产生新执行')
+    assert.equal(afterStop.length, 2, '停服后不应继续产生新执行')
+    cleanupStarted = true
     const cleanup = await cleanupQaLoadEnvironment(env)
-    cleaned = true
     assert.equal((cleanup.cleanup as { status?: string } | undefined)?.status, 'ok')
   } finally {
-    if (env !== undefined && !cleaned) {
+    if (env !== undefined && !cleanupStarted) {
       await cleanupQaLoadEnvironment(env).catch(() => undefined)
     }
   }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { performance } from 'node:perf_hooks'
-import { FULL_SERVICE_SCOPE, signActorToken } from '../../../../tools/dev/integration/identity-token.mts'
+import { reaperFor } from './qa-load-reaper.mts'
+import { signActorToken } from '../../../../tools/dev/integration/identity-token.mts'
 import type { UploadedAsset } from './assets-http-flow.mts'
 import { createApiClient, type ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
@@ -202,8 +203,9 @@ export async function waitQueueState(
   )
 }
 
-export function platformHeaders(env: QaLoadEnvironment): Record<string, string> {
+export function platformHeaders(env: QaLoadEnvironment, reap = false): Record<string, string> {
   const owner = env.groups.ic
+  const worker = reap ? reaperFor(env.context) : undefined
   const sign = (): string =>
     signActorToken({
       manifest: env.context.manifest,
@@ -211,14 +213,14 @@ export function platformHeaders(env: QaLoadEnvironment): Record<string, string> 
       actor: 'primary',
       ownerNamespace: owner.namespace,
       actorId: owner.account.userId,
-      scope: FULL_SERVICE_SCOPE,
+      scope: 'platform.probe media.execute',
     }).token
   return {
-    authorization: `Bearer ${sign()}`,
+    authorization: `Bearer ${worker?.token() ?? sign()}`,
     'content-type': 'application/json',
     'x-tenant-id': env.context.manifest.identity.tenantId,
     'x-namespace': owner.namespace,
-    'x-actor-id': owner.account.userId,
+    'x-actor-id': worker?.actorId ?? owner.account.userId,
     'x-trace-id': randomUUID(),
   }
 }
@@ -230,7 +232,7 @@ export async function platformPost(
 ): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
   const response = await fetch(`${env.urls.platformApi}${path}`, {
     method: 'POST',
-    headers: platformHeaders(env),
+    headers: platformHeaders(env, path === '/v2/executions/reap'),
     body: bodyText,
   })
   const text = await response.text()
