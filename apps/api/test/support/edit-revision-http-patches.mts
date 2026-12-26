@@ -131,6 +131,7 @@ async function assertReplayIdentity(
   valid: Record<string, unknown>,
 ): Promise<void> {
   const changes = [
+    { prompt: '不同的修改要求' },
     { templateId: 'tpl-other' },
     { annotationIds: [] },
     { profileKey: 'recipe-patch-other' },
@@ -207,11 +208,6 @@ export async function runShellAndPatchIdempotencyChecks(
   })
   assert.equal(replayRes.status, 200, replayRes.text)
   assert.equal((replayRes.body as { replayed: boolean }).replayed, true)
-  const conflictRes = await revReq(ctx, target, input.editId, '/patches/generate', {
-    method: 'POST',
-    body: { ...validBody, prompt: '不同的修改要求' },
-  })
-  assert.equal(conflictRes.status, 409, conflictRes.text)
   await assertReplayIdentity(ctx, target, input.editId, validBody)
   assert.equal(input.modelSubmits(), submitted)
   return genBody.patchId
