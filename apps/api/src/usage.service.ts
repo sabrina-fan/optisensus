@@ -191,7 +191,11 @@ export class UsageService {
         workbench: authorized.workbench,
       }
       const summary = await store.budgetSummary({ ...scope, ...filters })
-      return { status: 200, body: budgetSummaryView(scope, filters, summary) }
+      const accounts = canManageWorkspace(authorized.role)
+        ? summary.accounts
+        : summary.accounts.filter((account) => account.userId === authorized.userId)
+      const summaryView = { ...summary, accounts }
+      return { status: 200, body: budgetSummaryView(scope, filters, summaryView) }
     })
   }
 }

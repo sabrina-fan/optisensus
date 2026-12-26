@@ -253,7 +253,10 @@ test('BASE-007 预算管理写接口仅 owner/admin 可用，审计真实操作�
   await assertRoleDeniedWrites(sc, model, setup, [member, viewer])
   const memberRead = await usageAs(member.cookie, sc, 'GET', `/summary?taskId=${setup.taskId}`)
   assert.equal(memberRead.status, 200, memberRead.text)
-  assert.deepEqual(snapshot(bodyOf(memberRead, 200) as unknown as SummaryView), beforeLedger)
+  const memberView = bodyOf(memberRead, 200) as unknown as SummaryView
+  assert.deepEqual(memberView.reservations, beforeLedger.reservations)
+  assert.deepEqual(memberView.ledgerEntries, beforeLedger.ledgerEntries)
+  assert.deepEqual(memberView.accounts, [])
   const viewerRead = usageAs(viewer.cookie, sc, 'GET', `/summary?taskId=${setup.taskId}`)
   assert.equal((await viewerRead).status, 200)
   const afterDenied = await usageClient(h).summary(sc, `?taskId=${setup.taskId}`)
@@ -332,7 +335,9 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
     assertRoleForbidden(await query('/summary?' + other))
     assertRoleForbidden(await query(taskPath + '&' + other))
     const shared = bodyOf(await query(taskPath), 200) as unknown as SummaryView
-    assert.deepEqual(snapshot(shared), task)
+    assert.deepEqual(shared.reservations, task.reservations)
+    assert.deepEqual(shared.ledgerEntries, task.ledgerEntries)
+    assert.deepEqual(shared.accounts, [])
     for (const filter of [
       '',
       '?userId=' + identity.userId,
