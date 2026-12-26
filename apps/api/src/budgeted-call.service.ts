@@ -277,18 +277,6 @@ export class BudgetedCallService {
     return this.applyDetail(handle, loaded.detail, { ...reference, usageId }, terminal, now)
   }
 
-  private async loadReconcileStore(): Promise<TaskStore> {
-    return this.store()
-  }
-
-  private async findReferenceReservations(
-    store: TaskStore,
-    reference: { readonly usageId?: string; readonly executionId?: string },
-    scope: BudgetedCallScope,
-  ): Promise<BudgetReservationRecord[]> {
-    return store.listReservationsByReference(reference, scope)
-  }
-
   private async reconcileGroups(
     reservations: readonly BudgetReservationRecord[],
     input: {
@@ -315,8 +303,8 @@ export class BudgetedCallService {
   }): Promise<BudgetedReconcileOutcome> {
     const reference = referenceQuery(input.reference)
     if (reference === null) return { kind: 'noop' }
-    const store = await this.loadReconcileStore()
-    const reservations = await this.findReferenceReservations(store, reference, input.scope)
+    const store = await this.store()
+    const reservations = await store.listReservationsByReference(reference, input.scope)
     if (reservations.length === 0) return { kind: 'noop' }
     return this.reconcileGroups(reservations, input)
   }
