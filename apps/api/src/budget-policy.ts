@@ -1,3 +1,8 @@
+import type { TaskScope } from './task-records.js'
+
+export type BudgetWorkspace = Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>
+export type BudgetMode = 'required' | 'unmetered' | 'missing'
+
 export type BudgetUnconfiguredMode = 'deny' | 'allow'
 
 const BUDGET_UNCONFIGURED_MODE_ENV = 'OPTISENSUS_BUDGET_UNCONFIGURED_MODE'

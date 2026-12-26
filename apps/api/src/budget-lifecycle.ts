@@ -11,14 +11,8 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import {
-  budgetMode,
-  canReserve,
-  casAccount,
-  findActivePricingRule,
-  listReservations,
-  type BudgetWorkspace,
-} from './budget-access.js'
+import { canReserve, casAccount, findActivePricingRule, listReservations } from './budget-access.js'
+import { unconfiguredBudgetAllowed, type BudgetMode, type BudgetWorkspace } from './budget-policy.js'
 import {
   assertReservationsInScope,
   planSettlement,
@@ -132,6 +126,16 @@ async function reserveTerm(
     },
   })
   return toReservation(reservationRow)
+}
+
+export async function budgetMode(client: BusinessModels, scope: BudgetWorkspace): Promise<BudgetMode> {
+  const { workspaceId, ownerNamespace, workbench } = scope
+  const existingAccount = await client.budgetAccount.findFirst({
+    where: { workspaceId, ownerNamespace, workbench },
+    select: { id: true },
+  })
+  if (existingAccount === null) return unconfiguredBudgetAllowed() ? 'unmetered' : 'missing'
+  return 'required'
 }
 
 export async function hasBudgetAccounts(client: BusinessModels, scope: BudgetWorkspace): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { unconfiguredBudgetAllowed } from './budget-policy.js'
+import type { BudgetWorkspace } from './budget-policy.js'
 import type { BusinessModels } from '@optisensus/database'
 import type { TaskScope } from './task-records.js'
 import { TaskError } from './task-policy.js'
@@ -12,27 +12,20 @@ import {
   type PricingRuleRecord,
 } from './budget-records.js'
 
-export type BudgetWorkspace = Pick<TaskScope, 'workspaceId' | 'ownerNamespace' | 'workbench'>
-export type BudgetMode = 'required' | 'unmetered' | 'missing'
-
-export async function budgetMode(
+export async function hasRuleAccounts(
   client: BusinessModels,
   scope: BudgetWorkspace,
-  quote?: { userId: string; rule: PricingRuleRecord | null },
-): Promise<BudgetMode> {
+  userId: string,
+  rule: PricingRuleRecord,
+): Promise<boolean> {
   const { workspaceId, ownerNamespace, workbench } = scope
-  const where = { workspaceId, ownerNamespace, workbench }
-  const account = await client.budgetAccount.findFirst({ where, select: { id: true } })
-  if (account === null) return unconfiguredBudgetAllowed() ? 'unmetered' : 'missing'
-  if (!quote?.rule) return 'required'
-
-  // 报价只查该用户有没有对应的账户。确认时由预留事务校验可用余额和价目版本。
+  // 报价只核对用户的账户覆盖，确认时再由预留事务校验余额和价目版本。
   const rows = await client.budgetAccount.findMany({
-    where: { ...where, userId: quote.userId, model: quote.rule.model },
+    where: { workspaceId, ownerNamespace, workbench, userId, model: rule.model },
     select: { unit: true },
   })
   const units = new Set(rows.map((row) => row.unit))
-  return quote.rule.terms.every((term) => units.has(term.unit)) ? 'required' : 'missing'
+  return rule.terms.every((term) => units.has(term.unit))
 }
 
 export interface AccountChange<T> {

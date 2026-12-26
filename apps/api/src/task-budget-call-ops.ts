@@ -1,5 +1,6 @@
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
+  budgetMode,
   listReservationsInScope,
   hasBudgetAccounts,
   releaseBudgetInScope,
@@ -15,7 +16,8 @@ import {
   listReservationsByReference,
   markBudgetReview,
 } from './budget-reservation-refs.ts'
-import { budgetMode, requirePayableRule, type BudgetMode, type BudgetWorkspace } from './budget-access.js'
+import { hasRuleAccounts, requirePayableRule } from './budget-access.js'
+import type { BudgetMode, BudgetWorkspace } from './budget-policy.js'
 import type { BudgetReservationRecord, PricingRuleRecord } from './budget-records.ts'
 import { TaskError } from './task-policy.js'
 import { uniqueViolation } from './task-store-codec.ts'
@@ -73,7 +75,11 @@ async function preflightCallBudget(client: ConnectedBusinessClient, input: Reser
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
-    quoteBudgetMode: (scope, userId, rule) => budgetMode(client, scope, { userId, rule }),
+    async quoteBudgetMode(scope, userId, rule) {
+      const mode = await budgetMode(client, scope)
+      if (mode !== 'required' || !rule) return mode
+      return (await hasRuleAccounts(client, scope, userId, rule)) ? 'required' : 'missing'
+    },
     reserveCallBudget: async ({ resolveModel, ...input }) => {
       // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
       const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
