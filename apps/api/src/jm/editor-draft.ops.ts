@@ -179,15 +179,33 @@ export async function saveDraft(
   if (input.roundKey !== undefined && input.roundKey !== task.roundKey) {
     throw new JmError('JM_DRAFT_INVALID', '草稿轮次不匹配', 'invalid_jm_input')
   }
-  const existing = await deps.store.draftByCheckpoint(task.id, input.checkpoint, context.scope)
-  if (existing) return draftViewOf(existing)
-  const roundKey = task.roundKey
-  const latest = await deps.store.draftForTask(task.id, roundKey, context.scope)
-  if (latest && latest.editedAt > input.editedAt) return draftViewOf(latest)
+  const draft = await saveRoundDraft(deps, context, task.roundKey, input)
+  // 重制期间保留原轮的检查点，但不能将它确认为当前轮的备份。
+  const current = await requireReferenceTask(deps.store, taskId, context.scope)
+  if (
+    draft.roundKey !== task.roundKey ||
+    current.roundKey !== task.roundKey ||
+    current.roundNumber !== task.roundNumber
+  ) {
+    throw new JmError('JM_DRAFT_INVALID', '草稿轮次不匹配', 'invalid_jm_input')
+  }
+  return draftViewOf(draft)
+}
+
+async function saveRoundDraft(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  roundKey: string,
+  input: SaveDraftInput,
+): Promise<JmEditorDraftRecord> {
+  const existing = await deps.store.draftByCheckpoint(input.task, input.checkpoint, context.scope)
+  if (existing) return existing
+  const latest = await deps.store.draftForTask(input.task, roundKey, context.scope)
+  if (latest && latest.editedAt > input.editedAt) return latest
   const now = deps.now()
-  const created = await deps.store.createDraft({
+  return deps.store.createDraft({
     id: `jmd_${randomUUID()}`,
-    taskId: task.id,
+    taskId: input.task,
     scope: context.scope,
     roundKey,
     version: input.version,
@@ -200,5 +218,4 @@ export async function saveDraft(
     createdByUserId: context.userId,
     now,
   })
-  return draftViewOf(created)
 }

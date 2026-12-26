@@ -24,6 +24,18 @@ export type JmTranscriptionInterleaveEdit = JmTaskInterleaveEdit & {
   transcription: JmTranscriptionSeed
 }
 
+// A second HTTP read alone does not guarantee that the save reached the draft table.
+export async function waitForDraftLock(execute: SqlExecutor) {
+  const deadline = Date.now() + 5000
+  do {
+    const gate = await execute(`SELECT 1 FROM pg_locks
+      WHERE relation = 'business.jm_editor_drafts'::regclass
+      AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`)
+    if (gate.rowCount) return
+  } while (Date.now() < deadline)
+  throw new Error('未观察到保存操作等待当前事务的草稿表锁')
+}
+
 const waiterSql = `SELECT count(*)::int AS "waiters"
   FROM pg_stat_activity
   WHERE datname = current_database()
