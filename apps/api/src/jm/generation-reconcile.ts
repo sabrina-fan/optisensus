@@ -19,6 +19,7 @@ import {
   reviewBudget,
   stopUnacceptedSubmission,
 } from './generation-reconcile-marks.js'
+import { assertSendModel } from './budget-ops-helpers.js'
 import { invocationInputOf, SUBMIT_LEASE_MS } from './generation-submit.js'
 import { isGenerationActive, replaceGenerationRecord, type JmGenerationRecord } from './generation-types.js'
 import { processRecordBudgetIntent } from './generation-budget-intent.js'
@@ -144,6 +145,7 @@ async function lookupSubmitting(input: ReconcileInput): Promise<SubmittingLookup
 async function resubmitSubmitting(input: ReconcileInput): Promise<void> {
   const { deps, task, record, attemptId, original, caller } = input
   try {
+    await assertSendModel(deps, original, task, record)
     const submitted = await deps.models.submitInvocation(caller, invocationInputOf(record), deps.traceId)
     await applyInvocationOrMismatch({
       deps,
@@ -213,7 +215,7 @@ async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutc
         message: '原预留状态不可继续提交，已转入待核对',
       })
     } else {
-      await resubmitSubmitting(input)
+      await resubmitSubmitting({ ...input, task: fresh.task, record: fresh.record })
     }
   }
   return loadOutcome(deps, context, task.id, attemptId)

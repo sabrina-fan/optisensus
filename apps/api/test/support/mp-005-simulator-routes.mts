@@ -1,3 +1,4 @@
+import { KEY, invalid, isRecord, patternOf } from './mp-005-simulator-fields.mts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   SIM005_VERSION,
@@ -25,26 +26,13 @@ import {
   writeSseHeaders,
 } from './mp-005-simulator-http.mts'
 import { handleSimulatorAdmin } from './mp-005-simulator-admin-routes.mts'
-import { assertIdentityHeaders, authenticate, forbidden } from './mp-005-simulator-auth.mts'
+import { PURPOSE, parseSubmit, assertContextMatches } from './mp-005-simulator-submit.mts'
+import { assertIdentityHeaders, authenticate } from './mp-005-simulator-auth.mts'
 import { handleSpeechSimulatorRequest } from './mp-006-simulator-routes.mts'
 import { handleStorageSimulatorRequest } from './mp-005-simulator-storage.mts'
 import { handleUsageSimulatorRequest } from './mp-005-simulator-usage.mts'
 
-const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
-const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
-const TRACE = /^[A-Za-z0-9._:-]{1,64}$/u
 const SPEECH_PATH = /^\/v1\/speech\/(?:transcriptions|analyses|syntheses)(?:\/|$)/u
-const SUBMIT_KEYS = [
-  'contractVersion',
-  'context',
-  'purpose',
-  'profileKey',
-  'idempotencyKey',
-  'parameters',
-  'input',
-]
-const CONTEXT_KEYS = ['clientId', 'environment', 'tenantId', 'namespace', 'actorId', 'traceId']
-
 type TraceRef = { value: string }
 
 type RouteContext = {
@@ -54,78 +42,6 @@ type RouteContext = {
   readonly url: URL
   readonly record: SimRequestRecord
   readonly trace: TraceRef
-}
-
-type ParsedContext = {
-  clientId: string
-  environment: string
-  tenantId: string
-  namespace: string
-  actorId: string
-  traceId: string
-}
-
-function invalid(): never {
-  throw new SimHttpError(400, 'INVALID_REQUEST')
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function exactKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
-  return Object.keys(record).length === keys.length && keys.every((key) => Object.hasOwn(record, key))
-}
-
-function requireString(record: Record<string, unknown>, key: string): string {
-  const value = record[key]
-  if (typeof value !== 'string' || value.length === 0) invalid()
-  return value
-}
-
-function requirePattern(value: unknown, pattern: RegExp): string {
-  if (typeof value !== 'string' || !pattern.test(value)) invalid()
-  return value
-}
-
-function parseContext(value: unknown): ParsedContext {
-  if (!isRecord(value) || !exactKeys(value, CONTEXT_KEYS)) invalid()
-  const context: ParsedContext = {
-    clientId: requireString(value, 'clientId'),
-    environment: requireString(value, 'environment'),
-    tenantId: requireString(value, 'tenantId'),
-    namespace: requireString(value, 'namespace'),
-    actorId: requireString(value, 'actorId'),
-    traceId: requireString(value, 'traceId'),
-  }
-  if (!TRACE.test(context.traceId)) invalid()
-  return context
-}
-
-function parseSubmit(body: unknown): { context: ParsedContext; input: SimInvocationInput } {
-  if (!isRecord(body) || !exactKeys(body, SUBMIT_KEYS)) invalid()
-  if (body.contractVersion !== SIM005_VERSION) invalid()
-  const context = parseContext(body.context)
-  const input: SimInvocationInput = {
-    purpose: requirePattern(body.purpose, PURPOSE),
-    profileKey: requirePattern(body.profileKey, KEY),
-    idempotencyKey: requirePattern(body.idempotencyKey, KEY),
-    parameters: isRecord(body.parameters) ? body.parameters : invalid(),
-    input: isRecord(body.input) ? body.input : invalid(),
-  }
-  return { context, input }
-}
-
-function assertContextMatches(context: ParsedContext, claims: SimRequestClaims): void {
-  if (
-    context.clientId !== claims.clientId ||
-    context.environment !== claims.environment ||
-    context.tenantId !== claims.tenantId ||
-    context.namespace !== claims.ownerNamespace ||
-    context.actorId !== claims.actorId
-  ) {
-    forbidden()
-  }
 }
 
 function recordOf(
@@ -156,7 +72,7 @@ function handleCapabilities(ctx: RouteContext): void {
   const claims = authenticate(ctx.request, ctx.state, 'model.read')
   ctx.record.claims = claims
   const rawPurpose = ctx.url.searchParams.get('purpose')
-  const purpose = rawPurpose === null ? undefined : requirePattern(rawPurpose, PURPOSE)
+  const purpose = rawPurpose === null ? undefined : patternOf(rawPurpose, PURPOSE)
   const includeGeneration = ctx.url.searchParams.get('includeGeneration') === 'true'
   const profiles = capabilityViews(ctx.state, claims.ownerNamespace, purpose, includeGeneration)
   sendJson(ctx.response, 200, {

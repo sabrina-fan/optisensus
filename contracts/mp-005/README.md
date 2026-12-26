@@ -4,6 +4,10 @@
 
 能力查询可显式传 `includeGeneration=true`。仅配置了生成能力的已发布档案返回可选 `generation`，结构见 `GenerationConfig`。不传或 `false` 时响应保持原状。业务方按非空 `resolutions` 校验用户选择并发送 `input.generation.resolution`。空列表省略档位。不得根据模型名称、时长等其他字段猜测，拒绝时不换档重投。该查询不返回草稿、密钥、凭据别名或供应商私有选项。
 
+## 按报价锁定模型
+
+0.7.0 的普通及流式提交均可在请求顶层传入 `expectedModel`，同时指定 `modelId` 和正整数 `configVersion`。平台在受理新单的事务内复核档案、版本、授权及凭据。版本或模型不符返回 `409 MODEL_CONFIG_CHANGED`，不会占用用量或限流名额，也不会调用供应商。业务端提示重新核价。该条件不传给供应商，不改变原请求摘要。相同主体用原键和原始输入重放时仍返回原单，换参仍报冲突。
+
 ## 授权参考图
 
 图文理解使用现有同步或流式模型入口。业务端先核对项目、素材与当前授权版本，按原顺序发送 `messages`。百炼档案需同时声明 `text.generate` 和 `vision.analyze`。系统和助手的正文仍为字符串。用户的图文正文按 `VisionUserContent` 发送文字和 `image_asset`，图片仅含 `sample.assetVersionId`、`digest`、`mediaType`。禁止直接传图片链接、内嵌图片和本机路径。

@@ -1,3 +1,5 @@
+import type { JmGenerationRecord } from './generation-types.ts'
+import type { ModelCapabilityView } from '../mp-005-views.ts'
 import type { BudgetAccountRecord, PricingRuleRecord } from '../budget-records.ts'
 import { TaskError } from '../task-policy.ts'
 import {
@@ -62,8 +64,7 @@ export function pricingRulesFromRecords(records: readonly PricingRuleRecord[]): 
   return result
 }
 
-function accountSnapshotOf(account: BudgetAccountRecord | undefined): BudgetAccountSnapshot | null {
-  if (!account) return null
+export function accountSnapshotOf(account: BudgetAccountRecord): BudgetAccountSnapshot {
   return {
     model: account.model,
     unit: account.unit,
@@ -76,34 +77,67 @@ function accountSnapshotOf(account: BudgetAccountRecord | undefined): BudgetAcco
   }
 }
 
-export async function selectedModelInfo(
+async function resolveLiveModel(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
-): Promise<{
-  modelId: string | null
-  available: boolean
-  configVersion: number | null
-  unavailableReason: string | null
-}> {
-  if (!task.modelProfileKey) {
-    return { modelId: null, available: false, configVersion: null, unavailableReason: 'MODEL_REQUIRED' }
+): Promise<ModelCapabilityView | JmError> {
+  if (task.modelProfileKey === null || task.modelConfigVersion === null) {
+    return new JmError('JM_MODEL_REQUIRED', '请先选择模型并保存草稿')
   }
   const profiles = await deps.models.listCapabilities(
     callerOf(context),
     { purpose: JM_MODEL_PURPOSE },
     deps.traceId,
   )
-  const matched = profiles.find((entry) => entry.profileKey === task.modelProfileKey)
-  if (!matched) {
-    return { modelId: null, available: false, configVersion: null, unavailableReason: 'MODEL_UNAVAILABLE' }
+  const profile = profiles.find((entry) => entry.profileKey === task.modelProfileKey)
+  if (!profile?.modelId) return new JmError('JM_MODEL_UNAVAILABLE', '模型配置当前不可用，请刷新模型列表')
+  if (profile.configVersion !== task.modelConfigVersion) {
+    return new JmError('JM_MODEL_CONFIG_CHANGED', '模型配置已更新，请重新保存草稿后再生成')
   }
-  return {
-    modelId: matched.modelId,
-    available: matched.available,
-    configVersion: matched.configVersion,
-    unavailableReason: matched.unavailableReason,
+  return availableModel(profile)
+}
+
+function availableModel(profile: ModelCapabilityView): ModelCapabilityView | JmError {
+  const { authorization, unavailableReason } = profile
+  if (authorization.state === 'revoked' || unavailableReason === 'MODEL_AUTHORIZATION_REVOKED') {
+    return new JmError('JM_AUTHORIZATION_REVOKED', '模型授权已撤销')
   }
+  if (!authorization.authorized || unavailableReason === 'MODEL_AUTHORIZATION_EXPIRED') {
+    return new JmError('JM_AUTHORIZATION_EXPIRED', '模型授权已过期')
+  }
+  if (unavailableReason === 'MODEL_PROFILE_DISABLED') {
+    return new JmError('JM_MODEL_DISABLED', '模型已停用')
+  }
+  if (!profile.available) return new JmError('JM_MODEL_UNAVAILABLE', '模型当前不可用')
+  return profile
+}
+
+export async function requireLiveModel(deps: JmOperationDeps, context: JmProjectContext, task: JmTaskRecord) {
+  const model = await resolveLiveModel(deps, context, task)
+  if (model instanceof JmError) throw model
+  return model
+}
+
+export async function assertSendModel(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  record: JmGenerationRecord,
+): Promise<void> {
+  const profile = await requireLiveModel(deps, context, task)
+  if (
+    profile.profileKey !== record.profileKey ||
+    profile.configVersion !== record.configVersion ||
+    profile.modelId !== record.modelId
+  ) {
+    throw new JmError('JM_MODEL_CONFIG_CHANGED', '生成记录与当前模型不一致，请重新核价')
+  }
+}
+
+async function quotableModelId(deps: JmOperationDeps, context: JmProjectContext, task: JmTaskRecord) {
+  const model = await resolveLiveModel(deps, context, task)
+  return model instanceof JmError ? null : model.modelId
 }
 
 export async function loadBudgetDetail(
@@ -112,8 +146,7 @@ export async function loadBudgetDetail(
   task: JmTaskRecord,
   modelIdOverride?: string | null,
 ): Promise<JmBudgetDetailView> {
-  const modelId =
-    modelIdOverride !== undefined ? modelIdOverride : (await selectedModelInfo(deps, context, task)).modelId
+  const modelId = modelIdOverride !== undefined ? modelIdOverride : await quotableModelId(deps, context, task)
   const ledger = await deps.budget()
   const scope = {
     workspaceId: context.scope.workspaceId,
@@ -129,7 +162,7 @@ export async function loadBudgetDetail(
     ledger.listJmLedgerEntriesByTaskKeys(scope, keys),
   ])
   const rules = pricingRulesFromRecords(ruleRecords)
-  const account = accountSnapshotOf(summary.accounts[0])
+  const account = summary.accounts[0] ? accountSnapshotOf(summary.accounts[0]) : null
   const estimate = computeBudgetEstimate({
     task,
     modelId,

@@ -2,7 +2,7 @@ import type { BudgetAccountRecord } from '../budget-records.js'
 import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
 import type { JmTaskMediaRecord, JmTaskRecord } from './types.js'
 import { JM_MODEL_PURPOSE, type JmJsonObject } from './types.js'
-import { loadBudgetDetail } from './budget-ops-helpers.js'
+import { accountSnapshotOf, loadBudgetDetail, requireLiveModel } from './budget-ops-helpers.js'
 import type { JmPauseReason } from './budget-estimate.js'
 import { JmError } from './errors.js'
 import { normalizeModelParameters } from './model-params.js'
@@ -90,14 +90,7 @@ function safeModelView(profile: ModelCapabilityView): JmModelView {
 
 function budgetAccountView(account: BudgetAccountRecord): JmBudgetAccountView {
   return {
-    model: account.model,
-    unit: account.unit,
-    limitAmount: account.limitAmount,
-    reservedAmount: account.reservedAmount,
-    settledAmount: account.settledAmount,
-    reversedAmount: account.reversedAmount,
-    availableAmount:
-      account.limitAmount - account.reservedAmount - account.settledAmount + account.reversedAmount,
+    ...accountSnapshotOf(account),
     version: account.version,
     updatedAt: account.updatedAt.toISOString(),
   }
@@ -235,43 +228,12 @@ async function requireAuthorizedLibrary(
   })
 }
 
-function availabilityError(profile: ModelCapabilityView): JmError | null {
-  if (
-    profile.authorization.state === 'revoked' ||
-    profile.unavailableReason === 'MODEL_AUTHORIZATION_REVOKED'
-  ) {
-    return new JmError('JM_AUTHORIZATION_REVOKED', '模型授权已撤销')
-  }
-  if (!profile.authorization.authorized || profile.unavailableReason === 'MODEL_AUTHORIZATION_EXPIRED') {
-    return new JmError('JM_AUTHORIZATION_EXPIRED', '模型授权已过期')
-  }
-  if (profile.unavailableReason === 'MODEL_PROFILE_DISABLED') {
-    return new JmError('JM_MODEL_DISABLED', '模型已停用')
-  }
-  if (!profile.available) return new JmError('JM_MODEL_UNAVAILABLE', '模型当前不可用')
-  return null
-}
-
-async function requireLiveModel(
+async function requireValidModelParameters(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
 ): Promise<ModelCapabilityView> {
-  if (task.modelProfileKey === null || task.modelConfigVersion === null) {
-    throw new JmError('JM_MODEL_REQUIRED', '请先选择模型并保存草稿')
-  }
-  const profiles = await deps.models.listCapabilities(
-    callerOf(context),
-    { purpose: JM_MODEL_PURPOSE },
-    deps.traceId,
-  )
-  const profile = profiles.find((entry) => entry.profileKey === task.modelProfileKey)
-  if (!profile) throw new JmError('JM_MODEL_UNAVAILABLE', '模型配置当前不可用，请刷新模型列表')
-  if (profile.configVersion !== task.modelConfigVersion) {
-    throw new JmError('JM_MODEL_CONFIG_CHANGED', '模型配置已更新，请重新保存草稿后再生成')
-  }
-  const unavailable = availabilityError(profile)
-  if (unavailable) throw unavailable
+  const profile = await requireLiveModel(deps, context, task)
   const normalized = normalizeModelParameters(profile.parameters, task.modelParameters)
   if (!normalized.ok) {
     throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
@@ -311,7 +273,7 @@ export async function checkGenerationReady(
   }
   mediaReady(task, media)
   await requireAuthorizedLibrary(deps, context, task)
-  const profile = await requireLiveModel(deps, context, task)
+  const profile = await requireValidModelParameters(deps, context, task)
   await assertBudgetReadyForGeneration(deps, context, task, profile.modelId)
   return { model: safeModelView(profile) }
 }

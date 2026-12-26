@@ -1,3 +1,10 @@
+import {
+  KEY,
+  invalid,
+  isRecord,
+  hasExactKeys as exactKeys,
+  patternOf as pattern,
+} from './mp-005-simulator-fields.mts'
 import { SimHttpError, type SimRequestClaims } from './mp-005-simulator-types.mts'
 import { forbidden } from './mp-005-simulator-auth.mts'
 import type { SimSpeechNormalization, SimSpeechSource } from './mp-006-simulator-types.mts'
@@ -5,7 +12,6 @@ import type { SimSpeechNormalization, SimSpeechSource } from './mp-006-simulator
 export const VERSION = '0.5.0'
 export const SPEECH_SIM_VERSION = '0.5.0'
 const PURPOSE = /^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/u
-const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
 export const SPEECH_PURPOSE = PURPOSE
 export const SPEECH_KEY = KEY
 export const SPEECH_VOICE = /^[A-Za-z0-9._:-]{1,128}$/u
@@ -24,33 +30,10 @@ export type ParsedSubmitBase = {
   readonly parameters: Record<string, unknown>
 }
 
-export function invalid(): never {
-  throw new SimHttpError(400, 'INVALID_REQUEST')
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function exactKeys(
-  record: Record<string, unknown>,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): boolean {
-  const allowed = new Set([...required, ...optional])
-  return (
-    required.every((key) => Object.hasOwn(record, key)) &&
-    Object.keys(record).every((key) => allowed.has(key))
-  )
-}
+export { invalid, isRecord, exactKeys, pattern }
 
 function text(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0) invalid()
-  return value
-}
-
-export function pattern(value: unknown, regex: RegExp): string {
-  if (typeof value !== 'string' || !regex.test(value)) invalid()
   return value
 }
 

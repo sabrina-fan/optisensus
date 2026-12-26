@@ -26,6 +26,7 @@ function shapedUsage(config: SimProfileConfig, usage: SimUsage | null): SimUsage
 }
 
 export type SimInvocationInput = {
+  readonly expectedModel?: { readonly modelId: string; readonly configVersion: number }
   readonly purpose: string
   readonly profileKey: string
   readonly idempotencyKey: string
@@ -306,6 +307,10 @@ export function submitInvocation(
   if (existing !== undefined) return replayOrConflict(existing, digest)
   const profile = requireProfile(state, claims.ownerNamespace, input.profileKey)
   const active = activeVersion(profile, input)
+  const expected = input.expectedModel
+  if (expected && (expected.modelId !== active.config.modelId || expected.configVersion !== active.version)) {
+    throw new SimHttpError(409, 'MODEL_CONFIG_CHANGED')
+  }
   if (input.input.depth !== undefined && active.config.provider === 'bailian') {
     throw new SimHttpError(422, 'MODEL_DEPTH_UNSUPPORTED')
   }

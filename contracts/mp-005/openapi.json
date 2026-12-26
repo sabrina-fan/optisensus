@@ -3512,6 +3512,26 @@
               "$ref": "#/components/schemas/JsonValue"
             },
             "description": "图文理解使用 messages。系统和助手消息为字符串，用户图文消息见 VisionUserContent。禁止在图片位置传入 URL、data URL 或原始字节。"
+          },
+          "expectedModel": {
+            "type": "object",
+            "description": "仅 0.7.0 支持。新单受理前原子核对模型与配置版本。换版返回 409 MODEL_CONFIG_CHANGED，已受理的同键请求沿用原单。",
+            "additionalProperties": false,
+            "properties": {
+              "modelId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._:/@-]{1,128}$"
+              },
+              "configVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "modelId",
+              "configVersion"
+            ]
           }
         },
         "required": [
@@ -3522,7 +3542,16 @@
           "idempotencyKey",
           "parameters",
           "input"
-        ]
+        ],
+        "dependentSchemas": {
+          "expectedModel": {
+            "properties": {
+              "contractVersion": {
+                "const": "0.7.0"
+              }
+            }
+          }
+        }
       },
       "CapabilityListResponse": {
         "type": "object",

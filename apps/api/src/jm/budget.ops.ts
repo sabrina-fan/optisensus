@@ -11,7 +11,7 @@ import {
   loadBudgetDetail,
   loadTaskWithMedia,
   pricingRulesFromRecords,
-  selectedModelInfo,
+  requireLiveModel,
 } from './budget-ops-helpers.ts'
 import type { ReserveBudgetBodyInput, TaskBudgetUpdateInput } from './budget-policy.ts'
 import { buildRequestMetadata, finishBudgetOutcome, type BudgetOpOutcome } from './budget-settle.ops.ts'
@@ -93,8 +93,7 @@ async function prepareFreshReserve(
   input: ReserveBudgetBodyInput,
 ) {
   assertReserveAllowed(task, input)
-  const model = await selectedModelInfo(deps, context, task)
-  if (!model.modelId) throw new JmError('JM_MODEL_REQUIRED', '请先选择可用视频生成模型')
+  const model = await requireLiveModel(deps, context, task)
   const segment = findSegment(task, input.segmentIndex)
   const durationSec = typeof segment.duration === 'number' ? Math.trunc(segment.duration) : 0
   if (durationSec <= 0) throw new JmError('JM_SEGMENTS_INVALID', '分段时长无效')
@@ -197,7 +196,7 @@ export async function reserveSegmentBudget(
       ledgerTaskKey,
       durationSec: prepared.durationSec,
       modelId: prepared.modelId,
-      modelConfigVersion: prepared.model.configVersion ?? task.modelConfigVersion ?? 1,
+      modelConfigVersion: prepared.model.configVersion,
       profile: prepared.profile,
       rule: prepared.rule,
       signature: prepared.signature,

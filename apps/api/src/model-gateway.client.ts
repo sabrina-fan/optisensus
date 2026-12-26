@@ -55,6 +55,7 @@ function invocationPayload(
       actorId: caller.actorId,
       traceId,
     },
+    ...(input.expectedModel ? { expectedModel: input.expectedModel } : {}),
     purpose: input.purpose,
     profileKey: input.profileKey,
     idempotencyKey: input.idempotencyKey,

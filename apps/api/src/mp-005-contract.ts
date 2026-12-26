@@ -47,7 +47,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.7.0',
-  sha256: '8a9dc611ab105cbba42d7c961c389ffdb5773caf2d7a58d49d1772cdb06b3702',
+  sha256: 'ff0e03b89edb6932429ddefc75d7a2ec8788e298184c0e8c84cf5efe810d73e8',
 } as const
 
 export const MP005_PATHS = {
@@ -76,6 +76,7 @@ export function platformTraceId(candidate: string | undefined): string {
 }
 
 export type ModelInvocationInput = {
+  readonly expectedModel?: { readonly modelId: string; readonly configVersion: number }
   readonly purpose: string
   readonly profileKey: string
   readonly idempotencyKey: string

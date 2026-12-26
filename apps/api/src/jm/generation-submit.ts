@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { AccessError } from '../access-policy.ts'
 import { submitGenerationWithLookup } from '../model-gateway-generation.ts'
 import type { ModelInvocationInput } from '../mp-005-contract.ts'
 import type { ModelInvocationView } from '../mp-005-views.ts'
+import { assertSendModel } from './budget-ops-helpers.ts'
 import { reserveSegmentBudget } from './budget.ops.ts'
 import { releaseBudgetIntent, reviewBudgetIntent } from './budget-receipt.ts'
 import { JmError } from './errors.ts'
@@ -226,7 +228,8 @@ async function reserveVerifiedBudget(
   ) {
     throw new JmError('JM_REMAKE_PREVIEW_STALE', '预留与重做预览不一致，请重新预览')
   }
-  return outcome.request?.estimated_amount
+  if (!outcome.request) throw new JmError('JM_BUDGET_STATE_INVALID', '未取得生成预留')
+  return outcome.request.estimated_amount
 }
 
 async function reserveAttemptBudget(
@@ -238,15 +241,10 @@ async function reserveAttemptBudget(
 ): Promise<void> {
   try {
     const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
-    if (typeof amount === 'number') {
-      await markRecordReserved({
-        deps,
-        context,
-        taskId,
-        attemptId: record.attemptId,
-        amount,
-      })
-    }
+    await markRecordReserved({ deps, context, taskId, attemptId: record.attemptId, amount })
+    const task = await requireTask(deps.store, taskId, context.scope)
+    if (!budgetCanResume(task, record)) throw new JmError('JM_BUDGET_STATE_INVALID', '预留与生成记录不一致')
+    await assertSendModel(deps, context, task, record)
   } catch (cause) {
     const error =
       expectedQuoteSignature && cause instanceof JmError && cause.code === 'JM_BUDGET_REQUEST_CONFLICT'
@@ -267,12 +265,7 @@ async function reserveAttemptBudget(
       budgetIntent,
     })
     if (budgetIntent !== null) {
-      await processRecordBudgetIntent({
-        deps,
-        context,
-        taskId,
-        attemptId: record.attemptId,
-      })
+      await processRecordBudgetIntent({ deps, context, taskId, attemptId: record.attemptId })
     }
     throw error
   }
@@ -282,6 +275,7 @@ export function invocationInputOf(record: JmGenerationRecord): ModelInvocationIn
   return {
     purpose: JM_MODEL_PURPOSE,
     profileKey: record.profileKey,
+    expectedModel: { modelId: record.modelId, configVersion: record.configVersion },
     idempotencyKey: record.modelIdempotencyKey,
     parameters: record.parameters,
     input: {
@@ -364,6 +358,11 @@ async function runSubmittedInvocation(
     )
     invocation = submitted.invocation
   } catch (error) {
+    if (error instanceof AccessError && error.code === 'MODEL_CONFIG_CHANGED') {
+      const stale = new JmError('JM_MODEL_CONFIG_CHANGED', error.message)
+      await handleRejectedInvocation(deps, context, taskId, record, stale)
+      throw stale
+    }
     if (isUncertainError(error)) {
       return handleUncertainInvocation(deps, context, taskId, record, error)
     }

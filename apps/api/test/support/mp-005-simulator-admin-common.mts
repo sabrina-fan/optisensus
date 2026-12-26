@@ -8,7 +8,7 @@ import {
   type SimulatorState,
 } from './mp-005-simulator-types.mts'
 
-export const KEY = /^[A-Za-z0-9._:-]{1,128}$/u
+export { KEY, invalid, isRecord, exactKeys, patternOf } from './mp-005-simulator-fields.mts'
 export const PROVIDER = /^[a-z][a-z0-9-]{0,31}$/u
 
 export type AdminContext = {
@@ -28,16 +28,8 @@ export function hasControlCharacter(value: string): boolean {
   return false
 }
 
-export function invalid(): never {
-  throw new SimHttpError(400, 'INVALID_REQUEST')
-}
-
 export function configInvalid(): never {
   throw new SimHttpError(400, 'MODEL_CONFIG_INVALID')
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function adminClaims(ctx: AdminContext) {
@@ -45,21 +37,6 @@ export function adminClaims(ctx: AdminContext) {
   assertIdentityHeaders(ctx.request, claims)
   ctx.record.claims = claims
   return claims
-}
-
-export function exactKeys(
-  record: Record<string, unknown>,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): void {
-  const allowed = new Set([...required, ...optional])
-  if (Object.keys(record).some((key) => !allowed.has(key))) invalid()
-  if (required.some((key) => !Object.hasOwn(record, key))) invalid()
-}
-
-export function patternOf(value: unknown, pattern: RegExp): string {
-  if (typeof value !== 'string' || !pattern.test(value)) invalid()
-  return value
 }
 
 export function envelope(ctx: AdminContext, extra: Record<string, unknown>): Record<string, unknown> {
