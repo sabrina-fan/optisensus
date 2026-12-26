@@ -32,6 +32,7 @@ import {
   unverifiedModelRequest,
   reconcileStream,
   modelKeyOf,
+  matchesModelReceipt,
   groupByTaskId,
   groupHandle,
   groupReference,
@@ -318,6 +319,8 @@ export class BudgetedCallService {
   }
 
   async reconcileByReference(input: {
+    readonly userId: string
+    readonly invocation: ModelInvocationView
     readonly scope: BudgetedCallScope
     readonly reference: UsageReference
     readonly terminal: boolean
@@ -327,8 +330,14 @@ export class BudgetedCallService {
     if (reference === null) return { kind: 'noop' }
     const store = await this.store()
     const reservations = await store.listReservationsByReference(reference, input.scope)
-    if (reservations.length === 0) return { kind: 'noop' }
-    return this.reconcileGroups(reservations, input)
+    const rows = reservations.filter(
+      (row) =>
+        row.userId === input.userId &&
+        row.metadata?.modelInvocationId === input.invocation.invocationId &&
+        matchesModelReceipt(row, input.invocation),
+    )
+    if (!rows.length || rows.some((row) => row.taskId !== rows[0]?.taskId)) return { kind: 'noop' }
+    return this.reconcileGroups(rows, input)
   }
 
   async handleError(handle: BudgetedCallHandle, error: unknown): Promise<BudgetedReconcileOutcome> {

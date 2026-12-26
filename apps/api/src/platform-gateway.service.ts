@@ -4,10 +4,10 @@ import { mayAdvanceSpeech } from './speech-progress.js'
 import { AccessError, accessFail } from './access-policy.js'
 import {
   BudgetedCallService,
-  invocationStatusIsTerminal,
   type BudgetedCallScope,
   type BudgetedCallHandle,
 } from './budgeted-call.service.js'
+import { recoverBudgetedModelOrder, type BudgetedOrderRecovery } from './model-gateway-order.js'
 import type { ConfirmedCallPrice } from './budgeted-call-types.ts'
 import { IdentityService } from './identity.service.js'
 import {
@@ -143,33 +143,21 @@ export class PlatformGatewayService {
   private async readModel(
     bound: Bound,
     caller: ModelGatewayCaller,
-    read: (client: ModelGatewayClient, trace: string) => Promise<ModelInvocationView>,
+    id: string,
+    operation: 'getInvocation' | 'cancelInvocation',
     traceId: string,
   ): Promise<ModelInvocationView> {
-    const effective = this.callerOfBound(bound, caller)
+    this.callerOfBound(bound, caller)
+    if (caller.actorId !== bound.userId)
+      accessFail('MODEL_ACCESS_DENIED', '查单人与预算账户不一致', 403, 'actor_mismatch')
     const client = this.modelClient()
     const trace = this.traceOf(traceId)
-    const invocation = await read(client, trace)
-    await reconcileReadSafe(this.budgeted, {
-      scope: bound.scope,
-      reference: { usageId: invocation.usageId, executionId: invocation.providerRequestId },
-      terminal: invocationStatusIsTerminal(invocation.status),
-      readDetail: detailReader(client, effective, trace),
-    })
+    const invocation = await client[operation](caller, id, trace)
+    await reconcileReadSafe(this.budgeted, bound, id, invocation, detailReader(client, caller, trace))
     return invocation
   }
 
   private boundedModelApi(bound: Bound, managed: boolean): ModelGatewayApi {
-    const reads =
-      (
-        fn: (
-          client: ModelGatewayClient,
-          caller: ModelGatewayCaller,
-          trace: string,
-        ) => Promise<ModelInvocationView>,
-      ) =>
-      (caller: ModelGatewayCaller, traceId: string) =>
-        this.readModel(bound, caller, (client, trace) => fn(client, caller, trace), traceId)
     return {
       listCapabilities: (caller, query, traceId) =>
         this.modelClient().listCapabilities(this.callerOfBound(bound, caller), query, this.traceOf(traceId)),
@@ -197,18 +185,23 @@ export class PlatformGatewayService {
             ),
       getInvocation: (caller, id, traceId) =>
         managed
-          ? reads((client, effective, trace) => client.getInvocation(effective, id, trace))(caller, traceId)
+          ? this.readModel(bound, caller, id, 'getInvocation', traceId)
           : this.modelClient().getInvocation(this.callerOfBound(bound, caller), id, this.traceOf(traceId)),
       cancelInvocation: (caller, id, traceId) =>
         managed
-          ? reads((client, effective, trace) => client.cancelInvocation(effective, id, trace))(
-              caller,
-              traceId,
-            )
+          ? this.readModel(bound, caller, id, 'cancelInvocation', traceId)
           : this.modelClient().cancelInvocation(this.callerOfBound(bound, caller), id, this.traceOf(traceId)),
       getUsageDetail: (caller, usageId, traceId) =>
         this.modelClient().getUsageDetail(this.callerOfBound(bound, caller), usageId, this.traceOf(traceId)),
     }
+  }
+
+  // 分镜原单属于工作台，视频和具名工作流属于项目。范围由公开入口授权后传入。
+  recoverModelOrder(scope: PlatformGatewayScope, input: Omit<BudgetedOrderRecovery, 'scope'>) {
+    return recoverBudgetedModelOrder(this.budgeted, this.modelClient(), {
+      ...input,
+      scope: this.boundOf(scope, input.userId).scope,
+    })
   }
 
   /** 模型调用统一入口：提交经预算预留与结算，查询/取消做可观测对账。 */

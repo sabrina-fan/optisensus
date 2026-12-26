@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
-import { BudgetedCallService, invocationStatusIsTerminal } from './budgeted-call.service.js'
+import { BudgetedCallService } from './budgeted-call.service.js'
+import { PlatformGatewayService } from './platform-gateway.service.js'
 import { IdentityService } from './identity.service.js'
 import {
   prepareBudgetedStream,
@@ -16,6 +17,7 @@ import {
   runBudgetedModelCall,
   type ModelCallContext,
 } from './model-gateway-budget.ts'
+import type { BudgetedOrderRecovery } from './model-gateway-order.js'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import {
   registerGeneratedArtifacts,
@@ -89,6 +91,7 @@ export class ModelGatewayService {
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
     @Inject(BudgetedCallService) private readonly budgeted: BudgetedCallService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
 
   private modelClient(): ModelGatewayClient {
@@ -127,19 +130,14 @@ export class ModelGatewayService {
   }
 
   private async readInvocation(
-    { scope, caller }: ModelCallContext,
+    call: ModelCallContext,
     id: string,
     operation: 'getInvocation' | 'cancelInvocation',
   ) {
     const client = this.modelClient()
     const trace = modelTrace()
-    const invocation = await client[operation](caller, id, trace)
-    await reconcileReadSafe(this.budgeted, {
-      scope,
-      reference: { usageId: invocation.usageId, executionId: invocation.providerRequestId },
-      terminal: invocationStatusIsTerminal(invocation.status),
-      readDetail: detailReader(client, caller, trace),
-    })
+    const invocation = await client[operation](call.caller, id, trace)
+    await reconcileReadSafe(this.budgeted, call, id, invocation, detailReader(client, call.caller, trace))
     return invocation
   }
 
@@ -322,6 +320,31 @@ export class ModelGatewayService {
       registrationScopeOf(scope),
     )
     return { status: 200, body: { status: 'ok', invocation, generation, registered } }
+  }
+
+  async recoverOrder(
+    route: ModelGatewayRoute & { readonly projectId?: string },
+    projectScoped: boolean,
+    input: Omit<BudgetedOrderRecovery, 'scope'>,
+  ) {
+    const call = projectScoped
+      ? (
+          await authorizeProjectCall(
+            this.workbench,
+            { ...route, projectId: route.projectId! },
+            'models.invocations.get',
+          )
+        ).call
+      : await authorizeModelCall(this.workbench, route, 'models.invocations.get', false)
+    return this.gateway.recoverModelOrder(call.scope, { ...input, userId: call.userId })
+  }
+
+  async readProjectInvocation(route: ModelGatewayProjectRoute, invocationId: string, cancel: boolean) {
+    const action = cancel ? 'models.invocations.cancel' : 'models.invocations.get'
+    const { call } = await authorizeProjectCall(this.workbench, route, action)
+    const id = parseInvocationId(invocationId)
+    if (id === undefined) invalidInput()
+    return this.readInvocation(call, id, cancel ? 'cancelInvocation' : 'getInvocation')
   }
 
   async getInvocation(route: ModelGatewayRoute, invocationId: string): Promise<AccessResult> {

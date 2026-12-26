@@ -109,14 +109,25 @@ export async function listReservationsByReference(
   scope: ReservationScope,
 ): Promise<BudgetReservationRecord[]> {
   if (reference.usageId === undefined && reference.executionId === undefined) return []
+  // 已有引用必须相等，双号同时到达时只允许补齐另一空位。
+  const { usageId, executionId } = reference
+  const match =
+    usageId && executionId
+      ? {
+          OR: [
+            { usageId, executionId },
+            { usageId, executionId: null },
+            { executionId, usageId: null },
+          ],
+        }
+      : reference
   const rows = await client.budgetReservation.findMany({
     where: {
       workspaceId: scope.workspaceId,
       ownerNamespace: scope.ownerNamespace,
       workbench: scope.workbench,
       ...(scope.projectId === undefined ? {} : { projectId: scope.projectId }),
-      ...(reference.usageId === undefined ? {} : { usageId: reference.usageId }),
-      ...(reference.executionId === undefined ? {} : { executionId: reference.executionId }),
+      ...match,
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })

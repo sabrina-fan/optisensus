@@ -2,7 +2,11 @@ import { matchesModelReceipt, missingInvocation, unreceiptedModelRequest } from 
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import type { BudgetedCallHandle, BudgetedCallInput, ConfirmedCallPrice } from './budgeted-call-types.js'
 import { AccessError, accessFail } from './access-policy.js'
-import type { BudgetedCallService, BudgetedCallScope } from './budgeted-call.service.js'
+import {
+  invocationStatusIsTerminal,
+  type BudgetedCallService,
+  type BudgetedCallScope,
+} from './budgeted-call.service.js'
 import type { IdentityService } from './identity.service.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelInvocationStream } from './mp-005-stream.js'
@@ -380,20 +384,23 @@ export async function lookupBudgetedInvocation(
 
 export async function reconcileReadSafe(
   budgeted: BudgetedCallService,
-  input: {
-    readonly scope: BudgetedCallScope
-    readonly reference: { readonly usageId: string | null; readonly executionId: string | null }
-    readonly terminal: boolean
-    readonly readDetail: Parameters<BudgetedCallService['reconcileByReference']>[0]['readDetail']
-  },
+  context: ModelCallContext,
+  requestedId: string,
+  invocation: ModelInvocationView,
+  readDetail: ReturnType<typeof detailReader>,
 ): Promise<void> {
+  if (invocation.invocationId !== requestedId)
+    accessFail('PLATFORM_RESPONSE_INVALID', '中台返回的调用号不一致', 502, 'invocation_mismatch')
+  const { scope, userId } = context
+  const terminal = invocationStatusIsTerminal(invocation.status)
+  const reference = { usageId: invocation.usageId, executionId: invocation.providerRequestId }
   try {
-    await budgeted.reconcileByReference(input)
+    await budgeted.reconcileByReference({ scope, userId, invocation, reference, terminal, readDetail })
   } catch (error) {
     logStructured('warn', 'budget.read_reconcile_failed', {
-      usageId: input.reference.usageId,
-      executionId: input.reference.executionId,
-      terminal: input.terminal,
+      usageId: reference.usageId,
+      executionId: reference.executionId,
+      terminal,
       errorCode: errorCode(error),
     })
   }

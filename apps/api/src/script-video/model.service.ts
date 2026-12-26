@@ -1,4 +1,3 @@
-import { BudgetedCallService } from '../budgeted-call.service.js'
 import { workflowOrder, unresolved, workflowOnly } from './workflow.ts'
 import { parseGenerationOutput } from '../mp-005-generation.js'
 import { Inject, Injectable } from '@nestjs/common'
@@ -185,7 +184,6 @@ function checkVideoReceipt(invocation: ModelInvocationView, body?: GenerationBod
 @Injectable()
 export class ScriptVideoModelService {
   constructor(
-    @Inject(BudgetedCallService) private readonly budget: BudgetedCallService,
     @Inject(ModelGatewayService) private readonly models: ModelGatewayService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
@@ -198,9 +196,9 @@ export class ScriptVideoModelService {
   }
 
   private async waitInvocation(
-    route: ScriptVideoRoute,
+    input: ModelRequest,
     invocation: ModelInvocationView,
-    shouldStop?: () => Promise<boolean>,
+    operation: typeof STORYBOARD_PURPOSE | typeof VIDEO_PURPOSE,
   ): Promise<ModelInvocationView> {
     let cancelSent = false
     let current = invocation
@@ -211,12 +209,16 @@ export class ScriptVideoModelService {
       }
       await sleep(POLL_MS)
       try {
-        const cancel = !cancelSent && (await shouldStop?.())
+        const cancel = !cancelSent && (await input.shouldStop())
         if (cancel) cancelSent = true
-        const polled = cancel
-          ? await this.models.cancelInvocation(route, current.invocationId, {})
-          : await this.models.getInvocation(route, current.invocationId)
-        current = (polled.body as InvocationBody).invocation
+        if (operation === VIDEO_PURPOSE) {
+          current = await this.models.readProjectInvocation(input.route, current.invocationId, cancel)
+        } else {
+          const polled = cancel
+            ? await this.models.cancelInvocation(input.route, current.invocationId, {})
+            : await this.models.getInvocation(input.route, current.invocationId)
+          current = (polled.body as InvocationBody).invocation
+        }
       } catch {
         if (Date.now() >= deadline) throw unknownReceipt(current.invocationId)
       }
@@ -225,29 +227,16 @@ export class ScriptVideoModelService {
   }
 
   private async recoverOrder(input: ModelRequest, operation: string) {
-    // 分镜走工作台文本端点，视频和具名工作流走项目端点。按下单时相同的预算范围找回原单。
     const { userId } = input.scope
-    const scope = operation === STORYBOARD_PURPOSE ? { ...input.scope, projectId: '' } : input.scope
-    const { idempotencyKey, invocationId } = input
-    const client = this.gateway.forModel(scope, userId)
-    const caller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
-    const trace = platformTraceId(currentTraceId())
-    const found = await this.budget
-      .recoverModelInvocation(
-        { scope, userId, operation, idempotencyKey },
-        async () => {
-          const original = invocationId
-            ? await client.getInvocation(caller, invocationId, trace)
-            : await client.lookupInvocation(caller, idempotencyKey, trace)
-          if (
-            original.profileKey !== input.profileKey ||
-            (invocationId && invocationId !== original.invocationId)
-          )
-            throw unknownReceipt(invocationId ?? undefined)
-          return original
-        },
-        (id) => client.getUsageDetail(caller, id, trace),
-      )
+    const { idempotencyKey, invocationId, profileKey } = input
+    const found = await this.models
+      .recoverOrder(input.route, operation !== STORYBOARD_PURPOSE, {
+        userId,
+        operation,
+        idempotencyKey,
+        invocationId,
+        profileKey,
+      })
       .catch(() => null)
     if (!found) throw unknownReceipt(invocationId ?? undefined)
     return found
@@ -283,7 +272,7 @@ export class ScriptVideoModelService {
   async runStoryboard(input: ModelRequest): Promise<TaskResult> {
     try {
       const submitted = await this.storyboardOrder(input)
-      const invocation = await this.waitInvocation(input.route, submitted, input.shouldStop)
+      const invocation = await this.waitInvocation(input, submitted, STORYBOARD_PURPOSE)
       return successResult(invocation, { promptText: outputTextOf(invocation) })
     } catch (error) {
       throw asModelError(error)
@@ -387,7 +376,7 @@ export class ScriptVideoModelService {
   async runVideo(input: ModelRequest & { storyboard: string | undefined }): Promise<TaskResult> {
     try {
       let body = await this.videoOrder(input)
-      let invocation = await this.waitInvocation(input.route, body.invocation)
+      let invocation = await this.waitInvocation(input, body.invocation, VIDEO_PURPOSE)
       const workflow = input.settings.videoWorkflowRef !== null
       if (
         invocation.status === 'succeeded' &&
