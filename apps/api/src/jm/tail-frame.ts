@@ -114,6 +114,15 @@ function hasPolicyFingerprint(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 }
 
+function cachePolicyMatches(
+  cache: NonNullable<JmTailFrameState['cache']>,
+  policyFingerprint?: string,
+): boolean {
+  if (cache.policyVersion !== JM_TAIL_FRAME_POLICY_VERSION) return false
+  if (!hasPolicyFingerprint(cache.policyFingerprint)) return false
+  return policyFingerprint === undefined || cache.policyFingerprint === policyFingerprint
+}
+
 export function isTailCacheValid(
   state: JmTailFrameState | null,
   source: JmFirstSegmentSource | null,
@@ -121,16 +130,12 @@ export function isTailCacheValid(
 ): boolean {
   const cache = state?.cache
   if (!cache || !source) return false
-  const policyMatches =
-    cache.policyVersion === JM_TAIL_FRAME_POLICY_VERSION &&
-    hasPolicyFingerprint(cache.policyFingerprint) &&
-    (policyFingerprint === undefined || cache.policyFingerprint === policyFingerprint)
   return (
     matchesTailSource(cache, source) &&
     hasValidTailDimensions(cache, source) &&
     cache.imageSha256.length === 64 &&
     cache.platformVersionId.length > 0 &&
-    policyMatches
+    cachePolicyMatches(cache, policyFingerprint)
   )
 }
 
