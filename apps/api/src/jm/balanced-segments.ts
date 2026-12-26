@@ -46,6 +46,8 @@ export function sentences(text: string): string[] {
   for (const match of text.matchAll(SENTENCE_ENDING)) {
     const end = (match.index ?? 0) + match[0].length
     const part = text.slice(start, end)
+    // Keep a leading list marker with its sentence, but split after numbers in normal prose.
+    if (end < text.length && /^\s*[\d０-９]{1,3}\.[ \t]+$/u.test(part)) continue
     if (weightedCount(part) > 0) {
       parts.push(part)
       start = end
