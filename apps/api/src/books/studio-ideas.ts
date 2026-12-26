@@ -9,22 +9,29 @@ export function isCandidatePage(text: string): boolean {
 }
 
 function ideaTitleOf(text: string): string {
-  for (const line of text.split(/\r?\n/u)) {
+  for (const line of text.split(/[\r\n\v\f\u0085\u2028\u2029]/u)) {
     const trimmed = line.trim()
-    if (trimmed.length >= 7 && !trimmed.startsWith('第 ')) {
-      return trimmed.slice(0, 44)
-    }
+    if (trimmed.startsWith('第 ') || trimmed.includes('AI 宠物经济')) continue
+    const chars = Array.from(trimmed)
+    if (chars.length >= 7) return chars.slice(0, 32).join('')
   }
-  const joined = text.split(/\s+/u).join('')
-  return Array.from(joined).slice(0, 25).join('')
+  const heading = Array.from(text).slice(0, 190).join('').replace(/\s+/gu, ' ').trim()
+  return Array.from(heading).slice(0, 25).join('')
 }
 
 function ideaExcerptOf(text: string): string {
-  const parts = text
-    .split(/(?<=[。！？!?])/u)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 18 && part.length < 150 && !part.slice(0, 3).includes('第'))
-  return parts.slice(0, 4).join('').slice(0, 350)
+  const sentences = text.replace(/图\s*\d+[−—-]\d+/gu, '').split(/(?<=[。！？!?；;])|\n+/u)
+  const chosen: string[] = []
+  let count = 0
+  for (const sentence of sentences) {
+    const original = Array.from(sentence.trim())
+    if (original.slice(0, 3).includes('第')) continue
+    const chars = original.filter((char) => !/\s/u.test(char))
+    if (chars.length <= 18 || chars.length >= 150) continue
+    chosen.push(...chars)
+    if (++count === 4 || chosen.length >= 350) break
+  }
+  return chosen.slice(0, 350).join('')
 }
 
 function localScriptOf(bookTitle: string, title: string, excerpt: string): string {
@@ -38,13 +45,14 @@ export function localIdeas(
   bookTitle: string,
   pages: readonly { page: number; text: string }[],
   now = new Date(),
+  latest?: string,
 ): StudioIdea[] {
   const candidates = pages.filter((page, index) => index >= 3 && isCandidatePage(page.text))
   if (candidates.length === 0) return []
   const step = Math.max(1, Math.floor(candidates.length / 6))
   const picked = candidates.filter((_, index) => index % step === 0).slice(0, 6)
   const categories: StudioCategory[] = ['code', 'mixed', 'live', 'pages']
-  const date = now.toISOString().slice(0, 10)
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(now)
   return picked.map((page, index) => {
     const title = ideaTitleOf(page.text)
     const excerpt = ideaExcerptOf(page.text)
@@ -58,7 +66,7 @@ export function localIdeas(
       category: categories[index % categories.length]!,
       script: localScriptOf(bookTitle, title, excerpt),
       pageRefs: [page.page],
-      referenceIds: [],
+      referenceIds: latest ? [latest] : [],
       adaptation: '问题开场 → 书中方法 → 目录承接；基础稿需人工校读',
       tags: ['书中方法', '待校读'],
     }
@@ -108,21 +116,19 @@ function parseReferenceIds(raw: unknown, allowedReferences: ReadonlySet<string>)
   return valid ? [...new Set(raw as string[])] : undefined
 }
 
-function parseTitle(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined
-  const title = raw.trim()
-  return title.length === 0 || title.length > 120 ? undefined : title
-}
-
 function parseCategory(raw: unknown): StudioCategory | undefined {
   if (typeof raw !== 'string') return undefined
   return STUDIO_CATEGORIES.includes(raw as StudioCategory) ? (raw as StudioCategory) : undefined
 }
 
+function nonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
 function parseScript(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined
+  if (!nonBlank(raw)) return undefined
   const length = Array.from(raw).length
-  return length < 80 || length > 2200 || !raw.trim() ? undefined : raw
+  return length < 80 || length > 2200 ? undefined : raw
 }
 
 function parseIdeaItem(
@@ -132,8 +138,8 @@ function parseIdeaItem(
 ): AiIdeaInput | undefined {
   if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
   const record = item as Record<string, unknown>
-  const title = parseTitle(record.title)
-  if (title === undefined) return undefined
+  const title = record.title
+  if (!nonBlank(title)) return undefined
   const category = parseCategory(record.category)
   if (category === undefined) return undefined
   const script = parseScript(record.script)

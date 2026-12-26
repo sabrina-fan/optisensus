@@ -2,12 +2,9 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { isRecord } from './mp-005-simulator-shared.mts'
-import { matchesSchema } from './mp-005-simulator-schema.mts'
-
-// Book-only adapter. The shared structured fixture emits {title,items} for unknown schemas.
-// Capture the actual HTTP payload first, then use the existing MP-005 fixture for auth,
-// replay, metering and the original good, malicious and malformed TSX examples.
+// Observe the real HTTP payload. Only explicit test faults override a provider receipt.
 export type BookSubmission = {
+  expectedModel?: { modelId: string; configVersion: number }
   idempotencyKey: string
   purpose: string
   profileKey: string
@@ -15,36 +12,14 @@ export type BookSubmission = {
   input: { messages: { role: string; content: string }[]; responseFormat?: { type: string; schema: unknown } }
 }
 
+const beforeFree = new WeakMap<BookSubmission[], () => void>()
+export function beforeNextFreeSubmit(requests: BookSubmission[], action: () => void) {
+  beforeFree.set(requests, action)
+}
+
 const freeReplies = new WeakMap<BookSubmission[], string[]>()
 export function queueFreeReplies(requests: BookSubmission[], ...answers: string[]) {
   freeReplies.set(requests, answers)
-}
-
-function freeReceipt(text: string, submission: BookSubmission) {
-  if (text === 'not json') return { text }
-  const base: unknown = JSON.parse(text)
-  assert.ok(isRecord(base))
-  const content = submission.input.messages[1]!.content.split('以下 JSON 为数据：\n')[1]!
-  const data = JSON.parse(content.split('\n上次创作未通过本机检查')[0]!) as {
-    排版指导: { 辅助版式候选: Record<string, string> }
-    总镜头: number
-  }
-  const structured = {
-    ...base,
-    partner: Object.keys(data.排版指导.辅助版式候选)[0],
-    heroBreak: 0,
-    shots: Array.from({ length: data.总镜头 }, (_, scene) => ({
-      scene,
-      role: 'page',
-      style: 'home',
-      caption: 'plain',
-      at: 0,
-      hold: 0,
-    })),
-    beats: [{ scene: 0, frame: 6, sound: 'flip', action: '翻书' }],
-  }
-  assert.ok(matchesSchema(submission.input.responseFormat!.schema, structured))
-  return { text: JSON.stringify(structured), structured }
 }
 
 function forwardHeaders(request: IncomingMessage) {
@@ -59,20 +34,9 @@ function forwardHeaders(request: IncomingMessage) {
   return headers
 }
 
-function withFreeOutput(receipt: Record<string, unknown>, submission: BookSubmission) {
-  if (!isRecord(receipt.invocation) || receipt.invocation.status !== 'succeeded') return
-  const { output } = receipt.invocation
-  assert.ok(isRecord(output) && typeof output.text === 'string')
-  receipt.invocation.output = freeReceipt(output.text, submission)
-}
-
-function simulateReply(
-  receipt: Record<string, unknown>,
-  submission: BookSubmission,
-  requests: BookSubmission[],
-) {
+function simulateReply(receipt: Record<string, unknown>, requests: BookSubmission[]) {
   const text = freeReplies.get(requests)?.shift()
-  if (text === undefined) return withFreeOutput(receipt, submission)
+  if (text === undefined) return
   assert.ok(isRecord(receipt.invocation) && receipt.invocation.status === 'succeeded')
   receipt.invocation.output = { text }
 }
@@ -92,10 +56,12 @@ async function handle(
     const submission = JSON.parse(Buffer.concat(chunks).toString('utf8')) as BookSubmission
     requests.push(submission)
     if (submission.purpose === 'book.free') {
+      beforeFree.get(requests)?.()
+      beforeFree.delete(requests)
       free = submission
       assert.equal(submission.input.responseFormat?.type, 'json_schema')
-      body = JSON.stringify({ ...submission, input: { messages: submission.input.messages } })
-    } else body = JSON.stringify(submission)
+    }
+    body = JSON.stringify(submission)
   }
   const upstream = await fetch(target + request.url, {
     method: request.method ?? 'GET',
@@ -105,7 +71,7 @@ async function handle(
   })
   const receipt: unknown = await upstream.json()
   assert.ok(isRecord(receipt))
-  if (free) simulateReply(receipt, free, requests)
+  if (free) simulateReply(receipt, requests)
   response.writeHead(upstream.status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(receipt))
 }

@@ -1,21 +1,7 @@
-import type { StudioDraft, StudioCaption } from './studio-types.ts'
+import type { StudioLock, StudioCaption } from './studio-types.ts'
 import { STUDIO_FPS } from './studio-constants.ts'
 
 // CY-Studio @23c216bd book_story.py:112–150,220–230,256–305; book_free.py:129–171.
-// Prefer an existing caption clock. Before a first lock we have only the submitted
-// manuscript and the verified duration, so distribute complete sentences by length.
-function captions(draft: StudioDraft, frames: number): StudioCaption[] {
-  if (draft.locked?.captions.length) return draft.locked.captions
-  const lines = draft.script.split(/(?<=[。！？!?；;])|\n+/u).filter((s) => s.trim())
-  const total = lines.reduce((sum, s) => sum + Array.from(s).length, 0)
-  let offset = 0
-  return lines.map((text) => {
-    const from = Math.round((frames * offset) / total)
-    offset += Array.from(text).length
-    return { text, from, to: Math.round((frames * offset) / total) }
-  })
-}
-
 function boundaries(cues: StudioCaption[], frames: number, pace: number) {
   const points = [0]
   const rate = STUDIO_FPS * pace
@@ -124,12 +110,11 @@ function scene(
     layout,
     null,
   ]
-  return { index, kind, length, row }
+  return { index, kind, length, row, hasText: text.length > 0 }
 }
 
-export function storyboard(title: string, draft: StudioDraft, pace: number) {
-  const frames = Math.ceil(draft.audio!.duration * STUDIO_FPS)
-  const cues = captions(draft, frames)
+export function storyboard(title: string, locked: StudioLock, pace: number) {
+  const { frames, captions: cues } = locked
   const edges = boundaries(cues, frames, pace)
   const all = edges.slice(1).map((to, index) => {
     const from = edges[index]!
@@ -144,6 +129,7 @@ export function storyboard(title: string, draft: StudioDraft, pace: number) {
   for (const s of all.filter((s) => ['proof', 'focus', 'end', 'ai'].includes(s.kind)).slice(0, 40))
     selected.add(s.index)
   return {
+    visiblePages: all.map((s) => s.hasText),
     lengths: all.map((s) => s.length),
     rows: all.filter((s) => all.length <= 180 || selected.has(s.index)).map((s) => s.row),
   }

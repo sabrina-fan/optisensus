@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { reserveDesign, type FreeReservation } from './books/creation-free-reservation.js'
+import type { ModelInvocationInput } from './mp-005-contract.js'
+import { pageSequence, reserveDesign, type FreeReservation } from './books/creation-free-reservation.js'
 import { correctedFreeInput, freeTextInput } from './books/creation-free-prompt.js'
 import type { FreeBillingView } from './book-creation-billing.service.js'
 import type { CreationConfirmBody } from './books/creation-api.js'
@@ -17,10 +18,10 @@ import {
   type FreeRenderContext,
 } from './book-creation-free-finalize.js'
 import type { CreationContext } from './book-creation-planner.js'
-import { freeModelRecord } from './book-creation-planner.js'
 import { freeModelSnapshot } from './book-creation-support.js'
 import { verifiedSourceAudio } from './book-studio-finalize-support.js'
-import { lockCore } from './book-studio-production-operations.js'
+import { timelineFor } from './book-studio-voice.js'
+import { lockableAudio, buildLockedDraft } from './book-studio-transition-rules.js'
 
 function recordOf(value: unknown): Record<string, unknown> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
@@ -76,19 +77,19 @@ async function recordFreeFailure(
   throw error
 }
 
-async function freshCapabilitySnapshot(
-  ctx: CreationContext,
-  profileKey: string,
-): Promise<Record<string, unknown>> {
+async function freshCapabilitySnapshot(ctx: CreationContext, profileKey: string) {
   const capabilities = await ctx.runtime.platform.listFreeCapabilities(ctx.scope)
   const current = capabilities.find((entry) => entry.profileKey === profileKey)
   if (current === undefined || !current.available) {
     throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
   }
-  return freeModelRecord(freeModelSnapshot(current))
+  return freeModelSnapshot(current)
 }
 
-function modelSnapshotMatches(model: Record<string, unknown>, snapshot: Record<string, unknown>): boolean {
+function modelSnapshotMatches(
+  model: Record<string, unknown>,
+  snapshot: ReturnType<typeof freeModelSnapshot>,
+): boolean {
   if (snapshot.provider !== model.provider) return false
   if (snapshot.modelId !== model.modelId) return false
   if (snapshot.configVersion !== model.configVersion) return false
@@ -98,7 +99,11 @@ function modelSnapshotMatches(model: Record<string, unknown>, snapshot: Record<s
 async function ensureFreshSelection(
   ctx: CreationContext,
   run: CreationRunRecord,
-): Promise<{ profileKey: string; billing: FreeBillingView }> {
+): Promise<{
+  profileKey: string
+  billing: FreeBillingView
+  expectedModel: NonNullable<ModelInvocationInput['expectedModel']>
+}> {
   const model = recordOf(run.model)
   if (model === null || typeof model.profileKey !== 'string') {
     throw new BookError('BOOK_CREATION_MODEL_UNAVAILABLE', '自由创作模型不可用，请更换模型或稍后重试。')
@@ -112,11 +117,15 @@ async function ensureFreshSelection(
   if (billing.status === 'blocked' || storedBilling === null || storedBilling.digest !== billing.digest) {
     throw confirmationInvalid('计费条件已变化，请重新确认模型与计费条件。')
   }
-  return { profileKey: model.profileKey, billing }
+  return {
+    profileKey: model.profileKey,
+    billing,
+    expectedModel: { modelId: snapshot.modelId, configVersion: snapshot.configVersion },
+  }
 }
 
 type Receipt = { invocationId: string; usage: Record<string, unknown> | null; userSha256: string }
-type FragmentResult = Receipt & { output: FreeModelOutput; attempts: Receipt[] }
+type FragmentResult = Receipt & { output: FreeModelOutput; attempts: Receipt[]; sequence: string }
 type Selection = Awaited<ReturnType<typeof ensureFreshSelection>>
 
 async function requestArtwork(
@@ -182,18 +191,28 @@ function repairReason(error: unknown) {
 async function generateFragment(
   ctx: CreationContext,
   run: CreationRunRecord,
-  selection: Selection,
+  prepared: FreePrepared,
 ): Promise<FragmentResult> {
-  const draft = ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, run.draftId)]!
+  const selection = await ensureFreshSelection(ctx, run)
   const design = run.confirmation!.reservation as FreeReservation
-  const { input, lengths } = freeTextInput(ctx.loaded.detail.book.title, draft, run, design)
+  const { input, lengths, visiblePages } = freeTextInput(
+    ctx.loaded.detail.book.title,
+    prepared.locked,
+    run,
+    design,
+  )
   const attempts: Receipt[] = []
   let request = input
   for (;;) {
     const answer = await requestArtwork(ctx, run, selection, request, attempts)
     try {
       const output = await preflight(ctx, run, answer, lengths)
-      return { output, ...attempts.at(-1)!, attempts }
+      return {
+        output,
+        ...attempts.at(-1)!,
+        attempts,
+        sequence: pageSequence(visiblePages, output.direction!.shots),
+      }
     } catch (error) {
       const reason = repairReason(error)
       if (attempts.length === 1 && reason && answer.trim()) {
@@ -238,45 +257,25 @@ async function duplicateOf(
   return null
 }
 
-async function prepareFreeRender(input: FreeRenderContext): Promise<FreePrepared> {
-  const { ctx, run } = input
-  let current = input.loaded
+async function prepareFreeRender(ctx: CreationContext, run: CreationRunRecord): Promise<FreePrepared> {
+  const { runtime, store, scope, loaded: current } = ctx
+  const index = runtime.draftIndex(current.state, run.draftId)
+  const source = current.state.drafts[index]!
+  let stage = 'lock'
   try {
-    current = await lockCore(ctx.runtime, ctx.store, ctx.scope, current, run.draftId)
+    const audio = lockableAudio(source)
+    const timeline = await timelineFor({ runtime, store, scope, loaded: current, draft: source, audio })
+    // Keep the existing approval intact until this creation succeeds.
+    const draft = buildLockedDraft(source, audio, timeline, new Date())
+    stage = 'audio'
+    const audioBytes = await verifiedSourceAudio(runtime.platform, runtime.callerOf(scope), audio)
+    return { current, draft, locked: draft.locked!, audioBytes, index }
   } catch (error) {
-    return recordFreeFailure(ctx, run, 'lock', error, {
-      ast: freeAstOf(input.output.check),
-      usage: input.usage,
-      invocationId: input.invocationId,
-    })
-  }
-  const index = ctx.runtime.draftIndex(current.state, run.draftId)
-  const draft = current.state.drafts[index]!
-  if (draft.locked === null || draft.audio === null) {
-    return recordFreeFailure(
-      ctx,
-      run,
-      'lock',
-      new BookError('BOOK_CREATION_RENDER_FAILED', '配音锁定缺失，无法渲染自由创作。'),
-      { invocationId: input.invocationId, usage: input.usage },
-    )
-  }
-  try {
-    const audioBytes = await verifiedSourceAudio(
-      ctx.runtime.platform,
-      ctx.runtime.callerOf(ctx.scope),
-      draft.audio,
-    )
-    return { current, draft, locked: draft.locked, audioBytes, index }
-  } catch (error) {
-    const wrapped =
-      error instanceof BookError && error.code === 'BOOK_RENDER_FAILED'
+    const failure =
+      stage === 'audio' && error instanceof BookError && error.code === 'BOOK_RENDER_FAILED'
         ? new BookError('BOOK_CREATION_RENDER_FAILED', '配音文件校验失败，无法渲染自由创作。')
         : error
-    return recordFreeFailure(ctx, run, 'audio', wrapped, {
-      invocationId: input.invocationId,
-      usage: input.usage,
-    })
+    return recordFreeFailure(ctx, run, stage, failure)
   }
 }
 
@@ -311,8 +310,10 @@ async function renderFreeArtifact(
   }
 }
 
-async function renderAndFinalizeFree(input: FreeRenderContext): Promise<ConfirmedCreation> {
-  const prepared = await prepareFreeRender(input)
+async function renderAndFinalizeFree(
+  input: FreeRenderContext,
+  prepared: FreePrepared,
+): Promise<ConfirmedCreation> {
   const rendered = await renderFreeArtifact(input, prepared)
   return finalizeFreeRender(input, prepared, rendered)
 }
@@ -342,26 +343,30 @@ export async function confirmFreeCreation(
   if (run.status === 'failed') {
     throw new BookError('BOOK_CREATION_STATE_INVALID', '创作记录已结束，请重新发起自由创作。')
   }
-  const selection = await ensureFreshSelection(ctx, run)
+  await ensureFreshSelection(ctx, run)
   run = await reserveFreeContext(ctx, run)
-  const fragment = await generateFragment(ctx, run, selection)
+  const prepared = await prepareFreeRender(ctx, run)
+  const fragment = await generateFragment(ctx, run, prepared)
   const now = new Date()
   const stored = recordOf(run.confirmation) ?? {}
   const confirmation = {
     ...stored,
     attempts: fragment.attempts,
+    pageSequence: fragment.sequence,
     confirmedAt: now.toISOString(),
     confirmedByUserId: ctx.scope.userId,
   }
   const brief = typeof run.plan.brief === 'string' ? run.plan.brief : ''
-  return renderAndFinalizeFree({
-    ctx,
-    run: { ...run, confirmation },
-    loaded: ctx.loaded,
-    output: fragment.output,
-    confirmation,
-    invocationId: fragment.invocationId,
-    usage: fragment.usage,
-    brief,
-  })
+  return renderAndFinalizeFree(
+    {
+      ctx,
+      run: { ...run, confirmation },
+      output: fragment.output,
+      confirmation,
+      invocationId: fragment.invocationId,
+      usage: fragment.usage,
+      brief,
+    },
+    prepared,
+  )
 }

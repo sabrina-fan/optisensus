@@ -33,11 +33,10 @@ function patchedTitle(current: string, fields: DraftFields): string {
   if (typeof fields.title !== 'string') {
     throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
   }
-  const trimmed = fields.title.trim()
-  if (trimmed.length < 1 || trimmed.length > 120) {
+  if (!fields.title.trim()) {
     throw new BookError('INVALID_BOOK_INPUT', '请求参数不合法')
   }
-  return trimmed
+  return fields.title
 }
 
 function patchedStyleIds(current: string[], fields: DraftFields): string[] {

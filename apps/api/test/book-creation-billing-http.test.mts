@@ -1,3 +1,4 @@
+import { beforeNextFreeSubmit } from './support/book-model-simulator.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'
@@ -108,7 +109,7 @@ async function quotedRun(t: TestContext, specificEnabled = true) {
       billingDigest: confirmation.digest,
       confirmed: true,
     })
-  return { ctx, simulator, group, ledger, rule, confirm, book, draft, run }
+  return { ctx, simulator, group, ledger, rule, confirm, book, draft, run, submissions: harness.submissions }
 }
 
 test('CY-012 确认的自由创作专属价目约束实际预留与结算，重复确认不再扣费', { timeout: 160_000 }, async (t) => {
@@ -293,4 +294,22 @@ test('CY-012 deny 无预算账户时即使有价目也不提供可确认模型',
   assert.equal(funded.defaultFreeProfileKey, 'free-default')
   assert.equal(funded.freeModels.find((entry) => entry.modelId === model)?.available, true)
   assert.deepEqual((await usage(ctx, group).summary()).reservations, [])
+})
+
+test('CY-012 核价后在中台接单前换版，原确认不能产生新版本调用或扣费', async (t) => {
+  const { simulator, group, submissions, run, confirm, ledger } = await quotedRun(t)
+  beforeNextFreeSubmit(submissions, () => {
+    const version = simulator.publish(group.namespace, 'free-default', {})
+    assert.notEqual(version, run.model?.configVersion)
+  })
+  const response = await confirm()
+  assertError(response, 409, 'BOOK_CREATION_CONFIRMATION_INVALID')
+  assert.deepEqual(submissions.find((s) => s.purpose === 'book.free')?.expectedModel, {
+    modelId: model,
+    configVersion: run.model?.configVersion,
+  })
+  assert.equal(simulator.operations.filter((op) => op.kind === 'submit' && op.modelId === model).length, 0)
+  const free = (await ledger.summary()).reservations.filter((r) => r.model === model)
+  assert.ok(free.length > 0)
+  assert.ok(free.every((r) => r.status === 'released' && !r.settledAmount))
 })

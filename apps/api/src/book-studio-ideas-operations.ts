@@ -1,3 +1,4 @@
+import { ideaReferences } from './book-studio-ideas-references.js'
 import type { AccessResult } from './access-policy.js'
 import { BookError } from './books/errors.js'
 import { isStudioIdeaId, parseStudioIdeasBody, parseStudioSelectBody } from './books/studio-policy.js'
@@ -23,9 +24,10 @@ export async function generateIdeasOperation(
     const store = await runtime.database.store()
     const loaded = await runtime.loaded(store, scope, bookId)
     const now = new Date()
+    const refs = ideaReferences(loaded.state)
     let ideas: StudioIdea[]
     if (parsed.mode === 'local') {
-      ideas = localIdeasOrThrow(loaded.detail.book.title, loaded.detail.pages, now)
+      ideas = localIdeasOrThrow(loaded.detail.book.title, loaded.detail.pages, now, refs.latest)
     } else {
       const evidence = aiEvidencePages(loaded.detail.pages)
       if (evidence.length === 0) {
@@ -36,9 +38,10 @@ export async function generateIdeasOperation(
         idempotencyKey: parsed.idempotencyKey ?? `book-ideas-${bookId}-${randomHexId()}`,
         bookTitle: loaded.detail.book.title,
         pages: evidence,
+        references: refs.context,
       })
       const result = await runtime.platform.generateIdeasText(scope, ai.request)
-      ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId)
+      ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId, refs.allowed)
       if (loaded.state.ideas.some((idea) => idea.id === ideas[0]!.id)) {
         runtime.audit(scope, 'book_studio_ideas', bookId, { mode: parsed.mode, count: 0, replayed: true })
         return runtime.respond(scope, loaded)

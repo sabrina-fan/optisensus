@@ -198,7 +198,7 @@ export function FreeControls({
   return (
     <div className={styles.creationFree} data-testid="creation-free-fields">
       <label className={styles.field}>
-        <span>自由创作要求（1～500 字）</span>
+        <span>自由创作要求（选填，最多 500 字）</span>
         <textarea
           data-testid="creation-free-brief"
           rows={3}

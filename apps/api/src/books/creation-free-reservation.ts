@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto'
-import type { CreationRunRecord } from './creation-types.ts'
+import type { CreationRunRecord, FreeDirection } from './creation-types.ts'
 
 // CY-Studio @23c216bd book_styles.py:155–176, book_mix.py:10–21. Names and compatible keys
 // are model vocabulary. This workspace has no attached gallery.
@@ -85,6 +85,29 @@ export type FreeReservation = {
   canvas: Canvas
 }
 type Prior = { home: string; partner: string; sequence: string; name: string; bpm: number; canvas: Canvas }
+// The current free storyboard only offers page shots. Recover omitted scenes
+// by index and apply the original visible partner rule before recording history.
+export function pageSequence(visible: readonly boolean[], shots: FreeDirection['shots']) {
+  const partners = new Set(
+    shots.filter((s) => s.style === 'partner' || s.caption === 'partner').map((s) => s.scene),
+  )
+  const body = visible.flatMap((shown, index) => (shown ? [index] : []))
+  if (body.length >= 2 && !body.some((index) => partners.has(index))) partners.add(body[0]!)
+  return visible
+    .map((_, index) => (partners.has(index) ? 'page+' : 'page'))
+    .join(' ')
+    .slice(0, 72)
+}
+
+function previousSequence(saved: unknown, shots?: { role: string; style: string; caption: string }[]) {
+  if (typeof saved === 'string') return saved
+  // Older exports have no record of which shots had visible text.
+  return (shots ?? [])
+    .map((s) => s.role + (s.style === 'partner' || s.caption === 'partner' ? '+' : ''))
+    .join(' ')
+    .slice(0, 72)
+}
+
 function previous(run: CreationRunRecord): Prior[] {
   if (run.mode !== 'free' || run.status === 'failed') return []
   const design = run.confirmation?.reservation as FreeReservation | undefined
@@ -92,12 +115,7 @@ function previous(run: CreationRunRecord): Prior[] {
   const output = run.render?.output as
     | { name: string; partner: string; shots: { role: string; style: string; caption: string }[] }
     | undefined
-  const sequence = output
-    ? output.shots
-        .map((s) => s.role + (s.style === 'partner' || s.caption === 'partner' ? '+' : ''))
-        .join(' ')
-        .slice(0, 72)
-    : ''
+  const sequence = previousSequence(run.confirmation?.pageSequence, output?.shots)
   return [
     {
       home: design.home,

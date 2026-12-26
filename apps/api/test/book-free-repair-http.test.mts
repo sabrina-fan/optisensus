@@ -1,3 +1,4 @@
+import { assertEqualSpeech, withEqualSpeech } from './support/qa-booktext-equal-speech.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { assertNamedStoryboard } from './support/book-free-expectations.mts'
@@ -88,6 +89,7 @@ async function setup(limit: number) {
   const start = harness.submissions.length
   return {
     ledger,
+    checkClock: () => assertEqualSpeech(ctx, group, book.id),
     run,
     confirm: () => confirmCreation(ctx, group, book.id, run.id, confirmationOf(run)),
     requests: () => harness.submissions.slice(start).filter((r) => r.purpose === 'book.free'),
@@ -119,11 +121,12 @@ function checkRepair(requests: BookSubmission[]) {
 test('CY-012 只修正一次，修正复用首轮分镜，回执分别结算，重复确认不重扣', async () => {
   const env = await setup(200)
   queueFreeReplies(harness.submissions, answer)
-  const result = await env.confirm()
+  const result = await withEqualSpeech(harness, env.confirm)
   checkRepair(env.requests())
   assert.equal(result.status, 200, result.text)
   const saved = await env.read()
   assert.equal(saved.status, 'completed')
+  await env.checkClock()
   assert.equal(saved.render?.repairs, 1)
   assert.match(env.run.billing!.description, /最多再调用一次修正/u)
   const [first, repair] = env.requests()

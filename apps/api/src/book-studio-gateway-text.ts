@@ -1,3 +1,4 @@
+import type { ModelInvocationInput } from './mp-005-contract.js'
 import { BookError } from './books/errors.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelGatewayApi } from './platform-gateway.service.js'
@@ -8,7 +9,7 @@ function delay(ms: number): Promise<void> {
 
 type GatewayInvocation = Awaited<ReturnType<ModelGatewayApi['getInvocation']>>
 
-export type GatewayTextInput = {
+export type GatewayTextInput = Pick<ModelInvocationInput, 'expectedModel'> & {
   profileKey: string
   idempotencyKey: string
   parameters: Record<string, unknown>
@@ -61,6 +62,7 @@ export async function generateGatewayText(request: GatewayTextRequest): Promise<
   const submitted = await request.client.submitInvocation(
     request.caller,
     {
+      ...(request.input.expectedModel && { expectedModel: request.input.expectedModel }),
       purpose: request.purpose,
       profileKey: request.input.profileKey,
       idempotencyKey: request.input.idempotencyKey,

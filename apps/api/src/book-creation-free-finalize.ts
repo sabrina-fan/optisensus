@@ -25,7 +25,6 @@ function recordOf(value: unknown): Record<string, unknown> | null {
 export type FreeRenderContext = {
   ctx: CreationContext
   run: CreationRunRecord
-  loaded: CreationContext['loaded']
   output: FreeModelOutput
   confirmation: Record<string, unknown>
   invocationId: string

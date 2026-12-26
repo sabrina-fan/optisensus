@@ -326,7 +326,7 @@ export class BookStudioPlatformService {
 
   async generateFreeText(
     scope: BookStudioScope,
-    input: GatewayTextInput & { billing: FreeBillingView },
+    input: Required<GatewayTextInput> & { billing: FreeBillingView },
   ): Promise<GatewayTextResult> {
     try {
       return await generateGatewayText({
@@ -343,6 +343,12 @@ export class BookStudioPlatformService {
         failedMessage: '自由创作模型调用失败，请稍后重试。',
       })
     } catch (error) {
+      if (error instanceof AccessError && error.code === 'MODEL_CONFIG_CHANGED') {
+        throw new BookError(
+          'BOOK_CREATION_CONFIRMATION_INVALID',
+          '模型配置已变化，请重新确认模型与计费条件。',
+        )
+      }
       if (error instanceof AccessError && error.code === 'PRICING_RULE_CHANGED') {
         throw new BookError(
           'BOOK_CREATION_CONFIRMATION_INVALID',

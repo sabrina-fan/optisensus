@@ -1,3 +1,4 @@
+import { bookFreeText } from './mp-005-simulator-book-free.mts'
 import type { SimModeOutcome, SimUsage } from './mp-005-simulator-types.mts'
 import { invalidRequest, isRecord } from './mp-005-simulator-shared.mts'
 import { depthOutcome, validateDepthShape } from './mp-005-simulator-depth.mts'
@@ -133,6 +134,8 @@ function structuredText(
   format: Record<string, unknown>,
   input: Record<string, unknown>,
 ): string {
+  const book = bookFreeText(modelId, input)
+  if (book !== undefined) return book
   const patch = recipePatchText(modelId, input)
   if (patch !== undefined) return patch
   if (modelId.includes('structured-badjson')) return 'not-json'

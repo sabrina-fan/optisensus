@@ -22,13 +22,13 @@ function hasControlCharacter(value: string): boolean {
   return false
 }
 
-export function validateCreationBrief(raw: unknown): string {
+export function validateCreationBrief(raw: unknown = ''): string {
+  if (raw === '') return ''
   if (typeof raw !== 'string' || hasControlCharacter(raw)) {
     throw new BookError('BOOK_CREATION_BRIEF_INVALID', '自由创作请填写不超过 500 字的创作要求。')
   }
   const trimmed = raw.trim()
-  const length = Array.from(trimmed).length
-  if (length < 1 || length > FREE_BRIEF_MAX_CHARS) {
+  if (!trimmed || Array.from(raw).length > FREE_BRIEF_MAX_CHARS) {
     throw new BookError('BOOK_CREATION_BRIEF_INVALID', '自由创作请填写不超过 500 字的创作要求。')
   }
   return trimmed

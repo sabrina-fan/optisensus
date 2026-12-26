@@ -1,5 +1,5 @@
 import type { CreationRunRecord } from './creation-types.ts'
-import type { StudioDraft } from './studio-types.ts'
+import type { StudioLock } from './studio-types.ts'
 import { storyboard } from './creation-free-storyboard.ts'
 import { layoutGuide, type FreeReservation } from './creation-free-reservation.ts'
 import { STUDIO_FPS } from './studio-constants.ts'
@@ -58,11 +58,11 @@ const schema = objectSchema({
 
 export function freeTextInput(
   title: string,
-  draft: StudioDraft,
+  locked: StudioLock,
   run: CreationRunRecord,
   design: FreeReservation,
 ) {
-  const { lengths, rows } = storyboard(title, draft, design.pace)
+  const { lengths, rows, visiblePages } = storyboard(title, locked, design.pace)
   const [推拉幅度, 切入帧, 动势延续, 重点停留] = design.canvas
   const payload = {
     书名: Array.from(title).slice(0, 160).join(''),
@@ -82,6 +82,7 @@ export function freeTextInput(
     INSTRUCTIONS + JSON.stringify(payload).replace(/("(?:推拉幅度|动势延续)":)([01])(?=[,}])/gu, '$1$2.0')
   return {
     lengths,
+    visiblePages,
     input: {
       messages: [
         { role: 'system', content: DIRECTOR },

@@ -19,6 +19,10 @@ export type CreationFormValues = {
 
 export type RequestBuild = { ok: true; request: Record<string, unknown> } | { ok: false; message: string }
 
+function validBrief(brief: string) {
+  return brief === '' || (brief.trim().length > 0 && Array.from(brief).length <= 500)
+}
+
 export function buildCreationRequest(values: CreationFormValues, maxStyles: number): RequestBuild {
   if (values.mode === 'pick') {
     if (values.styleIds.length < 1 || values.styleIds.length > maxStyles) {
@@ -33,8 +37,7 @@ export function buildCreationRequest(values: CreationFormValues, maxStyles: numb
     return { ok: true, request: { mode: 'follow', sourceExportId: values.sourceExportId } }
   }
   if (values.mode === 'free') {
-    const length = Array.from(values.brief.trim()).length
-    if (length < 1 || length > 500) {
+    if (!validBrief(values.brief)) {
       return { ok: false, message: '请填写不超过 500 字的自由创作要求。' }
     }
     if (values.profileKey.length === 0) {

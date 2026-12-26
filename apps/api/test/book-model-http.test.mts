@@ -1,3 +1,4 @@
+import { assertEqualSpeech, withEqualSpeech } from './support/qa-booktext-equal-speech.mts'
 import { assertFreeStoryboard } from './support/book-free-expectations.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -28,6 +29,7 @@ import {
   fetchCreationCatalog,
   seedFreeProfiles,
 } from './support/book-studio-creation-http-support.mts'
+import { queueFreeReplies } from './support/book-model-simulator.mts'
 let harness: BookStudioApiHarness
 before(async () => {
   harness = await startBookStudioApiHarness()
@@ -244,7 +246,7 @@ test('CY-012 HTTP 确认后提交自由创作消息和结构化输出，重复�
   )
   assert.equal(submissions('book.free').length, beforeCount)
   const confirm = confirmationOf(run)
-  const result = await confirmCreation(ctx, group, book.id, run.id, confirm)
+  const result = await withEqualSpeech(harness, () => confirmCreation(ctx, group, book.id, run.id, confirm))
   const input = capture('book.free', profileKey, ['messages', 'responseFormat'])
   assert.equal(
     digest(input.messages[0]!.content),
@@ -267,6 +269,7 @@ test('CY-012 HTTP 确认后提交自由创作消息和结构化输出，重复�
   assertFreeFields(format.schema.required)
   const finished = creationRunOf(creationResponseBody(result))
   assert.equal(finished.status, 'completed')
+  await assertEqualSpeech(ctx, group, book.id)
   assertFreeContext(
     user.slice(0, split),
     user.slice(split),
@@ -333,14 +336,13 @@ test('CY-011 HTTP 拒绝非章节，36 个候选隔页取 18 页，按 1600 码�
   assert.deepEqual(studioDetailOf(await snapshotStudio(ctx, group, book.id)).ideas, [])
 })
 
-test('CY-012 HTTP 模型成功但锁定失败仍能重开查到回执，重复确认不重发', async () => {
+async function failureFixture(script: string, name: string) {
   const ctx = await harness.restart()
-  const group = await createSyntheticGroup(ctx, 'freelock', 'cy')
+  const group = await createSyntheticGroup(ctx, name, 'cy')
   seedFreeProfiles(harness, group.namespace)
   await createFreePricingRule(ctx, group)
   const book = await importStudioBook(ctx, group, studioPdf())
-  const script = '错'.repeat(119) + '𠀀'
-  const draft = await createDraftWithAudio(ctx, group, book.id, undefined, script + '尾')
+  const draft = await createDraftWithAudio(ctx, group, book.id, undefined, script)
   const run = creationRunOf(
     creationResponseBody(
       await createCreation(ctx, group, book.id, draft.id, {
@@ -352,22 +354,66 @@ test('CY-012 HTTP 模型成功但锁定失败仍能重开查到回执，重复�
   )
   const confirm = confirmationOf(run)
   const count = submissions('book.free').length
+  async function reopenFailure() {
+    const reopened = await harness.restart()
+    const failed = (await fetchCreationCatalog(reopened, group, book.id)).runs.find(
+      (entry) => entry.id === run.id,
+    )
+    assert.equal(failed?.status, 'failed')
+    const saved = studioDetailOf(await snapshotStudio(reopened, group, book.id)).drafts[0]!
+    assert.deepEqual(saved.exports, [])
+    assert.equal(saved.locked, null)
+    assertError(
+      await confirmCreation(reopened, group, book.id, run.id, confirm),
+      409,
+      'BOOK_CREATION_STATE_INVALID',
+    )
+    return failed
+  }
+  return { ctx, group, book, run, confirm, count, reopenFailure }
+}
+
+test('CY-012 HTTP 锁定失败先于模型提交，重开无回执，重复确认不重发', async () => {
+  const script = '错'.repeat(119) + '𠀀'
+  const { ctx, group, book, run, confirm, count, reopenFailure } = await failureFixture(
+    script + '尾',
+    'freelock',
+  )
   assertError(await confirmCreation(ctx, group, book.id, run.id, confirm), 422, 'BOOK_ALIGNMENT_FAILED')
+  assert.equal(submissions('book.free').length, count)
+  const failed = await reopenFailure()
+  assert.equal(failed.render?.stage, 'lock')
+  assert.deepEqual(failed.render.attempts, [])
+  assert.equal(failed.render.invocationId, undefined)
+  assert.equal(failed.render.usage, undefined)
+  assert.equal(submissions('book.free').length, count)
+})
+
+test('CY-012 HTTP 模型受理后空回复预检失败，重开保留回执，重复确认不重发', async () => {
+  // Keep 120 code points in a single caption while matching the speech fixture.
+  const script = '今天天气很好' + '·'.repeat(113) + '𠀀'
+  const { ctx, group, book, run, confirm, count, reopenFailure } = await failureFixture(
+    script + '尾。今天天气很好。',
+    'freeaccepted',
+  )
+  queueFreeReplies(harness.submissions, ' ')
+  assertError(await confirmCreation(ctx, group, book.id, run.id, confirm), 422, 'BOOK_AI_INVALID_OUTPUT')
+  assert.equal(submissions('book.free').length, count + 1)
   const user = submissions('book.free').at(-1)!.input.messages[1]!.content
   assert.ok(user.includes(script))
   assert.ok(!user.includes('𠀀尾'))
-  const reopened = await harness.restart()
-  const failed = (await fetchCreationCatalog(reopened, group, book.id)).runs.find(
-    (entry) => entry.id === run.id,
-  )
-  assert.equal(failed?.status, 'failed')
-  assert.equal(failed.render?.stage, 'lock')
+  const failed = await reopenFailure()
+  assert.equal(failed.render?.stage, 'preflight')
   assert.ok(failed.render.invocationId)
   assert.ok(failed.render.usage)
-  assertError(
-    await confirmCreation(reopened, group, book.id, run.id, confirm),
-    409,
-    'BOOK_CREATION_STATE_INVALID',
-  )
+  const op = harness.simulator.operations.findLast((entry) => entry.modelId === 'synthetic-book-free')
+  assert.ok(op)
+  const receipt = harness.simulator.invocation(group.namespace, op.invocationId)
+  assert.equal(receipt?.status, 'succeeded')
+  assert.equal(failed.render.invocationId, op.invocationId)
+  assert.deepEqual(failed.render.usage, receipt.usage)
+  assert.deepEqual(failed.render.attempts, [
+    { invocationId: op.invocationId, usage: receipt.usage, userSha256: digest(user) },
+  ])
   assert.equal(submissions('book.free').length, count + 1)
 })
