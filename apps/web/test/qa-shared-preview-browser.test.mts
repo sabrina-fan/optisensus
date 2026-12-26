@@ -1,0 +1,54 @@
+import { existsSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { chromium, webkit, type Browser } from '@playwright/test'
+import { startPreviewWebServices } from './support/preview-web-services.mts'
+import {
+  closeOtherWorkbenchesSequentially,
+  runPreviewEngineFlow,
+} from './support/qa-shared-preview-checks.mts'
+
+function cachedWebkitExecutable(): string | undefined {
+  const cache = join(homedir(), 'Library/Caches/ms-playwright')
+  if (!existsSync(cache)) return undefined
+  const candidates = readdirSync(cache)
+    .filter((name) => /^webkit-\d+$/u.test(name))
+    .sort()
+    .reverse()
+  for (const name of candidates) {
+    const executable = join(cache, name, 'pw_run.sh')
+    if (existsSync(executable)) return executable
+  }
+  return undefined
+}
+
+async function launchWebkit(): Promise<Browser> {
+  try {
+    return await webkit.launch({ headless: true })
+  } catch (error) {
+    const executablePath = cachedWebkitExecutable()
+    if (executablePath === undefined) throw error
+    return webkit.launch({ headless: true, executablePath })
+  }
+}
+
+test('依次关闭其他工作台后 Chromium 与 WebKit 验证预览与原片保护', { timeout: 240000 }, async () => {
+  const services = await startPreviewWebServices()
+  const browsers: Browser[] = []
+  try {
+    const initialHolds = await closeOtherWorkbenchesSequentially(services)
+    const chromiumBrowser = await chromium.launch({
+      headless: true,
+      args: ['--autoplay-policy=no-user-gesture-required'],
+    })
+    browsers.push(chromiumBrowser)
+    await runPreviewEngineFlow(chromiumBrowser, 'chromium', services, initialHolds)
+    const webkitBrowser = await launchWebkit()
+    browsers.push(webkitBrowser)
+    await runPreviewEngineFlow(webkitBrowser, 'webkit', services, initialHolds)
+  } finally {
+    for (const browser of browsers) await browser.close().catch(() => undefined)
+    await services.close()
+  }
+})

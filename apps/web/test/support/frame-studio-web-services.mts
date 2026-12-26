@@ -19,6 +19,8 @@ import {
   type FrameStudioPlatform,
 } from '../../../api/test/support/frame-studio-platform.mts'
 import { generateSyntheticClip, type SyntheticClip } from '../../../api/test/support/frame-studio-ffmpeg.mts'
+import { frameStudioWorkerEnv } from '../../../api/test/support/frame-studio-env.mts'
+import { startWorkerProcess, type WorkerProcess } from '../../../api/test/support/worker-process.mts'
 import { adminToken, apiEntry, root, sessionSecret, webDir, webEntry } from './identity-fixtures.mts'
 import {
   identityConfig as platformIdentity,
@@ -35,6 +37,7 @@ import {
 } from './permissions-web-api.mts'
 
 const STUDIO_MODEL = 'frame-model-studio'
+const WORKER_SCOPE = 'storage.read storage.write media.execute media.worker platform.probe'
 export const FEE = 'provider_fee_micros'
 export const DURATION = 'compute_ms'
 
@@ -55,6 +58,8 @@ export type FrameStudioWebServices = {
   ) => Promise<{ status: number; text: string; body: Record<string, unknown> }>
   jobApiPath: (projectId: string) => string
   usageSummary: (projectId: string, taskId?: string) => Promise<Record<string, unknown>>
+  startWorker: () => Promise<WorkerProcess>
+  stopWorker: (worker: WorkerProcess) => Promise<void>
   close: () => Promise<void>
 }
 
@@ -223,6 +228,8 @@ type StudioResources = {
   workspaceId?: string
   namespace?: string
   project?: ProjectView
+  space?: TestSpace
+  workers?: WorkerProcess[]
 }
 
 type StudioReady = {
@@ -237,6 +244,8 @@ type StudioReady = {
   workspaceId: string
   namespace: string
   project: ProjectView
+  space: TestSpace
+  workers: WorkerProcess[]
 }
 
 async function startPlatformAndDatabase(
@@ -296,18 +305,47 @@ async function startAccountContext(res: StudioResources, apiBase: string): Promi
 
 async function startStudioResources(res: StudioResources, clips: ClipBundle): Promise<void> {
   const { space, platform } = await startPlatformAndDatabase(res, clips)
+  res.space = space
+  res.workers = []
   const apiBase = await startApiAndWeb(res, space, platform)
   await startAccountContext(res, apiBase)
 }
 
+async function settle(action: () => Promise<unknown> | undefined): Promise<void> {
+  await action()?.catch(() => undefined)
+}
+
+async function stopWorkers(workers: WorkerProcess[] | undefined): Promise<void> {
+  for (const worker of workers ?? []) await settle(() => worker.stop({ timeoutMs: 8000 }))
+}
+
 async function stopStudioResources(res: StudioResources): Promise<void> {
-  await res.web?.stop().catch(() => undefined)
-  await res.api?.stop().catch(() => undefined)
-  await res.platform?.close().catch(() => undefined)
-  for (const clip of res.additionalClips ?? []) await clip.cleanup().catch(() => undefined)
-  await res.clips?.clipB.cleanup().catch(() => undefined)
-  await res.clips?.clipA.cleanup().catch(() => undefined)
-  await res.container?.stop().catch(() => undefined)
+  await stopWorkers(res.workers)
+  await settle(() => res.web?.stop())
+  await settle(() => res.api?.stop())
+  await settle(() => res.platform?.close())
+  for (const clip of res.additionalClips ?? []) await settle(() => clip.cleanup())
+  await settle(() => res.clips?.clipB.cleanup())
+  await settle(() => res.clips?.clipA.cleanup())
+  await settle(() => res.container?.stop())
+}
+
+async function launchStudioWorker(ready: StudioReady): Promise<WorkerProcess> {
+  const worker = await startWorkerProcess({
+    env: frameStudioWorkerEnv({
+      runtimeEnv: ready.space.runtimeEnv,
+      platformUrl: ready.platform.url,
+      extraEnv: { OPTISENSUS_SERVICE_JWT_SCOPE: WORKER_SCOPE },
+    }),
+  })
+  ready.workers.push(worker)
+  return worker
+}
+
+async function stopStudioWorker(ready: StudioReady, worker: WorkerProcess): Promise<void> {
+  const index = ready.workers.indexOf(worker)
+  if (index >= 0) ready.workers.splice(index, 1)
+  await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
 }
 
 function createServices(ready: StudioReady): FrameStudioWebServices {
@@ -337,6 +375,8 @@ function createServices(ready: StudioReady): FrameStudioWebServices {
       if (response.status !== 200) throw new Error(`账本读取失败: ${response.text}`)
       return response.body
     },
+    startWorker: () => launchStudioWorker(ready),
+    stopWorker: (worker) => stopStudioWorker(ready, worker),
     close: () => stopStudioResources(ready),
   }
 }

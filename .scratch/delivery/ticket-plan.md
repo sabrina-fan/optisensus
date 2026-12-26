@@ -24,8 +24,7 @@
 | 13 | — | — | [CY-015](issues/CY-015.md) | [JM-008](issues/JM-008.md)、[JM-010](issues/JM-010.md) | — |
 | 14 | — | — | — | — | [QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
 | 15 | — | — | — | [JM-011](issues/JM-011.md)、[JM-015](issues/JM-015.md) | [QA-APP](issues/QA-APP.md) |
-| 16 | — | — | — | — | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-SEC](issues/QA-SEC.md) |
-| 17 | — | — | — | — | [QA-SHARED](issues/QA-SHARED.md) |
+| 16 | — | — | — | — | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-SEC](issues/QA-SEC.md)、[QA-SHARED](issues/QA-SHARED.md) |
 | 18 | — | — | — | — | [QA-FINAL](issues/QA-FINAL.md) |
 
 ## 验收工单
