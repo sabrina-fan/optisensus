@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JmError } from '../src/jm/errors.ts'
+import { buildPromptSegmentsView } from '../src/jm/prompt-edits.ts'
 import {
   DEFAULTS,
   PRODUCTS,
@@ -301,6 +302,22 @@ test('连续拍摄、硬切校验、镜头分区与第二镜区域约束保持�
     area: 'packing',
   })
   assertPlanCountMismatch()
+})
+
+test('带看后续镜头不标记口播尾帧，连续口播仍引用首段尾帧', () => {
+  const segments = segmentsOf().map((row, i) => ({ ...row, index: i + 1 }))
+  const tourSettings = settings()
+  const planned = applyTourPlan({ script: '', settings: tourSettings, segments, rows: rowsOf() })
+  const tour = buildPromptSegmentsView({ kind: 'tour', scene: '', tourSettings, segments: planned })
+  const narration = buildPromptSegmentsView({ kind: 'narration', scene: '书房', segments })
+  assert.deepEqual(
+    tour.map((row) => row.uses_first_segment_tail_frame),
+    [false, false],
+  )
+  assert.deepEqual(
+    narration.map((row) => row.uses_first_segment_tail_frame),
+    [false, true],
+  )
 })
 
 test('路线、动作、声音与风格进入分段计划', () => {

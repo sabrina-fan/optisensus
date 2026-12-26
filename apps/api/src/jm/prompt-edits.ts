@@ -303,7 +303,7 @@ export function buildPromptSegmentsView(task: PromptTaskContext): PromptSegmentV
       utf16_length: count,
       code_point_length: codePointLength(effective),
       remaining_utf16: JM_PROMPT_TEXT_BUDGET - count,
-      uses_first_segment_tail_frame: index > 1,
+      uses_first_segment_tail_frame: task.kind !== 'tour' && i > 0,
       editable: !BUSY_STATUSES.has(status),
     }
   })
