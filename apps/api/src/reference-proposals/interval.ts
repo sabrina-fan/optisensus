@@ -20,6 +20,11 @@ const FRAME_PLAN = [
   { fraction: 0.82, n: 82n, d: 100n },
 ] as const
 
+const PROPOSAL_PLAN = [11, 33, 56, 78, 92].map((percent) => ({
+  fraction: percent / 100,
+  n: BigInt(percent),
+  d: 100n,
+}))
 const END_TOLERANCE = { n: 40n, d: 1000n } as const
 const TAIL_MARGIN = { n: 1n, d: 10n } as const
 const MIN_LENGTH = { n: 35n, d: 100n } as const
@@ -61,12 +66,13 @@ function resolveInterval(probe: ProbeResultV3, interval: ReferenceInterval) {
   const atEnd = overrun.n >= 0n || interval.endSeconds === durationSeconds
   return {
     interval: {
+      ...(interval.sampling ? { sampling: interval.sampling } : {}),
       startSeconds: interval.startSeconds,
       endSeconds: atEnd ? durationSeconds : interval.endSeconds,
     },
     start: requested.start,
     end: atEnd ? duration : requested.end,
-    latest: subtractRational(duration, TAIL_MARGIN),
+    latest: subtractRational(duration, interval.sampling ? { n: 2n, d: 25n } : TAIL_MARGIN),
   }
 }
 
@@ -78,6 +84,7 @@ export function matchesStoredInterval(
   const resolved = resolveInterval(probe, input)
   return (
     !(resolved instanceof ReferenceError) &&
+    stored.sampling === input.sampling &&
     stored.startSeconds === resolved.interval.startSeconds &&
     stored.endSeconds === resolved.interval.endSeconds
   )
@@ -105,7 +112,8 @@ export function planReferenceAnalysis(probe: ProbeResultV3, interval: ReferenceI
   if (resolved instanceof ReferenceError) throw resolved
   const { start, end, latest } = resolved
   const length = subtractRational(end, start)
-  const plans = FRAME_PLAN.map((entry, index) => {
+  const frames = interval.sampling ? PROPOSAL_PLAN : FRAME_PLAN
+  const plans = frames.map((entry, index) => {
     const target = requestedAt(start, length, entry)
     const requested = compareRational(target, latest) > 0 ? latest : target
     const mapped = mapPreviewTime(probe, formatRational(requested))
@@ -162,7 +170,7 @@ export function validateFrameTiming(
 
 export function bindingKeyOf(source: ReferenceSource, interval: ReferenceInterval): string {
   const payload = JSON.stringify([
-    'optisensus.cy.reference@1',
+    interval.sampling ? 'optisensus.cy.reference.proposal@1' : 'optisensus.cy.reference@1',
     source.assetId,
     source.versionId,
     source.objectVersion,

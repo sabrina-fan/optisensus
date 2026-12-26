@@ -52,6 +52,7 @@ export type ReferenceSource = {
 }
 
 export type ReferenceInterval = {
+  sampling?: 'proposal'
   startSeconds: number
   endSeconds: number
 }

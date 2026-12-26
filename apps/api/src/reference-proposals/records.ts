@@ -73,6 +73,10 @@ export function referenceAnalysisRecord(row: Row): ReferenceAnalysisRecord {
     bindingKey: textValue(row, 'bindingKey'),
     source: objectValue(row.sourceJson, 'sourceJson') as unknown as ReferenceSource,
     interval: {
+      // 旧表只保存区间端点，按持久化的采样计划恢复提案模式。
+      ...(Array.isArray(row.framesJson) && row.framesJson.length === 5
+        ? { sampling: 'proposal' as const }
+        : {}),
       startSeconds: numberValue(row, 'intervalStart'),
       endSeconds: numberValue(row, 'intervalEnd'),
     },

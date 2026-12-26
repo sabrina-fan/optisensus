@@ -174,8 +174,8 @@ function ReferenceActions({
 function ReferenceIntro({ detail, selectedCount }: { detail: EditApprovalDetail; selectedCount: number }) {
   return (
     <p className={styles.note}>
-      {editModeLabel('reference')} · 区间 {detail.sampleRange.startSeconds}–{detail.sampleRange.endSeconds} 秒
-      · 请选择恰好 3 个不同关键帧（当前已选 {selectedCount} 个）。
+      {editModeLabel('reference')} · 样片区间 {detail.sampleRange.startSeconds}–
+      {detail.sampleRange.endSeconds} 秒 · 请选择恰好 3 个不同关键帧（当前已选 {selectedCount} 个）。
     </p>
   )
 }
@@ -191,13 +191,61 @@ export function EditReferenceFrames({
   canWrite: boolean
   onConfirm: (indices: number[]) => void
 }) {
+  if (detail.referenceFrameCount === 5) {
+    return <ReferenceGroup detail={detail} busy={busy} canWrite={canWrite} onConfirm={onConfirm} />
+  }
+  return <SelectableFrames detail={detail} busy={busy} canWrite={canWrite} onConfirm={onConfirm} />
+}
+
+type FrameProps = Parameters<typeof EditReferenceFrames>[0]
+
+function ReferenceGroup({ detail, busy, canWrite, onConfirm }: FrameProps) {
+  const frames =
+    detail.screenshotSnapshot?.frames ??
+    detail.candidates.filter((entry): entry is EditFrameCandidate => entry.kind === 'frame')
+  const group = frames.map((frame) => frame.index)
+  const disabled = !canWrite || busy !== null || detail.stage !== 'screenshots' || new Set(group).size !== 3
+  return (
+    <div className={styles.referenceFrames} data-testid="edit-reference-frames">
+      <p className={styles.note}>同一方案的三张参考帧，整组确认。换组后请重新核对。</p>
+      <div className={styles.framesGrid}>
+        {frames.map((frame) => (
+          <article
+            key={frame.id}
+            className={styles.frameCard}
+            data-testid="edit-candidate"
+            data-index={frame.index}
+          >
+            <FrameMedia frame={detail.referenceFrames.find((item) => item.id === frame.id) ?? frame} />
+            <strong>
+              帧 {frame.index + 1} · {editSecondsLabel(editRationalSeconds(frame.actualSeconds))}
+            </strong>
+          </article>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        disabled={disabled}
+        data-testid="edit-confirm-screenshots"
+        onClick={() => onConfirm(group)}
+      >
+        {busy === 'screenshots' ? '正在生成样片…' : '确认整组并生成样片'}
+      </button>
+    </div>
+  )
+}
+
+function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
   const candidateIndices = new Set(
     detail.candidates
       .filter((entry) => entry.kind === 'frame')
       .map((entry) => (entry.kind === 'frame' ? entry.index : -1)),
   )
-  const [selected, setSelected] = useState<number[]>(() =>
-    candidateFrameSelection(detail.candidates, detail.referenceFrames),
+  const [selected, setSelected] = useState<number[]>(
+    () =>
+      detail.screenshotSnapshot?.frames.map((frame) => frame.index) ??
+      candidateFrameSelection(detail.candidates, detail.referenceFrames),
   )
   const candidates = detail.referenceFrames.filter((frame) => candidateIndices.has(frame.index))
   const others = detail.referenceFrames.filter((frame) => !candidateIndices.has(frame.index))

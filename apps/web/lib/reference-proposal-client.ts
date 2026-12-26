@@ -87,7 +87,13 @@ export function fetchReferenceAnalysis(base: string, analysisId: string): Promis
 
 export function analyzeReference(
   base: string,
-  input: { assetId: string; versionId: string; startSeconds: number; endSeconds: number },
+  input: {
+    sampling?: 'proposal'
+    assetId: string
+    versionId: string
+    startSeconds: number
+    endSeconds: number
+  },
 ): Promise<ReferenceAnalysis> {
   return parseOrThrow(
     requestObject(`${base}/analyses`, jsonInit('POST', input), '参考片区间分析失败'),

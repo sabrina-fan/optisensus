@@ -38,7 +38,11 @@ function StageButtons({
         disabled={disabled || detail.stage !== 'screenshots'}
         onClick={onRechoose}
       >
-        {busy === 'rechoose' ? '正在更换候选…' : '换三套'}
+        {busy === 'rechoose'
+          ? '正在更换候选…'
+          : detail.screenshotMode === 'reference'
+            ? '换一组参考帧'
+            : '换三套'}
       </button>
     </div>
   )

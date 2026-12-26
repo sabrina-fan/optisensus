@@ -1,6 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { animationBasePath, fetchAnimationSnapshots } from '../../../../../../lib/animation-client.ts'
+import type { AnimationSnapshotView } from '../../../../../../lib/animation-types.ts'
+import { referenceVideoAssetsPath } from '../../../../../../lib/reference-proposal-client.ts'
 import {
   defaultCreateSelection,
   editModeLabel,
@@ -14,6 +17,48 @@ import type {
 } from '../../../../../../lib/edit-approval-types.ts'
 import styles from './edit-approval.module.css'
 
+type Inputs = { assetsBase: string; snapshots: AnimationSnapshotView[] | null }
+const InputsContext = createContext<Inputs>({ assetsBase: '', snapshots: null })
+
+export function SnapshotInputs({
+  workspaceId,
+  projectId,
+  options,
+  children,
+}: {
+  workspaceId: string
+  projectId: string
+  options: EditApprovalOptions | null
+  children: ReactNode
+}) {
+  const [snapshots, setSnapshots] = useState<AnimationSnapshotView[] | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void fetchAnimationSnapshots(animationBasePath(workspaceId, projectId)).then(
+      (rows) => {
+        if (!cancelled) setSnapshots(rows)
+      },
+      () => {
+        if (!cancelled) setSnapshots([])
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [workspaceId, projectId, options])
+  const value = useMemo(
+    () => ({ assetsBase: referenceVideoAssetsPath(workspaceId, projectId), snapshots }),
+    [workspaceId, projectId, snapshots],
+  )
+  return <InputsContext.Provider value={value}>{children}</InputsContext.Provider>
+}
+
+export function useSnapshotInput(id: string, digest: string | undefined) {
+  const { assetsBase, snapshots } = useContext(InputsContext)
+  const snapshot = snapshots?.find((row) => row.snapshotId === id && row.snapshotDigest === digest)
+  return { assetsBase, snapshot, loading: snapshots === null }
+}
+
 function useCreateSelection(options: EditApprovalOptions | null) {
   const [snapshotId, setSnapshotId] = useState('')
   const [proposalId, setProposalId] = useState('')
@@ -25,11 +70,23 @@ function useCreateSelection(options: EditApprovalOptions | null) {
         ? current
         : defaults.snapshotId,
     )
+    const query = new URLSearchParams(window.location.search)
+    const requested = query.get('proposalId')
     setProposalId((current) => {
       const usable = options.proposals.some(
         (entry) => entry.proposalId === current && entry.matchesCurrentSource,
       )
-      return usable ? current : defaults.proposalId
+      if (usable) return current
+      if (requested)
+        return (
+          options.proposals.find(
+            (entry) =>
+              entry.proposalId === requested &&
+              entry.matchesCurrentSource &&
+              String(entry.revision) === query.get('revision'),
+          )?.proposalId ?? ''
+        )
+      return defaults.proposalId
     })
   }, [options])
   return { snapshotId, proposalId, setSnapshotId, setProposalId }
@@ -97,7 +154,7 @@ function ProposalSelect({
         disabled={disabled || proposals.length === 0}
         onChange={(event) => onChange(event.target.value)}
       >
-        {proposals.length === 0 ? <option value="">暂无可审批提案</option> : null}
+        {!value ? <option value="">提案不可用或版本已变，请重新选择</option> : null}
         {proposals.map((entry) => (
           <option key={entry.proposalId} value={entry.proposalId} disabled={!entry.matchesCurrentSource}>
             {proposalOptionText(entry)}
@@ -125,6 +182,23 @@ function CreateIntro() {
   )
 }
 
+function useBoundSelection(
+  options: EditApprovalOptions | null,
+  selection: ReturnType<typeof useCreateSelection>,
+) {
+  const selected = options?.snapshots.find((row) => row.animationSnapshotId === selection.snapshotId)
+  const { snapshot, loading } = useSnapshotInput(selection.snapshotId, selected?.snapshotDigest)
+  const asset = snapshot?.input.asset
+  const ready =
+    snapshot &&
+    options?.proposals.some((row) => row.proposalId === selection.proposalId && row.matchesCurrentSource)
+  const description = asset
+    ? `样片素材 · ${asset.fileName} · 版本 ${asset.versionId} · SHA ${shortEditDigest(asset.sha256)}`
+    : loading
+      ? '正在核对素材…'
+      : '没有匹配的素材快照，请刷新或重新选择。'
+  return { ready, description }
+}
 export function EditCreatePanel({
   options,
   busy,
@@ -137,8 +211,8 @@ export function EditCreatePanel({
   onCreate: (input: CreateEditFlowInput) => void
 }) {
   const selection = useCreateSelection(options)
+  const { ready, description } = useBoundSelection(options, selection)
   const disabled = !canWrite || busy !== null
-  const ready = selection.snapshotId.length > 0 && selection.proposalId.length > 0
   const create = () => {
     if (!ready) return
     onCreate({
@@ -163,6 +237,9 @@ export function EditCreatePanel({
           onChange={selection.setProposalId}
         />
       </div>
+      <p className={styles.note} data-testid="edit-input-asset">
+        {description}
+      </p>
       <div className={styles.actions}>
         <button
           type="button"

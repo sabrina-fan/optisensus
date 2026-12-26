@@ -115,6 +115,18 @@ export function ReferenceWorkspace({
         </p>
       ) : null}
       <WorkspaceBody state={state} canWrite={canWrite} />
+      {canWrite &&
+      state.selectedProposal?.isActive &&
+      state.selectedProposal.matchesCurrentSource &&
+      (state.selectedProposal.kind === 'layouts' || state.selectedAnalysis) ? (
+        <a
+          className="os-button os-button--primary"
+          data-testid="reference-to-sample"
+          href={`/workbench/cy/projects/${encodeURIComponent(projectId)}/edit-approvals?${new URLSearchParams({ workspaceId, proposalId: state.selectedProposal.proposalId, revision: String(state.selectedProposal.revision) })}`}
+        >
+          用「{state.selectedProposal.content.title}」选择素材并做样片
+        </a>
+      ) : null}
     </div>
   )
 }

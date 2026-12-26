@@ -17,6 +17,7 @@ function AssetField({ state, busy }: { state: ReferenceWorkspaceController; busy
         disabled={busy || state.assets.length === 0}
         onChange={(event) => state.selectAsset(event.target.value)}
       >
+        {!selected ? <option value="">请选择可用的参考片版本</option> : null}
         {state.assets.map((asset) => (
           <option key={referenceAssetKey(asset)} value={referenceAssetKey(asset)}>
             {asset.name} · {asset.fileName}
@@ -40,7 +41,7 @@ function IntervalFields({ state, busy }: { state: ReferenceWorkspaceController; 
         <input
           type="number"
           min={0}
-          step={0.1}
+          step={0.001}
           data-testid="reference-start-seconds"
           value={state.startSeconds}
           disabled={busy}
@@ -52,7 +53,7 @@ function IntervalFields({ state, busy }: { state: ReferenceWorkspaceController; 
         <input
           type="number"
           min={0}
-          step={0.1}
+          step={0.001}
           data-testid="reference-end-seconds"
           value={state.endSeconds}
           disabled={busy}
@@ -65,10 +66,19 @@ function IntervalFields({ state, busy }: { state: ReferenceWorkspaceController; 
           type="button"
           className="os-button os-button--primary"
           data-testid="reference-analyze"
-          disabled={busy || state.assets.length === 0}
+          disabled={busy || !state.selectedAssetKey}
           onClick={() => void state.analyze()}
         >
           {state.busy === 'analyzing' ? '分析中…' : '分析区间并提取关键帧'}
+        </button>
+        <button
+          type="button"
+          className="os-button"
+          data-testid="reference-analyze-proposal"
+          disabled={busy || !state.selectedAssetKey}
+          onClick={() => void state.analyze('proposal')}
+        >
+          提取 5 帧用于提案
         </button>
       </div>
     </div>
@@ -164,7 +174,7 @@ export function ReferenceAnalyzePanel({
         </div>
       </div>
       <AssetField state={state} busy={busy} />
-      <IntervalFields state={state} busy={busy} />
+      <IntervalFields state={state} busy={busy || !canWrite} />
       <ProfileField state={state} canWrite={canWrite} busy={busy} />
     </section>
   )

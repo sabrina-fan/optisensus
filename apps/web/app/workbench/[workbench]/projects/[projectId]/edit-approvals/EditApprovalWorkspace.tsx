@@ -12,7 +12,7 @@ import type { EditApprovalDetail } from '../../../../../../lib/edit-approval-typ
 import { EditApprovalControls } from './EditApprovalControls.tsx'
 import { EditArtifactsPanel } from './EditArtifactsPanel.tsx'
 import { EditCandidatesPanel } from './EditCandidatesPanel.tsx'
-import { EditCreatePanel } from './EditCreatePanel.tsx'
+import { EditCreatePanel, SnapshotInputs } from './EditCreatePanel.tsx'
 import { EditFlowList } from './EditFlowList.tsx'
 import { EditPausePanel } from './EditPausePanel.tsx'
 import { EditTracePanel } from './EditTracePanel.tsx'
@@ -244,8 +244,15 @@ export function EditApprovalWorkspace({
         </p>
       ) : (
         <>
-          <WorkspaceTop state={state} canWrite={canWrite} />
-          <DetailSection state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
+          <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
+            <WorkspaceTop state={state} canWrite={canWrite} />
+            <DetailSection
+              state={state}
+              canWrite={canWrite}
+              workspaceId={workspaceId}
+              projectId={projectId}
+            />
+          </SnapshotInputs>
         </>
       )}
     </div>

@@ -48,7 +48,7 @@ const layoutSchemaItems = {
       type: 'object',
       additionalProperties: false,
       properties: {
-        frameIndex: { type: 'integer', minimum: 0, maximum: 3 },
+        frameIndex: { type: 'integer', minimum: 0, maximum: 4 },
         note: { type: 'string', minLength: 1, maxLength: 120 },
       },
       required: ['frameIndex', 'note'],

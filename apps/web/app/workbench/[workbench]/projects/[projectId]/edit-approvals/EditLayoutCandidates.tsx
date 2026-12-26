@@ -1,5 +1,8 @@
 'use client'
 
+import { useEffect, useState, useMemo } from 'react'
+import { requestEditorAssetReadUrl } from '../../../../../../lib/editor-client.ts'
+import { useSnapshotInput } from './EditCreatePanel.tsx'
 import type { EditLayoutCandidate, EditLayoutSlot } from '../../../../../../lib/edit-approval-types.ts'
 import styles from './edit-approval.module.css'
 
@@ -34,12 +37,57 @@ function LayoutFacts({ candidate }: { candidate: EditLayoutCandidate }) {
   )
 }
 
+type Preview = { url: string; title: string }
+function usePreview(snapshotId: string, digest: string) {
+  const { snapshot, assetsBase } = useSnapshotInput(snapshotId, digest)
+  const asset = snapshot?.input.asset
+  const [image, setImage] = useState<{ url: string; digest: string } | null>(null)
+  useEffect(() => {
+    if (!asset) return
+    let cancelled = false
+    void requestEditorAssetReadUrl(assetsBase, asset.assetId, asset.versionId).then(
+      (url) => {
+        if (!cancelled) setImage({ url, digest })
+      },
+      () => {
+        if (!cancelled) setImage(null)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [assetsBase, asset, digest])
+  return snapshot && image?.digest === digest ? { url: image.url, title: snapshot.title } : null
+}
+
+function LayoutPreview({ candidate, preview }: { candidate: EditLayoutCandidate; preview: Preview }) {
+  const [background, foreground, accent] = candidate.palette
+  const colors = useMemo(
+    () => ({ backgroundColor: background, color: foreground, borderColor: accent ?? foreground }),
+    [background, foreground, accent],
+  )
+  return (
+    <div
+      className={styles.layoutPreview}
+      data-testid="edit-layout-preview"
+      data-layout={candidate.layoutKey}
+      data-round={candidate.variant}
+      style={colors}
+    >
+      <img src={preview.url} alt={preview.title} />
+      <strong>{preview.title}</strong>
+    </div>
+  )
+}
+
 function LayoutCard({
+  preview,
   candidate,
   locked,
   disabled,
   onChoose,
 }: {
+  preview: Preview | null
   candidate: EditLayoutCandidate
   locked: boolean
   disabled: boolean
@@ -63,6 +111,11 @@ function LayoutCard({
           </span>
         ) : null}
       </div>
+      {preview ? (
+        <LayoutPreview candidate={candidate} preview={preview} />
+      ) : (
+        <p className={styles.hint}>素材预览暂不可用</p>
+      )}
       <LayoutSwatches palette={candidate.palette} />
       <div>
         <h3>{candidate.name}</h3>
@@ -85,6 +138,8 @@ function LayoutCard({
 }
 
 export function EditLayoutCandidates({
+  snapshotId,
+  digest,
   candidates,
   lockedSlot,
   stage,
@@ -92,6 +147,8 @@ export function EditLayoutCandidates({
   canWrite,
   onChoose,
 }: {
+  snapshotId: string
+  digest: string
   candidates: EditLayoutCandidate[]
   lockedSlot: EditLayoutSlot | null
   stage: string
@@ -99,12 +156,14 @@ export function EditLayoutCandidates({
   canWrite: boolean
   onChoose: (slot: EditLayoutSlot) => void
 }) {
+  const preview = usePreview(snapshotId, digest)
   const disabled = !canWrite || busy !== null || stage !== 'screenshots'
   return (
     <div className={styles.candidateGrid}>
       {candidates.map((candidate) => (
         <LayoutCard
           key={candidate.id}
+          preview={preview}
           candidate={candidate}
           locked={lockedSlot === candidate.slot}
           disabled={disabled}

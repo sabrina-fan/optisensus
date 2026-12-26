@@ -42,6 +42,7 @@ function intervalNumbersValid(record: Record<string, unknown>): boolean {
 }
 
 export type AnalysisInput = {
+  sampling?: 'proposal'
   assetId: string
   versionId: string
   startSeconds: number
@@ -49,21 +50,26 @@ export type AnalysisInput = {
   requestKey?: string
 }
 
-const ANALYSIS_KEYS = ['assetId', 'versionId', 'startSeconds', 'endSeconds', 'requestKey']
+const ANALYSIS_KEYS = ['assetId', 'versionId', 'startSeconds', 'endSeconds', 'requestKey', 'sampling']
 const ANALYSIS_REQUIRED = ['assetId', 'versionId', 'startSeconds', 'endSeconds']
 
 function optionalKeyOf(record: Record<string, unknown>, field: string): string | undefined {
   return typeof record[field] === 'string' ? record[field] : undefined
 }
 
+function validSampling(body: Record<string, unknown>) {
+  return !Object.hasOwn(body, 'sampling') || body.sampling === 'proposal'
+}
 export function parseAnalysisBody(body: unknown): AnalysisInput | undefined {
   if (!isRecord(body) || !presentKeys(body, ANALYSIS_KEYS) || !hasEveryKey(body, ANALYSIS_REQUIRED)) {
     return undefined
   }
   if (!keyPairValid(body.assetId, body.versionId) || !intervalNumbersValid(body)) return undefined
   if (!optionalKeyValid(body, 'requestKey')) return undefined
+  if (!validSampling(body)) return undefined
   const requestKey = optionalKeyOf(body, 'requestKey')
   return {
+    ...(body.sampling === 'proposal' ? { sampling: 'proposal' as const } : {}),
     assetId: body.assetId as string,
     versionId: body.versionId as string,
     startSeconds: body.startSeconds as number,

@@ -34,34 +34,50 @@ function useReferenceTaskRunner(docs: ReferenceDocumentsController): RunTask {
 
 function useReferenceAnalyzer(base: string, docs: ReferenceDocumentsController, run: RunTask) {
   const { assets, selectedAssetKey, startSeconds, endSeconds, patch } = docs
-  return useCallback(async () => {
-    const asset = assets.find((entry) => `${entry.assetId}:${entry.versionId}` === selectedAssetKey)
-    const start = Number(startSeconds)
-    const end = Number(endSeconds)
-    if (!asset) {
-      patch({ error: '请先选择视频参考片素材。', notice: null })
-      return
-    }
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-      patch({ error: '分析区间起点和终点不合法。', notice: null })
-      return
-    }
-    await run(
-      'analyzing',
-      async () => {
-        const analysis = await analyzeReference(base, {
-          assetId: asset.assetId,
-          versionId: asset.versionId,
-          startSeconds: start,
-          endSeconds: end,
-        })
-        const overview = await fetchReferenceOverview(base)
-        patch({ overview, selectedAnalysis: analysis, selectedProposalId: null })
-        return `已分析 ${analysis.source.fileName} 的 ${analysis.interval.startSeconds}–${analysis.interval.endSeconds} 秒区间，提取 ${analysis.frameCount} 张关键帧。`
-      },
-      '参考片区间分析失败',
-    )
-  }, [assets, base, endSeconds, patch, run, selectedAssetKey, startSeconds])
+  return useCallback(
+    async (sampling?: 'proposal') => {
+      const asset = assets.find((entry) => `${entry.assetId}:${entry.versionId}` === selectedAssetKey)
+      const start = Number(startSeconds)
+      const end = Number(endSeconds)
+      if (!asset) {
+        patch({ error: '请先选择视频参考片素材。', notice: null })
+        return
+      }
+      if (
+        !startSeconds.trim() ||
+        !endSeconds.trim() ||
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end <= start
+      ) {
+        patch({ error: '分析区间起点和终点不合法。', notice: null })
+        return
+      }
+      await run(
+        'analyzing',
+        async () => {
+          const analysis = await analyzeReference(base, {
+            ...(sampling ? { sampling } : {}),
+            assetId: asset.assetId,
+            versionId: asset.versionId,
+            startSeconds: start,
+            endSeconds: end,
+          })
+          const overview = await fetchReferenceOverview(base)
+          patch({
+            overview,
+            selectedAnalysis: analysis,
+            selectedProposalId: null,
+            startSeconds: String(analysis.interval.startSeconds),
+            endSeconds: String(analysis.interval.endSeconds),
+          })
+          return `已分析 ${analysis.source.fileName} 的 ${analysis.interval.startSeconds}–${analysis.interval.endSeconds} 秒区间，提取 ${analysis.frameCount} 张关键帧。`
+        },
+        '参考片区间分析失败',
+      )
+    },
+    [assets, base, endSeconds, patch, run, selectedAssetKey, startSeconds],
+  )
 }
 
 function useLayoutCreator(base: string, docs: ReferenceDocumentsController, run: RunTask) {

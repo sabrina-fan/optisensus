@@ -59,7 +59,7 @@ const initialState: ReferenceWorkspaceState = {
 function resolveProposalId(overview: ReferenceOverview, current: string | null): string | null {
   if (current && overview.proposals.some((entry) => entry.proposalId === current)) return current
   if (overview.state.activeProposalId) return overview.state.activeProposalId
-  return overview.proposals[0]?.proposalId ?? null
+  return overview.proposals.findLast((entry) => entry.matchesCurrentSource)?.proposalId ?? null
 }
 
 function detailAnalysisId(overview: ReferenceOverview): string | undefined {
@@ -130,6 +130,19 @@ function applyLoaded(
   }
 }
 
+function matchingAnalysis(state: ReferenceWorkspaceState) {
+  const analysis = state.selectedAnalysis
+  const current =
+    analysis?.matchesCurrentSource &&
+    analysis.analysisId === state.overview?.state.detail.analysisId &&
+    referenceAssetKey(analysis.source) === state.selectedAssetKey &&
+    state.startSeconds.trim() &&
+    Number(state.startSeconds) === analysis.interval.startSeconds &&
+    state.endSeconds.trim() &&
+    Number(state.endSeconds) === analysis.interval.endSeconds
+  return current ? analysis : null
+}
+
 export function useReferenceDocuments(base: string, assetsBase: string, modelsBase: string) {
   const [state, setState] = useState<ReferenceWorkspaceState>(initialState)
   const patch = useCallback((changes: Partial<ReferenceWorkspaceState>) => {
@@ -160,6 +173,7 @@ export function useReferenceDocuments(base: string, assetsBase: string, modelsBa
 
   return {
     ...state,
+    selectedAnalysis: matchingAnalysis(state),
     selectedProposal,
     patch,
     refresh: load,

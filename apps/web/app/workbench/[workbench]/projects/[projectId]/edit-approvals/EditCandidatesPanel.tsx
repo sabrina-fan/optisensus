@@ -11,10 +11,13 @@ import { EditReferenceFrames } from './EditReferenceFrames.tsx'
 import styles from './edit-approval.module.css'
 
 function CandidateHeader({ detail }: { detail: EditApprovalDetail }) {
+  const interval = detail.binding.referenceInterval
   const title =
     detail.screenshotMode === 'layouts'
       ? `三套排版候选 · 第 ${detail.layoutRound + 1} 轮`
-      : `参考片关键帧 · ${detail.sampleRange.startSeconds}–${detail.sampleRange.endSeconds} 秒`
+      : interval
+        ? `参考片关键帧 · ${interval.startSeconds}–${interval.endSeconds} 秒`
+        : '参考片关键帧'
   return (
     <div className={styles.panelHead}>
       <div>
@@ -22,8 +25,8 @@ function CandidateHeader({ detail }: { detail: EditApprovalDetail }) {
         <h2>{title}</h2>
         <p className={styles.note}>
           {detail.screenshotMode === 'layouts'
-            ? '在 A/B/C 中确认一套排版；确认后立即渲染样片并记录审核人、版本与锁定快照。'
-            : '在参考片同一分析区间内确认 3 个不同关键帧，确认后按该组合渲染样片。'}
+            ? '选择 A/B/C 记录排版意向。下图为素材排版示意，样片按绑定的动画配方渲染，不会套用示意图样式。'
+            : '参考帧用于确认风格，样片使用绑定的动画素材和配方。'}
         </p>
       </div>
       <span className={styles.badge}>{editModeLabel(detail.screenshotMode)}</span>
@@ -50,6 +53,8 @@ function CandidatesBody({
     )
     return (
       <EditLayoutCandidates
+        snapshotId={detail.animationSnapshotId}
+        digest={detail.animationSnapshotDigest}
         candidates={layoutCandidates}
         lockedSlot={detail.screenshotSnapshot?.layout?.slot ?? null}
         stage={detail.stage}
