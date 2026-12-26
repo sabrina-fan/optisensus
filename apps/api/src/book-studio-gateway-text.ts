@@ -21,7 +21,7 @@ type GatewayTextRequest = {
   caller: ModelGatewayCaller
   traceId: string
   purpose: 'book.free' | 'book.ideas'
-  input: GatewayTextInput
+  input: GatewayTextInput & { resumeInvocationId?: string }
   timeoutMessage: string
   failedMessage: string
 }
@@ -32,17 +32,50 @@ export type GatewayTextResult = {
   usage: Record<string, unknown> | null
 }
 
+export class FreeInvocationPending extends BookError {
+  constructor(readonly invocationId: string) {
+    super('BOOK_AI_FAILED', '自由创作结果尚未确认，请稍后在原记录中再次确认查单。')
+  }
+}
+
+async function queryInvocation(request: GatewayTextRequest, id: string, deadline: number) {
+  const remaining = deadline - Date.now()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new BookError('BOOK_AI_FAILED', request.timeoutMessage)
+  try {
+    if (remaining <= 0) throw timeout
+    const invocation = await Promise.race([
+      request.client.getInvocation(request.caller, id, request.traceId),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(timeout), remaining)
+      }),
+    ])
+    if (invocation.invocationId !== id) throw timeout
+    return invocation
+  } catch (error) {
+    if (request.purpose === 'book.free') throw new FreeInvocationPending(id)
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function waitGatewayInvocation(
   request: GatewayTextRequest,
-  submitted: GatewayInvocation,
+  id: string,
+  submitted?: GatewayInvocation,
 ): Promise<GatewayInvocation> {
   const deadline = Date.now() + 60_000
   let invocation = submitted
-  while (invocation.status === 'pending' || invocation.status === 'running') {
-    if (Date.now() >= deadline) throw new BookError('BOOK_AI_FAILED', request.timeoutMessage)
-    await delay(100)
-    invocation = await request.client.getInvocation(request.caller, invocation.invocationId, request.traceId)
+  while (!invocation || invocation.status === 'pending' || invocation.status === 'running') {
+    if (invocation) await delay(100)
+    invocation = await queryInvocation(request, id, deadline)
   }
+  if (
+    request.purpose === 'book.free' &&
+    (invocation.status === 'unknown' || invocation.status === 'interrupted')
+  )
+    throw new FreeInvocationPending(id)
   return invocation
 }
 
@@ -59,19 +92,26 @@ function textOutputOf(invocation: GatewayInvocation, failedMessage: string): str
 }
 
 export async function generateGatewayText(request: GatewayTextRequest): Promise<GatewayTextResult> {
-  const submitted = await request.client.submitInvocation(
-    request.caller,
-    {
-      ...(request.input.expectedModel && { expectedModel: request.input.expectedModel }),
-      purpose: request.purpose,
-      profileKey: request.input.profileKey,
-      idempotencyKey: request.input.idempotencyKey,
-      parameters: request.input.parameters,
-      input: request.input.input,
-    },
-    request.traceId,
+  const resume = request.purpose === 'book.free' ? request.input.resumeInvocationId : undefined
+  const submitted = resume
+    ? undefined
+    : await request.client.submitInvocation(
+        request.caller,
+        {
+          ...(request.input.expectedModel && { expectedModel: request.input.expectedModel }),
+          purpose: request.purpose,
+          profileKey: request.input.profileKey,
+          idempotencyKey: request.input.idempotencyKey,
+          parameters: request.input.parameters,
+          input: request.input.input,
+        },
+        request.traceId,
+      )
+  const invocation = await waitGatewayInvocation(
+    request,
+    resume ?? submitted!.invocation.invocationId,
+    submitted?.invocation,
   )
-  const invocation = await waitGatewayInvocation(request, submitted.invocation)
   const text = textOutputOf(invocation, request.failedMessage)
   return {
     text,

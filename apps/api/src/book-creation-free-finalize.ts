@@ -187,3 +187,31 @@ export async function finalizeFreeRender(
   })
   return { loaded: saved, run: updatedRun }
 }
+
+// 草稿与创作记录分两次写入。上次已保存草稿时，只补齐创作记录。
+export async function recoverFreeExport(
+  ctx: CreationContext,
+  run: CreationRunRecord,
+): Promise<ConfirmedCreation | null> {
+  const draft = ctx.loaded.state.drafts.find((item) => item.id === run.draftId)
+  const entry = draft?.exports.find(
+    (item) => item.creation?.runId === run.id && item.creation.mode === 'free',
+  )
+  const creation = entry?.creation
+  if (!entry || !creation?.free) return null
+  const { confirmation: exportConfirmation, ...evidence } = creation.free
+  const updated = await ctx.store.updateRun(bookScopeOf(ctx.scope), ctx.bookId, run.id, run.version, {
+    status: 'completed',
+    draftExportId: entry.id,
+    errorCode: null,
+    confirmation: recordOf(exportConfirmation) ?? run.confirmation,
+    render: {
+      ...evidence,
+      stage: 'completed',
+      exportId: entry.id,
+      summary: creation.summary,
+      rhythm: creation.rhythm,
+    },
+  })
+  return { loaded: ctx.loaded, run: updated }
+}

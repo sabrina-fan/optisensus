@@ -1,8 +1,10 @@
+import { withFreeClaim, FreeClaimLost } from './book-creation-free-claim.js'
+import { FreeInvocationPending } from './book-studio-gateway-text.js'
 import { renderBookPages } from './book-studio-pages.js'
 import { planFreeFilm, type FreeFilm } from './books/free-film.js'
 import { createHash } from 'node:crypto'
 import type { ModelInvocationInput } from './mp-005-contract.js'
-import { pageSequence, reserveDesign, type FreeReservation } from './books/creation-free-reservation.js'
+import { pageSequence, type FreeReservation } from './books/creation-free-reservation.js'
 import { correctedFreeInput, freeTextInput } from './books/creation-free-prompt.js'
 import type { FreeBillingView } from './book-creation-billing.service.js'
 import type { CreationConfirmBody } from './books/creation-api.js'
@@ -15,6 +17,7 @@ import type { FreeSandboxOutput } from './render/free-sandbox.js'
 import { freeAstOf } from './book-creation-free-export.js'
 import {
   finalizeFreeRender,
+  recoverFreeExport,
   type ConfirmedCreation,
   type FreePrepared,
   type FreeRenderContext,
@@ -48,6 +51,7 @@ async function recordFreeFailure(
   error: unknown,
   extra: Record<string, unknown> = {},
 ): Promise<never> {
+  if (error instanceof FreeClaimLost) throw error
   const code = error instanceof BookError ? error.code : 'BOOK_CREATION_RENDER_FAILED'
   const now = new Date()
   const stored = recordOf(run.confirmation)
@@ -73,7 +77,8 @@ async function recordFreeFailure(
         ...extra,
       },
     })
-  } catch {
+  } catch (writeError) {
+    if (writeError instanceof FreeClaimLost) throw writeError
     // 保留原始错误返回给调用方。
   }
   throw error
@@ -133,18 +138,43 @@ type FragmentResult = Receipt & {
   attempts: Receipt[]
   sequence: string
 }
-type Selection = Awaited<ReturnType<typeof ensureFreshSelection>>
+
+async function pendingArtwork(ctx: CreationContext, run: CreationRunRecord, attempts: Receipt[]) {
+  const id = run.render?.invocationId
+  if (typeof id !== 'string') return null
+  const model = run.model!
+  const request = {
+    resumeInvocationId: id,
+    profileKey: String(model.profileKey),
+    expectedModel: { modelId: String(model.modelId), configVersion: Number(model.configVersion) },
+    billing: run.billing as FreeBillingView,
+    idempotencyKey: `book-free-${run.id}${attempts.length ? '-repair' : ''}`,
+    parameters: {},
+    input: {},
+  }
+  try {
+    const result = await ctx.runtime.platform.generateFreeText(ctx.scope, request)
+    attempts.push({ invocationId: id, usage: result.usage, userSha256: String(run.render!.userSha256) })
+    return result.text
+  } catch (error) {
+    if (error instanceof FreeInvocationPending) throw error
+    return recordFreeFailure(ctx, run, attempts.length ? 'repair' : 'model', error, {
+      invocationId: id,
+      attempts,
+    })
+  }
+}
 
 async function requestArtwork(
   ctx: CreationContext,
   run: CreationRunRecord,
-  selection: Selection,
   input: ReturnType<typeof freeTextInput>['input'],
   attempts: Receipt[],
 ) {
   const repair = attempts.length === 1
+  const userSha256 = createHash('sha256').update(input.messages[1]!.content, 'utf8').digest('hex')
   try {
-    const quote = repair ? await ensureFreshSelection(ctx, run) : selection
+    const quote = await ensureFreshSelection(ctx, run)
     const generated = await ctx.runtime.platform.generateFreeText(ctx.scope, {
       ...quote,
       idempotencyKey: `book-free-${run.id}${repair ? '-repair' : ''}`,
@@ -152,11 +182,7 @@ async function requestArtwork(
       input,
     })
     const { invocationId, usage } = generated
-    attempts.push({
-      invocationId,
-      usage,
-      userSha256: createHash('sha256').update(input.messages[1]!.content, 'utf8').digest('hex'),
-    })
+    attempts.push({ invocationId, usage, userSha256 })
     ctx.runtime.audit(ctx.scope, 'book_creation_free_model', ctx.bookId, {
       runId: run.id,
       invocationId,
@@ -164,6 +190,12 @@ async function requestArtwork(
     })
     return generated.text
   } catch (error) {
+    if (error instanceof FreeInvocationPending) {
+      await ctx.store.updateRun(bookScopeOf(ctx.scope), ctx.bookId, run.id, run.version, {
+        render: { stage: 'model-pending', invocationId: error.invocationId, attempts, userSha256 },
+      })
+      throw error
+    }
     if (!repair && error instanceof BookError && error.code === 'BOOK_CREATION_CONFIRMATION_INVALID')
       throw error
     return recordFreeFailure(ctx, run, repair ? 'repair' : 'model', error, { ...attempts.at(-1), attempts })
@@ -199,8 +231,9 @@ async function generateFragment(
   ctx: CreationContext,
   run: CreationRunRecord,
   prepared: FreePrepared,
+  attempts: Receipt[],
+  resumed: string | null,
 ): Promise<FragmentResult> {
-  const selection = await ensureFreshSelection(ctx, run)
   const design = run.confirmation!.reservation as FreeReservation
   const { input, lengths, visiblePages } = freeTextInput(
     ctx.loaded.detail.book.title,
@@ -208,10 +241,10 @@ async function generateFragment(
     run,
     design,
   )
-  const attempts: Receipt[] = []
   let request = input
   for (;;) {
-    const answer = await requestArtwork(ctx, run, selection, request, attempts)
+    const answer = resumed ?? (await requestArtwork(ctx, run, request, attempts))
+    resumed = null
     try {
       const output = await preflight(ctx, run, answer, lengths)
       return {
@@ -336,18 +369,6 @@ async function renderAndFinalizeFree(
   return finalizeFreeRender(input, prepared, rendered)
 }
 
-async function reserveFreeContext(ctx: CreationContext, run: CreationRunRecord) {
-  if (run.confirmation?.reservation) return run
-  const draft = ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, run.draftId)]!
-  if (!draft.audio) throw confirmationInvalid('请先绑定配音。')
-  const scope = bookScopeOf(ctx.scope)
-  const history = await ctx.store.listRuns(scope, ctx.bookId)
-  const reservation = reserveDesign(run, history, draft.script, draft.audio.duration)
-  return ctx.store.updateRun(scope, ctx.bookId, run.id, run.version, {
-    confirmation: { ...run.confirmation, reservation },
-  })
-}
-
 export async function confirmFreeCreation(
   ctx: CreationContext,
   run: CreationRunRecord,
@@ -361,10 +382,17 @@ export async function confirmFreeCreation(
   if (run.status === 'failed') {
     throw new BookError('BOOK_CREATION_STATE_INVALID', '创作记录已结束，请重新发起自由创作。')
   }
-  await ensureFreshSelection(ctx, run)
-  run = await reserveFreeContext(ctx, run)
+  const recovered = await recoverFreeExport(ctx, run)
+  if (recovered) return recovered
+  if (!run.render?.invocationId) await ensureFreshSelection(ctx, run)
+  return withFreeClaim(ctx, run, executeFree)
+}
+
+async function executeFree(ctx: CreationContext, run: CreationRunRecord) {
+  const attempts = Array.isArray(run.render?.attempts) ? [...(run.render.attempts as Receipt[])] : []
+  const resumed = await pendingArtwork(ctx, run, attempts)
   const prepared = await prepareFreeRender(ctx, run)
-  const fragment = await generateFragment(ctx, run, prepared)
+  const fragment = await generateFragment(ctx, run, prepared, attempts, resumed)
   const now = new Date()
   const stored = recordOf(run.confirmation) ?? {}
   const confirmation = {

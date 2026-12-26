@@ -3,7 +3,8 @@ import { hostname } from 'node:os'
 import { startLeaseHeartbeat } from './worker-lease-heartbeat.js'
 import type { BatchLease, CreationBatchRecord } from './books/creation-batch-types.js'
 import { BookError } from './books/errors.js'
-import { batchRunning, mutateBatch, type BatchContext } from './book-creation-batch-sync.js'
+import { guardedCreationRuntime } from './book-creation-effects.js'
+import { findBatchOrThrow, batchRunning, mutateBatch, type BatchContext } from './book-creation-batch-sync.js'
 
 type Base = BatchContext & { batchId: string }
 const LEASE_MS = 30_000
@@ -24,18 +25,22 @@ function freshLease(token: string): BatchLease {
   return { token, hostname: hostname(), pid: process.pid, expiresAt: Date.now() + LEASE_MS }
 }
 
-function fencedBase(base: Base, leaseToken: string): Base {
+function fencedBase(base: Base, leaseToken: string, isLost: () => boolean): Base {
   const batchFence = { batchId: base.batchId, token: leaseToken }
   const { store } = base
+  function writeScope(scope: Parameters<typeof store.updateBatch>[0]) {
+    if (isLost()) throw batchRunning()
+    return { ...scope, batchFence }
+  }
   return {
     ...base,
     leaseToken,
     store: {
       ...store,
-      saveStudio: (scope, ...args) => store.saveStudio({ ...scope, batchFence }, ...args),
-      createRun: (scope, input) => store.createRun({ ...scope, batchFence }, input),
-      updateRun: (scope, ...args) => store.updateRun({ ...scope, batchFence }, ...args),
-      updateBatch: (scope, ...args) => store.updateBatch({ ...scope, batchFence }, ...args),
+      saveStudio: async (scope, ...args) => store.saveStudio(writeScope(scope), ...args),
+      createRun: async (scope, input) => store.createRun(writeScope(scope), input),
+      updateRun: async (scope, ...args) => store.updateRun(writeScope(scope), ...args),
+      updateBatch: async (scope, ...args) => store.updateBatch(writeScope(scope), ...args),
     },
   }
 }
@@ -66,18 +71,39 @@ export async function withBatchLease(
     if (retry) throw batchRunning()
     return
   }
-  const owner = fencedBase(base, token)
+  let lost = false
+  const fenced = fencedBase(base, token, () => lost)
+  const check = async () => {
+    if (lost) throw batchRunning()
+    await findBatchOrThrow(fenced, batch.id)
+    if (lost) throw batchRunning()
+  }
+  const owner = { ...fenced, runtime: guardedCreationRuntime(base.runtime, check) }
   const stop = startLeaseHeartbeat({
     leaseMs: LEASE_MS,
+    onLost: () => {
+      lost = true
+    },
     renew: async () => {
       await mutateBatch(owner, batch.id, (items) => items, { lease: freshLease(token) })
       return true
     },
   })
+  const release = () =>
+    mutateBatch(
+      fencedBase(base, token, () => false),
+      batch.id,
+      (items) => items,
+      { lease: null },
+    )
   try {
     await execute(owner)
-  } finally {
+    if (lost) throw batchRunning()
+  } catch (error) {
     stop()
-    await mutateBatch(owner, batch.id, (items) => items, { lease: null })
+    await release().catch(() => undefined)
+    throw error
   }
+  stop()
+  await release()
 }
