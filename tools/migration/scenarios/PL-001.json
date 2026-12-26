@@ -1,0 +1,62 @@
+[
+  {
+    "behavior": "空间角色决定项目写权限和邀请管理资格，拒绝时记录原因",
+    "kind": "added",
+    "basis": "docs/Optisensus.md PL-001 新增空间授权。.scratch/delivery/issues/BASE-004.md 验收标准及 .scratch/foundation/issues/04-permissions.md 要求拒绝可审计。依据 .scratch/delivery/evidence/BASE-004.md 四角色边界、apps/api/test/support/permissions-http-lifecycle-flow.mts verifyViewerReadOnly、promoteMemberAndCreateProject 和 permissions-http-flow.mts assertRoleForbidden，查看者只读，成员可写，管理限所有者与管理员。只验守卫，不发邀请。",
+    "samples": [
+      {
+        "name": "所有者可写可管理",
+        "input": { "role": "owner" },
+        "expected": { "write": true, "manager": true, "denials": [] }
+      },
+      {
+        "name": "管理员可写可管理",
+        "input": { "role": "admin" },
+        "expected": { "write": true, "manager": true, "denials": [] }
+      },
+      {
+        "name": "普通成员可写不可管理",
+        "input": { "role": "member" },
+        "expected": {
+          "write": true,
+          "manager": false,
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "denials": [{ "action": "invite_member", "reason": "role_forbidden", "outcome": "denied" }]
+        }
+      },
+      {
+        "name": "降为查看者后失去写入与邀请资格",
+        "input": { "role": "viewer" },
+        "expected": {
+          "write": false,
+          "manager": false,
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "denials": [{ "action": "invite_member", "reason": "role_forbidden", "outcome": "denied" }]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "变更角色的请求不能代传操作者身份",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/BASE-004.md 验收标准拒绝篡改 actor，apps/api/test/support/permissions-http-lifecycle-flow.mts promoteMemberAndCreateProject 和 permissions-http-flow.mts assertInvalidInput 给出正常晋升与伪造身份的 400 契约。只验角色请求边界。",
+    "samples": [
+      {
+        "name": "允许提交成员角色",
+        "input": { "body": { "role": "member" } },
+        "expected": { "role": "member", "denials": [] }
+      },
+      {
+        "name": "拒绝伪造操作者并记录原因",
+        "input": { "body": { "role": "member", "actorId": "other" } },
+        "expected": {
+          "status": 400,
+          "code": "INVALID_INPUT",
+          "denials": [{ "action": "update_member_role", "reason": "identity_tampering", "outcome": "denied" }]
+        }
+      }
+    ]
+  }
+]

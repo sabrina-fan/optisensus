@@ -1,0 +1,72 @@
+[
+  {
+    "behavior": "按规范化主名双向唯一配稿，歧义和缺稿均不擅自绑定",
+    "kind": "retained",
+    "basis": "CY 1.3.0 references/CY-Studio/app/web/app.js:6,144-150 stem、paired 及 315 未配对清单。NFKC、大小写折叠，只有视频与稿件各唯一才自动配对。docs/baseline/original-behavior.md:65 CY-04-stem-choice.json 同名 TXT 与 MD 留待选择。用 Web 状态区分无稿和冲突。",
+    "samples": [
+      {
+        "name": "批量同名含全角和多点，另一条缺稿",
+        "input": {
+          "videos": [{ "name": "garden.mp4" }, { "name": "Ａ.2.mov" }, { "name": "small.mp4" }],
+          "scripts": ["other.md", "a.2.MD", "garden.txt"]
+        },
+        "expected": {
+          "pairs": [
+            ["auto_matched", "garden.txt"],
+            ["auto_matched", "a.2.MD"],
+            ["missing", null]
+          ],
+          "unused": ["other.md"]
+        }
+      },
+      {
+        "name": "同名双稿均保留待选",
+        "input": { "videos": [{ "name": "garden.mp4" }], "scripts": ["garden.txt", "garden.md"] },
+        "expected": { "pairs": [["ambiguous", null]], "unused": ["garden.txt", "garden.md"] }
+      },
+      {
+        "name": "两条原片同主名不抢同一稿",
+        "input": {
+          "videos": [{ "name": "garden.mp4" }, { "name": "garden.mov" }],
+          "scripts": ["garden.txt"]
+        },
+        "expected": {
+          "pairs": [
+            ["ambiguous", null],
+            ["ambiguous", null]
+          ],
+          "unused": ["garden.txt"]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "手选与明确不用文案优先于自动配对，并更新未使用清单",
+    "kind": "retained",
+    "basis": "references/CY-Studio/app/web/app.js:144-150,256-265,315 与 docs/baseline/original-behavior.md:65。手选可跨名，明确不用可覆盖唯一匹配。只核对匹配结果和剩余稿件，不触发转写。",
+    "samples": [
+      {
+        "name": "从双稿选 MD，另一原片手选异名稿",
+        "input": {
+          "videos": [
+            { "name": "garden.mp4", "choice": "script", "scriptId": "garden.md" },
+            { "name": "small.mp4", "choice": "script", "scriptId": "other.md" }
+          ],
+          "scripts": ["garden.txt", "garden.md", "other.md"]
+        },
+        "expected": {
+          "pairs": [
+            ["selected", "garden.md"],
+            ["selected", "other.md"]
+          ],
+          "unused": ["garden.txt"]
+        }
+      },
+      {
+        "name": "唯一稿也可明确不使用",
+        "input": { "videos": [{ "name": "garden.mp4", "choice": "none" }], "scripts": ["garden.txt"] },
+        "expected": { "pairs": [["none", null]], "unused": ["garden.txt"] }
+      }
+    ]
+  }
+]

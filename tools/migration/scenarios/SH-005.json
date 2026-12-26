@@ -1,0 +1,247 @@
+[
+  {
+    "behavior": "按连线、审批和分段依赖排序，判定运行状态与失败恢复范围",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-005.md What to build 与 .scratch/delivery/evidence/SH-005.md 服务端依赖计算及 IC/CY/JM 样例。新增服务端编排，画布并行分支汇合、剪辑先审批后渲染、口播串行后复核。给定逆序定义和步骤状态，仅失败及未完成下游重置，顺序按定义列出。仅测领域决策。",
+    "samples": [
+      {
+        "name": "画布等待另一支",
+        "input": {
+          "workbench": "ic",
+          "kind": "canvas-nodes",
+          "steps": [
+            ["join", "node-merge", ["left", "right"]],
+            ["left", "node-source", []],
+            ["right", "node-style", []]
+          ],
+          "states": ["pending", "succeeded", "running"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["left", "right", "join"],
+          "status": "waiting",
+          "reset": []
+        }
+      },
+      {
+        "name": "画布保留成功分支",
+        "input": {
+          "workbench": "ic",
+          "kind": "canvas-nodes",
+          "steps": [
+            ["join", "node-merge", ["left", "right"]],
+            ["left", "node-source", []],
+            ["right", "node-style", []]
+          ],
+          "states": ["pending", "succeeded", "failed"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["left", "right", "join"],
+          "status": "failed",
+          "reset": ["join", "right"]
+        }
+      },
+      {
+        "name": "剪辑等待人工审批",
+        "input": {
+          "workbench": "cy",
+          "kind": "editing-approval",
+          "steps": [
+            ["render", "sample-render", ["approve"]],
+            ["approve", "approval-gate", ["preview"], "confirm"],
+            ["preview", "draft-preview", []]
+          ],
+          "states": ["pending", "waiting_confirmation", "succeeded"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["preview", "approve", "render"],
+          "status": "waiting_confirmation",
+          "reset": []
+        }
+      },
+      {
+        "name": "渲染失败保留批准",
+        "input": {
+          "workbench": "cy",
+          "kind": "editing-approval",
+          "steps": [
+            ["render", "sample-render", ["approve"]],
+            ["approve", "approval-gate", ["preview"], "confirm"],
+            ["preview", "draft-preview", []]
+          ],
+          "states": ["failed", "succeeded", "succeeded"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["preview", "approve", "render"],
+          "status": "failed",
+          "reset": ["render"]
+        }
+      },
+      {
+        "name": "第二段失败连带复核与合成",
+        "input": {
+          "workbench": "jm",
+          "kind": "segment-review",
+          "steps": [
+            ["film", "compose", ["review"]],
+            ["review", "review-gate", ["second"], "confirm"],
+            ["second", "segment-continue", ["first"]],
+            ["first", "segment-first", []]
+          ],
+          "states": ["pending", "pending", "failed", "succeeded"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["first", "second", "review", "film"],
+          "status": "failed",
+          "reset": ["film", "review", "second"]
+        }
+      },
+      {
+        "name": "口播全部完成",
+        "input": {
+          "workbench": "jm",
+          "kind": "segment-review",
+          "steps": [
+            ["film", "compose", ["review"]],
+            ["review", "review-gate", ["second"], "confirm"],
+            ["second", "segment-continue", ["first"]],
+            ["first", "segment-first", []]
+          ],
+          "states": ["succeeded", "succeeded", "succeeded", "succeeded"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "order": ["first", "second", "review", "film"],
+          "status": "succeeded",
+          "reset": []
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "执行前拒绝依赖环、缺少媒体和跨台编排",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-005.md 验收标准及 .scratch/delivery/evidence/SH-005.md 循环与缺输入拒绝执行、工作台隔离，错误码见 apps/api/src/workflows/types.ts WorkflowErrorCode。仅测校验层，不证明零任务落库。",
+    "samples": [
+      {
+        "name": "汇合回指上游",
+        "input": {
+          "workbench": "ic",
+          "kind": "canvas-nodes",
+          "steps": [
+            ["join", "node-merge", ["left", "right"]],
+            ["left", "node-source", ["join"]],
+            ["right", "node-style", []]
+          ],
+          "states": ["pending", "pending", "pending"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "error": "WORKFLOW_CYCLE"
+        }
+      },
+      {
+        "name": "剪辑缺媒体",
+        "input": {
+          "workbench": "cy",
+          "kind": "editing-approval",
+          "steps": [
+            ["render", "sample-render", ["approve"]],
+            ["approve", "approval-gate", ["preview"], "confirm"],
+            ["preview", "draft-preview", []]
+          ],
+          "states": ["pending", "pending", "pending"],
+          "inputs": {}
+        },
+        "expected": {
+          "error": "WORKFLOW_INPUT_MISSING"
+        }
+      },
+      {
+        "name": "即梦拒绝剪辑定义",
+        "input": {
+          "workbench": "jm",
+          "kind": "editing-approval",
+          "steps": [
+            ["render", "sample-render", ["approve"]],
+            ["approve", "approval-gate", ["preview"], "confirm"],
+            ["preview", "draft-preview", []]
+          ],
+          "states": ["pending", "pending", "pending"],
+          "inputs": {
+            "source": {
+              "versionId": "media-1",
+              "objectVersion": "v1",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 1,
+              "authorizationExpiresAt": "2030-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "error": "WORKFLOW_KIND_MISMATCH"
+        }
+      }
+    ]
+  }
+]

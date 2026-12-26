@@ -1,0 +1,102 @@
+[
+  {
+    "behavior": "单并发批量创作排队，释放后移交槽位",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/MP-009.md PL-003 单重任务起测，.scratch/delivery/issues/QA-LOAD.md 单并发及 30 条图书批渲染，.scratch/delivery/evidence/CY-015.md「满 30 条 CAS、并发、重复提交与隔离」。采用批处理调度器单槽合成算例，同时提交两项应一活跃一等待，逐次释放后归零。仅覆盖 CY 执行路径，不代表持久执行器队列。",
+    "samples": [
+      {
+        "name": "两项争用一个槽位",
+        "input": { "slots": 2 },
+        "expected": [
+          { "active": 1, "queued": 1 },
+          { "active": 1, "queued": 0 },
+          { "active": 0, "queued": 0 }
+        ]
+      },
+      {
+        "name": "单项无需排队",
+        "input": { "slots": 1 },
+        "expected": [
+          { "active": 1, "queued": 0 },
+          { "active": 0, "queued": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "behavior": "批渲染临时盘足额受理，超额等待或拒绝，释放后回收",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/MP-009.md 临时盘限流与释放，.scratch/delivery/evidence/CY-015.md「磁盘配额与失败恢复」及 apps/api/test/book-batch-quota-http.test.mts assertQuotaRejection、assertConcurrentAdmission。预算 5000000 字节，超单上限直接拒绝，合计超限等待，超时移除等待项，释放后无残留。仅观察调度器。",
+    "samples": [
+      {
+        "name": "两份恰好占满",
+        "input": { "first": 3000000, "second": 2000000 },
+        "expected": {
+          "pending": { "reservedBytes": 5000000, "waitingAdmissions": 0 },
+          "admitted": 5000000,
+          "after": { "reservedBytes": 0, "waitingAdmissions": 0 }
+        }
+      },
+      {
+        "name": "超一字节排队释放后唤醒",
+        "input": { "first": 3000000, "second": 2000001, "releaseFirst": true },
+        "expected": {
+          "pending": { "reservedBytes": 3000000, "waitingAdmissions": 1 },
+          "admitted": 2000001,
+          "after": { "reservedBytes": 0, "waitingAdmissions": 0 }
+        }
+      },
+      {
+        "name": "超时移除等待者并保留先到预留",
+        "input": { "first": 3000000, "second": 2000001 },
+        "expected": {
+          "pending": { "reservedBytes": 3000000, "waitingAdmissions": 1 },
+          "code": "BOOK_CREATION_QUEUE_TIMEOUT",
+          "rejected": { "reservedBytes": 3000000, "waitingAdmissions": 0 },
+          "after": { "reservedBytes": 0, "waitingAdmissions": 0 }
+        }
+      },
+      {
+        "name": "单次超预算拒绝且不占盘",
+        "input": { "second": 5000001 },
+        "expected": {
+          "pending": { "reservedBytes": 0, "waitingAdmissions": 0 },
+          "code": "BOOK_CREATION_DISK_QUOTA",
+          "rejected": { "reservedBytes": 0, "waitingAdmissions": 0 },
+          "after": { "reservedBytes": 0, "waitingAdmissions": 0 }
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "专属队列入队前拒绝非法资源申请",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/MP-009.md「PL-003 专属执行器分队列与资源池」及 apps/api/test/executor-policy.test.mts「执行任务请求严格校验资源字段与队列」。浏览器普通任务不占 GPU，零 CPU 与无槽位显存请求非法。仅验入队请求契约，不含实际资源池扣减。",
+    "samples": [
+      {
+        "name": "浏览器普通任务默认无 GPU 需求",
+        "input": {
+          "queue": "browser",
+          "resources": { "cpuCores": 1, "memoryBytes": 1024, "tempDiskBytes": 2048 }
+        },
+        "expected": { "heavy": false, "gpuSlots": 0, "gpuMemoryBytes": 0 }
+      },
+      {
+        "name": "渲染任务不能申请零核",
+        "input": {
+          "queue": "render",
+          "resources": { "cpuCores": 0, "memoryBytes": 1024, "tempDiskBytes": 2048 }
+        },
+        "expected": { "code": "INVALID_INPUT" }
+      },
+      {
+        "name": "模型申请显存须有 GPU 槽位",
+        "input": {
+          "queue": "model",
+          "resources": { "cpuCores": 1, "memoryBytes": 1024, "tempDiskBytes": 2048, "gpuMemoryBytes": 256 }
+        },
+        "expected": { "code": "INVALID_INPUT" }
+      }
+    ]
+  }
+]

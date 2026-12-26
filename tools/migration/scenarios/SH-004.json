@@ -1,0 +1,581 @@
+[
+  {
+    "behavior": "按台和用途保存授权模型，拒绝越权、撤权、非法参数与凭据注入",
+    "kind": "added",
+    "basis": "docs/baseline/original-behavior.md:46,66,89 分别为画布图片、剪辑提案、即梦登录。按 .scratch/delivery/issues/SH-004.md 及 MP-005-C.md 验收标准，工作空间管理角色只维护本台选择；apps/api/test/models-shared-catalog-c-http.test.mts 的 savedSelection、memberDenied、badParam 及 .scratch/delivery/evidence/MP-005-C.md:45-46。合成命名空间依 IC、CY、JM 顺序为 ns7、ns2、ns9。合成档案只允许整数 count 1至3，拒绝时无写入。",
+    "samples": [
+      {
+        "name": "ic上界",
+        "input": {
+          "workbench": "ic",
+          "purpose": "image.generate",
+          "role": "owner",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns7",
+              "image.generate",
+              "shared",
+              {
+                "count": 3
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "name": "ic成员修改",
+        "input": {
+          "workbench": "ic",
+          "purpose": "image.generate",
+          "role": "member",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "ic已撤权",
+        "input": {
+          "workbench": "ic",
+          "purpose": "image.generate",
+          "role": "owner",
+          "available": false,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "ic越界",
+        "input": {
+          "workbench": "ic",
+          "purpose": "image.generate",
+          "role": "owner",
+          "available": true,
+          "parameters": {
+            "count": 4
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      },
+      {
+        "name": "ic注入密钥",
+        "input": {
+          "workbench": "ic",
+          "purpose": "image.generate",
+          "role": "owner",
+          "available": true,
+          "parameters": {
+            "apiKey": "synthetic"
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      },
+      {
+        "name": "cy上界",
+        "input": {
+          "workbench": "cy",
+          "purpose": "text.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns2",
+              "text.generate",
+              "shared",
+              {
+                "count": 3
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "name": "cy成员修改",
+        "input": {
+          "workbench": "cy",
+          "purpose": "text.generate",
+          "role": "member",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "cy已撤权",
+        "input": {
+          "workbench": "cy",
+          "purpose": "text.generate",
+          "role": "admin",
+          "available": false,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "cy越界",
+        "input": {
+          "workbench": "cy",
+          "purpose": "text.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "count": 4
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      },
+      {
+        "name": "cy注入密钥",
+        "input": {
+          "workbench": "cy",
+          "purpose": "text.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "apiKey": "synthetic"
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      },
+      {
+        "name": "jm上界",
+        "input": {
+          "workbench": "jm",
+          "purpose": "video.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns9",
+              "video.generate",
+              "shared",
+              {
+                "count": 3
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "name": "jm成员修改",
+        "input": {
+          "workbench": "jm",
+          "purpose": "video.generate",
+          "role": "member",
+          "available": true,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "jm已撤权",
+        "input": {
+          "workbench": "jm",
+          "purpose": "video.generate",
+          "role": "admin",
+          "available": false,
+          "parameters": {
+            "count": 3
+          }
+        },
+        "expected": {
+          "status": 403,
+          "writes": []
+        }
+      },
+      {
+        "name": "jm越界",
+        "input": {
+          "workbench": "jm",
+          "purpose": "video.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "count": 4
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      },
+      {
+        "name": "jm注入密钥",
+        "input": {
+          "workbench": "jm",
+          "purpose": "video.generate",
+          "role": "admin",
+          "available": true,
+          "parameters": {
+            "apiKey": "synthetic"
+          }
+        },
+        "expected": {
+          "status": 400,
+          "writes": []
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "工作空间角色不能管理共享目录且留下拒绝审计",
+    "kind": "added",
+    "basis": "docs/to-do-list.md:60、.scratch/delivery/issues/MP-005-C.md 验收标准及 .scratch/delivery/evidence/MP-005-C.md:45-46 更新 SH-004 旧权限。三台仅独立平台管理员可写，共享目录越权返回403并记录拒绝。",
+    "samples": [
+      {
+        "name": "ic共享目录越权",
+        "input": {
+          "workbench": "ic",
+          "role": "owner",
+          "catalog": true
+        },
+        "expected": {
+          "status": 403,
+          "audit": [["ns7", "PLATFORM_ADMIN_FORBIDDEN"]]
+        }
+      },
+      {
+        "name": "cy共享目录越权",
+        "input": {
+          "workbench": "cy",
+          "role": "admin",
+          "catalog": true
+        },
+        "expected": {
+          "status": 403,
+          "audit": [["ns2", "PLATFORM_ADMIN_FORBIDDEN"]]
+        }
+      },
+      {
+        "name": "jm共享目录越权",
+        "input": {
+          "workbench": "jm",
+          "role": "member",
+          "catalog": true
+        },
+        "expected": {
+          "status": 403,
+          "audit": [["ns9", "PLATFORM_ADMIN_FORBIDDEN"]]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "按本台用途查询能力，响应只保留公开版本、参数和授权信息",
+    "kind": "added",
+    "basis": "contracts/mp-005/openapi.json:14-80,2778 Capability 与 .scratch/delivery/evidence/SH-004.md:37 约定白名单剥离敏感字段。按 MP-005-C 本台作用域查同一共享档案，画布图片、剪辑文本和口播视频分别用合成版本，额外注入的顶层及授权内密钥不得进入 API 能力视图。仅核对解析和选择，不证明发布链。",
+    "samples": [
+      {
+        "name": "ic能力白名单与选择",
+        "input": {
+          "workbench": "ic",
+          "role": "admin",
+          "purpose": "image.generate",
+          "parameters": {
+            "count": 2
+          },
+          "envelope": {
+            "contractVersion": "0.7.0",
+            "traceId": "qa",
+            "profiles": [
+              {
+                "profileKey": "shared",
+                "purpose": "image.generate",
+                "displayName": "测试档案",
+                "provider": "mock",
+                "modelId": "sample",
+                "capabilities": ["image.generate"],
+                "configVersion": 2,
+                "parameters": {
+                  "count": {
+                    "type": "integer",
+                    "required": false,
+                    "min": 1,
+                    "max": 3
+                  }
+                },
+                "rateLimit": null,
+                "available": true,
+                "unavailableReason": null,
+                "authorization": {
+                  "state": "active",
+                  "authorized": true,
+                  "expiresAt": null,
+                  "secret": "synthetic"
+                },
+                "apiKey": "synthetic"
+              }
+            ]
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns7",
+              "image.generate",
+              "shared",
+              {
+                "count": 2
+              }
+            ]
+          ],
+          "requests": [["ic", "ns7", "image.generate"]],
+          "profiles": [
+            {
+              "profileKey": "shared",
+              "purpose": "image.generate",
+              "displayName": "测试档案",
+              "provider": "mock",
+              "modelId": "sample",
+              "capabilities": ["image.generate"],
+              "configVersion": 2,
+              "parameters": {
+                "count": {
+                  "type": "integer",
+                  "required": false,
+                  "min": 1,
+                  "max": 3
+                }
+              },
+              "rateLimit": null,
+              "available": true,
+              "unavailableReason": null,
+              "authorization": {
+                "state": "active",
+                "authorized": true,
+                "expiresAt": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "cy能力白名单与选择",
+        "input": {
+          "workbench": "cy",
+          "role": "admin",
+          "purpose": "text.generate",
+          "parameters": {
+            "count": 2
+          },
+          "envelope": {
+            "contractVersion": "0.7.0",
+            "traceId": "qa",
+            "profiles": [
+              {
+                "profileKey": "shared",
+                "purpose": "text.generate",
+                "displayName": "测试档案",
+                "provider": "mock",
+                "modelId": "sample",
+                "capabilities": ["text.generate"],
+                "configVersion": 3,
+                "parameters": {
+                  "count": {
+                    "type": "integer",
+                    "required": false,
+                    "min": 1,
+                    "max": 3
+                  }
+                },
+                "rateLimit": null,
+                "available": true,
+                "unavailableReason": null,
+                "authorization": {
+                  "state": "active",
+                  "authorized": true,
+                  "expiresAt": null,
+                  "secret": "synthetic"
+                },
+                "apiKey": "synthetic"
+              }
+            ]
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns2",
+              "text.generate",
+              "shared",
+              {
+                "count": 2
+              }
+            ]
+          ],
+          "requests": [["cy", "ns2", "text.generate"]],
+          "profiles": [
+            {
+              "profileKey": "shared",
+              "purpose": "text.generate",
+              "displayName": "测试档案",
+              "provider": "mock",
+              "modelId": "sample",
+              "capabilities": ["text.generate"],
+              "configVersion": 3,
+              "parameters": {
+                "count": {
+                  "type": "integer",
+                  "required": false,
+                  "min": 1,
+                  "max": 3
+                }
+              },
+              "rateLimit": null,
+              "available": true,
+              "unavailableReason": null,
+              "authorization": {
+                "state": "active",
+                "authorized": true,
+                "expiresAt": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "jm能力白名单与选择",
+        "input": {
+          "workbench": "jm",
+          "role": "admin",
+          "purpose": "video.generate",
+          "parameters": {
+            "count": 2
+          },
+          "envelope": {
+            "contractVersion": "0.7.0",
+            "traceId": "qa",
+            "profiles": [
+              {
+                "profileKey": "shared",
+                "purpose": "video.generate",
+                "displayName": "测试档案",
+                "provider": "mock",
+                "modelId": "sample",
+                "capabilities": ["video.generate"],
+                "configVersion": 4,
+                "parameters": {
+                  "count": {
+                    "type": "integer",
+                    "required": false,
+                    "min": 1,
+                    "max": 3
+                  }
+                },
+                "rateLimit": null,
+                "available": true,
+                "unavailableReason": null,
+                "authorization": {
+                  "state": "active",
+                  "authorized": true,
+                  "expiresAt": null,
+                  "secret": "synthetic"
+                },
+                "apiKey": "synthetic"
+              }
+            ]
+          }
+        },
+        "expected": {
+          "status": 200,
+          "writes": [
+            [
+              "ns9",
+              "video.generate",
+              "shared",
+              {
+                "count": 2
+              }
+            ]
+          ],
+          "requests": [["jm", "ns9", "video.generate"]],
+          "profiles": [
+            {
+              "profileKey": "shared",
+              "purpose": "video.generate",
+              "displayName": "测试档案",
+              "provider": "mock",
+              "modelId": "sample",
+              "capabilities": ["video.generate"],
+              "configVersion": 4,
+              "parameters": {
+                "count": {
+                  "type": "integer",
+                  "required": false,
+                  "min": 1,
+                  "max": 3
+                }
+              },
+              "rateLimit": null,
+              "available": true,
+              "unavailableReason": null,
+              "authorization": {
+                "state": "active",
+                "authorized": true,
+                "expiresAt": null
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

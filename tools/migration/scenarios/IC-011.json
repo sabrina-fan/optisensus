@@ -1,0 +1,135 @@
+[
+  {
+    "behavior": "两条视频共用一份归档文件，单条再导出仍能按引用取回原字节",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:50 IC-11-package-reload-check.json，原版 assets/asset-transfer.ts:23、45。两条共享一个视频，删一条后导出摘要不变。分别给定两种库存，仅核对 ZIP 导出重读，合成字节 abc 取已知 SHA-256。",
+    "samples": [
+      {
+        "name": "共享版本只写一份",
+        "input": {
+          "entries": [
+            {
+              "id": "a",
+              "title": "镜头甲",
+              "version": "v1"
+            },
+            {
+              "id": "b",
+              "title": "镜头乙",
+              "version": "v1"
+            }
+          ],
+          "files": {
+            "v1": "abc"
+          }
+        },
+        "expected": {
+          "files": 1,
+          "entries": [
+            ["镜头甲", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+            ["镜头乙", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]
+          ]
+        }
+      },
+      {
+        "name": "只剩乙时可重新导出",
+        "input": {
+          "entries": [
+            {
+              "id": "b",
+              "title": "镜头乙",
+              "version": "v1"
+            }
+          ],
+          "files": {
+            "v1": "abc"
+          }
+        },
+        "expected": {
+          "files": 1,
+          "entries": [["镜头乙", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "按资产版本区分同名文件，拒绝缺失或摘要不符的包",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-011.md 总要求改用资产版本 ID，apps/api/test/support/personal-assets-http-guards.mts 的 importZip 损坏包拒绝契约。不同版本各保留一份，摘要按 abc 和 hello 的 SHA-256 独立算例。",
+    "samples": [
+      {
+        "name": "同名不同版本独立取回",
+        "input": {
+          "entries": [
+            {
+              "id": "a",
+              "title": "镜头甲",
+              "version": "v1"
+            },
+            {
+              "id": "b",
+              "title": "镜头乙",
+              "version": "v2"
+            }
+          ],
+          "files": {
+            "v1": "abc",
+            "v2": "hello"
+          }
+        },
+        "expected": {
+          "files": 2,
+          "entries": [
+            ["镜头甲", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+            ["镜头乙", "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"]
+          ]
+        }
+      },
+      {
+        "name": "版本文件缺失不能导出",
+        "input": {
+          "entries": [
+            {
+              "id": "a",
+              "title": "镜头甲",
+              "version": "v1"
+            },
+            {
+              "id": "b",
+              "title": "镜头乙",
+              "version": "v1"
+            }
+          ],
+          "files": {}
+        },
+        "expected": {
+          "error": "PERSONAL_ASSET_PACKAGE_INVALID"
+        }
+      },
+      {
+        "name": "归档声明摘要错误拒绝导入",
+        "input": {
+          "entries": [
+            {
+              "id": "a",
+              "title": "镜头甲",
+              "version": "v1"
+            },
+            {
+              "id": "b",
+              "title": "镜头乙",
+              "version": "v1"
+            }
+          ],
+          "files": {
+            "v1": "abc"
+          },
+          "declaredSha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        },
+        "expected": {
+          "error": "PERSONAL_ASSET_PACKAGE_INVALID"
+        }
+      }
+    ]
+  }
+]

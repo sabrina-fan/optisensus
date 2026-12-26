@@ -1,0 +1,87 @@
+[
+  {
+    "behavior": "业务请求上下文将追踪号传入结构化日志，保留排错字段并清除敏感载荷",
+    "kind": "added",
+    "basis": "docs/to-do-list.md:226 与 .scratch/delivery/issues/MP-012.md 验收标准、.scratch/delivery/evidence/MP-012.md:11,13。新增同 traceId 关联与日志脱敏，只忽略生成时间，比较整条业务 JSON 及输出通道。",
+    "samples": [
+      {
+        "name": "模板审计保留版本和耗时，去除会话与嵌套素材",
+        "input": {
+          "trace": "trace-alpha",
+          "level": "info",
+          "event": "templates.audit",
+          "fields": {
+            "version": 4,
+            "durationMs": 18,
+            "cookie": "fake-cookie",
+            "changes": [
+              {
+                "projectId": "project-a",
+                "prompt": "synthetic",
+                "image": "fake-pixels",
+                "messages": ["demo"]
+              }
+            ],
+            "authorization": "Bearer fake"
+          }
+        },
+        "expected": [
+          {
+            "channel": "log",
+            "entry": {
+              "level": "info",
+              "event": "templates.audit",
+              "traceId": "trace-alpha",
+              "service": "optisensus-api",
+              "version": 4,
+              "durationMs": 18,
+              "changes": [
+                {
+                  "projectId": "project-a"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "错误记录不串号且不泄露签名和凭据",
+        "input": {
+          "trace": "trace-bravo",
+          "level": "error",
+          "event": "observability.record_failed",
+          "fields": {
+            "statusCode": 503,
+            "apiKey": "synthetic-key",
+            "url": "https://fake:demo@assets.invalid/frame?sig=synthetic#tmp",
+            "body": {
+              "conversation": "demo"
+            },
+            "stack": "synthetic stack"
+          },
+          "error": {
+            "message": "synthetic-private",
+            "code": "STORE_BUSY"
+          }
+        },
+        "expected": [
+          {
+            "channel": "error",
+            "entry": {
+              "level": "error",
+              "event": "observability.record_failed",
+              "traceId": "trace-bravo",
+              "service": "optisensus-api",
+              "statusCode": 503,
+              "url": "https://assets.invalid/frame",
+              "error": {
+                "name": "Error",
+                "code": "STORE_BUSY"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

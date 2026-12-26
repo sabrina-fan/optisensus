@@ -1,0 +1,228 @@
+[
+  {
+    "behavior": "重启后按原授权查单并保存找回的回执，在途或已停止均禁止派下一段",
+    "kind": "adjusted",
+    "basis": "references/即梦自动生成工作台/app/server.py:373-395 原版未决拒绝继续、停止取消。docs/Optisensus.md JM-011 及 .scratch/delivery/issues/JM-011.md 本轮进展、验收标准改为按原提交身份和项目查平台记录。丢回执按原幂等键找回任务号，再次恢复按调用号查询，不重投。停止错误见 apps/api/test/support/jm-010-generation-api-stop.mts。",
+    "samples": [
+      {
+        "name": "丢回执切换项目后重复恢复",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "workspaceId": "ws",
+            "ownerNamespace": "jm-test",
+            "workbench": "jm",
+            "projectId": "project-new",
+            "createdByUserId": "actor-new",
+            "id": "task-demo",
+            "modelProfileKey": "video-new",
+            "version": 4,
+            "segments": [{ "index": 1 }, { "index": 2 }],
+            "generationState": {
+              "records": [
+                {
+                  "profileKey": "video-old",
+                  "configVersion": 2,
+                  "modelId": "synthetic",
+                  "attemptId": "a1",
+                  "segmentIndex": 1,
+                  "idempotencyKey": "first",
+                  "modelIdempotencyKey": "old-key",
+                  "origin": {
+                    "actorId": "actor-old",
+                    "projectId": "project-old",
+                    "ownerNamespace": "jm-test",
+                    "workspaceId": "ws"
+                  },
+                  "invocationId": null,
+                  "providerRequestId": null,
+                  "status": "uncertain",
+                  "budgetIntent": null,
+                  "stopRequested": false,
+                  "errorCode": "TIMEOUT"
+                }
+              ],
+              "stoppedAt": null
+            }
+          },
+          "invocation": {
+            "profileKey": "video-old",
+            "configVersion": 2,
+            "modelId": "synthetic",
+            "purpose": "video.generate",
+            "status": "running",
+            "invocationId": "call-1",
+            "providerRequestId": "job-1"
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 2, "idempotencyKey": "next", "expectedVersion": 4 }
+          }
+        },
+        "expected": {
+          "submissions": 0,
+          "blocked": "JM_GENERATION_IN_PROGRESS",
+          "queries": [
+            ["lookup", "actor-old", "jm-test", "old-key"],
+            ["get", "actor-old", "jm-test", "call-1"]
+          ],
+          "writes": [
+            {
+              "projectId": "project-old",
+              "invocationId": "call-1",
+              "providerRequestId": "job-1",
+              "status": "running",
+              "errorCode": null
+            }
+          ]
+        }
+      },
+      {
+        "name": "已有在途调用号",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "workspaceId": "ws",
+            "ownerNamespace": "jm-test",
+            "workbench": "jm",
+            "projectId": "project-new",
+            "createdByUserId": "actor-new",
+            "id": "task-demo",
+            "modelProfileKey": "video-new",
+            "version": 4,
+            "segments": [{ "index": 1 }, { "index": 2 }],
+            "generationState": {
+              "records": [
+                {
+                  "profileKey": "video-old",
+                  "configVersion": 2,
+                  "modelId": "synthetic",
+                  "attemptId": "a1",
+                  "segmentIndex": 1,
+                  "idempotencyKey": "first",
+                  "modelIdempotencyKey": "old-key",
+                  "origin": {
+                    "actorId": "actor-old",
+                    "projectId": "project-old",
+                    "ownerNamespace": "jm-test",
+                    "workspaceId": "ws"
+                  },
+                  "invocationId": "call-1",
+                  "providerRequestId": "job-1",
+                  "status": "running",
+                  "budgetIntent": null,
+                  "stopRequested": false,
+                  "errorCode": null
+                }
+              ],
+              "stoppedAt": null
+            }
+          },
+          "invocation": {
+            "profileKey": "video-old",
+            "configVersion": 2,
+            "modelId": "synthetic",
+            "purpose": "video.generate",
+            "status": "running",
+            "invocationId": "call-1",
+            "providerRequestId": "job-1"
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 2, "idempotencyKey": "next", "expectedVersion": 4 }
+          }
+        },
+        "expected": {
+          "submissions": 0,
+          "blocked": "JM_GENERATION_IN_PROGRESS",
+          "queries": [
+            ["get", "actor-old", "jm-test", "call-1"],
+            ["get", "actor-old", "jm-test", "call-1"]
+          ],
+          "writes": []
+        }
+      },
+      {
+        "name": "停止后已完成段不重投也不派下一段",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "workspaceId": "ws",
+            "ownerNamespace": "jm-test",
+            "workbench": "jm",
+            "projectId": "project-new",
+            "createdByUserId": "actor-new",
+            "id": "task-demo",
+            "modelProfileKey": "video-new",
+            "version": 4,
+            "segments": [{ "index": 1 }, { "index": 2 }],
+            "generationState": {
+              "records": [
+                {
+                  "profileKey": "video-old",
+                  "configVersion": 2,
+                  "modelId": "synthetic",
+                  "attemptId": "a1",
+                  "segmentIndex": 1,
+                  "idempotencyKey": "first",
+                  "modelIdempotencyKey": "old-key",
+                  "origin": {
+                    "actorId": "actor-old",
+                    "projectId": "project-old",
+                    "ownerNamespace": "jm-test",
+                    "workspaceId": "ws"
+                  },
+                  "invocationId": "call-1",
+                  "providerRequestId": "job-1",
+                  "status": "succeeded",
+                  "budgetIntent": null,
+                  "stopRequested": false,
+                  "errorCode": null
+                }
+              ],
+              "stoppedAt": "2026-01-01T00:00:00Z"
+            }
+          },
+          "invocation": {
+            "profileKey": "video-old",
+            "configVersion": 2,
+            "modelId": "synthetic",
+            "purpose": "video.generate",
+            "status": "running",
+            "invocationId": "call-1",
+            "providerRequestId": "job-1"
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 2, "idempotencyKey": "next", "expectedVersion": 4 }
+          }
+        },
+        "expected": { "queries": [], "writes": [], "submissions": 0, "blocked": "JM_GENERATION_STOPPED" }
+      }
+    ]
+  }
+]

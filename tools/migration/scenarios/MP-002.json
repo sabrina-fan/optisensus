@@ -1,0 +1,245 @@
+[
+  {
+    "kind": "added",
+    "behavior": "消费短时读授权，仅把有效的同版本同用途 GET 绑定到源对象",
+    "basis": "docs/to-do-list.md:220 与 .scratch/foundation/issues/05-assets.md 两仓交付、验收标准要求限定对象、操作、过期即拒绝。contracts/mp-003-v3/openapi.json ReadGrant 规定向媒体传送源版本、摘要与字节数。固定 UTC 零点，期限右端不含。",
+    "samples": [
+      {
+        "name": "到期前一毫秒",
+        "input": {
+          "op": "grant",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:00.001Z"
+          }
+        },
+        "expected": {
+          "calls": [["ns_a", "alice", "v7", "transfer"]],
+          "result": {
+            "kind": "ok",
+            "readGrant": {
+              "role": "source",
+              "url": "https://storage.invalid/v7",
+              "expiresAt": "2030-01-01T00:00:00.001Z",
+              "objectVersion": "obj7",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            }
+          }
+        }
+      },
+      {
+        "name": "恰好到期",
+        "input": {
+          "op": "grant",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:00Z"
+          }
+        },
+        "expected": {
+          "calls": [["ns_a", "alice", "v7", "transfer"]],
+          "result": {
+            "kind": "error",
+            "code": "MEDIA_GRANT_EXPIRED",
+            "retryable": false
+          }
+        }
+      },
+      {
+        "name": "错版本",
+        "input": {
+          "op": "grant",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v8",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "calls": [["ns_a", "alice", "v7", "transfer"]],
+          "result": {
+            "kind": "error",
+            "code": "MEDIA_GRANT_INVALID",
+            "retryable": false
+          }
+        }
+      },
+      {
+        "name": "预览授权冒充传输",
+        "input": {
+          "op": "grant",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "GET",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "preview",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "calls": [["ns_a", "alice", "v7", "transfer"]],
+          "result": {
+            "kind": "error",
+            "code": "MEDIA_GRANT_INVALID",
+            "retryable": false
+          }
+        }
+      },
+      {
+        "name": "写方法冒充读取",
+        "input": {
+          "op": "grant",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "source": {
+            "assetVersionId": "v7",
+            "ownerNamespace": "ns_a",
+            "objectVersion": "obj7",
+            "byteSize": 800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "grant": {
+            "method": "PUT",
+            "url": "https://storage.invalid/v7",
+            "versionId": "v7",
+            "purpose": "transfer",
+            "expiresAt": "2030-01-01T00:00:30Z"
+          }
+        },
+        "expected": {
+          "calls": [["ns_a", "alice", "v7", "transfer"]],
+          "result": {
+            "kind": "error",
+            "code": "MEDIA_GRANT_INVALID",
+            "retryable": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "离线补登持有，确认后激活，删除中要求重选，暂时不可用保留待办",
+    "basis": "docs/Optisensus.md:354-356 引用登记与清理互斥及 .scratch/delivery/issues/BASE-005.md 验收标准。按原 holder 和版本补登，未确认不能激活。仅记录业务端发出的持有、引用与 Outbox 写请求。",
+    "samples": [
+      {
+        "name": "补登确认",
+        "input": {
+          "op": "hold",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "response": "ok",
+          "holder": "h7",
+          "version": "v7"
+        },
+        "expected": {
+          "status": "done",
+          "acquire": [["ns_a", "alice", "v7", "h7"]],
+          "activate": ["ref7"],
+          "reselect": [],
+          "done": ["out7"],
+          "retry": []
+        }
+      },
+      {
+        "name": "对象已不可用",
+        "input": {
+          "op": "hold",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "response": "gone",
+          "holder": "h7",
+          "version": "v7"
+        },
+        "expected": {
+          "status": "done",
+          "acquire": [["ns_a", "alice", "v7", "h7"]],
+          "activate": [],
+          "reselect": ["ref7"],
+          "done": ["out7"],
+          "retry": []
+        }
+      },
+      {
+        "name": "服务暂不可用",
+        "input": {
+          "op": "hold",
+          "caller": {
+            "ownerNamespace": "ns_a",
+            "actorId": "alice"
+          },
+          "response": "offline",
+          "holder": "h7",
+          "version": "v7"
+        },
+        "expected": {
+          "status": "pending",
+          "acquire": [["ns_a", "alice", "v7", "h7"]],
+          "activate": [],
+          "reselect": [],
+          "done": [],
+          "retry": [["out7", "PLATFORM_UNAVAILABLE"]]
+        }
+      }
+    ]
+  }
+]

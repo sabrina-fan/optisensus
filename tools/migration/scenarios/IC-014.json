@@ -1,0 +1,141 @@
+[
+  {
+    "behavior": "逐镜选择音轨并按处理后语音时长延镜",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:53,111（Popost 4.6.28，IC-14-WIN-audio.json）及 references/InfiniteCanvas/portable/desktop/popost/render.mjs:168-206,240。上传优先；非复刻按实测音长留 0.12 秒后向上取整至 30fps，封顶 30 秒，超限拒绝。仅对照音源决策和帧预算，不执行语音或混音。",
+    "samples": [
+      {
+        "name": "上传与长旁白共存",
+        "input": {
+          "enabled": true,
+          "scenes": [
+            {
+              "audioVersionId": "upload-a",
+              "seconds": 5,
+              "spoken": 3
+            },
+            {
+              "audioVersionId": null,
+              "seconds": 5,
+              "spoken": 8.355
+            }
+          ]
+        },
+        "expected": [
+          {
+            "source": "uploaded",
+            "frames": 150
+          },
+          {
+            "source": "synthesized",
+            "frames": 255
+          }
+        ]
+      },
+      {
+        "name": "关闭合成仍保留上传且恰好三十秒",
+        "input": {
+          "enabled": false,
+          "scenes": [
+            {
+              "audioVersionId": "upload-b",
+              "seconds": 5,
+              "spoken": 30
+            },
+            {
+              "audioVersionId": null,
+              "seconds": 5,
+              "spoken": 0
+            }
+          ]
+        },
+        "expected": [
+          {
+            "source": "uploaded",
+            "frames": 900
+          },
+          {
+            "source": "none",
+            "frames": 150
+          }
+        ]
+      },
+      {
+        "name": "超限不截断",
+        "input": {
+          "enabled": true,
+          "scenes": [
+            {
+              "audioVersionId": null,
+              "seconds": 5,
+              "spoken": 30.01
+            }
+          ]
+        },
+        "expected": {
+          "error": "POPOST_NARRATION_TOO_LONG"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "无内部许可时只放行自研引擎",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-014.md 总要求与验收标准、docs/Optisensus.md:577。原版随包渲染改为对外自研，未授权内部引擎禁止执行。.scratch/delivery/evidence/IC-014.md:29,34，未指定引擎默认自研，声明越出单组织范围仍须拒绝。",
+    "samples": [
+      {
+        "name": "自研可用",
+        "input": {
+          "engine": "self"
+        },
+        "expected": {
+          "available": true,
+          "internalOnly": false
+        }
+      },
+      {
+        "name": "内部未批准",
+        "input": {
+          "engine": "internal-popost"
+        },
+        "expected": {
+          "error": "POPOST_LICENSE_BLOCKED"
+        }
+      },
+      {
+        "name": "整片请求未指定引擎",
+        "input": {
+          "request": {
+            "requestKey": "qa-default"
+          }
+        },
+        "expected": {
+          "engine": "self",
+          "available": true,
+          "internalOnly": false
+        }
+      },
+      {
+        "name": "内部声明超出单组织",
+        "input": {
+          "request": {
+            "requestKey": "qa-scope",
+            "engine": "internal-popost"
+          },
+          "approval": {
+            "internal-popost": {
+              "approved": true,
+              "basis": "QA",
+              "evidenceRef": "QA",
+              "singleOrganization": false,
+              "internalOnly": true
+            }
+          }
+        },
+        "expected": {
+          "error": "POPOST_LICENSE_BLOCKED"
+        }
+      }
+    ]
+  }
+]

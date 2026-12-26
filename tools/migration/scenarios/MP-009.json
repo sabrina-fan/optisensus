@@ -1,0 +1,82 @@
+[
+  {
+    "behavior": "批量创作占满一个并发槽和100字节临时盘后排队，释放交接，超额拒绝",
+    "kind": "added",
+    "basis": "docs/Optisensus.md:427、.scratch/delivery/issues/MP-009.md 验收标准及 .scratch/delivery/evidence/CY-015.md:52-53。专属调度新增限额，等额准入，余量不足等候，单项超限拒绝。按活动、排队、预留字节、等待准入数回读。",
+    "samples": [
+      {
+        "name": "满额等待并在释放后重新占用",
+        "input": {
+          "first": 100,
+          "next": 32
+        },
+        "expected": {
+          "waiting": [1, 1, 100, 1],
+          "resumed": [1, 0, 32, 0],
+          "end": [0, 0, 0, 0]
+        }
+      },
+      {
+        "name": "占用未释放时等待超时，清除等待项并保留原占用",
+        "input": { "first": 80, "next": 21, "hold": true },
+        "expected": {
+          "error": "BOOK_CREATION_QUEUE_TIMEOUT",
+          "afterTimeout": [0, 0, 80, 0],
+          "end": [0, 0, 0, 0]
+        }
+      },
+      {
+        "name": "单项超一字节不占盘",
+        "input": {
+          "first": 101,
+          "next": 32
+        },
+        "expected": {
+          "error": "BOOK_CREATION_DISK_QUOTA",
+          "end": [0, 0, 0, 0]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "模型执行器拒绝无槽显存请求",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/MP-009.md:13，新增 GPU 资源准入，显存须有对应槽位。仅验证请求入口。",
+    "samples": [
+      {
+        "name": "无槽申请显存",
+        "input": {
+          "queue": "model",
+          "resources": {
+            "cpuCores": 1,
+            "memoryBytes": 512,
+            "tempDiskBytes": 128,
+            "gpuMemoryBytes": 256,
+            "gpuSlots": 0
+          }
+        },
+        "expected": {
+          "error": "INVALID_INPUT"
+        }
+      },
+      {
+        "name": "单槽显存合法",
+        "input": {
+          "queue": "model",
+          "resources": {
+            "cpuCores": 1,
+            "memoryBytes": 512,
+            "tempDiskBytes": 128,
+            "gpuMemoryBytes": 256,
+            "gpuSlots": 1
+          }
+        },
+        "expected": {
+          "heavy": false,
+          "gpuSlots": 1,
+          "gpuMemoryBytes": 256
+        }
+      }
+    ]
+  }
+]

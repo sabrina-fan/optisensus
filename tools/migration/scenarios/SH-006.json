@@ -1,0 +1,227 @@
+[
+  {
+    "behavior": "同名更新后复制旧版并单独修改，停用原件后读回两版",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-006.md What to build、验收标准及 .scratch/delivery/evidence/SH-006.md 验收覆盖第 2～4 条。新增版本目录，复制 V1 后副本独立升版。原件停用仍可历史读，拒绝新任务，仅副本留在活动列表。模板内容差异见 docs/to-do-list.md:151。",
+    "samples": [
+      {
+        "name": "画布节点图",
+        "input": {
+          "scope": {
+            "workbench": "ic",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "workflow",
+          "first": {
+            "nodes": ["a"]
+          },
+          "next": {
+            "nodes": ["a", "b"]
+          },
+          "edit": {
+            "nodes": ["c"]
+          }
+        },
+        "expected": {
+          "original": [
+            {
+              "nodes": ["a"]
+            },
+            {
+              "nodes": ["a", "b"]
+            }
+          ],
+          "independent": true,
+          "copy": [
+            {
+              "nodes": ["a"]
+            },
+            {
+              "nodes": ["c"]
+            }
+          ],
+          "active": [["副本", 2]],
+          "newRun": "TEMPLATE_RETIRED"
+        }
+      },
+      {
+        "name": "剪辑风格",
+        "input": {
+          "scope": {
+            "workbench": "cy",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "editing-style",
+          "first": {
+            "style": "ink"
+          },
+          "next": {
+            "style": "paper"
+          },
+          "edit": {
+            "style": "film"
+          }
+        },
+        "expected": {
+          "original": [
+            {
+              "style": "ink"
+            },
+            {
+              "style": "paper"
+            }
+          ],
+          "independent": true,
+          "copy": [
+            {
+              "style": "ink"
+            },
+            {
+              "style": "film"
+            }
+          ],
+          "active": [["副本", 2]],
+          "newRun": "TEMPLATE_RETIRED"
+        }
+      },
+      {
+        "name": "口播运镜",
+        "input": {
+          "scope": {
+            "workbench": "jm",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "narration",
+          "first": {
+            "camera": "fixed"
+          },
+          "next": {
+            "camera": "pan"
+          },
+          "edit": {
+            "camera": "zoom"
+          }
+        },
+        "expected": {
+          "original": [
+            {
+              "camera": "fixed"
+            },
+            {
+              "camera": "pan"
+            }
+          ],
+          "independent": true,
+          "copy": [
+            {
+              "camera": "fixed"
+            },
+            {
+              "camera": "zoom"
+            }
+          ],
+          "active": [["副本", 2]],
+          "newRun": "TEMPLATE_RETIRED"
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "越界和过期写入被拒后原件仍为最新版本",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/SH-006.md 验收标准及 .scratch/delivery/evidence/SH-006.md 验收覆盖第 1、2 条。类型错配与对象不可见分别按 apps/api/src/templates/errors.ts TEMPLATE_FAILURES，失败不能新增版本。",
+    "samples": [
+      {
+        "name": "剪辑类型不能写画布",
+        "input": {
+          "scope": {
+            "workbench": "ic",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "workflow",
+          "first": {
+            "nodes": [1]
+          },
+          "next": {
+            "nodes": [2]
+          },
+          "edit": {
+            "nodes": [3]
+          },
+          "attempt": {
+            "kind": "editing-style"
+          }
+        },
+        "expected": {
+          "error": "TEMPLATE_KIND_MISMATCH",
+          "latest": 2,
+          "snapshot": {
+            "nodes": [2]
+          }
+        }
+      },
+      {
+        "name": "口播空间不可覆盖画布",
+        "input": {
+          "scope": {
+            "workbench": "ic",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "workflow",
+          "first": {
+            "nodes": [1]
+          },
+          "next": {
+            "nodes": [2]
+          },
+          "edit": {
+            "nodes": [3]
+          },
+          "attempt": {
+            "scope": {
+              "ownerNamespace": "sandbox",
+              "workbench": "jm"
+            },
+            "kind": "narration"
+          }
+        },
+        "expected": {
+          "error": "TEMPLATE_NOT_FOUND",
+          "latest": 2,
+          "snapshot": {
+            "nodes": [2]
+          }
+        }
+      },
+      {
+        "name": "旧版本不能覆盖新版",
+        "input": {
+          "scope": {
+            "workbench": "ic",
+            "ownerNamespace": "sandbox"
+          },
+          "kind": "workflow",
+          "first": {
+            "nodes": [1]
+          },
+          "next": {
+            "nodes": [2]
+          },
+          "edit": {
+            "nodes": [3]
+          },
+          "attempt": {
+            "expectedVersion": 1
+          }
+        },
+        "expected": {
+          "error": "TEMPLATE_VERSION_CONFLICT",
+          "latest": 2,
+          "snapshot": {
+            "nodes": [2]
+          }
+        }
+      }
+    ]
+  }
+]

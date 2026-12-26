@@ -1,0 +1,744 @@
+[
+  {
+    "kind": "adjusted",
+    "behavior": "单段重做预览按所选段重新报价，区分沿用的版本和将失效的成片",
+    "basis": "references/即梦自动生成工作台/app/segment_remake.py:17 begin、docs/baseline/original-behavior.md JM-012 原版备份后重置单段、保留支出。按 .scratch/delivery/issues/JM-011.md JM-012 总要求及本轮进展改为提交前预览，docs/Optisensus.md JM-009 按 API 计价。预算180，已结70，账户余100，首段5秒×10或次段7秒×10。首段未确认不得续用尾帧见 JM-010.md 验收标准。仅预览预测，非实际替换。",
+    "samples": [
+      {
+        "name": "重做首段保留次段第二版",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。请看这里。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "text": "请看这里", "duration": 7, "prompt_override": "参观展品" }
+            ],
+            "budget": 180,
+            "budgetRequests": [
+              {
+                "segmentIndex": 2,
+                "status": "settled",
+                "settledAmount": 70,
+                "reversedAmount": 0,
+                "reservedAmount": 70,
+                "ledgerTaskKey": "prior"
+              }
+            ]
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 170,
+            "reservedAmount": 0,
+            "settledAmount": 70,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "versions": [
+            {
+              "id": "a",
+              "segmentIndex": 0,
+              "versionNumber": 1,
+              "isActive": true,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            },
+            {
+              "id": "b",
+              "segmentIndex": 1,
+              "versionNumber": 2,
+              "isActive": true,
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "fileName": "b.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            }
+          ],
+          "compositions": [
+            {
+              "id": "film",
+              "versionNumber": 1,
+              "sourceSegments": [
+                { "index": 0, "versionId": "a", "versionNumber": 1 },
+                { "index": 1, "versionId": "b", "versionNumber": 2 }
+              ]
+            }
+          ],
+          "segmentIndex": 1
+        },
+        "expected": {
+          "eligible": true,
+          "blockers": [],
+          "current": "a",
+          "next": 2,
+          "others": [[2, "b", 2, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]],
+          "additional": 50,
+          "committed": 70,
+          "remaining": 60,
+          "accountRemaining": 50,
+          "shortfall": 0,
+          "before": "current",
+          "after": "historical",
+          "changed": [1]
+        }
+      },
+      {
+        "name": "累计支出加重做超预算一微元",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。请看这里。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "text": "请看这里", "duration": 7, "prompt_override": "参观展品" }
+            ],
+            "budget": 119,
+            "budgetRequests": [
+              {
+                "segmentIndex": 2,
+                "status": "settled",
+                "settledAmount": 70,
+                "reversedAmount": 0,
+                "reservedAmount": 70,
+                "ledgerTaskKey": "prior"
+              }
+            ]
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 170,
+            "reservedAmount": 0,
+            "settledAmount": 70,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "versions": [
+            {
+              "id": "a",
+              "segmentIndex": 0,
+              "versionNumber": 1,
+              "isActive": true,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            },
+            {
+              "id": "b",
+              "segmentIndex": 1,
+              "versionNumber": 2,
+              "isActive": true,
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "fileName": "b.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            }
+          ],
+          "compositions": [
+            {
+              "id": "film",
+              "versionNumber": 1,
+              "sourceSegments": [
+                { "index": 0, "versionId": "a", "versionNumber": 1 },
+                { "index": 1, "versionId": "b", "versionNumber": 2 }
+              ]
+            }
+          ],
+          "segmentIndex": 1
+        },
+        "expected": {
+          "eligible": false,
+          "blockers": ["JM_TASK_BUDGET_EXCEEDED"],
+          "current": "a",
+          "next": 2,
+          "others": [[2, "b", 2, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]],
+          "additional": 50,
+          "committed": 70,
+          "remaining": -1,
+          "accountRemaining": 50,
+          "shortfall": 1,
+          "before": "current",
+          "after": "historical",
+          "changed": [1]
+        }
+      },
+      {
+        "name": "改选次段重新报价但首段未确认",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。请看这里。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "text": "请看这里", "duration": 7, "prompt_override": "参观展品" }
+            ],
+            "budget": 180,
+            "budgetRequests": [
+              {
+                "segmentIndex": 2,
+                "status": "settled",
+                "settledAmount": 70,
+                "reversedAmount": 0,
+                "reservedAmount": 70,
+                "ledgerTaskKey": "prior"
+              }
+            ]
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 170,
+            "reservedAmount": 0,
+            "settledAmount": 70,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "versions": [
+            {
+              "id": "a",
+              "segmentIndex": 0,
+              "versionNumber": 1,
+              "isActive": true,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            },
+            {
+              "id": "b",
+              "segmentIndex": 1,
+              "versionNumber": 2,
+              "isActive": true,
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "fileName": "b.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            }
+          ],
+          "compositions": [
+            {
+              "id": "film",
+              "versionNumber": 1,
+              "sourceSegments": [
+                { "index": 0, "versionId": "a", "versionNumber": 1 },
+                { "index": 1, "versionId": "b", "versionNumber": 2 }
+              ]
+            }
+          ],
+          "segmentIndex": 2
+        },
+        "expected": {
+          "eligible": false,
+          "blockers": ["JM_SEGMENT_REVIEW_REQUIRED"],
+          "current": "b",
+          "next": 3,
+          "others": [[1, "a", 1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],
+          "additional": 70,
+          "committed": 70,
+          "remaining": 40,
+          "accountRemaining": 30,
+          "shortfall": 0,
+          "before": "current",
+          "after": "historical",
+          "changed": [2]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "确认前核对预览签名，价格变化后须重新预览",
+    "basis": ".scratch/delivery/issues/JM-011.md 本轮进展「单段重做预览与提交」和 apps/api/test/support/jm-011-remake-main-scenario.mts:356。该测试以提示词变更验证过期码。按 .scratch/delivery/evidence/JM-011.md:9,59 预览含新增消耗且确认需验签，独立算例将5秒报价从50改为55，原确认应失效。",
+    "samples": [
+      {
+        "name": "原报价可确认",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。请看这里。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "text": "请看这里", "duration": 7, "prompt_override": "参观展品" }
+            ],
+            "budget": 180,
+            "budgetRequests": [
+              {
+                "segmentIndex": 2,
+                "status": "settled",
+                "settledAmount": 70,
+                "reversedAmount": 0,
+                "reservedAmount": 70,
+                "ledgerTaskKey": "prior"
+              }
+            ]
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 170,
+            "reservedAmount": 0,
+            "settledAmount": 70,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "versions": [
+            {
+              "id": "a",
+              "segmentIndex": 0,
+              "versionNumber": 1,
+              "isActive": true,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            },
+            {
+              "id": "b",
+              "segmentIndex": 1,
+              "versionNumber": 2,
+              "isActive": true,
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "fileName": "b.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            }
+          ],
+          "compositions": [
+            {
+              "id": "film",
+              "versionNumber": 1,
+              "sourceSegments": [
+                { "index": 0, "versionId": "a", "versionNumber": 1 },
+                { "index": 1, "versionId": "b", "versionNumber": 2 }
+              ]
+            }
+          ],
+          "segmentIndex": 1,
+          "confirmationRules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ]
+        },
+        "expected": { "confirmation": "accepted" }
+      },
+      {
+        "name": "费率上涨但仍足额",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。请看这里。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "text": "请看这里", "duration": 7, "prompt_override": "参观展品" }
+            ],
+            "budget": 180,
+            "budgetRequests": [
+              {
+                "segmentIndex": 2,
+                "status": "settled",
+                "settledAmount": 70,
+                "reversedAmount": 0,
+                "reservedAmount": 70,
+                "ledgerTaskKey": "prior"
+              }
+            ]
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 170,
+            "reservedAmount": 0,
+            "settledAmount": 70,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "versions": [
+            {
+              "id": "a",
+              "segmentIndex": 0,
+              "versionNumber": 1,
+              "isActive": true,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "fileName": "a.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            },
+            {
+              "id": "b",
+              "segmentIndex": 1,
+              "versionNumber": 2,
+              "isActive": true,
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "fileName": "b.mp4",
+              "contentType": "video/mp4",
+              "byteSize": 1024
+            }
+          ],
+          "compositions": [
+            {
+              "id": "film",
+              "versionNumber": 1,
+              "sourceSegments": [
+                { "index": 0, "versionId": "a", "versionNumber": 1 },
+                { "index": 1, "versionId": "b", "versionNumber": 2 }
+              ]
+            }
+          ],
+          "segmentIndex": 1,
+          "confirmationRules": [
+            {
+              "id": "rate",
+              "version": 2,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 11,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ]
+        },
+        "expected": { "confirmation": "JM_REMAKE_PREVIEW_STALE" }
+      }
+    ]
+  }
+]

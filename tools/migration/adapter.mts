@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { pathToFileURL } from 'node:url'
 
 // 生产 API 编译时会生成同名 .js，离线验收直接运行当前树的 TypeScript。
 const api = new URL('../../apps/api/src/', import.meta.url).href
@@ -12,6 +13,28 @@ registerHooks({
     return nextResolve(specifier, context)
   },
 })
+
+// 只解析显式选择的 API 模块，调用方仍以源码声明做静态检查。
+export function useCompiledApi() {
+  const root = process.env.OPTISENSUS_MIGRATION_BUILD
+  assert(
+    root && /^apps\/api\/\.cache\/migration-[\w-]+$/u.test(root),
+    '请通过 pnpm migration:verify 运行含装饰器的适配器',
+  )
+  const dir = pathToFileURL(root + '/')
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (context.parentURL && specifier.startsWith('.') && specifier.endsWith('.ts')) {
+        const url = new URL(specifier, context.parentURL)
+        if (url.href.startsWith(api)) {
+          const path = url.href.slice(api.length, -3) + '.js'
+          return nextResolve(new URL(path, dir).href, context)
+        }
+      }
+      return nextResolve(specifier, context)
+    },
+  })
+}
 
 export async function runAdapter<Input>(evaluate: (input: Input) => unknown) {
   const inputs: unknown = JSON.parse(readFileSync(0, 'utf8'))

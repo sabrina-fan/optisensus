@@ -50,10 +50,16 @@ export function reportCommandFailure(error: unknown) {
   process.exitCode = 1
 }
 
-export function run(name: string, params: string[], input = '', timeout = 30000) {
+export function run(
+  name: string,
+  params: string[],
+  input = '',
+  timeout = 30000,
+  overrides: Record<string, string | undefined> = {},
+) {
   const { command, args, env } = localCommand(name, params)
   return execFileSync(command, args, {
-    env,
+    env: { ...env, ...overrides },
     encoding: 'utf8',
     input,
     timeout,
@@ -238,7 +244,12 @@ export function targetPath(id: string) {
   return `${base}/targets/${id}.mts`
 }
 
-export function checkTask(task: Task, samples: Sample[] = [], target = targetPath(task.id)) {
+export function checkTask(
+  task: Task,
+  samples: Sample[] = [],
+  target = targetPath(task.id),
+  apiBuild?: string,
+) {
   const { id, pending } = task
 
   for (const sample of samples) checkBehavior(id, sample)
@@ -262,23 +273,21 @@ export function checkTask(task: Task, samples: Sample[] = [], target = targetPat
     if (differences.length) return { ...row, state: 'drift', differences }
   } else assert(!baseline.length, id + ' 无原版探针')
   if (!current.length) return { ...row, state: 'waiting' }
-  return checkTarget(
-    row,
-    target,
-    current,
-    current.map((s) => s.input),
-  )
+  return checkTarget(row, target, current, apiBuild)
 }
 
 function checkTarget(
   row: Task & { count: number; replayCount: number; source: string | undefined },
   target: string,
   samples: Sample[],
-  inputs: unknown[],
+  apiBuild: string | undefined,
 ) {
   const { id } = row
   if (!existsSync(target)) return { ...row, state: 'waiting' }
-  const actual: unknown = JSON.parse(run(process.execPath, [target], JSON.stringify(inputs), 10000))
+  const inputs = samples.map((sample) => sample.input)
+  const actual: unknown = JSON.parse(
+    run(process.execPath, [target], JSON.stringify(inputs), 10000, { OPTISENSUS_MIGRATION_BUILD: apiBuild }),
+  )
   const differences = compare(samples, actual)
   if (differences.length) return { ...row, state: 'failed', differences }
   if (id === 'CY-007') {

@@ -1,0 +1,341 @@
+[
+  {
+    "behavior": "文件转写回执保留两次台词、繁简对照和缺词时间",
+    "kind": "added",
+    "basis": "contracts/mp-006/README.md 0.5.0 时间轴、用量与时间缺口，openapi.json 逐词 confidence 取值 0..1，.scratch/delivery/issues/MP-006.md 验收标准。仅验证业务消费，不推断识别或转换质量。",
+    "samples": [
+      {
+        "name": "次句无词时标",
+        "input": {
+          "response": {
+            "contractVersion": "0.5.0",
+            "traceId": "trace-c",
+            "transcription": {
+              "transcriptionId": "spc_c",
+              "usageId": "usage_c",
+              "status": "succeeded",
+              "cancelRequested": false,
+              "purpose": "transcribe",
+              "profileKey": "speech",
+              "parameters": {},
+              "source": {
+                "objectVersion": "src",
+                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "byteSize": 32000
+              },
+              "normalization": {
+                "format": "wav",
+                "sampleRate": 16000,
+                "channels": 1
+              },
+              "normalizedAudio": {
+                "versionId": "audio",
+                "format": "wav",
+                "contentType": "audio/wav",
+                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "byteSize": 32044,
+                "durationPts": 16000,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 16000
+              },
+              "normalizationExecutionId": "exec_c",
+              "modelInvocationId": "inv_c",
+              "timeline": {
+                "schemaVersion": "1.0",
+                "text": "風。風。",
+                "simplifiedText": "风。风。",
+                "normalizedText": "风风",
+                "sentences": [
+                  {
+                    "index": 0,
+                    "text": "風。",
+                    "simplifiedText": "风。",
+                    "normalizedText": "风",
+                    "timingGap": false,
+                    "timingReason": null,
+                    "beginMs": 0,
+                    "endMs": 300,
+                    "words": [
+                      {
+                        "index": 0,
+                        "text": "風",
+                        "simplifiedText": "风",
+                        "normalizedText": "风",
+                        "punctuation": "。",
+                        "simplifiedPunctuation": "。",
+                        "beginMs": 0,
+                        "endMs": 300,
+                        "confidence": 0.9,
+                        "timingGap": false,
+                        "timingReason": null
+                      }
+                    ]
+                  },
+                  {
+                    "index": 1,
+                    "text": "風。",
+                    "simplifiedText": "风。",
+                    "normalizedText": "风",
+                    "timingGap": false,
+                    "timingReason": null,
+                    "beginMs": 600,
+                    "endMs": 900,
+                    "words": [
+                      {
+                        "index": 0,
+                        "text": "風",
+                        "simplifiedText": "风",
+                        "normalizedText": "风",
+                        "punctuation": "。",
+                        "simplifiedPunctuation": "。",
+                        "beginMs": null,
+                        "endMs": null,
+                        "confidence": null,
+                        "timingGap": true,
+                        "timingReason": "missing_word_timing"
+                      }
+                    ]
+                  }
+                ],
+                "timingGaps": [
+                  {
+                    "sentenceIndex": 1,
+                    "wordIndex": 0,
+                    "reason": "missing_word_timing",
+                    "text": "風"
+                  }
+                ],
+                "sentenceCount": 2,
+                "wordCount": 2,
+                "gapCount": 1,
+                "repeatedLinesPreserved": true
+              },
+              "error": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "updatedAt": "2026-01-01T00:00:00Z",
+              "completedAt": "2026-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": {
+          "usageId": "usage_c",
+          "modelInvocationId": "inv_c",
+          "lines": [
+            {
+              "start": 0,
+              "end": 300,
+              "text": "風。",
+              "simplified": "风。",
+              "words": [["風", "。", 0, 300, 0.9, false]]
+            },
+            {
+              "start": 600,
+              "end": 900,
+              "text": "風。",
+              "simplified": "风。",
+              "words": [["風", "。", null, null, null, true]]
+            }
+          ],
+          "gaps": [
+            {
+              "sentenceIndex": 1,
+              "wordIndex": 0,
+              "reason": "missing_word_timing",
+              "text": "風"
+            }
+          ]
+        }
+      },
+      {
+        "name": "置信度越界整单拒收",
+        "input": {
+          "response": {
+            "contractVersion": "0.5.0",
+            "traceId": "trace-c",
+            "transcription": {
+              "transcriptionId": "spc_c",
+              "usageId": "usage_c",
+              "status": "succeeded",
+              "cancelRequested": false,
+              "purpose": "transcribe",
+              "profileKey": "speech",
+              "parameters": {},
+              "source": {
+                "objectVersion": "src",
+                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "byteSize": 32000
+              },
+              "normalization": {
+                "format": "wav",
+                "sampleRate": 16000,
+                "channels": 1
+              },
+              "normalizedAudio": {
+                "versionId": "audio",
+                "format": "wav",
+                "contentType": "audio/wav",
+                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "byteSize": 32044,
+                "durationPts": 16000,
+                "timeBaseNumerator": 1,
+                "timeBaseDenominator": 16000
+              },
+              "normalizationExecutionId": "exec_c",
+              "modelInvocationId": "inv_c",
+              "timeline": {
+                "schemaVersion": "1.0",
+                "text": "風。風。",
+                "simplifiedText": "风。风。",
+                "normalizedText": "风风",
+                "sentences": [
+                  {
+                    "index": 0,
+                    "text": "風。",
+                    "simplifiedText": "风。",
+                    "normalizedText": "风",
+                    "timingGap": false,
+                    "timingReason": null,
+                    "beginMs": 0,
+                    "endMs": 300,
+                    "words": [
+                      {
+                        "index": 0,
+                        "text": "風",
+                        "simplifiedText": "风",
+                        "normalizedText": "风",
+                        "punctuation": "。",
+                        "simplifiedPunctuation": "。",
+                        "beginMs": 0,
+                        "endMs": 300,
+                        "confidence": 1.01,
+                        "timingGap": false,
+                        "timingReason": null
+                      }
+                    ]
+                  },
+                  {
+                    "index": 1,
+                    "text": "風。",
+                    "simplifiedText": "风。",
+                    "normalizedText": "风",
+                    "timingGap": false,
+                    "timingReason": null,
+                    "beginMs": 600,
+                    "endMs": 900,
+                    "words": [
+                      {
+                        "index": 0,
+                        "text": "風",
+                        "simplifiedText": "风",
+                        "normalizedText": "风",
+                        "punctuation": "。",
+                        "simplifiedPunctuation": "。",
+                        "beginMs": null,
+                        "endMs": null,
+                        "confidence": null,
+                        "timingGap": true,
+                        "timingReason": "missing_word_timing"
+                      }
+                    ]
+                  }
+                ],
+                "timingGaps": [
+                  {
+                    "sentenceIndex": 1,
+                    "wordIndex": 0,
+                    "reason": "missing_word_timing",
+                    "text": "風"
+                  }
+                ],
+                "sentenceCount": 2,
+                "wordCount": 2,
+                "gapCount": 1,
+                "repeatedLinesPreserved": true
+              },
+              "error": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "updatedAt": "2026-01-01T00:00:00Z",
+              "completedAt": "2026-01-01T00:00:00Z"
+            }
+          }
+        },
+        "expected": null
+      }
+    ]
+  },
+  {
+    "behavior": "合成请求校验语速边界和空稿",
+    "kind": "added",
+    "basis": "contracts/mp-006/openapi.json POST /v1/speech/syntheses 合成文本至少一码点、rate 闭区间 [0.5,2]。仅校验工作台请求能否进入语音网关。",
+    "samples": [
+      {
+        "name": "最低语速",
+        "input": {
+          "synthesis": {
+            "text": "风🌿",
+            "voice": "fixture",
+            "rate": 0.5
+          },
+          "model": {
+            "purpose": "tts",
+            "profileKey": "speaker",
+            "parameters": {}
+          },
+          "idempotencyKey": "test-c"
+        },
+        "expected": true
+      },
+      {
+        "name": "最高语速",
+        "input": {
+          "synthesis": {
+            "text": "风🌿",
+            "voice": "fixture",
+            "rate": 2
+          },
+          "model": {
+            "purpose": "tts",
+            "profileKey": "speaker",
+            "parameters": {}
+          },
+          "idempotencyKey": "test-c"
+        },
+        "expected": true
+      },
+      {
+        "name": "超速",
+        "input": {
+          "synthesis": {
+            "text": "风🌿",
+            "voice": "fixture",
+            "rate": 2.01
+          },
+          "model": {
+            "purpose": "tts",
+            "profileKey": "speaker",
+            "parameters": {}
+          },
+          "idempotencyKey": "test-c"
+        },
+        "expected": false
+      },
+      {
+        "name": "空稿",
+        "input": {
+          "synthesis": {
+            "text": "",
+            "voice": "fixture",
+            "rate": 1
+          },
+          "model": {
+            "purpose": "tts",
+            "profileKey": "speaker",
+            "parameters": {}
+          },
+          "idempotencyKey": "test-c"
+        },
+        "expected": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,49 @@
+import { runAdapter } from '../adapter.mts'
+import { initialCanvasLabDocument } from '../../../apps/web/app/ic-002/canvas-lab/document.ts'
+import { boundsFromPoints, nodesInBounds } from '../../../apps/web/app/ic-002/canvas-lab/geometry.ts'
+import { createGroupFromSelection } from '../../../apps/web/app/ic-002/canvas-lab/grouping.ts'
+import {
+  recordHistory,
+  emptyHistory,
+  snapshotOf,
+  undoHistory,
+  redoHistory,
+} from '../../../apps/web/app/ic-002/canvas-lab/history.ts'
+import {
+  serializeCanvasLabDocument,
+  parsePersistedCanvasLabDocument,
+} from '../../../apps/web/app/ic-002/canvas-lab/persistence.ts'
+import {
+  panViewport,
+  screenToWorld,
+  zoomViewportAt,
+} from '../../../apps/web/app/ic-002/canvas-lab/viewport.ts'
+import type { Point, CanvasLabSnapshot } from '../../../apps/web/app/ic-002/canvas-lab/model.ts'
+type Input = { pan: Point; anchor: Point; scale: number; start: Point; end: Point }
+function members(doc: CanvasLabSnapshot, id: string) {
+  return doc.nodes.filter((n) => n.metadata.groupId === id).map((n) => n.id)
+}
+await runAdapter((input: Input) => {
+  const doc = initialCanvasLabDocument()
+  const viewport = zoomViewportAt(panViewport(doc.viewport, input.pan), input.anchor, input.scale)
+  doc.viewport = viewport
+  const bounds = boundsFromPoints(screenToWorld(viewport, input.start), screenToWorld(viewport, input.end))
+  const selected = nodesInBounds(doc.nodes, bounds)
+  const result = createGroupFromSelection(doc, new Set(selected))
+  if (!result.ok) return { viewport, selected, ok: false, count: doc.nodes.length }
+  const history = recordHistory(emptyHistory<CanvasLabSnapshot>(), snapshotOf(doc))
+  const undo = undoHistory(history, snapshotOf(result.document))
+  if (!undo.ok) throw new Error('分组无法撤销')
+  const redo = redoHistory(undo.state, undo.snapshot)
+  if (!redo.ok) throw new Error('分组无法重做')
+  const restored = parsePersistedCanvasLabDocument(serializeCanvasLabDocument({ ...doc, ...redo.snapshot }))
+  if (!restored) throw new Error('无法重载')
+  return {
+    viewport: restored.viewport,
+    selected,
+    ok: result.ok,
+    counts: [doc, result.document, undo.snapshot, redo.snapshot].map((d) => d.nodes.length),
+    undoMembers: members(undo.snapshot, result.group.id),
+    restored: members(restored, result.group.id),
+  }
+})

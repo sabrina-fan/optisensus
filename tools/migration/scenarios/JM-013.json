@@ -1,0 +1,246 @@
+[
+  {
+    "kind": "retained",
+    "behavior": "重复口播漏一遍与真实漏四字均需试听，按原切点分段可分别通过",
+    "basis": "references/即梦自动生成工作台/app/speech_review.py:35 assess_speech 逐字匹配、末10字独立核对。docs/baseline/original-behavior.md 即梦重复口播的整片与分段对照、Windows 补测。合成10字句在0与6秒各一遍，少一遍只覆盖10/20，末10字仍完整；15字另加明早集合漏尾得15/19、6/10。仅给定识别稿。",
+    "samples": [
+      {
+        "name": "整片只识别第一遍",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 10,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "review", "coverage": 0.5, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "整片两遍完整",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园欢迎大家来到美丽花园",
+          "duration": 10,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "零至六秒原切点",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 6,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "六至十秒原切点",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 4,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "无静音仍漏末四字",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园看看风景吧明早集合",
+          "heard": "欢迎大家来到美丽花园看看风景吧",
+          "duration": 4,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "review", "coverage": 0.789, "tail": 0.6, "gaps": [] }
+      }
+    ]
+  },
+  {
+    "kind": "retained",
+    "behavior": "完整台词只豁免计划动作窗口，剩余静音达1.50秒需回听",
+    "basis": "references/即梦自动生成工作台/app/speech_review.py:35 assess_speech 及 docs/baseline/original-behavior.md JM-013 的1.49与1.50秒边界。动作后仍有1.5秒按实际剩余区间提示。",
+    "samples": [
+      {
+        "name": "短一百分之一秒",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 6,
+          "silences": [[2, 3.49]],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "恰好一秒半",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 6,
+          "silences": [[2, 3.5]],
+          "opening": 0
+        },
+        "expected": { "status": "review", "coverage": 1, "tail": 1, "gaps": [[2, 3.5]] }
+      },
+      {
+        "name": "开头动作内静音",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 6,
+          "silences": [[0, 3]],
+          "opening": 3
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "动作结束仍有长停顿",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎大家来到美丽花园",
+          "heard": "欢迎大家来到美丽花园",
+          "duration": 6,
+          "silences": [[0, 4.5]],
+          "opening": 3
+        },
+        "expected": { "status": "review", "coverage": 1, "tail": 1, "gaps": [[3, 4.5]] }
+      }
+    ]
+  },
+  {
+    "kind": "adjusted",
+    "behavior": "繁简互换不触发漏词，保留真正的同音错词",
+    "basis": "references/即梦自动生成工作台/app/speech_review.py:8 simplified 仅 Windows 转简，docs/baseline/usage-issues.md 繁简差异触发回听。按 .scratch/delivery/issues/JM-013.md 总要求用 OpenCC 双向归一，城与程仍不同。",
+    "samples": [
+      {
+        "name": "繁体识别稿",
+        "input": {
+          "kind": "speech",
+          "script": "欢迎参观花园",
+          "heard": "歡迎參觀花園！",
+          "duration": 4,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "繁体原稿",
+        "input": {
+          "kind": "speech",
+          "script": "歡迎參觀花園",
+          "heard": "欢迎参观花园",
+          "duration": 4,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "passed", "coverage": 1, "tail": 1, "gaps": [] }
+      },
+      {
+        "name": "回城不是回程",
+        "input": {
+          "kind": "speech",
+          "script": "回程",
+          "heard": "回城",
+          "duration": 4,
+          "silences": [],
+          "opening": 0
+        },
+        "expected": { "status": "review", "coverage": 0.5, "tail": 0.5, "gaps": [] }
+      }
+    ]
+  },
+  {
+    "kind": "retained",
+    "behavior": "音区同时偏离参考和首段才提醒对比试听",
+    "basis": "references/即梦自动生成工作台/app/speech_review.py:98 pitch_notice 两个基准均偏高或均偏低至少4半音才提示，缺参考不判断。倍频差12半音。",
+    "samples": [
+      {
+        "name": "偏高",
+        "input": { "kind": "pitch", "current": 240, "reference": 120, "first": 130 },
+        "expected": "本段常用音区较参考音频明显偏高，建议对比试听音色。"
+      },
+      {
+        "name": "偏低",
+        "input": { "kind": "pitch", "current": 100, "reference": 200, "first": 180 },
+        "expected": "本段常用音区较参考音频明显偏低，建议对比试听音色。"
+      },
+      {
+        "name": "与首段一致",
+        "input": { "kind": "pitch", "current": 240, "reference": 120, "first": 240 },
+        "expected": ""
+      },
+      {
+        "name": "缺参考",
+        "input": { "kind": "pitch", "current": 240, "reference": null, "first": 120 },
+        "expected": ""
+      }
+    ]
+  },
+  {
+    "kind": "adjusted",
+    "behavior": "换片后只阻断新版本，旧确认不能沿用",
+    "basis": "docs/baseline/original-behavior.md JM-013 的 JM-13-WIN-replacement.json 第二段换片清确认。docs/Optisensus.md JM-013 确认绑定版本，.scratch/delivery/issues/JM-013.md 总要求。仅对照换片前后合成版本记录的放行状态。",
+    "samples": [
+      {
+        "name": "两段均已确认",
+        "input": {
+          "kind": "versions",
+          "task": {
+            "id": "demo",
+            "segments": [
+              { "index": 1, "text": "欢迎大家来到美丽花园" },
+              { "index": 2, "text": "欢迎大家来到美丽花园" }
+            ]
+          },
+          "versions": [
+            { "id": "first", "segmentIndex": 0, "versionNumber": 1, "isActive": true },
+            { "id": "second", "segmentIndex": 1, "versionNumber": 1, "isActive": true }
+          ],
+          "confirmations": [
+            { "versionId": "first", "confirmedAt": "2026-01-01T00:00:00Z" },
+            { "versionId": "second", "confirmedAt": "2026-01-02T00:00:00Z" }
+          ]
+        },
+        "expected": { "ready": true, "confirmed": ["first", "second"], "blocked": [] }
+      },
+      {
+        "name": "次段换片保留旧确认记录",
+        "input": {
+          "kind": "versions",
+          "task": {
+            "id": "demo",
+            "segments": [
+              { "index": 1, "text": "欢迎大家来到美丽花园" },
+              { "index": 2, "text": "欢迎大家来到美丽花园" }
+            ]
+          },
+          "versions": [
+            { "id": "first", "segmentIndex": 0, "versionNumber": 1, "isActive": true },
+            { "id": "second", "segmentIndex": 1, "versionNumber": 1, "isActive": false },
+            { "id": "new", "segmentIndex": 1, "versionNumber": 2, "isActive": true }
+          ],
+          "confirmations": [
+            { "versionId": "first", "confirmedAt": "2026-01-01T00:00:00Z" },
+            { "versionId": "second", "confirmedAt": "2026-01-02T00:00:00Z" }
+          ]
+        },
+        "expected": { "ready": false, "confirmed": ["first", null], "blocked": [1] }
+      }
+    ]
+  }
+]

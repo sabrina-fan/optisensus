@@ -1,0 +1,713 @@
+[
+  {
+    "kind": "added",
+    "behavior": "按探测时基定位旋转视频，拒绝越界和未确认尾帧",
+    "basis": ".scratch/delivery/issues/MP-003.md 业务预览时间映射及末点不猜帧；contracts/mp-003-v3/openapi.json:532-555 旋转算例，240000/100000=2.4 秒，1.125 秒对应 112500 ticks，末端不属于展示区间。",
+    "samples": [
+      {
+        "name": "精确小数秒",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1080,
+            "height": 1920,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": true,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": "1.125"
+        },
+        "expected": {
+          "ok": true,
+          "selection": {
+            "strategy": "timestamp",
+            "point": {
+              "pts": 112500,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 100000
+            }
+          }
+        }
+      },
+      {
+        "name": "末端前一刻",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1080,
+            "height": 1920,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": true,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": "2.39999"
+        },
+        "expected": {
+          "ok": true,
+          "selection": {
+            "strategy": "timestamp",
+            "point": {
+              "pts": 239999,
+              "timeBaseNumerator": 1,
+              "timeBaseDenominator": 100000
+            }
+          }
+        }
+      },
+      {
+        "name": "命中右端",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1080,
+            "height": 1920,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": true,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": "2.4"
+        },
+        "expected": {
+          "ok": false,
+          "code": "OUT_OF_RANGE"
+        }
+      },
+      {
+        "name": "横竖尺寸与旋转矛盾",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1920,
+            "height": 1080,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": true,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": "1"
+        },
+        "expected": {
+          "ok": false,
+          "code": "INVALID_PROBE"
+        }
+      },
+      {
+        "name": "确认后取尾帧",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1080,
+            "height": 1920,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": true,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": null
+        },
+        "expected": {
+          "ok": true,
+          "selection": {
+            "strategy": "tail"
+          }
+        }
+      },
+      {
+        "name": "末端未知",
+        "input": {
+          "op": "preview",
+          "probe": {
+            "assetVersionId": "v7",
+            "sourceObjectVersion": "obj7",
+            "width": 1080,
+            "height": 1920,
+            "codedWidth": 1920,
+            "codedHeight": 1080,
+            "rotation": 90,
+            "firstPts": 0,
+            "durationPts": 240000,
+            "timeBaseNumerator": 1,
+            "timeBaseDenominator": 100000,
+            "frameRateNumerator": 24,
+            "frameRateDenominator": 1,
+            "endConfirmed": false,
+            "hasAudio": true,
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "formatName": "mp4"
+          },
+          "seconds": null
+        },
+        "expected": {
+          "ok": false,
+          "code": "INVALID_PROBE"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "added",
+    "behavior": "组装多源拼接契约并阻断不兼容直拼、越界裁切和错绑授权",
+    "basis": ".scratch/delivery/issues/MP-003.md MP-003-B；contracts/mp-003-v3/openapi.json:904,982,1230,1398 规定 2～8 源按授权顺序、同规格直拼、混合规格统一转码；.scratch/foundation/issues/05-assets.md 拒绝错对象。只验生成的请求。",
+    "samples": [
+      {
+        "name": "等价帧率直拼",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 48,
+                "denominator": 2
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {},
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "operation": "media.concat",
+          "versions": ["oa", "ob"],
+          "output": {
+            "mode": "copy",
+            "format": "mp4"
+          }
+        }
+      },
+      {
+        "name": "混合尺寸统一裁切",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 960,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {
+            "width": 640,
+            "height": 360,
+            "fps": 24,
+            "fit": "contain",
+            "crop": {
+              "x": 0,
+              "y": 0,
+              "width": 640,
+              "height": 360
+            }
+          },
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          }
+        },
+        "expected": {
+          "ok": true,
+          "operation": "media.concat",
+          "versions": ["oa", "ob"],
+          "output": {
+            "mode": "transcode",
+            "format": "mp4",
+            "width": 640,
+            "height": 360,
+            "fps": 24,
+            "fit": "contain",
+            "crop": {
+              "x": 0,
+              "y": 0,
+              "width": 640,
+              "height": 360
+            }
+          }
+        }
+      },
+      {
+        "name": "混合尺寸强制直拼",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 960,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {
+            "mode": "copy"
+          },
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "code": "INCOMPATIBLE_COPY"
+        }
+      },
+      {
+        "name": "第二段裁切超界",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 638,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {
+            "width": 640,
+            "height": 360,
+            "fps": 24,
+            "fit": "contain",
+            "crop": {
+              "x": 0,
+              "y": 0,
+              "width": 640,
+              "height": 360
+            }
+          },
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "code": "INVALID_CROP"
+        }
+      },
+      {
+        "name": "第二段授权换版",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {},
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oc",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "code": "GRANT_SOURCE_MISMATCH"
+        }
+      },
+      {
+        "name": "只选一段",
+        "input": {
+          "op": "concat",
+          "context": {
+            "clientId": "qa",
+            "environment": "test",
+            "tenantId": "t1",
+            "namespace": "ns_a",
+            "actorId": "alice",
+            "traceId": "trace7"
+          },
+          "idempotencyKey": "join7",
+          "assetVersionId": "va",
+          "shots": [
+            {
+              "shotId": "a",
+              "assetVersionId": "va",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            },
+            {
+              "shotId": "b",
+              "assetVersionId": "vb",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800,
+              "width": 1280,
+              "height": 720,
+              "fps": {
+                "numerator": 24,
+                "denominator": 1
+              },
+              "hasAudio": true
+            }
+          ],
+          "options": {},
+          "grants": [
+            {
+              "role": "source",
+              "url": "https://storage.invalid/a",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "oa",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "byteSize": 800
+            },
+            {
+              "role": "source",
+              "url": "https://storage.invalid/b",
+              "expiresAt": "2030-01-01T00:00:30Z",
+              "objectVersion": "ob",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "byteSize": 800
+            }
+          ],
+          "writeGrant": {
+            "url": "https://storage.invalid/out",
+            "expiresAt": "2030-01-01T00:00:30Z",
+            "maxBytes": 500000,
+            "contentType": "video/mp4"
+          },
+          "selectedShotIds": ["a"]
+        },
+        "expected": {
+          "ok": false,
+          "code": "TOO_FEW_SHOTS"
+        }
+      }
+    ]
+  }
+]

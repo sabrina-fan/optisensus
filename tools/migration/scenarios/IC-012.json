@@ -1,0 +1,160 @@
+[
+  {
+    "behavior": "工作空间管理角色校验与设置改名输入拒绝记录",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/IC-012.md 复用核对、验收标准，apps/api/test/admin-console-http.test.mts 的 putSettings、越权改名与非法请求 403/400，apps/api/test/tasks-usage-permissions-http.test.mts 的 role_forbidden。原版首次设密切换到平台角色，只验管理守卫和输入校验、拒绝日志。",
+    "samples": [
+      {
+        "name": "所有者可提交",
+        "input": {
+          "role": "owner",
+          "body": {
+            "name": "画室"
+          }
+        },
+        "expected": {
+          "value": "画室",
+          "denials": []
+        }
+      },
+      {
+        "name": "管理员可提交",
+        "input": {
+          "role": "admin",
+          "body": {
+            "name": "画室"
+          }
+        },
+        "expected": {
+          "value": "画室",
+          "denials": []
+        }
+      },
+      {
+        "name": "成员拒绝",
+        "input": {
+          "role": "member",
+          "body": {
+            "name": "画室"
+          }
+        },
+        "expected": {
+          "status": 403,
+          "denials": [
+            {
+              "outcome": "denied",
+              "reason": "role_forbidden",
+              "action": "admin.settings.update"
+            }
+          ]
+        }
+      },
+      {
+        "name": "只读拒绝",
+        "input": {
+          "role": "viewer",
+          "body": {
+            "name": "画室"
+          }
+        },
+        "expected": {
+          "status": 403,
+          "denials": [
+            {
+              "outcome": "denied",
+              "reason": "role_forbidden",
+              "action": "admin.settings.update"
+            }
+          ]
+        }
+      },
+      {
+        "name": "管理员不得夹带身份",
+        "input": {
+          "role": "admin",
+          "body": {
+            "name": "画室",
+            "role": "owner"
+          }
+        },
+        "expected": {
+          "status": 400,
+          "denials": [
+            {
+              "outcome": "denied",
+              "reason": "identity_tampering",
+              "action": "admin.settings.update"
+            }
+          ]
+        }
+      },
+      {
+        "name": "空白名称不受理",
+        "input": {
+          "role": "owner",
+          "body": {
+            "name": "   "
+          }
+        },
+        "expected": {
+          "status": 400,
+          "denials": [
+            {
+              "outcome": "denied",
+              "reason": "invalid_input",
+              "action": "admin.settings.update"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "后台用户列表解析只向界面提供允许字段",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-012.md 验收标准与 apps/web/test/admin-console-model.test.mts 的 parseAdminUsersPayload 敏感字段用例。仅核对 Web 侧字段筛选，不能证明 HTTP 原始响应脱敏。",
+    "samples": [
+      {
+        "name": "丢弃空间内部标识和账户密钥",
+        "input": {
+          "payload": {
+            "role": "admin",
+            "workspace": {
+              "id": "w",
+              "name": "画室",
+              "ownerNamespace": "internal"
+            },
+            "users": [
+              {
+                "userId": "a",
+                "name": "甲",
+                "email": "a@example.invalid",
+                "role": "member",
+                "mustChangePassword": true,
+                "passwordHash": "synthetic",
+                "token": "fake"
+              }
+            ],
+            "status": "ok"
+          }
+        },
+        "expected": {
+          "role": "admin",
+          "workspace": {
+            "id": "w",
+            "name": "画室"
+          },
+          "users": [
+            {
+              "userId": "a",
+              "name": "甲",
+              "email": "a@example.invalid",
+              "role": "member",
+              "mustChangePassword": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

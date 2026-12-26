@@ -1,0 +1,287 @@
+[
+  {
+    "behavior": "重排逐帧回执、合并接缝并输出补偿轨迹和可解码视频",
+    "kind": "adjusted",
+    "basis": "docs/baseline/original-behavior.md:55,112 原版本地灰度 MP4，末镜无跟踪可回退。按 .scratch/delivery/issues/IC-016.md 验收标准和 docs/Optisensus.md:58,1032 改用分段回执，缺轨迹阻断。两段各两帧共享一帧，前景每帧右移四分之一画宽，与相机位移相消，三帧各 100ms。last 为末关键帧号和横纵位移符号，未补偿时应向右。",
+    "samples": [
+      {
+        "name": "乱序与重叠后相机完全抵消",
+        "input": {
+          "sample": {
+            "assetVersionId": "av_test",
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 3,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 1, 0, 0, 0, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 1, 0, 0, 0, 0, 0, 0]
+                }
+              ]
+            },
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 1, 0, 0, 0, 0, 0]
+                }
+              ]
+            }
+          ],
+          "cameraMotion": [
+            {
+              "frame": 0,
+              "dx": 0,
+              "dy": 0
+            },
+            {
+              "frame": 2,
+              "dx": 0.5,
+              "dy": 0
+            }
+          ]
+        },
+        "expected": {
+          "timeline": [0, 100, 200],
+          "fused": 1,
+          "tracked": 3,
+          "last": [2, 0, 0],
+          "decoded": 3,
+          "durationMs": 300
+        }
+      },
+      {
+        "name": "前景独立右移",
+        "input": {
+          "sample": {
+            "assetVersionId": "av_test",
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 1, 0, 0, 0, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 1, 0, 0, 0, 0, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "timeline": [0, 100],
+          "fused": 0,
+          "tracked": 2,
+          "last": [1, 1, 0],
+          "decoded": 2,
+          "durationMs": 200
+        }
+      },
+      {
+        "name": "首段缺帧",
+        "input": {
+          "sample": {
+            "assetVersionId": "av_test",
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 1, 0, 0, 0, 0, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_FRAMES_MISSING"
+        }
+      },
+      {
+        "name": "重叠段缺帧",
+        "input": {
+          "sample": {
+            "assetVersionId": "av_test",
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 3,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 1, 0, 0, 0, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 1, 0, 0, 0, 0, 0, 0]
+                }
+              ]
+            },
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 1, 0, 0, 0, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_SEAM_INVALID"
+        }
+      },
+      {
+        "name": "末帧前景消失",
+        "input": {
+          "sample": {
+            "assetVersionId": "av_test",
+            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "mediaType": "video/mp4"
+          },
+          "frameCount": 2,
+          "frameIntervalMs": 100,
+          "segmentFrameLimit": 2,
+          "segmentOverlapFrames": 1,
+          "outputs": [
+            {
+              "sample": {
+                "assetVersionId": "av_test",
+                "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mediaType": "video/mp4"
+              },
+              "frameCount": 2,
+              "frameIntervalMs": 100,
+              "frames": [
+                {
+                  "index": 1,
+                  "timeMs": 100,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 0, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                  "index": 0,
+                  "timeMs": 0,
+                  "width": 4,
+                  "height": 2,
+                  "depth": [0, 1, 0, 0, 0, 0, 0, 0]
+                }
+              ]
+            }
+          ]
+        },
+        "expected": {
+          "error": "DEPTH_TRAJECTORY_INCOMPLETE"
+        }
+      }
+    ]
+  }
+]

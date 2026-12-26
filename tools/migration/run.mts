@@ -3,7 +3,7 @@ import { selftest } from './selftest.mts'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -102,6 +102,19 @@ function buildPlan(
   }))
 }
 
+function compareSuites(tasks: ReturnType<typeof catalog>, suites: Suites) {
+  // 参数装饰器和参数属性需按实际 API 编译选项转译。每次共用一次 TS7 构建，不读取旧 dist。
+  const cache = 'apps/api/.cache'
+  mkdirSync(cache, { recursive: true })
+  const build = mkdtempSync(cache + '/migration-')
+  try {
+    run('tsc', ['-p', 'apps/api/tsconfig.json', '--outDir', build], '', 60000)
+    return tasks.map((task) => checkTask(task, suites[task.id], targetPath(task.id), build))
+  } finally {
+    rmSync(build, { recursive: true, force: true })
+  }
+}
+
 function options() {
   const [, , command, id, ...other] = process.argv
   assert(command === 'plan' || command === 'verify' || command === 'gate')
@@ -142,7 +155,7 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
     return
   }
 
-  const rows = tasks.map((t) => checkTask(t, suites[t.id]))
+  const rows = compareSuites(tasks, suites)
   const time = new Date().toISOString()
   save('results', { time, snapshot, rows, runId: process.env.OPTISENSUS_RUN_ID })
   writeFileSync(`${output}/index.html`, render(rows, snapshot, time, suites))

@@ -1,0 +1,55 @@
+[
+  {
+    "behavior": "图片镜头调整后随工程包恢复",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:43,263 IC-04-restored.png，0.8.5 与公开 7db82413 基线。关闭 50mm f/4，各前进一档并开启后归档，应读回开启 65mm f/5.6。",
+    "samples": [
+      {
+        "name": "镜头随图重开",
+        "input": { "camera": true, "step": 1 },
+        "expected": { "before": [false, 50, 4], "after": [true, 65, 5.6] }
+      }
+    ]
+  },
+  {
+    "behavior": "按图源恢复视角并核对球面投影中心",
+    "kind": "added",
+    "basis": ".scratch/delivery/issues/IC-004.md 验收标准，.scratch/delivery/evidence/IC-004.md 全景浏览与视角编辑。原版跨会话未证实。230° 等价 -130°，纬度 45°，4×2 等距柱状红通道 1～8 的左上格为 1，旧视角中心落第二行第三格。异源或非法俯仰拒绝且旧记录不变。",
+    "samples": [
+      {
+        "name": "越过经线缩放回读",
+        "input": {
+          "source": "grid",
+          "target": "grid",
+          "view": { "yaw": 170, "pitch": 10, "fov": 60 },
+          "rotate": [60, 35],
+          "zoom": -10
+        },
+        "expected": { "ok": true, "view": { "yaw": -130, "pitch": 45, "fov": 50 }, "red": 1 }
+      },
+      {
+        "name": "换图拒绝旧包",
+        "input": {
+          "source": "grid",
+          "target": "second",
+          "view": { "yaw": 170, "pitch": 10, "fov": 60 },
+          "rotate": [60, 35],
+          "zoom": -10
+        },
+        "expected": { "ok": false, "view": { "yaw": 0, "pitch": 0, "fov": 60 }, "red": 7 }
+      },
+      {
+        "name": "非法俯仰不得覆盖",
+        "input": {
+          "source": "grid",
+          "target": "grid",
+          "view": { "yaw": 170, "pitch": 10, "fov": 60 },
+          "rotate": [60, 35],
+          "zoom": -10,
+          "invalidPitch": 91
+        },
+        "expected": { "ok": false, "view": { "yaw": 0, "pitch": 0, "fov": 60 }, "red": 7 }
+      }
+    ]
+  }
+]

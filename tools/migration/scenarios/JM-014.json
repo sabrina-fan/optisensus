@@ -1,0 +1,137 @@
+[
+  {
+    "behavior": "按画面时长累加两段并核对成片帧数",
+    "kind": "retained",
+    "basis": "references/即梦自动生成工作台/app/core.py:287 assemble（20261219），docs/baseline/original-behavior.md:100,183 两端 6+4 秒 240 帧、Mac 4+4 秒 192 帧。以 24 fps 和原片段秒数独立核算，只对照探测值校验。",
+    "samples": [
+      {
+        "name": "原版六加四",
+        "input": { "clips": [6, 4], "output": [10, 240] },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": true }
+      },
+      {
+        "name": "首版四加四",
+        "input": { "clips": [4, 4], "output": [8, 192] },
+        "expected": { "durationSeconds": 8, "expectedFrameCount": 192, "accepted": true }
+      }
+    ]
+  },
+  {
+    "behavior": "换片后按新画面总长校验音画起点、音轨长度与帧数",
+    "kind": "adjusted",
+    "basis": "docs/to-do-list.md:524 与 .scratch/delivery/issues/JM-014.md 总要求，docs/baseline/original-behavior.md:182 旧 8 秒下载不能替代 4+6 秒新片。按 24 fps 独算 240 帧。docs/Optisensus.html#s14 音画同步、apps/api/test/support/jm-014-composition-domain-support.mts 音轨校验算例，独立注入整秒偏移、短音轨、少一秒画面或缺音轨，应拒绝。",
+    "samples": [
+      {
+        "name": "换片十秒对齐",
+        "input": { "clips": [4, 6], "output": [10, 240] },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": true }
+      },
+      {
+        "name": "拒绝旧八秒",
+        "input": { "clips": [4, 6], "output": [8, 192] },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": false }
+      },
+      {
+        "name": "音轨晚一秒",
+        "input": { "clips": [4, 6], "output": [10, 240], "streams": { "audioStartSeconds": 1 } },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": false }
+      },
+      {
+        "name": "音轨少两秒",
+        "input": { "clips": [4, 6], "output": [10, 240], "streams": { "audioDurationSeconds": 8 } },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": false }
+      },
+      {
+        "name": "画面晚一秒",
+        "input": { "clips": [4, 6], "output": [10, 240], "streams": { "videoStartSeconds": 1 } },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": false }
+      },
+      {
+        "name": "少二十四帧",
+        "input": { "clips": [4, 6], "output": [10, 216] },
+        "expected": { "durationSeconds": 10, "expectedFrameCount": 240, "accepted": false }
+      },
+      {
+        "name": "第二段无声轨",
+        "input": {
+          "clips": [4, 6],
+          "second": {
+            "hasAudio": false,
+            "audioCodec": null,
+            "audioStartSeconds": null,
+            "audioDurationSeconds": null
+          }
+        },
+        "expected": { "inputsAccepted": false }
+      }
+    ]
+  },
+  {
+    "behavior": "换片后按分段版本区分当前与历史，保留旧成片来源",
+    "kind": "adjusted",
+    "basis": "docs/baseline/usage-issues.md:24 和 docs/baseline/original-behavior.md:182-183 原版换片后旧结果仍可下载。按 docs/to-do-list.md:307,524 和 .scratch/delivery/issues/JM-014.md 总要求，第二段换版即失去当前标识，等长也一样。新旧记录并存时只认匹配当前分段的成片。",
+    "samples": [
+      {
+        "name": "复核期间旧版转历史",
+        "input": { "active": ["b2", 2], "films": [["first", 1, 8, 192, "b1", 1]] },
+        "expected": { "current": null, "items": [["first", "historical", 8, [[1, "b1", "b2"]]]] }
+      },
+      {
+        "name": "十秒重合成",
+        "input": {
+          "active": ["b3", 3],
+          "films": [
+            ["first", 1, 8, 192, "b1", 1],
+            ["second", 2, 10, 240, "b3", 3]
+          ]
+        },
+        "expected": {
+          "current": "second",
+          "items": [
+            ["second", "current", 10, []],
+            ["first", "historical", 8, [[1, "b1", "b3"]]]
+          ]
+        }
+      },
+      {
+        "name": "等长换片仍识别旧版",
+        "input": {
+          "active": ["b2", 2],
+          "films": [
+            ["first", 1, 8, 192, "b1", 1],
+            ["second", 2, 8, 192, "b2", 2]
+          ]
+        },
+        "expected": {
+          "current": "second",
+          "items": [
+            ["second", "current", 8, []],
+            ["first", "historical", 8, [[1, "b1", "b2"]]]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "官方无水印许可与擦除门禁",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/JM-014.md 验收标准及 .scratch/delivery/evidence/QA-JM.md 无水印与擦除门禁。原版 core.py:287 assemble 抽检成片标志，Web 要求官方授权，不能请求擦除。",
+    "samples": [
+      {
+        "name": "授权默认不擦除",
+        "input": { "body": { "expectedVersion": 5, "licenseAuthorized": true } },
+        "expected": { "watermarkErase": false }
+      },
+      {
+        "name": "未授权",
+        "input": { "body": { "expectedVersion": 5, "licenseAuthorized": false } },
+        "expected": { "error": "JM_WATERMARK_LICENSE_REQUIRED" }
+      },
+      {
+        "name": "授权也禁止擦除",
+        "input": { "body": { "expectedVersion": 5, "licenseAuthorized": true, "watermarkErase": true } },
+        "expected": { "error": "JM_WATERMARK_ERASE_FORBIDDEN" }
+      }
+    ]
+  }
+]

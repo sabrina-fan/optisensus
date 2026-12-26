@@ -1,0 +1,466 @@
+[
+  {
+    "behavior": "按 UTC 或指定日期接收各台交付物并校验原始字节",
+    "kind": "added",
+    "basis": "docs/to-do-list.md:153、.scratch/delivery/evidence/SH-007.md 验收覆盖第 1～4 条。新增 Web 归档，UTC 跨日到 26 日，合法指定日期优先。合成 abc 与 xy 独立用 Python hashlib 求摘要，错误码见 apps/api/test/delivery-domain.test.mts 三类工作台及归档日期测试。",
+    "samples": [
+      {
+        "name": "画布跨日归档",
+        "input": {
+          "workbench": "ic",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "canvas",
+                "kind": "canvas",
+                "fileName": "canvas.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              },
+              {
+                "itemKey": "scene",
+                "kind": "scene",
+                "fileName": "scene.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 2,
+                "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+                "contentBase64": "eHk="
+              }
+            ]
+          }
+        },
+        "expected": {
+          "date": "2026-12-26",
+          "files": [
+            ["canvas", "abc"],
+            ["scene", "xy"]
+          ]
+        }
+      },
+      {
+        "name": "剪辑指定闰日",
+        "input": {
+          "workbench": "cy",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "video",
+                "kind": "video",
+                "fileName": "video.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              },
+              {
+                "itemKey": "subtitle",
+                "kind": "subtitle",
+                "fileName": "subtitle.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 2,
+                "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+                "contentBase64": "eHk="
+              },
+              {
+                "itemKey": "project",
+                "kind": "project",
+                "fileName": "project.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              }
+            ],
+            "archiveDate": "2024-02-29"
+          }
+        },
+        "expected": {
+          "date": "2024-02-29",
+          "files": [
+            ["video", "abc"],
+            ["subtitle", "xy"],
+            ["project", "abc"]
+          ]
+        }
+      },
+      {
+        "name": "口播分段成片草稿",
+        "input": {
+          "workbench": "jm",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "segment",
+                "kind": "segment",
+                "fileName": "segment.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              },
+              {
+                "itemKey": "final",
+                "kind": "final",
+                "fileName": "final.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              },
+              {
+                "itemKey": "draft",
+                "kind": "draft",
+                "fileName": "draft.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 2,
+                "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+                "contentBase64": "eHk="
+              }
+            ]
+          }
+        },
+        "expected": {
+          "date": "2026-12-26",
+          "files": [
+            ["segment", "abc"],
+            ["final", "abc"],
+            ["draft", "xy"]
+          ]
+        }
+      },
+      {
+        "name": "口播拒收剪辑字幕",
+        "input": {
+          "workbench": "jm",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "subtitle",
+                "kind": "subtitle",
+                "fileName": "subtitle.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              }
+            ]
+          }
+        },
+        "expected": "DELIVERY_KIND_MISMATCH"
+      },
+      {
+        "name": "禁止指定本机输出",
+        "input": {
+          "workbench": "ic",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "canvas",
+                "kind": "canvas",
+                "fileName": "canvas.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              }
+            ],
+            "outputDirectory": "synthetic"
+          }
+        },
+        "expected": "DELIVERY_LOCAL_PATH_FORBIDDEN"
+      },
+      {
+        "name": "同长度内容替换",
+        "input": {
+          "workbench": "cy",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "video",
+                "kind": "video",
+                "fileName": "video.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJk"
+              }
+            ]
+          }
+        },
+        "expected": "DELIVERY_DIGEST_MISMATCH"
+      },
+      {
+        "name": "非闰日拒绝",
+        "input": {
+          "workbench": "jm",
+          "now": "2026-12-25T17:30:00-08:00",
+          "body": {
+            "items": [
+              {
+                "itemKey": "draft",
+                "kind": "draft",
+                "fileName": "draft.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "contentBase64": "YWJj"
+              }
+            ],
+            "archiveDate": "2026-02-29"
+          }
+        },
+        "expected": "INVALID_DELIVERY_INPUT"
+      }
+    ]
+  },
+  {
+    "behavior": "按交付顺序生成绑定版本的清单并拒绝缺项和篡改",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/SH-007.md 验收覆盖第 2、3、5 条及 apps/api/test/delivery-domain.test.mts 清单摘要测试。按 apps/api/src/delivery/types.ts DeliveryManifest v1 独立构造，成片 3 字节加字幕 2 字节，Python json.dumps 按键排序无空格后 hashlib.sha256。未上传项无版本不能交付，替换版本不能沿用原摘要。",
+    "samples": [
+      {
+        "name": "乱序记录按位置归档",
+        "input": {
+          "header": {
+            "archiveId": "archive-a",
+            "projectId": "project-a",
+            "workbench": "cy",
+            "archiveDate": "2026-12-26",
+            "generatedAt": "2026-12-26T01:30:00.000Z"
+          },
+          "rows": [
+            {
+              "itemKey": "subtitle",
+              "kind": "subtitle",
+              "fileName": "subtitle.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 2,
+              "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+              "versionId": "v4",
+              "position": 1,
+              "status": "uploaded"
+            },
+            {
+              "itemKey": "video",
+              "kind": "video",
+              "fileName": "video.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 3,
+              "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "versionId": "v7",
+              "position": 0,
+              "status": "uploaded"
+            }
+          ]
+        },
+        "expected": {
+          "manifest": {
+            "archiveId": "archive-a",
+            "projectId": "project-a",
+            "workbench": "cy",
+            "archiveDate": "2026-12-26",
+            "generatedAt": "2026-12-26T01:30:00.000Z",
+            "schema": "optisensus.delivery-manifest.v1",
+            "items": [
+              {
+                "itemKey": "video",
+                "kind": "video",
+                "fileName": "video.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "versionId": "v7"
+              },
+              {
+                "itemKey": "subtitle",
+                "kind": "subtitle",
+                "fileName": "subtitle.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 2,
+                "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+                "versionId": "v4"
+              }
+            ],
+            "totalByteSize": 5
+          },
+          "manifestSha256": "30cc01f0083d0f37b31f846e5c38665523dfd3ea093f6b5773ba08c6459503a6"
+        }
+      },
+      {
+        "name": "字幕未完成不可出清单",
+        "input": {
+          "header": {
+            "archiveId": "archive-a",
+            "projectId": "project-a",
+            "workbench": "cy",
+            "archiveDate": "2026-12-26",
+            "generatedAt": "2026-12-26T01:30:00.000Z"
+          },
+          "rows": [
+            {
+              "itemKey": "subtitle",
+              "kind": "subtitle",
+              "fileName": "subtitle.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 2,
+              "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+              "versionId": null,
+              "position": 1,
+              "status": "failed"
+            },
+            {
+              "itemKey": "video",
+              "kind": "video",
+              "fileName": "video.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 3,
+              "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "versionId": "v7",
+              "position": 0,
+              "status": "uploaded"
+            }
+          ]
+        },
+        "expected": "DELIVERY_ARCHIVE_INCOMPLETE"
+      },
+      {
+        "name": "替换成片版本后原摘要失效",
+        "input": {
+          "manifest": {
+            "archiveId": "archive-a",
+            "projectId": "project-a",
+            "workbench": "cy",
+            "archiveDate": "2026-12-26",
+            "generatedAt": "2026-12-26T01:30:00.000Z",
+            "schema": "optisensus.delivery-manifest.v1",
+            "items": [
+              {
+                "itemKey": "video",
+                "kind": "video",
+                "fileName": "video.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 3,
+                "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "versionId": "v8"
+              },
+              {
+                "itemKey": "subtitle",
+                "kind": "subtitle",
+                "fileName": "subtitle.bin",
+                "contentType": "application/octet-stream",
+                "byteSize": 2,
+                "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+                "versionId": "v4"
+              }
+            ],
+            "totalByteSize": 5
+          },
+          "digest": "30cc01f0083d0f37b31f846e5c38665523dfd3ea093f6b5773ba08c6459503a6"
+        },
+        "expected": "DELIVERY_STATE_INCONSISTENT"
+      },
+      {
+        "name": "部分失败保留成片且不提供下载清单",
+        "input": {
+          "header": {
+            "archiveId": "archive-a",
+            "projectId": "project-a",
+            "workbench": "cy",
+            "archiveDate": "2026-12-26",
+            "generatedAt": "2026-12-26T01:30:00.000Z"
+          },
+          "rows": [
+            {
+              "itemKey": "subtitle",
+              "kind": "subtitle",
+              "fileName": "subtitle.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 2,
+              "sha256": "769a4e6d0003189c7e96c5d9b7e810a0d11c3a12832527ec94b0f86d277f51ca",
+              "versionId": null,
+              "position": 1,
+              "status": "failed"
+            },
+            {
+              "itemKey": "video",
+              "kind": "video",
+              "fileName": "video.bin",
+              "contentType": "application/octet-stream",
+              "byteSize": 3,
+              "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "versionId": "v7",
+              "position": 0,
+              "status": "uploaded"
+            }
+          ],
+          "status": "partial_failure"
+        },
+        "expected": {
+          "uploadedCount": 1,
+          "manifest": null,
+          "files": [
+            ["video", "uploaded", "v7"],
+            ["subtitle", "failed", null]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "behavior": "下载授权回执必须绑定归档版本和传输用途",
+    "kind": "added",
+    "basis": ".scratch/delivery/evidence/SH-007.md 验收覆盖第 6 条与 apps/api/src/delivery.service.ts issueGrant 的 transfer 读授权契约。仅核对回执能否取得有效期，未调用签发或续签。",
+    "samples": [
+      {
+        "name": "原版本可下载",
+        "input": {
+          "version": "v7",
+          "grant": {
+            "versionId": "v7",
+            "purpose": "transfer",
+            "method": "GET",
+            "url": "https://invalid.test/file",
+            "expiresAt": "2026-12-26T09:40:00+08:00"
+          }
+        },
+        "expected": "2026-12-26T01:40:00.000Z"
+      },
+      {
+        "name": "新版授权不能替换旧版",
+        "input": {
+          "version": "v7",
+          "grant": {
+            "versionId": "v8",
+            "purpose": "transfer",
+            "method": "GET",
+            "url": "https://invalid.test/file",
+            "expiresAt": "2026-12-26T09:40:00+08:00"
+          }
+        },
+        "expected": null
+      },
+      {
+        "name": "预览授权不能用于交付",
+        "input": {
+          "version": "v7",
+          "grant": {
+            "versionId": "v7",
+            "purpose": "preview",
+            "method": "GET",
+            "url": "https://invalid.test/file",
+            "expiresAt": "2026-12-26T09:40:00+08:00"
+          }
+        },
+        "expected": null
+      }
+    ]
+  }
+]

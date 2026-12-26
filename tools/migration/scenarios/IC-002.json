@@ -1,0 +1,43 @@
+[
+  {
+    "behavior": "缩放后框选分组、撤销重做和重载",
+    "kind": "retained",
+    "basis": "docs/baseline/original-behavior.md:41 定制 0.8.5 IC-02-group-and-undo.json，公开 7db82413 references/InfiniteCanvas/upstream/web/src/app/(user)/canvas/[id]/canvas-client-page.tsx:1492-1495,1675-1683。中心世界坐标 (180,190) 不变，缩放限 0.05～5，初始五节点中仅文字与音频落入世界框 (30,40)～(330,365)，单选拒绝。只验证文档重载，不推断按钮状态。",
+    "samples": [
+      {
+        "name": "文字音频成组后回退再恢复",
+        "input": {
+          "pan": { "x": 20, "y": 10 },
+          "anchor": { "x": 200, "y": 200 },
+          "scale": 2,
+          "start": { "x": -100, "y": -100 },
+          "end": { "x": 500, "y": 550 }
+        },
+        "expected": {
+          "viewport": { "x": -160, "y": -180, "k": 2 },
+          "selected": ["text-1", "audio-1"],
+          "ok": true,
+          "counts": [5, 6, 5, 6],
+          "undoMembers": [],
+          "restored": ["text-1", "audio-1"]
+        }
+      },
+      {
+        "name": "放大触顶且单选不建组",
+        "input": {
+          "pan": { "x": 20, "y": 10 },
+          "anchor": { "x": 200, "y": 200 },
+          "scale": 8,
+          "start": { "x": -550, "y": -550 },
+          "end": { "x": 900, "y": 200 }
+        },
+        "expected": {
+          "viewport": { "x": -700, "y": -750, "k": 5 },
+          "selected": ["text-1"],
+          "ok": false,
+          "count": 5
+        }
+      }
+    ]
+  }
+]

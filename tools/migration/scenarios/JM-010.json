@@ -1,0 +1,833 @@
+[
+  {
+    "kind": "adjusted",
+    "behavior": "口播生成预检按平台授权、素材、模型参数和可用预算放行",
+    "basis": "references/即梦自动生成工作台/app/server.py:373-389 与 docs/baseline/original-behavior.md JM-010 旧版勾选授权，否则拒绝。按 .scratch/delivery/issues/JM-010.md 总要求和验收标准、docs/Optisensus.md JM-009 改用平台授权及 API 计价。5 秒 × 10 微元正好 50，少 1 暂停。错误语义见 apps/api/test/support/jm-010-generation-api-guards.mts 和 jm-http-narration-task-flows.mts。仅预检。",
+    "samples": [
+      {
+        "name": "刚好足额",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "modelId": "synthetic", "configVersion": 2 }
+      },
+      {
+        "name": "缺少音色",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "error": "JM_MATERIAL_REQUIRED" }
+      },
+      {
+        "name": "模型授权撤销",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "authorized": false, "state": "revoked", "expiresAt": null },
+            "available": false,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "error": "JM_AUTHORIZATION_REVOKED" }
+      },
+      {
+        "name": "模型未开放客户端参数",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": { "unknownField": 1 },
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "error": "JM_MODEL_PARAMETERS_INVALID" }
+      },
+      {
+        "name": "任务预算少一微元",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 49,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "error": "JM_TASK_BUDGET_EXCEEDED" }
+      },
+      {
+        "name": "账户已有预留导致不足",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 51,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          }
+        },
+        "expected": { "error": "JM_BUDGET_EXCEEDED" }
+      }
+    ]
+  },
+  {
+    "kind": "adjusted",
+    "behavior": "实际提交入口拒绝撤权、超预算及首段未确认的续段",
+    "basis": "references/即梦自动生成工作台/app/server.py:373-386 原版未授权或待试听不能继续。按 .scratch/delivery/issues/JM-010.md 验收标准改用平台授权，首段未确认不得冒用尾帧。apps/api/test/support/jm-010-generation-api-guards.mts、jm-010-generation-api-flow.mts 对应拒绝码与零派发。",
+    "samples": [
+      {
+        "name": "撤权不派发",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 50,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "authorized": false, "state": "revoked", "expiresAt": null },
+            "available": false,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": "MODEL_AUTHORIZATION_REVOKED",
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 1, "idempotencyKey": "try-next", "expectedVersion": 3 }
+          }
+        },
+        "expected": { "error": "JM_AUTHORIZATION_REVOKED", "submissions": 0 }
+      },
+      {
+        "name": "超限不派发",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观",
+            "segments": [{ "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" }],
+            "budget": 49,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 1, "idempotencyKey": "try-next", "expectedVersion": 3 }
+          }
+        },
+        "expected": { "error": "JM_TASK_BUDGET_EXCEEDED", "submissions": 0 }
+      },
+      {
+        "name": "首段未确认不得派次段",
+        "input": {
+          "context": {
+            "userId": "actor-new",
+            "scope": {
+              "workspaceId": "ws",
+              "ownerNamespace": "jm-test",
+              "workbench": "jm",
+              "projectId": "project-new"
+            }
+          },
+          "task": {
+            "id": "task-demo",
+            "kind": "narration",
+            "version": 3,
+            "libraryId": "lib",
+            "materialRevision": 1,
+            "modelProfileKey": "video",
+            "modelConfigVersion": 2,
+            "modelParameters": {},
+            "script": "欢迎参观。再见。",
+            "segments": [
+              { "index": 1, "duration": 5, "text": "欢迎参观", "prompt_override": "介绍展馆" },
+              { "index": 2, "duration": 5, "text": "再见", "prompt_override": "道别" }
+            ],
+            "budget": 100,
+            "budgetRequests": []
+          },
+          "profile": {
+            "profileKey": "video",
+            "modelId": "synthetic",
+            "configVersion": 2,
+            "authorization": { "state": "active", "authorized": true, "expiresAt": null },
+            "available": true,
+            "parameters": {},
+            "capabilities": ["video.generate"],
+            "rateLimit": null,
+            "unavailableReason": null,
+            "purpose": "video.generate"
+          },
+          "media": [
+            {
+              "role": "person",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "person",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "video/mp4"
+            },
+            {
+              "role": "voice",
+              "sourceLibraryId": "lib",
+              "taskId": "task-demo",
+              "platformVersionId": "voice",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "contentType": "audio/wav"
+            }
+          ],
+          "account": {
+            "model": "synthetic",
+            "unit": "provider_fee_micros",
+            "limitAmount": 100,
+            "reservedAmount": 0,
+            "settledAmount": 0,
+            "reversedAmount": 0
+          },
+          "rules": [
+            {
+              "id": "rate",
+              "version": 1,
+              "active": true,
+              "taskKind": "jm_video",
+              "operation": "video.generate",
+              "model": "synthetic",
+              "terms": [
+                {
+                  "unit": "provider_fee_micros",
+                  "estimateAmount": 10,
+                  "multiplierNumerator": 1,
+                  "multiplierDenominator": 1
+                }
+              ]
+            }
+          ],
+          "library": {
+            "status": "active",
+            "purpose": "narration",
+            "authorization": { "validUntil": null, "externalTransmission": true, "allowedProjects": "all" }
+          },
+          "request": {
+            "mode": "generate",
+            "input": { "segmentIndex": 2, "idempotencyKey": "try-next", "expectedVersion": 3 }
+          }
+        },
+        "expected": { "error": "JM_SEGMENT_REVIEW_REQUIRED", "submissions": 0 }
+      }
+    ]
+  }
+]

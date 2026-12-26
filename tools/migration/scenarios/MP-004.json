@@ -1,0 +1,375 @@
+[
+  {
+    "kind": "added",
+    "behavior": "回执丢失按原意图查单，区分找回、可补交、待核对、撤权和取消，核对业务写入及释放请求",
+    "basis": ".scratch/delivery/issues/BASE-006.md 验收标准 MP-004、SH-003 和 .scratch/foundation/issues/06-execution.md 6B，contracts/mp-003-v2/openapi.json:192-245 lookupExecution 仅 204 允许原键补交。按 .scratch/delivery/evidence/BASE-006.md:12-14 有限重试，未受理且已取消才释放（GLOSSARY.md 确认取消）。记录事务端口写入，认领失败仅验后续无写入，不证明数据库租约。",
+    "samples": [
+      {
+        "name": "原键找回并同步进度",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 200,
+          "execution": {
+            "executionId": "exec7",
+            "assetVersionId": "v7",
+            "usageId": "u7",
+            "status": "running",
+            "progress": 35
+          }
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": "exec7",
+          "progress": 35,
+          "releases": [],
+          "status": "running",
+          "unknown": false,
+          "outbox": {
+            "submit": "done"
+          },
+          "events": ["task.lookup_found"]
+        }
+      },
+      {
+        "name": "权威未受理允许补交",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 204
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "resubmit",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "ready",
+          "unknown": false,
+          "outbox": {
+            "submit": "pending"
+          },
+          "events": ["task.lookup_not_accepted"]
+        }
+      },
+      {
+        "name": "单次未找到继续核对",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 404
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "awaiting_verification",
+          "unknown": true,
+          "outbox": {
+            "submit": "pending"
+          },
+          "events": ["task.review_required"]
+        }
+      },
+      {
+        "name": "超时不重复提交",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": "timeout"
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "awaiting_verification",
+          "unknown": true,
+          "outbox": {
+            "submit": "pending"
+          },
+          "events": ["task.review_required"]
+        }
+      },
+      {
+        "name": "服务不可用保留未知",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 503
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "awaiting_verification",
+          "unknown": true,
+          "outbox": {
+            "submit": "pending"
+          },
+          "events": ["task.review_required"]
+        }
+      },
+      {
+        "name": "成功码但缺执行号",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 200,
+          "execution": {
+            "status": "running"
+          }
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "awaiting_verification",
+          "unknown": true,
+          "outbox": {
+            "submit": "pending"
+          },
+          "events": ["task.review_required"]
+        }
+      },
+      {
+        "name": "查单达重试上限",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 404,
+          "maxAttempts": 1
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "awaiting_verification",
+          "unknown": true,
+          "outbox": {
+            "submit": "blocked"
+          },
+          "events": ["task.review_required"]
+        }
+      },
+      {
+        "name": "未受理但授权刚到期",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 204,
+          "expiresAt": "2030-01-01T00:00:00Z"
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "authorization_blocked",
+          "unknown": false,
+          "outbox": {
+            "submit": "blocked"
+          },
+          "events": ["task.dispatch_blocked"]
+        }
+      },
+      {
+        "name": "未受理但已撤权",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 204,
+          "authorization": "revoked"
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "authorization_blocked",
+          "unknown": false,
+          "outbox": {
+            "submit": "blocked"
+          },
+          "events": ["task.dispatch_blocked"]
+        }
+      },
+      {
+        "name": "未受理且已有取消意图",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 204,
+          "cancel": true
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": ["task7"],
+          "status": "cancelled",
+          "unknown": false,
+          "outbox": {
+            "submit": "done",
+            "cancel": "done"
+          },
+          "events": ["task.lookup_not_accepted", "task.cancelled"]
+        }
+      },
+      {
+        "name": "认领失效不能写入补交",
+        "input": {
+          "lookup": {
+            "contractVersion": "0.2.0",
+            "context": {
+              "clientId": "qa",
+              "environment": "test",
+              "tenantId": "t1",
+              "namespace": "ns_a",
+              "actorId": "alice",
+              "traceId": "trace7"
+            },
+            "idempotencyKey": "frame7",
+            "operation": "media.frame"
+          },
+          "status": 204,
+          "claim": false
+        },
+        "expected": {
+          "requests": [["POST", "/v2/executions/lookup", "frame7"]],
+          "decision": "done",
+          "executionId": null,
+          "progress": 0,
+          "releases": [],
+          "status": "dispatching",
+          "unknown": true,
+          "outbox": {},
+          "events": []
+        }
+      }
+    ]
+  }
+]

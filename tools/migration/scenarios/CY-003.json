@@ -1,0 +1,213 @@
+[
+  {
+    "behavior": "声明式卡片快照派生渲染输入，绑定原版本与时间轴",
+    "kind": "adjusted",
+    "basis": "docs/Optisensus.md「AI 改片与代码执行边界」取消任意源码执行。.scratch/delivery/issues/CY-003.md 验收标准及 .scratch/delivery/evidence/CY-003.md:20-28 的 optisensus.animation-template@1、card-motion@1 契约。36 帧除以 24 fps 得 1.5 秒。修改外部模板标题后旧计划仍应使用初版，错误摘要不得派生计划。仅测共同输入。",
+    "samples": [
+      {
+        "name": "改模板标题不影响已建快照",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "177b33d2f440faf0a3520c0184e4bc9ac5752d056ac90ffa8290ac9a2d542146"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "card-motion", "version": 1 },
+            "title": "初版"
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "image/png",
+            "fileName": "a.png",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 },
+          "nextTitle": "再版"
+        },
+        "expected": {
+          "title": "初版",
+          "version": 1,
+          "engine": "chromium-static",
+          "template": { "id": "card", "version": 1 },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 },
+          "durationSeconds": 1.5,
+          "assetVersion": "v3",
+          "image": {
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "bytes": 2048,
+            "kind": "image",
+            "path": "input/source.png"
+          }
+        }
+      },
+      {
+        "name": "快照摘要不符",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "177b33d2f440faf0a3520c0184e4bc9ac5752d056ac90ffa8290ac9a2d542146"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "card-motion", "version": 1 },
+            "title": "初版"
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "image/png",
+            "fileName": "a.png",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 },
+          "expectedDigest": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "expected": { "error": "ANIMATION_SNAPSHOT_INVALID" }
+      }
+    ]
+  },
+  {
+    "behavior": "拒绝未经授权的配方、额外字段、非图片和超限帧数",
+    "kind": "adjusted",
+    "basis": ".scratch/delivery/issues/CY-003.md 验收标准及 .scratch/delivery/evidence/CY-003.md:19-24 白名单和拒绝语义，apps/api/src/animation/recipes.ts 的 card-motion@1 上限 60 帧。仅使用合成 JSON 数据，未提供任何可执行片段。",
+    "samples": [
+      {
+        "name": "未授权模板配方",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "2e40c02079cfe4102f9e6d91131134dff0e621660b2976825f2f88fa5d10b96d"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "remotion-card", "version": 1 },
+            "title": "初版"
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "image/png",
+            "fileName": "a.png",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 }
+        },
+        "expected": { "error": "ANIMATION_RECIPE_FORBIDDEN" }
+      },
+      {
+        "name": "模板含契约外字段",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "00831e72bf36cc684cf5373446fedbda4244eaf76fa205ed4af18e9a9ba2e3e9"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "card-motion", "version": 1 },
+            "title": "初版",
+            "source": null
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "image/png",
+            "fileName": "a.png",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 }
+        },
+        "expected": { "error": "ANIMATION_TEMPLATE_INVALID" }
+      },
+      {
+        "name": "视频不能当图片",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "177b33d2f440faf0a3520c0184e4bc9ac5752d056ac90ffa8290ac9a2d542146"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "card-motion", "version": 1 },
+            "title": "初版"
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "video/mp4",
+            "fileName": "a.mp4",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 36 }
+        },
+        "expected": { "error": "ANIMATION_ASSET_UNSUPPORTED" }
+      },
+      {
+        "name": "超过帧数上限一帧",
+        "input": {
+          "template": {
+            "templateId": "style",
+            "version": 1,
+            "name": "卡片",
+            "snapshotHash": "177b33d2f440faf0a3520c0184e4bc9ac5752d056ac90ffa8290ac9a2d542146"
+          },
+          "snapshot": {
+            "audio": { "mode": "silent" },
+            "effect": "motion-bar",
+            "font": { "family": "Noto Sans CJK SC" },
+            "format": "optisensus.animation-template@1",
+            "recipe": { "id": "card-motion", "version": 1 },
+            "title": "初版"
+          },
+          "asset": {
+            "assetId": "image",
+            "versionId": "v3",
+            "name": "图",
+            "contentType": "image/png",
+            "fileName": "a.png",
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "byteSize": 2048
+          },
+          "output": { "width": 160, "height": 90, "fps": 24, "frames": 61 }
+        },
+        "expected": { "error": "ANIMATION_TIMELINE_INVALID" }
+      }
+    ]
+  }
+]
