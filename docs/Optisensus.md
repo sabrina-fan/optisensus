@@ -250,7 +250,7 @@ Agent 只能在当前工作台授权范围内提出或执行受控动作。付�
 
 平台管理员复用 Better Auth 用户与会话，角色为 `platform_admin`，不新建第二套账号体系；普通工作台管理员不会自动获得平台管理员权限。首个平台管理员只能通过受控一次性 bootstrap 创建（`OPTISENSUS_ADMIN_BOOTSTRAP_ENABLED` 默认关闭，显式开启并配置至少 32 字符的 `OPTISENSUS_ADMIN_BOOTSTRAP_TOKEN` 才生效），之后由现有平台管理员授予或撤销；授予和撤销即时吊销旧会话并保护最后一名管理员。所有平台管理、开户和共享模型目录操作要求真实平台管理员会话，默认 900 秒短时有效（`OPTISENSUS_ADMIN_SESSION_TTL_SECONDS`，范围 1–3600 秒），首次登录须改密后才可执行管理操作。旧 `OPTISENSUS_ADMIN_TOKEN` 仅作为显式开启 bootstrap 时的兼容别名，不再作为长期管理员入口。每次管理员操作写入带真实 `actorId`、操作类型、目标资源、结果与 `traceId` 的脱敏平台审计，失败和拒绝也保留可追溯结果，不记录密码、会话、JWT、签名 URL 或密钥。
 
-Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。令牌头携带 `kid`，Optisensus 保存 Ed25519 私钥，中台只保存公钥。中台支持不同调用方使用独立公钥，也支持同一调用方同时配置多把不同 `kid` 的公钥完成轮换。授权按调用方、环境、租户和可选 `ownerNamespace` 约束，随机生成的命名空间不逐个预登记。中台校验 `issuer`、`audience`、`clientId`、`environment`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`，资源操作还要求 `actorId`。当前 `jti` 防重放保存在单进程内存中，只保证单实例在令牌有效期内不重复使用。多实例部署前必须接入共享存储或网关层防重放，不能把现有内存实现当作跨实例保证。两个仓库不共享用户登录状态。
+Optisensus 后端调用中台统一使用短时 EdDSA 非对称 JWT。令牌头携带 `kid`，Optisensus 保存 Ed25519 私钥，中台只保存公钥。中台支持不同调用方使用独立公钥，也支持同一调用方同时配置多把不同 `kid` 的公钥完成轮换。授权按调用方、环境、租户和可选 `ownerNamespace` 约束，随机生成的命名空间不逐个预登记。中台校验 `issuer`、`audience`、`clientId`、`environment`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`，资源操作还要求 `actorId`。`jti` 防重放通过中台 PostgreSQL 的 `platform.service_token_replays` 共享登记，多实例共同判重并在过期后分批清理。两个仓库不共享用户登录状态。
 
 **框架边界。** Optisensus 业务 API 保留 NestJS + Fastify，通过 HTTP 和版本化 SDK 调用中台。中台仓库中的 `scrm/runtime` 是现有 SCRM 问答与 Agent 应用，`src/platform-server.ts` 使用 `node:http`。仓内 `server-adapters/nestjs/src/mastra.service.ts` 明确要求 Express，限制适用于直接加载该适配器的服务。业务 API 不加载该适配器。
 
@@ -715,8 +715,8 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 截至 2026-12-25，以下差距按代码现状登记，不能当作已完成：
 
-- **真实表治理**　阶段 0–1 已按 [ADR 0004](adr/0004-real-table-ownership.md) 的 Route A 在 `tools/dev/ownership.json` 登记 `roles.mts` 对应的 21 张真实表（auth 8 张、business 13 张，含 `canvas_projects`）、源码映射与显式管理/测试边界；`ownership.mts` 覆盖 `infrastructure/database/prisma` 两个 schema 与中央迁移并按域校验，一致性测试已纳入 `@optisensus/database` 默认 `test`，核对 `roles.mts`、两个 Prisma schema、迁移建表和最小 DML `GRANT`。空登记、边界类别越位、任意 Prisma 接收者、字面量/动态中括号、客户端风格解构和模板字符串动态 SQL 已被阻断或有明确说明。仍未覆盖 Better Auth 内部适配器的动态访问、显式管理员/测试边界文件、非常量键或别名/间接包装、字符串拼接 SQL 等静态盲区；现有隔离测试只验证登记表与测试账号的 PostgreSQL 授权，不替代真实服务端入口集成验收，不能视为真实表治理已全部完成。
-- **中台平台治理**　`tc-agent-runtime/platform` 尚无统一 lint、格式检查和平台 CI，`boundary.mjs` 的扩展边界白名单仍需补齐。运行时数据库角色已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit`；JWT `jti` 防重放目前只保证单实例。
+- **真实表治理**　按 [ADR 0004](adr/0004-real-table-ownership.md) 的 Route A，当前 `tools/dev/ownership.json` 已登记 `roles.mts` 对应的 139 张真实表（auth 8 张、business 131 张），包含源码映射与显式管理/测试边界；`ownership.mts` 覆盖 `infrastructure/database/prisma` 两个 schema 与中央迁移并按域校验，一致性测试已纳入 `@optisensus/database` 默认 `test`，核对 `roles.mts`、两个 Prisma schema、迁移建表和最小 DML `GRANT`。空登记、边界类别越位、任意 Prisma 接收者、字面量/动态中括号、客户端风格解构和模板字符串动态 SQL 已被阻断或有明确说明。仍未覆盖 Better Auth 内部适配器的动态访问、显式管理员/测试边界文件、非常量键或别名/间接包装、字符串拼接 SQL 等静态盲区；现有隔离测试只验证登记表与测试账号的 PostgreSQL 授权，不替代真实服务端入口集成验收，不能视为真实表治理已全部完成。
+- **中台平台治理**　`tc-agent-runtime/platform` 已提供 `platform:check` 与 `platform:verify`，统一执行包边界、格式、TS7 类型、lint、SDK/数据库/API/媒体 Worker 测试、构建和演练。运行时数据库角色已按表授予最小 DML 权限，`provision.ts` 显式设置 `NOINHERIT`，`role.ts` 核对 `rolinherit`，并有跨 schema/域拒绝测试；JWT `jti` 防重放已通过 PostgreSQL 共享登记支持多实例。平台远端 CI 仍需单独接入，扩展边界白名单继续随新包补登记。
 
 **维护性与趋势**　`pnpm architecture` 生成本地依赖图、Git 修改热点、复杂度和 jscpd 重复报告。提交钩子对比暂存区与 HEAD，报告列出 JS/TS 本地文件与目录依赖增删。出向依赖目录变多或新增重复行占比超过 3% 时提醒评审。Python 同样检查文件 400 行、函数 60 行和嵌套 4 层。各工作台需求有差异时保留各自实现，禁止凭重复率自动合并。静态规则不能证明动态请求、数据库访问和权限正确，实际业务接入后补集成测试。详见[工程说明](../tools/dev/README.md)。
 

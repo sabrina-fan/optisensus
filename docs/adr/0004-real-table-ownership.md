@@ -24,7 +24,7 @@
 
 ## 选定方案、模块职责、依赖方向和数据归属
 
-采用 Route A。逻辑 owner 为 `platform/auth`、`platform/identity`、`platform/project`、`platform/assets`、`platform/templates`、`platform/canvas`。每张表登记 `owner`、`schema`、`table`、`model`（Prisma 客户端 delegate，对应 `roles.mts` 的 `delegate`）和 `role`；当前 21 张真实表与 `roles.mts` 的 `OWNERSHIP` 一致，其中 auth 8 张归 `platform/auth`，business 13 张分别归 identity、project、assets、templates、canvas。
+采用 Route A。逻辑 owner 最初为 `platform/auth`、`platform/identity`、`platform/project`、`platform/assets`、`platform/templates`、`platform/canvas`，后续接入的功能继续沿用同一登记规则。每张表登记 `owner`、`schema`、`table`、`model`（Prisma 客户端 delegate，对应 `roles.mts` 的 `delegate`）和 `role`；本 ADR 初次实施时为 21 张真实表，截至 2026-12-26 已扩展至 139 张（auth 8 张、business 131 张），当前数量与归属以 `tools/dev/ownership.json`、`roles.mts` 和中央 schema 的一致性测试为准。
 
 `tools/dev/ownership.json` 是三段式对象：
 
@@ -70,7 +70,7 @@ node node_modules/oxfmt/bin/oxfmt --check tools/dev/ownership.mts tools/dev/owne
 pnpm --filter @optisensus/database test
 ```
 
-首败证据（实现前运行 ownership vitest，6 failed / 5 passed）：任意接收者未阻断、中括号/解构/动态 SQL 未阻断、真实 `infrastructure/database/prisma/business/schema.prisma` 被误判无权、跨 schema 同名 `invitation` 被误报重复、源码映射文件被目录规则误判、`validateRegistry` 尚未实现。实现后通过证据（2026-12-24 本机）：`ownership.test.mts` 11/11 通过；`pnpm --filter @optisensus/database test` 19/19 通过，其中 `ownership-registry.test.mts` 3/3 核对未登记真实表、幽灵 Prisma 模型、幽灵迁移表、缺失/错误/超出最小 DML 的 `GRANT` 和 `roles.mts` 漂移；`pnpm check` 通过（JS/TS 396、Python 10、TS 7.0.2）；`pnpm architecture --fitness` 通过（6 个套件、27 个测试，`newDebt: 0`，可维护性提醒 0，新增重复率 0.00%）；Oxfmt 与 Oxlint `--type-aware --deny-warnings` 检查变更文件通过。治理提交本身不修改 schema、迁移或 `roles.mts`；登记按 IC-001 提交后的 21 张真实表核对。
+首败证据（实现前运行 ownership vitest，6 failed / 5 passed）：任意接收者未阻断、中括号/解构/动态 SQL 未阻断、真实 `infrastructure/database/prisma/business/schema.prisma` 被误判无权、跨 schema 同名 `invitation` 被误报重复、源码映射文件被目录规则误判、`validateRegistry` 尚未实现。实现后通过证据（2026-12-24 本机）：`ownership.test.mts` 11/11 通过；`pnpm --filter @optisensus/database test` 19/19 通过，其中 `ownership-registry.test.mts` 3/3 核对未登记真实表、幽灵 Prisma 模型、幽灵迁移表、缺失/错误/超出最小 DML 的 `GRANT` 和 `roles.mts` 漂移；`pnpm check` 通过（JS/TS 396、Python 10、TS 7.0.2）；`pnpm architecture --fitness` 通过（6 个套件、27 个测试，`newDebt: 0`，可维护性提醒 0，新增重复率 0.00%）；Oxfmt 与 Oxlint `--type-aware --deny-warnings` 检查变更文件通过。治理提交本身不修改 schema、迁移或 `roles.mts`；当时的通过证据按 IC-001 提交后的 21 张真实表核对，后续新增表由当前一致性测试继续覆盖。
 
 ## 回滚步骤与复核条件
 

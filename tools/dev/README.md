@@ -151,7 +151,7 @@ Python 的 `# type: ignore`、`# ty: ignore`、`# pyright: ignore` 和常见 Pyr
 
 ### 表访问隔离
 
-`tools/dev/ownership.json` 按 [ADR 0004](../../docs/adr/0004-real-table-ownership.md) 采用 Route A：保留现有文件位置，用登记表、源码映射和显式边界确定逻辑归属。当前登记 `roles.mts` 与中央 Prisma schema 对应的 21 张真实表（auth 8 张、business 13 张，含 `canvas_projects`），owner 为 `platform/auth`、`platform/identity`、`platform/project`、`platform/assets`、`platform/templates`、`platform/canvas`。新增表、迁移或访问文件须在同一提交登记。
+`tools/dev/ownership.json` 按 [ADR 0004](../../docs/adr/0004-real-table-ownership.md) 采用 Route A：保留现有文件位置，用登记表、源码映射和显式边界确定逻辑归属。当前登记 `roles.mts` 与中央 Prisma schema 对应的 139 张真实表（auth 8 张、business 131 张），owner 覆盖 `platform/auth`、`platform/identity`、`platform/project`、`platform/assets`、`platform/templates`、`platform/canvas` 及后续接入的 books、delivery、gallery、imports、jm、library、observability、workflows。新增表、迁移或访问文件须在同一提交登记。
 
 ```json
 {

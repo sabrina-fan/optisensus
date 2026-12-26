@@ -462,8 +462,8 @@
 
 | 缺口 | 当前事实 | 收口要求 |
 |---|---|---|
-| 真实表治理 | 阶段 0–1 已登记 `roles.mts` 对应的 21 张真实表、源码映射和管理/测试边界，并将 schema、迁移建表与最小 DML 授权一致性纳入数据库默认测试；Better Auth 动态访问、非常量键和间接包装等静态盲区仍保留说明 | 真实服务端入口继续以临时 PostgreSQL 核对角色与接口；不把静态登记或合成容器测试宣称为真实表治理全部完成 |
-| 中台平台治理 | 中台仓的 `platform:check` 脚本 已统一检查包边界、格式、TS7 类型与 lint。`provision.ts` 显式设 `NOINHERIT`，`role.ts` 核对 `rolinherit`，集成测试覆盖角色属性 | 交付复跑中台仓的 `platform:verify` 脚本，远端 CI 单列。多实例前为 JWT `jti` 接入共享防重放 |
+| 真实表治理 | 当前已登记 `roles.mts` 对应的 139 张真实表（auth 8 张、business 131 张）、源码映射和管理/测试边界，并将 schema、迁移建表与最小 DML 授权一致性纳入数据库默认测试；Better Auth 动态访问、非常量键和间接包装等静态盲区仍保留说明 | 真实服务端入口继续以临时 PostgreSQL 核对角色与接口；不把静态登记或合成容器测试宣称为真实表治理全部完成 |
+| 中台平台治理 | 中台仓的 `platform:check` 已统一检查包边界、格式、TS7 类型与 lint，`platform:verify` 覆盖 SDK/数据库/API/媒体 Worker 测试、构建和演练。`provision.ts` 显式设 `NOINHERIT`，`role.ts` 核对 `rolinherit`，集成测试覆盖角色属性；JWT `jti` 已通过 PostgreSQL 共享登记 | 交付复跑中台仓的 `platform:verify` 脚本，远端 CI 单列；新包与边界随迁移继续登记 |
 | 排期与保留项 | BASE-006 同时承载契约、SDK、持久执行与恢复；ENG-ENV 排期偏后；PL-004、PL-006 可以按资源延后 | BASE-006 按“契约与 SDK / 持久执行与恢复”两段验收；BASE-004 后先做只读环境核对，完整 ENG-ENV 仍按依赖执行；PL-004、PL-006 保留在交付清单，不删除 |
 | 外部许可 | Remotion 许可与遥测、Seedance 真人 `asset://` 授权、Linux 商业字体尚未放行；Seedance 创建被拒，HappyWan 仅完成非真人纯文本冒烟。真实 COS 另验 | 当前代码仅放行 `ffmpeg` 与 `chromium-static`，`remotion` 阻断码 `RENDER_LICENSE_BLOCKED`；逐项取得书面确认，未获准前不运行对应引擎或付费任务，不阻塞无关工作 |
 
