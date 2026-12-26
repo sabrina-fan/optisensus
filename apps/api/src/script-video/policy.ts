@@ -194,7 +194,11 @@ const SETTING_FIELDS: Record<(typeof SETTINGS_KEYS)[number], (value: unknown) =>
   videoProfileKey: profileValue,
   videoQuality: qualityValue,
   videoGenerateAudio: booleanValue,
-  videoWorkflowRef: profileValue,
+  videoWorkflowRef: (value) => {
+    if (!isRecord(value)) return profileValue(value)
+    const ref = recordOf(value, ['key', 'version'], ['key', 'version'])
+    return { key: nonNullProfileValue(ref.key), version: nonNullProfileValue(ref.version) }
+  },
 }
 
 function settingsOf(value: unknown): Partial<ScriptSettings> | undefined {

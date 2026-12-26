@@ -54,7 +54,7 @@ export type ScriptSettings = {
   videoProfileKey: string | null
   videoQuality: ScriptVideoQuality
   videoGenerateAudio: boolean
-  videoWorkflowRef: string | null
+  videoWorkflowRef: string | import('../mp-005-contract.js').ModelGenerationWorkflowInput | null
 }
 
 export type GraphNode = {

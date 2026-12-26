@@ -10,6 +10,7 @@ export type ScriptRowSetting = {
   title?: string
 }
 
+export type ScriptWorkflow = { key: string; version: string }
 export type ScriptSettings = {
   shootingRequirements: string
   aiStoryboard: boolean
@@ -18,7 +19,7 @@ export type ScriptSettings = {
   videoProfileKey: string | null
   videoQuality: ScriptVideoQuality
   videoGenerateAudio: boolean
-  videoWorkflowRef: string | null
+  videoWorkflowRef: ScriptWorkflow | string | null
 }
 
 export type ScriptRow = {
@@ -228,6 +229,8 @@ export type ScriptCopyDetail = {
 }
 
 export type ScriptModelProfile = {
+  workflowOptions?: ScriptWorkflow[]
+  workflowOnly?: boolean
   profileKey: string
   purpose: string
   displayName: string

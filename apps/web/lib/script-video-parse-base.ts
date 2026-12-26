@@ -76,6 +76,15 @@ export function parseRow(value: unknown): ScriptRow | undefined {
   return row
 }
 
+export function parseWorkflow(value: unknown) {
+  if (!isRec(value) || typeof value.key !== 'string' || typeof value.version !== 'string') return undefined
+  return { key: value.key, version: value.version }
+}
+
+function workflowRef(value: unknown) {
+  return isRec(value) ? parseWorkflow(value) : nullableStr(value)
+}
+
 export function parseSettings(value: unknown): ScriptSettings | undefined {
   if (!isRec(value)) return undefined
   const shootingRequirements = str(value.shootingRequirements)
@@ -85,7 +94,7 @@ export function parseSettings(value: unknown): ScriptSettings | undefined {
   const videoProfileKey = nullableStr(value.videoProfileKey)
   const videoQuality = qualityOf(value.videoQuality)
   const videoGenerateAudio = bool(value.videoGenerateAudio)
-  const videoWorkflowRef = nullableStr(value.videoWorkflowRef)
+  const videoWorkflowRef = workflowRef(value.videoWorkflowRef)
   if (
     shootingRequirements === undefined ||
     aiStoryboard === undefined ||

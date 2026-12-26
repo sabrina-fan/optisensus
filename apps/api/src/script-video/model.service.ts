@@ -1,3 +1,6 @@
+import { BudgetedCallService } from '../budgeted-call.service.js'
+import { workflowOrder, unresolved, workflowOnly } from './workflow.ts'
+import { parseGenerationOutput } from '../mp-005-generation.js'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from '../access-policy.js'
 import { AccessError } from '../access-policy.js'
@@ -8,7 +11,7 @@ import { platformTraceId } from '../mp-005-contract.js'
 import { currentTraceId } from '../observability-context.js'
 import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { storyboardMessages, videoPrompt } from './prompts.ts'
-import type { ScriptRow, ScriptSettings, TaskResult } from './types.ts'
+import type { ScriptSnapshot, ScriptRow, ScriptSettings, TaskResult } from './types.ts'
 
 const TERMINAL_WAIT_MS = 15_000
 const POLL_MS = 40
@@ -168,9 +171,21 @@ function checkedReceipt(current: ModelInvocationView) {
   return current
 }
 
+function checkVideoReceipt(invocation: ModelInvocationView, body?: GenerationBody) {
+  const artifact = parseGenerationOutput(invocation.output, { kind: 'workflow', count: 1 })?.artifacts[0]
+  if (!artifact?.mediaType.startsWith('video/') || !artifact.durationMs)
+    throw new ModelTaskError(RECEIPT_UNKNOWN, '工作流未返回有效视频，重试只查询原单', invocation.invocationId)
+  if (
+    body &&
+    (body.registered.length !== 1 || body.registered[0]?.version.contentType !== artifact.mediaType)
+  )
+    throw unknownReceipt(invocation.invocationId)
+}
+
 @Injectable()
 export class ScriptVideoModelService {
   constructor(
+    @Inject(BudgetedCallService) private readonly budget: BudgetedCallService,
     @Inject(ModelGatewayService) private readonly models: ModelGatewayService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
@@ -209,27 +224,50 @@ export class ScriptVideoModelService {
     return checkedReceipt(current)
   }
 
-  private async lookup(input: ModelRequest, purpose: string): Promise<ModelInvocationView> {
-    const { scope, idempotencyKey } = input
-    const client = this.gateway.forModel(scope, scope.userId)
-    const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+  private async recoverOrder(input: ModelRequest, operation: string) {
+    // 分镜走工作台文本端点，视频和具名工作流走项目端点。按下单时相同的预算范围找回原单。
+    const { userId } = input.scope
+    const scope = operation === STORYBOARD_PURPOSE ? { ...input.scope, projectId: '' } : input.scope
+    const { idempotencyKey, invocationId } = input
+    const client = this.gateway.forModel(scope, userId)
+    const caller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
     const trace = platformTraceId(currentTraceId())
-    const read = input.invocationId
-      ? client.getInvocation(caller, input.invocationId, trace)
-      : client.lookupInvocation(caller, idempotencyKey, trace)
-    const found = await read.catch(() => {
-      throw unknownReceipt(input.invocationId ?? undefined)
-    })
-    if (found.profileKey !== input.profileKey || found.purpose !== purpose)
-      throw unknownReceipt(input.invocationId ?? undefined)
+    const found = await this.budget
+      .recoverModelInvocation(
+        { scope, userId, operation, idempotencyKey },
+        async () => {
+          const original = invocationId
+            ? await client.getInvocation(caller, invocationId, trace)
+            : await client.lookupInvocation(caller, idempotencyKey, trace)
+          if (
+            original.profileKey !== input.profileKey ||
+            (invocationId && invocationId !== original.invocationId)
+          )
+            throw unknownReceipt(invocationId ?? undefined)
+          return original
+        },
+        (id) => client.getUsageDetail(caller, id, trace),
+      )
+      .catch(() => null)
+    if (!found) throw unknownReceipt(invocationId ?? undefined)
     return found
   }
 
+  private async selectedProfile(input: ModelRequest, purpose: string) {
+    const profiles = await this.listProfiles(input.route, purpose)
+    const matches = profiles.filter((p) => p.purpose === purpose && p.profileKey === input.profileKey)
+    if (matches.length !== 1 || !matches[0])
+      throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '模型配置不可用或不唯一')
+    return matches[0]
+  }
+
   private async storyboardOrder(input: ModelRequest) {
-    if (input.recovering) return this.lookup(input, STORYBOARD_PURPOSE)
+    if (input.recovering) return this.recoverOrder(input, STORYBOARD_PURPOSE)
+    const { modelId, configVersion } = await this.selectedProfile(input, STORYBOARD_PURPOSE)
     try {
       const result = await this.models.submitInvocation(input.route, {
         purpose: STORYBOARD_PURPOSE,
+        expectedModel: { modelId, configVersion },
         profileKey: input.profileKey,
         idempotencyKey: input.idempotencyKey,
         parameters: {},
@@ -238,7 +276,7 @@ export class ScriptVideoModelService {
       return (result.body as InvocationBody).invocation
     } catch (error) {
       if (!uncertain(error)) throw error
-      return this.lookup(input, STORYBOARD_PURPOSE)
+      return this.recoverOrder(input, STORYBOARD_PURPOSE)
     }
   }
 
@@ -252,18 +290,68 @@ export class ScriptVideoModelService {
     }
   }
 
+  async checkWorkflow(route: ScriptVideoRoute, snapshot: ScriptSnapshot, retryProfile?: string) {
+    const { settings, rows } = snapshot
+    if (!settings.autoGenerate) return
+    const profiles = await this.listProfiles(route, VIDEO_PURPOSE)
+    const matches = profiles.filter((item) => item.profileKey === (retryProfile ?? settings.videoProfileKey))
+    const profile = matches[0]
+    if (settings.videoWorkflowRef === null) {
+      if (workflowOnly(profile)) unresolved()
+      return
+    }
+    if (matches.length !== 1 || !profile || profile.parameters.prompt?.type !== 'string') unresolved()
+    for (const row of rows) {
+      workflowOrder(
+        profile,
+        settings,
+        row,
+        videoParameters(profile.parameters, row, settings, undefined),
+        'sv-preflight',
+      )
+    }
+  }
+
+  private async submitWorkflow(
+    input: ModelRequest,
+    profile: ModelCapabilityView,
+    parameters: Record<string, unknown>,
+  ) {
+    const order = workflowOrder(profile, input.settings, input.row, parameters, input.idempotencyKey)
+    const { scope } = input
+    const client = this.gateway.forModel(scope, scope.userId)
+    const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+    try {
+      const result = await client.submitInvocation(caller, order, platformTraceId(currentTraceId()))
+      return result.invocation
+    } catch (error) {
+      if (!uncertain(error)) throw error
+      return this.recoverOrder(input, VIDEO_PURPOSE)
+    }
+  }
+
   private async videoOrder(
     input: ModelRequest & { storyboard: string | undefined },
   ): Promise<GenerationBody> {
-    if (input.recovering)
-      return { invocation: await this.lookup(input, VIDEO_PURPOSE), generation: null, registered: [] }
-    const profiles = await this.listProfiles(input.route, VIDEO_PURPOSE)
-    const profile = profiles.find((item) => item.profileKey === input.profileKey)
-    if (!profile) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
+    if (input.recovering) {
+      const invocation = await this.recoverOrder(input, VIDEO_PURPOSE)
+      return { invocation, generation: null, registered: [] }
+    }
+    const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
     const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
+    if (input.settings.videoWorkflowRef !== null) {
+      const invocation = await this.submitWorkflow(input, profile, parameters)
+      return { invocation, generation: null, registered: [] }
+    }
+    if (workflowOnly(profile))
+      throw new ModelTaskError(
+        'SCRIPT_VIDEO_WORKFLOW_UNRESOLVED',
+        '无法确认视频工作流版本，已停止生成，请检查工作流配置',
+      )
     const result = await this.models
       .generateProjectArtifacts(input.route, {
         purpose: VIDEO_PURPOSE,
+        expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
         profileKey: input.profileKey,
         idempotencyKey: input.idempotencyKey,
         parameters,
@@ -279,17 +367,33 @@ export class ScriptVideoModelService {
     return result.body as GenerationBody
   }
 
+  private async collectVideo(route: ScriptVideoRoute, invocation: ModelInvocationView, workflow: boolean) {
+    if (workflow) checkVideoReceipt(invocation)
+    const kind = workflow ? 'workflow' : 'video'
+    const collected = (await this.models
+      .collectGeneratedArtifacts(route, invocation.invocationId, { kind, count: '1' })
+      .catch(() => {
+        throw unknownReceipt(invocation.invocationId)
+      })) as AccessResult
+    const body = collected.body as GenerationBody
+    if (workflow) {
+      if (body.invocation.invocationId !== invocation.invocationId || body.invocation.status !== 'succeeded')
+        throw unknownReceipt(invocation.invocationId)
+      checkVideoReceipt(body.invocation, body)
+    }
+    return body
+  }
+
   async runVideo(input: ModelRequest & { storyboard: string | undefined }): Promise<TaskResult> {
     try {
       let body = await this.videoOrder(input)
       let invocation = await this.waitInvocation(input.route, body.invocation)
-      if (invocation.status === 'succeeded' && (input.recovering || !isTerminal(body.invocation))) {
-        const collected = (await this.models
-          .collectGeneratedArtifacts(input.route, invocation.invocationId, { kind: 'video', count: '1' })
-          .catch(() => {
-            throw unknownReceipt(invocation.invocationId)
-          })) as AccessResult
-        body = collected.body as GenerationBody
+      const workflow = input.settings.videoWorkflowRef !== null
+      if (
+        invocation.status === 'succeeded' &&
+        (workflow || input.recovering || !isTerminal(body.invocation))
+      ) {
+        body = await this.collectVideo(input.route, invocation, workflow)
         invocation = body.invocation
       }
       if (invocation.status !== 'succeeded') {

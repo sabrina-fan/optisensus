@@ -46,3 +46,24 @@ export function holdReceipt(url: string) {
   }
   return { ready, close }
 }
+
+// 模型预检与预算查询也可能先抵达模拟器。仅针对受理端点注入行为。
+export function beforeSubmission(url: string, action: () => void) {
+  const port = Number(new URL(url).port)
+  const events = channel('http.server.request.start')
+  function listen(message: unknown) {
+    const { request } = message as { request: IncomingMessage }
+    if (
+      request.socket.localPort !== port ||
+      request.method !== 'POST' ||
+      request.url !== '/v1/models/invocations'
+    )
+      return
+    events.unsubscribe(listen)
+    action()
+  }
+  events.subscribe(listen)
+  return () => {
+    events.unsubscribe(listen)
+  }
+}

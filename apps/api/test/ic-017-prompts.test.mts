@@ -1,3 +1,4 @@
+import { beforeSubmission } from './support/qa-icsv-receipt.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
@@ -139,23 +140,25 @@ async function nextStoryboard(
     taskOf(seed, 'storyboard', '01').invocationId!,
   )
   assert.ok(original)
-  harness.simulator.overrideNext(202, {
-    contractVersion: '0.7.0',
-    traceId: 'trace-ic017-' + key,
-    replayed: false,
-    invocation: {
-      ...invocationView(original),
-      invocationId: 'inv_ic017' + key,
-      usageId: 'usage_ic017' + key,
-      output: { text },
-    },
-  })
+  return beforeSubmission(harness.simulator.url, () =>
+    harness.simulator.overrideNext(202, {
+      contractVersion: '0.7.0',
+      traceId: 'trace-ic017-' + key,
+      replayed: false,
+      invocation: {
+        ...invocationView(original),
+        invocationId: 'inv_ic017' + key,
+        usageId: 'usage_ic017' + key,
+        output: { text },
+      },
+    }),
+  )
 }
 
 test('IC-017 分镜回执只去首尾空白，视频保留内部换行、引号和反斜杠', async (t) => {
   const state = await fixture('quoted')
   t.after(() => state.harness.close())
-  await nextStoryboard(state, 'quoted', ' \n旁白：  "再来"\\再来！\n甲：走，走！\t ')
+  t.after(await nextStoryboard(state, 'quoted', ' \n旁白：  "再来"\\再来！\n甲：走，走！\t '))
   const copy = bodyOf<ScriptDetail>(
     await state.post({
       requestKey: 'quoted-video',
@@ -177,7 +180,7 @@ test('IC-017 空分镜阻断视频，重开后重试仅发送成功分镜，重�
   const state = await fixture('board')
   const { harness, post, requests, target } = state
   t.after(() => harness.close())
-  await nextStoryboard(state, 'blank', ' \n\t ')
+  t.after(await nextStoryboard(state, 'blank', ' \n\t '))
   const base = { name: '旁白', scriptsText: wide }
   const input = { ...base, requestKey: 'board-video', settings: { ...ai, ...video } }
   const failed = bodyOf<ScriptDetail>(await post(input), 201)

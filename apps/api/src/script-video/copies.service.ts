@@ -1,3 +1,4 @@
+import { workflowOptions } from './workflow.ts'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { isUniqueViolation } from '../delivery-failures.js'
@@ -49,7 +50,13 @@ export class ScriptVideoCopiesService {
   async modelProfiles(route: ScriptVideoRoute, purpose: string | undefined) {
     const query = parseModelProfilesQuery(purpose)
     const profiles = await this.models.listProfiles(route, query.purpose)
-    return { status: 200, body: { status: 'ok', profiles } }
+    return {
+      status: 200,
+      body: {
+        status: 'ok',
+        profiles: profiles.map((profile) => ({ ...profile, workflowOptions: workflowOptions(profile) })),
+      },
+    }
   }
 
   async list(scope: ScriptVideoHttpScope) {
@@ -117,6 +124,9 @@ export class ScriptVideoCopiesService {
     const owner = ownerScopeOf(scope)
     const existing = await store.findCopyByRequestKey(owner, input.requestKey)
     if (existing) return this.replayCreate(store, scope, existing, requestHash)
+    // 旧创建请求省略工作流字段，普通视频仍在任务内校验档案并保留失败回执。
+    if (input.settings?.videoWorkflowRef !== undefined)
+      await this.models.checkWorkflow(route, prepared.snapshot)
     const now = new Date().toISOString()
     const copy: ScriptVideoCopyRecord = {
       id: `svc_${randomUUID()}`,
@@ -168,6 +178,7 @@ export class ScriptVideoCopiesService {
     const current = await store.findVersion(owner, copyId, copy.latestVersion)
     if (!current) throw new ScriptVideoError('SCRIPT_VIDEO_COPY_NOT_FOUND', '脚本副本不存在或无权访问')
     const prepared = prepareUpdatedSnapshot(current.snapshot, input)
+    await this.models.checkWorkflow(route, prepared.snapshot)
     const now = new Date().toISOString()
     const nextVersion = current.version + 1
     const version: ScriptVideoVersionRecord = {

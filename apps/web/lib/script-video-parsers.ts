@@ -9,6 +9,7 @@ import {
   parseGraph,
   parseRow,
   parseSettings,
+  parseWorkflow,
   str,
 } from './script-video-parse-base.ts'
 import type {
@@ -216,6 +217,13 @@ export function parseProfilesEnvelope(payload: unknown): ScriptModelProfile[] | 
   return parseArray(payload.profiles, parseProfile)
 }
 
+function workflowFields(value: Record<string, unknown>) {
+  const workflowOptions = parseArray(value.workflowOptions, parseWorkflow) ?? []
+  const kinds = isRec(value.generation) ? value.generation.kinds : undefined
+  const workflowOnly = Array.isArray(kinds) && kinds.includes('workflow') && !kinds.includes('video')
+  return { workflowOptions, workflowOnly }
+}
+
 function parseProfile(value: unknown): ScriptModelProfile | undefined {
   if (!isRec(value)) return undefined
   const profileKey = str(value.profileKey)
@@ -236,7 +244,16 @@ function parseProfile(value: unknown): ScriptModelProfile | undefined {
   ) {
     return undefined
   }
-  return { profileKey, purpose, displayName, provider, modelId, available, unavailableReason }
+  return {
+    profileKey,
+    purpose,
+    displayName,
+    provider,
+    modelId,
+    available,
+    unavailableReason,
+    ...workflowFields(value),
+  }
 }
 
 export function parseRendersEnvelope(payload: unknown): ScriptRenderView[] | undefined {

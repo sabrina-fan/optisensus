@@ -102,6 +102,76 @@ function StoryboardToggle({
   )
 }
 
+function workflowLabel(value: ScriptVideoDraft['settings']['videoWorkflowRef']) {
+  return typeof value === 'string' ? value : value && value.key + ' · ' + value.version
+}
+
+function workflowIndex(
+  options: NonNullable<ScriptModelProfile['workflowOptions']>,
+  value: ScriptVideoDraft['settings']['videoWorkflowRef'],
+) {
+  if (!value || typeof value === 'string') return -1
+  return options.findIndex((item) => item.key === value.key && item.version === value.version)
+}
+
+function workflowSelection(
+  profile: ScriptModelProfile | undefined,
+  value: ScriptVideoDraft['settings']['videoWorkflowRef'],
+) {
+  const options = profile?.workflowOptions ?? []
+  const required = profile?.workflowOnly
+  if (!options.length && !value && !required) return null
+  const selected = workflowIndex(options, value)
+  const missing = value !== null && selected < 0
+  const label = workflowLabel(value)
+  return { options, required, selected, missing, label }
+}
+
+function WorkflowSelect({
+  profile,
+  value,
+  onChange,
+}: {
+  profile: ScriptModelProfile | undefined
+  value: ScriptVideoDraft['settings']['videoWorkflowRef']
+  onChange: (ref: ScriptVideoDraft['settings']['videoWorkflowRef']) => void
+}) {
+  const selection = workflowSelection(profile, value)
+  if (!selection) return null
+  const { options, required, selected, missing, label } = selection
+  return (
+    <label className={styles.field}>
+      <span className={styles.label}>视频工作流版本</span>
+      <select
+        className={styles.select}
+        value={missing ? 'missing' : String(selected)}
+        onChange={(event) => onChange(options[Number(event.target.value)] ?? null)}
+      >
+        <option value="-1">{required ? '请选择工作流版本' : '使用普通视频模型'}</option>
+        {missing && (
+          <option disabled value="missing">
+            {label}（不可用）
+          </option>
+        )}
+        {options.map((item, index) => (
+          <option value={index} key={item.key + '@' + item.version}>
+            {workflowLabel(item)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+type ModelFieldsProps = {
+  settings: ScriptVideoDraft['settings']
+  storyboardProfiles: readonly ScriptModelProfile[]
+  videoProfiles: readonly ScriptModelProfile[]
+  disabled: boolean
+  onSettings: (changes: Partial<ScriptVideoDraft['settings']>) => void
+  onQuality: (quality: ScriptVideoQuality) => void
+}
+
 function ModelAndQualityFields({
   settings,
   storyboardProfiles,
@@ -109,14 +179,7 @@ function ModelAndQualityFields({
   disabled,
   onSettings,
   onQuality,
-}: {
-  settings: ScriptVideoDraft['settings']
-  storyboardProfiles: readonly ScriptModelProfile[]
-  videoProfiles: readonly ScriptModelProfile[]
-  disabled: boolean
-  onSettings: (changes: Partial<ScriptVideoDraft['settings']>) => void
-  onQuality: (quality: ScriptVideoQuality) => void
-}) {
+}: ModelFieldsProps) {
   return (
     <div className={detailStyles.formGrid}>
       <ProfileSelect
@@ -134,6 +197,11 @@ function ModelAndQualityFields({
         profiles={videoProfiles}
         disabled={disabled}
         onChange={(videoProfileKey) => onSettings({ videoProfileKey })}
+      />
+      <WorkflowSelect
+        profile={videoProfiles.find((item) => item.profileKey === settings.videoProfileKey)}
+        value={settings.videoWorkflowRef}
+        onChange={(videoWorkflowRef) => onSettings({ videoWorkflowRef })}
       />
       <label className={styles.field}>
         <span className={styles.label}>视频清晰度</span>

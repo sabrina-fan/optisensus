@@ -46,7 +46,7 @@ export function assertTaskModels(settings: ScriptSettings): void {
   if (settings.aiStoryboard && settings.storyboardProfileKey === null) {
     throw new ScriptVideoError('SCRIPT_VIDEO_MODEL_REQUIRED', '开启 AI 分镜需要选择文本模型配置')
   }
-  if (settings.autoGenerate && settings.videoWorkflowRef !== null) {
+  if (settings.autoGenerate && typeof settings.videoWorkflowRef === 'string') {
     throw new ScriptVideoError('SCRIPT_VIDEO_WORKFLOW_UNRESOLVED', '无法确认视频工作流版本')
   }
   if (settings.autoGenerate && settings.videoProfileKey === null) {
@@ -396,6 +396,9 @@ export class ScriptVideoTasksService {
     const owner = ownerOf(context)
     const all = await context.store.listTasks(owner, version.copyId, version.version)
     const selected = all.filter((task) => matchesFilter(task, input))
+    if (selected.some((task) => task.errorCode !== RECEIPT_UNKNOWN)) {
+      await context.models.checkWorkflow(context.route, version.snapshot, input.videoProfileKey)
+    }
     const profiles = new Map<string, string>()
     for (const task of selected) {
       const profileKey = championProfile(task, version.snapshot.settings, input)

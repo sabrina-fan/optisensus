@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { beforeSubmission } from './support/qa-icsv-receipt.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import { startModelHarness } from './support/mp-005-harness.mts'
 import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
@@ -149,20 +150,23 @@ test('IC-017 分镜取消、状态未知或查单超时时停止后续分镜和�
   const original = sim.invocation(target.group.namespace, seed.tasks[0]!.invocationId!)
   assert.ok(original)
   for (const status of ['cancelled', 'unknown', 'pending']) {
-    sim.overrideNext(202, {
-      contractVersion: '0.7.0',
-      traceId: 'trace-icsv-' + status,
-      replayed: false,
-      invocation: {
-        ...invocationView(original),
-        invocationId: 'inv_icsv' + status,
-        usageId: 'usage_icsv' + status,
-        status,
-        completedAt: null,
-        output: null,
-        usage: null,
-      },
-    })
+    const stopOverride = beforeSubmission(sim.url, () =>
+      sim.overrideNext(202, {
+        contractVersion: '0.7.0',
+        traceId: 'trace-icsv-' + status,
+        replayed: false,
+        invocation: {
+          ...invocationView(original),
+          invocationId: 'inv_icsv' + status,
+          usageId: 'usage_icsv' + status,
+          status,
+          completedAt: null,
+          output: null,
+          usage: null,
+        },
+      }),
+    )
+    t.after(stopOverride)
     const copy = bodyOf<ScriptDetail>(
       await scriptVideoRequest(ctx, target, 'POST', '', {
         requestKey: 'stop-' + status,
