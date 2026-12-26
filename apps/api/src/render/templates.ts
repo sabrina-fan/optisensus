@@ -79,8 +79,14 @@ export const RENDER_FONT_MANIFEST: readonly FontManifestEntry[] = [
   },
 ]
 
-export const CJK_FALLBACK_FONT =
-  /Noto|CJK|PingFang|蘋方|Hiragino|ヒラギノ|Source Han|思源|WenQuanYi|文泉驿|YaHei|微软雅黑/u
+// 仅允许 macOS 本机验收的系统中文字体及其本地化名称。
+export const MACOS_CJK_FALLBACKS: ReadonlySet<string> = new Set([
+  'PingFang SC',
+  '蘋方-簡',
+  '苹方-简',
+  'Hiragino Sans GB',
+  'ヒラギノ角ゴ 簡体中文',
+])
 
 export function fontManifestEntry(family: string): FontManifestEntry | undefined {
   return RENDER_FONT_MANIFEST.find((entry) => entry.family === family)

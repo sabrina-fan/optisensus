@@ -1,4 +1,4 @@
-import { CJK_FALLBACK_FONT, fontManifestEntry } from './templates.ts'
+import { MACOS_CJK_FALLBACKS, fontManifestEntry } from './templates.ts'
 import { renderFail } from './errors.ts'
 
 export const CARD_FONT_SELECTOR = '#render-caption'
@@ -109,8 +109,12 @@ export function verifyRenderedFonts(
     renderFail('RENDER_FONT_UNSUPPORTED', 'Chromium 未报告实际使用字体')
   }
   const matched = rendered.includes(requested)
-  const fallback = !matched && rendered.some((family) => CJK_FALLBACK_FONT.test(family))
-  if (!matched && !(fallback && platform === 'darwin')) {
+  const alternatives = rendered.filter((family) => family !== requested)
+  const fallback = alternatives.length > 0
+  if (
+    fallback &&
+    (platform !== 'darwin' || !alternatives.every((family) => MACOS_CJK_FALLBACKS.has(family)))
+  ) {
     renderFail(
       'RENDER_FONT_UNSUPPORTED',
       `实际渲染字体不符合受控字体：${rendered.join(',')}`,

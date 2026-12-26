@@ -68,7 +68,7 @@ function isRecord(value: unknown): value is RecordValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function textField(value: unknown, fallback: string): string | undefined {
+function textField(value: unknown, fallback?: string): string | undefined {
   if (value === undefined) return fallback
   if (typeof value !== 'string' || value.trim().length === 0) return undefined
   return value.trim()
@@ -94,8 +94,8 @@ function hasOnlyApprovalKeys(value: Record<string, unknown>): boolean {
 }
 
 function approvalDetailsOf(value: Record<string, unknown>) {
-  const basis = textField(value.basis, '')
-  const evidenceRef = textField(value.evidenceRef, '')
+  const basis = textField(value.basis)
+  const evidenceRef = textField(value.evidenceRef)
   const licenseNotice = textField(value.licenseNotice, INTERNAL_LICENSE_NOTICE)
   if (basis === undefined || evidenceRef === undefined || licenseNotice === undefined) {
     return undefined

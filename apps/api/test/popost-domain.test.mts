@@ -318,3 +318,24 @@ test('场景 HTML 转义文本、暴露受控字体选择器且无外链资源',
   })
   assert.match(overlay, /data-overlay="true"/u)
 })
+
+test('IC-014 三个批准开关不能替代授权依据和凭证引用', () => {
+  const approval = { approved: true, singleOrganization: true, internalOnly: true }
+  for (const detail of [
+    {},
+    { basis: '内部验证' },
+    { evidenceRef: 'license-record' },
+    { basis: '  ', evidenceRef: 'license-record' },
+    { basis: '内部验证', evidenceRef: '\n' },
+  ]) {
+    const env = {
+      OPTISENSUS_POPOST_APPROVAL: JSON.stringify({ 'internal-popost': { ...approval, ...detail } }),
+    }
+    assert.throws(() => requirePopostEngine('internal-popost', env), { code: 'POPOST_LICENSE_BLOCKED' })
+    assert.equal(
+      resolvePopostEngines(env).find((item) => item.engine === 'internal-popost')?.runtime.available,
+      false,
+    )
+    assert.equal(requirePopostEngine('self', env).runtime.available, true)
+  }
+})

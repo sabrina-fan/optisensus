@@ -239,3 +239,24 @@ test('CDP 网络守卫阻断 HTTP 外联并记录请求', async (t) => {
     await chromium.close()
   }
 })
+
+test('MP-007 逐个核对实际字形使用的字体，命中目标字体不能掩盖未批准的混用', () => {
+  const requested = 'Noto Sans CJK SC'
+  for (const platform of ['linux', 'darwin'] as const) {
+    for (const other of ['Microsoft YaHei', 'Comic Sans MS', 'Unlisted CJK font']) {
+      for (const families of [
+        [requested, other],
+        [other, requested],
+      ]) {
+        expectRenderError(() => verifyRenderedFonts(requested, families, platform), 'RENDER_FONT_UNSUPPORTED')
+      }
+    }
+  }
+  expectRenderError(
+    () => verifyRenderedFonts(requested, ['PingFang SC', 'Unlisted CJK font'], 'darwin'),
+    'RENDER_FONT_UNSUPPORTED',
+  )
+  const mixed = verifyRenderedFonts(requested, [requested, 'PingFang SC'], 'darwin')
+  assert.equal(mixed.matched, true)
+  assert.equal(mixed.fallback, true)
+})
