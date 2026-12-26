@@ -1,5 +1,20 @@
 # QA-LOAD 验收证据
 
+## 2026-12-26 复测前登记 · 本机模拟目标
+
+负责人已确认下列标准。只适用于本机合成身份、临时数据库、模拟 COS 与模拟供应商。对应测试为 `apps/api/test/qa-load-capacity.test.mts`。先单并发，再同时启动各组负载，最后逐队列注入取消和回收。延迟按每组最近秩 P95 统计，缺测不能通过。
+
+| 场景 | 通过条件 |
+| --- | --- |
+| 4 文件上传、4 项预览、8 个深度任务 | 上传 ≤ 1 秒，预览 ≤ 2 秒，深度 ≤ 1 秒。预览验证播放，深度验证成品下载 |
+| 正常负载下的平台排队 | ≤ 0.5 秒。故意超时和队列满分开记录 |
+| 每轮图书批次 | 30 条全部完成，每批 ≤ 120 秒。按当轮新增命中与未命中计算 CAS 命中率 ≥ 50% |
+| 资源及清理 | 全阶段托管进程总 RSS 采样峰值 ≤ 3 GiB，测试目录采样峰值 ≤ 1 GiB。并发不超过各队列配置，核对预留、缓存保护、取消和清理零残留 |
+
+超限时先保留失败证据，限制批量任务并发、暂停额外重任务，预览和已受理任务优先。若单并发仍超限，或常态工作量造成持续排队或盘预留不足，须定位瓶颈并评估独立媒体节点或扩容后复测。真实供应商容量和线上服务等级另计。
+
+## 2026-12-25 首轮历史记录
+
 版本　Optisensus 分支 `work/qa-load`（基线 `986cd3a8`，本票本地提交基于该基线、只含本票文件）；tc-agent-runtime git HEAD `af9f3955ffeaf71443d542e4e8f39c2a18488c81`，最终测试时平台 dist release `af9f3955ffea`（`builtAt 2026-12-25T22:49:13.019Z`，此前 run 曾为 `a4883bf21dbd`，本票未修改平台仓库）；Node v26.14.0、pnpm 11.21.0、TypeScript 7.0.2、macOS darwin；最终 runId `qaload-261225-e9d596`。
 
 复跑　`node tools/dev/node-test.mts apps/api/test/qa-load-retry.test.mts`（EXIT=0，日志 `.cache/qa-load-retry-final.log`）、`node tools/dev/node-test.mts apps/api/test/qa-load-capacity.test.mts`（EXIT=0，约 3.5min，日志 `.cache/qa-load-capacity-final.log`，runId `qaload-261225-e9d596`）、相关回归 `preview-http`(9)、`executor-http`(4)、`book-batch-quota-http`(1)、`depth-http-failures`(8)、`preview-domain`(6)、`book-batch-thirty-http`(1)、`mp003-preview`(3) 均 EXIT=0；tc-agent-runtime 只读测试 `platform-api src/execution/capacity.test.ts`(3 tests)、`src/execution.test.ts`(14 tests)、`platform-media-worker src/server.test.ts src/engine/engine.test.ts`(21 tests) 均 EXIT=0，平台仓库 `git status --porcelain` 为空；`pnpm check` EXIT=0（工作区检查通过，JS/TS 3415 个、Python 10 个、Contracts 3 kept）；`pnpm architecture --fitness` EXIT=0（newDebt 0、架构测试 28 项通过、可维护性提醒 0；仍有非阻断 warning：重复率 3.89%、出向依赖增长 `apps/api/test 39→40`、`support 22→23`，未改基线或规则）；`git diff --check` EXIT=0。
