@@ -47,7 +47,13 @@ async function assertSecondWorkerTakeover(
       timeoutMs: 5000,
     })
     assert.equal(lookupKey(h, sc, body.intentKey)?.executionId, accepted.executionId)
-    const finalState = await readTaskWorkerState(h.adminUrl, taskId)
+    const finalState = await waitFor(
+      async () => {
+        const state = await readTaskWorkerState(h.adminUrl, taskId)
+        return state.leaseOwner === null && state.leaseExpiresAt === null ? state : undefined
+      },
+      { label: '第二 Worker 释放任务租约', timeoutMs: 5000 },
+    )
     assert.equal(finalState.localAttempts, 1)
     assert.equal(finalState.leaseOwner, null)
     h.simulator.complete(accepted.executionId)
