@@ -1,3 +1,4 @@
+import { createServer as createHttpsServer } from 'node:https'
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { syntheticOutput } from '../../../api/test/support/mp-005-simulator-complete.mts'
 import type { ProviderLogEntry } from './qa-cy-local-stack-types.mts'
@@ -155,11 +156,14 @@ function numberField(body: Record<string, unknown>, key: string, fallback: numbe
   return typeof value === 'number' ? value : fallback
 }
 
+type SpeechOutput = (body: Record<string, unknown>) => Record<string, unknown> | undefined
+
 async function handleProviderRequest(
   request: IncomingMessage,
   response: ServerResponse,
   logs: ProviderLogEntry[],
   nextCounter: () => number,
+  speech?: SpeechOutput,
 ): Promise<void> {
   const pathname = requestPath(request)
   if (request.method === 'GET' && pathname === '/health') {
@@ -175,7 +179,8 @@ async function handleProviderRequest(
   const modelId = textField(body, 'modelId')
   const invocationId = textField(body, 'invocationId')
   const configVersion = numberField(body, 'configVersion', 1)
-  const output = providerOutput(purpose, recordOf(body.input), recordOf(body.parameters), configVersion)
+  const output =
+    speech?.(body) ?? providerOutput(purpose, recordOf(body.input), recordOf(body.parameters), configVersion)
   if (output === undefined) {
     logs.push({ method: request.method, path: pathname, purpose, modelId, invocationId, status: 400 })
     sendJson(response, 400, {
@@ -198,7 +203,7 @@ async function handleProviderRequest(
     providerRequestId,
     status: 'succeeded',
     output,
-    usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: 0 },
+    usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6, providerFeeMicros: speech ? 37 : 0 },
   })
 }
 
@@ -207,23 +212,29 @@ function failProvider(response: ServerResponse): void {
   response.end(JSON.stringify({ code: 'SyntheticProviderError' }))
 }
 
-export function createProviderServer(): Promise<{
+export function createProviderServer(
+  speech?: SpeechOutput,
+  tls?: { cert: Buffer; key: Buffer },
+): Promise<{
   url: string
   logs: ProviderLogEntry[]
   close: () => Promise<void>
 }> {
   const logs: ProviderLogEntry[] = []
   let counter = 0
-  const server = createHttpServer((request, response) => {
-    void handleProviderRequest(request, response, logs, () => ++counter).catch(() => failProvider(response))
-  })
+  const handle = (request: IncomingMessage, response: ServerResponse) => {
+    void handleProviderRequest(request, response, logs, () => ++counter, speech).catch(() =>
+      failProvider(response),
+    )
+  }
+  const server = tls ? createHttpsServer(tls, handle) : createHttpServer(handle)
   return new Promise((resolveServer, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', () => {
       const address = server.address()
       const port = typeof address === 'object' && address !== null ? address.port : 0
       resolveServer({
-        url: `http://127.0.0.1:${port}`,
+        url: `${tls ? 'https' : 'http'}://127.0.0.1:${port}`,
         logs,
         close: () =>
           new Promise<void>((done) => {

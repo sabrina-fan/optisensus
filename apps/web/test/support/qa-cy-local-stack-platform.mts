@@ -122,7 +122,7 @@ export function qaCyModelProfiles(): ModelProfile[] {
   ]
 }
 
-async function ensureModelProfile(
+export async function ensureModelProfile(
   client: ModelAdminClient,
   profile: ModelProfile,
   providerUrl: string,

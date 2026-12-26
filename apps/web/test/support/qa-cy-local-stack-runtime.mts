@@ -1,7 +1,8 @@
+import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, openSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
@@ -24,7 +25,7 @@ import {
 } from '../../../../tools/dev/integration/service-env.mts'
 import { FULL_SERVICE_SCOPE } from '../../../../tools/dev/integration/identity-token.mts'
 import { ensureLocalStackCerts, type LocalStackCerts } from './qa-cy-local-stack-certs.mts'
-import { cleanupFactsFor, sleep, storageFactsFor, waitHealthy } from './qa-cy-local-stack-files.mts'
+import { cleanupFactsFor, storageFactsFor, waitHealthy } from './qa-cy-local-stack-files.mts'
 import {
   createModelAdminClient,
   createPlatformClients,
@@ -69,10 +70,9 @@ type StackRuntime = {
   children: ManagedChild[]
 }
 
-async function prepareLocalStack(options: LocalStackOptions = {}): Promise<LocalStackSetup> {
+async function prepareLocalStack(options: LocalStackOptions & { runId: string }): Promise<LocalStackSetup> {
   const runtimeRoot = options.runtimeRoot ?? process.env.OPTISENSUS_RUNTIME_ROOT ?? runtimeRootDefault
-  const runId = options.runId ?? `qacy${randomBytes(4).toString('hex')}`
-  assert.match(runId, /^[a-z0-9][a-z0-9-]{2,31}$/u)
+  const { runId } = options
   const workspace = resolve(root, '.cache/qa-cy-r2', runId)
   await prepareBatch({ runId, workspace, repoRoot: root, runtimeRoot, target: 'local-synthetic' })
   const resolvedOptions: ResolvedOptions = {
@@ -114,6 +114,7 @@ async function prepareLocalStack(options: LocalStackOptions = {}): Promise<Local
 function platformApiEnv(setup: LocalStackSetup, adminPublic: string): Record<string, string> {
   return {
     ...buildPlatformApiEnv(setup.target),
+    ...(setup.options.speech && { NODE_EXTRA_CA_CERTS: setup.certs.caPath }),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
     // 合成模型提供方与素材代理均由该测试批次在回环接口启动。
     PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
@@ -172,11 +173,12 @@ function spawnService(input: {
     env: { ...inherited, NODE_ENV: 'test', ...env },
     stdio: ['ignore', logFd, logFd],
   })
+  closeSync(logFd)
   children.push({ name, child })
 }
 
-function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): ManagedChild[] {
-  const children: ManagedChild[] = []
+function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): void {
+  const children = runtime.children
   const { runtimeRoot, target } = setup
   spawnService({
     children,
@@ -207,6 +209,7 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
     cwd: resolve(root, 'apps/api'),
     env: businessApiEnv(setup, runtime.proxy.url),
   })
+  if (setup.options.speech) return
   spawnService({
     children,
     logDir: setup.logDir,
@@ -215,23 +218,37 @@ function spawnStackServices(setup: LocalStackSetup, runtime: StackRuntime): Mana
     cwd: resolve(root, 'apps/web'),
     env: buildWebEnv(target),
   })
-  return children
 }
 
 async function startRuntime(setup: LocalStackSetup): Promise<StackRuntime> {
-  const provider = await createProviderServer()
+  const speech = setup.options.speech
   const proxyLogs: ProxyLogEntry[] = []
-  const failState: FailState = { remaining: 0 }
-  const proxy = await createLocalProxy({
+  const failState: FailState = { remaining: 0, speech }
+  const tls = {
     cert: readFileSync(setup.certs.certPath),
     key: readFileSync(setup.certs.keyPath),
+  }
+  const proxy = await createLocalProxy({
+    ...tls,
     platformApiPort: setup.state.ports.platformApi,
     logs: proxyLogs,
     failState,
   })
+  const provider = await createProviderServer(
+    speech && ((body) => speech.provider(body, proxy.url)),
+    speech && tls,
+  ).catch(async (error: unknown) => {
+    await proxy.close()
+    throw error
+  })
   const admin = createModelAdminClient({ tlsProxyBase: proxy.url, manifest: setup.manifest })
   const runtime: StackRuntime = { provider, proxy, proxyLogs, failState, admin, children: [] }
-  runtime.children = spawnStackServices(setup, runtime)
+  try {
+    spawnStackServices(setup, runtime)
+  } catch (error) {
+    await stopServices(runtime)
+    throw error
+  }
   return runtime
 }
 
@@ -256,41 +273,36 @@ async function waitStackHealthy(setup: LocalStackSetup): Promise<void> {
     statusAcceptor(['ok', 'ready']),
     30000,
   )
+  if (setup.options.speech) return
   await waitHealthy(`http://127.0.0.1:${state.ports.web}/api/health`, () => true, 30000)
 }
 
-function signalChildren(children: readonly ManagedChild[], signal: NodeJS.Signals): void {
-  for (const { child } of [...children].reverse()) {
-    if (child.exitCode !== null || child.pid === undefined) continue
-    try {
-      child.kill(signal)
-    } catch {
-      // 已退出
-    }
+async function stopService({ child }: ManagedChild): Promise<void> {
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) })
+  child.kill('SIGTERM')
+  const force = setTimeout(() => child.kill('SIGKILL'), 6000)
+  try {
+    await exited
+  } finally {
+    clearTimeout(force)
   }
 }
 
-async function waitChildExit(child: ChildProcess): Promise<void> {
-  const deadline = Date.now() + 6000
-  while (Date.now() < deadline && child.exitCode === null) await sleep(100)
-}
-
-async function stopChildren(children: readonly ManagedChild[]): Promise<void> {
-  signalChildren(children, 'SIGTERM')
-  for (const { child } of [...children].reverse()) {
-    if (child.exitCode === null && child.pid !== undefined) await waitChildExit(child)
+async function stopServices(runtime: StackRuntime): Promise<void> {
+  try {
+    await Promise.all(runtime.children.map(stopService))
+  } finally {
+    await Promise.all([runtime.proxy.close(), runtime.provider.close()])
   }
-  signalChildren(children, 'SIGKILL')
 }
 
 async function teardownStack(setup: LocalStackSetup, runtime: StackRuntime): Promise<void> {
-  await stopChildren(runtime.children)
-  await runtime.proxy.close()
-  await runtime.provider.close()
-  await stopComposeProject(setup.runId, {
-    postgresPassword: setup.secrets.postgresPassword,
-    redisPassword: setup.secrets.redisPassword,
-  }).catch(() => undefined)
+  try {
+    await stopServices(runtime)
+  } finally {
+    await stopComposeProject(setup.runId)
+  }
 }
 
 function createStop(setup: LocalStackSetup, runtime: StackRuntime): () => Promise<Record<string, unknown>> {
@@ -299,12 +311,14 @@ function createStop(setup: LocalStackSetup, runtime: StackRuntime): () => Promis
     if (stopped) return { alreadyStopped: true }
     stopped = true
     const before = await cleanupFactsFor(root, setup.workspace, setup.manifest).catch(() => ({}))
-    await teardownStack(setup, runtime)
-    let workspaceRemoved = false
-    if (setup.options.keepWorkspaceOnClose !== true) {
-      await rm(setup.workspace, { recursive: true, force: true }).catch(() => undefined)
-      workspaceRemoved = !existsSync(setup.workspace)
+    try {
+      await teardownStack(setup, runtime)
+    } finally {
+      if (setup.options.keepWorkspaceOnClose !== true) {
+        await rm(setup.workspace, { recursive: true, force: true }).catch(() => undefined)
+      }
     }
+    const workspaceRemoved = !existsSync(setup.workspace)
     return {
       ...before,
       composeStopped: true,
@@ -321,6 +335,7 @@ function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): Loca
     runtimeSecrets: setup.runtimeSecrets,
   })
   return {
+    modelAdmin: runtime.admin,
     runId: setup.runId,
     workspace: setup.workspace,
     runtimeRoot: setup.runtimeRoot,
@@ -356,15 +371,30 @@ function assembleLocalStack(setup: LocalStackSetup, runtime: StackRuntime): Loca
 }
 
 export async function startLocalStack(options: LocalStackOptions = {}): Promise<LocalStack> {
-  const setup = await prepareLocalStack(options)
-  const runtime = await startRuntime(setup)
+  const runId = options.runId ?? `qacy${randomBytes(4).toString('hex')}`
+  assert.match(runId, /^[a-z0-9][a-z0-9-]{2,31}$/u)
+  // 只有成功独占新工作目录的批次，才能在启动失败时清理对应资源。
+  const parent = resolve(root, '.cache/qa-cy-r2')
+  await mkdir(parent, { recursive: true, mode: 0o700 })
+  const workspace = resolve(parent, runId)
+  await mkdir(workspace, { mode: 0o700 })
+  let runtime: StackRuntime | undefined
   try {
+    const setup = await prepareLocalStack({ ...options, runId })
+    runtime = await startRuntime(setup)
     await waitStackHealthy(setup)
     await seedModelGateway(runtime.admin, runtime.provider.url)
     return assembleLocalStack(setup, runtime)
   } catch (error) {
-    await teardownStack(setup, runtime)
-    await rm(setup.workspace, { recursive: true, force: true }).catch(() => undefined)
+    try {
+      if (runtime) await stopServices(runtime)
+    } finally {
+      try {
+        await stopComposeProject(runId)
+      } finally {
+        await rm(workspace, { recursive: true, force: true })
+      }
+    }
     throw error
   }
 }

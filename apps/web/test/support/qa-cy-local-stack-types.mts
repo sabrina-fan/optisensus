@@ -1,7 +1,8 @@
+import { fileURLToPath } from 'node:url'
 import type { BatchSecrets, BatchState } from '../../../../tools/dev/integration/batch-state.mts'
 import type { RuntimeManifest, RuntimeSecrets } from '../../../../tools/dev/integration/runtime-files.mts'
 
-export const runtimeRootDefault = '/Users/tongchong/Desktop/tc-agent-runtime'
+export const runtimeRootDefault = fileURLToPath(new URL('../../../../../tc-agent-runtime/', import.meta.url))
 export const localStackStorageLabel =
   '本地 COS 文件系统模拟器（LocalFsObjectStore 落盘临时目录，非真实腾讯云 COS）'
 export const localStackModelLabel = '本地确定性 HTTP 模型供应商（非真实供应商、无付费任务）'
@@ -11,7 +12,7 @@ export type ProxyLogEntry = {
   path: string
   status: number
   durationMs: number
-  injected?: 'writeComplete'
+  injected?: 'writeComplete' | 'speechReceipt'
 }
 
 export type ProviderLogEntry = {
@@ -25,6 +26,12 @@ export type ProviderLogEntry = {
 }
 
 export type LocalStackOptions = {
+  speech?: {
+    uploaded: () => void
+    audio: Buffer
+    dropPath?: string
+    provider: (body: Record<string, unknown>, base: string) => Record<string, unknown> | undefined
+  }
   label?: string
   runId?: string
   runtimeRoot?: string
@@ -32,6 +39,7 @@ export type LocalStackOptions = {
 }
 
 export type LocalStack = {
+  modelAdmin: import('./qa-cy-local-stack-platform.mts').ModelAdminClient
   runId: string
   workspace: string
   runtimeRoot: string

@@ -365,13 +365,16 @@ export class PlatformGatewayService {
     )
     return {
       lookupTranscription: transcription.lookup,
-      submitTranscription: (caller, input, traceId, recovery) =>
-        this.submitSpeechOperation(bound, caller, traceId, {
+      submitTranscription: (caller, input, traceId, recovery) => {
+        if (!recovery) return transcription.submit(caller, input, traceId)
+        // 仅 JM 已核对原档案和素材的显式同单补交可续签授权。普通重放按已有预留查单。
+        return this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
           model: input.model,
-          ...(recovery && { lookup: () => transcription.lookup(caller, input, traceId) }),
+          lookup: () => transcription.lookup(caller, input, traceId),
           submit: () => api.submitTranscription(bound.caller, input, this.traceOf(traceId)),
-        }),
+        })
+      },
       getTranscription: (caller, id, traceId) =>
         this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
           client.getTranscription(effective, id, trace),

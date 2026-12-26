@@ -1,8 +1,8 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createServer as createHttpsServer, type Server as HttpsServer } from 'node:https'
-import type { ProxyLogEntry } from './qa-cy-local-stack-types.mts'
+import type { LocalStackOptions, ProxyLogEntry } from './qa-cy-local-stack-types.mts'
 
-export type FailState = { remaining: number }
+export type FailState = { remaining: number; speech?: LocalStackOptions['speech'] }
 
 type ProxyContext = {
   platformApiPort: number
@@ -97,6 +97,29 @@ function onUpstreamResponse(
   pathname: string,
   context: RequestContext,
 ): void {
+  const speech = context.failState.speech
+  if (speech && context.method === 'PUT' && pathname.startsWith('/v1/cos/grants/'))
+    upstreamResponse.once('end', speech.uploaded)
+  if (
+    speech &&
+    speech.dropPath === pathname &&
+    context.method === 'POST' &&
+    upstreamResponse.statusCode === 202
+  ) {
+    delete speech.dropPath
+    upstreamResponse.once('end', () => {
+      context.logs.push({
+        method: 'POST',
+        path: pathname,
+        status: 202,
+        durationMs: Date.now() - context.started,
+        injected: 'speechReceipt',
+      })
+      response.destroy()
+    })
+    upstreamResponse.resume()
+    return
+  }
   response.writeHead(upstreamResponse.statusCode ?? 502, {
     ...upstreamResponse.headers,
     ...context.corsHeaders,
@@ -148,6 +171,12 @@ function forwardProxyRequest(
 function handleProxyRequest(request: IncomingMessage, response: ServerResponse, context: ProxyContext): void {
   const started = Date.now()
   const pathname = requestPath(request)
+  if (pathname === '/qa-speech.wav' && context.failState.speech && request.method === 'GET') {
+    const audio = context.failState.speech.audio
+    response.writeHead(200, { 'content-type': 'audio/wav', 'content-length': audio.length })
+    response.end(audio)
+    return
+  }
   const corsHeaders = corsHeadersFor(pathname)
   if (pathname.startsWith('/v1/cos/grants/') && request.method === 'OPTIONS') {
     context.logs.push({ method: request.method ?? '', path: pathname, status: 204, durationMs: 0 })
