@@ -374,6 +374,13 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "depth_hold_outbox",
+      "model": "depthHoldOutbox",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "remake_references",
       "model": "remakeReference",
       "role": "canvas_app"
@@ -1018,7 +1025,10 @@
       "apps/api/src/prompt-store-references.ts",
       "apps/api/src/prompt-store-sync.ts",
       "apps/api/src/depth-store.ts",
-      "apps/api/src/canvas-assistant-store/"
+      "apps/api/src/canvas-assistant-store/",
+      "apps/api/src/depth-legacy-exporter.ts",
+      "apps/api/src/depth-legacy-sql.ts",
+      "apps/api/src/depth-store-outbox.ts"
     ],
     "platform/books": [
       "apps/api/src/book-store.ts",

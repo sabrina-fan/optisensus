@@ -233,3 +233,42 @@ export async function setJmOutboxLease(
     [id, lease.owner, lease.expiresAt === null ? null : lease.expiresAt.toISOString()],
   )
 }
+
+export async function seedDepthOutbox(adminUrl: string, input: OutboxSeed): Promise<void> {
+  await adminSqlExecute(
+    adminUrl,
+    `INSERT INTO "business"."depth_hold_outbox"
+       (id, workspace_id, owner_namespace, workbench, platform_version_id, holder_id, operation, status,
+        attempts, lease_owner, lease_expires_at, created_at, updated_at)
+     VALUES ($1, $2, $3, 'ic', $4, $5, $6, $7, $8, $9, $10::timestamptz AT TIME ZONE 'UTC', now(), now())`,
+    outboxArgs(input),
+  )
+}
+
+export async function readDepthOutbox(adminUrl: string, id: string): Promise<OutboxProbe | null> {
+  const rows = await adminSqlSelect<{
+    id: string
+    status: string
+    attempts: number
+    leaseOwner: string | null
+    leaseExpiresAt: string | null
+    completedAt: string | null
+  }>(
+    adminUrl,
+    `SELECT id, status, attempts, lease_owner AS "leaseOwner",
+       ${iso('lease_expires_at')} AS "leaseExpiresAt",
+       ${iso('completed_at')} AS "completedAt"
+     FROM "business"."depth_hold_outbox" WHERE id = $1`,
+    [id],
+  )
+  const row = rows[0]
+  if (row === undefined) return null
+  return {
+    id: row.id,
+    status: row.status,
+    attempts: Number(row.attempts),
+    leaseOwner: row.leaseOwner,
+    leaseExpiresAt: row.leaseExpiresAt,
+    completedAt: row.completedAt,
+  }
+}

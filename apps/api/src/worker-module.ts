@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { AccessDatabaseService } from './access-database.service.js'
 import { AssetDatabaseService } from './asset-database.service.js'
+import { DepthDatabaseService } from './depth-database.service.js'
 import { FrameStudioService } from './frame-studio.service.js'
 import { IdentityService } from './identity.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
@@ -27,6 +28,7 @@ import { WorkerRunner } from './worker-runner.service.js'
     TaskDatabaseService,
     RemakeDatabaseService,
     JmDatabaseService,
+    DepthDatabaseService,
     FrameStudioService,
     TaskWorkerService,
     WorkerTaskRuntimeFactory,

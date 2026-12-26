@@ -23,7 +23,19 @@ export function createStubState(config: AssetsPlatformStubConfig): StubState {
     storedContent: new Set(),
     requests: [],
     holdEvents: [],
-    faults: { upload: null, hold: null, release: null, complete: null, writeComplete: null, cleanup: null },
+    readGrants: [],
+    faults: {
+      upload: null,
+      hold: null,
+      release: null,
+      complete: null,
+      writeComplete: null,
+      cleanup: null,
+      read: null,
+    },
+    nextReadGate: null,
+    nextHoldGate: null,
+    readCorruption: null,
   }
 }
 

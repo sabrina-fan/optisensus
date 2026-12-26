@@ -29,6 +29,8 @@ function versionSummary(state: StubState, versionId: string): ReturnType<AssetsP
     contentType: version.contentType,
     fileName: version.fileName,
     deduplicated: version.deduplicated,
+    retentionClass: version.retentionClass,
+    ownerNamespace: version.scope.ownerNamespace,
     activeHolds: activeHoldsOf(state, versionId),
   }
 }
@@ -59,11 +61,62 @@ function closeServer(server: Server): Promise<void> {
   return new Promise<void>((resolveClose) => server.close(() => resolveClose()))
 }
 
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+function pauseHold(state: StubState): { started: Promise<void>; release: () => void } {
+  const started = deferred()
+  const release = deferred()
+  state.nextHoldGate = {
+    started: started.promise,
+    start: started.resolve,
+    waitRelease: release.promise,
+    release: release.resolve,
+  }
+  return { started: started.promise, release: release.resolve }
+}
+
+type PauseReadOptions = NonNullable<Parameters<AssetsPlatformStub['pauseNextRead']>[0]>
+
+function pauseRead(state: StubState, options: PauseReadOptions = {}) {
+  const started = deferred()
+  const firstChunk = deferred()
+  const release = deferred()
+  const aborted = deferred()
+  const finished = deferred()
+  state.nextReadGate = {
+    ...(options.chunkSize === undefined ? {} : { chunkSize: options.chunkSize }),
+    started: started.promise,
+    start: started.resolve,
+    firstChunk: firstChunk.promise,
+    first: firstChunk.resolve,
+    waitRelease: release.promise,
+    release: release.resolve,
+    aborted: aborted.promise,
+    abort: aborted.resolve,
+    finished: finished.promise,
+    finish: finished.resolve,
+  }
+  return {
+    started: started.promise,
+    firstChunk: firstChunk.promise,
+    release: release.resolve,
+    aborted: aborted.promise,
+    finished: finished.promise,
+  }
+}
+
 function stubControls(state: StubState, server: Server, url: string): AssetsPlatformStub {
   return {
     url,
     requests: state.requests,
     holdEvents: state.holdEvents,
+    readGrants: state.readGrants,
     requestsFor: (versionId): RequestObservation[] =>
       state.requests.filter((entry) => entry.pathname.includes(versionId)),
     failNext(kind, fault = {}) {
@@ -72,6 +125,11 @@ function stubControls(state: StubState, server: Server, url: string): AssetsPlat
         code: fault.code ?? 'PLATFORM_UNAVAILABLE',
         message: fault.message ?? '中台服务暂时不可用',
       }
+    },
+    pauseNextHold: () => pauseHold(state),
+    pauseNextRead: (options = {}) => pauseRead(state, options),
+    corruptNextRead(mode) {
+      state.readCorruption = mode
     },
     activeHolds: (versionId) => activeHoldsOf(state, versionId),
     isHeld: (versionId, holderId) => state.versions.get(versionId)?.holds.get(holderId)?.state === 'active',

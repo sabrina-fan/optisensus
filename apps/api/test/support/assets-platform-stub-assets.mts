@@ -22,6 +22,7 @@ type AssetIo = {
   request: IncomingMessage
   response: ServerResponse
   method: string
+  actorId: string
 }
 
 type VersionTarget = { version: StubVersion; scope: StorageScope }
@@ -69,6 +70,12 @@ async function handleHoldAcquire(io: AssetIo, target: VersionTarget): Promise<vo
     pushHoldEvent(state, eventTarget, 'acquire', holderId, 'unavailable')
     sendError(response, 409, 'ASSET_VERSION_UNAVAILABLE', '素材版本不可用，请重新选择或上传')
     return
+  }
+  const gate = state.nextHoldGate
+  if (gate !== null) {
+    state.nextHoldGate = null
+    gate.start()
+    await gate.waitRelease
   }
   const existing = version.holds.get(holderId)
   if (existing !== undefined && existing.state === 'active') {
@@ -137,6 +144,13 @@ async function handleReadGrant(io: AssetIo, target: VersionTarget): Promise<void
     expiresAt: Math.floor(Date.now() / 1000) + (state.config.readGrantTtlSeconds ?? 30),
   }
   state.grants.set(grant.grantId, grant)
+  state.readGrants.push({
+    grantId: grant.grantId,
+    versionId: version.versionId,
+    ownerNamespace: scope.ownerNamespace,
+    actorId: io.actorId,
+    purpose,
+  })
   sendJson(response, 201, {
     grant: {
       grantId: grant.grantId,
@@ -192,7 +206,7 @@ export async function handleAssetVersion(
     sendError(response, 403, 'RESOURCE_ACCESS_DENIED', '资源不存在或无权访问')
     return true
   }
-  const io: AssetIo = { state, request, response, method }
+  const io: AssetIo = { state, request, response, method, actorId: caller.actorId }
   await dispatchAssetAction(io, targetOf(version, caller.scope), action, extra)
   return true
 }

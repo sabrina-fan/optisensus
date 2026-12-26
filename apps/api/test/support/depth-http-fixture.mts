@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import type { ApiResponse } from './identity-http-client.mts'
 import { seedLProfiles } from './mp-005-l-fixtures.mts'
+import type { AssetsPlatformStub } from './assets-platform-stub.mts'
 import { startModelHarness, type ModelHarness, type ModelScenario } from './mp-005-harness.mts'
 import type { ProjectIdentity } from './projects-http-flow.mts'
 import {
@@ -23,6 +24,8 @@ export * from './depth-http-fixture-data.mts'
 
 export type DepthHttpFixture = {
   readonly harness: ModelHarness
+  readonly platform: AssetsPlatformStub
+  readonly adminUrl: string
   readonly sc: ModelScenario
   readonly cySc: ModelScenario
   readonly cyProject: ProjectIdentity
@@ -59,6 +62,8 @@ export type DepthHttpFixture = {
 }
 
 type FixtureInput = {
+  platform: AssetsPlatformStub
+  adminUrl: string
   sc: ModelScenario
   cySc: ModelScenario
   cyProject: ProjectIdentity
@@ -231,6 +236,8 @@ function buildFixture(harness: ModelHarness, input: FixtureInput): DepthHttpFixt
   const call = makeCall(harness, sc.group.workspaceId, cookie)
   return {
     harness,
+    platform: input.platform,
+    adminUrl: input.adminUrl,
     sc,
     cySc: input.cySc,
     cyProject: input.cyProject,
@@ -273,7 +280,9 @@ export function replayedOf(response: ApiResponse, status: number): boolean {
 }
 
 export async function startDepthHttpFixture(): Promise<DepthHttpFixture> {
-  const harness = await startModelHarness()
+  const harness = await startModelHarness({ platform: true })
+  const platform = harness.platform
+  if (platform === undefined) throw new Error('深度测试夹具未启动平台模拟器')
   let assets: ConnectedBusinessClient | undefined
   let canvasDb: ConnectedBusinessClient | undefined
   try {
@@ -295,6 +304,8 @@ export async function startDepthHttpFixture(): Promise<DepthHttpFixture> {
     const cyProject = await harness.createProject(cySc, '深度 CY 项目')
     await seedDepthData({ sc, projectId: projectA.id, assets, canvasDb })
     const fixture = buildFixture(harness, {
+      platform,
+      adminUrl: harness.adminUrl,
       sc,
       cySc,
       cyProject,

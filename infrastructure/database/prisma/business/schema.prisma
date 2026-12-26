@@ -1967,14 +1967,39 @@ model DepthArtifact {
   sha256          String
   frameCount      Int      @map("frame_count")
   frameIntervalMs Int      @map("frame_interval_ms")
-  width           Int
-  height          Int
-  data            Bytes
-  createdAt       DateTime @default(now()) @map("created_at")
+  width               Int
+  height              Int
+  platformVersionId   String   @map("platform_version_id")
+  holderId            String   @map("holder_id")
+  timeBaseNumerator   Int      @map("time_base_numerator")
+  timeBaseDenominator Int      @map("time_base_denominator")
+  createdAt           DateTime @default(now()) @map("created_at")
 
   @@unique([jobId, kind], map: "depth_artifacts_job_kind_key")
   @@index([workspaceId, ownerNamespace, projectId, jobId], map: "depth_artifacts_scope_idx")
   @@map("depth_artifacts")
+  @@schema("business")
+}
+
+model DepthHoldOutbox {
+  id                String    @id
+  workspaceId       String    @map("workspace_id")
+  ownerNamespace    String    @map("owner_namespace")
+  workbench         String
+  platformVersionId String    @map("platform_version_id")
+  holderId          String    @map("holder_id")
+  operation         String    @default("release")
+  status            String    @default("pending")
+  attempts          Int       @default(0)
+  leaseOwner        String?   @map("lease_owner")
+  leaseExpiresAt    DateTime? @map("lease_expires_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, status])
+  @@index([status, leaseExpiresAt])
+  @@map("depth_hold_outbox")
   @@schema("business")
 }
 

@@ -113,7 +113,51 @@ type HoldEvent = {
   outcome: string
 }
 
-export type FaultKind = 'upload' | 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup'
+type ReadGrantObservation = {
+  grantId: string
+  versionId: string
+  ownerNamespace: string
+  actorId: string
+  purpose: 'preview' | 'transfer'
+}
+
+type ReadCorruption = 'content-type' | 'content-length' | 'empty' | 'midstream-drop'
+
+type InternalReadGate = {
+  chunkSize?: number
+  started: Promise<void>
+  start: () => void
+  firstChunk: Promise<void>
+  first: () => void
+  waitRelease: Promise<void>
+  release: () => void
+  aborted: Promise<void>
+  abort: () => void
+  finished: Promise<void>
+  finish: () => void
+}
+
+type PausedRead = {
+  readonly started: Promise<void>
+  readonly firstChunk: Promise<void>
+  release(): void
+  readonly aborted: Promise<void>
+  readonly finished: Promise<void>
+}
+
+type InternalHoldGate = {
+  started: Promise<void>
+  start: () => void
+  waitRelease: Promise<void>
+  release: () => void
+}
+
+type PausedHold = {
+  readonly started: Promise<void>
+  release(): void
+}
+
+export type FaultKind = 'upload' | 'hold' | 'release' | 'complete' | 'writeComplete' | 'cleanup' | 'read'
 
 export type StubState = {
   config: AssetsPlatformStubConfig
@@ -125,15 +169,23 @@ export type StubState = {
   storedContent: Set<string>
   requests: RequestObservation[]
   holdEvents: HoldEvent[]
+  readGrants: ReadGrantObservation[]
   faults: Record<FaultKind, Fault | null>
+  nextReadGate: InternalReadGate | null
+  nextHoldGate: InternalHoldGate | null
+  readCorruption: ReadCorruption | null
 }
 
 export type AssetsPlatformStub = {
   url: string
   requests: RequestObservation[]
   holdEvents: HoldEvent[]
+  readGrants: ReadGrantObservation[]
   requestsFor(versionId: string): RequestObservation[]
   failNext(kind: FaultKind, fault?: Partial<Fault>): void
+  pauseNextHold(): PausedHold
+  pauseNextRead(options?: { chunkSize?: number }): PausedRead
+  corruptNextRead(mode: ReadCorruption): void
   activeHolds(versionId: string): string[]
   isHeld(versionId: string, holderId: string): boolean
   version(versionId: string): {
@@ -144,6 +196,8 @@ export type AssetsPlatformStub = {
     contentType: string
     fileName: string
     deduplicated: boolean
+    retentionClass: StubVersion['retentionClass']
+    ownerNamespace: string
     activeHolds: string[]
   } | null
   markPendingDelete(versionId: string): boolean

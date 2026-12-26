@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
+import { databaseAdminUrl, provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
 import {
   startTestPostgres,
   type TestPostgres,
@@ -21,6 +21,8 @@ import {
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
 import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
+import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
+import { startCombinedProxy } from './remake-http-proxy.mts'
 import {
   acceptInvitation,
   createActiveAccount,
@@ -41,6 +43,8 @@ export type ModelHarness = {
   readonly base: string
   readonly simulator: Mp005Simulator
   readonly space: TestSpace
+  readonly platform: AssetsPlatformStub | undefined
+  readonly adminUrl: string
   newScenario(workbench?: 'ic' | 'cy' | 'jm'): Promise<ModelScenario>
   createProject(sc: ModelScenario, name?: string): Promise<ProjectIdentity>
   addViewer(sc: ModelScenario): Promise<ActiveAccount>
@@ -147,6 +151,10 @@ type HarnessResources = {
   readonly simulator: Mp005Simulator
   readonly container: TestPostgres
   readonly space: TestSpace
+  readonly platform: AssetsPlatformStub | undefined
+  readonly proxy: { readonly url: string; close: () => Promise<void> } | undefined
+  readonly platformBaseUrl: string
+  readonly adminUrl: string
   readonly extraEnv: ExtraEnv
   readonly outputs: string[]
   running: RunningProcess | undefined
@@ -159,13 +167,13 @@ function outputOf(resources: HarnessResources): string {
 
 async function startApi(
   space: TestSpace,
-  simulator: Mp005Simulator,
+  platformBaseUrl: string,
   extraEnv: ExtraEnv,
 ): Promise<{ running: RunningProcess; base: string }> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(space, port, simulator.url, extraEnv),
+    env: (port) => apiEnv(space, port, platformBaseUrl, extraEnv),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: '模型 API',
   })
@@ -210,7 +218,21 @@ async function addScenarioAccount(
   return account
 }
 
-async function bootHarnessResources(extraEnv: ExtraEnv = {}): Promise<HarnessResources> {
+async function closeHarnessResources(
+  proxy: HarnessResources['proxy'],
+  platform: HarnessResources['platform'],
+  container: TestPostgres | undefined,
+  simulator: Mp005Simulator,
+): Promise<void> {
+  await proxy?.close().catch(() => undefined)
+  await platform?.close().catch(() => undefined)
+  await container?.stop().catch(() => undefined)
+  await simulator.close().catch(() => undefined)
+}
+
+async function bootHarnessResources(
+  options: { platform?: boolean; extraEnv?: ExtraEnv } = {},
+): Promise<HarnessResources> {
   const simulator = await startMp005Simulator({
     clientId: identityConfig.clientId,
     tenantId: identityConfig.tenantId,
@@ -225,27 +247,44 @@ async function bootHarnessResources(extraEnv: ExtraEnv = {}): Promise<HarnessRes
     adminPublicKey: platformAdminPublicKey,
     catalogClientId: identityConfig.clientId,
   })
-  const container = await openHarnessPostgres()
+  let platform: AssetsPlatformStub | undefined
+  let proxy: { readonly url: string; close: () => Promise<void> } | undefined
+  let container: TestPostgres | undefined
   try {
+    if (options.platform === true) {
+      platform = await startAssetsPlatformStub({
+        ...identityConfig,
+        environment: 'test',
+        publicKey,
+      })
+      proxy = await startCombinedProxy((pathname) =>
+        pathname.startsWith('/v1/models') ? simulator.url : platform!.url,
+      )
+    }
+    container = await openHarnessPostgres()
     const space = await provisionTestSpace({
       adminUrl: container.adminUrl,
       database: syntheticDatabaseName(),
       passwords: createRolePasswords(),
       batch: syntheticBatch('models'),
     })
-    const started = await startApi(space, simulator, extraEnv)
+    const platformBaseUrl = proxy?.url ?? simulator.url
+    const started = await startApi(space, platformBaseUrl, options.extraEnv ?? {})
     return {
       simulator,
       container,
       space,
-      extraEnv: { ...extraEnv },
+      platform,
+      proxy,
+      platformBaseUrl,
+      adminUrl: databaseAdminUrl(container.adminUrl, space.database),
+      extraEnv: { ...options.extraEnv },
       outputs: [],
       running: started.running,
       base: started.base,
     }
   } catch (error) {
-    await container.stop().catch(() => undefined)
-    await simulator.close().catch(() => undefined)
+    await closeHarnessResources(proxy, platform, container, simulator)
     throw error
   }
 }
@@ -260,6 +299,8 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
     },
     simulator: resources.simulator,
     space: resources.space,
+    platform: resources.platform,
+    adminUrl: resources.adminUrl,
     newScenario: (workbench = 'ic') => createModelScenario(context, ++scenarioIndex, workbench),
     createProject: (sc, name = '模型测试项目') => createNamedProject(context, sc.group, name),
     addViewer: (sc) => addScenarioAccount(context, sc, 'viewer'),
@@ -276,7 +317,7 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
         await previous.stop()
         resources.running = undefined
       }
-      const started = await startApi(resources.space, resources.simulator, resources.extraEnv)
+      const started = await startApi(resources.space, resources.platformBaseUrl, resources.extraEnv)
       resources.running = started.running
       resources.base = started.base
     },
@@ -288,14 +329,18 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
       }),
     async close() {
       await resources.running?.stop().catch(() => undefined)
+      await resources.proxy?.close().catch(() => undefined)
+      await resources.platform?.close().catch(() => undefined)
       await resources.container.stop().catch(() => undefined)
       await resources.simulator.close().catch(() => undefined)
     },
   }
 }
 
-export async function startModelHarness(options: { extraEnv?: ExtraEnv } = {}): Promise<ModelHarness> {
-  return harnessFrom(await bootHarnessResources(options.extraEnv))
+export async function startModelHarness(
+  options: { extraEnv?: ExtraEnv; platform?: boolean } = {},
+): Promise<ModelHarness> {
+  return harnessFrom(await bootHarnessResources(options))
 }
 
 export { modelsPath, projectModelsPath }

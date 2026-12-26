@@ -68,10 +68,13 @@ function mainHeader(width: number, height: number, input: MuxInput): Buffer {
   ])
 }
 
+export function timeBaseOf(frameIntervalMs: number): { scale: number; rate: number } {
+  const divisor = gcd(1000, frameIntervalMs)
+  return { rate: 1000 / divisor, scale: frameIntervalMs / divisor }
+}
+
 function streamHeader(width: number, height: number, input: MuxInput): Buffer {
-  const divisor = gcd(1000, input.frameIntervalMs)
-  const rate = 1000 / divisor
-  const scale = input.frameIntervalMs / divisor
+  const { rate, scale } = timeBaseOf(input.frameIntervalMs)
   return Buffer.concat([
     fourcc('vids'),
     fourcc('MJPG'),
@@ -195,6 +198,7 @@ export function renderDepthVideo(frames: readonly DepthFrame[], frameIntervalMs:
       height: target.height,
       frameIntervalMs,
     })
+    const { scale, rate } = timeBaseOf(frameIntervalMs)
     if (data.length === 0 || data.length > DEPTH_LIMITS.maxArtifactBytes) {
       return depthFail('DEPTH_ARTIFACT_RENDER_FAILED', '深度视频大小超出限制')
     }
@@ -208,6 +212,8 @@ export function renderDepthVideo(frames: readonly DepthFrame[], frameIntervalMs:
       frameCount: frames.length,
       frameIntervalMs,
       durationMs: frames.length * frameIntervalMs,
+      timeBaseNumerator: scale,
+      timeBaseDenominator: rate,
     }
   } catch (error) {
     if (error instanceof DepthDomainError) throw error

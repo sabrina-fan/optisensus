@@ -113,12 +113,6 @@ async function readLimited(body: ReadableStream<Uint8Array> | null, limit: numbe
   return { ok: true, bytes }
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(copy).set(bytes)
-  return copy
-}
-
 function positiveIntegerHeader(value: string | null): string | undefined {
   return value !== null && /^[1-9]\d{0,9}$/u.test(value) ? value : undefined
 }
@@ -129,42 +123,136 @@ function hexHeader(value: string | null): string | undefined {
 
 type VideoHeaders = {
   readonly disposition: string
+  readonly byteLength: number
+  readonly frames: string
+  readonly intervalMs: string
+  readonly sha256: string
+  readonly timeBase?: { readonly numerator: string; readonly denominator: string }
+}
+
+function videoByteLength(headers: Headers): number | undefined {
+  const contentLength = positiveIntegerHeader(headers.get('content-length'))
+  if (!contentLength) return undefined
+  const byteLength = Number(contentLength)
+  if (!Number.isSafeInteger(byteLength) || byteLength <= 0 || byteLength > MAX_VIDEO_BYTES) return undefined
+  return byteLength
+}
+
+function videoTimeBaseOf(headers: Headers): VideoHeaders['timeBase'] | null | undefined {
+  const numeratorRaw = headers.get('x-depth-timebase-numerator')
+  const denominatorRaw = headers.get('x-depth-timebase-denominator')
+  if (numeratorRaw === null && denominatorRaw === null) return undefined
+  const numerator = positiveIntegerHeader(numeratorRaw)
+  const denominator = positiveIntegerHeader(denominatorRaw)
+  if (!numerator || !denominator) return null
+  return { numerator, denominator }
+}
+
+type VideoDepthHeaders = {
   readonly frames: string
   readonly intervalMs: string
   readonly sha256: string
 }
 
-function videoHeadersOf(upstream: Response): VideoHeaders | undefined {
-  const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
-  if (!contentType.startsWith('video/x-msvideo')) return undefined
-  const disposition = upstream.headers.get('content-disposition')?.trim() ?? ''
-  if (!DISPOSITION_PATTERN.test(disposition)) return undefined
-  const frames = positiveIntegerHeader(upstream.headers.get('x-depth-frames'))
-  const intervalMs = positiveIntegerHeader(upstream.headers.get('x-depth-interval-ms'))
-  const sha256 = hexHeader(upstream.headers.get('x-depth-sha256'))
+function videoDepthHeaders(headers: Headers): VideoDepthHeaders | undefined {
+  const frames = positiveIntegerHeader(headers.get('x-depth-frames'))
+  const intervalMs = positiveIntegerHeader(headers.get('x-depth-interval-ms'))
+  const sha256 = hexHeader(headers.get('x-depth-sha256'))
   if (!frames || !intervalMs || !sha256) return undefined
-  return { disposition, frames, intervalMs, sha256 }
+  return { frames, intervalMs, sha256 }
 }
 
-async function videoResponse(upstream: Response): Promise<Response> {
+function videoCoreHeaders(headers: Headers): Omit<VideoHeaders, 'timeBase'> | undefined {
+  const contentType = headers.get('content-type')?.toLowerCase() ?? ''
+  if (!contentType.startsWith('video/x-msvideo')) return undefined
+  const disposition = headers.get('content-disposition')?.trim() ?? ''
+  if (!DISPOSITION_PATTERN.test(disposition)) return undefined
+  const byteLength = videoByteLength(headers)
+  const depth = videoDepthHeaders(headers)
+  if (byteLength === undefined || depth === undefined) return undefined
+  return { disposition, byteLength, ...depth }
+}
+
+function videoHeadersOf(upstream: Response): VideoHeaders | undefined {
+  const core = videoCoreHeaders(upstream.headers)
+  if (core === undefined) return undefined
+  const timeBase = videoTimeBaseOf(upstream.headers)
+  if (timeBase === null) return undefined
+  return timeBase === undefined ? core : { ...core, timeBase }
+}
+
+function videoOutputHeaders(meta: VideoHeaders): Record<string, string> {
+  return {
+    'Content-Type': 'video/x-msvideo',
+    'Content-Disposition': meta.disposition,
+    'Content-Length': String(meta.byteLength),
+    'X-Depth-Frames': meta.frames,
+    'X-Depth-Interval-Ms': meta.intervalMs,
+    'X-Depth-Sha256': meta.sha256,
+    ...(meta.timeBase === undefined
+      ? {}
+      : {
+          'X-Depth-Timebase-Numerator': meta.timeBase.numerator,
+          'X-Depth-Timebase-Denominator': meta.timeBase.denominator,
+        }),
+    ...SAFE_HEADERS,
+  }
+}
+
+function proxyVideoBody(
+  source: ReadableStream<Uint8Array>,
+  meta: VideoHeaders,
+  abort: AbortController,
+): ReadableStream<Uint8Array> {
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let received = 0
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        reader ??= source.getReader()
+        const { done, value } = await reader.read()
+        if (done) {
+          if (received !== meta.byteLength) {
+            abort.abort()
+            controller.error(new Error('深度视频响应长度不匹配'))
+            return
+          }
+          controller.close()
+          return
+        }
+        received += value.byteLength
+        if (received > meta.byteLength || received > MAX_VIDEO_BYTES) {
+          abort.abort()
+          await reader.cancel().catch(() => undefined)
+          controller.error(new Error('深度视频响应超出长度限制'))
+          return
+        }
+        controller.enqueue(value)
+      } catch (error) {
+        abort.abort()
+        await reader?.cancel().catch(() => undefined)
+        controller.error(error)
+      }
+    },
+    async cancel() {
+      abort.abort()
+      await reader?.cancel().catch(() => undefined)
+      await source.cancel().catch(() => undefined)
+    },
+  })
+}
+
+function videoResponse(upstream: Response, abort: AbortController): Response {
   const meta = videoHeadersOf(upstream)
-  if (!meta) {
-    await upstream.body?.cancel().catch(() => undefined)
+  const source = upstream.body
+  if (!meta || source === null) {
+    abort.abort()
+    void upstream.body?.cancel().catch(() => undefined)
     return jsonError(502, 'DEPTH_VIDEO_RESPONSE_INVALID', '深度视频响应异常，请稍后重试')
   }
-  const result = await readLimited(upstream.body, MAX_VIDEO_BYTES)
-  if (!result.ok) return jsonError(502, 'DEPTH_VIDEO_RESPONSE_INVALID', '深度视频响应异常，请稍后重试')
-  return new Response(toArrayBuffer(result.bytes), {
+  return new Response(proxyVideoBody(source, meta, abort), {
     status: upstream.status,
-    headers: {
-      'Content-Type': 'video/x-msvideo',
-      'Content-Disposition': meta.disposition,
-      'Content-Length': String(result.bytes.byteLength),
-      'X-Depth-Frames': meta.frames,
-      'X-Depth-Interval-Ms': meta.intervalMs,
-      'X-Depth-Sha256': meta.sha256,
-      ...SAFE_HEADERS,
-    },
+    headers: videoOutputHeaders(meta),
   })
 }
 
@@ -198,14 +286,14 @@ type ForwardInput = {
   readonly request: Request
 }
 
-async function forwardVideo(input: ForwardInput): Promise<Response | undefined> {
+async function forwardVideo(input: ForwardInput, abort: AbortController): Promise<Response | undefined> {
   try {
     return await fetch(`${input.baseUrl}${input.upstreamPath}`, {
       method: 'GET',
       headers: allowedRequestHeaders(input.request),
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.any([AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), abort.signal]),
     })
   } catch {
     return undefined
@@ -223,18 +311,23 @@ export async function proxyDepthVideoToBusinessApi(request: Request): Promise<Re
   }
   const baseUrl = resolveBusinessApiBase()
   if (!baseUrl) return jsonError(503, 'DEPTH_VIDEO_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
-  const upstream = await forwardVideo({
-    baseUrl,
-    upstreamPath: upstreamPathOf(segments),
-    request,
-  })
+  const abort = new AbortController()
+  const upstream = await forwardVideo(
+    {
+      baseUrl,
+      upstreamPath: upstreamPathOf(segments),
+      request,
+    },
+    abort,
+  )
   if (upstream === undefined) {
     return jsonError(503, 'DEPTH_VIDEO_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
   if (upstream.status >= 500) {
+    abort.abort()
     await upstream.body?.cancel().catch(() => undefined)
     return jsonError(503, 'DEPTH_VIDEO_UPSTREAM_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
-  if (upstream.ok) return videoResponse(upstream)
+  if (upstream.ok) return videoResponse(upstream, abort)
   return errorResponse(upstream)
 }

@@ -76,8 +76,14 @@ export async function uploadMediaVersion(
   caller: PlatformCaller,
   media: { name: string; mimeType: string; bytes: number; sha256: string; data: Buffer },
   uploadPart: UploadPartFn,
+  options: { retentionClass?: 'temp' | 'original' | 'result' } = {},
 ): Promise<UploadedMedia> {
-  const expected = { fileName: media.name, contentType: media.mimeType, byteSize: media.bytes }
+  const expected = {
+    fileName: media.name,
+    contentType: media.mimeType,
+    byteSize: media.bytes,
+    ...(options.retentionClass === undefined ? {} : { retentionClass: options.retentionClass }),
+  }
   const upload = await platform.createUpload(caller, expected)
   if (!uploadMatches(upload, expected)) uploadMismatch()
   await uploadAllParts(upload, media.data, media.mimeType, uploadPart)

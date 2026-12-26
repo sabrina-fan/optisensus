@@ -14,10 +14,15 @@ import type { DepthJobRecord, DepthInvocationRecord } from './depth-store-types.
 import { jobView } from './depth-views.js'
 import { planDepthSegments } from './depth/segments.js'
 import { IdentityService } from './identity.service.js'
+import { openVideoStream, type DepthVideoStream } from './depth-video-source.js'
+import { PlatformAssetsClient } from './platform-assets.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
 import { WorkbenchAccessService } from './workbench-access.service.js'
 
 export type { DepthRoute } from './depth-context.js'
+
+export type { DepthVideoStream } from './depth-video-source.js'
 
 const CANCELLED_ERROR = {
   code: 'DEPTH_CANCELLED',
@@ -171,7 +176,11 @@ export class DepthService {
     })
   }
 
-  async downloadVideo(route: DepthRoute, jobId: string): Promise<AccessResult> {
+  async prepareVideoStream(
+    route: DepthRoute,
+    jobId: string,
+    signal?: AbortSignal,
+  ): Promise<DepthVideoStream> {
     return runDepth(async () => {
       const access = await authorizeDepth(this.deps, route, 'depth_jobs.video', false)
       const job = await requireJob(this.deps, access, jobId)
@@ -183,19 +192,12 @@ export class DepthService {
       if (!artifact) {
         accessFail('DEPTH_ARTIFACT_NOT_FOUND', '深度视频不存在', 404, 'artifact_not_found')
       }
-      return {
-        status: 200,
-        contentType: artifact.contentType,
-        headers: {
-          'Content-Disposition': `attachment; filename="depth-${job.id}.avi"`,
-          'Content-Length': String(artifact.bytes),
-          'X-Content-Type-Options': 'nosniff',
-          'X-Depth-Frames': String(artifact.frameCount),
-          'X-Depth-Interval-Ms': String(artifact.frameIntervalMs),
-          'X-Depth-Sha256': artifact.sha256,
-        },
-        body: artifact.data,
-      }
+      const platform = new PlatformAssetsClient(
+        resolveApiConfig(process.env).platform,
+        this.deps.identity.serviceJwtConfig(),
+      )
+      const grant = await platform.issueReadGrant(access.caller, artifact.platformVersionId, 'transfer')
+      return openVideoStream(job.id, artifact, grant, signal)
     })
   }
 }

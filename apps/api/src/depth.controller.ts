@@ -1,7 +1,9 @@
 import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
+import { executeHttpResult, requestHeader, routeParam, sendHttpFailure } from './http-result.js'
 import { DepthService, type DepthRoute } from './depth.service.js'
+import { serveDepthVideoStream } from './depth-video-stream.js'
+import { noteTrace, withRequestTrace } from './observability-context.js'
 
 const base = 'v1/workbench/workspaces/:workspaceId/workbenches/:workbench/projects/:projectId/depth-jobs'
 
@@ -52,9 +54,39 @@ export class DepthController {
   }
 
   @Get(`${base}/:jobId/video`)
-  video(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
-    return executeHttpResult(reply, 'depth.request_failed', () =>
-      this.depths.downloadVideo(routeOf(request), routeParam(request, 'jobId')),
-    )
+  async video(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    await withRequestTrace(request, async () => {
+      const controller = new AbortController()
+      const stop = (): void => {
+        if (!reply.raw.writableEnded) controller.abort()
+      }
+      reply.raw.on('close', stop)
+      try {
+        let stream
+        try {
+          stream = await this.depths.prepareVideoStream(
+            routeOf(request),
+            routeParam(request, 'jobId'),
+            controller.signal,
+          )
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            const status = (error as { status?: unknown }).status
+            noteTrace({
+              httpStatus: typeof status === 'number' ? status : 500,
+              ...(typeof (error as { code?: unknown }).code === 'string'
+                ? { errorCode: (error as { code: string }).code }
+                : {}),
+            })
+            sendHttpFailure(reply, 'depth.request_failed', error)
+          }
+          return
+        }
+        noteTrace({ httpStatus: 200 })
+        await serveDepthVideoStream(stream, request, reply, controller.signal)
+      } finally {
+        reply.raw.off('close', stop)
+      }
+    })
   }
 }
