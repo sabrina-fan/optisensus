@@ -2,11 +2,13 @@
 
 中文简答。用当前工作树，保留他人改动。Shell 优先 RTK，原始输出用 `rtk proxy`，搜索用 `rg`。推送、部署、发 PR 或改共享文档前展示 diff 或命令。文档和技能不扩大授权。
 
-经授权派发开发任务时，默认用 Claude Code 的 DeepSeek V4.1 Flash（OpenCode Go，Max），不再使用 Volcengine Ark Agent Plan 的 DeepSeek。每张工单只实现一次，除非用户要求对比。已在运行的线程沿用当前模型，不因规则调整重启。
+经授权派发剩余工单时，用本机 Codex，模型 `codex-ubuntu/codex/gpt-6.3-astra`，思考 Medium。每张工单只实现一次，同一范围只有一个写入方。已完成工单由 sunwentong MacBook 的 Grok Build（Grok 4.7，XHigh，完全访问）分范围查业务错误，复现后修复根因并交主线程复核、测试和本地提交。
+
+每条开发、测试或审查线程均可用 pstack。派发前核实目标机技能，首字符用小写 `/pstack ` 或目标机已安装的对应分项（如 `/pstack-principle-fix-root-causes `），其后写任务与范围。按风险选读相关技能全文，回报实际使用的技能、场景与验证结果。主线程核对投递及实际读取，缺失时明确记录，不改原始技能。
 
 全仓代码分析、架构与文档/代码一致性分析、后续工单建议，以及新系统与原始三个项目的功能一致性审计，交给 Claude Code 的 `opencode-go/subq-savant-1.5`（Max）。这类线程先读实际代码和 `references/` 原版依据，再核对文档与工单，默认只读并回传带证据的结论、优先级和建议工单；未明确授权时不直接修改共享代码或文档。
 
-定期架构与底层审查由 sunwentong MacBook 的 agy（Antigravity，Gemini Helium XHigh）完成并给出建议。派发给 agy 时始终使用完全访问模式，不启用 Plan 模式，并在提示词中写明本次任务范围与交付要求，结论与复测结果记入对应工单证据。不再安排 Kimi 独立审查；BASE-004～007、MP-003、MP-005、MP-006 系列（含 R/T/V）、MP-007、MP-009、MP-012、SH-004 的签收按工单验收证据执行。
+sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问，禁用 Plan）只做架构和底层审查。双仓修复验收并本地提交后，锁定版本终审，采纳项修复复测再复审。BASE-004～007、MP-003、MP-005、MP-006 系列（含 R/T/V）、MP-007、MP-009、MP-012、SH-004 按工单证据签收。
 
 ## 开工
 
