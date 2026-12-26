@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { AccessGuard } from './access-guard.js'
 import { accessFail, isIdentifier } from './access-policy.js'
 import {
   OBSERVABILITY_CATEGORIES,
@@ -148,6 +149,8 @@ function recordList(rows: readonly ObservabilityRecordRow[]) {
 
 @Injectable()
 export class ObservabilityService {
+  private readonly guard = new AccessGuard()
+
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
     @Inject(ObservabilityDatabaseService) private readonly database: ObservabilityDatabaseService,
@@ -166,6 +169,20 @@ export class ObservabilityService {
       route.cookieHeader,
       action,
       false,
+    )
+    this.guard.requireManager(
+      {
+        id: `scope:${authorized.workspaceId}:${authorized.userId}`,
+        workspaceId: authorized.workspaceId,
+        userId: authorized.userId,
+        role: authorized.role,
+      },
+      action,
+      {
+        workspaceId: authorized.workspaceId,
+        workbench: authorized.workbench,
+        actorUserId: authorized.userId,
+      },
     )
     if (projectId === undefined) {
       return {
