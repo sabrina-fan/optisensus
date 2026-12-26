@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
-import { startTestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { createApiClient } from './identity-http-client.mts'
@@ -15,6 +18,7 @@ import {
   type FlowContext,
 } from './identity-http-fixtures.mts'
 import { startPlatformStub } from './identity-platform-stub.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -68,40 +72,46 @@ async function startExtensionApi(
 }
 
 export async function startExtensionApiHarness(): Promise<ExtensionApiHarness> {
-  const platform = await startPlatformStub({
-    ...identityConfig,
-    environment: 'test',
-    publicKey,
-    acceptAnyOwnerNamespace: true,
-    requireActorId: true,
-  })
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space: TestSpace = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch('ext'),
-  })
-  const started = await startExtensionApi(space.runtimeEnv, platform.url)
-  const ctx: FlowContext = {
-    client: createApiClient(started.base),
-    authUrl: space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
-    identityUrl: space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: { ...identityConfig, environment: 'test' },
-    probes: platform.probes,
-    output: () => started.running.output(),
-    adminToken,
-    sessionSecret,
-    privatePem,
-  }
-  return {
-    ctx,
-    base: started.base,
-    stop: async () => {
-      await started.running.stop().catch(() => undefined)
-      await container.stop().catch(() => undefined)
-      await platform.close().catch(() => undefined)
-    },
+  let platform: Awaited<ReturnType<typeof startPlatformStub>> | undefined
+  let container: TestPostgres | undefined
+  let started: { running: RunningProcess; base: string } | undefined
+  try {
+    platform = await startPlatformStub({
+      ...identityConfig,
+      environment: 'test',
+      publicKey,
+      acceptAnyOwnerNamespace: true,
+      requireActorId: true,
+    })
+    container = await startTestPostgres()
+    const passwords: RolePasswords = createRolePasswords()
+    const space: TestSpace = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords,
+      batch: syntheticBatch('ext'),
+    })
+    started = await startExtensionApi(space.runtimeEnv, platform.url)
+    const ctx: FlowContext = {
+      client: createApiClient(started.base),
+      authUrl: space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
+      identityUrl: space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
+      identity: { ...identityConfig, environment: 'test' },
+      probes: platform.probes,
+      output: () => started!.running.output(),
+      adminToken,
+      sessionSecret,
+      privatePem,
+    }
+    const stop = onceCleanup(() =>
+      closeResources([() => started?.running.stop(), () => container?.stop(), () => platform?.close()]),
+    )
+    return { ctx, base: started.base, stop }
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => started?.running.stop(),
+      () => container?.stop(),
+      () => platform?.close(),
+    ])
   }
 }

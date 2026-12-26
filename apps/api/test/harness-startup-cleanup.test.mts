@@ -1,0 +1,265 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = resolve(fileURLToPath(new URL('../../../', import.meta.url)))
+const containerFile = resolve(root, 'infrastructure/database/support/container.mts')
+const apiEnvFile = resolve(root, 'apps/api/test/support/api-http-test-env.mts')
+const bookHarnessFile = resolve(root, 'apps/api/test/support/book-studio-http-setup.mts')
+
+function scratch(t: TestContext): string {
+  const dir = mkdtempSync(join(tmpdir(), 'opti-harness-cleanup-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+type ChildResult = {
+  code: number | null
+  signal: NodeJS.Signals | null
+  timedOut: boolean
+  stdout: string
+  stderr: string
+}
+
+function runChild(file: string, env: NodeJS.ProcessEnv, timeoutMs = 30_000): Promise<ChildResult> {
+  return new Promise((resolveResult) => {
+    const child = spawn(process.execPath, [file], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    let timedOut = false
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString()
+    })
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGKILL')
+    }, timeoutMs)
+    child.once('close', (code, signal) => {
+      clearTimeout(timer)
+      resolveResult({ code, signal, timedOut, stdout, stderr })
+    })
+  })
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+function fakeDockerScript(calls: string, mode: string, port: number): string {
+  return `#!/bin/sh
+case "$1" in
+  context) echo unix:///tmp/unused.sock; exit 0 ;;
+  --context) ;;
+  *) exit 64 ;;
+esac
+project=""
+cmd=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--project-name" ]; then project="$arg"; fi
+  case "$arg" in
+    up|down|port) if [ -z "$cmd" ]; then cmd="$arg"; fi ;;
+  esac
+  prev="$arg"
+done
+printf '%s|%s|%s\\n' "$project" "$cmd" "$*" >> ${shellQuote(calls)}
+case "$cmd" in
+  up)
+    case ${shellQuote(mode)} in
+      up-fail)
+        echo "Error response from daemon: all predefined address pools have been fully subnetted" >&2
+        exit 1 ;;
+      up-ok) exit 0 ;;
+      up-signal)
+        kill -s INT "$PPID" || exit 66
+        exec sleep 5 ;;
+      *) exit 65 ;;
+    esac ;;
+  port) printf '127.0.0.1:%s\\n' ${shellQuote(String(port))} ;;
+  down) exit 0 ;;
+  *) exit 66 ;;
+esac
+`
+}
+
+function writeFakeDocker(dir: string, options: { calls: string; mode: string; port?: number }): string {
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'docker'), fakeDockerScript(options.calls, options.mode, options.port ?? 54321), {
+    mode: 0o700,
+  })
+  return bin
+}
+
+type Call = { project: string; cmd: string; args: string }
+
+function readCalls(file: string): Call[] {
+  return readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [project = '', cmd = '', ...args] = line.split('|')
+      return { project, cmd, args: args.join('|') }
+    })
+}
+
+function childEnv(bin: string, extra: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  return { ...process.env, PATH: `${bin}:/usr/bin:/bin`, ...extra }
+}
+
+function writeImportScript(dir: string, file: string, source: string): string {
+  const script = join(dir, file)
+  writeFileSync(script, source)
+  return script
+}
+
+function startScript(): string {
+  return `import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
+try {
+  await startTestPostgres()
+  console.log('UNEXPECTED_OK')
+} catch (error) {
+  console.log('ERR:' + (error instanceof Error ? error.message : String(error)))
+}
+`
+}
+
+test('测试 PostgreSQL 启动失败时回滚本次 compose 项目并保留根因', { timeout: 20_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-fail' })
+  const script = writeImportScript(dir, 'start.mts', startScript())
+  const result = await runChild(script, childEnv(bin, {}))
+  assert.equal(result.code, 0, result.stderr)
+  assert.match(result.stdout, /all predefined address pools have been fully subnetted/)
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map((entry) => entry.cmd),
+    ['up', 'down'],
+  )
+  assert.match(entries[0]!.project, /^optisensus-base002-[0-9a-f]{8}$/)
+  assert.equal(entries[1]!.project, entries[0]!.project)
+  assert.match(entries[1]!.args, /--volumes/u)
+  assert.match(entries[1]!.args, /--remove-orphans/u)
+})
+
+test('测试 PostgreSQL 正常启动与停止只操作本次 compose 项目', { timeout: 20_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-ok', port: 54321 })
+  const script = writeImportScript(
+    dir,
+    'start.mts',
+    `import { startTestPostgres } from ${JSON.stringify(pathToFileURL(containerFile).href)}
+const pg = await startTestPostgres()
+console.log(JSON.stringify({ port: pg.port, project: pg.project }))
+await pg.stop()
+await pg.stop()
+`,
+  )
+  const result = await runChild(script, childEnv(bin, {}))
+  assert.equal(result.code, 0, result.stderr)
+  const started = JSON.parse(result.stdout.trim()) as { port: number; project: string }
+  assert.equal(started.port, 54321)
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map((entry) => entry.cmd),
+    ['up', 'port', 'down'],
+  )
+  assert.ok(entries.every((entry) => entry.project === started.project))
+  assert.match(entries[2]!.args, /--volumes/u)
+})
+
+test('测试 PostgreSQL 启动中收到信号也回滚本次 compose 项目', { timeout: 20_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-signal' })
+  const script = writeImportScript(dir, 'start.mts', startScript())
+  const result = await runChild(script, childEnv(bin, {}))
+  assert.equal(result.timedOut, false)
+  assert.equal(result.code, 130, result.stdout + result.stderr)
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map((entry) => entry.cmd),
+    ['up', 'down'],
+  )
+  assert.equal(entries[1]!.project, entries[0]!.project)
+})
+
+test('HTTP 环境启动失败时关闭本次资源并退出，不悬挂进程', { timeout: 30_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-fail' })
+  const childTmp = join(dir, 'tmp')
+  mkdirSync(childTmp)
+  const script = writeImportScript(
+    dir,
+    'api-http.mts',
+    `import { startApiHttpTestEnvironment } from ${JSON.stringify(pathToFileURL(apiEnvFile).href)}
+try {
+  await startApiHttpTestEnvironment({
+    batch: 'cleanup',
+    label: '清理测试 API',
+    media: true,
+    models: true,
+  })
+  console.log('UNEXPECTED_OK')
+  process.exitCode = 2
+} catch (error) {
+  console.log('FAILED:' + (error instanceof Error ? error.message : String(error)))
+}
+`,
+  )
+  const result = await runChild(script, childEnv(bin, { TMPDIR: childTmp }), 15_000)
+  assert.equal(result.timedOut, false, `进程未在清理后退出：${result.stdout}${result.stderr}`)
+  assert.equal(result.code, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /all predefined address pools have been fully subnetted/)
+  assert.deepEqual(readdirSync(childTmp), [])
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map((entry) => entry.cmd),
+    ['up', 'down'],
+  )
+  assert.match(entries[0]!.project, /^optisensus-base002-[0-9a-f]{8}$/)
+  assert.equal(entries[1]!.project, entries[0]!.project)
+  assert.match(entries[1]!.args, /--volumes/u)
+})
+
+test('图书工作室 API 环境启动失败时关闭本次资源并退出，不悬挂进程', { timeout: 30_000 }, async (t) => {
+  const dir = scratch(t)
+  const calls = join(dir, 'calls.log')
+  const bin = writeFakeDocker(dir, { calls, mode: 'up-fail' })
+  const script = writeImportScript(
+    dir,
+    'book-studio.mts',
+    `import { startBookStudioApiHarness } from ${JSON.stringify(pathToFileURL(bookHarnessFile).href)}
+try {
+  await startBookStudioApiHarness()
+  console.log('UNEXPECTED_OK')
+  process.exitCode = 2
+} catch (error) {
+  console.log('FAILED:' + (error instanceof Error ? error.message : String(error)))
+}
+`,
+  )
+  const result = await runChild(script, childEnv(bin, { TMPDIR: dir }), 15_000)
+  assert.equal(result.timedOut, false, `进程未在清理后退出：${result.stdout}${result.stderr}`)
+  assert.equal(result.code, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /all predefined address pools have been fully subnetted/)
+  const entries = readCalls(calls)
+  assert.deepEqual(
+    entries.map((entry) => entry.cmd),
+    ['up', 'down'],
+  )
+  assert.match(entries[0]!.project, /^optisensus-base002-[0-9a-f]{8}$/)
+  assert.equal(entries[1]!.project, entries[0]!.project)
+  assert.match(entries[1]!.args, /--volumes/u)
+})

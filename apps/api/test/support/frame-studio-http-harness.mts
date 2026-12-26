@@ -39,6 +39,7 @@ import { generateSyntheticClip, type SyntheticClip } from './frame-studio-ffmpeg
 import { startFrameStudioPlatform, type FrameStudioPlatform } from './frame-studio-platform.mts'
 import type { TaskScenario } from './tasks-http-harness.mts'
 import { startWorkerProcess, type WorkerProcess } from './worker-process.mts'
+import { closeResources, failWithCleanup } from './startup-cleanup.mts'
 
 export type StudioScenario = TaskScenario
 export type StudioWorkbench = 'ic' | 'cy' | 'jm'
@@ -331,14 +332,15 @@ async function stopStudioWorker(worker?: WorkerProcess): Promise<void> {
 }
 
 async function closeStudioHarness(): Promise<void> {
-  for (const worker of [...ctx.workers].reverse()) {
-    await worker.stop({ timeoutMs: 8000 }).catch(() => undefined)
-  }
+  const workers = [...ctx.workers].reverse()
   ctx.workers.length = 0
-  await ctx.running?.stop().catch(() => undefined)
-  await ctx.container.stop().catch(() => undefined)
-  await ctx.platform.close().catch(() => undefined)
-  await ctx.clip.cleanup().catch(() => undefined)
+  await closeResources([
+    ...workers.map((worker) => () => worker.stop({ timeoutMs: 8000 }).then(() => undefined)),
+    () => ctx.running?.stop(),
+    () => ctx.container.stop(),
+    () => ctx.platform.close(),
+    () => ctx.clip.cleanup(),
+  ])
 }
 
 function createHarness(
@@ -371,14 +373,16 @@ function createHarness(
 export async function startFrameStudioHarness(
   options: { extraEnv?: Readonly<Record<string, string>>; partSizeBytes?: number } = {},
 ): Promise<FrameStudioHarness> {
-  const platform = await startFrameStudioPlatform(
-    options.partSizeBytes === undefined ? {} : { partSizeBytes: options.partSizeBytes },
-  )
-  const clip = await generateSyntheticClip()
-  const container = await startTestPostgres()
-  let space: TestSpace
+  let platform: FrameStudioPlatform | undefined
+  let clip: SyntheticClip | undefined
+  let container: TestPostgres | undefined
   try {
-    space = await provisionTestSpace({
+    platform = await startFrameStudioPlatform(
+      options.partSizeBytes === undefined ? {} : { partSizeBytes: options.partSizeBytes },
+    )
+    clip = await generateSyntheticClip()
+    container = await startTestPostgres()
+    const space = await provisionTestSpace({
       adminUrl: container.adminUrl,
       database: syntheticDatabaseName(),
       passwords: createRolePasswords(),
@@ -396,12 +400,13 @@ export async function startFrameStudioHarness(
       workers: [],
     }
     await startApi()
+    return createHarness(platform, clip, space)
   } catch (error) {
-    await ctx?.running?.stop().catch(() => undefined)
-    await container.stop().catch(() => undefined)
-    await platform.close().catch(() => undefined)
-    await clip.cleanup().catch(() => undefined)
-    throw error
+    return failWithCleanup(error, [
+      () => ctx?.running?.stop(),
+      () => container?.stop(),
+      () => platform?.close(),
+      () => clip?.cleanup(),
+    ])
   }
-  return createHarness(platform, clip, space)
 }

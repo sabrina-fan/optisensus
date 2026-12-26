@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { databaseAdminUrl, provisionTestSpace, syntheticBatch, type TestSpace } from '@optisensus/database'
-import {
-  startTestPostgres,
-  type TestPostgres,
-} from '../../../../infrastructure/database/support/container.mts'
+import type { TestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import { openTestPostgresWithOverride } from '../../../../infrastructure/database/support/loopback-admin.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { createApiClient, type ApiResponse, type RequestOptions } from './identity-http-client.mts'
@@ -36,6 +34,7 @@ import {
   type ProjectIdentity,
   type SyntheticGroup,
 } from './projects-http-flow.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 export type ModelScenario = { readonly group: SyntheticGroup }
 
@@ -130,22 +129,7 @@ function apiEnv(
 }
 
 async function openHarnessPostgres(): Promise<TestPostgres> {
-  const override = process.env.OPTISENSUS_TEST_ADMIN_URL
-  if (override !== undefined && override.length > 0) {
-    const parsed = new URL(override)
-    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost' && parsed.hostname !== '::1') {
-      throw new Error('OPTISENSUS_TEST_ADMIN_URL 仅允许本机回环地址')
-    }
-    return {
-      adminUrl: override,
-      host: parsed.hostname,
-      port: Number(parsed.port || 5432),
-      project: 'temp-loopback-pg',
-      containerName: 'temp-loopback-pg',
-      stop: async () => undefined,
-    }
-  }
-  return startTestPostgres()
+  return openTestPostgresWithOverride()
 }
 
 type HarnessResources = {
@@ -219,22 +203,8 @@ async function addScenarioAccount(
   return account
 }
 
-async function closeHarnessResources(
-  proxy: HarnessResources['proxy'],
-  platform: HarnessResources['platform'],
-  container: TestPostgres | undefined,
-  simulator: Mp005Simulator,
-): Promise<void> {
-  await proxy?.close().catch(() => undefined)
-  await platform?.close().catch(() => undefined)
-  await container?.stop().catch(() => undefined)
-  await simulator.close().catch(() => undefined)
-}
-
-async function bootHarnessResources(
-  options: { platform?: boolean; extraEnv?: ExtraEnv } = {},
-): Promise<HarnessResources> {
-  const simulator = await startMp005Simulator({
+async function startHarnessSimulator(): Promise<Mp005Simulator> {
+  return startMp005Simulator({
     clientId: identityConfig.clientId,
     tenantId: identityConfig.tenantId,
     environment: 'test',
@@ -248,6 +218,12 @@ async function bootHarnessResources(
     adminPublicKey: platformAdminPublicKey,
     catalogClientId: identityConfig.clientId,
   })
+}
+
+async function bootHarnessResources(
+  options: { platform?: boolean; extraEnv?: ExtraEnv } = {},
+): Promise<HarnessResources> {
+  const simulator = await startHarnessSimulator()
   let platform: AssetsPlatformStub | undefined
   let proxy: { readonly url: string; close: () => Promise<void> } | undefined
   let container: TestPostgres | undefined
@@ -285,8 +261,12 @@ async function bootHarnessResources(
       base: started.base,
     }
   } catch (error) {
-    await closeHarnessResources(proxy, platform, container, simulator)
-    throw error
+    return failWithCleanup(error, [
+      () => proxy?.close(),
+      () => platform?.close(),
+      () => container?.stop(),
+      () => simulator.close(),
+    ])
   }
 }
 
@@ -294,6 +274,15 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
   const context = harnessContext(resources)
   let scenarioIndex = 0
   const client = () => createApiClient(resources.base)
+  const close = onceCleanup(() =>
+    closeResources([
+      () => resources.running?.stop(),
+      () => resources.proxy?.close(),
+      () => resources.platform?.close(),
+      () => resources.container.stop(),
+      () => resources.simulator.close(),
+    ]),
+  )
   return {
     get base() {
       return resources.base
@@ -328,13 +317,7 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
         cookie: sc.group.account.cookie,
         ...options,
       }),
-    async close() {
-      await resources.running?.stop().catch(() => undefined)
-      await resources.proxy?.close().catch(() => undefined)
-      await resources.platform?.close().catch(() => undefined)
-      await resources.container.stop().catch(() => undefined)
-      await resources.simulator.close().catch(() => undefined)
-    },
+    close,
   }
 }
 

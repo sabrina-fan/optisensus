@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
-import { startTestPostgres } from '../../../../infrastructure/database/support/container.mts'
+import {
+  startTestPostgres,
+  type TestPostgres,
+} from '../../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../../tools/dev/services-harness.mts'
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
@@ -15,6 +18,7 @@ import {
   syntheticDatabaseName,
   type FlowContext,
 } from './identity-http-fixtures.mts'
+import { closeResources, failWithCleanup, onceCleanup } from './startup-cleanup.mts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const apiEntry = resolve(root, 'apps/api/dist/main.js')
@@ -89,34 +93,44 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
 }
 
 export async function startBookApiHarness(): Promise<BookApiHarness> {
-  const platform = await startAssetsPlatformStub({
-    ...identityConfig,
-    environment: 'test',
-    publicKey,
-    partSizeBytes: 512,
-  })
-  const container = await startTestPostgres()
-  const passwords: RolePasswords = createRolePasswords()
-  const space = await provisionTestSpace({
-    adminUrl: container.adminUrl,
-    database: syntheticDatabaseName(),
-    passwords,
-    batch: syntheticBatch('book'),
-  })
-  let started = await startBookApi(space.runtimeEnv, platform)
-  return {
-    ctx: contextFor(started.base, space, started.running),
-    platform,
-    space,
-    async restart() {
-      await started.running.stop()
-      started = await startBookApi(space.runtimeEnv, platform)
-      return contextFor(started.base, space, started.running)
-    },
-    async stop() {
-      await started.running.stop().catch(() => undefined)
-      await container.stop().catch(() => undefined)
-      await platform.close().catch(() => undefined)
-    },
+  let platform: AssetsPlatformStub | undefined
+  let container: TestPostgres | undefined
+  let started: StartedApi | undefined
+  try {
+    platform = await startAssetsPlatformStub({
+      ...identityConfig,
+      environment: 'test',
+      publicKey,
+      partSizeBytes: 512,
+    })
+    container = await startTestPostgres()
+    const passwords: RolePasswords = createRolePasswords()
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords,
+      batch: syntheticBatch('book'),
+    })
+    started = await startBookApi(space.runtimeEnv, platform)
+    const stop = onceCleanup(() =>
+      closeResources([() => started?.running.stop(), () => container?.stop(), () => platform?.close()]),
+    )
+    return {
+      ctx: contextFor(started.base, space, started.running),
+      platform,
+      space,
+      async restart() {
+        await started!.running.stop()
+        started = await startBookApi(space.runtimeEnv, platform!)
+        return contextFor(started.base, space, started.running)
+      },
+      stop,
+    }
+  } catch (error) {
+    return failWithCleanup(error, [
+      () => started?.running.stop(),
+      () => container?.stop(),
+      () => platform?.close(),
+    ])
   }
 }
