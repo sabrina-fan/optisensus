@@ -326,3 +326,44 @@ test('W7 客户端中止请求会取消上游 fetch 并关闭上游连接', asyn
     },
   )
 })
+
+test('JM-015 仅编辑草稿的保存与重开允许 1 MiB 快照加信封，仍遵守显式限制', async () => {
+  const draft = 'http://127.0.0.1/api/workbench/workspaces/ws/workbenches/jm/projects/p/jm/tasks/t/draft'
+  const max = 1024 * 1024
+  const blob = '字' + 'a'.repeat(max - Buffer.byteLength(JSON.stringify({ blob: '字' })))
+  const body = JSON.stringify({ snapshot: { blob }, version: 1, task: 't' })
+  const saved = JSON.stringify({ status: 'ok', draft: JSON.parse(body) })
+  const post = (url: string, data = body) =>
+    proxyToBusinessApi(
+      new Request(url, { method: 'POST', body: data, headers: { 'Content-Type': 'application/json' } }),
+      'workbench',
+    )
+  const get = (url: string) => proxyToBusinessApi(new Request(url), 'workbench')
+  let visits = 0
+  await withInspectingServer(
+    (request, response) => {
+      visits++
+      request.resume()
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(saved)
+    },
+    async () => {
+      const stored = await post(draft)
+      assert.equal(stored.status, 200)
+      assert.equal(await stored.text(), saved)
+      assert.equal(await (await get(draft + '?v=1')).text(), saved)
+      assert.equal((await post(draft + '/other')).status, 413)
+      assert.equal((await get(draft + '/other')).status, 502)
+      const tooLarge = await post(draft, body + ' '.repeat(64 * 1024))
+      assert.equal(tooLarge.status, 413)
+      assert.equal(((await tooLarge.json()) as { code: string }).code, 'JM_DRAFT_TOO_LARGE')
+      await withEnv('OPTISENSUS_WEB_WORKBENCH_REQUEST_BYTES', '1024', async () => {
+        assert.equal((await post(draft)).status, 413)
+      })
+      await withEnv('OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES', '1024', async () => {
+        assert.equal((await get(draft)).status, 502)
+      })
+      assert.equal(visits, 4)
+    },
+  )
+})

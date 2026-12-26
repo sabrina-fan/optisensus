@@ -319,3 +319,17 @@ test('W7 JSON 上游流在收到部分正文后发出无参数 aborted，返回 
     await fastify.close()
   }
 })
+
+test('JM-015 API 草稿超限流保留业务错误且遵守显式 JSON 限制', async () => {
+  const limits = resolveApiUploadLimits({ OPTISENSUS_API_JSON_BODY_BYTES: '1024' })
+  const path = '/v1/workbench/workspaces/w/workbenches/jm/projects/p/jm/tasks/t/draft'
+  await withFastify(limits, async (baseUrl) => {
+    const response = await withDeadline(
+      streamingPost(baseUrl, path + '?v=1', 'application/json', 1025),
+      1500,
+      '草稿上限',
+    )
+    assert.equal(response.status, 413)
+    assert.equal(((await response.json()) as { code: string }).code, 'JM_DRAFT_TOO_LARGE')
+  })
+})

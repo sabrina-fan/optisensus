@@ -197,6 +197,21 @@ function isNarrationPromptsPath(pathname: string): boolean {
   return /\/jm\/tasks\/[^/]+\/prompts$/u.test(pathname)
 }
 
+function isNarrationDraftPath(pathname: string): boolean {
+  return /^\/api\/workbench\/workspaces\/[^/]+\/workbenches\/jm\/projects\/[^/]+\/jm\/tasks\/[^/]+\/draft$/u.test(
+    pathname,
+  )
+}
+
+function responseBodyLimit(kind: ProxyKind, pathname: string): number {
+  const limits = resolveWebUploadLimits()
+  if (kind === 'auth') return limits.authResponseBytes
+  if (isBookStudioPath(pathname)) return limits.bookStudioResponseBytes
+  if (isNarrationPromptsPath(pathname)) return limits.narrationPromptsResponseBytes
+  if (isNarrationDraftPath(pathname)) return limits.draftResponseBytes
+  return limits.workbenchResponseBytes
+}
+
 async function proxyUpstreamResponse(
   kind: ProxyKind,
   upstream: Response,
@@ -206,15 +221,7 @@ async function proxyUpstreamResponse(
     await cancelBody(upstream)
     return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
   }
-  const limits = resolveWebUploadLimits()
-  const responseLimit =
-    kind === 'workbench' && isBookStudioPath(pathname)
-      ? limits.bookStudioResponseBytes
-      : kind === 'workbench' && isNarrationPromptsPath(pathname)
-        ? limits.narrationPromptsResponseBytes
-        : kind === 'auth'
-          ? limits.authResponseBytes
-          : limits.workbenchResponseBytes
+  const responseLimit = responseBodyLimit(kind, pathname)
   const text = await safeUpstreamBody(upstream, responseLimit)
   if (text === undefined) {
     return jsonError(502, proxyCode(kind, 'UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
@@ -233,9 +240,10 @@ function tooLarge(kind: ProxyKind): Response {
   return jsonError(413, proxyCode(kind, 'PAYLOAD_TOO_LARGE'), '请求内容过大')
 }
 
-function requestBodyLimit(kind: ProxyKind, bookStudio: boolean): number {
+function requestBodyLimit(kind: ProxyKind, bookStudio: boolean, draft: boolean): number {
   const limits = resolveWebUploadLimits()
   if (bookStudio) return limits.bookStudioRequestBytes
+  if (draft) return limits.draftRequestBytes
   return kind === 'auth' ? limits.authRequestBytes : limits.workbenchRequestBytes
 }
 
@@ -253,14 +261,30 @@ async function readProxyBody(
 ): Promise<BodyResult> {
   if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined, streaming: false }
   const bookStudio = kind === 'workbench' && isBookStudioPath(pathname)
-  const limit = requestBodyLimit(kind, bookStudio)
+  const draft = method === 'POST' && kind === 'workbench' && isNarrationDraftPath(pathname)
+  const limit = requestBodyLimit(kind, bookStudio, draft)
   if (bookStudio) {
     const opened = await openBoundedRequestBody(request, limit, STREAM_PREFIX_BYTES, () => undefined)
     if (!opened.ok) return { ok: false, response: bodyReadFailure(kind, opened.tooLarge) }
     return { ok: true, body: opened.body, streaming: opened.streaming }
   }
+  return bufferedBody(request, kind, limit, draft)
+}
+
+async function bufferedBody(
+  request: Request,
+  kind: ProxyKind,
+  limit: number,
+  draft: boolean,
+): Promise<BodyResult> {
   const result = await readBoundedStream(request.body, limit)
-  if (!result.ok) return { ok: false, response: bodyReadFailure(kind, result.tooLarge) }
+  if (!result.ok) {
+    const response =
+      draft && result.tooLarge
+        ? jsonError(413, 'JM_DRAFT_TOO_LARGE', '草稿内容过大')
+        : bodyReadFailure(kind, result.tooLarge)
+    return { ok: false, response }
+  }
   if (result.bytes.byteLength === 0) return { ok: true, body: undefined, streaming: false }
   const copy = new ArrayBuffer(result.bytes.byteLength)
   new Uint8Array(copy).set(result.bytes)

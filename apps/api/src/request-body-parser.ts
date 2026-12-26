@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Readable } from 'node:stream'
 import { RawBodyAdmission, type RawBodyLease } from './raw-body-admission.ts'
@@ -8,20 +9,17 @@ const rawBodyReleases = new WeakMap<FastifyRequest, () => void>()
 
 type ParserError = Error & { statusCode: number; code: string }
 
-function parserError(
-  code: string,
-  statusCode: number,
-  message: string,
-  Ctor: ErrorConstructor = Error,
-): ParserError {
-  const error = new Ctor(message) as ParserError
-  error.statusCode = statusCode
-  error.code = code
-  return error
+function parserError(code: string, statusCode: number, message: string): ParserError {
+  // Fastify 直接读 statusCode，Nest 的异常过滤器从 HttpException 提取响应。
+  return Object.assign(new HttpException({ code, message }, statusCode), { code, statusCode })
 }
 
 function bodyTooLarge(): ParserError {
-  return parserError('FST_ERR_CTP_BODY_TOO_LARGE', 413, 'Request body is too large', RangeError)
+  return parserError('FST_ERR_CTP_BODY_TOO_LARGE', 413, 'Request body is too large')
+}
+
+function draftTooLarge(): ParserError {
+  return parserError('JM_DRAFT_TOO_LARGE', 413, '草稿内容过大')
 }
 
 function rawBodyBusy(): ParserError {
@@ -33,7 +31,6 @@ function invalidContentLength(): ParserError {
     'FST_ERR_CTP_INVALID_CONTENT_LENGTH',
     400,
     'Request body size did not match Content-Length',
-    RangeError,
   )
 }
 
@@ -62,9 +59,18 @@ function isArchiveJsonPath(pathname: string): boolean {
   return /\/imports\/(?:preflight|confirm)$/u.test(pathname) || pathname.endsWith('/canvases/archive/import')
 }
 
-function jsonLimitFor(request: FastifyRequest, limits: ApiUploadLimits): number {
-  const pathname = pathnameOf(request.url)
-  return isArchiveJsonPath(pathname) ? limits.archiveBase64Chars + JSON_ARCHIVE_OVERHEAD : limits.json
+function jsonPolicy(request: FastifyRequest, limits: ApiUploadLimits) {
+  const path = pathnameOf(request.url)
+  if (
+    request.method === 'POST' &&
+    /^\/v1\/workbench\/workspaces\/[^/]+\/workbenches\/jm\/projects\/[^/]+\/jm\/tasks\/[^/]+\/draft$/u.test(
+      path,
+    )
+  ) {
+    return { bodyLimit: limits.draftJson, tooLarge: draftTooLarge }
+  }
+  const bodyLimit = isArchiveJsonPath(path) ? limits.archiveBase64Chars + JSON_ARCHIVE_OVERHEAD : limits.json
+  return { bodyLimit, tooLarge: bodyTooLarge }
 }
 
 function declaredLengthOf(request: FastifyRequest): number | undefined {
@@ -90,13 +96,13 @@ function readJsonBody(
   limits: ApiUploadLimits,
   done: (error: ParserError | null, body?: unknown) => void,
 ): void {
-  const bodyLimit = jsonLimitFor(request, limits)
+  const policy = jsonPolicy(request, limits)
   const declared = declaredLengthOf(request)
-  if (declared !== undefined && declared > bodyLimit) {
-    done(bodyTooLarge())
+  if (declared !== undefined && declared > policy.bodyLimit) {
+    done(policy.tooLarge())
     return
   }
-  readBodyChunks({ payload, bodyLimit, declared }, (error, bytes) => {
+  readBodyChunks({ payload, ...policy, declared }, (error, bytes) => {
     if (error) return done(error)
     if (!bytes?.length) return done(emptyJsonBody())
     let value: unknown
@@ -161,6 +167,7 @@ type BodyRead = {
   readonly bodyLimit: number
   readonly declared: number | undefined
   readonly lease?: RawBodyLease
+  readonly tooLarge?: () => ParserError
 }
 
 function rawCompletion(
@@ -195,7 +202,7 @@ function readBodyChunks(context: BodyRead, finish: (error: ParserError | null, b
     const next = total + buffer.byteLength
     if (next > context.bodyLimit) {
       payload.pause()
-      complete(bodyTooLarge())
+      complete((context.tooLarge ?? bodyTooLarge)())
       return
     }
     if (context.declared !== undefined && next > context.declared) {

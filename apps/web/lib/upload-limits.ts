@@ -7,6 +7,9 @@ export const WEB_UPLOAD_DEFAULTS = {
   workbenchRequestBytes: 1 * MIB,
   authResponseBytes: 64 * KIB,
   workbenchResponseBytes: 256 * KIB,
+  // 快照最多 1 MiB，另计草稿信封。
+  draftRequestBytes: MIB + 16 * KIB,
+  draftResponseBytes: MIB + 16 * KIB,
   narrationPromptsResponseBytes: 2 * MIB,
   bookStudioRequestBytes: 150_000_000,
   bookStudioResponseBytes: 2 * MIB,
@@ -29,6 +32,8 @@ export type WebUploadLimits = {
   readonly workbenchRequestBytes: number
   readonly authResponseBytes: number
   readonly workbenchResponseBytes: number
+  readonly draftRequestBytes: number
+  readonly draftResponseBytes: number
   readonly narrationPromptsResponseBytes: number
   readonly bookStudioRequestBytes: number
   readonly bookStudioResponseBytes: number
@@ -51,6 +56,8 @@ const ENV_NAMES = {
   workbenchRequestBytes: 'OPTISENSUS_WEB_WORKBENCH_REQUEST_BYTES',
   authResponseBytes: 'OPTISENSUS_WEB_AUTH_RESPONSE_BYTES',
   workbenchResponseBytes: 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES',
+  draftRequestBytes: 'OPTISENSUS_WEB_WORKBENCH_REQUEST_BYTES',
+  draftResponseBytes: 'OPTISENSUS_WEB_WORKBENCH_RESPONSE_BYTES',
   narrationPromptsResponseBytes: 'OPTISENSUS_WEB_NARRATION_PROMPTS_RESPONSE_BYTES',
   bookStudioRequestBytes: 'OPTISENSUS_WEB_BOOK_STUDIO_REQUEST_BYTES',
   bookStudioResponseBytes: 'OPTISENSUS_WEB_BOOK_STUDIO_RESPONSE_BYTES',

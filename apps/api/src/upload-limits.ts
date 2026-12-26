@@ -4,6 +4,7 @@ const GIB = 1024 * 1024 * 1024
 
 export type ApiUploadLimits = {
   readonly json: number
+  readonly draftJson: number
   readonly libraryBytes: number
   readonly pdfBytes: number
   readonly audioBytes: number
@@ -59,6 +60,8 @@ export function resolveApiUploadLimits(
   }
   return {
     ...values,
+    // 草稿限额只计算 snapshot。为任务、检查点和基线预留 JSON 空间，显式传输上限优先。
+    draftJson: env[ENV_NAMES.json] === undefined ? MIB + 16 * KIB : values.json,
     archiveBase64Chars: Math.ceil(values.archiveBytes / 3) * 4,
   }
 }

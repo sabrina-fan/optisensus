@@ -164,6 +164,44 @@ async function assertDraftAccessIsolation(base: Jm015Base, taskId: string): Prom
   assert.equal(viewerWrite.status, 403, `只读成员写入草稿应被拒绝: ${viewerWrite.text}`)
 }
 
+async function assertDraftByteBoundary(base: Jm015Base, taskId: string): Promise<void> {
+  const max = 1024 * 1024
+  const blob = 'x'.repeat(max - Buffer.byteLength(JSON.stringify({ blob: '' })))
+  const persisted = draftViewOf(
+    await saveDraft(
+      base,
+      taskId,
+      draftBody(taskId, {
+        edited_at: 15000,
+        checkpoint: 'limit',
+        snapshot: { blob },
+      }),
+    ),
+  )
+  assert.equal(persisted?.checkpoint, 'limit')
+  for (const extra of [1, 65536]) {
+    assertJmError(
+      await saveDraft(
+        base,
+        taskId,
+        draftBody(taskId, {
+          edited_at: 16000,
+          checkpoint: 'oversize',
+          snapshot: { blob: blob + 'x'.repeat(extra) },
+        }),
+      ),
+      base.group,
+      413,
+      'JM_DRAFT_TOO_LARGE',
+    )
+  }
+  assert.equal(draftViewOf(await readDraft(base, taskId))?.checkpoint, 'limit')
+  const other = await jmSend(base.ctx, base.group, 'POST', taskPathOf(base, taskId, '/restart'), {
+    blob: blob + 'x',
+  })
+  assert.equal(other.status, 413)
+}
+
 export async function runDraftScenario(base: Jm015Base): Promise<void> {
   const task = await createParkTask(base)
   await assertDraftPersistence(base, task.id)
@@ -174,4 +212,5 @@ export async function runDraftScenario(base: Jm015Base): Promise<void> {
   assert.equal(unchanged.spent, 0)
   await assertDraftValidation(base, task.id)
   await assertDraftAccessIsolation(base, task.id)
+  await assertDraftByteBoundary(base, task.id)
 }
