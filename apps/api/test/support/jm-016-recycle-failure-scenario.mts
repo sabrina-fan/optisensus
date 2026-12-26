@@ -150,17 +150,20 @@ export async function verifyReplay(base: RecycleBase) {
   const restored = taskOf(await restore(deleted.version), 200)
   assertJmError(await remove(task.version), group, 409, 'JM_TASK_CONFLICT')
   assertJmError(await restore(99), group, 409, 'JM_TASK_CONFLICT')
-  const edited = taskOf(
-    await updateTask(...args, {
-      name: task.name,
-      script: '恢复后编辑',
-      scene: task.scene,
-      speed: task.speed,
-      budget: task.budget,
-      expectedVersion: restored.version,
-    }),
-    200,
-  )
+  const edit = {
+    name: task.name,
+    script: '恢复后编辑',
+    scene: task.scene,
+    speed: task.speed,
+    budget: task.budget,
+    expectedVersion: restored.version,
+  }
+  // 历史草稿可保留 1.25，但改文案后重新规划仍要求原版的 2～9 字/秒。
+  assert.equal(restored.speed, 1.25)
+  assertJmError(await updateTask(...args, edit), group, 422, 'JM_PLAN_FAILED')
+  assert.deepEqual(taskOf(await getTask(...args), 200), restored)
+  const edited = taskOf(await updateTask(...args, { ...edit, speed: 6.3 }), 200)
+  assert.equal(edited.speed, 6.3)
   assert.equal(edited.script, '恢复后编辑')
   assert.deepEqual(taskOf(await restore(deleted.version), 200), edited)
   assert.deepEqual(taskOf(await getTask(...args), 200), edited)
