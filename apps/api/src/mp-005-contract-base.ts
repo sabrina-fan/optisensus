@@ -59,3 +59,18 @@ export function hasExactKeys(record: Record<string, unknown>, keys: readonly str
 export function matchesPattern(value: unknown, pattern: RegExp): value is string {
   return typeof value === 'string' && pattern.test(value)
 }
+
+const projectOnlyInputs = ['ocr', 'generation', 'depth', 'assetVersionId', 'audioUrl', 'realtime']
+
+// The workspace endpoint has no project identity. Only project-scoped routes can resolve media.
+export function acceptsWorkspaceInput(input: Record<string, unknown>): boolean {
+  if (projectOnlyInputs.some((key) => Object.hasOwn(input, key))) return false
+  if (!Object.hasOwn(input, 'messages')) return true
+  return (
+    Array.isArray(input.messages) &&
+    input.messages.every(
+      (message: unknown) =>
+        isRecord(message) && (typeof message.content === 'string' || message.content == null),
+    )
+  )
+}

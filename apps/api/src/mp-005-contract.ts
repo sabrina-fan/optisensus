@@ -7,6 +7,7 @@ import {
   MP005_GENERATION_RESOLUTION,
   MP005_GENERATION_ROLES,
   MP005_PATTERNS,
+  acceptsWorkspaceInput,
   hasExactKeys,
   isRecord,
   matchesPattern,
@@ -172,7 +173,7 @@ function streamFlagOf(input: Record<string, unknown>): boolean | undefined {
 function parseInvocationWithStream(body: unknown, streaming: boolean): ModelInvocationInput | undefined {
   if (!isRecord(body) || !hasExactKeys(body, INVOCATION_KEYS)) return undefined
   const parsed = parseInvocationFields(body)
-  if (parsed === undefined) return undefined
+  if (parsed === undefined || !acceptsWorkspaceInput(parsed.input)) return undefined
   return streamFlagOf(parsed.input) === streaming ? parsed : undefined
 }
 
