@@ -1,0 +1,12 @@
+== environment ==
+uname: Linux 6.8.0-117-generic aarch64
+PRETTY_NAME="Ubuntu 26.04.1 LTS" VERSION_ID="26.04" ID=ubuntu
+node: v26.14.0
+ffmpeg: ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
+ffprobe: ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers
+font: NotoSansCJK-Regular.ttc: "Noto Sans CJK SC" "Regular"
+chromium: /opt/playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell
+chromium_version: Google Chrome for Testing 161.0.8219.4
+network:
+== card render (chromium-static + FFmpeg) ==
+{"ok":false,"error":{"code":"RENDER_SANDBOX_UNAVAILABLE","message":"未显式配置渲染沙箱驱动，拒绝回退宿主机","detail":"SANDBOX_DRIVER:explicit-driver-required"}}

@@ -1,6 +1,42 @@
 # QA-RUNTIME 验收证据 · 跨仓契约与执行器验收
 
-## 2026-12-26 当前工作树复验
+## R3 最新锁版洁净 Linux 复验（2026-12-26）
+
+版本　Optisensus `a6b264aaa518f52b91ac9ea9d50d8336ac4257f7`，tc-agent-runtime `b1dc0579cd4d68cb12eea756567163c2d623f570`；两仓均在 `feature/sunwentong`，工作区干净，只有主工作树。洁净 Linux 镜像 `optisensus-qa-runtime-r3:a6b264aa`（ID `sha256:a6d5fd8cc8afe776ca7dad896ac92c14e5671870522f6b0b3e85bec9bd8bb438`，2,052,846,161 bytes），由 `git archive HEAD -- . ':!references'` 从业务 `a6b264aa` 构建；镜像内 `references=0`、无 `.git`。环境为 Ubuntu 26.04.1 LTS / Linux 6.8.0-117-generic aarch64、Node v26.14.0、FFmpeg/ffprobe 8.0.1-3ubuntu2、Chrome for Testing 161.0.8219.4 headless shell、Noto Sans CJK SC。
+
+复跑　在 `--network none` 的隔离容器内运行 R3 探针：
+
+```sh
+docker --context colima-optisensus run -i --init --name qa-runtime-r3-probe-final \
+  --network none -w /work \
+  -e EVID=/tmp/r3-evidence \
+  -e HYPIT_CHROMIUM_PATH=/opt/playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell \
+  optisensus-qa-runtime-r3:a6b264aa sh -s \
+  < .scratch/delivery/evidence/qa-runtime/r3/clean-linux-probe.sh
+```
+
+离线套件同镜像以 `--network none --init` 运行 20 个渲染/Hypit/Popost/审批文件；HTTP 四组以 `--network host --init` 运行，并挂载 Colima VM 的 Docker socket、Docker CLI 与 Compose 插件（`/var/run/docker.sock`、`/usr/bin/docker:ro`、`/usr/libexec/docker:ro`），用于启动临时 PostgreSQL；业务应用仍只使用本地模拟供应商和本地 COS 模拟器。未连接外部网络、真实 COS、真实模型/Seedance、生产数据库或 SCRM，全部使用合成账号与合成素材。
+
+首败与关闭　
+
+- 探针首败：旧 R2 脚本在 R3 新代码上未显式传驱动，退出 `RENDER_SANDBOX_UNAVAILABLE` / `SANDBOX_DRIVER:explicit-driver-required`（[首败日志](./qa-runtime/r3/clean-linux-probe-first-fail.txt)）。R3 脚本仅在已经 `--network none` 的验证容器内显式设置 `NODE_ENV=test`、`OPTISENSUS_RENDER_SANDBOX_DRIVER=local`；生产仍由既有规则拒绝缺省驱动与生产本地驱动，未放宽产品边界。
+- 离线套件首败：91/92，`render-process` 报“子进程在超时后仍存活”（[首败日志](./qa-runtime/r3/clean-linux-offline-tests-first-fail.txt)）。独立复现读取 `/proc/<pid>/status` 为 `main=14 state=gone`、`child=21 state=Z (zombie)`（[诊断](./qa-runtime/r3/clean-linux-zombie-diagnosis.txt)），确认产品已向整个进程组发送 SIGKILL，遗留来自未启用 init 的验证容器 PID 1 未回收孤儿僵尸。验证容器加 `--init` 后 92/92 通过，未修改或放宽产品代码/断言。
+- HTTP 首败：已挂载 Docker socket，但验证镜像内无 Docker CLI，`spawnSync docker ENOENT`（[首败日志](./qa-runtime/r3/clean-linux-popost-license-http-first-fail.txt)）。补齐 Colima VM Docker CLI/Compose 插件只读挂载后通过；该项是验证环境补齐，不是产品缺陷。
+
+结果　**洁净 Linux 120 项测试全部通过**：离线套件 **92/92**（36.6s）；HTTP 四组 **28/28**，其中 `popost-license-http` 1/1、`popost-http` 5/5、`render-http + edit-approval-http` 12/12、`edit-approval-http-reference + edit-approval-pause-http` 10/10。探针 10/10 检查项通过：
+
+- 卡片输出 `320×180`、10fps、3 帧、0.3s、H.264 yuv420p + AAC 48000Hz 双声道，`HeadlessChrome/161.0.8219.4`、`ffmpeg/ffprobe 8.0.1-3ubuntu2`；中文字体实际命中 `Noto Sans CJK SC`，`matched=true`、`fallback=false`、`license=OFL-1.1`。
+- 转码输出 `320×180`、15fps、8 帧、0.533333s、H.264 yuv420p + AAC 48k 双声道源音轨；输入原片前后 SHA-256 不变，临时目录与暂存输出清理无残留。
+- `network.mode=none`、外联白名单仅 `data:/about:`、CDP 请求守卫开启、运行时环境仅 8 个白名单键且 `networkBlocked=[]`；Remotion 按 `RENDER_LICENSE_BLOCKED` 阻断，非法配方按 `RENDER_RECIPE_INVALID` 拒绝且均不产出文件。
+- 完整产物见 [R3 证据目录](./qa-runtime/r3/)，探针摘要见 [clean-linux-summary.json](./qa-runtime/r3/clean-linux-summary.json)，离线套件日志见 [clean-linux-offline-tests.txt](./qa-runtime/r3/clean-linux-offline-tests.txt)。
+
+![R3 洁净 Linux 卡片渲染首帧](./qa-runtime/r3/clean-linux-card-frame.png)
+
+契约　在当前锁版重新执行 `pnpm contract:compare ../tc-agent-runtime/platform`，六份契约 **6/6 一致**：MP-002 `0.1.0`、MP-003 `0.1.0`、MP-003-V2 `0.2.0`、MP-003-V3 `0.3.0`、MP-005 `0.7.0`（`ff0e03b8…d73e8`）、MP-006 `0.5.0`（`c9ba1668…185b2`），详见 [contract-compare.txt](./qa-runtime/r3/contract-compare.txt)。`a6b264aa` 相对上一复验点 `1c944b88` 仅追加 QA 文档，不改变产品源码、测试或契约。
+
+结论　R3 关闭了当前代码在洁净 Linux 上的引擎、字体、帧数、时长、音轨、沙箱隔离、清理、审批、Hypit 兼容、自研 Popost 与跨仓契约复验。真实腾讯云 COS、真实 Seedance/视频供应商全链路、上游许可与最终设备矩阵仍未闭环，因此 QA-RUNTIME 保持 `in-progress`，不宣称全部验收通过，也不能进入 QA-FINAL。
+
+## R2/主线历史工作树复验
 
 版本　两仓分支均为 `feature/sunwentong`，开始时工作区干净。Optisensus `f00bb911fdc9230b9722fb49f487787f8bc2df2f`，tc-agent-runtime `b1dc0579cd4d68cb12eea756567163c2d623f570`。Node 26.14.0、pnpm 11.21.0、Vitest 4.1.12，`pnpm run doctor` 退出 0。
 

@@ -33,6 +33,6 @@
 - [x] 旧审批不放行，非法配方被拒，验证无网无凭据、超时清理及同轨构建差异。
 - [x] 核对 Player 与自动渲染许可。分别保留 Hypit 双片段同轨、单片段及分轨结果，未确认的原版差异不得静默修改。
 
-**当前进度（2026-12-26）**　业务仓 `f00bb911` 及复核点 `0503a966`、`1c944b88`、中台 `b1dc0579` 的 `contract:compare` 6/6 一致；最后两笔仅修订 QA-AI 旧测试、测试替身与证据，未改产品源码或契约。MP-005 `0.7.0`、MP-006 `0.5.0` 的 SHA-256 与两仓 pin 一致，完整摘要及复跑命令见[本轮证据](../evidence/QA-RUNTIME.md)。业务缓存和语音幂等键已接入 `policyFingerprint`，本地策略测试 21/21、即梦旋转尾帧与指定段重做 3/3 通过。
+**当前进度（2026-12-26，R3）**　业务仓 `a6b264aa`、中台 `b1dc0579` 的 `contract:compare` 6/6 一致；MP-005 `0.7.0`、MP-006 `0.5.0` 的 SHA-256 与两仓 pin 一致。洁净 Linux 镜像 `optisensus-qa-runtime-r3:a6b264aa` 从当前锁版构建，`references=0`；`--network none` 离线套件 92/92、HTTP 四组 28/28、探针 10/10 检查项全部通过。首败均定位为验证容器显式驱动、PID 1 回收与 Docker CLI 挂载，补齐验证环境后复跑通过，未修改或放宽产品断言。离线套件 `render-process` 超时测试证实产品已 SIGKILL 整个进程组，未启用 `--init` 时子进程为 `Z (zombie)`，启用容器 init 后通过。完整产物、首败与复跑命令见[本轮证据](../evidence/QA-RUNTIME.md)及 [R3 证据目录](../evidence/qa-runtime/r3/)。业务缓存和语音幂等键已接入 `policyFingerprint`，本地策略测试 21/21、即梦旋转尾帧与指定段重做 3/3 通过。
 
 **待验**　最终锁版仍需复跑两仓 HTTP 联调、三台样片与隔离 Linux 渲染。历史真实抽检仅覆盖已留证的合成样片，Seedance 提交曾返回 403，HappyWan 一次回读成功但费用未核实。真实 COS 由 [ENG-COS](ENG-COS.md) 单独验收。上游引擎、商业字体及真人资料按授权逐项放行。保留 `in-progress`。

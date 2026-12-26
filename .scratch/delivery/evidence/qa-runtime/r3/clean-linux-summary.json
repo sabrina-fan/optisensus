@@ -1,0 +1,360 @@
+{
+  "format": "optisensus.qa-runtime-r3.clean-linux-evidence@1",
+  "platform": "Ubuntu 26.04.1 LTS",
+  "checks": {
+    "cardOutput": true,
+    "cardAudio": true,
+    "cardFont": true,
+    "transcodeOutput": true,
+    "inputsUnchanged": true,
+    "scratchCleaned": true,
+    "sandboxNoNetwork": true,
+    "sandboxEnvAllowlist": true,
+    "remotionBlocked": true,
+    "illegalRecipeRejected": true
+  },
+  "allChecksPassed": true,
+  "card": {
+    "engine": "chromium-static",
+    "versions": {
+      "recipe": "optisensus.render-recipe@1",
+      "template": "card@1",
+      "engine": "chromium-static",
+      "engineVersion": "HeadlessChrome/161.0.8219.4 / ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+      "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+      "ffprobe": "ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers",
+      "chromium": "HeadlessChrome/161.0.8219.4",
+      "node": "v26.14.0",
+      "sandbox": "optisensus-render-sandbox@1"
+    },
+    "font": {
+      "requested": "Noto Sans CJK SC",
+      "rendered": [
+        "Noto Sans CJK SC"
+      ],
+      "matched": true,
+      "fallback": false,
+      "approved": true,
+      "license": "OFL-1.1"
+    },
+    "output": {
+      "width": 320,
+      "height": 180,
+      "fps": 10,
+      "frames": 3,
+      "durationSeconds": 0.3,
+      "videoCodec": "h264",
+      "pixelFormat": "yuv420p",
+      "audio": {
+        "codec": "aac",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durationSeconds": 0.3,
+        "mode": "silent"
+      },
+      "fileName": "card.mp4",
+      "sha256": "130d67d9f6422a390bd15a31e7d7abe0673446c9097fef8270c3e8b7a1c00047",
+      "bytes": 7123
+    },
+    "input": {
+      "path": "project/rounded.png",
+      "sha256": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+      "bytes": 1562,
+      "kind": "image",
+      "unchanged": true
+    },
+    "sandbox": {
+      "plan": {
+        "profile": "optisensus-render-sandbox@1",
+        "network": {
+          "mode": "none",
+          "allowlist": [
+            "data:",
+            "about:"
+          ],
+          "blockAllExternal": true,
+          "cdpRequestGuard": true
+        },
+        "env": {
+          "allowlist": [
+            "PATH",
+            "LANG",
+            "LC_ALL",
+            "TMPDIR",
+            "HOME",
+            "XDG_CONFIG_HOME",
+            "XDG_CACHE_HOME",
+            "NODE_ENV"
+          ],
+          "inheritHost": false,
+          "platformCredentials": "cleared"
+        },
+        "filesystem": {
+          "rootfs": "read-only",
+          "inputs": "read-only",
+          "outputs": "staging-write",
+          "mounts": [
+            {
+              "source": "job-input",
+              "target": "/work/input",
+              "mode": "ro"
+            },
+            {
+              "source": "job-output",
+              "target": "/work/output",
+              "mode": "rw"
+            }
+          ],
+          "scratchCleanup": "always"
+        },
+        "limits": {
+          "cpus": 1,
+          "memoryBytes": 1073741824,
+          "pids": 256,
+          "tempDiskBytes": 1073741824,
+          "timeoutMs": 45000
+        },
+        "tempFiles": {
+          "cleanupOnSuccess": true,
+          "cleanupOnFailure": true,
+          "cleanupOnTimeout": true,
+          "publish": "atomic-rename"
+        },
+        "versions": {
+          "sandbox": "optisensus-render-sandbox@1"
+        }
+      },
+      "runtime": {
+        "envKeys": [
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NODE_ENV",
+          "PATH",
+          "TMPDIR",
+          "XDG_CACHE_HOME",
+          "XDG_CONFIG_HOME"
+        ],
+        "scratchCleaned": true,
+        "stageCleaned": true,
+        "networkBlocked": [],
+        "originalUnchanged": true
+      }
+    },
+    "checks": {
+      "recipeVersion": true,
+      "templateVersion": true,
+      "inputSha256": true,
+      "inputBytes": true,
+      "inputKind": true,
+      "originalUnchanged": true,
+      "font": true,
+      "fragment": true,
+      "frames": true,
+      "audio": true,
+      "duration": true,
+      "versions": true,
+      "tempFiles": true,
+      "networkBlocked": true
+    },
+    "ffprobe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 320,
+          "height": 180,
+          "pix_fmt": "yuv420p",
+          "r_frame_rate": "10/1",
+          "nb_frames": "3",
+          "side_data_list": [
+            {}
+          ]
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "sample_rate": "48000",
+          "channels": 2,
+          "r_frame_rate": "0/0",
+          "nb_frames": "16"
+        }
+      ],
+      "format": {
+        "duration": "0.300000"
+      }
+    }
+  },
+  "transcode": {
+    "engine": "ffmpeg",
+    "versions": {
+      "recipe": "optisensus.render-recipe@1",
+      "template": "transcode@1",
+      "engine": "ffmpeg",
+      "engineVersion": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+      "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+      "ffprobe": "ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers",
+      "chromium": null,
+      "node": "v26.14.0",
+      "sandbox": "optisensus-render-sandbox@1"
+    },
+    "output": {
+      "width": 320,
+      "height": 180,
+      "fps": 15,
+      "frames": 8,
+      "durationSeconds": 0.533333,
+      "videoCodec": "h264",
+      "pixelFormat": "yuv420p",
+      "audio": {
+        "codec": "aac",
+        "sampleRate": 48000,
+        "channels": 2,
+        "durationSeconds": 0.533,
+        "mode": "source"
+      },
+      "fileName": "transcode.mp4",
+      "sha256": "60663aaa3fe24a514558d39f327af2070ab62513482670f3afe64c187ba8ddfc",
+      "bytes": 11417
+    },
+    "input": {
+      "path": "cuts.mp4",
+      "sha256": "dc9659ff7d3ac9adfc8e038333e7553233667f572f42c529577a2931d722f496",
+      "bytes": 29886,
+      "kind": "video",
+      "unchanged": true
+    },
+    "sandbox": {
+      "plan": {
+        "profile": "optisensus-render-sandbox@1",
+        "network": {
+          "mode": "none",
+          "allowlist": [
+            "data:",
+            "about:"
+          ],
+          "blockAllExternal": true,
+          "cdpRequestGuard": true
+        },
+        "env": {
+          "allowlist": [
+            "PATH",
+            "LANG",
+            "LC_ALL",
+            "TMPDIR",
+            "HOME",
+            "XDG_CONFIG_HOME",
+            "XDG_CACHE_HOME",
+            "NODE_ENV"
+          ],
+          "inheritHost": false,
+          "platformCredentials": "cleared"
+        },
+        "filesystem": {
+          "rootfs": "read-only",
+          "inputs": "read-only",
+          "outputs": "staging-write",
+          "mounts": [
+            {
+              "source": "job-input",
+              "target": "/work/input",
+              "mode": "ro"
+            },
+            {
+              "source": "job-output",
+              "target": "/work/output",
+              "mode": "rw"
+            }
+          ],
+          "scratchCleanup": "always"
+        },
+        "limits": {
+          "cpus": 1,
+          "memoryBytes": 1073741824,
+          "pids": 256,
+          "tempDiskBytes": 1073741824,
+          "timeoutMs": 30000
+        },
+        "tempFiles": {
+          "cleanupOnSuccess": true,
+          "cleanupOnFailure": true,
+          "cleanupOnTimeout": true,
+          "publish": "atomic-rename"
+        },
+        "versions": {
+          "sandbox": "optisensus-render-sandbox@1"
+        }
+      },
+      "runtime": {
+        "envKeys": [
+          "HOME",
+          "LANG",
+          "LC_ALL",
+          "NODE_ENV",
+          "PATH",
+          "TMPDIR",
+          "XDG_CACHE_HOME",
+          "XDG_CONFIG_HOME"
+        ],
+        "scratchCleaned": true,
+        "stageCleaned": true,
+        "networkBlocked": [],
+        "originalUnchanged": true
+      }
+    },
+    "ffprobe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 320,
+          "height": 180,
+          "pix_fmt": "yuv420p",
+          "r_frame_rate": "15/1",
+          "nb_frames": "8"
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "sample_rate": "48000",
+          "channels": 2,
+          "r_frame_rate": "0/0",
+          "nb_frames": "26"
+        }
+      ],
+      "format": {
+        "duration": "0.533333"
+      }
+    }
+  },
+  "remotion": {
+    "exit": 1,
+    "error": {
+      "code": "RENDER_LICENSE_BLOCKED",
+      "message": "remotion 许可未放行，禁止执行：ENG-RIGHTS：Remotion 4.0.484 自动化渲染尚未获书面放行；需确认免费资格或 Company License、遥测/用量义务、锁定构建与无网沙箱验证",
+      "detail": "remotion:ENG-RIGHTS#04:license-blocked"
+    }
+  },
+  "illegalRecipe": {
+    "exit": 1,
+    "error": {
+      "code": "RENDER_RECIPE_INVALID",
+      "message": "模板要求标题",
+      "detail": "MISSING:title"
+    }
+  },
+  "inputHashes": {
+    "roundedBefore": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+    "roundedAfter": "86681206b324f836adfde8b6ee25ed32050b8b3bac9316814411b5abee034303",
+    "cutsBefore": "dc9659ff7d3ac9adfc8e038333e7553233667f572f42c529577a2931d722f496",
+    "cutsAfter": "dc9659ff7d3ac9adfc8e038333e7553233667f572f42c529577a2931d722f496"
+  },
+  "cleanup": {
+    "scratchLeft": [],
+    "outStagingLeft": []
+  }
+}

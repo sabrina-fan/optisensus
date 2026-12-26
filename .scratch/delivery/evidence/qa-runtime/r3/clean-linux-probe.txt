@@ -1,0 +1,32 @@
+== environment ==
+uname: Linux 6.8.0-117-generic aarch64
+PRETTY_NAME="Ubuntu 26.04.1 LTS" VERSION_ID="26.04" ID=ubuntu
+node: v26.14.0
+ffmpeg: ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
+ffprobe: ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers
+font: NotoSansCJK-Regular.ttc: "Noto Sans CJK SC" "Regular"
+chromium: /opt/playwright/chromium_headless_shell-1260/chrome-headless-shell-linux-arm64/chrome-headless-shell
+chromium_version: Google Chrome for Testing 161.0.8219.4
+network:
+== card render (chromium-static + FFmpeg) ==
+card stdout manifest bytes: 3139
+== transcode render (FFmpeg, source audio) ==
+transcode stdout manifest bytes: 2717
+== blocked remotion (expect failure without output) ==
+remotion exit: 1
+remotion stderr: {"ok":false,"error":{"code":"RENDER_LICENSE_BLOCKED","message":"remotion 许可未放行，禁止执行：ENG-RIGHTS：Remotion 4.0.484 自动化渲染尚未获书面放行；需确认免费资格或 Company License、遥测/用量义务、锁定构建与无网沙箱验证","detail":"remotion:ENG-RIGHTS#04:license-blocked"}}
+== illegal recipe (expect rejection without output) ==
+illegal exit: 1
+illegal stderr: {"ok":false,"error":{"code":"RENDER_RECIPE_INVALID","message":"模板要求标题","detail":"MISSING:title"}}
+== summary checks ==
+cardOutput: true
+cardAudio: true
+cardFont: true
+transcodeOutput: true
+inputsUnchanged: true
+scratchCleaned: true
+sandboxNoNetwork: true
+sandboxEnvAllowlist: true
+remotionBlocked: true
+illegalRecipeRejected: true
+allChecksPassed: true

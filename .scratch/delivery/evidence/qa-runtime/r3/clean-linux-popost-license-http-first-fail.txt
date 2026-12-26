@@ -1,0 +1,46 @@
+✖ 未获内部许可时独立门控阻断 internal-popost，自研引擎仍可用且不发布错误成片 (3.028638ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 257.486137
+
+✖ failing tests:
+
+test at apps/api/test/popost-license-http.test.mts:158:1
+✖ 未获内部许可时独立门控阻断 internal-popost，自研引擎仍可用且不发布错误成片 (3.028638ms)
+  Error: spawnSync docker ENOENT
+      at Object.spawnSync (node:internal/child_process:1176:20)
+      at spawnSync (node:child_process:985:24)
+      at execFileSync (node:child_process:1028:15)
+      at assertLocalDockerContext (file:///work/infrastructure/database/support/container.mts:27:20)
+      at startTestPostgres (file:///work/infrastructure/database/support/container.mts:108:3)
+      at startApiHttpTestEnvironment (file:///work/apps/api/test/support/api-http-test-env.mts:352:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///work/apps/api/test/popost-license-http.test.mts:36:9)
+      at async TestHook.run (node:internal/test_runner/test:1454:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'spawnSync docker',
+    path: 'docker',
+    spawnargs: [ 'context', 'inspect', 'default', '--format', '{{.Endpoints.docker.Host}}' ],
+    error: Error: spawnSync docker ENOENT
+        at Object.spawnSync (node:internal/child_process:1176:20)
+        at spawnSync (node:child_process:985:24)
+        at execFileSync (node:child_process:1028:15)
+        at assertLocalDockerContext (file:///work/infrastructure/database/support/container.mts:27:20)
+        at startTestPostgres (file:///work/infrastructure/database/support/container.mts:108:3)
+        at startApiHttpTestEnvironment (file:///work/apps/api/test/support/api-http-test-env.mts:352:23)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async TestContext.<anonymous> (file:///work/apps/api/test/popost-license-http.test.mts:36:9)
+        at async TestHook.run (node:internal/test_runner/test:1454:7),
+    status: null,
+    signal: null,
+    output: null,
+    pid: 0,
+    stdout: undefined,
+    stderr: undefined
+  }

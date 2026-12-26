@@ -1,0 +1,158 @@
+{
+  "format": "optisensus.render-manifest@1",
+  "version": 1,
+  "ok": true,
+  "recipeDigest": "4a22d34737b9fd48c170f4cd6828f448f01ea30033fc90a27629e4217e2ebb7e",
+  "engine": "ffmpeg",
+  "license": {
+    "engine": "ffmpeg",
+    "license": {
+      "approved": true,
+      "state": "approved",
+      "basis": "FFmpeg/FFprobe 固定参数转码与成片规格校验（本机合成输入）",
+      "evidenceRef": "MP-007",
+      "telemetry": "not-required"
+    },
+    "runtime": {
+      "implemented": true,
+      "available": true,
+      "executable": true,
+      "executed": false
+    }
+  },
+  "template": {
+    "id": "transcode",
+    "version": 1
+  },
+  "versions": {
+    "recipe": "optisensus.render-recipe@1",
+    "template": "transcode@1",
+    "engine": "ffmpeg",
+    "engineVersion": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffmpeg": "ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.0.1-3ubuntu2 Copyright (c) 2007-2025 the FFmpeg developers",
+    "chromium": null,
+    "node": "v26.14.0",
+    "sandbox": "optisensus-render-sandbox@1"
+  },
+  "input": {
+    "path": "cuts.mp4",
+    "sha256": "dc9659ff7d3ac9adfc8e038333e7553233667f572f42c529577a2931d722f496",
+    "bytes": 29886,
+    "kind": "video",
+    "unchanged": true
+  },
+  "output": {
+    "width": 320,
+    "height": 180,
+    "fps": 15,
+    "frames": 8,
+    "durationSeconds": 0.533333,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p",
+    "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.533,
+      "mode": "source"
+    },
+    "fileName": "transcode.mp4",
+    "sha256": "60663aaa3fe24a514558d39f327af2070ab62513482670f3afe64c187ba8ddfc",
+    "bytes": 11417
+  },
+  "sandbox": {
+    "plan": {
+      "profile": "optisensus-render-sandbox@1",
+      "network": {
+        "mode": "none",
+        "allowlist": [
+          "data:",
+          "about:"
+        ],
+        "blockAllExternal": true,
+        "cdpRequestGuard": true
+      },
+      "env": {
+        "allowlist": [
+          "PATH",
+          "LANG",
+          "LC_ALL",
+          "TMPDIR",
+          "HOME",
+          "XDG_CONFIG_HOME",
+          "XDG_CACHE_HOME",
+          "NODE_ENV"
+        ],
+        "inheritHost": false,
+        "platformCredentials": "cleared"
+      },
+      "filesystem": {
+        "rootfs": "read-only",
+        "inputs": "read-only",
+        "outputs": "staging-write",
+        "mounts": [
+          {
+            "source": "job-input",
+            "target": "/work/input",
+            "mode": "ro"
+          },
+          {
+            "source": "job-output",
+            "target": "/work/output",
+            "mode": "rw"
+          }
+        ],
+        "scratchCleanup": "always"
+      },
+      "limits": {
+        "cpus": 1,
+        "memoryBytes": 1073741824,
+        "pids": 256,
+        "tempDiskBytes": 1073741824,
+        "timeoutMs": 30000
+      },
+      "tempFiles": {
+        "cleanupOnSuccess": true,
+        "cleanupOnFailure": true,
+        "cleanupOnTimeout": true,
+        "publish": "atomic-rename"
+      },
+      "versions": {
+        "sandbox": "optisensus-render-sandbox@1"
+      }
+    },
+    "runtime": {
+      "envKeys": [
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "NODE_ENV",
+        "PATH",
+        "TMPDIR",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME"
+      ],
+      "scratchCleaned": true,
+      "stageCleaned": true,
+      "networkBlocked": [],
+      "originalUnchanged": true
+    }
+  },
+  "checks": {
+    "recipeVersion": true,
+    "templateVersion": true,
+    "inputSha256": true,
+    "inputBytes": true,
+    "inputKind": true,
+    "originalUnchanged": true,
+    "font": true,
+    "fragment": true,
+    "frames": true,
+    "audio": true,
+    "duration": true,
+    "versions": true,
+    "tempFiles": true,
+    "networkBlocked": true
+  }
+}

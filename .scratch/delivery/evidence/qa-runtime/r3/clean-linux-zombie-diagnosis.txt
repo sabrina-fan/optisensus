@@ -1,0 +1,3 @@
+runSandboxCommand=RENDER_TIMEOUT
+main=14 state=gone
+child=21 state=Z (zombie)
