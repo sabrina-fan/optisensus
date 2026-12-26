@@ -10,6 +10,7 @@ import type { Mp003Simulator } from '../../../api/test/support/mp-003-simulator.
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import { resolveTools } from '../../../api/src/render/engine-support.ts'
 import { readProjectZip } from '../../../api/src/editor-delivery/zip.ts'
+import { seedLProfile } from '../../../api/test/support/mp-005-l-fixtures.mts'
 import { root } from './identity-fixtures.mts'
 import {
   createProject,
@@ -17,6 +18,7 @@ import {
   createWorkspace,
   grantEntitlement,
 } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
 import {
   closeParts,
@@ -96,7 +98,23 @@ async function seedPauseProject(
   const email = 'web-cy-001-b-owner@example.test'
   const account = await createSessionAccount(runtime.api.base, email, 'CY-001-B 停顿剪辑用户')
   const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-001-B 停顿剪辑空间')
-  await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+  const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+  assert.ok(runtime.modelsSimulator)
+  const model = 'synthetic-speech-analysis-v1'
+  const operation = 'speech.analyze'
+  seedLProfile(runtime.modelsSimulator, namespace, {
+    profileKey: 'analysis-default',
+    modelId: model,
+    purpose: operation,
+    parameters: {},
+  })
+  await configureWebModelBudget(runtime.api.base, account, {
+    workspaceId,
+    workbench: 'cy',
+    taskKind: 'speech',
+    model,
+    operation,
+  })
   const project = await createProject(
     runtime.api.base,
     account.cookie,
