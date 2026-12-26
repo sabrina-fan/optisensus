@@ -3,7 +3,16 @@ import type { ImageInfo, ImageInfoResult } from './frame-image-info.ts'
 import { sha256Hex } from './mp-003-contract.ts'
 import { parseImageContentType } from './frame-image-info.ts'
 import type { FrameMappingContext } from './frame-context.ts'
-import type { MediaTime } from './mp-003-contract.ts'
+import type { MediaTime, ProbeResultV3 } from './mp-003-contract.ts'
+import { compareRational } from './remake-rational.ts'
+import {
+  frameIntervalSelfConsistent,
+  mediaTimeSeconds,
+  parseFrameInterval,
+  probeStartSeconds,
+  subtractRational,
+  validateFrameInterval,
+} from './media-clock.ts'
 
 export type OutputFailureCode =
   | 'ATTEMPT_MISMATCH'
@@ -49,6 +58,8 @@ export type OutputVerificationInput = {
   readonly authorizationState: string
   readonly nowMs: number
   readonly mapping: FrameMappingContext
+  readonly requestPoint?: MediaTime | undefined
+  readonly probe?: ProbeResultV3 | undefined
   readonly output: Record<string, unknown>
   readonly outputObject?:
     | {
@@ -155,6 +166,110 @@ function outputBaseFailure(
   return undefined
 }
 
+type FrameClockInput = Pick<OutputVerificationInput, 'mapping' | 'requestPoint' | 'probe'>
+
+function segmentSeconds(pts: number, timeBase: Omit<MediaTime, 'pts'>): ReturnType<typeof mediaTimeSeconds> {
+  return mediaTimeSeconds({
+    pts,
+    timeBaseNumerator: timeBase.timeBaseNumerator,
+    timeBaseDenominator: timeBase.timeBaseDenominator,
+  })
+}
+
+function probeIntervalFailure(
+  input: FrameClockInput,
+  interval: NonNullable<ReturnType<typeof parseFrameInterval>>,
+  actual: MediaTime,
+): OutputFailureCode | undefined {
+  if (input.probe === undefined) {
+    return frameIntervalSelfConsistent(actual, interval) ? undefined : 'WRONG_FRAME'
+  }
+  const point =
+    input.requestPoint === undefined
+      ? undefined
+      : subtractRational(mediaTimeSeconds(input.requestPoint), probeStartSeconds(input.probe))
+  const checked = validateFrameInterval({
+    interval,
+    actual,
+    probe: input.probe,
+    ...(point === undefined ? {} : { point }),
+  })
+  if (checked.ok) return undefined
+  return checked.reason === 'frame_interval_invalid' ? 'ACTUAL_PTS_UNPROVEN' : 'WRONG_FRAME'
+}
+
+function intervalIdentityFailure(
+  mapping: FrameMappingContext,
+  interval: NonNullable<ReturnType<typeof parseFrameInterval>>,
+  actual: MediaTime,
+): OutputFailureCode | undefined {
+  if (interval.index !== mapping.frameIndex) return 'WRONG_FRAME'
+  const expectedEnd = segmentSeconds(mapping.frameEndPts, {
+    timeBaseNumerator: mapping.timeBaseNumerator,
+    timeBaseDenominator: mapping.timeBaseDenominator,
+  })
+  return compareRational(segmentSeconds(interval.endPts, actual), expectedEnd) === 0
+    ? undefined
+    : 'WRONG_FRAME'
+}
+
+function requestIntervalFailure(
+  requestPoint: MediaTime | undefined,
+  interval: NonNullable<ReturnType<typeof parseFrameInterval>>,
+  actual: MediaTime,
+): OutputFailureCode | undefined {
+  if (requestPoint === undefined) return undefined
+  const requestSeconds = mediaTimeSeconds(requestPoint)
+  if (compareRational(requestSeconds, mediaTimeSeconds(actual)) < 0) return 'WRONG_FRAME'
+  if (compareRational(requestSeconds, segmentSeconds(interval.endPts, actual)) >= 0) {
+    return 'WRONG_FRAME'
+  }
+  return undefined
+}
+
+function intervalOriginFailure(
+  mapping: FrameMappingContext,
+  interval: NonNullable<ReturnType<typeof parseFrameInterval>>,
+  actual: MediaTime,
+  hasProbe: boolean,
+): OutputFailureCode | undefined {
+  if (mapping.sourceFirstPts !== undefined) {
+    const expectedFirst = segmentSeconds(mapping.sourceFirstPts, {
+      timeBaseNumerator: mapping.timeBaseNumerator,
+      timeBaseDenominator: mapping.timeBaseDenominator,
+    })
+    return compareRational(segmentSeconds(interval.firstPts, actual), expectedFirst) === 0
+      ? undefined
+      : 'WRONG_FRAME'
+  }
+  return hasProbe ? undefined : 'ACTUAL_PTS_UNPROVEN'
+}
+
+function frameIntervalFailure(
+  input: FrameClockInput,
+  output: Record<string, unknown>,
+  actual: MediaTime,
+): OutputFailureCode | undefined {
+  if (output.frameInterval === undefined) return undefined
+  const interval = parseFrameInterval(output.frameInterval)
+  if (interval === undefined) return 'ACTUAL_PTS_UNPROVEN'
+  const failure =
+    probeIntervalFailure(input, interval, actual) ??
+    intervalIdentityFailure(input.mapping, interval, actual) ??
+    requestIntervalFailure(input.requestPoint, interval, actual) ??
+    intervalOriginFailure(input.mapping, interval, actual, input.probe !== undefined)
+  return failure
+}
+
+export function verifyFrameOutputClock(
+  input: Pick<OutputVerificationInput, 'mapping' | 'requestPoint' | 'probe' | 'output'>,
+): OutputFailureCode | undefined {
+  const actual = parseOutputMediaTime(input.output.actual)
+  if (actual === undefined) return 'ACTUAL_PTS_UNPROVEN'
+  if (!actualMatchesMapping(actual, input.mapping)) return 'WRONG_FRAME'
+  return frameIntervalFailure(input, input.output, actual)
+}
+
 function outputMediaFailure(
   input: OutputVerificationInput,
   output: Record<string, unknown>,
@@ -167,7 +282,7 @@ function outputMediaFailure(
   const actual = parseOutputMediaTime(output.actual)
   if (actual === undefined) return 'ACTUAL_PTS_UNPROVEN'
   if (!actualMatchesMapping(actual, input.mapping)) return 'WRONG_FRAME'
-  return undefined
+  return frameIntervalFailure(input, output, actual)
 }
 
 function outputShapeCheck(

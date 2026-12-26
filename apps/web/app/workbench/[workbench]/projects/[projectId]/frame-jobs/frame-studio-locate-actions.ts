@@ -8,10 +8,10 @@ import {
 } from '../../../../../../lib/frame-studio-api.ts'
 import { resolveProbePoint } from '../../../../../../lib/frame-studio-frame-table.ts'
 import {
-  pointToExactSeconds,
+  displaySecondsToSourcePoint,
+  formatRationalTime,
+  pointToDisplayExactSeconds,
   proveBrowserDisplayedFrame,
-  savedSecondsOfPoint,
-  secondsToPoint,
   type FrameMapping,
   type FrameMediaTime,
 } from '../../../../../../lib/frame-studio-rational.ts'
@@ -119,7 +119,7 @@ async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<vo
   deps.notice.setActionError(null)
   deps.player.setLocatingBusy(true)
   deps.player.setProof(null)
-  const parsed = secondsToPoint(secondsText, currentProbe)
+  const parsed = displaySecondsToSourcePoint(secondsText, currentProbe)
   if (!parsed.ok) {
     failPoint(deps, parsed.code, parsed.message)
     return
@@ -136,7 +136,7 @@ async function locateAt(deps: LocateActionDeps, secondsText: string): Promise<vo
   reconcileCurrentAttachment(deps, selectedSource, parsed.point.pts)
   deps.player.setLocatingBusy(false)
   deps.notice.setNoticeSafe(
-    `已定位到 ${parsed.point.pts} ticks（${savedSecondsOfPoint(parsed.point)} 秒），等待浏览器实际显示帧核对`,
+    `已定位到 ${formatRationalTime(parsed.point, currentProbe.firstPts)}，等待浏览器实际显示帧核对`,
   )
 }
 
@@ -178,9 +178,13 @@ async function observeForPoint(
   deps: LocateActionDeps,
   video: HTMLVideoElement,
   point: FrameMediaTime,
+  sourceFirstPts: number,
   isStale: () => boolean,
 ): Promise<FrameObservation | undefined> {
-  const targetSeconds = pointToExactSeconds(point)
+  const targetSeconds = pointToDisplayExactSeconds(point, sourceFirstPts)
+  if (targetSeconds === undefined) {
+    throw new Error('请求点早于源首帧，无法定位浏览器展示时间')
+  }
   const pending = observationPromise(deps)
   const last = deps.player.lastObservationRef.current
   if (Math.abs(video.currentTime - targetSeconds) < 1e-9 && last !== null) {
@@ -221,6 +225,7 @@ async function proveDisplayedFrame(
       hasFrameCallback: false,
       timeBase,
       mapping,
+      sourceFirstPts: probe.firstPts,
     })
     if (result.ok || isStale()) return undefined
     return { proof: { ok: false, code: result.code, message: result.message } }
@@ -228,13 +233,14 @@ async function proveDisplayedFrame(
   await waitVideoReady(video)
   if (isStale()) return undefined
   video.pause()
-  const observed = await observeForPoint(deps, video, point, isStale)
+  const observed = await observeForPoint(deps, video, point, probe.firstPts, isStale)
   if (observed === undefined || isStale()) return undefined
   const result = proveBrowserDisplayedFrame({
     mediaTimeSeconds: observed.mediaTime,
     hasFrameCallback: typeof video.requestVideoFrameCallback === 'function',
     timeBase,
     mapping,
+    sourceFirstPts: probe.firstPts,
   })
   const proof: FrameProofState = result.ok
     ? { ok: true, actualPts: result.actualPts, mediaTime: observed.mediaTime }

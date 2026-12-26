@@ -2,6 +2,14 @@ import { createHash } from 'node:crypto'
 import type { MediaTime, ProbeResultV3 } from '../mp-003-contract.ts'
 import { mapPreviewTime, parsePreviewSeconds, previewDurationSeconds } from '../mp-003-preview.ts'
 import { compareRational, formatRational, reduce, type Rational } from '../remake-rational.ts'
+import {
+  frameDurationSeconds,
+  frameWindowFailure,
+  mediaTimeSeconds,
+  probeStartSeconds,
+  subtractRational,
+  validateFrameInterval,
+} from '../media-clock.ts'
 import { ReferenceError } from './errors.ts'
 import type { ReferenceFramePlan, ReferenceInterval, ReferenceSource } from './types.ts'
 
@@ -116,6 +124,7 @@ export function validateFrameTiming(
   probe: ProbeResultV3,
   plan: ReferenceFramePlan,
   actual: MediaTime,
+  frameInterval?: unknown,
 ): string | undefined {
   if (!Number.isSafeInteger(actual.pts) || actual.pts < 0) return 'actual_pts_invalid'
   if (!Number.isSafeInteger(actual.timeBaseNumerator) || actual.timeBaseNumerator < 1) {
@@ -126,18 +135,13 @@ export function validateFrameTiming(
   }
   const point = parsePreviewSeconds(plan.pointSeconds)
   if (point === undefined) return 'mapping_invalid'
-  const actualValue = reduce(
-    BigInt(actual.pts) * BigInt(actual.timeBaseNumerator),
-    BigInt(actual.timeBaseDenominator),
-  )
-  const frameDuration = reduce(BigInt(probe.frameRateDenominator), BigInt(probe.frameRateNumerator))
-  if (compareRational(actualValue, point) > 0) return 'actual_after_requested'
-  const upper = reduce(
-    actualValue.n * frameDuration.d + frameDuration.n * actualValue.d,
-    actualValue.d * frameDuration.d,
-  )
-  if (compareRational(point, upper) >= 0) return 'actual_frame_not_covering_point'
-  return undefined
+  if (frameInterval !== undefined) {
+    const checked = validateFrameInterval({ interval: frameInterval, actual, probe, point })
+    return checked.ok ? undefined : checked.reason
+  }
+  const actualValue = mediaTimeSeconds(actual)
+  const displayActual = subtractRational(actualValue, probeStartSeconds(probe))
+  return frameWindowFailure(displayActual, point, frameDurationSeconds(probe))
 }
 
 export function bindingKeyOf(source: ReferenceSource, interval: ReferenceInterval): string {

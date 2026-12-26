@@ -47,6 +47,7 @@ type StaticFileContext = {
   readonly selectedSource: SourceSelection | null
   readonly display: StudioDisplay | null
   readonly point: FrameMediaTime | null
+  readonly sourceFirstPts: number
   readonly proof: FrameProofState
   readonly mapping: FrameMapping | null
 }
@@ -140,16 +141,21 @@ async function prepareStaticFile(file: File): Promise<PreparedStaticFile> {
   return { ok: true, bytes, contentType: type, width: size.width, height: size.height, sha256 }
 }
 
+type StaticFileCommit = {
+  readonly currentSource: SourceSelection
+  readonly point: FrameMediaTime | null
+  readonly sourceFirstPts: number
+}
+
 function commitStaticFile(
   ctx: AttachmentActionContext,
   file: File,
-  currentSource: SourceSelection,
-  point: FrameMediaTime | null,
+  input: StaticFileCommit,
   prepared: Extract<PreparedStaticFile, { ok: true }>,
 ): void {
   ctx.state.attachmentCounterRef.current += 1
   const id = `static-${ctx.state.attachmentCounterRef.current}`
-  const saved = point ? savedSecondsOfPoint(point) : '0.000'
+  const saved = input.point ? savedSecondsOfPoint(input.point, input.sourceFirstPts) : '0.000'
   const attempted = addStaticAttachment(ctx.state.attachmentStateRef.current, {
     id,
     fileName: file.name,
@@ -158,8 +164,8 @@ function commitStaticFile(
     width: prepared.width,
     height: prepared.height,
     seconds: saved,
-    versionId: currentSource.versionId,
-    sourceFileName: currentSource.fileName,
+    versionId: input.currentSource.versionId,
+    sourceFileName: input.currentSource.fileName,
     sha256: prepared.sha256,
   })
   if (!attempted.ok) {
@@ -178,6 +184,7 @@ async function addStaticFiles(
   files: readonly File[],
   currentSource: SourceSelection | null,
   point: FrameMediaTime | null,
+  sourceFirstPts = 0,
 ): Promise<void> {
   if (ctx.state.attachmentBusyRef.current) return
   ctx.state.attachmentBusyRef.current = true
@@ -193,7 +200,7 @@ async function addStaticFiles(
         ctx.state.setAttachmentError(prepared.message)
         continue
       }
-      commitStaticFile(ctx, file, currentSource, point, prepared)
+      commitStaticFile(ctx, file, { currentSource, point, sourceFirstPts }, prepared)
     }
   } finally {
     ctx.state.attachmentBusyRef.current = false
@@ -230,11 +237,12 @@ function handlePaste(
   event: ClipboardEvent<HTMLDivElement>,
   currentSource: SourceSelection | null,
   point: FrameMediaTime | null,
+  sourceFirstPts = 0,
 ): void {
   const files = clipboardFilesOf(event)
   if (files.length === 0) return
   event.preventDefault()
-  void addStaticFiles(ctx, files, currentSource, point)
+  void addStaticFiles(ctx, files, currentSource, point, sourceFirstPts)
 }
 
 type CapturedCurrentInput = {
@@ -242,6 +250,7 @@ type CapturedCurrentInput = {
   readonly selectedSource: SourceSelection
   readonly display: StudioDisplay
   readonly point: FrameMediaTime
+  readonly sourceFirstPts: number
   readonly proof: Extract<NonNullable<FrameProofState>, { ok: true }>
 }
 
@@ -254,6 +263,7 @@ function captureInputOf(input: StaticFileContext): CapturedCurrentInput | null {
     selectedSource: input.selectedSource,
     display: input.display,
     point: input.point,
+    sourceFirstPts: input.sourceFirstPts,
     proof: input.proof,
   }
 }
@@ -288,19 +298,20 @@ function commitCurrentAttachment(
     selectedSource: SourceSelection
     display: StudioDisplay
     point: FrameMediaTime
+    sourceFirstPts: number
     proof: Extract<NonNullable<FrameProofState>, { ok: true }>
     sha: string
   },
 ): void {
   ctx.state.attachmentCounterRef.current += 1
-  const { shot, selectedSource, display, point, proof, sha } = args
+  const { shot, selectedSource, display, point, sourceFirstPts, proof, sha } = args
   const id = `current-${ctx.state.attachmentCounterRef.current}-${point.pts}`
   const attempted = addCurrentAttachment(ctx.state.attachmentStateRef.current, {
     id,
     bytes: shot.bytes,
     width: shot.width,
     height: shot.height,
-    savedSeconds: savedSecondsOfPoint(point),
+    savedSeconds: savedSecondsOfPoint(point, sourceFirstPts),
     versionId: selectedSource.versionId,
     fileName: selectedSource.fileName,
     displayWidth: display.displayWidth,
@@ -343,12 +354,14 @@ export function useStudioAttachmentActions(
       files: readonly File[],
       currentSource: SourceSelection | null,
       point: FrameMediaTime | null,
-    ) => addStaticFiles(ctx, files, currentSource, point),
+      sourceFirstPts = 0,
+    ) => addStaticFiles(ctx, files, currentSource, point, sourceFirstPts),
     handlePaste: (
       event: ClipboardEvent<HTMLDivElement>,
       currentSource: SourceSelection | null,
       point: FrameMediaTime | null,
-    ) => handlePaste(ctx, event, currentSource, point),
+      sourceFirstPts = 0,
+    ) => handlePaste(ctx, event, currentSource, point, sourceFirstPts),
     attachCurrent: (input: StaticFileContext) => attachCurrent(ctx, input),
   }
 }

@@ -71,9 +71,9 @@ async function completeFirstJob(
   assert.equal(job.executionId, first.executionId)
   await assertSucceededOutput(page)
   const ledgerIds = await assertSucceededSettlement(page, services, first.jobId)
+  await expect(page.getByTestId('frame-sse-status')).toHaveAttribute('data-status', 'ended')
   const events = await assertOrderedEvents(page)
   assert.ok(events.count >= 5)
-  await expect(page.getByTestId('frame-sse-status')).toHaveAttribute('data-status', 'ended')
   await assertNoExtraEffects(page, services, first.intentKey, first.jobId, ledgerIds)
   await frameJobsScreenshot(page, '02-succeeded-reconciliation.png')
   return ledgerIds

@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { FrameRequestV2, MediaTime } from '../../src/mp-003-contract.ts'
-import { markFailed, settleSuccess, synthesizeOutput } from './mp-003-simulator-model.mts'
+import {
+  markFailed,
+  settleSuccess,
+  synthesizeOutput,
+  syntheticFrameTiming,
+} from './mp-003-simulator-model.mts'
 import type { SimulatorState } from './mp-003-simulator-state.mts'
 import type { FrameFixture, Row, SimulatedExecution } from './mp-003-simulator-types.mts'
 
@@ -28,30 +33,6 @@ function fixtureDigest(
   return createHash('sha256').update(input).digest('hex')
 }
 
-function fixtureBoundaryTime(
-  state: SimulatorState,
-  execution: SimulatedExecution,
-  request: FrameRequestV2,
-): MediaTime {
-  const probe = state.probes.get(execution.assetVersionId)
-  const timeBaseNumerator = probe?.timeBaseNumerator ?? 1
-  const timeBaseDenominator = probe?.timeBaseDenominator ?? 1000
-  if (request.selection.strategy === 'tail') {
-    const durationPts = probe?.durationPts ?? 1000
-    return { pts: Math.max(0, durationPts - 1), timeBaseNumerator, timeBaseDenominator }
-  }
-  return { pts: probe?.firstPts ?? 0, timeBaseNumerator, timeBaseDenominator }
-}
-
-function requestActual(
-  state: SimulatorState,
-  execution: SimulatedExecution,
-  request: FrameRequestV2,
-): MediaTime {
-  if (request.selection.strategy === 'timestamp') return request.selection.point
-  return fixtureBoundaryTime(state, execution, request)
-}
-
 function requestSize(
   state: SimulatorState,
   execution: SimulatedExecution,
@@ -63,15 +44,27 @@ function requestSize(
   }
 }
 
-function fixtureActual(
+function fixtureTiming(
   state: SimulatorState,
   execution: SimulatedExecution,
   request: FrameRequestV2,
   fixture: FrameFixture,
-): MediaTime {
-  if (fixture.actual !== undefined) return fixture.actual
-  if (request.selection.strategy === 'timestamp') return request.selection.point
-  return fixtureBoundaryTime(state, execution, request)
+): { actual: MediaTime; frameInterval?: { index: number; firstPts: number; endPts: number } } {
+  if (fixture.actual !== undefined) {
+    return {
+      actual: fixture.actual,
+      ...(fixture.frameInterval === undefined ? {} : { frameInterval: fixture.frameInterval }),
+    }
+  }
+  const synthesized = syntheticFrameTiming(state.probes.get(execution.assetVersionId), request.selection)
+  return {
+    actual: synthesized.actual,
+    ...(fixture.frameInterval !== undefined
+      ? { frameInterval: fixture.frameInterval }
+      : synthesized.frameInterval === undefined
+        ? {}
+        : { frameInterval: synthesized.frameInterval }),
+  }
 }
 
 async function putFrameBytes(
@@ -116,11 +109,13 @@ async function prepareFrameOutput(
   const uploaded = await putFrameBytes(request, bytes)
   if (uploaded === undefined) return
   const size = requestSize(state, execution)
+  const timing = syntheticFrameTiming(state.probes.get(execution.assetVersionId), request.selection)
   execution.preparedOutput = {
     byteSize: uploaded.byteSize,
     sha256: uploaded.sha256,
     contentType: request.transfer.writeGrant.contentType,
-    actual: requestActual(state, execution, request),
+    actual: timing.actual,
+    ...(timing.frameInterval === undefined ? {} : { frameInterval: timing.frameInterval }),
     sourceObjectVersion: request.transfer.readGrants[0].objectVersion,
     objectVersion: uploaded.writeId,
     width: size.width,
@@ -146,11 +141,13 @@ function fixtureOutput(
   request: FrameRequestV2,
   fixture: FrameFixture,
 ): Row {
+  const timing = fixtureTiming(state, execution, request, fixture)
   return {
     byteSize: fixture.byteSize ?? fixture.bytes?.length ?? 128,
     sha256: fixtureDigest(execution, request, fixture),
     contentType: fixture.contentType ?? request.transfer.writeGrant.contentType,
-    actual: fixtureActual(state, execution, request, fixture),
+    actual: timing.actual,
+    ...(timing.frameInterval === undefined ? {} : { frameInterval: timing.frameInterval }),
     sourceObjectVersion: request.transfer.readGrants[0].objectVersion,
     objectVersion: `out-${execution.executionId}`,
     ...fixtureSize(state, execution, fixture),
@@ -209,7 +206,11 @@ export async function completeUploadedFrame(
   if (request === undefined) return undefined
   const fixture = state.frameFixtures.get(execution.assetVersionId)
   if (fixture === undefined) {
-    return settleSuccess(state, execution, execution.preparedOutput ?? synthesizeOutput(execution))
+    return settleSuccess(
+      state,
+      execution,
+      execution.preparedOutput ?? synthesizeOutput(execution, state.probes.get(execution.assetVersionId)),
+    )
   }
   if (fixture.fail !== undefined) {
     const fail = fixture.fail

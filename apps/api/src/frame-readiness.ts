@@ -234,6 +234,9 @@ function mappingFailure(
   ) {
     return 'MAPPING_MISMATCH'
   }
+  if (mapping.sourceFirstPts !== undefined && mapping.sourceFirstPts !== probe.firstPts) {
+    return 'MAPPING_MISMATCH'
+  }
   if (!mappingInsideTimeline(mapping, probe)) return 'MAPPING_MISMATCH'
   return undefined
 }

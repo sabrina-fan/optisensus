@@ -58,6 +58,7 @@ export type FrameFixture = {
   width?: number
   height?: number
   actual?: MediaTime
+  frameInterval?: { index: number; firstPts: number; endPts: number }
   hold?: boolean
   fail?: { code: string; retryable?: boolean }
 }

@@ -46,6 +46,12 @@ export function parseMapping(value: unknown): FrameMapping | undefined {
   if (missing([version, timeBaseNumerator, timeBaseDenominator, frameIndex, frameStartPts, frameEndPts])) {
     return undefined
   }
+  if (row.sourceFirstPts !== undefined) {
+    const sourceFirstPts = numberField(row.sourceFirstPts)
+    if (sourceFirstPts === undefined || !Number.isSafeInteger(sourceFirstPts) || sourceFirstPts < 0) {
+      return undefined
+    }
+  }
   return {
     version: version!,
     timeBaseNumerator: timeBaseNumerator!,
@@ -53,5 +59,6 @@ export function parseMapping(value: unknown): FrameMapping | undefined {
     frameIndex: frameIndex!,
     frameStartPts: frameStartPts!,
     frameEndPts: frameEndPts!,
+    ...(row.sourceFirstPts === undefined ? {} : { sourceFirstPts: row.sourceFirstPts as number }),
   }
 }

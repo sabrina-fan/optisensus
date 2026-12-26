@@ -79,17 +79,25 @@ function PlayerVideoBox({ selectedSource, base, videoRef, sourceKindLabel, video
   )
 }
 
-function FramePosition({ point, mapping }: { point: FrameMediaTime; mapping: FrameMapping }) {
+function FramePosition({
+  point,
+  mapping,
+  sourceFirstPts,
+}: {
+  point: FrameMediaTime
+  mapping: FrameMapping
+  sourceFirstPts: number
+}) {
   return (
     <dl className={styles.meta} data-testid="studio-frame-position" data-frame-index={mapping.frameIndex}>
       <div>
-        <dt>请求点（精确整数 PTS）</dt>
+        <dt>请求点（展示时钟 / 原始源 PTS）</dt>
         <dd className={styles.mono} data-testid="studio-request-point" data-pts={point.pts}>
-          {formatRationalTime(point)} · 保存 {savedSecondsOfPoint(point)} 秒
+          {formatRationalTime(point, sourceFirstPts)} · 保存 {savedSecondsOfPoint(point, sourceFirstPts)} 秒
         </dd>
       </div>
       <div>
-        <dt>命中的映射帧</dt>
+        <dt>命中的映射帧（绝对源 PTS 区间）</dt>
         <dd className={styles.mono} data-testid="studio-frame-mapping" data-mapping-version={mapping.version}>
           {mapping.version} · 帧 {mapping.frameIndex} · [{mapping.frameStartPts}, {mapping.frameEndPts}) ·
           时基 {mapping.timeBaseNumerator}/{mapping.timeBaseDenominator}
@@ -100,6 +108,10 @@ function FramePosition({ point, mapping }: { point: FrameMediaTime; mapping: Fra
 }
 
 type LocateControlsProps = PlayerPanelProps
+
+function sourceFirstPtsOf(probe: StudioProbe | null, mapping: FrameMapping): number {
+  return probe?.firstPts ?? mapping.sourceFirstPts ?? 0
+}
 
 function LocateControls(props: LocateControlsProps) {
   const { probe, display, pointInput, onPointInput, onLocate, busy, mapping, point, mappingError, proof } =
@@ -131,7 +143,9 @@ function LocateControls(props: LocateControlsProps) {
           {mappingError}
         </p>
       ) : null}
-      {point && mapping ? <FramePosition point={point} mapping={mapping} /> : null}
+      {point && mapping ? (
+        <FramePosition point={point} mapping={mapping} sourceFirstPts={sourceFirstPtsOf(probe, mapping)} />
+      ) : null}
       <BrowserProofBox
         proof={proof}
         observation={props.observation}

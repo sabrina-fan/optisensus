@@ -98,7 +98,11 @@ export async function completeUploadedExecution(state: SimulatorState, execution
   const fixture = state.transcodeFixtures.get(execution.assetVersionId)
   const request = transcodeRequestOf(execution)
   if (fixture === undefined || request === undefined) {
-    return settleSuccess(state, execution, synthesizeOutput(execution))
+    return settleSuccess(
+      state,
+      execution,
+      synthesizeOutput(execution, state.probes.get(execution.assetVersionId)),
+    )
   }
   if (fixture.fail !== undefined) {
     const fail = fixture.fail

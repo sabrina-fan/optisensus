@@ -167,7 +167,7 @@ function parseSelection(
 }
 
 function parseMapping(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) && exactKeys(value, MAPPING_KEYS) ? value : undefined
+  return isRecord(value) && exactKeys(value, MAPPING_KEYS, ['sourceFirstPts']) ? value : undefined
 }
 
 function parseSizing(value: unknown): OutputSpec['sizing'] | undefined {
@@ -213,9 +213,13 @@ function parseAttachmentsOf(
   source: TaskRequest['source'],
   fileName: string,
   point: MediaTime,
-  options: { readonly display?: { readonly width: number; readonly height: number } },
+  options: {
+    readonly display?: { readonly width: number; readonly height: number }
+    readonly sourceFirstPts?: number
+  },
 ): readonly FrameAttachmentEvidence[] | null | undefined {
   if (input.attachments === undefined) return undefined
+  const sourceFirstPts = options.sourceFirstPts
   const display = options.display ?? {
     width: source.width ?? 1920,
     height: source.height ?? 1080,
@@ -224,6 +228,7 @@ function parseAttachmentsOf(
     versionId: source.versionId,
     fileName,
     requestPoint: point,
+    ...(sourceFirstPts === undefined ? {} : { sourceFirstPts }),
     sourceWidth: display.width,
     sourceHeight: display.height,
   })
@@ -251,13 +256,12 @@ function parseJobParts(
   if (selection === undefined) return undefined
   const output = parseOutput(input.output)
   if (output === undefined) return undefined
-  const attachments = parseAttachmentsOf(
-    input,
-    source.taskSource,
-    source.player.fileName,
-    selection.point,
-    options,
-  )
+  const attachments = parseAttachmentsOf(input, source.taskSource, source.player.fileName, selection.point, {
+    ...options,
+    ...(frameContext.mapping.sourceFirstPts === undefined
+      ? {}
+      : { sourceFirstPts: frameContext.mapping.sourceFirstPts }),
+  })
   if (attachments === null) return undefined
   return { source, frameContext, selection, output, attachments }
 }

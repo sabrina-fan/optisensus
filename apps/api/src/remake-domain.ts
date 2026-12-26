@@ -11,7 +11,15 @@ import { validateProbeResultV3 } from './mp-003-probe-result.ts'
 
 export { validateProbeResultV3 }
 import { validateOutputForRequest } from './mp-003-validation.ts'
-import { compareRational, formatRational, reduce, type Rational } from './remake-rational.ts'
+import {
+  frameDurationSeconds,
+  frameWindowFailure,
+  mediaTimeSeconds,
+  probeStartSeconds,
+  subtractRational,
+  validateFrameInterval,
+} from './media-clock.ts'
+import { formatRational, type Rational } from './remake-rational.ts'
 
 export const REMAKE_MAX_OUTPUT_BYTES = 32 * 1024 * 1024
 export const REMAKE_OUTPUT_CONTENT_TYPE = 'image/png'
@@ -219,6 +227,12 @@ type RemakeFrameBasis = {
   readonly selection: Extract<SelectionPolicy, { readonly strategy: 'timestamp' }>
   readonly actual: MediaTime
   readonly actualSeconds: string
+  readonly frameInterval?: {
+    readonly index: number
+    readonly firstPts: number
+    readonly endPts: number
+  }
+  readonly frameIndex?: number
   readonly output: {
     readonly contentType: 'image/png'
     readonly sha256: string
@@ -235,9 +249,10 @@ export type RemakeOutputResult = { readonly ok: true; readonly basis: RemakeFram
 
 function outputEnvelopeFailure(output: unknown, source: RemakeOutputSource): string | undefined {
   if (!isRecord(output)) return 'output_not_object'
-  if (!hasExactKeys(output, OUTPUT_KEYS)) return 'output_fields_invalid'
+  if (!hasExactKeys(output, OUTPUT_KEYS, ['frameInterval'])) return 'output_fields_invalid'
+  const { frameInterval: _frameInterval, ...protocolOutput } = output
   const errors = validateOutputForRequest(
-    output,
+    protocolOutput,
     {
       assetVersionId: source.sourceVersionId,
       output: { format: 'png', sizing: { mode: 'source' } },
@@ -279,19 +294,14 @@ type OutputTiming = {
   readonly actual: Rational
   readonly frameDuration: Rational
   readonly actualMediaTime: MediaTime
+  readonly frameInterval?: {
+    readonly index: number
+    readonly firstPts: number
+    readonly endPts: number
+  }
 }
 
 type OutputTimingFailure = { readonly ok: false; readonly reason: string }
-
-function frameWindowFailure(actual: Rational, point: Rational, frameDuration: Rational): string | undefined {
-  if (compareRational(actual, point) > 0) return 'actual_after_requested'
-  const upperBound = reduce(
-    actual.n * frameDuration.d + frameDuration.n * actual.d,
-    actual.d * frameDuration.d,
-  )
-  if (compareRational(point, upperBound) >= 0) return 'actual_frame_not_covering_point'
-  return undefined
-}
 
 function validateOutputTiming(
   output: Record<string, unknown>,
@@ -305,18 +315,33 @@ function validateOutputTiming(
   if (pts < 0) return { ok: false, reason: 'actual_negative' }
   const point = parsePreviewSeconds(mapping.pointSeconds)
   if (point === undefined) return { ok: false, reason: 'mapping_invalid' }
-  const actual: Rational = reduce(BigInt(pts) * BigInt(timeBaseNumerator), BigInt(timeBaseDenominator))
-  const frameDuration: Rational = reduce(
-    BigInt(source.probe.frameRateDenominator),
-    BigInt(source.probe.frameRateNumerator),
-  )
-  const windowFailure = frameWindowFailure(actual, point, frameDuration)
+  const actualMediaTime: MediaTime = { pts, timeBaseNumerator, timeBaseDenominator }
+  const actual: Rational = mediaTimeSeconds(actualMediaTime)
+  const frameDuration: Rational = frameDurationSeconds(source.probe)
+  if (output.frameInterval !== undefined) {
+    const checked = validateFrameInterval({
+      interval: output.frameInterval,
+      actual: actualMediaTime,
+      probe: source.probe,
+      point,
+    })
+    if (!checked.ok) return { ok: false, reason: checked.reason }
+    return {
+      ok: true,
+      actual,
+      frameDuration,
+      actualMediaTime,
+      frameInterval: checked.interval,
+    }
+  }
+  const displayActual = subtractRational(actual, probeStartSeconds(source.probe))
+  const windowFailure = frameWindowFailure(displayActual, point, frameDuration)
   if (windowFailure !== undefined) return { ok: false, reason: windowFailure }
   return {
     ok: true,
     actual,
     frameDuration,
-    actualMediaTime: { pts, timeBaseNumerator, timeBaseDenominator },
+    actualMediaTime,
   }
 }
 
@@ -347,6 +372,9 @@ export function validateRemakeOutput(
       selection: input.mapping.selection,
       actual: timing.actualMediaTime,
       actualSeconds: formatRational(timing.actual),
+      ...(timing.frameInterval === undefined
+        ? {}
+        : { frameInterval: timing.frameInterval, frameIndex: timing.frameInterval.index }),
       output: {
         contentType: 'image/png',
         sha256: record.sha256 as string,

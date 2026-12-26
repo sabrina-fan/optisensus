@@ -14,6 +14,8 @@ export type FrameMapping = {
   readonly frameIndex: number
   readonly frameStartPts: number
   readonly frameEndPts: number
+  /** 源首帧绝对 PTS；用于把展示时钟与绝对帧表显式分开。旧映射缺省为 0。 */
+  readonly sourceFirstPts?: number
 }
 
 export type StudioProbeTiming = StudioTimeBase & {
@@ -130,12 +132,48 @@ export function secondsToPoint(
   }
 }
 
+function validSourceFirstPts(value: number | undefined): number | undefined {
+  if (value === undefined) return 0
+  return Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+/** 界面输入是相对源首帧的展示秒数；解析为绝对帧表/任务坐标（保存 PTS 与源首帧偏移）。 */
+export function displaySecondsToSourcePoint(
+  secondsText: string,
+  probe: StudioProbeTiming,
+):
+  | { readonly ok: true; readonly point: FrameMediaTime }
+  | { readonly ok: false; readonly code: 'TIME_NOT_REPRESENTABLE'; readonly message: string } {
+  const firstPts = validSourceFirstPts(probe.firstPts)
+  if (firstPts === undefined) {
+    return { ok: false, code: 'TIME_NOT_REPRESENTABLE', message: '视频源首帧 PTS 无效，无法定位显示帧' }
+  }
+  const display = secondsToPoint(secondsText, probe)
+  if (!display.ok) return display
+  const pts = firstPts + display.point.pts
+  if (!Number.isSafeInteger(pts)) {
+    return { ok: false, code: 'TIME_NOT_REPRESENTABLE', message: '请求时间超出安全整数范围' }
+  }
+  return { ok: true, point: { ...display.point, pts } }
+}
+
 export function pointToExactSeconds(point: FrameMediaTime): number {
   return (point.pts * point.timeBaseNumerator) / point.timeBaseDenominator
 }
 
-export function savedSecondsOfPoint(point: FrameMediaTime): string {
-  const numerator = BigInt(point.pts) * BigInt(point.timeBaseNumerator) * 1000n
+/** 绝对源 PTS 换算为浏览器展示/播放时间（相对源首帧），不用于源 PTS 审计。 */
+export function pointToDisplayExactSeconds(point: FrameMediaTime, sourceFirstPts = 0): number | undefined {
+  const firstPts = validSourceFirstPts(sourceFirstPts)
+  if (firstPts === undefined || point.pts < firstPts) return undefined
+  return ((point.pts - firstPts) * point.timeBaseNumerator) / point.timeBaseDenominator
+}
+
+export function savedSecondsOfPoint(point: FrameMediaTime, sourceFirstPts = 0): string {
+  const firstPts = validSourceFirstPts(sourceFirstPts)
+  if (firstPts === undefined || point.pts < firstPts) {
+    throw new RangeError('请求点早于源首帧，无法保存展示时间')
+  }
+  const numerator = BigInt(point.pts - firstPts) * BigInt(point.timeBaseNumerator) * 1000n
   const denominator = BigInt(point.timeBaseDenominator)
   const whole = numerator / denominator
   const remainder = numerator % denominator
@@ -251,6 +289,7 @@ export function proveBrowserDisplayedFrame(input: {
   readonly hasFrameCallback: boolean
   readonly timeBase: StudioTimeBase
   readonly mapping: FrameMapping
+  readonly sourceFirstPts?: number
 }):
   | { readonly ok: true; readonly actualPts: number }
   | {
@@ -269,17 +308,40 @@ export function proveBrowserDisplayedFrame(input: {
   if (!reconstructed.ok) {
     return { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message: reconstructed.message }
   }
-  if (reconstructed.pts < input.mapping.frameStartPts || reconstructed.pts >= input.mapping.frameEndPts) {
+  const firstPts = validSourceFirstPts(input.sourceFirstPts ?? input.mapping.sourceFirstPts)
+  if (firstPts === undefined) {
+    return { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message: '源首帧 PTS 无效，无法证明实际 PTS' }
+  }
+  const actualPts = reconstructed.pts + firstPts
+  if (!Number.isSafeInteger(actualPts)) {
+    return {
+      ok: false,
+      code: 'BROWSER_FRAME_UNPROVEN',
+      message: '浏览器显示帧超出可核对范围，无法证明实际 PTS',
+    }
+  }
+  if (actualPts < input.mapping.frameStartPts || actualPts >= input.mapping.frameEndPts) {
     return {
       ok: false,
       code: 'BROWSER_FRAME_MISMATCH',
       message: '浏览器实际显示帧与定位映射不一致，请重新定位后再附图',
     }
   }
-  return { ok: true, actualPts: reconstructed.pts }
+  return { ok: true, actualPts }
 }
 
-export function formatRationalTime(point: FrameMediaTime): string {
-  const seconds = pointToSeconds(point)
-  return `${formatRational(seconds)} s（PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}）`
+export function formatRationalTime(point: FrameMediaTime, sourceFirstPts?: number): string {
+  if (sourceFirstPts === undefined) {
+    const seconds = pointToSeconds(point)
+    return `${formatRational(seconds)} s（PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}）`
+  }
+  const firstPts = validSourceFirstPts(sourceFirstPts)
+  if (firstPts === undefined || point.pts < firstPts) {
+    return `原始 PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}（源首帧无效）`
+  }
+  const display = normalizeRational(
+    BigInt(point.pts - firstPts) * BigInt(point.timeBaseNumerator),
+    BigInt(point.timeBaseDenominator),
+  )
+  return `展示 ${formatRational(display)} s（原始 PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}，源首帧 PTS ${firstPts}）`
 }

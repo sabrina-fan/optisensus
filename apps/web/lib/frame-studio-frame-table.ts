@@ -15,6 +15,7 @@ type FrameTableEntry = {
 
 export type FrameTable = StudioTimeBase & {
   readonly version: string
+  readonly firstPts: number
   readonly frames: readonly FrameTableEntry[]
   readonly gaps?: readonly { readonly startPts: number; readonly endPts: number }[]
 }
@@ -104,6 +105,7 @@ export function deriveFrameTable(probe: StudioProbeTiming): FrameTable | undefin
     version: `probe-cfr-${timeBaseNumerator}_${timeBaseDenominator}-${frameRateNumerator}_${frameRateDenominator}`,
     timeBaseNumerator,
     timeBaseDenominator,
+    firstPts,
     frames,
     ...(gaps.length === 0 ? {} : { gaps }),
   }
@@ -152,6 +154,7 @@ function resolvedFrame(table: FrameTable, frame: FrameTableEntry): FrameResoluti
       frameIndex: frame.frameIndex,
       frameStartPts: frame.startPts,
       frameEndPts: frame.endPts,
+      sourceFirstPts: table.firstPts,
     },
     frameIndex: frame.frameIndex,
     frameStartPts: frame.startPts,

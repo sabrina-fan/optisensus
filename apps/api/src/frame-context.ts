@@ -17,6 +17,8 @@ export type FrameMappingContext = {
   readonly frameIndex: number
   readonly frameStartPts: number
   readonly frameEndPts: number
+  /** 源首帧绝对 PTS；存在时用于把绝对请求点换算为展示时间和校验截图标记。 */
+  readonly sourceFirstPts?: number
 }
 
 export type TaskFrameContext = {
@@ -43,9 +45,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function exactKeys(
+  value: Record<string, unknown>,
+  keys: readonly string[],
+  optional: readonly string[] = [],
+): boolean {
+  const allowed = [...keys, ...optional]
   return (
-    Object.keys(value).every((key) => keys.includes(key)) && keys.every((key) => Object.hasOwn(value, key))
+    Object.keys(value).every((key) => allowed.includes(key)) && keys.every((key) => Object.hasOwn(value, key))
   )
 }
 
@@ -82,20 +89,33 @@ function parsePlayerVersion(value: unknown): FramePlayerVersion | undefined {
   }
 }
 
-function parseMapping(value: unknown): FrameMappingContext | undefined {
-  if (!isRecord(value) || !exactKeys(value, MAPPING_KEYS)) return undefined
-  if (!isIdentifier(value.version)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined
-  if (!intInRange(value.frameIndex, 0)) return undefined
-  if (!intInRange(value.frameStartPts, 0) || !intInRange(value.frameEndPts, 1)) return undefined
-  if (value.frameEndPts <= value.frameStartPts) return undefined
+function validMappingBase(value: Record<string, unknown>): boolean {
+  if (!isIdentifier(value.version)) return false
+  if (!intInRange(value.timeBaseNumerator, 1)) return false
+  if (!intInRange(value.timeBaseDenominator, 1)) return false
+  if (!intInRange(value.frameIndex, 0)) return false
+  if (!intInRange(value.frameStartPts, 0)) return false
+  if (!intInRange(value.frameEndPts, 1)) return false
+  return value.frameEndPts > value.frameStartPts
+}
+
+function validSourceFirstPts(value: unknown, frameStartPts: unknown): boolean {
+  return intInRange(value, 0) && intInRange(frameStartPts, 0) && value <= frameStartPts
+}
+
+export function parseFrameMapping(value: unknown): FrameMappingContext | undefined {
+  if (!isRecord(value) || !exactKeys(value, MAPPING_KEYS, ['sourceFirstPts'])) return undefined
+  if (!validMappingBase(value)) return undefined
+  const hasOrigin = value.sourceFirstPts !== undefined
+  if (hasOrigin && !validSourceFirstPts(value.sourceFirstPts, value.frameStartPts)) return undefined
   return {
-    version: value.version,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-    frameIndex: value.frameIndex,
-    frameStartPts: value.frameStartPts,
-    frameEndPts: value.frameEndPts,
+    version: value.version as string,
+    timeBaseNumerator: value.timeBaseNumerator as number,
+    timeBaseDenominator: value.timeBaseDenominator as number,
+    frameIndex: value.frameIndex as number,
+    frameStartPts: value.frameStartPts as number,
+    frameEndPts: value.frameEndPts as number,
+    ...(hasOrigin ? { sourceFirstPts: value.sourceFirstPts as number } : {}),
   }
 }
 
@@ -105,7 +125,7 @@ export function parseFrameContext(value: unknown): TaskFrameContext | undefined 
   if (!intInRange(value.attachmentsBefore, 0, 1000)) return undefined
   const playerVersion = parsePlayerVersion(value.playerVersion)
   if (playerVersion === undefined) return undefined
-  const mapping = parseMapping(value.mapping)
+  const mapping = parseFrameMapping(value.mapping)
   if (mapping === undefined) return undefined
   return {
     projectRevision: value.projectRevision,

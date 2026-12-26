@@ -239,8 +239,11 @@ function validateStaticOf(entry: FrameAttachmentInput): AttachmentFailure | unde
   return undefined
 }
 
-export function framePointSavedSeconds(point: MediaTime): string {
-  const numerator = BigInt(point.pts) * BigInt(point.timeBaseNumerator) * 1000n
+export function framePointSavedSeconds(point: MediaTime, sourceFirstPts = 0): string {
+  if (!Number.isSafeInteger(sourceFirstPts) || sourceFirstPts < 0 || point.pts < sourceFirstPts) {
+    throw new RangeError('源首帧 PTS 无效或晚于请求点')
+  }
+  const numerator = BigInt(point.pts - sourceFirstPts) * BigInt(point.timeBaseNumerator) * 1000n
   const denominator = BigInt(point.timeBaseDenominator)
   const whole = numerator / denominator
   const remainder = numerator % denominator
@@ -251,11 +254,17 @@ export function framePointSavedSeconds(point: MediaTime): string {
 function validateCurrentOf(
   entry: FrameAttachmentInput,
   savedSeconds: string,
-  context: { versionId: string; requestPoint: MediaTime; sourceWidth?: number; sourceHeight?: number },
+  context: {
+    versionId: string
+    requestPoint: MediaTime
+    sourceFirstPts?: number
+    sourceWidth?: number
+    sourceHeight?: number
+  },
 ): AttachmentFailure | undefined {
   if (entry.contentType.toLowerCase() !== 'image/jpeg') return 'STATIC_TYPE_UNSUPPORTED'
   if (entry.versionId !== context.versionId) return 'INVALID_VERSION'
-  const pointSaved = framePointSavedSeconds(context.requestPoint)
+  const pointSaved = framePointSavedSeconds(context.requestPoint, context.sourceFirstPts ?? 0)
   if (savedSeconds !== pointSaved) return 'SCREENSHOT_SECONDS_MISMATCH'
   if (context.sourceWidth !== undefined && context.sourceHeight !== undefined) {
     const expected = screenshotDimensions(context.sourceWidth, context.sourceHeight)
@@ -305,6 +314,7 @@ type AttachmentContext = {
   versionId: string
   fileName: string
   requestPoint: MediaTime
+  sourceFirstPts?: number
   sourceWidth?: number
   sourceHeight?: number
 }

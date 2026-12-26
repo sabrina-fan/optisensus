@@ -46,6 +46,11 @@ function jobAttachmentsText(attachments: readonly Record<string, unknown>[]): st
     .join('；')
 }
 
+function requestTimeText(intent: StudioJobView['intentContext']): string {
+  if (!intent.requestPoint) return '—'
+  return formatRationalTime(intent.requestPoint, intent.mapping?.sourceFirstPts ?? 0)
+}
+
 function JobIntent({ job }: { job: StudioJobView }) {
   const attachments = job.intentContext.attachments ?? []
   return (
@@ -53,9 +58,8 @@ function JobIntent({ job }: { job: StudioJobView }) {
       <div>
         <dt>请求时间与映射</dt>
         <dd className={styles.mono} data-testid="studio-job-request">
-          {job.intentContext.requestPoint ? formatRationalTime(job.intentContext.requestPoint) : '—'} · 帧{' '}
-          {job.intentContext.mapping?.frameIndex ?? '—'} · [{job.intentContext.mapping?.frameStartPts ?? '—'},{' '}
-          {job.intentContext.mapping?.frameEndPts ?? '—'})
+          {requestTimeText(job.intentContext)} · 帧 {job.intentContext.mapping?.frameIndex ?? '—'} · [
+          {job.intentContext.mapping?.frameStartPts ?? '—'}, {job.intentContext.mapping?.frameEndPts ?? '—'})
         </dd>
       </div>
       <div>
