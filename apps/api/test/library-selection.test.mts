@@ -209,3 +209,65 @@ test('CY-002 开场与主导镜头历史优先选择未使用素材并保留起�
   })
   assert.equal(late[0]!.intro, false)
 })
+
+test('CY-002 多版本短镜头给短片，必要时用内页保留后续长镜头唯一翻书片', () => {
+  const long = { ...candidate('long', 'long', ['flip'], '长片'), lengthSeconds: 12 }
+  const scenes = [flipScene(), flipScene(30, 330)]
+  for (const tag of ['page', 'flip']) {
+    const short = { ...candidate('short', 'short', [tag], '短片', tag), lengthSeconds: 2 }
+    for (const jobId of ['job-0', 'job-2', 'job-8', 'job-13']) {
+      for (const candidates of [
+        [long, short],
+        [short, long],
+      ]) {
+        const shots = runSelect({ jobId, scenes, candidates })
+        assert.deepEqual(
+          shots.map((shot) => [shot.scene, shot.itemId, shot.durationFrames]),
+          [
+            [0, 'short', 30],
+            [1, 'long', 300],
+          ],
+          jobId + tag,
+        )
+      }
+    }
+  }
+  assert.deepEqual(
+    runSelect({ scenes, candidates: [long] }).map((shot) => shot.scene),
+    [0],
+  )
+})
+
+test('CY-002 两个长镜头需要两个不同取镜键，跨分类副本不增加可用数量', () => {
+  const first = candidate('A', 'a', ['flip'], 'A')
+  const second = candidate('B', 'b', ['flip'], 'B')
+  const copy = candidate('副本', 'b', ['page'], '副本', 'page')
+  const short = { ...candidate('C', 'c', ['page'], 'C', 'page'), lengthSeconds: 2 }
+  const shots = runSelect({
+    scenes: [flipScene(), flipScene(30, 330), flipScene(330, 630)],
+    candidates: [first, second, copy, short],
+  })
+  assert.deepEqual(
+    shots.map((shot) => shot.scene),
+    [0, 1, 2],
+  )
+  assert.equal(shots[0]!.itemId, 'C')
+  assert.deepEqual(
+    shots
+      .slice(1)
+      .map((shot) => shot.takeKey)
+      .sort(),
+    ['a', 'b'],
+  )
+})
+
+test('CY-002 同一版本重排同分候选仍复现选镜和偏移，不同版本保留变化', () => {
+  const candidates = [candidate('A', 'a', ['flip'], 'A'), candidate('B', 'b', ['flip'], 'B')]
+  const openers = new Set<string>()
+  for (const jobId of ['job-0', 'job-1', 'job-2', 'job-3']) {
+    const shots = runSelect({ jobId, candidates })
+    assert.deepEqual(runSelect({ jobId, candidates: candidates.toReversed() }), shots)
+    openers.add(shots[0]!.itemId)
+  }
+  assert.deepEqual(openers, new Set(['A', 'B']))
+})

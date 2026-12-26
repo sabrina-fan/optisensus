@@ -1,6 +1,6 @@
 import { MAX_LIBRARY_BYTES } from './categories.ts'
 import { LibraryError } from './errors.ts'
-import { mediaTypeOf, normalizeRelativePath } from './path.ts'
+import { libraryPathKey, matchPathGroup, mediaTypeOf, normalizeRelativePath } from './path.ts'
 import type { LocalLibraryFile } from './policy.ts'
 import type { LibraryItemRecord } from './types.ts'
 
@@ -109,12 +109,24 @@ function countChanges(files: readonly ComparisonFile[]): LibraryComparison['coun
   return counts
 }
 
+function remoteIndex(items: readonly LibraryItemRecord[]): Map<string, LibraryItemRecord[]> {
+  const index = new Map<string, LibraryItemRecord[]>()
+  for (const item of items) {
+    const key = libraryPathKey(item.relativePath)
+    const group = index.get(key)
+    if (group) group.push(item)
+    else index.set(key, [item])
+  }
+  return index
+}
+
 function compareEntries(
   files: readonly LocalLibraryFile[],
-  remoteByPath: Map<string, LibraryItemRecord>,
-): { entries: ComparisonFile[]; ignored: IgnoredFile[]; seen: Set<string> } {
+  remoteByKey: Map<string, LibraryItemRecord[]>,
+): { entries: ComparisonFile[]; ignored: IgnoredFile[]; matched: Set<string> } {
   const entries: ComparisonFile[] = []
   const ignored: IgnoredFile[] = []
+  const matched = new Set<string>()
   const seen = new Set<string>()
   for (const file of files) {
     const classified = classify(file)
@@ -122,23 +134,26 @@ function compareEntries(
       ignored.push(classified.entry)
       continue
     }
-    if (seen.has(classified.path)) {
+    const key = libraryPathKey(classified.path)
+    if (seen.has(key)) {
       throw new LibraryError('INVALID_LIBRARY_INPUT', '文件列表包含重复路径')
     }
-    seen.add(classified.path)
-    entries.push(fileEntry(classified, remoteByPath.get(classified.path)))
+    seen.add(key)
+    const existing = matchPathGroup(remoteByKey.get(key) ?? [], classified.path)
+    if (existing) matched.add(existing.id)
+    entries.push(fileEntry(classified, existing))
   }
-  return { entries, ignored, seen }
+  return { entries, ignored, matched }
 }
 
 export function buildComparison(
   files: readonly LocalLibraryFile[],
   remoteItems: readonly LibraryItemRecord[],
 ): LibraryComparison {
-  const remoteByPath = new Map(remoteItems.map((item) => [item.relativePath, item]))
-  const { entries, ignored, seen } = compareEntries(files, remoteByPath)
+  const remoteByKey = remoteIndex(remoteItems)
+  const { entries, ignored, matched } = compareEntries(files, remoteByKey)
   for (const item of remoteItems) {
-    if (seen.has(item.relativePath)) continue
+    if (matched.has(item.id)) continue
     entries.push({
       relativePath: item.relativePath,
       change: 'removed',

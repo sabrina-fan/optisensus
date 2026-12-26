@@ -34,6 +34,7 @@ type SceneContext = {
   fps: number
   rng: () => number
   itemsEmpty: boolean
+  claim: (key: string) => boolean
 }
 
 type ChosenTag = { tag: string; index: number }
@@ -172,9 +173,10 @@ function scoreCandidate(
     words: readonly string[]
     candidate: LibraryCandidate
     chosen: ChosenTag
+    room: number
     context: SceneContext
   },
-): [number, number, number, number] {
+): number[] {
   const { scene, sceneIndex, choices, words, candidate, chosen, context } = parameters
   const product = choices.length > 0 && PRODUCT_CHOICES.includes(choices[0]!)
   const exact = choices.length > 0 && EXACT_CHOICES.includes(choices[0]!)
@@ -187,7 +189,7 @@ function scoreCandidate(
       ? Math.max(get(state.openers, candidate.takeKey), get(state.openers, candidate.itemId))
       : 0
   const penalty = penaltyOf(state, { scene, sceneIndex, words }, candidate, chosen, choices.length)
-  return [mismatch, lead, opening, penalty + context.rng()]
+  return [mismatch, lead, opening, penalty, parameters.room, context.rng()]
 }
 
 function comparison(left: readonly number[], right: readonly number[]): number {
@@ -197,28 +199,82 @@ function comparison(left: readonly number[], right: readonly number[]): number {
   return 0
 }
 
+// 先按镜头顺序预留不同取镜键。即使多个分类指向同一片源，也只有一个名额。
+function planTakes(input: SelectionInput, used: Set<string>) {
+  const options = input.scenes.map((scene) => {
+    const choices = choicesFor(scene)
+    const keys = new Set<string>()
+    const seconds = (scene.to - scene.from) / input.fps
+    for (const candidate of input.candidates) {
+      if (candidate.lengthSeconds >= seconds && resolveTag(choices, candidate)) keys.add(candidate.takeKey)
+      // 最多只有其余 n-1 个镜头能占用这些键。
+      if (keys.size === input.scenes.length) break
+    }
+    return keys
+  })
+  const owner = new Map<string, number>()
+  function reserve(index: number, visited: Set<string>): boolean {
+    for (const key of options[index]!) {
+      if (used.has(key) || visited.has(key)) continue
+      visited.add(key)
+      const other = owner.get(key)
+      if (other !== undefined && !reserve(other, visited)) continue
+      owner.set(key, index)
+      return true
+    }
+    return false
+  }
+  for (const index of options.keys()) reserve(index, new Set())
+
+  // 释放当前预留。只有能为后续镜头另找片源时，才允许取走它的预留。
+  return (index: number) => {
+    for (const [key, scene] of owner) if (scene === index) owner.delete(key)
+    const visited = new Set<string>()
+    return (key: string): boolean => {
+      const other = owner.get(key)
+      if (other === undefined) return true
+      visited.add(key)
+      if (!reserve(other, visited)) return false
+      owner.delete(key)
+      return true
+    }
+  }
+}
+
+type RankedCandidate = { candidate: LibraryCandidate; chosen: ChosenTag; score: number[]; room: number }
+
 function selectForScene(
   state: MutableState,
   input: SelectionInput,
   scene: LibrarySelectionScene,
   sceneIndex: number,
   context: SceneContext,
-): { candidate: LibraryCandidate; chosen: ChosenTag; score: number[]; room: number } | null {
+): RankedCandidate | null {
   const choices = choicesFor(scene)
   if (choices.length === 0) return null
   const durationSeconds = (scene.to - scene.from) / input.fps
   const words = matchWords(scene)
-  let best: { candidate: LibraryCandidate; chosen: ChosenTag; score: number[]; room: number } | null = null
+  const ranked: RankedCandidate[] = []
   for (const candidate of input.candidates) {
     if (state.seen.has(candidate.itemId) || state.usedTakes.has(candidate.takeKey)) continue
     const room = candidate.lengthSeconds - durationSeconds
     if (room < 0) continue
     const chosen = resolveTag(choices, candidate)
     if (!chosen) continue
-    const score = scoreCandidate(state, { scene, sceneIndex, choices, words, candidate, chosen, context })
-    if (!best || comparison(score, best.score) < 0) best = { candidate, chosen, score, room }
+    const score = scoreCandidate(state, {
+      scene,
+      sceneIndex,
+      choices,
+      words,
+      candidate,
+      chosen,
+      room,
+      context,
+    })
+    ranked.push({ candidate, chosen, score, room })
   }
-  return best
+  ranked.sort((a, b) => comparison(a.score, b.score))
+  return ranked.find(({ candidate }) => context.claim(candidate.takeKey)) ?? null
 }
 
 function normalizedTag(tag: string, candidate: LibraryCandidate): string {
@@ -263,14 +319,23 @@ function applySelection(
   }
 }
 
-export function selectShots(input: SelectionInput): LibraryShotRecord[] {
+export function selectShots(request: SelectionInput): LibraryShotRecord[] {
+  // 让同一任务的随机序列按稳定的素材编号分配，不随目录顺序变化。
+  const candidates = request.candidates.toSorted((a, b) => a.itemId.localeCompare(b.itemId, 'en'))
+  const input = { ...request, candidates }
   const state = emptyState()
   updateHistoryState(state, input)
   updatePendingState(state, input)
   const rng = seededRandom(input.jobId)
   const shots: LibraryShotRecord[] = []
+  const claimFor = planTakes(input, state.usedTakes)
   for (const [sceneIndex, scene] of input.scenes.entries()) {
-    const context: SceneContext = { fps: input.fps, rng, itemsEmpty: shots.length === 0 }
+    const context: SceneContext = {
+      fps: input.fps,
+      rng,
+      itemsEmpty: shots.length === 0,
+      claim: claimFor(sceneIndex),
+    }
     const picked = selectForScene(state, input, scene, sceneIndex, context)
     if (!picked) continue
     shots.push(applySelection(state, { sceneIndex, scene, fps: input.fps, rng, picked }))

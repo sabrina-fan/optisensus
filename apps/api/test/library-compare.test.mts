@@ -159,3 +159,39 @@ test('CY-002 上传头解析归一化路径并校验分类、用途与图书编�
     false,
   )
 })
+
+test('CY-002 重选按规范路径分组，保留本地写法和未匹配的历史记录', () => {
+  const upper = remoteItem('素材/A.mp4', HASH_A, 100, 'upper')
+  const lower = remoteItem('素材/a.mp4', HASH_B, 100, 'lower')
+  const other = remoteItem('另册/É.mp4', HASH_A, 100, 'other')
+  const local = { relativePath: '素材/a.mp4', size: 100, sha256: HASH_B, hidden: false }
+  const accent = { ...local, relativePath: '另册/e\u0301.MP4' }
+  for (const remote of [
+    [upper, lower, other],
+    [other, lower, upper],
+  ]) {
+    const result = buildComparison([local, accent], remote)
+    assert.deepEqual(result.counts, { added: 0, changed: 1, unchanged: 1, removed: 1, ignored: 0 })
+    const byId = new Map(result.files.map((file) => [file.remote?.id, file]))
+    assert.equal(byId.get(lower.id)?.change, 'unchanged')
+    assert.equal(byId.get(upper.id)?.change, 'removed')
+    assert.equal(byId.get(other.id)?.relativePath, accent.relativePath)
+    assert.equal(byId.get(other.id)?.uploadRequired, true)
+  }
+  assert.throws(() => buildComparison([{ ...local, relativePath: '素材/A.MP4' }], [upper, lower]), {
+    code: 'LIBRARY_ITEM_CONFLICT',
+  })
+})
+
+test('CY-002 仅大小写变化时复用原编号，跨目录同名独立，同批重复拒绝', () => {
+  const remote = remoteItem('翻书/A.mp4', HASH_A, 100, 'original')
+  const file = { relativePath: '翻书/a.mp4', size: 100, sha256: HASH_A, hidden: false }
+  const comparison = buildComparison([file, { ...file, relativePath: '内页/a.mp4' }], [remote])
+  assert.deepEqual(comparison.counts, { added: 1, changed: 0, unchanged: 1, removed: 0, ignored: 0 })
+  const same = comparison.files.find((entry) => entry.relativePath === file.relativePath)
+  assert.equal(same?.remote?.id, remote.id)
+  assert.equal(same?.uploadRequired, false)
+  assert.throws(() => buildComparison([file, { ...file, relativePath: remote.relativePath }], []), {
+    code: 'INVALID_LIBRARY_INPUT',
+  })
+})
