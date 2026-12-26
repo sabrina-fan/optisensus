@@ -5,6 +5,7 @@ import {
   invocationStatusIsTerminal,
   type BudgetedCallScope,
 } from './budgeted-call.service.js'
+import type { ConfirmedCallPrice } from './budgeted-call-types.ts'
 import { IdentityService } from './identity.service.js'
 import {
   authorizedBudgetModel,
@@ -33,6 +34,7 @@ import type { SpeechGatewayCaller } from './speech-gateway.client.js'
 export type { ModelGatewayApi, PlatformGatewayScope, SpeechGatewayApi } from './platform-gateway-types.js'
 
 type Bound = {
+  readonly price?: ConfirmedCallPrice
   readonly scope: BudgetedCallScope
   readonly userId: string
   readonly caller: ModelGatewayCaller
@@ -128,6 +130,7 @@ export class PlatformGatewayService {
       scope: bound.scope,
       userId: bound.userId,
       taskKind: 'model_invocation',
+      ...(bound.price && { price: bound.price }),
       resolveModel: () => authorizedBudgetModel(client, bound.caller, input, trace),
       operation: input.purpose,
       idempotencyKey: input.idempotencyKey,
@@ -215,8 +218,9 @@ export class PlatformGatewayService {
   }
 
   /** 模型调用统一入口：提交经预算预留与结算，查询/取消做可观测对账。 */
-  forModel(scope: PlatformGatewayScope, userId: string): ModelGatewayApi {
-    return this.boundedModelApi(this.boundOf(scope, userId), true)
+  forModel(scope: PlatformGatewayScope, userId: string, price?: ConfirmedCallPrice): ModelGatewayApi {
+    const bound = this.boundOf(scope, userId)
+    return this.boundedModelApi(price ? { ...bound, price } : bound, true)
   }
 
   /**

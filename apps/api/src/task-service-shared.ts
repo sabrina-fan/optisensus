@@ -13,6 +13,7 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   TASK_ACTION_FORBIDDEN: { status: 403, message: '当前用户无权执行该操作' },
   TASK_NOT_FAILED: { status: 409, message: '仅失败任务可手动重试' },
   AUTHORIZATION_CONFLICT: { status: 409, message: '任务授权状态不允许该操作' },
+  PRICING_RULE_CHANGED: { status: 409, message: '确认的定价规则已变化' },
   PRICING_RULE_MISSING: { status: 409, message: '任务定价或结算规则未配置' },
   BUDGET_ACCOUNT_MISSING: { status: 409, message: '用户预算账户未配置' },
   BUDGET_EXCEEDED: { status: 409, message: '用户预算不足，暂停提交' },

@@ -16,10 +16,11 @@ import {
   createSessionAccount,
   createWorkspace,
   grantEntitlement,
+  type SessionAccount,
 } from './permissions-web-api.mts'
 import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { permissionPasswords } from './permissions-web-fixtures.mts'
-import { closeParts, startEditorRuntime } from './editor-web-infra.mts'
+import { closeParts, startEditorRuntime, type EditorRuntime } from './editor-web-infra.mts'
 import { seedFreeCreation } from './studio-free-seed.mts'
 import { root } from './identity-fixtures.mts'
 
@@ -42,6 +43,27 @@ export type StudioWebStartOptions = {
   apiEnv?: Record<string, string>
 }
 
+async function seedStudioModels(
+  runtime: EditorRuntime,
+  account: SessionAccount,
+  workspaceId: string,
+  free: boolean,
+): Promise<void> {
+  const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
+  assert.ok(runtime.modelsSimulator)
+  seedBookTranscription(runtime.modelsSimulator, namespace)
+  await configureWebModelBudget(runtime.api.base, account, {
+    workspaceId,
+    workbench: 'cy',
+    taskKind: 'speech',
+    model: 'synthetic-transcription-v1',
+    operation: 'speech.transcribe',
+  })
+  if (free) {
+    await seedFreeCreation(runtime, namespace, account, workspaceId)
+  }
+}
+
 export async function startStudioWebServices(
   options: StudioWebStartOptions = {},
 ): Promise<StudioWebServices> {
@@ -59,19 +81,7 @@ export async function startStudioWebServices(
     const email = 'web-cy-011-owner@example.test'
     const account = await createSessionAccount(runtime.api.base, email, 'CY-011 图书工作室用户')
     const workspaceId = await createWorkspace(runtime.api.base, email, 'CY-011 图书工作室空间')
-    const namespace = await grantEntitlement(runtime.api.base, account.cookie, workspaceId, 'cy')
-    assert.ok(runtime.modelsSimulator)
-    seedBookTranscription(runtime.modelsSimulator, namespace)
-    await configureWebModelBudget(runtime.api.base, account, {
-      workspaceId,
-      workbench: 'cy',
-      taskKind: 'speech',
-      model: 'synthetic-transcription-v1',
-      operation: 'speech.transcribe',
-    })
-    if (options.free === true) {
-      await seedFreeCreation(runtime, namespace, account.cookie, workspaceId)
-    }
+    await seedStudioModels(runtime, account, workspaceId, options.free === true)
     const project = await createProject(
       runtime.api.base,
       account.cookie,

@@ -76,7 +76,8 @@ export class BudgetedCallService {
         scope,
         userId: input.userId,
         taskId,
-        request: { taskKind: input.taskKind, operation: input.operation },
+        request: { taskKind: input.price?.taskKind ?? input.taskKind, operation: input.operation },
+        ...(input.price && { expectedRuleId: input.price.pricingRuleId }),
         resolveModel: input.resolveModel,
         now: new Date(),
       })

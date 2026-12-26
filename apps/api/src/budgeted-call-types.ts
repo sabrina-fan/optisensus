@@ -9,7 +9,14 @@ export type BudgetedCallScope = {
   readonly projectId: string
 }
 
+/** 已由业务服务核验的报价。仅用于预留，不能改变原单身份或进入供应商请求。 */
+export type ConfirmedCallPrice = {
+  readonly taskKind: string
+  readonly pricingRuleId: string | null
+}
+
 export type BudgetedCallInput = {
+  readonly price?: ConfirmedCallPrice
   readonly scope: BudgetedCallScope
   readonly userId: string
   readonly taskKind: string

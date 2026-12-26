@@ -343,6 +343,8 @@ async function verifyFollowAndConfirmBatchFree(
   await expect(freeRun.getByTestId('creation-pending-billing')).toContainText(
     '未配置 synthetic-book-free-alt',
   )
+  await expect(freeRun.getByTestId('creation-pending-billing')).toContainText('使用通用定价规则 v1')
+  await expect(freeRun.getByTestId('creation-pending-billing')).toContainText('预估 6000')
   const confirm = freeRun.getByTestId('creation-pending-confirm')
   await expect(confirm).toBeDisabled()
   await freeRun.getByTestId('creation-pending-confirm-checkbox').check()

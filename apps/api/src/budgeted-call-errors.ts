@@ -4,6 +4,7 @@ import type { UnifiedUsageState } from './unified-usage.js'
 
 const BUDGET_FAILURE_CODES = new Set([
   'PRICING_RULE_MISSING',
+  'PRICING_RULE_CHANGED',
   'BUDGET_ACCOUNT_MISSING',
   'BUDGET_EXCEEDED',
   'BUDGET_CONFLICT',

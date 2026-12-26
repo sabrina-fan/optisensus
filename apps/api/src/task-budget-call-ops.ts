@@ -83,10 +83,13 @@ export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCall
       }
       if (
         reservations.some(
-          (entry) => entry.userId !== input.userId || (model !== null && entry.model !== model),
+          (entry) =>
+            entry.userId !== input.userId ||
+            (model !== null && entry.model !== model) ||
+            (input.expectedRuleId !== undefined && input.expectedRuleId !== entry.pricingRuleId),
         )
       ) {
-        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户或模型不一致')
+        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
       }
       return reservations
     },

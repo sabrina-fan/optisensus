@@ -60,7 +60,6 @@ function mapPlatformError(error: unknown, fallback: 'platform' | 'speech' | 'ai'
   if (error instanceof BookError) throw error
   if (fallback === 'speech') throw new BookError('BOOK_SPEECH_FAILED', '配音对齐失败，请稍后重试。')
   if (fallback === 'ai') throw new BookError('BOOK_AI_FAILED', 'AI 生成稿件失败，请稍后重试。')
-  if (error instanceof AccessError) platformFailure()
   platformFailure()
 }
 
@@ -360,38 +359,36 @@ export class BookStudioPlatformService {
     }
   }
 
+  private capabilities(scope: BookStudioScope, purpose: 'speech.transcribe' | 'book.free') {
+    return this.gateway.listCapabilities(this.gatewayScope(scope), scope.userId, { purpose }, this.trace())
+  }
+
   async transcriptionCapability(scope: BookStudioScope): Promise<ModelCapabilityView> {
     try {
-      const profiles = await this.gateway.listCapabilities(
-        this.gatewayScope(scope),
-        scope.userId,
-        { purpose: 'speech.transcribe' },
-        this.trace(),
-      )
-      return requireTranscriptionCapability(profiles)
+      return requireTranscriptionCapability(await this.capabilities(scope, 'speech.transcribe'))
     } catch (error) {
-      if (error instanceof BookError) throw error
       mapPlatformError(error, 'speech')
     }
   }
 
   async listFreeCapabilities(scope: BookStudioScope): Promise<ModelCapabilityView[]> {
     try {
-      return await this.gateway.listCapabilities(
-        this.gatewayScope(scope),
-        scope.userId,
-        { purpose: 'book.free' },
-        this.trace(),
-      )
+      return await this.capabilities(scope, 'book.free')
     } catch (error) {
       mapPlatformError(error, 'platform')
     }
   }
 
-  async generateFreeText(scope: BookStudioScope, input: GatewayTextInput): Promise<GatewayTextResult> {
+  async generateFreeText(
+    scope: BookStudioScope,
+    input: GatewayTextInput & { billing: FreeBillingView },
+  ): Promise<GatewayTextResult> {
     try {
       return await generateGatewayText({
-        client: this.gateway.forModel(this.gatewayScope(scope), scope.userId),
+        client: this.gateway.forModel(this.gatewayScope(scope), scope.userId, {
+          taskKind: input.billing.taskKind,
+          pricingRuleId: input.billing.pricingRuleId,
+        }),
         caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
         traceId: this.trace(),
         purpose: 'book.free',
@@ -400,6 +397,12 @@ export class BookStudioPlatformService {
         failedMessage: '自由创作模型调用失败，请稍后重试。',
       })
     } catch (error) {
+      if (error instanceof AccessError && error.code === 'PRICING_RULE_CHANGED') {
+        throw new BookError(
+          'BOOK_CREATION_CONFIRMATION_INVALID',
+          '计费条件已变化，请重新确认模型与计费条件。',
+        )
+      }
       mapPlatformError(error, 'ai')
     }
   }

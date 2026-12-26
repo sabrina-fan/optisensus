@@ -27,6 +27,7 @@ export interface ReserveInput {
   readonly taskId: string
   readonly request: { readonly taskKind: string; readonly operation: string }
   readonly model?: string | null
+  readonly expectedRuleId?: string | null
   readonly now: Date
 }
 
@@ -142,6 +143,26 @@ export async function hasBudgetAccounts(client: BusinessModels, scope: TaskScope
   return true
 }
 
+async function confirmedRule(client: BusinessModels, input: ReserveInput): Promise<PricingRuleRecord> {
+  const rule =
+    input.model === null
+      ? null
+      : await findActivePricingRule(
+          client,
+          input.scope,
+          input.request.taskKind,
+          input.request.operation,
+          input.model,
+        )
+  if (input.expectedRuleId !== undefined && input.expectedRuleId !== rule?.id) {
+    throw new TaskError('PRICING_RULE_CHANGED', '确认的定价规则已变化')
+  }
+  if (rule === null || rule.terms.length === 0) {
+    throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
+  }
+  return rule
+}
+
 export async function reserveBudget(
   client: BusinessModels,
   input: ReserveInput,
@@ -156,19 +177,7 @@ export async function reserveBudget(
     return existing
   }
   if (!(await hasBudgetAccounts(client, scope))) return []
-  const rule =
-    input.model === null
-      ? null
-      : await findActivePricingRule(
-          client,
-          scope,
-          input.request.taskKind,
-          input.request.operation,
-          input.model,
-        )
-  if (rule === null || rule.terms.length === 0) {
-    throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
-  }
+  const rule = await confirmedRule(client, input)
   const reservations: BudgetReservationRecord[] = []
   for (const term of rule.terms) {
     reservations.push(await reserveTerm(client, input, rule, term))
