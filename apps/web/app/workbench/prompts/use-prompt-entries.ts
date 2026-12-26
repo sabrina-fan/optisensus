@@ -9,10 +9,9 @@ import {
   type PromptEntryInput,
   type PromptEntryUpdateInput,
   type PromptEntryView,
-  type PromptListQuery,
   type PromptListResult,
 } from '../../../lib/prompt-library-client.ts'
-import { promptErrorMessage, type PromptNoticeHandler } from './prompt-panel-utils.ts'
+import { buildPromptListQuery, promptErrorMessage, type PromptNoticeHandler } from './prompt-panel-utils.ts'
 
 export type PromptFilters = {
   keyword: string
@@ -34,14 +33,6 @@ const emptyResult: PromptListResult = {
   total: 0,
   page: 1,
   pageSize: 20,
-}
-
-function queryOf(filters: PromptFilters): PromptListQuery {
-  const query: PromptListQuery = { tags: filters.tags, pageSize: 20 }
-  const keyword = filters.keyword.trim()
-  if (keyword.length > 0) query.keyword = keyword
-  if (filters.category !== undefined) query.category = filters.category
-  return query
 }
 
 async function createEntryAction(
@@ -96,20 +87,25 @@ async function removeEntryAction(context: EntryActionContext, prompt: PromptEntr
   }
 }
 
-export function usePromptEntries(workspaceId: string, filters: PromptFilters, notify: PromptNoticeHandler) {
+export function usePromptEntries(
+  workspaceId: string,
+  filters: PromptFilters,
+  page: number,
+  notify: PromptNoticeHandler,
+) {
   const [result, setResult] = useState<PromptListResult>(emptyResult)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      setResult(await listPromptEntries(workspaceId, queryOf(filters)))
+      setResult(await listPromptEntries(workspaceId, buildPromptListQuery(filters, page)))
     } catch (error) {
       notify('error', promptErrorMessage(error, '读取提示词失败'))
     } finally {
       setLoading(false)
     }
-  }, [workspaceId, filters, notify])
+  }, [workspaceId, filters, page, notify])
   useEffect(() => {
     void reload()
   }, [reload])

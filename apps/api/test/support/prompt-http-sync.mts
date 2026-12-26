@@ -234,6 +234,44 @@ async function verifySyncErrors(ctx: PermissionContext, group: SyntheticGroup, c
   assertPromptFailure(missingRevision, 400, 'INVALID_PROMPT_INPUT')
 }
 
+export async function verifyMovingExternalPrompt(
+  ctx: PermissionContext,
+  group: SyntheticGroup,
+): Promise<void> {
+  const source = 'external-first'
+  const target = 'external-second'
+  for (const code of [source, target]) {
+    await createCategory(ctx, group, { code, name: '同名场景', sourceKind: 'external' })
+  }
+  await syncCategory(ctx, group, source, { revision: 'rev-1', entries: [entryA()] })
+  const original = (await externalItems(ctx, group, source)).get('key-a')
+  assert.ok(original)
+  const moved = await updatePrompt(ctx, group, original.id, {
+    expectedVersion: original.version,
+    categoryCode: target,
+    title: '我的本地改稿',
+  })
+  assert.equal(moved.id, original.id)
+  assert.equal(moved.categoryCode, target)
+  await expectSyncFailure(
+    ctx,
+    group,
+    source,
+    { baseRevision: 'rev-1', revision: 'rev-2', entries: [entryA()] },
+    [409, 'PROMPT_SYNC_CONFLICT'],
+  )
+  await syncCategory(ctx, group, target, { revision: 'target-1', entries: [entryA()] })
+  const retained = await getPrompt(ctx, group, original.id)
+  assert.equal(retained.title, '我的本地改稿')
+  assert.equal(retained.sourceKind, 'local')
+  assert.equal(retained.externalKey, null)
+  assert.equal((await listPrompts(ctx, group, { category: source })).items.length, 0)
+  const listed = await listPrompts(ctx, group, { category: target, pageSize: 1, page: 2 })
+  assert.equal(listed.total, 2)
+  assert.equal(listed.items.length, 1)
+  assert.notEqual((await externalItems(ctx, group, target)).get('key-a')?.id, original.id)
+}
+
 export async function verifyExternalSync(ctx: PermissionContext, group: SyntheticGroup): Promise<void> {
   await createCategory(ctx, group, { code: 'custom', name: '本地分类' })
   const localPrompt = await createPrompt(ctx, group, {

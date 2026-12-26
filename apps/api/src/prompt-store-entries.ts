@@ -99,6 +99,35 @@ async function assertUpdated(
   if (count === 0) await conflictOrMissing(client, scope, promptId)
 }
 
+// 外部键属于原分类。移走活条目后留下已删除的本地标记，同步才会拒绝按该键再插入。
+async function retainExternalDeparture(
+  transaction: BusinessModels,
+  scope: PromptScope,
+  current: PromptEntry,
+  now: Date,
+): Promise<void> {
+  if (current.externalKey === null) return
+  await transaction.promptEntry.create({
+    data: {
+      id: `prm_${randomUUID()}`,
+      ...scopeWhere(scope),
+      categoryCode: current.categoryCode,
+      title: current.title,
+      promptText: current.promptText,
+      tags: current.tags,
+      coverUrl: current.coverUrl,
+      sourceKind: 'external',
+      externalKey: current.externalKey,
+      locallyEdited: true,
+      status: 'deleted',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: now,
+    },
+  })
+}
+
 export async function createPromptRecord(
   client: ConnectedBusinessClient,
   input: CreatePromptInput,
@@ -144,10 +173,17 @@ export async function updatePromptRecord(
       throw new PromptError('PROMPT_VERSION_CONFLICT', '提示词版本已变化')
     }
     const nextCategory = input.changes.categoryCode
-    if (nextCategory !== undefined && nextCategory !== current.categoryCode) {
-      await requireCategory(transaction, input.scope, nextCategory)
+    const relocating = nextCategory !== undefined && nextCategory !== current.categoryCode
+    if (relocating) await requireCategory(transaction, input.scope, nextCategory)
+    const now = new Date()
+    const leavingExternal = relocating && current.sourceKind === 'external'
+    if (leavingExternal) await retainExternalDeparture(transaction, input.scope, current, now)
+    const data = promptChangeData(input.changes, current.sourceKind, input.expectedVersion + 1, now)
+    if (leavingExternal) {
+      data.sourceKind = 'local'
+      data.externalKey = null
+      data.locallyEdited = false
     }
-    const data = promptChangeData(input.changes, current.sourceKind, input.expectedVersion + 1, new Date())
     const updated = await transaction.promptEntry.updateMany({
       where: {
         id: input.promptId,

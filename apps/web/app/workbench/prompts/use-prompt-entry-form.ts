@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PromptEntryInput, PromptEntryView } from '../../../lib/prompt-library-client.ts'
-import { parseTagInput } from './prompt-panel-utils.ts'
+import { parseTagInput, promptCategoryDraftOnCatalogRefresh } from './prompt-panel-utils.ts'
 import type { PromptController } from './use-prompt-controller.ts'
 
 function initialCategory(controller: PromptController, editing: PromptEntryView | undefined): string {
@@ -22,12 +22,22 @@ export function usePromptEntryForm(controller: PromptController) {
     setPromptText(editing?.promptText ?? '')
     setTagsText(editing?.tags.join(', ') ?? '')
   }, [editing])
+  const editingRef = useRef(editing)
+  editingRef.current = editing
   useEffect(() => {
-    setCategoryCode((current) => {
-      if (editing) return editing.categoryCode
-      return current.length > 0 ? current : initialCategory(controller, undefined)
-    })
-  }, [editing, controller.categories.categories])
+    if (!editing) return
+    setCategoryCode(editing.categoryCode)
+  }, [editing])
+  useEffect(() => {
+    const currentEditing = editingRef.current
+    setCategoryCode((current) =>
+      promptCategoryDraftOnCatalogRefresh(
+        currentEditing !== undefined,
+        current,
+        initialCategory(controller, undefined),
+      ),
+    )
+  }, [controller.categories.categories])
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const input: PromptEntryInput = {
