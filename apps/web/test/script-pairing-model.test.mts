@@ -89,7 +89,7 @@ function draftPayload(overrides: Record<string, unknown> = {}): Record<string, u
   }
 }
 
-function boardPayload(): Record<string, unknown> {
+function boardPayload() {
   return {
     status: 'ok',
     board: {
@@ -166,11 +166,11 @@ test('原片配稿响应解析：接受带时间底稿与空标点字段', () =>
 test('原片配稿响应解析：拒绝畸形响应', () => {
   assert.throws(() => parseBoardPayload({ status: 'error' }), /原片配稿响应异常/u)
   const badChoice = boardPayload()
-  const badBoard = badChoice.board as { videos: Record<string, unknown>[] }
+  const badBoard = badChoice.board
   if (badBoard.videos[0]) badBoard.videos[0].choice = 'overwrite'
   assert.throws(() => parseBoardPayload(badChoice), /原片配稿响应异常/u)
   const badDraft = boardPayload()
-  const draftBoard = badDraft.board as { videos: { draft: Record<string, unknown> }[] }
+  const draftBoard = badDraft.board
   if (draftBoard.videos[0]) draftBoard.videos[0].draft.status = 'done'
   assert.throws(() => parseBoardPayload(badDraft), /原片配稿响应异常/u)
 })
@@ -234,6 +234,31 @@ test('原片配稿标签：配对状态、缺稿判定、时间与缺口原因',
   assert.equal(reasonLabels(['missing_word_timing', 'missing_confidence']).length > 0, true)
   assert.equal(draftStatusText({ ...base.draft!, status: 'generating' }), '转写生成中，请刷新底稿。')
   assert.equal(draftStatusText({ ...base.draft!, status: 'failed' }), '转写失败，原片与手稿已保留。')
+})
+
+test('清空手稿或转写归一后为空仍能重开原片，非法类型继续拒绝', () => {
+  const payload = boardPayload()
+  const video = payload.board.videos[0]
+  assert.ok(video)
+  video.manuscript = ''
+  assert.equal(videoOf(parseBoardPayload(payload)).manuscript, '')
+  const empty = { text: '', simplifiedText: '', normalizedText: '' }
+  video.draft = draftPayload({
+    original: {
+      ...videoOf(boardOf()).draft?.original,
+      ...empty,
+      sentences: [draftSentence({ ...empty, words: [draftWord(empty)] })],
+    },
+  })
+  const original = videoOf(parseBoardPayload(payload)).draft?.original
+  assert.equal(original?.text, '')
+  assert.equal(original?.sentences[0]?.simplifiedText, '')
+  assert.equal(original?.sentences[0]?.words[0]?.normalizedText, '')
+  assert.throws(
+    () =>
+      parseBoardPayload({ ...payload, board: { ...payload.board, videos: [{ ...video, manuscript: 42 }] } }),
+    /manuscript/,
+  )
 })
 
 test('文案选择下拉值解析：自动、不使用与指定文案，非法值拒绝', () => {

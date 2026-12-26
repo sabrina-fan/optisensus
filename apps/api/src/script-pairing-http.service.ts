@@ -227,7 +227,7 @@ export class ScriptPairingHttpService {
       const pairingScope = scriptPairingScopeOf(scope)
       const video = await store.findVideo(pairingScope, videoId)
       if (!video) throw failureOf('SCRIPT_PAIRING_VIDEO_NOT_FOUND')
-      const scriptId = await this.choiceScriptId(store, pairingScope, video, parsed.value)
+      const scriptId = await this.choiceScriptId(store, pairingScope, parsed.value)
       const updated = await store.updateVideo(pairingScope, video.id, {
         choice: parsed.value.choice,
         scriptId,
@@ -242,12 +242,12 @@ export class ScriptPairingHttpService {
   private async choiceScriptId(
     store: ScriptPairingStore,
     pairingScope: ReturnType<typeof scriptPairingScopeOf>,
-    video: ScriptPairingVideoRecord,
     choice: { choice: 'auto' | 'none' | 'script'; scriptId?: string },
   ): Promise<string | null> {
     if (choice.choice !== 'script') return null
     const script = await store.findDocument(pairingScope, choice.scriptId ?? '')
-    if (!script || script.stem !== video.stem) {
+    // 同名只约束自动配对。手选允许项目内的任意文案。
+    if (!script) {
       throw failureOf('SCRIPT_PAIRING_CHOICE_SCRIPT_UNAVAILABLE')
     }
     return script.id

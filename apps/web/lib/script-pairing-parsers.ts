@@ -128,11 +128,11 @@ function parseDecision(value: unknown): ScriptPairingDecision {
 function parseWord(entry: RecordValue): ScriptDraftWord {
   return {
     index: integer(entry.index, 'word.index'),
-    text: text(entry.text, 'word.text'),
+    text: stringValue(entry.text, 'word.text'),
     punctuation: stringValue(entry.punctuation, 'word.punctuation'),
-    simplifiedText: text(entry.simplifiedText, 'word.simplifiedText'),
+    simplifiedText: stringValue(entry.simplifiedText, 'word.simplifiedText'),
     simplifiedPunctuation: stringValue(entry.simplifiedPunctuation, 'word.simplifiedPunctuation'),
-    normalizedText: text(entry.normalizedText, 'word.normalizedText'),
+    normalizedText: stringValue(entry.normalizedText, 'word.normalizedText'),
     beginMs: nullableNumber(entry.beginMs, 'word.beginMs'),
     endMs: nullableNumber(entry.endMs, 'word.endMs'),
     timingGap: bool(entry.timingGap, 'word.timingGap'),
@@ -146,9 +146,9 @@ function parseWord(entry: RecordValue): ScriptDraftWord {
 function parseSentence(entry: RecordValue): ScriptDraftSentence {
   return {
     index: integer(entry.index, 'sentence.index'),
-    text: text(entry.text, 'sentence.text'),
-    simplifiedText: text(entry.simplifiedText, 'sentence.simplifiedText'),
-    normalizedText: text(entry.normalizedText, 'sentence.normalizedText'),
+    text: stringValue(entry.text, 'sentence.text'),
+    simplifiedText: stringValue(entry.simplifiedText, 'sentence.simplifiedText'),
+    normalizedText: stringValue(entry.normalizedText, 'sentence.normalizedText'),
     beginMs: nullableNumber(entry.beginMs, 'sentence.beginMs'),
     endMs: nullableNumber(entry.endMs, 'sentence.endMs'),
     timingGap: bool(entry.timingGap, 'sentence.timingGap'),
@@ -164,7 +164,7 @@ function parseGap(entry: RecordValue): ScriptDraftTimingGap {
     sentenceIndex: integer(entry.sentenceIndex, 'gap.sentenceIndex'),
     wordIndex: nullableNumber(entry.wordIndex, 'gap.wordIndex'),
     reason: text(entry.reason, 'gap.reason'),
-    text: text(entry.text, 'gap.text'),
+    text: stringValue(entry.text, 'gap.text'),
   }
 }
 
@@ -173,9 +173,9 @@ function parseOriginal(value: unknown): ScriptDraftOriginal | null {
   const entry = recordOf(value, 'draft.original')
   return {
     schemaVersion: text(entry.schemaVersion, 'original.schemaVersion'),
-    text: text(entry.text, 'original.text'),
-    simplifiedText: text(entry.simplifiedText, 'original.simplifiedText'),
-    normalizedText: text(entry.normalizedText, 'original.normalizedText'),
+    text: stringValue(entry.text, 'original.text'),
+    simplifiedText: stringValue(entry.simplifiedText, 'original.simplifiedText'),
+    normalizedText: stringValue(entry.normalizedText, 'original.normalizedText'),
     sentences: listOf(entry.sentences, 'original.sentences', parseSentence),
     timingGaps: listOf(entry.timingGaps, 'original.timingGaps', parseGap),
     sentenceCount: integer(entry.sentenceCount, 'original.sentenceCount'),
@@ -256,7 +256,7 @@ function parseVideo(entry: RecordValue): ScriptPairingVideoView {
     choice: choiceOf(entry.choice),
     scriptId: nullableText(entry.scriptId, 'video.scriptId'),
     pairing: parseDecision(entry.pairing),
-    manuscript: nullableText(entry.manuscript, 'video.manuscript'),
+    manuscript: entry.manuscript === null ? null : stringValue(entry.manuscript, 'video.manuscript'),
     draft: parseDraft(entry.draft),
     createdAt: text(entry.createdAt, 'video.createdAt'),
     updatedAt: text(entry.updatedAt, 'video.updatedAt'),

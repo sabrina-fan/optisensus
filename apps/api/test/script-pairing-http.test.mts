@@ -171,6 +171,40 @@ test('多选原片匹配同名 TXT 与 MD，同名多份待用户选择且不静
   assert.deepEqual(unmatchedNames(pickedTxt), ['garden.md', 'other.md'])
 })
 
+test('同项目异名文案可手选，改名与重开保留手选，切回自动仅按同名匹配', async () => {
+  const { target, smallId, gardenMdId } = await createPairingBoard('choice')
+  const path = '/videos/' + smallId + '/choice'
+  const selected = boardOf(
+    await pairingRequest(harness, target, path, {
+      method: 'POST',
+      body: { choice: 'script', scriptId: gardenMdId },
+    }),
+  )
+  const small = videoOf(selected, 'small.mkv')
+  assert.equal(small.pairing.status, 'selected')
+  assert.equal(small.pairing.scriptId, gardenMdId)
+  assert.deepEqual(small.pairing.candidates, [])
+  assertPairingError(
+    await pairingRequest(harness, target, '/scripts/' + gardenMdId + '/remove', { method: 'POST' }),
+    409,
+    'SCRIPT_PAIRING_SCRIPT_IN_USE',
+  )
+  boardOf(
+    await pairingRequest(harness, target, '/scripts/' + gardenMdId + '/rename', {
+      method: 'POST',
+      body: { fileName: 'updated.md' },
+    }),
+  )
+  const reopened = await boardNow(harness, target)
+  assert.equal(videoOf(reopened, 'small.mkv').pairing.scriptId, gardenMdId)
+  assert.equal(scriptOf(reopened, 'updated.md').scriptId, gardenMdId)
+  const automatic = boardOf(
+    await pairingRequest(harness, target, path, { method: 'POST', body: { choice: 'auto' } }),
+  )
+  assert.equal(videoOf(automatic, 'small.mkv').pairing.status, 'missing')
+  assert.ok(unmatchedNames(automatic).includes('updated.md'))
+})
+
 test('同名视频与唯一文案不自动配对，重复名称与不支持格式被拒绝且保留原记录', async () => {
   const target = await harness.newTarget('dup')
   for (const [name, seed] of [
@@ -279,6 +313,13 @@ test('原片缺稿时保存手稿，请求校验与素材归属被严格核对',
     body: { text: '手稿', extra: true },
   })
   assertPairingError(invalid, 400, 'SCRIPT_PAIRING_INVALID_INPUT')
+  boardOf(
+    await pairingRequest(harness, target, '/videos/' + video.videoId + '/manuscript', {
+      method: 'POST',
+      body: { text: '' },
+    }),
+  )
+  assert.equal(videoOf(await boardNow(harness, target), 'draft.mp4').manuscript, '')
   await assertAssetRejections(target, upload, video.videoId)
 })
 
@@ -308,6 +349,17 @@ test('原片配稿仅限 CY 工作台并隔离项目与只读成员', async () =
   const empty = await boardNow(harness, otherTarget)
   assert.equal(empty.videos.length, 0)
   assert.equal(empty.scripts.length, 0)
+  const otherDocument = boardOf(await addScript(harness, otherTarget, 'other.txt', '其他项目'), 201)
+    .scripts[0]
+  assert.ok(otherDocument)
+  assertPairingError(
+    await pairingRequest(harness, target, '/videos/' + gardenId + '/choice', {
+      method: 'POST',
+      body: { choice: 'script', scriptId: otherDocument.scriptId },
+    }),
+    404,
+    'SCRIPT_PAIRING_CHOICE_SCRIPT_UNAVAILABLE',
+  )
   const hiddenVideo = await pairingRequest(harness, otherTarget, `/videos/${gardenId}/choice`, {
     method: 'POST',
     body: { choice: 'none' },
