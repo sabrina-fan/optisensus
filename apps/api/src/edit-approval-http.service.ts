@@ -68,6 +68,7 @@ export class EditApprovalHttpService {
 
   private async assertNotPaused(scope: EditApprovalHttpScope, record: EditApprovalFlowRecord): Promise<void> {
     const store = await this.context.store()
+    await this.binding.authorizeOriginal(scope, record)
     const active = await store.findActiveCheckpoint(record.scope, record.id)
     if (active) {
       throw new EditApprovalError('EDIT_APPROVAL_PAUSED', '任务已暂停，请先继续执行，再提交新的确认或修改。')
@@ -114,6 +115,7 @@ export class EditApprovalHttpService {
       const parsed = parseCreateFlowBody(body)
       if (!parsed) throw invalidApprovalInput()
       const resolved = await this.binding.resolve(scope, parsed)
+      if (parsed.original) await this.binding.bind(scope, parsed.original, resolved)
       const now = new Date().toISOString()
       const outcome = initialEditFlow(resolved, scope.userId, now)
       const record = createdFlowRecord(scope, resolved, outcome, now)
@@ -153,10 +155,9 @@ export class EditApprovalHttpService {
     })
     const result = completeScreenshotsApproval(flow, snapshot, artifact, scope.userId, now)
     const store = await this.context.store()
-    const saved = await persistResult(store, editApprovalScopeOf(scope), record, result, {
-      actorUserId: scope.userId,
-      now,
-    })
+    const saved = await this.render.saveWithOriginalHold(scope, flow, artifact, () =>
+      persistResult(store, editApprovalScopeOf(scope), record, result, { actorUserId: scope.userId, now }),
+    )
     return { record: saved, result, snapshot, artifact }
   }
 
@@ -176,10 +177,9 @@ export class EditApprovalHttpService {
     })
     const result = completeSampleApproval(flow, approval, artifact, scope.userId, now)
     const store = await this.context.store()
-    const saved = await persistResult(store, editApprovalScopeOf(scope), record, result, {
-      actorUserId: scope.userId,
-      now,
-    })
+    const saved = await this.render.saveWithOriginalHold(scope, flow, artifact, () =>
+      persistResult(store, editApprovalScopeOf(scope), record, result, { actorUserId: scope.userId, now }),
+    )
     await this.archive.archiveFinal({
       scope: editApprovalScopeOf(scope),
       record: saved,

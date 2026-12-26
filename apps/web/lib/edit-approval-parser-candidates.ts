@@ -12,6 +12,8 @@ import {
   oneOf,
   parseInterval,
   parsePlaybackField,
+  parseSampleRange,
+  parseTimeline,
   pickStrings,
   strList,
   type Rec,
@@ -121,4 +123,27 @@ export function parseCandidate(value: unknown): EditCandidate | undefined {
   if (value.kind === 'layout') return parseLayoutCandidate(value)
   if (value.kind === 'frame') return parseFrameCandidate(value)
   return undefined
+}
+
+export function parseOriginalBinding(value: unknown): EditBinding['original'] | undefined {
+  if (!isRecord(value)) return undefined
+  const version = num(value.version)
+  const byteSize = num(value.byteSize)
+  const sha256 = nullableStr(value.sha256)
+  const assetId = nullableStr(value.assetId)
+  const versionId = nullableStr(value.versionId)
+  const timeline = parseTimeline(value.timeline)
+  const sampleRange = parseSampleRange(value.sampleRange)
+  if (
+    version === undefined ||
+    byteSize === undefined ||
+    !sha256 ||
+    !assetId ||
+    !versionId ||
+    !timeline ||
+    !sampleRange
+  ) {
+    return undefined
+  }
+  return { version, assetId, versionId, sha256, byteSize, timeline, sampleRange }
 }

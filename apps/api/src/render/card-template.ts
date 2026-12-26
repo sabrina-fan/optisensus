@@ -28,6 +28,7 @@ const CARD_SCRIPT = `
     var span = Math.max(1, frames - 1);
     var x = Math.round((n / span) * (width - __BAR__));
     if (bar) bar.style.left = x + 'px';
+    __LAYOUT_MOTION__
     if (frameEl) frameEl.textContent = String(n + 1) + '/' + String(frames);
     return new Promise(function(resolve){
       requestAnimationFrame(function(){
@@ -68,8 +69,35 @@ function fillStyle(options: CardDocumentOptions): string {
     .replaceAll('__TITLE__', String(titleSize))
 }
 
+// 只按受控版式和绝对帧号计算。单帧直接展示落稳画面。
+function layoutMotion(layout: CardLayout | undefined): string {
+  if (!layout || layout.layoutKey === 'atlas-route') return ''
+  const progress = `
+    var progress = frames === 1 ? 1 : n / span;
+    var source = document.getElementById('render-source');
+    var caption = document.getElementById('render-caption');
+  `
+  if (layout.layoutKey === 'stage-dark') {
+    return (
+      progress +
+      `
+      source.style.transform = 'scale(' + (1 + 0.08 * progress) + ')';
+      caption.style.opacity = Math.min(1, progress * 4);
+    `
+    )
+  }
+  return (
+    progress +
+    `
+    source.style.transform = 'translateY(' + (Math.max(0, 1 - progress * 4) * 4) + '%)';
+    caption.style.opacity = Math.max(0, Math.min(1, (progress - 0.25) * 4));
+  `
+  )
+}
+
 function fillScript(options: CardDocumentOptions): string {
   return CARD_SCRIPT.replaceAll('__BAR__', options.layout ? 'width * 0.15' : '24')
+    .replaceAll('__LAYOUT_MOTION__', layoutMotion(options.layout))
     .replaceAll('__FRAMES__', String(options.frames))
     .replaceAll('__W__', String(options.width))
     .replaceAll('__RENDER_FN__', CARD_RENDER_FUNCTION)

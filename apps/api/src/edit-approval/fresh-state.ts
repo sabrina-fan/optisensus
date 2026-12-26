@@ -108,7 +108,7 @@ export function freshStateFromInput(input: CreateFlowInput, approvals: ApprovalR
     screenshotMode: mode,
     binding,
     timeline: { ...input.timeline },
-    sampleRange: sampleRangeOf(input.timeline),
+    sampleRange: binding.original?.sampleRange ?? sampleRangeOf(input.timeline),
     layoutSeed,
     referenceFrames,
     candidates: candidates.candidates,

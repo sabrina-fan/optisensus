@@ -148,6 +148,9 @@ export class EditApprovalPauseService {
   ): Promise<PauseOutcome> {
     const flow = flowSnapshotOf(record)
     if (body.version !== flow.version) throw versionMismatch()
+    if (flow.state.binding.original && body.targetStage !== flow.stage) {
+      throw new EditApprovalError('EDIT_APPROVAL_TARGET_INVALID', '原片工程须逐阶段确认，暂停不能自动批准')
+    }
     resumePlanFor(flow.stage, body.targetStage)
     const now = new Date().toISOString()
     const selection = selectionForPause(flow, body, scope.userId, now)

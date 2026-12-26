@@ -5,7 +5,15 @@ const REASON_LIMIT = 500
 const MAX_FRAME_INDICES = 8
 const SLOTS = ['A', 'B', 'C'] as const
 
+export type OriginalInput = {
+  version: 1
+  assetId: string
+  versionId: string
+  range?: { startSeconds: number; endSeconds: number }
+}
+
 export type CreateFlowBody = {
+  original?: OriginalInput
   animationSnapshotId: string
   proposalId: string
 }
@@ -87,12 +95,33 @@ function reasonValue(value: unknown): string | null | undefined {
   return value
 }
 
+function originalOf(raw: unknown): OriginalInput | null {
+  if (!isObject(raw) || !allowedKeys(raw, ['version', 'assetId', 'versionId', 'range']) || raw.version !== 1)
+    return null
+  const assetId = idText(raw.assetId)
+  const versionId = idText(raw.versionId)
+  if (!assetId || !versionId) return null
+  const range = raw.range
+  if (range === undefined) return { version: 1, assetId, versionId }
+  const parsed = originalInterval(range)
+  return parsed ? { version: 1, assetId, versionId, range: parsed } : null
+}
+
+function originalInterval(range: unknown) {
+  if (!isObject(range) || !allowedKeys(range, ['startSeconds', 'endSeconds'])) return null
+  const { startSeconds, endSeconds } = range
+  if (typeof startSeconds !== 'number' || typeof endSeconds !== 'number') return null
+  return { startSeconds, endSeconds }
+}
+
 export function parseCreateFlowBody(body: unknown): CreateFlowBody | null {
-  if (!isObject(body) || !allowedKeys(body, ['animationSnapshotId', 'proposalId'])) return null
+  if (!isObject(body) || !allowedKeys(body, ['animationSnapshotId', 'proposalId', 'original'])) return null
   const animationSnapshotId = idText(body.animationSnapshotId)
   const proposalId = idText(body.proposalId)
   if (!animationSnapshotId || !proposalId) return null
-  return { animationSnapshotId, proposalId }
+  if (body.original === undefined) return { animationSnapshotId, proposalId }
+  const original = originalOf(body.original)
+  return original ? { animationSnapshotId, proposalId, original } : null
 }
 
 function decisionValue(value: unknown): 'approve' | 'reject' | undefined {

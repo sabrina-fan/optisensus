@@ -222,6 +222,14 @@ export function reviseFlow(
   now: string,
 ): EditActionResult {
   assertFlowVersion(flow, input.version)
+  const original = flow.state.binding.original
+  if (original) {
+    const reference = input.binding.referenceSource
+    if (reference && (reference.assetId === original.assetId || reference.sha256 === original.sha256)) {
+      throw new EditApprovalError('EDIT_ORIGINAL_INVALID', '原片不能同时作为本工程参考片')
+    }
+    input = { ...input, binding: { ...input.binding, original }, timeline: original.timeline }
+  }
   const current = changeDigestOf({
     binding: flow.state.binding,
     timeline: flow.state.timeline,

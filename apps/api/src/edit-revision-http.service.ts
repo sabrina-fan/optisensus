@@ -27,6 +27,9 @@ export class EditRevisionHttpService {
     const store = await this.resources.approvalDb.store()
     const flow = await store.findFlow(editApprovalScopeOf(scope), editId)
     if (!flow) throw new EditRevisionError('EDIT_REVISION_FLOW_NOT_FOUND', '关联的审批流程不存在或无权访问')
+    await this.resources.approvalBinding.authorizeOriginal(scope, flow).catch(() => {
+      throw new EditRevisionError('EDIT_REVISION_FLOW_NOT_FOUND', '原片版本或项目引用已失效')
+    })
     return flow
   }
 

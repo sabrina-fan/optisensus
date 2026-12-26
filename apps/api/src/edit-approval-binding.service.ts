@@ -1,3 +1,7 @@
+import { AnimationContextService } from './animation-context.service.js'
+import { AnimationPlatformService } from './animation-platform.service.js'
+import { bindOriginal, checkLink } from './edit-approval-original.js'
+import type { OriginalInput } from './edit-approval/input.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { AnimationDatabaseService } from './animation-database.service.js'
 import { AnimationError } from './animation/errors.js'
@@ -8,6 +12,7 @@ import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
 import type {
   CreateFlowInput,
+  EditFlowSnapshot,
   EditBinding,
   EditReferenceSource,
   LayoutSeed,
@@ -82,9 +87,24 @@ function isValidLayoutContent(content: ProposalContent): boolean {
 @Injectable()
 export class EditApprovalBindingService {
   constructor(
+    @Inject(AnimationContextService) private readonly context: AnimationContextService,
+    @Inject(AnimationPlatformService) private readonly platform: AnimationPlatformService,
     @Inject(AnimationDatabaseService) private readonly animations: AnimationDatabaseService,
     @Inject(ReferenceDatabaseService) private readonly references: ReferenceDatabaseService,
   ) {}
+
+  async originalAccess(scope: EditApprovalHttpScope) {
+    return { scope, assets: await this.context.assetStore(), platform: this.platform }
+  }
+
+  async authorizeOriginal(scope: EditApprovalHttpScope, flow: EditFlowSnapshot) {
+    const original = flow.state.binding.original
+    if (original) await checkLink(await this.originalAccess(scope), original)
+  }
+
+  async bind(scope: EditApprovalHttpScope, input: OriginalInput, flow: CreateFlowInput) {
+    await bindOriginal(await this.originalAccess(scope), input, flow)
+  }
 
   private async snapshotOf(scope: EditApprovalHttpScope, snapshotId: string): Promise<ResolvedSnapshot> {
     const store = await this.animations.store()
@@ -288,6 +308,7 @@ export class EditApprovalBindingService {
       title: proposal.content.title,
       binding: {
         ...resolved.binding,
+        referencePalette: layoutSeed.palette,
         animationSnapshotId: snapshot.record.id,
         animationSnapshotDigest: snapshot.plan.snapshotDigest,
         animationTitle: snapshot.plan.payload.title,

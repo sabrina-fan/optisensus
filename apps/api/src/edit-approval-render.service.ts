@@ -1,3 +1,5 @@
+import { EditApprovalBindingService } from './edit-approval-binding.service.js'
+import { renderOriginal } from './edit-approval-original-render.js'
 import type { CardLayout } from './render/card-layout.js'
 import { isDeepStrictEqual } from 'node:util'
 import { Inject, Injectable } from '@nestjs/common'
@@ -9,7 +11,12 @@ import { artifactFromRender, renderError, renderPlaybackError } from './edit-app
 import { digestWithoutSnapshot } from './edit-approval/selection.js'
 import { EditApprovalError } from './edit-approval/errors.js'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
-import type { EditFlowSnapshot, LockedScreenshotSnapshot, RenderArtifact } from './edit-approval/types.js'
+import type {
+  EditApprovalFlowRecord,
+  EditFlowSnapshot,
+  LockedScreenshotSnapshot,
+  RenderArtifact,
+} from './edit-approval/types.js'
 
 export type EditPlaybackBundle = {
   frames: Record<string, ReferencePlayback>
@@ -33,7 +40,15 @@ function lockedLayout(flow: EditFlowSnapshot, snapshot: LockedScreenshotSnapshot
   ) {
     throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '截图快照与当前输入不一致')
   }
-  const selected = snapshot.layout
+  // 参考模式确认同一提案的三个时刻，没有 A/B/C 选项。旧快照不补套当前提案。
+  const { referencePalette, proposalLayoutKey } = snapshot.binding
+  const selected =
+    snapshot.layout ??
+    (referencePalette && {
+      layoutKey: proposalLayoutKey,
+      palette: referencePalette,
+      variant: 0,
+    })
   return selected
     ? {
         layoutKey: selected.layoutKey,
@@ -47,6 +62,7 @@ function lockedLayout(flow: EditFlowSnapshot, snapshot: LockedScreenshotSnapshot
 @Injectable()
 export class EditApprovalRenderService {
   constructor(
+    @Inject(EditApprovalBindingService) private readonly binding: EditApprovalBindingService,
     @Inject(AnimationRenderService) private readonly renders: AnimationRenderService,
     @Inject(AnimationPlatformService) private readonly animations: AnimationPlatformService,
     @Inject(ReferencePlatformService) private readonly references: ReferencePlatformService,
@@ -56,7 +72,7 @@ export class EditApprovalRenderService {
     scope: EditApprovalHttpScope,
     sample: RenderArtifact | null,
     snapshotId: string,
-    layout: CardLayout,
+    layout: CardLayout | undefined,
   ) {
     if (!sample) throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '缺少已确认样片')
     const { record, verification } = await this.renders.verify(scope, sample.renderId)
@@ -70,6 +86,7 @@ export class EditApprovalRenderService {
     ) {
       throw new EditApprovalError('EDIT_APPROVAL_RENDER_FAILED', '样片与确认排版不一致，请重新确认画面')
     }
+    return record.outputSha256
   }
 
   async renderArtifact(
@@ -80,16 +97,31 @@ export class EditApprovalRenderService {
     actor: RenderActor,
   ): Promise<RenderArtifact> {
     const layout = lockedLayout(flow, snapshot)
+    if (snapshot.binding.original) {
+      return renderOriginal({
+        access: await this.binding.originalAccess(scope),
+        renders: this.renders,
+        flow,
+        snapshot,
+        layout,
+        mode,
+        approval: actor.approval,
+      }).catch((error) => {
+        throw renderError(error)
+      })
+    }
     let outcome: Awaited<ReturnType<AnimationRenderService['render']>>
     try {
-      if (layout && mode === 'final') {
-        await this.verifySample(scope, flow.state.sample, snapshot.binding.animationSnapshotId, layout)
-      }
+      const approvedOutput =
+        mode === 'final'
+          ? await this.verifySample(scope, flow.state.sample, snapshot.binding.animationSnapshotId, layout)
+          : undefined
       outcome = await this.renders.render(
         scope,
         flow.state.binding.animationSnapshotId,
         mode === 'sample' ? 'preview' : 'final',
         layout,
+        approvedOutput,
       )
     } catch (error) {
       throw renderError(error)
@@ -105,6 +137,35 @@ export class EditApprovalRenderService {
       approvalId: actor.approval?.approvalId ?? null,
       approvedByUserId: actor.approval?.approvedByUserId ?? null,
     })
+  }
+
+  async saveWithOriginalHold(
+    scope: EditApprovalHttpScope,
+    flow: EditFlowSnapshot,
+    artifact: RenderArtifact,
+    save: () => Promise<EditApprovalFlowRecord>,
+  ) {
+    if (!flow.state.binding.original) return save()
+    const caller = this.animations.callerOf(scope)
+    const holder = 'animation:' + artifact.renderId
+    const version = artifact.outputVersionId
+    await this.animations.acquireOutputHold(caller, version, holder).catch((error) => {
+      throw renderError(error)
+    })
+    // 申请持有会等待外部回执。再次核对引用后按原审批版本写入，明确未写入时只释放本次持有。
+    let saving = false
+    try {
+      await this.binding.authorizeOriginal(scope, flow)
+      saving = true
+      return await save()
+    } catch (error) {
+      if (!saving || error instanceof EditApprovalError) {
+        await this.animations.releaseOutputHold(caller, version, holder).catch((failure) => {
+          throw renderError(failure)
+        })
+      }
+      throw error
+    }
   }
 
   private frameVersionIds(flow: EditFlowSnapshot): string[] {
@@ -145,6 +206,7 @@ export class EditApprovalRenderService {
   }
 
   async playbacks(scope: EditApprovalHttpScope, flow: EditFlowSnapshot): Promise<EditPlaybackBundle> {
+    await this.binding.authorizeOriginal(scope, flow)
     const frames = await this.framePlaybacks(scope, flow)
     return {
       frames,

@@ -115,6 +115,18 @@ function BindingFacts({ detail }: { detail: EditApprovalDetail }) {
           {editSecondsLabel(detail.sampleRange.endSeconds)}
         </dd>
       </div>
+      {binding.original ? (
+        <div data-testid="edit-original-binding">
+          <dt>原片绑定</dt>
+          <dd>
+            v{binding.original.version} · {binding.original.timeline.width}×{binding.original.timeline.height}{' '}
+            @ {binding.original.timeline.fps}fps · 原片{' '}
+            {editSecondsLabel(binding.original.sampleRange.startSeconds)}–
+            {editSecondsLabel(binding.original.sampleRange.endSeconds)} · SHA{' '}
+            {shortEditDigest(binding.original.sha256)}
+          </dd>
+        </div>
+      ) : null}
       <div>
         <dt>流程归属</dt>
         <dd>

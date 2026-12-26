@@ -1,4 +1,6 @@
 export type EditApprovalErrorCode =
+  | 'EDIT_ORIGINAL_UNAVAILABLE'
+  | 'EDIT_ORIGINAL_INVALID'
   | 'EDIT_APPROVAL_INVALID_INPUT'
   | 'EDIT_APPROVAL_WORKBENCH_FORBIDDEN'
   | 'EDIT_APPROVAL_NOT_FOUND'
@@ -40,6 +42,8 @@ export class EditApprovalError extends Error {
 export type EditApprovalFailure = { status: number; message: string }
 
 export const EDIT_APPROVAL_FAILURES: Readonly<Record<EditApprovalErrorCode, EditApprovalFailure>> = {
+  EDIT_ORIGINAL_UNAVAILABLE: { status: 404, message: '原片版本不存在或项目引用已失效' },
+  EDIT_ORIGINAL_INVALID: { status: 422, message: '原片、音轨或代表段不符合工程要求' },
   EDIT_APPROVAL_INVALID_INPUT: { status: 400, message: '请求参数不合法' },
   EDIT_APPROVAL_WORKBENCH_FORBIDDEN: { status: 403, message: '截图与样片审批仅属于 CY 工作台' },
   EDIT_APPROVAL_NOT_FOUND: { status: 404, message: '审批流程不存在或无权访问' },

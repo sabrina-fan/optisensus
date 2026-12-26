@@ -43,6 +43,15 @@ export type EditBinding = {
   proposalLayoutKey: string
   analysisId: string | null
   referenceInterval: EditReferenceInterval | null
+  original?: {
+    version: number
+    assetId: string
+    versionId: string
+    sha256: string
+    byteSize: number
+    timeline: EditTimeline
+    sampleRange: EditSampleRange
+  }
   referenceSource: {
     assetId: string
     versionId: string
@@ -265,7 +274,11 @@ export type EditApprovalOptions = {
   }
 }
 
-export type CreateEditFlowInput = { animationSnapshotId: string; proposalId: string }
+export type CreateEditFlowInput = {
+  animationSnapshotId: string
+  proposalId: string
+  original?: { version: 1; assetId: string; versionId: string; range?: EditReferenceInterval }
+}
 
 export type ApproveScreenshotsInput = {
   version: number

@@ -24,7 +24,12 @@ import {
   str,
   type Rec,
 } from './edit-approval-parser-primitives.ts'
-import { parseBinding, parseCandidate, parseFrameCandidate } from './edit-approval-parser-candidates.ts'
+import {
+  parseBinding,
+  parseCandidate,
+  parseFrameCandidate,
+  parseOriginalBinding,
+} from './edit-approval-parser-candidates.ts'
 import {
   parseApproval,
   parseArtifact,
@@ -38,8 +43,11 @@ function parseDetailBase(value: Rec) {
   const binding = parseBinding(value.binding)
   const timeline = parseTimeline(value.timeline)
   const sampleRange = parseSampleRange(value.sampleRange)
-  if (!summary || !binding || !timeline || !sampleRange) return undefined
-  return { ...summary, binding, timeline, sampleRange }
+  const rawBinding = isRecord(value.binding) ? value.binding.original : undefined
+  const original = rawBinding === undefined ? undefined : parseOriginalBinding(rawBinding)
+  if (!summary || !binding || !timeline || !sampleRange || (rawBinding !== undefined && !original))
+    return undefined
+  return { ...summary, binding: original ? { ...binding, original } : binding, timeline, sampleRange }
 }
 
 function parseDetailCandidates(value: Rec) {

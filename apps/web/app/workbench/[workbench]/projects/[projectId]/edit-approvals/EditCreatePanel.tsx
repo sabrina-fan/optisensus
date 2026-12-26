@@ -15,6 +15,7 @@ import type {
   EditProposalOption,
   EditSnapshotOption,
 } from '../../../../../../lib/edit-approval-types.ts'
+import { OriginalSourcePanel } from './OriginalSourcePanel.tsx'
 import styles from './edit-approval.module.css'
 
 type Inputs = { assetsBase: string; snapshots: AnimationSnapshotView[] | null }
@@ -189,9 +190,10 @@ function useBoundSelection(
   const selected = options?.snapshots.find((row) => row.animationSnapshotId === selection.snapshotId)
   const { snapshot, loading } = useSnapshotInput(selection.snapshotId, selected?.snapshotDigest)
   const asset = snapshot?.input.asset
-  const ready =
+  const ready = Boolean(
     snapshot &&
-    options?.proposals.some((row) => row.proposalId === selection.proposalId && row.matchesCurrentSource)
+    options?.proposals.some((row) => row.proposalId === selection.proposalId && row.matchesCurrentSource),
+  )
   const description = asset
     ? `样片素材 · ${asset.fileName} · 版本 ${asset.versionId} · SHA ${shortEditDigest(asset.sha256)}`
     : loading
@@ -199,30 +201,49 @@ function useBoundSelection(
       : '没有匹配的素材快照，请刷新或重新选择。'
   return { ready, description }
 }
-export function EditCreatePanel({
+type CreateSelection = ReturnType<typeof useCreateSelection>
+type OriginalSelection = NonNullable<CreateEditFlowInput['original']>
+
+function CreateTypeSelect({
+  originalMode,
+  disabled,
+  onChange,
+}: {
+  originalMode: boolean
+  disabled: boolean
+  onChange: (value: boolean) => void
+}) {
+  return (
+    <label className={styles.field}>
+      <span>审批类型</span>
+      <select
+        disabled={disabled}
+        value={originalMode ? 'original' : 'card'}
+        onChange={(event) => onChange(event.target.value === 'original')}
+      >
+        <option value="card">静音图片卡片</option>
+        <option value="original">有声原片与画面叠层</option>
+      </select>
+    </label>
+  )
+}
+
+function CreateSelectionFields({
   options,
-  busy,
-  canWrite,
-  onCreate,
+  selection,
+  disabled,
+  originalMode,
+  description,
 }: {
   options: EditApprovalOptions | null
-  busy: string | null
-  canWrite: boolean
-  onCreate: (input: CreateEditFlowInput) => void
+  selection: CreateSelection
+  disabled: boolean
+  originalMode: boolean
+  description: string
 }) {
-  const selection = useCreateSelection(options)
-  const { ready, description } = useBoundSelection(options, selection)
-  const disabled = !canWrite || busy !== null
-  const create = () => {
-    if (!ready) return
-    onCreate({
-      animationSnapshotId: selection.snapshotId,
-      proposalId: selection.proposalId,
-    })
-  }
+  const assetLabel = originalMode ? description.replace('样片素材', '叠层动画素材') : description
   return (
-    <section className={styles.panel} data-testid="edit-create-panel">
-      <CreateIntro />
+    <>
       <div className={styles.fieldGrid}>
         <SnapshotSelect
           snapshots={options?.snapshots ?? []}
@@ -238,20 +259,127 @@ export function EditCreatePanel({
         />
       </div>
       <p className={styles.note} data-testid="edit-input-asset">
-        {description}
+        {assetLabel}
       </p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="os-button os-button--primary"
-          data-testid="edit-create-button"
-          disabled={disabled || !ready}
-          onClick={create}
-        >
-          {busy === 'create' ? '正在创建流程…' : '创建审批流程'}
-        </button>
-        <span className={styles.hint}>快照与提案将冻结到流程；后续换版或换提案会使旧确认失效。</span>
-      </div>
+    </>
+  )
+}
+
+function OriginalCreateSection({
+  base,
+  workspaceId,
+  projectId,
+  selection,
+  busy,
+  canWrite,
+  onCreate,
+}: {
+  base: string
+  workspaceId: string
+  projectId: string
+  selection: CreateSelection
+  busy: string | null
+  canWrite: boolean
+  onCreate: (original: OriginalSelection) => void
+}) {
+  return (
+    <OriginalSourcePanel
+      base={base}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      animationSnapshotId={selection.snapshotId}
+      proposalId={selection.proposalId}
+      busy={busy}
+      canWrite={canWrite}
+      onCreate={onCreate}
+    />
+  )
+}
+
+function CardCreateAction({
+  disabled,
+  ready,
+  busy,
+  onSelect,
+}: {
+  disabled: boolean
+  ready: boolean
+  busy: string | null
+  onSelect: () => void
+}) {
+  return (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className="os-button os-button--primary"
+        data-testid="edit-create-button"
+        disabled={disabled || !ready}
+        onClick={onSelect}
+      >
+        {busy === 'create' ? '正在创建流程…' : '创建审批流程'}
+      </button>
+      <span className={styles.hint}>快照与提案将冻结到流程；后续换版或换提案会使旧确认失效。</span>
+    </div>
+  )
+}
+
+export function EditCreatePanel({
+  options,
+  busy,
+  canWrite,
+  onCreate,
+  base,
+  workspaceId,
+  projectId,
+}: {
+  options: EditApprovalOptions | null
+  busy: string | null
+  canWrite: boolean
+  onCreate: (input: CreateEditFlowInput) => void
+  base: string
+  workspaceId: string
+  projectId: string
+}) {
+  const selection = useCreateSelection(options)
+  const { ready, description } = useBoundSelection(options, selection)
+  const [originalMode, setOriginalMode] = useState(false)
+  const disabled = !canWrite || busy !== null
+  const create = () => {
+    if (ready && !originalMode) {
+      onCreate({ animationSnapshotId: selection.snapshotId, proposalId: selection.proposalId })
+    }
+  }
+  const createOriginal = (original: OriginalSelection) => {
+    onCreate({ animationSnapshotId: selection.snapshotId, proposalId: selection.proposalId, original })
+  }
+  return (
+    <section className={styles.panel} data-testid="edit-create-panel">
+      <CreateIntro />
+      <CreateTypeSelect
+        originalMode={originalMode}
+        disabled={disabled}
+        onChange={(value) => setOriginalMode(value)}
+      />
+      <CreateSelectionFields
+        options={options}
+        selection={selection}
+        disabled={disabled}
+        originalMode={originalMode}
+        description={description}
+      />
+      {originalMode ? (
+        <OriginalCreateSection
+          base={base}
+          workspaceId={workspaceId}
+          projectId={projectId}
+          selection={selection}
+          busy={busy}
+          canWrite={canWrite}
+          onCreate={createOriginal}
+        />
+      ) : (
+        <CardCreateAction disabled={disabled} ready={ready} busy={busy} onSelect={create} />
+      )}
     </section>
   )
 }

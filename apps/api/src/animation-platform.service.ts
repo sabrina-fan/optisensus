@@ -152,6 +152,10 @@ export class AnimationPlatformService {
     return { ownerNamespace: actor.ownerNamespace, actorId: actor.userId }
   }
 
+  async version(caller: PlatformCaller, versionId: string) {
+    return this.client().getVersion(caller, versionId)
+  }
+
   async downloadInput(caller: PlatformCaller, versionId: string, maxBytes: number): Promise<Buffer> {
     return this.downloadGranted(caller, versionId, 'transfer', maxBytes, 'ANIMATION_INPUT_DOWNLOAD_FAILED')
   }

@@ -28,7 +28,19 @@ export type EditReferenceSource = {
   durationSeconds: string
 }
 
+export type OriginalBinding = {
+  version: 1
+  assetId: string
+  versionId: string
+  referenceId: string
+  sha256: string
+  byteSize: number
+  timeline: EditTimeline
+  sampleRange: SampleRange
+}
+
 export type EditBinding = {
+  original?: OriginalBinding
   animationSnapshotId: string
   animationSnapshotDigest: string
   animationTitle: string
@@ -38,6 +50,7 @@ export type EditBinding = {
   proposalTitle: string
   proposalKind: 'layouts' | 'reference'
   proposalLayoutKey: LayoutKey
+  referencePalette?: string[]
   analysisId: string | null
   referenceInterval: ReferenceInterval | null
   referenceSource: EditReferenceSource | null

@@ -200,9 +200,13 @@ function DetailSection({
 function WorkspaceTop({
   state,
   canWrite,
+  workspaceId,
+  projectId,
 }: {
   state: ReturnType<typeof useEditApprovalWorkspace>
   canWrite: boolean
+  workspaceId: string
+  projectId: string
 }) {
   return (
     <div className={styles.topGrid}>
@@ -212,6 +216,9 @@ function WorkspaceTop({
           busy={state.busy}
           canWrite={canWrite}
           onCreate={(input) => void state.create(input)}
+          base={editApprovalBasePath(workspaceId, projectId)}
+          workspaceId={workspaceId}
+          projectId={projectId}
         />
       </div>
       <EditFlowList
@@ -245,7 +252,7 @@ export function EditApprovalWorkspace({
       ) : (
         <>
           <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
-            <WorkspaceTop state={state} canWrite={canWrite} />
+            <WorkspaceTop state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
             <DetailSection
               state={state}
               canWrite={canWrite}

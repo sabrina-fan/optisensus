@@ -47,6 +47,19 @@ function verifyInputBytes(snapshot: AnimationSnapshotPayload, bytes: Buffer): vo
   }
 }
 
+function assertVerifiedOutput(verification: AnimationVerification, approvedOutputSha256?: string) {
+  if (!verification.ok) {
+    throw new AnimationError(
+      'ANIMATION_RESULT_MISMATCH',
+      `动画渲染结果与快照不一致：${verification.failures.join(',')}`,
+    )
+  }
+  // 当前短片样片覆盖全长。模板升级后不能以旧样片的确认发布不同画面。
+  if (approvedOutputSha256 !== undefined && verification.outputSha256 !== approvedOutputSha256) {
+    throw new AnimationError('ANIMATION_RESULT_MISMATCH', '成片与已确认样片不一致，请重新确认画面')
+  }
+}
+
 @Injectable()
 export class AnimationRenderService {
   constructor(
@@ -55,12 +68,13 @@ export class AnimationRenderService {
     @Inject(SandboxAnimationRenderer) private readonly renderer: SandboxAnimationRenderer,
   ) {}
 
-  async render(
+  async renderLayer(
     scope: AnimationHttpScope,
     snapshotId: string,
     mode: AnimationMode,
     layout?: AnimationRenderPlan['recipe']['layout'],
-  ): Promise<AnimationRenderOutcome> {
+    approvedOutputSha256?: string,
+  ) {
     const store = await this.database.store()
     const animationScope = animationScopeOf(scope)
     const snapshot = await store.findSnapshot(animationScope, snapshotId)
@@ -86,12 +100,24 @@ export class AnimationRenderService {
       manifest: rendered.manifest,
       outputBytes: rendered.outputBytes,
     })
-    if (!verification.ok) {
-      throw new AnimationError(
-        'ANIMATION_RESULT_MISMATCH',
-        `动画渲染结果与快照不一致：${verification.failures.join(',')}`,
-      )
-    }
+    assertVerifiedOutput(verification, approvedOutputSha256)
+    return { store, animationScope, snapshot, plan, caller, rendered, verification }
+  }
+
+  async render(
+    scope: AnimationHttpScope,
+    snapshotId: string,
+    mode: AnimationMode,
+    layout?: AnimationRenderPlan['recipe']['layout'],
+    approvedOutputSha256?: string,
+  ): Promise<AnimationRenderOutcome> {
+    const { store, animationScope, snapshot, plan, caller, rendered, verification } = await this.renderLayer(
+      scope,
+      snapshotId,
+      mode,
+      layout,
+      approvedOutputSha256,
+    )
     const renderId = `anr_${randomUUID()}`
     const fileName = rendered.manifest.output.fileName
     const uploaded = await this.platform.uploadOutput(caller, rendered.outputBytes, fileName)
