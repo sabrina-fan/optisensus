@@ -34,6 +34,9 @@ async function runAnnotationFlow(page: Page): Promise<void> {
     /\[cy-frame seq=1 seconds=0\.042 version=video-hist-v1\]/u,
   )
 
+  const input = page.getByTestId('rev-annotation-input')
+  await input.fill('开场  说明\n\n对比 ' + (await input.inputValue()) + ' 和')
+
   // Capture a frame on the active video player.
   const video = page.getByTestId('rev-player-video')
   await expect(video).toBeVisible()
@@ -69,6 +72,10 @@ async function runAnnotationFlow(page: Page): Promise<void> {
   await expect(page.getByTestId('rev-saved-annotation-body')).not.toContainText('video-hist-v1')
   await expect(page.getByTestId('rev-saved-annotation-body')).not.toContainText('seq=2')
   await expect(page.getByTestId('rev-saved-annotation').first()).not.toContainText('历史定位')
+  const saved = page.getByTestId('rev-saved-annotation-body')
+  assert.match((await saved.textContent()) ?? '', /^开场  说明\n\n对比 和 \[cy-frame seq=1 /u)
+  await saved.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  await page.screenshot({ path: '../../.cache/qa-regression/cy-007-markers.png' })
   await editRevisionScreenshot(page, '03-annotation-removed-clean.png')
 }
 
@@ -83,7 +90,18 @@ async function runPatchAndUndoFlow(page: Page, services: EditRevisionWebServices
 
   // Generate valid structured patch -> preview -> approve & apply R2.
   await page.getByTestId('rev-patch-prompt-input').fill('根据批注优化标题并缩短至 4 帧')
-  await page.getByTestId('rev-generate-patch-button').click()
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/patches/generate'),
+    ),
+    page.getByTestId('rev-generate-patch-button').click(),
+  ])
+  if (!response.ok()) {
+    const code = (await response.text()).match(/"(?:code|errorCode)"\s*:\s*"([A-Z0-9_]+)"/u)?.[1]
+    assert.fail('提交改片失败 ' + response.status() + ' ' + (code ?? 'UNKNOWN'))
+  }
   await expect(page.getByTestId('rev-patch-card')).toHaveCount(1, { timeout: 30000 })
   await expect(page.getByTestId('rev-patch-diff')).toContainText('批注修订二版')
   await editRevisionScreenshot(page, '04-patch-preview-diff.png')
