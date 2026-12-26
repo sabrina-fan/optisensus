@@ -4,7 +4,12 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
-import { connectCreationBatchStore, type CreationBatchStore } from './book-creation-batch-store.js'
+import {
+  connectCreationBatchStore,
+  lockBatchWrite,
+  type BookWriteScope,
+  type CreationBatchStore,
+} from './book-creation-batch-store.js'
 import { connectCreationRunStore, type CreationRunStore } from './book-creation-store.js'
 import { BookError } from './books/errors.js'
 import type { StudioState } from './books/studio.js'
@@ -48,7 +53,12 @@ export type BookStore = {
   findPageImage(lookup: PageImageLookup): Promise<BookPageImageRecord | null>
   savePageImage(input: CreatePageImageInput): Promise<BookPageImageRecord>
   studio(scope: BookScope, bookId: string): Promise<StudioRow | null>
-  saveStudio(scope: BookScope, bookId: string, expectedVersion: number, state: StudioState): Promise<number>
+  saveStudio(
+    scope: BookWriteScope,
+    bookId: string,
+    expectedVersion: number,
+    state: StudioState,
+  ): Promise<number>
   disconnect(): Promise<void>
 } & CreationRunStore &
   CreationBatchStore
@@ -242,7 +252,7 @@ function studioConflict(): never {
 
 async function saveStudioState(
   client: ConnectedBusinessClient,
-  scope: BookScope,
+  scope: BookWriteScope,
   bookId: string,
   expectedVersion: number,
   state: StudioState,
@@ -251,6 +261,7 @@ async function saveStudioState(
   return client.$transaction(async (transaction) => {
     const book = await selectBookRow(transaction, checked, bookId)
     if (!book) throw new BookError('BOOK_NOT_FOUND', '图书不存在或无权访问')
+    await lockBatchWrite(transaction, scope, bookId)
     if (expectedVersion === 0) {
       try {
         const created = await transaction.bookStudioState.create({

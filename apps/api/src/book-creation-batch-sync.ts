@@ -5,6 +5,7 @@ import { BookError } from './books/errors.js'
 import type {
   BatchCasSummary,
   BatchItemRecord,
+  BatchLease,
   BatchStatus,
   CreationBatchRecord,
 } from './books/creation-batch-types.js'
@@ -13,12 +14,12 @@ import { bookScopeOf } from './book-http-support.js'
 import type { CreationRunRecord } from './books/creation-types.js'
 import type { LoadedStudio } from './book-studio-runtime.js'
 
-export type BatchContext = Pick<CreationContext, 'runtime' | 'store' | 'scope' | 'bookId'>
+export type BatchContext = Pick<CreationContext, 'runtime' | 'store' | 'scope' | 'bookId'> & {
+  leaseToken?: string
+}
 
 const MAX_CAS_ATTEMPTS = 5
 const chains = new Map<string, Promise<unknown>>()
-const activeBatches = new Set<string>()
-const activeRuns = new Map<string, Promise<void>>()
 const locks = new Map<string, Promise<unknown>>()
 
 export function batchKeyOf(
@@ -50,31 +51,13 @@ export function withBatchLock<T>(key: string, task: () => Promise<T>): Promise<T
   return enqueue(locks, key, task)
 }
 
-export function isBatchActive(key: string): boolean {
-  return activeBatches.has(key)
-}
-
-export function activeRunOf(key: string): Promise<void> | undefined {
-  return activeRuns.get(key)
-}
-
-export function setActiveRun(key: string, run: Promise<void>): void {
-  activeRuns.set(key, run)
-}
-
-export function clearActiveRun(key: string): void {
-  activeRuns.delete(key)
-}
-
-export function markBatchActive(key: string): void {
-  activeBatches.add(key)
-}
-
-export function unmarkBatchActive(key: string): void {
-  activeBatches.delete(key)
+export function isBatchLocked(key: string): boolean {
+  return locks.has(key)
 }
 
 export type BatchMutationOptions = {
+  expectedVersion?: number
+  lease?: BatchLease | null
   retried?: number
   cas?: BatchCasSummary | null
   status?: BatchStatus
@@ -83,18 +66,34 @@ export type BatchMutationOptions = {
 export async function findBatchOrThrow(ctx: BatchContext, batchId: string): Promise<CreationBatchRecord> {
   const found = await ctx.store.findBatch(bookScopeOf(ctx.scope), ctx.bookId, batchId)
   if (found === null) throw new BookError('BOOK_CREATION_BATCH_NOT_FOUND', '批量创作记录不存在。')
+  if (ctx.leaseToken !== undefined) {
+    const lease = found.summary.lease
+    if (lease?.token !== ctx.leaseToken || lease.expiresAt <= Date.now()) throw batchRunning()
+  }
   return found
+}
+
+export function batchRunning() {
+  return new BookError('BOOK_CREATION_BATCH_RUNNING', '批次仍在执行，请等待完成后再补交。')
 }
 
 async function attemptMutation(input: {
   ctx: BatchContext
   batchId: string
-  mutate: (items: readonly BatchItemRecord[]) => BatchItemRecord[]
+  mutate: (items: readonly BatchItemRecord[]) => readonly BatchItemRecord[]
   options: BatchMutationOptions
 }): Promise<CreationBatchRecord | null> {
   const { ctx, batchId, mutate, options } = input
   const batch = await findBatchOrThrow(ctx, batchId)
+  if (options.expectedVersion !== undefined && batch.version !== options.expectedVersion) throw batchRunning()
+  if (options.lease !== undefined) {
+    const summary = { ...batch.summary }
+    if (options.lease === null) delete summary.lease
+    else summary.lease = options.lease
+    return ctx.store.updateBatch(bookScopeOf(ctx.scope), ctx.bookId, batchId, batch.version, { summary })
+  }
   const items = mutate(batch.items)
+  if (items === batch.items) return batch
   const now = new Date()
   const cas = options.cas === undefined ? batch.summary.cas : options.cas
   const summary = summariseBatch({
@@ -107,7 +106,7 @@ async function attemptMutation(input: {
   })
   if (options.retried !== undefined) summary.retried += options.retried
   return ctx.store.updateBatch(bookScopeOf(ctx.scope), ctx.bookId, batchId, batch.version, {
-    items,
+    items: [...items],
     summary,
     status: options.status ?? statusOfItems(items),
   })
@@ -116,7 +115,7 @@ async function attemptMutation(input: {
 export function mutateBatch(
   ctx: BatchContext,
   batchId: string,
-  mutate: (items: readonly BatchItemRecord[]) => BatchItemRecord[],
+  mutate: (items: readonly BatchItemRecord[]) => readonly BatchItemRecord[],
   options: BatchMutationOptions = {},
 ): Promise<CreationBatchRecord> {
   const scope = bookScopeOf(ctx.scope)
@@ -137,10 +136,13 @@ export function mutateBatch(
 
 export function replaceItem(
   items: readonly BatchItemRecord[],
-  index: number,
+  expected: Pick<BatchItemRecord, 'index' | 'runId' | 'status'>,
   patch: Partial<BatchItemRecord>,
-): BatchItemRecord[] {
-  return items.map((item) => (item.index === index ? { ...item, ...patch } : { ...item }))
+): readonly BatchItemRecord[] {
+  const current = items.find((item) => item.index === expected.index)
+  if (!current || current.runId !== expected.runId || current.status === 'completed') return items
+  if (current.status !== expected.status && patch.status !== 'completed') return items
+  return items.map((item) => (item === current ? { ...item, ...patch } : item))
 }
 
 export async function syncConfirmedFreeBatch(input: {
@@ -159,11 +161,8 @@ export async function syncConfirmedFreeBatch(input: {
   }
   const batch = await ctx.store.findBatch(bookScopeOf(ctx.scope), ctx.bookId, confirmed.run.batchId)
   if (batch === null) return
-  const item = batch.items.find(
-    (entry) =>
-      entry.runId === confirmed.run.id || (entry.runId === null && entry.index === confirmed.run.batchIndex),
-  )
-  if (item === undefined) return
+  const item = batch.items.find((entry) => entry.runId === confirmed.run.id)
+  if (item === undefined || item.status === 'completed') return
   const exportId = confirmed.run.draftExportId ?? item.exportId
   const enroll = await enrollBatchItem({
     runtime: ctx.runtime,
@@ -174,7 +173,7 @@ export async function syncConfirmedFreeBatch(input: {
     enrollEnabled: batch.enroll,
   })
   await mutateBatch(base, batch.id, (items) =>
-    replaceItem(items, item.index, {
+    replaceItem(items, item, {
       status: 'completed',
       runId: confirmed.run.id,
       exportId,
@@ -199,10 +198,8 @@ export async function syncFailedFreeBatch(input: {
   if (latest === null || latest.status !== 'failed') return
   const batch = await ctx.store.findBatch(bookScopeOf(ctx.scope), ctx.bookId, run.batchId)
   if (batch === null) return
-  const item = batch.items.find(
-    (entry) => entry.runId === run.id || (entry.runId === null && entry.index === run.batchIndex),
-  )
-  if (item === undefined) return
+  const item = batch.items.find((entry) => entry.runId === run.id)
+  if (item === undefined || item.status === 'completed') return
   const render =
     latest.render !== null && typeof latest.render === 'object' && !Array.isArray(latest.render)
       ? latest.render
@@ -215,7 +212,7 @@ export async function syncFailedFreeBatch(input: {
     batchId: batch.id,
   }
   await mutateBatch(base, batch.id, (items) =>
-    replaceItem(items, item.index, {
+    replaceItem(items, item, {
       status: 'failed',
       runId: latest.id,
       errorCode: latest.errorCode ?? 'BOOK_CREATION_RENDER_FAILED',

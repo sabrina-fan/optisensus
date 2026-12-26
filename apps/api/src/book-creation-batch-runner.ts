@@ -1,3 +1,5 @@
+import { withBatchLease } from './book-creation-batch-lease.js'
+import type { LoadedStudio } from './book-studio-runtime.js'
 import { randomHexId } from './books/studio.js'
 import type { BatchItemRecord, CreationBatchRecord } from './books/creation-batch-types.js'
 import type { CreationPlan, CreationRunRecord } from './books/creation-types.js'
@@ -9,7 +11,13 @@ import { planFromRecord } from './book-creation-support.js'
 import { prepareFreeRun } from './book-creation-planner.js'
 import { creationScheduler } from './book-creation-scheduler.js'
 import { enrollBatchItem } from './book-creation-batch-enroll.js'
-import { findBatchOrThrow, mutateBatch, replaceItem, type BatchContext } from './book-creation-batch-sync.js'
+import {
+  findBatchOrThrow,
+  mutateBatch,
+  replaceItem,
+  syncFailedFreeBatch,
+  type BatchContext,
+} from './book-creation-batch-sync.js'
 import { bookScopeOf } from './book-http-support.js'
 
 export type BatchRunBase = BatchContext & { batchId: string }
@@ -55,13 +63,45 @@ function failureEvidence(
   }
 }
 
-async function failedRunOf(
+async function recoverConfirmation(
   base: BatchRunBase,
-  runId: string,
+  item: BatchItemRecord,
   run: CreationRunRecord | null,
-): Promise<CreationRunRecord | null> {
-  if (run !== null) return run
-  return base.store.findRun(bookScopeOf(base.scope), base.bookId, runId)
+  loaded: LoadedStudio,
+): Promise<boolean> {
+  if (item.status === 'awaiting-confirmation' && run?.status === 'failed') {
+    await syncFailedFreeBatch({ ctx: { ...base, loaded }, run })
+    return true
+  }
+  if (run?.status !== 'awaiting-confirmation' || item.mode !== 'free') return false
+  if (item.status !== 'awaiting-confirmation') {
+    await mutateBatch(base, base.batchId, (items) =>
+      replaceItem(items, item, {
+        status: 'awaiting-confirmation',
+        styleId: run.styleId ?? item.styleId,
+        layoutOption: run.layoutOption ?? item.layoutOption,
+        stage: 'awaiting-confirmation',
+        finishedAt: null,
+        errorCode: null,
+        errorMessage: null,
+      }),
+    )
+  }
+  return true
+}
+
+export async function reconcileAwaiting(
+  base: BatchRunBase,
+  batch: CreationBatchRecord,
+  requested?: readonly number[],
+): Promise<CreationBatchRecord> {
+  const awaiting = batch.items.filter(
+    (item) =>
+      item.status === 'awaiting-confirmation' && (requested === undefined || requested.includes(item.index)),
+  )
+  if (awaiting.length === 0) return batch
+  for (const item of awaiting) await recoveredItem(base, item, batch)
+  return findBatchOrThrow(base, batch.id)
 }
 
 async function recoveredItem(
@@ -70,99 +110,101 @@ async function recoveredItem(
   batch: CreationBatchRecord,
 ): Promise<boolean> {
   if (item.runId === null) return false
-  const run = await base.store.findRun(bookScopeOf(base.scope), base.bookId, item.runId)
-  if (run === null) return false
-  if (run.status === 'completed') {
-    const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
-    const enroll =
-      item.enroll ??
-      (await enrollBatchItem({
-        runtime: base.runtime,
-        scope: base.scope,
-        loaded,
-        draftId: item.draftId,
-        exportId: run.draftExportId ?? '',
-        enrollEnabled: batch.enroll,
-      }))
-    await mutateBatch(base, base.batchId, (items) =>
-      replaceItem(items, item.index, {
-        status: 'completed',
-        runId: run.id,
-        exportId: run.draftExportId,
-        styleId: run.styleId ?? item.styleId,
-        layoutOption: run.layoutOption ?? item.layoutOption,
-        stage: 'completed',
-        finishedAt: item.finishedAt ?? new Date().toISOString(),
-        enroll,
-      }),
-    )
-    return true
+  const scope = bookScopeOf(base.scope)
+  const run = await base.store.findRun(scope, base.bookId, item.runId)
+  const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
+  const draft = loaded.state.drafts.find((entry) => entry.id === item.draftId)
+  const product = draft?.exports.find((entry) => entry.creation?.runId === item.runId)
+  if (product?.creation) {
+    await completeRun(base, run, product.id)
+    await finishItem(base, item, batch, loaded, {
+      exportId: product.id,
+      styleId: product.creation.styleId,
+      layoutOption: product.creation.layout,
+    })
+  } else if (run?.status === 'completed') {
+    await finishItem(base, item, batch, loaded, {
+      exportId: run.draftExportId,
+      styleId: run.styleId ?? item.styleId,
+      layoutOption: run.layoutOption ?? item.layoutOption,
+    })
+  } else {
+    return recoverConfirmation(base, item, run, loaded)
   }
-  if (run.status === 'awaiting-confirmation' && item.mode === 'free') {
-    await mutateBatch(base, base.batchId, (items) =>
-      replaceItem(items, item.index, {
-        status: 'awaiting-confirmation',
-        runId: run.id,
-        styleId: run.styleId ?? item.styleId,
-        layoutOption: run.layoutOption ?? item.layoutOption,
-        stage: 'awaiting-confirmation',
-        finishedAt: null,
-      }),
-    )
-    return true
+  return true
+}
+
+async function completeRun(base: BatchRunBase, run: CreationRunRecord | null, exportId: string) {
+  // 成片先于运行记录落盘。修复待确认记录，避免同一成片再次发起自由创作。
+  if (run && run.status !== 'completed') {
+    await base.store.updateRun(bookScopeOf(base.scope), base.bookId, run.id, run.version, {
+      status: 'completed',
+      draftExportId: exportId,
+      errorCode: null,
+    })
   }
-  return false
+}
+
+async function finishItem(
+  base: BatchRunBase,
+  item: BatchItemRecord,
+  batch: CreationBatchRecord,
+  loaded: LoadedStudio,
+  result: Pick<BatchItemRecord, 'exportId' | 'styleId' | 'layoutOption'>,
+) {
+  await findBatchOrThrow(base, base.batchId)
+  const enroll =
+    item.enroll ??
+    (await enrollBatchItem({
+      runtime: base.runtime,
+      scope: base.scope,
+      loaded,
+      draftId: item.draftId,
+      exportId: result.exportId ?? '',
+      enrollEnabled: batch.enroll,
+    }))
+  await mutateBatch(base, base.batchId, (items) =>
+    replaceItem(items, item, {
+      status: 'completed',
+      ...result,
+      stage: 'completed',
+      finishedAt: item.finishedAt ?? new Date().toISOString(),
+      errorCode: null,
+      errorMessage: null,
+      enroll,
+    }),
+  )
 }
 
 async function startItem(
   base: BatchRunBase,
   item: BatchItemRecord,
   plan: CreationPlan | null,
-): Promise<string> {
+  retry: boolean,
+): Promise<string | null> {
   const runId = `bcr_${randomHexId()}`
   const now = new Date().toISOString()
-  await mutateBatch(base, base.batchId, (items) =>
-    replaceItem(items, item.index, {
-      status: 'running',
-      runId,
-      attempts: item.attempts + 1,
-      startedAt: now,
-      finishedAt: null,
-      errorCode: null,
-      errorMessage: null,
-      stage: 'running',
-      exportId: null,
-      enroll: null,
-      styleId: plan?.styleId ?? item.styleId,
-      layoutOption: plan?.layout ?? item.layoutOption,
-    }),
+  const claimed = await mutateBatch(
+    base,
+    base.batchId,
+    (items) =>
+      replaceItem(items, item, {
+        status: 'running',
+        runId,
+        attempts: item.attempts + 1,
+        startedAt: now,
+        finishedAt: null,
+        errorCode: null,
+        errorMessage: null,
+        stage: 'running',
+        exportId: null,
+        enroll: null,
+        styleId: plan?.styleId ?? item.styleId,
+        layoutOption: plan?.layout ?? item.layoutOption,
+      }),
+    { retried: retry ? 1 : 0 },
   )
-  return runId
-}
-
-type FinishItemInput = {
-  base: BatchRunBase
-  item: BatchItemRecord
-  runId: string
-  exportId: string
-  plan: CreationPlan
-  enroll: BatchItemRecord['enroll']
-}
-
-async function finishItem(input: FinishItemInput): Promise<void> {
-  const { base, item, runId, exportId, plan, enroll } = input
-  await mutateBatch(base, base.batchId, (items) =>
-    replaceItem(items, item.index, {
-      status: 'completed',
-      runId,
-      exportId,
-      styleId: plan.styleId,
-      layoutOption: plan.layout,
-      stage: 'completed',
-      finishedAt: new Date().toISOString(),
-      enroll,
-    }),
-  )
+  return claimed.items.some((entry) => entry.runId === runId) ? runId : null
 }
 
 async function failItem(
@@ -172,24 +214,23 @@ async function failItem(
   plan: CreationPlan | null,
   error: unknown,
 ): Promise<void> {
-  let run: CreationRunRecord | null = null
-  try {
-    run = await base.store.findRun(bookScopeOf(base.scope), base.bookId, runId)
-  } catch {
-    run = null
-  }
-  const evidence = failureEvidence(error, await failedRunOf(base, runId, run))
+  const run = await base.store.findRun(bookScopeOf(base.scope), base.bookId, runId)
+  const evidence = failureEvidence(error, run)
   await mutateBatch(base, base.batchId, (items) =>
-    replaceItem(items, item.index, {
-      status: 'failed',
-      runId,
-      errorCode: evidence.errorCode,
-      errorMessage: evidence.errorMessage,
-      stage: evidence.stage,
-      finishedAt: new Date().toISOString(),
-      styleId: plan?.styleId ?? item.styleId,
-      layoutOption: plan?.layout ?? item.layoutOption,
-    }),
+    replaceItem(
+      items,
+      { index: item.index, runId, status: 'running' },
+      {
+        status: 'failed',
+        runId,
+        errorCode: evidence.errorCode,
+        errorMessage: evidence.errorMessage,
+        stage: evidence.stage,
+        finishedAt: new Date().toISOString(),
+        styleId: plan?.styleId ?? item.styleId,
+        layoutOption: plan?.layout ?? item.layoutOption,
+      },
+    ),
   )
 }
 
@@ -212,26 +253,22 @@ async function runNonFree(
   try {
     const request = normalizeCreationRequest({ ...item.request })
     const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
+    await findBatchOrThrow(base, base.batchId)
     const executed = await executeNonFreeCreation({ ...base, loaded }, item.draftId, request, 'batch', {
       plan,
       runId,
     })
-    const enroll = await enrollBatchItem({
-      runtime: base.runtime,
-      scope: base.scope,
-      loaded: executed.loaded,
-      draftId: item.draftId,
-      exportId: executed.run.draftExportId ?? '',
-      enrollEnabled: batch.enroll,
-    })
-    await finishItem({
+    await finishItem(
       base,
-      item,
-      runId,
-      exportId: executed.run.draftExportId ?? '',
-      plan,
-      enroll,
-    })
+      { ...item, runId, status: 'running', enroll: null, finishedAt: null },
+      batch,
+      executed.loaded,
+      {
+        exportId: executed.run.draftExportId,
+        styleId: plan.styleId,
+        layoutOption: plan.layout,
+      },
+    )
   } catch (error) {
     await failItem(base, item, runId, plan, error)
   }
@@ -248,64 +285,21 @@ async function runFree(
     const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
     await prepareFreeRun({ ...base, loaded }, item.draftId, request, 'batch', { plan, runId })
     await mutateBatch(base, base.batchId, (items) =>
-      replaceItem(items, item.index, {
-        status: 'awaiting-confirmation',
-        runId,
-        styleId: plan.styleId,
-        layoutOption: plan.layout,
-        stage: 'awaiting-confirmation',
-        finishedAt: null,
-      }),
+      replaceItem(
+        items,
+        { index: item.index, runId, status: 'running' },
+        {
+          status: 'awaiting-confirmation',
+          runId,
+          styleId: plan.styleId,
+          layoutOption: plan.layout,
+          stage: 'awaiting-confirmation',
+          finishedAt: null,
+        },
+      ),
     )
   } catch (error) {
     await failItem(base, item, runId, plan, error)
-  }
-}
-
-async function runWithSlot(
-  base: BatchRunBase,
-  item: BatchItemRecord,
-  batch: CreationBatchRecord,
-): Promise<void> {
-  const release = await creationScheduler().acquireSlot()
-  try {
-    const parsed = planOrNull(item)
-    const runId = await startItem(base, item, parsed.plan)
-    if (parsed.plan === null) {
-      await failItem(
-        base,
-        item,
-        runId,
-        null,
-        new BookError('BOOK_CREATION_STATE_INVALID', '批次条目缺少有效创作方案。'),
-      )
-      return
-    }
-    await runNonFree(base, item, batch, runId, parsed.plan)
-  } catch {
-    // 单条异常不阻断其他条目。
-  } finally {
-    release()
-  }
-}
-
-async function runFreeItem(base: BatchRunBase, item: BatchItemRecord): Promise<void> {
-  try {
-    const parsed = planOrNull(item)
-    const runId = await startItem(base, item, parsed.plan)
-    if (parsed.plan === null) {
-      await failItem(
-        base,
-        item,
-        runId,
-        null,
-        new BookError('BOOK_CREATION_STATE_INVALID', '批次条目缺少有效创作方案。'),
-      )
-      return
-    }
-    await runFree(base, item, runId, parsed.plan)
-  } catch {
-    // 单条异常不阻断其他条目。
   }
 }
 
@@ -313,32 +307,58 @@ async function executeItem(
   base: BatchRunBase,
   item: BatchItemRecord,
   batch: CreationBatchRecord,
+  retry: boolean,
 ): Promise<void> {
   if (await recoveredItem(base, item, batch)) return
-  if (item.mode === 'free') await runFreeItem(base, item)
-  else await runWithSlot(base, item, batch)
+  const release = item.mode === 'free' ? undefined : await creationScheduler().acquireSlot()
+  try {
+    const { plan } = planOrNull(item)
+    const runId = await startItem(base, item, plan, retry)
+    if (runId === null) return
+    if (plan === null) {
+      await failItem(
+        base,
+        item,
+        runId,
+        null,
+        new BookError('BOOK_CREATION_STATE_INVALID', '批次条目缺少有效创作方案。'),
+      )
+    } else if (item.mode === 'free') {
+      await runFree(base, item, runId, plan)
+    } else {
+      await runNonFree(base, item, batch, runId, plan)
+    }
+  } finally {
+    release?.()
+  }
 }
 
-function selectedItems(
+export async function runBatchItems(
+  base: BatchRunBase,
+  snapshot?: CreationBatchRecord,
+  targets?: readonly BatchItemRecord[],
+  retry = false,
+): Promise<void> {
+  const batch = snapshot ?? (await findBatchOrThrow(base, base.batchId))
+  const selected =
+    targets ?? batch.items.filter((item) => item.status === 'pending' || item.status === 'running')
+  if (!selected.length) return
+  await withBatchLease(base, batch, retry, (owner) => runSelected(owner, batch, selected, retry))
+}
+
+async function runSelected(
+  base: BatchRunBase,
   batch: CreationBatchRecord,
-  targets: readonly number[] | undefined,
-): BatchItemRecord[] {
-  return batch.items.filter((item) => {
-    if (item.status !== 'pending' && item.status !== 'running') return false
-    return targets === undefined || targets.includes(item.index)
-  })
-}
-
-export async function runBatchItems(base: BatchRunBase, targets?: readonly number[]): Promise<void> {
-  const batch = await findBatchOrThrow(base, base.batchId)
-  const selected = selectedItems(batch, targets)
+  selected: readonly BatchItemRecord[],
+  retry: boolean,
+) {
   const lanes = new Map<string, Promise<void>>()
   const tasks: Promise<void>[] = []
   for (const item of selected) {
     const previous = lanes.get(item.draftId) ?? Promise.resolve()
     const task = previous
       .catch(() => undefined)
-      .then(() => executeItem(base, item, batch))
+      .then(() => executeItem(base, item, batch, retry))
       .catch(() => undefined)
     lanes.set(item.draftId, task)
     tasks.push(task)
