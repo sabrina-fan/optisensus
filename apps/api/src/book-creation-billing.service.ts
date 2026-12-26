@@ -115,6 +115,10 @@ export class BookCreationBillingService {
       terms: termsOf(rule),
       ...conditionsOf(rule, model, await store.quoteBudgetMode(scope, scope.userId, rule)),
     }
+    if (base.status !== 'blocked') {
+      base.description +=
+        ' 首次创作调用一次。作品预检不通过时最多再调用一次修正，每次按上述条件独立计量，余额不足时不发起修正。'
+    }
     return { ...base, digest: digestOf(base) }
   }
 }

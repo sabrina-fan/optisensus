@@ -1,15 +1,16 @@
+import { FREE_SOUNDS } from './creation-free-prompt.ts'
 import { REQUIRED_IMPORT_PREFIX } from '../render/ast-rules.ts'
 import { checkFreeFragment } from '../render/ast-free.ts'
 import { isRenderError } from '../render/errors.ts'
 import { BookError } from './errors.ts'
-import type { FreeFragmentCheck, FreeModelOutput } from './creation-types.ts'
+import type { FreeFragmentCheck, FreeModelOutput, FreeDirection } from './creation-types.ts'
 
 const FREE_BRIEF_MAX_CHARS = 500
 const FREE_CODE_MIN_CHARS = 240
 const FREE_CODE_MAX_CHARS = 66_000
 
-const NAME_MAX_CHARS = 80
-const CONCEPT_MAX_CHARS = 400
+const NAME_MAX_CHARS = 30
+const CONCEPT_MAX_CHARS = 140
 
 function hasControlCharacter(value: string): boolean {
   for (const char of value) {
@@ -55,35 +56,94 @@ function parseJsonValue(text: string): unknown {
   try {
     return JSON.parse(body)
   } catch {
-    throw new BookError('BOOK_AI_INVALID_OUTPUT', '自由创作模型返回的格式不符合要求，请重试。')
+    throw invalidOutput()
   }
 }
 
 function invalidOutput(): BookError {
-  return new BookError('BOOK_AI_INVALID_OUTPUT', '自由创作模型返回的格式不符合要求，请重试。')
+  return new BookError('BOOK_AI_INVALID_OUTPUT', '未返回一份完整的 name、concept、code、beats JSON。')
 }
 
 function textField(value: unknown, maxChars: number): string | undefined {
   if (typeof value !== 'string') return undefined
-  const trimmed = value.trim()
-  const length = Array.from(trimmed).length
-  if (length < 1 || length > maxChars) return undefined
-  return trimmed
+  const trimmed = value.trim().replace(/\s+/gu, ' ')
+  return trimmed ? Array.from(trimmed).slice(0, maxChars).join('') : undefined
 }
 
-export function parseFreeModelOutput(text: string): FreeModelOutput {
+function objectOf(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalidOutput()
+  return value as Record<string, unknown>
+}
+
+function frameIn(value: unknown, end: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < end
+}
+
+function shotOf(value: unknown, lengths: number[]): FreeDirection['shots'][number] {
+  const { scene, role, style, caption, at, hold } = objectOf(value)
+  if (
+    !frameIn(scene, lengths.length) ||
+    typeof role !== 'string' ||
+    typeof style !== 'string' ||
+    typeof caption !== 'string'
+  )
+    throw invalidOutput()
+  const frames = lengths[scene]!
+  if (!frameIn(at, frames)) throw invalidOutput()
+  if (!frameIn(hold, frames - at + 1)) throw invalidOutput()
+  return { scene, role, style, caption, at, hold }
+}
+
+function isSound(value: unknown): value is string {
+  return typeof value === 'string' && FREE_SOUNDS.includes(value)
+}
+
+function beatsOf(values: unknown[], lengths: number[]): FreeDirection['beats'] {
+  const beats: FreeDirection['beats'] = []
+  for (const value of values.slice(0, 2 * lengths.length + 8)) {
+    if (!value || typeof value !== 'object') continue
+    const { scene, frame, sound, action } = value as Record<string, unknown>
+    const label = textField(action, 32)
+    if (!frameIn(scene, lengths.length) || !frameIn(frame, lengths[scene]! - 1)) continue
+    if (label && isSound(sound)) beats.push({ scene, frame, sound, action: label })
+  }
+  return lengths.flatMap((_, index) => spacedBeats(beats.filter((b) => b.scene === index)))
+}
+function spacedBeats(beats: FreeDirection['beats']) {
+  beats.sort((a, b) => a.frame - b.frame)
+  const first = beats[0]
+  if (!first) return []
+  const second = beats.find((beat) => beat.frame >= first.frame + 6)
+  return second ? [first, second] : [first]
+}
+
+function directionOf(record: Record<string, unknown>, lengths: number[]): FreeDirection {
+  const { shots, partner, heroBreak, beats } = record
+  if (!Array.isArray(shots) || shots.length === 0 || shots.length > lengths.length || !Array.isArray(beats))
+    throw invalidOutput()
+  if (typeof partner !== 'string' || typeof heroBreak !== 'number' || !Number.isSafeInteger(heroBreak))
+    throw invalidOutput()
+  const parsed = shots.map((value) => shotOf(value, lengths))
+  if (new Set(parsed.map((s) => s.scene)).size !== parsed.length) throw invalidOutput()
+  return { partner, heroBreak, shots: parsed, beats: beatsOf(beats, lengths) }
+}
+
+export function parseFreeModelOutput(text: string, lengths?: number[]): FreeModelOutput {
   if (typeof text !== 'string') throw invalidOutput()
-  const parsed = parseJsonValue(text)
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw invalidOutput()
-  const record = parsed as Record<string, unknown>
+  const record = objectOf(parseJsonValue(text))
   const name = textField(record.name, NAME_MAX_CHARS)
   const concept = textField(record.concept, CONCEPT_MAX_CHARS)
+  if (name === undefined || concept === undefined || typeof record.code !== 'string') throw invalidOutput()
   const code = record.code
-  if (name === undefined || concept === undefined || typeof code !== 'string') throw invalidOutput()
+    .trim()
+    .replace(/^```(?:tsx|typescript|jsx)?\s*([\s\S]*?)```$/u, '$1')
+    .trim()
   const codeLength = Array.from(code).length
-  if (codeLength < FREE_CODE_MIN_CHARS || codeLength > FREE_CODE_MAX_CHARS) throw invalidOutput()
+  if (codeLength < FREE_CODE_MIN_CHARS || codeLength > FREE_CODE_MAX_CHARS)
+    throw new BookError('BOOK_AI_INVALID_OUTPUT', '请输出完整精炼的 TSX 画面与字幕组件。')
   const validated = validateFreeFragmentBody(code)
   return {
+    ...(lengths === undefined ? {} : { direction: directionOf(record, lengths) }),
     name,
     concept,
     code,

@@ -103,7 +103,14 @@ export type FreeFragmentCheck = {
   exports: readonly string[]
 }
 
+export type FreeDirection = {
+  partner: string
+  heroBreak: number
+  shots: { scene: number; role: string; style: string; caption: string; at: number; hold: number }[]
+  beats: { scene: number; frame: number; sound: string; action: string }[]
+}
 export type FreeModelOutput = {
+  direction?: FreeDirection
   name: string
   concept: string
   code: string

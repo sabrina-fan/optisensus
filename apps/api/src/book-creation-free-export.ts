@@ -90,9 +90,11 @@ function freeExportOf(input: FreeExportInput): StudioCreationExport {
       model: input.run.model,
       billing: input.run.billing,
       confirmation: input.confirmation,
+      attempts: input.confirmation.attempts,
+      repairs: Array.isArray(input.confirmation.attempts) ? input.confirmation.attempts.length - 1 : 0,
       invocationId: input.invocationId,
       usage: input.usage,
-      output: { name: input.output.name, concept: input.output.concept },
+      output: { name: input.output.name, concept: input.output.concept, ...input.output.direction },
       ast: freeAstOf(input.output.check),
       sandbox: input.rendered.evidence,
       artifact: {
@@ -125,12 +127,14 @@ type FreeRunRenderInput = {
 export function freeRunRenderOf(input: FreeRunRenderInput): Record<string, unknown> {
   return {
     stage: 'completed',
+    attempts: input.creation.free?.attempts,
+    repairs: input.creation.free?.repairs,
     exportId: input.exportId,
     ast: freeAstOf(input.output.check),
     sandbox: input.rendered.evidence,
     invocationId: input.invocationId,
     usage: input.usage,
-    output: { name: input.output.name, concept: input.output.concept },
+    output: { name: input.output.name, concept: input.output.concept, ...input.output.direction },
     summary: input.creation.summary,
     rhythm: input.creation.rhythm,
     artifact: {

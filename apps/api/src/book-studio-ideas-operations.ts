@@ -37,8 +37,12 @@ export async function generateIdeasOperation(
         bookTitle: loaded.detail.book.title,
         pages: evidence,
       })
-      const text = await runtime.platform.generateIdeasText(scope, ai.request)
-      ideas = aiIdeasOrThrow(text, ai.allowedPages, now)
+      const result = await runtime.platform.generateIdeasText(scope, ai.request)
+      ideas = aiIdeasOrThrow(result.text, ai.allowedPages, now, result.invocationId)
+      if (loaded.state.ideas.some((idea) => idea.id === ideas[0]!.id)) {
+        runtime.audit(scope, 'book_studio_ideas', bookId, { mode: parsed.mode, count: 0, replayed: true })
+        return runtime.respond(scope, loaded)
+      }
     }
     const state = { ...loaded.state, ideas: [...ideas, ...loaded.state.ideas] }
     const saved = await runtime.save(store, scope, loaded, state, now)

@@ -1,3 +1,4 @@
+import { startBookModelSimulator, type BookSubmission } from './book-model-simulator.mts'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
@@ -31,6 +32,7 @@ export type BookStudioApiHarness = {
   readonly ctx: FlowContext
   readonly platform: AssetsPlatformStub
   readonly simulator: Mp005Simulator
+  readonly submissions: BookSubmission[]
   readonly gateway: PlatformGateway
   readonly space: TestSpace
   restart(): Promise<FlowContext>
@@ -111,6 +113,7 @@ function contextFor(base: string, space: TestSpace, running: RunningProcess): Fl
 }
 
 type StartupParts = {
+  bookModel: Awaited<ReturnType<typeof startBookModelSimulator>> | undefined
   started: StartedApi | undefined
   gateway: PlatformGateway | undefined
   simulator: Mp005Simulator | undefined
@@ -122,6 +125,7 @@ function cleanupStepsOf(parts: StartupParts): CleanupStep[] {
   return [
     () => parts.started?.running.stop(),
     () => parts.gateway?.close(),
+    () => parts.bookModel?.close(),
     () => parts.simulator?.close(),
     () => parts.container?.stop(),
     () => parts.platform?.close(),
@@ -141,11 +145,24 @@ async function startBookSimulator(): Promise<Mp005Simulator> {
   })
 }
 
+function bookGateway(bookUrl: string, simulatorUrl: string, assetsUrl: string) {
+  return startPlatformGateway({
+    routes: [
+      { prefix: '/v1/models/invocations', target: bookUrl },
+      { prefix: '/v1/models/', target: simulatorUrl },
+      { prefix: '/v1/speech/', target: simulatorUrl },
+      { prefix: '/v1/usage/', target: simulatorUrl },
+    ],
+    fallback: assetsUrl,
+  })
+}
+
 export async function startBookStudioApiHarness(
   options: BookStudioHarnessOptions = {},
 ): Promise<BookStudioApiHarness> {
   let platform: AssetsPlatformStub | undefined
   let simulator: Mp005Simulator | undefined
+  let bookModel: Awaited<ReturnType<typeof startBookModelSimulator>> | undefined
   let gateway: PlatformGateway | undefined
   let container: TestPostgres | undefined
   let started: StartedApi | undefined
@@ -158,14 +175,8 @@ export async function startBookStudioApiHarness(
     })
     simulator = await startBookSimulator()
     seedBookTranscription(simulator, 'book-studio-harness')
-    gateway = await startPlatformGateway({
-      routes: [
-        { prefix: '/v1/models/', target: simulator.url },
-        { prefix: '/v1/speech/', target: simulator.url },
-        { prefix: '/v1/usage/', target: simulator.url },
-      ],
-      fallback: platform.url,
-    })
+    bookModel = await startBookModelSimulator(simulator.url)
+    gateway = await bookGateway(bookModel.url, simulator.url, platform.url)
     container = await startTestPostgres()
     const passwords: RolePasswords = createRolePasswords()
     const space = await provisionTestSpace({
@@ -177,9 +188,10 @@ export async function startBookStudioApiHarness(
     const apiExtra = options.apiEnv ?? {}
     started = await startBookStudioApi(space.runtimeEnv, gateway.url, apiExtra)
     const stop = onceCleanup(() =>
-      closeResources(cleanupStepsOf({ started, gateway, simulator, container, platform })),
+      closeResources(cleanupStepsOf({ bookModel, started, gateway, simulator, container, platform })),
     )
     return {
+      submissions: bookModel.requests,
       ctx: contextFor(started.base, space, started.running),
       platform,
       simulator,
@@ -193,6 +205,9 @@ export async function startBookStudioApiHarness(
       stop,
     }
   } catch (error) {
-    return failWithCleanup(error, cleanupStepsOf({ started, gateway, simulator, container, platform }))
+    return failWithCleanup(
+      error,
+      cleanupStepsOf({ bookModel, started, gateway, simulator, container, platform }),
+    )
   }
 }

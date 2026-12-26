@@ -55,7 +55,7 @@ function wrappedStudioLines(text: string): string[] {
 
 function studioPageContent(text: string, cidOf: Map<string, number>): string {
   const lines = wrappedStudioLines(text)
-  let content = 'BT /F1 12 Tf 40 760 Td 18 TL\n'
+  let content = lines.length > 42 ? 'BT /F1 10 Tf 40 760 Td 12 TL\n' : 'BT /F1 12 Tf 40 760 Td 18 TL\n'
   for (const [index, line] of lines.entries()) {
     const lineHex = Array.from(line)
       .map((char) => cidOf.get(char)!)
@@ -96,8 +96,7 @@ function studioFontObjects(
   }
 }
 
-export function studioPdf(): Buffer {
-  const texts = studioPageTexts()
+export function studioPdf(texts = studioPageTexts()): Buffer {
   const allChars = [...new Set(texts.join(''))]
   const cidOf = new Map(allChars.map((char, index) => [char, 100 + index]))
   const objects: string[] = []

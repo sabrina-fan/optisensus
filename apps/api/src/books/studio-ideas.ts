@@ -3,7 +3,7 @@ import type { StudioCategory, StudioIdea } from './studio-types.ts'
 
 const AI_OUTPUT_MESSAGE = 'AI 返回的稿件格式不符合要求，请重试。'
 
-function isCandidatePage(text: string): boolean {
+export function isCandidatePage(text: string): boolean {
   if (Array.from(text).length <= 240) return false
   return text.includes('实操步骤') || /第\s*[一二三四五六七八九十123456789]+\s*节/u.test(text)
 }
@@ -71,36 +71,24 @@ type AiIdeaInput = {
   script: string
   pageRefs: number[]
   referenceIds: string[]
+  adaptation?: string
+  tags?: string[]
 }
 
 type AiIdeaValidation = { ok: true; value: AiIdeaInput[] } | { ok: false; message: string }
 
 function extractJsonValue(raw: string): unknown {
-  let text = raw.trim()
-  const fence = /^```(?:json)?\s*([\s\S]*?)```$/u.exec(text)
-  if (fence?.[1] !== undefined) text = fence[1].trim()
+  const start = raw.indexOf('{')
+  const end = raw.lastIndexOf('}')
+  if (start < 0 || end <= start) return undefined
   try {
-    return JSON.parse(text)
+    return JSON.parse(raw.slice(start, end + 1))
   } catch {
-    const startObject = text.indexOf('{')
-    const startArray = text.indexOf('[')
-    const start =
-      startObject < 0 ? startArray : startArray < 0 ? startObject : Math.min(startObject, startArray)
-    if (start < 0) return undefined
-    const open = text[start]
-    const close = open === '{' ? '}' : ']'
-    const end = text.lastIndexOf(close)
-    if (end <= start) return undefined
-    try {
-      return JSON.parse(text.slice(start, end + 1))
-    } catch {
-      return undefined
-    }
+    return undefined
   }
 }
 
 function extractIdeaList(parsed: unknown): unknown[] | undefined {
-  if (Array.isArray(parsed)) return parsed
   if (typeof parsed !== 'object' || parsed === null) return undefined
   const ideas = (parsed as { ideas?: unknown }).ideas
   return Array.isArray(ideas) ? ideas : undefined
@@ -111,7 +99,7 @@ function parsePageRefs(raw: unknown, allowedPages: ReadonlySet<number>): number[
   const valid = raw.every(
     (entry) => typeof entry === 'number' && Number.isSafeInteger(entry) && allowedPages.has(entry),
   )
-  return valid ? [...new Set(raw as number[])] : undefined
+  return valid ? raw : undefined
 }
 
 function parseReferenceIds(raw: unknown, allowedReferences: ReadonlySet<string>): string[] | undefined {
@@ -133,8 +121,8 @@ function parseCategory(raw: unknown): StudioCategory | undefined {
 
 function parseScript(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
-  const script = raw.trim()
-  return script.length < 80 || script.length > 2200 ? undefined : script
+  const length = Array.from(raw).length
+  return length < 80 || length > 2200 || !raw.trim() ? undefined : raw
 }
 
 function parseIdeaItem(
@@ -154,7 +142,19 @@ function parseIdeaItem(
   if (pageRefs === undefined) return undefined
   const referenceIds = parseReferenceIds(record.referenceIds ?? [], allowedReferences)
   if (referenceIds === undefined) return undefined
-  return { title, category, script, pageRefs, referenceIds }
+  return withNotes({ title, category, script, pageRefs, referenceIds }, record)
+}
+
+function withNotes(idea: AiIdeaInput, record: Record<string, unknown>): AiIdeaInput | undefined {
+  const { adaptation, tags } = record
+  if (adaptation !== undefined && typeof adaptation !== 'string') return undefined
+  if (tags !== undefined && (!Array.isArray(tags) || !tags.every((tag) => typeof tag === 'string')))
+    return undefined
+  return {
+    ...idea,
+    ...(adaptation === undefined ? {} : { adaptation }),
+    ...(tags === undefined ? {} : { tags }),
+  }
 }
 
 export function validateAiIdeas(

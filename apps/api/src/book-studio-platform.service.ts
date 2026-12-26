@@ -413,7 +413,7 @@ export class BookStudioPlatformService {
     }
   }
 
-  async generateIdeasText(scope: BookStudioScope, input: GatewayTextInput): Promise<string> {
+  async generateIdeasText(scope: BookStudioScope, input: GatewayTextInput): Promise<GatewayTextResult> {
     try {
       const result = await generateGatewayText({
         client: this.gateway.forModel(this.gatewayScope(scope), scope.userId),
@@ -424,7 +424,7 @@ export class BookStudioPlatformService {
         timeoutMessage: 'AI 生成稿件超时，请稍后重试。',
         failedMessage: 'AI 生成稿件失败，请稍后重试。',
       })
-      return result.text
+      return result
     } catch (error) {
       mapPlatformError(error, 'ai')
     }
