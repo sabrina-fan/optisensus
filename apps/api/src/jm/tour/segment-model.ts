@@ -131,7 +131,3 @@ export function segmentFromWork(item: WorkSegment): JmSegment {
     prompt: item.prompt,
   } as JmSegment
 }
-
-export function cloneTour(plan: TourPlanData): TourPlanData {
-  return JSON.parse(JSON.stringify(plan)) as TourPlanData
-}
