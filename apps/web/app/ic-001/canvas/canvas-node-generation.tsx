@@ -3,12 +3,11 @@ import { useEffect, useState } from 'react'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
-import { saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
-import { appendTextResult } from './canvas-node-plan.ts'
-import { nodeRequest } from './canvas-node-request.ts'
+import { VideoSettings, ProjectSelect } from './canvas-node-options.tsx'
+import { nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
-import { field, nodeDraft, nodeKind, planNode } from './canvas-node-plan.ts'
-import { nodeProfiles, runNode } from './canvas-node-client.ts'
+import { field, nodeDraft, nodeKind, planNode, textTargetCount } from './canvas-node-plan.ts'
+import { nodeProfiles, runNodes, saveNodeText, type NodeRun } from './canvas-node-client.ts'
 import styles from './CanvasArchive.module.css'
 
 type Props = {
@@ -30,115 +29,127 @@ function preview(
   node: CanvasNode,
   draft: string,
   profile: ModelCapability | undefined,
+  {
+    systemPrompt,
+    textCount,
+    videoOptions,
+  }: { systemPrompt: string; textCount: number; videoOptions: VideoOptions },
 ) {
   try {
     const plan = planNode(canvas.document, node.id, draft)
-    const body = profile ? nodeRequest(plan, node.metadata, profile) : {}
-    return { ...plan, body }
+    const vision = plan.kind === 'text' && plan.references.length > 0
+    const selected = vision && profile && !supportsVision(profile) ? undefined : profile
+    const body = selected ? nodeRequest(plan, node.metadata, selected, systemPrompt, videoOptions) : {}
+    return { ...plan, body, vision, targets: textTargetCount(node, textCount) }
   } catch (error) {
     return message(error)
   }
 }
 
-type FormProps = Props & { node: CanvasNode }
-function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProps) {
-  const kind = nodeKind(node)
-  const media = kind === 'video' || kind === 'image'
-  const [draft, setDraft] = useState(nodeDraft(node))
-
-  const [selection, setSelection] = useState('')
-  const [projectId, setProject] = useState('')
+function bindChange(clear: (value: undefined) => void, setError: (value: string) => void) {
+  return function change<T>(setter: (value: T) => void) {
+    return (value: T) => {
+      setter(value)
+      clear(undefined)
+      setError('')
+    }
+  }
+}
+function useSubmission(disabled: boolean) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<Awaited<ReturnType<typeof runNode>>>()
-  const profiles = useProfiles(workspaceId, kind, setError)
-  const profile = profiles.find((p) => p.profileKey === selection)
-  const plan = preview(canvas, node, draft, profile)
-  async function submit() {
-    if (!profile || busy || disabled || typeof plan === 'string') return
+  const [result, setResult] = useState<Awaited<ReturnType<typeof runNodes>>>()
+  async function submit(run: NodeRun | undefined) {
+    if (!run || busy || disabled) return
     setBusy(true)
     setError('')
     try {
-      setResult(
-        await runNode({ workspaceId, canvas, nodeId: node.id, draft, profile, projectId }, result?.id),
-      )
+      setResult(await runNodes(run, result))
     } catch (e) {
       setError(message(e))
     } finally {
       setBusy(false)
     }
   }
+  return { busy, error, result, submit, setError, change: bindChange(setResult, setError) }
+}
+function modelSelection(
+  plan: ReturnType<typeof preview>,
+  available: ModelCapability[],
+  selection: string,
+  { kind, projects, projectId }: { kind: string; projects: Props['projects']; projectId: string },
+) {
+  const vision = typeof plan !== 'string' && plan.vision
+  const profiles = vision ? available.filter(supportsVision) : available
+  const profile = profiles.find((p) => p.profileKey === selection)
+  const media = vision || kind === 'video' || kind === 'image'
+  const project = media ? (projects.find((p) => p.id === projectId && p.canWrite)?.id ?? '') : ''
+  return { vision, profiles, profile, media, project }
+}
+type FormProps = Props & { node: CanvasNode }
+function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProps) {
+  const kind = nodeKind(node)
+  const [draft, setDraft] = useState(nodeDraft(node))
+
+  const [systemPrompt, setSystem] = useState('')
+  const [textCount, setCount] = useState(Number(node.metadata.count ?? 1))
+  const [videoOptions, setVideoOptions] = useState<VideoOptions>({})
+  const [selection, setSelection] = useState('')
+  const [projectId, setProject] = useState('')
+  const { busy, error, result, submit, setError, change } = useSubmission(disabled)
+  const available = useProfiles(workspaceId, kind, setError)
+  const options = { systemPrompt, textCount, videoOptions }
+  const plan = preview(
+    canvas,
+    node,
+    draft,
+    available.find((p) => p.profileKey === selection),
+    options,
+  )
+  const { vision, profiles, profile, media, project } = modelSelection(plan, available, selection, {
+    kind,
+    projects,
+    projectId,
+  })
+  const context = { workspaceId, canvas, nodeId: node.id, draft, projectId: project }
+  const run = profile ? { ...context, profile, ...options } : undefined
   return {
     node,
     projects,
     media,
+    vision,
     draft,
     profiles,
-    selection,
-    projectId,
+    selection: profile?.profileKey ?? '',
+    projectId: project,
     busy,
     error,
-    result,
+    result: error ? undefined : result,
     plan,
     profile,
-    submit,
+    submit: () => submit(typeof plan === 'string' ? undefined : run),
     locked: disabled || busy,
-    changeDraft: (value: string) => {
-      setDraft(value)
-      setResult(undefined)
-      setError('')
-    },
-    selectModel: (value: string) => {
-      setSelection(value)
-      setResult(undefined)
-      setError('')
-    },
-    selectProject: (value: string) => {
-      setProject(value)
-      setResult(undefined)
-      setError('')
-    },
+    run,
+    ...options,
+    kind,
+    changeDraft: change(setDraft),
+    changeVideo: change(setVideoOptions),
+    selectModel: change((key: string) => {
+      setSelection(key)
+      setVideoOptions({})
+    }),
+    selectProject: change(setProject),
+    changeSystem: change(setSystem),
+    changeCount: change(setCount),
   }
 }
 type FormState = ReturnType<typeof useNodeForm>
 function NodeForm(props: FormProps) {
   const state = useNodeForm(props)
-  const {
-    node,
-    projects,
-    media,
-    draft,
-    profiles,
-    selection,
-    projectId,
-    locked,
-    changeDraft,
-    selectModel,
-    selectProject,
-  } = state
+  const { node, locked, draft, changeDraft } = state
   return (
     <div className={styles.fieldGroup}>
-      <div className={styles.inlineControls}>
-        <label>
-          模型档案{' '}
-          <select
-            className={styles.select}
-            value={selection}
-            disabled={locked}
-            onChange={(e) => selectModel(e.target.value)}
-          >
-            <option value="">选择已授权模型</option>
-            {profiles.map((p) => (
-              <option key={p.profileKey} value={p.profileKey}>
-                {p.displayName} · {p.modelId} v{p.configVersion}
-              </option>
-            ))}
-          </select>
-        </label>
-        {media ? (
-          <ProjectSelect projects={projects} id={projectId} disabled={locked} change={selectProject} />
-        ) : null}
-      </div>
+      <ModelSelect state={state} />
       <label htmlFor="node-draft">
         {node.type === 'text' && node.metadata.content ? '修改要求' : '提示词'}
       </label>
@@ -150,42 +161,81 @@ function NodeForm(props: FormProps) {
         value={draft}
         onChange={(e) => changeDraft(e.target.value)}
       />
+      {state.kind === 'text' ? <TextOptions state={state} /> : null}
+      {state.kind === 'video' && state.profile ? (
+        <VideoSettings
+          profile={state.profile}
+          options={state.videoOptions}
+          disabled={locked}
+          change={state.changeVideo}
+        />
+      ) : null}
       <NodePreview state={state} />
       <NodeActions state={state} />
       <SaveText {...props} state={state} />
     </div>
   )
 }
-function ProjectSelect({
-  projects,
-  id,
-  disabled,
-  change,
-}: {
-  projects: Props['projects']
-  id: string
-  disabled: boolean
-  change: (value: string) => void
-}) {
+function ModelSelect({ state }: { state: FormState }) {
+  const { projects, media, profiles, selection, projectId, locked, selectModel, selectProject } = state
   return (
-    <label>
-      归档项目{' '}
-      <select
-        className={styles.select}
-        disabled={disabled}
-        value={id}
-        onChange={(e) => change(e.target.value)}
-      >
-        <option value="">选择可写项目</option>
-        {projects
-          .filter((p) => p.canWrite)
-          .map((p) => (
-            <option value={p.id} key={p.id}>
-              {p.name}
+    <div className={styles.inlineControls}>
+      <label>
+        模型档案{' '}
+        <select
+          className={styles.select}
+          value={selection}
+          disabled={locked}
+          onChange={(e) => selectModel(e.target.value)}
+        >
+          <option value="">选择已授权模型</option>
+          {profiles.map((p) => (
+            <option key={p.profileKey} value={p.profileKey}>
+              {p.displayName} · {p.modelId} v{p.configVersion}
             </option>
           ))}
-      </select>
-    </label>
+        </select>
+      </label>
+      {media ? (
+        <ProjectSelect
+          vision={state.vision}
+          projects={projects}
+          id={projectId}
+          disabled={locked}
+          change={selectProject}
+        />
+      ) : null}
+    </div>
+  )
+}
+function TextOptions({ state }: { state: FormState }) {
+  return (
+    <>
+      <label>
+        系统提示词（可选）
+        <textarea
+          className={styles.select}
+          rows={2}
+          disabled={state.locked}
+          value={state.systemPrompt}
+          onChange={(e) => state.changeSystem(e.target.value)}
+        />
+      </label>
+      {state.node.type === 'config' ? (
+        <label>
+          生成文本数量（每份单独计费）
+          <input
+            className={styles.select}
+            type="number"
+            min={1}
+            max={15}
+            value={state.textCount || ''}
+            disabled={state.locked}
+            onChange={(e) => state.changeCount(Number(e.target.value))}
+          />
+        </label>
+      ) : null}
+    </>
   )
 }
 function NodePreview({ state }: { state: FormState }) {
@@ -207,9 +257,18 @@ function NodePreview({ state }: { state: FormState }) {
         {field(asRecord(plan.body.parameters)?.prompt) || plan.prompt}
       </div>
 
+      {plan.vision ? (
+        <div className={styles.status}>
+          {state.profiles.length === 0 ? '需要同时支持文本生成和看图的授权档案。' : null}
+          {plan.references.map((ref, i) => '图片' + (i + 1) + ' · ' + ref.versionId).join('、')}
+        </div>
+      ) : null}
       <span className={styles.hint}>{details}</span>
     </>
   )
+}
+function targetLabel(plan: FormState['plan']) {
+  return typeof plan !== 'string' && plan.targets > 1 ? ' × ' + plan.targets : null
 }
 function NodeActions({ state }: { state: FormState }) {
   const { locked, busy, profile, plan, media, projectId, submit, error, result } = state
@@ -223,6 +282,7 @@ function NodeActions({ state }: { state: FormState }) {
           onClick={() => void submit()}
         >
           {busy ? '请求中…' : result ? '查询原单' : '提交生成'}
+          {targetLabel(plan)}
         </button>
         <span className={styles.hint}>使用工作空间预算，相同输入复用原单</span>
       </div>
@@ -231,13 +291,13 @@ function NodeActions({ state }: { state: FormState }) {
           {error}
         </p>
       ) : null}
-      {result ? (
-        <div role="status" className={styles.status}>
-          任务 {result.id} · {result.status}
+      {result?.map((item) => (
+        <div key={item.id} role="status" className={styles.status}>
+          任务 {item.id} · {item.status}
           {'\n'}
-          {result.output}
+          {item.output}
         </div>
-      ) : null}
+      ))}
     </div>
   )
 }
@@ -286,21 +346,19 @@ function useProfiles(workspaceId: string, kind: string, setError: (e: string) =>
   return profiles
 }
 
-function SaveText({ workspaceId, canvas, node, state, onSaved }: FormProps & { state: FormState }) {
+function SaveText({ canvas, node, state, onSaved }: FormProps & { state: FormState }) {
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState('')
-  const { result, plan } = state
-  if (!result || result.status !== 'succeeded' || typeof plan === 'string' || plan.kind !== 'text')
+  const { result } = state
+  if (!result || state.error || result.some((r) => r.status !== 'succeeded') || state.kind !== 'text')
     return null
-  if (canvas.document.nodes.some((n) => n.metadata.generationInvocationId === result.id))
+  if (result.every((r) => canvas.document.nodes.some((n) => n.metadata.generationInvocationId === r.id)))
     return <span>已保存到画布</span>
   async function save() {
-    if (!result || typeof plan === 'string') return
+    if (!result || !state.run) return
     setSaving(true)
     try {
-      const doc = appendTextResult(canvas.document, node, result, plan.prompt)
-      const saved = await saveCanvasDocument(workspaceId, canvas.id, canvas.version, doc)
-      if (!saved.ok) throw new Error(saved.error.message)
+      await saveNodeText(state.run, result)
       await onSaved()
     } catch (e) {
       setFailure(message(e))
@@ -316,7 +374,7 @@ function SaveText({ workspaceId, canvas, node, state, onSaved }: FormProps & { s
         disabled={state.locked || saving}
         onClick={() => void save()}
       >
-        保存为相连节点
+        {node.type === 'text' && !field(node.metadata.content).trim() ? '写回当前节点' : '保存为相连节点'}
       </button>
       {failure ? <p role="alert">{failure}</p> : null}
     </div>

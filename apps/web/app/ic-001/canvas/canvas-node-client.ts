@@ -1,5 +1,5 @@
 import { sha256Hex } from '../../../lib/canvas-archive-wire.ts'
-import { openCanvas } from '../../../lib/canvas-archive-client.ts'
+import { openCanvas, saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { requestImageJson, imageCreationProjectBase } from '../../../lib/image-creation-http.ts'
@@ -10,16 +10,20 @@ import {
   submitModelInvocation,
   fetchModelInvocation,
 } from '../../../lib/model-settings-client.ts'
+import { parseInvocationSubmitEnvelope } from '../../../lib/model-settings-envelopes.ts'
 import type { ModelCapability, ModelInvocation } from '../../../lib/model-settings-types.ts'
 import { collectVideoGeneration, submitVideoGeneration } from '../../../lib/video-generation-client.ts'
-import { field, planNode } from './canvas-node-plan.ts'
-import { nodePurpose, nodeRequest } from './canvas-node-request.ts'
+import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
+import { nodePurpose, nodeRequest, type VideoOptions } from './canvas-node-request.ts'
 
 export type NodeRun = {
   workspaceId: string
   canvas: CanvasProject
   nodeId: string
   draft: string
+  systemPrompt?: string
+  textCount?: number
+  videoOptions?: VideoOptions
   profile: ModelCapability
   projectId: string
 }
@@ -82,6 +86,7 @@ async function generate(run: NodeRun, body: Record<string, unknown>, id: string 
   const count = Number(body.count)
   if (!id) {
     await preflight(path, body, profile)
+    await authorizedProfile(run, field(body.kind))
     await currentCanvas(run)
   }
   if (body.kind === 'video') return generateVideo(run, body, id)
@@ -96,6 +101,7 @@ async function generate(run: NodeRun, body: Record<string, unknown>, id: string 
 async function dispatch(run: NodeRun, kind: string, body: Record<string, unknown>, id: string | null) {
   const base = modelSettingsBase(run.workspaceId, 'ic')
   if (kind === 'audio') return synthesize(base.slice(0, -'/models'.length), body, id)
+  if (kind === 'text' && body.references) return vision(run, body, id)
   if (kind === 'text') {
     const invocation = id
       ? await fetchModelInvocation(base, id)
@@ -105,19 +111,57 @@ async function dispatch(run: NodeRun, kind: string, body: Record<string, unknown
   return generate(run, body, id)
 }
 
-export async function runNode(run: NodeRun, knownId?: string) {
-  const { workspaceId, nodeId, draft, profile } = run
+async function authorizedProfile({ workspaceId, profile }: NodeRun, kind: string) {
+  const current = (await nodeProfiles(workspaceId, kind)).find((p) => p.profileKey === profile.profileKey)
+  if (!current || !sameModel(current, profile)) throw new Error('模型授权或版本已变化，请重新选择')
+  return current
+}
+
+async function prepare(run: NodeRun) {
+  const { nodeId, draft } = run
   const doc = await currentCanvas(run)
   const plan = planNode(doc, nodeId, draft)
-  const meta = doc.nodes.find((n) => n.id === nodeId)?.metadata ?? {}
-  const current = (await nodeProfiles(workspaceId, plan.kind)).find(
-    (p) => p.profileKey === profile.profileKey,
-  )
-  if (!current || !sameModel(current, profile)) throw new Error('模型授权或版本已变化，请重新选择')
-  const requestBody = nodeRequest(plan, meta, profile)
-  const key = await requestKey(run, requestBody)
-  const id = knownId ?? sessionStorage.getItem(key)
+  const node = doc.nodes.find((n) => n.id === nodeId)
+  if (!node) throw new Error('生成节点已删除')
+  const current = await authorizedProfile(run, plan.kind)
+  const requestBody = nodeRequest(plan, node.metadata, current, run.systemPrompt, run.videoOptions)
+  const actor = plan.kind === 'text' && plan.references.length ? await visionActor(run) : undefined
+  return { actor, plan, requestBody, node, count: textTargetCount(node, run.textCount), doc }
+}
+
+export async function runNode(run: NodeRun, knownId?: string) {
+  const prepared = await prepare(run)
+  if (prepared.count !== 1) throw new Error('请按配置数量提交文本')
+  return execute(run, prepared, 0, knownId)
+}
+
+export async function runNodes(run: NodeRun, previous?: NodeResult[]) {
+  const first = await prepare(run)
+  if (previous && previous.length !== first.count) throw new Error('原单数量不一致')
+  const results: NodeResult[] = []
+  for (let i = 0; i < first.count; i++) {
+    const prepared = i === 0 ? first : await prepare(run)
+    if (prepared.actor !== first.actor) throw new Error('当前用户已变化')
+    results.push(await execute(run, prepared, i, previous?.[i]?.id))
+  }
+  return results
+}
+
+type NodeResult = Awaited<ReturnType<typeof dispatch>>
+
+async function execute(
+  run: NodeRun,
+  { actor, plan, requestBody }: Awaited<ReturnType<typeof prepare>>,
+  index: number,
+  knownId?: string,
+) {
+  const key = await requestKey(run, requestBody, index, actor)
+  const id = sessionStorage.getItem(key)
+  if (knownId && id !== knownId) throw new Error('原单与当前节点请求不一致')
+  if (plan.kind === 'text' || plan.kind === 'audio') await currentCanvas(run)
+  if (actor) await checkActor(run, actor)
   const result = await dispatch(run, plan.kind, { ...requestBody, idempotencyKey: key }, id)
+  if (actor) await checkActor(run, actor)
   sessionStorage.setItem(key, result.id)
   if (result.status === 'succeeded' && !result.output.trim())
     throw new Error('任务返回空结果，请核对原单 ' + result.id)
@@ -155,7 +199,7 @@ async function generateVideo(run: NodeRun, body: Record<string, unknown>, id: st
   return receipt(result.invocation, profile, id, ok ? versions.join('、') : '')
 }
 
-async function requestKey(run: NodeRun, requestBody: Record<string, unknown>) {
+async function requestKey(run: NodeRun, requestBody: Record<string, unknown>, index: number, actor?: string) {
   const { workspaceId, canvas, nodeId, profile } = run
   const scope = [
     workspaceId,
@@ -167,6 +211,8 @@ async function requestKey(run: NodeRun, requestBody: Record<string, unknown>) {
     profile.configVersion,
     requestBody,
   ]
+  if (actor) scope.push({ actor })
+  if (index) scope.push(index)
   return 'ic003-' + (await sha256Hex(new TextEncoder().encode(JSON.stringify(scope))))
 }
 
@@ -181,7 +227,10 @@ async function preflight(path: string, body: Record<string, unknown>, profile: M
     check?.profileKey !== profile.profileKey ||
     check.configVersion !== profile.configVersion ||
     check.kind !== body.kind ||
-    check.count !== count
+    check.count !== count ||
+    (body.aspectRatio !== undefined && check.aspectRatio !== body.aspectRatio) ||
+    !matchesParameters(body.parameters, check.parameters) ||
+    !matchesReferences(body.references, check.references)
   )
     throw new Error('预检与节点参数不一致')
 }
@@ -189,7 +238,67 @@ async function preflight(path: string, body: Record<string, unknown>, profile: M
 async function currentCanvas({ workspaceId, canvas }: NodeRun) {
   const latest = await openCanvas(workspaceId, canvas.id)
   if (!latest.ok) throw new Error(latest.error.message)
-  if (latest.value.version !== canvas.version || latest.value.status !== 'active')
+  if (
+    latest.value.id !== canvas.id ||
+    latest.value.version !== canvas.version ||
+    latest.value.status !== 'active'
+  )
     throw new Error('画布已变更，请刷新并核对连线')
   return latest.value.document
+}
+
+function matchesParameters(expected: unknown, actual: unknown) {
+  const parameters = asRecord(actual)
+  return parameters && Object.entries(asRecord(expected) ?? {}).every(([k, v]) => parameters[k] === v)
+}
+
+function referenceType(role: unknown) {
+  if (role === 'audio_reference') return 'audio/'
+  if (role === 'video_reference') return 'video/'
+  return 'image/'
+}
+function matchesReferences(expected: unknown, actual: unknown) {
+  if (!Array.isArray(expected) || !Array.isArray(actual) || actual.length !== expected.length) return false
+  return expected.every((item, index) => {
+    const ref = asRecord(item)
+    const checked = asRecord(actual[index])
+    if (!ref || !checked || !field(checked.mediaType).startsWith(referenceType(ref.role))) return false
+    return ['role', 'assetId', 'versionId'].every((k) => ref[k] === checked[k])
+  })
+}
+
+export async function saveNodeText(run: NodeRun, previous: NodeResult[]) {
+  const { plan, node, doc } = await prepare(run)
+  if (plan.kind !== 'text') throw new Error('仅可写回文本')
+  const results = await runNodes(run, previous)
+  let next = doc
+  for (const [i, result] of results.entries()) {
+    if (result.status !== 'succeeded' || result.output !== previous[i]?.output)
+      throw new Error('请重新查询原单')
+    next = appendTextResult(next, node, result, plan.prompt)
+  }
+  if (next === doc) return
+  const saved = await saveCanvasDocument(run.workspaceId, run.canvas.id, run.canvas.version, next)
+  if (!saved.ok) throw new Error(saved.error.message)
+}
+
+async function visionActor(run: NodeRun) {
+  if (!run.projectId) throw new Error('请选择图片所在的可写项目')
+  const reply = await requestImageJson('/api/auth/get-session')
+  const id = reply.ok && field(asRecord(reply.payload.user)?.id)
+  if (!id) throw new Error('请重新登录后核对图片权限')
+  return id
+}
+
+async function checkActor(run: NodeRun, actor: string) {
+  if ((await visionActor(run)) !== actor) throw new Error('当前用户已变化，请刷新画布')
+}
+
+// 取回原单也经项目授权和素材解析。业务侧按原键核对最终输入摘要及预留。
+async function vision(run: NodeRun, body: Record<string, unknown>, id: string | null) {
+  const path = imageCreationProjectBase(run.workspaceId, run.projectId) + '/models/vision'
+  const result = parseInvocationSubmitEnvelope(await request(path, body))
+  if (!result) throw new Error('看图回执无效，请按原输入恢复')
+  const { invocation } = result
+  return receipt(invocation, run.profile, id, field(asRecord(invocation.output)?.text))
 }

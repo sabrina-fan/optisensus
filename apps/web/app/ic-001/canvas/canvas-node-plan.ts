@@ -155,7 +155,17 @@ export function appendTextResult(
   result: { id: string; output: string },
   prompt: string,
 ): CanvasDocument {
-  const port = source.ports.find((p) => p.direction === 'output')
+  if (doc.nodes.some((n) => n.metadata.generationInvocationId === result.id)) return doc
+  const current = doc.nodes.find((n) => n.id === source.id)
+  if (!current) throw new Error('生成节点已删除')
+  const metadata = { generationInvocationId: result.id, content: result.output, prompt, status: 'success' }
+  if (current.type === 'text' && !field(current.metadata.content).trim()) {
+    const nodes = doc.nodes.map((n) =>
+      n === current ? { ...n, metadata: { ...n.metadata, ...metadata } } : n,
+    )
+    return { ...doc, nodes }
+  }
+  const port = current.ports.find((p) => p.direction === 'output' && ['any', 'text'].includes(p.mediaType))
   if (!port) throw new Error('节点没有输出端口')
   const id = crypto.randomUUID()
   const offset = doc.edges.filter((e) => e.fromNodeId === source.id).length
@@ -173,7 +183,7 @@ export function appendTextResult(
       { id: 'in', direction: 'input', mediaType: 'text' },
       { id: 'out', direction: 'output', mediaType: 'text' },
     ],
-    metadata: { generationInvocationId: result.id, content: result.output, prompt, status: 'success' },
+    metadata,
   }
   return {
     ...doc,
@@ -183,4 +193,11 @@ export function appendTextResult(
       { id: crypto.randomUUID(), fromNodeId: source.id, fromPortId: port.id, toNodeId: id, toPortId: 'in' },
     ],
   }
+}
+
+export function textTargetCount(node: CanvasNode, requested?: number) {
+  if (node.type !== 'config' || nodeKind(node) !== 'text') return 1
+  const count = Number(requested ?? node.metadata.count ?? 1)
+  if (!Number.isSafeInteger(count) || count < 1 || count > 15) throw new Error('文本生成数量应为 1 至 15')
+  return count
 }

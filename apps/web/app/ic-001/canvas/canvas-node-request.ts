@@ -5,7 +5,7 @@ import { field, type planNode } from './canvas-node-plan.ts'
 type Meta = Record<string, unknown>
 type Plan = ReturnType<typeof planNode>
 type Profile = Pick<ModelCapability, 'modelId' | 'profileKey' | 'configVersion'> &
-  Partial<Pick<ModelCapability, 'parameters'>>
+  Partial<Pick<ModelCapability, 'parameters' | 'provider' | 'purpose' | 'capabilities'>>
 
 export function nodePurpose(kind: string) {
   if (kind === 'text') return 'text.generate'
@@ -85,31 +85,61 @@ function visual(plan: Plan, meta: Meta, profile: Profile) {
   else if (meta.quality) parameters.quality = field(meta.quality)
   const count = Number(meta.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 10) throw new Error('生成数量无效')
-  return {
-    kind,
-    count,
-    parameters,
-    references,
-    ...dimensions(meta),
-  }
+  const size = visualSize(plan, profile, meta, parameters, count)
+  return { kind, count, parameters, references, ...size }
 }
 
-export function nodeRequest(plan: Plan, meta: Meta, profile: Profile): Meta {
+function visualSize(plan: Plan, profile: Profile, meta: Meta, parameters: Meta, count: number) {
+  if (plan.kind === 'video' && profile.provider === 'seedance')
+    return seedanceSize(meta, parameters, plan.references, count)
+  const size = dimensions(meta)
+  if (size.aspectRatio && profile.parameters?.aspectRatio?.type === 'enum')
+    parameters.aspectRatio = size.aspectRatio
+  return size
+}
+
+export type VideoOptions = Partial<Record<'seconds' | 'watermark' | 'generateAudio' | 'mode', string>>
+
+export function nodeRequest(
+  plan: Plan,
+  meta: Meta,
+  profile: Profile,
+  systemPrompt = '',
+  options?: VideoOptions,
+): Meta {
   const { kind, prompt, references } = plan
   if (field(meta.model) && meta.model !== profile.modelId)
     throw new Error('请使用节点指定模型 ' + field(meta.model))
   const model = { purpose: nodePurpose(kind), profileKey: profile.profileKey }
   validateOptions(meta)
-  if (kind === 'text' || kind === 'audio') {
+  if (kind === 'text') return { ...model, ...textRequest(plan, profile, systemPrompt.trim()) }
+  if (kind === 'audio') {
     if (references.length) throw new Error('当前网关不支持此节点的媒体引用，已阻止提交')
-    if (kind === 'text') {
-      if (Number(meta.count ?? 1) !== 1) throw new Error('暂不支持批量生成文本')
-      return { ...model, parameters: {}, input: { messages: [{ role: 'user', content: prompt }] } }
-    }
     const { synthesis, parameters } = speech(prompt, meta, profile)
     return { model: { ...model, parameters }, synthesis }
   }
-  return { ...model, ...visual(plan, meta, profile) }
+  const settings = kind === 'video' ? videoSettings(meta, options, profile) : meta
+  return { ...model, ...visual(plan, settings, profile) }
+}
+
+function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], count: number) {
+  if (count !== 1) throw new Error('直连视频仅支持单份')
+  const size = dimensions(meta)
+  const quality = field(meta.vquality).replace(/p$/u, '')
+  const resolution = quality ? quality + 'p' : size.resolution
+  if (parameters.draft && resolution !== '480p') throw new Error('草稿仅支持 480p')
+  if (!resolution || !['480p', '720p', '1080p'].includes(resolution))
+    throw new Error('请选择有效的视频分辨率')
+  if (quality && size.resolution && resolution !== size.resolution) throw new Error('节点分辨率冲突')
+  return { resolution, aspectRatio: frameRatio(size.aspectRatio, refs) }
+}
+
+function frameRatio(ratio: string | undefined, refs: Plan['references']) {
+  const frames = refs.filter((r) => r.role === 'first_frame' || r.role === 'last_frame')
+  if (!frames.length) return ratio
+  if (frames.length !== refs.length || frames[0]?.role !== 'first_frame') throw new Error('首尾帧组合无效')
+  if (ratio && ratio !== 'adaptive') throw new Error('首尾帧仅支持自适应比例')
+  return 'adaptive'
 }
 
 function dimensions(meta: Meta) {
@@ -124,36 +154,127 @@ function dimensions(meta: Meta) {
       resolution: Math.min(width, height) + 'p',
     }
   }
-  const aspectRatio = field(meta.aspectRatio) || (size.includes(':') ? size : '')
-  const resolution = field(meta.resolution) || (size.includes(':') ? '' : size)
+  const ratio = size.includes(':') || size === 'adaptive'
+  const aspectRatio = field(meta.aspectRatio) || (ratio ? size : '')
+  const resolution = field(meta.resolution) || (ratio ? '' : size)
   return { ...(aspectRatio ? { aspectRatio } : {}), ...(resolution ? { resolution } : {}) }
 }
 function videoDuration(secondsValue: unknown, profile: Profile) {
   const seconds = Number(secondsValue)
   if (!Number.isFinite(seconds) || (seconds <= 0 && seconds !== -1)) throw new Error('视频时长无效')
-  return { [profile.parameters?.durationSec ? 'durationSec' : 'duration']: seconds }
+  if (
+    profile.provider === 'seedance' &&
+    seconds !== -1 &&
+    (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)
+  )
+    throw new Error('直连视频时长无效')
+  return durationParameter(seconds, profile.parameters ?? {})
+}
+
+function durationParameter(seconds: number, fields: ModelCapability['parameters']) {
+  const key = fields.durationSec ? 'durationSec' : 'duration'
+  const schema = fields[key]
+  if (schema?.type === 'enum' && !schema.enum?.includes(String(seconds))) throw new Error('未发布的视频时长')
+  return { [key]: schema?.type === 'enum' || schema?.type === 'string' ? String(seconds) : seconds }
 }
 
 function videoParameters(parameters: Meta, meta: Meta, profile: Profile) {
   if (meta.seconds !== undefined) Object.assign(parameters, videoDuration(meta.seconds, profile))
-  if (meta.generateAudio !== undefined)
-    parameters.generateAudio = meta.generateAudio === true || meta.generateAudio === 'true'
+  videoFlags(parameters, meta, profile)
   if (meta.negativePrompt) parameters.negativePrompt = field(meta.negativePrompt)
-  if (meta.vquality) parameters.quality = field(meta.vquality)
-  if (meta.mode) parameters.mode = field(meta.mode)
+  if (meta.vquality && profile.provider !== 'seedance') parameters.quality = field(meta.vquality)
+  if (profile.parameters?.draft?.type === 'boolean' && ['draft', 'std'].includes(field(meta.mode)))
+    parameters.draft = meta.mode === 'draft'
+  else if (meta.mode) parameters.mode = field(meta.mode)
 }
 
+function videoFlags(parameters: Meta, meta: Meta, profile: Profile) {
+  for (const key of ['generateAudio', 'watermark']) {
+    if (meta[key] === undefined) continue
+    if (profile.parameters && profile.parameters[key]?.type !== 'boolean')
+      throw new Error('模型未发布参数 ' + key)
+    if (!new Set<unknown>([true, false, 'true', 'false']).has(meta[key]))
+      throw new Error('无效布尔参数 ' + key)
+    parameters[key] = meta[key] === true || meta[key] === 'true'
+  }
+}
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b)
 }
 
 function validateOptions(meta: Meta) {
   if (
-    ['workflowRef', 'klingImageNodeIds', 'videoElementList', 'videoMultiPrompt'].some((key) =>
-      Array.isArray(meta[key]) ? meta[key].length : meta[key],
-    ) ||
+    [
+      'workflowRef',
+      'klingImageNodeIds',
+      'klingMultiPrompt',
+      'klingElementList',
+      'videoElementList',
+      'videoMultiPrompt',
+    ].some((key) => (Array.isArray(meta[key]) ? meta[key].length : meta[key])) ||
     meta.multiShot === true ||
     meta.multiShot === 'true'
   )
     throw new Error('该节点含尚未映射的高级参数，已阻止提交')
+}
+
+function durationValues(fields: ModelCapability['parameters']) {
+  const duration = fields.durationSec ?? fields.duration
+  return duration?.type === 'enum' ? (duration.enum ?? []) : []
+}
+
+type Choice = { key: keyof VideoOptions; label: string; values: string[] }
+
+export function videoChoices(fields: ModelCapability['parameters']) {
+  const result: Choice[] = []
+  const values = durationValues(fields)
+  if (values.length) result.push({ key: 'seconds', label: '时长（秒）', values })
+  if (fields.generateAudio?.type === 'boolean')
+    result.push({ key: 'generateAudio', label: '生成声音', values: ['true', 'false'] })
+  if (fields.watermark?.type === 'boolean')
+    result.push({ key: 'watermark', label: '视频水印', values: ['true', 'false'] })
+  if (fields.draft?.type === 'boolean')
+    result.push({ key: 'mode', label: '草稿模式', values: ['draft', 'std'] })
+  return result
+}
+
+function videoSettings(meta: Meta, options: VideoOptions | undefined, profile: Profile) {
+  if (!options) return meta
+  const settings = { ...meta }
+  const choices = videoChoices(profile.parameters ?? {})
+  for (const [key, value] of Object.entries(options)) {
+    if (!value) continue
+    if (!choices.find((c) => c.key === key)?.values.includes(value))
+      throw new Error('未发布的视频参数 ' + key)
+    settings[key] = value
+  }
+  return settings
+}
+
+export function supportsVision(profile: Profile) {
+  return (
+    profile.purpose === 'text.generate' &&
+    profile.capabilities?.includes('text.generate') &&
+    profile.capabilities.includes('vision.analyze')
+  )
+}
+
+function visionReference({ role, assetId, versionId }: Plan['references'][number]) {
+  if (role !== 'reference') throw new Error('看图仅支持图片，请移除音视频引用')
+  const identifier = /^[A-Za-z0-9._:-]{1,128}$/u
+  if (!identifier.test(assetId) || !identifier.test(versionId)) throw new Error('图片素材版本无效')
+  return { assetId, versionId }
+}
+
+function textRequest({ prompt, references }: Plan, profile: Profile, system: string) {
+  const messages = [{ role: 'user', content: prompt }]
+  if (system) messages.unshift({ role: 'system', content: system })
+  const request = { parameters: {}, input: { messages } }
+  if (!references.length) return request
+  if (!supportsVision(profile)) throw new Error('该档案不支持媒体引用，请选择支持看图的文本模型')
+  if (references.length > 8) throw new Error('看图最多支持 8 张图片')
+  if (messages.some((m) => /[\uD800-\uDFFF]/u.test(m.content))) throw new Error('看图文本包含无效字符')
+  if (new TextEncoder().encode(system + prompt).length > 128 * 1024)
+    throw new Error('看图文本总长不能超过 128 KiB')
+  return { ...request, references: references.map(visionReference) }
 }
