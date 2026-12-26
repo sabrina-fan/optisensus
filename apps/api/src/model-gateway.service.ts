@@ -4,7 +4,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { BudgetedCallService, invocationStatusIsTerminal } from './budgeted-call.service.js'
 import { IdentityService } from './identity.service.js'
 import {
-  authorizedBudgetModel,
+  prepareBudgetedStream,
   authorizeModelCall,
   authorizeProjectCall,
   createPlatformAssets,
@@ -170,14 +170,8 @@ export class ModelGatewayService {
     if (parsed === undefined) invalidInput()
     const client = this.modelClient()
     const trace = modelTrace()
-    const handle = await this.budgeted.reserve({
-      scope: call.scope,
-      userId: call.userId,
-      taskKind: 'model_invocation',
-      operation: parsed.purpose,
-      resolveModel: () => authorizedBudgetModel(client, call.caller, parsed, trace),
-      idempotencyKey: parsed.idempotencyKey,
-    })
+    const { handle, replay } = await prepareBudgetedStream(this.budgeted, client, call, parsed, trace)
+    if (replay) return replay
     let stream: ModelInvocationStream
     try {
       stream = await client.openStream(call.caller, parsed, trace, signal)

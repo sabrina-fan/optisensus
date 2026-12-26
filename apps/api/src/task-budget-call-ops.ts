@@ -12,6 +12,9 @@ import {
 import {
   bindReservationReferences,
   bindModelReceipt,
+  otherModelOwner,
+  bindModelRequest,
+  type ModelBinding,
   bindSpeechOrder,
   claimSpeechUsage,
   type SpeechOrder,
@@ -32,6 +35,8 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
+  otherModelOwner(namespace: string, key: string, taskId: string): Promise<boolean>
+  bindModelRequest(taskId: string, scope: ReservationScope, input: ModelBinding): Promise<boolean>
   quoteBudgetMode(scope: BudgetWorkspace, userId: string, rule: PricingRuleRecord | null): Promise<BudgetMode>
   bindSpeechOrder(input: SpeechOrder): Promise<BudgetReservationRecord[]>
   claimSpeechUsage(scope: SpeechOrder['scope'], taskId: string, usageId: string): Promise<boolean>
@@ -84,6 +89,12 @@ async function reserveCallBudget(
   // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
   const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
   return lockedBudget(client, input.taskId, async (tx) => {
+    const key = input.modelKeyDigest
+    if (key) {
+      await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${'model:' + key})::bigint)::text)`
+      if (await otherModelOwner(tx, input.scope.ownerNamespace, key, input.taskId))
+        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原键已绑定其他调用')
+    }
     const reservations = await reserveBudget(tx, { ...input, model })
     if (
       reservations.some((r) => r.status === 'released' && r.releaseReason?.startsWith('platform_rejected:'))
@@ -106,6 +117,9 @@ async function reserveCallBudget(
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
+    otherModelOwner: (namespace, key, taskId) => otherModelOwner(client, namespace, key, taskId),
+    bindModelRequest: (taskId, scope, input) =>
+      lockedBudget(client, taskId, (tx) => bindModelRequest(tx, taskId, scope, input)),
     async quoteBudgetMode(scope, userId, rule) {
       const mode = await budgetMode(client, scope)
       if (mode !== 'required' || !rule) return mode

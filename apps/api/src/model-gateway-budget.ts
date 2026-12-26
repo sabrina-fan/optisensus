@@ -5,6 +5,7 @@ import { AccessError, accessFail } from './access-policy.js'
 import type { BudgetedCallService, BudgetedCallScope } from './budgeted-call.service.js'
 import type { IdentityService } from './identity.service.js'
 import type { ModelGatewayClient, ModelGatewayCaller } from './model-gateway.client.js'
+import type { ModelInvocationStream } from './mp-005-stream.js'
 import type { ModelRoute } from './model-route.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import { currentTraceId } from './observability-context.js'
@@ -140,21 +141,25 @@ function requestDigest({ purpose, profileKey, parameters, input }: ModelInvocati
   return sha256Hex(canonicalJson({ purpose, profileKey, parameters, input }))
 }
 
-function originalRequest(
+function conflict(): never {
+  accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原单与重放请求不一致', 409, 'replay_mismatch')
+}
+
+async function bindRequest(
+  budgeted: BudgetedCallService,
   handle: BudgetedCallHandle,
   request: ModelInvocationInput,
-  invocation: ModelInvocationView,
 ) {
-  const digest = requestDigest(request)
-  return handle.reservations.every(
-    (row) => matchesModelReceipt(row, invocation) && row.metadata?.modelRequestDigest === digest,
-  )
+  if (!handle.active) return
+  await budgeted.bindModelRequest(handle, {
+    modelRequestDigest: requestDigest(request),
+    modelInputDigest: sha256Hex(canonicalJson(request.input)),
+    modelProfileKey: request.profileKey,
+  })
 }
 
 // 业务回调持有最终请求。恢复时只允许用该请求核验中台原单，不能退回提交或裸查单。
 function replayClient(client: ModelGatewayClient, handle: BudgetedCallHandle, key: string) {
-  const conflict = () =>
-    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原单与重放请求不一致', 409, 'replay_mismatch')
   const replay: ModelGatewayClient['submitInvocation'] = async (caller, request, trace) => {
     if (
       caller.actorId !== handle.userId ||
@@ -162,12 +167,14 @@ function replayClient(client: ModelGatewayClient, handle: BudgetedCallHandle, ke
       request.idempotencyKey !== key
     )
       return conflict()
+    const digest = requestDigest(request)
+    if (handle.reservations.some((r) => r.metadata?.modelRequestDigest !== digest)) return conflict()
     const invocation = await client.lookupInvocation(caller, key, trace)
     if (
       invocation.purpose !== request.purpose ||
       invocation.profileKey !== request.profileKey ||
       invocation.inputDigest !== sha256Hex(canonicalJson(request.input)) ||
-      !originalRequest(handle, request, invocation)
+      handle.reservations.some((r) => !matchesModelReceipt(r, invocation))
     )
       return conflict()
     return { replayed: true, invocation }
@@ -181,7 +188,8 @@ async function prepareCall(
   call: BudgetedCallInput,
 ) {
   try {
-    return { handle: await budgeted.reserve(call), client, readOnly: false }
+    const handle = await budgeted.reserve(call)
+    return { handle, client, readOnly: false }
   } catch (error) {
     if (!(error instanceof AccessError) || ![403, 404, 409, 502, 503].includes(error.status)) throw error
     const handle = await budgeted.pendingModelReplay(call)
@@ -190,7 +198,70 @@ async function prepareCall(
   }
 }
 
-export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(input: {
+function lostReceipt(handle: BudgetedCallHandle) {
+  return handle.reservations.some(
+    (row) => row.status === 'reserved' && row.metadata?.modelReceiptLost === true,
+  )
+}
+
+// 仅当原档案仍授权、价目与预留一致，且新单未取号时，才沿用正常的同键重试。
+function authorizedRetry(
+  client: ModelGatewayClient,
+  handle: BudgetedCallHandle,
+  key: string,
+): ModelGatewayClient['submitInvocation'] {
+  const replay = replayClient(client, handle, key)
+  return async (caller, request, trace) => {
+    try {
+      return await replay.submitInvocation(caller, request, trace)
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+      if (
+        handle.reservations.some((row) => row.metadata?.modelInvocationId || row.usageId || row.executionId)
+      )
+        throw error
+      return client.submitInvocation(caller, request, trace)
+    }
+  }
+}
+
+export async function prepareBudgetedStream(
+  budgeted: BudgetedCallService,
+  client: ModelGatewayClient,
+  call: ModelCallContext,
+  request: ModelInvocationInput,
+  trace: string,
+) {
+  const prepared = await prepareCall(budgeted, client, {
+    scope: call.scope,
+    userId: call.userId,
+    taskKind: 'model_invocation',
+    operation: request.purpose,
+    resolveModel: () => authorizedBudgetModel(client, call.caller, request, trace),
+    idempotencyKey: request.idempotencyKey,
+  })
+  const { handle } = prepared
+  if (!prepared.readOnly && !lostReceipt(handle)) {
+    await bindRequest(budgeted, handle, request)
+    return { handle }
+  }
+  const replayClientForStream = replayClient(client, handle, request.idempotencyKey)
+  const { invocation } = await replayClientForStream.submitInvocation(call.caller, request, trace)
+  await budgeted.wrapInvocationResponse({
+    handle,
+    invocation,
+    readDetail: detailReader(client, call.caller, trace),
+  })
+  const replay: ModelInvocationStream = {
+    events: (async function* () {
+      yield { type: 'completed', replayed: true, invocation }
+    })(),
+    abort: () => {},
+  }
+  return { handle, replay }
+}
+
+type ModelCall<T> = {
   readonly price?: ConfirmedCallPrice
   readonly budgeted: BudgetedCallService
   readonly context: ModelCallContext
@@ -203,7 +274,11 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
     client: Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'>,
     trace: string,
   ): Promise<T>
-}): Promise<T> {
+}
+
+export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(
+  input: ModelCall<T>,
+): Promise<T> {
   const client = input.openClient()
   const prepared = await prepareCall(input.budgeted, client, {
     ...(input.price && { price: input.price }),
@@ -215,11 +290,23 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
     idempotencyKey: input.idempotencyKey,
   })
   const { handle } = prepared
-  let modelRequestDigest: string | undefined
+  let binding = false
   const gateway: Pick<ModelGatewayClient, 'submitInvocation' | 'lookupInvocation'> = {
     lookupInvocation: (caller, key, trace) => prepared.client.lookupInvocation(caller, key, trace),
-    submitInvocation: (caller, request, trace) => {
-      if (handle.active && !prepared.readOnly) modelRequestDigest = requestDigest(request)
+    submitInvocation: async (caller, request, trace) => {
+      if (
+        caller.actorId !== handle.userId ||
+        caller.ownerNamespace !== handle.scope.ownerNamespace ||
+        request.idempotencyKey !== input.idempotencyKey ||
+        request.purpose !== input.purpose ||
+        request.profileKey !== input.profileKey
+      )
+        return conflict()
+      binding = true
+      if (!prepared.readOnly) await bindRequest(input.budgeted, handle, request)
+      binding = false
+      if (!prepared.readOnly && lostReceipt(handle))
+        return authorizedRetry(client, handle, input.idempotencyKey)(caller, request, trace)
       return prepared.client.submitInvocation(caller, request, trace)
     },
   }
@@ -227,7 +314,7 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
   try {
     result = await input.execute(gateway, input.trace)
   } catch (error) {
-    if (prepared.readOnly) throw error
+    if (prepared.readOnly || binding) throw error
     try {
       await input.budgeted.handleError(handle, error)
     } catch (budgetError) {
@@ -243,7 +330,6 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
   await input.budgeted.wrapInvocationResponse({
     handle,
     invocation: result.invocation,
-    ...(modelRequestDigest && { modelRequestDigest }),
     readDetail: detailReader(client, input.context.caller, input.trace),
   })
   return result

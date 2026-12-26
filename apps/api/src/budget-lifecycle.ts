@@ -68,7 +68,12 @@ async function reserveTerm(
       id: reservationId,
       accountId,
       ...base,
-      ...(input.attemptId && { metadata: { pendingSubmissions: [input.attemptId] } }),
+      ...(input.attemptId && {
+        metadata: {
+          pendingSubmissions: [input.attemptId],
+          ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
+        },
+      }),
       unit: term.unit,
       status: 'reserved',
       estimatedAmount: BigInt(term.estimateAmount),
@@ -134,7 +139,9 @@ export async function reserveBudget(
     if (existing.some((entry) => entry.userId !== input.userId)) {
       throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键作用域不一致')
     }
-    if (input.attemptId) await updateCallAttempts(client, existing, input.attemptId, 'submit')
+    // 模型重试拿到最终请求并核验摘要后才登记，避免本地冲突留下虚假在途尝试。
+    if (input.attemptId && !input.modelKeyDigest)
+      await updateCallAttempts(client, existing, input.attemptId, 'submit')
     return existing
   }
   if (!(await hasBudgetAccounts(client, scope))) return []

@@ -1,3 +1,4 @@
+import type { ModelBinding } from './budget-reservation-refs.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { prepareSpeechSettlement, speechReplay, type SpeechObservation } from './budgeted-call-speech.js'
@@ -22,6 +23,9 @@ import {
 import { TaskDatabaseService } from './task-database.service.js'
 import {
   callTaskIdOf,
+  unverifiedModelRequest,
+  reconcileStream,
+  modelKeyOf,
   groupByTaskId,
   groupHandle,
   groupReference,
@@ -73,6 +77,7 @@ export class BudgetedCallService {
     try {
       const reservations = await store.reserveCallBudget({
         attemptId,
+        ...(input.taskKind === 'model_invocation' && { modelKeyDigest: modelKeyOf(input) }),
         scope,
         userId: input.userId,
         taskId,
@@ -89,6 +94,20 @@ export class BudgetedCallService {
 
   async speechReplay(request: Parameters<typeof speechReplay>[1]) {
     return speechReplay(await this.store(), request)
+  }
+
+  async bindModelRequest(handle: BudgetedCallHandle, proof: ModelBinding['proof']) {
+    if (!handle.active) return
+    const store = await this.store()
+    if (!handle.attemptId) throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '缺少模型提交尝试')
+    const bound = await store
+      .bindModelRequest(handle.taskId, handle.scope, {
+        userId: handle.userId,
+        attemptId: handle.attemptId,
+        proof,
+      })
+      .catch(mapBudgetError)
+    if (!bound) unverifiedModelRequest()
   }
 
   async pendingModelReplay(input: BudgetedCallInput): Promise<BudgetedCallHandle | null> {
@@ -334,7 +353,6 @@ export class BudgetedCallService {
   }
 
   async wrapInvocationResponse(input: {
-    readonly modelRequestDigest?: string
     readonly handle: BudgetedCallHandle
     readonly invocation: ModelInvocationView
     readonly readDetail: UsageDetailReader | undefined
@@ -352,7 +370,6 @@ export class BudgetedCallService {
       input.handle,
       {
         modelInvocationId: input.invocation.invocationId,
-        ...(input.modelRequestDigest && { modelRequestDigest: input.modelRequestDigest }),
         usageId: input.invocation.usageId,
         executionId: input.invocation.providerRequestId,
       },
@@ -367,51 +384,13 @@ export class BudgetedCallService {
     readonly readDetail: UsageDetailReader | undefined
   }): ModelInvocationStream {
     const { handle, stream, readDetail } = input
-    let settled = false
     const settleError = async (reason: string): Promise<void> => {
       if (!handle.active) return
       await this.markReview(handle, reason)
     }
     const reconcileCompleted = (invocation: ModelInvocationView) =>
       this.wrapInvocationResponse({ handle, invocation, readDetail })
-    const events = (async function* () {
-      try {
-        for await (const event of stream.events) {
-          if (event.type === 'completed') {
-            settled = true
-            await reconcileCompleted(event.invocation)
-            yield event
-            continue
-          }
-          if (event.type === 'error') {
-            settled = true
-            await settleError(`stream_error:${event.code.toLowerCase()}`)
-            yield event
-            continue
-          }
-          yield event
-        }
-        if (!settled) {
-          settled = true
-          await settleError('stream_interrupted')
-        }
-      } catch (error) {
-        if (!settled) {
-          settled = true
-          await settleError(`stream_interrupted:${errorCode(error)}`)
-        }
-        throw error
-      } finally {
-        if (!settled) {
-          settled = true
-          await settleError('stream_interrupted')
-        }
-      }
-    })()
-    return {
-      events,
-      abort: () => stream.abort(),
-    }
+    return reconcileStream(stream, reconcileCompleted, settleError)
   }
 
   settledUnitsSupported(): readonly string[] {

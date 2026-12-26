@@ -1,7 +1,7 @@
 import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
-import { listReservations } from './budget-access.js'
+import { listReservations, updateCallAttempts } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 import { toReservation, type BudgetReservationRecord } from './budget-records.js'
 import { requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
@@ -44,6 +44,14 @@ export async function bindReservationReferences(
   return listReservations(client, taskId)
 }
 
+function lostModelReceipt(reason: string) {
+  return (
+    reason === 'call_outcome_unknown:platform_unavailable' ||
+    reason === 'call_outcome_unknown:platform_response_invalid' ||
+    reason.startsWith('stream_interrupted')
+  )
+}
+
 export async function markBudgetReview(
   client: BusinessModels,
   taskId: string,
@@ -67,6 +75,12 @@ export async function markBudgetReview(
       where: { accountId: reservation.accountId, idempotencyKey: key },
     })
     if (found !== null) continue
+    if (reservation.metadata?.modelRequestDigest && lostModelReceipt(reason)) {
+      await client.budgetReservation.update({
+        where: { id: reservation.id },
+        data: { metadata: { ...reservation.metadata, modelReceiptLost: true } },
+      })
+    }
     await client.ledgerEntry.create({
       data: {
         id: `bldg_${randomUUID()}`,
@@ -261,4 +275,64 @@ export async function bindModelReceipt(
     })
   }
   return requireScopedReservations(tx, taskId, scope)
+}
+
+export type ModelBinding = {
+  userId: string
+  attemptId: string
+  proof: { modelRequestDigest: string; modelInputDigest: string; modelProfileKey: string }
+}
+
+// 中台按命名空间和原键去重，业务 taskId 还包含用户、项目和用途。
+export async function otherModelOwner(
+  client: BusinessModels,
+  ownerNamespace: string,
+  key: string,
+  taskId: string,
+) {
+  const owner = await client.budgetReservation.findFirst({
+    where: { ownerNamespace, metadata: { path: ['modelKeyDigest'], equals: key }, taskId: { not: taskId } },
+    select: { id: true },
+  })
+  return owner !== null
+}
+
+export async function bindModelRequest(
+  tx: BusinessTransaction,
+  taskId: string,
+  scope: ReservationScope,
+  input: ModelBinding,
+) {
+  const rows = await requireScopedReservations(tx, taskId, scope)
+  if (!rows.length || rows.some((row) => row.userId !== input.userId || row.status === 'released')) {
+    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '模型请求预留已失效')
+  }
+  if (rows.every((row) => row.metadata?.modelRequestDigest === input.proof.modelRequestDigest)) {
+    await updateCallAttempts(tx, rows, input.attemptId, 'submit')
+    return true
+  }
+  if (rows.some((row) => row.metadata?.modelRequestDigest != null)) {
+    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原单与重放请求不一致')
+  }
+  // 首次提交的尝试号与预留一起创建。旧单或并发请求无权补写摘要。
+  if (!rows.every((row) => firstAttempt(row, input.attemptId))) {
+    await markBudgetReview(tx, taskId, scope, 'model_request_unverified', {
+      executionId: null,
+      usageId: null,
+      now: new Date(),
+    })
+    return false
+  }
+  for (const row of rows) {
+    await tx.budgetReservation.update({
+      where: { id: row.id },
+      data: { metadata: { ...row.metadata, ...input.proof } },
+    })
+  }
+  return true
+}
+
+function firstAttempt(row: BudgetReservationRecord, attemptId: string) {
+  const ids = row.metadata?.pendingSubmissions
+  return row.status === 'reserved' && Array.isArray(ids) && ids[0] === attemptId
 }

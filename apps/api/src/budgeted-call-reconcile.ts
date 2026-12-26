@@ -1,3 +1,5 @@
+import type { ModelInvocationStream } from './mp-005-stream.js'
+import { errorCode } from './budgeted-call-errors.js'
 import { AccessError, accessFail } from './access-policy.js'
 import type { TaskStore } from './task-store.js'
 import type { ModelInvocationView } from './mp-005-views.js'
@@ -9,6 +11,10 @@ import type {
   UsageReference,
 } from './budgeted-call-types.ts'
 import type { BudgetReservationRecord } from './budget-records.js'
+
+export function modelKeyOf(input: Pick<BudgetedCallInput, 'scope' | 'idempotencyKey'>) {
+  return sha256Hex(JSON.stringify([input.scope.ownerNamespace, input.idempotencyKey]))
+}
 
 export function callTaskIdOf(input: Omit<BudgetedCallInput, 'resolveModel'>): string {
   const digest = sha256Hex(
@@ -84,10 +90,52 @@ function hasModelReceipt(row: BudgetReservationRecord) {
   return Boolean(row.metadata?.modelInvocationId || row.usageId || row.executionId)
 }
 
+function hasBoundRequest(row: BudgetReservationRecord) {
+  const metadata = row.metadata
+  return (
+    typeof metadata?.modelRequestDigest === 'string' &&
+    typeof metadata.modelProfileKey === 'string' &&
+    typeof metadata.modelInputDigest === 'string'
+  )
+}
+
+async function requireModelProof(
+  store: TaskStore,
+  rows: readonly BudgetReservationRecord[],
+  taskId: string,
+  scope: BudgetedCallInput['scope'],
+) {
+  if (!rows.some((row) => row.status === 'reserved' && !hasModelReceipt(row) && !hasBoundRequest(row))) return
+  await store.markBudgetReview(taskId, scope, 'model_request_unverified', {
+    executionId: null,
+    usageId: null,
+    now: new Date(),
+  })
+  unverifiedModelRequest()
+}
+
+export function unverifiedModelRequest(): never {
+  accessFail(
+    'LEDGER_IDEMPOTENCY_CONFLICT',
+    '原始模型请求无法核实，预算待核对',
+    409,
+    'model_request_unverified',
+  )
+}
+
+function matchesBoundInput(row: BudgetReservationRecord, invocation: ModelInvocationView) {
+  return (
+    !hasBoundRequest(row) ||
+    (row.metadata?.modelProfileKey === invocation.profileKey &&
+      row.metadata.modelInputDigest === invocation.inputDigest)
+  )
+}
+
 export function matchesModelReceipt(row: BudgetReservationRecord, invocation: ModelInvocationView) {
   const id = row.metadata?.modelInvocationId
   return (
     row.model === invocation.modelId &&
+    matchesBoundInput(row, invocation) &&
     (id === undefined || id === invocation.invocationId) &&
     (row.usageId === null || row.usageId === invocation.usageId) &&
     (row.executionId === null || row.executionId === invocation.providerRequestId)
@@ -97,6 +145,7 @@ export function matchesModelReceipt(row: BudgetReservationRecord, invocation: Mo
 export async function pendingReplay(store: TaskStore, input: BudgetedCallInput) {
   const taskId = callTaskIdOf(input)
   const rows = await store.listScopedReservations(taskId, input.scope)
+  await requireModelProof(store, rows, taskId, input.scope)
   if (
     !rows.length ||
     rows.some(
@@ -104,7 +153,7 @@ export async function pendingReplay(store: TaskStore, input: BudgetedCallInput) 
         r.status !== 'reserved' ||
         r.userId !== input.userId ||
         // 历史引用可用于对账，但规范化后的参数无法证明原请求是否省略了默认值。
-        typeof r.metadata?.modelInvocationId !== 'string' ||
+        (typeof r.metadata?.modelInvocationId !== 'string' && !hasBoundRequest(r)) ||
         typeof r.metadata?.modelRequestDigest !== 'string' ||
         (input.price && r.pricingRuleId !== input.price.pricingRuleId),
     )
@@ -124,12 +173,19 @@ export async function recoverReceipt(
 ) {
   const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
   const reservations = await store.listScopedReservations(taskId, call.scope)
+  if (
+    !reservations.length &&
+    (await store.otherModelOwner(call.scope.ownerNamespace, modelKeyOf(call), taskId))
+  ) {
+    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原键已绑定其他调用', 409, 'invocation_mismatch')
+  }
+  await requireModelProof(store, reservations, taskId, call.scope)
   let invocation: ModelInvocationView
   try {
     invocation = await lookup()
   } catch (error) {
     if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
-    if (reservations.some((r) => hasModelReceipt(r) || r.status !== 'reserved')) throw error
+    if (reservations.length) throw error
     return null
   }
   if (
@@ -147,4 +203,50 @@ export async function recoverReceipt(
     await reconcile(groupHandle(taskId, reservations), invocation)
   }
   return invocation
+}
+
+export function reconcileStream(
+  stream: ModelInvocationStream,
+  reconcileCompleted: (invocation: ModelInvocationView) => Promise<BudgetedReconcileOutcome>,
+  settleError: (reason: string) => Promise<void>,
+): ModelInvocationStream {
+  let settled = false
+  const events = (async function* () {
+    try {
+      for await (const event of stream.events) {
+        if (event.type === 'completed') {
+          settled = true
+          await reconcileCompleted(event.invocation)
+          yield event
+          continue
+        }
+        if (event.type === 'error') {
+          settled = true
+          await settleError(`stream_error:${event.code.toLowerCase()}`)
+          yield event
+          continue
+        }
+        yield event
+      }
+      if (!settled) {
+        settled = true
+        await settleError('stream_interrupted')
+      }
+    } catch (error) {
+      if (!settled) {
+        settled = true
+        await settleError(`stream_interrupted:${errorCode(error)}`)
+      }
+      throw error
+    } finally {
+      if (!settled) {
+        settled = true
+        await settleError('stream_interrupted')
+      }
+    }
+  })()
+  return {
+    events,
+    abort: () => stream.abort(),
+  }
 }

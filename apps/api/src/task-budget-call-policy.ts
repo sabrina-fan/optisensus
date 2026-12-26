@@ -6,6 +6,7 @@ import { TaskError } from './task-policy.js'
 
 export interface ReserveInput {
   readonly attemptId?: string
+  readonly modelKeyDigest?: string
   readonly scope: TaskScope
   readonly userId: string
   readonly taskId: string
