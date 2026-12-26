@@ -39,6 +39,7 @@ export type TrustedSettleInput = {
 
 export type TrustedReleaseInput = {
   readonly releaseKind: 'released' | 'cancelled'
+  readonly usageId?: string | null
   readonly reason: string
   readonly providerRequestId?: string | null | undefined
 }
@@ -116,8 +117,9 @@ function differs(existing: string | null, incoming: string | null | undefined): 
   return existing !== null && incoming !== null && incoming !== undefined && existing !== incoming
 }
 
-function reviewHasConflict(req: JmBudgetRequestRecord, input: TrustedReviewInput): boolean {
-  if (input.reason === 'usage_reference_mismatch') return true
+function referencesConflict(req: JmBudgetRequestRecord, input: Omit<TrustedReviewInput, 'reason'>): boolean {
+  // 旧待核意图可能把调用号当成执行号。禁止重放时首次绑定，也不覆盖已落账的引用。
+  if (input.executionId && input.executionId !== input.providerRequestId) return true
   return (
     differs(req.executionId, input.executionId) ||
     differs(req.usageId, input.usageId) ||
@@ -126,7 +128,7 @@ function reviewHasConflict(req: JmBudgetRequestRecord, input: TrustedReviewInput
 }
 
 function effectiveReview(req: JmBudgetRequestRecord, input: TrustedReviewInput): EffectiveReview {
-  if (reviewHasConflict(req, input)) {
+  if (input.reason === 'usage_reference_mismatch' || referencesConflict(req, input)) {
     return {
       reason: 'usage_reference_mismatch',
       desiredExecutionId: req.executionId,
@@ -187,6 +189,14 @@ export async function applyTrustedReviewInLock(
   return { task: await tx.hydrateTask(task), requestId: req.idempotencyKey, replayed: false }
 }
 
+function releaseReferencesConflict(req: JmBudgetRequestRecord, input: TrustedReleaseInput): boolean {
+  return (
+    differs(req.usageId, input.usageId) ||
+    (req.executionId !== null && req.executionId !== input.providerRequestId) ||
+    (req.providerRequestId !== null && req.providerRequestId !== input.providerRequestId)
+  )
+}
+
 export async function applyTrustedReleaseInLock(
   tx: JmBudgetLedgerTx,
   task: JmTaskRecord,
@@ -196,6 +206,9 @@ export async function applyTrustedReleaseInLock(
 ): Promise<LockedBudgetResult> {
   if (req.status === 'released' || req.status === 'cancelled' || req.status === 'settled') {
     return { task, requestId: req.idempotencyKey, replayed: true }
+  }
+  if (input.usageId && releaseReferencesConflict(req, input)) {
+    return applyTrustedReviewInLock(tx, task, req, { reason: 'usage_reference_mismatch' }, now)
   }
   try {
     await tx.releaseTaskBudget(req.ledgerTaskKey, input.reason, now, input.releaseKind)
@@ -246,6 +259,9 @@ export async function applyTrustedSettleInLock(
   }
   if (req.status === 'released' || req.status === 'cancelled') {
     throw new JmError('JM_BUDGET_STATE_INVALID', '已释放预留不能结算')
+  }
+  if (referencesConflict(req, input)) {
+    return applyTrustedReviewInLock(tx, task, req, { reason: 'usage_reference_mismatch' }, now)
   }
   const measured = input.measuredFeeMicros === null ? {} : { [JM_BUDGET_UNIT]: input.measuredFeeMicros }
   let outcome: Awaited<ReturnType<JmBudgetLedgerTx['settleTaskBudget']>>

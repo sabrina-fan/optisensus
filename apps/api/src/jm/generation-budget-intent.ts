@@ -1,4 +1,4 @@
-import { actionFromIntent, resolvePlatformIntent, type BudgetAction } from './budget-receipt.ts'
+import { actionFromIntent, resolveSavedPlatformIntent, type BudgetAction } from './budget-receipt.ts'
 import {
   trustedMarkSegmentBudgetReview,
   trustedReleaseSegmentBudget,
@@ -19,7 +19,7 @@ function mismatchReview(record: JmGenerationRecord): Extract<BudgetAction, { kin
     kind: 'review',
     reason: 'usage_reference_mismatch',
   }
-  const executionId = record.providerRequestId ?? record.invocationId
+  const executionId = record.providerRequestId
   if (executionId !== null) action.executionId = executionId
   if (record.providerRequestId !== null) action.providerRequestId = record.providerRequestId
   return action
@@ -36,7 +36,7 @@ type ResolveInput = {
 async function actionForIntent(input: ResolveInput): Promise<BudgetAction | null> {
   if (originMismatch(input.task, input.record)) return mismatchReview(input.record)
   if (input.intent.kind === 'platform') {
-    return resolvePlatformIntent({
+    return resolveSavedPlatformIntent({
       deps: input.deps,
       context: input.context,
       task: input.task,
@@ -84,10 +84,7 @@ async function applyTrustedAction(input: ApplyInput): Promise<void> {
     return
   }
   if (action.kind === 'release') {
-    await trustedReleaseSegmentBudget(deps, context, task.id, requestId, {
-      releaseKind: action.releaseKind,
-      reason: action.reason,
-    })
+    await trustedReleaseSegmentBudget(deps, context, task.id, requestId, action)
     return
   }
   await trustedMarkSegmentBudgetReview(deps, context, task.id, requestId, {

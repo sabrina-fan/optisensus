@@ -130,7 +130,7 @@ async function applyInvalidOutput(ctx: ApplyContext): Promise<ApplyResult> {
     budgetIntent: reviewBudgetIntent({
       reason: 'uncertain_invalid_output',
       providerRequestId: draft.providerRequestId,
-      executionId: draft.invocationId,
+      executionId: draft.providerRequestId,
       usageId: ctx.invocation.usageId,
     }),
   }
@@ -310,7 +310,7 @@ async function applyUnknownResult(ctx: ApplyContext): Promise<ApplyResult> {
     budgetIntent: reviewBudgetIntent({
       reason: `uncertain_${code}`.slice(0, 256),
       providerRequestId: draft.providerRequestId,
-      executionId: draft.invocationId,
+      executionId: draft.providerRequestId,
       usageId: ctx.invocation.usageId,
     }),
   }
@@ -318,6 +318,21 @@ async function applyUnknownResult(ctx: ApplyContext): Promise<ApplyResult> {
 }
 
 async function applyInvocationStatus(ctx: ApplyContext): Promise<ApplyResult> {
+  const { record, invocation } = ctx
+  if (
+    record.providerRequestId &&
+    invocation.providerRequestId &&
+    record.providerRequestId !== invocation.providerRequestId
+  ) {
+    return saveRecord(ctx, {
+      ...record,
+      status: 'uncertain',
+      updatedAt: ctx.nowIso,
+      errorCode: 'MODEL_INVOCATION_MISMATCH',
+      errorMessage: '供应商单号与原始请求不一致，已保留预留等待核对',
+      budgetIntent: reviewBudgetIntent({ reason: 'usage_reference_mismatch' }),
+    })
+  }
   const status = ctx.invocation.status
   if (status === 'pending' || status === 'running') return applyPending(ctx, status)
   if (status === 'failed') return applyFailed(ctx)

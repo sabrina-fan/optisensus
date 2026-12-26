@@ -224,13 +224,7 @@ function applyResolvedAction(
     )
   }
   if (action.kind === 'release') {
-    return applyTrustedReleaseInLock(
-      tx,
-      task,
-      req,
-      { releaseKind: action.releaseKind, reason: action.reason },
-      now,
-    )
+    return applyTrustedReleaseInLock(tx, task, req, action, now)
   }
   return applyTrustedReviewInLock(
     tx,

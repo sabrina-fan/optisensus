@@ -21,7 +21,13 @@ export type BudgetAction =
       measuredFeeMicros: number | null
       providerRequestId?: string
     }
-  | { kind: 'release'; releaseKind: JmBudgetReleaseKind; reason: string }
+  | {
+      kind: 'release'
+      releaseKind: JmBudgetReleaseKind
+      reason: string
+      providerRequestId?: string | null
+      usageId?: string | null
+    }
   | {
       kind: 'review'
       reason: string
@@ -205,7 +211,7 @@ function actionFromDetail(
   const invocationId = record.invocationId ?? intent.invocationId
   const providerRequestId = record.providerRequestId ?? intent.providerRequestId
   const refs = {
-    executionId: providerRequestId ?? invocationId,
+    executionId: providerRequestId,
     usageId: intent.usageId,
     providerRequestId,
   }
@@ -222,16 +228,17 @@ function actionFromDetail(
   }
   const reason = reviewReason(detail)
   if (reason) return reviewOf(reason, refs)
+  if (!providerRequestId) return reviewOf('usage_reference_missing', refs)
   const measured = confirmedFee(detail)
   if (measured === null) {
     return reviewOf('measured_usage_missing:provider_fee_micros', refs)
   }
   return {
     kind: 'settle',
-    executionId: refs.executionId,
+    executionId: providerRequestId,
     usageId: detail.usageId,
     measuredFeeMicros: measured,
-    ...(providerRequestId === null ? {} : { providerRequestId }),
+    providerRequestId,
   }
 }
 
@@ -254,8 +261,7 @@ export async function resolvePlatformIntent(input: {
 }): Promise<BudgetAction> {
   const { deps, context, task, record, intent } = input
   const providerRequestId = record.providerRequestId ?? intent.providerRequestId
-  const executionId = providerRequestId ?? record.invocationId ?? intent.invocationId
-  const refs = { executionId, providerRequestId }
+  const refs = { executionId: providerRequestId, providerRequestId }
   if (!originMatchesTask(task, record) || !intentMatches(record, intent)) {
     return reviewOf('usage_reference_mismatch', refs)
   }
@@ -304,7 +310,7 @@ async function fetchInvocationIntent(input: {
     )
     if (!invocationValid(record, invocation)) {
       return reviewOf('usage_reference_mismatch', {
-        executionId: record.providerRequestId ?? record.invocationId,
+        executionId: record.providerRequestId,
         providerRequestId: record.providerRequestId,
       })
     }
@@ -318,14 +324,52 @@ async function fetchInvocationIntent(input: {
   } catch (error) {
     if (!originMatchesTask(task, record)) {
       return reviewOf('usage_reference_mismatch', {
-        executionId: record.providerRequestId ?? record.invocationId,
+        executionId: record.providerRequestId,
       })
     }
     return reviewOf(`usage_detail_unavailable:${errorInfo(error).code}`, {
-      executionId: record.providerRequestId ?? record.invocationId,
+      executionId: record.providerRequestId,
       providerRequestId: record.providerRequestId,
     })
   }
+}
+
+async function resolveLedgerAction(
+  input: Parameters<typeof resolvePlatformIntent>[0],
+): Promise<BudgetAction> {
+  const action = await resolvePlatformIntent(input)
+  if (action.kind !== 'release') return action
+  // 释放也要在预算锁内核对已绑定的原单，避免查单期间引用发生变化。
+  return { ...action, providerRequestId: input.intent.providerRequestId, usageId: input.intent.usageId }
+}
+
+// 待核意图可能早于供应商单号落库。只从原调用补号，费用仍须由同一用量明细证明。
+export async function resolveSavedPlatformIntent(input: {
+  deps: JmOperationDeps
+  context: JmProjectContext
+  task: JmTaskRecord
+  record: JmGenerationRecord
+  intent: Extract<JmBudgetIntent, { kind: 'platform' }>
+}): Promise<BudgetAction> {
+  const { record, intent, task } = input
+  if (
+    intent.providerRequestId ||
+    record.providerRequestId ||
+    !intentMatches(record, intent) ||
+    !originMatchesTask(task, record)
+  ) {
+    return resolveLedgerAction(input)
+  }
+  if (!record.origin || !record.invocationId || !intent.usageId) {
+    return reviewOf('usage_reference_missing', {})
+  }
+  const fetched = await fetchInvocationIntent(input)
+  if (fetched.kind !== 'platform') return fetched
+  if (fetched.usageId !== intent.usageId) return reviewOf('usage_reference_mismatch', {})
+  return resolveLedgerAction({
+    ...input,
+    intent: { ...intent, providerRequestId: fetched.providerRequestId },
+  })
 }
 
 export async function resolveUserSettleAction(input: {
@@ -337,17 +381,17 @@ export async function resolveUserSettleAction(input: {
   const { deps, context, task, record } = input
   if (!originMatchesTask(task, record)) {
     return reviewOf('usage_reference_mismatch', {
-      executionId: record.providerRequestId ?? record.invocationId,
+      executionId: record.providerRequestId,
       providerRequestId: record.providerRequestId,
     })
   }
   const existing = record.budgetIntent
   if (existing?.kind === 'platform') {
-    return resolvePlatformIntent({ deps, context, task, record, intent: existing })
+    return resolveSavedPlatformIntent({ deps, context, task, record, intent: existing })
   }
   const fetched = await fetchInvocationIntent(input)
   if (fetched.kind === 'platform') {
-    return resolvePlatformIntent({ deps, context, task, record, intent: fetched })
+    return resolveLedgerAction({ deps, context, task, record, intent: fetched })
   }
   return fetched
 }
