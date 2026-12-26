@@ -23,6 +23,15 @@ test('同模块可用自己的表，其他模块不可直接读写，未登记�
     expect(() => checkAccess(file, statement, tables)).toThrow(/数据所有权/)
   }
 })
+test('Prisma 投影与普通属性共存时只校验真正的 SQL 表访问', () => {
+  const code =
+    'await tx.bookJob.findMany({ select: { id: true } })\nconst update = input.update\nreturn { update }'
+  expect(() => checkAccess(file, code, tables)).not.toThrow()
+  for (const sql of ['UPDATE video_jobs SET state = 1', 'UPDATE\n"public".video_jobs AS v SET state = 1']) {
+    expect(() => checkAccess(file, code + '\nconst sql = `' + sql + '`', tables)).toThrow(/public.video_jobs/)
+  }
+})
+
 test('登记表、模型不得冲突，模块间不得共享数据库角色', () => {
   for (const change of [
     { table: book.table },
