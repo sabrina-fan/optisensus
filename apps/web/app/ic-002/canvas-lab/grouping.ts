@@ -68,12 +68,31 @@ function isInsideGroup(node: CanvasLabNode, group: CanvasLabNode): boolean {
   return isPointInBounds(nodeCenter(node), nodeBounds(group))
 }
 
+function groupMovesWithSelection(node: CanvasLabNode, movedIds: ReadonlySet<string>): boolean {
+  const groupId = metadataString(node, 'groupId')
+  return groupId !== undefined && movedIds.has(groupId)
+}
+
+function currentGroupNode(node: CanvasLabNode, nodes: readonly CanvasLabNode[]): CanvasLabNode | undefined {
+  const groupId = metadataString(node, 'groupId')
+  if (groupId === undefined) {
+    return undefined
+  }
+  return nodes.find((item) => item.id === groupId && item.type === 'group')
+}
+
+function nodesReadyToDrop(nodes: readonly CanvasLabNode[], movedIds: ReadonlySet<string>): CanvasLabNode[] {
+  return nodes.filter(
+    (node) => movedIds.has(node.id) && node.type !== 'group' && !keepsCurrentGroup(node, movedIds, nodes),
+  )
+}
+
 export function findGroupDropTarget(
   movedIds: ReadonlySet<string>,
   nodes: readonly CanvasLabNode[],
 ): CanvasLabNode | null {
-  const movedNodes = nodes.filter((node) => movedIds.has(node.id) && node.type !== 'group')
-  if (movedNodes.length === 0) {
+  const dropping = nodesReadyToDrop(nodes, movedIds)
+  if (dropping.length === 0) {
     return null
   }
   for (let index = nodes.length - 1; index >= 0; index -= 1) {
@@ -81,7 +100,7 @@ export function findGroupDropTarget(
     if (candidate === undefined || candidate.type !== 'group' || movedIds.has(candidate.id)) {
       continue
     }
-    if (movedNodes.some((node) => isInsideGroup(node, candidate))) {
+    if (dropping.some((node) => isInsideGroup(node, candidate))) {
       return candidate
     }
   }
@@ -93,15 +112,16 @@ export function snapNodesIntoGroup(
   movedIds: ReadonlySet<string>,
   group: CanvasLabNode,
 ): CanvasLabNode[] {
-  const movedNodes = nodes.filter((node) => movedIds.has(node.id) && node.type !== 'group')
-  if (movedNodes.length === 0) {
+  const dropping = nodesReadyToDrop(nodes, movedIds)
+  if (dropping.length === 0) {
     return [...nodes]
   }
-  const bounds = getNodeBounds(movedNodes)
+  const bounds = getNodeBounds(dropping)
   const deltaX = group.position.x + GROUP_PADDING - bounds.left
   const deltaY = group.position.y + GROUP_PADDING - bounds.top
+  const droppingIds = new Set(dropping.map((node) => node.id))
   return nodes.map((node) => {
-    if (!movedIds.has(node.id) || node.type === 'group') {
+    if (!droppingIds.has(node.id)) {
       return node
     }
     return withGroupId(
@@ -111,6 +131,39 @@ export function snapNodesIntoGroup(
       },
       group.id,
     )
+  })
+}
+
+function keepsCurrentGroup(
+  node: CanvasLabNode,
+  movedIds: ReadonlySet<string>,
+  nodes: readonly CanvasLabNode[],
+): boolean {
+  if (groupMovesWithSelection(node, movedIds)) {
+    return true
+  }
+  const current = currentGroupNode(node, nodes)
+  return current !== undefined && isInsideGroup(node, current)
+}
+
+export function settleMovedNodes(
+  nodes: readonly CanvasLabNode[],
+  movedIds: ReadonlySet<string>,
+): CanvasLabNode[] {
+  const dropGroup = findGroupDropTarget(movedIds, nodes)
+  const snapped = dropGroup === null ? nodes : snapNodesIntoGroup(nodes, movedIds, dropGroup)
+  return snapped.map((node) => {
+    if (!movedIds.has(node.id) || node.type === 'group') {
+      return node
+    }
+    if (keepsCurrentGroup(node, movedIds, snapped)) {
+      return node
+    }
+    const containing = findContainingGroupId(node, snapped)
+    if (containing === undefined) {
+      return withoutGroupId(node)
+    }
+    return metadataString(node, 'groupId') === containing ? node : withGroupId(node, containing)
   })
 }
 
