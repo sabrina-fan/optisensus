@@ -59,10 +59,22 @@ async function applyTask(options: SegmentationOptions, task: JmTask, successText
   options.setNotice({ tone: 'ok', text: `${successText}（v${task.version}）` })
 }
 
+function paceError(error: unknown) {
+  if (
+    error instanceof Error &&
+    'status' in error &&
+    typeof error.status === 'number' &&
+    (error.status === 0 || error.status >= 500)
+  )
+    return '语速测量超时或服务暂不可用，结果待核对。保留当前语速，稍后可用同一账号在本任务找回原单。'
+  return errorMessageOf(error)
+}
+
 async function runAction(
   options: SegmentationOptions,
   action: (task: JmTask) => Promise<JmTask>,
   successText: string,
+  describeError = errorMessageOf,
 ): Promise<void> {
   const task = options.currentTask
   if (!options.canWrite || !task) return
@@ -71,9 +83,26 @@ async function runAction(
   try {
     await applyTask(options, await action(task), successText)
   } catch (error) {
-    options.setNotice({ tone: 'error', text: errorMessageOf(error) })
+    options.setNotice({ tone: 'error', text: describeError(error) })
   } finally {
     options.setBusy(false)
+  }
+}
+
+function usePaceCalibration(options: SegmentationOptions) {
+  const calibrating = useRef(false)
+  return () => {
+    if (calibrating.current) return
+    calibrating.current = true
+    void runAction(
+      options,
+      (current) =>
+        calibrateNarrationPace(options.workspaceId, options.projectId, current.id, current.version),
+      '参考语速已校准并应用',
+      paceError,
+    ).finally(() => {
+      calibrating.current = false
+    })
   }
 }
 
@@ -81,6 +110,7 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
   const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>(() =>
     draftsFromTask(options.currentTask),
   )
+  const calibrate = usePaceCalibration(options)
   const draftOverrideRef = useRef<{ taskId: string; drafts: SegmentDraft[] } | null>(null)
   const task = options.currentTask
   useEffect(() => {
@@ -116,14 +146,7 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
         '已按目标时长完成均衡分段',
       )
     },
-    calibrate: () => {
-      void runAction(
-        options,
-        (current) =>
-          calibrateNarrationPace(options.workspaceId, options.projectId, current.id, current.version),
-        '参考语速已校准并应用',
-      )
-    },
+    calibrate,
     saveSegments: () => {
       void runAction(
         options,

@@ -20,7 +20,7 @@ import {
   syntheticDatabaseName,
 } from './identity-http-fixtures.mts'
 import { seedLProfiles } from './mp-005-l-fixtures.mts'
-import type { Mp005Simulator } from './mp-005-simulator.mts'
+import type { RemakeModelSimulator } from './ic-015-analysis-simulator.mts'
 import { seedCredential } from './mp-005-test-support.mts'
 import type { Mp003Simulator } from './mp-003-simulator.mts'
 import type { PermissionContext } from './permissions-http-flow.mts'
@@ -37,7 +37,7 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 export type RemakePlanHarness = {
   readonly base: string
   readonly simulator: Mp003Simulator
-  readonly modelSimulator: Mp005Simulator
+  readonly modelSimulator: RemakeModelSimulator
   readonly platform: AssetsPlatformStub
   readonly space: TestSpace
   readonly context: () => PermissionContext
@@ -187,7 +187,7 @@ function buildApiEnv(
   }
 }
 
-function seedSpeech(modelSimulator: Mp005Simulator, ns: string): void {
+function seedSpeech(modelSimulator: RemakeModelSimulator, ns: string): void {
   seedCredential(modelSimulator, ns, 'speech-cred', 'http', 'encrypted')
   for (const profileKey of ['speech-analysis-default', 'speech-analysis-review']) {
     modelSimulator.seedProfile(ns, {
@@ -216,7 +216,7 @@ async function closeAll(input: {
   proxy: LocalTlsGrantProxy
   container: Pick<TestPostgres, 'stop'>
   platform: AssetsPlatformStub
-  modelSimulator: Mp005Simulator
+  modelSimulator: RemakeModelSimulator
   simulator: Mp003Simulator
 }): Promise<void> {
   await closeResources([
@@ -268,7 +268,7 @@ function makeContext(
 
 function buildFacade(input: {
   simulator: Mp003Simulator
-  modelSimulator: Mp005Simulator
+  modelSimulator: RemakeModelSimulator
   platform: AssetsPlatformStub
   proxy: LocalTlsGrantProxy
   container: Pick<TestPostgres, 'adminUrl' | 'stop'>

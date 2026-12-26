@@ -1,13 +1,13 @@
 import { startAssetsPlatformStub, type AssetsPlatformStub } from './assets-platform-stub.mts'
 import { identityConfig, publicKey } from './identity-http-fixtures.mts'
 import { startLocalTlsGrantProxy, type LocalTlsGrantProxy } from './local-tls-grant-proxy.mts'
-import { startMp005Simulator, type Mp005Simulator } from './mp-005-simulator.mts'
+import { startRemakeModelSimulator, type RemakeModelSimulator } from './ic-015-analysis-simulator.mts'
 import { startMp003Simulator, type Mp003Simulator } from './mp-003-simulator.mts'
 import { failWithCleanup } from './startup-cleanup.mts'
 
 export type PlanSimulators = {
   simulator: Mp003Simulator
-  modelSimulator: Mp005Simulator
+  modelSimulator: RemakeModelSimulator
   platform: AssetsPlatformStub
   proxy: LocalTlsGrantProxy
 }
@@ -22,13 +22,13 @@ function isModelPath(pathname: string): boolean {
 
 export async function startPlanSimulators(): Promise<PlanSimulators> {
   let simulator: Mp003Simulator | undefined
-  let modelSimulator: Mp005Simulator | undefined
+  let modelSimulator: RemakeModelSimulator | undefined
   let platform: AssetsPlatformStub | undefined
   let proxy: LocalTlsGrantProxy | undefined
   try {
     const startedSimulator = await startMp003Simulator()
     simulator = startedSimulator
-    const startedModelSimulator = await startMp005Simulator({
+    const startedModelSimulator = await startRemakeModelSimulator({
       clientId: identityConfig.clientId,
       tenantId: identityConfig.tenantId,
       environment: 'test',
@@ -50,11 +50,13 @@ export async function startPlanSimulators(): Promise<PlanSimulators> {
     platform = startedPlatform
     const startedProxy = await startLocalTlsGrantProxy(
       (pathname) =>
-        pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
-          ? startedSimulator.url
-          : isModelPath(pathname)
-            ? startedModelSimulator.url
-            : startedPlatform.url,
+        pathname.startsWith('/v1/speech/analyses') || pathname.startsWith('/v1/usage/usage_spa_')
+          ? startedModelSimulator.analysisUrl
+          : pathname.startsWith('/v2/') || pathname.startsWith('/v3/')
+            ? startedSimulator.url
+            : isModelPath(pathname)
+              ? startedModelSimulator.url
+              : startedPlatform.url,
       startedPlatform.url,
     )
     proxy = startedProxy

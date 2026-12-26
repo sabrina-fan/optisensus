@@ -1,3 +1,4 @@
+import { checkAnalysisRecovery } from './support/ic-015-speech-assertions.mts'
 import { startRemakePeer } from './support/ic-015-peer.mts'
 import type { SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import assert from 'node:assert/strict'
@@ -200,59 +201,67 @@ type Detail = {
   version: unknown
 }
 
-test(
-  'IC-015 重新分析语音已受理但丢回执，取消 pending 不丢原单、不重复计量',
-  { timeout: 45000 },
-  async (t) => {
-    const f = await fixture(t, 'cancel')
-    const { h } = f
-    const speechProfileKey = 'speech-analysis-default'
-    const created = await h.planReq(f.sc, '', {
-      method: 'POST',
-      body: { ...f.input, ocrProfileKey: undefined, speechProfileKey },
-    })
-    assert.equal(created.status, 201, created.text.slice(0, 100))
-    const original = created.body as Detail
-    assert.ok(original.plan.activeAnalysisId)
-    const path = '/' + original.plan.planId
-    const analyze = () =>
-      h.planReq(f.sc, path + '/analyze', {
+for (const accepted of [false, true])
+  test(
+    accepted
+      ? 'IC-015 重新分析语音已受理但丢回执，取消 pending 不丢原单、不重复计量'
+      : 'IC-015 重新分析失联，取消 pending 保留原键，明确查无且重新授权后补交一次',
+    { timeout: 45000 },
+    async (t) => {
+      const f = await fixture(t, 'cancel')
+      const { h } = f
+      const speechProfileKey = 'speech-analysis-default'
+      const created = await h.planReq(f.sc, '', {
         method: 'POST',
-        body: {
-          cuts: f.input.cuts,
-          ocrProfileKey: f.input.ocrProfileKey,
-          speechProfileKey,
-        },
+        body: { ...f.input, ocrProfileKey: undefined, speechProfileKey },
       })
-    const sim = h.modelSimulator
-    const at = sim.requests.length
-    const start = sim.operations.length
-    sim.loseNextSpeechResponseAfterCommit()
-    assert.equal((await analyze()).status, 503)
-    assertUsage(f, start, 3)
-    const pending = await h.planReq(f.sc, path)
-    assert.equal((pending.body as Detail).plan.analysisStatus, 'pending')
-    const cancel = await h.planReq(f.sc, path + '/analysis/cancel', { method: 'POST', body: {} })
-    const opened = await h.planReq(f.sc, path)
-    assert.deepEqual((opened.body as Detail).version, original.version)
-    const recovered = await analyze()
-    assert.equal(recovered.status, 200, recovered.text.slice(0, 100))
-    assertUsage(f, start, 3)
-    const requests = sim.requests.slice(at)
-    const speech = requests.filter((r) => r.method === 'POST' && r.path === '/v1/speech/analyses')
-    assert.equal(speech.length, 2)
-    assert.equal(new Set(speech.map((r) => (r.body as { idempotencyKey: string }).idempotencyKey)).size, 1)
-    assert.ok(!requests.some((r) => r.path.endsWith('/cancel')))
-    assert.equal(cancel.status, 409)
-    assert.equal((cancel.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_CONFLICT')
-    assert.equal((opened.body as Detail).plan.analysisStatus, 'pending')
-    assert.equal((opened.body as Detail).plan.activeAnalysisId, original.plan.activeAnalysisId)
-    assert.equal((recovered.body as Detail).plan.latestVersion, 2)
-  },
-)
+      assert.equal(created.status, 201, created.text.slice(0, 100))
+      const original = created.body as Detail
+      assert.ok(original.plan.activeAnalysisId)
+      const path = '/' + original.plan.planId
+      const analyze = () =>
+        h.planReq(f.sc, path + '/analyze', {
+          method: 'POST',
+          body: {
+            cuts: f.input.cuts,
+            ocrProfileKey: f.input.ocrProfileKey,
+            speechProfileKey,
+          },
+        })
+      const sim = h.modelSimulator
+      const at = sim.requests.length
+      const start = sim.operations.length
+      if (accepted) sim.loseNextSpeechResponseAfterCommit()
+      else sim.loseNextAnalysisBeforeCommit()
+      assert.equal((await analyze()).status, 503)
+      assertUsage(f, start, 3)
+      const grants = h.platform.readGrants.length
+      const pending = await h.planReq(f.sc, path)
+      assert.equal((pending.body as Detail).plan.analysisStatus, 'pending')
+      const cancel = await h.planReq(f.sc, path + '/analysis/cancel', { method: 'POST', body: {} })
+      const opened = await h.planReq(f.sc, path)
+      assert.deepEqual((opened.body as Detail).version, original.version)
+      const recovered = await analyze()
+      assert.equal(recovered.status, 200, recovered.text.slice(0, 100))
+      assertUsage(f, start, 3)
+      const requests = sim.requests.slice(at)
+      const speech = requests.filter((r) => r.method === 'POST' && r.path === '/v1/speech/analyses')
+      checkAnalysisRecovery(h, at, grants, accepted)
+      if (accepted) assert.equal(speech.length, 1)
+      else assert.equal(speech.length, 2)
+      assert.equal(new Set(speech.map((r) => (r.body as { idempotencyKey: string }).idempotencyKey)).size, 1)
+      assert.ok(!requests.some((r) => r.path.endsWith('/cancel')))
+      assert.equal(cancel.status, 409)
+      assert.equal((cancel.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_CONFLICT')
+      assert.equal((opened.body as Detail).plan.analysisStatus, 'pending')
+      assert.equal((opened.body as Detail).plan.activeAnalysisId, original.plan.activeAnalysisId)
+      assert.equal((recovered.body as Detail).plan.latestVersion, 2)
+    },
+  )
 
-async function setOcrBudget(f: Fixture) {
-  const model = 'vendor-l-ocr-v1'
+async function setBudget(f: Fixture, operation: 'vision.ocr' | 'speech.analysis') {
+  const speech = operation === 'speech.analysis'
+  const model = speech ? 'vendor-speech-speech-analysis-default' : 'vendor-l-ocr-v1'
   const unit = 'provider_fee_micros'
   const usage = (suffix: string, method = 'GET', body?: unknown) =>
     f.h
@@ -262,11 +271,16 @@ async function setOcrBudget(f: Fixture) {
         method,
         body,
       })
-  const account = await usage('budgets', 'PUT', { userId: f.account.userId, model, unit, limitAmount: 100 })
+  const account = await usage('budgets', 'PUT', {
+    userId: f.account.userId,
+    model,
+    unit,
+    limitAmount: speech ? 1000 : 100,
+  })
   assert.equal(account.status, 200, account.text)
   const rule = await usage('pricing-rules', 'POST', {
-    taskKind: 'model_invocation',
-    operation: 'vision.ocr',
+    taskKind: speech ? 'speech' : 'model_invocation',
+    operation,
     model,
     terms: [{ unit, estimateAmount: 100, multiplierNumerator: 1, multiplierDenominator: 1 }],
   })
@@ -280,7 +294,7 @@ async function setOcrBudget(f: Fixture) {
 
 test('IC-015 POST 未到中台，另一 API 查无受理后原样补交，复用预算', { timeout: 45000 }, async (t) => {
   const f = await fixture(t, 'lost-before')
-  const budget = await setOcrBudget(f)
+  const budget = await setBudget(f, 'vision.ocr')
   const { h } = f
   const dropped: unknown[] = []
   const { client } = await oldApi(t, h, dropped)
@@ -321,7 +335,7 @@ test('IC-015 POST 未到中台，另一 API 查无受理后原样补交，复用
 
 test('IC-015 已受理丢回执时只查单，原预留结算且不补交', { timeout: 45000 }, async (t) => {
   const f = await fixture(t, 'lost-after')
-  const budget = await setOcrBudget(f)
+  const budget = await setBudget(f, 'vision.ocr')
   const { h } = f
   const peer = await startRemakePeer(t, h)
   const retry = () =>
@@ -337,3 +351,66 @@ test('IC-015 已受理丢回执时只查单，原预留结算且不补交', { ti
   assert.equal(final.totals.reservedAmount, 0, JSON.stringify(final.ledgerEntries.map((e) => e.reason)))
   assert.equal(final.totals.settledAmount, 55)
 })
+
+test(
+  'IC-015 受理后查单暂时不明保留原预留，重启换模后只对原 usageId 结算一次',
+  { timeout: 60000 },
+  async (t) => {
+    const f = await fixture(t, 'speech-fee')
+    const { h, sc } = f
+    const sim = h.modelSimulator
+    const budget = await setBudget(f, 'speech.analysis')
+    const speechProfileKey = 'speech-analysis-default'
+    const submit = () =>
+      h.planReq(sc, '', { method: 'POST', body: { ...f.input, ocrProfileKey: undefined, speechProfileKey } })
+    sim.loseNextSpeechResponseAfterCommit()
+    const lost = await submit()
+    assert.equal(lost.status, 503, lost.text)
+    const reserved = await budget()
+    assert.equal(reserved.totals.reservedAmount, 100)
+    const grants = h.platform.readGrants.length
+    await h.restart()
+    sim.publish(f.namespace, speechProfileKey, { modelId: 'speech-new' })
+    for (const [status, code, expected] of [
+      [503, 'SPEECH_UNAVAILABLE', 503],
+      [404, 'NOT_FOUND', 502],
+      [409, 'SPEECH_IDEMPOTENCY_CONFLICT', 409],
+      [404, 'SPEECH_NOT_FOUND', 404],
+    ] as const) {
+      sim.failNextSpeech(status, code)
+      const failure = await submit()
+      assert.equal(failure.status, expected, failure.text)
+      const unknown = await budget()
+      assert.equal(unknown.totals.reservedAmount, 100)
+      assert.equal(unknown.totals.settledAmount, 0)
+      assert.equal(unknown.reservations.length, 1)
+    }
+    const found = await submit()
+    assert.equal(found.status, 201, found.text)
+    const { plan } = found.body as Detail
+    assert.equal(plan.activeAnalysisId, 'spa_sim_1')
+    assert.equal(plan.analysisStatus, 'analyzing')
+    assert.equal(h.platform.readGrants.length, grants)
+    const reconcile = () =>
+      h.planReq(sc, '/' + plan.planId + '/analysis/reconcile', { method: 'POST', body: {} })
+    sim.failNextSpeech(404, 'SPEECH_NOT_FOUND')
+    assert.equal((await reconcile()).status, 404)
+    const held = await budget()
+    assert.equal(held.totals.reservedAmount, 100)
+    assert.equal(held.totals.settledAmount, 0)
+    assert.equal(h.platform.readGrants.length, grants)
+    assert.equal((await reconcile()).status, 200)
+    assert.equal((await reconcile()).status, 200)
+    assert.equal((await submit()).status, 200)
+    const final = await budget()
+    assert.deepEqual(
+      final.reservations.map((r) => [r.id, r.usageId, r.status]),
+      [[reserved.reservations[0]!.id, 'usage_spa_sim_1', 'settled']],
+    )
+    assert.equal(final.totals.reservedAmount, 0)
+    assert.equal(final.totals.settledAmount, 500)
+    assert.equal(final.ledgerEntries.filter((e) => e.kind === 'settle').length, 1)
+    assert.equal(sim.requests.filter((r) => r.path === '/v1/speech/analyses').length, 1)
+    assert.equal(sim.requests.filter((r) => r.path === '/v1/speech/analyses/lookup').length, 5)
+  },
+)

@@ -1,3 +1,4 @@
+import { checkAnalysisRecovery } from './support/ic-015-speech-assertions.mts'
 import { startRemakePeer } from './support/ic-015-peer.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import assert from 'node:assert/strict'
@@ -167,37 +168,50 @@ test('IC-015 按受理键找回 pending，查单超时仍保留原编号，重�
   assert.ok(restored.text.includes('合成字幕'))
 })
 
-test('IC-015 语音提交后丢回执，同键显式恢复，已知分析编号后只查单', async () => {
-  const { sc, post, input } = await fixture('speech-loss')
-  const sim = h.modelSimulator
-  const start = speechPosts().length
-  const ocr = modelRequests(sim).length
-  sim.loseNextSpeechResponseAfterCommit()
-  const lost = await post()
-  assert.equal(lost.status, 503, lost.text)
-  assert.equal((await post({ ...input, speechProfileKey: 'speech-analysis-review' })).status, 409)
-  assert.equal(speechPosts().length - start, 1)
-  await h.restart()
-  const recovered = await post()
-  assert.equal(recovered.status, 201, recovered.text)
-  const sent = speechPosts()
-    .slice(start)
-    .map((r) => r.body as { idempotencyKey: string; source: { readGrant: { objectVersion: string } } })
-  assert.equal(sent.length, 2)
-  assert.equal(sent[0]!.idempotencyKey, sent[1]!.idempotencyKey)
-  assert.equal(sent[0]!.source.readGrant.objectVersion, sent[1]!.source.readGrant.objectVersion)
-  assert.equal(modelRequests(sim).length - ocr, 3)
-  const { plan } = recovered.body as { plan: { planId: string; activeAnalysisId: string } }
-  assert.ok(plan.activeAnalysisId)
-  const reconcile = () =>
-    h.planReq(sc, '/' + plan.planId + '/analysis/reconcile', { method: 'POST', body: {} })
-  sim.failNext(504, 'UPSTREAM_TIMEOUT')
-  assert.ok((await reconcile()).status >= 500)
-  assert.equal((await reconcile()).status, 200)
-  assert.ok(sim.requests.some((r) => r.method === 'GET' && r.path.endsWith('/' + plan.activeAnalysisId)))
-  assert.equal((await post()).status, 200)
-  assert.equal(speechPosts().length - start, 2)
-})
+for (const accepted of [false, true])
+  test(
+    accepted
+      ? 'IC-015 语音受理后丢回执，同键只读恢复，已知分析编号后只查单'
+      : 'IC-015 语音提交失联，明确查无且重新授权后同键补交，已知分析编号后只查单',
+    async () => {
+      const { sc, post, input } = await fixture(accepted ? 'speech-found' : 'speech-loss')
+      const sim = h.modelSimulator
+      const start = speechPosts().length
+      const ocr = modelRequests(sim).length
+      const at = sim.requests.length
+      if (accepted) sim.loseNextSpeechResponseAfterCommit()
+      else sim.loseNextAnalysisBeforeCommit()
+      const lost = await post()
+      assert.equal(lost.status, 503, lost.text)
+      assert.equal((await post({ ...input, speechProfileKey: 'speech-analysis-review' })).status, 409)
+      assert.equal(speechPosts().length - start, 1)
+      const grants = h.platform.readGrants.length
+      await h.restart()
+      const recovered = await post()
+      assert.equal(recovered.status, 201, recovered.text)
+      checkAnalysisRecovery(h, at, grants, accepted)
+      if (!accepted) {
+        const sent = speechPosts()
+          .slice(start)
+          .map((r) => r.body as { idempotencyKey: string; source: { readGrant: { objectVersion: string } } })
+        assert.equal(sent.length, 2)
+        assert.equal(sent[0]!.idempotencyKey, sent[1]!.idempotencyKey)
+        assert.equal(sent[0]!.source.readGrant.objectVersion, sent[1]!.source.readGrant.objectVersion)
+      } else assert.equal(speechPosts().length - start, 1)
+      assert.equal(modelRequests(sim).length - ocr, 3)
+      const { plan } = recovered.body as { plan: { planId: string; activeAnalysisId: string } }
+      assert.ok(plan.activeAnalysisId)
+      const reconcile = () =>
+        h.planReq(sc, '/' + plan.planId + '/analysis/reconcile', { method: 'POST', body: {} })
+      sim.failNextSpeech(504, 'UPSTREAM_TIMEOUT')
+      assert.ok((await reconcile()).status >= 500)
+      assert.equal((await reconcile()).status, 200)
+      assert.ok(sim.requests.some((r) => r.method === 'GET' && r.path.endsWith('/' + plan.activeAnalysisId)))
+      assert.equal((await post()).status, 200)
+      if (accepted) assert.equal(speechPosts().length - start, 1)
+      else assert.equal(speechPosts().length - start, 2)
+    },
+  )
 
 test('IC-015 重新分析丢回执后按原版本恢复，换参和并发编辑不覆盖分析', async () => {
   const { sc, post, input } = await fixture('reanalyze')
@@ -212,6 +226,7 @@ test('IC-015 重新分析丢回执后按原版本恢复，换参和并发编辑�
     })
   const sim = h.modelSimulator
   const start = modelRequests(sim).length
+  const requestsAt = sim.requests.length
   sim.loseNextSpeechResponseAfterCommit()
   assert.equal((await run()).status, 503)
   const opened = await h.planReq(sc, path)
@@ -220,8 +235,26 @@ test('IC-015 重新分析丢回执后按原版本恢复，换参和并发编辑�
   assert.equal((await run('ocr-blank')).status, 409)
   const edit = await h.planReq(sc, path, { method: 'PATCH', body: { expectedVersion: 1, name: '更名' } })
   assert.equal(edit.status, 409, edit.text.slice(0, 100))
+  const grants = h.platform.readGrants.length
   const restored = await run()
   assert.equal(restored.status, 200, restored.text)
+  assert.equal(h.platform.readGrants.length, grants)
+  assert.deepEqual(
+    sim.requests
+      .slice(requestsAt)
+      .filter((r) => r.path.startsWith('/v1/speech/'))
+      .map((r) => r.path),
+    ['/v1/speech/analyses', '/v1/speech/analyses/lookup'],
+  )
+  const { plan: updated } = restored.body as {
+    plan: {
+      activeAnalysisId: string
+      analysis: { sound: { speech: { analysisId: string; status: string } } }
+    }
+  }
+  assert.match(updated.activeAnalysisId, /^spa_sim_/u)
+  assert.equal(updated.analysis.sound.speech.analysisId, updated.activeAnalysisId)
+  assert.equal(updated.analysis.sound.speech.status, 'normalizing')
   assert.equal((restored.body as { plan: { latestVersion: number } }).plan.latestVersion, 2)
   assert.equal(modelRequests(sim).length - start, 3)
 })

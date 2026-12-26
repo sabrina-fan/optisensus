@@ -40,6 +40,7 @@ export type JmSegmentConfirmation = {
 }
 
 export type JmSegmentReviewView = {
+  parameters: Record<string, unknown>
   reviewId: string
   versionId: string
   status: JmSegmentReviewStatus
@@ -70,6 +71,7 @@ export type JmSegmentVersionView = {
 }
 
 export type JmSegmentReviewSegmentView = {
+  recovery: 'pending' | 'analysisRequired' | 'foreign' | 'unverified' | null
   index: number
   text: string
   openingActivitySeconds: number
@@ -104,6 +106,8 @@ export type JmSegmentReviewStartResult = {
 }
 
 export type JmSegmentReviewPayload = {
+  resumeReviewId?: string
+  retryAnalysis?: true
   modelProfileKey: string
   modelParameters: Record<string, unknown>
   analysisProfileKey: string

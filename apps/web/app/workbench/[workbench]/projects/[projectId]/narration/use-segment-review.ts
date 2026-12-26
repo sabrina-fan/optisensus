@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
 import { fetchSegmentReviews, reviewErrorInfo } from '../../../../../../lib/jm-review-client.ts'
 import type { JmSegmentReviewsState } from '../../../../../../lib/jm-review-types.ts'
@@ -184,6 +184,7 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
   const models = useSegmentReviewModels(options.workspaceId, options.canWrite, taskId)
   const controller = useSegmentReviewController(options, taskId, dataState, models)
   const runtime = controller.runtime
+  const submitting = useRef(false)
   return {
     data: dataState.data,
     loading: dataState.loading,
@@ -198,7 +199,11 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
     openConfirm: (index) => openConfirmAction(runtime, index),
     cancelConfirm: () => controller.setConfirmFor(null),
     review: (index) => {
-      void runReviewAction(runtime, index)
+      if (submitting.current) return
+      submitting.current = true
+      void runReviewAction(runtime, index).finally(() => {
+        submitting.current = false
+      })
     },
     confirm: (index) => {
       void runConfirmAction(runtime, index)

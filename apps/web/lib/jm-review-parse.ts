@@ -243,6 +243,8 @@ function parseReview(value: unknown): JmSegmentReviewView | undefined {
   if (trigger === undefined) return undefined
   const texts = requiredTextFields(record, REVIEW_TEXT_FIELDS)
   if (!texts) return undefined
+  const parameters = asRecord(record.parameters)
+  if (!parameters) return undefined
   const ids = parseReviewIds(record)
   if (!ids) return undefined
   if (!hasOwnFields(record, ['check'])) return undefined
@@ -252,6 +254,7 @@ function parseReview(value: unknown): JmSegmentReviewView | undefined {
     ...texts,
     status,
     trigger,
+    parameters,
     ...ids,
     check,
   }
@@ -349,7 +352,12 @@ function parseSegment(value: unknown): JmSegmentReviewSegmentView | undefined {
   if (confirmation === undefined) return undefined
   const versions = listOf(record.versions, parseVersion)
   if (versions === undefined) return undefined
-  return { ...head, latestReview, check, confirmation, versions }
+  const recovery =
+    record.recovery == null
+      ? null
+      : oneOf(record.recovery, ['pending', 'analysisRequired', 'foreign', 'unverified'] as const)
+  if (recovery === undefined) return undefined
+  return { ...head, recovery, latestReview, check, confirmation, versions }
 }
 
 function parseBlocker(value: unknown): JmSegmentReviewBlocker | undefined {

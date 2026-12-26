@@ -69,7 +69,12 @@ export type SpeechGatewayApi = {
     input: SpeechAnalysisSubmitInput,
     traceId: string,
   ): Promise<SpeechAnalysisView>
-  getAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
+  getAnalysis(
+    caller: SpeechGatewayCaller,
+    id: string,
+    traceId: string,
+    expected?: SpeechAnalysisLookupInput,
+  ): Promise<SpeechAnalysisView>
   cancelAnalysis(caller: SpeechGatewayCaller, id: string, traceId: string): Promise<SpeechAnalysisView>
   lookupSynthesis(
     caller: SpeechGatewayCaller,

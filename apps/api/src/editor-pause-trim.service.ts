@@ -1,12 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { EditorDatabaseService } from './editor-database.service.js'
-import { EditorPauseTrimPlatformService, type PauseTrimActor } from './editor-pause-platform.service.js'
+import { EditorPauseTrimPlatformService, pauseOrder } from './editor-pause-platform.service.js'
 import { EditorError } from './editor/errors.js'
 import { cutPointsFromEvidence } from './editor/pause-cuts.js'
-import { parsePauseAnalysisBody, type EditorParseResult } from './editor/policy.js'
+import { parsePauseAnalysisBody } from './editor/policy.js'
 import {
   EDITOR_PAUSE_ANALYSIS_ID,
   EDITOR_PAUSE_MIN_DURATION_MS,
@@ -19,8 +18,16 @@ import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workben
 
 type ServiceScope = AuthorizedWorkbenchScope & { workbench: 'cy'; projectId: string }
 
-function inputOf<T>(parsed: EditorParseResult<T>): T {
-  if (parsed.ok) return parsed.value
+function redoOfBody(body: unknown) {
+  if (parsePauseAnalysisBody(body).ok) return undefined
+  if (
+    body &&
+    typeof body === 'object' &&
+    'redoOf' in body &&
+    Object.keys(body).length === 1 &&
+    typeof body.redoOf === 'string'
+  )
+    return analysisIdParam(body.redoOf)
   throw new EditorError('EDITOR_INVALID_INPUT', '请求参数不合法')
 }
 
@@ -57,26 +64,33 @@ export class EditorPauseTrimService {
 
   async createAnalysis(route: EditorRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'create_project_pause_trim_analysis', true, async (scope) => {
-      inputOf(parsePauseAnalysisBody(body))
+      const redoOf = redoOfBody(body)
       const editorScope = editorScopeOf(scope)
       const store = await this.database.store()
       const current = await store.findCurrent(editorScope)
       if (!current) throw new EditorError('EDITOR_NOT_INITIALIZED', '工程时间线尚未初始化。')
-      const actor: PauseTrimActor = {
-        workspaceId: scope.workspaceId,
-        ownerNamespace: scope.ownerNamespace,
-        workbench: 'cy',
-        projectId: scope.projectId,
-        userId: scope.userId,
+      const { asset, fps, frameCount } = current.snapshot.source
+      if (redoOf) {
+        const previous = await store.findPauseTrimAnalysis(editorScope, redoOf)
+        if (
+          previous?.createdByUserId !== scope.userId ||
+          previous.sourceAssetId !== asset.assetId ||
+          previous.sourceVersionId !== asset.versionId
+        ) {
+          throw new EditorError('EDITOR_PAUSE_TRIM_NOT_FOUND', '找不到可重做的原片分析。')
+        }
       }
-      const analyzed = await this.platform.analyzeSource(actor, current.snapshot.source.asset)
-      const { fps, frameCount } = current.snapshot.source
+      const actor = { ...editorScope, userId: scope.userId }
+      const { id, input } = pauseOrder(actor, asset, redoOf)
+      const existing = await store.findPauseTrimAnalysis(editorScope, id)
+      if (existing) return { status: 201, body: { status: 'ok', analysis: analysisViewOf(existing) } }
+      const analyzed = await this.platform.analyzeSource(actor, input)
       const cutPoints = cutPointsFromEvidence(analyzed.evidence, { fps, frameCount })
       const record: EditorPauseTrimAnalysisRecord = {
-        id: `pta_${randomUUID()}`,
+        id,
         scope: editorScope,
-        sourceAssetId: current.snapshot.source.asset.assetId,
-        sourceVersionId: current.snapshot.source.asset.versionId,
+        sourceAssetId: asset.assetId,
+        sourceVersionId: asset.versionId,
         sourceDurationMs: Math.round((frameCount / fps) * 1000),
         speechAnalysisId: analyzed.speechAnalysisId,
         options: { noiseDb: EDITOR_PAUSE_NOISE_DB, minDurationMs: EDITOR_PAUSE_MIN_DURATION_MS },
@@ -85,7 +99,11 @@ export class EditorPauseTrimService {
         createdByUserId: scope.userId,
         createdAt: new Date().toISOString(),
       }
-      const stored = await store.createPauseTrimAnalysis(record)
+      const stored = await store.createPauseTrimAnalysis(record).catch(async (error: unknown) => {
+        const concurrent = await store.findPauseTrimAnalysis(editorScope, id)
+        if (concurrent?.speechAnalysisId !== record.speechAnalysisId) throw error
+        return concurrent
+      })
       this.audit(scope, 'create_project_pause_trim_analysis', {
         analysisId: stored.id,
         sourceRevision: current.revision,

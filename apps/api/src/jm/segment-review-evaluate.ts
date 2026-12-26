@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import type { ReviewModelPair, PendingStage, ReviewOrders } from './segment-review-models.ts'
 import { AccessError, accessFail } from '../access-policy.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
+import { reservationDenied, reservedAnalysis } from './pace-review-orders.ts'
 import { JmError } from './errors.ts'
-import { normalizeModelParameters } from './model-params.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
 import { downloadVersionBytes, decodePcm } from './review-media.ts'
 import { segmentTextOf, versionPromptOf } from './segment-state.ts'
@@ -12,11 +12,10 @@ import {
   jmSilenceSettingsOf,
   openingActivitySecondsOf,
   validateJmSilenceEcho,
-  type ReviewInput,
   type SpeechAssessment,
 } from './speech-review.ts'
 import { pitchNotice, voicedPitch } from './speech-pitch.ts'
-import { modelAvailabilityError, remoteFailureMessage } from './transcription-policy.ts'
+import { remoteFailureMessage } from './transcription-policy.ts'
 import { JM_SPEECH_ANALYZE_PURPOSE } from './segment-types.ts'
 import type { JmSegmentReviewRecord, JmSegmentVersionRecord } from './segment-types.ts'
 import { JM_SPEECH_PURPOSE, type JmJsonObject, type JmTaskRecord } from './types.ts'
@@ -25,15 +24,13 @@ const POLL_ATTEMPTS = 60
 const POLL_INTERVAL_MS = 25
 const MAX_VOICE_SECONDS = 36
 
-type ModelBinding = { profileKey: string; parameters: JmJsonObject }
-export type ReviewModelPair = { transcription: ModelBinding; analysis: ModelBinding }
-
 export type ReviewOutcome = {
   status: 'passed' | 'review'
   check: JmJsonObject
 }
 
 type ReviewProgress = {
+  pending: PendingStage | null
   transcriptionId: string | null
   analysisId: string | null
 }
@@ -47,72 +44,15 @@ export type ReviewExecution = {
   versions: readonly JmSegmentVersionRecord[]
   reviews: readonly JmSegmentReviewRecord[]
   models: ReviewModelPair
-  sourceGrant: { url: string; expiresAt: string }
+  lookupOnly: boolean
+  orders: ReviewOrders
+  resume: PendingStage | null
+  sourceGrant: { url: string; expiresAt: string } | null
   progress: ReviewProgress
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-async function resolveTranscriptionModel(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  input: ReviewInput,
-): Promise<ModelBinding> {
-  const profiles = await deps.models.listCapabilities(
-    callerOf(context),
-    { purpose: JM_SPEECH_PURPOSE },
-    deps.traceId,
-  )
-  const profile = profiles.find((entry) => entry.profileKey === input.modelProfileKey)
-  if (!profile) throw new JmError('JM_MODEL_NOT_FOUND', '所选语音模型不存在或尚未发布')
-  const unavailable = modelAvailabilityError(profile)
-  if (unavailable) throw unavailable
-  const normalized = normalizeModelParameters(profile.parameters, input.modelParameters)
-  if (!normalized.ok) {
-    throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
-  }
-  return { profileKey: profile.profileKey, parameters: normalized.value }
-}
-
-async function resolveAnalysisModel(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  analysisProfileKey: string | null,
-): Promise<ModelBinding> {
-  const profiles = await deps.models.listCapabilities(
-    callerOf(context),
-    { purpose: JM_SPEECH_ANALYZE_PURPOSE },
-    deps.traceId,
-  )
-  const profile =
-    analysisProfileKey === null
-      ? profiles.find((entry) => modelAvailabilityError(entry) === null)
-      : profiles.find((entry) => entry.profileKey === analysisProfileKey)
-  if (!profile) {
-    throw new JmError(
-      'JM_MODEL_NOT_FOUND',
-      analysisProfileKey === null ? '没有可用的语音分析模型' : '所选语音分析模型不存在或尚未发布',
-    )
-  }
-  const unavailable = modelAvailabilityError(profile)
-  if (unavailable) throw unavailable
-  const normalized = normalizeModelParameters(profile.parameters, {})
-  if (!normalized.ok) {
-    throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')
-  }
-  return { profileKey: profile.profileKey, parameters: normalized.value }
-}
-
-export async function resolveReviewModels(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-  input: ReviewInput,
-): Promise<ReviewModelPair> {
-  const transcription = await resolveTranscriptionModel(deps, context, input)
-  const analysis = await resolveAnalysisModel(deps, context, input.analysisProfileKey)
-  return { transcription, analysis }
 }
 
 export async function transferGrant(
@@ -133,24 +73,21 @@ export async function transferGrant(
   return { url: grant.url, expiresAt: grant.expiresAt, versionId: grant.versionId }
 }
 
-function sourceOf(input: ReviewExecution): {
-  readGrant: {
-    url: string
-    expiresAt: string
-    sha256: string
-    byteSize: number
-    objectVersion: string
-  }
-} {
+function sourceOf({ activeVersion }: ReviewExecution) {
   return {
     readGrant: {
-      url: input.sourceGrant.url,
-      expiresAt: input.sourceGrant.expiresAt,
-      sha256: input.activeVersion.sha256,
-      byteSize: input.activeVersion.byteSize,
-      objectVersion: input.activeVersion.platformVersionId,
+      sha256: activeVersion.sha256,
+      byteSize: activeVersion.byteSize,
+      objectVersion: activeVersion.platformVersionId,
     },
   }
+}
+
+async function submitSource(input: ReviewExecution) {
+  const { url, expiresAt } =
+    input.sourceGrant ??
+    (await transferGrant(input.deps, input.context, input.activeVersion.platformVersionId))
+  return { readGrant: { ...sourceOf(input).readGrant, url, expiresAt } }
 }
 
 async function waitTranscription(
@@ -160,6 +97,7 @@ async function waitTranscription(
   let view = submitted
   for (let attempt = 0; attempt <= POLL_ATTEMPTS; attempt += 1) {
     if (view.status === 'succeeded') return view
+    if (view.status === 'failed' || view.status === 'cancelled') input.progress.pending = null
     if (view.status === 'failed') throw new Error(remoteFailureMessage(view.error?.code))
     if (view.status === 'cancelled') throw new Error('语音转写已取消')
     if (attempt === POLL_ATTEMPTS) throw new Error('语音转写超时，请稍后重试')
@@ -180,6 +118,7 @@ async function waitAnalysis(
   let view = submitted
   for (let attempt = 0; attempt <= POLL_ATTEMPTS; attempt += 1) {
     if (view.status === 'succeeded') return view
+    if (view.status === 'failed' || view.status === 'cancelled') input.progress.pending = 'awaitingAnalysis'
     if (view.status === 'failed') throw new Error(remoteFailureMessage(view.error?.code))
     if (view.status === 'cancelled') throw new Error('语音分析已取消')
     if (attempt === POLL_ATTEMPTS) throw new Error('语音分析超时，请稍后重试')
@@ -189,52 +128,77 @@ async function waitAnalysis(
   return view
 }
 
-async function runTranscription(
-  input: ReviewExecution,
-): Promise<Awaited<ReturnType<typeof waitTranscription>>> {
-  const submitted = await input.deps.speech.submitTranscription(
-    callerOf(input.context),
-    {
-      idempotencyKey: `jm-review-tx-${randomUUID()}`,
-      source: sourceOf(input),
-      model: {
-        purpose: JM_SPEECH_PURPOSE,
-        profileKey: input.models.transcription.profileKey,
-        parameters: input.models.transcription.parameters,
-      },
+async function runTranscription(input: ReviewExecution) {
+  const { deps, context, models, progress, orders, resume } = input
+  const request = {
+    idempotencyKey: `jm-review-tx-${orders.transcription}`,
+    source: sourceOf(input),
+    model: {
+      purpose: JM_SPEECH_PURPOSE,
+      profileKey: models.transcription.profileKey,
+      parameters: models.transcription.parameters,
     },
-    input.deps.traceId,
-  )
-  input.progress.transcriptionId = submitted.transcriptionId
-  const transcription = await waitTranscription(input, submitted)
-  input.progress.transcriptionId = transcription.transcriptionId
-  return transcription
+  }
+  const caller = callerOf(context)
+  progress.pending = resume ?? 'transcription'
+  const submitted = resume
+    ? await deps.speech.lookupTranscription(caller, request, deps.traceId)
+    : await deps.speech.submitTranscription(
+        caller,
+        { ...request, source: await submitSource(input) },
+        deps.traceId,
+      )
+  progress.transcriptionId = submitted.transcriptionId
+  return waitTranscription(input, submitted)
 }
 
-async function runAnalysis(input: ReviewExecution): Promise<SpeechAnalysisView> {
-  const submitted = await input.deps.speech.submitAnalysis(
-    callerOf(input.context),
-    {
-      idempotencyKey: `jm-review-an-${randomUUID()}`,
-      source: sourceOf(input),
-      model: {
-        purpose: JM_SPEECH_ANALYZE_PURPOSE,
-        profileKey: input.models.analysis.profileKey,
-        parameters: input.models.analysis.parameters,
-      },
-      analysis: {
-        silence: {
-          noiseDb: JM_REVIEW_POLICY.silence.noiseDb,
-          minDurationMs: JM_REVIEW_POLICY.silence.minDurationMs,
-        },
+function missingInterruptedAnalysis(resume: PendingStage | null, error: unknown) {
+  return (
+    resume === 'interrupted' && error instanceof AccessError && error.code === 'SPEECH_ANALYSIS_NOT_FOUND'
+  )
+}
+
+async function runAnalysis(input: ReviewExecution) {
+  const { deps, context, models, progress, orders, resume } = input
+  const request = {
+    idempotencyKey: `jm-review-an-${orders.analysis}`,
+    source: sourceOf(input),
+    model: {
+      purpose: JM_SPEECH_ANALYZE_PURPOSE,
+      profileKey: models.analysis.profileKey,
+      parameters: models.analysis.parameters,
+    },
+    analysis: {
+      silence: {
+        noiseDb: JM_REVIEW_POLICY.silence.noiseDb,
+        minDurationMs: JM_REVIEW_POLICY.silence.minDurationMs,
       },
     },
-    input.deps.traceId,
-  )
-  input.progress.analysisId = submitted.analysisId
-  const analysis = await waitAnalysis(input, submitted)
-  input.progress.analysisId = analysis.analysisId
-  return analysis
+  }
+  let submitted: SpeechAnalysisView | undefined
+  const caller = callerOf(context)
+  if (resume === 'analysis' || resume === 'interrupted') {
+    try {
+      submitted = await deps.speech.lookupAnalysis(caller, request, deps.traceId)
+    } catch (error) {
+      // 只有中断时无法确定第二步是否已经签发，明确查无分析单才继续原流程。
+      if (!missingInterruptedAnalysis(resume, error)) throw error
+      if (await reservedAnalysis(deps, context, request.idempotencyKey)) throw error
+    }
+  }
+  if (!submitted) {
+    progress.pending = 'awaitingAnalysis'
+    progress.analysisId = null
+    if (input.lookupOnly) throw new Error('转写已找回，尚需手动提交分析。')
+    if (models.analysis.unavailable) throw models.analysis.unavailable
+    const source = await submitSource(input)
+    progress.pending = 'analysis'
+    submitted = await deps.speech.submitAnalysis(caller, { ...request, source }, deps.traceId)
+  }
+  progress.analysisId = submitted.analysisId
+  const result = await waitAnalysis(input, submitted)
+  progress.pending = null
+  return result
 }
 
 function heardTextOf(timeline: { sentences: readonly { text: string }[]; text: string } | null): string {
@@ -346,6 +310,8 @@ type ClipEvaluation = ReviewExecution & {
 
 async function evaluateClip(input: ClipEvaluation): Promise<ReviewOutcome> {
   const silence = validatedSilence(input.analysis)
+  // 两份回执均有效。之后的下载、解码故障只需重跑本地检查。
+  input.progress.pending = 'analysis'
   const clipBytes = await downloadVersionBytes(
     input.deps.platform,
     callerOf(input.context),
@@ -380,6 +346,7 @@ async function evaluateClip(input: ClipEvaluation): Promise<ReviewOutcome> {
     versions: input.versions,
     reviews: input.reviews,
   })
+  input.progress.pending = null
   return { status: assessment.status, check }
 }
 
@@ -396,11 +363,19 @@ function failureMessageOf(error: unknown): string {
   return '未知错误'
 }
 
-export function failureOutcome(error: unknown): ReviewOutcome {
+export function failureOutcome(error: unknown, { progress, orders }: ReviewExecution): ReviewOutcome {
+  if (reservationDenied(error)) {
+    progress.pending = progress.transcriptionId ? 'awaitingAnalysis' : null
+  }
   return {
     status: 'review',
     check: {
       status: 'review',
+      ...(progress.pending && {
+        pending_speech: progress.pending,
+        speech_review_id: orders.transcription,
+        analysis_review_id: orders.analysis,
+      }),
       reasons: [`本地口播检查未完成，请试听确认：${failureMessageOf(error)}`],
     },
   }

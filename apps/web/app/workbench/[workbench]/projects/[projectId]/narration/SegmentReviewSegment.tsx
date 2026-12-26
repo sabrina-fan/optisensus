@@ -12,7 +12,7 @@ import { STATE_LABELS, formatStamp } from './segment-review-format.ts'
 import styles from './segment-review.module.css'
 
 const REVIEW_BUTTON_LABELS: Record<JmSegmentReviewState, string> = {
-  reviewing: '本地初筛已通过',
+  reviewing: '找回复核原单',
   passed: '本地初筛已通过',
   confirmed: '已试听确认',
   review: '重新语音复核',
@@ -66,9 +66,10 @@ function reviewDisabledFor(
   return (
     !canWrite ||
     working ||
-    !modelsReady ||
+    segment.recovery === 'foreign' ||
+    segment.recovery === 'unverified' ||
+    (!modelsReady && segment.recovery !== 'pending') ||
     segment.activeVersionId === null ||
-    segment.state === 'reviewing' ||
     segment.state === 'passed' ||
     segment.state === 'confirmed'
   )
@@ -92,7 +93,9 @@ function canConfirmSegment(
 
 function reviewLabelOf(segment: JmSegmentReviewSegmentView, action: string | null): string {
   if (action === `review-${segment.index}`) return REVIEWING_LABEL
-  if (segment.state === 'reviewing') return REVIEWING_LABEL
+  if (segment.recovery === 'pending') return '找回复核原单'
+  if (segment.recovery === 'analysisRequired') return '提交语音分析'
+  if (segment.recovery) return '原单待核对'
   return REVIEW_BUTTON_LABELS[segment.state]
 }
 
@@ -115,7 +118,7 @@ function SegmentHeader({ segment }: { segment: JmSegmentReviewSegmentView }) {
         data-testid={`segment-state-${segment.index}`}
         data-state={segment.state}
       >
-        {STATE_LABELS[segment.state]}
+        {segment.recovery ? '待核对' : STATE_LABELS[segment.state]}
       </span>
     </header>
   )
@@ -172,6 +175,13 @@ type ActiveClipProps = {
   canConfirm: boolean
 }
 
+const recoveryHints = {
+  pending: '复核结果待核对。找回只查询原单，不会新开语音任务。',
+  analysisRequired: '转写已完成。继续分析可能产生费用，点击后才会提交。',
+  foreign: '请由发起复核的账号找回原单。',
+  unverified: '无法核实历史复核原单，已停止提交，请人工核对。',
+}
+
 function ActiveClipBlock({
   segment,
   activeVersion,
@@ -186,6 +196,11 @@ function ActiveClipBlock({
         当前版本 v{segment.versionNumber} · {activeVersion?.fileName ?? '片段视频'} ·{' '}
         {activeVersion?.byteSize ?? 0} 字节 · SHA-256 {activeVersion?.sha256 ?? ''}
       </p>
+      {segment.recovery && (
+        <p className={styles.noticeBox} data-testid={`segment-recovery-${segment.index}`}>
+          {recoveryHints[segment.recovery]}
+        </p>
+      )}
       <ClipActions
         segment={segment}
         card={card}
@@ -193,7 +208,7 @@ function ActiveClipBlock({
         reviewLabel={reviewLabel}
         canConfirm={canConfirm}
       />
-      {!card.canWrite ? null : (
+      {!card.canWrite || segment.recovery ? null : (
         <p className={styles.metaText} data-testid={`segment-confirm-hint-${segment.index}`}>
           复核通过或需要试听时，可试听当前片段后点击“已试听，确认本段完整”；确认只绑定当前版本，不会扣积分。
         </p>

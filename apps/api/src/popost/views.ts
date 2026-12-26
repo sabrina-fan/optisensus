@@ -1,3 +1,4 @@
+import { publicManifest } from './speech-orders.ts'
 import type { PopostProjectRecord, PopostRenderRecord, PopostVersionRecord } from './types.ts'
 
 export type PlaybackView = {
@@ -51,7 +52,7 @@ export function renderView(record: PopostRenderRecord, playback?: PlaybackView) 
     outputBytes: record.outputBytes,
     fileName: record.fileName,
     contentType: record.contentType,
-    manifest: record.manifest,
+    manifest: publicManifest(record.manifest),
     errorCode: record.errorCode,
     errorMessage: record.errorMessage,
     createdAt: record.createdAt,

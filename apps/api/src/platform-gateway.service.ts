@@ -284,14 +284,19 @@ export class PlatformGatewayService {
     operation: 'refresh' | 'cancel',
     read: (caller: SpeechGatewayCaller, id: string, trace: string, mode?: SpeechReadMode) => Promise<T>,
   ) {
-    return async (caller: SpeechGatewayCaller, requestedId: string, traceId: string) => {
+    return async (
+      caller: SpeechGatewayCaller,
+      requestedId: string,
+      traceId: string,
+      expected?: SpeechReplayInput,
+    ) => {
       const effective = this.speechCaller(bound, caller)
       const trace = this.traceOf(traceId)
       let view = await read(effective, requestedId, trace)
-      verifySpeechOrder([], view, requestedId)
+      verifySpeechOrder([], view, requestedId, expected)
       if (operation === 'refresh' && (await mayAdvanceSpeech(this.access, this.budgeted, bound, view))) {
         view = await read(effective, requestedId, trace, 'advance')
-        verifySpeechOrder([], view, requestedId)
+        verifySpeechOrder([], view, requestedId, expected)
       }
       try {
         await this.budgeted.reconcileSpeech({

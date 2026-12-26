@@ -214,6 +214,15 @@ export type OcrDispatch = {
   resubmitted?: boolean
 }
 
+export type PreparedAnalysis = {
+  analyzed: Pick<RemakeAnalysisSummary, 'width' | 'height' | 'frames' | 'officialCuts' | 'extraCuts'> &
+    Pick<RemakeAnalysisSound, 'hasAudio' | 'silent' | 'waveform'>
+  shots: RemakeShot[]
+  depth: RemakeDepthRef | null
+  notes: string[]
+  ocrEnabled: boolean
+}
+
 export type Acceptance = {
   initial: boolean
   previousStatus: RemakePlanAnalysisStatus
@@ -223,6 +232,9 @@ export type Acceptance = {
   token: string
   ocr: OcrDispatch[]
   speechKey?: string
+  speechResubmitted?: boolean
+  speechRequest?: import('../speech-gateway.client.js').SpeechAnalysisLookupInput
+  prepared?: PreparedAnalysis
   analysisId?: string
 }
 

@@ -240,6 +240,11 @@ export function NarrationTimingPanel({
         onPlan={onPlan}
         onCalibrate={onCalibrate}
       />
+      {currentTask?.media.voice && (
+        <p className={styles.metaText} data-testid="narration-pace-recovery">
+          测量中断后，请用原账号在当前任务再次校准。系统优先查找原单，重新测量可能产生费用。
+        </p>
+      )}
       <TimingSummary currentTask={currentTask} />
       <TimingEvidence currentTask={currentTask} />
     </div>

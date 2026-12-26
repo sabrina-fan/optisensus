@@ -52,12 +52,15 @@ export class AnalysisWork {
     return new AnalysisWork(plan, state, store)
   }
 
-  async speechKey() {
-    if (!this.state.speechKey) {
-      this.state.speechKey = 'remake-speech-' + randomUUID()
-      await this.save()
-    }
-    return this.state.speechKey
+  async checkpointSpeech(
+    request: NonNullable<Acceptance['speechRequest']>,
+    prepared: Acceptance['prepared'],
+  ) {
+    if (this.state.speechKey) this.state.speechResubmitted = true
+    this.state.speechKey = request.idempotencyKey
+    this.state.speechRequest = request
+    if (prepared) this.state.prepared = prepared
+    await this.save()
   }
 
   async save() {

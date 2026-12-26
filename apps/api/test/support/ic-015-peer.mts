@@ -9,6 +9,8 @@ import { taskApiEnv } from './tasks-env.mts'
 export async function startRemakePeer(t: TestContext, h: RemakePlanHarness, submitUrl?: string) {
   const proxy = await startLocalTlsGrantProxy((path) => {
     if (submitUrl !== undefined && path === '/v1/models/invocations') return submitUrl
+    if (path.startsWith('/v1/speech/analyses') || path.startsWith('/v1/usage/usage_spa_'))
+      return h.modelSimulator.analysisUrl
     if (path.startsWith('/v1/usage/') || path.startsWith('/v1/models/') || path.startsWith('/v1/speech/'))
       return h.modelSimulator.url
     if (/^\/v[23]\//u.test(path)) return h.simulator.url

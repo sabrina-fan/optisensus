@@ -1,3 +1,5 @@
+import { AccessError, accessFail } from '../access-policy.js'
+import type { SpeechAnalysisLookupInput } from '../speech-gateway.client.js'
 import { BudgetedCallService } from '../budgeted-call.service.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { DepthDatabaseService } from '../depth-database.service.js'
@@ -182,37 +184,70 @@ export class RemakePlanPlatformService {
     return platformTraceId(currentTraceId())
   }
 
-  async submitSpeechAnalysis(input: {
-    actor: RemakePlanScope & { userId: string }
-    sourceVersionId: string
-    sha256: string
-    byteSize: number
-    profileKey: string
-    idempotencyKey: string
-    analysisOptions?: Record<string, unknown>
-  }): Promise<RemakeSpeechAnalysisSnapshot> {
-    const caller = this.assets.callerOf(input.actor)
-    const grant = await this.assets.transferGrant(caller, input.sourceVersionId)
-    const view = await this.speechApi(input.actor).submitAnalysis(
+  async submitSpeechAnalysis(
+    actor: RemakePlanScope & { userId: string },
+    request: SpeechAnalysisLookupInput,
+    checkpoint: () => Promise<void>,
+  ): Promise<RemakeSpeechAnalysisSnapshot> {
+    const caller = this.assets.callerOf(actor)
+    const profile = await this.requireSpeechAccess(actor, request)
+    if (!profile.available)
+      accessFail('SPEECH_ACCESS_DENIED', '语音分析模型不可用', 403, 'speech_access_denied')
+    const source = request.source.readGrant
+    const { url, expiresAt } = await this.assets.transferGrant(caller, source.objectVersion)
+    if (!(Date.parse(expiresAt) > Date.now()))
+      throw new RemakePlanError('REMAKE_PLAN_PLATFORM_FAILED', '参考片读取授权已过期')
+    await checkpoint()
+    const view = await this.speechApi(actor).submitAnalysis(
       caller,
-      {
-        idempotencyKey: input.idempotencyKey,
-        source: {
-          readGrant: {
-            url: grant.url,
-            expiresAt: grant.expiresAt,
-            sha256: input.sha256,
-            byteSize: input.byteSize,
-            objectVersion: input.sourceVersionId,
-          },
-        },
-        normalization: { sampleRate: 16000, channels: 1 },
-        model: { purpose: 'speech.analysis', profileKey: input.profileKey, parameters: {} },
-        ...(input.analysisOptions === undefined ? {} : { analysis: input.analysisOptions }),
-      },
+      { ...request, source: { readGrant: { ...source, url, expiresAt } } },
       this.trace(),
     )
     return toSpeechSnapshot(view)
+  }
+
+  private async requireSpeechAccess(
+    actor: RemakePlanScope & { userId: string },
+    request: SpeechAnalysisLookupInput,
+  ) {
+    const { purpose, profileKey } = request.model
+    const profiles = await this.gateway.listCapabilities(actor, actor.userId, { purpose }, this.trace())
+    const profile = profiles.find((p) => p.purpose === purpose && p.profileKey === profileKey)
+    const auth = profile?.authorization
+    if (
+      !profile ||
+      !auth?.authorized ||
+      auth.state !== 'active' ||
+      (auth.expiresAt !== null && Date.parse(auth.expiresAt) <= Date.now())
+    )
+      accessFail('SPEECH_ACCESS_DENIED', '无权访问语音任务', 403, 'speech_access_denied')
+    return profile
+  }
+
+  async recoverSpeechAnalysis(
+    actor: RemakePlanScope & { userId: string },
+    request: SpeechAnalysisLookupInput,
+    analysisId?: string,
+  ): Promise<RemakeSpeechAnalysisSnapshot | null> {
+    await this.requireSpeechAccess(actor, request)
+    if (analysisId) return this.getSpeechAnalysis(actor, analysisId)
+    const caller = this.assets.callerOf(actor)
+    try {
+      return toSpeechSnapshot(await this.speechApi(actor).lookupAnalysis(caller, request, this.trace()))
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.status !== 404 || error.code !== 'SPEECH_NOT_FOUND')
+        throw error
+      // 网关可能依据预算关联改用按号 GET。已有预留或关联时，不能将 404 视为未受理。
+      const replay = await this.budget.speechReplay({
+        operation: 'lookup',
+        scope: actor,
+        userId: actor.userId,
+        kind: 'speech_analysis',
+        input: request,
+      })
+      if (replay.rows.length) throw error
+      return null
+    }
   }
 
   async getSpeechAnalysis(

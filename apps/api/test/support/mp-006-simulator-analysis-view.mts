@@ -61,7 +61,8 @@ export function analysisView(
     analysisOptions: responseAnalysisOptions(record),
     normalizedAudio: succeeded ? normalizedAudio(record, durationPtsOf(record)) : null,
     normalizationExecutionId: cancelled ? null : 'run_sim_0001',
-    modelInvocationId: succeeded ? 'inv_sim_0001' : null,
+    // 该场景已进入供应商处理，后续只读查询应继续查原调用。
+    modelInvocationId: succeeded || record.status === 'analyzing' ? 'inv_sim_0001' : null,
     analysis: succeeded ? simulatedEvidence(record, outcome) : null,
     error: record.error,
     createdAt: record.createdAt,

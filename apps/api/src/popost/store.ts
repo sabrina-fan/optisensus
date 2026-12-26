@@ -1,3 +1,4 @@
+import { PopostError } from './errors.ts'
 import {
   connectGeneratedClient,
   type BusinessModels,
@@ -213,11 +214,12 @@ async function updateRenderIn(
   patch: RenderPatch,
 ): Promise<PopostRenderRecord> {
   const data = { ...patchColumns(patch), updatedAt: new Date() }
+  const retry = patch.attempt === undefined ? {} : { status: 'failed', attempt: patch.attempt - 1 }
   const updated = await client.popostRender.updateMany({
-    where: { ...scopeWhere(scope), id: renderId },
+    where: { ...scopeWhere(scope), id: renderId, ...retry },
     data,
   })
-  if (updated.count === 0) throw new Error('场景渲染记录不存在')
+  if (updated.count === 0) throw new PopostError('POPOST_RENDER_NOT_RETRYABLE', '渲染记录已变更')
   const row: Row | null = await client.popostRender.findFirst({
     where: { ...scopeWhere(scope), id: renderId },
   })

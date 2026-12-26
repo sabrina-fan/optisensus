@@ -1,3 +1,4 @@
+import type { SpeechOrders } from './speech-orders.ts'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -32,6 +33,7 @@ export type RenderJob = {
   spec: PopostSpec
   snapshotDigest: string
   planDigest: string
+  orders: SpeechOrders
   recordId: string
   actor: { ownerNamespace: string; userId: string }
   scope: PopostHttpScope
@@ -170,6 +172,7 @@ export class PopostRenderer {
       scope: job.scope,
       platform: this.platform,
       speech: this.speech,
+      orders: job.orders,
       assetsDir,
       workDir: scratch.workDir,
       ctx,

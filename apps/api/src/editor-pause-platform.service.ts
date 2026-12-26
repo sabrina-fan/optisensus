@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { EditorError } from './editor/errors.js'
 import {
@@ -8,17 +8,11 @@ import {
   type EditorPauseTrimEvidence,
 } from './editor/pause-types.js'
 import type { EditorAssetRef } from './editor/types.js'
-import { IdentityService } from './identity.service.js'
+import { BudgetedCallService } from './budgeted-call.service.js'
 import type { SpeechAnalysisView } from './mp-006-analysis-views.js'
-import type { SpeechAnalysisSubmitInput } from './mp-006-contract.js'
-import {
-  PlatformAssetsClient,
-  type PlatformCaller,
-  type PlatformReadGrant,
-} from './platform-assets.client.js'
-import { logBudgetReconcileFailure } from './model-gateway-budget.ts'
+import type { SpeechAnalysisLookupInput } from './speech-gateway.client.js'
+import type { PlatformCaller, PlatformReadGrant } from './platform-assets.client.js'
 import { PlatformGatewayService, type SpeechGatewayApi } from './platform-gateway.service.js'
-import { resolveApiConfig } from './platform-readiness.js'
 
 const DEFAULT_WAIT_MS = 15_000
 const POLL_INTERVAL_MS = 100
@@ -69,17 +63,10 @@ function failure(): EditorError {
   return new EditorError('EDITOR_PAUSE_ANALYSIS_FAILED', '停顿分析未完成，请稍后重试。')
 }
 
-function submitInput(source: EditorAssetRef, grant: PlatformReadGrant): SpeechAnalysisSubmitInput {
-  return {
-    idempotencyKey: `editor-pause-${randomUUID()}`,
+export function pauseOrder(actor: PauseTrimActor, source: EditorAssetRef, redoOf?: string) {
+  const request = {
     source: {
-      readGrant: {
-        url: grant.url,
-        expiresAt: grant.expiresAt,
-        sha256: source.sha256,
-        byteSize: source.byteSize,
-        objectVersion: source.versionId,
-      },
+      readGrant: { sha256: source.sha256, byteSize: source.byteSize, objectVersion: source.versionId },
     },
     normalization: { sampleRate: 16000, channels: 1 },
     model: {
@@ -93,73 +80,84 @@ function submitInput(source: EditorAssetRef, grant: PlatformReadGrant): SpeechAn
         minDurationMs: EDITOR_PAUSE_MIN_DURATION_MS,
       },
     },
-  }
+  } satisfies Omit<SpeechAnalysisLookupInput, 'idempotencyKey'>
+  // 一次开启操作绑定本人、工程、原片版本和分析策略。短期签名与追踪号不参与重放。
+  const digest = createHash('sha256')
+    .update(
+      JSON.stringify([
+        actor.workspaceId,
+        actor.ownerNamespace,
+        actor.workbench,
+        actor.projectId,
+        actor.userId,
+        source.assetId,
+        request,
+        redoOf,
+      ]),
+    )
+    .digest('hex')
+  return { id: 'pta_' + digest, input: { ...request, idempotencyKey: 'editor-pause-' + digest } }
 }
 
 async function waitForAnalysis(
-  speech: Pick<SpeechGatewayApi, 'getAnalysis' | 'cancelAnalysis'>,
-  caller: PlatformCaller,
   submitted: SpeechAnalysisView,
-  traceId: string,
+  read: () => Promise<SpeechAnalysisView>,
 ): Promise<SpeechAnalysisView> {
   let view = submitted
   const attempts = Math.max(1, Math.ceil(waitMs() / POLL_INTERVAL_MS))
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (TERMINAL.has(view.status)) return view
     await sleep(POLL_INTERVAL_MS)
-    try {
-      view = await speech.getAnalysis(caller, view.analysisId, traceId)
-    } catch (error) {
-      await speech.cancelAnalysis(caller, view.analysisId, traceId).catch((cancelError: unknown) => {
-        logBudgetReconcileFailure('budget.pause_analysis_cancel_failed', cancelError)
-      })
-      throw error
-    }
+    view = await read()
+    if (view.analysisId !== submitted.analysisId) throw failure()
   }
   if (TERMINAL.has(view.status)) return view
-  await speech.cancelAnalysis(caller, view.analysisId, traceId).catch((cancelError: unknown) => {
-    logBudgetReconcileFailure('budget.pause_analysis_cancel_failed', cancelError)
-  })
   throw failure()
 }
 
 @Injectable()
 export class EditorPauseTrimPlatformService {
   constructor(
-    @Inject(IdentityService) private readonly identity: IdentityService,
+    @Inject(BudgetedCallService) private readonly budget: BudgetedCallService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
 
-  private clients(actor: PauseTrimActor): { assets: PlatformAssetsClient; speech: SpeechGatewayApi } {
-    const platform = resolveApiConfig(process.env).platform
-    const token = this.identity.serviceJwtConfig()
-    return {
-      assets: new PlatformAssetsClient(platform, token),
-      speech: this.gateway.forSpeech(
-        {
-          workspaceId: actor.workspaceId,
-          ownerNamespace: actor.ownerNamespace,
-          workbench: actor.workbench,
-          projectId: actor.projectId,
-        },
-        actor.userId,
-      ),
-    }
+  private async submit(
+    speech: SpeechGatewayApi,
+    caller: PlatformCaller,
+    input: SpeechAnalysisLookupInput,
+    traceId: string,
+  ) {
+    const { readGrant } = input.source
+    const grant = await this.gateway.forAssets().issueReadGrant(caller, readGrant.objectVersion, 'transfer')
+    if (!grantValid(grant, readGrant.objectVersion)) throw failure()
+    return speech.submitAnalysis(
+      caller,
+      {
+        ...input,
+        source: { readGrant: { ...readGrant, url: grant.url, expiresAt: grant.expiresAt } },
+      },
+      traceId,
+    )
   }
 
-  private callerOf(actor: PauseTrimActor): PlatformCaller {
-    return { ownerNamespace: actor.ownerNamespace, actorId: actor.userId }
-  }
-
-  async analyzeSource(actor: PauseTrimActor, source: EditorAssetRef): Promise<PauseTrimAnalysisResult> {
-    const caller = this.callerOf(actor)
+  async analyzeSource(
+    actor: PauseTrimActor,
+    input: SpeechAnalysisLookupInput,
+  ): Promise<PauseTrimAnalysisResult> {
+    const { userId, ...scope } = actor
+    const caller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
     const traceId = `editor-pause-${randomUUID()}`
-    const { assets, speech } = this.clients(actor)
     try {
-      const grant = await assets.issueReadGrant(caller, source.versionId, 'transfer')
-      if (!grantValid(grant, source.versionId)) throw failure()
-      const submitted = await speech.submitAnalysis(caller, submitInput(source, grant), traceId)
-      const view = await waitForAnalysis(speech, caller, submitted, traceId)
+      const speech = this.gateway.forSpeech(scope, userId)
+      const state = () =>
+        this.budget.speechReplay({ scope, userId, kind: 'speech_analysis', input, operation: 'lookup' })
+      const lookup = () => speech.lookupAnalysis(caller, input, traceId)
+      const prior = await state()
+      const submitted = prior.rows.length ? await lookup() : await this.submit(speech, caller, input, traceId)
+      // 查单不推进任务。按号刷新时由网关在授权推进和结算前分别核对原始请求。
+      const read = () => speech.getAnalysis(caller, submitted.analysisId, traceId, input)
+      const view = await prior.read(prior.rows, () => waitForAnalysis(submitted, read))
       if (view.status !== 'succeeded' || !view.analysis) throw failure()
       const evidence: EditorPauseTrimEvidence = view.analysis
       return { speechAnalysisId: view.analysisId, evidence }

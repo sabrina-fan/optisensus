@@ -219,6 +219,8 @@ export function jmSilenceSettingsOf(
 }
 
 export type ReviewInput = {
+  resumeReviewId?: string
+  retryAnalysis?: true
   modelProfileKey: string
   modelParameters: JmJsonObject
   analysisProfileKey: string | null
@@ -232,15 +234,33 @@ function parseAnalysisProfileKey(raw: unknown): JmParsed<string | null> {
   return { ok: true, value: raw }
 }
 
+function parseRecovery(
+  resumeReviewId: unknown,
+  retryAnalysis: unknown,
+): Pick<ReviewInput, 'resumeReviewId' | 'retryAnalysis'> | null {
+  if (resumeReviewId === undefined && retryAnalysis === undefined) return {}
+  if (typeof resumeReviewId !== 'string' || !/^jmrv_[a-zA-Z0-9_-]{1,100}$/u.test(resumeReviewId)) return null
+  if (retryAnalysis === undefined) return { resumeReviewId }
+  return retryAnalysis === true ? { resumeReviewId, retryAnalysis } : null
+}
+
 export function parseReviewOptions(raw: unknown): JmParsed<ReviewInput> {
   const record = recordOf(raw)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['modelProfileKey', 'modelParameters', 'analysisProfileKey'])
+  const shape = checkAllowed(record, [
+    'modelProfileKey',
+    'modelParameters',
+    'analysisProfileKey',
+    'resumeReviewId',
+    'retryAnalysis',
+  ])
   if (!shape.ok) return failure(shape.tampered)
   if (typeof record.modelProfileKey !== 'string' || !MP005_PATTERNS.profileKey.test(record.modelProfileKey)) {
     return failure(false, 'JM_MODEL_REQUIRED', '请选择语音转写模型')
   }
-  const rawParameters = record.modelParameters === undefined ? {} : record.modelParameters
+  const recovery = parseRecovery(record.resumeReviewId, record.retryAnalysis)
+  if (!recovery) return failure()
+  const { modelParameters: rawParameters = {} } = record
   const parameters = parseModelParametersValue(rawParameters)
   if (!parameters) {
     return failure(false, 'JM_MODEL_PARAMETERS_INVALID', '模型参数必须是符合限制的 JSON 对象')
@@ -250,6 +270,7 @@ export function parseReviewOptions(raw: unknown): JmParsed<ReviewInput> {
   return {
     ok: true,
     value: {
+      ...recovery,
       modelProfileKey: record.modelProfileKey,
       modelParameters: parameters,
       analysisProfileKey: analysis.value,

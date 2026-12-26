@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
-import type { SpeechAnalysisSubmitInput } from '../mp-006-contract.ts'
+import type { SpeechAnalysisLookupInput } from '../speech-gateway.client.ts'
 import type { JmCalibrateTaskStoreInput, JmUpdateTaskStoreInput } from '../jm-store-types.ts'
-import type { ModelCapabilityView } from '../mp-005-views.ts'
 import { JmError, JmStoreConflictError, storeConflictAsJmError } from './errors.ts'
 import { issueTaskReadGrant } from './media.ops.ts'
 import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-shared.ts'
@@ -13,12 +12,10 @@ import {
   JM_PACE_MODEL_PARAMETERS,
   JM_PACE_NORMALIZATION,
   JM_SPEECH_ANALYSIS_PROFILE,
-  paceIdempotencyKey,
 } from './pace-calibration.ts'
-import { pacePolicyFingerprint } from './pace-policy.ts'
+import { reservationDenied, resolvePaceOrder } from './pace-review-orders.ts'
 import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
 import { planTaskSegments } from './segmentation.ops.ts'
-import { modelAvailabilityError } from './transcription-policy.ts'
 import type {
   JmJsonObject,
   JmPaceAnalysis,
@@ -39,20 +36,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-type SpeechAnalysisInputFields = {
-  idempotencyKey: string
-  grant: { url: string; expiresAt: string }
-  voice: JmTaskMediaRecord
-}
-
-function speechAnalysisInput(input: SpeechAnalysisInputFields): SpeechAnalysisSubmitInput {
-  const { idempotencyKey, grant, voice } = input
+function speechAnalysisInput(idempotencyKey: string, voice: JmTaskMediaRecord): SpeechAnalysisLookupInput {
   return {
     idempotencyKey,
     source: {
       readGrant: {
-        url: grant.url,
-        expiresAt: grant.expiresAt,
         sha256: voice.sha256,
         byteSize: voice.byteSize,
         objectVersion: voice.platformVersionId,
@@ -68,24 +56,6 @@ function speechAnalysisInput(input: SpeechAnalysisInputFields): SpeechAnalysisSu
   }
 }
 
-async function analysisCapability(
-  deps: JmOperationDeps,
-  context: JmProjectContext,
-): Promise<ModelCapabilityView> {
-  const profiles = await deps.models.listCapabilities(
-    callerOf(context),
-    { purpose: 'speech.analyze' },
-    deps.traceId,
-  )
-  const profile = profiles.find(
-    (entry) => entry.profileKey === JM_SPEECH_ANALYSIS_PROFILE && entry.purpose === 'speech.analyze',
-  )
-  if (!profile) throw new JmError('JM_MODEL_NOT_FOUND', '语音分析模型不存在或尚未发布')
-  const unavailable = modelAvailabilityError(profile)
-  if (unavailable) throw unavailable
-  return profile
-}
-
 function waitMs(): number {
   const raw = Number(process.env.OPTISENSUS_JM_PACE_WAIT_MS ?? DEFAULT_WAIT_MS)
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_WAIT_MS
@@ -95,6 +65,7 @@ async function waitForAnalysis(
   deps: JmOperationDeps,
   context: JmProjectContext,
   submitted: SpeechAnalysisView,
+  expected: SpeechAnalysisLookupInput,
 ): Promise<SpeechAnalysisView> {
   const caller = callerOf(context)
   let view = submitted
@@ -102,15 +73,9 @@ async function waitForAnalysis(
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (TERMINAL.has(view.status)) return view
     await sleep(POLL_INTERVAL_MS)
-    try {
-      view = await deps.speech.getAnalysis(caller, view.analysisId, deps.traceId)
-    } catch (error) {
-      await deps.speech.cancelAnalysis(caller, view.analysisId, deps.traceId).catch(() => undefined)
-      throw error
-    }
+    view = await deps.speech.getAnalysis(caller, view.analysisId, deps.traceId, expected)
   }
   if (TERMINAL.has(view.status)) return view
-  await deps.speech.cancelAnalysis(caller, view.analysisId, deps.traceId).catch(() => undefined)
   throw new JmError('JM_PACE_MEASURE_FAILED', '参考语速测量超时，请稍后重试')
 }
 
@@ -136,7 +101,7 @@ async function recordFailure(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
-  view: SpeechAnalysisView | null,
+  { view, pendingKey }: { view: SpeechAnalysisView | null; pendingKey: string | undefined },
   error: JmError,
 ): Promise<void> {
   const numbers = measurementNumbers(view)
@@ -152,7 +117,7 @@ async function recordFailure(
     effectiveMs: numbers.effectiveMs,
     errorCode: error.code,
     errorMessage: error.message,
-    evidence: measurementEvidence(view),
+    evidence: pendingKey ? { pendingKey, taskVersion: task.version } : measurementEvidence(view),
     createdByUserId: context.userId,
     now: deps.now(),
   })
@@ -177,34 +142,38 @@ async function measureReferencePace(
   task: JmTaskRecord,
   voice: JmTaskMediaRecord,
 ): Promise<MeasuredPace> {
-  const measurements = await deps.store.paceMeasurementsFor(task.id, context.scope)
+  let pendingKey: string | undefined
   let view: SpeechAnalysisView | null = null
   try {
-    const capability = await analysisCapability(deps, context)
-    const policyFingerprint = pacePolicyFingerprint({
-      scope: { ...context.scope, userId: context.userId },
-      voice,
-      capability,
-    })
-    const grant = await issueTaskReadGrant(deps, context, task.id, 'voice', 'transfer')
-    const idempotencyKey = paceIdempotencyKey(
-      task.id,
-      task.version,
-      voice.sha256,
-      measurements,
-      policyFingerprint,
-    )
-    const submitted = await deps.speech.submitAnalysis(
-      callerOf(context),
-      speechAnalysisInput({ idempotencyKey, grant, voice }),
-      deps.traceId,
-    )
+    const { key, recover } = await resolvePaceOrder(deps, context, task, voice)
+    const caller = callerOf(context)
+    const request = speechAnalysisInput(key, voice)
+    let submitted: SpeechAnalysisView
+    if (recover) {
+      pendingKey = key
+      submitted = await deps.speech.lookupAnalysis(caller, request, deps.traceId)
+    } else {
+      const grant = await issueTaskReadGrant(deps, context, task.id, 'voice', 'transfer')
+      if (grant.versionId !== voice.platformVersionId)
+        throw new JmError('JM_TASK_CONFLICT', '音色已更换，请刷新后再测量')
+      pendingKey = key
+      submitted = await deps.speech.submitAnalysis(
+        caller,
+        {
+          ...request,
+          source: { readGrant: { ...request.source.readGrant, url: grant.url, expiresAt: grant.expiresAt } },
+        },
+        deps.traceId,
+      )
+    }
     view = submitted
-    view = await waitForAnalysis(deps, context, submitted)
+    view = await waitForAnalysis(deps, context, submitted, request)
+    pendingKey = undefined
     return { view, profile: buildPaceProfile(view), analysis: buildPaceSnapshot(view) }
   } catch (error) {
+    if (reservationDenied(error)) pendingKey = undefined
     const jmError = asJmError(error)
-    await recordFailure(deps, context, task, view, jmError).catch(() => undefined)
+    await recordFailure(deps, context, task, { view, pendingKey }, jmError).catch(() => undefined)
     throw jmError
   }
 }

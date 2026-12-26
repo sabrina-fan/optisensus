@@ -252,6 +252,15 @@ type SegmentReviewPanelProps = {
 }
 
 export function SegmentReviewPanel(props: SegmentReviewPanelProps) {
+  return (
+    <TaskReviewPanel
+      key={JSON.stringify([props.workspaceId, props.projectId, props.currentTask?.id])}
+      {...props}
+    />
+  )
+}
+
+function TaskReviewPanel(props: SegmentReviewPanelProps) {
   const review = useSegmentReview({
     workspaceId: props.workspaceId,
     projectId: props.projectId,
@@ -260,7 +269,7 @@ export function SegmentReviewPanel(props: SegmentReviewPanelProps) {
     busy: props.busy,
     onChanged: props.onChanged,
   })
-  const working = props.busy || review.action !== null || review.upload !== null
+  const working = review.loading || props.busy || review.action !== null || review.upload !== null
   return (
     <div
       className={styles.panel}

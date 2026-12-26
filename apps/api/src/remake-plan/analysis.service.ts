@@ -1,4 +1,6 @@
-import type { AnalysisWork } from './acceptance.ts'
+import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { conflict, type AnalysisWork } from './acceptance.ts'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Inject, Injectable } from '@nestjs/common'
@@ -19,6 +21,7 @@ import {
 import { RemakePlanPlatformService } from './platform.service.ts'
 import { auditSpeechAnalysis } from './voice-audit.ts'
 import type {
+  PreparedAnalysis,
   RemakeAnalysisSummary,
   RemakeDepthRef,
   RemakePlanAnalysisStatus,
@@ -27,6 +30,18 @@ import type {
   RemakeSpeechAnalysisSnapshot,
   RemakeVoiceAudit,
 } from './types.ts'
+
+type AnalysisInput = {
+  work?: AnalysisWork | undefined
+  scope: RemakePlanHttpScope
+  reference: RemakeReferenceRecord
+  cuts?: readonly number[]
+  depthJobId?: string | null
+  requireDepth: boolean
+  speechProfileKey?: string
+  ocrProfileKey?: string
+  speechOptions?: Record<string, unknown>
+}
 
 export type ReferenceAnalysisResult = {
   readonly width: number
@@ -57,7 +72,7 @@ function buildMediaCtx(scratch: Awaited<ReturnType<typeof createSandboxScratch>>
 }
 
 function finalizeAnalysisResult(input: {
-  analyzed: Awaited<ReturnType<typeof analyzeNormalizedVideo>>
+  analyzed: PreparedAnalysis['analyzed']
   shots: RemakeShot[]
   depth: RemakeDepthRef | null
   speech: RemakeSpeechAnalysisSnapshot | null
@@ -104,48 +119,52 @@ function finalizeAnalysisResult(input: {
   }
 }
 
+function speechRequest(input: AnalysisInput, profileKey: string, { state }: AnalysisWork) {
+  const { sourceVersionId: objectVersion, sha256, byteSize } = input.reference
+  const request = {
+    idempotencyKey: state.speechKey ?? 'remake-speech-' + randomUUID(),
+    source: { readGrant: { objectVersion, sha256, byteSize } },
+    normalization: { sampleRate: 16000, channels: 1 } as const,
+    model: { purpose: 'speech.analysis', profileKey, parameters: {} },
+    ...(input.speechOptions === undefined ? {} : { analysis: input.speechOptions }),
+  }
+  if (state.speechRequest && !isDeepStrictEqual(state.speechRequest, request)) conflict()
+  return state.speechRequest ?? request
+}
+
 @Injectable()
 export class RemakePlanAnalysisService {
   constructor(@Inject(RemakePlanPlatformService) private readonly platform: RemakePlanPlatformService) {}
 
-  private async runOptionalSpeech(input: {
-    work?: AnalysisWork | undefined
-    actor: RemakePlanHttpScope
-    reference: RemakeReferenceRecord
-    hasAudio: boolean
-    speechProfileKey?: string
-    speechOptions?: Record<string, unknown>
-  }): Promise<{
-    speech: RemakeSpeechAnalysisSnapshot | null
-    voiceAudit: RemakeVoiceAudit | null
-    status: RemakePlanAnalysisStatus
-    notes: string[]
-  }> {
-    if (!input.hasAudio)
+  private async runOptionalSpeech(input: AnalysisInput, prepared?: PreparedAnalysis) {
+    if (prepared && !prepared.analyzed.hasAudio)
       return {
         speech: null,
         voiceAudit: null,
-        status: 'ready',
+        status: 'ready' as const,
         notes: ['参考片不含音轨，跳过人声区间分析。'],
       }
     if (input.speechProfileKey === undefined)
-      return { speech: null, voiceAudit: null, status: 'ready', notes: [] }
+      return { speech: null, voiceAudit: null, status: 'ready' as const, notes: [] }
+    return this.analyzeSpeech(input, input.speechProfileKey, prepared)
+  }
+
+  private async analyzeSpeech(input: AnalysisInput, profileKey: string, prepared?: PreparedAnalysis) {
     const { work } = input
     if (!work) throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_CONFLICT', '缺少语音受理记录')
-    // MP-006 only supports GET by analysis ID. A caller resuming a lost POST
-    // must replay its original scoped key, never the expired read grant.
-    const key = await work.speechKey()
-    const speech = work.state.analysisId
-      ? await this.platform.getSpeechAnalysis(input.actor, work.state.analysisId)
-      : await this.platform.submitSpeechAnalysis({
-          actor: input.actor,
-          sourceVersionId: input.reference.sourceVersionId,
-          sha256: input.reference.sha256,
-          byteSize: input.reference.byteSize,
-          profileKey: input.speechProfileKey,
-          idempotencyKey: key,
-          ...(input.speechOptions === undefined ? {} : { analysisOptions: input.speechOptions }),
-        })
+    const { state } = work
+    if (!prepared && !state.speechKey) conflict()
+    const request = speechRequest(input, profileKey, work)
+    const found = state.speechKey
+      ? await this.platform.recoverSpeechAnalysis(input.scope, request, state.analysisId)
+      : null
+    if (!found && state.speechResubmitted)
+      throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_PENDING', '原分析任务待核对')
+    const speech =
+      found ??
+      (await this.platform.submitSpeechAnalysis(input.scope, request, () =>
+        work.checkpointSpeech(request, prepared),
+      ))
     if (!work.state.analysisId) {
       work.state.analysisId = speech.analysisId
       await work.save()
@@ -275,21 +294,14 @@ export class RemakePlanAnalysisService {
     return { video, analyzed }
   }
 
-  private async runPipeline(input: {
-    work?: AnalysisWork | undefined
-    actor: RemakePlanHttpScope
-    scope: RemakePlanHttpScope
-    reference: RemakeReferenceRecord
-    cuts?: readonly number[]
-    depthJobId?: string | null
-    requireDepth: boolean
-    speechProfileKey?: string
-    ocrProfileKey?: string
-    speechOptions?: Record<string, unknown>
-    rawBytes: Buffer
-    sourceProbe: ProbeResultV3
-    scratch: Awaited<ReturnType<typeof createSandboxScratch>>
-  }): Promise<ReferenceAnalysisResult> {
+  private async runPipeline(
+    input: AnalysisInput & {
+      actor: RemakePlanHttpScope
+      rawBytes: Buffer
+      sourceProbe: ProbeResultV3
+      scratch: Awaited<ReturnType<typeof createSandboxScratch>>
+    },
+  ): Promise<PreparedAnalysis> {
     const ctx = buildMediaCtx(input.scratch)
     const { video, analyzed } = await this.analyzeMedia({
       reference: input.reference,
@@ -316,37 +328,32 @@ export class RemakePlanAnalysisService {
       workDir: input.scratch.workDir,
       ctx,
     })
-    const speechOut = await this.runOptionalSpeech({
-      work: input.work,
-      actor: input.actor,
-      reference: input.reference,
-      hasAudio: analyzed.hasAudio,
-      ...(input.speechProfileKey === undefined ? {} : { speechProfileKey: input.speechProfileKey }),
-      ...(input.speechOptions === undefined ? {} : { speechOptions: input.speechOptions }),
-    })
-    return finalizeAnalysisResult({
-      analyzed,
+    const { shots: _shots, ...summary } = analyzed
+    return {
+      analyzed: summary,
       shots: ocrOut.shots,
       depth: depthOut.depth,
+      notes: [...ocrOut.notes, ...depthOut.notes],
+      ocrEnabled: input.ocrProfileKey !== undefined,
+    }
+  }
+
+  async analyzeReference(input: AnalysisInput): Promise<ReferenceAnalysisResult> {
+    // 旧受理记录没有分镜快照。也要先查原单并保存编号，再补算分镜。
+    const state = input.work?.state
+    const recovered = state?.speechKey ? await this.runOptionalSpeech(input) : undefined
+    const prepared = state?.prepared ?? (await this.prepare(input))
+    const speechOut = recovered ?? (await this.runOptionalSpeech(input, prepared))
+    return finalizeAnalysisResult({
+      ...prepared,
       speech: speechOut.speech,
       voiceAudit: speechOut.voiceAudit,
       initialStatus: speechOut.status,
-      ocrEnabled: input.ocrProfileKey !== undefined,
-      notes: [...ocrOut.notes, ...depthOut.notes, ...speechOut.notes],
+      notes: [...prepared.notes, ...speechOut.notes],
     })
   }
 
-  async analyzeReference(input: {
-    work?: AnalysisWork | undefined
-    scope: RemakePlanHttpScope
-    reference: RemakeReferenceRecord
-    cuts?: readonly number[]
-    depthJobId?: string | null
-    requireDepth: boolean
-    speechProfileKey?: string
-    ocrProfileKey?: string
-    speechOptions?: Record<string, unknown>
-  }): Promise<ReferenceAnalysisResult> {
+  private async prepare(input: AnalysisInput) {
     const actor: RemakePlanHttpScope = input.scope
     const sourceProbe = await this.platform.probeSource(actor, input.reference)
     const downloaded = await this.platform.assets.downloadInput(

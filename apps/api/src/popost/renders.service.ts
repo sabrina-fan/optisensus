@@ -1,3 +1,4 @@
+import { renderSpeechOrders } from './speech-orders.ts'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { isUniqueViolation } from '../delivery-failures.js'
@@ -33,6 +34,7 @@ function pendingManifest(
     format: kind === 'preview' ? 'optisensus.popost-preview@1' : 'optisensus.popost-export@1',
     version: 1,
     app: 'infinite-canvas',
+    speechOrders: [],
     kind,
     engine,
     template: POPOST_TEMPLATE,
@@ -103,6 +105,9 @@ export class PopostRendersService {
   ): Promise<PopostRenderRecord> {
     const owner = ownerScopeOf(context.scope)
     const caller = this.callerOf(context.scope)
+    const orders = renderSpeechOrders(record, async (manifest) => {
+      await context.store.updateRender(owner, record.id, { manifest })
+    })
     let outcome: RenderOutcome | undefined
     try {
       outcome = await this.renderer.render({
@@ -113,6 +118,7 @@ export class PopostRendersService {
         snapshotDigest: record.snapshotDigest,
         planDigest: record.planDigest,
         recordId: record.id,
+        orders,
         actor: { ownerNamespace: context.scope.ownerNamespace, userId: context.scope.userId },
         scope: context.scope,
       })
@@ -138,7 +144,7 @@ export class PopostRendersService {
       const failure = failureOf(error)
       await context.store.updateRender(owner, record.id, {
         status: 'failed',
-        ...(outcome === undefined ? {} : { manifest: outcome.manifest }),
+        ...(outcome === undefined ? {} : { manifest: orders.manifest(outcome.manifest) }),
         errorCode: failure.code,
         errorMessage: failure.message,
       })
@@ -280,8 +286,15 @@ export class PopostRendersService {
     const owner = ownerScopeOf(scope)
     const record = await store.findRender(owner, popostId, renderId)
     if (!record) throw new PopostError('POPOST_RENDER_NOT_FOUND', '渲染记录不存在或无权访问')
-    if (record.status !== 'failed') {
+    if (record.status !== 'failed' || record.createdByUserId !== scope.userId) {
       throw new PopostError('POPOST_RENDER_NOT_RETRYABLE', '当前渲染记录不可重试')
+    }
+    // 旧版没有保存失联镜头的原键，不能拿当前配置推测并重发。
+    if (
+      record.manifest.speechOrders === undefined &&
+      (record.errorCode === 'POPOST_SPEECH_FAILED' || record.errorCode === 'POPOST_TIMEOUT')
+    ) {
+      throw new PopostError('POPOST_RENDER_NOT_RETRYABLE', '旧记录缺少原语音请求标识，请先核对原单')
     }
     requirePopostEngine(record.engine)
     const version = await store.findVersion(owner, popostId, record.version)

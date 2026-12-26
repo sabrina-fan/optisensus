@@ -1,3 +1,9 @@
+import {
+  recoveryStatus,
+  reviewOrders,
+  resolveReviewModels,
+  type ReviewModelPair,
+} from './segment-review-models.ts'
 import { randomUUID } from 'node:crypto'
 import { accessFail } from '../access-policy.ts'
 import { JmError } from './errors.ts'
@@ -6,18 +12,11 @@ import { callerOf, type JmOperationDeps, type JmProjectContext } from './ops-sha
 import {
   executeReview,
   failureOutcome,
-  resolveReviewModels,
   transferGrant,
   type ReviewExecution,
-  type ReviewModelPair,
   type ReviewOutcome,
 } from './segment-review-evaluate.ts'
-import {
-  loadBundle,
-  reloadState,
-  requireSegmentIndex,
-  type SegmentStateBundle,
-} from './segment-ops-shared.ts'
+import { loadBundle, requireSegmentIndex, type SegmentStateBundle } from './segment-ops-shared.ts'
 import {
   segmentStateForTask,
   type JmSegmentReviewSegmentView,
@@ -34,7 +33,16 @@ export async function readSegmentReviews(
   context: JmProjectContext,
   taskId: string,
 ): Promise<JmSegmentReviewsState> {
-  return reloadState(deps, context, taskId)
+  return withRecovery(await loadBundle(deps, context, taskId), context.userId)
+}
+
+function withRecovery({ state, reviews }: SegmentStateBundle, userId: string) {
+  const byId = new Map(reviews.map((r) => [r.id, r]))
+  const segments = state.segments.map((segment) => {
+    const row = segment.latestReview && byId.get(segment.latestReview.reviewId)
+    return { ...segment, recovery: row && !segment.confirmation ? recoveryStatus(row, userId) : null }
+  })
+  return { ...state, segments }
 }
 
 export async function requireSegmentReviewReady(
@@ -67,9 +75,6 @@ function reviewableSegment(
     throw new JmError('JM_SEGMENT_VERSION_NOT_FOUND', '该片段还没有可复核的视频')
   }
   if (view.state === 'passed' || view.state === 'confirmed') return null
-  if (view.state === 'reviewing') {
-    throw new JmError('JM_SEGMENT_REVIEW_ACTIVE', '该片段正在复核，请稍候')
-  }
   return view
 }
 
@@ -93,7 +98,7 @@ type BeginReviewWork = {
 
 async function beginReviewRecord(input: BeginReviewWork): Promise<JmSegmentReviewRecord> {
   return input.deps.store.beginSegmentReview({
-    id: `jmrv_${randomUUID()}`,
+    id: `jmrv_v2_${randomUUID()}`,
     taskId: input.taskId,
     scope: input.context.scope,
     segmentIndex: input.segmentIndex,
@@ -129,13 +134,52 @@ function completeReviewRun(input: ReviewRun, outcome: ReviewOutcome) {
   })
 }
 
+const runningReviews = new Set<string>()
+
 async function recordReviewOutcome(input: ReviewRun): Promise<void> {
+  runningReviews.add(input.reviewId)
   try {
-    const outcome = await executeReview(input.execution)
+    const outcome = await executeReview(input.execution).catch((error) =>
+      failureOutcome(error, input.execution),
+    )
     await completeReviewRun(input, outcome)
-  } catch (error) {
-    await completeReviewRun(input, failureOutcome(error))
+  } finally {
+    runningReviews.delete(input.reviewId)
   }
+}
+
+function interruptedReview(view: JmSegmentReviewSegmentView, previous?: JmSegmentReviewRecord) {
+  if (view.state !== 'reviewing') return null
+  if (!previous || previous.id !== view.latestReview?.reviewId || runningReviews.has(previous.id)) {
+    throw new JmError('JM_SEGMENT_REVIEW_ACTIVE', '该片段正在复核，请稍候')
+  }
+  return previous
+}
+
+function reviewProgress(
+  resume: ReviewExecution['resume'],
+  previous?: JmSegmentReviewRecord,
+): ReviewExecution['progress'] {
+  return {
+    pending: resume,
+    transcriptionId: previous?.platformTranscriptionId ?? null,
+    analysisId: previous?.platformAnalysisId ?? null,
+  }
+}
+
+function checkReviewOwner(
+  bundle: SegmentStateBundle,
+  view: JmSegmentReviewSegmentView,
+  userId: string,
+  input: ReviewInput,
+) {
+  const latest = bundle.reviews.find((row) => row.id === view.latestReview?.reviewId)
+  const status = recoveryStatus(latest, userId)
+  if (status === 'foreign') throw new JmError('JM_AUTHORIZATION_DENIED', '请由发起复核的账号找回原单。')
+  if (status === 'unverified')
+    throw new JmError('JM_TASK_CONFLICT', '无法核实历史复核原单，未重新提交，请人工核对。')
+  if (input.resumeReviewId && input.resumeReviewId !== latest?.id)
+    throw new JmError('JM_TASK_CONFLICT', '复核记录已变化，请刷新核对。')
 }
 
 export async function startSegmentReview(
@@ -147,18 +191,30 @@ export async function startSegmentReview(
 ): Promise<{ state: JmSegmentReviewsState; review: JmSegmentReviewView | null }> {
   const bundle = await loadBundle(deps, context, taskId)
   const segmentView = reviewableSegment(bundle, segmentIndex)
-  if (segmentView === null) return { state: bundle.state, review: null }
+  if (segmentView === null) return { state: withRecovery(bundle, context.userId), review: null }
+  checkReviewOwner(bundle, segmentView, context.userId, input)
   const active = reviewActiveVersion(bundle.versions, segmentView.activeVersionId!)
-  const models = await resolveReviewModels(deps, context, input)
-  const sourceGrant = await transferGrant(deps, context, active.platformVersionId)
-  const review = await beginReviewRecord({
-    deps,
-    context,
-    taskId,
-    segmentIndex,
-    active,
+  const history = bundle.reviews.filter(
+    (row) => row.versionId === active.id && row.createdByUserId === context.userId,
+  )
+  const {
     models,
-  })
+    latest: previous,
+    orders,
+    resume,
+  } = await resolveReviewModels(deps, context, input, history)
+  const interrupted = interruptedReview(segmentView, previous)
+  const sourceGrant = resume ? null : await transferGrant(deps, context, active.platformVersionId)
+  const review =
+    interrupted ??
+    (await beginReviewRecord({
+      deps,
+      context,
+      taskId,
+      segmentIndex,
+      active,
+      models,
+    }))
   const execution: ReviewExecution = {
     deps,
     context,
@@ -169,10 +225,13 @@ export async function startSegmentReview(
     reviews: bundle.reviews,
     models,
     sourceGrant,
-    progress: { transcriptionId: null, analysisId: null },
+    lookupOnly: Boolean(input.resumeReviewId) && resume !== 'awaitingAnalysis',
+    orders: reviewOrders(review.id, orders, resume),
+    resume,
+    progress: reviewProgress(resume, previous),
   }
   await recordReviewOutcome({ deps, context, taskId, reviewId: review.id, execution })
-  const state = await reloadState(deps, context, taskId)
+  const state = await readSegmentReviews(deps, context, taskId)
   const latest = state.segments[segmentIndex]?.latestReview ?? null
   return { state, review: latest }
 }
@@ -215,7 +274,7 @@ export async function confirmSegment(
     confirmedAt: now,
     now,
   })
-  return reloadState(deps, context, taskId)
+  return readSegmentReviews(deps, context, taskId)
 }
 
 export async function restoreSegmentVersion(
@@ -232,7 +291,7 @@ export async function restoreSegmentVersion(
   if (!target) {
     throw new JmError('JM_SEGMENT_VERSION_NOT_FOUND', '片段版本不存在或无权访问')
   }
-  if (target.isActive) return bundle.state
+  if (target.isActive) return withRecovery(bundle, context.userId)
   await deps.store.restoreSegmentVersion({
     observedPrompt: segmentPromptOf(task.segments[segmentIndex]),
     taskId,
@@ -241,7 +300,7 @@ export async function restoreSegmentVersion(
     versionId,
     now: deps.now(),
   })
-  return reloadState(deps, context, taskId)
+  return readSegmentReviews(deps, context, taskId)
 }
 
 export async function issueSegmentReadGrant(

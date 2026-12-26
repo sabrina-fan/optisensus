@@ -228,7 +228,14 @@ function originalSpeechId(rows: readonly BudgetReservationRecord[], kind: string
   return key.slice(prefix.length)
 }
 
-export function verifySpeechOrder(rows: readonly BudgetReservationRecord[], view: SpeechResult, id?: string) {
+export function verifySpeechOrder(
+  rows: readonly BudgetReservationRecord[],
+  view: SpeechResult,
+  id?: string,
+  expected?: SpeechReplayInput,
+) {
+  if (expected && !matchesSpeechReceipt(expected, view))
+    accessFail('PLATFORM_RESPONSE_INVALID', '语音回执与原请求不符，待核对', 502, 'speech_receipt_mismatch')
   if (
     (id && subject(view).id !== id) ||
     rows.some((r) => r.usageId && view.usageId && r.usageId !== view.usageId)

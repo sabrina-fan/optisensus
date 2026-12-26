@@ -1,3 +1,5 @@
+import { digestOf } from './canonical.ts'
+import type { SpeechOrders } from './speech-orders.ts'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError } from '../access-policy.js'
@@ -33,6 +35,8 @@ function mapSpeechError(error: unknown): PopostError {
 }
 
 export type SynthesizeInput = {
+  orders: SpeechOrders
+  index: number
   caller: PlatformCaller
   scope: PopostHttpScope
   text: string
@@ -144,31 +148,51 @@ export class PopostSpeechService {
     })
   }
 
-  async synthesize(input: SynthesizeInput): Promise<SpeechSynthesisView> {
-    let synthesis: SpeechSynthesisView
-    const trace = this.trace()
-    const speech = this.gateway.forSpeech(input.scope, input.scope.userId)
-    try {
-      const capability = await this.synthesisCapability(input, trace)
-      const policy = this.policyFingerprint(input, capability)
-      const idempotencyKey = `${input.idempotencyKey}-${policy.slice(0, 32)}`
-      synthesis = await speech.submitSynthesis(
-        input.caller,
-        {
-          idempotencyKey,
-          synthesis: { text: input.text, voice: input.voice },
-          model: {
-            purpose: 'speech.synthesize',
-            profileKey: input.profileKey,
-            parameters: input.parameters,
-          },
-        },
+  private async order(input: SynthesizeInput, speech: SpeechGatewayApi, trace: string) {
+    const capability = await this.synthesisCapability(input, trace)
+    const { caller, orders, index } = input
+    const content = {
+      synthesis: { text: input.text, voice: input.voice },
+      model: { purpose: 'speech.synthesize', profileKey: input.profileKey, parameters: input.parameters },
+    }
+    const requestHash = digestOf({ caller, content, key: input.idempotencyKey })
+    const saved = orders.find(index)
+    if (saved) {
+      if (saved.requestHash !== requestHash)
+        throw new PopostError('POPOST_RENDER_REQUEST_CONFLICT', '原旁白请求不匹配')
+      if (saved.synthesisId) return speech.getSynthesis(caller, saved.synthesisId, trace)
+      const found = await speech.lookupSynthesis(
+        caller,
+        { ...content, idempotencyKey: saved.idempotencyKey },
         trace,
       )
-      synthesis = await this.waitForAudio(speech, input.caller, synthesis)
+      await orders.save(index, { ...saved, synthesisId: found.synthesisId })
+      return found
+    }
+    const policy = this.policyFingerprint(input, capability)
+    const idempotencyKey = input.idempotencyKey + '-' + policy.slice(0, 32)
+    const order = { idempotencyKey, requestHash }
+    await orders.save(index, order)
+    let view
+    try {
+      view = await speech.submitSynthesis(caller, { ...content, idempotencyKey }, trace)
+    } catch (error) {
+      // 明确拒绝受理的镜头允许在音色恢复后重新提交。
+      if (error instanceof AccessError && error.code === 'SPEECH_VOICE_UNAVAILABLE')
+        await orders.save(index, null)
+      throw error
+    }
+    await orders.save(index, { ...order, synthesisId: view.synthesisId })
+    return view
+  }
+
+  async synthesize(input: SynthesizeInput): Promise<SpeechSynthesisView> {
+    const speech = this.gateway.forSpeech(input.scope, input.scope.userId)
+    try {
+      const synthesis = await this.order(input, speech, this.trace())
+      return await this.waitForAudio(speech, input.caller, synthesis)
     } catch (error) {
       throw mapSpeechError(error)
     }
-    return synthesis
   }
 }

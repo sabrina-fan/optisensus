@@ -110,7 +110,21 @@ function reviewPreparationOf(models: SegmentReviewModels): ReviewPreparation {
 function reviewResultOf(
   index: number,
   review: JmSegmentReviewView | null,
+  segment: JmSegmentReviewSegmentView | undefined,
 ): { notice: SegmentReviewNotice; changed: boolean } {
+  if (segment?.recovery === 'analysisRequired')
+    return {
+      notice: { tone: 'error', text: '转写已完成，语音分析尚未完成，请确认后再提交。' },
+      changed: true,
+    }
+  if (
+    !segment ||
+    segment.recovery ||
+    segment.state === 'reviewing' ||
+    (!review && !['passed', 'confirmed'].includes(segment.state))
+  ) {
+    return { notice: { tone: 'error', text: '复核结果待核对，请稍后找回原单。' }, changed: true }
+  }
   if (review === null) {
     return {
       notice: { tone: 'ok', text: `第${index + 1}段已通过复核，无需重复提交。` },
@@ -137,9 +151,36 @@ export function openConfirmAction(runtime: SegmentReviewRuntime, index: number):
   runtime.setConfirmFor(index)
 }
 
+function prepareSegment(runtime: SegmentReviewRuntime, index: number): ReviewPreparation {
+  const segment = runtime.data?.segments[index]
+  if (!segment || runtime.data?.taskId !== runtime.taskId)
+    return { notice: { tone: 'error', text: '任务已变化，请刷新核对。' } }
+  if (!segment.recovery && segment.state !== 'reviewing') return reviewPreparationOf(runtime.models)
+  return prepareRecovery(segment)
+}
+
+function prepareRecovery(segment: JmSegmentReviewSegmentView): ReviewPreparation {
+  const original = segment.latestReview
+  if (
+    !original ||
+    original.versionId !== segment.activeVersionId ||
+    (segment.recovery !== 'pending' && segment.recovery !== 'analysisRequired')
+  )
+    return { notice: { tone: 'error', text: '无法核实复核原单，请联系发起人核对。' } }
+  return {
+    payload: {
+      resumeReviewId: original.reviewId,
+      ...(segment.recovery === 'analysisRequired' && { retryAnalysis: true }),
+      modelProfileKey: original.profileKey,
+      modelParameters: original.parameters,
+      analysisProfileKey: original.analysisProfileKey,
+    },
+  }
+}
+
 export async function runReviewAction(runtime: SegmentReviewRuntime, index: number): Promise<void> {
   if (actionBlocked(runtime)) return
-  const prepared = reviewPreparationOf(runtime.models)
+  const prepared = prepareSegment(runtime, index)
   if ('notice' in prepared) {
     runtime.setNotice(prepared.notice)
     return
@@ -154,8 +195,10 @@ export async function runReviewAction(runtime: SegmentReviewRuntime, index: numb
       index,
       prepared.payload,
     )
+    if (result.state.taskId !== runtime.taskId) throw new Error('复核响应与当前任务不符。')
     runtime.setData(result.state)
-    const outcome = reviewResultOf(index, result.review)
+    const segment = result.state.segments[index]
+    const outcome = reviewResultOf(index, result.review, segment)
     runtime.setNotice(outcome.notice)
     if (outcome.changed) runtime.onChanged()
     runtime.setConfirmFor(null)

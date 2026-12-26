@@ -1,3 +1,4 @@
+import type { SpeechOrders } from './speech-orders.ts'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PlatformCaller } from '../platform-assets.client.js'
@@ -33,6 +34,7 @@ export type VoicePlanInput = {
   caller: PlatformCaller
   scope: PopostHttpScope
   platform: PopostPlatformService
+  orders: SpeechOrders
   speech: PopostSpeechService
   assetsDir: string
   workDir: string
@@ -166,6 +168,8 @@ async function speechAudioOf(input: VoicePlanInput, index: number, scene: Popost
   const text = narrationTextOf(scene)
   if (text.length === 0) throw new PopostError('POPOST_NARRATION_EMPTY', '旁白为空，请填写旁白或正文')
   const synthesis = await input.speech.synthesize({
+    orders: input.orders,
+    index,
     caller: input.caller,
     scope: input.scope,
     text,
