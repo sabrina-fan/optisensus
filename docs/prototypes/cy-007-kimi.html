@@ -1,0 +1,3440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CY · Studio — CY-007 视频取帧批注（原型）</title>
+<!--
+  PROTOTYPE · Optisensus CY·Studio CY-007 视频取帧批注页
+  一次性高保真单页原型（单页面、单版本），纯内存模拟，离线双击可用，无网络/第三方资源/音频。
+  覆盖技能多版本要求：用户明确只要一页一版。
+-->
+<style>
+  :root {
+    --bg: #f3f6fb;
+    --surface: #ffffff;
+    --surface-soft: #f7f9fc;
+    --surface-tint: #eef3ff;
+    --border: #e3e8f1;
+    --border-strong: #d2dae8;
+    --text: #162136;
+    --text-2: #4b5a73;
+    --text-3: #7c8aa3;
+    --accent: #3457e5;
+    --accent-hover: #2847cc;
+    --accent-soft: #eaf0ff;
+    --accent-border: #c5d4ff;
+    --amber: #e8890c;
+    --amber-soft: #fff5e3;
+    --amber-border: #f7d9a8;
+    --green: #14925b;
+    --green-soft: #e7f7ef;
+    --red: #d63d3d;
+    --red-soft: #fdeeee;
+    --shadow-sm: 0 1px 2px rgba(22, 33, 54, 0.04), 0 2px 8px rgba(22, 33, 54, 0.03);
+    --shadow-md: 0 6px 24px rgba(24, 39, 75, 0.08), 0 1px 3px rgba(24, 39, 75, 0.05);
+    --shadow-lg: 0 18px 48px rgba(24, 39, 75, 0.18);
+    --mono: "SFMono-Regular", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 420px at 14% -8%, rgba(108, 142, 255, 0.12), transparent 65%),
+      radial-gradient(900px 420px at 96% 0%, rgba(64, 196, 178, 0.10), transparent 62%),
+      var(--bg);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  button, input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .icon svg { display: block; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 52px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: linear-gradient(135deg, #3f6bff 0%, #3457e5 52%, #22b8a6 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; box-shadow: 0 4px 12px rgba(52, 87, 229, 0.28);
+  }
+  .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand-sub { color: var(--text-3); font-weight: 500; font-size: 12px; margin-left: 8px; }
+  .crumb {
+    display: flex; align-items: center; gap: 7px; color: var(--text-2);
+    font-size: 12.5px; padding-left: 14px; margin-left: 6px; border-left: 1px solid var(--border);
+    min-width: 0; white-space: nowrap; overflow: hidden;
+  }
+  .crumb strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .top-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 25px; padding: 0 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .pill-green { background: var(--green-soft); color: #0d7647; border-color: #c3ecd7; }
+  .pill-blue { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+  .pill-amber { background: var(--amber-soft); color: #b46b00; border-color: var(--amber-border); }
+  .pill-gray { background: #f1f4f9; color: var(--text-2); border-color: var(--border); }
+  .pill-red { background: var(--red-soft); color: var(--red); border-color: #f6cccc; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, #dfe8ff, #cdeee9);
+    color: #27408b; font-weight: 700; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid #d3defc;
+  }
+
+  /* ---------- 阶段 / 版本上下文条 ---------- */
+  .context-bar {
+    margin: 10px 14px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sm);
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .ctx-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .stage-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600; color: var(--text-2);
+    padding-right: 10px; border-right: 1px solid var(--border);
+  }
+  .seg-tabs { display: inline-flex; background: #f1f4f9; padding: 3px; border-radius: 9px; gap: 2px; }
+  .seg-tab {
+    border: 0; background: transparent; border-radius: 7px;
+    padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--text-2);
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: all .15s ease; white-space: nowrap;
+  }
+  .seg-tab:hover { color: var(--text); background: rgba(255,255,255,.65); }
+  .seg-tab.active {
+    background: #fff; color: var(--accent);
+    box-shadow: 0 1px 4px rgba(22, 33, 54, 0.1);
+  }
+  .seg-tab .mini-tag {
+    font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .seg-tab.active .mini-tag { background: var(--accent); color: #fff; }
+  .ctx-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sim-label { font-size: 12px; color: var(--text-3); display: inline-flex; align-items: center; gap: 5px; }
+  .sim-select {
+    height: 30px; border: 1px solid var(--border-strong); border-radius: 8px;
+    background: #fff; padding: 0 28px 0 9px; font-size: 12px; font-weight: 500; color: var(--text-2);
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c8aa3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center;
+    cursor: pointer;
+  }
+  .rev-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 9px; border-radius: 7px; background: var(--surface-soft);
+    border: 1px solid var(--border); font-size: 11.5px; color: var(--text-2);
+  }
+
+  /* ---------- 三栏主工作区 ---------- */
+  .workspace {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr) 364px;
+    gap: 12px;
+    padding: 10px 14px 12px;
+    align-items: stretch;
+  }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ---------- 左栏：素材与输出视频 ---------- */
+  .bin-card { padding: 11px 10px; flex: 1; display: flex; flex-direction: column; }
+  .bin-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 3px 8px; font-weight: 700; font-size: 12.5px;
+  }
+  .bin-head span.count { font-weight: 600; color: var(--text-3); font-size: 11px; }
+  .bin-group-title {
+    font-size: 11px; color: var(--text-3); font-weight: 600;
+    padding: 8px 4px 6px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .bin-list { display: flex; flex-direction: column; gap: 6px; }
+  .bin-item {
+    display: flex; gap: 8px; padding: 6px; border-radius: 9px;
+    border: 1px solid var(--border); background: #fff;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+    position: relative;
+  }
+  .bin-item:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+  .bin-item.current { border-color: var(--accent); background: #f7f9ff; box-shadow: 0 0 0 2px rgba(52,87,229,.09); }
+  .bin-thumb-btn {
+    padding: 0; border: 0; background: #0f172a; border-radius: 6px;
+    width: 64px; height: 38px; flex: none; overflow: hidden; position: relative;
+  }
+  .bin-thumb-btn canvas { width: 100%; height: 100%; display: block; }
+  .bin-thumb-dur {
+    position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: 3px;
+    background: rgba(8,12,22,.72); color: #fff; font-size: 9px; font-family: var(--mono); line-height: 13px;
+  }
+  .bin-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .bin-name {
+    font-size: 11.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bin-sub { font-size: 10px; color: var(--text-3); display: flex; align-items: center; gap: 4px; margin-top: 1px; }
+  .bin-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 4px; }
+  .bin-tag { font-size: 10px; color: var(--text-2); background: #f1f4f9; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  .bin-item.current .bin-tag { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .bin-snap-btn {
+    display: inline-flex; align-items: center; gap: 3px;
+    height: 20px; padding: 0 6px; border-radius: 5px;
+    border: 1px solid var(--accent-border); background: #fff; color: var(--accent);
+    font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  }
+  .bin-snap-btn:hover:not(:disabled) { background: var(--accent-soft); }
+  .bin-snap-btn:disabled { opacity: .42; }
+
+  .bind-card { padding: 10px 11px; background: linear-gradient(180deg, #fbfcff, #f5f8ff); }
+  .bind-title { font-size: 11.5px; font-weight: 700; color: var(--text-2); display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .bind-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; padding: 3px 0; color: var(--text-3); }
+  .bind-row b { color: var(--text); font-weight: 600; text-align: right; }
+  .kbd-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .kbd-row { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--text-3); }
+  kbd {
+    font-family: var(--mono); font-size: 10px; padding: 1px 5px; border-radius: 4px;
+    background: #fff; border: 1px solid var(--border-strong); border-bottom-width: 2px; color: var(--text-2);
+  }
+
+  /* ---------- 中栏：播放器 ---------- */
+  .player-card { overflow: hidden; }
+  .player-head {
+    padding: 8px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ph-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .ph-file { font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .ph-path { color: var(--text-3); font-size: 11px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-right { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  .recall-banner {
+    display: none;
+    align-items: center; justify-content: space-between; gap: 10px;
+    margin: 8px 10px 0; padding: 6px 10px; border-radius: 8px;
+    background: linear-gradient(90deg, #eef3ff, #f3efff);
+    border: 1px solid #d4dfff; font-size: 12px; color: #26439e;
+  }
+  .recall-banner.show { display: flex; }
+  .recall-banner button {
+    border: 0; background: rgba(255,255,255,.8); color: var(--accent);
+    border-radius: 6px; font-size: 11px; font-weight: 600; padding: 3px 8px;
+  }
+
+  .stage-wrap { padding: 9px 10px 0; background: linear-gradient(180deg, #ffffff, #fafbfe); }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #0d1422;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), 0 6px 18px rgba(13, 20, 34, 0.16);
+  }
+  #videoCanvas { width: 100%; height: 100%; display: block; }
+  .stage-shade {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    background: rgba(13, 20, 34, 0.55); color: #e8eeff; font-size: 13px; font-weight: 500;
+    backdrop-filter: blur(2px);
+  }
+  .stage-shade.show { display: flex; }
+  .spinner {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2.5px solid rgba(52,87,229,.22); border-top-color: var(--accent);
+    animation: spin .75s linear infinite; display: inline-block; flex: none;
+  }
+  .stage-shade .spinner { border-color: rgba(255,255,255,.25); border-top-color: #fff; width: 28px; height: 28px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stage-center-play {
+    position: absolute; inset: 0; margin: auto;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(15, 23, 42, 0.46); color: #fff;
+    border: 1.5px solid rgba(255,255,255,0.5); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    transition: transform .15s, background .15s;
+  }
+  .stage-center-play:hover { transform: scale(1.06); background: rgba(52, 87, 229, 0.75); }
+  .stage:not(.playing):hover .stage-center-play.show { display: flex; }
+  .pin-overlay-note {
+    position: absolute; left: 12px; bottom: 12px;
+    background: rgba(13,20,34,.62); color: #fff; font-size: 11px;
+    padding: 4px 9px; border-radius: 6px; backdrop-filter: blur(4px);
+    display: none; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.16);
+  }
+  .pin-overlay-note.show { display: inline-flex; }
+
+  /* 走带控制 */
+  .transport {
+    padding: 8px 11px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tp-left, .tp-center, .tp-right { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--text-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s, color .15s;
+  }
+  .icon-btn:hover:not(:disabled) { background: #f0f4fa; color: var(--text); }
+  .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+  .icon-btn.bordered { border-color: var(--border); background: #fff; }
+  .icon-btn.bordered:hover:not(:disabled) { border-color: var(--accent-border); color: var(--accent); }
+  .play-btn {
+    width: 36px; height: 36px; border-radius: 10px; border: 0;
+    background: var(--text); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 10px rgba(22, 33, 54, 0.2);
+  }
+  .play-btn:hover { background: #24324d; }
+  .tc-box {
+    display: flex; align-items: baseline; gap: 7px;
+    padding: 4px 10px; border-radius: 8px; background: var(--surface-soft);
+    border: 1px solid var(--border); margin-left: 4px;
+  }
+  .tc-main { font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--text); letter-spacing: .02em; }
+  .tc-sec { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 600; }
+  .tc-dur { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 13px; border-radius: 8px; font-weight: 600; font-size: 12.5px;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent-border); background: var(--surface-tint); color: var(--accent); }
+  .btn:disabled { opacity: .45; }
+  .btn-primary {
+    background: linear-gradient(180deg, #3f63f2, #2f4fe0); color: #fff; border-color: #2b4ad6;
+    box-shadow: 0 3px 10px rgba(52, 87, 229, 0.24);
+  }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #3457e5, #2644cf); color: #fff; border-color: #2644cf; }
+  .btn-soft-primary {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border);
+  }
+  .btn-soft-primary:hover:not(:disabled) { background: #dfe9ff; color: var(--accent-hover); }
+  .btn-sm { height: 28px; padding: 0 9px; font-size: 11.5px; border-radius: 7px; }
+
+  /* 所见帧核对条 */
+  .verify-strip {
+    display: grid; grid-template-columns: 1.25fr 1fr 1.35fr 1.2fr;
+    border-top: 1px solid var(--border);
+    background: #fbfcfe;
+    border-radius: 0 0 13px 13px;
+  }
+  .vs-cell { padding: 6px 11px; border-right: 1px solid var(--border); min-width: 0; }
+  .vs-cell:last-child { border-right: 0; }
+  .vs-k { font-size: 10px; color: var(--text-3); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+  .vs-v { font-size: 11.5px; color: var(--text); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vs-v.mono { font-size: 11px; }
+
+  /* ---------- 时间轴 ---------- */
+  .timeline-card { padding: 9px 12px 10px; }
+  .tl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; }
+  .tl-title { font-size: 12px; font-weight: 700; color: var(--text-2); display: flex; align-items: center; gap: 7px; }
+  .tl-legend { display: flex; align-items: center; gap: 11px; font-size: 10.5px; color: var(--text-3); }
+  .tl-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+  .tl-wrap { position: relative; user-select: none; touch-action: none; }
+  .tl-ruler { position: relative; height: 20px; margin: 0 2px; }
+  .tl-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; color: var(--text-3); font-family: var(--mono); }
+  .tl-tick::after {
+    content: ""; position: absolute; left: 50%; top: 13px; width: 1px; height: 5px; background: var(--border-strong);
+  }
+  .tl-track {
+    position: relative; height: 54px; border-radius: 7px; overflow: hidden;
+    background: #101726; cursor: ew-resize;
+    box-shadow: 0 0 0 1px rgba(22,33,54,.08);
+  }
+  .tl-thumbs { position: absolute; inset: 0; display: flex; }
+  .tl-thumb { flex: 1; min-width: 0; height: 100%; border-right: 1px solid rgba(13,20,34,.4); position: relative; overflow: hidden; }
+  .tl-thumb:last-child { border-right: 0; }
+  .tl-thumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tl-cut { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.85); z-index: 2; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  .tl-mark-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .tl-pin {
+    position: absolute; top: 0; bottom: 0; width: 0; pointer-events: auto; cursor: pointer;
+  }
+  .tl-pin::before {
+    content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--amber);
+  }
+  .tl-pin span {
+    position: absolute; top: 2px; left: -7px; min-width: 14px; height: 15px; padding: 0 3px;
+    border-radius: 4px; background: var(--amber); color: #fff;
+    font-size: 9px; font-weight: 700; line-height: 15px; text-align: center; font-family: var(--mono);
+    box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  }
+  .tl-pin.draft::before { background: #5c8bff; width: 1.5px; }
+  .tl-pin.draft span { background: #eaf0ff; color: var(--accent); left: -6px; border: 1px solid var(--accent-border); }
+  .tl-playhead {
+    position: absolute; top: -20px; bottom: 0; width: 2px; background: #3b6cff; z-index: 6;
+    transform: translateX(-1px); pointer-events: none; box-shadow: 0 0 6px rgba(59,108,255,.5);
+  }
+  .tl-playhead::before {
+    content: ""; position: absolute; top: 0; left: -6px;
+    border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #3b6cff;
+  }
+  .tl-tooltip {
+    position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 20;
+    transform: translateX(-50%); pointer-events: none;
+    background: #fff; border: 1px solid var(--border-strong); border-radius: 9px;
+    box-shadow: var(--shadow-md); padding: 5px; width: 142px; display: none;
+  }
+  .tl-tooltip.show { display: block; }
+  .tl-tooltip canvas { width: 130px; height: 73px; border-radius: 5px; display: block; background: #0d1422; }
+  .tl-tooltip .tt-tc { text-align: center; font-family: var(--mono); font-size: 10.5px; font-weight: 600; margin-top: 4px; color: var(--text); }
+  .tl-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 6px; font-size: 10.5px; color: var(--text-3); flex-wrap: wrap;
+  }
+  .shot-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .shot-chip {
+    border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    padding: 2px 7px; font-size: 10.5px; color: var(--text-2); cursor: pointer;
+  }
+  .shot-chip:hover { border-color: var(--accent-border); color: var(--accent); }
+
+  /* ---------- 右栏：批注面板 ---------- */
+  .note-panel { padding: 12px; display: flex; flex-direction: column; gap: 11px; }
+  .np-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .np-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .np-muted { font-size: 11px; color: var(--text-3); font-weight: 500; }
+
+  .slot-meter { display: inline-flex; gap: 3px; align-items: center; }
+  .slot-meter i { width: 14px; height: 5px; border-radius: 3px; background: #e5eaf3; display: block; }
+  .slot-meter i.on { background: var(--accent); }
+
+  .attach-list { display: flex; flex-direction: column; gap: 6px; }
+  .attach-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 7px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--surface-soft);
+  }
+  .attach-item.is-frame { border-color: #d9e3ff; background: #f8faff; }
+  .attach-thumb {
+    width: 54px; height: 32px; border-radius: 5px; overflow: hidden; flex: none;
+    padding: 0; border: 0; background: #0f172a; position: relative; cursor: pointer;
+  }
+  .attach-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .attach-seq {
+    position: absolute; left: 0; top: 0; background: var(--accent); color: #fff;
+    font-size: 9px; font-weight: 700; padding: 0 4px; line-height: 14px; border-bottom-right-radius: 5px;
+  }
+  .attach-body { flex: 1; min-width: 0; }
+  .attach-label {
+    font-size: 11.5px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .attach-meta {
+    font-size: 10px; color: var(--text-3); margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono);
+  }
+  .attach-ops { display: flex; align-items: center; gap: 2px; flex: none; }
+  .mini-icon-btn {
+    width: 25px; height: 25px; border-radius: 6px; border: 0; background: transparent;
+    color: var(--text-3); display: inline-flex; align-items: center; justify-content: center;
+  }
+  .mini-icon-btn:hover:not(:disabled) { background: #eaf0ff; color: var(--accent); }
+  .mini-icon-btn.danger:hover:not(:disabled) { background: var(--red-soft); color: var(--red); }
+  .mini-icon-btn:disabled { opacity: .35; }
+
+  .empty-slots {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .empty-slot {
+    border: 1px dashed var(--border-strong); border-radius: 8px;
+    padding: 7px 4px; text-align: center; color: var(--text-3); font-size: 10.5px;
+    background: #fafbfe; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+
+  .capture-row { display: flex; gap: 7px; margin-bottom: 8px; }
+  .capture-row .btn-primary { flex: 1; height: 37px; font-size: 13px; border-radius: 9px; }
+  .capture-side-btn { width: 37px; height: 37px; padding: 0; flex: none; border-radius: 9px; }
+  .np-alert {
+    display: none; align-items: flex-start; gap: 6px;
+    padding: 7px 9px; border-radius: 8px; margin-bottom: 8px;
+    background: var(--amber-soft); border: 1px solid var(--amber-border);
+    color: #965700; font-size: 11.5px; line-height: 1.45;
+  }
+  .np-alert.show { display: flex; }
+  .np-alert.err { background: var(--red-soft); border-color: #f5c8c8; color: #b42323; }
+  .np-alert.ok { background: var(--green-soft); border-color: #c4ecd8; color: #0d7647; }
+
+  .disable-reason { font-size: 11px; color: #b46b00; margin: -2px 0 8px; display: flex; align-items: center; gap: 5px; }
+
+  .note-input-wrap {
+    border: 1px solid var(--border-strong); border-radius: 9px; background: #fff;
+    transition: border-color .15s, box-shadow .15s; overflow: hidden;
+  }
+  .note-input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(52,87,229,.1); }
+  .note-input-wrap textarea {
+    width: 100%; border: 0; outline: none; resize: none;
+    padding: 9px 10px 4px; font-size: 12.5px; line-height: 1.55; color: var(--text);
+    background: transparent; display: block; min-height: 66px;
+  }
+  .note-input-wrap textarea::placeholder { color: #97a3b8; }
+  .note-input-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 9px 6px; font-size: 10.5px; color: var(--text-3);
+  }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 9px; }
+  .q-chip {
+    border: 1px solid var(--border); background: #f8fafd; border-radius: 999px;
+    padding: 3px 9px; font-size: 11px; color: var(--text-2); cursor: pointer;
+  }
+  .q-chip:hover { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent); }
+
+  .submit-btn { width: 100%; height: 38px; border-radius: 9px; font-size: 13px; font-weight: 700; }
+  .submit-hint { text-align: center; font-size: 10.5px; color: var(--text-3); margin-top: 6px; }
+
+  .history-block {
+    border-top: 1px solid var(--border); padding-top: 10px;
+    display: flex; flex-direction: column; min-height: 0; flex: 1;
+  }
+  .history-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 268px; overflow-y: auto; padding-right: 2px;
+  }
+  .history-list::-webkit-scrollbar { width: 5px; }
+  .history-list::-webkit-scrollbar-thumb { background: #d6deec; border-radius: 4px; }
+  .note-card {
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 9px;
+    background: #fff; transition: border-color .15s, box-shadow .15s;
+  }
+  .note-card:hover { border-color: #c6d5f8; box-shadow: var(--shadow-sm); }
+  .note-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(52,87,229,.12); background: #fbfcff; }
+  .nc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+  .nc-id { font-family: var(--mono); font-weight: 700; font-size: 11px; color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
+  .nc-badge { font-size: 10px; font-weight: 600; color: var(--text-3); background: #f1f4f9; padding: 1px 6px; border-radius: 4px; }
+  .nc-text { font-size: 12px; line-height: 1.5; color: var(--text); margin: 0 0 7px; word-break: break-word; cursor: pointer; }
+  .nc-frames { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; }
+  .nc-frame {
+    border: 1px solid var(--border); border-radius: 6px; padding: 2px; background: #f8fafd;
+    cursor: pointer; text-align: left; width: 86px;
+  }
+  .nc-frame:hover { border-color: var(--accent); }
+  .nc-frame-thumb { position: relative; height: 44px; border-radius: 4px; overflow: hidden; background: #0f172a; }
+  .nc-frame-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .nc-frame-seq {
+    position: absolute; left: 0; top: 0; font-size: 9px; font-weight: 700; line-height: 14px;
+    background: rgba(52,87,229,.92); color: #fff; padding: 0 4px;
+  }
+  .nc-frame-cap { font-size: 9.5px; color: var(--text-2); font-family: var(--mono); padding: 2px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .nc-bind { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .nc-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .nc-empty { font-size: 11.5px; color: var(--text-3); text-align: center; padding: 16px 8px; border: 1px dashed var(--border); border-radius: 9px; }
+
+  /* 轻提示 Toast */
+  .toast-wrap {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    z-index: 100; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(20, 29, 48, 0.94); color: #fff;
+    padding: 9px 15px; border-radius: 10px; font-size: 12.5px; font-weight: 500;
+    box-shadow: var(--shadow-lg); backdrop-filter: blur(8px);
+    animation: toastIn .2s ease-out;
+    max-width: min(92vw, 560px);
+  }
+  .toast.ok .icon { color: #5eead4; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .prototype-foot {
+    text-align: center; font-size: 10.5px; color: var(--text-3);
+    padding: 0 14px 10px;
+  }
+
+  /* ---------- 响应式适配 ---------- */
+  @media (min-width: 1440px) {
+    .workspace { grid-template-columns: 208px minmax(0, 1fr) 388px; gap: 14px; padding: 12px 16px 12px; }
+    .context-bar { margin: 12px 16px 0; }
+    .history-list { max-height: 318px; }
+    .tl-track { height: 58px; }
+  }
+  @media (max-width: 1180px) {
+    .workspace { grid-template-columns: minmax(0, 1fr) 352px; }
+    .col-bin { grid-column: 1 / -1; grid-row: 2; flex-direction: row; flex-wrap: wrap; }
+    .col-bin .bin-card { flex: 1 1 100%; }
+    .col-bin .bin-list { flex-direction: row; flex-wrap: wrap; }
+    .col-bin .bin-item { width: calc(33.333% - 4px); min-width: 200px; }
+    .col-bin .bind-card { display: none; }
+    .col-bin .bin-group-title { width: 100%; padding: 4px 2px; }
+    .col-center { grid-column: 1; grid-row: 1; }
+    .col-right { grid-column: 2; grid-row: 1; }
+    .verify-strip { grid-template-columns: 1fr 1fr; }
+    .vs-cell:nth-child(2) { border-right: 0; }
+    .vs-cell:nth-child(1), .vs-cell:nth-child(2) { border-bottom: 1px solid var(--border); }
+    .crumb { display: none; }
+  }
+  @media (max-width: 860px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .col-center { grid-column: 1; grid-row: 1; }
+    .col-right { grid-column: 1; grid-row: 2; }
+    .col-bin { grid-column: 1; grid-row: 3; }
+    .col-bin .bin-item { width: calc(50% - 4px); min-width: 0; }
+    .history-list { max-height: none; }
+    .context-bar { margin: 8px 10px 0; padding: 8px 10px; }
+    .workspace { padding: 10px; }
+    .topbar { padding: 0 12px; height: auto; min-height: 52px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+    .brand-sub, .top-meta .pill-gray { display: none; }
+    .transport { gap: 6px; }
+    .tc-dur { display: none; }
+    .nc-frame { width: 96px; }
+  }
+  @media (max-width: 540px) {
+    .col-bin .bin-item { width: 100%; }
+    .verify-strip { grid-template-columns: 1fr; }
+    .vs-cell { border-right: 0; border-bottom: 1px solid var(--border); }
+    .vs-cell:last-child { border-bottom: 0; }
+    .seg-tabs { width: 100%; overflow-x: auto; }
+    .tc-main { font-size: 13px; }
+  }
+
+.ctx-right,.bind-row,.verify-strip,.ph-path,.brand-sub,.top-meta .pill,#targetRevPill,#tlFootNote,.submit-hint,.prototype-foot,.bin-group-title span:nth-child(2),.np-section-head>.np-muted,.bin-snap-btn,.slot-meter,#tlSubtitle{display:none!important}
+body{background:#f5f6f9;color:#1c2433}
+.card,.context-bar{box-shadow:none;border-color:#e4e7ed}
+.bind-card,.bin-card,.timeline-card,.note-panel{padding:16px}
+.bin-list,.note-panel{gap:12px}
+.bin-thumb-btn{width:78px;height:50px}
+.bin-item{padding:8px;align-items:center;border-color:transparent}
+.bin-group-title{margin:8px 0 4px;font-size:12px}
+.bin-head,.np-title,.tl-title,.bind-title{font-size:14px}
+.bin-name,.kbd-row,.quick-chips button{font-size:12px}
+.bin-sub{display:none}
+.bin-tag{background:none;padding:0}
+.bin-card{flex:0}
+.kbd-list{border:0;gap:12px}
+.context-bar{margin:0;border:0;background:transparent;padding:14px 20px 4px}
+.seg-tabs{background:white}
+#mainCaptureBtn{background:#edf1ff;color:#304ed6;box-shadow:none}
+#submitBtn{background:#3558eb;box-shadow:none}
+#noteTextarea{min-height:90px;font-size:14px}
+@media(min-width:1150px){.workspace{grid-template-columns:clamp(220px,17vw,275px) minmax(0,1fr) clamp(328px,25vw,420px);gap:16px;padding:14px 20px}.col{gap:16px}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div style="display:flex;align-items:center;min-width:0;">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M7 4.5v15M17 4.5v15M2.5 9h4.5M17 9h4.5M2.5 15h4.5M17 15h4.5"/></svg>
+      </div>
+      <div>
+        <span class="brand-title">Optisensus</span>
+        <span style="color:var(--accent);font-weight:700;font-size:12px;margin-left:7px;background:var(--accent-soft);padding:2px 7px;border-radius:6px;">CY · Studio</span>
+        <span class="brand-sub">智能影像创作台</span>
+      </div>
+    </div>
+    <nav class="crumb" aria-label="面包屑">
+      <span>我的项目</span>
+      <span style="color:#b7c2d4">/</span>
+      <strong>山湖之间 · 取帧批注</strong>
+    </nav>
+  </div>
+  <div class="top-meta">
+    <span class="pill pill-gray">CY-007 取帧批注</span>
+    <span class="pill pill-blue" id="phasePill">阶段 · 约 10 秒样片</span>
+    <span class="pill pill-green" id="globalStatusPill"><span class="dot"></span><span id="globalStatusText">任务空闲 · 可附图</span></span>
+    <div class="avatar" title="剪辑师 · 林晓">林</div>
+  </div>
+</header>
+
+<section class="context-bar" aria-label="阶段与版本上下文">
+  <div class="ctx-left">
+    <span class="stage-tag">
+      <span data-icon="layers" data-size="14"></span>
+      主播放器版本
+    </span>
+    <div class="seg-tabs" id="mainVersionTabs" role="tablist" aria-label="主播放器版本切换"></div>
+  </div>
+  <div class="ctx-right">
+    <span class="rev-chip mono" title="工程修订号">修订 R14</span>
+    <span class="rev-chip mono" title="当前绑定素材版本 ID">assetVersionId: av-7c3e9a14</span>
+    <label class="sim-label" for="simStateSelect">
+      <span data-icon="sliders" data-size="13"></span>
+      演示状态
+    </label>
+    <select id="simStateSelect" class="sim-select" title="模拟播放器/任务状态以核对取帧限制">
+      <option value="normal">正常 · 可取帧</option>
+      <option value="seeking">定位中（提示等待）</option>
+      <option value="unloaded">画面未加载 / 无尺寸</option>
+      <option value="noVision">图片输入不可用</option>
+      <option value="busy">任务忙碌处理中</option>
+      <option value="paused">任务执行已暂停</option>
+    </select>
+  </div>
+</section>
+
+<main class="workspace">
+
+  <!-- 左栏：工程版本与历史输出 -->
+  <aside class="col col-bin" aria-label="工程版本与输出列表">
+    <section class="card bin-card">
+      <div class="bin-head">
+        <span>素材与版本</span>
+        <span class="count mono">5 个版本</span>
+      </div>
+
+      <div class="bin-group-title">
+        <span>项目素材</span>
+        <span style="font-weight:400;">点击载入</span>
+      </div>
+      <div class="bin-list" id="binProjectList"></div>
+
+      <div class="bin-group-title">
+        <span>历史版本</span>
+        <span style="font-weight:400;">各自独立</span>
+      </div>
+      <div class="bin-list" id="binOutputList"></div>
+    </section>
+
+    <section class="card bind-card">
+      <div class="bind-title">
+        <span data-icon="shield" data-size="13"></span>
+        快捷键
+      </div>
+      <div class="bind-row"><span>当前阶段</span><b>约 10 秒样片</b></div>
+      <div class="bind-row"><span>主入口默认源</span><b class="mono">out/sample-v3.mp4</b></div>
+      <div class="bind-row"><span>字幕策略</span><b id="bindSubtitleText">保留所看样片字幕</b></div>
+      <div class="bind-row"><span>输出规格</span><b>JPEG · 长边 ≤ 1280</b></div>
+      <div class="bind-row"><span>映射版本</span><b class="mono">map-v4 · 模拟</b></div>
+      <div class="kbd-list">
+        <div class="kbd-row"><span>播放 / 暂停</span><kbd>Space</kbd></div>
+        <div class="kbd-row"><span>逐帧步退 / 步进</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+        <div class="kbd-row"><span>附上当前帧</span><kbd>F</kbd></div>
+        <div class="kbd-row"><span>提交批注</span><kbd>⌘ / Ctrl + ↵</kbd></div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- 中栏：主播放器 + 时间轴 -->
+  <div class="col col-center">
+    <section class="card player-card" aria-label="任务播放器">
+      <div class="player-head">
+        <div class="ph-left">
+          <span class="pill pill-blue" id="playerBadge">样片 V3 · 带字幕</span>
+          <span class="ph-file mono" id="playerFile">sample-v3.mp4</span>
+          <span class="ph-path" id="playerPath">out/sample-v3.mp4</span>
+        </div>
+        <div class="ph-right">
+          <span class="pill pill-amber" id="viewingScopePill" style="display:none;"></span>
+          <span class="pill pill-green" id="playerStatePill"><span class="dot"></span><span id="playerStateText">画面已同步</span></span>
+        </div>
+      </div>
+
+      <div class="recall-banner" id="recallBanner">
+        <span id="recallText" style="display:flex;align-items:center;gap:6px;"></span>
+        <button type="button" id="recallClose">关闭回看标记</button>
+      </div>
+
+      <div class="stage-wrap">
+        <div class="stage" id="stageBox">
+          <canvas id="videoCanvas" width="1280" height="720" aria-label="视频画面"></canvas>
+          <button class="stage-center-play show" id="centerPlayBtn" type="button" aria-label="播放">
+            <span data-icon="play" data-size="28"></span>
+          </button>
+          <div class="stage-shade" id="stageShade">
+            <span class="spinner"></span>
+            <span id="stageShadeText">正在缓冲画面…</span>
+          </div>
+          <div class="pin-overlay-note" id="pinOverlayNote">
+            <span data-icon="pin" data-size="12"></span>
+            <span id="pinOverlayText"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="tp-left">
+          <button class="icon-btn bordered" id="stepPrevBtn" type="button" title="上一帧（←）" aria-label="上一帧"></button>
+          <button class="play-btn" id="playBtn" type="button" title="播放 / 暂停（空格）" aria-label="播放"></button>
+          <button class="icon-btn bordered" id="stepNextBtn" type="button" title="下一帧（→）" aria-label="下一帧"></button>
+          <button class="icon-btn active" id="loopBtn" type="button" title="循环播放已开启" aria-label="循环播放"></button>
+          <div class="tc-box">
+            <span class="tc-main" id="tcMain">00:00:00:00</span>
+            <span class="tc-sec" id="tcSec">0.000 s</span>
+            <span class="tc-dur" id="tcDur">/ 10.000 s</span>
+          </div>
+        </div>
+        <div class="tp-right">
+          <span class="np-muted mono" id="frameCounter" style="margin-right:4px;">帧 0 / 250</span>
+          <button class="btn btn-soft-primary" id="transportCaptureBtn" type="button" title="附上播放器当前帧（F）">
+            <span data-icon="scan" data-size="15"></span>
+            附上当前帧
+          </button>
+        </div>
+      </div>
+
+      <div class="verify-strip" aria-label="所见帧核对">
+        <div class="vs-cell">
+          <div class="vs-k"><span data-icon="film" data-size="11"></span> 当前画面版本</div>
+          <div class="vs-v mono" id="vsVersion">sample-v3.mp4</div>
+        </div>
+        <div class="vs-cell">
+          <div class="vs-k"><span data-icon="clock" data-size="11"></span> 播放器回读 · 3 位小数</div>
+          <div class="vs-v mono" id="vsReadback">2.520 s</div>
+        </div>
+        <div class="vs-cell">
+          <div class="vs-k"><span data-icon="crosshair" data-size="11"></span> 展示帧区间 [起点, 终点)</div>
+          <div class="vs-v mono" id="vsInterval">#63 [2.480, 2.520)</div>
+        </div>
+        <div class="vs-cell">
+          <div class="vs-k"><span data-icon="grid" data-size="11"></span> 时间基准 · 尺寸</div>
+          <div class="vs-v mono" id="vsSpec">1/12800 · 1280×720</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card timeline-card" aria-label="时间轴">
+      <div class="tl-head">
+        <div class="tl-title">
+          <span data-icon="film" data-size="14"></span>
+          时间轴
+          <span class="np-muted" id="tlSubtitle">样片 V3 · 25 fps CFR</span>
+        </div>
+        <div class="tl-legend">
+          <span><i style="background:var(--accent);"></i>批注附图</span>
+          <span><i style="background:var(--amber);"></i>已提交批注</span>
+          <span>拖动定位 · 悬停预览</span>
+        </div>
+      </div>
+      <div class="tl-wrap" id="tlWrap">
+        <div class="tl-ruler" id="tlRuler"></div>
+        <div class="tl-track" id="tlTrack">
+          <div class="tl-thumbs" id="tlThumbs"></div>
+          <div id="tlCuts" style="position:absolute;inset:0;pointer-events:none;z-index:2;"></div>
+          <div class="tl-mark-layer" id="tlMarks"></div>
+        </div>
+        <div class="tl-playhead" id="tlPlayhead" style="left:25%;"></div>
+        <div class="tl-tooltip" id="tlTooltip">
+          <canvas id="tlTooltipCanvas" width="192" height="108"></canvas>
+          <div class="tt-tc" id="tlTooltipTc">00:00:00:00</div>
+        </div>
+      </div>
+      <div class="tl-foot">
+        <div class="shot-chips" id="shotChips"></div>
+        <span id="tlFootNote">时间标签按两位小数展示，内部保留三位小数秒与精确帧位置</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- 右栏：取帧批注面板 -->
+  <aside class="col col-right" aria-label="取帧批注面板">
+    <section class="card note-panel" style="flex:1;">
+      <!-- 本轮附件 -->
+      <div>
+        <div class="np-section-head">
+          <div class="np-title">
+            批注附图
+            <span class="np-muted mono" id="attachCountText">0 / 3</span>
+            <span class="slot-meter" id="slotMeter"><i></i><i></i><i></i></span>
+          </div>
+          <span class="np-muted">截图与选图共用 3 张</span>
+        </div>
+        <div id="attachContainer"></div>
+      </div>
+
+      <!-- 批注编辑 -->
+      <div>
+        <div class="np-section-head">
+          <div class="np-title">写批注</div>
+          <span class="pill pill-gray" style="height:22px;font-size:10.5px;" id="targetRevPill">绑定修订 R14</span>
+        </div>
+
+        <div class="np-alert" id="npAlert" role="alert"></div>
+
+        <div class="capture-row">
+          <button class="btn btn-primary" id="mainCaptureBtn" type="button" title="附上播放器当前帧（F）">
+            <span data-icon="scan" data-size="17"></span>
+            <span id="mainCaptureLabel">附上当前帧</span>
+          </button>
+          <button class="btn capture-side-btn" id="pickImageBtn" type="button" title="添加本地 PNG / JPG / WebP 图片（与当前帧共用 3 张名额）" aria-label="添加本地截图">
+            <span data-icon="imagePlus" data-size="18"></span>
+          </button>
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        </div>
+        <div class="disable-reason" id="disableReason" style="display:none;"></div>
+
+        <div class="note-input-wrap">
+          <textarea id="noteTextarea" placeholder="写下这一帧要调整的地方，例如：字幕再往上移一点，避开小船和灯光倒影……" aria-label="批注内容"></textarea>
+          <div class="note-input-foot">
+            <span id="noteBindHint">提交时绑定当前附图与时间码</span>
+            <span class="mono" id="noteCharCount">0 / 2000</span>
+          </div>
+        </div>
+
+        <div class="quick-chips" id="quickChips"></div>
+
+        <button class="btn btn-primary submit-btn" id="submitBtn" type="button">
+          <span data-icon="send" data-size="15"></span>
+          <span id="submitBtnText">提交批注</span>
+        </button>
+        <div class="submit-hint">仅存当前页面内存 · 截图不自动发送外部模型</div>
+      </div>
+
+      <!-- 批注记录 -->
+      <div class="history-block">
+        <div class="np-section-head">
+          <div class="np-title">
+            <span data-icon="message" data-size="14"></span>
+            批注记录
+            <span class="pill pill-blue" style="height:20px;font-size:10.5px;" id="noteCountPill">2</span>
+          </div>
+          <span class="np-muted">点击卡片或缩略图回看</span>
+        </div>
+        <div class="history-list" id="noteList"></div>
+      </div>
+    </section>
+  </aside>
+
+</main>
+
+<div class="prototype-foot">
+  CY-007 高保真交互原型 · 所有画面由本地 Canvas 实时合成（非真实解码），批注与取帧回执仅保存在内存，刷新页面即重置 · 无网络请求与音频
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+   * 图标（内联 SVG，离线无依赖）
+   * ===================================================================== */
+  const ICONS = {
+    play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/>',
+    stepPrev: '<path d="M6 5v14"/><path d="M18 6l-8 6 8 6V6z" fill="currentColor" stroke="currentColor"/>',
+    stepNext: '<path d="M18 5v14"/><path d="M6 6l8 6-8 6V6z" fill="currentColor" stroke="currentColor"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+    scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+    imagePlus: '<rect x="3" y="5" width="16" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L6 21"/><path d="M21 3v4M19 5h4"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    film: '<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2.5 9H7M17 9h4.5M2.5 15H7M17 15h4.5"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+    crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  };
+  function icon(name, size = 16) {
+    const body = ICONS[name] || ICONS.info;
+    return `<span class="icon" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`;
+  }
+  document.querySelectorAll('[data-icon]').forEach(el => {
+    el.outerHTML = icon(el.dataset.icon, Number(el.dataset.size || 16));
+  });
+  document.getElementById('stepPrevBtn').innerHTML = icon('stepPrev', 17);
+  document.getElementById('stepNextBtn').innerHTML = icon('stepNext', 17);
+  document.getElementById('loopBtn').innerHTML = icon('repeat', 16);
+
+  /* =====================================================================
+   * 确定性随机与工具
+   * ===================================================================== */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function lerpRGB(c1, c2, t) {
+    return [
+      Math.round(lerp(c1[0], c2[0], t)),
+      Math.round(lerp(c1[1], c2[1], t)),
+      Math.round(lerp(c1[2], c2[2], t)),
+    ];
+  }
+  const rgb = (c, a = 1) => a >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const fmt3 = s => s.toFixed(3);
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  function formatTC(seconds, fps) {
+    const totalFrames = Math.max(0, Math.floor(seconds * fps + 1e-6));
+    const f = totalFrames % Math.round(fps);
+    const whole = Math.floor(totalFrames / Math.round(fps));
+    const s = whole % 60;
+    const m = Math.floor(whole / 60) % 60;
+    const h = Math.floor(whole / 3600);
+    return `${pad(h)}:${pad(m)}:${pad(s)}:${pad(f)}`;
+  }
+
+  /* =====================================================================
+   * 视频版本与帧表定义
+   * ===================================================================== */
+  const VERSIONS = [
+    {
+      id: 'raw',
+      group: 'project',
+      label: '未剪辑原片',
+      shortLabel: '原片',
+      badge: '未剪辑原片 · 无字幕',
+      name: 'garden-raw-01.mp4',
+      path: 'source/garden-raw-01.mp4',
+      stageLabel: '原始素材',
+      duration: 12.0,
+      fps: 25,
+      mode: 'cfr',
+      timescale: '1/12800',
+      width: 1920,
+      height: 1080,
+      subtitles: false,
+      subtitleStyle: 'clean',
+      grade: 'raw',
+      slate: 'RAW · 未剪辑原片',
+      slateColor: '#38bdf8',
+      cutTimes: [0, 3.8, 7.6],
+      subtitleCues: [],
+      defaultPos: 0.800,
+      seed: 11,
+    },
+    {
+      id: 'sample',
+      group: 'project',
+      label: '样片 V3 · 带字幕',
+      shortLabel: '样片 V3',
+      badge: '样片 V3 · 带字幕',
+      name: 'sample-v3.mp4',
+      path: 'out/sample-v3.mp4',
+      stageLabel: '当前阶段样片',
+      isStageDefault: true,
+      duration: 10.0,
+      fps: 25,
+      mode: 'cfr',
+      timescale: '1/12800',
+      width: 1920,
+      height: 1080,
+      subtitles: true,
+      subtitleStyle: 'clean',
+      grade: 'warm',
+      slate: '样片 V3 · 字幕版',
+      slateColor: '#f59e0b',
+      cutTimes: [0, 3.2, 6.4],
+      subtitleCues: [
+        [0.00, 1.65, '清晨的第一束光，', '翻过雪线'],
+        [1.65, 3.20, '云雾散开时，', '山谷刚刚醒来'],
+        [3.20, 4.80, '沿着旧木栈道走到湖边，', ''],
+        [4.80, 6.40, '小舟还泊在', '昨夜的水色里'],
+        [6.40, 8.20, '所有未曾说出口的，', ''],
+        [8.20, 10.00, '都交给这片', '粼粼湖光'],
+      ],
+      defaultPos: 2.520,
+      seed: 27,
+    },
+    {
+      id: 'final',
+      group: 'project',
+      label: '成片 V1 · 终版',
+      shortLabel: '成片 V1',
+      badge: '成片 V1 · 终版调色',
+      name: 'final-v1.mp4',
+      path: 'out/final-v1.mp4',
+      stageLabel: '完整成片',
+      duration: 12.0,
+      fps: 24,
+      mode: 'cfr',
+      timescale: '1/24000',
+      width: 1920,
+      height: 1080,
+      subtitles: true,
+      subtitleStyle: 'final',
+      grade: 'tealOrange',
+      slate: '成片 V1 · MASTER',
+      slateColor: '#10b981',
+      cutTimes: [0, 3.8, 7.8],
+      subtitleCues: [
+        [0.00, 1.90, '清晨的第一束光，', '翻过雪线'],
+        [1.90, 3.80, '云雾散开时，', '山谷刚刚醒来'],
+        [3.80, 5.80, '沿着旧木栈道走到湖边，', ''],
+        [5.80, 7.80, '小舟还泊在', '昨夜的水色里'],
+        [7.80, 9.90, '所有未曾说出口的，', ''],
+        [9.90, 12.00, '都交给这片', '粼粼湖光'],
+      ],
+      defaultPos: 0.750,
+      seed: 43,
+    },
+    {
+      id: 'histV2',
+      group: 'output',
+      label: '历史输出 V2 样片',
+      shortLabel: 'V2 历史样片',
+      badge: '历史输出 · V2 样片',
+      name: 'sample-v2.mp4',
+      path: 'out/sample-v2.mp4',
+      stageLabel: '历史输出 · 仅定位',
+      duration: 8.0,
+      fps: 25,
+      mode: 'cfr',
+      timescale: '1/12800',
+      width: 1920,
+      height: 1080,
+      subtitles: true,
+      subtitleStyle: 'retro',
+      grade: 'mutedRetro',
+      slate: '历史 V2 · 旧字幕版',
+      slateColor: '#a78bfa',
+      cutTimes: [0, 2.6, 5.2],
+      subtitleCues: [
+        [0.00, 2.60, '【V2旧版】', '雪山下的第一缕晨光'],
+        [2.60, 5.20, '【V2旧版】', '木栈道旁停着小船'],
+        [5.20, 8.00, '【V2旧版】', '金色湖面波光闪闪'],
+      ],
+      defaultPos: 1.200,
+      seed: 61,
+    },
+    {
+      id: 'histVfr',
+      group: 'output',
+      label: 'VFR 合成核对片',
+      shortLabel: 'VFR 核对片',
+      badge: '历史输出 · VFR 非均匀帧',
+      name: 'vfr-check.mp4',
+      path: 'out/vfr-check.mp4',
+      stageLabel: '历史输出 · VFR',
+      duration: 2.000,
+      mode: 'vfr',
+      fps: 25, // 仅用于时间码显示参考
+      timescale: '1/1000',
+      width: 1920,
+      height: 1080,
+      subtitles: false,
+      grade: 'vfr',
+      slate: 'VFR · 时基 1/1000',
+      slateColor: '#2dd4bf',
+      // 非均匀展示起点（秒），最后一帧到 2.000 可靠结束
+      frameStarts: [
+        0, 0.040, 0.120, 0.150, 0.210, 0.283, 0.368, 0.500,
+        0.540, 0.620, 0.650, 0.710, 0.800, 0.940, 1.000, 1.040,
+        1.120, 1.150, 1.250, 1.410, 1.450, 1.540, 1.650, 1.820,
+      ],
+      cutTimes: [0, 0.62, 1.25],
+      subtitleCues: [],
+      defaultPos: 0.120,
+      seed: 83,
+    },
+  ];
+  const VERSION_MAP = Object.fromEntries(VERSIONS.map(v => [v.id, v]));
+
+  // 为每版本预计算展示区间（左闭右开 [P_i, P_{i+1})，末帧到 duration）
+  for (const v of VERSIONS) {
+    if (v.mode === 'cfr') {
+      const count = Math.round(v.duration * v.fps);
+      v.frames = Array.from({ length: count }, (_, i) => ({
+        index: i,
+        start: i / v.fps,
+        end: (i + 1) / v.fps,
+        startMs: (i * 1000) / v.fps,
+        pts: i,
+      }));
+    } else {
+      const starts = v.frameStarts;
+      v.frames = starts.map((s, i) => ({
+        index: i,
+        start: s,
+        end: i + 1 < starts.length ? starts[i + 1] : v.duration,
+        startMs: Math.round(s * 1000),
+        pts: Math.round(s * 1000),
+      }));
+    }
+  }
+
+  function frameAtTime(v, t) {
+    const time = clamp(t, 0, Math.max(0, v.duration - 1e-7));
+    // 二分查找左闭右开展示区间
+    let lo = 0, hi = v.frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (v.frames[mid].start <= time + 1e-9) lo = mid;
+      else hi = mid - 1;
+    }
+    return v.frames[lo];
+  }
+  function shotIndexAt(v, t) {
+    const cuts = v.cutTimes;
+    for (let i = cuts.length - 1; i >= 0; i--) {
+      if (t >= cuts[i] - 1e-9) return Math.min(i, 2);
+    }
+    return 0;
+  }
+
+  /* =====================================================================
+   * 电影感原创合成风景渲染器（纯 Canvas，三镜头构图 + 多版本调色与标记）
+   * ===================================================================== */
+  const W = 1280, H = 720;
+  const WATER_Y = 448;
+
+  function makeRidge(seed, baseY, amp, roughness, segments = 96) {
+    const rnd = mulberry32(seed);
+    const pts = [];
+    const phases = [rnd() * 10, rnd() * 10, rnd() * 10, rnd() * 10];
+    for (let i = 0; i <= segments; i++) {
+      const u = i / segments;
+      const envelope = Math.sin(u * Math.PI) * 0.75 + 0.25;
+      let n = Math.sin(u * 6.3 + phases[0]) * 0.55
+        + Math.sin(u * 14.7 + phases[1]) * 0.26
+        + Math.sin(u * 31.3 + phases[2]) * 0.12 * roughness
+        + Math.sin(u * 67.1 + phases[3]) * 0.07 * roughness
+        + (rnd() - 0.5) * 0.10 * roughness;
+      const peak = Math.exp(-Math.pow((u - 0.30) * 3.4, 2)) * 0.32
+        + Math.exp(-Math.pow((u - 0.70) * 4.0, 2)) * 0.26;
+      pts.push({ x: u * (W + 400) - 200, y: baseY - (n * 0.5 + peak) * amp * envelope });
+    }
+    return pts;
+  }
+
+  function buildFacets(ridge, step, dropMin, dropMax, seed) {
+    const rnd = mulberry32(seed);
+    const tris = [];
+    for (let i = 0; i < ridge.length - step; i += step) {
+      const a = ridge[i], b = ridge[i + step];
+      const dropA = lerp(dropMin, dropMax, rnd());
+      const dropB = lerp(dropMin, dropMax, rnd());
+      const qa = { x: a.x + (rnd() - 0.5) * 38, y: a.y + dropA };
+      const qb = { x: b.x + (rnd() - 0.5) * 38, y: b.y + dropB };
+      // 两个三角形构成山脊向下的面片网格
+      tris.push([a, b, qb], [a, qb, qa]);
+    }
+    return tris;
+  }
+
+  const RIDGES = {
+    r1: makeRidge(101, 322, 235, 1.25, 110),
+    r2: makeRidge(202, 388, 150, 1.0, 96),
+    r3: makeRidge(303, 430, 96, 0.85, 100),
+  };
+  RIDGES.r1Facets = buildFacets(RIDGES.r1, 1, 45, 165, 401);
+  RIDGES.r2Facets = buildFacets(RIDGES.r2, 2, 40, 110, 402);
+  RIDGES.r3Facets = buildFacets(RIDGES.r3, 2, 30, 80, 403);
+
+  // 山脊松树线
+  function makeTreeline(ridge, seed, spacing, hMin, hMax) {
+    const rnd = mulberry32(seed);
+    const trees = [];
+    for (let i = 0; i < ridge.length - 1; i++) {
+      const a = ridge[i], b = ridge[i + 1];
+      const steps = Math.max(1, Math.floor((b.x - a.x) / spacing));
+      for (let s = 0; s < steps; s++) {
+        const f = s / steps;
+        const x = lerp(a.x, b.x, f);
+        const y = lerp(a.y, b.y, f);
+        trees.push({ x, y: y + 2, h: lerp(hMin, hMax, rnd()), w: lerp(2.4, 4.6, rnd()) });
+      }
+    }
+    return trees;
+  }
+  RIDGES.r3Trees = makeTreeline(RIDGES.r3, 501, 6.5, 8, 22);
+  RIDGES.r2Trees = makeTreeline(RIDGES.r2, 502, 8, 6, 14);
+
+  // 云层
+  const CLOUDS = (() => {
+    const rnd = mulberry32(777);
+    const list = [];
+    for (let i = 0; i < 16; i++) {
+      const cx = rnd() * (W + 500) - 250;
+      const cy = 70 + rnd() * 185;
+      const scale = 0.6 + rnd() * 1.1;
+      const blobs = [];
+      for (let b = 0; b < 7; b++) {
+        blobs.push({
+          dx: (b - 3) * 34 + (rnd() - 0.5) * 20,
+          dy: (rnd() - 0.5) * 14 - Math.abs(b - 3) * 2,
+          rx: (34 + rnd() * 34) * scale,
+          ry: (11 + rnd() * 13) * scale,
+        });
+      }
+      list.push({ cx, cy, speed: 2.2 + rnd() * 3.5, blobs });
+    }
+    return list;
+  })();
+
+  // 前景松枝针叶点集
+  const FOREGROUND_BRANCH = (() => {
+    const rnd = mulberry32(909);
+    const needles = [];
+    for (let b = 0; b < 7; b++) {
+      const bx = -30 + b * 38;
+      const by = -10 + b * 13;
+      const ex = bx + 190 - b * 18;
+      const ey = by + 80 + b * 8;
+      for (let i = 0; i < 44; i++) {
+        const t = i / 44;
+        const px = lerp(bx, ex, t), py = lerp(by, ey, t) + Math.sin(t * Math.PI) * 14;
+        const len = 12 + rnd() * 16 * (1 - t * 0.4);
+        const ang = -1.15 + rnd() * 1.5;
+        needles.push({ x: px, y: py, ex: px + Math.cos(ang) * len, ey: py + Math.sin(ang) * len });
+        needles.push({ x: px, y: py, ex: px + Math.cos(ang + 2.1) * len * 0.8, ey: py + Math.sin(ang + 2.1) * len * 0.8 });
+      }
+    }
+    return needles;
+  })();
+
+  // 预生成胶片颗粒图案
+  const GRAIN_CANVASES = [0, 1, 2, 3].map(seed => {
+    const c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    const g = c.getContext('2d');
+    const img = g.createImageData(192, 192);
+    const rnd = mulberry32(1000 + seed);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.floor(rnd() * 255);
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  });
+
+  // 调色板：按版本与帧时间微变化（晨光推进）
+  const PALETTES = {
+    raw: {
+      skyTop: [86, 118, 162], skyMid: [168, 190, 210], skyHor: [222, 224, 218],
+      sun: [255, 246, 220], sunGlow: [255, 232, 190], haze: [196, 210, 222],
+      snowLit: [245, 248, 250], snowShadow: [138, 162, 192], rockLit: [118, 140, 166], rockShadow: [82, 104, 134],
+      r2Lit: [96, 128, 152], r2Shadow: [72, 102, 128], r3: [42, 70, 88],
+      lakeTop: [196, 204, 206], lakeBot: [56, 90, 110], glitter: [255, 244, 214],
+      exposure: 1.0,
+    },
+    warm: {
+      skyTop: [48, 74, 132], skyMid: [228, 144, 128], skyHor: [255, 208, 132],
+      sun: [255, 248, 218], sunGlow: [255, 186, 102], haze: [255, 206, 156],
+      snowLit: [255, 232, 204], snowShadow: [114, 128, 180], rockLit: [128, 116, 148], rockShadow: [62, 72, 116],
+      r2Lit: [112, 102, 132], r2Shadow: [66, 72, 108], r3: [34, 52, 72],
+      lakeTop: [246, 190, 126], lakeBot: [36, 68, 96], glitter: [255, 226, 150],
+      exposure: 1.0,
+    },
+    tealOrange: {
+      skyTop: [26, 58, 102], skyMid: [210, 112, 96], skyHor: [255, 186, 108],
+      sun: [255, 240, 198], sunGlow: [255, 158, 78], haze: [244, 168, 118],
+      snowLit: [255, 214, 178], snowShadow: [76, 116, 156], rockLit: [96, 102, 130], rockShadow: [36, 56, 84],
+      r2Lit: [64, 104, 118], r2Shadow: [34, 68, 88], r3: [20, 44, 58],
+      lakeTop: [240, 160, 96], lakeBot: [18, 52, 76], glitter: [255, 208, 112],
+      exposure: 1.0,
+    },
+    mutedRetro: {
+      skyTop: [84, 96, 148], skyMid: [214, 150, 128], skyHor: [250, 204, 146],
+      sun: [255, 246, 220], sunGlow: [255, 202, 130], haze: [232, 206, 180],
+      snowLit: [250, 238, 224], snowShadow: [138, 140, 182], rockLit: [132, 122, 146], rockShadow: [84, 86, 120],
+      r2Lit: [112, 110, 136], r2Shadow: [78, 82, 112], r3: [44, 62, 76],
+      lakeTop: [234, 192, 144], lakeBot: [48, 78, 96], glitter: [255, 230, 168],
+      exposure: 1.0,
+    },
+    vfr: {
+      skyTop: [30, 98, 118], skyMid: [120, 188, 182], skyHor: [246, 232, 176],
+      sun: [255, 252, 232], sunGlow: [255, 232, 160], haze: [208, 236, 220],
+      snowLit: [248, 252, 248], snowShadow: [104, 154, 174], rockLit: [98, 140, 152], rockShadow: [54, 96, 114],
+      r2Lit: [78, 132, 134], r2Shadow: [44, 96, 104], r3: [24, 62, 70],
+      lakeTop: [214, 228, 184], lakeBot: [22, 76, 88], glitter: [255, 248, 196],
+      exposure: 1.0,
+    },
+  };
+
+  function drawPolygon(ctx, pts, close = true) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    if (close) ctx.closePath();
+  }
+
+  function drawRidgeMesh(ctx, ridge, facets, pal, snowLine, snowRatio, alpha = 1) {
+    // 基础轮廓填充（雾色过渡）
+    const grad = ctx.createLinearGradient(0, snowLine - 120, 0, WATER_Y + 20);
+    grad.addColorStop(0, rgb(pal.snowShadow, alpha));
+    grad.addColorStop(1, rgb(pal.rockShadow, alpha));
+    drawPolygon(ctx, [...ridge, { x: W + 240, y: WATER_Y + 60 }, { x: -240, y: WATER_Y + 60 }]);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 面片受光着色
+    const sunDirX = 0.72, sunDirY = -0.7;
+    for (let i = 0; i < facets.length; i++) {
+      const [a, b, c] = facets[i];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      // 2D 坡面法向（朝向左上 / 右上分量估计受光）
+      const nx = -dy / len, ny = dx / len;
+      let light = (nx * sunDirX + ny * sunDirY);
+      // 叠加微随机面法线模拟碎石起伏
+      light = clamp(light * 0.9 + (((i * 37) % 17) / 17 - 0.5) * 0.45, -1, 1);
+      const lt = clamp(0.5 + light * 0.55, 0, 1);
+      const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3;
+      const isSnow = cy < snowLine + Math.sin(cx * 0.043) * 22 + Math.sin(cx * 0.13) * 8;
+      let col;
+      if (isSnow) col = lerpRGB(pal.snowShadow, pal.snowLit, lt);
+      else col = lerpRGB(pal.rockShadow, pal.rockLit, lt);
+      // 混入环境雾
+      const hazeAmt = clamp(0.30 - (WATER_Y - cy) / 1600, 0.08, 0.32);
+      col = lerpRGB(col, pal.haze, hazeAmt);
+      drawPolygon(ctx, [a, b, c]);
+      ctx.fillStyle = rgb(col, alpha * (isSnow ? 0.92 : 0.85));
+      ctx.fill();
+    }
+  }
+
+  function drawTreeline(ctx, trees, color, alpha) {
+    ctx.fillStyle = rgb(color, alpha);
+    ctx.beginPath();
+    for (const tr of trees) {
+      if (tr.x < -20 || tr.x > W + 20) continue;
+      ctx.moveTo(tr.x - tr.w, tr.y);
+      ctx.lineTo(tr.x, tr.y - tr.h);
+      ctx.lineTo(tr.x + tr.w, tr.y);
+    }
+    ctx.fill();
+  }
+
+  function drawMountainsGroup(ctx, pal, offX, scaleY, lite, hazeFactor = 1) {
+    ctx.save();
+    ctx.translate(offX * 0.35, WATER_Y);
+    ctx.scale(1, scaleY);
+    ctx.translate(0, -WATER_Y);
+    // R1 雪山
+    drawRidgeMesh(ctx, RIDGES.r1, RIDGES.r1Facets, pal, 252, 0.55, 1);
+    // R1 山脚雾
+    const mist1 = ctx.createLinearGradient(0, 280, 0, WATER_Y);
+    mist1.addColorStop(0, rgb(pal.haze, 0));
+    mist1.addColorStop(1, rgb(pal.haze, 0.62 * hazeFactor));
+    ctx.fillStyle = mist1;
+    ctx.fillRect(-260, 280, W + 520, WATER_Y - 275);
+
+    // R2 中景山
+    ctx.save();
+    ctx.translate(offX * 0.65, 0);
+    drawRidgeMesh(ctx, RIDGES.r2, RIDGES.r2Facets, { ...pal, snowShadow: pal.r2Shadow, snowLit: pal.r2Lit, rockShadow: pal.r2Shadow, rockLit: pal.r2Lit }, -100, 0, 1);
+    drawTreeline(ctx, RIDGES.r2Trees, pal.r2Shadow, 0.85);
+    ctx.restore();
+
+    // 中景雾带
+    const mist2 = ctx.createLinearGradient(0, 356, 0, WATER_Y);
+    mist2.addColorStop(0, rgb(pal.haze, 0));
+    mist2.addColorStop(1, rgb(pal.haze, 0.52 * hazeFactor));
+    ctx.fillStyle = mist2;
+    ctx.fillRect(-260, 356, W + 520, WATER_Y - 350);
+
+    // R3 近山与松林
+    ctx.save();
+    ctx.translate(offX, 0);
+    const r3Grad = ctx.createLinearGradient(0, 360, 0, WATER_Y);
+    r3Grad.addColorStop(0, rgb(pal.r3, 0.92));
+    r3Grad.addColorStop(1, rgb(pal.r3, 1));
+    drawPolygon(ctx, [...RIDGES.r3, { x: W + 240, y: WATER_Y + 80 }, { x: -240, y: WATER_Y + 80 }]);
+    ctx.fillStyle = r3Grad;
+    ctx.fill();
+    drawTreeline(ctx, RIDGES.r3Trees, pal.r3, 0.98);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawWaterBase(ctx, pal, waterY, t) {
+    const g = ctx.createLinearGradient(0, waterY, 0, H);
+    g.addColorStop(0, rgb(pal.lakeTop));
+    g.addColorStop(0.45, rgb(lerpRGB(pal.lakeTop, pal.lakeBot, 0.55)));
+    g.addColorStop(1, rgb(pal.lakeBot));
+    ctx.fillStyle = g;
+    ctx.fillRect(-100, waterY, W + 200, H - waterY + 100);
+  }
+
+  function drawWaterShimmer(ctx, pal, waterY, t, sunX, density = 1) {
+    ctx.save();
+    // 横向微波纹
+    const rows = Math.round(46 * density);
+    for (let i = 0; i < rows; i++) {
+      const f = i / rows;
+      const y = waterY + 4 + Math.pow(f, 1.45) * (H - waterY - 8);
+      const w = lerp(28, 190, f);
+      const x = ((i * 173.3 + Math.sin(t * 1.6 + i * 0.9) * 38) % (W + 300)) - 150;
+      ctx.fillStyle = rgb(pal.lakeTop, lerp(0.22, 0.07, f));
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, lerp(1.2, 2.6, f), 2);
+      ctx.fill();
+      ctx.fillStyle = rgb(pal.lakeBot, lerp(0.18, 0.26, f));
+      ctx.beginPath();
+      ctx.roundRect(x + w * 0.4, y + 3, w * 0.8, 1.6, 1);
+      ctx.fill();
+    }
+    // 太阳碎金光路
+    ctx.globalCompositeOperation = 'lighter';
+    const count = Math.round(110 * density);
+    for (let i = 0; i < count; i++) {
+      const f = ((i * 53) % count) / count; // 0 远 -> 1 近
+      const y = waterY + 3 + Math.pow(f, 1.7) * (H - waterY - 14);
+      const spread = lerp(24, 260, Math.pow(f, 0.85));
+      const seedX = Math.sin(i * 12.9898) * 43758.5453;
+      const frac = seedX - Math.floor(seedX);
+      const x = sunX + (frac - 0.5) * 2 * spread + Math.sin(t * 2.6 + i * 1.7) * (5 + f * 18);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 + i * 2.3);
+      const ww = lerp(6, 34, f) * (0.6 + pulse * 0.7);
+      const a = (0.10 + pulse * 0.22) * (1 - Math.abs(x - sunX) / (spread * 1.5));
+      if (a <= 0.01) continue;
+      ctx.fillStyle = rgb(pal.glitter, Math.max(0, a));
+      ctx.beginPath();
+      ctx.roundRect(x - ww / 2, y, ww, lerp(1.2, 2.8, f), 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSkyAndSun(ctx, pal, t, p, sunPos, offX = 0) {
+    const sky = ctx.createLinearGradient(0, -30, 0, WATER_Y);
+    sky.addColorStop(0, rgb(pal.skyTop));
+    sky.addColorStop(0.48, rgb(pal.skyMid));
+    sky.addColorStop(1, rgb(pal.skyHor));
+    ctx.fillStyle = sky;
+    ctx.fillRect(-200, -100, W + 400, WATER_Y + 120);
+
+    const sx = sunPos.x + offX * 0.15, sy = sunPos.y - p * 34;
+
+    // 太阳光晕
+    const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, 430);
+    glow.addColorStop(0, rgb(pal.sunGlow, 0.65));
+    glow.addColorStop(0.25, rgb(pal.sunGlow, 0.28));
+    glow.addColorStop(0.6, rgb(pal.sunGlow, 0.09));
+    glow.addColorStop(1, rgb(pal.sunGlow, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - 460, sy - 460, 920, 920);
+
+    // 柔和云团
+    for (let i = 0; i < CLOUDS.length; i++) {
+      const c = CLOUDS[i];
+      const cx = ((c.cx + t * c.speed + offX * 0.2) % (W + 600) + (W + 600)) % (W + 600) - 300;
+      for (const b of c.blobs) {
+        const bx = cx + b.dx, by = c.cy + b.dy;
+        const rg = ctx.createRadialGradient(bx, by - b.ry * 0.2, 1, bx, by, b.rx);
+        const lit = clamp(1 - Math.hypot(bx - sx, by - sy) / 700, 0.15, 1);
+        const cCol = lerpRGB(pal.skyMid, pal.sunGlow, lit * 0.75);
+        rg.addColorStop(0, rgb(cCol, 0.42));
+        rg.addColorStop(0.6, rgb(cCol, 0.22));
+        rg.addColorStop(1, rgb(cCol, 0));
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(1, b.ry / b.rx);
+        ctx.translate(-bx, -by);
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 丁达尔光束
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(sx, sy);
+    for (let i = 0; i < 9; i++) {
+      ctx.save();
+      ctx.rotate(-Math.PI * 0.95 + i * 0.24 + Math.sin(t * 0.3 + i) * 0.03);
+      const ray = ctx.createLinearGradient(0, 0, 0, 620);
+      ray.addColorStop(0, rgb(pal.sunGlow, 0.085));
+      ray.addColorStop(1, rgb(pal.sunGlow, 0));
+      ctx.fillStyle = ray;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
+      ctx.lineTo(64, 620); ctx.lineTo(-64, 620);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 日盘
+    ctx.beginPath();
+    ctx.arc(sx, sy, 27, 0, Math.PI * 2);
+    ctx.fillStyle = rgb(pal.sun, 0.98);
+    ctx.fill();
+
+    // 变形宽银幕横向拉丝眩光
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const streak = ctx.createLinearGradient(sx - 520, 0, sx + 520, 0);
+    streak.addColorStop(0, rgb(pal.sunGlow, 0));
+    streak.addColorStop(0.5, rgb(pal.sunGlow, 0.28));
+    streak.addColorStop(1, rgb(pal.sunGlow, 0));
+    ctx.fillStyle = streak;
+    ctx.fillRect(sx - 520, sy - 1.6, 1040, 3.2);
+    ctx.restore();
+
+    // 飞鸟
+    const flock = 7;
+    for (let i = 0; i < flock; i++) {
+      const bx = 260 + i * 38 + t * 22 + Math.sin(i * 3.1) * 18 + offX * 0.3;
+      const by = 148 + Math.sin(i * 2.1) * 16 + Math.cos(t * 0.7 + i) * 5 - i * 5;
+      const flap = Math.sin(t * 8.5 + i * 1.4) * 6;
+      ctx.strokeStyle = `rgba(30, 38, 62, 0.58)`;
+      ctx.lineWidth = 1.7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - 8, by - flap);
+      ctx.quadraticCurveTo(bx - 4, by - 4, bx, by);
+      ctx.quadraticCurveTo(bx + 4, by - 4, bx + 8, by - flap);
+      ctx.stroke();
+    }
+    return { sx, sy };
+  }
+
+  function drawValleyMist(ctx, pal, t, waterY) {
+    for (let i = 0; i < 5; i++) {
+      const mx = 180 + i * 240 + Math.sin(t * 0.22 + i * 1.7) * 70;
+      const my = waterY - 18 - (i % 2) * 24;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.scale(1, 0.13);
+      const mg = ctx.createRadialGradient(0, 0, 10, 0, 0, 240);
+      mg.addColorStop(0, rgb(pal.haze, 0.26));
+      mg.addColorStop(1, rgb(pal.haze, 0));
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 240, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 木栈道（镜头 1）
+  function drawBoardwalkAndBoat(ctx, pal, t, u, lite) {
+    const horizon = WATER_Y + 6;
+    // 岸边松林（左侧近景）
+    ctx.fillStyle = rgb(pal.r3, 1);
+    ctx.beginPath();
+    ctx.moveTo(-20, horizon - 96);
+    for (let x = -20; x <= 300; x += 14) {
+      const h = 24 + ((x * 13) % 29);
+      ctx.lineTo(x + 7, horizon - 20 - h - 52);
+      ctx.lineTo(x + 14, horizon - 10 + (x * 7) % 18);
+    }
+    ctx.lineTo(330, horizon + 30);
+    ctx.lineTo(-20, horizon + 30);
+    ctx.closePath();
+    ctx.fill();
+
+    // 木栈道透视四边形：远(430, horizon+30) 到 近(-60, H)
+    const fx = 450, fy = horizon + 34;
+    const nxL = -90, nxR = 330, ny = H + 40;
+    const deckGrad = ctx.createLinearGradient(0, fy, 0, H);
+    deckGrad.addColorStop(0, '#7d5c42');
+    deckGrad.addColorStop(1, '#4b3527');
+    drawPolygon(ctx, [{ x: fx - 20, y: fy }, { x: fx + 22, y: fy }, { x: nxR, y: ny }, { x: nxL, y: ny }]);
+    ctx.fillStyle = deckGrad;
+    ctx.fill();
+
+    // 木板接缝与木纹高光
+    const planks = 32;
+    for (let i = 1; i < planks; i++) {
+      const f = Math.pow(i / planks, 1.85);
+      const y = lerp(fy, ny, f);
+      const lx = lerp(fx - 20, nxL, f), rx = lerp(fx + 22, nxR, f);
+      ctx.strokeStyle = 'rgba(30, 18, 12, 0.42)';
+      ctx.lineWidth = lerp(0.8, 2.4, f);
+      ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(rx, y); ctx.stroke();
+      if (!lite) {
+        ctx.strokeStyle = 'rgba(255, 206, 140, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(lx, y - 1.4); ctx.lineTo(rx, y - 1.4); ctx.stroke();
+      }
+    }
+    // 两侧边梁
+    ctx.strokeStyle = '#9a7352';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(fx - 20, fy); ctx.lineTo(nxL, ny); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fx + 22, fy); ctx.lineTo(nxR, ny); ctx.stroke();
+
+    // 立柱与绳索
+    const posts = [];
+    for (let i = 0; i < 6; i++) {
+      const f = Math.pow(i / 5, 1.7);
+      const y = lerp(fy, ny - 20, f);
+      const s = lerp(0.22, 1.05, f);
+      const lx = lerp(fx - 20, nxL, f), rx = lerp(fx + 22, nxR, f);
+      const h = 52 * s;
+      for (const px of [lx, rx]) {
+        ctx.fillStyle = '#3b2a20';
+        ctx.fillRect(px - 4 * s, y - h, 8 * s, h + 16 * s);
+        ctx.fillStyle = '#a9825e';
+        ctx.fillRect(px - 4.5 * s, y - h - 4 * s, 9 * s, 5 * s);
+        // 倒影
+        ctx.fillStyle = 'rgba(40, 30, 24, 0.25)';
+        ctx.fillRect(px - 3 * s, y + 16 * s, 6 * s, 22 * s);
+        posts.push({ x: px, y: y - h + 4, side: px === lx ? 0 : 1 });
+      }
+    }
+    ctx.strokeStyle = 'rgba(214, 184, 138, 0.72)';
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < posts.length - 4; i++) {
+      if (posts[i].side !== posts[i + 2].side) continue;
+      const a = posts[i], b = posts[i + 2];
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + 16, b.x, b.y);
+      ctx.stroke();
+    }
+
+    // 系缆小木船 + 暖灯
+    const bob = Math.sin(t * 2.1) * 2.6;
+    const bx = 560 + u * 16, by = horizon + 68 + bob;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(Math.sin(t * 1.6) * 0.018);
+    // 水中倒影
+    ctx.fillStyle = 'rgba(18, 34, 48, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 88, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 船身
+    ctx.beginPath();
+    ctx.moveTo(-92, -8);
+    ctx.quadraticCurveTo(0, 8, 96, -14);
+    ctx.quadraticCurveTo(78, 22, 0, 24);
+    ctx.quadraticCurveTo(-76, 22, -92, -8);
+    ctx.closePath();
+    const hullG = ctx.createLinearGradient(0, -12, 0, 24);
+    hullG.addColorStop(0, '#6e4b33');
+    hullG.addColorStop(1, '#2c1e18');
+    ctx.fillStyle = hullG;
+    ctx.fill();
+    ctx.strokeStyle = '#e8b074';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-92, -8); ctx.quadraticCurveTo(0, 8, 96, -14);
+    ctx.stroke();
+    // 船内座板
+    ctx.fillStyle = '#5a3f2d';
+    ctx.fillRect(-40, 2, 12, 16);
+    ctx.fillRect(14, 1, 12, 17);
+    // 船灯柱与暖灯
+    ctx.strokeStyle = '#2b1f18';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(62, -4); ctx.lineTo(64, -44); ctx.stroke();
+    const lx = 64, ly = -46;
+    const lantern = ctx.createRadialGradient(lx, ly, 2, lx, ly, 78);
+    lantern.addColorStop(0, 'rgba(255, 214, 120, 0.85)');
+    lantern.addColorStop(0.25, 'rgba(255, 184, 84, 0.32)');
+    lantern.addColorStop(1, 'rgba(255, 168, 60, 0)');
+    ctx.fillStyle = lantern;
+    ctx.beginPath(); ctx.arc(lx, ly, 78, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe6a8';
+    ctx.beginPath(); ctx.arc(lx, ly, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 灯光在水面的倒影
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) {
+      const yy = by + 28 + i * 7;
+      const ww = (16 - i) * (1.4 + 0.5 * Math.sin(t * 6 + i));
+      ctx.fillStyle = `rgba(255, 196, 96, ${0.24 - i * 0.017})`;
+      ctx.fillRect(bx + 64 - ww / 2, yy, Math.max(2, ww), 2.2);
+    }
+    ctx.restore();
+
+    // 连接小船与栈道的缆绳
+    ctx.strokeStyle = 'rgba(220, 192, 148, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fx + 18, fy + 2);
+    ctx.quadraticCurveTo((fx + bx - 90) / 2, Math.max(fy, by) + 14, bx - 88, by - 6);
+    ctx.stroke();
+
+    // 前景芦苇
+    ctx.strokeStyle = 'rgba(28, 40, 38, 0.85)';
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 28; i++) {
+      const x = 940 + i * 14 + ((i * 29) % 17);
+      const sway = Math.sin(t * 1.8 + i * 0.5) * 8;
+      const hh = 55 + ((i * 37) % 85);
+      ctx.beginPath();
+      ctx.moveTo(x, H + 10);
+      ctx.quadraticCurveTo(x + sway * 0.4, H - hh * 0.5, x + sway, H - hh);
+      ctx.stroke();
+      if (i % 3 === 0) {
+        ctx.fillStyle = 'rgba(74, 54, 36, 0.9)';
+        ctx.save();
+        ctx.translate(x + sway, H - hh);
+        ctx.rotate(sway * 0.02);
+        ctx.beginPath(); ctx.ellipse(0, -6, 3.2, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 特写水面波光（镜头 2）
+  function drawCloseWater(ctx, pal, t, u, lite) {
+    const topY = 196;
+    // 远景柔焦山影与天空
+    const bg = ctx.createLinearGradient(0, 0, 0, topY + 30);
+    bg.addColorStop(0, rgb(pal.skyTop));
+    bg.addColorStop(0.65, rgb(pal.skyMid));
+    bg.addColorStop(1, rgb(pal.skyHor));
+    ctx.fillStyle = bg;
+    ctx.fillRect(-50, -50, W + 100, topY + 60);
+
+    // 柔焦远山两层（低对比模拟浅景深）
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = rgb(pal.r2Shadow);
+    ctx.beginPath();
+    ctx.moveTo(-40, topY + 20);
+    for (let x = -40; x <= W + 40; x += 20) {
+      const y = 128 - Math.sin(x * 0.006 + 1.2) * 42 - Math.sin(x * 0.017) * 16;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W + 40, topY + 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 前景水面
+    const wg = ctx.createLinearGradient(0, topY, 0, H);
+    wg.addColorStop(0, rgb(pal.lakeTop));
+    wg.addColorStop(0.4, rgb(lerpRGB(pal.lakeTop, pal.lakeBot, 0.5)));
+    wg.addColorStop(1, rgb(pal.lakeBot));
+    ctx.fillStyle = wg;
+    ctx.fillRect(-40, topY, W + 80, H - topY + 60);
+
+    // 层叠柔波丝带
+    const bands = 18;
+    for (let b = 0; b < bands; b++) {
+      const f = b / bands;
+      const yBase = topY + 8 + Math.pow(f, 1.35) * (H - topY - 20);
+      const amp = lerp(2, 11, f);
+      ctx.beginPath();
+      ctx.moveTo(-40, yBase);
+      for (let x = -40; x <= W + 40; x += 24) {
+        const y = yBase + Math.sin(x * lerp(0.018, 0.011, f) + t * 2.2 + b * 0.9) * amp
+          + Math.cos(x * 0.027 - t * 1.6 + b) * amp * 0.45;
+        ctx.lineTo(x, y);
+      }
+      const crest = ctx.createLinearGradient(0, yBase - amp, 0, yBase + amp * 3 + 4);
+      crest.addColorStop(0, rgb(pal.glitter, lerp(0.36, 0.14, f)));
+      crest.addColorStop(0.35, rgb(pal.lakeTop, lerp(0.22, 0.08, f)));
+      crest.addColorStop(1, rgb(pal.lakeBot, 0));
+      ctx.lineTo(W + 40, yBase + amp * 3 + 8);
+      ctx.lineTo(-40, yBase + amp * 3 + 8);
+      ctx.closePath();
+      ctx.fillStyle = crest;
+      ctx.fill();
+    }
+
+    // 碎金高光与梦幻散景
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sparkles = lite ? 50 : 130;
+    for (let i = 0; i < sparkles; i++) {
+      const f = ((i * 29) % sparkles) / sparkles;
+      const y = topY + 12 + Math.pow(f, 1.25) * (H - topY - 40);
+      const spread = lerp(120, 480, f);
+      const s1 = Math.sin(i * 78.233) * 43758.5453;
+      const r = s1 - Math.floor(s1);
+      const x = W * 0.58 + (r - 0.5) * spread * 2 + Math.sin(t * 1.8 + i) * 16;
+      const pulse = Math.max(0, Math.sin(t * 4.6 + i * 1.93));
+      const w = lerp(14, 86, f) * (0.5 + pulse);
+      ctx.fillStyle = rgb(pal.glitter, 0.08 + pulse * 0.24);
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y, w, lerp(2, 5, f), 4);
+      ctx.fill();
+    }
+    if (!lite) {
+      for (let i = 0; i < 26; i++) {
+        const s1 = Math.sin(i * 31.7) * 15731.7, r1 = s1 - Math.floor(s1);
+        const s2 = Math.sin(i * 91.3) * 9137.3, r2 = s2 - Math.floor(s2);
+        const bx = r1 * W + Math.sin(t * 0.5 + i) * 18;
+        const by = topY + 30 + r2 * (H - topY - 40) + Math.cos(t * 0.6 + i) * 12;
+        const rad = 12 + (i % 6) * 7;
+        const bg2 = ctx.createRadialGradient(bx, by, 1, bx, by, rad);
+        bg2.addColorStop(0, rgb(pal.glitter, 0.12));
+        bg2.addColorStop(0.75, rgb(pal.glitter, 0.07));
+        bg2.addColorStop(1, rgb(pal.glitter, 0));
+        ctx.fillStyle = bg2;
+        ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 水面落叶与扩散涟漪
+    const leafX = W * 0.34 + u * 90, leafY = topY + (H - topY) * 0.48 + Math.sin(t * 1.4) * 4;
+    for (let k = 0; k < 4; k++) {
+      const phase = ((t * 0.45 + k * 0.25) % 1);
+      ctx.strokeStyle = `rgba(255, 238, 200, ${(1 - phase) * 0.32})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(leafX, leafY + 6, 18 + phase * 130, (18 + phase * 130) * 0.24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(leafX, leafY);
+    ctx.rotate(Math.sin(t * 0.7) * 0.12 + 0.2);
+    const lg = ctx.createLinearGradient(-24, -10, 24, 10);
+    lg.addColorStop(0, '#d9772b'); lg.addColorStop(1, '#f5b84c');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(-26, 0);
+    ctx.quadraticCurveTo(0, -15, 28, -2);
+    ctx.quadraticCurveTo(0, 14, -26, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 字幕绘制
+  function drawSubtitles(ctx, v, t, lite) {
+    if (!v.subtitles || !v.subtitleCues.length) return;
+    const cue = v.subtitleCues.find(c => t >= c[0] && t < c[1]);
+    if (!cue) return;
+    const [, , pre, hi] = cue;
+    const scale = lite ? 0.5 : 1;
+    ctx.save();
+    ctx.font = `600 ${Math.round(30 * scale)}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+    ctx.textBaseline = 'middle';
+    const y = v.subtitleStyle === 'retro' ? H - 54 : H - 66;
+    if (v.subtitleStyle === 'retro') {
+      const text = pre + hi;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 7 * scale;
+      ctx.strokeStyle = 'rgba(22, 18, 40, 0.92)';
+      ctx.strokeText(text, W / 2, y);
+      ctx.fillStyle = hi ? '#ffe14d' : '#fff3a1';
+      ctx.fillText(text, W / 2, y);
+      ctx.restore();
+      return;
+    }
+    const w1 = pre ? ctx.measureText(pre).width : 0;
+    const w2 = hi ? ctx.measureText(hi).width : 0;
+    const totalW = w1 + w2;
+    const padX = 20 * scale, padY = 12 * scale;
+    const boxW = totalW + padX * 2, boxH = 30 * scale + padY * 2;
+    ctx.fillStyle = v.subtitleStyle === 'final' ? 'rgba(10, 16, 28, 0.50)' : 'rgba(14, 20, 34, 0.42)';
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - boxW / 2, y - boxH / 2, boxW, boxH, 9 * scale);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 6 * scale;
+    ctx.fillText(pre, W / 2 - totalW / 2, y + 1);
+    if (hi) {
+      ctx.fillStyle = v.subtitleStyle === 'final' ? '#ffd166' : '#ffe07a';
+      ctx.fillText(hi, W / 2 - totalW / 2 + w1, y + 1);
+    }
+    ctx.restore();
+  }
+
+  // 画面角标与时间码烧录（同一时刻不同版本不同标记）
+  function drawBurnIn(ctx, v, frameInfo, curTime, lite) {
+    const scale = lite ? 0.6 : 1;
+    ctx.save();
+    // 左上：版本标记
+    ctx.font = `600 ${Math.round(15 * scale)}px "PingFang SC", sans-serif`;
+    const label = v.slate;
+    const tw = ctx.measureText(label).width;
+    const padX = 12 * scale, bw = tw + padX * 2 + 16 * scale, bh = 30 * scale;
+    const bx = 22 * scale, by = 20 * scale;
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.52)';
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6 * scale); ctx.fill();
+    ctx.fillStyle = v.slateColor;
+    ctx.beginPath(); ctx.arc(bx + padX * 0.75, by + bh / 2, 4 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + padX + 12 * scale, by + bh / 2 + 0.5);
+
+    // 右上：烧录时间码与帧号（dailies 风格）
+    const tc = v.mode === 'cfr' ? formatTC(frameInfo.start, v.fps) : formatTC(curTime, 25);
+    const tag = `${tc}  #${pad(frameInfo.index, 4)}`;
+    ctx.font = `600 ${Math.round(14.5 * scale)}px ui-monospace, Menlo, monospace`;
+    const w2 = ctx.measureText(tag).width + 22 * scale;
+    const x2 = W - 22 * scale - w2;
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.58)';
+    ctx.beginPath(); ctx.roundRect(x2, by, w2, bh, 6 * scale); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textAlign = 'center';
+    ctx.fillText(tag, x2 + w2 / 2, by + bh / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function applyGradeAndFinish(ctx, v, t, sx, sy, frameIdx, lite) {
+    // 调色叠层
+    if (v.grade === 'tealOrange') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(28, 88, 128, 0.45)');
+      g.addColorStop(1, 'rgba(255, 140, 60, 0.35)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (v.grade === 'warm') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillStyle = 'rgba(255, 176, 96, 0.22)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (v.grade === 'raw') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(210, 220, 232, 0.08)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (v.grade === 'mutedRetro') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(246, 226, 196, 0.10)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // 暗角
+    const vg = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H * 0.5, W * 0.62);
+    vg.addColorStop(0, 'rgba(6, 10, 20, 0)');
+    vg.addColorStop(1, v.grade === 'tealOrange' ? 'rgba(6, 10, 20, 0.42)' : 'rgba(6, 10, 20, 0.30)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 胶片颗粒
+    if (!lite) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = v.grade === 'raw' ? 0.025 : 0.045;
+      const grain = GRAIN_CANVASES[frameIdx % 4];
+      const ox = (frameIdx * 37) % 192, oy = (frameIdx * 53) % 192;
+      for (let x = -ox; x < W; x += 192) {
+        for (let y = -oy; y < H; y += 192) {
+          ctx.drawImage(grain, x, y);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
+   * 主场景绘制入口
+   * targetTime: 用于渲染画面的精确展示帧起点时间（所见即所得）
+   * curTime: 播放器回读时间（用于烧录辅助信息）
+   */
+  function renderScene(canvas, v, targetTime, curTime, mode = 'full') {
+    const ctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    ctx.save();
+    ctx.scale(cw / W, ch / H);
+    const lite = mode !== 'full';
+    const fr = frameAtTime(v, targetTime);
+    const ft = v.mode === 'cfr' ? fr.start : targetTime;
+    const shot = shotIndexAt(v, ft);
+    const cutStart = v.cutTimes[shot] || 0;
+    const cutEnd = v.cutTimes[shot + 1] !== undefined ? v.cutTimes[shot + 1] : v.duration;
+    const u = clamp((ft - cutStart) / Math.max(0.1, cutEnd - cutStart), 0, 1);
+    const p = clamp(ft / v.duration, 0, 1);
+    const pal = PALETTES[v.grade] || PALETTES.warm;
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (shot === 0) {
+      // 镜头 0：大远景 — 日照金山、湖泊倒影、晨雾飞鸟
+      const push = 1.0 + u * 0.055;
+      const panX = -u * 26;
+      ctx.save();
+      ctx.translate(W * 0.5, WATER_Y * 0.6);
+      ctx.scale(push, push);
+      ctx.translate(-W * 0.5 + panX, -WATER_Y * 0.6);
+
+      const sunPos = { x: 806, y: 214 };
+      drawSkyAndSun(ctx, pal, ft, p, sunPos, panX);
+      drawMountainsGroup(ctx, pal, panX, 1, lite, 1);
+
+      // 水面与倒影
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-200, WATER_Y, W + 400, H - WATER_Y + 100); ctx.clip();
+      drawWaterBase(ctx, pal, WATER_Y, ft);
+      ctx.save();
+      ctx.translate(0, WATER_Y * 2);
+      ctx.scale(1, -0.92);
+      ctx.globalAlpha = 0.26;
+      drawMountainsGroup(ctx, pal, panX, 1, true, 0.3);
+      ctx.restore();
+      // 倒影水色覆盖，让倒影柔和融入
+      const wg = ctx.createLinearGradient(0, WATER_Y, 0, H);
+      wg.addColorStop(0, rgb(pal.lakeTop, 0.42));
+      wg.addColorStop(1, rgb(pal.lakeBot, 0.86));
+      ctx.fillStyle = wg;
+      ctx.fillRect(-200, WATER_Y, W + 400, H - WATER_Y + 100);
+      drawWaterShimmer(ctx, pal, WATER_Y, ft, sunPos.x + panX, lite ? 0.45 : 1);
+      drawValleyMist(ctx, pal, ft, WATER_Y);
+      ctx.restore();
+
+      // 前景松枝与花草剪影
+      if (!lite) {
+        ctx.save();
+        ctx.translate(0, 0);
+        const sway = Math.sin(ft * 1.2) * 4;
+        ctx.translate(sway, 0);
+        ctx.strokeStyle = 'rgba(16, 28, 36, 0.92)';
+        ctx.lineWidth = 2;
+        for (const n of FOREGROUND_BRANCH) {
+          ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.ex, n.ey); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(20, 32, 38, 0.95)';
+        ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-40, -20); ctx.quadraticCurveTo(90, 42, 218, 78); ctx.stroke();
+        ctx.restore();
+
+        // 右下岸花草
+        ctx.fillStyle = 'rgba(22, 40, 42, 0.88)';
+        ctx.beginPath();
+        ctx.moveTo(W, H);
+        ctx.lineTo(880, H);
+        for (let x = 880; x <= W + 20; x += 16) {
+          ctx.lineTo(x, H - 12 - Math.sin(x * 0.05) * 8 - ((x * 17) % 16));
+        }
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 36; i++) {
+          const gx = 905 + (i * 37) % 365;
+          const gy = H - 18 - ((i * 23) % 28) + Math.sin(ft * 2 + i) * 2;
+          ctx.strokeStyle = 'rgba(22, 40, 42, 0.85)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(gx, H); ctx.lineTo(gx + Math.sin(ft * 1.7 + i) * 4, gy); ctx.stroke();
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 218, 120, 0.85)' : 'rgba(250, 246, 232, 0.8)';
+          ctx.beginPath(); ctx.arc(gx + Math.sin(ft * 1.7 + i) * 4, gy, 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      applyGradeAndFinish(ctx, v, ft, sunPos.x, sunPos.y, fr.index, lite);
+      ctx.restore();
+    } else if (shot === 1) {
+      // 镜头 1：湖湾中景 — 木栈道、系缆小舟与暖灯
+      ctx.save();
+      const sunPos = { x: 760, y: 206 };
+      drawSkyAndSun(ctx, pal, ft + 12, p, sunPos, -60);
+      ctx.save();
+      ctx.translate(30, 24);
+      drawMountainsGroup(ctx, pal, -40, 0.96, lite, 1.15);
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-100, WATER_Y + 24, W + 200, H); ctx.clip();
+      drawWaterBase(ctx, pal, WATER_Y + 24, ft);
+      ctx.translate(0, (WATER_Y + 24) * 2);
+      ctx.scale(1, -0.9);
+      ctx.globalAlpha = 0.24;
+      ctx.translate(30, 24);
+      drawMountainsGroup(ctx, pal, -40, 0.96, true, 0.3);
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-100, WATER_Y + 24, W + 200, H); ctx.clip();
+      const wg = ctx.createLinearGradient(0, WATER_Y + 24, 0, H);
+      wg.addColorStop(0, rgb(pal.lakeTop, 0.42));
+      wg.addColorStop(1, rgb(pal.lakeBot, 0.88));
+      ctx.fillStyle = wg;
+      ctx.fillRect(-100, WATER_Y + 24, W + 200, H);
+      drawWaterShimmer(ctx, pal, WATER_Y + 24, ft, sunPos.x, lite ? 0.5 : 1.05);
+      drawValleyMist(ctx, pal, ft, WATER_Y + 24);
+      ctx.restore();
+
+      drawBoardwalkAndBoat(ctx, pal, ft, u, lite);
+      applyGradeAndFinish(ctx, v, ft, sunPos.x, sunPos.y, fr.index, lite);
+      ctx.restore();
+    } else {
+      // 镜头 2：特写 — 粼粼湖光、柔焦远山与涟漪落叶
+      drawCloseWater(ctx, pal, ft, u, lite);
+      applyGradeAndFinish(ctx, v, ft, W * 0.58, 150, fr.index, lite);
+    }
+
+    // 字幕与版本烧录标记
+    if (!lite || mode === 'full') {
+      drawSubtitles(ctx, v, ft, false);
+      drawBurnIn(ctx, v, fr, curTime, false);
+    }
+    ctx.restore();
+  }
+
+  /* =====================================================================
+   * 应用状态
+   * ===================================================================== */
+  const state = {
+    playerVersionId: 'sample',       // 主播放器当前所看版本
+    currentTime: VERSION_MAP.sample.defaultPos, // 主播放器 currentTime（回读秒数）
+    positions: {},                   // 各版本记忆的独立播放位置（用于列表项独立取帧）
+    playing: false,
+    loop: true,
+    seekingUntil: 0,                 // 模拟定位中截止时间戳（短暂定位中）
+    simState: 'normal',              // 演示状态下拉
+    sending: false,
+    recall: null,                    // { noteId, image, label, versionName, seconds, pinKey }
+    draft: {
+      files: [],   // [{ id, dataUrl, name, isFrame }]
+      frames: [],  // [{ snapshotId, seconds, version, frameIndex, interval, width, height, bytes }]
+    },
+    notes: [],   // 本地批注记录 [{ id, num, text, rev, createdAt, preset, files, frames }]
+    noteSeq: 2,
+    activeNoteId: null,
+  };
+  for (const v of VERSIONS) state.positions[v.id] = v.defaultPos;
+
+  // 缩略图缓存（每个版本 30 张真实缩略图）
+  const thumbCache = new Map();
+  const THUMB_COUNT = 30;
+  const thumbCanvasPool = [];
+
+  function buildThumbsForVersion(v) {
+    if (thumbCache.has(v.id)) return thumbCache.get(v.id);
+    const arr = [];
+    for (let i = 0; i < THUMB_COUNT; i++) {
+      const t = ((i + 0.5) / THUMB_COUNT) * v.duration;
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 90;
+      renderScene(c, v, t, t, 'thumb');
+      arr.push(c);
+    }
+    thumbCache.set(v.id, arr);
+    return arr;
+  }
+
+  // 左栏静态缩略图
+  function buildBinThumb(v) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 72;
+    renderScene(c, v, v.defaultPos, v.defaultPos, 'thumb');
+    return c;
+  }
+
+  /* =====================================================================
+   * DOM 引用
+   * ===================================================================== */
+  const $ = id => document.getElementById(id);
+  const videoCanvas = $('videoCanvas');
+  const mainVersionTabs = $('mainVersionTabs');
+  const binProjectList = $('binProjectList');
+  const binOutputList = $('binOutputList');
+  const tlThumbs = $('tlThumbs');
+  const tlRuler = $('tlRuler');
+  const tlTrack = $('tlTrack');
+  const tlWrap = $('tlWrap');
+  const tlPlayhead = $('tlPlayhead');
+  const tlMarks = $('tlMarks');
+  const tlCuts = $('tlCuts');
+
+  /* =====================================================================
+   * 提示与告警
+   * ===================================================================== */
+  function toast(msg, ok = true) {
+    const wrap = $('toastWrap');
+    const el = document.createElement('div');
+    el.className = 'toast' + (ok ? ' ok' : '');
+    el.innerHTML = icon(ok ? 'check' : 'info', 15) + `<span>${escapeHtml(msg)}</span>`;
+    wrap.appendChild(el);
+    while (wrap.children.length > 3) wrap.firstElementChild.remove();
+    setTimeout(() => {
+      el.style.transition = 'opacity .25s, transform .25s';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      setTimeout(() => el.remove(), 260);
+    }, 2700);
+  }
+
+  let alertTimer = null;
+  function showAlert(msg, kind = 'warn', sticky = false) {
+    const box = $('npAlert');
+    box.className = 'np-alert show' + (kind === 'err' ? ' err' : kind === 'ok' ? ' ok' : '');
+    box.innerHTML = icon(kind === 'err' ? 'alert' : kind === 'ok' ? 'check' : 'info', 14) + `<span>${escapeHtml(msg)}</span>`;
+    clearTimeout(alertTimer);
+    if (!sticky) {
+      alertTimer = setTimeout(() => { box.classList.remove('show'); }, 4200);
+    }
+  }
+  function clearAlert() {
+    $('npAlert').classList.remove('show');
+    clearTimeout(alertTimer);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  /* =====================================================================
+   * 取帧可用性规则（与原版 task-codex.js 一致）
+   * ===================================================================== */
+  function attachmentAvailability() {
+    if (state.sending || state.simState === 'sending') return { ok: false, reason: '正在发送批注，请稍候再操作。' };
+    if (state.simState === 'noVision') return { ok: false, reason: '图片输入不可用（演示状态），当前无法附上当前帧或选图。' };
+    if (state.simState === 'busy') return { ok: false, reason: '任务正在忙碌处理中（演示状态），附图已暂时禁用。' };
+    if (state.simState === 'paused') return { ok: false, reason: '任务执行已暂停（演示状态），请先恢复任务后再附图。' };
+    return { ok: true, reason: '' };
+  }
+
+  function isSeeking(v) {
+    if (state.simState === 'seeking') return true;
+    return performance.now() < state.seekingUntil;
+  }
+  function isUnloaded() {
+    return state.simState === 'unloaded';
+  }
+
+  function triggerSeekBrief(ms = 150) {
+    if (state.simState === 'seeking' || state.simState === 'unloaded') return;
+    state.seekingUntil = performance.now() + ms;
+    renderPlayerStatus();
+    scheduleStatusRefresh(ms + 20);
+  }
+  let statusTimer = null;
+  function scheduleStatusRefresh(ms) {
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => {
+      renderPlayerStatus();
+      renderTimecode();
+      drawMainCanvas();
+    }, ms);
+  }
+
+  /* =====================================================================
+   * 主播放器逻辑
+   * ===================================================================== */
+  function playerVersion() {
+    return VERSION_MAP[state.playerVersionId];
+  }
+
+  function drawMainCanvas() {
+    const v = playerVersion();
+    const fr = frameAtTime(v, state.currentTime);
+    // 画面严格按展示帧起点时间绘制（播放器回读时间不用于反推选帧）
+    renderScene(videoCanvas, v, fr.start, state.currentTime, 'full');
+  }
+
+  function renderTimecode() {
+    const v = playerVersion();
+    const t = clamp(state.currentTime, 0, v.duration);
+    const savedSeconds = Number(t.toFixed(3)); // 原版保留三位小数秒
+    const fr = frameAtTime(v, t);
+    const count = v.frames.length;
+    $('tcMain').textContent = formatTC(fr.start, v.fps);
+    $('tcSec').textContent = `${fmt3(savedSeconds)} s`;
+    $('tcDur').textContent = `/ ${fmt3(v.duration)} s`;
+    $('frameCounter').textContent = v.mode === 'cfr' ? `帧 ${fr.index} / ${count - 1}` : `帧 #${fr.index}`;
+
+    $('vsVersion').textContent = v.name;
+    $('vsReadback').textContent = `${fmt3(savedSeconds)} s（标签 ${savedSeconds.toFixed(2)}）`;
+    const a = fr.startMs / 1000, b = fr.end * 1000 / 1000;
+    $('vsInterval').textContent = `#${fr.index} [${fmt3(a)}, ${fmt3(b)})`;
+    $('vsSpec').textContent = `${v.timescale} · 1280×720`;
+    $('tlSubtitle').textContent = `${v.shortLabel} · ${v.mode === 'cfr' ? v.fps + ' fps CFR' : 'VFR 非均匀帧'}`;
+
+    // 播放头位置
+    const pct = clamp(t / v.duration, 0, 1) * 100;
+    tlPlayhead.style.left = pct + '%';
+  }
+
+  function renderPlayerStatus() {
+    const v = playerVersion();
+    const seeking = isSeeking(v);
+    const unloaded = isUnloaded();
+    const pill = $('playerStatePill');
+    const shade = $('stageShade');
+
+    if (unloaded) {
+      pill.className = 'pill pill-amber';
+      $('playerStateText').textContent = '画面未加载';
+      shade.classList.add('show');
+      $('stageShadeText').textContent = '播放器画面尚未加载 · 请稍候';
+    } else if (seeking || state.simState === 'seeking') {
+      pill.className = 'pill pill-amber';
+      $('playerStateText').textContent = '定位中…';
+      shade.classList.remove('show');
+    } else if (state.playing) {
+      pill.className = 'pill pill-blue';
+      $('playerStateText').textContent = '播放中';
+      shade.classList.remove('show');
+    } else {
+      pill.className = 'pill pill-green';
+      $('playerStateText').textContent = '画面已同步';
+      shade.classList.remove('show');
+    }
+
+    const box = $('stageBox');
+    box.classList.toggle('playing', state.playing);
+    $('centerPlayBtn').classList.toggle('show', !state.playing && !unloaded);
+    $('centerPlayBtn').innerHTML = icon(state.playing ? 'pause' : 'play', 28);
+    $('playBtn').innerHTML = icon(state.playing ? 'pause' : 'play', 17);
+    $('playBtn').setAttribute('aria-label', state.playing ? '暂停' : '播放');
+  }
+
+  function renderGlobalStatus() {
+    const avail = attachmentAvailability();
+    const gp = $('globalStatusPill');
+    const gt = $('globalStatusText');
+    if (!avail.ok) {
+      gp.className = 'pill ' + (state.simState === 'paused' ? 'pill-amber' : 'pill-red');
+      gt.textContent = state.sending ? '发送批注中…' : avail.reason.split('（')[0];
+    } else if (state.simState === 'seeking') {
+      gp.className = 'pill pill-amber';
+      gt.textContent = '模拟定位中';
+    } else if (state.simState === 'unloaded') {
+      gp.className = 'pill pill-amber';
+      gt.textContent = '画面未加载';
+    } else {
+      gp.className = 'pill pill-green';
+      gt.textContent = '任务空闲 · 可附图';
+    }
+  }
+
+  function renderVersionChrome() {
+    const v = playerVersion();
+    $('playerBadge').textContent = v.badge;
+    $('playerFile').textContent = v.name;
+    $('playerPath').textContent = v.path;
+    $('vsVersion').textContent = v.name;
+    $('bindSubtitleText').textContent = v.subtitles ? '保留所看版本字幕' : '无字幕原片画面';
+
+    // 当前非默认阶段源提示（不自动换源）
+    const scopePill = $('viewingScopePill');
+    if (!v.isStageDefault) {
+      scopePill.style.display = '';
+      scopePill.textContent = v.group === 'output' ? '历史输出 · 绑定本版本' : '非当前阶段默认源';
+    } else {
+      scopePill.style.display = 'none';
+    }
+
+    // 顶部版本页签
+    mainVersionTabs.innerHTML = '';
+    const mainTabs = [VERSION_MAP.sample, VERSION_MAP.final, VERSION_MAP.raw];
+    for (const mv of mainTabs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'seg-tab' + (mv.id === v.id ? ' active' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', mv.id === v.id ? 'true' : 'false');
+      b.dataset.testid = `version-tab-${mv.id}`;
+      b.innerHTML = `<span>${escapeHtml(mv.shortLabel)}</span>` + (mv.isStageDefault ? '<span class="mini-tag">当前阶段</span>' : '');
+      b.onclick = () => switchMainVersion(mv.id);
+      mainVersionTabs.appendChild(b);
+    }
+
+    // 分镜跳转 chips
+    const shotNames = ['晨雾雪山远景', '湖湾木栈道', '粼粼湖光特写'];
+    const sc = $('shotChips');
+    sc.innerHTML = '';
+    v.cutTimes.forEach((ct, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'shot-chip';
+      b.textContent = `镜头 ${i + 1} · ${shotNames[i]}`;
+      b.onclick = () => {
+        setPlaying(false);
+        seekTo(ct, true);
+      };
+      sc.appendChild(b);
+    });
+  }
+
+  function switchMainVersion(id, keepPosition = false) {
+    const target = VERSION_MAP[id];
+    if (!target) return;
+    // 记忆离开版本的位置
+    const prev = playerVersion();
+    state.positions[prev.id] = state.currentTime;
+    setPlaying(false);
+    state.playerVersionId = id;
+    state.currentTime = keepPosition ? clamp(state.currentTime, 0, target.duration - 1e-4) : (state.positions[id] ?? target.defaultPos);
+    state.seekingUntil = performance.now() + 120;
+    renderVersionChrome();
+    buildTimeline();
+    renderBinSelection();
+    renderPlayerStatus();
+    renderTimecode();
+    drawMainCanvas();
+    scheduleStatusRefresh(130);
+  }
+
+  function setPlaying(on) {
+    state.playing = on;
+    if (on) {
+      const v = playerVersion();
+      if (state.currentTime >= v.duration - 0.02) state.currentTime = 0;
+      state.recall = null;
+      renderRecallUI();
+    }
+    renderPlayerStatus();
+  }
+
+  function seekTo(t, markSeek = true) {
+    const v = playerVersion();
+    state.currentTime = clamp(t, 0, v.duration - 1e-5);
+    if (markSeek) triggerSeekBrief(110);
+    drawMainCanvas();
+    renderTimecode();
+  }
+
+  function stepFrame(delta) {
+    const v = playerVersion();
+    setPlaying(false);
+    const fr = frameAtTime(v, state.currentTime);
+    let nextIdx = fr.index + delta;
+    nextIdx = clamp(nextIdx, 0, v.frames.length - 1);
+    state.currentTime = v.frames[nextIdx].start;
+    triggerSeekBrief(90);
+    drawMainCanvas();
+    renderTimecode();
+  }
+
+  function renderBinSelection() {
+    document.querySelectorAll('.bin-item').forEach(el => {
+      el.classList.toggle('current', el.dataset.vid === state.playerVersionId);
+    });
+  }
+
+  /* =====================================================================
+   * 左栏素材/历史输出列表
+   * ===================================================================== */
+  function buildBinLists() {
+    const makeItem = v => {
+      const item = document.createElement('div');
+      item.className = 'bin-item' + (v.id === state.playerVersionId ? ' current' : '');
+      item.dataset.vid = v.id;
+
+      const thumbBtn = document.createElement('button');
+      thumbBtn.type = 'button';
+      thumbBtn.className = 'bin-thumb-btn';
+      thumbBtn.title = `在主播放器载入 ${v.name}（定位到 ${v.defaultPos.toFixed(3)} s）`;
+      thumbBtn.setAttribute('aria-label', `载入 ${v.name}`);
+      thumbBtn.appendChild(buildBinThumb(v));
+      const dur = document.createElement('span');
+      dur.className = 'bin-thumb-dur';
+      dur.textContent = v.duration.toFixed(1) + 's';
+      thumbBtn.appendChild(dur);
+      thumbBtn.onclick = () => {
+        // 历史输出点击列表项载入自身版本与独立位置
+        const pos = state.positions[v.id] ?? v.defaultPos;
+        state.positions[v.id] = pos;
+        switchMainVersion(v.id);
+        seekTo(pos, true);
+        toast(`主播放器已载入 ${v.name}（${v.stageLabel}）`);
+      };
+
+      const info = document.createElement('div');
+      info.className = 'bin-info';
+      const name = document.createElement('div');
+      name.className = 'bin-name mono';
+      name.title = v.path;
+      name.textContent = v.name;
+
+      const sub = document.createElement('div');
+      sub.className = 'bin-sub';
+      sub.textContent = v.mode === 'cfr' ? `${v.fps}fps · ${v.subtitles ? '带字幕' : '无字幕'}` : `VFR · ${v.fps}参考`;
+
+      const actions = document.createElement('div');
+      actions.className = 'bin-actions';
+      const tag = document.createElement('span');
+      tag.className = 'bin-tag';
+      tag.textContent = v.group === 'output' ? '历史输出' : v.isStageDefault ? '当前样片' : (v.id === 'raw' ? '原片' : '成片');
+      const snapBtn = document.createElement('button');
+      snapBtn.type = 'button';
+      snapBtn.className = 'bin-snap-btn';
+      snapBtn.dataset.testid = `bin-attach-${v.id}`;
+      snapBtn.dataset.vid = v.id;
+      snapBtn.title = `附上 ${v.name} 当前帧（取此条目自身画面位置，不切换主播放器）`;
+      snapBtn.innerHTML = `${icon('scan', 11)}<span>附当前帧</span>`;
+      snapBtn.onclick = () => captureFromListVersion(v.id);
+      actions.append(tag, snapBtn);
+
+      info.append(name, sub, actions);
+      item.append(thumbBtn, info);
+      return item;
+    };
+
+    binProjectList.replaceChildren(...VERSIONS.filter(v => v.group === 'project').map(makeItem));
+    binOutputList.replaceChildren(...VERSIONS.filter(v => v.group === 'output').map(makeItem));
+  }
+
+  /* =====================================================================
+   * 时间轴（真实缩略图、刻度、播放头、悬停预览、拖动定位、标记）
+   * ===================================================================== */
+  function buildTimeline() {
+    const v = playerVersion();
+    const thumbs = buildThumbsForVersion(v);
+    tlThumbs.replaceChildren();
+    thumbs.forEach(c => {
+      const cell = document.createElement('div');
+      cell.className = 'tl-thumb';
+      const cc = document.createElement('canvas');
+      cc.width = c.width; cc.height = c.height;
+      cc.getContext('2d').drawImage(c, 0, 0);
+      cell.appendChild(cc);
+      tlThumbs.appendChild(cell);
+    });
+
+    // 时间刻度
+    tlRuler.innerHTML = '';
+    const stepSec = v.duration <= 2.5 ? 0.5 : 2;
+    for (let t = 0; t <= v.duration + 1e-6; t += stepSec) {
+      const tick = document.createElement('span');
+      tick.className = 'tl-tick';
+      tick.style.left = (t / v.duration) * 100 + '%';
+      tick.textContent = v.duration <= 2.5 ? t.toFixed(1) + 's' : t.toFixed(0) + 's';
+      tlRuler.appendChild(tick);
+    }
+
+    // 镜头切点
+    tlCuts.innerHTML = '';
+    v.cutTimes.slice(1).forEach(ct => {
+      const d = document.createElement('div');
+      d.className = 'tl-cut';
+      d.style.left = (ct / v.duration) * 100 + '%';
+      tlCuts.appendChild(d);
+    });
+
+    renderTimelineMarks();
+  }
+
+  function renderTimelineMarks() {
+    const v = playerVersion();
+    tlMarks.innerHTML = '';
+    // 已提交批注标记（琥珀色）
+    for (const n of state.notes) {
+      n.frames.forEach(f => {
+        if (f.version !== v.path) return;
+        const pct = (f.seconds / v.duration) * 100;
+        const pin = document.createElement('div');
+        pin.className = 'tl-pin';
+        pin.style.left = pct + '%';
+        pin.title = `批注 #${pad(n.num, 3)} · ${f.seconds.toFixed(2)} 秒 · 点击回看`;
+        pin.innerHTML = `<span>${n.num}</span>`;
+        pin.onclick = ev => {
+          ev.stopPropagation();
+          recallNoteFrame(n.id, f.snapshotId);
+        };
+        tlMarks.appendChild(pin);
+      });
+    }
+    // 本轮未提交附图标记（蓝色）
+    state.draft.frames.forEach((f, idx) => {
+      if (f.version !== v.path) return;
+      const pct = (f.seconds / v.duration) * 100;
+      const pin = document.createElement('div');
+      pin.className = 'tl-pin draft';
+      pin.style.left = pct + '%';
+      pin.title = `批注附图 ${idx + 1} · ${f.seconds.toFixed(3)} s（点击回看此帧）`;
+      pin.innerHTML = `<span>${idx + 1}</span>`;
+      pin.onclick = ev => {
+        ev.stopPropagation();
+        setPlaying(false);
+        seekTo(f.seconds, true);
+      };
+      tlMarks.appendChild(pin);
+    });
+  }
+
+  // 时间轴拖动 / 点击 / 悬停
+  let draggingTimeline = false;
+  let wasPlayingBeforeDrag = false;
+  const tooltip = $('tlTooltip');
+  const tooltipCanvas = $('tlTooltipCanvas');
+
+  function timeFromClientX(clientX) {
+    const rect = tlTrack.getBoundingClientRect();
+    const f = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    return f * playerVersion().duration;
+  }
+
+  tlWrap.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    // 点在标记按钮上时不进入拖动（pin 自己处理 click）
+    draggingTimeline = true;
+    wasPlayingBeforeDrag = state.playing;
+    setPlaying(false);
+    state.recall = null;
+    renderRecallUI();
+    tlWrap.setPointerCapture(e.pointerId);
+    seekTo(timeFromClientX(e.clientX), false);
+    triggerSeekBrief(90);
+    hideTooltip();
+  });
+  tlWrap.addEventListener('pointermove', e => {
+    const t = timeFromClientX(e.clientX);
+    if (draggingTimeline) {
+      seekTo(t, false);
+      if (!tooltip.classList.contains('show')) showTooltip(t);
+    } else if (e.clientX >= tlTrack.getBoundingClientRect().left - 4 && e.clientX <= tlTrack.getBoundingClientRect().right + 4) {
+      showTooltip(t);
+    } else {
+      hideTooltip();
+    }
+  });
+  tlWrap.addEventListener('pointerup', e => {
+    if (!draggingTimeline) return;
+    draggingTimeline = false;
+    try { tlWrap.releasePointerCapture(e.pointerId); } catch (_) {}
+    triggerSeekBrief(90);
+  });
+  tlWrap.addEventListener('pointercancel', () => { draggingTimeline = false; });
+  tlWrap.addEventListener('pointerleave', () => { if (!draggingTimeline) hideTooltip(); });
+
+  function showTooltip(t) {
+    const v = playerVersion();
+    const fr = frameAtTime(v, t);
+    // 渲染悬停处真实画面到提示框
+    renderScene(tooltipCanvas, v, fr.start, fr.start, 'thumb');
+    tooltip.style.left = clamp(((t / v.duration) * 100), 8, 92) + '%';
+    $('tlTooltipTc').textContent = `${formatTC(fr.start, v.fps)} · ${t.toFixed(2)} s`;
+    tooltip.classList.add('show');
+  }
+  function hideTooltip() { tooltip.classList.remove('show'); }
+
+  /* =====================================================================
+   * 附当前帧（核心）
+   * ===================================================================== */
+  function captureJPEGFromFrame(v, targetTime) {
+    // 将精确展示帧绘制到 1280×720（长边 1280）画布并按质量 0.88 导出 JPEG
+    const out = document.createElement('canvas');
+    out.width = 1280;
+    out.height = 720;
+    const fr = frameAtTime(v, targetTime);
+    renderScene(out, v, fr.start, targetTime, 'full');
+    const dataUrl = out.toDataURL('image/jpeg', 0.88);
+    const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    const bytes = Math.floor(base64.length * 0.75);
+    return { dataUrl, bytes, frame: fr };
+  }
+
+  // 通用添加附图入口（可来自主播放器，也可来自历史输出条目自身）
+  function tryAddFrameCapture({ versionObj, captureTime, sourceLabel }) {
+    clearAlert();
+    const avail = attachmentAvailability();
+    if (!avail.ok) {
+      showAlert(avail.reason, 'err');
+      return false;
+    }
+    // 原版：画面未加载或定位中提示等待（不禁用按钮，点击时提示）
+    if (state.simState === 'unloaded' && versionObj.id === state.playerVersionId) {
+      showAlert('播放器画面尚未加载，请暂停在要修改的位置后再取帧。', 'warn');
+      return false;
+    }
+    if (isSeeking(versionObj) && versionObj.id === state.playerVersionId) {
+      showAlert('播放器画面正在定位中，请稍候再取当前帧。', 'warn');
+      return false;
+    }
+    if (state.draft.files.length >= 3) {
+      showAlert('一次最多添加 3 张图（截图与手选 PNG/JPG/WebP 共用 3 张名额），请先移除一张。', 'warn');
+      return false;
+    }
+
+    const { dataUrl, bytes, frame } = captureJPEGFromFrame(versionObj, captureTime);
+    const seconds = Number(captureTime.toFixed(3)); // 保留 3 位小数
+    const snapshotId = 'snap_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    const tagLabel = `${seconds.toFixed(2)} 秒 · ${versionObj.name}`; // 原版两位小数 + 版本文件名
+
+    const fileItem = { id: snapshotId, dataUrl, name: `${seconds.toFixed(2)} 秒 · 当前帧.jpg`, isFrame: true, bytes };
+    const frameItem = {
+      snapshotId,
+      seconds,
+      version: versionObj.path,
+      versionId: versionObj.id,
+      versionName: versionObj.name,
+      frameIndex: frame.index,
+      interval: [frame.start, frame.end],
+      width: 1280,
+      height: 720,
+      bytes,
+      label: tagLabel,
+    };
+    state.draft.files.push(fileItem);
+    state.draft.frames.push(frameItem);
+
+    renderAttachments();
+    renderTimelineMarks();
+    renderAvailabilityUI();
+    showAlert(`已附上当前帧：${tagLabel}（${state.draft.files.length}/3）· 帧 #${frame.index}，保留版本与画面绑定。`, 'ok');
+    toast(`已附上当前帧 · ${tagLabel}${sourceLabel ? '（' + sourceLabel + '）' : ''}`);
+    return true;
+  }
+
+  function captureCurrentPlayerFrame() {
+    const v = playerVersion();
+    state.positions[v.id] = state.currentTime;
+    return tryAddFrameCapture({
+      versionObj: v,
+      captureTime: state.currentTime,
+      sourceLabel: '主播放器',
+    });
+  }
+
+  function captureFromListVersion(vid) {
+    const v = VERSION_MAP[vid];
+    if (!v) return;
+    // 历史输出/列表条目取该 MP4 自身的当前位置，不取主播放器，也不切走主播放器
+    const ownPos = state.positions[vid] ?? v.defaultPos;
+    return tryAddFrameCapture({
+      versionObj: v,
+      captureTime: ownPos,
+      sourceLabel: v.group === 'output' ? '历史输出列表' : '素材列表',
+    });
+  }
+
+  // 手选本地图片（共用 3 张名额、无帧标记）
+  function addLocalImageFiles(fileList) {
+    clearAlert();
+    const avail = attachmentAvailability();
+    if (!avail.ok) { showAlert(avail.reason, 'err'); return; }
+    const files = Array.from(fileList || []);
+    for (const f of files) {
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type) || !f.size || f.size > 5000000) {
+        showAlert('仅支持不超过 5 MB 的 PNG、JPG、WebP 图片。', 'err');
+        return;
+      }
+      if (state.draft.files.length >= 3) {
+        showAlert('一次最多添加 3 张图，手选图片与当前帧截图共用名额。', 'warn');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (state.draft.files.length >= 3) return;
+        const id = 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        state.draft.files.push({ id, dataUrl: reader.result, name: f.name, isFrame: false, bytes: f.size });
+        // 注意：无对应 frames 项，提交时不产生帧标记
+        renderAttachments();
+        renderTimelineMarks();
+        renderAvailabilityUI();
+        toast(`已添加本地图片：${f.name}`);
+      };
+      reader.readAsDataURL(f);
+    }
+  }
+
+  function removeDraftFile(id) {
+    if (state.sending) return;
+    const before = state.draft.frames.length;
+    state.draft.files = state.draft.files.filter(f => f.id !== id);
+    state.draft.frames = state.draft.frames.filter(f => f.snapshotId !== id);
+    renderAttachments();
+    renderTimelineMarks();
+    renderAvailabilityUI();
+    if (before !== state.draft.frames.length) {
+      toast('已移除当前帧附件，序号已按 1..' + state.draft.files.length + ' 重排，标记已同步清除。');
+    } else {
+      toast('已移除图片。');
+    }
+  }
+
+  function renderAttachments() {
+    const list = state.draft.files;
+    $('attachCountText').textContent = `${list.length} / 3`;
+    const bars = $('slotMeter').querySelectorAll('i');
+    bars.forEach((b, i) => b.classList.toggle('on', i < list.length));
+
+    const box = $('attachContainer');
+    box.innerHTML = '';
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-slots';
+      empty.innerHTML = `
+        <div class="empty-slot">${icon('scan', 14)}<span>槽位 1 · 空</span></div>
+        <div class="empty-slot">${icon('scan', 14)}<span>槽位 2 · 空</span></div>
+        <div class="empty-slot">${icon('scan', 14)}<span>槽位 3 · 空</span></div>`;
+      box.appendChild(empty);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'attach-list';
+    list.forEach((file, idx) => {
+      const fr = state.draft.frames.find(f => f.snapshotId === file.id);
+      const item = document.createElement('div');
+      item.className = 'attach-item' + (fr ? ' is-frame' : '');
+
+      const thumbBtn = document.createElement('button');
+      thumbBtn.type = 'button';
+      thumbBtn.className = 'attach-thumb';
+      thumbBtn.title = fr ? `回看此帧画面（${fr.label}）` : '本地选图预览';
+      thumbBtn.innerHTML = `<img alt="附图 ${idx + 1}" src="${file.dataUrl}"><span class="attach-seq">${idx + 1}</span>`;
+      thumbBtn.onclick = () => {
+        if (fr) recallDraftFrame(fr, idx);
+      };
+
+      const body = document.createElement('div');
+      body.className = 'attach-body';
+      const label = document.createElement('div');
+      label.className = 'attach-label';
+      label.textContent = fr ? fr.label : file.name;
+      label.title = label.textContent;
+      const meta = document.createElement('div');
+      meta.className = 'attach-meta';
+      if (fr) {
+        const kb = Math.round(fr.bytes / 1024);
+        meta.textContent = `保存 ${fr.seconds.toFixed(3)}s · 帧#${fr.frameIndex} · ${kb}KB · 序号 ${idx + 1}`;
+      } else {
+        meta.textContent = `手选图片 · ${Math.round((file.bytes || 0) / 1024)}KB · 序号 ${idx + 1}（无帧标记）`;
+      }
+      body.append(label, meta);
+
+      const ops = document.createElement('div');
+      ops.className = 'attach-ops';
+      if (fr) {
+        const viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.className = 'mini-icon-btn';
+        viewBtn.title = '回看当前帧画面';
+        viewBtn.setAttribute('aria-label', `回看附图 ${idx + 1}`);
+        viewBtn.innerHTML = icon('eye', 14);
+        viewBtn.onclick = () => recallDraftFrame(fr, idx);
+        ops.appendChild(viewBtn);
+      }
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mini-icon-btn danger';
+      delBtn.disabled = state.sending;
+      delBtn.title = `移除附图 ${idx + 1}（同步清除帧标记）`;
+      delBtn.setAttribute('aria-label', `移除附图 ${idx + 1}`);
+      delBtn.innerHTML = icon('x', 14);
+      delBtn.onclick = () => removeDraftFile(file.id);
+      ops.appendChild(delBtn);
+
+      item.append(thumbBtn, body, ops);
+      wrap.appendChild(item);
+    });
+    box.appendChild(wrap);
+  }
+
+  function recallDraftFrame(fr, idx) {
+    setPlaying(false);
+    if (state.playerVersionId !== fr.versionId) {
+      state.positions[state.playerVersionId] = state.currentTime;
+      state.playerVersionId = fr.versionId;
+      renderVersionChrome();
+      buildTimeline();
+      renderBinSelection();
+    }
+    seekTo(fr.seconds, true);
+    state.recall = {
+      label: `正在回看批注附图 ${idx + 1} · ${fr.label} · 保存 ${fr.seconds.toFixed(3)} s`,
+    };
+    renderRecallUI();
+    drawMainCanvas();
+    renderTimecode();
+  }
+
+  /* =====================================================================
+   * 提交批注 & 点击回看
+   * ===================================================================== */
+  const QUICK_PHRASES = ['字幕位置上移', '整体色调再暖一点', '这里节奏放慢', '保留人物呼吸感', '画面加一点点推镜'];
+
+  function buildQuickChips() {
+    const box = $('quickChips');
+    box.innerHTML = '';
+    QUICK_PHRASES.forEach(p => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'q-chip';
+      b.textContent = '+ ' + p;
+      b.onclick = () => {
+        const ta = $('noteTextarea');
+        const cur = ta.value.trim();
+        ta.value = (cur ? cur.replace(/[。；;，,]?$/, '，') : '') + p + '。';
+        updateCharCount();
+        ta.focus();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function updateCharCount() {
+    const ta = $('noteTextarea');
+    if (ta.value.length > 2000) ta.value = ta.value.slice(0, 2000);
+    $('noteCharCount').textContent = `${ta.value.length} / 2000`;
+    const n = state.draft.frames.length;
+    $('noteBindHint').textContent = n
+      ? `将绑定 ${state.draft.files.length} 张图片（其中 ${n} 个帧标记）与修订 R14`
+      : state.draft.files.length
+        ? `将绑定 ${state.draft.files.length} 张手选图片（无帧标记）`
+        : '提交时绑定当前附图与时间码';
+  }
+
+  function renderAvailabilityUI() {
+    const avail = attachmentAvailability();
+    const captureBtns = [$('mainCaptureBtn'), $('transportCaptureBtn'), $('pickImageBtn'), ...document.querySelectorAll('.bin-snap-btn')];
+    captureBtns.forEach(b => { b.disabled = !avail.ok; });
+
+    const reason = $('disableReason');
+    if (!avail.ok) {
+      reason.style.display = 'flex';
+      reason.innerHTML = `${icon('alert', 12)}<span>${escapeHtml(avail.reason)}</span>`;
+    } else {
+      reason.style.display = 'none';
+    }
+
+    // 提交按钮：忙碌/暂停/图片不可用/发送中或任务暂停时按原版禁用；文字为空时也可点以给出提示，但发送中禁用
+    const submitDisabled = state.sending || state.simState === 'busy' || state.simState === 'paused';
+    $('submitBtn').disabled = submitDisabled;
+    $('submitBtnText').textContent = state.sending ? '正在提交到本地列表…' : '提交批注';
+    $('submitBtn').querySelector('.icon').style.display = state.sending ? 'none' : '';
+    let spinner = $('submitBtn').querySelector('.spinner');
+    if (state.sending && !spinner) {
+      const sp = document.createElement('span');
+      sp.className = 'spinner';
+      sp.style.cssText = 'width:14px;height:14px;border-width:2px;border-color:rgba(255,255,255,.35);border-top-color:#fff;';
+      $('submitBtn').prepend(sp);
+    } else if (!state.sending && spinner) spinner.remove();
+
+    $('noteTextarea').readOnly = state.sending;
+    document.querySelectorAll('.attach-item .mini-icon-btn.danger').forEach(b => { b.disabled = state.sending; });
+  }
+
+  function submitNote() {
+    clearAlert();
+    if (state.sending) return;
+    const avail = attachmentAvailability();
+    if (!avail.ok) {
+      showAlert(avail.reason, 'err');
+      return;
+    }
+    if (state.simState === 'busy' || state.simState === 'paused') {
+      showAlert('任务忙碌或暂停中，暂不能提交批注。', 'err');
+      return;
+    }
+    const text = $('noteTextarea').value.trim();
+    if (!text) {
+      showAlert('请先写一句批注（可点击上方快捷短语），说明要调整的位置。', 'warn');
+      $('noteTextarea').focus();
+      return;
+    }
+    if (state.draft.files.length === 0) {
+      showAlert('尚未附上图片。批注可先纯文字提交；建议先点「附上当前帧」绑定画面。', 'warn', true);
+      // 允许纯文字批注继续提交，仅作提醒（再次点击或加图后提醒消失）
+    }
+
+    // 发送中状态：禁用附图与移除，模拟本地异步处理
+    state.sending = true;
+    state.simState = state.simState; // 保持原演示状态字段
+    renderAvailabilityUI();
+    renderGlobalStatus();
+
+    // 深拷贝当前绑定信息
+    const filesSnapshot = state.draft.files.map(f => ({ ...f }));
+    // 图片序号按当前 files 顺序 1..n 映射（仅含仍存在的帧记录）
+    const framesSnapshot = filesSnapshot
+      .map((f, idx) => {
+        const rec = state.draft.frames.find(r => r.snapshotId === f.id);
+        return rec ? { ...rec, image: idx + 1, interval: [...rec.interval] } : null;
+      })
+      .filter(Boolean)
+      .filter(fr => fr.seconds >= 0 && fr.seconds <= 10800 && fr.version); // 标记合法性：0~10800s、版本有效
+
+    setTimeout(() => {
+      const now = new Date();
+      const rec = {
+        id: 'note_' + Date.now().toString(36),
+        num: ++state.noteSeq,
+        text,
+        rev: 14,
+        createdAt: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+        preset: false,
+        files: filesSnapshot,
+        frames: framesSnapshot,
+      };
+      state.notes.unshift(rec);
+      state.activeNoteId = rec.id;
+
+      // 清空本轮草稿（与原版提交后清空一致）
+      state.draft.files = [];
+      state.draft.frames = [];
+      $('noteTextarea').value = '';
+      updateCharCount();
+      state.sending = false;
+
+      renderAttachments();
+      renderNoteList();
+      renderTimelineMarks();
+      renderAvailabilityUI();
+      renderGlobalStatus();
+      showAlert(`批注 #${pad(rec.num, 3)} 已提交到本地列表（共 ${framesSnapshot.length} 个帧标记），未发送外部模型。`, 'ok', true);
+      toast(`批注 #${pad(rec.num, 3)} 已存入本地列表 · 点击可回看绑定帧`);
+    }, 460);
+  }
+
+  function renderNoteList() {
+    $('noteCountPill').textContent = String(state.notes.length);
+    const box = $('noteList');
+    box.innerHTML = '';
+    if (!state.notes.length) {
+      box.innerHTML = '<div class="nc-empty">暂无本地批注。在上方附上当前帧、写下批注并提交后会出现在这里。</div>';
+      return;
+    }
+
+    state.notes.forEach(n => {
+      const card = document.createElement('div');
+      card.className = 'note-card' + (state.activeNoteId === n.id ? ' active' : '');
+      card.dataset.noteId = n.id;
+      card.dataset.testid = `note-card-${n.num}`;
+
+      const top = document.createElement('div');
+      top.className = 'nc-top';
+      top.innerHTML = `
+        <span class="nc-id">#${pad(n.num, 3)} <span class="nc-badge">修订 R${n.rev}</span></span>
+        <span class="np-muted" style="font-size:10.5px;">${n.preset ? '示例' : n.createdAt + ' 提交'}</span>`;
+
+      const body = document.createElement('p');
+      body.className = 'nc-text';
+      body.textContent = n.text;
+      body.title = '点击回看第一条绑定帧画面';
+      body.onclick = () => recallNoteFirstFrame(n.id);
+
+      card.append(top, body);
+
+      if (n.files.length) {
+        const framesWrap = document.createElement('div');
+        framesWrap.className = 'nc-frames';
+        n.files.forEach((f, idx) => {
+          const fr = n.frames.find(r => r.snapshotId === f.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'nc-frame';
+          btn.title = fr ? `${fr.label} · 保存 ${fr.seconds.toFixed(3)} s · 点击回看` : f.name;
+          btn.innerHTML = `
+            <div class="nc-frame-thumb"><img src="${f.dataUrl}" alt="缩略图"><span class="nc-frame-seq">${idx + 1}</span></div>
+            <div class="nc-frame-cap">${fr ? fr.seconds.toFixed(2) + 's · #' + fr.frameIndex : '选图'}</div>`;
+          btn.onclick = ev => {
+            ev.stopPropagation();
+            if (fr) recallNoteFrame(n.id, fr.snapshotId);
+            else toast('该附件为手选图片，无绑定的视频时间点。', false);
+          };
+          framesWrap.appendChild(btn);
+        });
+        card.appendChild(framesWrap);
+      }
+
+      const bottom = document.createElement('div');
+      bottom.className = 'nc-bottom';
+      const bind = document.createElement('span');
+      bind.className = 'nc-bind';
+      const firstFr = n.frames[0];
+      bind.textContent = firstFr
+        ? `${firstFr.version.split('/').pop()} · ${firstFr.seconds.toFixed(2)} 秒` + (n.frames.length > 1 ? `（共 ${n.frames.length} 帧标记）` : '')
+        : '纯文字批注（未绑定帧）';
+      bind.title = firstFr ? `version: ${firstFr.version} · image: ${firstFr.image} · seconds: ${firstFr.seconds.toFixed(3)}` : '无帧标记';
+
+      const actions = document.createElement('div');
+      actions.className = 'nc-actions';
+      const recallBtn = document.createElement('button');
+      recallBtn.type = 'button';
+      recallBtn.className = 'btn btn-soft-primary btn-sm';
+      recallBtn.dataset.testid = `note-recall-${n.num}`;
+      recallBtn.innerHTML = `${icon('eye', 13)}<span>回看画面</span>`;
+      recallBtn.onclick = ev => { ev.stopPropagation(); recallNoteFirstFrame(n.id); };
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mini-icon-btn danger';
+      delBtn.title = '移除这条本地批注记录';
+      delBtn.setAttribute('aria-label', `删除批注 ${n.num}`);
+      delBtn.innerHTML = icon('trash', 14);
+      delBtn.onclick = ev => {
+        ev.stopPropagation();
+        state.notes = state.notes.filter(x => x.id !== n.id);
+        if (state.activeNoteId === n.id) state.activeNoteId = null;
+        renderNoteList();
+        renderTimelineMarks();
+        toast(`已移除本地批注 #${pad(n.num, 3)}。`);
+      };
+
+      actions.append(recallBtn, delBtn);
+      bottom.append(bind, actions);
+      card.appendChild(bottom);
+      box.appendChild(card);
+    });
+  }
+
+  function findNoteFrame(noteId, snapshotId) {
+    const n = state.notes.find(x => x.id === noteId);
+    if (!n) return { n: null, fr: null };
+    const fr = snapshotId ? n.frames.find(f => f.snapshotId === snapshotId) : n.frames[0];
+    return { n, fr };
+  }
+
+  function recallNoteFirstFrame(noteId) {
+    const { n, fr } = findNoteFrame(noteId, null);
+    if (!n) return;
+    if (!fr) {
+      toast(`批注 #${pad(n.num, 3)} 没有绑定帧，无法定位画面。`, false);
+      return;
+    }
+    recallNoteFrame(noteId, fr.snapshotId);
+  }
+
+  // 点击回看：切回该批注当时所看的视频版本，定位到保存秒数，暂停并高亮对应标记
+  function recallNoteFrame(noteId, snapshotId) {
+    const { n, fr } = findNoteFrame(noteId, snapshotId);
+    if (!n || !fr) return;
+    const v = VERSION_MAP[fr.versionId] || VERSIONS.find(x => x.path === fr.version);
+    if (!v) {
+      showAlert('找不到该批注绑定的视频版本，未执行换源。', 'err');
+      return;
+    }
+    setPlaying(false);
+    state.positions[state.playerVersionId] = state.currentTime;
+    if (state.playerVersionId !== v.id) {
+      state.playerVersionId = v.id;
+      renderVersionChrome();
+      buildTimeline();
+      renderBinSelection();
+    }
+    state.recall = {
+      noteId: n.id,
+      snapshotId: fr.snapshotId,
+    };
+    // 定位到保存的三位小数秒，确保画面落在同一展示帧
+    seekTo(fr.seconds, true);
+    state.activeNoteId = n.id;
+    renderRecallUI();
+    renderNoteList();
+    renderPlayerStatus();
+    renderTimecode();
+    drawMainCanvas();
+
+    const card = document.querySelector(`.note-card[data-note-id="${n.id}"]`);
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    showAlert(`已回看批注 #${pad(n.num, 3)} 的绑定帧：${fr.label}（保存 ${fr.seconds.toFixed(3)} s，展示帧 #${fr.frameIndex}）。`, 'ok');
+    toast(`已回看 #${pad(n.num, 3)} · ${fr.label}`);
+  }
+
+  function renderRecallUI() {
+    const banner = $('recallBanner');
+    const overlay = $('pinOverlayNote');
+    if (state.recall) {
+      if (state.recall.label) {
+        $('recallText').innerHTML = icon('pin', 13) + `<span>${escapeHtml(state.recall.label)}</span>`;
+      } else {
+        const { n, fr } = findNoteFrame(state.recall.noteId, state.recall.snapshotId);
+        if (n && fr) {
+          const isOldVersion = !vIsCurrentStageDefault(fr.versionId);
+          $('recallText').innerHTML = icon('pin', 13) + `<span>回看批注 #${pad(n.num, 3)} · ${escapeHtml(fr.version)} · 定位 ${fr.seconds.toFixed(3)} s${isOldVersion ? '（历史版本画面）' : ''}</span>`;
+        }
+      }
+      banner.classList.add('show');
+      overlay.classList.add('show');
+      $('pinOverlayText').textContent = '回看定位帧 · 已暂停';
+    } else {
+      banner.classList.remove('show');
+      overlay.classList.remove('show');
+    }
+  }
+  function vIsCurrentStageDefault(vid) {
+    const v = VERSION_MAP[vid];
+    return !!(v && v.isStageDefault);
+  }
+
+  // 预置两条本地批注，打开页面即可体验“点击回看”
+  function seedPresetNotes() {
+    const makePreset = (num, text, versionId, time, labelSuffix) => {
+      const v = VERSION_MAP[versionId];
+      const { dataUrl, bytes, frame } = captureJPEGFromFrame(v, time);
+      const id = 'preset_snap_' + num;
+      const seconds = Number(time.toFixed(3));
+      const fItem = { id, dataUrl, name: `${seconds.toFixed(2)} 秒 · 当前帧.jpg`, isFrame: true, bytes };
+      const frItem = {
+        snapshotId: id,
+        image: 1,
+        seconds,
+        version: v.path,
+        versionId: v.id,
+        versionName: v.name,
+        frameIndex: frame.index,
+        interval: [frame.start, frame.end],
+        width: 1280, height: 720, bytes,
+        label: `${seconds.toFixed(2)} 秒 · ${v.name}`,
+      };
+      return {
+        id: 'preset_note_' + num,
+        num,
+        text,
+        rev: 14,
+        createdAt: '09:41',
+        preset: true,
+        files: [fItem],
+        frames: [frItem],
+      };
+    };
+    state.notes = [
+      makePreset(2, '这个转场后色调偏灰，建议压一点高光，让雪山的暖光更透一些。', 'final', 8.360, ''),
+      makePreset(1, '字幕整体再往上移一点，避开小船和灯光倒影；这里保留样片自带字幕核对。', 'sample', 4.160, ''),
+    ];
+    state.noteSeq = 2;
+  }
+
+  /* =====================================================================
+   * 控件绑定与快捷键
+   * ===================================================================== */
+  $('playBtn').onclick = () => setPlaying(!state.playing);
+  $('centerPlayBtn').onclick = e => { e.stopPropagation(); setPlaying(!state.playing); };
+  videoCanvas.onclick = () => setPlaying(!state.playing);
+  $('stepPrevBtn').onclick = () => stepFrame(-1);
+  $('stepNextBtn').onclick = () => stepFrame(1);
+  $('loopBtn').onclick = () => {
+    state.loop = !state.loop;
+    $('loopBtn').classList.toggle('active', state.loop);
+    $('loopBtn').title = state.loop ? '循环播放已开启' : '循环播放已关闭';
+  };
+  $('mainCaptureBtn').onclick = captureCurrentPlayerFrame;
+  $('transportCaptureBtn').onclick = captureCurrentPlayerFrame;
+  $('pickImageBtn').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => {
+    addLocalImageFiles(e.target.files);
+    e.target.value = '';
+  };
+  $('noteTextarea').addEventListener('input', () => {
+    if ($('npAlert').classList.contains('ok')) return;
+    clearAlert();
+    updateCharCount();
+  });
+  // 支持直接粘贴截图（共用 3 张名额）
+  $('noteTextarea').addEventListener('paste', e => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    const imgs = [];
+    for (const it of items) {
+      if (it.type && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) imgs.push(f);
+      }
+    }
+    if (imgs.length) {
+      e.preventDefault();
+      addLocalImageFiles(imgs);
+    }
+  });
+  $('submitBtn').onclick = submitNote;
+  $('recallClose').onclick = () => { state.recall = null; state.activeNoteId = null; renderRecallUI(); renderNoteList(); };
+
+  $('simStateSelect').addEventListener('change', e => {
+    state.simState = e.target.value;
+    clearAlert();
+    if (state.simState !== 'normal') setPlaying(false);
+    if (state.simState === 'seeking') {
+      showAlert('演示状态：定位中。点击「附上当前帧」会提示等待，不会派发取帧。', 'warn', true);
+    } else if (state.simState === 'unloaded') {
+      showAlert('演示状态：画面未加载 / 无有效尺寸。点击「附上当前帧」会提示等待。', 'warn', true);
+    } else if (state.simState !== 'normal') {
+      const av = attachmentAvailability();
+      if (!av.ok) showAlert('演示状态已开启：' + av.reason, 'err', true);
+    }
+    renderAvailabilityUI();
+    renderPlayerStatus();
+    renderGlobalStatus();
+  });
+
+  window.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    const isTyping = tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+    if (isTyping) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && tag === 'TEXTAREA') {
+        e.preventDefault();
+        submitNote();
+      }
+      return;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      setPlaying(!state.playing);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepFrame(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepFrame(1);
+    } else if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      captureCurrentPlayerFrame();
+    }
+  });
+
+  /* =====================================================================
+   * 播放主循环（RAF 驱动；无音频）
+   * ===================================================================== */
+  let lastTs = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.1, (now - lastTs) / 1000);
+    lastTs = now;
+    if (state.playing) {
+      const v = playerVersion();
+      let next = state.currentTime + dt;
+      if (next >= v.duration) {
+        if (state.loop) next = next % v.duration;
+        else { next = v.duration - 1e-5; setPlaying(false); }
+      }
+      state.currentTime = next;
+      state.positions[v.id] = next;
+      drawMainCanvas();
+      renderTimecode();
+    }
+    // 定位状态结束时恢复状态点
+    if (!draggingTimeline && state.seekingUntil > 0 && now >= state.seekingUntil && state.simState === 'normal') {
+      state.seekingUntil = 0;
+      renderPlayerStatus();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* =====================================================================
+   * 初始化
+   * ===================================================================== */
+  buildQuickChips();
+  buildBinLists();
+  seedPresetNotes();
+  renderVersionChrome();
+  buildTimeline();
+  renderAttachments();
+  renderNoteList();
+  updateCharCount();
+  renderAvailabilityUI();
+  renderPlayerStatus();
+  renderGlobalStatus();
+  renderTimecode();
+  drawMainCanvas();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
