@@ -1845,6 +1845,45 @@
                       }
                     }
                   }
+                },
+                "submitVision": {
+                  "summary": "使用已授权的项目图片版本进行图文理解",
+                  "value": {
+                    "contractVersion": "0.7.0",
+                    "context": {
+                      "clientId": "optisensus-business-api",
+                      "environment": "test",
+                      "tenantId": "tenant-1",
+                      "namespace": "ns_demo_aaa",
+                      "actorId": "user-1",
+                      "traceId": "trace-1"
+                    },
+                    "purpose": "text.generate",
+                    "profileKey": "vision-default",
+                    "idempotencyKey": "invocation-vision-1",
+                    "parameters": {},
+                    "input": {
+                      "messages": [
+                        {
+                          "role": "user",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "描述合成图片。"
+                            },
+                            {
+                              "type": "image_asset",
+                              "sample": {
+                                "assetVersionId": "av_reference_1",
+                                "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                "mediaType": "image/png"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -3471,7 +3510,8 @@
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
-            }
+            },
+            "description": "图文理解使用 messages。系统和助手消息为字符串，用户图文消息见 VisionUserContent。禁止在图片位置传入 URL、data URL 或原始字节。"
           }
         },
         "required": [
@@ -3926,7 +3966,7 @@
       "MediaSample": {
         "type": "object",
         "additionalProperties": false,
-        "description": "授权媒体样片版本引用；业务端解析资产后传入，中台不接触素材内容。",
+        "description": "授权媒体版本由业务端按项目权限解析。中台按调用范围受控读取，校验格式、大小与摘要。",
         "properties": {
           "assetVersionId": {
             "type": "string",
@@ -4398,6 +4438,70 @@
         "required": [
           "endpoint",
           "resourceId"
+        ]
+      },
+      "VisionUserContent": {
+        "type": "array",
+        "minItems": 1,
+        "description": "百炼图文请求的 user.content。单次请求所有用户消息合计至多 8 张、8 MiB，顺序不变。",
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "text"
+              ]
+            },
+            {
+              "$ref": "#/components/schemas/VisionImagePart"
+            }
+          ]
+        },
+        "contains": {
+          "$ref": "#/components/schemas/VisionImagePart"
+        },
+        "minContains": 1,
+        "maxContains": 8
+      },
+      "VisionImagePart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "image_asset"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/MediaSample",
+            "type": "object",
+            "properties": {
+              "assetVersionId": {
+                "type": "string",
+                "pattern": "^av_[A-Za-z0-9_-]+$"
+              },
+              "mediaType": {
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/jpg",
+                  "image/webp"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "sample"
         ]
       }
     }
