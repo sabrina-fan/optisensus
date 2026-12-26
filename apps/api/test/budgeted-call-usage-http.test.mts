@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { parseUnifiedUsageDetail } from '../src/unified-usage.ts'
 import {
   ASYNC_MODEL,
   COMPUTE,
@@ -8,7 +9,11 @@ import {
   TOKENS_MODEL,
   account,
   configureModelBudget,
+  createRule,
+  putBudget,
   newModelScenario,
+  platformUsage,
+  submission,
   reservationsByUsage,
   submit,
   summary,
@@ -202,4 +207,76 @@ test('异步取消按平台终态释放，终态竞争只结算一次', async ()
   const afterCancel = await summary(race)
   assert.equal(afterCancel.ledgerEntries.map((entry) => entry.id).join(','), ledgerIds)
   assert.equal(account(afterCancel, COMPUTE, ASYNC_MODEL).settledAmount, 17)
+})
+
+test('统一用量详情解析严格、unknown 费用不伪造 0，跨命名空间访问被拒绝', async () => {
+  const sc = await newModelScenario({ modelId: TOKENS_MODEL, usageShape: 'tokens-only' })
+  const submitted = submission(await submit(sc, 'budget-usage-detail-1'))
+  const invocation = submitted as unknown as { usageId: string; invocationId: string }
+  const detail = await platformUsage(sc.group.namespace, `/v1/usage/${invocation.usageId}/detail`)
+  assert.equal(detail.status, 200)
+  const parsed = parseUnifiedUsageDetail(detail.body)
+  assert.ok(parsed)
+  assert.equal(parsed.usageId, invocation.usageId)
+  assert.equal(parsed.subjectKind, 'model_invocation')
+  assert.equal(parsed.subjectId, invocation.invocationId)
+  assert.equal(parsed.state, 'settled')
+  assert.equal(parsed.quantity, 1)
+  assert.equal(parsed.receipts.length, 1)
+  const feeTotal = parsed.totals.find((entry) => entry.unit === FEE)
+  assert.ok(feeTotal)
+  assert.equal(feeTotal.measured, null)
+  assert.equal(feeTotal.unknownCount, 1)
+  assert.notEqual(feeTotal.measured, 0)
+  assert.equal(parsed.totals.find((entry) => entry.unit === 'input_tokens')?.measured, 4)
+  assert.equal(parsed.totals.find((entry) => entry.unit === 'output_tokens')?.measured, 2)
+  assert.equal(parsed.totals.find((entry) => entry.unit === 'total_tokens')?.measured, 6)
+  const feeMeter = parsed.receipts[0]!.meters.find((meter) => meter.unit === FEE)
+  assert.ok(feeMeter)
+  assert.equal(feeMeter.quantity, null)
+  assert.equal(parseUnifiedUsageDetail({ ...detail.body, totals: undefined }), undefined)
+  assert.equal(parseUnifiedUsageDetail({ ...detail.body, receipts: undefined }), undefined)
+
+  const summaryResponse = await platformUsage(sc.group.namespace, `/v1/usage/${invocation.usageId}`)
+  assert.equal(summaryResponse.status, 200)
+  assert.equal(summaryResponse.body.usageId, invocation.usageId)
+  assert.equal(summaryResponse.body.state, 'settled')
+  assert.equal('receipts' in summaryResponse.body, false)
+
+  const foreign = await platformUsage('ns_foreign_synthetic', `/v1/usage/${invocation.usageId}`)
+  assert.equal(foreign.status, 403)
+  assert.equal(foreign.body.code, 'USAGE_ACCESS_DENIED')
+  const foreignDetail = await platformUsage('ns_foreign_synthetic', `/v1/usage/${invocation.usageId}/detail`)
+  assert.equal(foreignDetail.status, 403)
+  assert.equal(foreignDetail.body.code, 'USAGE_ACCESS_DENIED')
+  const missing = await platformUsage(sc.group.namespace, '/v1/usage/usage_missing_synthetic')
+  assert.equal(missing.status, 404)
+  assert.equal(missing.body.code, 'USAGE_NOT_FOUND')
+})
+
+test('七单位回执中缺少必需实测，费用有实测也不能部分结算或当作零', async () => {
+  const sc = await newModelScenario({ modelId: SYNC_MODEL })
+  for (const unit of [FEE, 'audio_ms']) await putBudget(sc, SYNC_MODEL, unit, 1000)
+  await createRule(sc, 'model_invocation', 'text.generate', SYNC_MODEL, [
+    { unit: FEE, estimateAmount: 100 },
+    { unit: 'audio_ms', estimateAmount: 50 },
+  ])
+  const { usageId, invocationId } = submission(await submit(sc, 'required-meter-absent'))
+  assert.ok(usageId)
+  const response = await platformUsage(sc.group.namespace, `/v1/usage/${usageId}/detail`)
+  const detail = parseUnifiedUsageDetail(response.body)
+  assert.ok(detail)
+  assert.equal(detail.totals.length, 7)
+  assert.ok(detail.totals.some((t) => t.unit === FEE && t.measured !== null))
+  assert.deepEqual(
+    detail.totals.find((t) => t.unit === 'audio_ms'),
+    { unit: 'audio_ms', measured: null, estimated: null, unknownCount: 0 },
+  )
+  const before = await assertReviewOnly(sc, usageId, 'measured_usage_missing:audio_ms')
+  assert.equal(reservationsByUsage(before, usageId).length, 2)
+  assert.ok(before.reservations.every((r) => r.measuredQuantity === null && r.settledAmount === 0))
+  assert.equal(account(before, FEE).reservedAmount, 100)
+  assert.equal(account(before, 'audio_ms').reservedAmount, 50)
+  assert.equal((await harness.api(sc, `/invocations/${invocationId}`)).status, 200)
+  assert.deepEqual((await summary(sc)).ledgerEntries, before.ledgerEntries)
 })

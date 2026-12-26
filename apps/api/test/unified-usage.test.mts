@@ -100,6 +100,35 @@ test('unknown 费用不可伪造为 0，measuredMapOf 在未知或缺失时返�
   assert.deepEqual(measuredMapOf(complete), { provider_fee_micros: 120, compute_ms: 17 })
 })
 
+test('MP-010 中台返回完整单位表时保留实测零费用与 token，不把无关空栏计为零', () => {
+  const totals = [
+    { unit: 'provider_fee_micros', measured: 0, estimated: null, unknownCount: 0 },
+    { unit: 'compute_ms', measured: null, estimated: null, unknownCount: 0 },
+    { unit: 'input_tokens', measured: 4, estimated: null, unknownCount: 0 },
+    { unit: 'output_tokens', measured: 2, estimated: null, unknownCount: 0 },
+    { unit: 'total_tokens', measured: 6, estimated: null, unknownCount: 0 },
+    { unit: 'characters', measured: null, estimated: null, unknownCount: 0 },
+    { unit: 'audio_ms', measured: null, estimated: null, unknownCount: 0 },
+  ]
+  const parsed = parseUnifiedUsageDetail({ ...detail, executionId: null, receipts: [], totals })
+  assert.ok(parsed)
+  assert.deepEqual(measuredMapOf(parsed), {
+    provider_fee_micros: 0,
+    input_tokens: 4,
+    output_tokens: 2,
+    total_tokens: 6,
+  })
+  assert.equal(measuredQuantityOf(parsed, 'compute_ms'), null)
+  for (const change of [{ estimated: 5 }, { unknownCount: 1 }, { measured: 1.5 }]) {
+    const partial = parseUnifiedUsageDetail({
+      ...parsed,
+      totals: totals.map((r) => (r.unit === 'audio_ms' ? { ...r, ...change } : r)),
+    })
+    assert.ok(partial)
+    assert.equal(measuredMapOf(partial), null)
+  }
+})
+
 test('非法或损坏的统一用量详情会被拒绝', () => {
   assert.equal(parseUnifiedUsageDetail({ ...detail, totals: undefined }), undefined)
   assert.equal(parseUnifiedUsageDetail({ ...detail, receipts: undefined }), undefined)

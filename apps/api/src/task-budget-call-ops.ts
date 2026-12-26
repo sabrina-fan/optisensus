@@ -9,6 +9,9 @@ import {
 } from './budget-lifecycle.ts'
 import {
   bindReservationReferences,
+  bindSpeechOrder,
+  claimSpeechUsage,
+  type SpeechOrder,
   listReservationsByReference,
   markBudgetReview,
 } from './budget-reservation-refs.ts'
@@ -24,6 +27,8 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
+  bindSpeechOrder(input: SpeechOrder): Promise<BudgetReservationRecord[]>
+  claimSpeechUsage(scope: SpeechOrder['scope'], taskId: string, usageId: string): Promise<boolean>
   reserveCallBudget(
     input: Omit<ReserveInput, 'model'> & { resolveModel: () => Promise<string> },
   ): Promise<BudgetReservationRecord[]>
@@ -95,6 +100,9 @@ export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCall
     },
     releaseTaskBudgetInScope: (taskId, scope, reason, now) =>
       client.$transaction((transaction) => releaseBudgetInScope(transaction, taskId, scope, reason, { now })),
+    bindSpeechOrder: (input) => client.$transaction((tx) => bindSpeechOrder(tx, input)),
+    claimSpeechUsage: (scope, taskId, usageId) =>
+      client.$transaction((tx) => claimSpeechUsage(tx, scope, taskId, usageId)),
     bindReservationReferences: (taskId, scope, input) =>
       client.$transaction((transaction) => bindReservationReferences(transaction, taskId, scope, input)),
     markBudgetReview: (taskId, scope, reason, input) =>

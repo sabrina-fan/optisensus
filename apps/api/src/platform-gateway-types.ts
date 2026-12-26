@@ -64,5 +64,5 @@ export type SpeechGatewayApi = {
 }
 
 export function speechTerminal(status: string): boolean {
-  return status !== 'normalizing' && status !== 'transcribing' && status !== 'analyzing'
+  return status === 'succeeded' || status === 'failed' || status === 'cancelled'
 }

@@ -383,6 +383,20 @@ function maybeFailUsageDetail(state: SimulatorState, detail: boolean): void {
   if (failure !== undefined) throw new SimHttpError(failure.status, failure.code)
 }
 
+// 与中台账本契约一致，未参与本次用量的单位仍有空汇总，但不生成虚构的计量回执。
+function completeTotals(totals: readonly SimUsageTotal[]) {
+  const units = [
+    'provider_fee_micros',
+    'compute_ms',
+    'input_tokens',
+    'output_tokens',
+    'total_tokens',
+    'characters',
+    'audio_ms',
+  ]
+  return units.map((unit) => totals.find((item) => item.unit === unit) ?? total(unit, null))
+}
+
 function sendUsageResponse(response: ServerResponse, usage: SimUnifiedUsageRecord, detail: boolean): void {
   if (!detail) {
     sendJson(response, 200, summaryOf(usage))
@@ -391,7 +405,7 @@ function sendUsageResponse(response: ServerResponse, usage: SimUnifiedUsageRecor
   sendJson(response, 200, {
     ...summaryOf(usage),
     receipts: usage.receipts,
-    totals: usage.totals,
+    totals: completeTotals(usage.totals),
   })
 }
 

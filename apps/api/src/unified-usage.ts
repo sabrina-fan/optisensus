@@ -237,25 +237,24 @@ export function measuredQuantityOf(detail: UnifiedUsageDetail, unit: string): nu
   return Number.isSafeInteger(total.measured) ? total.measured : null
 }
 
+// 中台会把七个单位都列出。未使用的空栏不代表实测零，也不能抵扣对应单位的预留。
+function unusedTotal(total: UnifiedUsageTotal): boolean {
+  return total.measured === null && total.estimated === null && total.unknownCount === 0
+}
+
 export function unmeasuredUnitOf(detail: UnifiedUsageDetail): string | null {
   const total = detail.totals.find(
-    (entry) => entry.unknownCount > 0 || entry.measured === null || !Number.isSafeInteger(entry.measured),
+    (entry) => !unusedTotal(entry) && (entry.unknownCount > 0 || !Number.isSafeInteger(entry.measured)),
   )
   return total?.unit ?? null
 }
 
-/**
- * 只有全部计量单位都有确定实测值时才返回可结算用量。
- * 任一单位 unknownCount>0、measured=null、非安全整数或缺少 totals 时返回 null，
- * 调用方必须保持待核对，禁止按空用量或部分用量结算。
- */
+/** 只交付实测数值。未知、仅估值或没有任何实测值时待核对，结算前再逐一核对所有预留单位。 */
 export function measuredMapOf(detail: UnifiedUsageDetail): Record<string, number> | null {
-  if (detail.totals.length === 0) return null
+  if (unmeasuredUnitOf(detail) !== null) return null
   const measured: Record<string, number> = {}
   for (const total of detail.totals) {
-    if (total.unknownCount > 0 || total.measured === null) return null
-    if (!Number.isSafeInteger(total.measured)) return null
-    measured[total.unit] = total.measured
+    if (total.measured !== null) measured[total.unit] = total.measured
   }
-  return measured
+  return Object.keys(measured).length > 0 ? measured : null
 }
