@@ -1,0 +1,2791 @@
+{
+  "testRunId": "qaload-261226-f94aaf",
+  "target": "local-synthetic",
+  "environment": {
+    "node": "v26.14.0",
+    "platform": "darwin",
+    "limit": "隔离测试环境：临时 PostgreSQL/Redis、本地 COS 文件系统模拟器、模拟供应商与合成身份；未连接真实 COS 或真实供应商",
+    "thresholds": "本机模拟目标见 acceptance.checks，故障队列不计正常排队 P95，模拟供应商并发仅记录。"
+  },
+  "phases": {
+    "baseline": {
+      "name": "baseline",
+      "elapsedMs": 73128.260167,
+      "latency": {
+        "book.batch30": {
+          "count": 1,
+          "minMs": 72345.54,
+          "p50Ms": 72345.54,
+          "p95Ms": 72345.542208,
+          "maxMs": 72345.54,
+          "meanMs": 72345.54
+        },
+        "depth.submit": {
+          "count": 1,
+          "minMs": 121.99,
+          "p50Ms": 121.99,
+          "p95Ms": 121.98920799999905,
+          "maxMs": 121.99,
+          "meanMs": 121.99
+        },
+        "depth.submit.video": {
+          "count": 1,
+          "minMs": 11.88,
+          "p50Ms": 11.88,
+          "p95Ms": 11.879291999997804,
+          "maxMs": 11.88,
+          "meanMs": 11.88
+        },
+        "preview.ensure": {
+          "count": 1,
+          "minMs": 395.19,
+          "p50Ms": 395.19,
+          "p95Ms": 395.19408399999884,
+          "maxMs": 395.19,
+          "meanMs": 395.19
+        },
+        "preview.ensure.playback": {
+          "count": 1,
+          "minMs": 4.94,
+          "p50Ms": 4.94,
+          "p95Ms": 4.944374999999127,
+          "maxMs": 4.94,
+          "meanMs": 4.94
+        },
+        "preview.map": {
+          "count": 1,
+          "minMs": 8.26,
+          "p50Ms": 8.26,
+          "p95Ms": 8.259874999999738,
+          "maxMs": 8.26,
+          "meanMs": 8.26
+        },
+        "preview.reuse": {
+          "count": 1,
+          "minMs": 12.54,
+          "p50Ms": 12.54,
+          "p95Ms": 12.540959000001749,
+          "maxMs": 12.54,
+          "meanMs": 12.54
+        },
+        "upload.total": {
+          "count": 1,
+          "minMs": 89.81,
+          "p50Ms": 89.81,
+          "p95Ms": 89.81441700000141,
+          "maxMs": 89.81,
+          "meanMs": 89.81
+        }
+      },
+      "memory": {
+        "samples": 602,
+        "peakTotalRssKb": 1605632,
+        "peakServicesRssKb": 880800,
+        "peakSelfRssKb": 738256,
+        "perProcess": {
+          "worker": {
+            "peakRssKb": 76960,
+            "endRssKb": 74480
+          },
+          "platformApi": {
+            "peakRssKb": 273328,
+            "endRssKb": 259904
+          },
+          "businessApi": {
+            "peakRssKb": 546416,
+            "endRssKb": 546416
+          }
+        }
+      },
+      "disk": {
+        "samples": 289,
+        "peakTotalKb": 255032,
+        "peakByRoot": {
+          "cos-storage": 156656,
+          "runtime-tmp": 0,
+          "worker-work": 392,
+          "business-cas": 3864,
+          "business-work": 0,
+          "preview-cache": 4,
+          "business-tmp": 101480
+        },
+        "lastByRoot": {
+          "cos-storage": 156656,
+          "runtime-tmp": 0,
+          "worker-work": 392,
+          "business-cas": 3864,
+          "business-work": 0,
+          "preview-cache": 4,
+          "business-tmp": 0
+        }
+      },
+      "provider": {
+        "totalRequests": 63,
+        "modelRequests": 1,
+        "modelSubmitCount": 1,
+        "speechRequests": 12,
+        "delayedRequests": 0,
+        "activeModelCalls": 0,
+        "maxActiveModelCalls": 1,
+        "activeModelSubmits": 0,
+        "maxActiveModelSubmits": 1,
+        "delayMs": 0
+      },
+      "platform": {
+        "newQueueRows": 1,
+        "queuePeak": {
+          "peakConcurrentActive": 1,
+          "peakActiveTempDiskBytes": 1074142668,
+          "peakActiveMemoryBytes": 400844,
+          "maxJobTempDiskBytes": 1074142668,
+          "completed": 1,
+          "active": 0,
+          "queued": 0,
+          "released": 1
+        },
+        "queueWait": {
+          "count": 1,
+          "minMs": 17,
+          "p50Ms": 17,
+          "p95Ms": 17,
+          "maxMs": 17,
+          "meanMs": 17
+        },
+        "platformRequests": 779,
+        "platformLatency": {
+          "count": 779,
+          "minMs": 1,
+          "p50Ms": 7,
+          "p95Ms": 32,
+          "maxMs": 102,
+          "meanMs": 11.36
+        },
+        "operationLatency": {
+          "execution.get": {
+            "count": 16,
+            "minMs": 1,
+            "p50Ms": 1,
+            "p95Ms": 4,
+            "maxMs": 4,
+            "meanMs": 1.81
+          },
+          "execution.probe": {
+            "count": 1,
+            "minMs": 99,
+            "p50Ms": 99,
+            "p95Ms": 99,
+            "maxMs": 99,
+            "meanMs": 99
+          },
+          "execution.submit": {
+            "count": 1,
+            "minMs": 14,
+            "p50Ms": 14,
+            "p95Ms": 14,
+            "maxMs": 14,
+            "meanMs": 14
+          },
+          "media.probe": {
+            "count": 1,
+            "minMs": 102,
+            "p50Ms": 102,
+            "p95Ms": 102,
+            "maxMs": 102,
+            "meanMs": 102
+          },
+          "media.submit.v3": {
+            "count": 1,
+            "minMs": 15,
+            "p50Ms": 15,
+            "p95Ms": 15,
+            "maxMs": 15,
+            "meanMs": 15
+          },
+          "storage.assets": {
+            "count": 393,
+            "minMs": 1,
+            "p50Ms": 6,
+            "p95Ms": 16,
+            "maxMs": 44,
+            "meanMs": 7.22
+          },
+          "storage.request": {
+            "count": 362,
+            "minMs": 2,
+            "p50Ms": 12,
+            "p95Ms": 41,
+            "maxMs": 97,
+            "meanMs": 15.77
+          },
+          "storage.uploads": {
+            "count": 4,
+            "minMs": 3,
+            "p50Ms": 4,
+            "p95Ms": 22,
+            "maxMs": 22,
+            "meanMs": 11.25
+          }
+        },
+        "statusCounts": {
+          "200": 48,
+          "201": 729,
+          "202": 2
+        }
+      },
+      "details": {
+        "upload": {
+          "latencyMs": 89.81075000000055,
+          "byteSize": 2097152,
+          "parts": 2
+        },
+        "preview": {
+          "cacheHit": false,
+          "latencyMs": 395.192791999998,
+          "playbackVerified": true
+        },
+        "previewReuse": {
+          "cacheHit": true
+        },
+        "batch": {
+          "elapsedMs": 72345.538875,
+          "summary": {
+            "cas": {
+              "hits": 36,
+              "bytes": 3916500,
+              "misses": 24,
+              "writes": 24,
+              "entries": 24,
+              "maxBytes": 536870912,
+              "evictions": 0
+            },
+            "total": 30,
+            "failed": 0,
+            "pending": 0,
+            "retried": 0,
+            "running": 0,
+            "enrolled": 30,
+            "completed": 30,
+            "elapsedMs": 72230,
+            "updatedAt": "2026-12-26T11:57:39.650Z",
+            "concurrency": {
+              "peakActive": 4,
+              "peakQueued": 2,
+              "maxParallel": 4,
+              "diskBudgetBytes": 68719476736,
+              "peakReservedBytes": 79045200
+            },
+            "enrollFailed": 0,
+            "awaitingConfirmation": 0
+          },
+          "casDelta": {
+            "hits": 36,
+            "misses": 24,
+            "writes": 24,
+            "evictions": 0,
+            "entries": 24,
+            "bytes": 3916500,
+            "maxBytes": 0
+          },
+          "schedulerAfter": {
+            "maxParallel": 4,
+            "active": 0,
+            "queued": 0,
+            "peakActive": 4,
+            "peakQueued": 2,
+            "reservedBytes": 0,
+            "peakReservedBytes": 79045200,
+            "diskBudgetBytes": 68719476736,
+            "completed": 30,
+            "rejected": 0,
+            "waitingAdmissions": 0
+          },
+          "workTempFiles": 0
+        },
+        "cas": {
+          "objects": 24,
+          "bytes": 3916500,
+          "tmpFiles": 0,
+          "unexpectedFiles": 0,
+          "layoutValid": true
+        },
+        "workerCas": {
+          "objects": 1,
+          "bytes": 400844,
+          "tmpFiles": 0,
+          "workEntries": 0,
+          "readonlyOk": true,
+          "digestOk": true,
+          "layoutValid": true
+        },
+        "previewCache": {
+          "files": 1,
+          "valid": 1,
+          "invalid": 0,
+          "states": {
+            "ready": 1
+          },
+          "bytes": 1807,
+          "sourceHashes": [
+            "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92"
+          ]
+        },
+        "depth": {
+          "jobId": "depth_2364844c-c6ec-4d11-8065-4c5ac2509672",
+          "status": "succeeded",
+          "frameCount": 8,
+          "trajectoryKeys": 5,
+          "writebackCanvasVersion": 2,
+          "latencyMs": 121.98674999999639,
+          "videoBytes": 8264,
+          "videoVerified": true
+        }
+      }
+    },
+    "concurrent": {
+      "name": "concurrent",
+      "elapsedMs": 72426.38737499999,
+      "latency": {
+        "book.batch30": {
+          "count": 1,
+          "minMs": 72145.78,
+          "p50Ms": 72145.78,
+          "p95Ms": 72145.782917,
+          "maxMs": 72145.78,
+          "meanMs": 72145.78
+        },
+        "depth.submit": {
+          "count": 8,
+          "minMs": 398.27,
+          "p50Ms": 579.66,
+          "p95Ms": 679.4027499999938,
+          "maxMs": 679.4,
+          "meanMs": 555.67
+        },
+        "depth.submit.video": {
+          "count": 8,
+          "minMs": 26.6,
+          "p50Ms": 31.92,
+          "p95Ms": 118.3083340000012,
+          "maxMs": 118.31,
+          "meanMs": 46.81
+        },
+        "preview.ensure": {
+          "count": 4,
+          "minMs": 681.05,
+          "p50Ms": 720.91,
+          "p95Ms": 812.9381250000006,
+          "maxMs": 812.94,
+          "meanMs": 756.74
+        },
+        "preview.ensure.playback": {
+          "count": 4,
+          "minMs": 7,
+          "p50Ms": 11.39,
+          "p95Ms": 84.80383299999812,
+          "maxMs": 84.8,
+          "meanMs": 28.82
+        },
+        "status.batchStatus": {
+          "count": 266,
+          "minMs": 4.53,
+          "p50Ms": 9.5,
+          "p95Ms": 15.972916999991867,
+          "maxMs": 72.47,
+          "meanMs": 10.86
+        },
+        "status.depthList": {
+          "count": 266,
+          "minMs": 4.37,
+          "p50Ms": 8.91,
+          "p95Ms": 17.677167000001646,
+          "maxMs": 59.53,
+          "meanMs": 9.74
+        },
+        "upload.total": {
+          "count": 4,
+          "minMs": 374.13,
+          "p50Ms": 376.02,
+          "p95Ms": 385.62779100000625,
+          "maxMs": 385.63,
+          "meanMs": 378.27
+        }
+      },
+      "memory": {
+        "samples": 597,
+        "peakTotalRssKb": 1427664,
+        "peakServicesRssKb": 934848,
+        "peakSelfRssKb": 496816,
+        "perProcess": {
+          "worker": {
+            "peakRssKb": 79744,
+            "endRssKb": 79744
+          },
+          "platformApi": {
+            "peakRssKb": 272624,
+            "endRssKb": 264192
+          },
+          "businessApi": {
+            "peakRssKb": 591248,
+            "endRssKb": 581408
+          }
+        }
+      },
+      "disk": {
+        "samples": 289,
+        "peakTotalKb": 281760,
+        "peakByRoot": {
+          "cos-storage": 177340,
+          "runtime-tmp": 0,
+          "worker-work": 2016,
+          "business-cas": 7728,
+          "business-work": 0,
+          "preview-cache": 20,
+          "business-tmp": 101752
+        },
+        "lastByRoot": {
+          "cos-storage": 177340,
+          "runtime-tmp": 0,
+          "worker-work": 2004,
+          "business-cas": 7728,
+          "business-work": 0,
+          "preview-cache": 20,
+          "business-tmp": 0
+        }
+      },
+      "provider": {
+        "totalRequests": 84,
+        "modelRequests": 8,
+        "modelSubmitCount": 8,
+        "speechRequests": 12,
+        "delayedRequests": 0,
+        "activeModelCalls": 0,
+        "maxActiveModelCalls": 1,
+        "activeModelSubmits": 0,
+        "maxActiveModelSubmits": 1,
+        "delayMs": 0
+      },
+      "platform": {
+        "newQueueRows": 4,
+        "queuePeak": {
+          "peakConcurrentActive": 4,
+          "peakActiveTempDiskBytes": 4296608087,
+          "peakActiveMemoryBytes": 1640791,
+          "maxJobTempDiskBytes": 1074162143,
+          "completed": 4,
+          "active": 0,
+          "queued": 0,
+          "released": 4
+        },
+        "queueWait": {
+          "count": 4,
+          "minMs": 62,
+          "p50Ms": 63,
+          "p95Ms": 89,
+          "maxMs": 89,
+          "meanMs": 73.25
+        },
+        "platformRequests": 916,
+        "platformLatency": {
+          "count": 916,
+          "minMs": 1,
+          "p50Ms": 7,
+          "p95Ms": 43,
+          "maxMs": 124,
+          "meanMs": 13.39
+        },
+        "operationLatency": {
+          "execution.get": {
+            "count": 84,
+            "minMs": 1,
+            "p50Ms": 3,
+            "p95Ms": 13,
+            "maxMs": 25,
+            "meanMs": 3.76
+          },
+          "execution.probe": {
+            "count": 4,
+            "minMs": 112,
+            "p50Ms": 116,
+            "p95Ms": 119,
+            "maxMs": 119,
+            "meanMs": 116.25
+          },
+          "execution.submit": {
+            "count": 4,
+            "minMs": 54,
+            "p50Ms": 56,
+            "p95Ms": 86,
+            "maxMs": 86,
+            "meanMs": 67.5
+          },
+          "media.probe": {
+            "count": 4,
+            "minMs": 119,
+            "p50Ms": 124,
+            "p95Ms": 124,
+            "maxMs": 124,
+            "meanMs": 122.75
+          },
+          "media.submit.v3": {
+            "count": 4,
+            "minMs": 57,
+            "p50Ms": 58,
+            "p95Ms": 88,
+            "maxMs": 88,
+            "meanMs": 70
+          },
+          "storage.assets": {
+            "count": 424,
+            "minMs": 1,
+            "p50Ms": 7,
+            "p95Ms": 19,
+            "maxMs": 87,
+            "meanMs": 9.1
+          },
+          "storage.request": {
+            "count": 368,
+            "minMs": 2,
+            "p50Ms": 12,
+            "p95Ms": 42,
+            "maxMs": 74,
+            "meanMs": 15.68
+          },
+          "storage.uploads": {
+            "count": 24,
+            "minMs": 3,
+            "p50Ms": 33,
+            "p95Ms": 85,
+            "maxMs": 86,
+            "meanMs": 33.79
+          }
+        },
+        "statusCounts": {
+          "200": 122,
+          "201": 786,
+          "202": 8
+        }
+      },
+      "details": {
+        "uploads": [
+          {
+            "latencyMs": 376.0233750000043,
+            "byteSize": 2097152,
+            "parts": 2
+          },
+          {
+            "latencyMs": 377.2906670000084,
+            "byteSize": 2097152,
+            "parts": 2
+          },
+          {
+            "latencyMs": 374.12774999999965,
+            "byteSize": 2097152,
+            "parts": 2
+          },
+          {
+            "latencyMs": 385.6275830000086,
+            "byteSize": 2097152,
+            "parts": 2
+          }
+        ],
+        "previews": [
+          {
+            "latencyMs": 681.0462499999994,
+            "cacheHit": false,
+            "playbackVerified": true
+          },
+          {
+            "latencyMs": 812.0763339999976,
+            "cacheHit": false,
+            "playbackVerified": true
+          },
+          {
+            "latencyMs": 812.9378330000036,
+            "cacheHit": false,
+            "playbackVerified": true
+          },
+          {
+            "latencyMs": 720.9144170000072,
+            "cacheHit": false,
+            "playbackVerified": true
+          }
+        ],
+        "batch": {
+          "elapsedMs": 72145.78266699999,
+          "summary": {
+            "cas": {
+              "hits": 72,
+              "bytes": 7833516,
+              "misses": 48,
+              "writes": 48,
+              "entries": 48,
+              "maxBytes": 536870912,
+              "evictions": 0
+            },
+            "total": 30,
+            "failed": 0,
+            "pending": 0,
+            "retried": 0,
+            "running": 0,
+            "enrolled": 30,
+            "completed": 30,
+            "elapsedMs": 72012,
+            "updatedAt": "2026-12-26T11:58:52.078Z",
+            "concurrency": {
+              "peakActive": 4,
+              "peakQueued": 2,
+              "maxParallel": 4,
+              "diskBudgetBytes": 68719476736,
+              "peakReservedBytes": 79045200
+            },
+            "enrollFailed": 0,
+            "awaitingConfirmation": 0
+          },
+          "casDelta": {
+            "hits": 36,
+            "misses": 24,
+            "writes": 24,
+            "evictions": 0,
+            "entries": 24,
+            "bytes": 3917016,
+            "maxBytes": 0
+          },
+          "schedulerAfter": {
+            "maxParallel": 4,
+            "active": 0,
+            "queued": 0,
+            "peakActive": 4,
+            "peakQueued": 2,
+            "reservedBytes": 0,
+            "peakReservedBytes": 79045200,
+            "diskBudgetBytes": 68719476736,
+            "completed": 60,
+            "rejected": 0,
+            "waitingAdmissions": 0
+          },
+          "workTempFiles": 0
+        },
+        "depths": [
+          {
+            "jobId": "depth_7664f2b0-2c3e-4c0b-a746-80d21face77d",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 579.6609159999934,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_0a3e033f-ea45-48a0-8b31-ebf9c8ad85af",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 398.2667089999886,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_7fe568fc-adf5-43e9-b591-2f443d740857",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 656.6159170000028,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_fae1e030-06d0-4539-a384-629f1a53b129",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 605.3220410000067,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_b77ade81-08af-4fab-bf91-4ac78fb1e038",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 407.30562500000815,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_abfe8a6a-a72d-4879-99a4-9fab331c69a7",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 482.35129099999904,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_37d4fc3c-e77d-40e8-86ef-1decabd3e36c",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 636.4619160000002,
+            "videoBytes": 8264,
+            "videoVerified": true
+          },
+          {
+            "jobId": "depth_8f300ea5-fb59-4bf7-8b99-912b88eff6e6",
+            "status": "succeeded",
+            "frameCount": 8,
+            "trajectoryKeys": 5,
+            "writebackCanvasVersion": 2,
+            "latencyMs": 679.4024590000045,
+            "videoBytes": 8264,
+            "videoVerified": true
+          }
+        ],
+        "statusPolls": {
+          "rounds": 266,
+          "errors": 0
+        },
+        "cas": {
+          "objects": 48,
+          "bytes": 7833516,
+          "tmpFiles": 0,
+          "unexpectedFiles": 0,
+          "layoutValid": true
+        },
+        "workerCas": {
+          "objects": 5,
+          "bytes": 2041635,
+          "tmpFiles": 0,
+          "workEntries": 0,
+          "readonlyOk": true,
+          "digestOk": true,
+          "layoutValid": true
+        },
+        "previewCache": {
+          "files": 5,
+          "valid": 5,
+          "invalid": 0,
+          "states": {
+            "ready": 5
+          },
+          "bytes": 9035,
+          "sourceHashes": [
+            "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+            "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+            "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+            "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+            "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+          ]
+        }
+      }
+    },
+    "queues": {
+      "name": "queues",
+      "elapsedMs": 54799.778292,
+      "latency": {
+        "executor.request": {
+          "count": 2,
+          "minMs": 10.73,
+          "p50Ms": 10.73,
+          "p95Ms": 39.73266700000386,
+          "maxMs": 39.73,
+          "meanMs": 25.23
+        },
+        "platform.cancel": {
+          "count": 3,
+          "minMs": 14.82,
+          "p50Ms": 17.93,
+          "p95Ms": 22.46829200000502,
+          "maxMs": 22.47,
+          "meanMs": 18.41
+        },
+        "platform.preview.ensure": {
+          "count": 12,
+          "minMs": 30.46,
+          "p50Ms": 97.28,
+          "p95Ms": 2363.5208329999878,
+          "maxMs": 2363.52,
+          "meanMs": 685.74
+        },
+        "platform.reap": {
+          "count": 2,
+          "minMs": 26.09,
+          "p50Ms": 26.09,
+          "p95Ms": 28.234250000008615,
+          "maxMs": 28.23,
+          "meanMs": 27.16
+        },
+        "queue.book.admissionTimeout": {
+          "count": 1,
+          "minMs": 211.28,
+          "p50Ms": 211.28,
+          "p95Ms": 211.27866700000595,
+          "maxMs": 211.28,
+          "meanMs": 211.28
+        },
+        "queue.book.batch": {
+          "count": 1,
+          "minMs": 13401.74,
+          "p50Ms": 13401.74,
+          "p95Ms": 13401.742417000001,
+          "maxMs": 13401.74,
+          "meanMs": 13401.74
+        },
+        "queue.book.quota": {
+          "count": 1,
+          "minMs": 71.46,
+          "p50Ms": 71.46,
+          "p95Ms": 71.46366700000362,
+          "maxMs": 71.46,
+          "meanMs": 71.46
+        },
+        "queue.depth.cancel": {
+          "count": 1,
+          "minMs": 23.67,
+          "p50Ms": 23.67,
+          "p95Ms": 23.667125000007218,
+          "maxMs": 23.67,
+          "meanMs": 23.67
+        },
+        "queue.depth.cancelReplay": {
+          "count": 1,
+          "minMs": 5.01,
+          "p50Ms": 5.01,
+          "p95Ms": 5.011750000005122,
+          "maxMs": 5.01,
+          "meanMs": 5.01
+        },
+        "queue.depth.reconcile": {
+          "count": 2,
+          "minMs": 4.17,
+          "p50Ms": 4.17,
+          "p95Ms": 37.70008300000336,
+          "maxMs": 37.7,
+          "meanMs": 20.94
+        },
+        "queue.depth.submit": {
+          "count": 2,
+          "minMs": 67.41,
+          "p50Ms": 67.41,
+          "p95Ms": 92.37949999998091,
+          "maxMs": 92.38,
+          "meanMs": 79.9
+        },
+        "queue.depth.videoRejected": {
+          "count": 1,
+          "minMs": 4,
+          "p50Ms": 4,
+          "p95Ms": 3.998041999991983,
+          "maxMs": 4,
+          "meanMs": 4
+        },
+        "queue.preview.cleanup": {
+          "count": 7,
+          "minMs": 6.46,
+          "p50Ms": 13.46,
+          "p95Ms": 29.208708999998635,
+          "maxMs": 29.21,
+          "meanMs": 14.21
+        },
+        "queue.preview.ensure": {
+          "count": 1,
+          "minMs": 373.82,
+          "p50Ms": 373.82,
+          "p95Ms": 373.8237500000105,
+          "maxMs": 373.82,
+          "meanMs": 373.82
+        },
+        "queue.preview.ensure.playback": {
+          "count": 1,
+          "minMs": 6.86,
+          "p50Ms": 6.86,
+          "p95Ms": 6.855458000005456,
+          "maxMs": 6.86,
+          "meanMs": 6.86
+        },
+        "queue.preview.leaseRelease": {
+          "count": 1,
+          "minMs": 5.1,
+          "p50Ms": 5.1,
+          "p95Ms": 5.103708000009647,
+          "maxMs": 5.1,
+          "meanMs": 5.1
+        },
+        "queue.preview.mapAfterCleanup": {
+          "count": 1,
+          "minMs": 13.67,
+          "p50Ms": 13.67,
+          "p95Ms": 13.66754199998104,
+          "maxMs": 13.67,
+          "meanMs": 13.67
+        }
+      },
+      "memory": {
+        "samples": 451,
+        "peakTotalRssKb": 2085520,
+        "peakServicesRssKb": 1378752,
+        "peakSelfRssKb": 765680,
+        "perProcess": {
+          "worker": {
+            "peakRssKb": 159376,
+            "endRssKb": 142816
+          },
+          "platformApi": {
+            "peakRssKb": 267408,
+            "endRssKb": 238112
+          },
+          "businessApi": {
+            "peakRssKb": 586000,
+            "endRssKb": 528512
+          },
+          "businessQueueExtra": {
+            "peakRssKb": 476672,
+            "endRssKb": 403552
+          }
+        }
+      },
+      "disk": {
+        "samples": 218,
+        "peakTotalKb": 339024,
+        "peakByRoot": {
+          "cos-storage": 192264,
+          "runtime-tmp": 0,
+          "worker-work": 138584,
+          "business-cas": 8156,
+          "business-work": 0,
+          "preview-cache": 32,
+          "business-tmp": 25952
+        },
+        "lastByRoot": {
+          "cos-storage": 192264,
+          "runtime-tmp": 0,
+          "worker-work": 105380,
+          "business-cas": 8156,
+          "business-work": 0,
+          "preview-cache": 20,
+          "business-tmp": 0
+        }
+      },
+      "provider": {
+        "totalRequests": 23,
+        "modelRequests": 4,
+        "modelSubmitCount": 2,
+        "speechRequests": 4,
+        "delayedRequests": 0,
+        "activeModelCalls": 0,
+        "maxActiveModelCalls": 1,
+        "activeModelSubmits": 0,
+        "maxActiveModelSubmits": 1,
+        "delayMs": 0
+      },
+      "platform": {
+        "newQueueRows": 10,
+        "queuePeak": {
+          "peakConcurrentActive": 1,
+          "peakActiveTempDiskBytes": 1105266795,
+          "peakActiveMemoryBytes": 31524971,
+          "maxJobTempDiskBytes": 1105266795,
+          "completed": 10,
+          "active": 0,
+          "queued": 0,
+          "released": 10
+        },
+        "queueWait": {
+          "count": 9,
+          "minMs": 15,
+          "p50Ms": 23,
+          "p95Ms": 310,
+          "maxMs": 310,
+          "meanMs": 55.22
+        },
+        "platformRequests": 711,
+        "platformLatency": {
+          "count": 711,
+          "minMs": 1,
+          "p50Ms": 3,
+          "p95Ms": 18,
+          "maxMs": 2246,
+          "meanMs": 30.93
+        },
+        "operationLatency": {
+          "execution.cancel": {
+            "count": 6,
+            "minMs": 12,
+            "p50Ms": 16,
+            "p95Ms": 21,
+            "maxMs": 21,
+            "meanMs": 16.33
+          },
+          "execution.get": {
+            "count": 552,
+            "minMs": 1,
+            "p50Ms": 2,
+            "p95Ms": 6,
+            "maxMs": 27,
+            "meanMs": 2.95
+          },
+          "execution.probe": {
+            "count": 8,
+            "minMs": 84,
+            "p50Ms": 590,
+            "p95Ms": 2242,
+            "maxMs": 2242,
+            "meanMs": 1189.63
+          },
+          "execution.submit": {
+            "count": 10,
+            "minMs": 11,
+            "p50Ms": 16,
+            "p95Ms": 32,
+            "maxMs": 32,
+            "meanMs": 18.3
+          },
+          "media.probe": {
+            "count": 8,
+            "minMs": 87,
+            "p50Ms": 592,
+            "p95Ms": 2246,
+            "maxMs": 2246,
+            "meanMs": 1192.5
+          },
+          "media.submit.v3": {
+            "count": 11,
+            "minMs": 9,
+            "p50Ms": 18,
+            "p95Ms": 35,
+            "maxMs": 35,
+            "meanMs": 19.09
+          },
+          "storage.assets": {
+            "count": 77,
+            "minMs": 2,
+            "p50Ms": 4,
+            "p95Ms": 11,
+            "maxMs": 19,
+            "meanMs": 5.18
+          },
+          "storage.request": {
+            "count": 39,
+            "minMs": 2,
+            "p50Ms": 6,
+            "p95Ms": 42,
+            "maxMs": 48,
+            "meanMs": 10.59
+          }
+        },
+        "statusCounts": {
+          "200": 573,
+          "201": 111,
+          "202": 26,
+          "429": 1
+        }
+      },
+      "details": {
+        "executor": {
+          "concurrency": [
+            {
+              "queue": "render",
+              "maxActive": 1,
+              "heavyMaxActive": 1,
+              "peak": 1,
+              "heavyPeak": 1
+            },
+            {
+              "queue": "browser",
+              "maxActive": 2,
+              "heavyMaxActive": 1,
+              "peak": 2,
+              "heavyPeak": 0
+            },
+            {
+              "queue": "model",
+              "maxActive": 1,
+              "heavyMaxActive": 1,
+              "peak": 1,
+              "heavyPeak": 0
+            }
+          ],
+          "renderCapacity": {
+            "maxActive": 1,
+            "maxQueued": 4,
+            "heavyMaxActive": 1,
+            "cpuCores": 4,
+            "memoryBytes": 4294967296,
+            "tempDiskBytes": 8589934592,
+            "gpuSlots": 0,
+            "gpuMemoryBytes": 0
+          },
+          "browserCapacity": {
+            "maxActive": 2,
+            "maxQueued": 4,
+            "heavyMaxActive": 1,
+            "cpuCores": 4,
+            "memoryBytes": 4294967296,
+            "tempDiskBytes": 2147483648,
+            "gpuSlots": 0,
+            "gpuMemoryBytes": 0
+          },
+          "modelCapacity": {
+            "maxActive": 1,
+            "maxQueued": 4,
+            "heavyMaxActive": 1,
+            "cpuCores": 4,
+            "memoryBytes": 8589934592,
+            "tempDiskBytes": 4294967296,
+            "gpuSlots": 1,
+            "gpuMemoryBytes": 8589934592
+          },
+          "renderJobCounts": {
+            "succeeded": 1,
+            "cancelled": 4
+          },
+          "browserJobCounts": {
+            "cancelled": 3
+          },
+          "modelJobCounts": {
+            "succeeded": 1,
+            "cancelled": 1
+          },
+          "noAutoTimeoutWaitMs": 400,
+          "queueFullCode": "EXECUTOR_QUEUE_FULL",
+          "capacityLimitedCode": "EXECUTOR_CAPACITY_LIMITED",
+          "resourceExhaustedCode": "EXECUTOR_RESOURCE_EXHAUSTED",
+          "stateConflictCode": "EXECUTOR_JOB_STATE_CONFLICT",
+          "renderIds": {
+            "a": "exj_c1e864f7-8d92-4ee2-b52f-7df1b742921c",
+            "b": "exj_2ace727c-f940-4ab4-94d6-d3c68cacbe3d",
+            "c": "exj_c40bd01b-476d-4b20-90c5-be4b04f1de2f",
+            "d": "exj_9873a99a-5c28-4f32-9f61-02e4bc688727",
+            "f": "exj_7f69c5a9-6dd9-480f-a7ab-086e5fedc5f9"
+          },
+          "jobs": [
+            {
+              "id": "exj_c1e864f7-8d92-4ee2-b52f-7df1b742921c",
+              "queue": "render",
+              "status": "succeeded",
+              "heavy": true,
+              "queueSeq": 2,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_2ace727c-f940-4ab4-94d6-d3c68cacbe3d",
+              "queue": "render",
+              "status": "cancelled",
+              "heavy": true,
+              "queueSeq": 3,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_c40bd01b-476d-4b20-90c5-be4b04f1de2f",
+              "queue": "render",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 4,
+              "startedAt": false,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_9873a99a-5c28-4f32-9f61-02e4bc688727",
+              "queue": "render",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 5,
+              "startedAt": false,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_7f69c5a9-6dd9-480f-a7ab-086e5fedc5f9",
+              "queue": "render",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 6,
+              "startedAt": false,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_d2817748-ab06-4d36-8538-e1ea4da61a51",
+              "queue": "browser",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 7,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_66958a45-fbdf-40e2-b9a6-ffb7d6018f1c",
+              "queue": "browser",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 8,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_78bd9e6e-047b-4f52-a1fe-c23665650f57",
+              "queue": "browser",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 9,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_bc17456f-2fbe-4be9-bb94-d3dff831ba49",
+              "queue": "model",
+              "status": "succeeded",
+              "heavy": false,
+              "queueSeq": 10,
+              "startedAt": true,
+              "terminalAt": true
+            },
+            {
+              "id": "exj_1b4d7c2c-a587-41f1-9721-cf1ae0452486",
+              "queue": "model",
+              "status": "cancelled",
+              "heavy": false,
+              "queueSeq": 11,
+              "startedAt": true,
+              "terminalAt": true
+            }
+          ]
+        },
+        "previewLease": {
+          "leaseIdPrefix": "pls_",
+          "leaseExpiresAt": "2026-12-26T11:59:54.612Z",
+          "cleanupLocked": {
+            "outcome": "skipped",
+            "reason": "in_use",
+            "leaseExpiresAt": "2026-12-26T11:59:54.612Z"
+          },
+          "cleanupRemoved": {
+            "outcome": "removed",
+            "proxyVersionId": "av_0dd38d64-65ce-485d-8c37-5fa617377b28"
+          },
+          "mismatchCode": "PREVIEW_LEASE_MISMATCH",
+          "cacheBefore": 5,
+          "cacheAfter": {
+            "files": 5,
+            "valid": 5,
+            "invalid": 0,
+            "states": {
+              "ready": 5
+            },
+            "bytes": 9035,
+            "sourceHashes": [
+              "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+              "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+              "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+              "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+              "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+            ]
+          },
+          "holdsDelta": {
+            "active": 0,
+            "released": 1
+          },
+          "originalReadable": {
+            "byteSize": 421503,
+            "sha256Matches": true
+          }
+        },
+        "bookQuota": {
+          "quotaRejection": {
+            "status": 507,
+            "code": "BOOK_CREATION_DISK_QUOTA",
+            "getStatus": 404,
+            "scheduler": {
+              "maxParallel": 4,
+              "active": 0,
+              "queued": 0,
+              "peakActive": 0,
+              "peakQueued": 0,
+              "reservedBytes": 0,
+              "peakReservedBytes": 0,
+              "diskBudgetBytes": 5000000,
+              "completed": 0,
+              "rejected": 1,
+              "waitingAdmissions": 0
+            },
+            "catalogRuns": 0
+          },
+          "concurrentAdmission": {
+            "activePeak": 1,
+            "reservedBytes": 2634840,
+            "peakReservedBytes": 2634840,
+            "admissionTimeout": {
+              "status": 503,
+              "code": "BOOK_CREATION_QUEUE_TIMEOUT"
+            },
+            "batchAStatus": "completed",
+            "items": 1,
+            "runIds": [
+              "bcr_1b5b3133272981cf"
+            ],
+            "duplicateRunIdsMatch": true,
+            "catalogA": {
+              "a": 1,
+              "b": 0
+            },
+            "exports": {
+              "a": 1,
+              "b": 0
+            },
+            "schedulerAfterRelease": {
+              "maxParallel": 4,
+              "active": 0,
+              "queued": 0,
+              "peakActive": 1,
+              "peakQueued": 0,
+              "reservedBytes": 0,
+              "peakReservedBytes": 2634840,
+              "diskBudgetBytes": 5000000,
+              "completed": 1,
+              "rejected": 2,
+              "waitingAdmissions": 0
+            },
+            "workTempFiles": 0
+          },
+          "batchC": {
+            "status": "completed",
+            "catalogRuns": 2
+          },
+          "finalStatus": {
+            "scheduler": {
+              "maxParallel": 4,
+              "active": 0,
+              "queued": 0,
+              "peakActive": 1,
+              "peakQueued": 0,
+              "reservedBytes": 0,
+              "peakReservedBytes": 2634840,
+              "diskBudgetBytes": 5000000,
+              "completed": 2,
+              "rejected": 2,
+              "waitingAdmissions": 0
+            },
+            "cas": {
+              "hits": 0,
+              "misses": 4,
+              "writes": 4,
+              "evictions": 0,
+              "entries": 52,
+              "bytes": 8266182,
+              "maxBytes": 536870912
+            },
+            "workRoot": "<workspace>/.cache/qa-load/qaload-261226-f94aaf/business/work",
+            "workTempFiles": 0
+          },
+          "cas": {
+            "objects": 52,
+            "bytes": 8266182,
+            "tmpFiles": 0,
+            "unexpectedFiles": 0,
+            "layoutValid": true
+          }
+        },
+        "depth": {
+          "cancel": {
+            "jobId": "depth_71ee84c0-a405-4445-ae54-cae534a49e5b",
+            "status": "cancelled",
+            "error": {
+              "code": "DEPTH_CANCELLED",
+              "message": "深度任务已取消，未回写画布",
+              "reason": "cancelled"
+            },
+            "invocations": [
+              "cancelled"
+            ],
+            "canvasVersion": 1,
+            "canvasNodes": 1,
+            "videoDownloadStatus": 409,
+            "reconcileIdempotent": true,
+            "replayReplayed": true,
+            "cancelOperations": 2
+          },
+          "timeout": {
+            "jobId": "depth_20f4aca6-e052-4c8c-b505-a4445c74777a",
+            "status": "timed_out",
+            "error": {
+              "code": "DEPTH_JOB_TIMEOUT",
+              "message": "深度任务超时，未回写画布",
+              "reason": "deadline_exceeded",
+              "status": 504
+            },
+            "invocations": [
+              "cancelled"
+            ],
+            "canvasVersion": 1,
+            "videoDownloadStatus": 409,
+            "reconcileIdempotent": true,
+            "cancelOperations": 2
+          },
+          "list": {
+            "total": 11,
+            "pendingOrRunning": 0,
+            "cancelStatus": "cancelled",
+            "timeoutStatus": "timed_out"
+          },
+          "simulatorOperations": {
+            "before": 9,
+            "after": 13,
+            "cancelCount": 2
+          }
+        },
+        "platform": {
+          "limitedPeak": 1,
+          "waveA": {
+            "durationMs": 240000,
+            "execution0": {
+              "id": "run_fc053b07-4746-40ff-94f6-f0326ece1055",
+              "status": "running",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-9a34d8f30af573c87fe6e485766fed6940659f916389f705",
+              "terminalAt": null
+            },
+            "queue0": [
+              {
+                "executionId": "run_fc053b07-4746-40ff-94f6-f0326ece1055",
+                "executionStatus": "running",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "active",
+                "memoryBytes": 31524971,
+                "tempDiskBytes": 1105266795,
+                "reservedMemoryBytes": 31524971,
+                "reservedTempDiskBytes": 1105266795,
+                "enqueuedAt": "2026-12-26T11:59:25.057Z",
+                "startedAt": "2026-12-26T11:59:25.080Z",
+                "releasedAt": null,
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:25.057Z",
+                "timeoutMs": null
+              }
+            ],
+            "execution1": {
+              "id": "run_e904bb39-805f-413a-a95d-062cf862d8d6",
+              "status": "queued",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-b159bc3ceae0a05b8d34151ed680a431e5d9bf3b6036ece7",
+              "terminalAt": null
+            },
+            "queue1": [
+              {
+                "executionId": "run_e904bb39-805f-413a-a95d-062cf862d8d6",
+                "executionStatus": "queued",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "queued",
+                "memoryBytes": 7508616,
+                "tempDiskBytes": 1081250440,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:25.720Z",
+                "startedAt": null,
+                "releasedAt": null,
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:25.720Z",
+                "timeoutMs": null
+              }
+            ],
+            "queueBusy": {
+              "status": 503,
+              "code": "PREVIEW_BUSY",
+              "executionsCreated": 0
+            },
+            "v2PendingCache": {
+              "state": "pending",
+              "attempt": 1
+            },
+            "cancel0": {
+              "latencyMs": 22.39,
+              "status": "cancelled"
+            },
+            "cancelled0Queue": [
+              {
+                "executionId": "run_fc053b07-4746-40ff-94f6-f0326ece1055",
+                "executionStatus": "cancelled",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 31524971,
+                "tempDiskBytes": 1105266795,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:25.057Z",
+                "startedAt": "2026-12-26T11:59:25.080Z",
+                "releasedAt": "2026-12-26T11:59:25.998Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:25.057Z",
+                "timeoutMs": null
+              }
+            ],
+            "rescheduleObservation": {
+              "statusBefore": "queued",
+              "statusAfter": "running",
+              "queueBefore": "queued",
+              "queueAfter": "active",
+              "activeQueue": {
+                "executionId": "run_e904bb39-805f-413a-a95d-062cf862d8d6",
+                "executionStatus": "running",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "active",
+                "memoryBytes": 7508616,
+                "tempDiskBytes": 1081250440,
+                "reservedMemoryBytes": 7508616,
+                "reservedTempDiskBytes": 1081250440,
+                "enqueuedAt": "2026-12-26T11:59:25.720Z",
+                "startedAt": "2026-12-26T11:59:26.030Z",
+                "releasedAt": null,
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:25.720Z",
+                "timeoutMs": null
+              }
+            },
+            "workerAfterCancel1": {
+              "waitedMs": 86,
+              "workerCas": {
+                "objects": 9,
+                "bytes": 43546380,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            },
+            "cancel1": {
+              "latencyMs": 14.8,
+              "status": "cancelled"
+            },
+            "cancelled1Queue": [
+              {
+                "executionId": "run_e904bb39-805f-413a-a95d-062cf862d8d6",
+                "executionStatus": "cancelled",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 7508616,
+                "tempDiskBytes": 1081250440,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:25.720Z",
+                "startedAt": "2026-12-26T11:59:26.030Z",
+                "releasedAt": "2026-12-26T11:59:26.107Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:25.720Z",
+                "timeoutMs": null
+              }
+            ],
+            "execution2": {
+              "id": "run_262dc235-20ce-4390-8c5b-f559141176a8",
+              "status": "succeeded",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-c286043c20a3d1b3cedbf1b617609e59a65ffbb7b32735a5",
+              "terminalAt": "2026-12-26T11:59:27.563Z"
+            },
+            "queue2": [
+              {
+                "executionId": "run_262dc235-20ce-4390-8c5b-f559141176a8",
+                "executionStatus": "succeeded",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 2049655,
+                "tempDiskBytes": 1075791479,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:26.224Z",
+                "startedAt": "2026-12-26T11:59:26.239Z",
+                "releasedAt": "2026-12-26T11:59:27.563Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T12:00:26.224Z",
+                "timeoutMs": null
+              }
+            ],
+            "workerAfterV2": {
+              "waitedMs": 102,
+              "workerCas": {
+                "objects": 9,
+                "bytes": 43546380,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            },
+            "ready": {
+              "proxyVersionId": "av_ced54816-e791-4df1-a6e8-dc1a9ef90f45",
+              "proxySha256": "855c6a8cbb74ec0e43b26db6f40173868b598e988ffb9d1bf0d0dc31dd899b08",
+              "proxyByteSize": 3049257,
+              "leaseId": "pls_27e9ef41-2820-463b-8c15-06299531d7d0",
+              "leaseExpiresAt": "2026-12-26T12:00:27.865Z",
+              "cacheHit": false,
+              "playbackVerified": true
+            },
+            "cleanup": {
+              "v0": {
+                "outcome": "removed"
+              },
+              "v1": {
+                "outcome": "removed"
+              },
+              "v2": {
+                "outcome": "removed",
+                "proxyVersionId": "av_ced54816-e791-4df1-a6e8-dc1a9ef90f45"
+              }
+            },
+            "previewCache": {
+              "files": 5,
+              "valid": 5,
+              "invalid": 0,
+              "states": {
+                "ready": 5
+              },
+              "bytes": 9035,
+              "sourceHashes": [
+                "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+                "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+                "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+                "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+                "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+              ]
+            }
+          },
+          "waveB": {
+            "v3DurationMs": 240000,
+            "v4DurationMs": 60000,
+            "execution3": {
+              "id": "run_b34d5e86-c7a4-49d4-8ae2-14aaa490cf54",
+              "status": "running",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-4f63d944a48eebef3242f0b11cdfc83afa8943a317214b88",
+              "terminalAt": null
+            },
+            "queue3": [
+              {
+                "executionId": "run_b34d5e86-c7a4-49d4-8ae2-14aaa490cf54",
+                "executionStatus": "running",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "active",
+                "memoryBytes": 29677870,
+                "tempDiskBytes": 1103419694,
+                "reservedMemoryBytes": 29677870,
+                "reservedTempDiskBytes": 1103419694,
+                "enqueuedAt": "2026-12-26T11:59:30.703Z",
+                "startedAt": "2026-12-26T11:59:30.744Z",
+                "releasedAt": null,
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T11:59:31.003Z",
+                "timeoutMs": null
+              }
+            ],
+            "execution4": {
+              "id": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+              "status": "queued",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-e52f0df92b90578efbadd13e2b050cd2394482e1784e51ae",
+              "terminalAt": null
+            },
+            "queue4": [
+              {
+                "executionId": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+                "executionStatus": "queued",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "queued",
+                "memoryBytes": 7416120,
+                "tempDiskBytes": 1081157944,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:31.457Z",
+                "startedAt": null,
+                "releasedAt": null,
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T11:59:31.757Z",
+                "timeoutMs": null
+              }
+            ],
+            "reap": {
+              "latencyMs": 25.98,
+              "reaped": [
+                {
+                  "executionId": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+                  "reason": "queue_timeout"
+                }
+              ]
+            },
+            "failedV4": {
+              "id": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+              "status": "failed",
+              "errorCode": "QUEUE_TIMEOUT",
+              "errorRetryable": false,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-e52f0df92b90578efbadd13e2b050cd2394482e1784e51ae",
+              "terminalAt": "2026-12-26T11:59:31.768Z"
+            },
+            "failedV4Queue": [
+              {
+                "executionId": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+                "executionStatus": "failed",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 7416120,
+                "tempDiskBytes": 1081157944,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:31.457Z",
+                "startedAt": null,
+                "releasedAt": "2026-12-26T11:59:31.768Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T11:59:31.757Z",
+                "timeoutMs": null
+              }
+            ],
+            "v4StillPendingForV3": "running",
+            "v4FailureEnsure": {
+              "status": 502,
+              "code": "PREVIEW_TRANSCODE_FAILED"
+            },
+            "v4CacheAfterFail": {
+              "state": "pending",
+              "attempt": 2,
+              "executionIdPresent": false
+            },
+            "cancel3": {
+              "latencyMs": 17.92,
+              "status": "cancelled"
+            },
+            "workerAfterCancel3": {
+              "waitedMs": 105,
+              "workerCas": {
+                "objects": 11,
+                "bytes": 80640370,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            },
+            "v4RetrySubmit": {
+              "status": 202
+            },
+            "execution4Retry": {
+              "id": "run_d899f789-109f-4331-a53c-63def126e6ca",
+              "status": "succeeded",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-109c996e6272c37af4d8fd5af7c623afb751e1411d959720",
+              "terminalAt": "2026-12-26T11:59:33.612Z"
+            },
+            "queue4Retry": [
+              {
+                "executionId": "run_d899f789-109f-4331-a53c-63def126e6ca",
+                "executionStatus": "succeeded",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 7416120,
+                "tempDiskBytes": 1081157944,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:31.971Z",
+                "startedAt": "2026-12-26T11:59:31.988Z",
+                "releasedAt": "2026-12-26T11:59:33.612Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": "2026-12-26T11:59:32.271Z",
+                "timeoutMs": null
+              }
+            ],
+            "workerAfterV4": {
+              "waitedMs": 110,
+              "workerCas": {
+                "objects": 11,
+                "bytes": 80640370,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            },
+            "v4Executions": [
+              {
+                "id": "run_e30a862f-d22a-4b7d-9dbc-77663b6ca688",
+                "status": "failed",
+                "errorCode": "QUEUE_TIMEOUT",
+                "errorRetryable": false,
+                "cancelRequested": false,
+                "idempotencyKey": "preview-e52f0df92b90578efbadd13e2b050cd2394482e1784e51ae",
+                "terminalAt": "2026-12-26T11:59:31.768Z"
+              },
+              {
+                "id": "run_d899f789-109f-4331-a53c-63def126e6ca",
+                "status": "succeeded",
+                "errorCode": null,
+                "errorRetryable": null,
+                "cancelRequested": false,
+                "idempotencyKey": "preview-109c996e6272c37af4d8fd5af7c623afb751e1411d959720",
+                "terminalAt": "2026-12-26T11:59:33.612Z"
+              }
+            ],
+            "ready": {
+              "proxyVersionId": "av_8497a600-e433-4cba-8723-4ff160b51f7d",
+              "proxySha256": "69a8a168ac44995595f83a575eb39606903a52812f4d5b39e3f1e8ea952a0748",
+              "proxyByteSize": 11090148,
+              "leaseId": "pls_0815a171-03b7-424d-8fa3-8bedc84caa6e",
+              "leaseExpiresAt": "2026-12-26T12:00:33.819Z",
+              "cacheHit": false,
+              "playbackVerified": true
+            },
+            "cleanup": {
+              "v3": {
+                "outcome": "removed"
+              },
+              "v4": {
+                "outcome": "removed",
+                "proxyVersionId": "av_8497a600-e433-4cba-8723-4ff160b51f7d"
+              }
+            },
+            "previewCache": {
+              "files": 5,
+              "valid": 5,
+              "invalid": 0,
+              "states": {
+                "ready": 5
+              },
+              "bytes": 9035,
+              "sourceHashes": [
+                "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+                "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+                "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+                "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+                "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+              ]
+            }
+          },
+          "waveC": {
+            "durationMs": 240000,
+            "execution5": {
+              "id": "run_cdb34b44-eb64-4f72-8556-01bd8f8e2ef5",
+              "status": "running",
+              "errorCode": null,
+              "errorRetryable": null,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-b9b86c8ecd3fb2688327793c6b207bb48756100580a74fb5",
+              "terminalAt": null
+            },
+            "queue5": [
+              {
+                "executionId": "run_cdb34b44-eb64-4f72-8556-01bd8f8e2ef5",
+                "executionStatus": "running",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "active",
+                "memoryBytes": 31226018,
+                "tempDiskBytes": 1104967842,
+                "reservedMemoryBytes": 31226018,
+                "reservedTempDiskBytes": 1104967842,
+                "enqueuedAt": "2026-12-26T11:59:36.471Z",
+                "startedAt": "2026-12-26T11:59:36.500Z",
+                "releasedAt": null,
+                "deadlineAt": "2026-12-26T11:59:36.650Z",
+                "queueDeadlineAt": "2026-12-26T12:00:36.471Z",
+                "timeoutMs": 150
+              }
+            ],
+            "reap": {
+              "latencyMs": 28.2,
+              "reaped": [
+                {
+                  "executionId": "run_cdb34b44-eb64-4f72-8556-01bd8f8e2ef5",
+                  "reason": "execution_timeout"
+                }
+              ]
+            },
+            "failedV5": {
+              "id": "run_cdb34b44-eb64-4f72-8556-01bd8f8e2ef5",
+              "status": "failed",
+              "errorCode": "EXECUTION_TIMEOUT",
+              "errorRetryable": false,
+              "cancelRequested": false,
+              "idempotencyKey": "preview-b9b86c8ecd3fb2688327793c6b207bb48756100580a74fb5",
+              "terminalAt": "2026-12-26T11:59:36.735Z"
+            },
+            "failedV5Queue": [
+              {
+                "executionId": "run_cdb34b44-eb64-4f72-8556-01bd8f8e2ef5",
+                "executionStatus": "failed",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 31226018,
+                "tempDiskBytes": 1104967842,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:36.471Z",
+                "startedAt": "2026-12-26T11:59:36.500Z",
+                "releasedAt": "2026-12-26T11:59:36.735Z",
+                "deadlineAt": "2026-12-26T11:59:36.650Z",
+                "queueDeadlineAt": "2026-12-26T12:00:36.471Z",
+                "timeoutMs": 150
+              }
+            ],
+            "processesBeforeReap": [
+              {
+                "pid": 69818,
+                "executable": "ffprobe"
+              }
+            ],
+            "immediatelyAfterReap": {
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "processCount": 0,
+              "processes": [],
+              "workerCas": {
+                "objects": 12,
+                "bytes": 111866388,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "storage": {
+                "files": 146,
+                "bytes": 196556990
+              },
+              "assetWrites": 399,
+              "cache": {
+                "state": "pending",
+                "attempt": 1,
+                "executionIdPresent": true
+              }
+            },
+            "assetWritesDeltaDuringTimeout": 1,
+            "ensureAfterTimeout": {
+              "status": 502,
+              "code": "PREVIEW_TRANSCODE_FAILED"
+            },
+            "cacheAfterFail": {
+              "state": "pending",
+              "attempt": 2,
+              "executionIdPresent": false
+            },
+            "cleanup": {
+              "outcome": "removed"
+            },
+            "previewCache": {
+              "files": 5,
+              "valid": 5,
+              "invalid": 0,
+              "states": {
+                "ready": 5
+              },
+              "bytes": 9035,
+              "sourceHashes": [
+                "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+                "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+                "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+                "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+                "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+              ]
+            }
+          },
+          "waveD": {
+            "durationMs": 240000,
+            "ensureMs": 10203.93,
+            "status": 502,
+            "code": "PREVIEW_TRANSCODE_FAILED",
+            "executions": [
+              {
+                "id": "run_032a26db-cc56-4f12-b0f2-5eb143582ea4",
+                "status": "failed",
+                "errorCode": "EXECUTION_TIMEOUT",
+                "errorRetryable": true,
+                "cancelRequested": false,
+                "idempotencyKey": "preview-e6563bcad761726e777edc87ad1135139d9552dee03e3de7",
+                "terminalAt": "2026-12-26T11:59:43.349Z"
+              },
+              {
+                "id": "run_da383ded-74f0-4d80-bff4-2a88a5994747",
+                "status": "failed",
+                "errorCode": "EXECUTION_TIMEOUT",
+                "errorRetryable": true,
+                "cancelRequested": false,
+                "idempotencyKey": "preview-835794a91fd86313aa963eb0aa0d4d03fc6c1fbf6d465f0d",
+                "terminalAt": "2026-12-26T11:59:47.458Z"
+              }
+            ],
+            "queueStates": [
+              {
+                "executionId": "run_032a26db-cc56-4f12-b0f2-5eb143582ea4",
+                "executionStatus": "failed",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 30019550,
+                "tempDiskBytes": 1103761374,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:39.311Z",
+                "startedAt": "2026-12-26T11:59:39.330Z",
+                "releasedAt": "2026-12-26T11:59:43.349Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": null,
+                "timeoutMs": null
+              },
+              {
+                "executionId": "run_da383ded-74f0-4d80-bff4-2a88a5994747",
+                "executionStatus": "failed",
+                "operation": "media.transcode",
+                "queue": "media.transcode",
+                "provider": "media.transcode",
+                "status": "released",
+                "memoryBytes": 30019550,
+                "tempDiskBytes": 1103761374,
+                "reservedMemoryBytes": 0,
+                "reservedTempDiskBytes": 0,
+                "enqueuedAt": "2026-12-26T11:59:43.423Z",
+                "startedAt": "2026-12-26T11:59:43.442Z",
+                "releasedAt": "2026-12-26T11:59:47.458Z",
+                "deadlineAt": null,
+                "queueDeadlineAt": null,
+                "timeoutMs": null
+              }
+            ],
+            "workerAfterV6": {
+              "waitedMs": 114,
+              "workerCas": {
+                "objects": 6,
+                "bytes": 107897829,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            },
+            "cacheAfterFail": {
+              "state": "pending",
+              "attempt": 3,
+              "executionIdPresent": false
+            },
+            "cleanup": {
+              "outcome": "removed"
+            },
+            "previewCache": {
+              "files": 5,
+              "valid": 5,
+              "invalid": 0,
+              "states": {
+                "ready": 5
+              },
+              "bytes": 9035,
+              "sourceHashes": [
+                "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+                "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+                "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+                "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+                "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+              ]
+            }
+          },
+          "final": {
+            "reservation": {
+              "count": 0,
+              "tempDiskBytes": 0,
+              "memoryBytes": 0
+            },
+            "worker": {
+              "waitedMs": 116,
+              "workerCas": {
+                "objects": 6,
+                "bytes": 107897829,
+                "tmpFiles": 0,
+                "workEntries": 0,
+                "readonlyOk": true,
+                "digestOk": true,
+                "layoutValid": true
+              },
+              "processCount": 0,
+              "processes": [],
+              "reservation": {
+                "count": 0,
+                "tempDiskBytes": 0,
+                "memoryBytes": 0
+              },
+              "clean": true
+            }
+          }
+        },
+        "final": {
+          "previewCache": {
+            "files": 5,
+            "valid": 5,
+            "invalid": 0,
+            "states": {
+              "ready": 5
+            },
+            "bytes": 9035,
+            "sourceHashes": [
+              "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+              "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+              "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+              "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+              "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+            ]
+          },
+          "workerCas": {
+            "objects": 6,
+            "bytes": 107897829,
+            "tmpFiles": 0,
+            "workEntries": 0,
+            "readonlyOk": true,
+            "digestOk": true,
+            "layoutValid": true
+          },
+          "businessCas": {
+            "objects": 52,
+            "bytes": 8266182,
+            "tmpFiles": 0,
+            "unexpectedFiles": 0,
+            "layoutValid": true
+          },
+          "processes": [],
+          "reservation": {
+            "count": 0,
+            "tempDiskBytes": 0,
+            "memoryBytes": 0
+          },
+          "holdsActive": 504,
+          "holdsReleased": 3
+        }
+      }
+    }
+  },
+  "cleanup": {
+    "status": "ok",
+    "alreadyClean": false,
+    "deleted": {
+      "runtime": {
+        "records": 2675,
+        "storageRows": 2165,
+        "files": 146,
+        "redisKeys": 3
+      },
+      "businessDatabaseDropped": true
+    },
+    "remaining": {
+      "runtime": {
+        "executions": 0,
+        "platformRecords": 0,
+        "storageRows": 0,
+        "executionQueueEntries": 0,
+        "observabilityRecords": 0,
+        "files": 0,
+        "redisKeys": 0
+      },
+      "businessDatabaseExists": false,
+      "controlsPass": true
+    },
+    "failures": [],
+    "residual": {
+      "queueEntries": 0,
+      "observabilityRecords": 0,
+      "queueEntriesTotal": 0,
+      "observabilityTotal": 0
+    },
+    "redis": {
+      "before": [
+        "platform:test:qaload-261226-f94aaf:initialized",
+        "platform:test:qaload-261226-f94aaf:queue:pending",
+        "platform:test:qaload-261226-f94aaf:seed-marker"
+      ],
+      "afterRuntimeCleanup": []
+    },
+    "storage": {
+      "storageExists": false,
+      "tmpExists": false,
+      "beforeFiles": 146,
+      "workerTmpFiles": 0
+    },
+    "processes": {
+      "before": [],
+      "afterWait": [],
+      "waitedMs": 55
+    },
+    "compose": {
+      "containers": [],
+      "error": null,
+      "stopped": true
+    },
+    "workspaceRemoved": true,
+    "preCleanup": {
+      "counts": {
+        "executions": 15,
+        "queueEntries": 15,
+        "queueEntriesTotal": 15,
+        "observabilityRecords": 2512,
+        "observabilityTotal": 2512,
+        "holdsActive": 504,
+        "holdsReleased": 3,
+        "assetVersions": 424,
+        "assetUploads": 30,
+        "assetWrites": 403,
+        "storageGrants": 801,
+        "platformRecords": 3
+      },
+      "executionIds": 15,
+      "storageFiles": 146,
+      "storageBytes": 196556990,
+      "tmpFiles": 0,
+      "tmpBytes": 0,
+      "workerCas": {
+        "objects": 6,
+        "bytes": 107897829,
+        "tmpFiles": 0,
+        "workEntries": 0,
+        "readonlyOk": true,
+        "digestOk": true,
+        "layoutValid": true
+      },
+      "previewCache": {
+        "files": 5,
+        "valid": 5,
+        "invalid": 0,
+        "states": {
+          "ready": 5
+        },
+        "bytes": 9035,
+        "sourceHashes": [
+          "2a1e0d31eb960fb307e247e7430ff23d633271803f967b445fbd2f1fd501f19c",
+          "58396dc24f4330e6aeff33d0c1cf888f6a4f7ab9eee180de49e411f4b4364448",
+          "5a0adc961ce4ade0b031892f04a718a788ea97c0db6475d079290fd1ddb358c9",
+          "974e2250ebfc455db715fd68d308f795232f6e402d82b5c0572aac62cfdcdd92",
+          "c0e3f146016c90188304d24ec7dc961b31522d69b196fb2f3917a123412cdf62"
+        ]
+      },
+      "businessCas": {
+        "objects": 52,
+        "bytes": 8266182,
+        "tmpFiles": 0,
+        "unexpectedFiles": 0,
+        "layoutValid": true
+      },
+      "redisKeys": [
+        "platform:test:qaload-261226-f94aaf:initialized",
+        "platform:test:qaload-261226-f94aaf:queue:pending",
+        "platform:test:qaload-261226-f94aaf:seed-marker"
+      ],
+      "processes": []
+    },
+    "inspectBefore": {
+      "executions": 15,
+      "platformRecords": 2,
+      "storageRows": 2165,
+      "executionQueueEntries": 15,
+      "observabilityRecords": 2512,
+      "files": 146,
+      "redisKeys": 3
+    }
+  },
+  "acceptance": {
+    "passed": true,
+    "checks": {
+      "baseline": [
+        {
+          "metric": "peakTotalRssKb",
+          "samples": 602,
+          "actualKb": 1605632,
+          "maxKb": 3145728,
+          "passed": true
+        },
+        {
+          "metric": "peakTotalKb",
+          "samples": 289,
+          "actualKb": 255032,
+          "maxKb": 1048576,
+          "passed": true
+        },
+        {
+          "metric": "queueReleased",
+          "actual": 1,
+          "expected": 1,
+          "passed": true
+        },
+        {
+          "metric": "queueRemaining",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "tempDiskReservation",
+          "minBytes": 1,
+          "actual": 1074142668,
+          "passed": true
+        },
+        {
+          "metric": "simulatedProvider",
+          "maxActiveModelCalls": 1,
+          "maxActiveModelSubmits": 1,
+          "passed": true
+        },
+        {
+          "metric": "upload.total",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 1000,
+          "p95Ms": 89.81441700000141,
+          "passed": true
+        },
+        {
+          "metric": "preview.ensure",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 2000,
+          "p95Ms": 395.19408399999884,
+          "passed": true
+        },
+        {
+          "metric": "preview.ensure.playback",
+          "expectedCount": 1,
+          "count": 1,
+          "p95Ms": 4.944374999999127,
+          "passed": true
+        },
+        {
+          "metric": "depth.submit",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 1000,
+          "p95Ms": 121.98920799999905,
+          "passed": true
+        },
+        {
+          "metric": "depth.submit.video",
+          "expectedCount": 1,
+          "count": 1,
+          "p95Ms": 11.879291999997804,
+          "passed": true
+        },
+        {
+          "metric": "book.batch30",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 120000,
+          "p95Ms": 72345.542208,
+          "passed": true
+        },
+        {
+          "metric": "queueWait",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 500,
+          "p95Ms": 17,
+          "passed": true
+        },
+        {
+          "metric": "queueRows",
+          "actual": 1,
+          "expected": 1,
+          "passed": true
+        },
+        {
+          "metric": "playbackVerified",
+          "actual": 1,
+          "expected": 1,
+          "passed": true
+        },
+        {
+          "metric": "videoVerified",
+          "actual": 1,
+          "expected": 1,
+          "passed": true
+        },
+        {
+          "metric": "batchCompleted",
+          "actual": 30,
+          "expected": 30,
+          "passed": true
+        },
+        {
+          "metric": "casHitRate",
+          "hits": 36,
+          "misses": 24,
+          "rate": 0.6,
+          "minRate": 0.5,
+          "passed": true
+        },
+        {
+          "metric": "book",
+          "actual": 4,
+          "maxActive": 4,
+          "passed": true
+        },
+        {
+          "metric": "scheduler",
+          "actual": 4,
+          "maxActive": 4,
+          "passed": true
+        },
+        {
+          "metric": "bookReservation",
+          "peakReservedBytes": 79045200,
+          "diskBudgetBytes": 68719476736,
+          "passed": true
+        }
+      ],
+      "concurrent": [
+        {
+          "metric": "peakTotalRssKb",
+          "samples": 597,
+          "actualKb": 1427664,
+          "maxKb": 3145728,
+          "passed": true
+        },
+        {
+          "metric": "peakTotalKb",
+          "samples": 289,
+          "actualKb": 281760,
+          "maxKb": 1048576,
+          "passed": true
+        },
+        {
+          "metric": "queueReleased",
+          "actual": 4,
+          "expected": 4,
+          "passed": true
+        },
+        {
+          "metric": "queueRemaining",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "tempDiskReservation",
+          "minBytes": 1,
+          "actual": 4296608087,
+          "passed": true
+        },
+        {
+          "metric": "simulatedProvider",
+          "maxActiveModelCalls": 1,
+          "maxActiveModelSubmits": 1,
+          "passed": true
+        },
+        {
+          "metric": "upload.total",
+          "expectedCount": 4,
+          "count": 4,
+          "maxP95Ms": 1000,
+          "p95Ms": 385.62779100000625,
+          "passed": true
+        },
+        {
+          "metric": "preview.ensure",
+          "expectedCount": 4,
+          "count": 4,
+          "maxP95Ms": 2000,
+          "p95Ms": 812.9381250000006,
+          "passed": true
+        },
+        {
+          "metric": "preview.ensure.playback",
+          "expectedCount": 4,
+          "count": 4,
+          "p95Ms": 84.80383299999812,
+          "passed": true
+        },
+        {
+          "metric": "depth.submit",
+          "expectedCount": 8,
+          "count": 8,
+          "maxP95Ms": 1000,
+          "p95Ms": 679.4027499999938,
+          "passed": true
+        },
+        {
+          "metric": "depth.submit.video",
+          "expectedCount": 8,
+          "count": 8,
+          "p95Ms": 118.3083340000012,
+          "passed": true
+        },
+        {
+          "metric": "book.batch30",
+          "expectedCount": 1,
+          "count": 1,
+          "maxP95Ms": 120000,
+          "p95Ms": 72145.782917,
+          "passed": true
+        },
+        {
+          "metric": "queueWait",
+          "expectedCount": 4,
+          "count": 4,
+          "maxP95Ms": 500,
+          "p95Ms": 89,
+          "passed": true
+        },
+        {
+          "metric": "queueRows",
+          "actual": 4,
+          "expected": 4,
+          "passed": true
+        },
+        {
+          "metric": "playbackVerified",
+          "actual": 4,
+          "expected": 4,
+          "passed": true
+        },
+        {
+          "metric": "videoVerified",
+          "actual": 8,
+          "expected": 8,
+          "passed": true
+        },
+        {
+          "metric": "batchCompleted",
+          "actual": 30,
+          "expected": 30,
+          "passed": true
+        },
+        {
+          "metric": "casHitRate",
+          "hits": 36,
+          "misses": 24,
+          "rate": 0.6,
+          "minRate": 0.5,
+          "passed": true
+        },
+        {
+          "metric": "book",
+          "actual": 4,
+          "maxActive": 4,
+          "passed": true
+        },
+        {
+          "metric": "scheduler",
+          "actual": 4,
+          "maxActive": 4,
+          "passed": true
+        },
+        {
+          "metric": "bookReservation",
+          "peakReservedBytes": 79045200,
+          "diskBudgetBytes": 68719476736,
+          "passed": true
+        }
+      ],
+      "queues": [
+        {
+          "metric": "peakTotalRssKb",
+          "samples": 451,
+          "actualKb": 2085520,
+          "maxKb": 3145728,
+          "passed": true
+        },
+        {
+          "metric": "peakTotalKb",
+          "samples": 218,
+          "actualKb": 339024,
+          "maxKb": 1048576,
+          "passed": true
+        },
+        {
+          "metric": "queueReleased",
+          "actual": 10,
+          "expected": 10,
+          "passed": true
+        },
+        {
+          "metric": "queueRemaining",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "tempDiskReservation",
+          "minBytes": 1,
+          "actual": 1105266795,
+          "passed": true
+        },
+        {
+          "metric": "simulatedProvider",
+          "maxActiveModelCalls": 1,
+          "maxActiveModelSubmits": 1,
+          "passed": true
+        },
+        {
+          "metric": "book",
+          "actual": 1,
+          "maxActive": 4,
+          "passed": true
+        },
+        {
+          "metric": "transcodeABC",
+          "actual": 1,
+          "maxActive": 1,
+          "passed": true
+        },
+        {
+          "metric": "render",
+          "actual": 1,
+          "maxActive": 1,
+          "passed": true
+        },
+        {
+          "metric": "render.heavy",
+          "heavyPeak": 1,
+          "heavyMaxActive": 1,
+          "passed": true
+        },
+        {
+          "metric": "browser",
+          "actual": 2,
+          "maxActive": 2,
+          "passed": true
+        },
+        {
+          "metric": "browser.heavy",
+          "heavyPeak": 0,
+          "heavyMaxActive": 1,
+          "passed": true
+        },
+        {
+          "metric": "model",
+          "actual": 1,
+          "maxActive": 1,
+          "passed": true
+        },
+        {
+          "metric": "model.heavy",
+          "heavyPeak": 0,
+          "heavyMaxActive": 1,
+          "passed": true
+        }
+      ],
+      "cleanup": [
+        {
+          "metric": "cleanup",
+          "expected": "ok",
+          "actual": "ok",
+          "passed": true
+        },
+        {
+          "metric": "workspaceRemoved",
+          "expected": true,
+          "passed": true
+        },
+        {
+          "metric": "queueEntries",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "observabilityRecords",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "queueEntriesTotal",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        },
+        {
+          "metric": "observabilityTotal",
+          "actual": 0,
+          "expected": 0,
+          "passed": true
+        }
+      ]
+    },
+    "failures": []
+  }
+}
