@@ -1,8 +1,9 @@
+import { readSuites } from './scenarios.mts'
 import { selftest } from './selftest.mts'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -118,7 +119,7 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
   console.log(run('python3', ['docs/check.py']).trim())
   const snapshot = inventory()
   const tasks = catalog()
-  const suites: Suites = JSON.parse(readFileSync(`${base}/cases.json`, 'utf8'))
+  const suites = readSuites()
   validate(tasks, suites)
   if (id)
     assert(
@@ -150,7 +151,7 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
   assert(!failures.length, `${failures.map((t) => t.id).join(' ')} 存在差异，详见 ${output}/results.json`)
   console.log((await runAsync('playwright', ['test', '-c', `${base}/playwright.config.mts`], 70000)).trim())
   inventory()
-  const count = rows.reduce((n, r) => n + (r.source ? r.count : 0), 0)
+  const count = rows.reduce((n, r) => n + r.replayCount, 0)
   console.log(
     `原版 ${count} 条样例回放通过。新版样例一致 ${rows.filter((r) => r.state === 'matched').length}/${rows.length} 项，待定 ${rows.filter((r) => r.pending).length} 项。`,
   )

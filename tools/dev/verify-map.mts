@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, lstatSync } from 'node:fs'
-import { catalog, probes, targetPath, run, type Row, type Suites } from '../migration/contracts.mts'
+import { readSuites, type Sample } from '../migration/scenarios.mts'
+import { catalog, probes, targetPath, run, type Row } from '../migration/contracts.mts'
 
 export const root = '.cache/verify'
 export const jsonFile = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'))
@@ -47,9 +48,20 @@ function last(id: string) {
   if (run('git', ['status', '--porcelain', '-uall', '--', 'references'])) diff.push('references/')
   return { id: saved.id, diff, rows: diff.length ? [] : resultRows(saved.id) }
 }
-function mapFeatures(rows: Row[]) {
+function caseSummary(items: Sample[], id: string) {
   const cases = 'tools/migration/cases.json'
-  const suites = jsonFile(cases) as Suites
+  return {
+    samples: items.filter((s) => s.kind !== 'historical').length,
+    replays: items.filter((s) => s.replay).length,
+    tests: existsSync('tools/migration/scenarios/' + id + '.json')
+      ? 'tools/migration/scenarios/' + id + '.json'
+      : items.length
+        ? cases + '#' + id
+        : null,
+  }
+}
+function mapFeatures(rows: Row[]) {
+  const suites = readSuites()
   const spec = readFileSync('docs/Optisensus.md', 'utf8').split(/\r?\n/)
   return catalog().map(({ id, name, line, pending }) => ({
     id,
@@ -58,8 +70,7 @@ function mapFeatures(rows: Row[]) {
     spec: 'docs/Optisensus.md:' + (spec.findIndex((s) => s.startsWith('| ' + id + ' |')) + 1),
     todo: 'docs/to-do-list.md:' + line,
     source: probes[id]?.path ?? null,
-    samples: suites[id]?.length ?? 0,
-    tests: suites[id] ? cases + '#' + id : null,
+    ...caseSummary(suites[id] ?? [], id),
     target: existsSync(targetPath(id)),
     adapter: targetPath(id),
     state: rows.find((row) => row.id === id)?.state ?? 'unknown',
@@ -70,7 +81,7 @@ function review(diff: string[]) {
   const code = diff.filter((f) => /\.(?:[cm]?[jt]sx?|py|html|sql)$/.test(f) && !/(?:test|spec)\./.test(f))
   if (!code.length) return []
   const checks = [
-    [/test[._]|\.spec\.|cases\.json/, '行为测试与样例'],
+    [/test[._]|\.spec\.|cases\.json|migration\/scenarios\/[^/]+\.json/, '行为测试与样例'],
     [/\/SKILL\.md$/, '项目验收技能'],
     [/\/features\/|regression\.json/, '用户入口与回归映射'],
   ] as const

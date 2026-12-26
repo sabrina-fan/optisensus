@@ -156,7 +156,15 @@ test('合成取帧通过时标明 CY-007 剩余范围', async ({ page }) => {
   const { render } = await import('./report.mts')
   const { catalog } = await import('./contracts.mts')
   const task = catalog().find((t) => t.id === 'CY-007')!
-  const sample = { scope: 'frame', name: '合成样例 · 仅取帧通过', input: 0, expected: 0 }
+  const sample = {
+    scope: 'frame',
+    name: '合成样例 · 仅取帧通过',
+    input: 0,
+    expected: 0,
+    behavior: '取帧',
+    kind: 'adjusted' as const,
+    basis: '合成验证',
+  }
   await page.setContent(
     render(
       [{ ...task, count: 1, source: undefined, state: 'partial', missing: ['annotation', 'revision'] }],
