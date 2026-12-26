@@ -13,6 +13,8 @@ import { GalleryPanel } from '../gallery/GalleryPanel.tsx'
 import { PersonalAssetsPanel } from '../personal-assets/PersonalAssetsPanel.tsx'
 import { PromptPanel } from '../prompts/PromptPanel.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
+import { creationLinks, workspaceTools } from './project-links.ts'
+import styles from './project-links.module.css'
 
 export const metadata: Metadata = {
   title: '工作台详情 · Optisensus',
@@ -166,19 +168,46 @@ function ProjectLinks({
   projectId,
   workspaceId,
 }: {
-  workbench: string
+  workbench: WorkbenchDetail['workbench']
   projectId: string
   workspaceId: string
 }) {
   const query = encodeURIComponent(workspaceId)
+  const extra = creationLinks(workbench, workspaceId, projectId)
   return (
-    <div className="detail-project-links">
+    <div className={`detail-project-links ${styles.links}`}>
       {projectLinks(workbench, projectId, query).map((link) => (
         <a key={link.testId} className={link.className} href={link.href} data-testid={link.testId}>
           {link.label}
         </a>
       ))}
+      {extra.length > 0 ? (
+        <details className={styles.more}>
+          <summary>更多创作</summary>
+          <div className={styles.options}>
+            {extra.map(({ href, label }) => (
+              <a key={href} className="detail-library-link" href={href}>
+                {label}
+              </a>
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
+  )
+}
+
+function WorkspaceTools({ detail }: { detail: WorkbenchDetail }) {
+  const tools = workspaceTools(detail.workbench, detail.workspace.id)
+  if (!tools.length) return null
+  return (
+    <nav className={styles.tools} aria-label="画布创作">
+      {tools.map(({ href, label }) => (
+        <a key={href} className="detail-library-link" href={href}>
+          {label}
+        </a>
+      ))}
+    </nav>
   )
 }
 
@@ -308,6 +337,7 @@ function WorkbenchDetailView({
       >
         <DetailHeader detail={detail} />
         <DetailMeta detail={detail} />
+        <WorkspaceTools detail={detail} />
         <div className="detail-projects">
           <div className="section-head">
             <div>

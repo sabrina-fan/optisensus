@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
+import { selectToolWorkspaces, type ToolPageProps } from '../../../lib/ic-tool-workspaces.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import type { RemakeWorkspaceOption } from '../../../lib/remake-types.ts'
 import { RemakeWorkbench } from './RemakeWorkbench.tsx'
@@ -31,7 +32,7 @@ function RemakeNotice({ testId, title, message }: { testId: string; title: strin
   )
 }
 
-export default async function RemakePage() {
+export default async function RemakePage({ searchParams }: ToolPageProps) {
   const cookie = readSessionCookie(await cookies())
   if (!cookie) {
     redirect('/login')
@@ -64,7 +65,7 @@ export default async function RemakePage() {
       />
     )
   }
-  const workspaces: RemakeWorkspaceOption[] = listed.data.flatMap((workspace) => {
+  const options: RemakeWorkspaceOption[] = listed.data.flatMap((workspace) => {
     const entry = workspace.workbenches.find((item) => item.workbench === 'ic')
     if (!entry) return []
     return [
@@ -76,6 +77,7 @@ export default async function RemakePage() {
       },
     ]
   })
+  const workspaces = selectToolWorkspaces(options, (await searchParams).workspaceId)
   if (workspaces.length === 0) {
     return (
       <RemakeNotice

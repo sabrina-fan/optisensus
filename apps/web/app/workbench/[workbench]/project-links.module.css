@@ -1,0 +1,38 @@
+div.links {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+  flex-wrap: wrap;
+}
+
+.more {
+  color: var(--os-color-accent);
+  font-size: 13px;
+}
+
+.more[open] {
+  flex-basis: 100%;
+}
+
+.more summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.tools,
+.options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.options {
+  margin-top: 8px;
+}
+
+.tools {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--os-color-border);
+  font-size: 13px;
+}

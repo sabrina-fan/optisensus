@@ -22,6 +22,7 @@ import {
   assertOverview,
   loginBrowserAccount,
 } from './permissions-web-browser.mts'
+import { checkViewerNavigation } from './permissions-web-creation.mts'
 import {
   permissionEmails,
   permissionPasswords,
@@ -86,6 +87,7 @@ async function verifyInviteAndViewer(ctx: WebFlowContext, data: WebPermissionDat
   await expect(page.getByTestId('detail-permission')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('detail-permission')).toHaveText('只读')
   await permissionScreenshot(page, '10-invitee-viewer-detail.png')
+  await checkViewerNavigation(page, data.projects.ic.id)
   const viewerCreate = await permissionApiRequest(apiBase, projectsPath(data.workspaces.ic, 'ic'), {
     method: 'POST',
     cookie: data.accounts.invitee.cookie,
