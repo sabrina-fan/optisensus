@@ -6,12 +6,13 @@ type ModelBudget = {
   workbench: 'cy' | 'ic' | 'jm'
   model: string
   operation: string
+  taskKind?: 'model_invocation' | 'speech'
 }
 
 export async function configureWebModelBudget(
   apiBase: string,
   account: Pick<SessionAccount, 'cookie' | 'userId'>,
-  { workspaceId, workbench, model, operation }: ModelBudget,
+  { workspaceId, workbench, model, operation, taskKind = 'model_invocation' }: ModelBudget,
 ): Promise<void> {
   const base = `/v1/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${workbench}/usage`
   const terms = [
@@ -30,7 +31,7 @@ export async function configureWebModelBudget(
     method: 'POST',
     cookie: account.cookie,
     body: {
-      taskKind: 'model_invocation',
+      taskKind,
       operation,
       model,
       terms: terms.map((term) => ({ ...term, multiplierNumerator: 1, multiplierDenominator: 1 })),
