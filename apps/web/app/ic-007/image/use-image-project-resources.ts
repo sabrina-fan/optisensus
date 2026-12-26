@@ -1,13 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { fetchImageCapabilities } from '../../../lib/image-creation-capabilities.ts'
+import { fetchImageCreationProfiles, type ImageProfile } from '../../../lib/image-creation-capabilities.ts'
 import { fetchImageAssets } from '../../../lib/image-creation-client.ts'
 import type { ImageCreationAsset } from '../../../lib/image-creation-types.ts'
-import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 
 export function useImageProjectResources(workspaceId: string, projectId: string) {
-  const [capabilities, setCapabilities] = useState<ModelCapability[]>([])
+  const [capabilities, setCapabilities] = useState<ImageProfile[]>([])
   const [capabilitiesLoading, setCapabilitiesLoading] = useState(true)
   const [capabilitiesError, setCapabilitiesError] = useState('')
   const [assets, setAssets] = useState<ImageCreationAsset[]>([])
@@ -17,7 +16,7 @@ export function useImageProjectResources(workspaceId: string, projectId: string)
   const reloadCapabilities = useCallback(async () => {
     setCapabilitiesLoading(true)
     setCapabilitiesError('')
-    const result = await fetchImageCapabilities(workspaceId)
+    const result = await fetchImageCreationProfiles(workspaceId)
     if (result.ok) setCapabilities(result.value)
     else {
       setCapabilities([])

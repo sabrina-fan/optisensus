@@ -310,6 +310,9 @@ export function preflightGeneration(
 ): GenerationPreflightResult {
   const unavailable = modelUnavailable(profile)
   if (unavailable !== undefined) return unavailable
+  const expected = submission.expectedModel
+  if (expected && (expected.modelId !== profile.modelId || expected.configVersion !== profile.configVersion))
+    return failure(409, 'MODEL_CONFIG_CHANGED', '模型配置已更新，请重新核价')
   if (!kindEnabled(profile.capabilities, submission.kind)) return combinationUnsupported()
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()

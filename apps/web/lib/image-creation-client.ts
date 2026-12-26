@@ -233,6 +233,7 @@ function matchesEdit(snapshot: ImageCreationRequest, invocation: ModelInvocation
   return (
     snapshot.configVersion === undefined ||
     (snapshot.configVersion === invocation.configVersion &&
+      (snapshot.modelId === undefined || snapshot.modelId === invocation.modelId) &&
       snapshot.profileKey === invocation.profileKey &&
       invocation.purpose === 'media.generate')
   )

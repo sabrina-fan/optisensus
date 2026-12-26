@@ -238,6 +238,24 @@ const streamingInvocationBody = {
   input: { ...validInvocationBody.input, stream: true },
 }
 
+test('MP-005 非流式消息可锁定受理模型和版本，不接受残缺或多余的字段', () => {
+  const expectedModel = { modelId: 'model-alpha', configVersion: 2 }
+  const pinned = { ...validInvocationBody, expectedModel }
+  assert.deepEqual(parseInvocationBody(pinned), pinned)
+  for (const invalid of [
+    undefined,
+    null,
+    { modelId: 'a' },
+    { ...expectedModel, configVersion: 0 },
+    { ...expectedModel, provider: 'other' },
+    { ...expectedModel, modelId: ' ' },
+  ]) {
+    assert.equal(parseInvocationBody({ ...pinned, expectedModel: invalid }), undefined)
+  }
+  assert.equal(parseInvocationBody({ ...pinned, context: {} }), undefined)
+  assert.equal(parseStreamingInvocationBody({ ...streamingInvocationBody, expectedModel }), undefined)
+})
+
 test('MP-005 本地输入解析拒绝身份、密钥与非法字段', () => {
   assert.deepEqual(parseCapabilitiesQuery({}), {})
   assert.deepEqual(parseCapabilitiesQuery({ purpose: 'text.generate' }), {

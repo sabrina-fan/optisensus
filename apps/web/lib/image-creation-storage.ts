@@ -64,3 +64,40 @@ export function saveSelectedProject(workspaceId: string, projectId: string): voi
     // 忽略存储失败
   }
 }
+
+// 分单必须在发送前落盘。刷新只展示待核对的这一笔，不自动续跑剩余张数。
+export function reserveImagePart(
+  workspaceId: string,
+  projectId: string,
+  task: ImageCreationTask,
+  previousKey?: string,
+) {
+  const key = storageKey(workspaceId, projectId)
+  const state = parseImageCreationStoredState(window.localStorage.getItem(key))
+  if (!state) throw new Error('无法保存恢复键，请刷新并检查本地存储')
+  const previous = state.tasks.find((t) => t.id === task.id)
+  if (
+    previous?.idempotencyKey !== previousKey ||
+    (previous && !['failed', 'uncertain'].includes(previous.status))
+  )
+    throw new Error('任务已变化，请刷新核对原单')
+  const tasks = retainImageTasks([task, ...state.tasks.filter((t) => t.id !== task.id)])
+  if (tasks.length > 20) throw new Error('待核对任务过多，请先查询原单')
+  try {
+    const serialized = JSON.stringify({ ...state, tasks })
+    window.localStorage.setItem(key, serialized)
+    if (window.localStorage.getItem(key) !== serialized) throw new Error()
+  } catch {
+    throw new Error('无法保存恢复键，请检查本地存储')
+  }
+}
+
+export function retainImageTasks(tasks: ImageCreationTask[]) {
+  if (tasks.length <= 20) return tasks
+  const last = tasks.findLastIndex(
+    (task, index) =>
+      index > 0 && (task.status === 'succeeded' || (task.status === 'failed' && !task.snapshot.split)),
+  )
+  if (last > 0) return tasks.filter((_, index) => index !== last)
+  return tasks
+}

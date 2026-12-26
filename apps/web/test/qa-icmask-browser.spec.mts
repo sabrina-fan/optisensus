@@ -378,3 +378,24 @@ test('图片重绘回执丢失，重开后保留结果历史、模型和标记�
   expect(traffic.submits).toHaveLength(2)
   expect(traffic.submits[1]?.body).toBe(traffic.submits[0]?.body)
 })
+
+for (const mode of ['局部重绘', '改视角']) {
+  test('画布' + mode + '将确认的型号与版本传至接单接口', async ({ page }) => {
+    const { panel, blocked } = await canvasPage(page)
+    await picture(page)
+    const traffic = recordGenerationTraffic(page)
+    await panel.getByRole('button', { name: mode }).click()
+    const confirm = mode === '局部重绘' ? await draw(page) : panel.getByRole('button', { name: '确认改视角' })
+    await confirm.click()
+    await expect(panel).toContainText('已回写', { timeout: 10000 })
+    expect(traffic.submits).toHaveLength(1)
+    const expectedModel = { modelId: 'vendor-l-ic-image-v1', configVersion: 1 }
+    const body = parseBody(traffic.submits[0]!.body)
+    expect(body.expectedModel).toEqual(expectedModel)
+    const submission = runtime.services.modelSimulator.requests.findLast(
+      (r) => r.path.endsWith('/invocations') && r.method === 'POST',
+    )
+    expect(submission?.body).toMatchObject({ expectedModel, idempotencyKey: body.idempotencyKey })
+    expect(blocked).toEqual([])
+  })
+}

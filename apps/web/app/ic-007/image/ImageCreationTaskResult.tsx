@@ -74,6 +74,7 @@ export function ImageCreationTaskResult({
             assetId: registration.assetId,
             versionId: registration.versionId,
             profileKey: task.snapshot.profileKey,
+            modelId: task.invocation?.modelId ?? '',
             configVersion: task.invocation?.configVersion ?? 0,
             aspectRatio: task.snapshot.aspectRatio,
             ...(typeof task.invocation?.parameters.quality === 'string'

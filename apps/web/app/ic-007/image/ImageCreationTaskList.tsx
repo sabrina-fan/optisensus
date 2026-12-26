@@ -25,7 +25,10 @@ function TaskItem({
       aria-pressed={selected}
       onClick={() => onSelect(task.id)}
     >
-      <span className={styles.taskPrompt}>{shortPrompt(task.snapshot.prompt)}</span>
+      <span className={styles.taskPrompt}>
+        {task.snapshot.split ? `第 ${task.snapshot.split.index}/${task.snapshot.split.total} 张 · ` : null}
+        {shortPrompt(task.snapshot.prompt)}
+      </span>
       <span className={styles.taskMeta}>
         <span className={styles.taskStatus} data-status={task.status}>
           {taskStatusLabel(task.status)}
@@ -42,7 +45,7 @@ function TaskItem({
 export function ImageCreationTaskList({ controller }: { controller: ImageCreationController }) {
   const { tasks, selectedTask, setSelectedTaskId } = controller
   return (
-    <section className={styles.panel}>
+    <section className={styles.panel} data-testid="image-task-list">
       <div className={styles.panelHeader}>
         <h2>生成历史与恢复</h2>
         <span className={styles.toolbarTag}>{tasks.length} 条</span>

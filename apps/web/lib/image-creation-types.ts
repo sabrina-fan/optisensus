@@ -70,8 +70,10 @@ export type ImageCreationGeneration = {
 }
 
 export type ImageCreationRequest = {
+  split?: { id: string; index: number; total: number }
   quality?: string
   resolution?: string
+  modelId?: string
   configVersion?: number
   prompt: string
   profileKey: string

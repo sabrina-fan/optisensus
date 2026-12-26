@@ -47,7 +47,11 @@ function RecoverControls({ task, canWrite, busy, onRecover }: ControlsProps) {
 function RetryControls({ task, canWrite, busy, onRetry }: ControlsProps) {
   return (
     <div className={styles.actionRow} data-testid="image-task-failed">
-      <p>本次生成失败且未归档产物；可保留同一请求快照与参考图，使用新幂等键重试。</p>
+      {task.snapshot.split ? (
+        <p>仅重试第 {task.snapshot.split.index} 张，新增 1 次请求，可能重新计费。其他图片不会重发。</p>
+      ) : (
+        <p>本次生成失败且未归档产物；可保留同一请求快照与参考图，使用新幂等键重试。</p>
+      )}
       <button
         type="button"
         className={styles.primaryButton}
@@ -55,7 +59,7 @@ function RetryControls({ task, canWrite, busy, onRetry }: ControlsProps) {
         onClick={() => onRetry(task)}
         disabled={!canWrite || busy}
       >
-        重试生成
+        {task.snapshot.split ? '确认重试这一张' : '重试生成'}
       </button>
     </div>
   )

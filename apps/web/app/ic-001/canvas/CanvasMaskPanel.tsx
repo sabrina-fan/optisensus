@@ -55,6 +55,7 @@ function useEditOptions({ node, workspaceId, projects }: Controls) {
           workspaceId,
           projectId,
           profileKey,
+          modelId: profile.modelId,
           configVersion: profile.configVersion,
           aspectRatio,
           ...(textOf(meta.quality) ? { quality: String(meta.quality) } : {}),

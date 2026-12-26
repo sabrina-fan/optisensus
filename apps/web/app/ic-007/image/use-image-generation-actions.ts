@@ -6,7 +6,7 @@ import {
   type EditTarget,
   type ImageEdit,
 } from '../../../lib/image-creation-edit.ts'
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useRef, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { collectImageGeneration, submitImageGeneration } from '../../../lib/image-creation-client.ts'
 import { validateImageCreation } from '../../../lib/image-creation-model.ts'
 import type {
@@ -15,7 +15,9 @@ import type {
   ImageCreationRequest,
   ImageCreationTask,
 } from '../../../lib/image-creation-types.ts'
-import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+import type { ImageProfile } from '../../../lib/image-creation-capabilities.ts'
+import { reserveImagePart } from '../../../lib/image-creation-storage.ts'
+import { generateSplit, splitProfile, verifySplit } from './image-split.ts'
 import { nextLocalId, succeededMessage, upsertImageTask } from './image-creation-ui-helpers.ts'
 import type { ImageActionStatus } from './image-creation-ui-types.ts'
 
@@ -27,7 +29,7 @@ export type ImageGenerationBindings = {
   projectId: string
   canWrite: boolean
   draft: ImageCreationDraft
-  capabilities: readonly ModelCapability[]
+  capabilities: readonly ImageProfile[]
   assets: readonly ImageCreationAsset[]
   storeTask: StoreTask
   setAction: SetAction
@@ -38,6 +40,7 @@ type SubmitSpec = {
   taskId: string
   idempotencyKey: string
   snapshot: ImageCreationRequest
+  previousKey?: string
   createdAt?: string
 }
 
@@ -80,7 +83,7 @@ async function runSubmit(
   bindings.setAction(idleWorking(message))
   if (spec.snapshot.configVersion !== undefined) {
     const createdAt = spec.createdAt ?? new Date().toISOString()
-    bindings.storeTask({
+    const reservation: ImageCreationTask = {
       id: spec.taskId,
       idempotencyKey: spec.idempotencyKey,
       snapshot: spec.snapshot,
@@ -88,7 +91,10 @@ async function runSubmit(
       updatedAt: createdAt,
       status: 'uncertain',
       registered: [],
-    })
+    }
+    if (spec.snapshot.split)
+      reserveImagePart(bindings.workspaceId, bindings.projectId, reservation, spec.previousKey)
+    bindings.storeTask(reservation)
   }
   const result = await submitImageGeneration({
     workspaceId: bindings.workspaceId,
@@ -99,6 +105,7 @@ async function runSubmit(
     ...(spec.createdAt === undefined ? {} : { createdAt: spec.createdAt }),
   })
   bindings.storeTask(result.task)
+  if (spec.snapshot.split && !spec.previousKey) return result.task
   bindings.setAction(actionForTask(result.task))
   if (result.task.status === 'succeeded') void bindings.reloadAssets()
   return result.task
@@ -118,7 +125,10 @@ export function createStoreTask(
   }
 }
 
-function startGenerate(bound: ImageGenerationBindings): void {
+function startGenerate(
+  bound: ImageGenerationBindings,
+  confirm: (request: ImageCreationRequest, version: number) => void,
+): void {
   if (bound.canWrite !== true || bound.projectId === '') {
     bound.setAction(blockedStatus('IMAGE_READONLY', '当前账号不可写入该项目，无法派发生成'))
     return
@@ -126,6 +136,11 @@ function startGenerate(bound: ImageGenerationBindings): void {
   const validation = validateImageCreation(bound.draft, bound.capabilities, bound.assets)
   if (!validation.ok) {
     bound.setAction(blockedStatus(validation.error.code, validation.error.message))
+    return
+  }
+  const single = splitProfile(bound.capabilities, validation.request.profileKey, validation.request.count)
+  if (single) {
+    confirm({ ...validation.request, modelId: single.modelId }, single.configVersion)
     return
   }
   const taskId = nextLocalId('task')
@@ -159,44 +174,86 @@ async function collectTask(bound: ImageGenerationBindings, task: ImageCreationTa
   if (result.task.status === 'succeeded') void bound.reloadAssets()
 }
 
-function recoverTask(bound: ImageGenerationBindings, task: ImageCreationTask): void {
-  if (bound.canWrite !== true || bound.projectId === '') return
-  void runSubmit(
-    bound,
-    {
-      taskId: task.id,
-      idempotencyKey: task.idempotencyKey,
-      snapshot: task.snapshot,
-      createdAt: task.createdAt,
-    },
-    '正在按原幂等键恢复结果，避免重复派发…',
-  )
+async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, retry: boolean) {
+  if (!bound.canWrite || !bound.projectId || task.status !== (retry ? 'failed' : 'uncertain')) return
+  const { snapshot } = task
+  try {
+    if (snapshot.configVersion !== undefined) {
+      bound.setAction(idleWorking('正在复核模型与参考图版本…'))
+      const verify = snapshot.split ? verifySplit : verifyEditRetry
+      await verify(bound.workspaceId, bound.projectId, snapshot, !retry)
+    }
+    await runSubmit(
+      bound,
+      resumeSpec(task, retry),
+      retry ? '正在使用新幂等键重试生成…' : '正在按原幂等键恢复结果，避免重复派发…',
+    )
+  } catch (e) {
+    bound.setAction(blockedStatus('IMAGE_EDIT_INVALID', e instanceof Error ? e.message : '无法复核版本'))
+  }
 }
 
-function retryTask(bound: ImageGenerationBindings, task: ImageCreationTask): void {
-  if (bound.canWrite !== true || bound.projectId === '') return
-  const taskId = nextLocalId('task')
-  const idempotencyKey = nextLocalId('idem')
-  void runSubmit(bound, { taskId, idempotencyKey, snapshot: task.snapshot }, '正在使用新幂等键重试生成…')
+function resumeSpec(task: ImageCreationTask, retry: boolean): SubmitSpec {
+  const replace = !retry || task.snapshot.split !== undefined
+  return {
+    snapshot: task.snapshot,
+    taskId: replace ? task.id : nextLocalId('task'),
+    idempotencyKey: retry ? nextLocalId('idem') : task.idempotencyKey,
+    previousKey: task.idempotencyKey,
+    ...(replace ? { createdAt: task.createdAt } : {}),
+  }
 }
 
-async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, action: typeof recoverTask) {
-  if (!bound.canWrite || !bound.projectId) return
-  if (task.snapshot.configVersion !== undefined) {
-    bound.setAction(idleWorking('正在复核模型与参考图版本…'))
+function useSplit(bound: ImageGenerationBindings) {
+  const [plan, setPlan] = useState<{ request: ImageCreationRequest; version: number }>()
+  const live = useRef('')
+  const running = useRef(false)
+  useEffect(() => {
+    live.current = bound.projectId
+    return () => {
+      live.current = ''
+    }
+  }, [bound.projectId])
+  useEffect(() => {
+    setPlan(undefined)
+  }, [bound.draft, bound.projectId, bound.capabilities])
+  async function confirm() {
+    if (!plan || running.current || !bound.canWrite) return
+    running.current = true
+    setPlan(undefined)
+    bound.setAction(idleWorking('正在复核授权与版本…'))
     try {
-      await verifyEditRetry(bound.workspaceId, bound.projectId, task.snapshot)
-    } catch (e) {
-      bound.setAction(blockedStatus('IMAGE_EDIT_INVALID', e instanceof Error ? e.message : '无法复核版本'))
-      return
+      const status = await generateSplit({
+        ...bound,
+        ...plan,
+        active: () => live.current === bound.projectId,
+        submit: (snapshot, message) =>
+          runSubmit(
+            bound,
+            { taskId: nextLocalId('task'), idempotencyKey: nextLocalId('idem'), snapshot },
+            message,
+          ),
+      })
+      if (live.current === bound.projectId) {
+        bound.setAction(status)
+        void bound.reloadAssets()
+      }
+    } finally {
+      running.current = false
     }
   }
-  action(bound, task)
+  return {
+    splitPlan: plan,
+    confirmSplit: confirm,
+    cancelSplit: () => setPlan(undefined),
+    handleGenerate: () => startGenerate(bound, (request, version) => setPlan({ request, version })),
+  }
 }
 
 export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings, 'setAction'>) {
   const [action, setAction] = useState<ImageActionStatus>({ state: 'idle', code: '', message: '' })
   const bound: ImageGenerationBindings = { ...bindings, setAction }
+  const split = useSplit(bound)
   return {
     action,
     async handleEdit(target: EditTarget, edit: ImageEdit) {
@@ -215,9 +272,9 @@ export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings
         throw e
       }
     },
-    handleGenerate: () => startGenerate(bound),
+    ...split,
     handleCollect: (task: ImageCreationTask) => collectTask(bound, task),
-    handleRecover: (task: ImageCreationTask) => void resume(bound, task, recoverTask),
-    handleRetry: (task: ImageCreationTask) => void resume(bound, task, retryTask),
+    handleRecover: (task: ImageCreationTask) => void resume(bound, task, false),
+    handleRetry: (task: ImageCreationTask) => void resume(bound, task, true),
   }
 }

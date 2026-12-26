@@ -169,7 +169,7 @@ export async function resumeEdit(
   request: Request,
 ) {
   if (!node.metadata.generationInvocationId || node.metadata.status === 'error')
-    await verifyEditRetry(workspaceId, request.projectId, request.snapshot)
+    await verifyEditRetry(workspaceId, request.projectId, request.snapshot, node.metadata.status !== 'error')
   if (node.metadata.status !== 'error') {
     await finishEdit(workspaceId, canvas, request, textOf(node.metadata.generationInvocationId))
     return

@@ -284,6 +284,7 @@ export class ModelGatewayService {
           profileKey: parsed.profileKey,
           idempotencyKey: parsed.idempotencyKey,
           parameters: parsed.parameters,
+          ...(parsed.expectedModel && { expectedModel: parsed.expectedModel }),
           input: await resolveGenerationInput(store, registrationScope, parsed),
         },
         trace,

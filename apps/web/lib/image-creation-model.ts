@@ -162,6 +162,9 @@ export function buildImageGenerationBody(
   return {
     purpose: IMAGE_CREATION_PURPOSE,
     profileKey: snapshot.profileKey,
+    ...(snapshot.modelId === undefined
+      ? {}
+      : { expectedModel: { modelId: snapshot.modelId, configVersion: snapshot.configVersion } }),
     idempotencyKey,
     parameters: { prompt: snapshot.prompt, ...(snapshot.quality ? { quality: snapshot.quality } : {}) },
     ...(snapshot.resolution ? { resolution: snapshot.resolution } : {}),

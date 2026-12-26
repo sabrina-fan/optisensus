@@ -104,17 +104,45 @@ function parseDraft(value: unknown): ImageCreationDraft | undefined {
   }
 }
 
+function parseSplit(value: unknown) {
+  const item = asRecord(value)
+  if (!item) return undefined
+  const id = textOf(item.id)
+  const index = safeInt(item.index, 1)
+  const total = safeInt(item.total, 2)
+  return id && index && total && index <= total && total <= 10 ? { id, index, total } : undefined
+}
+
 export function parseSnapshot(value: unknown): ImageCreationRequest | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const fields = requiredTexts(record, ['prompt', 'profileKey', 'aspectRatio'] as const)
   const count = safeInt(record.count, 1)
   const references = parseReferences(record.references, 64)
+  if (record.modelId !== undefined && !validStoredModel(record.modelId, record.configVersion))
+    return undefined
+  const options = parseSnapshotOptions(record)
+  if (!options) return undefined
   if (!fields || !count || !RATIO.test(fields.aspectRatio) || !references) return undefined
   return {
     ...fields,
     count,
     references,
+    ...options,
+  }
+}
+
+function validStoredModel(id: unknown, version: unknown) {
+  return typeof id === 'string' && /^[A-Za-z0-9._:/@-]{1,128}$/u.test(id) && safeInt(version, 1) !== undefined
+}
+
+function parseSnapshotOptions(record: Record<string, unknown>) {
+  const split = parseSplit(record.split)
+  if (record.split !== undefined && (!split || record.count !== 1 || !safeInt(record.configVersion, 1)))
+    return undefined
+  return {
+    ...(split ? { split } : {}),
+    ...(typeof record.modelId === 'string' ? { modelId: record.modelId } : {}),
     ...(typeof record.configVersion === 'number' ? { configVersion: record.configVersion } : {}),
     ...(typeof record.quality === 'string' ? { quality: record.quality } : {}),
     ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),

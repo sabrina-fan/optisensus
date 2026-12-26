@@ -9,6 +9,7 @@ import type { ImageCreationRequest } from './image-creation-types.ts'
 export type EditSource = { workspaceId: string; projectId: string; assetId: string; versionId: string }
 export type EditTarget = EditSource & {
   profileKey: string
+  modelId: string
   configVersion: number
   aspectRatio: string
   quality?: string
@@ -81,9 +82,11 @@ export async function prepareImageEdit(target: EditTarget, edit: ImageEdit): Pro
     [asset],
   )
   if (!check.ok) throw new Error(check.error.message)
-  if (check.profile.configVersion !== configVersion) throw new Error('模型版本已变更，请重新选择')
+  if (check.profile.modelId !== target.modelId || check.profile.configVersion !== configVersion)
+    throw new Error('模型版本已变更，请重新选择')
   const snapshot = {
     ...check.request,
+    modelId: target.modelId,
     configVersion,
     ...(target.quality ? { quality: target.quality } : {}),
     ...(target.resolution ? { resolution: target.resolution } : {}),
@@ -108,15 +111,23 @@ export async function verifyEditRetry(
   workspaceId: string,
   projectId: string,
   snapshot: ImageCreationRequest,
+  recovering = false,
 ) {
   const reference = snapshot.references[0]
   if (!snapshot.configVersion || !reference || snapshot.references.length !== 1 || snapshot.count !== 1)
     throw new Error('图片编辑快照不完整')
   await currentImage({ workspaceId, projectId, ...reference })
+  // 原键恢复按已受理的快照核对，不能以当前发布版本否决旧单。
+  if (recovering && snapshot.modelId) return
+  await verifyEditProfile(workspaceId, snapshot)
+}
+
+async function verifyEditProfile(workspaceId: string, snapshot: ImageCreationRequest) {
   const profiles = await fetchImageCapabilities(workspaceId)
   if (!profiles.ok) throw new Error(profiles.error.message)
   const profile = profiles.value.find(
     (p) => p.profileKey === snapshot.profileKey && p.configVersion === snapshot.configVersion,
   )
-  if (!profile?.available) throw new Error('模型版本已变更或授权失效，请重新选择')
+  if (!profile?.available || (snapshot.modelId && profile.modelId !== snapshot.modelId))
+    throw new Error('模型版本已变更或授权失效，请重新选择')
 }

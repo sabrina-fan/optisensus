@@ -1,3 +1,4 @@
+import { retainImageTasks } from '../../../lib/image-creation-storage.ts'
 import type { ImageCreationTask, ImageCreationTaskStatus } from '../../../lib/image-creation-types.ts'
 
 const TASK_LABELS: Record<ImageCreationTaskStatus, string> = {
@@ -20,7 +21,7 @@ export function upsertImageTask(
   task: ImageCreationTask,
 ): ImageCreationTask[] {
   const rest = tasks.filter((item) => item.id !== task.id)
-  return [task, ...rest].slice(0, 20)
+  return retainImageTasks([task, ...rest]).slice(0, 20)
 }
 
 export function succeededMessage(task: ImageCreationTask): string {

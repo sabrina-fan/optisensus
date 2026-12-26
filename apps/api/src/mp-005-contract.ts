@@ -123,7 +123,7 @@ export type ModelGenerationWorkflowInput = {
   readonly version: string
 }
 
-export type ModelGenerationSubmission = {
+export type ModelGenerationSubmission = Pick<ModelInvocationInput, 'expectedModel'> & {
   readonly purpose: string
   readonly profileKey: string
   readonly idempotencyKey: string
@@ -157,13 +157,26 @@ export function parseCapabilitiesQuery(query: unknown): ModelCapabilitiesQuery |
 
 const INVOCATION_KEYS = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'input'] as const
 
-function parseInvocationFields(record: Record<string, unknown>): ModelInvocationInput | undefined {
-  const { purpose, profileKey, idempotencyKey, parameters, input } = record
+function parseExpectedModel(value: unknown) {
+  if (!isRecord(value) || !hasExactKeys(value, ['modelId', 'configVersion'])) return undefined
+  const { modelId, configVersion } = value
+  if (!matchesPattern(modelId, MP005_PATTERNS.modelId)) return undefined
+  if (!validBoundedInteger(configVersion, 1, Number.MAX_SAFE_INTEGER)) return undefined
+  return { modelId, configVersion }
+}
+
+function parseInvocationIdentity(
+  body: Record<string, unknown>,
+): Omit<ModelInvocationInput, 'input'> | undefined {
+  const { purpose, profileKey, idempotencyKey, parameters } = body
   if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
   if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
   if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
-  if (!isRecord(parameters) || !isRecord(input)) return undefined
-  return { purpose, profileKey, idempotencyKey, parameters, input }
+  if (!isRecord(parameters)) return undefined
+  const identity = { purpose, profileKey, idempotencyKey, parameters }
+  if (!Object.hasOwn(body, 'expectedModel')) return identity
+  const expectedModel = parseExpectedModel(body.expectedModel)
+  return expectedModel && { ...identity, expectedModel }
 }
 
 function streamFlagOf(input: Record<string, unknown>): boolean | undefined {
@@ -172,10 +185,13 @@ function streamFlagOf(input: Record<string, unknown>): boolean | undefined {
 }
 
 function parseInvocationWithStream(body: unknown, streaming: boolean): ModelInvocationInput | undefined {
-  if (!isRecord(body) || !hasExactKeys(body, INVOCATION_KEYS)) return undefined
-  const parsed = parseInvocationFields(body)
-  if (parsed === undefined || !acceptsWorkspaceInput(parsed.input)) return undefined
-  return streamFlagOf(parsed.input) === streaming ? parsed : undefined
+  if (!isRecord(body)) return undefined
+  const pinned = !streaming && Object.hasOwn(body, 'expectedModel')
+  if (!hasExactKeys(body, pinned ? [...INVOCATION_KEYS, 'expectedModel'] : INVOCATION_KEYS)) return undefined
+  const identity = parseInvocationIdentity(body)
+  const { input } = body
+  if (!identity || !isRecord(input) || !acceptsWorkspaceInput(input)) return undefined
+  return streamFlagOf(input) === streaming ? { ...identity, input } : undefined
 }
 
 export function parseInvocationBody(body: unknown): ModelInvocationInput | undefined {
@@ -273,6 +289,7 @@ export function isEmptyActionBody(body: unknown): boolean {
 const GENERATION_REQUIRED = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'kind'] as const
 const GENERATION_ALLOWED = new Set([
   ...GENERATION_REQUIRED,
+  'expectedModel',
   'references',
   'aspectRatio',
   'resolution',
@@ -342,25 +359,11 @@ function parseGenerationWorkflow(value: unknown): ModelGenerationWorkflowInput |
   return { key: value.key, version: value.version }
 }
 
-type GenerationIdentity = Pick<
-  ModelGenerationSubmission,
-  'purpose' | 'profileKey' | 'idempotencyKey' | 'parameters'
->
-
 function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
   return (
     GENERATION_REQUIRED.every((key) => Object.hasOwn(body, key)) &&
     Object.keys(body).every((key) => GENERATION_ALLOWED.has(key))
   )
-}
-
-function parseGenerationIdentity(body: Record<string, unknown>): GenerationIdentity | undefined {
-  const { purpose, profileKey, idempotencyKey, parameters } = body
-  if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
-  if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
-  if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
-  if (!isRecord(parameters)) return undefined
-  return { purpose, profileKey, idempotencyKey, parameters }
 }
 
 function parseOptionalOption<T>(
@@ -408,7 +411,7 @@ function parseGenerationOptions(body: Record<string, unknown>) {
 
 export function parseGenerationBody(body: unknown): ModelGenerationSubmission | undefined {
   if (!isRecord(body) || !hasGenerationBodyKeys(body)) return undefined
-  const identity = parseGenerationIdentity(body)
+  const identity = parseInvocationIdentity(body)
   if (identity === undefined || !isGenerationKind(body.kind)) return undefined
   const options = parseGenerationOptions(body)
   if (options === undefined) return undefined
