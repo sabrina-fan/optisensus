@@ -71,7 +71,7 @@ function handleExecutionEvents(
   executionId: string,
   url: URL,
 ): void {
-  const claims = verifyToken(state, request, 'media.worker')
+  const claims = verifyToken(state, request, 'media.execute')
   if (claims === null) {
     sendProblem(response, 403, 'FORBIDDEN')
     return

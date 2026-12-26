@@ -17,7 +17,7 @@ export function simulatorToken(claims: Partial<SimulatorClaims> & { scope?: stri
     tenantId: claims.tenantId ?? 'tenant-1',
     ownerNamespace: claims.ownerNamespace ?? 'ns:local',
     actorId: claims.actorId ?? 'user-1',
-    scope: claims.scope ?? 'media.execute media.worker',
+    scope: claims.scope ?? 'media.execute',
   }
   const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT' }), 'utf8').toString('base64url')
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')

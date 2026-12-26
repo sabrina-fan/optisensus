@@ -349,7 +349,7 @@ export function handleExecutionRenew(ctx: SimulatorHttp, executionId: string): v
 }
 
 export function handleExecutionEvents(ctx: SimulatorHttp, executionId: string): void {
-  if (callerDenied(ctx, 'media.worker')) return
+  if (callerDenied(ctx, 'media.execute')) return
   const execution = ctx.state.executions.get(executionId)
   if (execution === undefined) {
     rejectHttp(ctx, 404, 'NOT_FOUND')

@@ -81,7 +81,11 @@ async function assertConcurrentPurge(base: RecycleBase, fixture: ConcurrentFixtu
   assert.equal(purges.filter((entry) => entry.alreadyPurged === false).length, 1)
   assert.equal(purges.filter((entry) => entry.alreadyPurged === true).length, 1)
   assert.ok(purges.some((entry) => entry.releasedHolds >= 2))
-  assert.equal(cleanupRequests(platform), beforePurgeCleanup + 1)
+  assert.equal(cleanupRequests(platform), beforePurgeCleanup)
+  assert.deepEqual(
+    purges.map((entry) => entry.cleanup),
+    [null, null],
+  )
   assert.equal(await countRows(adminUrl, 'jm_tasks', task.id), 0)
   assert.equal(await countRows(adminUrl, 'jm_task_media', task.id), 0)
   assert.deepEqual(taskTrashOf(await listTaskTrash(ctx, group, project.id)), [])

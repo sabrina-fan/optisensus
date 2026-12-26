@@ -99,7 +99,6 @@ async function executeClaimedPurge(
       await deps.platform.releaseHold(callerOf(context), hold.versionId, hold.holderId)
       releasedHolds += 1
     }
-    const cleanup = await deps.platform.runCleanup(callerOf(context), 'all')
     const finished = await deps.store.finishTaskPurge({
       taskId,
       scope: context.scope,
@@ -112,7 +111,7 @@ async function executeClaimedPurge(
       taskId,
       alreadyPurged: false,
       releasedHolds,
-      cleanup,
+      cleanup: null,
       purgedAt: finished.purgedAt,
     }
   } catch {

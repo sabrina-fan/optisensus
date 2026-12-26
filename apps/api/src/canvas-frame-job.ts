@@ -41,7 +41,7 @@ function serviceConfig(identity: IdentityService): ServiceConfig {
 }
 
 function scopesOf(config: ServiceConfig): string {
-  return [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])]
+  return [...new Set([...config.scope.split(/\s+/u), 'media.execute'])]
     .filter((scope) => scope.length > 0)
     .join(' ')
 }

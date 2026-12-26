@@ -127,16 +127,15 @@ async function runFirstPurge(
   assert.equal(purge.taskId, taskA.id)
   assert.equal(purge.alreadyPurged, false)
   assert.ok(purge.releasedHolds >= 3, `应释放任务甲全部引用，实际 ${purge.releasedHolds}`)
-  assert.ok(purge.cleanup !== null)
-  assert.ok(purge.cleanup!.deletedVersions >= 1)
+  assert.equal(purge.cleanup, null)
   assert.ok(Date.parse(purge.purgedAt) > 0)
   const cleanupAfterFirst = cleanupRequests(platform)
-  assert.equal(cleanupAfterFirst, 1)
+  assert.equal(cleanupAfterFirst, 0)
   assert.equal(
-    platform.requests
-      .filter((entry) => entry.pathname === '/v1/storage/cleanup/run')
-      .every((entry) => (entry.scope ?? '').split(/\s+/u).includes('storage.admin')),
-    true,
+    platform.requests.some((entry) =>
+      ['media.worker', 'storage.admin'].some((scope) => (entry.scope ?? '').split(/\s+/u).includes(scope)),
+    ),
+    false,
   )
   assert.equal(platform.isHeld(tempVersionId, previewHolder), false)
   const releasesAfterFirst = platform.holdEvents.filter(
@@ -159,7 +158,7 @@ async function assertFirstPurgeHoldsAndEndpoints(
   assert.equal(platform.isHeld(sharedVoice.versionId, `jm-library:${library.id}:voice`), true)
   assert.equal(platform.isHeld(sharedVoice.versionId, `jm-task:${taskB.id}:voice`), true)
   assert.equal(platform.version(sharedVoice.versionId)?.status, 'ready')
-  assert.notEqual(platform.version(tempVersionId)?.status, 'ready')
+  assert.equal(platform.version(tempVersionId)?.status, 'ready')
   assert.deepEqual(platform.activeHolds(tempVersionId), [])
   const taskBGrant = grantOf(
     await issueTaskGrant(ctx, group, { project: project.id, taskId: taskB.id, role: 'voice' }),
@@ -237,7 +236,6 @@ async function assertPurgeFailure(
   fixture: PurgeFixture,
   name: string,
   seed: number,
-  fault: 'release' | 'cleanup',
 ): Promise<void> {
   const { ctx, platform, adminUrl } = base
   const { group, project } = fixture
@@ -245,7 +243,7 @@ async function assertPurgeFailure(
   const task = taskOf(await createTask(ctx, group, project.id, recycleTaskBody(name)), 201)
   await applyLibrary(ctx, group, project.id, task.id, { libraryId: library.id })
   const deleted = trashEntryOf(await deleteTask(ctx, group, project.id, task.id, { confirmed: true }))
-  platform.failNext(fault)
+  platform.failNext('release')
   assertJmError(
     await purgeTask(ctx, group, project.id, task.id, { confirmed: true }),
     group,
@@ -272,6 +270,5 @@ export async function verifyPurgeScenario(base: RecycleBase): Promise<void> {
   await assertFirstPurgeHoldsAndEndpoints(base, fixture, deletedA)
   await assertPurgeIdempotent(base, fixture, state)
   await assertSecondPurgePreservesLibrary(base, fixture)
-  await assertPurgeFailure(base, fixture, '清理失败任务', 82, 'release')
-  await assertPurgeFailure(base, fixture, '清理调用失败任务', 83, 'cleanup')
+  await assertPurgeFailure(base, fixture, '释放持有失败任务', 82)
 }

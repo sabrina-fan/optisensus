@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
 import { MP002_PATHS } from './mp-002-contract.js'
-import { parseCleanupReport, type PlatformCleanupReport } from './platform-assets-cleanup.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { failPlatformContentTypeIfDenied } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
@@ -403,18 +402,6 @@ export class PlatformAssetsClient {
     if (!record(payload.hold)) {
       accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
     }
-  }
-
-  async runCleanup(
-    caller: PlatformCaller,
-    phase: 'all' | 'mark' | 'delete' = 'all',
-  ): Promise<PlatformCleanupReport> {
-    const payload = await this.request('POST', MP002_PATHS.cleanupRun, caller, { phase }, ['storage.admin'])
-    const cleanup = parseCleanupReport(payload.cleanup)
-    if (!cleanup) {
-      accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'platform_response_invalid')
-    }
-    return cleanup
   }
 
   async issueReadGrant(

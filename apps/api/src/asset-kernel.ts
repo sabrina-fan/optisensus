@@ -68,7 +68,7 @@ export class AssetKernel {
   mediaPlatformFor(context: AssetContext): PlatformMediaClient {
     const config = this.serviceConfig()
     const platform = resolveApiConfig(process.env).platform
-    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
+    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute'])].filter(
       (scope) => scope.length > 0,
     )
     return new PlatformMediaClient({
