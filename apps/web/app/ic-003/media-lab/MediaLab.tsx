@@ -22,7 +22,8 @@ import { MaskPanel } from './MaskPanel.tsx'
 import { TimingPanel } from './TimingPanel.tsx'
 import { VideoTrimPanel } from './VideoTrimPanel.tsx'
 import { WaveformPanel } from './WaveformPanel.tsx'
-import { fullVideoRange, normalizeTrimRange } from './video-trim-runtime.ts'
+import { normalizeTrimRange } from './timing.ts'
+import { fullVideoRange } from './video-trim-runtime.ts'
 import styles from './MediaLab.module.css'
 
 const INITIAL_VIDEO_DURATION = 2.008
@@ -119,8 +120,13 @@ export function MediaLab() {
       />
       <WaveformPanel />
       <MaskPanel />
-      <AudioTrimPanel onDerive={handleDerive} />
+      <AudioTrimPanel
+        node={document.nodes.find((node) => node.id === 'audio-trim-1')}
+        digest={document.media.find((media) => media.storageKey === 'audio:trim-1')?.sha256}
+        onDerive={handleDerive}
+      />
       <VideoTrimPanel
+        committed={document.nodes.some((node) => node.id === 'video-trim-1')}
         duration={videoDuration}
         selection={videoSelection}
         onDuration={handleVideoDuration}

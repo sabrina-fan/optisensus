@@ -136,6 +136,50 @@ async function verifyAudioOutput(page: Page): Promise<void> {
   assert.equal(await attr(page, 'graph-summary', 'media'), '4')
 }
 
+async function verifyReopenedTrim(page: Page, screenshot: string) {
+  const output = page.getByTestId('audio-trim-output')
+  const src = await output.getAttribute('src')
+  await page.getByTestId('audio-end-input').fill('2.00')
+  await waitAttr(page, 'audio-trim-selection', 'end', '2.00')
+  assert.equal(await output.count(), 1)
+  await page.getByTestId('audio-trim-cancel').click()
+  await waitText(page, 'audio-trim-status', '已重置选区')
+  assert.equal(await attr(page, 'audio-trim-selection', 'start'), '0.00')
+  assert.equal(await attr(page, 'audio-trim-selection', 'end'), '3.20')
+  assert.equal(await output.getAttribute('src'), src)
+  assert.equal(
+    await output.evaluate(async (el) => (await (await fetch((el as HTMLAudioElement).src)).blob()).size),
+    32044,
+  )
+  assert.equal(await page.getByTestId('graph-node-audio-trim-1').count(), 1)
+  assert.equal(await page.getByTestId('audio-trim-confirm').isDisabled(), true)
+  await page.getByTestId('audio-trim-panel').screenshot({ path: screenshot })
+  await page.getByTestId('graph-delete-audio-trim-1').click()
+  await waitAttr(page, 'graph-delete-result', 'state', 'ok')
+  await output.waitFor({ state: 'detached', timeout: 2000 })
+  assert.equal(await page.getByTestId('audio-trim-confirm').isEnabled(), true)
+  await page.getByTestId('audio-trim-confirm').click()
+  await page.getByTestId('graph-node-audio-trim-1').waitFor({ timeout: 5000 })
+  await page.reload()
+  await page.getByTestId('graph-node-audio-trim-1').waitFor({ timeout: 5000 })
+  await waitAttr(page, 'audio-trim-panel', 'state', 'ready')
+  assert.equal(await page.getByTestId('audio-trim-confirm').isDisabled(), true)
+  await output.waitFor({ timeout: 3000 })
+  assert.equal(await attr(page, 'audio-trim-output-info', 'sample-count'), '51200')
+  assert.ok(Math.abs((await outputDuration(page)) - 3.2) < 0.02)
+  await page.evaluate(() => {
+    const key = 'ic-003:media-lab:graph:v1'
+    const graph = JSON.parse(sessionStorage.getItem(key)!) as {
+      media: { storageKey: string; sha256: string }[]
+    }
+    graph.media.find((media) => media.storageKey === 'audio:trim-1')!.sha256 = 'b'.repeat(64)
+    sessionStorage.setItem(key, JSON.stringify(graph))
+  })
+  await page.reload()
+  await waitText(page, 'audio-trim-status', '裁剪音频与已保存的版本不一致')
+  assert.equal(await output.count(), 0)
+}
+
 test('音频裁剪：拖动选区与有限播放，取消保留原片，确认输出真实 PCM WAV', { timeout: 60000 }, async () => {
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
@@ -146,6 +190,7 @@ test('音频裁剪：拖动选区与有限播放，取消保留原片，确认�
     await page.getByTestId('audio-trim-panel').screenshot({
       path: active.screenshotPath('audio-trim.png'),
     })
+    await verifyReopenedTrim(page, active.screenshotPath('audio-trim-retained.png'))
     assert.deepEqual(blocked, [])
   } finally {
     await context.close()

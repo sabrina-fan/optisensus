@@ -65,8 +65,45 @@ export type TrimRangeValue = { start: number; end: number }
 
 export type TrimInputResult = { ok: true; range: TrimRangeValue } | { ok: false; reason: string }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100
+type DragInput = {
+  originStart: number
+  originEnd: number
+  delta: number
+  duration: number
+  minSpan: number
+}
+
+type DragResult = { start: number; end: number; seek: number }
+
+// 内部选点保留百分秒，拖到端点时保留原片精确时长和最短区间。
+function trimTime(value: number, min: number, max: number): number {
+  if (value <= min) return min
+  if (value >= max) return max
+  const scaled = value * 100
+  return clamp(Math.round(scaled + Number.EPSILON * scaled) / 100, min, max)
+}
+
+export function normalizeTrimRange(duration: number, next: TrimRangeValue, minSpan = 0.5): TrimRangeValue {
+  if (duration <= 0) return { start: 0, end: 0 }
+  const span = Math.min(minSpan, duration)
+  const start = trimTime(next.start, 0, duration - span)
+  const end = trimTime(next.end, Math.min(duration, start + span), duration)
+  return { start, end }
+}
+
+export function dragTrimRange(mode: 'start' | 'end' | 'move', input: DragInput): DragResult {
+  const { originStart, originEnd, delta, duration, minSpan } = input
+  if (mode === 'start') {
+    const start = trimTime(originStart + delta, 0, Math.max(0, originEnd - minSpan))
+    return { start, end: originEnd, seek: start }
+  }
+  if (mode === 'end') {
+    const end = trimTime(originEnd + delta, Math.min(duration, originStart + minSpan), duration)
+    return { start: originStart, end, seek: end }
+  }
+  const span = originEnd - originStart
+  const start = trimTime(originStart + delta, 0, Math.max(0, duration - span))
+  return { start, end: Math.min(duration, start + span), seek: start }
 }
 
 function trimValue(raw: string, label: string): { ok: true; value: number } | { ok: false; reason: string } {
@@ -104,7 +141,12 @@ export function validateTrimInput(
   const end = field === 'end' ? parsed.value : range.end
   const problem = trimRangeProblem(start, end, duration, minSpan)
   if (problem !== null) return { ok: false, reason: problem }
-  return { ok: true, range: { start: round2(start), end: round2(end) } }
+  const span = Math.min(minSpan, duration)
+  const next =
+    field === 'start'
+      ? { start: trimTime(start, 0, Math.max(0, end - span)), end }
+      : { start, end: trimTime(end, Math.min(duration, start + span), duration) }
+  return { ok: true, range: next }
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -159,6 +201,7 @@ function clipSubtitles(subtitles: readonly SubtitleCue[], start: number, end: nu
     if (cueEnd <= cueStart) continue
     const localStart = roundMillis(cueStart - start)
     const localEnd = roundMillis(cueEnd - start)
+    if (localEnd <= localStart) continue
     clipped.push({
       start: localStart,
       end: localEnd,

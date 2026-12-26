@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  dragTrimRange,
   frameIndexAt,
   lastVideoFrameIndex,
+  normalizeTrimRange,
   offsetMilliseconds,
   selectionTimeline,
   trimFrameRange,
@@ -227,4 +229,80 @@ test('合成帧标记按像素解码版本位与帧号，错误标记拒绝猜�
     false,
   )
   assert.equal(decodeFrameMarker(160, 90, new Uint8ClampedArray(160 * 90 * 4)).ok, false)
+})
+
+test('百分秒边界按十进制进位，裁剪帧和采样不被收短', () => {
+  const typed = validateTrimInput({ start: 0.5, end: 1.5 }, 'end', '1.005', 3.2)
+  assert.deepEqual(typed, { ok: true, range: { start: 0.5, end: 1.01 } })
+  assert.equal(trimFrameRange(0.5, 1.01, 30, 3.2).lastFrame, 30)
+  assert.equal(trimFrameRange(0.5, 1.01, 30, 3.2).frameCount, 16)
+
+  const half = validateTrimInput({ start: 0, end: 1 }, 'end', '0.575', 3.2)
+  assert.deepEqual(half, { ok: true, range: { start: 0, end: 0.58 } })
+  const stable = validateTrimInput({ start: 0.5, end: 1.5 }, 'end', '1.004', 3.2)
+  assert.deepEqual(stable, { ok: true, range: { start: 0.5, end: 1 } })
+  const kept = validateTrimInput({ start: 0.5, end: 1.5 }, 'end', '2.00', 3.2)
+  assert.deepEqual(kept, { ok: true, range: { start: 0.5, end: 2 } })
+
+  assert.deepEqual(normalizeTrimRange(3.2, { start: 0.5, end: 1.005 }), { start: 0.5, end: 1.01 })
+  const dragged = dragTrimRange('end', {
+    originStart: 0.5,
+    originEnd: 1,
+    delta: 0.005,
+    duration: 3.2,
+    minSpan: 0.5,
+  })
+  assert.equal(dragged.end, 1.01)
+  assert.equal(dragged.start, 0.5)
+  const held = dragTrimRange('end', {
+    originStart: 0.5,
+    originEnd: 1,
+    delta: 0.004,
+    duration: 3.2,
+    minSpan: 0.5,
+  })
+  assert.equal(held.end, 1)
+
+  const source = pcmWav(Array<number>(32000).fill(0), 16000)
+  const sliced = slicePcmWav(source, 0.5, 1.01)
+  assert.equal(sliced.sampleCount, 8160)
+  assert.equal(sliced.durationSeconds, 0.51)
+  const shortened = slicePcmWav(source, 0.5, 1)
+  assert.equal(shortened.sampleCount, 8000)
+})
+
+test('毫秒尾数的原片在拖到尽头、平移和输入时都保留全部采样和最短选区', () => {
+  const duration = 16080 / 16000
+  const drag = { originStart: 0.5, originEnd: 1, delta: 3, duration, minSpan: 0.5 }
+  const last = dragTrimRange('end', drag)
+  assert.equal(last.seek, duration)
+  assert.equal(last.end, duration)
+  assert.equal(dragTrimRange('end', { ...drag, duration: 1.006 }).end, 1.006)
+  const wav = pcmWav(Array<number>(16080).fill(0), 16000)
+  assert.equal(slicePcmWav(wav, 0, last.end).sampleCount, 16080)
+  const moved = dragTrimRange('move', drag)
+  assert.equal(moved.end, duration)
+  assert.ok(Math.abs(moved.end - moved.start - 0.5) < 1e-9)
+  const trimmed = dragTrimRange('start', { ...drag, originEnd: duration })
+  assert.ok(trimmed.end - trimmed.start >= 0.5 - 1e-9)
+  assert.deepEqual(normalizeTrimRange(duration, moved), { start: moved.start, end: duration })
+  const full = { start: 0, end: duration }
+  assert.deepEqual(validateTrimInput(full, 'end', '1.005', duration), { ok: true, range: full })
+  assert.equal(validateTrimInput(full, 'end', '1.006', duration).ok, false)
+  assert.deepEqual(normalizeTrimRange(0.405, full), { start: 0, end: 0.405 })
+})
+
+test('裁剪后不足一毫秒的字幕若起止显示时间重合则不输出', () => {
+  const timeline = selectionTimeline({
+    start: 0,
+    end: 1,
+    fps: 30,
+    duration: 1,
+    audioSampleRate: 16000,
+    subtitles: [
+      { start: 0.0001, end: 0.0004, text: '重合' },
+      { start: 0.0004, end: 0.0007, text: '有效' },
+    ],
+  })
+  assert.deepEqual(timeline.subtitles, [{ start: 0, end: 0.001, duration: 0.001, text: '有效' }])
 })

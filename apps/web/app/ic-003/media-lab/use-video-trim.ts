@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { trackPlayback, type TrimRange } from './audio-trim-runtime.ts'
 import type { DeriveInput, DeriveResult } from './document-ops.ts'
 import { verifyRenderedFrames } from './frame-verification.ts'
-import { validateTrimInput } from './timing.ts'
-import { VIDEO_FPS, fullVideoRange, normalizeTrimRange, videoFrameSummary } from './video-trim-runtime.ts'
+import { normalizeTrimRange, validateTrimInput } from './timing.ts'
+import { VIDEO_FPS, fullVideoRange, videoFrameSummary } from './video-trim-runtime.ts'
 
 export type VideoFeedback = { state: 'idle' | 'ok' | 'error'; text: string }
 
@@ -111,8 +111,6 @@ function useVideoVerify(videoRef: RefObject<HTMLVideoElement | null>) {
   return { verify, run, reset }
 }
 
-type VideoTrimJobResult = { feedback: VideoFeedback; created: boolean }
-
 function buildVideoTrimInput(range: TrimRange, summary: ReturnType<typeof videoFrameSummary>): DeriveInput {
   return {
     sourceNodeId: 'video-1',
@@ -147,51 +145,45 @@ function applyVideoTrim(
   onDerive: (input: DeriveInput) => DeriveResult,
   range: TrimRange,
   duration: number,
-): VideoTrimJobResult {
+): VideoFeedback {
   try {
     const summary = videoFrameSummary(range, duration, VIDEO_FPS)
     const result = onDerive(buildVideoTrimInput(range, summary))
     if (!result.ok) {
-      return { feedback: { state: 'error', text: `裁剪失败：${result.reason}` }, created: false }
+      return { state: 'error', text: `裁剪失败：${result.reason}` }
     }
     return {
-      feedback: {
-        state: 'ok',
-        text: `已创建派生视频节点 video-trim-1（本机模拟，不重新编码媒体）：${summary.text}；原始视频 video-1 与 media:video:cfr30 保留`,
-      },
-      created: true,
+      state: 'ok',
+      text: `已创建派生视频节点 video-trim-1（本机模拟，不重新编码媒体）：${summary.text}；原始视频 video-1 与 media:video:cfr30 保留`,
     }
   } catch (error) {
     return {
-      feedback: {
-        state: 'error',
-        text: `裁剪失败：${error instanceof Error ? error.message : String(error)}`,
-      },
-      created: false,
+      state: 'error',
+      text: `裁剪失败：${error instanceof Error ? error.message : String(error)}`,
     }
   }
 }
 
-function useVideoTrimJob(onDerive: (input: DeriveInput) => DeriveResult) {
+function useVideoTrimJob(committed: boolean, onDerive: (input: DeriveInput) => DeriveResult) {
   const [status, setStatus] = useState<VideoFeedback>(READY_STATUS)
-  const [committed, setCommitted] = useState(false)
+  useEffect(() => {
+    if (!committed) setStatus(READY_STATUS)
+  }, [committed])
   const clearStatus = useCallback(() => setStatus(READY_STATUS), [])
   const confirm = useCallback(
     (range: TrimRange, duration: number) => {
-      const outcome = applyVideoTrim(onDerive, range, duration)
-      if (outcome.created) setCommitted(true)
-      setStatus(outcome.feedback)
+      setStatus(applyVideoTrim(onDerive, range, duration))
     },
     [onDerive],
   )
-  const cancel = useCallback((wasCommitted: boolean) => {
+  const cancel = () => {
     setStatus({
       state: 'ok',
-      text: wasCommitted
+      text: committed
         ? '已重置选区：原始视频 video-1 与 media:video:cfr30 保留；已创建的模拟派生节点保持在图中'
         : '已取消裁剪：原始视频 video-1 与 media:video:cfr30 保持完整，未创建派生节点',
     })
-  }, [])
+  }
   return { status, setStatus, committed, clearStatus, confirm, cancel }
 }
 
@@ -207,6 +199,7 @@ type VideoTrimContext = {
 }
 
 export type VideoTrimPanelProps = {
+  committed: boolean
   duration: number
   selection: TrimRange
   onDuration: (duration: number) => void
@@ -284,7 +277,7 @@ function useVideoTrimActions(context: VideoTrimContext) {
     verify.reset()
     onSelectionChange(fullVideoRange(duration))
     seekVideoPreview(context, 0)
-    job.cancel(job.committed)
+    job.cancel()
   }
   return {
     handleRangeChange,
@@ -302,7 +295,7 @@ export function useVideoTrimPanelState(props: VideoTrimPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const playback = useVideoPlayback(videoRef)
   const verify = useVideoVerify(videoRef)
-  const job = useVideoTrimJob(props.onDerive)
+  const job = useVideoTrimJob(props.committed, props.onDerive)
   const actions = useVideoTrimActions({
     videoRef,
     duration: props.duration,

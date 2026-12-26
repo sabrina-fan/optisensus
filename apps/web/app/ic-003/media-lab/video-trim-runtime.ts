@@ -1,25 +1,12 @@
-import { clamp, trimFrameRange, type FrameRange } from './timing.ts'
+import { trimFrameRange, type FrameRange } from './timing.ts'
 import type { TrimRange } from './audio-trim-runtime.ts'
 
 export const VIDEO_FPS = 30
-const MIN_TRIM_SPAN = 0.5
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
-export function normalizeTrimRange(duration: number, next: TrimRange, minSpan = MIN_TRIM_SPAN): TrimRange {
-  if (duration <= 0) return { start: 0, end: 0 }
-  const span = Math.min(minSpan, duration)
-  const start = round2(clamp(next.start, 0, Math.max(0, duration - span)))
-  const end = round2(clamp(next.end, Math.min(duration, start + span), duration))
-  return { start, end }
-}
 
 export function fullVideoRange(duration: number, fps = VIDEO_FPS): TrimRange {
   if (duration <= 0) return { start: 0, end: 0 }
   const frames = Math.max(1, Math.floor(duration * fps + 1e-6))
-  return { start: 0, end: Math.min(duration, round2(frames / fps)) }
+  return { start: 0, end: Math.min(duration, frames / fps) }
 }
 
 export type VideoFrameSummary = {

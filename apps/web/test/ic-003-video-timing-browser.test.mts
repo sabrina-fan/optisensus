@@ -168,6 +168,18 @@ test('视频裁剪、CFR30 逐帧核对、共享时间轴与音画偏移（本�
       path: active.screenshotPath('media-lab-full.png'),
       fullPage: true,
     })
+    await page.getByTestId('video-trim-cancel').click()
+    await waitText(page, 'video-status', '已重置选区')
+    assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 1)
+    assert.equal(await page.getByTestId('video-trim-confirm').isDisabled(), true)
+    await page.getByTestId('graph-delete-video-trim-1').click()
+    await waitAttr(page, 'graph-delete-result', 'state', 'ok')
+    assert.equal(await page.getByTestId('video-trim-confirm').isEnabled(), true)
+    await page.getByTestId('video-trim-confirm').click()
+    await page.getByTestId('graph-node-video-trim-1').waitFor({ timeout: 5000 })
+    await page.reload()
+    await page.getByTestId('graph-node-video-trim-1').waitFor({ timeout: 5000 })
+    assert.equal(await page.getByTestId('video-trim-confirm').isDisabled(), true)
     assert.deepEqual(blocked, [])
   } finally {
     await context.close()
