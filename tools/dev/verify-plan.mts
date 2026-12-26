@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 
 export const commands = {
   full: '默认工程检查，含原版回放与已接入的对照，允许缺新版。同步 Python 环境，可能下载依赖',
+  behavior: '按编号验证新版行为，构建数据库与 API，使用本地临时数据库。原版对照另跑 feature',
+  risks:
+    '权限矩阵、状态机、取帧精度和回执回归，数据库并发另跑 pnpm test:risks:db，双仓本地压力另跑 pnpm test:risks:load',
   quick: '只读检查工作区代码与边界，使用工具缓存',
   affected: '按工作区变更回归，范围不明跑 full。查看具体范围用 pnpm affected --plan',
   feature: '<编号> 完整迁移回放后严格核对一个编号',
@@ -22,6 +25,8 @@ export const commands = {
   list: '列出命令与副作用',
 }
 const scripts: Record<string, string> = {
+  behavior: 'test:behavior',
+  risks: 'test:risks',
   quick: 'check',
   affected: 'affected',
   feature: 'migration:verify',

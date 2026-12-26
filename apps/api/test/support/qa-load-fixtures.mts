@@ -9,16 +9,17 @@ import { importStudioBook } from './book-studio-http-client.mts'
 import { studioPdf } from './book-studio-fixture.mts'
 import { createDraftWithAudio, freshAudioBytes } from './book-studio-creation-http-support.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
+import { prepareLoadPricing } from './qa-load-pricing.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
 
 const execute = promisify(execFile)
 
-export const CONCURRENT_PREVIEW_COUNT = 4
-export const CONCURRENT_DEPTH_COUNT = 8
-export const BASELINE_DEPTH_FRAMES = 8
-export const BATCH_DRAFTS = 6
-export const QUEUE_BOOK_DRAFTS = 2
-export const PLATFORM_QUEUE_VIDEO_COUNT = 7
+const CONCURRENT_PREVIEW_COUNT = 4
+const CONCURRENT_DEPTH_COUNT = 8
+const BASELINE_DEPTH_FRAMES = 8
+const BATCH_DRAFTS = 6
+const QUEUE_BOOK_DRAFTS = 2
+export const QUEUE_VIDEO_SECONDS = [240, 60, 16, 240, 60, 240, 240] as const
 
 export type BookFixture = {
   readonly bookId: string
@@ -59,8 +60,6 @@ function projectFromScope(scope: { projectId: string; projectName: string }): Pr
     canWrite: true,
   }
 }
-
-const PLATFORM_QUEUE_VIDEO_DURATIONS = [240, 60, 16, 240, 60, 240, 240] as const
 
 async function generateVideo(
   path: string,
@@ -177,12 +176,12 @@ async function createBook(
 }
 
 async function prepareVideos(mediaDir: string): Promise<void> {
-  const totalVideos = 1 + 1 + CONCURRENT_PREVIEW_COUNT + PLATFORM_QUEUE_VIDEO_COUNT
+  const totalVideos = 1 + 1 + CONCURRENT_PREVIEW_COUNT + QUEUE_VIDEO_SECONDS.length
   for (let index = 0; index < totalVideos; index += 1) {
     const path = resolve(mediaDir, `synthetic-video-${index + 1}.mp4`)
     const slowIndex = index - (2 + CONCURRENT_PREVIEW_COUNT)
     const slow = slowIndex >= 0
-    const slowDuration = PLATFORM_QUEUE_VIDEO_DURATIONS[slowIndex] ?? 16
+    const slowDuration = QUEUE_VIDEO_SECONDS[slowIndex] ?? 16
     await generateVideo(
       path,
       (index * 53 + 17) % 360,
@@ -220,7 +219,7 @@ async function uploadVideoSet(
     concurrentVideos.push(await uploadAt(3 + index))
   }
   const platformQueueVideos: UploadedAsset[] = []
-  for (let index = 0; index < PLATFORM_QUEUE_VIDEO_COUNT; index += 1) {
+  for (let index = 0; index < QUEUE_VIDEO_SECONDS.length; index += 1) {
     platformQueueVideos.push(await uploadAt(3 + CONCURRENT_PREVIEW_COUNT + index))
   }
   return { baselineVideo, queuePreviewVideo, concurrentVideos, platformQueueVideos }
@@ -251,6 +250,7 @@ async function prepareCanvases(
 }
 
 export async function prepareQaLoadFixtures(env: QaLoadEnvironment): Promise<QaLoadFixtures> {
+  await prepareLoadPricing(env)
   const mediaDir = resolve(env.workspace, 'fixtures', 'media')
   await mkdir(mediaDir, { recursive: true, mode: 0o700 })
   const icScope = env.context.state.scopes.find((s) => s.identityKey === 'ic' && s.workbench === 'ic')

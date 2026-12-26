@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+import { readdir } from 'node:fs/promises'
+import { assertImmediateReclaim, assertReleased } from './qa-load-recovery.mts'
 import { inspectPreviewCache, inspectWorkerCas } from './qa-load-cache.mts'
 import { workspaceProcesses } from './qa-load-cleanup.mts'
 import { namespacePrefix } from './qa-load-inspect.mts'
 import {
   activeReservationOf,
   cacheEntryForVideo,
+  QUEUE_VIDEO_MS,
   reapExpired,
-  sleep,
-  waitQueueState,
-  waitWorkerClean,
+  executionById,
+  queueRowById,
+  waitFor,
 } from './qa-load-queue-shared.mts'
 import {
   cleanupPendingEntry,
@@ -35,42 +38,51 @@ async function startWaveC(wave: WaveContext) {
   const exec5 = await waitActiveExecution(wave, v5, 'Wave C v5 active')
   assert.equal(exec5.queue.timeoutMs, 150)
   assert.ok(exec5.queue.deadlineAt, '配置执行超时后 active 应有 deadlineAt')
-  const executionDeadline = Date.parse(String(exec5.queue.deadlineAt))
-  const waitUntilExecDeadline = executionDeadline + 80 - Date.now()
-  if (waitUntilExecDeadline > 0) await sleep(waitUntilExecDeadline)
+  assert.ok(exec5.queue.reservedMemoryBytes > 0 && exec5.queue.reservedTempDiskBytes > 0)
+  const deadline = Date.parse(exec5.queue.deadlineAt)
+  assert.ok(Number.isFinite(deadline))
+  const beforeReap = await waitFor('Wave C 到期且媒体进程正在运行', async () => {
+    if (Date.now() < deadline) return undefined
+    const processes = await workspaceProcesses(env.workspace)
+    return processes.some(({ executable }) => /^(ffmpeg|ffprobe)$/u.test(executable)) ? processes : undefined
+  })
   const reapC = await metrics.timed('platform.reap', () => reapExpired(env))
   assert.ok(
     reapC.reaped.some((item) => item.executionId === exec5.row.id && item.reason === 'execution_timeout'),
     `reap 未回收执行超时项: ${JSON.stringify(reapC.reaped)}`,
   )
-  const failedV5 = await waitQueueState(env, exec5.row.id, {
-    executionStatus: 'failed',
-    queueStatus: 'released',
-  })
-  assert.equal(failedV5.execution.errorCode, 'EXECUTION_TIMEOUT')
-  assert.equal(failedV5.execution.errorRetryable, false)
-  return { v5, exec5, storageBeforeC, countsBeforeC, reapC, failedV5 }
+  // 在任何状态轮询、缓存摘要计算或后续 ensure 之前截取第一份现场。
+  const [processes, entries, reservation, workerCas] = await Promise.all([
+    workspaceProcesses(env.workspace),
+    readdir(env.dirs.workerWork),
+    activeReservationOf(env),
+    inspectWorkerCas(env.dirs.workerWork),
+  ])
+  // 回收现场共用一个 PostgreSQL 连接，后续状态查询依次执行。
+  const execution = await executionById(env, exec5.row.id)
+  const queue = await queueRowById(env, exec5.row.id)
+  const workEntries = entries.filter((name) => name !== '.platform-cas-cache').length
+  assertImmediateReclaim({ reservation, processes, workEntries, tmpFiles: workerCas.tmpFiles })
+  assert.equal(workerCas.workEntries, 0)
+  assert.ok(execution && queue)
+  assert.equal(execution.status, 'failed')
+  assert.equal(execution.errorCode, 'EXECUTION_TIMEOUT')
+  assert.equal(execution.errorRetryable, false)
+  assertReleased(queue)
+  const immediate = {
+    reservation,
+    processes,
+    workerCas,
+    storage: await readStorageFacts(env),
+    counts: await env.runtimeDb.counts(namespacePrefix(env)),
+    cache: await cacheEntryForVideo(env, v5),
+  }
+  assert.deepEqual(immediate.storage, storageBeforeC, '超时任务不应写入代理文件')
+  return { v5, exec5, countsBeforeC, beforeReap, reapC, failedV5: { execution, queue }, immediate }
 }
 
-async function inspectWaveCReclaim(wave: WaveContext, started: Awaited<ReturnType<typeof startWaveC>>) {
+async function inspectWaveCReclaim(wave: WaveContext, v5: Awaited<ReturnType<typeof startWaveC>>['v5']) {
   const { env } = wave
-  const v5 = started.v5
-  const immediate = {
-    reservation: await activeReservationOf(env),
-    processes: await workspaceProcesses(env.workspace),
-    workerCas: await inspectWorkerCas(env.dirs.workerWork),
-    storage: await readStorageFacts(env),
-    counts: await env.runtimeDb.counts(namespacePrefix(env)),
-    cache: await cacheEntryForVideo(env, v5),
-  }
-  const workerAfterReapC = await waitWorkerClean(env, 'Wave C v5 超时后 worker 回收', 20000)
-  const afterAbortC = {
-    storage: await readStorageFacts(env),
-    counts: await env.runtimeDb.counts(namespacePrefix(env)),
-    processes: await workspaceProcesses(env.workspace),
-    workerCas: await inspectWorkerCas(env.dirs.workerWork),
-    cache: await cacheEntryForVideo(env, v5),
-  }
   const ensureV5Failed = await submitPreviewEnsure(wave, v5)
   assert.equal(ensureV5Failed.status, 502, ensureV5Failed.text.slice(0, 300))
   assert.equal((ensureV5Failed.body as { code?: string }).code, 'PREVIEW_TRANSCODE_FAILED')
@@ -79,7 +91,7 @@ async function inspectWaveCReclaim(wave: WaveContext, started: Awaited<ReturnTyp
   assert.equal(v5CacheAfterFail.state, 'pending')
   assert.equal(v5CacheAfterFail.attempt, 2)
   assert.equal(v5CacheAfterFail.executionId, undefined)
-  return { immediate, workerAfterReapC, afterAbortC, ensureV5Failed, v5CacheAfterFail }
+  return { ensureV5Failed, v5CacheAfterFail }
 }
 
 async function cleanupWaveC(
@@ -95,9 +107,7 @@ async function cleanupWaveC(
   return { cleanup: cleanupV5, previewCache: cacheAfter }
 }
 
-function immediatelyAfterReapDetails(
-  immediate: Awaited<ReturnType<typeof inspectWaveCReclaim>>['immediate'],
-) {
+function immediatelyAfterReapDetails(immediate: Awaited<ReturnType<typeof startWaveC>>['immediate']) {
   return {
     reservation: immediate.reservation,
     processCount: immediate.processes.length,
@@ -115,39 +125,20 @@ function immediatelyAfterReapDetails(
   }
 }
 
-function workerCleanupDetails(input: {
-  started: Awaited<ReturnType<typeof startWaveC>>
-  reclaim: Awaited<ReturnType<typeof inspectWaveCReclaim>>
-}) {
-  const { started, reclaim } = input
-  return {
-    waitedMs: reclaim.workerAfterReapC.waitedMs,
-    workerCas: reclaim.afterAbortC.workerCas,
-    processes: reclaim.afterAbortC.processes,
-    reservation: reclaim.workerAfterReapC.reservation,
-    storage: reclaim.afterAbortC.storage,
-    assetWrites: reclaim.afterAbortC.counts.assetWrites,
-    storageDeltaDuringTimeout: {
-      files: reclaim.afterAbortC.storage.files - started.storageBeforeC.files,
-      bytes: reclaim.afterAbortC.storage.bytes - started.storageBeforeC.bytes,
-    },
-    assetWritesDeltaDuringTimeout: reclaim.afterAbortC.counts.assetWrites - started.countsBeforeC.assetWrites,
-  }
-}
-
 export async function runWaveC(wave: WaveContext, previewCacheBaseline: number) {
   const started = await startWaveC(wave)
-  const reclaim = await inspectWaveCReclaim(wave, started)
+  const reclaim = await inspectWaveCReclaim(wave, started.v5)
   const cleaned = await cleanupWaveC(wave, started, previewCacheBaseline)
   return {
-    durationMs: 240,
+    durationMs: QUEUE_VIDEO_MS[5],
     execution5: executionSummary(started.exec5.row),
     queue5: queueRowsSummary([started.exec5.queue]),
     reap: started.reapC,
     failedV5: executionSummary(started.failedV5.execution),
     failedV5Queue: queueRowsSummary([started.failedV5.queue]),
-    immediatelyAfterReap: immediatelyAfterReapDetails(reclaim.immediate),
-    workerCleanup: workerCleanupDetails({ started, reclaim }),
+    processesBeforeReap: started.beforeReap,
+    immediatelyAfterReap: immediatelyAfterReapDetails(started.immediate),
+    assetWritesDeltaDuringTimeout: started.immediate.counts.assetWrites - started.countsBeforeC.assetWrites,
     ensureAfterTimeout: {
       status: reclaim.ensureV5Failed.status,
       code: 'PREVIEW_TRANSCODE_FAILED',

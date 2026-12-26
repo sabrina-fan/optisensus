@@ -73,6 +73,16 @@ export function seedLProfile(simulator: Mp005Simulator, ns: string, input: LProf
   })
 }
 
+export function seedBookTranscription(simulator: Mp005Simulator, namespace: string): void {
+  seedLProfile(simulator, namespace, {
+    profileKey: 'transcription-default',
+    modelId: 'synthetic-transcription-v1',
+    purpose: 'speech.transcribe',
+    capabilities: ['speech.transcribe'],
+    parameters: {},
+  })
+}
+
 function depthSeeds(): LProfileSeed[] {
   return [
     { profileKey: 'depth-default', modelId: 'vendor-l-depth-v1', purpose: 'vision.depth' },

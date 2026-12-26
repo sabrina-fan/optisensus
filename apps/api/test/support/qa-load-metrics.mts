@@ -260,10 +260,13 @@ function reservationPoints(rows: readonly IntervalRow[], now: number): Reservati
   const points: ReservationPoint[] = []
   for (const row of rows) {
     const { start, end } = intervalTime(row, now)
-    if (!Number.isFinite(start)) continue
+    // 已释放的预留按 [start, end) 计，同刻先释放再启动。未释放的任务在采集时仍占用资源。
+    if (!Number.isFinite(start) || (row.releasedAt !== null && end === start)) continue
     const finish = Number.isFinite(end) && end >= start ? end : now
     points.push({ at: start, delta: 1, temp: row.tempDiskBytes, memory: row.memoryBytes })
-    points.push({ at: finish + 0.001, delta: -1, temp: -row.tempDiskBytes, memory: -row.memoryBytes })
+    if (row.releasedAt !== null) {
+      points.push({ at: finish, delta: -1, temp: -row.tempDiskBytes, memory: -row.memoryBytes })
+    }
   }
   return points.sort((left, right) => left.at - right.at || left.delta - right.delta)
 }

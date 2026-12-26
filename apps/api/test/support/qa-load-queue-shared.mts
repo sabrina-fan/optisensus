@@ -2,14 +2,15 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { performance } from 'node:perf_hooks'
-import { FULL_SERVICE_SCOPE, signActorToken } from '../../../../tools/dev/integration/identity-token.mts'
+import { reaperFor } from './qa-load-reaper.mts'
+import { signActorToken } from '../../../../tools/dev/integration/identity-token.mts'
 import type { UploadedAsset } from './assets-http-flow.mts'
 import { createApiClient, type ApiResponse } from './identity-http-client.mts'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import { inspectWorkerCas, walkFiles } from './qa-load-cache.mts'
 import { workspaceProcesses } from './qa-load-cleanup.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
-import type { QaLoadFixtures } from './qa-load-fixtures.mts'
+import { QUEUE_VIDEO_SECONDS, type QaLoadFixtures } from './qa-load-fixtures.mts'
 import { namespacePrefix } from './qa-load-inspect.mts'
 import type {
   RuntimeExecutionRow,
@@ -18,8 +19,8 @@ import type {
 import type { PreviewRequest } from './preview-http-flow.mts'
 
 export const GIB = 1024 ** 3
-export const PREVIEW_CACHE_TTL_ENV = '0'
-export const SLOW_VIDEO_DURATIONS = [240, 60, 16, 240, 60, 240, 240] as const
+const PREVIEW_CACHE_TTL_ENV = '0'
+export const QUEUE_VIDEO_MS = QUEUE_VIDEO_SECONDS.map((seconds) => seconds * 1000)
 
 export const EXTRA_ENV: Record<string, string> = {
   OPTISENSUS_PREVIEW_WAIT_MS: '0',
@@ -82,7 +83,7 @@ export function previewRequestFor(
   }
 }
 
-export async function previewCacheEntries(root: string): Promise<PreviewCacheEntryView[]> {
+async function previewCacheEntries(root: string): Promise<PreviewCacheEntryView[]> {
   const files = await walkFiles(root)
   const out: PreviewCacheEntryView[] = []
   for (const file of files) {
@@ -155,7 +156,7 @@ export async function activeReservationOf(env: QaLoadEnvironment) {
   return env.runtimeDb.activeQueueReservation()
 }
 
-export async function workerCleanOf(env: QaLoadEnvironment) {
+async function workerCleanOf(env: QaLoadEnvironment) {
   const cas = await inspectWorkerCas(env.dirs.workerWork)
   const processes = await workspaceProcesses(env.workspace)
   const reservation = await activeReservationOf(env)
@@ -202,8 +203,9 @@ export async function waitQueueState(
   )
 }
 
-export function platformHeaders(env: QaLoadEnvironment): Record<string, string> {
+function platformHeaders(env: QaLoadEnvironment, reap = false): Record<string, string> {
   const owner = env.groups.ic
+  const worker = reap ? reaperFor(env.context) : undefined
   const sign = (): string =>
     signActorToken({
       manifest: env.context.manifest,
@@ -211,26 +213,26 @@ export function platformHeaders(env: QaLoadEnvironment): Record<string, string> 
       actor: 'primary',
       ownerNamespace: owner.namespace,
       actorId: owner.account.userId,
-      scope: FULL_SERVICE_SCOPE,
+      scope: 'platform.probe media.execute',
     }).token
   return {
-    authorization: `Bearer ${sign()}`,
+    authorization: `Bearer ${worker?.token() ?? sign()}`,
     'content-type': 'application/json',
     'x-tenant-id': env.context.manifest.identity.tenantId,
     'x-namespace': owner.namespace,
-    'x-actor-id': owner.account.userId,
+    'x-actor-id': worker?.actorId ?? owner.account.userId,
     'x-trace-id': randomUUID(),
   }
 }
 
-export async function platformPost(
+async function platformPost(
   env: QaLoadEnvironment,
   path: string,
   bodyText: string,
 ): Promise<{ status: number; body: Record<string, unknown>; text: string }> {
   const response = await fetch(`${env.urls.platformApi}${path}`, {
     method: 'POST',
-    headers: platformHeaders(env),
+    headers: platformHeaders(env, path === '/v2/executions/reap'),
     body: bodyText,
   })
   const text = await response.text()

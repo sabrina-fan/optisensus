@@ -3,7 +3,7 @@ import type { FlowContext } from './identity-http-fixtures.mts'
 import type { QaLoadEnvironment } from './qa-load-environment.mts'
 import type { QaLoadFixtures } from './qa-load-fixtures.mts'
 import type { LoadMetrics } from './qa-load-metrics.mts'
-import { activeReservationOf, SLOW_VIDEO_DURATIONS, waitWorkerClean } from './qa-load-queue-shared.mts'
+import { activeReservationOf, QUEUE_VIDEO_MS, waitWorkerClean } from './qa-load-queue-shared.mts'
 import { runWaveA } from './qa-load-queue-wave-a.mts'
 import { runWaveB } from './qa-load-queue-wave-b.mts'
 import { runWaveC } from './qa-load-queue-wave-c.mts'
@@ -16,7 +16,7 @@ export async function runPlatformQueueWaves(
   metrics: LoadMetrics,
   previewCacheBaseline: number,
 ): Promise<Record<string, unknown>> {
-  assert.equal(fixtures.platformQueueVideos.length, SLOW_VIDEO_DURATIONS.length)
+  assert.equal(fixtures.platformQueueVideos.length, QUEUE_VIDEO_MS.length)
   const wave = { env, fixtures, qctx, metrics }
   const waveA = await runWaveA(wave, previewCacheBaseline)
   const waveB = await runWaveB(wave, previewCacheBaseline)

@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
+import { assertReleased } from './qa-load-recovery.mts'
 import { inspectPreviewCache } from './qa-load-cache.mts'
 import {
   cacheEntryForVideo,
+  QUEUE_VIDEO_MS,
   cancelExecution,
   executionById,
   executionsOfVideo,
+  queueRowById,
   reapExpired,
-  sleep,
+  waitFor,
   waitQueueState,
   waitWorkerClean,
 } from './qa-load-queue-shared.mts'
@@ -41,8 +44,18 @@ async function startWaveB(wave: WaveContext) {
   const exec4 = await waitQueuedExecution(wave, v4, 'Wave B v4 排队')
   assert.ok(exec4.queue.queueDeadlineAt, '排队项应有 queueDeadlineAt')
   const queueDeadline = Date.parse(String(exec4.queue.queueDeadlineAt))
-  const waitUntilDeadline = queueDeadline + 80 - Date.now()
-  if (waitUntilDeadline > 0) await sleep(waitUntilDeadline)
+  assert.ok(Number.isFinite(queueDeadline))
+  await waitFor(
+    'Wave B 原排队项到期',
+    async () => {
+      const current = await queueRowById(env, exec4.row.id)
+      assert.equal(current?.status, 'queued')
+      assert.equal(current?.queueDeadlineAt, exec4.queue.queueDeadlineAt)
+      return Date.now() >= queueDeadline
+    },
+    10000,
+    10,
+  )
   const reapB = await metrics.timed('platform.reap', () => reapExpired(env))
   assert.ok(
     reapB.reaped.some((item) => item.executionId === exec4.row.id && item.reason === 'queue_timeout'),
@@ -52,6 +65,8 @@ async function startWaveB(wave: WaveContext) {
     executionStatus: 'failed',
     queueStatus: 'released',
   })
+  assertReleased(failedV4.queue)
+  assert.equal(failedV4.queue.startedAt, null)
   assert.equal(failedV4.execution.errorCode, 'QUEUE_TIMEOUT')
   assert.equal(failedV4.execution.errorRetryable, false)
   return { v3, v4, exec3, exec4, reapB, failedV4 }
@@ -119,8 +134,8 @@ export async function runWaveB(wave: WaveContext, previewCacheBaseline: number) 
   const retried = await cancelAndRetryWaveB(wave, started)
   const cleaned = await cleanupWaveB(wave, started, retried, previewCacheBaseline)
   return {
-    v3DurationMs: 240,
-    v4DurationMs: 60,
+    v3DurationMs: QUEUE_VIDEO_MS[3],
+    v4DurationMs: QUEUE_VIDEO_MS[4],
     execution3: executionSummary(started.exec3.row),
     queue3: queueRowsSummary([started.exec3.queue]),
     execution4: executionSummary(started.exec4.row),

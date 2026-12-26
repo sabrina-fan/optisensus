@@ -1204,5 +1204,226 @@
         }
       }
     }
+  ],
+  "IC-002": [
+    {
+      "name": "IC-02-group-and-undo · 粘贴两行、撤销、重做",
+      "input": "第一行\n第二行",
+      "expected": {
+        "value": [5, 6, 5, 6]
+      }
+    }
+  ],
+  "IC-004": [
+    {
+      "name": "IC-04-restored · 默认镜头",
+      "input": false,
+      "expected": {
+        "value": [false, 50, 4]
+      }
+    },
+    {
+      "name": "IC-04-restored · 镜头调整后重新解析",
+      "input": true,
+      "expected": {
+        "value": [true, 65, 5.6]
+      }
+    }
+  ],
+  "IC-007": [
+    {
+      "name": "IC-07-reference · 张数选项",
+      "input": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "1.5"],
+      "expected": {
+        "value": [null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, null, null]
+      }
+    }
+  ],
+  "CY-004": [
+    {
+      "name": "CY-04-stem-choice · 单一同名",
+      "input": ["garden.mp4", ["garden.txt"], "auto", null],
+      "expected": {
+        "value": ["auto_matched", "garden.txt"]
+      }
+    },
+    {
+      "name": "同名多份等用户选择",
+      "input": ["garden.mp4", ["garden.txt", "garden.md"], "auto", null],
+      "expected": {
+        "value": ["ambiguous", null]
+      }
+    },
+    {
+      "name": "手动跨文件名选择",
+      "input": ["small.mp4", ["other.md"], "script", "other.md"],
+      "expected": {
+        "value": ["selected", "other.md"]
+      }
+    },
+    {
+      "name": "不使用文案",
+      "input": ["small.mp4", ["small.md"], "none", null],
+      "expected": {
+        "value": ["none", null]
+      }
+    }
+  ],
+  "CY-013": [
+    {
+      "name": "CY-01-WIN-decoded · 1 秒插图首帧",
+      "input": 1,
+      "expected": {
+        "value": 30
+      }
+    },
+    {
+      "name": "1.25 秒插图首帧",
+      "input": 1.25,
+      "expected": {
+        "value": 38
+      }
+    }
+  ],
+  "JM-004": [
+    {
+      "name": "热词字符数边界",
+      "input": ["chars", 600],
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "name": "拒绝 601 字",
+      "input": ["chars", 601],
+      "expected": {
+        "value": false
+      }
+    },
+    {
+      "name": "热词个数边界",
+      "input": ["terms", 60],
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "name": "拒绝 61 个",
+      "input": ["terms", 61],
+      "expected": {
+        "value": false
+      }
+    }
+  ],
+  "JM-006": [
+    {
+      "name": "JM-06-prompt-boundary · 4 秒",
+      "input": {
+        "seconds": 4
+      },
+      "expected": {
+        "value": null
+      }
+    },
+    {
+      "name": "JM-06-prompt-boundary · 5 秒",
+      "input": {
+        "seconds": 5
+      },
+      "expected": {
+        "value": 5
+      }
+    },
+    {
+      "name": "JM-06-prompt-boundary · 5.5 秒",
+      "input": {
+        "seconds": 5.5
+      },
+      "expected": {
+        "value": null
+      }
+    },
+    {
+      "name": "JM-06-prompt-boundary · 30 秒",
+      "input": {
+        "seconds": 30
+      },
+      "expected": {
+        "value": 30
+      }
+    },
+    {
+      "name": "JM-06-prompt-boundary · 31 秒",
+      "input": {
+        "seconds": 31
+      },
+      "expected": {
+        "value": null
+      }
+    },
+    {
+      "name": "表情占两个 UTF-16 单元",
+      "input": {
+        "chars": 14498
+      },
+      "expected": {
+        "value": 14500
+      }
+    },
+    {
+      "name": "表情越界",
+      "input": {
+        "chars": 14499
+      },
+      "expected": {
+        "value": null
+      }
+    }
+  ],
+  "SH-001": [
+    {
+      "name": "回收保留到 60 天边界前",
+      "input": ["2026-01-01T00:00:00Z", "2026-03-01T23:59:59.999Z"],
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "name": "到期瞬间禁止恢复",
+      "input": ["2026-01-01T00:00:00Z", "2026-03-02T00:00:00Z"],
+      "expected": {
+        "value": false
+      }
+    }
+  ],
+  "PL-001": [
+    {
+      "name": "所有者可分配全角色",
+      "input": "owner",
+      "expected": {
+        "value": [true, true, true, true]
+      }
+    },
+    {
+      "name": "管理员不可指派同级或上级",
+      "input": "admin",
+      "expected": {
+        "value": [false, false, true, true]
+      }
+    },
+    {
+      "name": "成员不可授权",
+      "input": "member",
+      "expected": {
+        "value": [false, false, false, false]
+      }
+    },
+    {
+      "name": "只读不可授权",
+      "input": "viewer",
+      "expected": {
+        "value": [false, false, false, false]
+      }
+    }
   ]
 }

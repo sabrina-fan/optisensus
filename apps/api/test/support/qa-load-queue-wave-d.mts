@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
+import { namespacePrefix } from './qa-load-inspect.mts'
 import { inspectPreviewCache } from './qa-load-cache.mts'
 import {
   cacheEntryForVideo,
+  QUEUE_VIDEO_MS,
   executionsOfVideo,
   previewRequestFor,
   queueRowById,
@@ -55,7 +57,8 @@ async function finishWaveD(
   assert.equal(cacheAfter.invalid, 0)
   assert.equal(cacheAfter.files, previewCacheBaseline)
   assert.equal(cacheAfter.states.ready ?? 0, previewCacheBaseline)
-  const queueStates = await Promise.all(attempted.v6Executions.map((row) => queueRowById(env, row.id)))
+  const snapshot = await env.runtimeDb.queueRows(namespacePrefix(env))
+  const queueStates = attempted.v6Executions.map(({ id }) => snapshot.find((row) => row.executionId === id))
   return { workerAfterV6, v6Cache, cleanupV6, cacheAfter, queueStates }
 }
 
@@ -63,7 +66,7 @@ export async function runWaveD(wave: WaveContext, previewCacheBaseline: number) 
   const attempted = await attemptWaveD(wave)
   const finished = await finishWaveD(wave, attempted, previewCacheBaseline)
   return {
-    durationMs: 240,
+    durationMs: QUEUE_VIDEO_MS[6],
     ensureMs: round(attempted.ensureV6Ms),
     status: attempted.v6Response.status,
     code: 'PREVIEW_TRANSCODE_FAILED',
