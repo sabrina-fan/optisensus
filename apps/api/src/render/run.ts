@@ -1,12 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { renderFixedRecipe, type RenderManifest } from './engine.ts'
 import type { RenderToolPaths } from './engine-types.ts'
 import { isRenderError, renderErrorView, renderFail } from './errors.ts'
 import { parseRenderApprovals } from './license.ts'
-import { assertPublishPath } from './scratch.ts'
+import { assertPublishPath, renderScratchBase } from './scratch.ts'
 
 type CliOptions = {
   recipePath: string
@@ -97,7 +96,7 @@ async function runMain(argv: readonly string[], stdout: NodeJS.WritableStream): 
     return renderFail('RENDER_APPROVAL_INVALID', '批准配置无法解析', 'APPROVALS:json')
   }
   if (options.manifestPath !== undefined) {
-    const scratchRoot = options.scratchRoot ?? tmpdir()
+    const scratchRoot = options.scratchRoot ?? renderScratchBase()
     assertPublishPath(options.manifestPath, options.inputsRoot, resolve(scratchRoot))
   }
   const manifest = await renderFixedRecipe({

@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Injectable } from '@nestjs/common'
 import { renderApprovalsFromEnv } from '../render/config.js'
@@ -7,6 +6,7 @@ import { renderFixedRecipe } from '../render/engine.js'
 import type { RenderManifest } from '../render/engine-types.js'
 import { isRenderError } from '../render/errors.js'
 import type { RenderRecipe } from '../render/recipe.js'
+import { createRenderWorkRoot } from '../render/scratch.js'
 import { ScriptVideoError } from './errors.ts'
 
 export type ScriptRenderResult = {
@@ -27,7 +27,7 @@ function renderFailure(error: unknown): never {
 @Injectable()
 export class ScriptVideoRenderer {
   async render(recipe: RenderRecipe, png: Buffer): Promise<ScriptRenderResult> {
-    const workRoot = await mkdtemp(join(tmpdir(), 'optisensus-script-video-'))
+    const workRoot = await createRenderWorkRoot('optisensus-script-video-')
     try {
       const inputsRoot = join(workRoot, 'inputs')
       const scratchRoot = join(workRoot, 'scratch')

@@ -117,7 +117,7 @@ test(
 test('容器沙箱：Hypit 渲染超时清理且不发布残片', { skip: !dockerEnabled, timeout: 180_000 }, async (t) => {
   const run = await runDockerHypit(t, 'docker-hypit-timeout-', 5_000)
   assert.equal(run.outcome.ok, false)
-  assert.equal(run.outcome.diagnostic?.code, 'RENDER_TIMEOUT')
+  assert.equal(run.outcome.diagnostic?.code, 'RENDER_TIMEOUT', JSON.stringify(run.outcome.diagnostic))
   assert.equal(existsSync(run.outputPath), false)
   assert.deepEqual(existsSync(run.outDir) ? readdirSync(run.outDir) : [], [])
   assert.deepEqual(sandboxContainers(run.config), [])

@@ -1,4 +1,3 @@
-import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import type { PreparedRecipe, RenderManifest, RenderOptions, ResolvedTools } from './engine-types.ts'
 import {
@@ -20,6 +19,7 @@ import {
   cleanupSandboxScratch,
   createSandboxScratch,
   createStageTarget,
+  renderScratchBase,
   type SandboxScratch,
   type StageTarget,
 } from './scratch.ts'
@@ -43,9 +43,7 @@ async function renderIntoStage(input: RenderIntoStageInput): Promise<RenderManif
     configDir: scratch.configDir,
     cacheDir: scratch.cacheDir,
   })
-  const job = createSandboxJob(scratch, {
-    extraMounts: [{ hostPath: stage.stageDir, sandboxPath: '/work/stage-out', readOnly: false }],
-  })
+  const job = createSandboxJob(scratch)
   const toolVersions = await readToolVersions(
     { ffmpegPath: tools.ffmpegPath, ffprobePath: tools.ffprobePath },
     env,
@@ -93,14 +91,14 @@ export async function renderFixedRecipe(options: RenderOptions): Promise<RenderM
   const prepared = prepareRecipe(options.recipe, approvals)
   const tools = resolveTools(options.tools)
   const inputsRoot = resolve(options.inputsRoot)
-  const scratchBase = resolve(options.scratchRoot ?? tmpdir())
+  const scratchBase = resolve(options.scratchRoot ?? renderScratchBase())
   const outputPath = assertPublishPath(options.outputPath, inputsRoot, scratchBase)
   const verified = await verifyRecipeInput(inputsRoot, prepared.recipe.input)
   const deadline = Date.now() + prepared.recipe.timeoutMs
   const scratch = await createSandboxScratch(scratchBase)
   let stage: StageTarget | undefined
   try {
-    stage = await createStageTarget(outputPath)
+    stage = await createStageTarget(outputPath, { stageRoot: scratch.stageDir })
     return await renderIntoStage({
       prepared,
       verified,

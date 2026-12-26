@@ -4,7 +4,6 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { buildSandboxEnv } from '../src/render/sandbox-policy.ts'
-import { SANDBOX_LIMITS } from '../src/render/sandbox-config.ts'
 import {
   TEMP_DISK_INSUFFICIENT,
   assertHostDiskCapacity,
@@ -14,7 +13,7 @@ import {
 import { createSandboxJob } from '../src/render/sandbox-runtime.ts'
 import { createSandboxScratch } from '../src/render/scratch.ts'
 import { expectRenderRejection, tempDir } from './support/render-fixtures.mts'
-import { runLogOf } from './support/render-runtime-support.mts'
+import { runLogOf, withDockerRuntime } from './support/render-runtime-support.mts'
 
 function sleepingDockerScript(dir: string): string {
   const script = join(dir, 'sleeping-docker.sh')
@@ -22,11 +21,44 @@ function sleepingDockerScript(dir: string): string {
     script,
     `#!/bin/sh
 printf '%s\\n' "$*" >> "$0.log"
-case "$1" in
-  run) sleep 10 ;;
-  rm) exit 0 ;;
-  container) exit 1 ;;
-  ps) exit 0 ;;
+case " $* " in
+  *" run "*) sleep 10 ;;
+  *" rm "*) exit 0 ;;
+  *" container "*) exit 1 ;;
+  *" ps "*) exit 0 ;;
+  *) exit 0 ;;
+esac
+`,
+  )
+  chmodSync(script, 0o755)
+  return script
+}
+
+function growingDockerScript(dir: string): string {
+  const script = join(dir, 'growing-docker.sh')
+  writeFileSync(
+    script,
+    `#!/bin/sh
+printf '%s\\n' "$*" >> "$0.log"
+case " $* " in
+  *" run "*)
+    out=""
+    prev=""
+    for arg in "$@"; do
+      if [ "$prev" = "-v" ]; then
+        case "$arg" in
+          *:/work/output:rw) out="\${arg%:/work/output:rw}" ;;
+        esac
+      fi
+      prev="$arg"
+    done
+    if [ -n "$out" ]; then
+      dd if=/dev/zero of="$out/grow.bin" bs=1024 count=8 2>/dev/null
+    fi
+    sleep 10 ;;
+  *" rm "*) exit 0 ;;
+  *" container "*) exit 1 ;;
+  *" ps "*) exit 0 ;;
   *) exit 0 ;;
 esac
 `,
@@ -87,68 +119,71 @@ test('执行前可用空间不足返回 TEMP_DISK_INSUFFICIENT 且不启动容�
       (error as { detail?: string }).detail === TEMP_DISK_INSUFFICIENT,
   )
   await assertHostDiskCapacity(mounts, { limitBytes: 100, availableBytes: async () => 100 })
-  const job = createSandboxJob(scratch, {
-    env: {
-      NODE_ENV: 'production',
-      OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
-      OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
-      OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN: script,
+  await withDockerRuntime(
+    script,
+    async () => {
+      const workerScratch = await createSandboxScratch(join(dir, 'worker-scratch'))
+      const job = createSandboxJob(workerScratch)
+      await expectRenderRejection(
+        job.runCommand({
+          toolRole: 'ffmpeg',
+          command: '/host/ffmpeg',
+          args: ['-version'],
+          env: envOf(workerScratch),
+          timeoutMs: 5_000,
+          label: '空间预检',
+        }),
+        'RENDER_FAILED',
+        TEMP_DISK_INSUFFICIENT,
+      )
+      assert.equal(hasCommand(runLogOf(script), 'run'), false)
     },
-    disk: { limitBytes: 100, availableBytes: async () => 0 },
-  })
-  await expectRenderRejection(
-    job.runCommand({
-      toolRole: 'ffmpeg',
-      command: '/host/ffmpeg',
-      args: ['-version'],
-      env: envOf(scratch),
-      timeoutMs: 5_000,
-      label: '空间预检',
-    }),
-    'RENDER_FAILED',
-    TEMP_DISK_INSUFFICIENT,
+    {
+      workRoot: dir,
+      workerEnv: {
+        OPTISENSUS_RENDER_WORKER_JOB_TEMP_DISK_BYTES: String(Number.MAX_SAFE_INTEGER),
+        OPTISENSUS_RENDER_WORKER_TEMP_DISK_BYTES: String(Number.MAX_SAFE_INTEGER),
+      },
+    },
   )
-  assert.equal(hasCommand(runLogOf(script), 'run'), false)
 })
 
 test('有界间隔监控达到 tempDiskBytes 立即终止容器并返回临时盘错误', async (t) => {
   const dir = await tempDir(t, 'render-disk-monitor-')
-  const script = sleepingDockerScript(dir)
-  const scratch = await createSandboxScratch(join(dir, 'scratch'))
-  const limit = SANDBOX_LIMITS.tempDiskBytes
-  const job = createSandboxJob(scratch, {
-    env: {
-      NODE_ENV: 'production',
-      OPTISENSUS_RENDER_SANDBOX_DRIVER: 'docker',
-      OPTISENSUS_RENDER_SANDBOX_IMAGE: 'optisensus-render@sha256:abc',
-      OPTISENSUS_RENDER_SANDBOX_DOCKER_BIN: script,
+  const script = growingDockerScript(dir)
+  const limit = 4096
+  await withDockerRuntime(
+    script,
+    async () => {
+      const workerScratch = await createSandboxScratch(join(dir, 'worker-scratch'))
+      const job = createSandboxJob(workerScratch)
+      const started = Date.now()
+      await expectRenderRejection(
+        job.runCommand({
+          toolRole: 'ffmpeg',
+          command: '/host/ffmpeg',
+          args: ['-version'],
+          env: envOf(workerScratch),
+          timeoutMs: 5_000,
+          label: '超配额监控',
+        }),
+        'RENDER_FAILED',
+        TEMP_DISK_INSUFFICIENT,
+      )
+      assert.ok(Date.now() - started < 3_000, '超配额后应立即终止容器')
+      const lines = runLogOf(script)
+      assert.ok(hasCommand(lines, 'run'), '应已启动容器')
+      assert.ok(hasCommand(lines, 'rm'), '应立即清理容器')
     },
-    disk: {
-      limitBytes: limit,
-      intervalMs: 10,
-      availableBytes: async () => limit * 4,
-      directoryBytes: async () => {
-        return hasCommand(runLogOf(script), 'run') ? limit : 10
+    {
+      workRoot: dir,
+      workerEnv: {
+        OPTISENSUS_RENDER_WORKER_JOB_TEMP_DISK_BYTES: String(limit),
+        OPTISENSUS_RENDER_WORKER_TEMP_DISK_BYTES: String(limit),
+        OPTISENSUS_RENDER_WORKER_DISK_CHECK_INTERVAL_MS: '20',
       },
     },
-  })
-  const started = Date.now()
-  await expectRenderRejection(
-    job.runCommand({
-      toolRole: 'ffmpeg',
-      command: '/host/ffmpeg',
-      args: ['-version'],
-      env: envOf(scratch),
-      timeoutMs: 5_000,
-      label: '超配额监控',
-    }),
-    'RENDER_FAILED',
-    TEMP_DISK_INSUFFICIENT,
   )
-  assert.ok(Date.now() - started < 3_000, '超配额后应立即终止容器')
-  const lines = runLogOf(script)
-  assert.ok(hasCommand(lines, 'run'), '应已启动容器')
-  assert.ok(hasCommand(lines, 'rm'), '应立即清理容器')
 })
 
 test('监控在文件清理后不误报且成功后不再触发', async (t) => {

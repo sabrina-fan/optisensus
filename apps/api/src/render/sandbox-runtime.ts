@@ -17,16 +17,29 @@ function jobId(): string {
   return randomBytes(8).toString('hex')
 }
 
+function workerEnvOf(overrides: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  if (overrides !== undefined) {
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === undefined) delete env[key]
+      else env[key] = value
+    }
+  }
+  return env
+}
+
 function buildJob(
   config: SandboxRuntimeConfig,
   mounts: readonly SandboxMount[],
   id: string,
+  workerEnv: NodeJS.ProcessEnv,
   disk?: SandboxDiskOptions,
 ): SandboxJob {
   const job: SandboxJob = {
     config,
     mounts,
     id,
+    workerEnv,
     ...(disk === undefined ? {} : { disk }),
     mapPath(hostPath, label) {
       return mapHostPath(config, mounts, hostPath, label)
@@ -47,10 +60,10 @@ function buildJob(
 export function createSandboxJob(scratch: SandboxScratch, options: SandboxJobOptions = {}): SandboxJob {
   const config = resolveSandboxRuntimeConfig(options.env ?? process.env)
   const mounts = buildSandboxMounts(scratch, options.extraMounts ?? [])
-  return buildJob(config, mounts, jobId(), options.disk)
+  return buildJob(config, mounts, jobId(), workerEnvOf(options.env), options.disk)
 }
 
 export function defaultSandboxJob(): SandboxJob {
   const config = resolveSandboxRuntimeConfig(process.env)
-  return buildJob(config, [], jobId())
+  return buildJob(config, [], jobId(), workerEnvOf(undefined))
 }

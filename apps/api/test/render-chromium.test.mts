@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 process.env.OPTISENSUS_RENDER_SANDBOX_DRIVER = 'local'
 import { buildCardHtml, escapeHtml, verifyRenderedFonts } from '../src/render/card-template.ts'
+import { RenderError } from '../src/render/errors.ts'
 import {
   evaluatePage,
   launchSandboxChromium,
@@ -187,6 +188,21 @@ test('Chromium 启动拒绝非白名单环境与缺失依赖', async (t) => {
     'RENDER_DEPENDENCY_MISSING',
     /ENOENT/u,
   )
+})
+
+test('Chromium 命令在 worker 流超时后保持超时语义', async () => {
+  const chromium = {
+    client: {
+      send: async () => {
+        throw new Error('CDP 连接已关闭')
+      },
+    },
+    version: { product: '', userAgent: '', protocolVersion: '' },
+    blockedRequests: [],
+    failure: () => new RenderError('RENDER_TIMEOUT', 'Chromium超时'),
+    close: async () => undefined,
+  } as unknown as SandboxChromium
+  await expectRenderRejection(evaluatePage(chromium, 'session', '1', Date.now() + 15_000), 'RENDER_TIMEOUT')
 })
 
 test('CDP 网络守卫阻断 HTTP 外联并记录请求', async (t) => {

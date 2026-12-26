@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Injectable } from '@nestjs/common'
 import { AnimationError } from './animation/errors.js'
@@ -8,6 +7,7 @@ import { renderFixedRecipe } from './render/engine.js'
 import type { RenderManifest } from './render/engine-types.js'
 import { isRenderError } from './render/errors.js'
 import { renderApprovalsFromEnv } from './render/config.js'
+import { createRenderWorkRoot } from './render/scratch.js'
 import type { RenderRecipe } from './render/recipe.js'
 
 export type AnimationRenderRequest = {
@@ -32,7 +32,7 @@ function renderFailure(error: unknown): never {
 @Injectable()
 export class SandboxAnimationRenderer {
   async render(input: AnimationRenderRequest): Promise<AnimationRenderResult> {
-    const workRoot = await mkdtemp(join(tmpdir(), 'optisensus-animation-'))
+    const workRoot = await createRenderWorkRoot('optisensus-animation-')
     try {
       return await this.renderIn(workRoot, input)
     } finally {

@@ -1,44 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 import { assertSandboxEnv } from './sandbox-policy.ts'
-import { renderFail, type RenderError } from './errors.ts'
-import type { SandboxToolRole } from './sandbox-config.ts'
-import type { SandboxJob } from './sandbox-types.ts'
-import {
-  SANDBOX_CONTAINER_LABEL,
-  SANDBOX_JOB_LABEL_PREFIX,
-  containerCommand,
-  createContainerName,
-  dockerCliArgs,
-  dockerCliEnv,
-  dockerSandboxRunArgs,
-  forceRemoveContainer,
-  prepareDockerMounts,
-} from './sandbox-docker.ts'
-import { assertHostDiskCapacity, createSandboxDiskGuard, writableMountRoots } from './sandbox-disk.ts'
-import {
-  registerActiveSandboxContainer,
-  releaseActiveSandboxContainer,
-  scheduleSandboxOrphanReap,
-} from './sandbox-reaper.ts'
+import type { SandboxJob, SandboxStream, SandboxStreamSpec } from './sandbox-types.ts'
 import { terminateProcessTree } from './sandbox-capture.ts'
+import { spawnSandboxStreamViaWorker } from './worker-client.ts'
 
-export type SandboxStreamSpec = {
-  toolRole: SandboxToolRole
-  command: string
-  args: readonly string[]
-  env: NodeJS.ProcessEnv
-  cwd?: string
-}
-
-export type SandboxStream = {
-  child: ChildProcess
-  writable: Writable
-  readable: Readable
-  stderr: Readable
-  cleanup(): Promise<void>
-  failure(): RenderError | undefined
-}
+export type { SandboxStream, SandboxStreamSpec } from './sandbox-types.ts'
 
 function asReadable(stream: unknown): Readable {
   return stream as Readable
@@ -95,96 +62,8 @@ function createLocalStream(spec: SandboxStreamSpec, args: readonly string[]): Sa
   }
 }
 
-function dockerStreamCommand(job: SandboxJob, spec: SandboxStreamSpec, args: readonly string[]): string[] {
-  const tool = containerCommand(job.config, {
-    toolRole: spec.toolRole,
-    command: spec.command,
-    label: 'Chromium',
-  })
-  return ['/bin/sh', '-c', 'exec "$@" 3<&0 4>&1', 'sh', tool, ...job.mapArgs(args)]
-}
-
-function dockerStreamArgs(
-  job: SandboxJob,
-  spec: SandboxStreamSpec,
-  args: readonly string[],
-  containerName: string,
-): string[] {
-  const { config } = job
-  if (config.image === undefined) {
-    renderFail(
-      'RENDER_SANDBOX_UNAVAILABLE',
-      '容器渲染沙箱缺少镜像配置',
-      'CONFIG:OPTISENSUS_RENDER_SANDBOX_IMAGE',
-    )
-  }
-  return dockerCliArgs(
-    config,
-    dockerSandboxRunArgs({
-      image: config.image,
-      mounts: job.mounts,
-      command: dockerStreamCommand(job, spec, args),
-      containerName,
-      stdin: true,
-      workdir: '/tmp',
-      labels: [SANDBOX_CONTAINER_LABEL, `${SANDBOX_JOB_LABEL_PREFIX}${job.id}`],
-      uid: config.uid,
-      gid: config.gid,
-    }),
-  )
-}
-
-async function createDockerStream(
-  job: SandboxJob,
-  spec: SandboxStreamSpec,
-  args: readonly string[],
-): Promise<SandboxStream> {
-  const { config } = job
-  await prepareDockerMounts(job.mounts)
-  await assertHostDiskCapacity(job.mounts, job.disk)
-  const containerName = createContainerName(job.id)
-  const dockerArgs = dockerStreamArgs(job, spec, args, containerName)
-  const child = spawn(config.dockerBin, dockerArgs, {
-    env: dockerCliEnv(),
-    stdio: ['pipe', 'pipe', 'pipe'],
-    detached: process.platform !== 'win32',
-  })
-  registerActiveSandboxContainer(containerName, job.id)
-  const guard = createSandboxDiskGuard({
-    roots: writableMountRoots(job.mounts),
-    options: job.disk,
-    onExceeded: () => terminateProcessTree(child),
-  })
-  guard.start()
-  let cleanupPromise: Promise<void> | undefined
-  return {
-    child,
-    writable: asWritable(child.stdin),
-    readable: asReadable(child.stdout),
-    stderr: asReadable(child.stderr),
-    failure() {
-      return guard.failure()
-    },
-    cleanup() {
-      if (cleanupPromise !== undefined) return cleanupPromise
-      cleanupPromise = (async () => {
-        child.stdin?.end()
-        try {
-          await guard.stop().catch(() => undefined)
-          await stopChild(child)
-          await forceRemoveContainer(config, containerName, true).catch(() => undefined)
-        } finally {
-          releaseActiveSandboxContainer(containerName)
-          scheduleSandboxOrphanReap(config)
-        }
-      })()
-      return cleanupPromise
-    },
-  }
-}
-
 export async function spawnSandboxStream(job: SandboxJob, spec: SandboxStreamSpec): Promise<SandboxStream> {
   assertSandboxEnv(spec.env)
-  if (job.config.driver === 'docker') return createDockerStream(job, spec, spec.args)
+  if (job.config.driver === 'docker') return spawnSandboxStreamViaWorker(job, spec, job.mapArgs(spec.args))
   return createLocalStream(spec, job.mapArgs(spec.args))
 }

@@ -1,5 +1,7 @@
+import type { ChildProcess } from 'node:child_process'
+import type { Readable, Writable } from 'node:stream'
 import type { CdpClient } from '../hypit/cdp.ts'
-import type { RenderErrorCode } from './errors.ts'
+import type { RenderError, RenderErrorCode } from './errors.ts'
 import type { SandboxRuntimeConfig, SandboxToolRole } from './sandbox-config.ts'
 
 export type SandboxDiskOptions = {
@@ -33,6 +35,24 @@ export type SandboxCommandOptions = SandboxCommandInput & {
   job?: SandboxJob
 }
 
+export type SandboxStreamSpec = {
+  toolRole: SandboxToolRole
+  command: string
+  args: readonly string[]
+  env: NodeJS.ProcessEnv
+  cwd?: string
+  timeoutMs?: number
+}
+
+export type SandboxStream = {
+  child: ChildProcess
+  writable: Writable
+  readable: Readable
+  stderr: Readable
+  cleanup(): Promise<void>
+  failure(): RenderError | undefined
+}
+
 export type SandboxCommandResult = {
   stdout: Buffer
   stderr: string
@@ -54,6 +74,7 @@ export type SandboxChromium = {
   client: CdpClient
   version: ChromiumVersion
   blockedRequests: BlockedRequest[]
+  failure(): RenderError | undefined
   close(): Promise<void>
 }
 
@@ -74,6 +95,7 @@ export type SandboxJob = {
   readonly config: SandboxRuntimeConfig
   readonly mounts: readonly SandboxMount[]
   readonly id: string
+  readonly workerEnv: NodeJS.ProcessEnv
   readonly disk?: SandboxDiskOptions
   mapPath(hostPath: string, label?: string): string
   mapArgs(args: readonly string[]): string[]

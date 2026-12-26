@@ -250,6 +250,7 @@ function launchWithPipe(
       args,
       env: options.env,
       cwd: options.profileDir,
+      timeoutMs: options.timeoutMs,
     }).then(
       (started) => {
         state.stream = started
@@ -284,6 +285,7 @@ export async function launchSandboxChromium(options: ChromiumLaunchOptions): Pro
     client: launched.client,
     version: launched.version,
     blockedRequests,
+    failure: () => launched.stream.failure(),
     close() {
       if (closePromise === undefined) {
         closePromise = (async () => {

@@ -12,7 +12,22 @@ type Manifest = { scripts?: Record<string, string> }
 
 function testScripts(): [string, string][] {
   const scripts = (JSON.parse(readFileSync(packagePath, 'utf8')) as Manifest).scripts ?? {}
-  return Object.entries(scripts).filter(([name]) => name === 'test' || name.startsWith('test:'))
+  const entries = Object.entries(scripts).filter(([name]) => name === 'test' || name.startsWith('test:'))
+  return entries.filter(([name, command]) => {
+    if (name !== 'test:render-docker') return true
+    // Docker 在独立环境下复跑已登记的测试，入口本身不拥有第二份测试清单。
+    const runner = 'test/support/render-docker-suite.mts'
+    assert.ok(command.endsWith('node ' + runner))
+    const script = readFileSync(join(apiDir, runner), 'utf8')
+    const inner = 'test/support/render-docker-suite-inner.sh'
+    assert.ok(script.includes(inner))
+    const suite = readFileSync(join(apiDir, inner), 'utf8')
+    const selected = registeredTests(suite.replaceAll('apps/api/test/', 'test/'))
+    assert.ok(selected.length > 0)
+    const owned = registeredTests(scripts.test ?? '')
+    for (const file of selected) assert.ok(owned.includes(file), file)
+    return false
+  })
 }
 
 function registeredTests(script: string): string[] {
