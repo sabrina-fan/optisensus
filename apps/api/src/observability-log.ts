@@ -59,6 +59,10 @@ function sanitizeArray(value: readonly unknown[], depth: number, seen: WeakSet<o
 function sanitizeObject(value: object, depth: number, seen: WeakSet<object>): Record<string, unknown> {
   const result: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value).slice(0, MAX_KEYS)) {
+    if (key === 'byteSize') {
+      if (typeof entry === 'number' && Number.isSafeInteger(entry) && entry >= 0) result[key] = entry
+      continue
+    }
     if (SENSITIVE_KEY.test(key) || key === 'stack') continue
     if (entry === undefined) continue
     result[key] = sanitizeValue(entry, depth + 1, seen)
