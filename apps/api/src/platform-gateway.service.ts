@@ -13,6 +13,7 @@ import {
   detailReader,
   logBudgetReconcileFailure,
   reconcileReadSafe,
+  runBudgetedModelCall,
 } from './model-gateway-budget.ts'
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
@@ -114,32 +115,24 @@ export class PlatformGatewayService {
 
   private async submitModel(
     bound: Bound,
+    caller: ModelGatewayCaller,
     input: ModelInvocationInput,
     traceId: string,
   ): Promise<ModelInvocationSubmitResult> {
-    const client = this.modelClient()
-    const trace = this.traceOf(traceId)
-    const handle = await this.budgeted.reserve({
-      scope: bound.scope,
-      userId: bound.userId,
-      taskKind: 'model_invocation',
+    this.callerOfBound(bound, caller)
+    if (caller.actorId !== bound.userId)
+      accessFail('MODEL_ACCESS_DENIED', '调用人与预算账户不一致', 403, 'actor_mismatch')
+    return runBudgetedModelCall({
+      budgeted: this.budgeted,
+      context: bound,
       ...(bound.price && { price: bound.price }),
-      resolveModel: () => authorizedBudgetModel(client, bound.caller, input, trace),
-      operation: input.purpose,
+      purpose: input.purpose,
+      profileKey: input.profileKey,
       idempotencyKey: input.idempotencyKey,
+      trace: this.traceOf(traceId),
+      openClient: () => this.modelClient(),
+      execute: (client, trace) => client.submitInvocation(bound.caller, input, trace),
     })
-    let result: ModelInvocationSubmitResult
-    try {
-      result = await client.submitInvocation(bound.caller, input, trace)
-    } catch (error) {
-      return this.handleCallError(handle, error)
-    }
-    await this.budgeted.wrapInvocationResponse({
-      handle,
-      invocation: result.invocation,
-      readDetail: detailReader(client, bound.caller, trace),
-    })
-    return result
   }
 
   private async readModel(
@@ -177,7 +170,7 @@ export class PlatformGatewayService {
         this.modelClient().listCapabilities(this.callerOfBound(bound, caller), query, this.traceOf(traceId)),
       submitInvocation: (caller, input, traceId) =>
         managed
-          ? this.submitModel(bound, input, traceId)
+          ? this.submitModel(bound, caller, input, traceId)
           : this.modelClient().submitInvocation(
               this.callerOfBound(bound, caller),
               input,

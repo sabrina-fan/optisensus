@@ -12,7 +12,6 @@ import type {
   UsageDetailReader,
   UsageReference,
 } from './budgeted-call-types.ts'
-import type { TaskScope } from './task-records.js'
 import {
   errorCode,
   isDefiniteRejection,
@@ -25,6 +24,8 @@ import {
   groupByTaskId,
   groupHandle,
   groupReference,
+  pendingReplay,
+  recoverReceipt,
   preferOutcome,
   referenceQuery,
 } from './budgeted-call-reconcile.ts'
@@ -66,12 +67,7 @@ export class BudgetedCallService {
   async reserve(input: BudgetedCallInput): Promise<BudgetedCallHandle> {
     const store = await this.store()
     const taskId = callTaskIdOf(input)
-    const scope: TaskScope = {
-      workspaceId: input.scope.workspaceId,
-      ownerNamespace: input.scope.ownerNamespace,
-      workbench: input.scope.workbench,
-      projectId: input.scope.projectId,
-    }
+    const scope = input.scope
     try {
       const reservations = await store.reserveCallBudget({
         scope,
@@ -86,6 +82,10 @@ export class BudgetedCallService {
     } catch (error) {
       mapBudgetError(error)
     }
+  }
+
+  async pendingModelReplay(input: BudgetedCallInput): Promise<BudgetedCallHandle | null> {
+    return pendingReplay(await this.store(), input)
   }
 
   private async markReview(
@@ -113,18 +113,18 @@ export class BudgetedCallService {
   }
 
   private async bind(handle: BudgetedCallHandle, reference: UsageReference, now: Date): Promise<boolean> {
-    if (reference.usageId === null && reference.executionId === null) return true
+    if (reference.usageId === null && reference.executionId === null && !reference.modelInvocationId)
+      return true
     const store = await this.store()
     try {
       await store.bindReservationReferences(handle.taskId, handle.scope, {
-        executionId: reference.executionId,
-        usageId: reference.usageId,
+        ...reference,
         now,
       })
       return true
     } catch (error) {
       if (error instanceof TaskError && error.code === 'LEDGER_IDEMPOTENCY_CONFLICT') {
-        await this.markReview(handle, 'usage_reference_mismatch', reference, now)
+        await this.markReview(handle, 'usage_reference_mismatch', undefined, now)
         return false
       }
       logStructured('error', 'budget.reference_bind_failed', {
@@ -308,8 +308,13 @@ export class BudgetedCallService {
     if (isDefiniteRejection(error)) {
       const store = await this.store()
       const code = error instanceof AccessError ? error.code : 'UNKNOWN'
-      await store.releaseTaskBudgetInScope(handle.taskId, handle.scope, `platform_rejected:${code}`, now)
-      return { kind: 'released' }
+      const released = await store.releaseTaskBudgetInScope(
+        handle.taskId,
+        handle.scope,
+        `platform_rejected:${code}`,
+        now,
+      )
+      return handle.reservations.length && !released.length ? { kind: 'noop' } : { kind: 'released' }
     }
     const reason = `call_outcome_unknown:${errorCode(error)}`
     await this.markReview(handle, reason, undefined, now)
@@ -322,24 +327,13 @@ export class BudgetedCallService {
     lookup: () => Promise<ModelInvocationView>,
     readDetail: UsageDetailReader,
   ): Promise<ModelInvocationView | null> {
-    const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
-    const store = await this.store()
-    const reservations = await store.listScopedReservations(taskId, call.scope)
-    let invocation: ModelInvocationView
-    try {
-      invocation = await lookup()
-    } catch (error) {
-      if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
-      if (reservations.some((r) => r.usageId || r.executionId || r.status !== 'reserved')) throw error
-      return null
-    }
-    if (reservations.some((r) => r.status === 'reserved' && !r.usageId && !r.executionId)) {
-      await this.wrapInvocationResponse({ handle: groupHandle(taskId, reservations), invocation, readDetail })
-    }
-    return invocation
+    return recoverReceipt(await this.store(), call, lookup, async (handle, invocation) =>
+      this.wrapInvocationResponse({ handle, invocation, readDetail }),
+    )
   }
 
   async wrapInvocationResponse(input: {
+    readonly modelRequestDigest?: string
     readonly handle: BudgetedCallHandle
     readonly invocation: ModelInvocationView
     readonly readDetail: UsageDetailReader | undefined
@@ -356,6 +350,8 @@ export class BudgetedCallService {
     return this.finish(
       input.handle,
       {
+        modelInvocationId: input.invocation.invocationId,
+        ...(input.modelRequestDigest && { modelRequestDigest: input.modelRequestDigest }),
         usageId: input.invocation.usageId,
         executionId: input.invocation.providerRequestId,
       },

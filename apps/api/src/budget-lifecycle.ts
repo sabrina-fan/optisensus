@@ -1,7 +1,7 @@
+import { confirmedRule, reservationBase, type ReserveInput } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { TaskError } from './task-policy.js'
-import type { TaskScope } from './task-records.js'
 import {
   LedgerAbort,
   toReservation,
@@ -11,7 +11,7 @@ import {
   type PricingRuleTermRecord,
   type SettleBudgetResult,
 } from './budget-records.js'
-import { canReserve, casAccount, findActivePricingRule, listReservations } from './budget-access.js'
+import { canReserve, casAccount, listReservations } from './budget-access.js'
 import { unconfiguredBudgetAllowed, type BudgetMode, type BudgetWorkspace } from './budget-policy.js'
 import {
   assertReservationsInScope,
@@ -21,30 +21,8 @@ import {
   type SettlementStep,
 } from './budget-scope.js'
 
-export interface ReserveInput {
-  readonly scope: TaskScope
-  readonly userId: string
-  readonly taskId: string
-  readonly request: { readonly taskKind: string; readonly operation: string }
-  readonly model?: string | null
-  readonly expectedRuleId?: string | null
-  readonly now: Date
-}
-
+export type { ReserveInput } from './task-budget-call-policy.js'
 export { listReservationsInScope, requireScopedReservations, type ReservationScope } from './budget-scope.js'
-
-function reservationBase(scope: TaskScope, userId: string, rule: PricingRuleRecord, taskId: string) {
-  return {
-    workspaceId: scope.workspaceId,
-    ownerNamespace: scope.ownerNamespace,
-    projectId: scope.projectId,
-    workbench: scope.workbench,
-    userId,
-    model: rule.model,
-    taskId,
-    pricingRuleId: rule.id,
-  }
-}
 
 async function claimReservationAccount(
   client: BusinessModels,
@@ -144,26 +122,6 @@ export async function hasBudgetAccounts(client: BusinessModels, scope: BudgetWor
   return mode === 'required'
 }
 
-async function confirmedRule(client: BusinessModels, input: ReserveInput): Promise<PricingRuleRecord> {
-  const rule =
-    input.model === null
-      ? null
-      : await findActivePricingRule(
-          client,
-          input.scope,
-          input.request.taskKind,
-          input.request.operation,
-          input.model,
-        )
-  if (input.expectedRuleId !== undefined && input.expectedRuleId !== rule?.id) {
-    throw new TaskError('PRICING_RULE_CHANGED', '确认的定价规则已变化')
-  }
-  if (rule === null || rule.terms.length === 0) {
-    throw new TaskError('PRICING_RULE_MISSING', '任务定价或结算规则未配置')
-  }
-  return rule
-}
-
 export async function reserveBudget(
   client: BusinessModels,
   input: ReserveInput,
@@ -195,7 +153,13 @@ async function releaseReservation(
 ): Promise<BudgetReservationRecord | null> {
   if (reservation.status !== 'reserved') return null
   const changed = await client.budgetReservation.updateMany({
-    where: { id: reservation.id, status: 'reserved', version: reservation.version },
+    where: {
+      id: reservation.id,
+      status: 'reserved',
+      version: reservation.version,
+      // 绑定引用不递增版本，拒绝退款必须在写入时再核对。
+      ...(reason.startsWith('platform_rejected:') && { executionId: null, usageId: null }),
+    },
     data: {
       status: 'released',
       releaseReason: reason,
@@ -243,12 +207,11 @@ async function releaseReservation(
 
 async function releaseBudget(
   client: BusinessModels,
-  taskId: string,
+  reservations: readonly BudgetReservationRecord[],
   reason: string,
   now: Date,
   tag?: string,
 ): Promise<BudgetReservationRecord[]> {
-  const reservations = await listReservations(client, taskId)
   const released: BudgetReservationRecord[] = []
   for (const reservation of reservations) {
     const entry = await releaseReservation(client, reservation, reason, now, tag)
@@ -351,12 +314,25 @@ export async function releaseBudgetInScope(
   options: { readonly now: Date; readonly tag?: string | undefined },
 ): Promise<BudgetReservationRecord[]> {
   const reservations = await requireScopedReservations(client, taskId, scope)
-  const released: BudgetReservationRecord[] = []
-  for (const reservation of reservations) {
-    const entry = await releaseReservation(client, reservation, reason, options.now, options.tag)
-    if (entry !== null) released.push(entry)
+  if (reason.startsWith('platform_rejected:')) {
+    // 后一次请求被拒不能证明原请求未受理，未知结果也须留待对账。
+    if (
+      reservations.some(
+        (r) =>
+          r.metadata?.modelInvocationId ||
+          r.metadata?.speechOrder ||
+          r.executionId !== null ||
+          r.usageId !== null,
+      )
+    )
+      return []
+    const review = await client.ledgerEntry.findFirst({
+      where: { taskId, kind: 'review' },
+      select: { id: true },
+    })
+    if (review) return []
   }
-  return released
+  return releaseBudget(client, reservations, reason, options.now, options.tag)
 }
 
 export type BudgetTxOps = {
@@ -370,7 +346,8 @@ export function budgetOps(client: BusinessModels): BudgetTxOps {
   return {
     settleBudget: (taskId, input) => settleBudget(client, taskId, input),
     reserveBudget: (input) => reserveBudget(client, input),
-    releaseBudget: (taskId, reason, now) => releaseBudget(client, taskId, reason, now),
+    releaseBudget: async (taskId, reason, now) =>
+      releaseBudget(client, await listReservations(client, taskId), reason, now),
     listReservations: (taskId) => listReservations(client, taskId),
   }
 }
@@ -400,12 +377,21 @@ export async function settleBudgetTransaction(
   input: MeasuredUsageInput,
 ): Promise<SettleBudgetResult> {
   try {
-    return await client.$transaction(async (transaction) => {
-      await transaction.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
-      return settleBudget(transaction, taskId, input)
-    })
+    return await lockedBudget(client, taskId, (tx) => settleBudget(tx, taskId, input))
   } catch (error) {
     if (error instanceof LedgerAbort) return { kind: 'review', reason: error.reason }
     throw error
   }
+}
+
+// 与结算共用单任务事务锁，防止旧请求的拒绝回执覆盖已取号的预留。
+export function lockedBudget<T>(
+  client: ConnectedBusinessClient,
+  taskId: string,
+  write: (tx: BusinessTransaction) => Promise<T>,
+) {
+  return client.$transaction(async (tx) => {
+    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
+    return write(tx)
+  })
 }

@@ -1,3 +1,6 @@
+import { AccessError, accessFail } from './access-policy.js'
+import type { TaskStore } from './task-store.js'
+import type { ModelInvocationView } from './mp-005-views.js'
 import { sha256Hex } from './mp-003-contract.js'
 import type {
   BudgetedCallInput,
@@ -75,4 +78,73 @@ export function groupByTaskId(
     else grouped.set(reservation.taskId, [reservation])
   }
   return grouped
+}
+
+function hasModelReceipt(row: BudgetReservationRecord) {
+  return Boolean(row.metadata?.modelInvocationId || row.usageId || row.executionId)
+}
+
+export function matchesModelReceipt(row: BudgetReservationRecord, invocation: ModelInvocationView) {
+  const id = row.metadata?.modelInvocationId
+  return (
+    row.model === invocation.modelId &&
+    (id === undefined || id === invocation.invocationId) &&
+    (row.usageId === null || row.usageId === invocation.usageId) &&
+    (row.executionId === null || row.executionId === invocation.providerRequestId)
+  )
+}
+
+export async function pendingReplay(store: TaskStore, input: BudgetedCallInput) {
+  const taskId = callTaskIdOf(input)
+  const rows = await store.listScopedReservations(taskId, input.scope)
+  if (
+    !rows.length ||
+    rows.some(
+      (r) =>
+        r.status !== 'reserved' ||
+        r.userId !== input.userId ||
+        // 历史引用可用于对账，但规范化后的参数无法证明原请求是否省略了默认值。
+        typeof r.metadata?.modelInvocationId !== 'string' ||
+        typeof r.metadata?.modelRequestDigest !== 'string' ||
+        (input.price && r.pricingRuleId !== input.price.pricingRuleId),
+    )
+  )
+    return null
+  return groupHandle(taskId, rows)
+}
+
+export async function recoverReceipt(
+  store: TaskStore,
+  call: Omit<BudgetedCallInput, 'taskKind' | 'resolveModel'>,
+  lookup: () => Promise<ModelInvocationView>,
+  reconcile: (
+    handle: BudgetedCallHandle,
+    invocation: ModelInvocationView,
+  ) => Promise<BudgetedReconcileOutcome>,
+) {
+  const taskId = callTaskIdOf({ ...call, taskKind: 'model_invocation' })
+  const reservations = await store.listScopedReservations(taskId, call.scope)
+  let invocation: ModelInvocationView
+  try {
+    invocation = await lookup()
+  } catch (error) {
+    if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+    if (reservations.some((r) => hasModelReceipt(r) || r.status !== 'reserved')) throw error
+    return null
+  }
+  if (
+    invocation.purpose !== call.operation ||
+    reservations.some(
+      (r) =>
+        r.userId !== call.userId ||
+        !matchesModelReceipt(r, invocation) ||
+        (call.price && r.pricingRuleId !== call.price.pricingRuleId),
+    )
+  ) {
+    accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原调用与预留不一致', 409, 'invocation_mismatch')
+  }
+  if (reservations.some((r) => r.status === 'reserved')) {
+    await reconcile(groupHandle(taskId, reservations), invocation)
+  }
+  return invocation
 }

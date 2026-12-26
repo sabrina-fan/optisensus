@@ -1,3 +1,4 @@
+import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
 import { listReservations } from './budget-access.js'
@@ -226,4 +227,27 @@ export async function claimSpeechUsage(
   }
   await bindReservationReferences(tx, taskId, scope, { usageId, executionId: null, now: new Date() })
   return true
+}
+
+export async function bindModelReceipt(
+  tx: BusinessTransaction,
+  taskId: string,
+  scope: ReservationScope,
+  input: ModelReceipt,
+) {
+  const rows = await requireScopedReservations(tx, taskId, scope)
+  for (const row of rows) {
+    const metadata = receiptMetadata(row, input)
+    if (row.status !== 'reserved') continue
+    await tx.budgetReservation.updateMany({
+      where: { id: row.id, status: 'reserved' },
+      data: {
+        metadata,
+        executionId: row.executionId ?? input.executionId,
+        usageId: row.usageId ?? input.usageId,
+        updatedAt: input.now,
+      },
+    })
+  }
+  return requireScopedReservations(tx, taskId, scope)
 }

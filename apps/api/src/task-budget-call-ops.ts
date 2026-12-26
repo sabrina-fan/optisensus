@@ -1,6 +1,7 @@
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
   budgetMode,
+  lockedBudget,
   listReservationsInScope,
   hasBudgetAccounts,
   releaseBudgetInScope,
@@ -10,6 +11,7 @@ import {
 } from './budget-lifecycle.ts'
 import {
   bindReservationReferences,
+  bindModelReceipt,
   bindSpeechOrder,
   claimSpeechUsage,
   type SpeechOrder,
@@ -23,6 +25,8 @@ import { TaskError } from './task-policy.js'
 import { uniqueViolation } from './task-store-codec.ts'
 
 type ReferenceInput = {
+  readonly modelInvocationId?: string
+  readonly modelRequestDigest?: string
   readonly executionId: string | null
   readonly usageId: string | null
   readonly now: Date
@@ -73,6 +77,39 @@ async function preflightCallBudget(client: ConnectedBusinessClient, input: Reser
   return true
 }
 
+async function reserveCallBudget(
+  client: ConnectedBusinessClient,
+  { resolveModel, ...input }: Parameters<TaskCallBudgetStore['reserveCallBudget']>[0],
+) {
+  // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
+  const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
+  let reservations: BudgetReservationRecord[]
+  try {
+    reservations = await client.$transaction((transaction) => reserveBudget(transaction, { ...input, model }))
+  } catch (error) {
+    if (!uniqueViolation(error)) throw error
+    const existing = await listReservationsInScope(client, input.taskId, input.scope)
+    if (existing.length === 0) throw error
+    reservations = existing
+  }
+  if (
+    reservations.some((r) => r.status === 'released' && r.releaseReason?.startsWith('platform_rejected:'))
+  ) {
+    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '原预留已因拒绝而释放')
+  }
+  if (
+    reservations.some(
+      (entry) =>
+        entry.userId !== input.userId ||
+        (model !== null && entry.model !== model) ||
+        (input.expectedRuleId !== undefined && input.expectedRuleId !== entry.pricingRuleId),
+    )
+  ) {
+    throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
+  }
+  return reservations
+}
+
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
     async quoteBudgetMode(scope, userId, rule) {
@@ -80,41 +117,30 @@ export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCall
       if (mode !== 'required' || !rule) return mode
       return (await hasRuleAccounts(client, scope, userId, rule)) ? 'required' : 'missing'
     },
-    reserveCallBudget: async ({ resolveModel, ...input }) => {
-      // 授权目录查询在事务外完成，事务内重新核对精确价目和余额。
-      const model = (await preflightCallBudget(client, input)) ? await resolveModel() : null
-      let reservations: BudgetReservationRecord[]
-      try {
-        reservations = await client.$transaction((transaction) =>
-          reserveBudget(transaction, { ...input, model }),
-        )
-      } catch (error) {
-        if (!uniqueViolation(error)) throw error
-        const existing = await listReservationsInScope(client, input.taskId, input.scope)
-        if (existing.length === 0) throw error
-        reservations = existing
-      }
-      if (
-        reservations.some(
-          (entry) =>
-            entry.userId !== input.userId ||
-            (model !== null && entry.model !== model) ||
-            (input.expectedRuleId !== undefined && input.expectedRuleId !== entry.pricingRuleId),
-        )
-      ) {
-        throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '预留幂等键对应用户、模型或价目不一致')
-      }
-      return reservations
-    },
+    reserveCallBudget: (input) => reserveCallBudget(client, input),
     releaseTaskBudgetInScope: (taskId, scope, reason, now) =>
-      client.$transaction((transaction) => releaseBudgetInScope(transaction, taskId, scope, reason, { now })),
-    bindSpeechOrder: (input) => client.$transaction((tx) => bindSpeechOrder(tx, input)),
+      lockedBudget(client, taskId, (transaction) =>
+        releaseBudgetInScope(transaction, taskId, scope, reason, { now }),
+      ),
+    bindSpeechOrder: (input) =>
+      input.submittedTaskId
+        ? lockedBudget(client, input.submittedTaskId, (tx) => bindSpeechOrder(tx, input))
+        : client.$transaction((tx) => bindSpeechOrder(tx, input)),
     claimSpeechUsage: (scope, taskId, usageId) =>
       client.$transaction((tx) => claimSpeechUsage(tx, scope, taskId, usageId)),
     bindReservationReferences: (taskId, scope, input) =>
-      client.$transaction((transaction) => bindReservationReferences(transaction, taskId, scope, input)),
+      lockedBudget(client, taskId, (transaction) =>
+        input.modelInvocationId
+          ? bindModelReceipt(transaction, taskId, scope, {
+              ...input,
+              modelInvocationId: input.modelInvocationId,
+            })
+          : bindReservationReferences(transaction, taskId, scope, input),
+      ),
     markBudgetReview: (taskId, scope, reason, input) =>
-      client.$transaction((transaction) => markBudgetReview(transaction, taskId, scope, reason, input)),
+      lockedBudget(client, taskId, (transaction) =>
+        markBudgetReview(transaction, taskId, scope, reason, input),
+      ),
     listReservationsByReference: (reference, scope) => listReservationsByReference(client, reference, scope),
   }
 }
