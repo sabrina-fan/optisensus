@@ -1,5 +1,13 @@
 # QA-AI 验收证据
 
+## 视频接口复测（2026-12-26）
+
+QA-JM 和 QA-AI 共用[这份脱敏记录](QA-AI/happywan-smoke-20261226.json)。首次出站因保留地址被拦截，未创建任务。使用核验过的公网解析并保留 TLS、私网限制后，Seedance 唯一一次创建返回 HTTP 403，未取得任务号。按负责人决定显式改用阿里 HappyWan，未自动重投。
+
+本机中台 `15b296d7`、MP-005 `0.7.0`、临时 PostgreSQL 与本地 COS 模拟器。加密写入独立档案后，合成提示词请求 2 秒、480p、9:16、静音、无人物和参考素材，保留水印。一次创建、七次查单、一次取回，经历 pending → running → succeeded。实测 MP4 为 H.264、480×854、49 帧、2.041667 秒、无音轨，310872 字节。幂等回读为同一任务，一条用量回执为 `unknown`，数量 0 不能解释为免费。测试数据和临时档案已清理。
+
+只证明中台文本视频接口可用。服务器未更新。参考素材、真人和音色授权、无水印、实际计费与口播带看完整业务路径均未由此次冒烟证明。下文保留先前版本的环境与判断。
+
 > 2026-12-26 验收范围更新。下文保留当时的测量与判断。当前签收以 [QA-AI 工单](../issues/QA-AI.md) 为准，历史人工评分和重复生成对比要求已取消。
 
 版本　Optisensus 分支 `work/qa-ai`（基线 `e0cd4f8a`，本轮仅新增/更新本票证据与工单记录，未改源码、共享文档或 `references/`）；远端测试中台 `https://airesp.tongchongpet.cn/platform-api` `/version`：`platform-api 0.1.0`、commit `ff502db5c94e396c38977f3d84125617dc2ee9a1`、releaseId `ff502db5c94e`、`dirty=false`、builtAt `2026-12-25T15:25:23.136Z`，`/health` 200；Node.js 26.14.0、pnpm 11.21.0、TypeScript 7.0.2。仅使用获准的远端测试服务身份（测试环境 `tc-internal`，不读取、保存、打印或提交密钥、JWT、签名 URL）及合成/公开许可样片；未调用未获授权的 Seedance、真人声音/人脸或私人素材；未修改 `tc-agent-runtime`、共享文档或其他 QA 票。

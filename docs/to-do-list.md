@@ -4,7 +4,7 @@
 
 **产品与架构边界**　用户只开通其中一个工作台，也能在该工作台完成从输入到交付的全部流程。三个工作台各自保留入口、术语和项目模型；工作台类型保存为 `workbench=ic|cy|jm`，每个工作空间每次开通工作台时生成独立的不透明 `ownerNamespace`（形如 `ns_<32位十六进制>`），与 `tc-agent-runtime` 双仓并行，确定共用的能力直接由中台独立服务提供，Agent 按需调用。状态持久化统一落**云托管 PostgreSQL**，媒体持久化统一落**腾讯云 COS**，全项目采用**全自研洁净室实现**（严禁混入 `references/` 下 AGPL-3.0 源码或旧 Go/SQLite 过渡桥）。当前没有确认可以合并的完整业务功能。
 
-沿用[功能地图](Optisensus.md)的 66 个编号。SH 为公共能力，MP 跟踪后端。跨台协作可选。仅勾选已完成并核验的 Web 任务。复选框只表示本清单的待办勾选口径，不等同于 `.scratch/delivery/issues/*.md` 的 `Status` 与验收证据；工单完成口径以执行票的 `Status`、复跑命令和证据文件为准。受外部许可、Seedance 凭据、行为差异或接口证据缺失阻塞的 QA 工单保持 `in-progress` 或 `ready-for-human`，不因文档表述改为 `done`。
+沿用[功能地图](Optisensus.md)的 66 个编号。SH 为公共能力，MP 跟踪后端。跨台协作可选。仅勾选已完成并核验的 Web 任务。复选框只表示本清单的待办勾选口径，不等同于 `.scratch/delivery/issues/*.md` 的 `Status` 与验收证据；工单完成口径以执行票的 `Status`、复跑命令和证据文件为准。受外部许可、模型权限、行为差异或接口证据缺失阻塞的 QA 工单保持 `in-progress` 或 `ready-for-human`，不因文档表述改为 `done`。
 
 ## 开发路线与下一步
 
@@ -12,11 +12,11 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　按执行票记录进度。当前 `.scratch/delivery/issues` 共 105 张执行票：99 张 `done`，5 张 `in-progress`（QA-AI、QA-JM、QA-LOAD、QA-RUNTIME、QA-SHARED），1 张 `ready-for-human`（QA-FINAL）；另有 8 张 `wontfix`（CY-017～020 及 OPT-SAVE/SEND/VIEW/WATCH 4 项不纳入交付项）不在执行集。仍须补齐以下验收证据。QA-AI 待补三台流程与提示词逐字对照、差异确认及未覆盖的接口冒烟证据。QA-JM 缺可用的 Seedance 档案与 ENG-RIGHTS 授权。QA-LOAD 的三个历史故障已有定向回归，仍需在合入版本重跑完整容量场景并核对量化目标。QA-RUNTIME 需核实 Hypit、Popost、Remotion 使用条件并重跑跨仓链路。QA-SHARED 依赖 QA-JM 与双设备矩阵。本轮存储按下方 COS 阶段决定用本机模拟，真实云端能力单独列证。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　105 张执行票中，100 张 `done`，QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 4 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎，并在同一对提交上重跑双仓和设备矩阵。真实 COS 本轮不在范围内。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **架构整改与交付评审（2026-12-26）**　[首轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-20261226.md)、[第三轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R3-20261226.md)与[第四轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R4-20261226.md)确认工作台和中台的划分可行。业务仓至 `064be38c` 已合入 W2～W4，包含移除特权调用、管理员角色与审计、深度视频对象版本化。W1 涉及中台清理、出站和请求兼容，W6 按 W1 的契约产物校验两仓。W5、W7、W8 分别核对任务恢复与统一预算、媒体流式传输、渲染进程隔离和容量限制。各项须在同一对提交上复测，分支上的测试结果不作签收依据。
 
-**回归范围**　中台 `5795792d` 上 3 个文件的 14 项恢复与运维回归通过，覆盖容量释放后重排、超时取消和清理观测。旧版 [QA-LOAD](../.scratch/delivery/evidence/QA-LOAD.md) 记录保留原测量结果。业务问题按画布、CY、即梦、身份与模型、存储与媒体、预算六个范围复现，重叠问题共用一项修复。主线程核对提交后，交独立 AGY 复审架构与底层。全部验收收口后按 QA-FINAL 锁定版本终审。
+**回归范围**　[QA-LOAD](../.scratch/delivery/evidence/QA-LOAD.md) 已按事先登记的本机模拟目标完成 22 项场景、62 项判定，含异常恢复与清理。业务问题按画布、CY、即梦、身份与模型、存储与媒体、预算六个范围复现。主线程核对提交后交独立 AGY 评审架构与底层，按 QA-FINAL 锁定版本终审。
 
 **测试环境决定**　测试不依赖用户提供真实账号或生产凭据。先使用四个合成身份（无限画布、CY·Studio、即梦、多工作台）验证权限边界，本机使用唯一运行标识的 PostgreSQL 和 COS 文件系统模拟器。生产队列为 PostgreSQL Outbox、租约轮询 Worker 与执行队列，不使用 Redis/BullMQ；工具链集成测试另用仅绑定回环地址的测试 Redis 写入 `control:keep:<runId>` 等测试控制键，不属于业务队列。中台部署到测试服务器后，使用独立 schema、带 `testRunId` 的控制键/测试前缀和本地 COS 模拟存储目录承载同一批合成数据。验收证据保存后按 `testRunId` 清理数据库记录、执行/队列记录、测试控制键、临时文件和模拟 COS 对象，并复核清理结果。实际业务服务建立后再把这些约定落实为种子和清理命令。
 
@@ -55,8 +55,8 @@
 | CY-017～020 | 独立自动剪辑、即梦数字人、短剧工作室、对标查找分别决定 | 负责人已确认四项当前交付不纳入。四项均为原版占位，已有对应工作台能力覆盖，后续如明确独立需求再立项 |
 | 跨工作台协作 | 分别决定汇总视图与作品传递 | 负责人已确认两项不纳入当前交付，各工作台独立使用 |
 | 云模型无法满足要求 | 保留功能，先找其他获准云方案 | 仍不达标时逐项向负责人确认，不自动改用自托管 |
-| 模型供应商 | 实时 ASR 使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和 OCR 使用阿里云百炼 | 供应商已确定。独立中台、PostgreSQL 与模型配置已部署，百炼凭据及火山 Agent Plan 凭据已加密入库。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已用合成样片完成真实调用。具体参数、权限、费用和结果保存按接口冒烟证据核对，密钥只从环境变量、密钥管理服务或中台加密凭据库读取。Seedance 适配器已合入中台主线并声明 `generation.video`，但真实凭据未导入、`video.generate` 档案未发布，`ENG-RIGHTS` 与真人参考授权未放行，真实 Seedance 生成/取回未验证。本轮没有真实 COS 测试环境，仅使用本地 COS 模拟器，真实 COS 联调留作后续环境项 |
-| 即梦自动生成 | 后端直接调用 Seedance API，固定工作流 | 无需 Agent 或浏览器自动化。真人参考、样片、用量和授权差异逐项确认 |
+| 模型供应商 | 实时 ASR 使用火山 Agent Plan，大模型、TTS、文件转写、OCR 使用百炼。视频按档案选择 HappyWan 或 Seedance | 远端已验证前五条接口。本机 Seedance 创建返回 403，按负责人决定改调 HappyWan，一次纯文本视频生成、取回和归档成功。实扣未知。真实 COS、真人及无水印未验证，密钥仅从受控配置读取 |
+| 即梦自动生成 | 后端经 MP-005 调用选定的视频档案，固定工作流 | 无需 Agent 或浏览器自动化。真人参考、样片、用量和授权差异逐项确认 |
 | 模型目录与隔离 | 共享模型目录，调用数据按命名空间隔离 | 模型凭据、档案及版本按 `(clientId, environment, tenantId)` 共享，共享目录只允许独立平台管理员写入。调用、幂等、输入输出、媒体、资产与用量继续按 `ownerNamespace` 隔离。由 MP-005-C 一次性调整并覆盖 SH-004 页面权限 |
 | CY-011 图书对标 | 微信视频号、抖音、腾讯妙思 | 三个来源暂不开发，相关授权、搜索、榜单采集和定时研究均不纳入交付验收。CY-020 独立入口同样不纳入当前交付 |
 | 画布和 CY 模型接入 | 使用已配置的模型与工作流 API | 原项目方确认未使用 Codex 和 ComfyUI。移除这两项接入及个人 Codex Skills 导入，保留业务功能、独立 MCP 授权和原版对照资料 |
@@ -211,8 +211,8 @@
 - [ ] 【平台新增】实现独立认证边界。Optisensus 通过 Better Auth + PostgreSQL 管理管理员分配的用户和会话，关闭公开注册，支持用户首次登录修改初始密码及管理员审核重置密码。工作台权限由业务仓校验。tc-agent-runtime 只验证业务后端的短时 EdDSA 非对称 JWT，不读取业务用户表、不接收浏览器 Cookie，并核对 `issuer`、`audience`、`clientId`、`tenantId`、`ownerNamespace`、`scope`、`exp` 和 `jti`。
 - [ ] 【CY·Studio＋无限画布】选用 Remotion 前核对 Player、自动化渲染和商用许可。用公开接口在 Linux 无网沙箱完成一个受控模板，验证中文字体、预览与成片、超时回收。禁止依赖原版对渲染器内部模块的改写。
 - [ ] 【平台新增】`tc-agent-runtime` 独立构建能力服务和执行进程，发布抽帧 OpenAPI、错误样例、模拟响应和版本化 SDK。BASE-006 分两段验收：先锁定通用契约与兼容 SDK（含输出格式、尺寸/长边、质量和选帧策略参数化），再完成持久执行与恢复。Optisensus 锁定私有包版本，联调可用已校验的同版本构建产物。分别验证两仓框架、ORM 与 TypeScript 的兼容性。约定两仓负责人、兼容版本和回退方案。
-- [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。已在该主机独立部署 `platform-api`、媒体 Worker、PostgreSQL 与隔离配置，确认既有应用不受影响，无需新增第二台中台测试机。`PLATFORM_API_HOST` 已设为已确认的内网地址 `172.17.32.15`，不使用 `127.0.0.1`，4000 端口仅允许公司内网访问。网络约束与两台服务器内网 IP 用途见 [ADR 0005](adr/0005-platform-network.md)；真实授权、COS 与 Seedance 联调完成后再勾选。
-- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。Seedance 适配器已合入中台主线，但真实凭据未导入、`video.generate` 档案未发布且授权未放行，单独配置并验收前不视为已接入；真实 COS 不在本轮范围，媒体存储只使用本地 COS 模拟器。
+- [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。已在该主机独立部署 `platform-api`、媒体 Worker、PostgreSQL 与隔离配置，确认既有应用不受影响，无需新增第二台中台测试机。`PLATFORM_API_HOST` 已设为已确认的内网地址 `172.17.32.15`，不使用 `127.0.0.1`，4000 端口仅允许公司内网访问。网络约束与两台服务器内网 IP 用途见 [ADR 0005](adr/0005-platform-network.md)；远端授权与所选视频档案联调后再勾选。存储本轮仅验 COS 模拟器。
+- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。视频档案仅在本机隔离库中临时发布并清理，未变更服务器。真实 COS 不在本轮范围，媒体存储只使用本地 COS 模拟器。
 - [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。两仓本机模式已通过 `local-cos-e2e-20261225`，覆盖真实 EdDSA 服务鉴权、命名空间隔离、上传/Range/授权/清理与离线 Chromium，`failures=0`。中台侧已部署可信反代前缀、HTTPS 与 `wss://` 外部地址解析，公网 `/health`、`/version`、`/ready`、无凭据 401 和 WebSocket Upgrade 已核对。远端 `/platform-api/` 前缀下已用真实 EdDSA 服务 JWT 通过 29/29 本地 COS 模拟存储核对，覆盖上传分片、续签、Range、版本、跨命名空间 403、持有保护与清理，并完成 SSE、两仓业务切换、模型目录读取和清理复核。公网 4000 探测未在服务器接口抓到包，监听仅在 `172.17.32.15:4000`。真实 COS 不在本轮范围，只使用中台服务器本地 COS 模拟目录。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对但未实际等待满 10 分钟，取帧 11 跨机联调记录仍待补，完成前不勾选。
 
 - [ ] 【平台新增】按当前真实目录分层：`apps/`、`contracts/`、`packages/`、`tools/` 与 `infrastructure/`。以 `dependency-cruiser` 和迁移边界检查禁止公共包或中台反向导入工作台、禁止源码导入 `references/` 或 `tc-agent-runtime` 源码、禁止业务模块直接访问中台内部表，模型 SDK 调用限制在统一网关。
@@ -252,12 +252,12 @@
 
 **[QA-AI 与 QA-SPEECH](../.scratch/delivery/issues/QA-AI.md)**　三个工作台按功能编号登记原版入口、调用分支、提示词来源和新版对应路径。以固定合成输入自动逐字核对模板与最终请求中的完整消息，覆盖动态变量、上下文顺序、空白、标点和截断边界。核对参数映射、响应解析、保存和失败恢复。缺原版依据或有未确认差异时逐项列明。
 
-真实接口只做获准的最小冒烟测试，优先复用同版同路径回执。QA-JM 与 QA-AI 共用 Seedance 证据。取消模型主观评分、批量效果对比和逐功能重复付费。Agent 专项评测与业务中的用户复核保留。
+真实接口只做获准的最小冒烟测试，优先复用同版同路径回执。QA-JM 与 QA-AI 共用[获准的视频接口证据](../.scratch/delivery/evidence/QA-AI/happywan-smoke-20261226.json)。取消模型主观评分、批量效果对比和逐功能重复付费。Agent 专项评测与业务中的用户复核保留。
 
-- [ ] 【平台新增】MP-005 统一模型网关。工作台、Worker、Agent 和语音服务的外部模型调用统一经过网关，禁止在调用方写死模型 ID 或直接调用供应商 SDK。模型目录按调用方、环境和租户共享，调用记录、媒体和用量按命名空间隔离，核对请求号、限流、查单和计量。当前主线注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`volcengine-agent-plan`；Seedance 仅有适配器与 `generation.video` 能力声明，真实凭据、`video.generate` 档案与授权待补，不视为已接入。
+- [ ] 【平台新增】MP-005 统一模型网关。工作台、Worker、Agent 和语音服务的外部模型调用统一经过网关，禁止在调用方写死模型 ID 或直接调用供应商 SDK。模型目录按调用方、环境和租户共享，调用记录、媒体和用量按命名空间隔离，核对请求号、限流、查单和计量。当前主线注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`happywan`、`volcengine-agent-plan`。视频档案分开管理，禁止失败后自动换供应商重投。
 - [ ] 【平台新增】MP-005-C 共享模型目录与作用域隔离。模型凭据、档案及版本按 `(clientId, environment, tenantId)` 共享，共享目录写入口仅限独立平台管理员。`model_invocations`、幂等键、输入输出、媒体、资产与用量继续按 `ownerNamespace` 隔离。业务身份不能获得 `model.admin`，冲突迁移显式阻断，不合并或改写历史记录。
 - [ ] 【平台新增】用模拟供应商从页面把默认模型 A 改为 B，发布后新任务使用 B，在途任务仍按 A 查单，回滚后新任务恢复 A。核对配置版本、操作审计和用量，验证非法参数、停用、缺少权限时拒绝调用，无自动换模和重复扣费。
-- [ ] 【平台新增】MP-006 语音处理。按实际共用模式分别验收。验证 Linux 下内置 OpenCC 繁简统一、统一 TTS 适配器（替代 Windows PowerShell 语音包）、CY 逐词字幕与即梦语速、静音、台词复核分别符合各自流程与数据契约。当前 MP-006 0.5.0 提供文件转写、语音分析、语音合成与实时转写（WebSocket）契约，并透出关联模型调用的统一 `usageId`；百炼 TTS/文件转写/OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用，业务侧尚未接实时转写；本轮存储使用本地 COS 模拟器，真实 COS 联调另记。Seedance 真实调用仍待授权和配置。
+- [ ] 【平台新增】MP-006 语音处理。按实际共用模式分别验收。验证 Linux 下内置 OpenCC 繁简统一、统一 TTS 适配器（替代 Windows PowerShell 语音包）、CY 逐词字幕与即梦语速、静音、台词复核分别符合各自流程与数据契约。当前 MP-006 0.5.0 提供文件转写、语音分析、语音合成与实时转写（WebSocket）契约，并透出关联模型调用的统一 `usageId`；百炼 TTS/文件转写/OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用，业务侧尚未接实时转写；本轮存储使用本地 COS 模拟器，真实 COS 联调另记。视频生成另见 MP-011。
 
 - [ ] 【即梦自动生成工作台】JM-004 验证云端标点不改写原词且能对应时间戳。JM-013 以固定回执验证漏词、静音标记与复核流程，记录无法等价的字段。
 - [ ] 【无限画布】IC-014、IC-015 核对人声区间与旁白 TTS 的请求参数，以固定回执验证短人声、背景音乐、音色授权与时长处理。
@@ -267,7 +267,7 @@
 
 - [ ] 【CY·Studio＋无限画布】MP-007 视频渲染。分别验证 Remotion、Popost（单组织内用；对外多租户用自研复刻引擎）与 FFmpeg 输出，保留引擎参数、字体、时长和版本。验证 CY-012 仅允许通过 AST 白名单的纯片段进入无网无凭据 `render-sandbox`，恶意 TSX 读环境变量/访内网/外连/跨目录访问全部被拦，超时后临时目录已清理。当前 Docker 沙箱实际约束：`--network=none`、`--read-only`、`--cap-drop=ALL`、`no-new-privileges`、`--user 65534:65534`、`--pids-limit 256`、`--memory 1024m`、`--cpus 1`、`/tmp` 为 64MiB tmpfs、120 秒父进程超时；输入/输出宿主 bind mount 并调整宿主目录权限；`tempDiskBytes` 仅用于队列资源预留，不硬限制容器磁盘。当前仅 `ffmpeg` 与 `chromium-static` 许可放行且运行时已实现，`remotion` 返回 `RENDER_LICENSE_BLOCKED`（`ENG-RIGHTS#04`）。
 - [ ] 【无限画布】MP-008 视觉算法。业务仓调用云深度服务并计算轨迹，验证取消、超时、乱序回执、分段衔接与重复计费保护。工作台保留轨迹应用和复刻规则。
-- [ ] 【即梦自动生成工作台】MP-011 业务仓实现 Seedance 分段编排。验证固定流程不依赖 Agent 或即梦网页，复用 MP-005、MP-010，按版本管理参考素材、提交、查单、取消与费用。
+- [ ] 【即梦自动生成工作台】MP-011 业务仓按选定视频模型实现分段编排。验证固定流程不依赖 Agent 或即梦网页，复用 MP-005、MP-010，按版本管理参考素材、提交、查单、取消与费用。
 
 ## 后续监控选型（不纳入本期验收）
 
@@ -465,7 +465,7 @@
 | 真实表治理 | 阶段 0–1 已登记 `roles.mts` 对应的 21 张真实表、源码映射和管理/测试边界，并将 schema、迁移建表与最小 DML 授权一致性纳入数据库默认测试；Better Auth 动态访问、非常量键和间接包装等静态盲区仍保留说明 | 真实服务端入口继续以临时 PostgreSQL 核对角色与接口；不把静态登记或合成容器测试宣称为真实表治理全部完成 |
 | 中台平台治理 | `tc-agent-runtime/platform` 未统一 lint、格式检查和平台 CI，扩展边界白名单仍待补；迁移已按表授予最小 DML 权限并有跨 schema/域拒绝测试，但 `provision.ts` 未显式设置 `NOINHERIT`，`role.ts` 未核对 `rolinherit` | 补平台 lint、格式、CI 和边界白名单；运行角色显式 `NOINHERIT` 并加继承负例；多实例前为 JWT `jti` 接入共享防重放 |
 | 排期与保留项 | BASE-006 同时承载契约、SDK、持久执行与恢复；ENG-ENV 排期偏后；PL-004、PL-006 可以按资源延后 | BASE-006 按“契约与 SDK / 持久执行与恢复”两段验收；BASE-004 后先做只读环境核对，完整 ENG-ENV 仍按依赖执行；PL-004、PL-006 保留在交付清单，不删除 |
-| 外部许可 | Remotion 许可与遥测、Seedance 真人 `asset://` 授权、Linux 商业字体尚未放行；真实 COS 测试环境与 Seedance 凭据/档案仍缺 | 当前代码仅放行 `ffmpeg` 与 `chromium-static`，`remotion` 阻断码 `RENDER_LICENSE_BLOCKED`；逐项取得书面确认，未获准前不运行对应引擎或付费任务，不阻塞无关工作 |
+| 外部许可 | Remotion 许可与遥测、Seedance 真人 `asset://` 授权、Linux 商业字体尚未放行；Seedance 创建被拒，HappyWan 仅完成非真人纯文本冒烟。真实 COS 另验 | 当前代码仅放行 `ffmpeg` 与 `chromium-static`，`remotion` 阻断码 `RENDER_LICENSE_BLOCKED`；逐项取得书面确认，未获准前不运行对应引擎或付费任务，不阻塞无关工作 |
 
 ## 三份独立迁移清单
 

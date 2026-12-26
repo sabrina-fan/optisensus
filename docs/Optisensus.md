@@ -8,7 +8,7 @@
 
 架构速读　[07 纯 Web 架构](#s07)　·　[12 原版依赖](#s12)　·　[13 重写与验收](#s13)　·　[14 测试与回归](#s14)　·　[16 责任边界](#s16)　·　[17 本地与服务器联调](#s17)　·　[18 跨仓调用与验收](#s18)　·　[实施待办](to-do-list.md)
 
-功能清单记录原项目能力。架构与验收条件描述尚未实施的新平台。
+功能清单记录原项目能力。实施进度与待验项见[开发待办](to-do-list.md)和各执行票。
 
 ## 01　功能怎么命名
 
@@ -92,7 +92,7 @@
 
 ## 04　即梦自动生成工作台功能清单
 
-原版用 Edge 和 Playwright 操作即梦网页。新版保留工作台名称与业务流程，由服务端调用 Seedance API。原版网页积分、对话和个人账号不作为新版授权或计费依据。详见[第 7 章](#s07)。
+原版用 Edge 和 Playwright 操作即梦网页。新版保留工作台名称与业务流程，由服务端通过 MP-005 调用指定视频模型。原版网页积分、对话和个人账号不作为新版授权或计费依据。详见[第 7 章](#s07)。
 
 | 编号 | 带来源的功能名 | 原版证据 | Web 迁移方案与验收重点 |
 |---|---|---|---|
@@ -198,13 +198,15 @@ Optisensus 管理业务状态、用户权限、素材归属、工程引用和用
 
 Agent 只能在当前工作台授权范围内提出或执行受控动作。付费提交、审批、配额与结算始终沿用统一规则。Langfuse 仅用于 Agent 评测，普通任务记运行日志与用量。
 
-### Seedance 视频生成与恢复
+### 视频模型选择、生成与恢复
 
 1. **选材与授权**　平台登录后按工作空间和工作台校验模型权限。用户选择人物、音色、产品等素材并确认外发范围。通过短时授权上传 COS，服务端校验版本与摘要。上传未完成时明确提示，不能承诺关页后继续上传。
 2. **生成计划**　MP-011 在业务仓锁定文案、分段、模式、模型版本、依赖和参考资产。按服务端价目与时长预估费用并预留预算，价格不明或超额时暂停。页面显示估算依据和实际结算差额。
 3. **提交与查单**　先将任务、分段版本、生成请求编号和 Outbox 一并落库。视频生成直接走服务端模型接口。通用供应商调用与用量记录复用 MP-005、MP-010，专属分段规则不下沉。重复投递复用同一幂等键。保存供应商任务号后查单，SSE 仅展示进度。
 4. **异常恢复**　网络中断后按平台任务号恢复。若提交结果不明且缺少可核验的供应商任务号，保留预留额并转待核对，禁止盲重提。取消先停后续分段，已受理任务按供应商实际状态核算。下载失败只重试取回产物。
 5. **复核与交付**　将结果及时转存 COS，校验音视频后执行 ASR 和异常检查。单段重做需确认新增费用，复用未受影响的结果。Linux 按序合成，网页预览、下载与查看历史。
+
+**供应商选择**　原版的口播与带看参数保留作对照。火山 Seedance 直连创建任务返回 HTTP 403，按负责人决定改用[百炼 HappyWan](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)做本轮真实冒烟。管理员在独立档案内明确选择供应商、模型和授权。已有调用按原档案查单，失败或状态不明时禁止自动切换重投。不得把火山专属授权素材传给另一家供应商。
 
 **等价边界**　参考[方舟 Seedance 模型指南](https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh)和[创建视频任务接口](https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh)。以原版 2.5 普通与样片模式为对照，按实际开通模型核对时长、分辨率、参考组合和样片用途。含真人脸的图片、视频与提取帧须满足供应商的授权素材规则，不能假定可直接上传。角色一致性、音色、无水印与样片交付效果在开发对应功能时对照。遇到差异先找获准的等价方案，仍不达标逐项确认，不自动恢复网页控制。
 
@@ -303,7 +305,7 @@ tc-agent-runtime/     平台工作区
 | project | 项目、归档、业务对象关联 | 建立项目、挂接资源、查询项目概览 |
 | canvas | 画布文档、节点、边、视口与编辑历史 | 生成固定版本的图快照，接收输出引用 |
 | workflow | 执行图、依赖、条件、运行实例 | 验证连线、编排步骤、计算受影响的下游 |
-| generation | 口播稿、分段、参考配置、生成请求 | 校准、提交、复核、重做。经 MP-005 网关调用 Seedance API；适配器已合入中台主线，真实凭据、档案与授权仍待补 |
+| generation | 口播稿、分段、参考配置、生成请求 | 校准、提交、复核、重做。经 MP-005 选定视频模型并锁定档案。已验证 HappyWan 纯文本生成，带参考的业务链路单列 |
 | editing | 时间线、轨道、关键帧、批注、审批与结构化配方补丁 | 创建工程修订、预览、审核、发起渲染 |
 | book-video | 书籍、页面、配音对齐、图书创作策略 | 产出镜头计划与白名单动画片段，交给 editing 创建工程 |
 | video-remake | 参考片分析、逐镜映射、复刻配置 | 产出可编辑镜头计划，引用深度分析结果 |
@@ -460,7 +462,7 @@ interface NodeDefinition<I, O> {
 
 ### 三个原项目的本机依赖与替代方案
 
-**使用范围**　原项目方确认实际流程未启用 Codex 和 ComfyUI。新平台不交付个人 Codex 连接、个人 Codex Skills 导入、ComfyUI 实例配置或桥接服务。原始快照和 IC-006 旧格式解析样例保留作对照。独立 MCP 仅使用获准的服务端连接。即梦改用 Seedance API。
+**使用范围**　原项目方确认实际流程未启用 Codex 和 ComfyUI。新平台不交付个人 Codex 连接、个人 Codex Skills 导入、ComfyUI 实例配置或桥接服务。原始快照和 IC-006 旧格式解析样例保留作对照。独立 MCP 仅使用获准的服务端连接。即梦改用服务端视频生成 API。
 
 **功能保留**　IC-006～008 使用已配置的模型或工作流 API，IC-010 由服务端助手调用受控工具。CY-007、CY-012 通过业务模板、模型 API 和受控渲染保留改片与自由创作。CY-011 保留图书剪辑与一键出片，CY-005 继续分析用户提供的参考片。原版部分路径会检查本机程序，新版按业务结果验收，遇到能力差异逐项确认。
 
@@ -473,7 +475,7 @@ interface NodeDefinition<I, O> {
 | CY·Studio · CY-011 图书剪辑与一键出片 | 从书页和配音生成成片 | 无需外部对标账号或数据即可选镜、配字幕、预览和导出，完整保留配音 |
 | 无限画布 · IC-010 | 服务端助手和独立 MCP 授权 | 只能访问本人指定的画布。撤权立即停止，未连接时仍可用服务端助手 |
 | 无限画布 · IC-006～008 | 通过 API 完成图片和视频工作流 | 验证输入、任务归属、结果回传与取消。无需个人桥接程序 |
-| 即梦自动生成工作台 · JM-003、008～012 | Seedance API 生成分段 | 验证模型权限、真人参考、费用、查单、重做与归档 |
+| 即梦自动生成工作台 · JM-003、008～012 | 通过 MP-005 所选视频档案生成分段 | 验证模型权限、真人参考、费用、查单、重做与归档 |
 
 若某个平台缺少必要授权或无法完成同等操作，保留该功能并提交具体差异给负责人确认。不得以另一个平台通过代替验收。
 
@@ -546,7 +548,7 @@ CY 的 `app/editor_library.py` 负责目录扫描、刷新和缩略图，`engine
 
 | 来源与功能 | 原版如何使用用户电脑 | 多用户 Web 方案 |
 |---|---|---|
-| 【即梦自动生成工作台】JM-003、008～012 | `app/edge_connection.py` 启动专用 Edge，`app/browser_worker.py` 控制网页、上传引用、核价、提交、查单和下载 | 由业务后端编排 Seedance API，平台项目保存历史与用量，不接管浏览器 |
+| 【即梦自动生成工作台】JM-003、008～012 | `app/edge_connection.py` 启动专用 Edge，`app/browser_worker.py` 控制网页、上传引用、核价、提交、查单和下载 | 由业务后端编排选定的视频生成 API，平台项目保存历史与用量，不接管浏览器 |
 | 【即梦自动生成工作台】JM-002、004、013～016 | `app/server.py` 打开目录，`editor_draft.py` 写本地草稿与历史，`core.py` 处理媒体 | 用户选择素材后直传，草稿与版本进入业务库，分段复核后在 Linux 合成。网页提供下载和导出，普通操作无需控制电脑 |
 | 【CY·Studio】图书对标 · 微信视频号 | `app/book_browser.py`、`book_research.py` 调用获准的 Codex 电脑交互工具搜索本人桌面微信 | 暂不开发，仅保留原版记录 |
 | 【CY·Studio】图书对标 · 抖音 | `app/desktop/ResearchWindow.cs`、`DouyinCollector.cs`、`douyin-page.js` 使用 WebView2 搜索页和视频卡片 | 暂不开发，仅保留原版记录 |
@@ -829,7 +831,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 **开发与发布前验证**
 
 1. 在全自研洁净室基线下，逐项核定 Remotion 许可与遥测义务、Seedance 真人 `asset://` 授权流程、Linux 商业字体许可、配乐与音效授权、模型权重、即梦无水印接口，以及 Popost 面向对外多租户时的替代引擎排期。ENG-RIGHTS 的登记不等于获准运行。
-2. 开发即梦流程时核对 Seedance 授权、真人素材、样片、预算、提交、查单和成片差异。不能等价时逐项确认，人工导入只用于恢复。
+2. 开发即梦流程时核对所选视频供应商授权、真人素材、样片、预算、提交、查单和成片差异。不能等价时逐项确认，人工导入只用于恢复。
 3. 在 Linux 验证 FFmpeg、字体、所有交付模板、渲染沙箱、OpenCC、ASR、TTS、深度与轨迹。逐项保留真实调用、资源峰值和失败恢复证据。
 4. 争取取得无限画布定制页面及 API 的原始行为说明或源码供对照；未取得时按四个页面、三个接口的实际行为建回归基线。
 
@@ -854,7 +856,7 @@ TypeScript 7 的 `tsc` 负责类型判定，Oxlint 检查代码规则，Oxfmt �
 | 视频制作 | Popost/自研复刻场景 | Remotion 动画、时间线渲染 | 分段拼接与成片校验 | 共用执行协议、资源保护和产物登记。专属引擎及其沙箱由各工作台维护 |
 | 文件与素材 | 画布媒体、标签、提示词 | 书页、镜头、动画素材 | 人物、音色、服装、产品 | 共用 COS 传输、版本与 `asset_ref_holds`。不能由文件相同推导命名空间授权相同 |
 | 任务与恢复 | 节点执行、依赖重算 | 样片审批、暂停与续作 | 断线查单、单段重做 | 共用写前落库、幂等查单、执行队列、异步算子控制与事件。各方决定业务状态及能否重试 |
-| 模型与工具 | 多模型、受控画布助手 | 结构化剪辑建议 | Seedance API | 共用适配规范、KMS 凭据与审计。保留各自提示词、账号授权和费用规则 |
+| 模型与工具 | 多模型、受控画布助手 | 结构化剪辑建议 | 选定的视频生成 API | 共用适配规范、KMS 凭据与审计。保留各自提示词、账号授权和费用规则 |
 
 **代码依据**　抽帧可对照 `references/InfiniteCanvas/upstream/service/canvas_agent_video.go`、`references/CY-Studio/app/engine.py` 和 `references/即梦自动生成工作台/app/core.py`。语音识别可对照 `book_audio.py`、`transcription.py` 与 `speech_review.py`。渲染与预检可对照 `references/InfiniteCanvas/portable/desktop/popost/render.mjs`、`references/CY-Studio/app/task_render.py`、`project-render.cjs`、`book-free-check.cjs` 和即梦的 `assemble`。这些证据仅作功能对照，新实现统一按洁净室契约构建。
 
@@ -1021,11 +1023,11 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 ### 模型供应商与真实验收
 
-当前供应商边界已确定。实时语音转写使用火山引擎 Agent Plan，Seedance 使用火山引擎直连 API，大模型、TTS、文件转写和 OCR 使用阿里云百炼 API。当前中台主线 `createDefaultModelProviderRegistry()` 注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`volcengine-agent-plan`；其中 Seedance 适配器已合入主线并声明 `generation.video` 能力，但真实凭据未导入、`video.generate` 档案未发布，且 `ENG-RIGHTS` 与真人参考授权未放行，不能视为已完成真实 Seedance 接入。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
+实时语音转写使用火山引擎 Agent Plan，大模型、TTS、文件转写和 OCR 使用阿里云百炼。视频可显式选择火山 Seedance 或阿里 HappyWan。本机中台 `createDefaultModelProviderRegistry()` 注册 `mock`、`http`、`bailian`、`speech-analysis`、`seedance`、`happywan`、`volcengine-agent-plan`。两个视频适配器均声明 `generation.video`。视频档案、开通权限与真人素材许可分别核对。ASR 的请求、查单、实时回执、时间戳和失败恢复参考 BoomAI 与 `heirloom-lite` 的实现方式。具体模型 ID、请求参数和开通状态仍须在测试环境核对，不能把环境变量名称推断成模型已开通。密钥只从本地环境变量、部署环境变量、密钥管理服务或中台加密凭据库读取。经负责人明确授权，可从指定来源安全迁移到部署私有配置与加密凭据库，禁止进入仓库、文档、日志、截图或提交历史。
 
 **凭据准备与独立部署（2026-12-24 至 2026-12-25）。** 经负责人授权，已从 `sunwentong-macbook` 的 `heirloom-lite` 私有配置读取阿里云百炼和火山引擎 Agent Plan 凭据。`heirloom-lite` 中 `ARK_API_KEY` 与 `DOUBAO_ASR_API_KEY` 相同，对应 Agent Plan。`ARK_VIDEO_API_KEY` 与 `VOLCANO_API_KEY` 相同且不同于 Agent Plan，属于 Seedance 直连 API，本次未导入。初始化材料仅保存在被 Git 忽略的本机 `tc-agent-runtime/.secrets/platform-model.env`，权限为 `600`。新中台已独立部署在 `ubuntu@124.221.89.232` 的 `/data/tc-ai/platform-api`，包含 `platform-api`、媒体 Worker 和独立 PostgreSQL 16 `tc_platform` 数据库。初始部署 release 为 `21c80b2a7cd6`，随后在 `ff502db5c94e` 补齐可信反代前缀并再次部署；公开 `/version` 返回 `releaseId=ff502db5c94e`、`dirty=false`，带 `X-Trace-Id` 的 `/ready` 确认 API 与 Worker 均就绪。加密主密钥 `PLATFORM_MODEL_CREDENTIAL_KEY` 只经运行环境注入，未改动 `/data/tc-ai/runtime` 的现有 SCRM 配置和服务。百炼与 Agent Plan 两套凭据已通过管理员凭据接口加密写入 `platform.model_credentials`，并发布 5 个启用模型档案、7 个配置版本。
 
-**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。远端 `/platform-api/` 前缀已用真实 EdDSA 服务 JWT 完成 29 项本地 COS 模拟存储、SSE、两仓业务切换与模型目录读取，清理后对象与分片目录均已核对。Seedance 直连 API 凭据仍待负责人提供；本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
+**真实模型验证（2026-12-25）。** 使用合成文本、合成音频和合成图片完成真实调用。百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 均成功。火山 Agent Plan 实时 ASR 经真实 WebSocket 流返回终稿并正常结束。首次 OCR 调用因百炼适配器未发送高级识别参数而保留为 `unknown`，随后由 tc-agent-runtime 提交 `21c80b2a` 修复并重测成功。数据库现有 6 条真实调用，5 条成功、1 条为保留的首次 OCR 结果不明记录。远端 `/platform-api/` 前缀已用真实 EdDSA 服务 JWT 完成 29 项本地 COS 模拟存储、SSE、两仓业务切换与模型目录读取，清理后对象与分片目录均已核对。当日尚未核对 Seedance 直连。本轮没有真实腾讯云 COS 测试环境，媒体存储只使用本地 COS 模拟器验证，真实 COS 联调尚未执行且不纳入本轮已验范围。
 
 下表中的型号仅供配置和验收参考。百炼大模型、TTS、文件转写和 OCR 已完成合成样片真实调用，百炼深度与独立人声检测仍待核对。缺项单列并提请确认。真实付费调用只在授权的测试环境中进行并单独记录。
 
@@ -1053,7 +1055,9 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14000:<中台内网IP>:4000 <SSH
 
 ### 跨项目语音契约与模型核对
 
-**当前主线接入状态。** MP-006 0.5.0 提供 `/v1/speech/transcriptions`、`/v1/speech/analyses`、`/v1/speech/syntheses` 与 `/v1/speech/realtime-transcriptions`（WebSocket `/stream`），统一透出模型调用 `usageId`；MP-005 0.7.0 提供 `/v1/models/*` 与统一用量关联，OCR 通过百炼模型调用（`input.ocr`）完成。2026-12-25 已用合成样片真实调用百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 及火山 Agent Plan 实时 ASR。业务侧已接模型网关与语音网关客户端（文件转写、语音分析、语音合成与 OCR 样例）；实时转写契约由中台提供，业务侧尚未接入。本轮存储使用本地 COS 模拟器，真实 COS 联调另记。Seedance 真实凭据、档案与授权，以及真人参考和商用字体授权仍待落实，缺项不按已完成验收。
+**当前主线接入状态。** MP-006 0.5.0 提供 `/v1/speech/transcriptions`、`/v1/speech/analyses`、`/v1/speech/syntheses` 与 `/v1/speech/realtime-transcriptions`（WebSocket `/stream`），统一透出模型调用 `usageId`；MP-005 0.7.0 提供 `/v1/models/*` 与统一用量关联，OCR 通过百炼模型调用（`input.ocr`）完成。2026-12-25 已用合成样片真实调用百炼 `qwen-plus`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.0-asr-flash`、`qwen-vl-ocr-2025-11-20` 及火山 Agent Plan 实时 ASR。业务侧已接模型网关与语音网关客户端（文件转写、语音分析、语音合成与 OCR 样例）；实时转写契约由中台提供，业务侧尚未接入。本轮存储使用本地 COS 模拟器，真实 COS 联调另记。视频调用见下方独立记录。真人参考、商用字体及无水印授权未获准，缺项保持阻断。
+
+**视频接口实测（2026-12-26）**　本机中台 `15b296d7` 通过临时加密档案向 HappyWan 提交一次无人物、无参考的文本请求，取回带水印的竖屏视频，完成归档和幂等回读。用量回执一条，实扣未知。隔离测试数据已清理。未发布到服务器，未验证真人、参考视频、口播带看全流程或无水印交付。详见 [QA-AI 记录](../.scratch/delivery/evidence/QA-AI.md)。
 
 **四类接口分别验收。** 实时转写区分临时稿与终稿，文件转写区分同步结果和异步任务，语音合成区分下载与流式回执，音频分析单独返回人声、静音、语速和对齐证据。统一以毫秒表达时间，明确原始采样率、声道和时间基准。物理音轨、推断的说话人编号和业务人物身份分别记录。保留供应商原文、规范化文本和用户校订稿的版本关系。
 

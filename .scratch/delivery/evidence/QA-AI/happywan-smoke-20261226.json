@@ -1,0 +1,104 @@
+{
+  "scope": "MP-005-S / QA-AI / QA-JM",
+  "entry": "local platform-api with isolated PostgreSQL",
+  "storage": "local COS simulator",
+  "preflight": {
+    "provider": "seedance",
+    "reason": "OUTBOUND_URL_BLOCKED",
+    "submitted": false
+  },
+  "priorAttempt": {
+    "provider": "seedance",
+    "revision": "1cb06e44",
+    "model": "doubao-seedance-2-5-flash-261115",
+    "net": {
+      "pinned": true,
+      "privateAllowed": false,
+      "creates": 1,
+      "resultGets": 0,
+      "checks": 0,
+      "submitStatus": 403
+    },
+    "events": [
+      {
+        "status": "failed",
+        "at": "2026-12-26T11:43:34.960Z",
+        "error": "MODEL_PROVIDER_REJECTED"
+      }
+    ],
+    "cleaned": true
+  },
+  "selectedBy": "explicit user decision",
+  "provider": "happywan",
+  "real": true,
+  "revision": "15b296d7",
+  "contract": "0.7.0",
+  "model": "happywan",
+  "requests": 1,
+  "events": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T12:18:39.003Z",
+      "error": "none"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T12:18:43.167Z",
+      "error": "none"
+    },
+    {
+      "status": "succeeded",
+      "at": "2026-12-26T12:20:24.899Z",
+      "error": "none"
+    }
+  ],
+  "started": "2026-12-26T12:18:36.927Z",
+  "finished": "2026-12-26T12:20:25.091Z",
+  "net": {
+    "pinned": true,
+    "privateAllowed": false,
+    "creates": 1,
+    "resultGets": 1,
+    "checks": 7,
+    "submitStatus": 200,
+    "resultStatus": 200,
+    "format": "mp4"
+  },
+  "queryAttempts": 7,
+  "probe": {
+    "width": 480,
+    "height": 854,
+    "codec": "h264",
+    "frames": 49,
+    "audioTracks": 0,
+    "duration": 2.041667
+  },
+  "readbackSame": true,
+  "ok": true,
+  "cleaned": true,
+  "input": {
+    "prompt": "竖屏微距摄影，蓝色陶瓷小碗放在浅色木桌上。温暖的阳光透过树叶，光影在桌面缓慢移动。固定镜头，场景中没有人物、文字或标志。全程静音。",
+    "promptDigest": "c45c74469a074ed4c67a1c3fb7bc8dc6208aab866d33be1573e86c7595b92ed7",
+    "size": "480p",
+    "ratio": "9:16",
+    "audio": false,
+    "watermark": true,
+    "durationSec": 2,
+    "refs": 0
+  },
+  "asset": {
+    "sha256": "5473c40efd1719f0f60be0f674e4bd0a14c1bd31993da695726570744dd09122",
+    "size": 310872,
+    "status": "ready",
+    "contentType": "video/mp4",
+    "width": 480,
+    "height": 854,
+    "durationMs": 2000
+  },
+  "usage": {
+    "state": "unknown",
+    "quantity": 0,
+    "receipts": 1
+  },
+  "feeVerified": false
+}
