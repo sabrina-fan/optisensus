@@ -112,20 +112,14 @@ type ProbeAttempt = { readonly probe?: ProbeResultV3; readonly probeError?: stri
 
 async function probeLink(deps: StudioDeps, link: VersionLinkRecord): Promise<ProbeAttempt> {
   try {
-    const grant = await deps.platform.issueReadGrant(caller(deps), link.platformVersionId, 'transfer')
-    const outcome = await deps.gateway.probeSource({
+    const outcome = await deps.gateway.probeVersion({
       ownerNamespace: deps.ownerNamespace,
       userId: deps.userId,
       traceId: deps.traceId,
       assetVersionId: link.platformVersionId,
-      source: {
-        role: 'source',
-        url: grant.url,
-        expiresAt: grant.expiresAt,
-        sha256: link.sha256,
-        byteSize: link.byteSize,
-        objectVersion: link.platformVersionId,
-      },
+      sha256: link.sha256,
+      byteSize: link.byteSize,
+      objectVersion: link.platformVersionId,
     })
     return outcome.kind === 'found' ? { probe: outcome.value } : { probeError: outcome.code }
   } catch (error) {

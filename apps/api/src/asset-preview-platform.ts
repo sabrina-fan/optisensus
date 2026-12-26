@@ -14,7 +14,8 @@ import {
   type ReadGrantV3,
   type TranscodeJobRequestV3,
 } from './mp-003-contract.js'
-import { previewDurationSeconds, previewGeometryOf, type PreviewGeometry } from './mp-003-preview.js'
+import type { PreviewGeometry } from './mp-003-preview.js'
+import { issueMediaReadGrant, probeMediaWithGrant, type MediaPrimitiveFailure } from './media-primitives.js'
 
 const VIDEO_MP4 = 'video/mp4'
 
@@ -67,13 +68,55 @@ function mediaErrorFailure(code: string, message: string, status: number, reason
   return accessFail(code, message, status, reason)
 }
 
-function probeErrorOutcome(
-  outcome: Exclude<Awaited<ReturnType<PlatformMediaClient['probeMediaV3']>>, { kind: 'found' }>,
-): never {
-  if (outcome.retryable || outcome.status === null || outcome.status >= 500) {
-    mediaErrorFailure('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'preview_probe_unavailable')
+const GRANT_INVALID_CODES: readonly string[] = [
+  'MEDIA_GRANT_INVALID',
+  'MEDIA_SOURCE_INVALID',
+  'MEDIA_CONTEXT_INVALID',
+  'MEDIA_OWNERSHIP_MISMATCH',
+  'MEDIA_CONTRACT_UNSUPPORTED',
+]
+
+function previewGrantFailure(failure: MediaPrimitiveFailure): never {
+  if (GRANT_INVALID_CODES.includes(failure.code)) {
+    mediaErrorFailure(
+      'PLATFORM_RESPONSE_INVALID',
+      '中台响应异常，请稍后重试',
+      502,
+      'preview_read_grant_invalid',
+    )
   }
-  return mediaErrorFailure('PREVIEW_PROBE_FAILED', '素材探测失败，无法生成预览代理', 502, outcome.code)
+  mediaErrorFailure('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'preview_probe_unavailable')
+}
+
+function previewProbeFailure(failure: MediaPrimitiveFailure): never {
+  if (failure.code === 'MEDIA_GRANT_INVALID' || failure.code === 'MEDIA_SOURCE_INVALID') {
+    previewGrantFailure(failure)
+  }
+  if (failure.code === 'MEDIA_PROBE_REJECTED' || failure.code === 'MEDIA_GRANT_EXPIRED') {
+    mediaErrorFailure(
+      'PREVIEW_PROBE_FAILED',
+      '素材探测失败，无法生成预览代理',
+      502,
+      failure.platformCode ?? failure.reason,
+    )
+  }
+  if (failure.code === 'MEDIA_PROBE_INVALID' || failure.code === 'MEDIA_PROBE_INDETERMINATE') {
+    mediaErrorFailure('PREVIEW_PROBE_INVALID', '素材探测结果无效，无法生成预览代理', 502, failure.reason)
+  }
+  if (failure.code === 'MEDIA_PROBE_MISMATCH') {
+    mediaErrorFailure('PREVIEW_PROBE_INVALID', '素材探测结果无效，无法生成预览代理', 502, 'probe_mismatch')
+  }
+  mediaErrorFailure('PLATFORM_UNAVAILABLE', '中台服务不可用，请稍后重试', 503, 'preview_probe_unavailable')
+}
+
+function sourceOf(caller: PlatformCaller, link: VersionLinkRecord) {
+  return {
+    assetVersionId: link.platformVersionId,
+    ownerNamespace: caller.ownerNamespace,
+    sha256: link.sha256,
+    byteSize: link.byteSize,
+    objectVersion: link.platformVersionId,
+  }
 }
 
 export async function sourceReadGrant(
@@ -81,23 +124,14 @@ export async function sourceReadGrant(
   caller: PlatformCaller,
   link: VersionLinkRecord,
 ): Promise<ReadGrantV3> {
-  const grant = await platform.issueReadGrant(caller, link.platformVersionId, 'preview')
-  if (
-    grant.versionId !== link.platformVersionId ||
-    grant.method !== 'GET' ||
-    grant.url.length === 0 ||
-    grant.expiresAt.length === 0
-  ) {
-    accessFail('PLATFORM_RESPONSE_INVALID', '中台响应异常，请稍后重试', 502, 'preview_read_grant_invalid')
-  }
-  return {
-    role: 'source',
-    url: grant.url,
-    expiresAt: grant.expiresAt,
-    sha256: link.sha256,
-    byteSize: link.byteSize,
-    objectVersion: link.platformVersionId,
-  }
+  const result = await issueMediaReadGrant({
+    platform,
+    caller,
+    source: sourceOf(caller, link),
+    purpose: 'preview',
+  })
+  if (result.kind === 'error') previewGrantFailure(result)
+  return result.readGrant
 }
 
 export async function probePreviewSource(
@@ -112,29 +146,16 @@ export async function probePreviewSource(
   readonly geometry: PreviewGeometry
 }> {
   const readGrant = await sourceReadGrant(platform, caller, link)
-  const outcome = await media.probeMediaV3({
-    contractVersion: MP003_V3_CONTRACT.version,
+  const result = await probeMediaWithGrant({
+    media,
+    caller,
     context,
-    assetVersionId: link.platformVersionId,
-    source: readGrant,
+    source: sourceOf(caller, link),
+    readGrant,
+    requireEndConfirmed: false,
   })
-  if (outcome.kind !== 'found') probeErrorOutcome(outcome)
-  const probe = outcome.value
-  const geometry = previewGeometryOf(probe)
-  const valid =
-    geometry.ok &&
-    probe.assetVersionId === link.platformVersionId &&
-    probe.sourceObjectVersion.length > 0 &&
-    previewDurationSeconds(probe) !== undefined
-  if (!valid) {
-    mediaErrorFailure(
-      'PREVIEW_PROBE_INVALID',
-      '素材探测结果无效，无法生成预览代理',
-      502,
-      geometry.ok ? 'probe_mismatch' : geometry.reason,
-    )
-  }
-  return { probe, readGrant, geometry: geometry as PreviewGeometry }
+  if (result.kind === 'error') previewProbeFailure(result)
+  return { probe: result.probe, readGrant: result.readGrant, geometry: result.geometry }
 }
 
 export async function issuePreviewWriteGrant(

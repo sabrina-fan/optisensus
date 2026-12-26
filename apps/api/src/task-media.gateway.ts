@@ -8,8 +8,6 @@ import {
   type LookupOutcome,
   type LookupRequestV2,
   type PlatformContext,
-  type ProbeRequestV3,
-  type ReadGrantV3,
 } from './mp-003-contract.js'
 import {
   type CancelOutcome,
@@ -22,10 +20,18 @@ import {
   type MediaCaller,
 } from './mp-003-client-support.js'
 import { PlatformMediaClient } from './mp-003-client.js'
-import { PlatformAssetsClient } from './platform-assets.client.js'
+import {
+  probeTaskSource,
+  probeTaskVersion,
+  taskAssetsClient,
+  taskContextOf,
+  taskMediaClient,
+  taskProbeContext,
+  type TaskProbeSourceInput,
+  type TaskProbeTarget,
+  type TaskProbeVersionInput,
+} from './task-media-probe.js'
 import type { ObservabilityRecorder } from './observability-recorder.js'
-import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
-import { createServiceToken } from './service-token.js'
 import { taskRequestOf, type TaskRequest } from './task-policy.js'
 import type { TaskRecord } from './task-records.js'
 import {
@@ -61,33 +67,14 @@ export class TaskMediaGateway {
   }
 
   private client(task: TaskRecord): PlatformMediaClient {
-    const config = this.config()
-    const platform = resolveApiConfig(process.env).platform
-    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
-      (scope) => scope.length > 0,
-    )
-    return new PlatformMediaClient({
-      baseUrl: platform.baseUrl,
-      timeoutMs: platformRequestTimeoutMs(platform),
-      authorization: () =>
-        createServiceToken(config, {
-          ownerNamespace: task.ownerNamespace,
-          actorId: task.createdByUserId,
-          scope: scopes.join(' '),
-        }).token,
+    return taskMediaClient(this.config(), {
+      ownerNamespace: task.ownerNamespace,
+      actorId: task.createdByUserId,
     })
   }
 
   private contextOf(task: TaskRecord, traceId: string): PlatformContext {
-    const config = this.config()
-    return {
-      clientId: config.clientId,
-      environment: config.environment ?? '',
-      tenantId: config.tenantId,
-      namespace: task.ownerNamespace,
-      actorId: task.createdByUserId,
-      traceId,
-    }
+    return taskContextOf(this.config(), task, traceId)
   }
 
   private callerOf(task: TaskRecord, traceId = task.traceId): MediaCaller {
@@ -98,14 +85,10 @@ export class TaskMediaGateway {
     return taskRequestOf(task.requestJson)
   }
 
-  private assetsClient(): PlatformAssetsClient {
-    return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
-  }
-
   private async frameGrants(task: TaskRecord): Promise<FrameGrants> {
     const request = this.requestOf(task)
     const caller = { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId }
-    const platform = this.assetsClient()
+    const platform = taskAssetsClient(this.identity.serviceJwtConfig())
     const read = await platform.issueReadGrant(caller, task.sourceVersionId, 'transfer')
     if (
       read.versionId !== task.sourceVersionId ||
@@ -197,42 +180,34 @@ export class TaskMediaGateway {
     }
   }
 
-  async probeSource(input: {
-    readonly ownerNamespace: string
-    readonly userId: string
-    readonly traceId: string
-    readonly assetVersionId: string
-    readonly source: ReadGrantV3
-  }): Promise<ProbeOutcomeV3> {
-    const config = this.config()
-    const platform = resolveApiConfig(process.env).platform
-    const scopes = [...new Set([...config.scope.split(/\s+/u), 'media.execute', 'media.worker'])].filter(
-      (scope) => scope.length > 0,
-    )
-    const client = new PlatformMediaClient({
-      baseUrl: platform.baseUrl,
-      timeoutMs: platformRequestTimeoutMs(platform),
-      authorization: () =>
-        createServiceToken(config, {
-          ownerNamespace: input.ownerNamespace,
-          actorId: input.userId,
-          scope: scopes.join(' '),
-        }).token,
-    })
-    const request: ProbeRequestV3 = {
-      contractVersion: '0.3.0',
-      context: {
-        clientId: config.clientId,
-        environment: config.environment ?? '',
-        tenantId: config.tenantId,
-        namespace: input.ownerNamespace,
-        actorId: input.userId,
-        traceId: input.traceId,
-      },
+  private probeContext(input: TaskProbeTarget): PlatformContext {
+    return taskProbeContext(this.config(), input)
+  }
+
+  async probeSource(input: TaskProbeSourceInput): Promise<ProbeOutcomeV3> {
+    const caller = { ownerNamespace: input.ownerNamespace, actorId: input.userId }
+    return probeTaskSource({
+      media: taskMediaClient(this.config(), caller),
+      caller,
+      context: this.probeContext(input),
       assetVersionId: input.assetVersionId,
-      source: input.source,
-    }
-    return client.probeMediaV3(request)
+      readGrant: input.source,
+    })
+  }
+
+  async probeVersion(input: TaskProbeVersionInput): Promise<ProbeOutcomeV3> {
+    const caller = { ownerNamespace: input.ownerNamespace, actorId: input.userId }
+    return probeTaskVersion({
+      platform: taskAssetsClient(this.identity.serviceJwtConfig()),
+      media: taskMediaClient(this.config(), caller),
+      caller,
+      context: this.probeContext(input),
+      assetVersionId: input.assetVersionId,
+      sha256: input.sha256,
+      byteSize: input.byteSize,
+      objectVersion: input.objectVersion,
+      ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
+    })
   }
 
   private async observeExternal<T>(

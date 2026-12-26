@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { ProbeResultV3 } from '../mp-003-contract.js'
+import { previewGeometryOf } from '../mp-003-preview.ts'
 import { ffmpegRun, probeMedia, type MediaContext } from '../popost/media-run.ts'
 import { RemakePlanError } from './errors.ts'
 import {
@@ -69,18 +71,41 @@ function normalizeArgs(sourcePath: string, outputPath: string, hasAudio: boolean
   ]
 }
 
-export async function normalizeWorkingVideo(input: {
+function validV3Source(probe: ProbeResultV3): boolean {
+  if (!previewGeometryOf(probe).ok) return false
+  const duration = BigInt(probe.durationPts) * BigInt(probe.timeBaseNumerator)
+  const base = BigInt(probe.timeBaseDenominator)
+  return duration * 10n >= base * 3n && duration * 20n <= base * 3601n
+}
+
+async function sourceHasAudio(input: {
   sourcePath: string
-  outputPath: string
   ctx: MediaContext
-}): Promise<NormalizedReference> {
+  sourceProbe?: ProbeResultV3
+}): Promise<boolean> {
+  if (input.sourceProbe !== undefined) {
+    if (!validV3Source(input.sourceProbe)) {
+      throw new RemakePlanError('REMAKE_MEDIA_INVALID', '参考片需为 0.3 至 180 秒的可解码视频')
+    }
+    return input.sourceProbe.hasAudio
+  }
   const probe = await probeMedia(input.ctx, input.sourcePath, true)
   if (probe.video === null || probe.durationSeconds < 0.3 || probe.durationSeconds > 180.05) {
     throw new RemakePlanError('REMAKE_MEDIA_INVALID', '参考片需为 0.3 至 180 秒的可解码视频')
   }
+  return probe.audio !== null
+}
+
+export async function normalizeWorkingVideo(input: {
+  sourcePath: string
+  outputPath: string
+  ctx: MediaContext
+  sourceProbe?: ProbeResultV3
+}): Promise<NormalizedReference> {
+  const hasAudio = await sourceHasAudio(input)
   await ffmpegRun(
     input.ctx,
-    normalizeArgs(input.sourcePath, input.outputPath, probe.audio !== null),
+    normalizeArgs(input.sourcePath, input.outputPath, hasAudio),
     '参考片时间线标准化',
   )
   const normalized = await probeMedia(input.ctx, input.outputPath, true)

@@ -75,6 +75,21 @@ export type MediaClientOptions = {
   readonly fetch?: typeof fetch
 }
 
+export type ProbeMediaV3Options = {
+  readonly signal?: AbortSignal
+  readonly timeoutMs?: number
+}
+
+type SendRequest = {
+  readonly method: 'GET' | 'POST'
+  readonly path: string
+  readonly body?: unknown
+  readonly caller?: MediaCaller | undefined
+  readonly tenantId?: string | undefined
+  readonly signal?: AbortSignal | undefined
+  readonly timeoutMs?: number | undefined
+}
+
 function unavailableError(): { kind: 'error'; status: null; code: 'UNAVAILABLE'; retryable: true } {
   return { kind: 'error', status: null, code: 'UNAVAILABLE', retryable: true }
 }
@@ -100,13 +115,8 @@ export class PlatformMediaClient {
     this.#fetch = options.fetch ?? globalThis.fetch
   }
 
-  async #send(
-    method: 'GET' | 'POST',
-    path: string,
-    body: unknown,
-    caller?: MediaCaller,
-    tenantId?: string,
-  ): Promise<ParsedResponse> {
+  async #request(input: SendRequest): Promise<ParsedResponse> {
+    const { method, path, body, caller, tenantId, signal, timeoutMs } = input
     const headers: Record<string, string> = {
       Accept: 'application/json',
       Authorization: `Bearer ${await this.#options.authorization()}`,
@@ -118,12 +128,14 @@ export class PlatformMediaClient {
       if (traceId !== undefined) headers['X-Trace-Id'] = traceId
     }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const timeout = AbortSignal.timeout(timeoutMs ?? this.#options.timeoutMs)
+    const requestSignal = signal === undefined ? timeout : AbortSignal.any([timeout, signal])
     const response = await this.#fetch(`${this.#options.baseUrl}${path}`, {
       method,
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       redirect: 'error',
-      signal: AbortSignal.timeout(this.#options.timeoutMs),
+      signal: requestSignal,
     })
     const text = await response.text()
     return {
@@ -132,6 +144,16 @@ export class PlatformMediaClient {
       text,
       contentType: response.headers.get('content-type') ?? '',
     }
+  }
+
+  async #send(
+    method: 'GET' | 'POST',
+    path: string,
+    body: unknown,
+    caller?: MediaCaller,
+    tenantId?: string,
+  ): Promise<ParsedResponse> {
+    return this.#request({ method, path, body, caller, tenantId })
   }
 
   async submit(request: FrameRequestV2): Promise<SubmitOutcome> {
@@ -267,10 +289,21 @@ export class PlatformMediaClient {
     }
   }
 
-  async probeMediaV3(request: ProbeRequestV3): Promise<ProbeOutcomeV3> {
+  async probeMediaV3(request: ProbeRequestV3, options: ProbeMediaV3Options = {}): Promise<ProbeOutcomeV3> {
     try {
-      return probeOutcomeV3Of(await this.#send('POST', MP003_V3_PATHS.probe, request))
-    } catch {
+      const response = await this.#request({
+        method: 'POST',
+        path: MP003_V3_PATHS.probe,
+        body: request,
+        signal: options.signal,
+        timeoutMs: options.timeoutMs,
+      })
+      return probeOutcomeV3Of(response)
+    } catch (error) {
+      if (options.signal?.aborted) {
+        return { kind: 'error', status: null, code: 'CANCELLED', retryable: false }
+      }
+      if (isTimeout(error)) return { kind: 'error', status: null, code: 'TIMEOUT', retryable: true }
       return unavailableError()
     }
   }
