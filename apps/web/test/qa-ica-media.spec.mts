@@ -3,9 +3,14 @@ import { fixturePath, chromiumPathForTests } from '../../api/test/support/hypit-
 import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { freePort, startOnPort } from '../../../tools/dev/services-harness.mts'
 import {
-  startRemakePlanHarness,
+  withAssistant,
+  observePosts,
+  submitQuestion,
+  login,
+  type Harness,
+} from './support/qa-ica-browser.mts'
+import {
   syntheticMultiShotBytes,
   syntheticReplacementPngBytes,
 } from '../../api/test/support/remake-plan-http-harness.mts'
@@ -20,12 +25,10 @@ import {
 } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { invocationOf, submitBody } from '../../api/test/support/mp-005-test-support.mts'
 import { canvasBase } from '../../api/test/support/canvas-assistant-http.mts'
-import { blockExternal } from './support/identity-web-support.mts'
 
 const profileKey = 'ica-chat'
 const transcription = 'hypit_transcribe_video'
 const depth = 'popost_capture_depth'
-type Harness = Awaited<ReturnType<typeof startRemakePlanHarness>>
 function syntheticCanvas(bytes: Buffer, video: Awaited<ReturnType<Harness['uploadMedia']>>) {
   const document = canvasDocumentOf()
   Object.assign(document.media[0]!, {
@@ -56,14 +59,11 @@ async function rejectFirst({ page, h, ask, url }: Flow) {
   await field('grant-select').selectOption({ index: 1 })
   const panel = field('assistant-run-panel')
   await panel.getByRole('checkbox', { name: '合成深度源片.mp4' }).check()
-  const runs: Record<string, unknown>[] = []
-  const decisions: Record<string, unknown>[] = []
-  page.on('request', (r) => {
-    if (r.url().endsWith('/assistant/run')) runs.push(r.postDataJSON())
-    if (r.url().endsWith('/media/confirm')) decisions.push(r.postDataJSON())
-  })
+  const runs = observePosts(page, '/assistant/run')
+  const decisions = observePosts(page, '/media/confirm')
   const count = () => h.modelSimulator.requests.filter((r) => r.path === '/v1/speech/transcriptions').length
   await ask('转写视频', transcription)
+  expect(runs[0]?.expectedModel).toEqual({ modelId: 'ica-chat-v1', configVersion: 1 })
   const card = field('media-approval')
   await expect(card).toContainText('合成深度源片.mp4')
   await expect(card).toContainText('计费')
@@ -270,8 +270,7 @@ async function verifyRender({ page, ask, project, field }: Recorded) {
   await expect(field('grant-row-' + current)).toHaveAttribute('data-status', 'revoked')
   await expect(field('media-result')).toHaveCount(0)
 }
-async function setup(h: Awaited<ReturnType<typeof startRemakePlanHarness>>, page: Page, origin: string) {
-  await h.restart({ OPTISENSUS_PUBLIC_WEB_URL: origin, HYPIT_CHROMIUM_PATH: chromiumPathForTests() })
+async function setup(h: Harness, page: Page, origin: string) {
   const sc = await h.scenario('media')
   const { group } = sc
   const sim = h.modelSimulator
@@ -285,12 +284,7 @@ async function setup(h: Awaited<ReturnType<typeof startRemakePlanHarness>>, page
     h.context().client.request(path, { method: 'POST', cookie, body })
   const created = await post(canvasBase(group), { name: '合成短片', document })
   expect(created.status).toBe(201)
-  const boundary = cookie.indexOf('=')
-  await page
-    .context()
-    .addCookies([
-      { name: cookie.slice(0, boundary), value: cookie.slice(boundary + 1).split(';')[0]!, url: origin },
-    ])
+  await login(page, origin, cookie)
   async function ask(question: string, name: string, params?: Record<string, unknown>) {
     const invocation = invocationOf(
       await post(
@@ -309,8 +303,7 @@ async function setup(h: Awaited<ReturnType<typeof startRemakePlanHarness>>, page
         output: { text: '', toolCalls: [{ id: 'media', name, arguments: params ?? args }] },
       },
     })
-    await page.getByTestId('assistant-message').fill(question)
-    await page.getByTestId('assistant-run').click()
+    await submitQuestion(page, question)
     await expect(page.getByTestId('media-approval')).toBeVisible()
   }
   return {
@@ -320,39 +313,19 @@ async function setup(h: Awaited<ReturnType<typeof startRemakePlanHarness>>, page
   }
 }
 test('画布助手 · 媒体拒绝、断线重载复用、多轮审批与深度写回', async ({ page }) => {
-  const h = await startRemakePlanHarness()
-  let web: Awaited<ReturnType<typeof startOnPort>> | undefined
-  try {
-    const port = await freePort()
-    const origin = 'http://127.0.0.1:' + port
-    const blocked: string[] = []
-    await blockExternal(page, origin, blocked)
-    const { ask, project, url } = await setup(h, page, origin)
-    web = await startOnPort(port, {
-      args: [resolve('scripts/start.mts')],
-      cwd: process.cwd(),
-      env: (p) => ({
-        ...process.env,
-        NODE_ENV: 'production',
-        NEXT_TELEMETRY_DISABLED: '1',
-        OPTISENSUS_WEB_PORT: String(p),
-        OPTISENSUS_API_BASE_URL: h.base,
-        OPTISENSUS_PUBLIC_WEB_URL: origin,
-      }),
-      health: (p) => 'http://127.0.0.1:' + p + '/api/health',
-      label: '助手媒体审批',
-    })
-    const flow = { page, h, ask, project, url }
-    const recorded = { ...flow, ...(await rejectFirst(flow)) }
-    await verifySpeech(recorded)
-    await verifyDepth(recorded)
-    await verifyRemake(recorded)
-    await verifyFailure(recorded)
-    await verifyHypit(recorded)
-    await verifyRender(recorded)
-    expect(blocked).toEqual([])
-  } finally {
-    await web?.stop()
-    await h.close()
-  }
+  await withAssistant(
+    page,
+    async (h, origin) => {
+      const { ask, project, url } = await setup(h, page, origin)
+      const flow = { page, h, ask, project, url }
+      const recorded = { ...flow, ...(await rejectFirst(flow)) }
+      await verifySpeech(recorded)
+      await verifyDepth(recorded)
+      await verifyRemake(recorded)
+      await verifyFailure(recorded)
+      await verifyHypit(recorded)
+      await verifyRender(recorded)
+    },
+    { HYPIT_CHROMIUM_PATH: chromiumPathForTests() },
+  )
 })

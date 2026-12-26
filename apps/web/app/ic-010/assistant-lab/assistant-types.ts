@@ -99,6 +99,9 @@ export type AssistantToolResult = {
 }
 
 export type AssistantRunResponse = {
+  contextStart: number
+  checkpointThrough: number
+  summaryCount: number
   status: 'ok'
   reply: string
   invocation: {

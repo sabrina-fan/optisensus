@@ -1,3 +1,5 @@
+import { checkModel } from './turn-history.js'
+import { checkVersion, savedModel } from './dialog-history.js'
 import { coalesce } from './media-flight.js'
 import type { CanvasProject } from '../canvas/index.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
@@ -5,7 +7,7 @@ import type { WorkbenchAccessService } from '../workbench-access.service.js'
 import type { AssetDatabaseService } from '../asset-database.service.js'
 import { resolveAuthorizedSample } from '../mp-005-sample.js'
 import { maxContextNodes } from './policy.js'
-import { createHash } from 'node:crypto'
+import { digest, turnId } from './turn-key.js'
 import type { AssistantRunDeps } from '../canvas-assistant-run.js'
 import { assistantScopeOf } from '../canvas-assistant-http.js'
 import { assistantPrompt, protocol } from '../canvas-assistant-prompt.js'
@@ -16,12 +18,7 @@ import type { AssistantScope, AssistantGrantRecord } from './types.js'
 import { assistantFail } from './errors.js'
 import { deniedMedia, invalidMedia, isMediaTool, mediaDefinitions, mediaProposal } from './media.js'
 
-export function digest(value: unknown) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
-}
-export function turnId(scope: AssistantScope, canvasId: string, key: string) {
-  return 'aud_' + digest([scope, canvasId, key])
-}
+export { digest, turnId }
 type Access = { route: AssistantRoute; workbench: WorkbenchAccessService; assets: AssetDatabaseService }
 type Dialog = {
   access: Access
@@ -30,10 +27,11 @@ type Dialog = {
   scope: AssistantScope
   grant: AssistantGrantRecord
 }
-async function priorTurns(dialog: Dialog, previousId: string | null) {
+async function priorTurns(dialog: Dialog, previousId: string | null, version: number) {
   const { deps, store, scope, grant } = dialog
   let id = previousId
   const turns: Record<string, unknown>[][] = []
+  let model = deps.input.expectedModel
   let budget = 192000
   while (id && budget > 0) {
     const receipt = await store.readTurn({ scope, canvasId: deps.canvasId, id })
@@ -43,14 +41,17 @@ async function priorTurns(dialog: Dialog, previousId: string | null) {
       receipt.body.invocation.profileKey !== deps.input.profileKey
     )
       deniedMedia()
+    checkVersion(receipt, version)
+    checkModel(model, savedModel(receipt))
+    model ??= savedModel(receipt)
     const messages = receipt.conversation.messages
     budget -= Buffer.byteLength(JSON.stringify(messages))
-    if (budget < 0 && turns.length) break
+    if (budget < 0) break
     await authorizeHistory(dialog, receipt.conversation)
     turns.push(messages)
     id = receipt.conversation.previousId
   }
-  return turns.reverse().flat()
+  return { messages: turns.reverse().flat(), model }
 }
 
 export async function authorizeHistory(
@@ -103,7 +104,7 @@ async function ask(
 ) {
   const { deps, grant, scope, store } = dialog
   const { input } = deps
-  const prior = await priorTurns(dialog, previousId)
+  const prior = await priorTurns(dialog, previousId, canvas.version)
   const tools = mediaDefinitions
     .filter((tool) => grant.allowedTools.includes(tool.name))
     .map(({ name, parameters, description }) => ({ name, parameters, description }))
@@ -117,10 +118,13 @@ async function ask(
   const recovering = await store.beginTurn({ ...key, fingerprint, version: canvas.version })
   const invocation = await invokeModel(deps, scope, {
     tools,
-    messages: [system, ...prior, { ...user, content: user.content + mediaContext(dialog, canvas) }],
+    expectedModel: prior.model,
+    messages: [system, ...prior.messages, { ...user, content: user.content + mediaContext(dialog, canvas) }],
     recovering,
     idempotencyKey: 'asst-' + digest([key.id, fingerprint, canvas.version, 0]),
   })
+  checkModel(prior.model, invocation)
+  if (invocation.profileKey !== input.profileKey) return deniedMedia()
   const parsed = parseAssistantStep(invocation.output, 0, true, [])
   if (
     invocation.status !== 'succeeded' ||
@@ -164,21 +168,24 @@ async function runDialog(dialog: Dialog) {
   const existing = await store.readTurn(key)
   if (existing) {
     if (existing.fingerprint !== fingerprint) return invalidMedia()
-    await priorTurns(dialog, previousId)
+    checkVersion(existing, canvas.version)
+    await priorTurns(dialog, previousId, canvas.version)
     return { status: 200, body: existing.body }
   }
   const { invocation, prompt, parsed, results } = await ask(dialog, canvas, key, fingerprint, previousId)
   const { invocationId, status, profileKey, provider, modelId, usage } = invocation
+  const conversation = {
+    configVersion: invocation.configVersion,
+    grantId: grant.id,
+    previousId,
+    messages: [{ role: 'user', content: prompt.user }, ...protocol(parsed, results)],
+  }
   const receipt = await store.finishTurn({
     ...key,
     fingerprint,
     grantId: grant.id,
     toolInvocationIds: results.map(() => invocationId),
-    conversation: {
-      grantId: grant.id,
-      previousId,
-      messages: [{ role: 'user', content: prompt.user }, ...protocol(parsed, results)],
-    },
+    conversation,
     response: {
       status: 'ok',
       canvasVersion: canvas.version,
@@ -198,7 +205,7 @@ export async function mediaDialog(deps: AssistantRunDeps, access: Access) {
   const grant = await store.getGrant({ scope, canvasId: deps.canvasId, grantId })
   if (!grant?.allowedTools.some(isMediaTool)) return undefined
   if (grant.status !== 'active') return assistantFail('ASSISTANT_GRANT_REVOKED', '授权已撤销')
-  if (!deps.input.idempotencyKey) return invalidMedia()
+  if (!deps.input.idempotencyKey || deps.input.compression) return invalidMedia()
   const id = turnId(scope, deps.canvasId, deps.input.idempotencyKey)
   return askOnce(id, digest(deps.input), () => runDialog({ deps, scope, grant, store, access }))
 }

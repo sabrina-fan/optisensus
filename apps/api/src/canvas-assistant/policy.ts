@@ -1,5 +1,5 @@
 import { isMediaTool } from './media.js'
-import { isJsonValue } from '../mp-005-contract.js'
+import { isJsonValue, MP005_PATTERNS, type ModelInvocationInput } from '../mp-005-contract.js'
 import { isAssistantToolName } from './catalog.js'
 import type { AssistantChangeStatus } from './types.ts'
 
@@ -10,7 +10,11 @@ export type AssistantParseResult<T> = { ok: true; value: T } | { ok: false; tamp
 export type CreateGrantPayload = { allowedTools: string[]; allowedNodeIds: string[] }
 export type RevokeGrantPayload = { expectedRevision?: number }
 type AssistantMessage = { role: 'user'; content: string }
+type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
+type Compression = ModelSelection & { accepted: true; canvasVersion: number }
 export type RunAssistantPayload = {
+  expectedModel?: ModelSelection
+  compression?: Compression
   grantId?: string
   purpose: string
   profileKey: string
@@ -177,6 +181,33 @@ function parseTurnKeys(record: RecordValue) {
     ...(previousTurnKey ? { previousTurnKey } : {}),
   }
 }
+function positive(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+function modelSelection({ configVersion, modelId }: RecordValue): ModelSelection | undefined {
+  if (!positive(configVersion) || typeof modelId !== 'string' || !MP005_PATTERNS.modelId.test(modelId))
+    return undefined
+  return { modelId, configVersion }
+}
+function consent(value: unknown): Compression | undefined {
+  const parsed = exact(value, ['accepted', 'canvasVersion', 'configVersion', 'modelId'])
+  if (!parsed.ok) return undefined
+  const { accepted, canvasVersion } = parsed.value
+  const model = modelSelection(parsed.value)
+  if (accepted !== true || !positive(canvasVersion) || !model) return undefined
+  return { accepted, canvasVersion, configVersion: model.configVersion, modelId: model.modelId }
+}
+function selectedModel(value: unknown, compression: Compression | undefined) {
+  const parsed = exact(value, ['configVersion', 'modelId'])
+  if (!parsed.ok) return undefined
+  const model = modelSelection(parsed.value)
+  if (
+    compression &&
+    (compression.modelId !== model?.modelId || compression.configVersion !== model.configVersion)
+  )
+    return undefined
+  return model
+}
 function parseRunFields(record: RecordValue): RunAssistantPayload | undefined {
   if (record.purpose !== 'text.generate' || !Array.isArray(record.messages) || record.messages.length !== 1)
     return undefined
@@ -209,6 +240,8 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
       'profileKey',
       'idempotencyKey',
       'previousTurnKey',
+      'compression',
+      'expectedModel',
       'selectedNodeIds',
       'parameters',
       'messages',
@@ -218,6 +251,16 @@ export function parseRunAssistantBody(body: unknown): AssistantParseResult<RunAs
   if (!parsed.ok) return parsed
   const value = parseRunFields(parsed.value)
   if (!value) return { ok: false, tampered: false }
+  if (parsed.value.compression !== undefined) {
+    const compression = consent(parsed.value.compression)
+    if (!compression || !value.idempotencyKey) return { ok: false, tampered: false }
+    value.compression = compression
+  }
+  if (parsed.value.expectedModel !== undefined) {
+    const expected = selectedModel(parsed.value.expectedModel, value.compression)
+    if (!expected) return { ok: false, tampered: false }
+    value.expectedModel = expected
+  }
   return { ok: true, value }
 }
 

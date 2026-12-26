@@ -1,5 +1,6 @@
 'use client'
 
+import { DialogTranscript } from './DialogControls.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
 import { useMediaChat } from './use-media-chat.ts'
 import { MediaApproval } from './MediaApproval.tsx'
@@ -246,7 +247,13 @@ export function RunPanel(props: Props) {
   if (state.media && canvas && state.profile)
     return (
       <MediaConversation
-        key={JSON.stringify([canvas.id, state.media.id, state.profileKey])}
+        key={JSON.stringify([
+          canvas.id,
+          canvas.version,
+          state.media.id,
+          state.profileKey,
+          state.profile.configVersion,
+        ])}
         {...props}
         canvas={canvas}
         profile={state.profile}
@@ -258,6 +265,7 @@ export function RunPanel(props: Props) {
       key={JSON.stringify([
         props.workspaceId,
         canvas?.id,
+        canvas?.version,
         state.selectedGrantId,
         state.profileKey,
         state.profile?.configVersion,
@@ -273,6 +281,7 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
   const execution = useRunExecution({
     workspaceId: props.workspaceId,
     canvasId: canvas?.id ?? '',
+    canvasVersion: canvas?.version ?? 0,
     profile: settings.profile,
     selectedGrantId: settings.selectedGrantId,
     onMutated: props.onMutated,
@@ -299,7 +308,7 @@ function Conversation(props: Props & { settings: ReturnType<typeof useRunPanelSt
         activeGrants={state.activeGrants}
         selectedGrantId={state.selectedGrantId}
         running={state.running}
-        disabled={!canvas || !canWrite}
+        disabled={!canvas || !canWrite || state.dialog.failed}
         onProfileChange={state.setProfileKey}
         onMessageChange={state.setMessage}
         onGrantChange={state.setSelectedGrantId}
@@ -328,14 +337,7 @@ function TurnContext({
 }) {
   return (
     <>
-      {state.turns.map((turn, index) => (
-        <div key={turn.key} className={styles.card}>
-          <strong>
-            第 {index + 1} 轮 · {turn.question}
-          </strong>
-          {index < state.turns.length - 1 || !state.result ? <p>{turn.answer}</p> : null}
-        </div>
-      ))}
+      <DialogTranscript state={state} />
       <ReferenceFields state={state} canvas={canvas} readable={readable} />
     </>
   )

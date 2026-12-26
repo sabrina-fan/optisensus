@@ -100,7 +100,13 @@ async function complete(
     toolCallId: proposal.callId,
     content: JSON.stringify(outcome),
   })
-  const conversation = { ...receipt.conversation, messages, media: req?.binding }
+  const version = writtenVersion(req, outcome)
+  const conversation = {
+    ...receipt.conversation,
+    messages,
+    media: req?.binding,
+    ...(version ? { previousId: null } : {}),
+  }
   const change =
     req?.name === 'popost_render' && outcome.status === 'succeeded'
       ? projectChange(req, grantId, outcome)
@@ -116,7 +122,7 @@ async function complete(
       status: 'ok',
       reply: '',
       invocation: receipt.body.invocation,
-      canvasVersion: receipt.body.canvasVersion,
+      canvasVersion: version ?? receipt.body.canvasVersion,
       toolResults: [result],
     },
   })
@@ -197,4 +203,12 @@ export async function rejectMedia(ctx: MediaBase, body: unknown) {
 }
 function turnKeyOf(source: Proposal) {
   return 'media-' + digest(source.origin.id)
+}
+
+function writtenVersion(req: MediaRequest | undefined, outcome: Outcome) {
+  if (req?.name !== 'popost_capture_depth' || outcome.status !== 'succeeded') return
+  const write = outcome.writeback
+  if (!write || typeof write !== 'object' || Reflect.get(write, 'status') !== 'written') return
+  const version: unknown = Reflect.get(write, 'canvasVersion')
+  return typeof version === 'number' ? version : undefined
 }

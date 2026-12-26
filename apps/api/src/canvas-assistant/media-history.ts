@@ -1,3 +1,4 @@
+import { checkVersion } from './dialog-history.js'
 import type { WorkbenchAccessService } from '../workbench-access.service.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { authorizeHistory, digest, turnId } from './media-dialog.js'
@@ -51,6 +52,7 @@ async function collect(
   let budget = 192000
   while (receipt && turns.length < 120) {
     const conversation: Receipt['conversation'] = receipt.conversation
+    checkVersion(receipt, canvas.version)
     const result = receipt.body
     if (conversation.grantId !== grant.id || result.invocation.profileKey !== profileKey) return deniedMedia()
     const analysis = await authorizeHistory({ scope, store, grant, access, deps: { canvasId } }, conversation)

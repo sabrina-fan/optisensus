@@ -182,6 +182,8 @@ export function revokeGrant(
 }
 
 export type RunAssistantInput = {
+  expectedModel?: { modelId: string; configVersion: number }
+  compression?: { accepted: true; canvasVersion: number; modelId: string; configVersion: number }
   idempotencyKey?: string
   previousTurnKey?: string
   selectedNodeIds?: string[]
@@ -288,4 +290,8 @@ export function mediaCommand(
   body: JsonRecord,
 ) {
   return send(assistantPath(workspaceId, canvasId, '/media/' + action), 'POST', body, (record) => record)
+}
+
+export function readDialog(workspaceId: string, canvasId: string, body: JsonRecord) {
+  return send(assistantPath(workspaceId, canvasId, '/history'), 'POST', body, (record) => record)
 }

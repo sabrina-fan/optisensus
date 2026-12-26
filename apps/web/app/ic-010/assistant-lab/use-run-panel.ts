@@ -1,7 +1,8 @@
+import { useDialog } from './use-dialog.ts'
 import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
-import { loadTextCapabilities, runAssistant } from './assistant-api.ts'
+import { loadTextCapabilities, runAssistant, type RunAssistantInput } from './assistant-api.ts'
 import { buildModelParameters, type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
 
 type RunError = { code: string; message: string } | null
@@ -9,6 +10,7 @@ type RunError = { code: string; message: string } | null
 type RunInput = {
   workspaceId: string
   canvasId: string
+  canvasVersion: number
   profile: ModelCapability | undefined
   selectedGrantId: string
   onMutated: () => void
@@ -54,6 +56,7 @@ export function turnPayload(
   return {
     purpose: 'text.generate' as const,
     profileKey: profile.profileKey,
+    expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
     parameters: buildModelParameters(profile, question),
     messages: [{ role: 'user' as const, content: question }],
     ...(grantId ? { grantId } : {}),
@@ -61,72 +64,137 @@ export function turnPayload(
     selectedNodeIds,
   }
 }
-export function useRunExecution(input: RunInput) {
+function useSelection() {
+  const [selectedNodeIds, setSelected] = useState<string[]>([])
+  function toggle(id: string) {
+    setSelected((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
+  }
+  return { selectedNodeIds, setSelected, toggle }
+}
+function useSummary(input: RunInput) {
+  const [accepted, setAccepted] = useState(false)
+  const { profile, canvasVersion } = input
+  const compression =
+    accepted && profile
+      ? {
+          accepted: true as const,
+          modelId: profile.modelId,
+          configVersion: profile.configVersion,
+          canvasVersion,
+        }
+      : undefined
+  return { accepted, setAccepted, compression, profile }
+}
+async function requestKey(slot: string, payload: RunAssistantInput) {
+  const data = new TextEncoder().encode(JSON.stringify(payload))
+  const signature = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).join('.')
+  const draft = slot + ':draft'
+  if (sessionStorage.getItem(draft) === signature) {
+    const key = sessionStorage.getItem(draft + ':key')
+    if (key) return key
+  }
+  const key = crypto.randomUUID()
+  sessionStorage.setItem(draft + ':key', key)
+  sessionStorage.setItem(draft, signature)
+  sessionStorage.setItem(slot + ':previous', payload.previousTurnKey ?? '')
+  return key
+}
+function useSubmission(input: RunInput, dialog: ReturnType<typeof useDialog>) {
   const [running, setRunning] = useState(false)
+  const busy = useRef(false)
+  async function submit(payload: RunAssistantInput) {
+    if (busy.current) return
+    busy.current = true
+    setRunning(true)
+    try {
+      const key = await requestKey(dialog.slot, payload)
+      dialog.remember(key)
+      const response = await runAssistant(input.workspaceId, input.canvasId, {
+        ...payload,
+        idempotencyKey: key,
+      })
+      return { response, key }
+    } finally {
+      busy.current = false
+      setRunning(false)
+    }
+  }
+  return {
+    running,
+    submit,
+    clear: () => {
+      sessionStorage.removeItem(dialog.slot + ':draft')
+      sessionStorage.removeItem(dialog.slot + ':draft:key')
+    },
+  }
+}
+export function useRunExecution(input: RunInput) {
+  const summary = useSummary(input)
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [error, setError] = useState<RunError>(null)
 
   const [message, setMessage] = useState(input.selectedGrantId ? '请在授权范围内更新画布节点标题与正文' : '')
-  const [selectedNodeIds, setSelected] = useState<string[]>([])
-  const [turns, setTurns] = useState<{ key: string; question: string; answer: string }[]>([])
-  const pending = useRef<{ signature: string; key: string } | null>(null)
-  const busy = useRef(false)
-  function toggle(id: string) {
-    setSelected((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
-  }
+  const { selectedNodeIds, setSelected, toggle } = useSelection()
+  const dialog = useDialog(input)
+  const { running, submit, clear } = useSubmission(input, dialog)
   async function execute() {
     const question = message.trim()
-    if (!question || !input.canvasId || !input.profile || busy.current) return
-    const payload = turnPayload(
-      input.profile,
-      input.selectedGrantId,
-      question,
-      selectedNodeIds,
-      turns.at(-1)?.key,
-    )
-    const signature = JSON.stringify(payload)
-    const key = pending.current?.signature === signature ? pending.current.key : crypto.randomUUID()
-    pending.current = { signature, key }
-    busy.current = true
-    setRunning(true)
+    if (!question || !input.canvasId || !input.profile) return
+    const payload = {
+      ...turnPayload(input.profile, input.selectedGrantId, question, selectedNodeIds, dialog.key),
+      ...(summary.compression ? { compression: summary.compression } : {}),
+    }
     setError(null)
-    const response = await runAssistant(input.workspaceId, input.canvasId, {
-      ...payload,
-      idempotencyKey: key,
-    })
-    busy.current = false
-    setRunning(false)
+    const sent = await submit(payload)
+    if (!sent) return
+    const { response, key } = sent
     if (!response.ok) {
       setResult(null)
       setError(response.error)
       input.onMutated()
       return
     }
-    pending.current = null
-    setTurns((previous) => [...previous.slice(-8), { key, question, answer: response.value.reply }])
+    clear()
+    dialog.append(key, question, response.value)
+    summary.setAccepted(false)
     setSelected([])
     setMessage('')
     setResult(response.value)
     input.onMutated()
   }
   return {
-    running,
+    summary,
+    running: running || dialog.loading,
     result,
     error,
     run: () => void execute(),
     message,
-    setMessage,
-    turns,
+    setMessage: (text: string) => {
+      if (error) summary.setAccepted(false)
+      setMessage(text)
+    },
+    dialog,
+    turns: dialog.turns,
+    open: (key: string) => {
+      clear()
+      summary.setAccepted(false)
+      setSelected([])
+      setResult(null)
+      setMessage('')
+      setError(null)
+      void dialog.open(key)
+    },
     selectedNodeIds,
     toggle,
   }
 }
 
-export function useRunPanelState(props: {
+type PanelInput = {
   workspaceId: string
   canvasId: string
   grants: readonly AssistantGrant[]
-}) {
+}
+export function useRunPanelState(props: PanelInput) {
   const text = useTextCapabilities(props.workspaceId)
 
   const [selectedGrantId, selectGrant] = useState('')
@@ -136,7 +204,7 @@ export function useRunPanelState(props: {
   function setSelectedGrantId(id: string) {
     const grant = props.grants.find((item) => item.id === id)
     selectGrant(id)
-    if (grant && mediaGrant(grant.allowedTools)) {
+    if (grant) {
       sessionStorage.setItem(storageKey, id)
       sessionStorage.setItem(storageKey + ':' + id, text.profileKey)
     } else sessionStorage.removeItem(storageKey)
@@ -146,10 +214,11 @@ export function useRunPanelState(props: {
   )
 
   useEffect(() => {
-    if (!capabilities.length || !props.grants.some((g) => g.canvasId === props.canvasId)) return
+    if (!capabilities.length || !props.canvasId) return
     if (loaded.current !== storageKey) {
-      loaded.current = storageKey
       const id = sessionStorage.getItem(storageKey) ?? ''
+      if (id && !props.grants.some((g) => g.canvasId === props.canvasId)) return
+      loaded.current = storageKey
       const model = sessionStorage.getItem(storageKey + ':' + id)
       if (model && capabilities.some((c) => c.profileKey === model)) setProfileKey(model)
       selectGrant(id)
@@ -174,7 +243,7 @@ export function useRunPanelState(props: {
   return {
     ...text,
     setProfileKey: (key: string) => {
-      if (media) sessionStorage.setItem(storageKey + ':' + media.id, key)
+      sessionStorage.setItem(storageKey + ':' + (grant?.id ?? ''), key)
       setProfileKey(key)
     },
     profile,

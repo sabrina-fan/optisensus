@@ -1,3 +1,7 @@
+import type { AccessGuard } from '../access-guard.js'
+import { assistantFailure } from '../canvas-assistant-http.js'
+import { AssistantError } from './errors.js'
+import { CanvasError } from '../canvas/index.js'
 import type { CanvasScope } from '../canvas/index.js'
 import type { AssistantHttpScope } from '../canvas-assistant-http.js'
 export const canvasFailureByCode: Readonly<Record<string, { status: number; message: string }>> = {
@@ -11,4 +15,41 @@ export const canvasFailureByCode: Readonly<Record<string, { status: number; mess
 
 export function canvasScopeOf(scope: AssistantHttpScope): CanvasScope {
   return { workspaceId: scope.workspaceId, workbench: 'ic', ownerNamespace: scope.ownerNamespace }
+}
+
+export function denyAssistantError(
+  guard: AccessGuard,
+  action: string,
+  scope: AssistantHttpScope,
+  error: unknown,
+): never {
+  if (error instanceof AssistantError) {
+    const failure = assistantFailure(error)
+    return guard.deny(
+      action,
+      'assistant_rule',
+      {
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        workbench: scope.workbench,
+        code: failure.code,
+      },
+      { code: failure.code, message: failure.message, status: failure.status },
+    )
+  }
+  if (error instanceof CanvasError) {
+    const failure = canvasFailureByCode[error.code] ?? { status: 400, message: '画布操作失败' }
+    return guard.deny(
+      action,
+      'canvas_rule',
+      {
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        workbench: scope.workbench,
+        code: error.code,
+      },
+      { code: error.code, ...failure },
+    )
+  }
+  throw error
 }

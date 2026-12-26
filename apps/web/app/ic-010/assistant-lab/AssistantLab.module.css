@@ -2,7 +2,11 @@
   max-width: 1180px;
   margin: 0 auto;
   padding: 24px 16px 56px;
-  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    sans-serif;
   color: #17212b;
   background: #f4f7fa;
 }
@@ -284,5 +288,15 @@
   max-width: 760px;
   margin: 48px auto;
   padding: 24px;
-  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    sans-serif;
+}
+.transcript {
+  max-height: 28rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }

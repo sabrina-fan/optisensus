@@ -1,6 +1,7 @@
 import { submitGenerationWithLookup } from './model-gateway-generation.js'
-import { AccessError } from './access-policy.js'
-import { platformTraceId } from './mp-005-contract.js'
+import { assistantFail } from './canvas-assistant/errors.js'
+import { AccessError, accessFail } from './access-policy.js'
+import { platformTraceId, type ModelInvocationInput } from './mp-005-contract.js'
 import { currentTraceId } from './observability-context.js'
 import type { PlatformGatewayService } from './platform-gateway.service.js'
 import type { AssistantScope, RunAssistantPayload } from './canvas-assistant/index.js'
@@ -21,6 +22,7 @@ function gatewayInput(messages: Record<string, unknown>[], tools: unknown) {
 }
 
 export type InvocationLike = {
+  configVersion: number
   invocationId: string
   status: string
   profileKey: string
@@ -35,7 +37,9 @@ type GatewayRequest = {
   tools: ReturnType<typeof grantTools>
   idempotencyKey: string
   messages: Record<string, unknown>[]
+  expectedModel?: ModelInvocationInput['expectedModel']
   recovering: boolean
+  checkedProfile?: Awaited<ReturnType<typeof requireProfile>>
 }
 
 type GatewayDependencies = {
@@ -44,13 +48,8 @@ type GatewayDependencies = {
   auditSafe: (entry: AssistantAuditInput) => Promise<void>
 }
 
-export async function invokeModel(
-  deps: GatewayDependencies,
-  scope: AssistantScope,
-  request: GatewayRequest,
-): Promise<InvocationLike> {
-  const { tools, idempotencyKey, messages, recovering } = request
-  const client = deps.gateway.forModel(
+function connection(gateway: PlatformGatewayService, scope: AssistantScope) {
+  const client = gateway.forModel(
     {
       workspaceId: scope.workspaceId,
       ownerNamespace: scope.ownerNamespace,
@@ -59,21 +58,68 @@ export async function invokeModel(
     },
     scope.userId,
   )
-  const { input } = deps
   const traceId = platformTraceId(currentTraceId())
   const caller = { ownerNamespace: scope.ownerNamespace, actorId: scope.userId }
+  return { client, traceId, caller }
+}
+export async function requireProfile(
+  deps: GatewayDependencies,
+  scope: AssistantScope,
+  model: ModelInvocationInput['expectedModel'],
+  operation: 'read' | 'submit' = 'submit',
+) {
+  const { client, traceId, caller } = connection(deps.gateway, scope)
+  const profiles = await client.listCapabilities(caller, { purpose: 'text.generate' }, traceId)
+  const profile = profiles.find((item) => item.profileKey === deps.input.profileKey)
+  if (!model || !profile?.available || profile.modelId !== model.modelId)
+    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型未授权或型号已变化')
+  if (operation === 'submit') requireVersion(model, profile)
+  return profile
+}
+
+function requireVersion(expected: { configVersion: number }, active: { configVersion: number }) {
+  if (active.configVersion !== expected.configVersion)
+    accessFail('MODEL_CONFIG_CHANGED', '模型配置已更新，请刷新后重新选择', 409, 'model_config_changed')
+}
+
+// 同一档案热发布后仍可读取本人的原单。只有当前版本一致时才能提交尚未受理的步骤。
+async function recover(
+  deps: GatewayDependencies,
+  scope: AssistantScope,
+  request: GatewayRequest,
+  conn: ReturnType<typeof connection>,
+) {
+  const { expectedModel, idempotencyKey } = request
+  const profile =
+    request.checkedProfile ??
+    (expectedModel ? await requireProfile(deps, scope, expectedModel, 'read') : undefined)
+  try {
+    return await conn.client.lookupInvocation(conn.caller, idempotencyKey, conn.traceId)
+  } catch (error) {
+    if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
+    if (profile && expectedModel) requireVersion(expectedModel, profile)
+    return undefined
+  }
+}
+
+export async function invokeModel(
+  deps: GatewayDependencies,
+  scope: AssistantScope,
+  request: GatewayRequest,
+): Promise<InvocationLike> {
+  const { tools, idempotencyKey, messages, recovering } = request
+  const { client, traceId, caller } = connection(deps.gateway, scope)
+  const { input } = deps
   try {
     if (recovering) {
-      try {
-        return await client.lookupInvocation(caller, idempotencyKey, traceId)
-      } catch (error) {
-        if (!(error instanceof AccessError) || error.code !== 'MODEL_INVOCATION_NOT_FOUND') throw error
-      }
+      const saved = await recover(deps, scope, request, { client, traceId, caller })
+      if (saved) return saved
     }
     const result = await submitGenerationWithLookup(
       client,
       caller,
       {
+        ...(request.expectedModel ? { expectedModel: request.expectedModel } : {}),
         purpose: input.purpose,
         profileKey: input.profileKey,
         idempotencyKey,

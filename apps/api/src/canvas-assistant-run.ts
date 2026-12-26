@@ -1,4 +1,12 @@
-import { invokeModel, type InvocationLike, type AssistantAuditInput } from './canvas-assistant-gateway.js'
+import { history, contextStart, checkModel } from './canvas-assistant/turn-history.js'
+import { createMemory } from './canvas-assistant/memory.js'
+import { checkVersion, savedModel } from './canvas-assistant/dialog-history.js'
+import {
+  requireProfile,
+  invokeModel,
+  type InvocationLike,
+  type AssistantAuditInput,
+} from './canvas-assistant-gateway.js'
 import {
   assistantPrompt,
   requestedTools,
@@ -6,7 +14,8 @@ import {
   protocol,
   nextMessages,
 } from './canvas-assistant-prompt.js'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { digest, turnId } from './canvas-assistant/turn-key.js'
 import { parseInvocationOutput, parseAssistantStep, type ParsedOutput } from './canvas-assistant-output.js'
 import type { AssistantHttpScope } from './canvas-assistant-http.js'
 import { assistantScopeOf } from './canvas-assistant-http.js'
@@ -159,38 +168,10 @@ async function planCalls(deps: AssistantRunDeps, input: PlanInput): Promise<Plan
   }
 }
 
-function digest(value: unknown) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
-}
-
 function verifiedBody<T>(receipt: { fingerprint: string; body: T }, fingerprint: string) {
   if (receipt.fingerprint !== fingerprint)
     return assistantFail('INVALID_ASSISTANT_INPUT', '同一请求键不能更换请求内容')
   return { status: 200, body: receipt.body }
-}
-
-async function history(deps: AssistantRunDeps, scope: AssistantScope, previousId: string | null) {
-  const store = await deps.assistants.store()
-  const turns: Record<string, unknown>[][] = []
-  let id = previousId
-  // 沿用原版近期记录约 64k token 的预算，整轮保留，避免拆散调用和回执。
-  let remainingBytes = 64_000 * 3
-  while (id && remainingBytes > 0) {
-    const receipt = await store.readTurn({ scope, canvasId: deps.canvasId, id })
-    if (
-      !receipt ||
-      receipt.conversation.grantId !== (deps.input.grantId ?? null) ||
-      receipt.body.invocation.profileKey !== deps.input.profileKey
-    ) {
-      return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '对话不在当前授权范围')
-    }
-    const messages = receipt.conversation.messages
-    remainingBytes -= Buffer.byteLength(JSON.stringify(messages))
-    if (remainingBytes < 0 && turns.length) break
-    turns.unshift(messages)
-    id = receipt.conversation.previousId
-  }
-  return turns.flat()
 }
 
 type TurnInput = {
@@ -207,30 +188,51 @@ async function beginRequest(deps: AssistantRunDeps, turn: TurnInput) {
   return store.beginTurn({ ...turn.key, fingerprint: turn.fingerprint, version: turn.canvas.version })
 }
 
-async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Record<string, unknown>[]) {
+async function validateInvocation(
+  deps: AssistantRunDeps,
+  grant: LoadedGrant,
+  model: ReturnType<typeof savedModel>,
+  invocation: InvocationLike,
+) {
+  checkModel(model, invocation)
+  if (invocation.profileKey !== deps.input.profileKey)
+    return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '模型档案不一致')
+  if (invocation.status !== 'succeeded') {
+    const reason = invocationFailureReason(invocation)
+    return failInvocation(deps, grant, invocation, reason, '模型调用未成功：' + reason)
+  }
+}
+
+async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Awaited<ReturnType<typeof history>>) {
   const { scope, grant, canvas, key, fingerprint } = turn
   const tools = grantTools(grant, deps.input.messages[0].content)
   const prompt = assistantPrompt(canvas, grant, deps.input, tools?.map((tool) => tool.name) ?? [])
   const [system, current] = prompt.messages
   const recovering = await beginRequest(deps, turn)
+  const memory = createMemory(
+    deps,
+    { scope, recovering, key: key.id, fingerprint, recheck: () => recheck(deps, turn) },
+    prior,
+  )
+  await memory.prepare()
   const transcript: Record<string, unknown>[] = [{ role: 'user', content: prompt.user }]
   const results: PlanResult['results'] = []
   const toolInvocationIds: string[] = []
   const seen = new Set<string>()
   let active: Record<string, unknown>[] = [current]
   for (let step = 0; step < 12; step++) {
+    active = await memory.view(transcript, active, current)
     await loadActiveGrant(deps, scope)
     const stepKey = 'asst-' + digest([key.id, fingerprint, canvas.version, step])
     const invocation = await invokeModel(deps, scope, {
       tools,
       idempotencyKey: stepKey,
-      messages: [system, ...prior, ...active],
+      messages: [system, ...memory.context(), ...prior.messages, ...active],
+      expectedModel: prior.model,
       recovering,
     })
-    if (invocation.status !== 'succeeded') {
-      const reason = invocationFailureReason(invocation)
-      return failInvocation(deps, grant, invocation, reason, '模型调用未成功：' + reason)
-    }
+    await validateInvocation(deps, grant, prior.model, invocation)
+    prior.model ??= { modelId: invocation.modelId, configVersion: invocation.configVersion }
     const parsed = parseAssistantStep(invocation.output, step, !!tools, prompt.visible)
     if (!parsed) return failInvocation(deps, grant, invocation, 'invalid_response', '模型输出格式不合法')
     const plan = await planCalls(deps, { canvas, grant, parsed, invocation })
@@ -238,7 +240,7 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Record<s
     results.push(...plan.results)
     toolInvocationIds.push(...plan.results.map(() => invocation.invocationId))
     if (parsed.text.trim() || plan.operations.length) {
-      return { toolInvocationIds, transcript, invocation, parsed, planned: { ...plan, results } }
+      return { memory, toolInvocationIds, transcript, invocation, parsed, planned: { ...plan, results } }
     }
     const last = plan.results.at(-1)
     const signature = digest(parsed.toolCalls.map(({ name, arguments: args }) => [name, args]))
@@ -250,14 +252,38 @@ async function runSteps(deps: AssistantRunDeps, turn: TurnInput, prior: Record<s
   return assistantFail('ASSISTANT_INVOCATION_FAILED', '工具调用超过步数上限')
 }
 
+function turnResponse(
+  completed: Awaited<ReturnType<typeof runSteps>>,
+  canvasVersion: number,
+  contextStart: number,
+) {
+  const { parsed, invocation, planned } = completed
+  return {
+    status: 'ok' as const,
+    contextStart,
+    ...completed.memory.status(),
+    reply: parsed.text,
+    invocation: {
+      invocationId: invocation.invocationId,
+      status: invocation.status,
+      profileKey: invocation.profileKey,
+      provider: invocation.provider,
+      modelId: invocation.modelId,
+      usage: invocation.usage,
+    },
+    toolResults: planned.results,
+    canvasVersion,
+  }
+}
 async function saveTurn(
   deps: AssistantRunDeps,
   turn: TurnInput,
   completed: Awaited<ReturnType<typeof runSteps>>,
   previousId: string | null,
+  prior: Awaited<ReturnType<typeof history>>,
 ) {
   const { scope, grant, canvas, key, fingerprint } = turn
-  const { transcript, invocation, parsed, planned } = completed
+  const { transcript, invocation, planned } = completed
   const traceId = currentTraceId()
   const proposal =
     planned.operations.length && grant
@@ -273,53 +299,56 @@ async function saveTurn(
         }
       : undefined
   const store = await deps.assistants.store()
+  const question = deps.input.messages[0].content
+  const conversation = {
+    question,
+    checkpoint: prior.checkpoint,
+    usesSummary: completed.memory.used(),
+    compact: completed.memory.compact(transcript),
+    turnKey: deps.input.idempotencyKey,
+    number: prior.number,
+    title: prior.title ?? Array.from(question).slice(0, 18).join(''),
+    configVersion: invocation.configVersion,
+    previousId,
+    grantId: grant?.id ?? null,
+    messages: transcript,
+  }
+  const start = contextStart(prior, conversation.compact ?? transcript)
+  const response = turnResponse(completed, canvas.version, start)
   const receipt = await store.finishTurn({
     ...key,
     toolInvocationIds: completed.toolInvocationIds,
     fingerprint,
-    conversation: {
-      previousId,
-      grantId: grant?.id ?? null,
-      messages: transcript,
-    },
+    conversation,
     ...(grant ? { grantId: grant.id } : {}),
     ...(traceId ? { traceId } : {}),
     ...(proposal ? { proposal } : {}),
-    response: {
-      status: 'ok',
-      reply: parsed.text,
-      invocation: {
-        invocationId: invocation.invocationId,
-        status: invocation.status,
-        profileKey: invocation.profileKey,
-        provider: invocation.provider,
-        modelId: invocation.modelId,
-        usage: invocation.usage,
-      },
-      toolResults: planned.results,
-      canvasVersion: canvas.version,
-    },
+    response,
   })
   return verifiedBody(receipt, fingerprint)
 }
 
+async function openCanvas(deps: AssistantRunDeps, scope: AssistantScope) {
+  const { workspaceId, workbench, ownerNamespace } = scope
+  const store = await deps.canvases.store()
+  return store.open({ scope: { workspaceId, workbench, ownerNamespace }, projectId: deps.canvasId })
+}
+async function recheck(deps: AssistantRunDeps, turn: TurnInput) {
+  const canvas = await openCanvas(deps, turn.scope)
+  if (canvas.version !== turn.canvas.version) return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  const grant = await loadActiveGrant(deps, turn.scope)
+  if (grant?.revision !== turn.grant?.revision)
+    return assistantFail('ASSISTANT_GRANT_VERSION_CONFLICT', '授权版本已变化')
+}
 export async function runCanvasAssistant(deps: AssistantRunDeps) {
   const scope = assistantScopeOf(deps.scope)
-  const canvasStore = await deps.canvases.store()
-  const canvas = await canvasStore.open({
-    scope: {
-      workspaceId: scope.workspaceId,
-      workbench: scope.workbench,
-      ownerNamespace: scope.ownerNamespace,
-    },
-    projectId: deps.canvasId,
-  })
+  const canvas = await openCanvas(deps, scope)
   const grant = await loadActiveGrant(deps, scope)
   const store = await deps.assistants.store()
   const key = {
     scope,
     canvasId: canvas.id,
-    id: 'aud_' + digest([scope, canvas.id, deps.input.idempotencyKey ?? randomUUID()]),
+    id: turnId(scope, canvas.id, deps.input.idempotencyKey ?? randomUUID()),
   }
   const fingerprint = digest(deps.input)
   const turn = { scope, grant, canvas, key, fingerprint }
@@ -347,12 +376,21 @@ async function executeTurn(
 ) {
   const { scope, canvas, key, fingerprint } = turn
   const existing = await store.readTurn(key)
-  if (existing) return verifiedBody(existing, fingerprint)
+  const consent = deps.input.compression
+  if (consent && consent.canvasVersion !== canvas.version)
+    return assistantFail('ASSISTANT_CHANGE_STALE', '画布版本已变化')
+  if (existing) {
+    const replay = verifiedBody(existing, fingerprint)
+    if (consent || deps.input.expectedModel || Reflect.get(existing.conversation, 'usesSummary')) {
+      checkVersion(existing, canvas.version)
+      await requireProfile(deps, scope, savedModel(existing), 'read')
+    }
+    return replay
+  }
 
-  const previousId = deps.input.previousTurnKey
-    ? 'aud_' + digest([scope, canvas.id, deps.input.previousTurnKey])
-    : null
-  const prior = await history(deps, scope, previousId)
+  const previousId = deps.input.previousTurnKey ? turnId(scope, canvas.id, deps.input.previousTurnKey) : null
+  const prior = await history(deps, scope, previousId, canvas.version)
   const completed = await runSteps(deps, turn, prior)
-  return saveTurn(deps, turn, completed, previousId)
+  if (consent || completed.memory.used()) await recheck(deps, turn)
+  return saveTurn(deps, turn, completed, previousId, prior)
 }

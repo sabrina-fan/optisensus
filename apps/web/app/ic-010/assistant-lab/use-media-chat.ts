@@ -66,14 +66,13 @@ function historyOf(record: Data): History | undefined {
   return undefined
 }
 
+function awaiting(data: History) {
+  return asRecord(data.turns.at(-1)?.tool?.result)?.status === 'awaiting_confirmation'
+}
 function useReceipt(input: Props) {
-  const {
-    workspaceId,
-    canvasId,
-    grantId,
-    profile: { profileKey },
-  } = input
-  const storage = 'ica-media:' + JSON.stringify([workspaceId, canvasId, grantId, profileKey])
+  const { workspaceId, canvasId, grantId, profile } = input
+  const { profileKey, configVersion } = profile
+  const storage = 'ica-media:' + JSON.stringify([workspaceId, canvasId, grantId, profileKey, configVersion])
   const [history, setHistory] = useState<History>()
   const [cursor, setCursor] = useState<Cursor>()
   const [error, setError] = useState('')
@@ -94,6 +93,12 @@ function useReceipt(input: Props) {
         profileKey,
       })
       if (!live.current) return
+      if (!response.ok && response.error.code === 'ASSISTANT_CHANGE_STALE') {
+        setCursor(undefined)
+        setHistory(undefined)
+        setError('画布版本已变化。旧记录已隔离，请重新提问。')
+        return
+      }
       const data = response.ok ? historyOf(response.value) : undefined
       if (!data) {
         setError(
@@ -103,7 +108,7 @@ function useReceipt(input: Props) {
         )
         return
       }
-      const pending = asRecord(data.turns.at(-1)?.tool?.result)?.status === 'awaiting_confirmation'
+      const pending = awaiting(data)
       remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key })
       setHistory(data)
       setError('')

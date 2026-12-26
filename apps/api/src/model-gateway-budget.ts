@@ -353,6 +353,31 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
   return result
 }
 
+// 首次回执丢失时预留尚无用量号，必须以原请求的身份、业务范围和幂等键找回。
+export async function lookupBudgetedInvocation(
+  budgeted: BudgetedCallService,
+  client: ModelGatewayClient,
+  context: ModelCallContext & { price?: ConfirmedCallPrice },
+  idempotencyKey: string,
+  trace: string,
+) {
+  const { caller, scope, userId, price } = context
+  if (caller.actorId !== userId)
+    accessFail('MODEL_ACCESS_DENIED', '查单人与预算账户不一致', 403, 'actor_mismatch')
+  const invocation = await client.lookupInvocation(caller, idempotencyKey, trace)
+  try {
+    await budgeted.recoverModelInvocation(
+      { scope, userId, operation: invocation.purpose, idempotencyKey, ...(price && { price }) },
+      async () => invocation,
+      detailReader(client, caller, trace),
+    )
+  } catch (error) {
+    if (error instanceof AccessError && error.code === 'LEDGER_IDEMPOTENCY_CONFLICT') throw error
+    logBudgetReconcileFailure('budget.lookup_reconcile_failed', error)
+  }
+  return invocation
+}
+
 export async function reconcileReadSafe(
   budgeted: BudgetedCallService,
   input: {

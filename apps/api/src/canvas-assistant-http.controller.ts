@@ -51,6 +51,13 @@ export class CanvasAssistantController {
     )
   }
 
+  @Post(`${base}/history`)
+  history(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>
+      this.assistants.history(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
   @Post(`${base}/run`)
   run(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvas_assistant.request_failed', () =>

@@ -14,6 +14,7 @@ import {
   authorizedBudgetModel,
   detailReader,
   logBudgetReconcileFailure,
+  lookupBudgetedInvocation,
   reconcileReadSafe,
   runBudgetedModelCall,
 } from './model-gateway-budget.ts'
@@ -182,9 +183,12 @@ export class PlatformGatewayService {
             ),
       lookupInvocation: (caller, key, traceId) =>
         managed
-          ? reads((client, effective, trace) => client.lookupInvocation(effective, key, trace))(
-              caller,
-              traceId,
+          ? lookupBudgetedInvocation(
+              this.budgeted,
+              this.modelClient(),
+              { ...bound, caller: this.callerOfBound(bound, caller) },
+              key,
+              this.traceOf(traceId),
             )
           : this.modelClient().lookupInvocation(
               this.callerOfBound(bound, caller),

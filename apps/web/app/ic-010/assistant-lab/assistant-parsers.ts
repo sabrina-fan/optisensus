@@ -190,7 +190,15 @@ export function parseRunResponse(record: JsonRecord): AssistantRunResponse | und
     change,
     canvasVersion: safeInt(record.canvasVersion),
   })
-  return parsed ? { status: 'ok', ...parsed } : undefined
+  return parsed
+    ? {
+        status: 'ok',
+        ...parsed,
+        contextStart: safeInt(record.contextStart) ?? 1,
+        checkpointThrough: safeInt(record.checkpointThrough) ?? 0,
+        summaryCount: Array.isArray(record.summaries) ? record.summaries.length : 0,
+      }
+    : undefined
 }
 
 export function parseList<T>(key: string, parse: (item: unknown) => T | undefined): AssistantParser<T[]> {

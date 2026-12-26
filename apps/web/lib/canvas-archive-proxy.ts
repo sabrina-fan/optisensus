@@ -68,7 +68,7 @@ function validFrameSegments(decoded: readonly string[]): boolean {
 }
 
 const reservedCanvasIds = new Set(['archive', 'import', 'export'])
-const assistantListActions = new Set(['grants', 'run', 'changes', 'audit'])
+const assistantListActions = new Set(['grants', 'run', 'changes', 'audit', 'history'])
 const assistantChangeVerbs = new Set(['confirm', 'undo', 'reject'])
 
 function validAssistantList(decoded: readonly string[]): boolean {
@@ -308,7 +308,11 @@ function guardCanvasRequest(
       response: jsonError(400, safeCode('INVALID_PATH'), '请求路径不合法'),
     }
   }
-  if (segments[3] === 'assistant' && segments[4] === 'media' && method !== 'POST')
+  if (
+    segments[3] === 'assistant' &&
+    (segments[4] === 'media' || segments[4] === 'history') &&
+    method !== 'POST'
+  )
     return { ok: false, response: jsonError(405, safeCode('METHOD_NOT_ALLOWED'), '需要 POST 请求') }
   return { ok: true, segments }
 }

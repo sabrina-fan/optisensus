@@ -1,3 +1,4 @@
+import { dialogHistory } from './canvas-assistant/dialog-history.js'
 import { isMediaTool } from './canvas-assistant/media.js'
 import { PopostHttpService } from './popost/http.service.js'
 import { DepthService } from './depth.service.js'
@@ -14,7 +15,6 @@ import type { AssistantAuditInput } from './canvas-assistant-gateway.js'
 import { runCanvasAssistant, type AssistantRunDeps } from './canvas-assistant-run.js'
 import {
   auditFieldsOf,
-  assistantFailure,
   assistantScopeOf,
   assistantToken,
   type AssistantHttpScope,
@@ -22,7 +22,6 @@ import {
 } from './canvas-assistant-http.js'
 import { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
 import {
-  AssistantError,
   parseChangeActionBody,
   parseCreateGrantBody,
   parseListAuditQuery,
@@ -32,12 +31,11 @@ import {
   type AssistantParseResult,
 } from './canvas-assistant/index.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
-import { CanvasError } from './canvas/index.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
 import { currentTraceId } from './observability-context.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
-import { canvasFailureByCode, canvasScopeOf } from './canvas-assistant/http-support.js'
+import { denyAssistantError, canvasScopeOf } from './canvas-assistant/http-support.js'
 
 @Injectable()
 export class CanvasAssistantService {
@@ -125,6 +123,22 @@ export class CanvasAssistantService {
     })
   }
 
+  async history(route: AssistantRoute, canvasId: string, body: unknown) {
+    return this.withScope(route, 'assistant.history', true, async (scope) => {
+      const canvas = await (
+        await this.canvases.store()
+      ).open({ scope: canvasScopeOf(scope), projectId: canvasId })
+      return dialogHistory(
+        {
+          canvasId,
+          scope: assistantScopeOf(scope),
+          store: await this.assistants.store(),
+          version: canvas.version,
+        },
+        body,
+      )
+    })
+  }
   async run(route: AssistantRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'assistant.run', true, async (scope) => {
       const input = this.parse(parseRunAssistantBody(body), scope, 'assistant.run')
@@ -336,35 +350,7 @@ export class CanvasAssistantService {
     try {
       return await operation(scope)
     } catch (error) {
-      if (error instanceof AssistantError) {
-        const failure = assistantFailure(error)
-        return this.guard.deny(
-          action,
-          'assistant_rule',
-          {
-            userId: scope.userId,
-            workspaceId: scope.workspaceId,
-            workbench: scope.workbench,
-            code: failure.code,
-          },
-          { code: failure.code, message: failure.message, status: failure.status },
-        )
-      }
-      if (error instanceof CanvasError) {
-        const failure = canvasFailureByCode[error.code] ?? { status: 400, message: '画布操作失败' }
-        return this.guard.deny(
-          action,
-          'canvas_rule',
-          {
-            userId: scope.userId,
-            workspaceId: scope.workspaceId,
-            workbench: scope.workbench,
-            code: error.code,
-          },
-          { code: error.code, ...failure },
-        )
-      }
-      throw error
+      return denyAssistantError(this.guard, action, scope, error)
     }
   }
 
