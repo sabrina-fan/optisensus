@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { prepareSpeechSettlement, type SpeechObservation } from './budgeted-call-speech.js'
 import { AccessError } from './access-policy.js'
 import type { BudgetReservationRecord, SettleBudgetResult } from './budget-records.js'
 import type { ModelInvocationView } from './mp-005-views.js'
@@ -278,6 +279,13 @@ export class BudgetedCallService {
       outcome = preferOutcome(outcome, result)
     }
     return outcome
+  }
+
+  async reconcileSpeech(input: SpeechObservation) {
+    const prepared = await prepareSpeechSettlement(await this.store(), input)
+    if (!prepared) return
+    const { handle, reference, readDetail, terminal } = prepared
+    await this.finish(handle, reference, readDetail, terminal)
   }
 
   async reconcileByReference(input: {

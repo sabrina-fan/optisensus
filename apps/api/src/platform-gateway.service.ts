@@ -4,6 +4,7 @@ import {
   BudgetedCallService,
   invocationStatusIsTerminal,
   type BudgetedCallScope,
+  type BudgetedCallHandle,
 } from './budgeted-call.service.js'
 import type { ConfirmedCallPrice } from './budgeted-call-types.ts'
 import { IdentityService } from './identity.service.js'
@@ -16,7 +17,7 @@ import {
 import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
 import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationSubmitResult, ModelInvocationView } from './mp-005-views.js'
-import type { UnifiedUsageDetail } from './unified-usage.js'
+import type { SpeechResult } from './budgeted-call-speech.js'
 import { currentTraceId } from './observability-context.js'
 import { platformTraceId } from './mp-005-contract.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
@@ -24,7 +25,6 @@ import { resolveApiConfig } from './platform-readiness.js'
 import { SpeechGatewayClient } from './speech-gateway.client.js'
 
 import {
-  speechTerminal,
   type ModelGatewayApi,
   type PlatformGatewayScope,
   type SpeechGatewayApi,
@@ -39,7 +39,9 @@ type Bound = {
   readonly userId: string
   readonly caller: ModelGatewayCaller
 }
+type SpeechErrorHandler = (handle: BudgetedCallHandle, error: unknown) => Promise<never>
 type SpeechBound = {
+  readonly onSubmitError: SpeechErrorHandler
   readonly scope: BudgetedCallScope
   readonly userId: string
   readonly caller: SpeechGatewayCaller
@@ -96,15 +98,6 @@ export class PlatformGatewayService {
       accessFail('OWNER_NAMESPACE_MISMATCH', '调用身份与工作空间命名空间不一致', 403, 'namespace_mismatch')
     }
     return caller
-  }
-
-  private speechBoundOf(scope: PlatformGatewayScope, userId: string): SpeechBound {
-    const bound = this.boundOf(scope, userId)
-    return {
-      scope: bound.scope,
-      userId,
-      caller: { ownerNamespace: bound.caller.ownerNamespace, actorId: userId },
-    }
   }
 
   private async handleCallError(
@@ -231,75 +224,13 @@ export class PlatformGatewayService {
     return this.boundedModelApi(this.boundOf(scope, userId), false)
   }
 
-  private async finishSpeech(
-    bound: SpeechBound,
-    caller: SpeechGatewayCaller,
-    usageId: string | null,
-    terminal: boolean,
-    trace: string,
-  ) {
-    const effective = this.callerOfBound(bound, caller)
-    const client = this.speechClient()
-    try {
-      await this.budgeted.reconcileByReference({
-        scope: bound.scope,
-        reference: { usageId, executionId: null },
-        terminal,
-        readDetail: (id) => client.getUsageDetail(effective, id, trace),
-      })
-    } catch (error) {
-      logBudgetReconcileFailure('budget.speech_read_reconcile_failed', error)
-    }
-  }
-
-  private async submitSpeech<T extends { readonly usageId: string | null; readonly status: string }>(input: {
-    readonly bound: SpeechBound
-    readonly caller: SpeechGatewayCaller
-    readonly idempotencyKey: string
-    readonly model: Pick<ModelInvocationInput, 'purpose' | 'profileKey'>
-    readonly terminal: (status: string) => boolean
-    readonly traceId: string
-    readonly submit: (client: SpeechGatewayClient, trace: string) => Promise<T>
-    readonly readDetail: (
-      client: SpeechGatewayClient,
-      usageId: string,
-      trace: string,
-    ) => Promise<UnifiedUsageDetail>
-  }): Promise<T> {
-    const effective = this.callerOfBound(input.bound, input.caller)
-    const client = this.speechClient()
-    const trace = this.traceOf(input.traceId)
-    const handle = await this.budgeted.reserve({
-      scope: input.bound.scope,
-      userId: effective.actorId,
-      taskKind: 'speech',
-      resolveModel: () => authorizedBudgetModel(this.modelClient(), effective, input.model, trace),
-      operation: input.model.purpose,
-      idempotencyKey: input.idempotencyKey,
-    })
-    let view: T
-    try {
-      view = await input.submit(client, trace)
-    } catch (error) {
-      return this.handleCallError(handle, error)
-    }
-    await this.budgeted.finish(
-      handle,
-      { usageId: view.usageId, executionId: null },
-      (usageId) => input.readDetail(client, usageId, trace),
-      input.terminal(view.status),
-    )
-    return view
-  }
-
-  private async submitSpeechOperation<T extends { readonly usageId: string | null; readonly status: string }>(
+  private async submitSpeechOperation<T extends SpeechResult>(
     bound: SpeechBound,
     caller: SpeechGatewayCaller,
     traceId: string,
-    request: {
+    input: {
       readonly idempotencyKey: string
       readonly model: Pick<ModelInvocationInput, 'purpose' | 'profileKey'>
-      readonly terminal: (status: string) => boolean
       readonly submit: (
         client: SpeechGatewayClient,
         effective: SpeechGatewayCaller,
@@ -308,30 +239,54 @@ export class PlatformGatewayService {
     },
   ): Promise<T> {
     const effective = this.callerOfBound(bound, caller)
-    return this.submitSpeech({
-      bound,
-      caller: effective,
-      idempotencyKey: request.idempotencyKey,
-      model: request.model,
-      terminal: request.terminal,
-      traceId,
-      submit: (client, trace) => request.submit(client, effective, trace),
-      readDetail: (client, usageId, trace) => client.getUsageDetail(effective, usageId, trace),
+    const client = this.speechClient()
+    const trace = this.traceOf(traceId)
+    const handle = await this.budgeted.reserve({
+      scope: bound.scope,
+      userId: effective.actorId,
+      taskKind: 'speech',
+      resolveModel: () => authorizedBudgetModel(this.modelClient(), effective, input.model, trace),
+      operation: input.model.purpose,
+      idempotencyKey: input.idempotencyKey,
     })
+    let view: T
+    try {
+      view = await input.submit(client, effective, trace)
+    } catch (error) {
+      // 本次重放被拒绝不能否定之前已受理的原单。
+      if (handle.reservations.some((r) => r.metadata?.speechOrder || r.usageId || r.executionId)) throw error
+      return bound.onSubmitError(handle, error)
+    }
+    await this.budgeted.reconcileSpeech({
+      scope: bound.scope,
+      submitted: handle,
+      view,
+      readDetail: (usageId) => client.getUsageDetail(effective, usageId, trace),
+    })
+    return view
   }
 
-  private async readSpeechOperation<T extends { readonly usageId: string | null; readonly status: string }>(
+  private async readSpeechOperation<T extends SpeechResult>(
     bound: SpeechBound,
     caller: SpeechGatewayCaller,
     traceId: string,
-    terminal: ((status: string) => boolean) | undefined,
+    requestedId: string,
     read: (client: SpeechGatewayClient, effective: SpeechGatewayCaller, trace: string) => Promise<T>,
   ): Promise<T> {
     const effective = this.callerOfBound(bound, caller)
     const trace = this.traceOf(traceId)
-    const view = await read(this.speechClient(), effective, trace)
-    const isTerminal = terminal ? terminal(view.status) : speechTerminal(view.status)
-    await this.finishSpeech(bound, effective, view.usageId, isTerminal, trace)
+    const client = this.speechClient()
+    const view = await read(client, effective, trace)
+    try {
+      await this.budgeted.reconcileSpeech({
+        scope: bound.scope,
+        requestedId,
+        view,
+        readDetail: (usageId) => client.getUsageDetail(effective, usageId, trace),
+      })
+    } catch (error) {
+      logBudgetReconcileFailure('budget.speech_read_reconcile_failed', error)
+    }
     return view
   }
 
@@ -341,53 +296,50 @@ export class PlatformGatewayService {
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
           model: input.model,
-          terminal: speechTerminal,
           submit: (client, effective, trace) => client.submitTranscription(effective, input, trace),
         }),
       getTranscription: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, undefined, (client, effective, trace) =>
+        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
           client.getTranscription(effective, id, trace),
         ),
       cancelTranscription: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, undefined, (client, effective, trace) =>
+        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
           client.cancelTranscription(effective, id, trace),
         ),
       submitAnalysis: (caller, input, traceId) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
           model: input.model,
-          terminal: speechTerminal,
           submit: (client, effective, trace) => client.submitAnalysis(effective, input, trace),
         }),
       getAnalysis: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, undefined, (client, effective, trace) =>
+        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
           client.getAnalysis(effective, id, trace),
         ),
       cancelAnalysis: (caller, id, traceId) =>
-        this.readSpeechOperation(bound, caller, traceId, undefined, (client, effective, trace) =>
+        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
           client.cancelAnalysis(effective, id, trace),
         ),
       submitSynthesis: (caller, input, traceId) =>
         this.submitSpeechOperation(bound, caller, traceId, {
           idempotencyKey: input.idempotencyKey,
           model: input.model,
-          terminal: () => true,
           submit: (client, effective, trace) => client.submitSynthesis(effective, input, trace),
         }),
       getSynthesis: (caller, id, traceId) =>
-        this.readSpeechOperation(
-          bound,
-          caller,
-          traceId,
-          () => true,
-          (client, effective, trace) => client.getSynthesis(effective, id, trace),
+        this.readSpeechOperation(bound, caller, traceId, id, (client, effective, trace) =>
+          client.getSynthesis(effective, id, trace),
         ),
     }
   }
 
   /** 语音调用统一入口：提交经预算预留与结算，查询/取消做可观测对账。 */
-  forSpeech(scope: PlatformGatewayScope, userId: string): SpeechGatewayApi {
-    return this.boundedSpeechApi(this.speechBoundOf(scope, userId))
+  forSpeech(
+    scope: PlatformGatewayScope,
+    userId: string,
+    onSubmitError: SpeechErrorHandler = (handle, error) => this.handleCallError(handle, error),
+  ): SpeechGatewayApi {
+    return this.boundedSpeechApi({ ...this.boundOf(scope, userId), onSubmitError })
   }
 
   /** 只读模型能力查询，不预留、不调用供应商。 */

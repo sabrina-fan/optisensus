@@ -95,7 +95,7 @@ async function sendAdminRequest(
   return { status: response.status, body: parseAdminBody(text), text }
 }
 
-function profileDefinitions(): ModelProfile[] {
+export function qaCyModelProfiles(): ModelProfile[] {
   return [
     {
       profileKey: 'transcription-default',
@@ -170,7 +170,7 @@ export async function seedModelGateway(client: ModelAdminClient, providerUrl: st
     credential.status === 201 || credential.status === 409,
     `创建本地模型凭据失败 ${credential.status}: ${credential.text}`,
   )
-  for (const profile of profileDefinitions()) {
+  for (const profile of qaCyModelProfiles()) {
     await ensureModelProfile(client, profile, providerUrl)
   }
 }

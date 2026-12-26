@@ -1,3 +1,4 @@
+import { seedLProfile } from './mp-005-l-fixtures.mts'
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
 import { createServiceToken } from '../../src/service-token.ts'
@@ -235,4 +236,23 @@ export function submission(response: ApiResponse): SubmittedInvocation {
   assert.equal(body.status, 'ok')
   assert.equal(body.replayed, false)
   return body.invocation
+}
+
+export async function configureSpeechBudget(
+  sc: Awaited<ReturnType<typeof activeHarness.newScenario>>,
+  operation: 'speech.transcribe' | 'speech.synthesize',
+  extraCompute: boolean,
+): Promise<void> {
+  seedLProfile(activeHarness.simulator, sc.group.namespace, {
+    purpose: operation,
+    profileKey: operation === 'speech.transcribe' ? 'transcription-default' : 'synthesis-default',
+    modelId: SPEECH_MODEL,
+    parameters: {},
+  })
+  await putBudget(sc, SPEECH_MODEL, FEE, 1_000_000)
+  if (extraCompute) await putBudget(sc, SPEECH_MODEL, COMPUTE, 1_000_000)
+  await createRule(sc, 'speech', operation, SPEECH_MODEL, [
+    { unit: FEE, estimateAmount: 100 },
+    ...(extraCompute ? [{ unit: COMPUTE, estimateAmount: 50 }] : []),
+  ])
 }

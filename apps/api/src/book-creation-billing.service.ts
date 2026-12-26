@@ -35,6 +35,7 @@ export type FreeBillingView = {
 const UNIT_LABELS: Record<string, string> = {
   provider_fee_micros: '模型费用（微元）',
   compute_ms: '计算耗时（毫秒）',
+  total_tokens: '总词元数（Token）',
 }
 
 function termsOf(rule: PricingRuleRecord | null): FreeBillingTermView[] {

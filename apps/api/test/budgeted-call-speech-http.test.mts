@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseUnifiedUsageDetail } from '../src/unified-usage.ts'
-import { seedLProfile } from './support/mp-005-l-fixtures.mts'
-import { speechApi, speechBody, speechOf } from './support/mp-006-test-support.mts'
+import {
+  speechApi,
+  speechBody,
+  speechOf,
+  synthesisApi,
+  synthesisBody,
+  synthesisOf,
+} from './support/mp-006-test-support.mts'
 import {
   COMPUTE,
   FEE,
   SPEECH_MODEL,
+  SYNC_MODEL,
   TOKENS_MODEL,
   account,
-  createRule,
+  configureSpeechBudget,
   newModelScenario,
-  platformUsage,
-  putBudget,
   reservationsByUsage,
   submission,
   submit,
@@ -22,25 +26,6 @@ import {
 } from './support/budgeted-call-http-fixtures.mts'
 
 useBudgetHarness()
-
-async function configureSpeechBudget(
-  sc: Awaited<ReturnType<typeof harness.newScenario>>,
-  operation: 'speech.transcribe' | 'speech.synthesize',
-  extraCompute: boolean,
-): Promise<void> {
-  seedLProfile(harness.simulator, sc.group.namespace, {
-    purpose: operation,
-    profileKey: operation === 'speech.transcribe' ? 'transcription-default' : 'synthesis-default',
-    modelId: SPEECH_MODEL,
-    parameters: {},
-  })
-  await putBudget(sc, SPEECH_MODEL, FEE, 1_000_000)
-  if (extraCompute) await putBudget(sc, SPEECH_MODEL, COMPUTE, 1_000_000)
-  await createRule(sc, 'speech', operation, SPEECH_MODEL, [
-    { unit: FEE, estimateAmount: 100 },
-    ...(extraCompute ? [{ unit: COMPUTE, estimateAmount: 50 }] : []),
-  ])
-}
 
 test('语音转写按真实 usageId 预留结算并幂等重放', async () => {
   const sc = await harness.newScenario('ic')
@@ -171,47 +156,247 @@ test('语音合成按真实 usageId 直接结算', async () => {
   assert.equal(account(synthView, FEE, SPEECH_MODEL).settledAmount, 80)
 })
 
-test('统一用量详情解析严格、unknown 费用不伪造 0，跨命名空间访问被拒绝', async () => {
+test('CY 转写受理后才产生用量，同范围并行原单按编号对账且重复查询只扣一次', async (t) => {
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  const sc = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const post = async (key: string) =>
+    speechOf(await speechApi(harness, sc, '', { method: 'POST', body: speechBody(key) }), 202)
+  const first = await post('late-first')
+  const [original] = (await summary(sc)).reservations
+  const second = await post('late-second')
+  assert.equal(first.usageId, null)
+  assert.notEqual(first.transcriptionId, second.transcriptionId)
+  await harness.restart()
+  harness.simulator.setSpeechExtra(undefined)
+  const read = () => speechApi(harness, sc, `/${first.transcriptionId}`)
+  const [a, b] = await Promise.all([read(), read()])
+  const done = speechOf(a, 200)
+  assert.equal(speechOf(b, 200).usageId, done.usageId)
+  assert.equal(done.status, 'succeeded')
+  assert.ok(done.usageId)
+  const settled = await summary(sc)
+  assert.deepEqual(
+    reservationsByUsage(settled, done.usageId).map((r) => r.id),
+    [original!.id],
+  )
+  assert.equal(account(settled, FEE, SPEECH_MODEL).settledAmount, 120)
+  assert.equal((await post('late-first')).transcriptionId, first.transcriptionId)
+  const replayed = await summary(sc)
+  assert.equal(replayed.ledgerEntries.filter((e) => e.kind === 'settle').length, 1)
+  assert.equal(account(replayed, FEE, SPEECH_MODEL).reservedAmount, 100)
+})
+
+test('TTS 合成中无用量不提前核销，终态查询补齐原单，同键重放不多扣', async (t) => {
+  const sc = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.synthesize', false)
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  harness.simulator.setSpeechExtra({
+    status: 'synthesizing',
+    usageId: null,
+    audio: null,
+    completedAt: null,
+    modelInvocationId: null,
+  })
+  const post = async () =>
+    synthesisOf(
+      await synthesisApi(harness, sc, '', {
+        method: 'POST',
+        body: synthesisBody('late-synthesis'),
+      }),
+      202,
+    )
+  const pending = await post()
+  assert.equal(pending.usageId, null)
+  const before = await summary(sc)
+  assert.deepEqual(
+    before.ledgerEntries.map((e) => e.kind),
+    ['reserve'],
+  )
+  harness.simulator.setSpeechExtra(undefined)
+  const done = synthesisOf(await synthesisApi(harness, sc, `/${pending.synthesisId}`), 200)
+  assert.ok(done.usageId)
+  assert.equal((await summary(sc)).reservations[0]!.usageId, done.usageId)
+  assert.equal((await post()).synthesisId, pending.synthesisId)
+  const after = await summary(sc)
+  assert.equal(after.reservations.length, 1)
+  assert.equal(after.reservations[0]!.id, before.reservations[0]!.id)
+  assert.equal(account(after, FEE, SPEECH_MODEL).settledAmount, 80)
+})
+
+test('转写取消时仍无用量只记一次待核对，后续释放凭据归回原单', async (t) => {
+  const sc = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const pending = speechOf(
+    await speechApi(harness, sc, '', { method: 'POST', body: speechBody('cancel-late') }),
+    202,
+  )
+  const path = `/${pending.transcriptionId}`
+  const cancelled = speechOf(
+    await speechApi(harness, sc, path + '/cancel', { method: 'POST', body: {} }),
+    200,
+  )
+  assert.equal(cancelled.status, 'cancelled')
+  speechOf(await speechApi(harness, sc, path), 200)
+  const held = await summary(sc)
+  assert.equal(held.reservations[0]!.status, 'reserved')
+  assert.deepEqual(
+    held.ledgerEntries.filter((e) => e.kind === 'review').map((e) => e.reason),
+    ['usage_reference_missing'],
+  )
+  harness.simulator.setSpeechExtra(undefined)
+  const released = speechOf(await speechApi(harness, sc, path), 200)
+  assert.ok(released.usageId)
+  const after = await summary(sc)
+  assert.equal(after.reservations[0]!.usageId, released.usageId)
+  assert.equal(after.reservations[0]!.status, 'released')
+  assert.equal(account(after, FEE, SPEECH_MODEL).settledAmount, 0)
+})
+
+test('已受理的转写同键重试遭拒不释放原单，后续仍可结算', async (t) => {
+  const sc = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const post = () => speechApi(harness, sc, '', { method: 'POST', body: speechBody('retry-rejected') })
+  const pending = speechOf(await post(), 202)
+  harness.simulator.setSpeechExtra(undefined)
+  harness.simulator.failNextSpeech(403, 'SPEECH_VOICE_UNAVAILABLE')
+  assert.equal((await post()).status, 403)
+  assert.equal((await summary(sc)).reservations[0]!.status, 'reserved')
+  speechOf(await speechApi(harness, sc, `/${pending.transcriptionId}`), 200)
+  assert.equal(account(await summary(sc), FEE, SPEECH_MODEL).settledAmount, 120)
+})
+
+test('迟到用量属于其他模型调用时不污染预留，正确回执可恢复', async (t) => {
   const sc = await newModelScenario({ modelId: TOKENS_MODEL, usageShape: 'tokens-only' })
-  const submitted = submission(await submit(sc, 'budget-usage-detail-1'))
-  const invocation = submitted as unknown as { usageId: string; invocationId: string }
-  const detail = await platformUsage(sc.group.namespace, `/v1/usage/${invocation.usageId}/detail`)
-  assert.equal(detail.status, 200)
-  const parsed = parseUnifiedUsageDetail(detail.body)
-  assert.ok(parsed)
-  assert.equal(parsed.usageId, invocation.usageId)
-  assert.equal(parsed.subjectKind, 'model_invocation')
-  assert.equal(parsed.subjectId, invocation.invocationId)
-  assert.equal(parsed.state, 'settled')
-  assert.equal(parsed.quantity, 1)
-  assert.equal(parsed.receipts.length, 1)
-  const feeTotal = parsed.totals.find((entry) => entry.unit === FEE)
-  assert.ok(feeTotal)
-  assert.equal(feeTotal.measured, null)
-  assert.equal(feeTotal.unknownCount, 1)
-  assert.notEqual(feeTotal.measured, 0)
-  assert.equal(parsed.totals.find((entry) => entry.unit === 'input_tokens')?.measured, 4)
-  assert.equal(parsed.totals.find((entry) => entry.unit === 'output_tokens')?.measured, 2)
-  assert.equal(parsed.totals.find((entry) => entry.unit === 'total_tokens')?.measured, 6)
-  const feeMeter = parsed.receipts[0]!.meters.find((meter) => meter.unit === FEE)
-  assert.ok(feeMeter)
-  assert.equal(feeMeter.quantity, null)
-  assert.equal(parseUnifiedUsageDetail({ ...detail.body, totals: undefined }), undefined)
-  assert.equal(parseUnifiedUsageDetail({ ...detail.body, receipts: undefined }), undefined)
+  const other = submission(await submit(sc, 'other-invocation'))
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const pending = speechOf(
+    await speechApi(harness, sc, '', { method: 'POST', body: speechBody('wrong-subject') }),
+    202,
+  )
+  const read = async () => speechOf(await speechApi(harness, sc, `/${pending.transcriptionId}`), 200)
+  harness.simulator.setSpeechExtra({ usageId: other.usageId })
+  assert.equal((await read()).usageId, other.usageId)
+  const held = await summary(sc)
+  assert.equal(held.reservations[0]!.usageId, null)
+  assert.equal(held.reservations[0]!.status, 'reserved')
+  assert.ok(held.ledgerEntries.some((e) => e.kind === 'review'))
+  harness.simulator.setSpeechExtra(undefined)
+  const done = await read()
+  assert.ok(done.usageId)
+  const after = await summary(sc)
+  assert.equal(after.reservations[0]!.usageId, done.usageId)
+  assert.equal(account(after, FEE, SPEECH_MODEL).settledAmount, 120)
+})
 
-  const summaryResponse = await platformUsage(sc.group.namespace, `/v1/usage/${invocation.usageId}`)
-  assert.equal(summaryResponse.status, 200)
-  assert.equal(summaryResponse.body.usageId, invocation.usageId)
-  assert.equal(summaryResponse.body.state, 'settled')
-  assert.equal('receipts' in summaryResponse.body, false)
+test('中台模型调用回执按 modelInvocationId 归属，unknown 保留实号待核，重放后恢复', async (t) => {
+  const sc = await newModelScenario({ modelId: SYNC_MODEL })
+  // 用模拟平台的模型调用构造中台语音服务实际关联的 model_invocation 详情。
+  const invocation = submission(await submit(sc, 'speech-linked-invocation'))
+  assert.ok(invocation.usageId)
+  await configureSpeechBudget(sc, 'speech.transcribe', true)
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const post = async () =>
+    speechOf(
+      await speechApi(harness, sc, '', {
+        method: 'POST',
+        body: speechBody('speech-unknown-linked'),
+      }),
+      202,
+    )
+  const pending = await post()
+  harness.simulator.setSpeechExtra({
+    usageId: invocation.usageId,
+    modelInvocationId: invocation.invocationId,
+  })
+  harness.simulator.setUsageOverride(invocation.usageId, { state: 'unknown' })
+  const done = speechOf(await speechApi(harness, sc, `/${pending.transcriptionId}`), 200)
+  assert.equal(done.status, 'succeeded')
+  const held = await summary(sc)
+  assert.equal(reservationsByUsage(held, invocation.usageId).length, 2)
+  assert.ok(held.reservations.every((r) => r.status === 'reserved' && r.measuredQuantity === null))
+  assert.equal(held.ledgerEntries.filter((e) => e.reason === 'platform_usage_unknown').length, 2)
+  harness.simulator.setUsageOverride(invocation.usageId, undefined)
+  assert.equal((await post()).transcriptionId, pending.transcriptionId)
+  const settled = await summary(sc)
+  assert.equal(account(settled, COMPUTE, SPEECH_MODEL).settledAmount, 17)
+  assert.ok(settled.reservations.every((r) => r.executionId === invocation.providerRequestId))
+})
 
-  const foreign = await platformUsage('ns_foreign_synthetic', `/v1/usage/${invocation.usageId}`)
-  assert.equal(foreign.status, 403)
-  assert.equal(foreign.body.code, 'USAGE_ACCESS_DENIED')
-  const foreignDetail = await platformUsage('ns_foreign_synthetic', `/v1/usage/${invocation.usageId}/detail`)
-  assert.equal(foreignDetail.status, 403)
-  assert.equal(foreignDetail.body.code, 'USAGE_ACCESS_DENIED')
-  const missing = await platformUsage(sc.group.namespace, '/v1/usage/usage_missing_synthetic')
-  assert.equal(missing.status, 404)
-  assert.equal(missing.body.code, 'USAGE_NOT_FOUND')
+test('跨命名空间同单号和同键各自留账，错单查询不触碰另一个租户', async (t) => {
+  t.after(() => harness.simulator.setSpeechExtra(undefined))
+  const sc = await harness.newScenario('cy')
+  const other = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  await configureSpeechBudget(other, 'speech.transcribe', false)
+  const post = async (scenario: typeof sc) =>
+    speechOf(
+      await speechApi(harness, scenario, '', {
+        method: 'POST',
+        body: speechBody('same-tenant-key'),
+      }),
+      202,
+    )
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const first = await post(sc)
+  harness.simulator.setSpeechExtra({
+    transcriptionId: first.transcriptionId,
+    usageId: null,
+    modelInvocationId: null,
+  })
+  await post(other)
+  harness.simulator.setSpeechExtra(undefined)
+  const path = `/${first.transcriptionId}`
+  assert.equal((await speechApi(harness, other, path)).status, 404)
+  speechOf(await speechApi(harness, sc, path), 200)
+  assert.equal(account(await summary(sc), FEE, SPEECH_MODEL).settledAmount, 120)
+  const untouched = await summary(other)
+  assert.deepEqual(
+    untouched.ledgerEntries.map((e) => e.kind),
+    ['reserve'],
+  )
+  assert.equal(untouched.reservations[0]!.usageId, null)
+})
+
+test('转写非终态补录实号，错号与缺号均不覆盖，取消按原用量释放', async (t) => {
+  const sc = await harness.newScenario('cy')
+  await configureSpeechBudget(sc, 'speech.transcribe', false)
+  t.after(() => {
+    harness.simulator.setSpeechExtra(undefined)
+    harness.simulator.setSpeechScenario(undefined)
+  })
+  harness.simulator.setSpeechScenario({ steps: ['transcribing', 'transcribing'] })
+  harness.simulator.setSpeechExtra({ usageId: null, modelInvocationId: null })
+  const pending = speechOf(
+    await speechApi(harness, sc, '', {
+      method: 'POST',
+      body: speechBody('late-before-cancel'),
+    }),
+    202,
+  )
+  const path = `/${pending.transcriptionId}`
+  harness.simulator.setSpeechExtra(undefined)
+  const active = speechOf(await speechApi(harness, sc, path), 200)
+  assert.equal(active.status, 'transcribing')
+  assert.ok(active.usageId)
+  assert.equal((await summary(sc)).reservations[0]!.usageId, active.usageId)
+  harness.simulator.setSpeechExtra({ usageId: 'usage_foreign_synthetic' })
+  speechOf(await speechApi(harness, sc, path), 200)
+  const held = await summary(sc)
+  assert.equal(held.reservations[0]!.usageId, active.usageId)
+  assert.ok(held.ledgerEntries.some((e) => e.reason === 'usage_reference_mismatch'))
+  harness.simulator.setSpeechExtra({ usageId: null })
+  speechOf(await speechApi(harness, sc, path + '/cancel', { method: 'POST', body: {} }), 200)
+  const released = await summary(sc)
+  assert.equal(released.reservations[0]!.usageId, active.usageId)
+  assert.equal(released.reservations[0]!.status, 'released')
+  assert.equal(released.ledgerEntries.filter((e) => e.kind === 'release').length, 1)
 })

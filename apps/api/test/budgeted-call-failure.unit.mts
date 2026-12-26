@@ -173,7 +173,8 @@ it('语音与平台网关对账失败时仍抛出原错误并记录可观测事�
   }
   const identity = new IdentityService()
   const workbench = new WorkbenchAccessService(identity, new AccessDatabaseService(identity))
-  const speech = new SpeechGatewayService(workbench, identity, service)
+  const platform = new PlatformGatewayService(identity, service)
+  const speech = new SpeechGatewayService(workbench, platform, service)
   let speechCaught: unknown
   const speechLogs = await captureErrors(async () => {
     try {
@@ -185,7 +186,6 @@ it('语音与平台网关对账失败时仍抛出原错误并记录可观测事�
   expect(speechCaught).toBe(original)
   expect(speechLogs.join('\n')).toContain('budget.speech_error_reconcile_failed')
 
-  const platform = new PlatformGatewayService(identity, service)
   let platformCaught: unknown
   const platformLogs = await captureErrors(async () => {
     try {

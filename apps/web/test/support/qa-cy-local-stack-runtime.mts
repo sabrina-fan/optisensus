@@ -134,6 +134,7 @@ function platformApiEnv(setup: LocalStackSetup, adminPublic: string): Record<str
 function businessApiEnv(setup: LocalStackSetup, tlsProxyBase: string): Record<string, string> {
   return {
     ...buildBusinessApiEnv(setup.target),
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny',
     TC_PLATFORM_BASE_URL: tlsProxyBase,
     TC_PLATFORM_READY_TIMEOUT_MS: '5000',
     TC_PLATFORM_REQUEST_TIMEOUT_MS: '120000',
