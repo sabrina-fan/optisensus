@@ -1,3 +1,4 @@
+import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
 import type { CanvasBackgroundMode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import {
   BACKGROUND_LABELS,
@@ -203,6 +204,14 @@ function CanvasDetailPanel(props: {
         {actionState.message || '编辑画布名称、视口缩放或背景后保存，版本随写入递增。'}
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
+      <CanvasNodeGeneration
+        onSaved={props.onDepthSettled}
+        key={JSON.stringify([canvas.id, canvas.version])}
+        workspaceId={props.workspaceId}
+        canvas={canvas}
+        projects={props.projects}
+        disabled={!canWrite || busy !== null}
+      />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
       <CanvasDepthPanel
         workspaceId={props.workspaceId}
