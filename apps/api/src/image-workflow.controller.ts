@@ -32,6 +32,13 @@ export class ImageWorkflowController {
     )
   }
 
+  @Post(`${base}/drafts`)
+  draft(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'image_workflows.request_failed', () =>
+      this.workflows.draft(routeOf(request), request.body),
+    )
+  }
+
   @Get(`${base}/runs`)
   listRuns(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'image_workflows.request_failed', () =>
@@ -64,6 +71,18 @@ export class ImageWorkflowController {
   checkItem(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'image_workflows.request_failed', () =>
       this.workflows.checkItem(routeOf(request), routeParam(request, 'runId'), routeParam(request, 'itemId')),
+    )
+  }
+
+  @Post(`${base}/runs/:runId/items/:itemId/retry`)
+  retryItem(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'image_workflows.request_failed', () =>
+      this.workflows.retryItem(
+        routeOf(request),
+        routeParam(request, 'runId'),
+        routeParam(request, 'itemId'),
+        request.body,
+      ),
     )
   }
 

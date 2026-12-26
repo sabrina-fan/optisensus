@@ -40,6 +40,7 @@ export type ImageWorkflowStore = {
   findRun(scope: ImageWorkflowScope, runId: string): Promise<ImageWorkflowRunRecord | null>
   listRuns(scope: ImageWorkflowScope): Promise<ImageWorkflowRunRecord[]>
   listItems(scope: ImageWorkflowScope, runId: string): Promise<ImageWorkflowItemRecord[]>
+  appendRetry(item: ImageWorkflowItemRecord): Promise<ImageWorkflowItemRecord | null>
   updateItem(item: ImageWorkflowItemRecord, patch: ImageWorkflowItemPatch): Promise<boolean>
   updateRun(
     scope: ImageWorkflowScope,
@@ -165,8 +166,24 @@ function runReadOperations(
 function updateOperations(
   ctx: StoreContext,
   client: ConnectedBusinessClient,
-): Pick<ImageWorkflowStore, 'updateItem' | 'updateRun' | 'disconnect'> {
+): Pick<ImageWorkflowStore, 'appendRetry' | 'updateItem' | 'updateRun' | 'disconnect'> {
   return {
+    async appendRetry(item) {
+      return client.$transaction(async (tx) => {
+        // 对同批次串行分配位置。同一失败项的重复请求复用已创建的重试单。
+        const scope = { ...scopeWhere(item), id: item.runId }
+        const run = await tx.imageWorkflowRun.update({ where: scope, data: { total: { increment: 1 } } })
+        const previous = await tx.imageWorkflowItem.findFirst({
+          where: { ...scopeWhere(item), runId: item.runId, id: item.id },
+        })
+        if (previous) {
+          await tx.imageWorkflowRun.update({ where: scope, data: { total: { decrement: 1 } } })
+          return null
+        }
+        const data = itemData({ ...item, position: runRecord(run).total - 1 }, ctx.dbNull)
+        return itemRecord(await tx.imageWorkflowItem.create({ data }))
+      })
+    },
     async updateItem(item, patch) {
       // 无调用号的本地操作必须仍持有原快照。有回执时只允许同一调用推进非终态。
       const condition = patch.invocationId

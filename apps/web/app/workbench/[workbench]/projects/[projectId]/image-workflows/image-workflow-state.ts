@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ImageWorkflowClientError,
   cancelImageWorkflowItem,
+  retryImageWorkflowItem,
   checkImageWorkflowItem,
   createImageWorkflowBinding,
   createImageWorkflowRun,
@@ -24,6 +25,8 @@ import type {
 } from '../../../../../../lib/image-workflow-types.ts'
 import {
   firstBindingId,
+  bindReady,
+  boundPatch,
   firstRunId,
   firstTemplateId,
   initialCanvasId,
@@ -165,47 +168,6 @@ function initialStateFrom(data: InitialData): ImageWorkflowUiState {
   }
 }
 
-type BindReady = {
-  template: WorkflowTemplateSummary
-  canvas: CanvasDetail
-  nodeId: string
-}
-
-function bindReady(state: ImageWorkflowUiState): BindReady | null {
-  const template = state.templates.find((item) => item.templateId === state.selectedTemplateId)
-  const canvas = state.canvasDetail
-  if (!template || !canvas || !state.selectedNodeId) return null
-  return { template, canvas, nodeId: state.selectedNodeId }
-}
-
-function boundPatch(
-  state: ImageWorkflowUiState,
-  input: {
-    binding: ImageWorkflowBinding
-    bindings: ImageWorkflowBinding[]
-    nextCanvas: CanvasDetail
-    detail: WorkflowTemplateDetail
-  },
-): Partial<ImageWorkflowUiState> {
-  const nodes = configNodesOf(input.nextCanvas)
-  const keepNode = nodes.some((node) => node.nodeId === state.selectedNodeId)
-  return {
-    bindings: input.bindings,
-    selectedBindingId: input.binding.bindingId,
-    templateDetail: input.detail,
-    draftItems: defaultDraftItems(input.detail),
-    canvases: state.canvases.map((canvas) =>
-      canvas.id === input.nextCanvas.id
-        ? { ...canvas, version: input.nextCanvas.version, updatedAt: input.nextCanvas.updatedAt }
-        : canvas,
-    ),
-    canvasDetail: input.nextCanvas,
-    selectedCanvasId: input.nextCanvas.id,
-    selectedNodeId: keepNode ? state.selectedNodeId : (nodes[0]?.nodeId ?? ''),
-    notice: `已绑定模板 ${input.binding.templateName} v${input.binding.templateVersion} 到配置节点 ${input.binding.nodeId}`,
-  }
-}
-
 function draftPatch(
   state: ImageWorkflowUiState,
   index: number,
@@ -317,7 +279,11 @@ function createSubmitRun({ base, canWrite, state, patch, runTask }: ActionDeps) 
     if (!canWrite || !binding) return
     const items = state.draftItems.map((item) => {
       const label = item.label.trim()
-      return { ...(label.length > 0 ? { label } : {}), variables: item.variables }
+      return {
+        ...(item.seriesPrompt === undefined ? {} : { seriesPrompt: item.seriesPrompt }),
+        ...(label.length > 0 ? { label } : {}),
+        variables: item.variables,
+      }
     })
     void runTask('run', async () => {
       const result = await createImageWorkflowRun(base, {
@@ -326,7 +292,13 @@ function createSubmitRun({ base, canWrite, state, patch, runTask }: ActionDeps) 
         items,
       })
       const notice = result.replayed ? '已按幂等键重放已有运行' : '批量运行已提交'
-      patch({ ...runPatch(state, result.run, notice), idempotencyKey: newIdempotencyKey() })
+      patch({
+        ...runPatch(state, result.run, notice),
+        idempotencyKey: newIdempotencyKey(),
+        ...(state.draftItems[0]?.seriesPrompt === undefined
+          ? {}
+          : { draftItems: defaultDraftItems(state.templateDetail) }),
+      })
     })
   }
 }
@@ -348,25 +320,27 @@ function createRefreshActive({ base, canWrite, state, patch, runTask }: ActionDe
   }
 }
 
-function createCheckItem({ base, canWrite, state, patch, runTask }: ActionDeps) {
+function itemAction(
+  { base, canWrite, state, patch, runTask }: ActionDeps,
+  action: 'check' | 'cancel' | 'retry',
+) {
+  const submit = {
+    check: checkImageWorkflowItem,
+    cancel: cancelImageWorkflowItem,
+    retry: retryImageWorkflowItem,
+  }[action]
   return (itemId: string) => {
     const active = activeRunOf(state)
     if (!canWrite || !active) return
-    void runTask(`check-${itemId}`, async () => {
-      const run = await checkImageWorkflowItem(base, active.runId, itemId)
+    void runTask(action + '-' + itemId, async () => {
+      const run = await submit(base, active.runId, itemId)
       const item = run.items.find((entry) => entry.itemId === itemId)
-      patch(runPatch(state, run, `运行项已查单：${statusLabel(item?.status ?? '')}`))
-    })
-  }
-}
-
-function createCancelItem({ base, canWrite, state, patch, runTask }: ActionDeps) {
-  return (itemId: string) => {
-    const active = activeRunOf(state)
-    if (!canWrite || !active) return
-    void runTask(`cancel-${itemId}`, async () => {
-      const run = await cancelImageWorkflowItem(base, active.runId, itemId)
-      patch(runPatch(state, run, '运行项已取消，已成功项保持不变'))
+      const notice = {
+        check: '运行项已查单：' + statusLabel(item?.status ?? ''),
+        cancel: '运行项已取消，已成功项保持不变',
+        retry: '已提交失败项重试，保留原记录',
+      }[action]
+      patch(runPatch(state, run, notice))
     })
   }
 }
@@ -411,6 +385,16 @@ export function useImageWorkflowWorkspace(input: WorkspaceInput) {
   const deps: ActionDeps = { ...input, state, patch, runTask }
   return {
     state,
+    base: input.base,
+    templatesBase: input.templatesBase,
+    runTask,
+    async selectSaved(templateId: string) {
+      const templates = await fetchWorkflowTemplates(input.templatesBase)
+      patch({ templates, selectedTemplateId: templateId, notice: '已保存模板，请选择配置节点并绑定' })
+    },
+    review(draftItems: DraftRunItem[]) {
+      patch({ draftItems, idempotencyKey: newIdempotencyKey() })
+    },
     selectTemplate: createSelectTemplate(deps),
     selectCanvas: createSelectCanvas(deps),
     selectNode: createSelectNode(deps),
@@ -423,8 +407,9 @@ export function useImageWorkflowWorkspace(input: WorkspaceInput) {
     submitRun: createSubmitRun(deps),
     selectRun: createSelectRun(deps),
     refreshActive: createRefreshActive(deps),
-    checkItem: createCheckItem(deps),
-    cancelItem: createCancelItem(deps),
+    checkItem: itemAction(deps, 'check'),
+    cancelItem: itemAction(deps, 'cancel'),
+    retryItem: itemAction(deps, 'retry'),
   }
 }
 

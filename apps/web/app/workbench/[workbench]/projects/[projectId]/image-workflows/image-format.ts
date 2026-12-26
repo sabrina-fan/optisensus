@@ -66,7 +66,7 @@ export function variablesOf(
 export function newDraftItem(template: WorkflowTemplateDetail | null): DraftRunItem {
   const variables: Record<string, string> = {}
   for (const variable of variablesOf(template)) {
-    variables[variable.key] = variable.defaultValue ?? ''
+    variables[variable.key] = variable.defaultValue || (variable.type === 'boolean' ? 'false' : '')
   }
   return { label: '', variables }
 }

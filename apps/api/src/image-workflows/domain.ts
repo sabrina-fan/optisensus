@@ -5,6 +5,8 @@ export { ImageWorkflowError } from './shared.ts'
 
 type ImageWorkflowVariable = {
   readonly key: string
+  readonly type?: 'text' | 'textarea' | 'number' | 'select' | 'boolean'
+  readonly options?: string[]
   readonly label?: string
   readonly required: boolean
   readonly defaultValue?: string
@@ -14,6 +16,12 @@ export type ImageWorkflowTemplate = {
   readonly schema: 'optisensus.image-workflow/v1'
   readonly variables: readonly ImageWorkflowVariable[]
   readonly promptTemplate: string
+  readonly category?: string
+  readonly description?: string
+  readonly seriesInstruction?: string
+  readonly targetCount?: number
+  readonly negativePrompt?: string
+  readonly systemPrompt?: string
   readonly placeholders: readonly string[]
 }
 
@@ -59,8 +67,8 @@ export type ImageWorkflowProgress = {
 }
 
 const TEMPLATE_SCHEMA = 'optisensus.image-workflow/v1'
-const VARIABLE_KEY = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u
-const PLACEHOLDER = /\{\{([A-Za-z][A-Za-z0-9_]*)\}\}/gu
+const VARIABLE_KEY = /^[\w.-]{1,32}$/u
+const PLACEHOLDER = /\{\{\s*([\w.-]+)\s*\}\}/gu
 
 function placeholderNames(text: string, code: ImageWorkflowErrorCode, message: string): string[] {
   const names: string[] = []
@@ -71,7 +79,7 @@ function placeholderNames(text: string, code: ImageWorkflowErrorCode, message: s
 }
 
 function variableKeyOf(value: unknown): string {
-  if (!validText(value, 1, 32) || !VARIABLE_KEY.test(value)) {
+  if (!validText(value, 1, 32) || !VARIABLE_KEY.test(value) || value === '__proto__') {
     fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '图片工作流模板变量键不合法')
   }
   return value
@@ -101,31 +109,81 @@ function variableDefaultOf(value: unknown): string | undefined {
   return value
 }
 
+function variableOptions(record: Record<string, unknown>): {
+  type: ImageWorkflowVariable['type']
+  options: string[] | undefined
+} {
+  const { type, options } = record
+  if (
+    type !== undefined &&
+    type !== 'boolean' &&
+    type !== 'number' &&
+    type !== 'select' &&
+    type !== 'text' &&
+    type !== 'textarea'
+  )
+    fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '变量类型不支持')
+  return { type, options: parseOptions(options) }
+}
+function parseOptions(options: unknown) {
+  if (
+    options !== undefined &&
+    (!Array.isArray(options) ||
+      options.length > 100 ||
+      !options.every((v: unknown): v is string => validText(v, 1, 500) && !hasDisallowedControl(v)))
+  )
+    fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '选项不合法')
+  return options
+}
+
 function parseVariable(value: unknown): ImageWorkflowVariable {
   const record = exactRecord(
     value,
     ['key'],
-    ['label', 'required', 'defaultValue'],
+    ['label', 'required', 'defaultValue', 'type', 'options'],
     'IMAGE_WORKFLOW_TEMPLATE_INVALID',
     '图片工作流模板变量不合法',
   )
   const key = variableKeyOf(record.key)
   const label = variableLabelOf(record.label)
   const required = variableRequiredOf(record.required)
-  const defaultValue = variableDefaultOf(record.defaultValue)
+  const { type, options } = variableOptions(record)
+  const initial = variableDefaultOf(record.defaultValue)
+  const defaultValue = type === 'boolean' && !initial ? 'false' : initial
   return {
     key,
+    ...(type === undefined ? {} : { type }),
+    ...(options === undefined ? {} : { options }),
     ...(label === undefined ? {} : { label }),
     required,
     ...(defaultValue === undefined ? {} : { defaultValue }),
   }
 }
 
+function seriesCount(value: unknown) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 20)
+    fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '张数不合法')
+  return value
+}
+
+function templateDetails(record: Record<string, unknown>) {
+  const result: Record<string, string | number> = {}
+  for (const key of ['category', 'description', 'seriesInstruction', 'negativePrompt', 'systemPrompt']) {
+    const value = record[key]
+    if (value === undefined) continue
+    if (!validText(value, 0, key === 'category' ? 200 : 4000) || hasDisallowedControl(value))
+      fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '工作流文本不合法')
+    result[key] = value
+  }
+  if (record.targetCount !== undefined) result.targetCount = seriesCount(record.targetCount)
+  return result
+}
+
 export function parseImageWorkflowTemplate(snapshot: unknown): ImageWorkflowTemplate {
   const record = exactRecord(
     snapshot,
     ['schema', 'variables', 'promptTemplate'],
-    [],
+    ['negativePrompt', 'systemPrompt', 'category', 'description', 'seriesInstruction', 'targetCount'],
     'IMAGE_WORKFLOW_TEMPLATE_INVALID',
     '图片工作流模板快照不合法',
   )
@@ -153,6 +211,7 @@ export function parseImageWorkflowTemplate(snapshot: unknown): ImageWorkflowTemp
     fail('IMAGE_WORKFLOW_TEMPLATE_INVALID', '图片工作流提示词模板引用了未声明变量')
   }
   return {
+    ...templateDetails(record),
     schema: TEMPLATE_SCHEMA,
     variables,
     promptTemplate: record.promptTemplate,
@@ -181,19 +240,12 @@ function renderParameters(value: unknown, values: Readonly<Record<string, string
 }
 
 function variableValue(variable: ImageWorkflowVariable, input: Record<string, unknown>): string {
-  if (Object.hasOwn(input, variable.key)) {
-    const value = input[variable.key]
-    if (!validText(value, 0, 500) || hasDisallowedControl(value)) {
-      fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项变量值不合法')
-    }
-    if (variable.required && value.trim().length === 0) {
-      fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项缺少必填变量')
-    }
-    return value
-  }
-  if (variable.defaultValue !== undefined) return variable.defaultValue
-  if (variable.required) fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项缺少必填变量')
-  return ''
+  const value = Object.hasOwn(input, variable.key) ? input[variable.key] : (variable.defaultValue ?? '')
+  if (!validText(value, 0, 500) || hasDisallowedControl(value))
+    fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项变量值不合法')
+  if (variable.required && !value.trim())
+    fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项缺少必填变量')
+  return value
 }
 
 function resolvedVariables(
@@ -209,17 +261,45 @@ function resolvedVariables(
   )
 }
 
+function templatePrompt(template: ImageWorkflowTemplate, resolved: Record<string, string>) {
+  const formatted = { ...resolved }
+  for (const variable of template.variables) {
+    if (variable.type === 'boolean')
+      formatted[variable.key] = resolved[variable.key] === 'true' ? '开启' : '关闭'
+  }
+  const main = renderText(template.promptTemplate, formatted).trim()
+  const negative = template.negativePrompt?.trim()
+  return negative ? main + '\n\n避免：' + negative : main
+}
+
+function imageParameters(
+  template: ImageWorkflowTemplate,
+  rendered: Record<string, unknown>,
+  prompt: string,
+  series: boolean,
+) {
+  const current = series ? undefined : rendered.prompt
+  if (current !== undefined && typeof current !== 'string') return rendered
+  const negative = template.negativePrompt?.trim()
+  const explicit = current?.trim()
+  const content = explicit
+    ? [current, negative ? '避免：' + negative : ''].filter(Boolean).join('\n\n')
+    : prompt
+  return { ...rendered, prompt: [template.systemPrompt?.trim(), content].filter(Boolean).join('\n\n') }
+}
+
 export function renderImageWorkflowItem(
   template: ImageWorkflowTemplate,
   config: ImageWorkflowConfig,
   variables: unknown,
   acceptsPrompt = true,
+  seriesPrompt?: string,
 ): RenderedImageWorkflowItem {
   if (!isRecord(variables)) {
     fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项变量必须是对象')
   }
   const resolved = resolvedVariables(template, variables)
-  const prompt = renderText(template.promptTemplate, resolved)
+  const prompt = seriesPrompt?.trim() ?? templatePrompt(template, resolved)
   if (prompt.trim().length === 0) {
     fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项提示词为空')
   }
@@ -227,11 +307,9 @@ export function renderImageWorkflowItem(
   if (!isRecord(rendered)) {
     fail('IMAGE_WORKFLOW_ITEM_VARIABLES_INVALID', '图片工作流运行项参数不合法')
   }
-  const current = rendered.prompt
-  const parameters =
-    acceptsPrompt && (current === undefined || (typeof current === 'string' && !current.trim()))
-      ? { ...rendered, prompt }
-      : rendered
+  const parameters = acceptsPrompt
+    ? imageParameters(template, rendered, prompt, seriesPrompt !== undefined)
+    : rendered
   return { variables: resolved, prompt, parameters }
 }
 

@@ -5,10 +5,18 @@ import type {
   ImageWorkflowBinding,
   ImageWorkflowVariable,
 } from '../../../../../../lib/image-workflow-types.ts'
+import { Planning } from './Planning.tsx'
 import { variablesOf } from './image-format.ts'
 import type { ImageWorkflowController } from './image-workflow-state.ts'
 import styles from './image-workflows.module.css'
 
+function optionsFor(variable: ImageWorkflowVariable) {
+  return variable.type === 'boolean' ? ['false', 'true'] : variable.options
+}
+function optionText(type: string | undefined, value: string) {
+  if (type !== 'boolean') return value
+  return value === 'true' ? '开启' : '关闭'
+}
 function VariableField({
   wf,
   index,
@@ -23,23 +31,40 @@ function VariableField({
   locked: boolean
 }) {
   const label = variable.label ?? variable.key
+  const props = {
+    'data-testid': `image-workflow-item-var-${index}-${variable.key}`,
+    disabled: locked,
+    value: item.variables[variable.key] ?? '',
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      wf.setItemVariable(index, variable.key, event.target.value)
+    },
+  }
+  const options = optionsFor(variable)
   return (
     <label className={styles.field}>
       <span>
         {label}
-        {variable.required ? ' *' : ''}
+        {variable.required !== false ? ' *' : ''}
       </span>
-      <input
-        type="text"
-        data-testid={`image-workflow-item-var-${index}-${variable.key}`}
-        value={item.variables[variable.key] ?? ''}
-        placeholder={variable.defaultValue ?? label}
-        maxLength={500}
-        disabled={locked}
-        onChange={(event) => {
-          wf.setItemVariable(index, variable.key, event.target.value)
-        }}
-      />
+      {['boolean', 'select'].includes(variable.type ?? 'text') ? (
+        <select {...props}>
+          {variable.type === 'select' ? <option value="">请选择</option> : null}
+          {options?.map((value) => (
+            <option key={value} value={value}>
+              {optionText(variable.type, value)}
+            </option>
+          ))}
+        </select>
+      ) : variable.type === 'textarea' ? (
+        <textarea {...props} maxLength={500} />
+      ) : (
+        <input
+          {...props}
+          type={variable.type === 'number' ? 'number' : 'text'}
+          placeholder={variable.defaultValue}
+          maxLength={500}
+        />
+      )}
     </label>
   )
 }
@@ -129,6 +154,7 @@ function ComposerActions({
   binding: ImageWorkflowBinding | null
   count: number
 }) {
+  if (wf.state.templateDetail?.snapshot.targetCount !== undefined) return null
   const busy = wf.state.busy !== null
   const locked = !canWrite || busy
   const canRun = !locked && binding !== null && wf.state.templateDetail !== null && count >= 2
@@ -162,6 +188,14 @@ function ComposerActions({
   )
 }
 
+function visibleItems(wf: ImageWorkflowController) {
+  const { templateDetail, draftItems } = wf.state
+  return templateDetail?.snapshot.targetCount === undefined ? draftItems : draftItems.slice(0, 1)
+}
+
+function ordinary(wf: ImageWorkflowController) {
+  return wf.state.templateDetail !== null && wf.state.draftItems[0]?.seriesPrompt === undefined
+}
 export function RunComposer({
   wf,
   canWrite,
@@ -173,6 +207,7 @@ export function RunComposer({
 }) {
   const locked = !canWrite || wf.state.busy !== null
   const variables = variablesOf(wf.state.templateDetail)
+  const items = visibleItems(wf)
   return (
     <section className={styles.panel} data-testid="image-workflow-composer">
       <div className={styles.panelHead}>
@@ -182,6 +217,7 @@ export function RunComposer({
           <p className={styles.panelNote}>每一项按冻结的模板快照渲染提示词，并复用模型网关生成与归档版本。</p>
         </div>
       </div>
+      {canWrite ? <Planning key={wf.state.selectedBindingId} wf={wf} binding={binding} /> : null}
       {binding ? <BindingSummary binding={binding} /> : null}
       {!binding ? (
         <p className={styles.emptyNote} data-testid="image-workflow-composer-empty">
@@ -191,10 +227,10 @@ export function RunComposer({
       {binding && wf.state.templateDetail === null ? (
         <p className={styles.panelNote}>正在加载绑定模板变量…</p>
       ) : null}
-      {binding && wf.state.templateDetail !== null ? (
+      {binding && ordinary(wf) ? (
         <>
           <div className={styles.composerItems}>
-            {wf.state.draftItems.map((item, index) => (
+            {items.map((item, index) => (
               <ComposerItem
                 key={index}
                 wf={wf}

@@ -76,6 +76,16 @@ function ItemActions({
   canWrite: boolean
   busy: boolean
 }) {
+  if (item.status === 'failed')
+    return (
+      <button
+        className={styles.smallButton}
+        disabled={!canWrite || busy}
+        onClick={() => wf.retryItem(item.itemId)}
+      >
+        仅重试此项
+      </button>
+    )
   const active = item.status === 'pending' || item.status === 'running'
   const locked = !canWrite || busy
   return (

@@ -14,6 +14,7 @@ export type BindingPayload = {
 
 export type RunItemPayload = {
   readonly label?: string
+  readonly seriesPrompt?: string
   readonly variables: RecordValue
 }
 
@@ -102,24 +103,28 @@ export function parseBindingBody(body: unknown): ImageWorkflowParseResult<Bindin
   return { ok: true, value: { templateId, templateVersion, canvasId, nodeId, expectedCanvasVersion } }
 }
 
+function validLabel(value: unknown): value is string {
+  return (
+    typeof value === 'string' && value.length <= 60 && value.trim().length > 0 && !hasControlCharacter(value)
+  )
+}
+
+function validDraft(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 4000
+}
+
 function runItemOf(value: unknown): RunItemPayload | undefined {
-  const parsed = allowedRecord(value, ['label', 'variables'])
+  const parsed = allowedRecord(value, ['label', 'variables', 'seriesPrompt'])
   if (!parsed.ok) return undefined
   const variables = recordOf(parsed.value.variables)
   if (!variables) return undefined
-  if (parsed.value.label !== undefined) {
-    if (
-      typeof parsed.value.label !== 'string' ||
-      parsed.value.label.length === 0 ||
-      parsed.value.label.length > 60 ||
-      parsed.value.label.trim().length === 0 ||
-      hasControlCharacter(parsed.value.label)
-    ) {
-      return undefined
-    }
-  }
+  const { seriesPrompt } = parsed.value
+  if (seriesPrompt !== undefined && !validDraft(seriesPrompt)) return undefined
+  const label = parsed.value.label
+  if (label !== undefined && !validLabel(label)) return undefined
   return {
-    ...(parsed.value.label === undefined ? {} : { label: parsed.value.label as string }),
+    ...(label === undefined ? {} : { label }),
+    ...(seriesPrompt === undefined ? {} : { seriesPrompt }),
     variables,
   }
 }
@@ -166,6 +171,7 @@ export function runRequestHash(input: {
     bindingId: input.bindingId,
     items: input.items.map((item) => ({
       label: item.label ?? null,
+      ...(item.seriesPrompt === undefined ? {} : { seriesPrompt: item.seriesPrompt }),
       variables: item.variables,
     })),
   }

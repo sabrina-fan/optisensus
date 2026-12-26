@@ -7,6 +7,10 @@ import type { ModelGatewayService } from '../model-gateway.service.js'
 import { imageWorkflowModelRoute } from './access.js'
 import {
   submissionBody,
+  newItemRecord,
+  requireRun,
+  requireItem,
+  summarizeRun,
   invocationPatch,
   parseGenerationBody,
   type ImageWorkflowGenerationBody,
@@ -109,4 +113,27 @@ export async function submitItem(
     return
   }
   await store.updateItem(item, invocationPatch(body, now, now))
+}
+
+export async function retryFailed(
+  models: ModelGatewayService,
+  runtime: ImageWorkflowRuntime,
+  store: ImageWorkflowStore,
+  runId: string,
+  itemId: string,
+) {
+  const run = await requireRun(store, runtime.scope, runId)
+  const item = await requireItem(store, runtime, run.id, itemId)
+  if (runtime.userId !== run.createdByUserId)
+    accessFail('IMAGE_WORKFLOW_RETRY_FORBIDDEN', '仅发起人可重试', 403, 'retry_forbidden')
+  if (item.status !== 'failed')
+    accessFail('IMAGE_WORKFLOW_RETRY_INVALID', '仅可重试失败项', 409, 'retry_invalid')
+  const retry = newItemRecord(runtime, run.id, new Date().toISOString(), {
+    position: 0,
+    label: '重试第 ' + (item.position + 1) + ' 项',
+    rendered: item,
+  })
+  const saved = await store.appendRetry({ ...retry, id: 'iwi_retry_' + run.id + '_' + item.position })
+  if (saved) await submitItem(models, runtime, store, run, saved)
+  return summarizeRun(store, runtime, saved ? { ...run, completedAt: null } : run)
 }

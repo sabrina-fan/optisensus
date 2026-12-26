@@ -178,3 +178,48 @@ export async function cancelImageWorkflowItem(
   const payload = await requestObject(path, postJson({}), '取消图片工作流运行项失败')
   return requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流取消响应异常')
 }
+
+export type WorkflowDesign = {
+  name: string
+  snapshot: import('./image-workflow-types.ts').ImageWorkflowTemplateSnapshot
+}
+export async function requestDesign(base: string, input: unknown) {
+  const payload = await requestObject(base + '/drafts', postJson(input), '工作流起草失败')
+  return requiredField<WorkflowDesign>(payload, 'template', '工作流草稿响应异常')
+}
+export async function planSeries(base: string, input: unknown) {
+  const payload = await requestObject(base + '/drafts', postJson(input), '系列规划失败')
+  const drafts: unknown = payload.drafts
+  if (
+    !Array.isArray(drafts) ||
+    drafts.length === 0 ||
+    !drafts.every(
+      (d: unknown): d is { title: string; prompt: string } =>
+        typeof d === 'object' &&
+        d !== null &&
+        'prompt' in d &&
+        'title' in d &&
+        typeof d.prompt === 'string' &&
+        typeof d.title === 'string',
+    )
+  )
+    throw new ImageWorkflowClientError('IMAGE_WORKFLOW_RESPONSE_INVALID', '系列草稿响应异常', 200)
+  return drafts
+}
+export async function saveDesign(base: string, design: WorkflowDesign) {
+  const payload = await requestObject(
+    base,
+    postJson({ kind: 'workflow', name: design.name, snapshot: design.snapshot }),
+    '保存模板失败',
+  )
+  return requiredField<WorkflowTemplateDetail>(payload, 'template', '保存模板响应异常')
+}
+
+export async function retryImageWorkflowItem(base: string, runId: string, itemId: string) {
+  const path = base + '/runs/' + encodeURIComponent(runId) + '/items/' + encodeURIComponent(itemId) + '/retry'
+  return requiredField<ImageWorkflowRun>(
+    await requestObject(path, postJson({}), '重试失败'),
+    'run',
+    '重试响应异常',
+  )
+}

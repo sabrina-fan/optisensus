@@ -13,6 +13,8 @@ export type ImageWorkflowProgress = {
 
 export type ImageWorkflowVariable = {
   key: string
+  type?: string
+  options?: string[]
   label?: string
   required: boolean
   defaultValue?: string
@@ -22,6 +24,12 @@ export type ImageWorkflowTemplateSnapshot = {
   schema: string
   variables: ImageWorkflowVariable[]
   promptTemplate: string
+  negativePrompt?: string
+  systemPrompt?: string
+  seriesInstruction?: string
+  category?: string
+  description?: string
+  targetCount?: number
 }
 
 export type ImageWorkflowConfig = {
@@ -164,6 +172,7 @@ export type CanvasConfigNode = {
 }
 
 export type DraftRunItem = {
+  seriesPrompt?: string
   label: string
   variables: Record<string, string>
 }

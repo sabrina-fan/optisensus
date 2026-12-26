@@ -1,9 +1,11 @@
+import { prepareBatch } from './image-workflows/batch.js'
+import { draftWorkflow } from './image-workflows/planning.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, accessFail, type AccessResult } from './access-policy.js'
 import { BudgetedCallService } from './budgeted-call.service.js'
 import { PlatformGatewayService } from './platform-gateway.service.js'
-import { canDispatch, recoverInvocation, supportsPrompt, submitItem } from './image-workflows/recovery.js'
+import { canDispatch, retryFailed, recoverInvocation, submitItem } from './image-workflows/recovery.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import type { CanvasDocument } from './canvas/index.js'
 import {
@@ -15,7 +17,6 @@ import { parseImageWorkflowConfig } from './image-workflows/config.js'
 import {
   ImageWorkflowError,
   parseImageWorkflowTemplate,
-  renderImageWorkflowItem,
   type ImageWorkflowConfig,
 } from './image-workflows/domain.js'
 import { mapImageWorkflowError, parseInput } from './image-workflows/error-map.js'
@@ -23,8 +24,6 @@ import { parseActionBody, parseBindingBody, parseRunBody, runRequestHash } from 
 import {
   invocationPatch,
   isFinalItem,
-  newItemRecord,
-  newRunRecord,
   parseGenerationBody,
   replayRun,
   requireItem,
@@ -221,6 +220,13 @@ export class ImageWorkflowService {
     })
   }
 
+  async draft(route: ImageWorkflowRoute, body: unknown): Promise<AccessResult> {
+    return this.handle(async () => {
+      const runtime = await this.authorize(route, 'draft_image_workflow', true)
+      return draftWorkflow(this.models, await this.database.store(), runtime, body)
+    })
+  }
+
   async createRun(route: ImageWorkflowRoute, body: unknown): Promise<AccessResult> {
     return this.handle(async () => {
       const runtime = await this.authorize(route, 'create_image_workflow_run', true)
@@ -235,20 +241,7 @@ export class ImageWorkflowService {
       if (!binding) {
         throw new ImageWorkflowError('IMAGE_WORKFLOW_BINDING_NOT_FOUND', '图片工作流绑定不存在或无权访问')
       }
-      const template = parseImageWorkflowTemplate(binding.templateSnapshot)
-      const config = parseImageWorkflowConfig(binding.config)
-      const now = new Date().toISOString()
-      const run = newRunRecord(runtime, binding, {
-        idempotencyKey: input.idempotencyKey,
-        requestHash: hash,
-        now,
-        total: input.items.length,
-      })
-      const acceptsPrompt = await supportsPrompt(this.gateway, runtime, config.profileKey)
-      const items: ImageWorkflowItemRecord[] = input.items.map((entry, index) => {
-        const rendered = renderImageWorkflowItem(template, config, entry.variables, acceptsPrompt)
-        return newItemRecord(runtime, run.id, now, { position: index, label: entry.label, rendered })
-      })
+      const { run, items } = await prepareBatch(this.gateway, runtime, binding, input, hash)
       const created = await store.createRunWithItems(run, items)
       if (!created.created) return replay(created.run)
       for (const item of created.items) await submitItem(this.models, runtime, store, run, item)
@@ -287,6 +280,21 @@ export class ImageWorkflowService {
         status: 200,
         body: { status: 'ok', replayed, run: runView(summary.run, summary.items) },
       }
+    })
+  }
+
+  async retryItem(
+    route: ImageWorkflowRoute,
+    runId: string,
+    itemId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return this.handle(async () => {
+      const runtime = await this.authorize(route, 'retry_image_workflow_item', true)
+      if (!parseActionBody(body))
+        throw new ImageWorkflowError('INVALID_IMAGE_WORKFLOW_INPUT', '请求参数不合法')
+      const result = await retryFailed(this.models, runtime, await this.database.store(), runId, itemId)
+      return { status: 200, body: { status: 'ok', run: runView(result.run, result.items) } }
     })
   }
 

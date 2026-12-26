@@ -136,6 +136,7 @@
   font-weight: 600;
 }
 
+.field textarea,
 .field input,
 .field select {
   min-width: 0;
@@ -502,4 +503,15 @@
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.field textarea {
+  min-height: 72px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.designPreview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
