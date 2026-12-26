@@ -86,6 +86,15 @@ function entryOfVersion(page: Page, version: number): Locator {
   return page.locator(`[data-testid="history-entry"][data-version-no="${version}"]`)
 }
 
+async function resumeFromCheckpoint(page: Page): Promise<void> {
+  const resumed = page.waitForResponse(
+    (response) => response.url().endsWith('/resume') && response.request().method() === 'POST',
+    LONG,
+  )
+  await page.getByTestId('edit-resume-button').click()
+  assert.equal((await resumed).status(), 200, '从检查点恢复执行失败')
+}
+
 export async function pauseBeforeApprovalAndResume(page: Page, services: Services): Promise<string> {
   const detail = page.getByTestId('edit-detail')
   const editId = (await detail.getAttribute('data-edit-id')) ?? ''
@@ -105,7 +114,7 @@ export async function pauseBeforeApprovalAndResume(page: Page, services: Service
   await assertPausedMutationRejected(services, editId)
   await historyScreenshot(page, '01-paused-before-approval.png')
 
-  await page.getByTestId('edit-resume-button').click()
+  await resumeFromCheckpoint(page)
   await expect(page.getByTestId('edit-notice')).toContainText(
     '已从检查点继续执行：重新确认截图并生成样片',
     LONG,
@@ -131,7 +140,7 @@ export async function pauseAfterApprovalAndResume(page: Page, services: Services
   await expect(page.getByTestId('edit-approve-sample-button')).toBeDisabled()
   await historyScreenshot(page, '03-paused-after-approval.png')
 
-  await page.getByTestId('edit-resume-button').click()
+  await resumeFromCheckpoint(page)
   await expect(page.getByTestId('edit-notice')).toContainText('已从检查点继续执行：确认样片并生成成片', LONG)
   await expect(page.getByTestId('edit-resume-summary')).toContainText('本次渲染 1 次')
   await expect(detail).toHaveAttribute('data-stage', 'final')
@@ -344,6 +353,7 @@ export async function verifyDeletedRecycleBinAndRejection(page: Page): Promise<v
   await expect(entry.getByTestId('history-entry-status')).toHaveText('可恢复')
   await expect(entry.getByTestId('history-entry-expiry')).toContainText('到期')
   await expect(entry.getByTestId('history-restore-button')).toBeEnabled()
+  await expect(entry.getByTestId('history-access-panel')).toHaveCount(0)
   await historyScreenshot(page, '09-deleted-recycle-bin.png')
 
   await entry.getByTestId('history-add-reference').click()
@@ -378,5 +388,19 @@ export async function verifyRestoreDigestAndRevokedLink(
   await expect(entryOfVersion(page, 1)).toHaveAttribute('data-deleted', 'false')
   await expect(entryOfVersion(page, 1)).toHaveAttribute('data-reference-count', '0')
   await expect(entryOfVersion(page, 2)).toBeVisible()
+  const restored = entryOfVersion(page, 1)
+  await expect(restored.getByTestId('history-access-panel')).toHaveCount(0)
+  await expect(restored.getByTestId('history-entry-expiry')).toContainText('保留期尚未开始')
   await historyScreenshot(page, '12-restored-active-list.png')
+  await page.clock.install()
+  await restored.getByTestId('history-create-download').click()
+  const access = restored.getByTestId('history-access-panel')
+  await expect(access).toHaveAttribute('data-purpose', 'download', LONG)
+  const expiry = await access.getByTestId('history-access-expiry').getAttribute('data-expires-at')
+  assert.ok(expiry)
+  const remaining = Date.parse(expiry) - (await page.evaluate(() => Date.now()))
+  assert.ok(remaining > 0)
+  await page.clock.fastForward(remaining + 1)
+  await expect(access).toHaveCount(0)
+  await expect(restored.getByTestId('history-create-download')).toBeEnabled()
 }
