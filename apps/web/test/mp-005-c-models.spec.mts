@@ -1,3 +1,4 @@
+import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
@@ -46,6 +47,19 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startModelWebServices()
+  for (const model of ['vendor-a-async-v1']) {
+    await configureWebModelBudget(
+      services.apiBase,
+      { cookie: services.ownerCookie, userId: services.ownerUserId },
+      {
+        workspaceId: services.workspaceId,
+        workbench: 'ic',
+        model,
+        operation: 'text.generate',
+        alsoFund: [services.memberUserId],
+      },
+    )
+  }
   await platformAdminPost(
     '/profiles',
     {
