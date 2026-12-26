@@ -10,7 +10,7 @@ export type ScriptRowSetting = {
   title?: string
 }
 
-export type ScriptWorkflow = { key: string; version: string }
+type ScriptWorkflow = { key: string; version: string }
 export type ScriptSettings = {
   shootingRequirements: string
   aiStoryboard: boolean

@@ -4,7 +4,7 @@ import { AssistantError } from './errors.js'
 import { CanvasError } from '../canvas/index.js'
 import type { CanvasScope } from '../canvas/index.js'
 import type { AssistantHttpScope } from '../canvas-assistant-http.js'
-export const canvasFailureByCode: Readonly<Record<string, { status: number; message: string }>> = {
+const canvasFailureByCode: Readonly<Record<string, { status: number; message: string }>> = {
   INVALID_CANVAS_INPUT: { status: 400, message: '请求参数不合法' },
   CANVAS_WORKBENCH_FORBIDDEN: { status: 403, message: '画布仅属于 IC 工作台' },
   INVALID_CANVAS_DOCUMENT: { status: 400, message: '画布文档不合法' },

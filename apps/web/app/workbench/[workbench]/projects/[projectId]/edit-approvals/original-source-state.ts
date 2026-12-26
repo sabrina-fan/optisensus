@@ -98,7 +98,7 @@ export function usePreviewResource(base: string, selected: EditOriginalChoice | 
   return { duration, setDuration, previewUrl, setPreviewUrl, expiresAt, setExpiresAt, message, setMessage }
 }
 
-export async function renewPreview(
+async function renewPreview(
   base: string,
   selected: EditOriginalChoice,
   resource: PreviewResource,

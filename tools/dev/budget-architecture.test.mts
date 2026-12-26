@@ -71,7 +71,11 @@ test('预算异常处理不吞错，待核对与失败可观测', () => {
   }
   expect(source('apps/api/src/budgeted-call.service.ts')).toContain('budget.review_mark_failed')
   expect(source('apps/api/src/budgeted-call.service.ts')).toContain('budget.reference_bind_failed')
-  expect(source('apps/api/src/budgeted-call.service.ts')).toMatch(/finally\s*\{[\s\S]*stream_interrupted/u)
+  const budgetedCall = source('apps/api/src/budgeted-call.service.ts')
+  expect(budgetedCall).toMatch(/return reconcileStream\(stream, reconcileCompleted, settleError\)/u)
+  expect(source('apps/api/src/budgeted-call-reconcile.ts')).toMatch(
+    /export function reconcileStream[\s\S]*finally\s*\{[\s\S]*stream_interrupted/u,
+  )
   expect(source('apps/api/src/model-gateway-budget.ts')).toContain('budget.call_error_reconcile_failed')
   expect(source('apps/api/src/speech-gateway.service.ts')).toContain('budget.speech_error_reconcile_failed')
   expect(source('apps/api/src/platform-gateway.service.ts')).toContain('budget.call_error_reconcile_failed')

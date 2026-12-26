@@ -120,7 +120,7 @@ type FileLink = {
   versionId: string
 }
 export type BookGallery = { projectId: string; selection: Selection | null; files: FileLink[] }
-export type GallerySummary = {
+type GallerySummary = {
   labels: string[]
   styles: { id: string; name: string; canPreview: boolean }[]
   snapshotHash?: string

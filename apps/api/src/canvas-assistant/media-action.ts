@@ -9,7 +9,7 @@ import type { AssistantScope } from './types.js'
 import type { AssistantRoute } from '../canvas-assistant-http.js'
 import { deniedMedia, identifier, fields } from './media.js'
 
-export type MediaServices = {
+type MediaServices = {
   popost: import('../popost/http.service.js').PopostHttpService
 
   depth: import('../depth.service.js').DepthService

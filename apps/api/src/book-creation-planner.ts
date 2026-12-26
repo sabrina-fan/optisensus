@@ -88,7 +88,7 @@ export async function planForRequest(
   return { plan, draftId: draft.id, runs }
 }
 
-export function freeModelRecord(model: FreeModelView): Record<string, unknown> {
+function freeModelRecord(model: FreeModelView): Record<string, unknown> {
   return {
     ...model,
     capabilities: [...model.capabilities],

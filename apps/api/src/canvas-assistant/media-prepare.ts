@@ -77,7 +77,7 @@ function validateVideoOptions({ name, options }: MediaRequest) {
   } else if (name === 'hypit_transcribe_video') identifier(fields(options, ['profileKey']).profileKey)
   else fields(options, [])
 }
-export async function executeMedia(req: MediaRequest, source: Source): Promise<Outcome> {
+async function executeMedia(req: MediaRequest, source: Source): Promise<Outcome> {
   if (req.name === 'hypit_media_inspect') return inspect(req, source)
   if (req.name === 'popost_capture_depth') return capture(req, source)
   if (req.name === 'popost_analyze_reference') return analyze(req, source)
