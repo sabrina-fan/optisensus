@@ -15,10 +15,6 @@ export type StorageLike = {
 const FRAME_MARKER_RE =
   /\[cy-frame seq=[1-9]\d* seconds=(?:0|[1-9]\d{0,4})\.\d{3} version=[A-Za-z0-9._:-]{1,128}\]/gu
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
-}
-
 export function frameMarkerText(sequence: number, savedSeconds: string, versionId: string): string {
   return `[cy-frame seq=${sequence} seconds=${savedSeconds} version=${versionId}]`
 }
@@ -37,6 +33,7 @@ type MarkerSeed = {
   id: string
   marker: string
   seconds: string
+  savedSeconds?: string
   versionId: string
   fileName: string
 }
@@ -53,27 +50,17 @@ export function removeMarkerAndRenumber(
       items: items.map((item, idx) => ({ ...item, sequence: idx + 1 })),
     }
   }
-  let nextBody = body.replace(new RegExp(`\\s*${escapeRegExp(removed.marker)}`, 'gu'), '')
+  const replacements = new Map<string, string>()
   const nextItems = items
     .filter((item) => item.id !== removeId)
     .map((item, idx) => {
       const sequence = idx + 1
-      const marker = frameMarkerText(sequence, item.seconds, item.versionId)
-      return { ...item, sequence, marker, oldMarker: item.marker }
+      const marker = frameMarkerText(sequence, item.savedSeconds ?? item.seconds, item.versionId)
+      replacements.set(item.marker, marker)
+      return { ...item, sequence, marker }
     })
-  const placeholders = nextItems.map((item, idx) => ({
-    token: `__CY007_MARKER_${idx}__`,
-    oldMarker: item.oldMarker,
-    newMarker: item.marker,
-  }))
-  for (const item of placeholders) nextBody = nextBody.replaceAll(item.oldMarker, item.token)
-  for (const item of placeholders) nextBody = nextBody.replaceAll(item.token, item.newMarker)
-  const valid = new Set(nextItems.map((item) => item.marker))
-  nextBody = nextBody.replace(FRAME_MARKER_RE, (hit) => (valid.has(hit) ? hit : ''))
-  return {
-    body: nextBody.replace(/\s{2,}/gu, ' ').trim(),
-    items: nextItems.map(({ oldMarker: _old, ...rest }) => rest),
-  }
+  const nextBody = body.replace(FRAME_MARKER_RE, (hit) => replacements.get(hit) ?? '')
+  return { body: nextBody.trim(), items: nextItems }
 }
 
 export function removeDraftAttachment(draft: RevisionDraftState, removeId: string): RevisionDraftState {

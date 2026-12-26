@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { Inject, Injectable } from '@nestjs/common'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
@@ -30,6 +31,12 @@ import {
 import type { EditPatchRecord, EditRevisionRecord } from './edit-revision/types.js'
 import { requestDigestOf } from './observability-records.js'
 
+function requestedReplacement(patch: EditPatchRecord): GeneratePatchBody['replacementAsset'] {
+  if (patch.modelInvocation.replacementAsset !== undefined) return patch.modelInvocation.replacementAsset
+  const op = patch.operations.find((item) => item.op === 'replace_asset')
+  return op ? { assetId: op.assetId, versionId: op.versionId } : null
+}
+
 @Injectable()
 export class EditRevisionPatchesService {
   constructor(
@@ -40,10 +47,21 @@ export class EditRevisionPatchesService {
 
   private replayOrConflict(
     existing: EditPatchRecord,
-    prompt: string,
-    templateVersion: number,
+    request: GeneratePatchBody,
   ): { replayed: true; patch: EditPatchRecord } {
-    if (existing.prompt !== prompt || existing.templateVersion !== templateVersion) {
+    const original: GeneratePatchBody = {
+      prompt: existing.prompt,
+      templateId: existing.templateId,
+      templateVersion: existing.templateVersion,
+      profileKey: existing.modelProfileKey,
+      parameters: existing.modelInvocation.parameters,
+      annotationIds: existing.annotationIds.toSorted(),
+      expectedRevision: existing.baseRevision,
+      expectedFlowVersion: existing.baseFlowVersion,
+      idempotencyKey: existing.idempotencyKey,
+      replacementAsset: requestedReplacement(existing),
+    }
+    if (!isDeepStrictEqual(original, { ...request, annotationIds: request.annotationIds.toSorted() })) {
       throw new EditRevisionError('EDIT_REVISION_PATCH_CONFLICT', '幂等键对应不同的补丁生成请求')
     }
     return { replayed: true, patch: existing }
@@ -61,6 +79,9 @@ export class EditRevisionPatchesService {
       : null
     const allAnnotations = await store.listAnnotations(editApprovalScopeOf(scope), flow.id)
     const selected = allAnnotations.filter((entry) => parsed.annotationIds.includes(entry.id))
+    if (selected.length !== parsed.annotationIds.length) {
+      throw new EditRevisionError('EDIT_REVISION_ANNOTATION_NOT_FOUND', '批注不存在或无权访问')
+    }
     return { template, replacement, selected }
   }
 
@@ -111,7 +132,7 @@ export class EditRevisionPatchesService {
       annotationIds: selected.map((e) => e.id),
       idempotencyKey: parsed.idempotencyKey,
       profileKey: parsed.profileKey,
-      invocation: generated.invocation,
+      invocation: { ...generated.invocation, replacementAsset: parsed.replacementAsset },
       operations: generated.patch.operations,
       diff,
       draft,
@@ -135,7 +156,7 @@ export class EditRevisionPatchesService {
       flow.id,
       parsed.idempotencyKey,
     )
-    if (existing) return this.replayOrConflict(existing, parsed.prompt, parsed.templateVersion)
+    if (existing) return this.replayOrConflict(existing, parsed)
     assertRevisionFresh(
       { revision: current.revision, flowVersion: flow.version },
       { expectedRevision: parsed.expectedRevision, expectedFlowVersion: parsed.expectedFlowVersion },
