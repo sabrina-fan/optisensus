@@ -4,6 +4,7 @@ import { playwrightReporter } from '../../tools/dev/test-reporter.mts'
 export default defineConfig({
   testDir: './test',
   testMatch: '**/*.spec.mts',
+  testIgnore: '**/*-remote.spec.mts',
   timeout: 180000,
   globalTimeout: 600000,
   workers: 1,
