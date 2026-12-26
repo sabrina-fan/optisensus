@@ -965,6 +965,9 @@
           "actual": {
             "$ref": "#/components/schemas/MediaTime"
           },
+          "frameInterval": {
+            "$ref": "#/components/schemas/FrameInterval"
+          },
           "sourceObjectVersion": {
             "type": "string",
             "minLength": 1,
@@ -988,6 +991,36 @@
             "description": "输出高度，须符合提交时 OutputSpec.sizing 且不放大。"
           }
         }
+      },
+      "FrameInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "firstPts",
+          "endPts"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "0 起真实帧号。"
+          },
+          "firstPts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "源首帧绝对 PTS，与 actual 使用同一时基。"
+          },
+          "endPts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "本帧排他结束绝对 PTS，与 actual 使用同一时基；取自真实下一帧 PTS 或可信片尾。"
+          }
+        },
+        "description": "仅在可从探测结果及下一帧/可信片尾确认时返回；请求相对时间落在本帧 [actual.pts, endPts) 展示区间内，无法确认时省略且不编造。"
       },
       "Problem": {
         "type": "object",
@@ -1639,6 +1672,11 @@
                       "pts": 1,
                       "timeBaseNumerator": 1,
                       "timeBaseDenominator": 24
+                    },
+                    "frameInterval": {
+                      "index": 1,
+                      "firstPts": 0,
+                      "endPts": 2
                     },
                     "sourceObjectVersion": "input-v1",
                     "objectVersion": "output-v1",
