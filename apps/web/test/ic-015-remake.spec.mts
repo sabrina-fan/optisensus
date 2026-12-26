@@ -5,19 +5,21 @@ import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { root } from './support/identity-fixtures.mts'
 import { assertNoSecretText, blockExternal } from './support/identity-web-support.mts'
-import { startWebServices, type WebServices } from './support/identity-web-services.mts'
+import { startRemakeServices } from './support/ic-015-remake-services.mts'
 import {
   createProject,
   createSessionAccount,
   createWorkspace,
   grantEntitlement,
+  permissionApiRequest,
 } from './support/permissions-web-api.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
 
 const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-015')
 const email = 'web-ic-015-owner@example.test'
 
-let services: WebServices
+let services: Awaited<ReturnType<typeof startRemakeServices>>
+let ownerCookie: string
 let workspaceId: string
 let projectId: string
 
@@ -173,7 +175,24 @@ async function completeAndVerifyFrame(page: Page, input: ReadyFrameInput): Promi
   const basis = frame.getByTestId('frame-basis')
   await expect(basis).toBeVisible()
   const intentKey = `remake-frame-${input.referenceId}-web-frame-1`
-  const expectedOutputSha256 = createHash('sha256').update(`${input.executionId}:${intentKey}`).digest('hex')
+  const seed = createHash('sha256').update(`${input.executionId}:${intentKey}`).digest()
+  const expectedOutputSha256 = sha256Of(Buffer.concat([seed, seed, seed, seed]))
+  const taskId = await frame.getAttribute('data-task-id')
+  assert.ok(taskId)
+  const response = await permissionApiRequest(
+    services.apiBase,
+    `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/projects/${projectId}/tasks/${taskId}`,
+    { cookie: ownerCookie },
+  )
+  expect(response.status).toBe(200)
+  const task = response.body.task as { output: { objectVersion: string } }
+  const outputVersion = task.output.objectVersion
+  expect(outputVersion).toMatch(/^av_/u)
+  expect(services.assets.version(outputVersion)).toMatchObject({
+    sha256: expectedOutputSha256,
+    byteSize: 128,
+    contentType: 'image/png',
+  })
   await expect(basis).toHaveAttribute('data-source-version-id', input.sourceVersionId)
   await expect(basis).toHaveAttribute('data-source-object-version', input.sourceVersionId)
   await expect(basis).toHaveAttribute('data-source-sha256', input.videoSha256)
@@ -182,7 +201,7 @@ async function completeAndVerifyFrame(page: Page, input: ReadyFrameInput): Promi
   await expect(basis).toHaveAttribute('data-actual-time-base-numerator', '1')
   await expect(basis).toHaveAttribute('data-actual-time-base-denominator', '90000')
   await expect(basis).toHaveAttribute('data-output-sha256', expectedOutputSha256)
-  await expect(basis).toHaveAttribute('data-output-object-version', `out-${input.executionId}`)
+  await expect(basis).toHaveAttribute('data-output-object-version', outputVersion)
   await expect(basis).toHaveAttribute('data-output-width', '1920')
   await expect(basis).toHaveAttribute('data-output-height', '1080')
   await expect(basis).toHaveAttribute('data-output-byte-size', '128')
@@ -192,7 +211,7 @@ async function completeAndVerifyFrame(page: Page, input: ReadyFrameInput): Promi
   await expect(frame.getByTestId('frame-source-version-id')).toHaveText(input.sourceVersionId)
   await expect(frame.getByTestId('frame-source-object-version')).toHaveText(input.sourceVersionId)
   await expect(frame.getByTestId('frame-output-dimensions')).toHaveText('1920×1080')
-  await expect(frame.getByTestId('frame-output-object-version')).toHaveText(`out-${input.executionId}`)
+  await expect(frame.getByTestId('frame-output-object-version')).toHaveText(outputVersion)
   await expect(frame.getByTestId('frame-output-sha256')).toHaveText(expectedOutputSha256)
   await expect(frame.getByTestId('frame-output-bytes')).toHaveText('128')
   await shot(page, '03-remake-frame-ready.png')
@@ -279,10 +298,36 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   await mkdir(screenshotDir, { recursive: true })
-  services = await startWebServices({ readGrantScheme: 'https' })
+  services = await startRemakeServices()
   const account = await createSessionAccount(services.apiBase, email, '合成 IC-015 视频复刻用户')
+  ownerCookie = account.cookie
   workspaceId = await createWorkspace(services.apiBase, email, 'IC-015 复刻空间')
   await grantEntitlement(services.apiBase, account.cookie, workspaceId, 'ic')
+  const base = `/v1/workbench/workspaces/${workspaceId}/workbenches/ic/usage`
+  const model = 'frame-model-v1'
+  const terms = [
+    { unit: 'provider_fee_micros', estimateAmount: 300 },
+    { unit: 'compute_ms', estimateAmount: 1000 },
+  ]
+  for (const { unit } of terms) {
+    const budget = await permissionApiRequest(services.apiBase, `${base}/budgets`, {
+      method: 'PUT',
+      cookie: account.cookie,
+      body: { userId: account.userId, model, unit, limitAmount: 1_000_000 },
+    })
+    expect(budget.status).toBe(200)
+  }
+  const rule = await permissionApiRequest(services.apiBase, `${base}/pricing-rules`, {
+    method: 'POST',
+    cookie: account.cookie,
+    body: {
+      taskKind: 'remake_frame',
+      operation: 'media.frame',
+      model,
+      terms: terms.map((term) => ({ ...term, multiplierNumerator: 1, multiplierDenominator: 1 })),
+    },
+  })
+  expect(rule.status).toBe(201)
   const project = await createProject(services.apiBase, account.cookie, workspaceId, 'ic', '参考片取帧项目')
   projectId = project.id
 })
@@ -293,7 +338,7 @@ test.afterAll(async () => {
 
 test('仅开通无限画布时导入参考片、按时间点取帧并拒绝异常源与非法时间', async ({ page }) => {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.platformUrl, services.assets.url])
+  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
   await login(page)
   await openRemake(page)
 

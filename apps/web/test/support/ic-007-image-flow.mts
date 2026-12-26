@@ -262,13 +262,13 @@ export async function submitAsyncTask(
 
 export async function dropFirstGenerateResponse(page: Page): Promise<{ dropped: () => boolean }> {
   let dropped = false
-  await page.route('**/api/workbench/**/models/generate', async (route) => {
+  await page.route(new URL('/api/workbench/**/models/generate', page.url()).href, async (route) => {
     if (route.request().method() !== 'POST' || dropped) {
-      await route.continue()
+      await route.fallback()
       return
     }
     dropped = true
-    const response = await route.fetch()
+    const response = await route.fetch({ maxRedirects: 0 })
     expect(response.status()).toBe(202)
     await route.abort('failed')
   })

@@ -9,6 +9,7 @@ import {
   grantEntitlement,
   inviteMember,
 } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
 import {
@@ -99,13 +100,22 @@ async function seedAccounts(apiBase: string): Promise<SeededAccounts> {
   return { owner, member, viewer, workspaceId, projectId: project.id, namespace }
 }
 
-function seedSpeech(services: WebServices, namespace: string): void {
-  seedLProfile(services.modelSimulator, namespace, {
+async function seedSpeech(services: WebServices, seeded: SeededAccounts): Promise<void> {
+  const model = 'vendor-l-speech-v1'
+  const operation = 'speech.synthesize'
+  seedLProfile(services.modelSimulator, seeded.namespace, {
     profileKey: 'synthesis-default',
-    modelId: 'vendor-l-speech-v1',
-    purpose: 'speech.synthesize',
-    capabilities: ['speech.synthesize'],
+    modelId: model,
+    purpose: operation,
+    capabilities: [operation],
     parameters: {},
+  })
+  await configureWebModelBudget(services.apiBase, seeded.owner, {
+    workspaceId: seeded.workspaceId,
+    workbench: 'ic',
+    taskKind: 'speech',
+    model,
+    operation,
   })
 }
 
@@ -139,6 +149,8 @@ function seedMedia(services: WebServices, namespace: string): PopostRuntimeMedia
 
 function rendererEnv(): Record<string, string> {
   return {
+    NODE_ENV: 'test',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
     OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
     OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
@@ -152,7 +164,7 @@ export async function setupPopostRuntime(): Promise<PopostRuntime> {
   try {
     services = await startWebServices({ apiEnv: rendererEnv() })
     const seeded = await seedAccounts(services.apiBase)
-    seedSpeech(services, seeded.namespace)
+    await seedSpeech(services, seeded)
     const media = seedMedia(services, seeded.namespace)
     return {
       services,

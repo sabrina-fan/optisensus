@@ -11,6 +11,7 @@ import {
   inviteMember,
   permissionApiRequest,
 } from './permissions-web-api.mts'
+import { configureWebModelBudget } from './model-budget-web-api.mts'
 import { root } from './identity-fixtures.mts'
 import { startWebServices, type WebServices } from './identity-web-services.mts'
 import {
@@ -85,21 +86,35 @@ async function seedAccounts(apiBase: string): Promise<SeededAccounts> {
   return { owner, member, viewer, workspaceId, projectId: project.id, namespace }
 }
 
-function seedProfiles(services: WebServices, namespace: string): void {
-  seedScriptVideoProfile(services.modelSimulator, namespace, {
-    profileKey: 'storyboard-default',
-    modelId: 'vendor-l-storyboard-v1',
-    purpose: 'script.storyboard',
-  })
-  seedScriptVideoProfile(services.modelSimulator, namespace, {
-    profileKey: 'video-default',
-    modelId: 'vendor-l-video-v1',
-    purpose: 'media.generate',
-  })
+async function seedProfiles(services: WebServices, seeded: SeededAccounts): Promise<void> {
+  const { namespace } = seeded
+  const profiles = [
+    {
+      profileKey: 'storyboard-default',
+      modelId: 'vendor-l-storyboard-v1',
+      purpose: 'script.storyboard',
+    },
+    {
+      profileKey: 'video-default',
+      modelId: 'vendor-l-video-v1',
+      purpose: 'media.generate',
+    },
+  ] as const
+  for (const profile of profiles) {
+    seedScriptVideoProfile(services.modelSimulator, namespace, profile)
+    await configureWebModelBudget(services.apiBase, seeded.owner, {
+      workspaceId: seeded.workspaceId,
+      workbench: 'ic',
+      model: profile.modelId,
+      operation: profile.purpose,
+    })
+  }
 }
 
 function rendererEnv(): Record<string, string> {
   return {
+    NODE_ENV: 'test',
+    OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     HYPIT_CHROMIUM_PATH: chromiumPathForTests(),
     OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
     OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
@@ -112,7 +127,7 @@ export async function setupScriptVideoRuntime(): Promise<ScriptVideoRuntime> {
   try {
     services = await startWebServices({ apiEnv: rendererEnv() })
     const seeded = await seedAccounts(services.apiBase)
-    seedProfiles(services, seeded.namespace)
+    await seedProfiles(services, seeded)
     return {
       services,
       ...seeded,

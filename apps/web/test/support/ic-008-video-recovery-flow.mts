@@ -23,22 +23,18 @@ export type RecoveryBefore = {
 export async function interceptLostReceipt(page: Page, captured: Record<string, unknown>[]): Promise<void> {
   let intercepted = false
   const handler = async (route: Route): Promise<void> => {
-    const request = route.request()
-    if (
-      intercepted ||
-      request.method() !== 'POST' ||
-      !new URL(request.url()).pathname.endsWith('/models/generate')
-    ) {
-      await route.continue()
+    if (intercepted || route.request().method() !== 'POST') {
+      await route.fallback()
       return
     }
     intercepted = true
-    const response = await route.fetch()
+    const response = await route.fetch({ maxRedirects: 0 })
     expect(response.ok()).toBe(true)
     captured.push((await response.json()) as Record<string, unknown>)
     await route.abort('failed')
   }
-  await page.route(/\/models\/generate$/u, handler)
+  const origin = new URL(page.url()).origin
+  await page.route((url) => url.origin === origin && url.pathname.endsWith('/models/generate'), handler)
 }
 
 export async function expectLostReceiptState(input: {
