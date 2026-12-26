@@ -122,15 +122,18 @@ export async function createPricingRule(
   input: CreatePricingRuleInput,
 ): Promise<PricingRuleRecord> {
   return client.$transaction(async (tx) => {
-    const key = {
+    // 版本号在同一操作下跨模型唯一，生效状态则按模型分别维护。
+    const versionScope = {
       workspaceId: input.workspaceId,
       ownerNamespace: input.ownerNamespace,
       workbench: input.workbench,
       taskKind: input.taskKind,
       operation: input.operation,
-      model: input.model,
     }
-    const latest = await tx.pricingRule.findFirst({ where: key, orderBy: { version: 'desc' } })
+    const lockKey = 'pricing:' + JSON.stringify(versionScope)
+    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text)`
+    const latest = await tx.pricingRule.findFirst({ where: versionScope, orderBy: { version: 'desc' } })
+    const key = { ...versionScope, model: input.model }
     await tx.pricingRule.updateMany({ where: { ...key, active: true }, data: { active: false } })
     const ruleId = `prul_${randomUUID()}`
     const ruleRow = await tx.pricingRule.create({

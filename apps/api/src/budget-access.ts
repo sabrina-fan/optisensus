@@ -73,7 +73,8 @@ export async function listReservations(
 ): Promise<BudgetReservationRecord[]> {
   const rows = await client.budgetReservation.findMany({
     where: { taskId },
-    orderBy: [{ accountId: 'asc' }, { unit: 'asc' }],
+    // 与预留时的计价项顺序一致，避免结算、释放和预留交叉锁定两个账户。
+    orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
   })
   return rows.map(toReservation)
 }
