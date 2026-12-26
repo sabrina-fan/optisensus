@@ -51,7 +51,7 @@ async function scenario(count = 1, profileKey = 'image-default') {
     assert.equal(canvas.document.nodes[0]?.metadata.imageWorkflowBinding.bindingId, bindingId)
     return canvas
   }
-  return { sc, run, action, canvas }
+  return { sc, projectId, run, action, canvas }
 }
 
 test('普通单次运行独立归档，重启后同键回读，既有画布绑定不被覆盖', async () => {
@@ -127,6 +127,9 @@ test('单张异步取消后重启再取消与重放均不新发、不多扣', as
   const start = submissions().length
   const running = runOf(await run(), 202)
   assert.equal(running.status, 'running')
+  const usageId = (await summary(sc)).reservations[0]!.usageId
+  assert.ok(usageId)
+  harness.simulator.setUsageOverride(usageId, { state: 'released' })
   const cancelled = runOf(await action(running, 'cancel'))
   assert.equal(cancelled.status, 'cancelled')
   assert.equal(cancelled.items[0]?.result, null)
@@ -137,4 +140,40 @@ test('单张异步取消后重启再取消与重放均不新发、不多扣', as
   assert.deepEqual(runOf(await run()).items, cancelled.items)
   assert.deepEqual((await summary(sc)).ledgerEntries, view.ledgerEntries)
   assert.equal(submissions().length, start + 1)
+})
+
+test('单张取消但未确认费用时保留原预留，补到未收费回执后只释放一次', async () => {
+  const { sc, projectId, run, action } = await scenario(1, 'image-async')
+  const running = runOf(await run(), 202)
+  const id = running.items[0]!.invocation!.invocationId
+  const before = submissions().length
+  const cancelled = runOf(await action(running, 'cancel'))
+  assert.equal(cancelled.status, 'cancelled')
+  const unknown = await summary(sc)
+  assert.equal(unknown.totals.reservedAmount, 100)
+  assert.equal(unknown.totals.settledAmount, 0)
+  assert.equal(unknown.ledgerEntries.filter((e) => e.kind === 'review').length, 1)
+  const usageId = unknown.reservations[0]!.usageId
+  assert.ok(usageId)
+  harness.simulator.setUsageOverride(usageId, { state: 'released' })
+  await harness.restart()
+  // 工作台级查询无权变动项目预留，只有原项目查单可核销。
+  assert.equal((await harness.api(sc, `/invocations/${id}`)).status, 200)
+  assert.equal((await summary(sc)).totals.reservedAmount, 100)
+  for (let i = 0; i < 2; i += 1) {
+    const receipt = await harness.request(
+      `${workbenchBase(sc)}/projects/${projectId}/models/generate/${id}`,
+      {
+        method: 'GET',
+        cookie: sc.group.account.cookie,
+      },
+    )
+    assert.equal(receipt.status, 200)
+    const checked = await summary(sc)
+    assert.equal(checked.totals.reservedAmount, 0)
+    assert.equal(checked.totals.settledAmount, 0)
+    assert.equal(checked.ledgerEntries.filter((e) => e.kind === 'release').length, 1)
+    assert.equal(checked.reservations[0]!.usageId, usageId)
+  }
+  assert.equal(submissions().length, before)
 })

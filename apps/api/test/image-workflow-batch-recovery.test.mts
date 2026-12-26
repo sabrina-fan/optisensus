@@ -114,6 +114,10 @@ test('IC-006 首项回写中断，同键重放找回原单并仅提交未发出�
 test('IC-006 调用号回写中断后取消找回异步原单，不提交未发项', async () => {
   const state = await budgetedBatch('image-async')
   const run = await interruptedBatch(state)
+  // 异步取消与平台确认未收费是两条独立回执。
+  const usageId = (await summary(state.sc)).reservations[0]!.usageId
+  assert.ok(usageId)
+  harness.simulator.setUsageOverride(usageId, { state: 'released' })
   const before = submissions()
   const first = await action(state, run, `items/${run.items[0]!.itemId}/cancel`)
   assert.equal(first.items[0]!.invocation?.status, 'cancelled')
@@ -231,6 +235,8 @@ async function cancelResponse(state: Setup, id: string, outcome: 'succeeded' | '
     const completed = await harness.api(state.sc, `/invocations/${id}`)
     assert.equal(completed.status, 200, completed.text)
   } else if (outcome === 'failed') {
+    assert.ok(invocation.usageId)
+    harness.simulator.setUsageOverride(invocation.usageId, { state: 'released' })
     invocation.status = 'failed'
     invocation.error = { code: 'MODEL_PROVIDER_REJECTED', retryable: false }
     invocation.completedAt = new Date().toISOString()
