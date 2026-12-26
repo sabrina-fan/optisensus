@@ -7,7 +7,12 @@ import {
   type VideoFrameTracker,
 } from './browser-observation.ts'
 import { displayFailure, setVideoCurrentTime, type ObservationStatePort } from './player-session-model.ts'
-import { resolveFramePosition, type MediaVersion, type ObservedDisplay } from './positioning.ts'
+import {
+  lookupFrameAtSeconds,
+  resolveFramePosition,
+  type MediaVersion,
+  type ObservedDisplay,
+} from './positioning.ts'
 import type { FramePlayerConfig } from './samples.ts'
 
 interface OperationToken {
@@ -130,18 +135,25 @@ export class ObservationRuntime {
     void (async () => {
       try {
         const tracker = this.trackVideo(video)
-        const startSequence = tracker.currentSequence()
+        const { mapping } = this.version
         const seeked = waitForVideoSeek(video, token.signal)
-        const presented = tracker.waitForNext(startSequence, token.signal)
+        // 首帧回调可能在 seek 发起后才送达，目标帧也可能早于 seeked。
+        const presented = tracker.waitForNext((frame) => {
+          const readback = lookupFrameAtSeconds(mapping, video.currentTime)
+          const display = lookupFrameAtSeconds(mapping, frame.mediaTimeSeconds)
+          // 无效时间交给最终校验拒绝，仅跳过已知属于其他帧的回调。
+          return !readback.ok || !display.ok || readback.frameIndex === display.frameIndex
+        }, token.signal)
         let presentedFrame: PresentedFrame | null = null
         try {
           video.currentTime = targetSeconds
           const [, frame] = await Promise.all([seeked, presented])
           presentedFrame = frame
         } catch (error) {
+          this.observeFailure(token, video, error, '画面定位等待失败')
           token.abort()
           await Promise.allSettled([seeked, presented])
-          throw error
+          return
         }
         if (!this.isCurrent(token, video)) return
         const pixelResult = await observeDisplayedFrame(video)

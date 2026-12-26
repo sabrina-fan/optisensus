@@ -24,22 +24,22 @@ export type FrameObservationResult =
     }
 
 export interface PresentedFrame {
-  sequence: number
   mediaTimeSeconds: number
   presentedFrames: number
 }
 
+type FrameMatch = (frame: PresentedFrame) => boolean
+
 export interface VideoFrameTracker {
-  currentSequence: () => number
   latest: () => PresentedFrame | null
-  waitForNext: (afterSequence: number, signal: AbortSignal, timeoutMs?: number) => Promise<PresentedFrame>
+  waitForNext: (matches: FrameMatch, signal: AbortSignal, timeoutMs?: number) => Promise<PresentedFrame>
   stop: () => void
 }
 
 type FrameObservationFailure = Extract<FrameObservationResult, { ok: false }>
 
 interface FrameWaiter {
-  afterSequence: number
+  matches: FrameMatch
   resolve: (frame: PresentedFrame) => void
   reject: (error: Error) => void
   cleanup: () => void
@@ -65,15 +65,15 @@ function hasFrameCallbackSupport(video: HTMLVideoElement): boolean {
 class FrameWaitRegistry {
   private readonly waiters = new Set<FrameWaiter>()
 
-  resolve(sequence: number, frame: PresentedFrame): void {
+  resolve(frame: PresentedFrame): void {
     for (const waiter of this.waiters) {
-      if (waiter.afterSequence >= sequence) continue
+      if (!waiter.matches(frame)) continue
       waiter.cleanup()
       waiter.resolve(frame)
     }
   }
 
-  add(afterSequence: number, signal: AbortSignal, timeoutMs: number): Promise<PresentedFrame> {
+  add(matches: FrameMatch, signal: AbortSignal, timeoutMs: number): Promise<PresentedFrame> {
     return new Promise<PresentedFrame>((resolve, reject) => {
       const onAbort = () => {
         waiter.cleanup()
@@ -84,7 +84,7 @@ class FrameWaitRegistry {
         reject(new Error('等待浏览器呈现实际视频帧超时'))
       }, timeoutMs)
       const waiter: FrameWaiter = {
-        afterSequence,
+        matches,
         resolve,
         reject,
         cleanup: () => {
@@ -107,7 +107,6 @@ class FrameWaitRegistry {
 }
 
 class FrameTrackingSession implements VideoFrameTracker {
-  private sequence = 0
   private current: PresentedFrame | null = null
   private stopped = false
   private handle: number | null = null
@@ -125,22 +124,17 @@ class FrameTrackingSession implements VideoFrameTracker {
     return this
   }
 
-  currentSequence = (): number => this.sequence
-
   latest = (): PresentedFrame | null => this.current
 
   waitForNext = (
-    afterSequence: number,
+    matches: FrameMatch,
     signal: AbortSignal,
     timeoutMs = DEFAULT_PRESENTATION_TIMEOUT_MS,
   ): Promise<PresentedFrame> => {
     if (!this.supported) return Promise.reject(new Error('浏览器不支持视频帧呈现回调'))
     if (this.stopped) return Promise.reject(new Error('视频帧呈现监听已停止'))
     if (signal.aborted) return Promise.reject(abortError())
-    if (this.current !== null && this.current.sequence > afterSequence) {
-      return Promise.resolve(this.current)
-    }
-    return this.waiters.add(afterSequence, signal, timeoutMs)
+    return this.waiters.add(matches, signal, timeoutMs)
   }
 
   stop = (): void => {
@@ -159,15 +153,14 @@ class FrameTrackingSession implements VideoFrameTracker {
   private receive(metadata: VideoFrameCallbackMetadata): void {
     this.handle = null
     if (this.stopped) return
-    this.sequence += 1
     const frame: PresentedFrame = {
-      sequence: this.sequence,
       mediaTimeSeconds: metadata.mediaTime,
       presentedFrames: metadata.presentedFrames,
     }
     this.current = frame
-    this.waiters.resolve(this.sequence, frame)
+    // 先续订，再查帧表。暂停定位的目标帧可能只在此期间呈现一次。
     this.schedule()
+    this.waiters.resolve(frame)
   }
 }
 

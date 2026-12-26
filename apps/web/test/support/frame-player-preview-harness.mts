@@ -203,3 +203,49 @@ export async function installPixelFault(context: BrowserContext, mode: 'gray' | 
     } as typeof createImageBitmap
   }, mode)
 }
+
+// 固定冷启动时序。只插入迟到的首帧，定位后的回调和像素仍来自浏览器。
+export async function installLateFirstFrame(
+  context: BrowserContext,
+  delivery: 'normal' | 'first-only' = 'normal',
+): Promise<void> {
+  await context.addInitScript((mode) => {
+    const prototype = HTMLVideoElement.prototype
+    const request = Object.getOwnPropertyDescriptor(prototype, 'requestVideoFrameCallback')
+    const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')
+    if (!request || !clock?.set) throw new Error('无法控制视频首帧时序')
+    let pending: { handle: number; callback: VideoFrameRequestCallback } | undefined
+    Object.defineProperty(prototype, 'requestVideoFrameCallback', {
+      configurable: true,
+      value(this: HTMLVideoElement, callback: VideoFrameRequestCallback) {
+        Object.defineProperty(prototype, 'requestVideoFrameCallback', request)
+        const handle = this.requestVideoFrameCallback(callback)
+        pending = { handle, callback }
+        return handle
+      },
+    })
+    Object.defineProperty(prototype, 'currentTime', {
+      ...clock,
+      set(this: HTMLVideoElement, seconds: number) {
+        clock.set?.call(this, seconds)
+        if (!pending || !this.seeking) return
+        Object.defineProperty(prototype, 'currentTime', clock)
+        this.cancelVideoFrameCallback(pending.handle)
+        if (mode === 'first-only') {
+          const next = this.requestVideoFrameCallback.bind(this)
+          this.requestVideoFrameCallback = () => next(() => undefined)
+        }
+        const now = performance.now()
+        pending.callback(now, {
+          mediaTime: 0,
+          presentedFrames: 1,
+          presentationTime: now,
+          expectedDisplayTime: now,
+          width: this.videoWidth,
+          height: this.videoHeight,
+        })
+        this.dataset.lateFrame = '0'
+      },
+    })
+  }, delivery)
+}

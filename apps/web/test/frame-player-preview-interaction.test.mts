@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import {
   PreviewHarness,
   installBitmapHold,
+  installLateFirstFrame,
   installPixelFault,
   setSlider,
   text,
@@ -289,5 +290,38 @@ test('像素条码不清晰或画面解码失败时阻断附图并给出提示',
     } finally {
       await context.close()
     }
+  }
+})
+
+test('首次定位期间迟到的首帧不能覆盖实际呈现帧', { timeout: 30000 }, async () => {
+  const active = requireHarness()
+  const { context, page, blocked } = await active.openPreview()
+  try {
+    await installLateFirstFrame(context)
+    await page.goto(active.previewUrl('realtime'), { waitUntil: 'domcontentloaded' })
+    const state = await waitSettledState(page)
+    assert.equal(await page.getByTestId('player-video').getAttribute('data-late-frame'), '0')
+    assert.equal(state, 'ready', await text(page, 'attach-status'))
+    await assertRealtimeInitial(page)
+    assert.equal(await page.getByTestId('attach-button').isDisabled(), false)
+    assert.deepEqual(blocked, [])
+    await page.screenshot({ path: active.screenshotPath('realtime-initial.png'), fullPage: true })
+  } finally {
+    await context.close()
+  }
+})
+
+test('首次定位期间只有首帧回调时明确拒绝附图', { timeout: 30000 }, async () => {
+  const active = requireHarness()
+  const { context, page, blocked } = await active.openPreview()
+  try {
+    await installLateFirstFrame(context, 'first-only')
+    await page.goto(active.previewUrl('realtime'), { waitUntil: 'domcontentloaded' })
+    await waitState(page, 'frame-status', 'blocked')
+    assert.match(await text(page, 'attach-status'), /等待浏览器呈现实际视频帧超时/)
+    assert.equal(await page.getByTestId('attach-button').isDisabled(), true)
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
   }
 })
