@@ -333,3 +333,55 @@ test('JM-015 API 草稿超限流保留业务错误且遵守显式 JSON 限制', 
     assert.equal(((await response.json()) as { code: string }).code, 'JM_DRAFT_TOO_LARGE')
   })
 })
+
+test('W7 定长 JSON 和媒体超限时客户端能读完 413，后续上传仍可用', async () => {
+  const limits = resolveApiUploadLimits({
+    OPTISENSUS_API_PDF_BODY_BYTES: '32',
+    OPTISENSUS_API_RAW_BODY_CONCURRENCY: '1',
+  })
+  await withFastify(limits, async (baseUrl) => {
+    const body = new Uint8Array(4 * 1024 * 1024)
+    for (const contentType of ['application/json', 'application/pdf']) {
+      for (let i = 0; i < 8; i++) {
+        const response = await fetch(baseUrl + ordinaryPath, {
+          method: 'POST',
+          headers: { 'Content-Type': contentType },
+          body,
+          signal: AbortSignal.timeout(2000),
+        })
+        assert.equal(response.status, 413)
+        assert.equal(((await response.json()) as { code: string }).code, 'FST_ERR_CTP_BODY_TOO_LARGE')
+      }
+    }
+    assert.equal(await pdfStatus(baseUrl, new Uint8Array(32)), 200)
+  })
+})
+
+test('W7 分块媒体在写入途中超限仍返回 413 并释放已占用的额度', async () => {
+  const limits = resolveApiUploadLimits({
+    OPTISENSUS_API_PDF_BODY_BYTES: '65536',
+    OPTISENSUS_API_RAW_BODY_INFLIGHT_BYTES: '65536',
+    OPTISENSUS_API_RAW_BODY_CONCURRENCY: '1',
+  })
+  await withFastify(limits, async (baseUrl) => {
+    const chunk = new Uint8Array(65536)
+    for (let i = 0; i < 8; i++) {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (let n = 0; n < 64; n++) controller.enqueue(chunk)
+          controller.close()
+        },
+      })
+      const response = await fetch(baseUrl + ordinaryPath, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body,
+        duplex: 'half',
+        signal: AbortSignal.timeout(2000),
+      } as RequestInit)
+      assert.equal(response.status, 413)
+      assert.equal(((await response.json()) as { code: string }).code, 'FST_ERR_CTP_BODY_TOO_LARGE')
+      assert.equal(await pdfStatus(baseUrl, chunk), 200)
+    }
+  })
+})

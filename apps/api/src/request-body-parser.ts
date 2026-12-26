@@ -90,6 +90,28 @@ function parseJson(text: string): unknown {
   return parsed
 }
 
+// Fastify 在解析失败时关闭连接。先丢弃仍在写入的正文，避免客户端读到 EPIPE 而非错误响应。
+// 只给在途数据有限的收尾时间，不缓存、不解析，也不等待慢流结束。
+const DISCARD_TIMEOUT_MS = 200
+
+function rejectBody(payload: Readable, error: ParserError, done: (error: ParserError) => void): void {
+  if (payload.destroyed || payload.readableEnded) return done(error)
+  const finish = (): void => {
+    clearTimeout(timer)
+    payload.off('end', finish)
+    payload.off('close', finish)
+    payload.off('error', finish)
+    payload.pause()
+    done(error)
+  }
+  const timer = setTimeout(finish, DISCARD_TIMEOUT_MS)
+  timer.unref()
+  payload.once('end', finish)
+  payload.once('close', finish)
+  payload.once('error', finish)
+  payload.resume()
+}
+
 function readJsonBody(
   request: FastifyRequest,
   payload: Readable,
@@ -99,10 +121,11 @@ function readJsonBody(
   const policy = jsonPolicy(request, limits)
   const declared = declaredLengthOf(request)
   if (declared !== undefined && declared > policy.bodyLimit) {
-    done(policy.tooLarge())
+    rejectBody(payload, policy.tooLarge(), done)
     return
   }
   readBodyChunks({ payload, ...policy, declared }, (error, bytes) => {
+    if (error?.statusCode === 413) return rejectBody(payload, error, done)
     if (error) return done(error)
     if (!bytes?.length) return done(emptyJsonBody())
     let value: unknown
@@ -244,22 +267,25 @@ function readRawBody(
 ): void {
   const declared = declaredLengthOf(request)
   if (declared !== undefined && declared > bodyLimit) {
-    onDone(bodyTooLarge())
+    rejectBody(payload, bodyTooLarge(), onDone)
     return
   }
   const lease = admission.acquire()
   if (lease === undefined) {
-    onDone(rawBodyBusy())
+    rejectBody(payload, rawBodyBusy(), onDone)
     return
   }
   if (declared !== undefined && !lease.reserve(declared)) {
     lease.release()
-    onDone(rawBodyBusy())
+    rejectBody(payload, rawBodyBusy(), onDone)
     return
   }
   trackRawBody(request, lease)
   readBodyChunks({ payload, bodyLimit, declared, lease }, (error, body) => {
-    if (error !== null) releaseRawBody(request)
+    if (error !== null) {
+      releaseRawBody(request)
+      if (error.statusCode === 413 || error.statusCode === 503) return rejectBody(payload, error, onDone)
+    }
     onDone(error, body)
   })
 }
