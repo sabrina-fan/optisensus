@@ -1,3 +1,4 @@
+import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
 import { MP005_CONTRACT, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
 
 export type ModelAuthorizationView = {
@@ -27,6 +28,7 @@ export type ModelCapabilityView = {
   modelId: string
   capabilities: string[]
   configVersion: number
+  generation?: ModelGenerationConfigView
   parameters: Record<string, ModelParameterFieldView>
   rateLimit: ModelRateLimitView | null
   available: boolean
@@ -274,7 +276,10 @@ function parseCapability(value: unknown): ModelCapabilityView | undefined {
     unavailableReason: parseUnavailableReason(value.unavailableReason),
     authorization: parseAuthorization(value.authorization),
   }
-  return defined(fields) ? fields : undefined
+  if (!defined(fields)) return undefined
+  if (value.generation === undefined) return fields
+  const generation = parseGenerationConfigView(value.generation)
+  return generation === undefined ? undefined : { ...fields, generation }
 }
 
 function parseInvocationStatus(value: unknown): ModelInvocationStatus | undefined {

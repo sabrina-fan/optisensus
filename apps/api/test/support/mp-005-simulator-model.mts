@@ -39,7 +39,12 @@ export type SimSubmitResult = {
   readonly invocation: SimInvocation
 }
 
-export function capabilityViews(state: SimulatorState, _ownerNamespace: string, purpose: string | undefined) {
+export function capabilityViews(
+  state: SimulatorState,
+  _ownerNamespace: string,
+  purpose: string | undefined,
+  includeGeneration = false,
+) {
   const profiles = state.profiles.get(catalogKeyOf(state))
   if (!profiles) return []
   const views = []
@@ -50,7 +55,10 @@ export function capabilityViews(state: SimulatorState, _ownerNamespace: string, 
     if (purpose !== undefined && profile.purpose !== purpose) continue
     const version = profile.versions.find((item) => item.version === profile.publishedVersion)
     if (!version) continue
-    views.push({ ...capabilityView(profile, version.config, Date.now()), ...state.capabilityExtra })
+    views.push({
+      ...capabilityView(profile, version.config, Date.now(), includeGeneration),
+      ...state.capabilityExtra,
+    })
   }
   return views
 }

@@ -13,7 +13,12 @@ export function authorizationOf(profile: SimProfile, nowMs: number) {
   }
 }
 
-export function capabilityView(profile: SimProfile, config: SimProfileConfig, nowMs: number) {
+export function capabilityView(
+  profile: SimProfile,
+  config: SimProfileConfig,
+  nowMs: number,
+  includeGeneration = false,
+) {
   const authorization = authorizationOf(profile, nowMs)
   let unavailableReason: string | null = null
   if (!profile.enabled) unavailableReason = 'MODEL_PROFILE_DISABLED'
@@ -28,6 +33,7 @@ export function capabilityView(profile: SimProfile, config: SimProfileConfig, no
     capabilities: config.capabilities,
     configVersion: profile.publishedVersion,
     parameters: config.parameters,
+    ...(includeGeneration && config.generation ? { generation: config.generation } : {}),
     rateLimit: config.rateLimit,
     available: unavailableReason === null,
     unavailableReason,

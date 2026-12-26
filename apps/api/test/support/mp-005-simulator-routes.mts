@@ -157,7 +157,8 @@ function handleCapabilities(ctx: RouteContext): void {
   ctx.record.claims = claims
   const rawPurpose = ctx.url.searchParams.get('purpose')
   const purpose = rawPurpose === null ? undefined : requirePattern(rawPurpose, PURPOSE)
-  const profiles = capabilityViews(ctx.state, claims.ownerNamespace, purpose)
+  const includeGeneration = ctx.url.searchParams.get('includeGeneration') === 'true'
+  const profiles = capabilityViews(ctx.state, claims.ownerNamespace, purpose, includeGeneration)
   sendJson(ctx.response, 200, {
     contractVersion: SIM005_VERSION,
     traceId: ctx.trace.value,

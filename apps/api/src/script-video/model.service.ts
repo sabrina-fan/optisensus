@@ -100,13 +100,24 @@ function videoResult(invocation: ModelInvocationView, body: GenerationBody): Tas
   })
 }
 
+function videoResolution(profile: ModelCapabilityView, quality: ScriptSettings['videoQuality']) {
+  const resolutions = profile.generation?.resolutions
+  if (!resolutions?.length) return {}
+  if (!resolutions.includes(quality)) {
+    throw new ModelTaskError(
+      'SCRIPT_VIDEO_RESOLUTION_UNSUPPORTED',
+      `当前视频模型不支持 ${quality}，请更改清晰度或选择其他模型。`,
+    )
+  }
+  return { resolution: quality }
+}
+
 function videoParameters(
-  fields: ModelCapabilityView['parameters'] | undefined,
+  fields: ModelCapabilityView['parameters'],
   row: ScriptRow,
   settings: ScriptSettings,
   storyboard: string | undefined,
 ): Record<string, unknown> {
-  if (!fields) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
   if (fields.prompt?.type !== 'string') {
     throw new ModelTaskError('SCRIPT_VIDEO_PROMPT_UNSUPPORTED', '请选择支持原稿提示词的视频模型配置')
   }
@@ -185,8 +196,9 @@ export class ScriptVideoModelService {
   }): Promise<TaskResult> {
     try {
       const profiles = await this.listProfiles(input.route, VIDEO_PURPOSE)
-      const fields = profiles.find((profile) => profile.profileKey === input.profileKey)?.parameters
-      const parameters = videoParameters(fields, input.row, input.settings, input.storyboard)
+      const profile = profiles.find((item) => item.profileKey === input.profileKey)
+      if (!profile) throw new ModelTaskError('SCRIPT_VIDEO_TASK_FAILED', '视频模型配置不可用')
+      const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
       const result = (await this.models.generateProjectArtifacts(input.route, {
         purpose: VIDEO_PURPOSE,
         profileKey: input.profileKey,
@@ -194,6 +206,7 @@ export class ScriptVideoModelService {
         parameters,
         kind: 'video',
         aspectRatio: input.row.ratio,
+        ...videoResolution(profile, input.settings.videoQuality),
         count: 1,
       })) as AccessResult
       let body = result.body as GenerationBody
