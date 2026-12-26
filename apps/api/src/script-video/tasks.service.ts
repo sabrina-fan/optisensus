@@ -169,6 +169,7 @@ async function runVideoCall(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
   row: ScriptRow,
+  storyboard: string | undefined,
 ): Promise<RunOutcome> {
   try {
     const result = await context.models.runVideo({
@@ -176,6 +177,8 @@ async function runVideoCall(
       profileKey: task.profileKey,
       idempotencyKey: idempotencyKey(context, task),
       row,
+      settings: context.version.snapshot.settings,
+      storyboard,
     })
     return { ok: true, result, invocationId: result.invocationId }
   } catch (error) {
@@ -212,7 +215,7 @@ function failurePatch(outcome: Extract<RunOutcome, { ok: false }>): TaskPatch {
 async function executeStoryboard(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
-): Promise<ScriptVideoTaskRecord> {
+): Promise<ScriptVideoTaskRecord | null> {
   const row = rowOf(context.version, task.itemKey)
   if (!row) return task
   const outcome = await runStoryboardCall(context, task, row)
@@ -220,11 +223,12 @@ async function executeStoryboard(
     ownerOf(context),
     task.id,
     outcome.ok ? successPatch(outcome) : failurePatch(outcome),
+    task,
   )
 }
 
-async function dependencySatisfied(context: TaskContext, task: ScriptVideoTaskRecord): Promise<boolean> {
-  if (!context.version.snapshot.settings.aiStoryboard) return true
+async function storyboardOf(context: TaskContext, task: ScriptVideoTaskRecord): Promise<string | undefined> {
+  if (!context.version.snapshot.settings.aiStoryboard) return undefined
   const storyboard = await context.store.findTask(
     ownerOf(context),
     context.version.copyId,
@@ -232,36 +236,43 @@ async function dependencySatisfied(context: TaskContext, task: ScriptVideoTaskRe
     'storyboard',
     task.itemKey,
   )
-  return storyboard?.status === 'succeeded'
+  return storyboard?.status === 'succeeded' ? storyboard.result.promptText?.trim() : undefined
 }
 
 async function executeVideo(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
-): Promise<ScriptVideoTaskRecord> {
+): Promise<ScriptVideoTaskRecord | null> {
   const row = rowOf(context.version, task.itemKey)
   if (!row) return task
-  if (!(await dependencySatisfied(context, task))) {
-    return context.store.updateTask(ownerOf(context), task.id, {
-      status: 'failed',
-      result: {},
-      invocationId: null,
-      errorCode: STORYBOARD_DEPENDENCY_CODE,
-      errorMessage: 'AI 分镜未完成，无法生成视频',
-    })
+  const storyboard = await storyboardOf(context, task)
+  if (context.version.snapshot.settings.aiStoryboard && !storyboard) {
+    return context.store.updateTask(
+      ownerOf(context),
+      task.id,
+      {
+        status: 'failed',
+        result: {},
+        invocationId: null,
+        errorCode: STORYBOARD_DEPENDENCY_CODE,
+        errorMessage: 'AI 分镜未完成，无法生成视频',
+      },
+      task,
+    )
   }
-  const outcome = await runVideoCall(context, task, row)
+  const outcome = await runVideoCall(context, task, row, storyboard)
   return context.store.updateTask(
     ownerOf(context),
     task.id,
     outcome.ok ? successPatch(outcome) : failurePatch(outcome),
+    task,
   )
 }
 
 async function executeTask(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
-): Promise<ScriptVideoTaskRecord> {
+): Promise<ScriptVideoTaskRecord | null> {
   if (task.kind === 'storyboard') return executeStoryboard(context, task)
   return executeVideo(context, task)
 }
@@ -277,7 +288,7 @@ async function prepareRetryTask(
   context: TaskContext,
   task: ScriptVideoTaskRecord,
   profileKey: string,
-): Promise<ScriptVideoTaskRecord> {
+): Promise<ScriptVideoTaskRecord | null> {
   const attempt = task.attempt + 1
   const owner = ownerOf(context)
   const requestKey = taskRequestKey(owner, {
@@ -287,16 +298,21 @@ async function prepareRetryTask(
     itemKey: task.itemKey,
     attempt,
   })
-  return context.store.updateTask(owner, task.id, {
-    status: 'pending',
-    attempt,
-    profileKey,
-    requestKey,
-    result: {},
-    invocationId: null,
-    errorCode: null,
-    errorMessage: null,
-  })
+  return context.store.updateTask(
+    owner,
+    task.id,
+    {
+      status: 'pending',
+      attempt,
+      profileKey,
+      requestKey,
+      result: {},
+      invocationId: null,
+      errorCode: null,
+      errorMessage: null,
+    },
+    task,
+  )
 }
 
 function championProfile(
@@ -312,6 +328,32 @@ function matchesFilter(task: ScriptVideoTaskRecord, input: RetryTasksInput): boo
   if (input.kind !== undefined && task.kind !== input.kind) return false
   if (input.itemKey !== undefined && task.itemKey !== input.itemKey) return false
   return task.status === 'failed'
+}
+
+async function retryStoryboards(context: TaskContext, tasks: ScriptVideoTaskRecord[]): Promise<Set<string>> {
+  const succeeded = new Set<string>()
+  for (const task of tasks) {
+    if (task.kind !== 'storyboard') continue
+    const completed = await executeStoryboard(context, task)
+    if (completed?.status === 'succeeded') succeeded.add(task.itemKey)
+  }
+  return succeeded
+}
+
+async function claimDependentVideos(
+  context: TaskContext,
+  all: ScriptVideoTaskRecord[],
+  succeeded: Set<string>,
+): Promise<ScriptVideoTaskRecord[]> {
+  const { autoGenerate, videoProfileKey } = context.version.snapshot.settings
+  if (!autoGenerate || videoProfileKey === null) return []
+  const videos: ScriptVideoTaskRecord[] = []
+  for (const task of all) {
+    if (task.kind !== 'video' || task.status !== 'failed' || !succeeded.has(task.itemKey)) continue
+    const claimed = await prepareRetryTask(context, task, videoProfileKey)
+    if (claimed) videos.push(claimed)
+  }
+  return videos
 }
 
 @Injectable()
@@ -359,9 +401,6 @@ export class ScriptVideoTasksService {
     const owner = ownerOf(context)
     const all = await context.store.listTasks(owner, version.copyId, version.version)
     const selected = all.filter((task) => matchesFilter(task, input))
-    if (selected.length === 0) {
-      throw new ScriptVideoError('SCRIPT_VIDEO_TASK_NOT_RETRYABLE', '当前任务没有可重试的失败项')
-    }
     const profiles = new Map<string, string>()
     for (const task of selected) {
       const profileKey = championProfile(task, version.snapshot.settings, input)
@@ -372,37 +411,18 @@ export class ScriptVideoTasksService {
     }
     const prepared: ScriptVideoTaskRecord[] = []
     for (const task of selected) {
-      prepared.push(await prepareRetryTask(context, task, profiles.get(task.id)!))
+      const claimed = await prepareRetryTask(context, task, profiles.get(task.id)!)
+      if (claimed) prepared.push(claimed)
     }
-    const storyboardPrepared = prepared.filter((task) => task.kind === 'storyboard')
-    const videoPrepared = prepared.filter((task) => task.kind === 'video')
-    const completedStoryboards: ScriptVideoTaskRecord[] = []
-    for (const task of storyboardPrepared) completedStoryboards.push(await executeTask(context, task))
-    if (input.kind === 'storyboard' && version.snapshot.settings.autoGenerate) {
-      await this.retryDependentVideos(context, version, completedStoryboards, all, prepared)
+    if (prepared.length === 0) {
+      throw new ScriptVideoError('SCRIPT_VIDEO_TASK_NOT_RETRYABLE', '当前任务没有可重试的失败项')
     }
-    for (const task of videoPrepared) await executeTask(context, task)
-  }
-
-  private async retryDependentVideos(
-    context: TaskContext,
-    version: ScriptVideoVersionRecord,
-    storyboards: readonly ScriptVideoTaskRecord[],
-    all: readonly ScriptVideoTaskRecord[],
-    prepared: readonly ScriptVideoTaskRecord[],
-  ): Promise<void> {
-    const attemptedIds = new Set(prepared.map((task) => task.id))
-    const succeededKeys = new Set(
-      storyboards.filter((task) => task.status === 'succeeded').map((task) => task.itemKey),
-    )
-    const profileKey = context.version.snapshot.settings.videoProfileKey
-    if (profileKey === null) return
-    for (const task of all) {
-      if (task.kind !== 'video' || task.status !== 'failed') continue
-      if (!succeededKeys.has(task.itemKey) || attemptedIds.has(task.id)) continue
-      const preparedVideo = await prepareRetryTask(context, task, profileKey)
-      attemptedIds.add(task.id)
-      await executeTask(context, preparedVideo)
+    const succeeded = await retryStoryboards(context, prepared)
+    if (input.kind === 'storyboard') {
+      prepared.push(...(await claimDependentVideos(context, all, succeeded)))
+    }
+    for (const task of prepared) {
+      if (task.kind === 'video') await executeVideo(context, task)
     }
   }
 }

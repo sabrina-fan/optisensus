@@ -31,6 +31,8 @@ type CopyVersionUpdate = {
   version: ScriptVideoVersionRecord
 }
 
+type TaskExpectation = Pick<ScriptVideoTaskRecord, 'status' | 'attempt'>
+
 export type TaskPatch = {
   status: ScriptVideoTaskRecord['status']
   attempt?: number
@@ -83,7 +85,12 @@ export type ScriptVideoStore = {
     itemKey: string,
   ): Promise<ScriptVideoTaskRecord | null>
   createTask(record: ScriptVideoTaskRecord): Promise<ScriptVideoTaskRecord>
-  updateTask(scope: ScriptVideoOwnerScope, taskId: string, patch: TaskPatch): Promise<ScriptVideoTaskRecord>
+  updateTask(
+    scope: ScriptVideoOwnerScope,
+    taskId: string,
+    patch: TaskPatch,
+    expected: TaskExpectation,
+  ): Promise<ScriptVideoTaskRecord | null>
   listRenders(scope: ScriptVideoOwnerScope, copyId: string): Promise<ScriptVideoRenderRecord[]>
   findRender(
     scope: ScriptVideoOwnerScope,
@@ -207,22 +214,24 @@ async function updateTaskIn(
   scope: ScriptVideoOwnerScope,
   taskId: string,
   patch: TaskPatch,
-): Promise<ScriptVideoTaskRecord> {
+  expected: TaskExpectation,
+): Promise<ScriptVideoTaskRecord | null> {
   const data: Row = { updatedAt: new Date() }
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue
     data[key === 'result' ? 'resultJson' : key] = value
   }
-  const updated = await client.scriptVideoTask.updateMany({
-    where: { ...scopeWhere(scope), id: taskId },
-    data,
+  return client.$transaction(async (tx) => {
+    const where = { ...scopeWhere(scope), id: taskId }
+    const updated = await tx.scriptVideoTask.updateMany({
+      where: { ...where, status: expected.status, attempt: expected.attempt },
+      data,
+    })
+    if (updated.count === 0) return null
+    const row: Row | null = await tx.scriptVideoTask.findFirst({ where })
+    if (!row) throw new Error('脚本视频任务不存在')
+    return taskRecord(row)
   })
-  if (updated.count === 0) throw new Error('脚本视频任务不存在')
-  const row: Row | null = await client.scriptVideoTask.findFirst({
-    where: { ...scopeWhere(scope), id: taskId },
-  })
-  if (!row) throw new Error('脚本视频任务不存在')
-  return taskRecord(row)
 }
 
 async function updateRenderIn(
@@ -351,7 +360,8 @@ export async function connectScriptVideoStore(projectUrl: string): Promise<Scrip
     findTask: (scope, copyId, version, kind, itemKey) =>
       findTaskIn(client, checkedScope(scope), { copyId, version, kind, itemKey }),
     createTask: (record) => createTaskIn(client, record),
-    updateTask: (scope, taskId, patch) => updateTaskIn(client, checkedScope(scope), taskId, patch),
+    updateTask: (scope, taskId, patch, expected) =>
+      updateTaskIn(client, checkedScope(scope), taskId, patch, expected),
     listRenders: (scope, copyId) => rendersOf(client, checkedScope(scope), copyId),
     findRender: async (scope, copyId, renderId) => {
       const rows = await rendersOf(client, checkedScope(scope), copyId, renderId)

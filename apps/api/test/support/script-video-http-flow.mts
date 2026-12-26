@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import type { TestSpace } from '@optisensus/database'
+import type { SimParameterField } from './mp-005-simulator-types.mts'
 import type { Mp005Simulator } from './mp-005-simulator.mts'
 import type { ApiResponse } from './identity-http-client.mts'
 import { createApiClient } from './identity-http-client.mts'
@@ -115,6 +116,7 @@ export function seedScriptVideoProfile(
     profileKey: string
     modelId: string
     purpose: 'script.storyboard' | 'media.generate'
+    parameters?: Record<string, SimParameterField>
   },
 ): void {
   const mediaGenerate = input.purpose === 'media.generate'
@@ -122,7 +124,15 @@ export function seedScriptVideoProfile(
     profileKey: input.profileKey,
     modelId: input.modelId,
     purpose: input.purpose,
-    parameters: {},
+    parameters:
+      input.parameters ??
+      (mediaGenerate
+        ? {
+            prompt: { type: 'string', minLength: 1 },
+            durationSec: { type: 'integer', min: 4, max: 30 },
+            generateAudio: { type: 'boolean' },
+          }
+        : {}),
     capabilities: mediaGenerate ? ['media.generate', 'generation.video'] : [input.purpose],
     ...(mediaGenerate
       ? {

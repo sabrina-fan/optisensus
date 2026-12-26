@@ -20,16 +20,16 @@ export function effectiveShootingRequirements(
   return trimmed.length > 0 ? trimmed : FALLBACK_SHOOTING_REQUIREMENTS
 }
 
-function storyboardUserContent(
+function scriptContent(
   row: Pick<ScriptRow, 'ratio' | 'seconds' | 'text'>,
   settings: Pick<ScriptSettings, 'shootingRequirements'>,
-): string {
-  return JSON.stringify({
+) {
+  return {
     画幅: row.ratio === '16:9' ? '横屏 16:9' : '竖屏 9:16',
     总秒数: row.seconds,
     拍摄要求: effectiveShootingRequirements(settings),
     原稿: row.text,
-  })
+  }
 }
 
 export function storyboardMessages(
@@ -38,6 +38,11 @@ export function storyboardMessages(
 ): { role: 'system' | 'user'; content: string }[] {
   return [
     { role: 'system', content: STORYBOARD_SYSTEM_PROMPT },
-    { role: 'user', content: storyboardUserContent(row, settings) },
+    { role: 'user', content: JSON.stringify(scriptContent(row, settings)) },
   ]
+}
+
+export function videoPrompt(row: ScriptRow, settings: ScriptSettings, storyboard?: string): string {
+  const instruction = storyboard ? VIDEO_PROMPT_WITH_STORYBOARD : VIDEO_PROMPT_NO_STORYBOARD
+  return instruction + '\n' + JSON.stringify({ ...scriptContent(row, settings), 分镜: storyboard })
 }
