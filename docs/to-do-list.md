@@ -12,7 +12,7 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　105 张执行票中，100 张 `done`，QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 4 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎，并在同一对提交上重跑双仓和设备矩阵。真实 COS 本轮不在范围内。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
+**开发进度**　106 张执行票中，100 张 `done`，ENG-COS 为 `ready-for-agent`，QA-AI、QA-JM、QA-RUNTIME、QA-SHARED 共 4 张 `in-progress`，QA-FINAL 为 `ready-for-human`。另有 8 张 `wontfix`，即 CY-017～020 和 OPT-SAVE/SEND/VIEW/WATCH。待核对三台提示词、业务链路与差异清单，按许可逐项复测可用引擎，并在同一对提交上重跑双仓和设备矩阵。真实 COS 适配与隔离联调见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。按[工单验收模板](#工单验收模板)留证，全部确认功能一次交付。
 
 **架构整改与交付评审（2026-12-26）**　[首轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-20261226.md)、[第三轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R3-20261226.md)与[第四轮](../.scratch/delivery/evidence/ARCH-REVIEW-AGY-R4-20261226.md)确认工作台和中台的划分可行。业务仓至 `064be38c` 已合入 W2～W4，包含移除特权调用、管理员角色与审计、深度视频对象版本化。W1 涉及中台清理、出站和请求兼容，W6 按 W1 的契约产物校验两仓。W5、W7、W8 分别核对任务恢复与统一预算、媒体流式传输、渲染进程隔离和容量限制。各项须在同一对提交上复测，分支上的测试结果不作签收依据。
 
@@ -22,7 +22,7 @@
 
 **版本与登录决定**　业务代码和中台代码统一使用 TypeScript，所有类型检查和声明回归必须使用锁定的 TypeScript 7。Node.js、pnpm、Next.js、React、NestJS、Fastify、Prisma 等版本先按锁文件和两仓兼容性验证结果使用，不为追求最新版本提前升级。仓库和三个原始项目尚未提供公司 OIDC/SSO 配置，本项目采用 `tc-agent-runtime` 中 Better Auth 集成的设计作为参考，在 Optisensus 业务仓用 Better Auth + PostgreSQL 管理管理员分配的用户和会话，Better Auth 表和业务表共用 PostgreSQL 实例但分开 schema 和数据库账号，关闭公开注册，用户首次登录后修改初始密码。忘记密码由管理员审核并签发一次性短时重置链接。首版不启用 MFA 和 Passkey。业务工作台负责角色、工作空间和工作台权限。中台不共享用户表或浏览器 Cookie，业务后端统一以短时 EdDSA 非对称 JWT 调用中台。
 
-**COS 阶段决定**　本轮没有真实 COS 可供测试，开发、自动化测试和中台服务器联调都只使用本地 COS 文件系统模拟器，不配置真实 COS 凭据。模拟器通过与 COS 相同的适配器接口验证上传确认、Range 读取、短时授权、版本摘要和清理；验收完成后按 `testRunId` 清理。真实 COS 联调保留为后续具备独立测试桶和测试凭据后的环境项，未验证前不宣称已完成真实 COS 联调。
+**COS 阶段决定（2026-12-26）**　负责人确认保存现有凭据并新增 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。凭据已在中台仓本机私密文件、macOS 钥匙串和中台服务器独立配置中核对一致，运行服务尚未加载。保留 BASE-005 的 MP-002 契约与模拟器，日常测试继续使用模拟存储。真实适配器、桶权限、浏览器跨域、隔离前缀联调、清理与回退按新票验收。凭据保存不代表授权切换服务或写入真实桶。
 
 **原版对照**　三个项目分别按源码入口、触发条件、处理过程、可见结果和副作用还原需求。先核对当前工作台，涉及共用能力再逐一比对另外两台。保留已确认的 Web 适配及暂缓决定。疑似问题先记录证据和影响，确认是原版缺陷后才改。缺证据时向负责人确认。
 
@@ -212,8 +212,8 @@
 - [ ] 【CY·Studio＋无限画布】选用 Remotion 前核对 Player、自动化渲染和商用许可。用公开接口在 Linux 无网沙箱完成一个受控模板，验证中文字体、预览与成片、超时回收。禁止依赖原版对渲染器内部模块的改写。
 - [ ] 【平台新增】`tc-agent-runtime` 独立构建能力服务和执行进程，发布抽帧 OpenAPI、错误样例、模拟响应和版本化 SDK。BASE-006 分两段验收：先锁定通用契约与兼容 SDK（含输出格式、尺寸/长边、质量和选帧策略参数化），再完成持久执行与恢复。Optisensus 锁定私有包版本，联调可用已校验的同版本构建产物。分别验证两仓框架、ORM 与 TypeScript 的兼容性。约定两仓负责人、兼容版本和回退方案。
 - [ ] 【平台新增】按本机 `.env` 中的 `TC_PLATFORM_SERVER_IP` 识别已确认的 `tc-agent-runtime` 中台服务器，核实容量和部署权限。已在该主机独立部署 `platform-api`、媒体 Worker、PostgreSQL 与隔离配置，确认既有应用不受影响，无需新增第二台中台测试机。`PLATFORM_API_HOST` 已设为已确认的内网地址 `172.17.32.15`，不使用 `127.0.0.1`，4000 端口仅允许公司内网访问。网络约束与两台服务器内网 IP 用途见 [ADR 0005](adr/0005-platform-network.md)；远端授权与所选视频档案联调后再勾选。存储本轮仅验 COS 模拟器。
-- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。视频档案仅在本机隔离库中临时发布并清理，未变更服务器。真实 COS 不在本轮范围，媒体存储只使用本地 COS 模拟器。
-- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。两仓本机模式已通过 `local-cos-e2e-20261225`，覆盖真实 EdDSA 服务鉴权、命名空间隔离、上传/Range/授权/清理与离线 Chromium，`failures=0`。中台侧已部署可信反代前缀、HTTPS 与 `wss://` 外部地址解析，公网 `/health`、`/version`、`/ready`、无凭据 401 和 WebSocket Upgrade 已核对。远端 `/platform-api/` 前缀下已用真实 EdDSA 服务 JWT 通过 29/29 本地 COS 模拟存储核对，覆盖上传分片、续签、Range、版本、跨命名空间 403、持有保护与清理，并完成 SSE、两仓业务切换、模型目录读取和清理复核。公网 4000 探测未在服务器接口抓到包，监听仅在 `172.17.32.15:4000`。真实 COS 不在本轮范围，只使用中台服务器本地 COS 模拟目录。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对但未实际等待满 10 分钟，取帧 11 跨机联调记录仍待补，完成前不勾选。
+- [x] 【平台新增】模型凭据入库与验证。已将 `tc-agent-runtime/.secrets/platform-model.env` 中的百炼与火山 Agent Plan 凭据经 MP-005 凭据接口加密写入独立中台 `platform.model_credentials`，按用途发布 5 个启用模型档案并核对密钥不进入响应、日志或截图。百炼大模型、TTS、文件转写、OCR 与火山 Agent Plan 实时 ASR 已完成合成样片真实调用。OCR 首败及 tc-agent-runtime `21c80b2a` 修复已留档。视频档案仅在本机隔离库中临时发布并清理，未变更服务器。该轮记录仅覆盖本地 COS 模拟器，真实存储另按 ENG-COS 验证。
+- [ ] 【平台新增】先跑两仓本地模式，再切本机业务到远端联调实例。本次 Optisensus 不使用 Tailscale，复用 `https://airesp.tongchongpet.cn` 的现有 443/TLS 证书和 Nginx，在独立 `/platform-api/` 前缀下调用新中台，不新增子域名，不增加 Optisensus 单机 IP 白名单，不改变 BoomAI 原有 `/api/agents/...` 路由或 SCRM 服务。两仓本机模式已通过 `local-cos-e2e-20261225`，覆盖真实 EdDSA 服务鉴权、命名空间隔离、上传/Range/授权/清理与离线 Chromium，`failures=0`。中台侧已部署可信反代前缀、HTTPS 与 `wss://` 外部地址解析，公网 `/health`、`/version`、`/ready`、无凭据 401 和 WebSocket Upgrade 已核对。远端 `/platform-api/` 前缀下已用真实 EdDSA 服务 JWT 通过 29/29 本地 COS 模拟存储核对，覆盖上传分片、续签、Range、版本、跨命名空间 403、持有保护与清理，并完成 SSE、两仓业务切换、模型目录读取和清理复核。公网 4000 探测未在服务器接口抓到包，监听仅在 `172.17.32.15:4000`。该次联调只使用中台服务器本地 COS 模拟目录。执行 `600000` 毫秒与 Nginx `3600` 秒超时配置已核对但未实际等待满 10 分钟，取帧 11 跨机联调记录仍待补，完成前不勾选。
 
 - [ ] 【平台新增】按当前真实目录分层：`apps/`、`contracts/`、`packages/`、`tools/` 与 `infrastructure/`。以 `dependency-cruiser` 和迁移边界检查禁止公共包或中台反向导入工作台、禁止源码导入 `references/` 或 `tc-agent-runtime` 源码、禁止业务模块直接访问中台内部表，模型 SDK 调用限制在统一网关。
 - [ ] 【平台新增】MP-001 身份权限。落地 `workbench_entitlements` 与不透明 `ownerNamespace`，验证同空间单工作台账号互不可读（资产、SSE、取消均返回 403）和跨工作空间拒绝场景；外部项目使用独立 `clientId + namespace`。

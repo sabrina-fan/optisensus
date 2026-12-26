@@ -77,6 +77,7 @@
 | CY-013 | [CY-013](issues/CY-013.md) | 【CY·Studio】原稿校对与截图插入 · 原稿校对与定时插图 | CY-001 | 无 |
 | CY-014 | [CY-014](issues/CY-014.md) | 【CY·Studio】动作音效与配乐 · 动作音效与配乐混音 | CY-001 | 无 |
 | CY-016 | [CY-016](issues/CY-016.md) | 【CY·Studio】成片、字幕与工程交接 · 成片、字幕与工程交接 | CY-001、SH-007 | 无 |
+| ENG-COS | [ENG-COS](issues/ENG-COS.md) | 【平台新增】腾讯云 COS 适配与双仓隔离联调 | BASE-005、ENG-ENV | 无 |
 | IC-006 | [IC-006](issues/IC-006.md) | 【无限画布】图片工作流 · 批量运行图片工作流 | IC-003、MP-005-I、SH-004、SH-005、SH-006 | 无 |
 | IC-007 | [IC-007](issues/IC-007.md) | 【无限画布】AI 图片创作 · 按提示与参考图生成 | MP-005-I、SH-004 | 无 |
 | IC-008 | [IC-008](issues/IC-008.md) | 【无限画布】AI 视频创作 · 按能力生成视频 | MP-005-I、SH-004 | 无 |
@@ -116,4 +117,4 @@
 | QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | 无 |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001 | 无 |

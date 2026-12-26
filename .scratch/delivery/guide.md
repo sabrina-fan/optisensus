@@ -25,7 +25,7 @@
 
 - 原版按[源码定位](../../docs/baseline/original-behavior.md)及[已知问题](../../docs/baseline/usage-issues.md)核对版本、入口、处理、输出和副作用。保留原行为和 Web 差异，区分构建产物、适配器与占位。冻结合成输入、预期与容差，逐条记录首败、通过和复跑。禁止用新版结果反写预期。
 - 覆盖表首张实现票协调迁移样例和适配器，其他票补充用例。CY-007 由 QA-FRAME 登记取帧，改片票补增量用例。各台分别验证，公共改动回归全部调用方。按模板记录技能、实际提示词、环境、用量、差异、缺口和回退。留证后按 `testRunId` 清理。
-- 按需跑 `pnpm check`、`pnpm test`、`pnpm verify`、`pnpm contract:compare` 和 `pnpm verify feature 编号`。区分原版回放、模拟、两端浏览器、真实联调与已确认差异。模型调用按 [QA-AI](issues/QA-AI.md) 核对流程、完整提示词和参数，复用同版真实接口冒烟证据。严格检查只覆盖登记样例。本轮没有真实 COS 测试环境，对象存储使用本地 COS 模拟器，不得把模拟结果写成真实 COS 联调；真实模型与授权缺口也不能用模拟替代。QA-FINAL 只作交付评审，不授权发布。
+- 按需跑 `pnpm check`、`pnpm test`、`pnpm verify`、`pnpm contract:compare` 和 `pnpm verify feature 编号`。区分原版回放、模拟、两端浏览器、真实联调与已确认差异。模型调用按 [QA-AI](issues/QA-AI.md) 核对流程、完整提示词和参数，复用同版真实接口冒烟证据。严格检查只覆盖登记样例。默认使用本地 COS 模拟器。真实存储按 [ENG-COS](issues/ENG-COS.md) 独立验收，不得把模拟结果写成真实 COS 联调；真实模型与授权缺口也不能用模拟替代。QA-FINAL 只作交付评审，不授权发布。
 - 规划采用 Matt `to-tickets` 和 Pstack 逐项验证原则。以下只读准备提示词替换票号后使用。
 
 ```text

@@ -1374,7 +1374,7 @@ tc-agent-runtime/     平台工作区
 <h3>运行与故障处理</h3>
 <h4>测试身份、数据库与对象存储</h4>
 <p>开发和验收统一使用合成测试环境，不要求用户提供真实账号、生产数据库或生产 COS 凭据。首批测试身份固定为三类单工作台账号，以及一个拥有多工作台权限的账号。建议标识为 <code>test-ic-owner</code>、<code>test-cy-owner</code>、<code>test-jm-owner</code> 和 <code>test-multi-owner</code>。身份只用于测试鉴权和命名空间隔离，密码与令牌由本地测试配置临时生成，不写入仓库、日志或截图。</p>
-<p>本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、本地 COS 模拟器和测试控制键夹具。生产投递不依赖 Redis：Optisensus 使用 PostgreSQL <code>outbox</code> 加租约轮询 Worker，中台使用执行队列和租约轮询。测试工具链的部分容器检查会启动仅绑定回环地址的测试 Redis，并写入 <code>control:keep:&lt;runId&gt;</code> 等控制键（<code>tools/dev/integration/controls.mts</code>、<code>compose.mts</code>、<code>tools/dev/containers.mts</code>），它不属于生产队列，也不保存任务真相。当前阶段只使用测试适配器将对象写入本机临时目录，按 <code>runId/tenantId/ownerNamespace</code> 隔离，并实现上传确认、Range 读取、短时 Grant、版本摘要和删除校验，不配置真实 COS 账号和密钥。本轮没有真实腾讯云 COS 可供测试，开发、自动化测试和服务器联调都只使用本地 COS 文件系统模拟器；真实腾讯云 COS 联调保留为后续获得独立测试桶与凭据后的环境项，未验证前不得宣称已完成真实 COS 联调。业务代码始终只依赖 COS 适配器。</p>
+<p>本机联调使用每次运行唯一的 PostgreSQL 数据库或 schema、本地 COS 模拟器和测试控制键夹具。生产投递不依赖 Redis：Optisensus 使用 PostgreSQL <code>outbox</code> 加租约轮询 Worker，中台使用执行队列和租约轮询。测试工具链的部分容器检查会启动仅绑定回环地址的测试 Redis，并写入 <code>control:keep:&lt;runId&gt;</code> 等控制键（<code>tools/dev/integration/controls.mts</code>、<code>compose.mts</code>、<code>tools/dev/containers.mts</code>），它不属于生产队列，也不保存任务真相。默认使用本地 COS 模拟器，按 <code>runId/tenantId/ownerNamespace</code> 隔离，覆盖上传确认、Range 读取、短时授权、版本摘要和删除校验。腾讯云 COS 候选配置已单独保存，运行服务尚未加载。真实适配器、跨域、权限、清理与回退由 <a href="../.scratch/delivery/issues/ENG-COS.md">ENG-COS</a> 验收。业务代码始终只依赖 COS 适配器。</p>
 <p>中台服务器联调使用独立的测试数据库 schema、带 <code>testRunId</code> 的控制键/测试前缀和本地 COS 模拟存储目录。测试数据统一带 <code>testRunId</code>，禁止写入生产 schema、生产桶或无前缀对象。每次联调结束先保存验收证据，再按 <code>testRunId</code> 删除业务记录、执行/队列记录、测试控制键、临时文件和模拟 COS 对象。删除失败的对象必须列入清单并核对，不能把清理失败标记为通过。</p>
 <p>两仓本地联调的启动顺序是测试数据服务、中台 API、中台 Worker、业务 API、业务 Worker 和 Web。业务端使用专用测试凭据调用中台，浏览器只访问业务 API 和本地 COS 模拟器的短时链接。切换到中台服务器时只替换中台地址和测试凭据，对象存储仍使用中台服务器上的独立本地模拟目录，数据库、执行队列和测试身份保持隔离。测试数据可以暂存于中台服务器的测试环境，验证结束后必须执行清理并复核没有残留。</p>
 <p>真实联调与线上环境均使用<strong>云托管 PostgreSQL</strong> 与 <strong>腾讯云 COS</strong>（测试环境使用独立数据库实例/Schema、独立 COS 测试桶与模拟供应商），保证开发与生产数据面完全一致。生产环境只公开经 Nginx 的 Web 与 API，数据库、内部 Worker 与内部算法/渲染接口放在 Docker 内部网络；<code>render-sandbox</code> 完全断网运行。</p>
@@ -2093,7 +2093,7 @@ tc-agent-runtime/     平台工作区
 <ol>
 <li>两仓先固定兼容的契约版本。开发样例端口为 Web <code>3000</code>、业务 API <code>3001</code>、公共能力 API <code>4000</code>。当前独立公共能力 API 已在中台主机部署并监听 <code>172.17.32.15:4000</code>，4000 端口仅在公司内网可达，公网直连超时。Optisensus Web、API 与业务 Worker 尚未部署为独立业务服务器，使用前检查冲突。</li>
 <li>两仓本地时，先启动独立测试数据服务和中台 API、执行 Worker，再启动业务 API、业务 Worker 与 Web。开发机可配置 <code>TC_PLATFORM_BASE_URL=http://127.0.0.1:4000</code> 和专用测试凭据。容器内的回环地址只指向自身，容器互通应使用开发网络服务名或受控宿主入口。共享中台部署不得继续把 <code>127.0.0.1</code> 作为跨机入口。</li>
-<li>调远端时，本地无需启动中台。中台 HTTPS 前缀入口已就绪；业务端在测试身份与命名空间联调时改为 <code>https://airesp.tongchongpet.cn/platform-api</code> 和环境凭据，再重启业务 API 与 Worker。本轮没有真实 COS，浏览器始终只对接业务 API 和本地 COS 模拟器签发的短时链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
+<li>调远端时，本地无需启动中台。中台 HTTPS 前缀入口已就绪；业务端在测试身份与命名空间联调时改为 <code>https://airesp.tongchongpet.cn/platform-api</code> 和环境凭据，再重启业务 API 与 Worker。模拟联调时浏览器仅使用业务 API 和本地 COS 模拟器签发的短时链接。测试身份、媒体、数据库、队列和预算与正式环境分离。</li>
 <li>现有 <code>pnpm run doctor</code> 检查开发环境，<code>pnpm test:contract</code> 检查本地契约与样例。两仓齐备时另跑 <code>pnpm contract:compare</code>。服务版本、就绪、授权、测试存储与无付费样片联调由 <code>pnpm test:integration run</code> 在本机合成环境核对；单步准备、启停、种子、核对与按 testRunId 清理命令见 <code>pnpm test:integration --help</code>。</li>
 </ol>
 <h3>复用 HTTPS 入口与故障定位</h3>
