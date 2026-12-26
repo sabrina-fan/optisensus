@@ -1,6 +1,7 @@
 import type { EventsOutcome } from './mp-003-client.js'
 import type { TaskRecord } from './task-records.js'
 import { isRecord, updateOutbox, type ExecutionValue, type TaskRuntime } from './task-service-shared.js'
+import type { TaskTx } from './task-store.js'
 
 const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'cancelled'])
 
@@ -44,6 +45,34 @@ export function isTerminalConflictFrozen(task: TaskRecord): boolean {
   )
 }
 
+function conflictDetails(
+  execution: ExecutionValue,
+  conflict: TerminalConflict,
+  now: Date,
+): Record<string, unknown> {
+  return {
+    executionId: execution.executionId,
+    executionStatus: execution.status,
+    eventStatuses: [...conflict.eventStatuses],
+    statuses: [...conflict.statuses],
+    frozen: true,
+    settlement: 'disputed',
+    observedAt: now.toISOString(),
+  }
+}
+
+async function blockConflictOutbox(tx: TaskTx, taskId: string, now: Date): Promise<void> {
+  for (const operation of ['submit', 'cancel']) {
+    await updateOutbox(
+      tx,
+      taskId,
+      operation,
+      { status: 'blocked', nextAttemptAt: null, lastErrorCode: 'TERMINAL_CONFLICT' },
+      now,
+    )
+  }
+}
+
 export async function freezeTerminalConflict(
   runtime: TaskRuntime,
   task: TaskRecord,
@@ -54,47 +83,23 @@ export async function freezeTerminalConflict(
   const current = await runtime.store.findTask(runtime.scope, task.id)
   if (current === null || isTerminalConflictFrozen(current)) return
   if (current.status === 'succeeded' || current.status === 'failed' || current.status === 'cancelled') return
-  const errorJson = {
-    code: 'TERMINAL_CONFLICT',
-    retryable: false,
-    executionId: execution.executionId,
-    executionStatus: execution.status,
-    eventStatuses: [...conflict.eventStatuses],
-    statuses: [...conflict.statuses],
-    frozen: true,
-    settlement: 'disputed',
-    observedAt: now.toISOString(),
-  }
+  const details = conflictDetails(execution, conflict, now)
+  const errorJson = { code: 'TERMINAL_CONFLICT', retryable: false, ...details }
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(task.id, { status: 'awaiting_verification', errorJson }, now)
-    await updateOutbox(
-      tx,
-      task.id,
-      'submit',
-      { status: 'blocked', nextAttemptAt: null, lastErrorCode: 'TERMINAL_CONFLICT' },
+    const claimed = await tx.claimTask(
+      current.id,
+      current.version,
+      { status: 'awaiting_verification', errorJson },
       now,
+      runtime.lease,
     )
-    await updateOutbox(
-      tx,
-      task.id,
-      'cancel',
-      { status: 'blocked', nextAttemptAt: null, lastErrorCode: 'TERMINAL_CONFLICT' },
-      now,
-    )
+    if (claimed === null) return
+    await blockConflictOutbox(tx, task.id, now)
     await tx.insertEvent(
       runtime.scope,
       task.id,
       'frame.terminal_conflict',
-      {
-        jobId: task.id,
-        executionId: execution.executionId,
-        executionStatus: execution.status,
-        eventStatuses: [...conflict.eventStatuses],
-        statuses: [...conflict.statuses],
-        frozen: true,
-        settlement: 'disputed',
-        observedAt: now.toISOString(),
-      },
+      { jobId: task.id, ...details },
       now,
     )
   })

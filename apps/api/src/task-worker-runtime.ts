@@ -5,7 +5,7 @@ import { ObservabilityRecorder } from './observability-recorder.js'
 import { PlatformAssetsClient } from './platform-assets.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { RemakeDatabaseService } from './remake-database.service.js'
-import type { TaskRecord, TaskScope } from './task-records.js'
+import type { TaskLeaseFence, TaskRecord, TaskScope } from './task-records.js'
 import type { TaskRuntime } from './task-service-shared.js'
 import { TaskMediaGateway } from './task-media.gateway.js'
 import {
@@ -42,10 +42,16 @@ export class WorkerTaskRuntimeFactory {
     return afterWorkerReconcile({ runtime, studio: this.studio, remake, task, workerId })
   }
 
-  runtimeOf(store: TaskStore, scope: TaskScope, remake: WorkerRemakeContext | null): TaskRuntime {
+  runtimeOf(
+    store: TaskStore,
+    scope: TaskScope,
+    remake: WorkerRemakeContext | null,
+    lease?: TaskLeaseFence,
+  ): TaskRuntime {
     return {
       store,
       scope,
+      ...(lease === undefined ? {} : { lease }),
       gateway: new TaskMediaGateway(this.identity, this.observability),
       verifyOutput: workerVerifyOutput(this.studio, remake),
     }

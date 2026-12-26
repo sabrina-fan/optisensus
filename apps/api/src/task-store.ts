@@ -4,7 +4,14 @@ import {
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
-import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
+import type {
+  EventRecord,
+  OutboxRecord,
+  TaskLeaseFence,
+  TaskLeaseRenewOptions,
+  TaskRecord,
+  TaskScope,
+} from './task-records.ts'
 import { settleBudgetTransaction, budgetOps, type BudgetTxOps } from './budget-lifecycle.ts'
 import { findActivePricingRule } from './budget-access.ts'
 import {
@@ -39,6 +46,7 @@ import {
 import {
   intentCreateData,
   taskCreateData,
+  taskLeaseFenceWhere,
   taskScopeWhere,
   toEvent,
   toOutbox,
@@ -47,7 +55,7 @@ import {
   type Row,
   type TaskCreateInput,
 } from './task-store-codec.ts'
-import { taskWorkerStoreOperations } from './task-store-worker.js'
+import { taskWorkerStoreOperations, type WorkerTaskInput } from './task-store-worker.js'
 
 type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
@@ -61,7 +69,13 @@ export type TaskTx = BudgetTxOps & {
   ): Promise<{ readonly taskId: string } | null>
   findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
   updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
-  claimTask(taskId: string, expectedVersion: number, data: Row, now: Date): Promise<TaskRecord | null>
+  claimTask(
+    taskId: string,
+    expectedVersion: number,
+    data: Row,
+    now: Date,
+    fence?: TaskLeaseFence,
+  ): Promise<TaskRecord | null>
   insertEvent(
     scope: TaskScope,
     taskId: string,
@@ -114,9 +128,9 @@ function taskOps(client: BusinessModels): Pick<TaskTx, 'findTask' | 'updateTask'
       })
       return toTask(row)
     },
-    async claimTask(taskId, expectedVersion, data, now) {
+    async claimTask(taskId, expectedVersion, data, now, fence) {
       const changed = await taskDelegate.updateMany({
-        where: { id: taskId, version: expectedVersion },
+        where: { id: taskId, version: expectedVersion, ...taskLeaseFenceWhere(fence) },
         data: { ...data, updatedAt: now, version: { increment: 1 } },
       })
       if (changed.count === 0) return null
@@ -246,10 +260,10 @@ export type TaskStore = {
     scope: JmLedgerScope,
     ledgerTaskKeys: readonly string[],
   ): Promise<LedgerEntryRecord[]>
-  listWorkerCandidates(input: { readonly now: Date; readonly limit: number }): Promise<TaskRecord[]>
+  listWorkerCandidates(input: WorkerTaskInput): Promise<TaskRecord[]>
   claimTaskLease(taskId: string, owner: string, now: Date, expiresAt: Date): Promise<TaskRecord | null>
-  renewTaskLease(taskId: string, owner: string, expiresAt: Date): Promise<boolean>
-  releaseTaskLease(taskId: string, owner: string): Promise<void>
+  renewTaskLease(id: string, owner: string, at: Date, opts?: TaskLeaseRenewOptions): Promise<boolean>
+  releaseTaskLease(taskId: string, owner: string, token?: string | null): Promise<void>
   disconnect(): Promise<void>
 }
 

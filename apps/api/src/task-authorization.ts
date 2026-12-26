@@ -18,8 +18,9 @@ export async function markAuthorizationBlocked(
 ): Promise<void> {
   const code = task.authorizationState === 'revoked' ? 'AUTHORIZATION_REVOKED' : 'AUTHORIZATION_EXPIRED'
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'authorization_blocked',
         authorizationState: 'expired',
@@ -27,7 +28,9 @@ export async function markAuthorizationBlocked(
         errorJson: { code, retryable: false },
       },
       now,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -69,7 +72,8 @@ async function updateLocalAuthorization(
     } else if (input.state !== 'active') {
       data.status = 'authorization_blocked'
     }
-    await tx.updateTask(task.id, data, now)
+    const claimed = await tx.claimTask(task.id, task.version, data, now, runtime.lease)
+    if (claimed === null) return
     if (restore) {
       await updateOutbox(
         tx,
@@ -101,12 +105,17 @@ export async function recordRenewal(
   now: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
+    const fresh = await tx.findTask(runtime.scope, task.id)
+    if (fresh === null || fresh.executionId !== task.executionId) return
     if (result.kind === 'renewed') {
-      await tx.updateTask(
-        task.id,
+      const claimed = await tx.claimTask(
+        fresh.id,
+        fresh.version,
         { authorizationExpiresAt: input.expiresAt, authorizationState: input.state },
         now,
+        runtime.lease,
       )
+      if (claimed === null) return
       await tx.insertEvent(
         runtime.scope,
         task.id,
@@ -126,6 +135,8 @@ export async function recordRenewal(
       )
       return
     }
+    const claimed = await tx.claimTask(fresh.id, fresh.version, {}, now, runtime.lease)
+    if (claimed === null) return
     await tx.insertEvent(
       runtime.scope,
       task.id,

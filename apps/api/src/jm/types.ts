@@ -292,8 +292,15 @@ export type JmHoldOutboxRecord = {
   platformVersionId: string
   holderId: string
   operation: 'release'
-  status: 'pending' | 'done'
+  status: 'pending' | 'done' | 'dead'
   attempts: number
+  maxAttempts: number
+  leaseOwner: string | null
+  leaseToken: string | null
+  leaseExpiresAt: string | null
+  nextAttemptAt: string | null
+  lastErrorCode: string | null
+  deadLetteredAt: string | null
   createdAt: string
   updatedAt: string
   completedAt: string | null

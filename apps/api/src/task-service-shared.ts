@@ -1,7 +1,7 @@
 import { isIdentifier } from './access-policy.js'
 import { TaskError } from './task-policy.js'
 import type { TaskMediaGateway } from './task-media.gateway.js'
-import type { OutboxRecord, TaskRecord, TaskScope } from './task-records.js'
+import type { OutboxRecord, TaskLeaseFence, TaskRecord, TaskScope } from './task-records.js'
 import type { TaskStore, TaskTx } from './task-store.js'
 
 export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number; message: string }>> = {
@@ -46,6 +46,7 @@ export type TaskRuntime = {
   readonly store: TaskStore
   readonly gateway: TaskMediaGateway
   readonly scope: TaskScope
+  readonly lease?: TaskLeaseFence
   readonly verifyOutput?: (
     task: TaskRecord,
     execution: ExecutionValue,

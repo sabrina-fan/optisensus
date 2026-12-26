@@ -98,7 +98,9 @@ function outboxHolds(taskId: string, rows: Row[], holds: JmTaskHoldRef[], seen: 
     const holderId = text(row.holderId)
     if (!isTaskOwnedHolder(taskId, holderId)) continue
     ids.push(text(row.id))
-    if (row.status === 'pending') pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId })
+    if (row.status === 'pending' || row.status === 'dead') {
+      pushHold(holds, seen, { versionId: text(row.platformVersionId), holderId })
+    }
   }
   return ids
 }

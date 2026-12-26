@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { TaskRequest } from './task-policy.ts'
-import type { EventRecord, OutboxRecord, TaskRecord, TaskScope } from './task-records.ts'
+import type { EventRecord, OutboxRecord, TaskLeaseFence, TaskRecord, TaskScope } from './task-records.ts'
 
 export type Row = Record<string, unknown>
 
@@ -98,6 +98,7 @@ export function toTask(row: Row): TaskRecord {
     sourceObjectVersion: String(row.sourceObjectVersion),
     version: numOf(row.version),
     leaseOwner: strOrNull(row.leaseOwner),
+    leaseToken: strOrNull(row.leaseToken),
     leaseExpiresAt: dateOrNull(row.leaseExpiresAt),
     executionReboundAt: dateOrNull(row.executionReboundAt),
     createdAt: dateOf(row.createdAt),
@@ -143,6 +144,16 @@ export function taskScopeWhere(scope: TaskScope): Row {
     ownerNamespace: scope.ownerNamespace,
     projectId: scope.projectId,
     workbench: scope.workbench,
+  }
+}
+
+export function taskLeaseFenceWhere(fence: TaskLeaseFence | undefined): Row {
+  if (fence === undefined) return {}
+  return {
+    ...fence.extraWhere,
+    leaseOwner: fence.owner,
+    leaseToken: fence.token,
+    leaseExpiresAt: { gt: new Date() },
   }
 }
 

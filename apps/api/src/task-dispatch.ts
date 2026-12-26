@@ -1,7 +1,7 @@
 import type { SubmitOutcome } from './mp-003-client.js'
 import { retryDelayMs, type TaskRequest } from './task-policy.js'
 import { syncExecution } from './task-execution.js'
-import type { TaskRecord, TaskScope } from './task-records.js'
+import { isTerminalTaskStatus, type TaskRecord, type TaskScope } from './task-records.js'
 import { markOutboxDone, requireTask, updateOutbox, type TaskRuntime } from './task-service-shared.js'
 import type { TaskTx } from './task-store.js'
 import { releaseBudgetInTx } from './task-usage.js'
@@ -53,6 +53,7 @@ async function beginDispatch(
       task.version,
       { status: 'dispatching', submissionUnknown: true, localAttempts: attemptNumber, errorJson: null },
       now,
+      runtime.lease,
     )
     if (claimed === null) return null
     await markOutboxSending(tx, {
@@ -73,6 +74,60 @@ async function beginDispatch(
   })
 }
 
+type AcceptedWrite = {
+  readonly expectedVersion: number
+  readonly outcome: AcceptedOutcome
+  readonly attemptNumber: number
+  readonly settledAt: Date
+}
+
+async function claimSubmitAccepted(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  write: AcceptedWrite,
+): Promise<TaskRecord | null> {
+  return runtime.store.transaction(async (tx) => {
+    const claimed = await tx.claimTask(
+      task.id,
+      write.expectedVersion,
+      {
+        executionId: write.outcome.executionId,
+        executionStatus: 'queued',
+        status: 'accepted',
+        submissionUnknown: false,
+        executionReboundAt: write.settledAt,
+        errorJson: null,
+      },
+      write.settledAt,
+      runtime.lease,
+    )
+    if (claimed === null) return null
+    await markOutboxDone(tx, task.id, 'submit', null, write.settledAt)
+    await tx.insertEvent(
+      runtime.scope,
+      task.id,
+      'task.submitted',
+      {
+        executionId: write.outcome.executionId,
+        attempt: write.attemptNumber,
+        idempotencyKey: task.intentKey,
+      },
+      write.settledAt,
+    )
+    return claimed
+  })
+}
+
+function canRetryWebAccepted(fresh: TaskRecord | null, task: TaskRecord): fresh is TaskRecord {
+  return (
+    fresh !== null &&
+    fresh.intentKey === task.intentKey &&
+    fresh.executionId === null &&
+    !isTerminalTaskStatus(fresh.status) &&
+    (fresh.status === 'dispatching' || fresh.status === 'ready')
+  )
+}
+
 async function recordSubmitAccepted(
   runtime: TaskRuntime,
   task: TaskRecord,
@@ -80,34 +135,15 @@ async function recordSubmitAccepted(
   attemptNumber: number,
   settledAt: Date,
 ): Promise<void> {
-  await runtime.store.transaction(async (tx) => {
-    const claimed = await tx.claimTask(
-      task.id,
-      task.version,
-      {
-        executionId: outcome.executionId,
-        executionStatus: 'queued',
-        status: 'accepted',
-        submissionUnknown: false,
-        executionReboundAt: settledAt,
-        errorJson: null,
-      },
-      settledAt,
-    )
-    if (claimed === null) return
-    await markOutboxDone(tx, task.id, 'submit', null, settledAt)
-    await tx.insertEvent(
-      runtime.scope,
-      task.id,
-      'task.submitted',
-      {
-        executionId: outcome.executionId,
-        attempt: attemptNumber,
-        idempotencyKey: task.intentKey,
-      },
-      settledAt,
-    )
-  })
+  const write = { expectedVersion: task.version, outcome, attemptNumber, settledAt }
+  let claimed = await claimSubmitAccepted(runtime, task, write)
+  if (claimed === null && runtime.lease === undefined) {
+    const fresh = await runtime.store.findTask(runtime.scope, task.id)
+    if (canRetryWebAccepted(fresh, task)) {
+      claimed = await claimSubmitAccepted(runtime, task, { ...write, expectedVersion: fresh.version })
+    }
+  }
+  if (claimed === null) return
   const accepted = await requireTask(runtime.store, runtime.scope, task.id)
   if (accepted.executionId !== null) await syncExecution(runtime, accepted, settledAt)
 }
@@ -119,15 +155,18 @@ async function recordSubmitConflict(
   settledAt: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'awaiting_verification',
         submissionUnknown: false,
         errorJson: { code: outcome.code, retryable: false },
       },
       settledAt,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -152,8 +191,9 @@ async function recordSubmitRejected(
   settledAt: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'failed',
         submissionUnknown: false,
@@ -161,7 +201,9 @@ async function recordSubmitRejected(
         terminalAt: settledAt,
       },
       settledAt,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -187,15 +229,18 @@ async function recordRateLimitRetry(
   now: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'rate_limited',
         submissionUnknown: false,
         errorJson: { code: 'RATE_LIMITED', retryable: true },
       },
       now,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -226,15 +271,18 @@ async function recordRateLimitExhausted(
   now: Date,
 ): Promise<void> {
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'rate_limited',
         submissionUnknown: false,
         errorJson: { code: 'RATE_LIMITED', retryable: true },
       },
       now,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,
@@ -293,15 +341,18 @@ async function recordReceiptLost(
   const nextAt = new Date(settledAt.getTime() + delay)
   const reasonCode = outcome.reason === 'timeout' ? 'SUBMIT_TIMEOUT' : 'SUBMIT_UNAVAILABLE'
   await runtime.store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       task.id,
+      task.version,
       {
         status: 'dispatching',
         submissionUnknown: true,
         errorJson: { code: reasonCode, retryable: true },
       },
       settledAt,
+      runtime.lease,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       task.id,

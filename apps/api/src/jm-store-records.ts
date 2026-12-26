@@ -24,7 +24,6 @@ import { storedGenerationState } from './jm/generation-types.js'
 import { storedModelParameters } from './jm/task-policy.js'
 import { MP005_PATTERNS } from './mp-005-contract-base.js'
 import type {
-  JmHoldOutboxRecord,
   JmLibraryAssetRecord,
   JmLibraryRecord,
   JmLibrarySettingRecord,
@@ -402,25 +401,5 @@ export function toJmTaskMediaRecord(row: Row): JmTaskMediaRecord {
     sha256: text(row, 'sha256'),
     createdAt: dateValue(row, 'createdAt'),
     updatedAt: dateValue(row, 'updatedAt'),
-  }
-}
-
-export function toJmHoldOutboxRecord(row: Row): JmHoldOutboxRecord {
-  if (text(row, 'operation') !== 'release') throw new Error('JM 持有出箱操作损坏')
-  const status = row.status
-  if (status !== 'pending' && status !== 'done') throw new Error('JM 持有出箱状态损坏')
-  return {
-    id: text(row, 'id'),
-    workspaceId: text(row, 'workspaceId'),
-    ownerNamespace: text(row, 'ownerNamespace'),
-    workbench: workbenchValue(row),
-    platformVersionId: text(row, 'platformVersionId'),
-    holderId: text(row, 'holderId'),
-    operation: 'release',
-    status,
-    attempts: numberValue(row, 'attempts'),
-    createdAt: dateValue(row, 'createdAt'),
-    updatedAt: dateValue(row, 'updatedAt'),
-    completedAt: optionalDate(row, 'completedAt'),
   }
 }

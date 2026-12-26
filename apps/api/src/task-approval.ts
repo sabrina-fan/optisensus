@@ -13,15 +13,22 @@ type ApprovalInput = {
 
 async function recordApproved(store: TaskStore, input: ApprovalInput): Promise<void> {
   await store.transaction(async (tx) => {
-    await tx.updateTask(input.task.id, { approvalStatus: 'approved', status: 'ready' }, input.now)
+    const claimed = await tx.claimTask(
+      input.task.id,
+      input.task.version,
+      { approvalStatus: 'approved', status: 'ready' },
+      input.now,
+    )
+    if (claimed === null) return
     await tx.insertEvent(input.scope, input.task.id, 'task.approved', { approvedBy: input.userId }, input.now)
   })
 }
 
 async function recordRejected(store: TaskStore, input: ApprovalInput): Promise<void> {
   await store.transaction(async (tx) => {
-    await tx.updateTask(
+    const claimed = await tx.claimTask(
       input.task.id,
+      input.task.version,
       {
         approvalStatus: 'rejected',
         status: 'failed',
@@ -30,6 +37,7 @@ async function recordRejected(store: TaskStore, input: ApprovalInput): Promise<v
       },
       input.now,
     )
+    if (claimed === null) return
     await updateOutbox(
       tx,
       input.task.id,

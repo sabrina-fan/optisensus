@@ -37,6 +37,30 @@ function needsLookup(task: TaskRecord): boolean {
   return task.submissionUnknown || (task.localAttempts > 0 && task.status === 'dispatching')
 }
 
+function hasActiveLease(task: TaskRecord): boolean {
+  return (
+    task.leaseOwner !== null && task.leaseExpiresAt !== null && task.leaseExpiresAt.getTime() > Date.now()
+  )
+}
+
+async function waitForLeaseRelease(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  timeoutMs = 5_000,
+): Promise<TaskRecord | null> {
+  const deadline = Date.now() + timeoutMs
+  let current = task
+  while (hasActiveLease(current)) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) return null
+    await new Promise((resolve) => setTimeout(resolve, Math.min(25, Math.max(1, remaining))))
+    const fresh = await runtime.store.findTask(runtime.scope, task.id)
+    if (fresh === null) return null
+    current = fresh
+  }
+  return current
+}
+
 async function continueExistingExecution(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
   let current = task
   if (current.cancelRequested && !cancelStateSettled(current)) {
@@ -46,8 +70,58 @@ async function continueExistingExecution(runtime: TaskRuntime, task: TaskRecord,
   await syncExecution(runtime, current, now)
 }
 
-export async function reconcileInternal(runtime: TaskRuntime, taskId: string): Promise<void> {
+async function loadReconcilableTask(runtime: TaskRuntime, taskId: string): Promise<TaskRecord | null> {
   const task = await requireTask(runtime.store, runtime.scope, taskId)
+  if (runtime.lease !== undefined || isTerminalTaskStatus(task.status) || !hasActiveLease(task)) {
+    return task
+  }
+  return waitForLeaseRelease(runtime, task)
+}
+
+function needsLeaseWaitAfterDispatch(fresh: TaskRecord | null): fresh is TaskRecord {
+  return (
+    fresh !== null &&
+    !isTerminalTaskStatus(fresh.status) &&
+    fresh.executionId === null &&
+    hasActiveLease(fresh)
+  )
+}
+
+async function dispatchAndWait(
+  runtime: TaskRuntime,
+  task: TaskRecord,
+  request: ReturnType<typeof taskRequestOf>,
+  now: Date,
+): Promise<void> {
+  await dispatchTask(runtime, task, request, now)
+  if (runtime.lease !== undefined) return
+  const fresh = await runtime.store.findTask(runtime.scope, task.id)
+  if (needsLeaseWaitAfterDispatch(fresh)) await waitForLeaseRelease(runtime, fresh)
+}
+
+async function reconcileWithoutExecution(runtime: TaskRuntime, task: TaskRecord, now: Date): Promise<void> {
+  const submitOutbox = await findSubmitOutbox(runtime.store, task.id)
+  if (isCoolingDown(submitOutbox, now)) return
+  if (needsLookup(task)) {
+    const result = await lookupAndResume(runtime, task, now)
+    if (result === 'resubmit') await reconcileInternal(runtime, task.id)
+    return
+  }
+  const request = taskRequestOf(task.requestJson)
+  if (task.cancelRequested) {
+    await cancelLocal(runtime, task, now, 'before_dispatch')
+    return
+  }
+  if (isAuthorizationInvalid(task, now)) {
+    await markAuthorizationBlocked(runtime, task, now)
+    return
+  }
+  await dispatchAndWait(runtime, task, request, now)
+}
+
+export async function reconcileInternal(runtime: TaskRuntime, taskId: string): Promise<void> {
+  const task = await loadReconcilableTask(runtime, taskId)
+  if (task === null) return
   const now = new Date()
   if (isTerminalConflictFrozen(task)) return
   if (task.status === 'succeeded') {
@@ -59,21 +133,5 @@ export async function reconcileInternal(runtime: TaskRuntime, taskId: string): P
     await continueExistingExecution(runtime, task, now)
     return
   }
-  const submitOutbox = await findSubmitOutbox(runtime.store, task.id)
-  if (isCoolingDown(submitOutbox, now)) return
-  if (needsLookup(task)) {
-    const result = await lookupAndResume(runtime, task, now)
-    if (result === 'resubmit') await reconcileInternal(runtime, task.id)
-    return
-  }
-  const request = taskRequestOf(task.requestJson)
-  if (task.cancelRequested) {
-    await cancelLocal(runtime.store, runtime.scope, task, now, 'before_dispatch')
-    return
-  }
-  if (isAuthorizationInvalid(task, now)) {
-    await markAuthorizationBlocked(runtime, task, now)
-    return
-  }
-  await dispatchTask(runtime, task, request, now)
+  await reconcileWithoutExecution(runtime, task, now)
 }

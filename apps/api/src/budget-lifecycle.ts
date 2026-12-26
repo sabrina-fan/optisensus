@@ -311,6 +311,7 @@ async function settleBudget(
 }
 
 export type BudgetTxOps = {
+  settleBudget(taskId: string, input: MeasuredUsageInput): Promise<SettleBudgetResult>
   reserveBudget(input: ReserveInput): Promise<BudgetReservationRecord[]>
   releaseBudget(taskId: string, reason: string, now: Date): Promise<BudgetReservationRecord[]>
   listReservations(taskId: string): Promise<BudgetReservationRecord[]>
@@ -318,6 +319,7 @@ export type BudgetTxOps = {
 
 export function budgetOps(client: BusinessModels): BudgetTxOps {
   return {
+    settleBudget: (taskId, input) => settleBudget(client, taskId, input),
     reserveBudget: (input) => reserveBudget(client, input),
     releaseBudget: (taskId, reason, now) => releaseBudget(client, taskId, reason, now),
     listReservations: (taskId) => listReservations(client, taskId),
