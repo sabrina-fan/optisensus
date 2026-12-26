@@ -12,6 +12,7 @@ import {
   formatRationalTime,
   pointToDisplayExactSeconds,
   proveBrowserDisplayedFrame,
+  reconstructPtsFromMediaTime,
   type FrameMapping,
   type FrameMediaTime,
 } from '../../../../../../lib/frame-studio-rational.ts'
@@ -185,21 +186,23 @@ async function observeForPoint(
   if (targetSeconds === undefined) {
     throw new Error('请求点早于源首帧，无法定位浏览器展示时间')
   }
-  const pending = observationPromise(deps)
   const last = deps.player.lastObservationRef.current
   if (Math.abs(video.currentTime - targetSeconds) < 1e-9 && last !== null) {
-    const waiter = deps.player.observationWaitersRef.current.pop()
-    if (waiter) clearTimeout(waiter.timer)
     return last
   }
-  const seekPromise = waitSeeked(video)
-  video.currentTime = targetSeconds
-  await seekPromise
-  if (isStale()) {
+  const pending = observationPromise(deps)
+  try {
+    const seekPromise = waitSeeked(video)
+    video.currentTime = targetSeconds
+    const [, observation] = await Promise.all([seekPromise, pending.promise])
+    if (isStale()) return undefined
+    if (!video.paused || video.seeking || Math.abs(video.currentTime - targetSeconds) > 1e-6) {
+      throw new Error('定位时播放位置已改变，请重新定位')
+    }
+    return observation
+  } finally {
     pending.cancelStale()
-    return undefined
   }
-  return pending.promise
 }
 
 type ProofInput = {
@@ -208,6 +211,18 @@ type ProofInput = {
   readonly mapping: FrameMapping
   readonly point: FrameMediaTime
   readonly isStale: () => boolean
+}
+
+// 有的容器让浏览器从 0 开始，有的保留原始偏移。只用本次加载时的首帧确定一次，不能按目标帧尝试多个坐标。
+async function nativeOrigin(deps: LocateActionDeps, probe: StudioProbe): Promise<number> {
+  if (probe.firstPts === 0) return 0
+  if (!deps.player.lastObservationRef.current) await observationPromise(deps).promise
+  const start = deps.player.firstMediaTimeRef.current
+  if (start !== null) {
+    const origin = reconstructPtsFromMediaTime(start, probe)
+    if (origin.ok && (origin.pts === 0 || origin.pts === probe.firstPts)) return origin.pts
+  }
+  throw new Error('浏览器无法确认首帧时间，请重新选择视频')
 }
 
 async function proveDisplayedFrame(
@@ -233,10 +248,13 @@ async function proveDisplayedFrame(
   await waitVideoReady(video)
   if (isStale()) return undefined
   video.pause()
-  const observed = await observeForPoint(deps, video, point, probe.firstPts, isStale)
+  const browserFirstPts = await nativeOrigin(deps, probe)
+  if (isStale()) return undefined
+  const observed = await observeForPoint(deps, video, point, probe.firstPts - browserFirstPts, isStale)
   if (observed === undefined || isStale()) return undefined
   const result = proveBrowserDisplayedFrame({
     mediaTimeSeconds: observed.mediaTime,
+    browserFirstPts,
     hasFrameCallback: typeof video.requestVideoFrameCallback === 'function',
     timeBase,
     mapping,
@@ -267,11 +285,18 @@ export function useStudioLocateActions(deps: LocateActionDeps) {
 
 export type StudioLocateActions = ReturnType<typeof useStudioLocateActions>
 
+function atMediaStart(video: HTMLVideoElement, metadata: VideoFrameCallbackMetadata): boolean {
+  if (!video.paused || video.seeking) return false
+  if (video.currentTime === 0 || (video.seekable.length > 0 && video.currentTime === video.seekable.start(0)))
+    return true
+  return metadata.presentedFrames === 1 && Math.abs(video.currentTime - metadata.mediaTime) <= 1e-6
+}
+
 export function useStudioObservationEffect(player: StudioPlayerState, versionId: string | undefined): void {
   useEffect(() => {
     const video = player.videoRef.current
     player.lastObservationRef.current = null
-    player.observationCounterRef.current = 0
+    player.firstMediaTimeRef.current = null
     player.setObservation(null)
     if (!video) return
     if (typeof video.requestVideoFrameCallback !== 'function') {
@@ -279,6 +304,9 @@ export function useStudioObservationEffect(player: StudioPlayerState, versionId:
       return
     }
     player.setCallbackSupported(true)
+    const invalidate = () => player.setProof(null)
+    video.addEventListener('play', invalidate)
+    video.addEventListener('seeking', invalidate)
     let cancelled = false
     let handle = 0
     const loop = (_now: number, metadata: VideoFrameCallbackMetadata): void => {
@@ -289,7 +317,11 @@ export function useStudioObservationEffect(player: StudioPlayerState, versionId:
           ? { presentedFrames: metadata.presentedFrames }
           : {}),
       }
-      player.observationCounterRef.current += 1
+      if (!player.lastObservationRef.current && atMediaStart(video, metadata))
+        player.firstMediaTimeRef.current = metadata.mediaTime
+      player.setProof((previous) =>
+        previous?.ok && previous.mediaTime !== metadata.mediaTime ? null : previous,
+      )
       player.lastObservationRef.current = next
       player.setObservation(next)
       const waiters = player.observationWaitersRef.current
@@ -303,6 +335,8 @@ export function useStudioObservationEffect(player: StudioPlayerState, versionId:
     handle = video.requestVideoFrameCallback(loop)
     return () => {
       cancelled = true
+      video.removeEventListener('play', invalidate)
+      video.removeEventListener('seeking', invalidate)
       if (typeof video.cancelVideoFrameCallback === 'function') video.cancelVideoFrameCallback(handle)
       const waiters = player.observationWaitersRef.current
       player.observationWaitersRef.current = []

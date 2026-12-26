@@ -1,4 +1,5 @@
-import type { MediaTime } from './mp-003-contract-common.ts'
+import { hasExactKeys } from './mp-003-validation-common.ts'
+import type { MediaTime, SelectionPolicy } from './mp-003-contract-common.ts'
 import { compareRational, reduce, type Rational } from './remake-rational.ts'
 
 export type FrameInterval = {
@@ -8,6 +9,7 @@ export type FrameInterval = {
 }
 
 type ProbeTiming = {
+  readonly endConfirmed?: boolean
   readonly firstPts: number
   readonly durationPts: number
   readonly timeBaseNumerator: number
@@ -30,6 +32,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value)
+}
+
+/** 绝对源时间允许负 PTS，展示时间及中台选择点另行限制为非负。 */
+export function parseSourceTime(value: unknown): MediaTime | undefined {
+  if (!isRecord(value) || !hasExactKeys(value, ['pts', 'timeBaseNumerator', 'timeBaseDenominator'])) {
+    return undefined
+  }
+  const { pts, timeBaseNumerator, timeBaseDenominator } = value
+  if (!isSafeInteger(pts)) return undefined
+  if (!isSafeInteger(timeBaseNumerator) || timeBaseNumerator < 1) return undefined
+  if (!isSafeInteger(timeBaseDenominator) || timeBaseDenominator < 1) return undefined
+  return { pts, timeBaseNumerator, timeBaseDenominator }
+}
+
+export function matchesFrameOrigin(index: number, startPts: number, firstPts: number): boolean {
+  return index === 0 ? startPts === firstPts : index > 0 && startPts > firstPts
 }
 
 function secondsOfPts(pts: number, numerator: number, denominator: number): Rational {
@@ -97,13 +115,28 @@ export function parseFrameInterval(value: unknown): FrameInterval | undefined {
     return undefined
   }
   if (!isSafeInteger(value.index) || value.index < 0) return undefined
-  if (!isSafeInteger(value.firstPts) || value.firstPts < 0) return undefined
+  if (!isSafeInteger(value.firstPts)) return undefined
   if (!isSafeInteger(value.endPts) || value.endPts <= value.firstPts) return undefined
   return { index: value.index, firstPts: value.firstPts, endPts: value.endPts }
 }
 
 export function frameIntervalSelfConsistent(actual: MediaTime, interval: FrameInterval): boolean {
-  return actual.pts >= interval.firstPts && actual.pts < interval.endPts
+  return matchesFrameOrigin(interval.index, actual.pts, interval.firstPts) && actual.pts < interval.endPts
+}
+
+function probeIntervalFailure(
+  probe: ProbeTiming | undefined,
+  first: Rational,
+  end: Rational,
+  tail = false,
+): FrameIntervalFailure | undefined {
+  if (tail && !probe?.endConfirmed) return 'frame_interval_out_of_range'
+  if (!probe) return undefined
+  const origin = probeStartSeconds(probe)
+  if (compareRational(first, origin) !== 0) return 'frame_interval_probe_mismatch'
+  const order = compareRational(end, addRational(origin, probeDurationSeconds(probe)))
+  if (order > 0 || (tail && order !== 0)) return 'frame_interval_out_of_range'
+  return undefined
 }
 
 export function validateFrameInterval(input: {
@@ -111,6 +144,7 @@ export function validateFrameInterval(input: {
   readonly actual: MediaTime
   readonly probe?: ProbeTiming
   readonly point?: Rational
+  readonly tail?: boolean
 }):
   | { readonly ok: true; readonly interval: FrameInterval }
   | { readonly ok: false; readonly reason: FrameIntervalFailure } {
@@ -123,18 +157,11 @@ export function validateFrameInterval(input: {
   const denominator = input.actual.timeBaseDenominator
   const firstSeconds = secondsOfPts(interval.firstPts, numerator, denominator)
   const endSeconds = secondsOfPts(interval.endPts, numerator, denominator)
-  if (input.probe !== undefined) {
-    if (compareRational(firstSeconds, probeStartSeconds(input.probe)) !== 0) {
-      return { ok: false, reason: 'frame_interval_probe_mismatch' }
-    }
-    const probeEnd = addRational(probeStartSeconds(input.probe), probeDurationSeconds(input.probe))
-    if (compareRational(endSeconds, probeEnd) > 0) {
-      return { ok: false, reason: 'frame_interval_out_of_range' }
-    }
-  }
+  const failure = probeIntervalFailure(input.probe, firstSeconds, endSeconds, input.tail)
+  if (failure) return { ok: false, reason: failure }
   if (input.point !== undefined) {
-    const relativeStart = secondsOfPts(input.actual.pts - interval.firstPts, numerator, denominator)
-    const relativeEnd = secondsOfPts(interval.endPts - interval.firstPts, numerator, denominator)
+    const relativeStart = subtractRational(mediaTimeSeconds(input.actual), firstSeconds)
+    const relativeEnd = subtractRational(endSeconds, firstSeconds)
     if (compareRational(input.point, relativeStart) < 0) {
       return { ok: false, reason: 'actual_after_requested' }
     }
@@ -155,6 +182,26 @@ export function frameWindowFailure(
   const upper = addRational(actualDisplay, frameDuration)
   if (compareRational(point, upper) >= 0) return 'actual_frame_not_covering_point'
   return undefined
+}
+
+export function frameSelectionFailure(
+  output: { readonly actual: MediaTime; readonly frameInterval?: unknown },
+  selection: SelectionPolicy,
+  probe: ProbeTiming,
+): FrameIntervalFailure | undefined {
+  const { actual, frameInterval: interval } = output
+  // 尾帧没有展示请求点，必须能从区间右界证明已到片尾。
+  if (selection.strategy === 'tail') {
+    const checked = validateFrameInterval({ interval, actual, probe, tail: true })
+    return checked.ok ? undefined : checked.reason
+  }
+  const point = selection.strategy === 'head' ? { n: 0n, d: 1n } : mediaTimeSeconds(selection.point)
+  if (interval !== undefined) {
+    const checked = validateFrameInterval({ interval, actual, probe, point })
+    return checked.ok ? undefined : checked.reason
+  }
+  const displayActual = subtractRational(mediaTimeSeconds(actual), probeStartSeconds(probe))
+  return frameWindowFailure(displayActual, point, frameDurationSeconds(probe))
 }
 
 function rationalTicks(delta: Rational, numerator: number, denominator: number): bigint | undefined {

@@ -14,17 +14,7 @@ import {
   type SelectionPolicy,
 } from './mp-003-contract.js'
 import type { ExecutionV2, ProbeResultV3 } from './mp-003-contract.js'
-import {
-  frameDurationSeconds,
-  frameWindowFailure,
-  mediaTimeSeconds,
-  probeDurationSeconds,
-  probeStartSeconds,
-  subtractRational,
-  validateFrameInterval,
-  type FrameInterval,
-} from './media-clock.js'
-import type { Rational } from './remake-rational.js'
+import { frameSelectionFailure } from './media-clock.js'
 import type { VersionLinkRecord } from './asset-records.js'
 import type { PlatformAssetsClient, PlatformCaller, PlatformVersion } from './platform-assets.client.js'
 import { platformRequestTimeoutMs, resolveApiConfig } from './platform-readiness.js'
@@ -245,44 +235,6 @@ function validateOutput(
   return output
 }
 
-function selectionPointSeconds(selection: SelectionPolicy): Rational | undefined {
-  if (selection.strategy === 'timestamp') return mediaTimeSeconds(selection.point)
-  if (selection.strategy === 'head') return { n: 0n, d: 1n }
-  return undefined
-}
-
-function validateCanvasFrameClock(
-  output: NonNullable<ExecutionV2['output']>,
-  selection: SelectionPolicy,
-  probe: ProbeResultV3,
-):
-  | { readonly ok: true; readonly frameInterval?: FrameInterval }
-  | { readonly ok: false; readonly reason: string } {
-  const point = selectionPointSeconds(selection)
-  if (output.frameInterval !== undefined) {
-    const checked = validateFrameInterval({
-      interval: output.frameInterval,
-      actual: output.actual,
-      probe,
-      ...(point === undefined ? {} : { point }),
-    })
-    return checked.ok ? { ok: true, frameInterval: checked.interval } : { ok: false, reason: checked.reason }
-  }
-  const displayActual = subtractRational(mediaTimeSeconds(output.actual), probeStartSeconds(probe))
-  if (point === undefined) {
-    if (displayActual.n < 0n || compareDisplayEnd(displayActual, probe)) {
-      return { ok: false, reason: 'actual_frame_not_covering_point' }
-    }
-    return { ok: true }
-  }
-  const failure = frameWindowFailure(displayActual, point, frameDurationSeconds(probe))
-  return failure === undefined ? { ok: true } : { ok: false, reason: failure }
-}
-
-function compareDisplayEnd(displayActual: Rational, probe: ProbeResultV3): boolean {
-  return displayActual.n * probeDurationSeconds(probe).d >= probeDurationSeconds(probe).n * displayActual.d
-}
-
 async function completeWrite(
   runtime: FrameMediaRuntime,
   writeId: string,
@@ -332,9 +284,9 @@ export async function runFrameJob(input: {
   if (submitted.kind !== 'accepted') submitFailure(submitted)
   const execution = await pollExecution(input.runtime, submitted.executionId, input.waitMs)
   const output = validateOutput(execution, request, input.sourceSize)
-  const clock = validateCanvasFrameClock(output, request.selection, input.probe)
-  if (!clock.ok) {
-    accessFail('CANVAS_FRAME_UNLOCATABLE', '无法定位目标帧：平台返回时间点与请求帧不一致', 422, clock.reason)
+  const failure = frameSelectionFailure(output, request.selection, input.probe)
+  if (failure !== undefined) {
+    accessFail('CANVAS_FRAME_UNLOCATABLE', '无法定位目标帧：平台返回时间点与请求帧不一致', 422, failure)
   }
   const version = await completeWrite(input.runtime, writeGrant.writeId, output, input.fileName)
   return { output, version }

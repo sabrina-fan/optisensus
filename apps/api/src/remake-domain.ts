@@ -15,6 +15,7 @@ import {
   frameDurationSeconds,
   frameWindowFailure,
   mediaTimeSeconds,
+  parseSourceTime,
   probeStartSeconds,
   subtractRational,
   validateFrameInterval,
@@ -55,7 +56,6 @@ const OUTPUT_KEYS = [
   'width',
   'height',
 ] as const
-const MEDIA_TIME_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator'] as const
 
 export type RemakeImportInput = {
   readonly assetId: string
@@ -270,9 +270,6 @@ function outputReceiptFailure(
   output: Record<string, unknown>,
   source: RemakeOutputSource,
 ): string | undefined {
-  if (!isRecord(output.actual) || !hasExactKeys(output.actual, MEDIA_TIME_KEYS)) {
-    return 'actual_invalid'
-  }
   if (output.width !== source.probe.width || output.height !== source.probe.height) {
     return 'output_dimensions_mismatch'
   }
@@ -308,15 +305,13 @@ function validateOutputTiming(
   source: RemakeOutputSource,
   mapping: PreviewTimeMapping,
 ): OutputTiming | OutputTimingFailure {
-  const actualInput = output.actual as Record<string, unknown>
-  const pts = actualInput.pts as number
-  const timeBaseNumerator = actualInput.timeBaseNumerator as number
-  const timeBaseDenominator = actualInput.timeBaseDenominator as number
-  if (pts < 0) return { ok: false, reason: 'actual_negative' }
+  const actualMediaTime = parseSourceTime(output.actual)
+  if (!actualMediaTime) return { ok: false, reason: 'actual_invalid' }
+  const actual = mediaTimeSeconds(actualMediaTime)
+  const displayActual = subtractRational(actual, probeStartSeconds(source.probe))
+  if (displayActual.n < 0n && actual.n < 0n) return { ok: false, reason: 'actual_negative' }
   const point = parsePreviewSeconds(mapping.pointSeconds)
   if (point === undefined) return { ok: false, reason: 'mapping_invalid' }
-  const actualMediaTime: MediaTime = { pts, timeBaseNumerator, timeBaseDenominator }
-  const actual: Rational = mediaTimeSeconds(actualMediaTime)
   const frameDuration: Rational = frameDurationSeconds(source.probe)
   if (output.frameInterval !== undefined) {
     const checked = validateFrameInterval({
@@ -334,7 +329,6 @@ function validateOutputTiming(
       frameInterval: checked.interval,
     }
   }
-  const displayActual = subtractRational(actual, probeStartSeconds(source.probe))
   const windowFailure = frameWindowFailure(displayActual, point, frameDuration)
   if (windowFailure !== undefined) return { ok: false, reason: windowFailure }
   return {

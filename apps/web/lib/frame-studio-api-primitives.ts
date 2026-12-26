@@ -20,45 +20,45 @@ export function safeRotation(value: number): 0 | 90 | 180 | 270 {
   return value === 90 || value === 180 || value === 270 ? value : 0
 }
 
+function integer(value: unknown, min = Number.MIN_SAFE_INTEGER): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min
+}
+
+function parseTimeBase(row: Record<string, unknown>) {
+  const { timeBaseNumerator, timeBaseDenominator } = row
+  if (!integer(timeBaseNumerator, 1) || !integer(timeBaseDenominator, 1)) return undefined
+  return { timeBaseNumerator, timeBaseDenominator }
+}
+
 export function parseTime(value: unknown): FrameMediaTime | undefined {
   const row = asRecord(value)
-  if (!row) return undefined
-  const pts = numberField(row.pts)
-  const timeBaseNumerator = numberField(row.timeBaseNumerator)
-  const timeBaseDenominator = numberField(row.timeBaseDenominator)
-  if (missing([pts, timeBaseNumerator, timeBaseDenominator])) return undefined
-  return {
-    pts: pts!,
-    timeBaseNumerator: timeBaseNumerator!,
-    timeBaseDenominator: timeBaseDenominator!,
-  }
+  if (!row || !integer(row.pts)) return undefined
+  const base = parseTimeBase(row)
+  return base && { ...base, pts: row.pts }
+}
+
+function parseFrameBounds(row: Record<string, unknown>) {
+  const { frameStartPts, frameEndPts } = row
+  if (!integer(frameStartPts) || !integer(frameEndPts) || frameEndPts <= frameStartPts) return undefined
+  return { frameStartPts, frameEndPts }
+}
+
+function validOrigin(origin: unknown, start: number, index: number): origin is number {
+  if (!integer(origin)) return false
+  return index === 0 ? start === origin : start > origin
 }
 
 export function parseMapping(value: unknown): FrameMapping | undefined {
   const row = asRecord(value)
   if (!row) return undefined
-  const version = stringOf(row.version)
-  const timeBaseNumerator = numberField(row.timeBaseNumerator)
-  const timeBaseDenominator = numberField(row.timeBaseDenominator)
-  const frameIndex = numberField(row.frameIndex)
-  const frameStartPts = numberField(row.frameStartPts)
-  const frameEndPts = numberField(row.frameEndPts)
-  if (missing([version, timeBaseNumerator, timeBaseDenominator, frameIndex, frameStartPts, frameEndPts])) {
-    return undefined
-  }
-  if (row.sourceFirstPts !== undefined) {
-    const sourceFirstPts = numberField(row.sourceFirstPts)
-    if (sourceFirstPts === undefined || !Number.isSafeInteger(sourceFirstPts) || sourceFirstPts < 0) {
-      return undefined
-    }
-  }
-  return {
-    version: version!,
-    timeBaseNumerator: timeBaseNumerator!,
-    timeBaseDenominator: timeBaseDenominator!,
-    frameIndex: frameIndex!,
-    frameStartPts: frameStartPts!,
-    frameEndPts: frameEndPts!,
-    ...(row.sourceFirstPts === undefined ? {} : { sourceFirstPts: row.sourceFirstPts as number }),
-  }
+  const base = parseTimeBase(row)
+  const { version, frameIndex, sourceFirstPts } = row
+  if (!base || typeof version !== 'string' || !integer(frameIndex, 0)) return undefined
+  const bounds = parseFrameBounds(row)
+  if (!bounds) return undefined
+  const { frameStartPts, frameEndPts } = bounds
+  const mapping = { ...base, version, frameIndex, frameStartPts, frameEndPts }
+  if (sourceFirstPts === undefined) return frameStartPts >= 0 ? mapping : undefined
+  if (!validOrigin(sourceFirstPts, frameStartPts, frameIndex)) return undefined
+  return { ...mapping, sourceFirstPts }
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ProbeResultV3 } from '../src/mp-003-contract.ts'
 import { mapPreviewTime } from '../src/mp-003-preview.ts'
-import { mapRemakeTime, validateRemakeOutput } from '../src/remake-domain.ts'
+import { validateRemakeOutput } from '../src/remake-domain.ts'
 import { validateFrameTiming } from '../src/reference-proposals/interval.ts'
 import { validateOutputForRequest } from '../src/mp-003-validation.ts'
 import {
@@ -15,64 +15,16 @@ import type { FrameMappingContext } from '../src/frame-context.ts'
 import { displaySelectionPoint } from '../src/media-clock.ts'
 import { verifyFrameOutputClock } from '../src/frame-output-verification.ts'
 
-const SHA = 'a'.repeat(64)
-
-const shiftedProbe: ProbeResultV3 = {
-  assetVersionId: 'av-shifted',
-  sourceObjectVersion: 'av-shifted',
-  width: 1920,
-  height: 1080,
-  codedWidth: 1920,
-  codedHeight: 1080,
-  rotation: 0,
-  firstPts: 3_000,
-  durationPts: 180_000,
-  timeBaseNumerator: 1,
-  timeBaseDenominator: 90_000,
-  frameRateNumerator: 30,
-  frameRateDenominator: 1,
-  endConfirmed: true,
-  hasAudio: false,
-  videoCodec: 'h264',
-  formatName: 'mp4',
-}
+import {
+  SHA,
+  shiftedProbe,
+  mediaTime,
+  remakeSource,
+  remakeOutput,
+  mappedRemake,
+} from './support/frame-clock-fixtures.mts'
 
 const zeroProbe: ProbeResultV3 = { ...shiftedProbe, firstPts: 0 }
-
-function mediaTime(pts: number) {
-  return { pts, timeBaseNumerator: 1, timeBaseDenominator: 90_000 }
-}
-
-function remakeSource(probe: ProbeResultV3) {
-  return {
-    sourceVersionId: probe.assetVersionId,
-    sourceObjectVersion: probe.sourceObjectVersion,
-    sourceSha256: SHA,
-    sourceByteSize: 64,
-    probe,
-  }
-}
-
-function remakeOutput(overrides: Record<string, unknown> = {}) {
-  return {
-    byteSize: 128,
-    sha256: SHA,
-    contentType: 'image/png',
-    actual: mediaTime(93_000),
-    sourceObjectVersion: 'av-shifted',
-    objectVersion: 'out-1',
-    width: 1920,
-    height: 1080,
-    ...overrides,
-  }
-}
-
-function mappedRemake(probe: ProbeResultV3, seconds: string) {
-  const mapped = mapRemakeTime(probe, seconds)
-  assert.equal(mapped.ok, true)
-  if (!mapped.ok) throw new Error('mapping failed')
-  return mapped.mapping
-}
 
 test('展示时间映射：非零首帧 0s/1s 取展示帧 0/90000，容器绝对 PTS 保持 3000/93000', () => {
   const zero = mapPreviewTime(shiftedProbe, '0')

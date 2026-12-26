@@ -13,6 +13,7 @@ export type FrameMapping = {
   frameIndex: number
   frameStartPts: number
   frameEndPts: number
+  sourceFirstPts?: number
 }
 
 export type FramePlayerVersion = {

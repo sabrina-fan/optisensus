@@ -240,10 +240,10 @@ function validateStaticOf(entry: FrameAttachmentInput): AttachmentFailure | unde
 }
 
 export function framePointSavedSeconds(point: MediaTime, sourceFirstPts = 0): string {
-  if (!Number.isSafeInteger(sourceFirstPts) || sourceFirstPts < 0 || point.pts < sourceFirstPts) {
+  if (!Number.isSafeInteger(sourceFirstPts) || point.pts < sourceFirstPts) {
     throw new RangeError('源首帧 PTS 无效或晚于请求点')
   }
-  const numerator = BigInt(point.pts - sourceFirstPts) * BigInt(point.timeBaseNumerator) * 1000n
+  const numerator = (BigInt(point.pts) - BigInt(sourceFirstPts)) * BigInt(point.timeBaseNumerator) * 1000n
   const denominator = BigInt(point.timeBaseDenominator)
   const whole = numerator / denominator
   const remainder = numerator % denominator

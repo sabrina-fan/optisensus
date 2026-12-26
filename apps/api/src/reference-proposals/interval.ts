@@ -126,7 +126,7 @@ export function validateFrameTiming(
   actual: MediaTime,
   frameInterval?: unknown,
 ): string | undefined {
-  if (!Number.isSafeInteger(actual.pts) || actual.pts < 0) return 'actual_pts_invalid'
+  if (!Number.isSafeInteger(actual.pts)) return 'actual_pts_invalid'
   if (!Number.isSafeInteger(actual.timeBaseNumerator) || actual.timeBaseNumerator < 1) {
     return 'actual_timebase_invalid'
   }

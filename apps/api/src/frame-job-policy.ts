@@ -1,9 +1,11 @@
+import { parseSourceTime } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
 import { parseFrameAttachments, type FrameAttachmentEvidence } from './frame-attachments.js'
 import {
   FRAME_MEDIA_KINDS,
   isSafeFileName,
   parseFrameContext,
+  pointInFrameMapping,
   type FrameMediaKind,
   type FrameMappingContext,
   type FramePlayerVersion,
@@ -45,7 +47,6 @@ const SOURCE_REQUIRED = [
   'authorizationExpiresAt',
 ]
 const SOURCE_OPTIONAL = ['assetId', 'width', 'height']
-const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
 const MAPPING_KEYS = [
   'version',
   'timeBaseNumerator',
@@ -87,19 +88,6 @@ function intInRange(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER):
 
 function nonEmpty(value: unknown, max = 512): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max
-}
-
-function parsePoint(value: unknown): MediaTime | undefined {
-  if (!isRecord(value) || !exactKeys(value, POINT_KEYS)) return undefined
-  if (!intInRange(value.pts, 0)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) {
-    return undefined
-  }
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
 }
 
 function parsePlayer(value: Record<string, unknown>): FramePlayerVersion | undefined {
@@ -158,11 +146,8 @@ function parseSelection(
 ): { strategy: 'timestamp'; point: MediaTime } | undefined {
   if (!isRecord(value) || !exactKeys(value, ['strategy', 'point'])) return undefined
   if (value.strategy !== 'timestamp') return undefined
-  const point = parsePoint(value.point)
-  if (point === undefined) return undefined
-  if (point.timeBaseNumerator !== mapping.timeBaseNumerator) return undefined
-  if (point.timeBaseDenominator !== mapping.timeBaseDenominator) return undefined
-  if (point.pts < mapping.frameStartPts || point.pts >= mapping.frameEndPts) return undefined
+  const point = parseSourceTime(value.point)
+  if (point === undefined || !pointInFrameMapping(point, mapping)) return undefined
   return { strategy: 'timestamp', point }
 }
 

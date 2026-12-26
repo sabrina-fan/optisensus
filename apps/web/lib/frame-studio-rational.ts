@@ -134,7 +134,7 @@ export function secondsToPoint(
 
 function validSourceFirstPts(value: number | undefined): number | undefined {
   if (value === undefined) return 0
-  return Number.isSafeInteger(value) && value >= 0 ? value : undefined
+  return Number.isSafeInteger(value) ? value : undefined
 }
 
 /** 界面输入是相对源首帧的展示秒数；解析为绝对帧表/任务坐标（保存 PTS 与源首帧偏移）。 */
@@ -173,7 +173,7 @@ export function savedSecondsOfPoint(point: FrameMediaTime, sourceFirstPts = 0): 
   if (firstPts === undefined || point.pts < firstPts) {
     throw new RangeError('请求点早于源首帧，无法保存展示时间')
   }
-  const numerator = BigInt(point.pts - firstPts) * BigInt(point.timeBaseNumerator) * 1000n
+  const numerator = (BigInt(point.pts) - BigInt(firstPts)) * BigInt(point.timeBaseNumerator) * 1000n
   const denominator = BigInt(point.timeBaseDenominator)
   const whole = numerator / denominator
   const remainder = numerator % denominator
@@ -284,19 +284,24 @@ export function reconstructPtsFromMediaTime(
   return { ok: true, pts: Number(pts) }
 }
 
-export function proveBrowserDisplayedFrame(input: {
+type BrowserFrameInput = {
   readonly mediaTimeSeconds: number | null | undefined
   readonly hasFrameCallback: boolean
   readonly timeBase: StudioTimeBase
   readonly mapping: FrameMapping
   readonly sourceFirstPts?: number
-}):
+  readonly browserFirstPts?: number
+}
+
+type BrowserFrameProof =
   | { readonly ok: true; readonly actualPts: number }
   | {
       readonly ok: false
       readonly code: 'BROWSER_FRAME_UNPROVEN' | 'BROWSER_FRAME_MISMATCH'
       readonly message: string
-    } {
+    }
+
+export function proveBrowserDisplayedFrame(input: BrowserFrameInput): BrowserFrameProof {
   if (!input.hasFrameCallback || input.mediaTimeSeconds === undefined || input.mediaTimeSeconds === null) {
     return {
       ok: false,
@@ -308,11 +313,18 @@ export function proveBrowserDisplayedFrame(input: {
   if (!reconstructed.ok) {
     return { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message: reconstructed.message }
   }
+  return compareBrowserFrame(input, reconstructed.pts)
+}
+
+function compareBrowserFrame(input: BrowserFrameInput, observedPts: number): BrowserFrameProof {
   const firstPts = validSourceFirstPts(input.sourceFirstPts ?? input.mapping.sourceFirstPts)
   if (firstPts === undefined) {
     return { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message: '源首帧 PTS 无效，无法证明实际 PTS' }
   }
-  const actualPts = reconstructed.pts + firstPts
+  const origin = input.browserFirstPts ?? 0
+  if (origin !== 0 && origin !== firstPts)
+    return { ok: false, code: 'BROWSER_FRAME_UNPROVEN', message: '浏览器起点与原片不一致，无法证明实际 PTS' }
+  const actualPts = observedPts - origin + firstPts
   if (!Number.isSafeInteger(actualPts)) {
     return {
       ok: false,
@@ -340,7 +352,7 @@ export function formatRationalTime(point: FrameMediaTime, sourceFirstPts?: numbe
     return `原始 PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}（源首帧无效）`
   }
   const display = normalizeRational(
-    BigInt(point.pts - firstPts) * BigInt(point.timeBaseNumerator),
+    (BigInt(point.pts) - BigInt(firstPts)) * BigInt(point.timeBaseNumerator),
     BigInt(point.timeBaseDenominator),
   )
   return `展示 ${formatRational(display)} s（原始 PTS ${point.pts} / 时基 ${point.timeBaseNumerator}/${point.timeBaseDenominator}，源首帧 PTS ${firstPts}）`

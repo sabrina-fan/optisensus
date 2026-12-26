@@ -56,7 +56,7 @@ function validProbeFields(probe: StudioProbeTiming): boolean {
   } = probe
   const checks = [
     Number.isSafeInteger(firstPts),
-    firstPts >= 0,
+    Number.isSafeInteger(firstPts + durationPts),
     Number.isSafeInteger(durationPts),
     durationPts > 0,
     Number.isSafeInteger(timeBaseNumerator),
@@ -122,7 +122,7 @@ function precheckPoint(table: FrameTable, point: FrameMediaTime): FrameResolutio
   if (!timeBaseEqual(table, point)) {
     return mappingFailure('MAPPING_MISMATCH', '映射时间基与请求点不一致，无法确定显示帧')
   }
-  if (!Number.isSafeInteger(point.pts) || point.pts < 0) {
+  if (!Number.isSafeInteger(point.pts)) {
     return mappingFailure('POINT_OUT_OF_FRAME', '请求点不在有效时间范围内')
   }
   const first = table.frames[0]

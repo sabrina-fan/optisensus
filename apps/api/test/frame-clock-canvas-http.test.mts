@@ -82,7 +82,7 @@ function frameDocument(asset: UploadedAsset): CanvasDocument {
 }
 
 function capture(
-  scenario: PreviewScenario,
+  scenario: Pick<PreviewScenario, 'group'>,
   canvasId: string,
   body: Record<string, unknown>,
 ): Promise<ApiResponse> {
@@ -143,8 +143,7 @@ function captureAt(
   expectedVersion: number,
   currentTime: number,
 ): Promise<ApiResponse> {
-  const scenario = { ctx, group: setup.group, project: setup.project, asset: setup.asset }
-  return capture(scenario as PreviewScenario, canvasId, {
+  return capture(setup, canvasId, {
     expectedVersion,
     sourceNodeId: 'video-1',
     frame: 'current',
@@ -199,4 +198,43 @@ test('画布帧区间不符：先拒绝时钟，不登记 completeWrite 版本',
   assertCanvasFailure(rejected, 422, 'CANVAS_FRAME_UNLOCATABLE')
   assert.equal(completeRequests(), beforeReject, '时钟不符时不得先完成登记版本')
   assert.deepEqual(await openCanvas(ctx, setup.group, setup.canvas.id), afterOne)
+})
+
+test('画布尾帧拒绝中间区间，不写回版本，负起点的真实尾帧可登记', async () => {
+  const setup = await createShiftedCanvas('clock-canvas-tail')
+  const simulator = env.simulator
+  assert.ok(simulator)
+  const versionId = setup.asset.version.versionId
+  simulator.setProbe(versionId, { ...SHIFTED_PROBE, firstPts: -6000 })
+  const last = () =>
+    capture(setup, setup.canvas.id, {
+      expectedVersion: setup.canvas.version,
+      sourceNodeId: 'video-1',
+      frame: 'last',
+    })
+  const fixture = { bytes: syntheticPng(3, 96), width: 320, height: 180 }
+  simulator.setFrameFixture(versionId, {
+    ...fixture,
+    actual: { pts: 90000, timeBaseNumerator: 1, timeBaseDenominator: 90000 },
+    frameInterval: { firstPts: -6000, index: 32, endPts: 93000 },
+  })
+  const before = completeRequests()
+  assertCanvasFailure(await last(), 422, 'CANVAS_FRAME_UNLOCATABLE')
+  assert.equal(completeRequests(), before)
+  simulator.setFrameFixture(versionId, {
+    ...fixture,
+    actual: { pts: 90000, timeBaseNumerator: 1, timeBaseDenominator: 90000 },
+  })
+  assertCanvasFailure(await last(), 422, 'CANVAS_FRAME_UNLOCATABLE')
+  assert.equal(completeRequests(), before)
+  assert.equal((await openCanvas(ctx, setup.group, setup.canvas.id)).version, setup.canvas.version)
+  simulator.setFrameFixture(versionId, {
+    ...fixture,
+    actual: { pts: 171000, timeBaseNumerator: 1, timeBaseDenominator: 90000 },
+    frameInterval: { firstPts: -6000, index: 59, endPts: 174000 },
+  })
+  const accepted = await last()
+  assert.equal(accepted.status, 200, accepted.text)
+  assert.equal(frameOf(accepted).frameIndex, 59)
+  assert.equal(completeRequests(), before + 1)
 })

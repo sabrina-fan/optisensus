@@ -51,6 +51,7 @@ function PlayerVideoBox({ selectedSource, base, videoRef, sourceKindLabel, video
     <div className={styles.videoBox}>
       {videoSrc ? (
         <video
+          key={videoSrc}
           data-testid="studio-player"
           ref={videoRef}
           className={styles.video}

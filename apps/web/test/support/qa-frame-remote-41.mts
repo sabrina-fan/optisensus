@@ -292,7 +292,11 @@ async function runPoint(remote: Remote, input: PointInput): Promise<Json> {
   const base = baseRecordOf(input)
   const ticks = ticksOf(String(base.requestExact), input.probe)
   if (!ticks.ok) return { ...base, representable: false, reason: 'TIME_NOT_REPRESENTABLE' }
-  const platformPts = ticks.pts - Math.max(0, input.probe.firstPts)
+  // 回放表按源 PTS 记录，提交给中台的选择点从实际首帧算起。
+  const platformPts = ticks.pts - input.probe.firstPts
+  if (!Number.isSafeInteger(platformPts) || platformPts < 0) {
+    return { ...base, representable: false, reason: 'TIME_NOT_REPRESENTABLE' }
+  }
   const submit = await submitPoint(remote, input, platformPts)
   if (!submit.ok) {
     return {

@@ -1,12 +1,12 @@
+import { parseSourceTime } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
 import type { FrameAttachmentEvidence } from './frame-attachments.js'
 import { parseStoredAttachments } from './frame-stored-attachments.js'
-import { parseFrameContext, type TaskFrameContext } from './frame-context.js'
+import { parseFrameContext, pointInFrameMapping, type TaskFrameContext } from './frame-context.js'
 import {
   canonicalJson,
   MP003_CONTRACT,
   sha256Hex,
-  type MediaTime,
   type OutputSizing,
   type OutputSpec,
   type SelectionPolicy,
@@ -62,24 +62,11 @@ function exactKeys(
   )
 }
 
-function parseMediaTime(value: unknown): MediaTime | undefined {
-  const keys = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
-  if (!isRecord(value) || !exactKeys(value, keys)) return undefined
-  if (!intInRange(value.pts, 0)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1)) return undefined
-  if (!intInRange(value.timeBaseDenominator, 1)) return undefined
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
-}
-
 function parseSelection(value: unknown): SelectionPolicy | undefined {
   if (!isRecord(value)) return undefined
   if (value.strategy === 'timestamp') {
     if (!exactKeys(value, ['strategy', 'point'])) return undefined
-    const point = parseMediaTime(value.point)
+    const point = parseSourceTime(value.point)
     return point === undefined ? undefined : { strategy: 'timestamp', point }
   }
   if (value.strategy === 'head' || value.strategy === 'tail') {
@@ -263,6 +250,12 @@ function parseCore(input: Record<string, unknown>): Omit<TaskRequest, 'contractV
   const optional = parseOptionalParts(input)
   if (optional === undefined) return undefined
   const { frameContext, attachments, retryPolicy } = optional
+  if (media.selection.strategy === 'timestamp') {
+    const { point } = media.selection
+    if (frameContext === undefined ? point.pts < 0 : !pointInFrameMapping(point, frameContext.mapping)) {
+      return undefined
+    }
+  }
   return {
     taskKind: header.taskKind,
     operation: 'media.frame',

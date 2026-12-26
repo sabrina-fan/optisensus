@@ -1,5 +1,6 @@
+import { parseSourceTime } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
-import { parseFrameMapping, type FrameMappingContext } from './frame-context.js'
+import { parseFrameMapping, pointInFrameMapping, type FrameMappingContext } from './frame-context.js'
 import type { MediaTime } from './mp-003-contract.js'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -22,19 +23,6 @@ function exactKeys(
   )
 }
 
-const POINT_KEYS = ['pts', 'timeBaseNumerator', 'timeBaseDenominator']
-
-function parseStudioPoint(value: unknown): MediaTime | undefined {
-  if (!isRecord(value) || !exactKeys(value, POINT_KEYS)) return undefined
-  if (!intInRange(value.pts, 0)) return undefined
-  if (!intInRange(value.timeBaseNumerator, 1) || !intInRange(value.timeBaseDenominator, 1)) return undefined
-  return {
-    pts: value.pts,
-    timeBaseNumerator: value.timeBaseNumerator,
-    timeBaseDenominator: value.timeBaseDenominator,
-  }
-}
-
 export type ReadinessBody =
   | {
       readonly kind: 'upload'
@@ -50,15 +38,22 @@ export type ReadinessBody =
       readonly requestPoint?: MediaTime
     }
 
+function requestPointAllowed(point: MediaTime, mapping: FrameMappingContext | undefined): boolean {
+  return point.pts >= 0 || (mapping !== undefined && pointInFrameMapping(point, mapping))
+}
+
 function parseOptionalTiming(
   body: Record<string, unknown>,
 ):
   | { readonly ok: true; readonly mapping?: FrameMappingContext; readonly requestPoint?: MediaTime }
   | { readonly ok: false } {
-  const mapping = body.mapping === undefined ? undefined : parseFrameMapping(body.mapping)
+  const mapping = parseFrameMapping(body.mapping)
   if (body.mapping !== undefined && mapping === undefined) return { ok: false }
-  const requestPoint = body.requestPoint === undefined ? undefined : parseStudioPoint(body.requestPoint)
+  const requestPoint = parseSourceTime(body.requestPoint)
   if (body.requestPoint !== undefined && requestPoint === undefined) return { ok: false }
+  if (requestPoint && !requestPointAllowed(requestPoint, mapping)) {
+    return { ok: false }
+  }
   return {
     ok: true,
     ...(mapping === undefined ? {} : { mapping }),

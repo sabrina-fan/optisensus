@@ -144,7 +144,13 @@ function assertOutputBoundaryHelpers(): void {
     timeBaseNumerator: 1,
     timeBaseDenominator: 300000,
   })
-  assert.equal(parseOutputMediaTime({ pts: -1, timeBaseNumerator: 1, timeBaseDenominator: 1 }), undefined)
+  const signed = { pts: -1, timeBaseNumerator: 1, timeBaseDenominator: 1 }
+  assert.equal(parseOutputMediaTime(signed), undefined)
+  assert.deepEqual(parseOutputMediaTime(signed, -1), signed)
+  for (const pts of [-1.5, Number.MIN_SAFE_INTEGER - 1, NaN, '-1']) {
+    assert.equal(parseOutputMediaTime({ ...signed, pts }), undefined)
+  }
+  assert.equal(parseOutputMediaTime({ ...signed, timeBaseDenominator: 0 }), undefined)
   assert.deepEqual(expectedScreenshotForProbe({ width: 1080, height: 1920, rotation: 90 }), {
     width: 720,
     height: 1280,
@@ -176,6 +182,14 @@ export function assertOutputVerificationPolicy(): void {
   const digest = sha256Hex(bytes)
   const base = baseVerificationInput(bytes, digest)
   assertVerificationSuccess(base, digest)
+  const actual = { pts: -1, timeBaseNumerator: 1, timeBaseDenominator: 1 }
+  assert.equal(codeOf(withOutput(base, { actual })), 'ACTUAL_PTS_UNPROVEN')
+  const signed = verifyFrameOutput({
+    ...withOutput(base, { actual, frameInterval: { index: 0, firstPts: -1, endPts: 0 } }),
+    mapping: { ...base.mapping, sourceFirstPts: -300000, frameStartPts: -300000, frameEndPts: 0 },
+  })
+  assert.ok(signed.ok)
+  assert.deepEqual(signed.actual, actual)
   assertAttemptAndOutputFailures(base)
   assertOutputObjectFailures(base)
   assertEvidenceAndDecodeFailures(base)

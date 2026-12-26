@@ -1,3 +1,5 @@
+import type { MediaTime } from './mp-003-contract-common.js'
+import { matchesFrameOrigin } from './media-clock.js'
 import { isIdentifier } from './access-policy.js'
 
 export const FRAME_MEDIA_KINDS = ['material', 'sample', 'final', 'output'] as const
@@ -94,20 +96,20 @@ function validMappingBase(value: Record<string, unknown>): boolean {
   if (!intInRange(value.timeBaseNumerator, 1)) return false
   if (!intInRange(value.timeBaseDenominator, 1)) return false
   if (!intInRange(value.frameIndex, 0)) return false
-  if (!intInRange(value.frameStartPts, 0)) return false
-  if (!intInRange(value.frameEndPts, 1)) return false
-  return value.frameEndPts > value.frameStartPts
-}
-
-function validSourceFirstPts(value: unknown, frameStartPts: unknown): boolean {
-  return intInRange(value, 0) && intInRange(frameStartPts, 0) && value <= frameStartPts
+  if (!intInRange(value.frameStartPts, Number.MIN_SAFE_INTEGER)) return false
+  if (!intInRange(value.frameEndPts, Number.MIN_SAFE_INTEGER)) return false
+  if (value.frameEndPts <= value.frameStartPts) return false
+  if (value.sourceFirstPts === undefined) return value.frameStartPts >= 0
+  return (
+    intInRange(value.sourceFirstPts, Number.MIN_SAFE_INTEGER) &&
+    matchesFrameOrigin(value.frameIndex, value.frameStartPts, value.sourceFirstPts)
+  )
 }
 
 export function parseFrameMapping(value: unknown): FrameMappingContext | undefined {
   if (!isRecord(value) || !exactKeys(value, MAPPING_KEYS, ['sourceFirstPts'])) return undefined
   if (!validMappingBase(value)) return undefined
   const hasOrigin = value.sourceFirstPts !== undefined
-  if (hasOrigin && !validSourceFirstPts(value.sourceFirstPts, value.frameStartPts)) return undefined
   return {
     version: value.version as string,
     timeBaseNumerator: value.timeBaseNumerator as number,
@@ -117,6 +119,15 @@ export function parseFrameMapping(value: unknown): FrameMappingContext | undefin
     frameEndPts: value.frameEndPts as number,
     ...(hasOrigin ? { sourceFirstPts: value.sourceFirstPts as number } : {}),
   }
+}
+
+export function pointInFrameMapping(point: MediaTime, mapping: FrameMappingContext): boolean {
+  return (
+    point.timeBaseNumerator === mapping.timeBaseNumerator &&
+    point.timeBaseDenominator === mapping.timeBaseDenominator &&
+    point.pts >= mapping.frameStartPts &&
+    point.pts < mapping.frameEndPts
+  )
 }
 
 export function parseFrameContext(value: unknown): TaskFrameContext | undefined {
